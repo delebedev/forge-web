@@ -252,7 +252,7 @@ function Closed({ reason, host }: { reason: CloseReason; host: boolean }) {
           {reason === 'lost' ? 'Rejoin game' : 'Try again'}
         </Button>
       )}
-      <a href="/play/friends">Invite a friend</a>
+      <a href="/play/friends">Play with a friend</a>
     </>
   )
 }

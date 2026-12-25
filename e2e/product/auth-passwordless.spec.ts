@@ -60,13 +60,12 @@ test('the landing page does not require auth', async ({ page }) => {
   await expect(page.getByRole('link', { name: 'Play a game', exact: true })).toBeVisible()
 })
 
-test('a visitor can sign in from the roadmap', async ({ page }, testInfo) => {
-  await page.goto('/roadmap')
-  await expect(page.getByRole('button', { name: 'Share feedback' })).toBeVisible()
-  await page.getByRole('link', { name: 'Sign in to vote' }).click()
-  await expect(page).toHaveURL(/\/login\?returnTo=\/roadmap$/)
-  await expect(page.getByRole('heading', { name: 'Sign in to vote.' })).toBeVisible()
-  await expect(page.getByRole('link', { name: 'Back' })).toHaveAttribute('href', '/roadmap')
+test('a visitor can sign in from the decks page', async ({ page }, testInfo) => {
+  await page.goto('/decks')
+  await page.getByRole('link', { name: 'Sign in', exact: true }).click()
+  await expect(page).toHaveURL(/\/login\?returnTo=%2Fdecks$/)
+  await expect(page.getByRole('heading', { name: 'Sign in to save decks.' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Back' })).toHaveAttribute('href', '/decks')
   await expect(page.getByTestId('auth-email')).toBeVisible()
-  await page.screenshot({ path: testInfo.outputPath('roadmap-guest-login.png') })
+  await page.screenshot({ path: testInfo.outputPath('decks-guest-login.png') })
 })

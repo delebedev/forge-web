@@ -135,7 +135,7 @@ test('constructed setup shell renders with authenticated web user', async ({ pag
 test('public header fits upright phones without wrapping a link', async ({ page }, testInfo) => {
   for (const width of [320, 390, 430]) {
     await page.setViewportSize({ width, height: 844 })
-    for (const path of ['/', '/about', '/privacy', '/login', '/roadmap', '/no-such-page']) {
+    for (const path of ['/', '/about', '/privacy', '/login', '/changelog', '/no-such-page']) {
       await page.goto(path)
       const nav = page.getByRole('navigation', { name: 'Main navigation' })
       await expect(nav.getByRole('link').first()).toBeVisible({ timeout: 10_000 })
@@ -239,18 +239,18 @@ test('Home is the landing until this browser picks a deck, then Play', async ({ 
       recordings.push(request.url())
     }
   })
-  await page.goto('/roadmap')
+  await page.goto('/changelog')
   await page.goto('/')
   await expect(setup).toBeVisible()
   await expect(page).toHaveURL(/\/play\/game$/)
   // The logo on Play leads nowhere new, and Back leaves instead of returning to Home.
   await home.click()
   await page.goBack()
-  await expect(page).toHaveURL(/\/roadmap$/)
+  await expect(page).toHaveURL(/\/changelog$/)
   await home.click()
   await expect(setup).toBeVisible()
   await page.goBack()
-  await expect(page).toHaveURL(/\/roadmap$/)
+  await expect(page).toHaveURL(/\/changelog$/)
   expect(recordings).toEqual([])
 })
 
@@ -359,7 +359,6 @@ test('the app menu fits one row on a tablet and opens More by keyboard and touch
     await page.goto('/play/game')
     const nav = page.getByRole('navigation', { name: 'Main navigation' })
     const more = page.getByRole('button', { name: 'More', exact: true })
-    const roadmap = page.getByRole('link', { name: 'Roadmap', exact: true })
     const about = page.getByRole('link', { name: 'About', exact: true })
     for (const signedIn of [false, true]) {
       if (signedIn) {
@@ -368,13 +367,12 @@ test('the app menu fits one row on a tablet and opens More by keyboard and touch
         await expect(page.getByRole('button', { name: 'Account', exact: true })).toBeVisible()
       }
       await expect(nav.getByRole('link').first()).toHaveText('Play')
-      await expect(nav.getByRole('link', { name: 'Invite a friend' })).toBeVisible()
+      await expect(nav.getByRole('link', { name: 'Play with a friend' })).toBeVisible()
       const header = (await page.getByRole('banner').boundingBox())!
       expect(header.height).toBeLessThanOrEqual(64)
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(768)
       await more.tap()
       await expect(page.getByRole('button', { name: "What's new", exact: true })).toBeVisible()
-      await expect(roadmap).toBeVisible()
       await expect(about).toBeVisible()
       await page.keyboard.press('Escape')
       await expect(about).toBeHidden()
@@ -385,7 +383,7 @@ test('the app menu fits one row on a tablet and opens More by keyboard and touch
     await about.focus()
     await page.keyboard.press('Enter')
     await expect(page.getByRole('heading', { name: 'About Forge Web' })).toBeVisible()
-    await expect(roadmap).toBeHidden()
+    await expect(page.getByRole('button', { name: "What's new", exact: true })).toHaveCount(0)
   } finally {
     await context.close()
   }

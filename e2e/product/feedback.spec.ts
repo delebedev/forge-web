@@ -9,15 +9,15 @@ test('feedback opens over the page and is not lost by accident', async ({
   baseURL,
 }, info) => {
   await atProductionOrigin(page, baseURL!)
-  await page.goto(`${PRODUCTION_ORIGIN}/roadmap?traffic=smoke`)
-  const trigger = page.getByRole('button', { name: 'Share feedback' })
+  await page.goto(`${PRODUCTION_ORIGIN}/play/game?traffic=smoke`)
+  const trigger = page.getByRole('button', { name: 'Feedback', exact: true })
   const dialog = page.getByRole('dialog', { name: 'Feedback' })
   const form = page.frameLocator('iframe[title="Feedback form"]')
 
   await trigger.click()
   await expect(form.getByRole('textbox')).toBeVisible()
   const sent = new URL((await dialog.locator('iframe').getAttribute('src'))!).searchParams
-  expect(Object.fromEntries(sent)).toMatchObject({ source: 'roadmap', traffic: 'smoke' })
+  expect(Object.fromEntries(sent)).toMatchObject({ source: 'header', traffic: 'smoke' })
   expect(sent.get('report_id')).toBeTruthy()
   expect(sent.get('device_id')).toBeTruthy()
 
@@ -51,8 +51,8 @@ test('feedback opens over the page and is not lost by accident', async ({
 test('a blocked form offers the new tab', async ({ page, baseURL }) => {
   await atProductionOrigin(page, baseURL!)
   await page.context().route('https://tally.so/embed/**', (route) => route.abort())
-  await page.goto(`${PRODUCTION_ORIGIN}/roadmap?traffic=smoke`)
-  await page.getByRole('button', { name: 'Share feedback' }).click()
+  await page.goto(`${PRODUCTION_ORIGIN}/play/game?traffic=smoke`)
+  await page.getByRole('button', { name: 'Feedback', exact: true }).click()
   await expect(page.getByRole('link', { name: 'Open it in a new tab' })).toHaveAttribute(
     'href',
     /^https:\/\/tally\.so\/r\/pbGADP\?report_id=/,

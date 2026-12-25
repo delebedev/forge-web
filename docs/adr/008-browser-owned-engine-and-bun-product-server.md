@@ -14,7 +14,7 @@ puzzle matches, the server engine was a second gameplay host with its own
 transport, capacity limits and failure modes.
 
 The remaining server responsibilities (accounts, saved decks, course records,
-roadmap votes, puzzle ratings and replay uploads) do not need Forge or Leyline.
+player letters, puzzle ratings and replay uploads) do not need Forge or Leyline.
 
 ## Decision
 

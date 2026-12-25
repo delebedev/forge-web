@@ -11,7 +11,6 @@ const ROUTE_PATTERNS = [
   '/',
   '/about',
   '/privacy',
-  '/roadmap',
   '/changelog',
   '/login',
   '/challenge/:challengeId',

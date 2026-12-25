@@ -13,7 +13,7 @@ export function loginReturnPath(value: string | null, currentPath: string | null
   } catch {
     return '/play/game'
   }
-  if (url.pathname === '/roadmap' || DECK_PATH.test(url.pathname)) {
+  if (DECK_PATH.test(url.pathname)) {
     return url.pathname
   }
   if (url.pathname === '/play/limited') {
@@ -25,17 +25,11 @@ export function loginReturnPath(value: string | null, currentPath: string | null
 
 /** Where Back leads from sign-in: the public page that asked for it, else Home. */
 export function signInBackPath(returnPath: string): string {
-  if (DECK_PATH.test(returnPath)) {
-    return '/decks'
-  }
-  return returnPath === '/roadmap' ? returnPath : '/'
+  return DECK_PATH.test(returnPath) ? '/decks' : '/'
 }
 
 /** The sign-in heading names what the account is needed for at that destination. */
 export function signInHeading(returnPath: string): string {
-  if (returnPath === '/roadmap') {
-    return 'Sign in to vote.'
-  }
   if (DECK_PATH.test(returnPath)) {
     return 'Sign in to save decks.'
   }

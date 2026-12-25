@@ -138,31 +138,12 @@ describe('product HTTP surface', () => {
     })
   })
 
-  test('roadmap votes need an account and a same-origin request', async () => {
+  test('retired roadmap routes answer 404', async () => {
     server = testServer()
-    const { cookie } = await server.signIn()
-    const vote = (item: string, headers: Record<string, string> = {}) =>
-      server.request(`/api/roadmap/${item}/vote`, {
-        method: 'PUT',
-        headers: { Cookie: cookie, ...headers },
-      })
+    expect((await server.request('/api/roadmap')).status).toBe(404)
     expect(
       (await server.request('/api/roadmap/play-stability/vote', { method: 'PUT' })).status,
-    ).toBe(401)
-    expect((await vote('play-stability', { Origin: 'http://evil.example' })).status).toBe(403)
-    expect((await vote('play-stability', { Origin: server.base })).status).toBe(204)
-    expect((await vote('draft-and-play')).status).toBe(404)
-    const items = (await (
-      await server.request('/api/roadmap', { headers: { Cookie: cookie } })
-    ).json()) as {
-      id: string
-      votes: number
-      voted: boolean
-    }[]
-    expect(items.find((item) => item.id === 'play-stability')).toMatchObject({
-      votes: 1,
-      voted: true,
-    })
+    ).toBe(404)
   })
 
   test('operator player lookup needs the bearer token and hides guest emails', async () => {
