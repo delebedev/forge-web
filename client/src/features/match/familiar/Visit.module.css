@@ -1,0 +1,113 @@
+.layer {
+  position: absolute;
+  inset: 0;
+  z-index: 25;
+  overflow: hidden;
+  pointer-events: none;
+}
+.sprite {
+  position: absolute;
+  left: 0;
+  top: 0;
+  will-change: transform;
+}
+.spoken {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.hit {
+  position: absolute;
+  padding: 0;
+  border: 0;
+  border-radius: 40%;
+  background: none;
+  cursor: pointer;
+  pointer-events: auto;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.hit:focus-visible,
+.letter button:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 4px;
+}
+.letter {
+  position: absolute;
+  box-sizing: border-box;
+  width: min(232px, calc(100% - 24px));
+  padding: 7px;
+  display: flex;
+  flex-direction: column;
+  visibility: hidden;
+  border: 1px solid #b98a5a;
+  border-radius: 9px;
+  background: #151613;
+  color: #ece6da;
+  box-shadow: 0 18px 34px #000b;
+}
+.letter[data-placed] {
+  visibility: visible;
+  pointer-events: auto;
+}
+.name,
+.type {
+  background: #454a4c;
+  overflow-wrap: anywhere;
+  font:
+    700 14px/1.2 'Libre Baskerville',
+    Georgia,
+    serif;
+}
+.name {
+  padding: 7px 8px;
+  border-radius: 3px 3px 0 0;
+}
+.type {
+  padding: 5px 8px;
+  font-size: 11px;
+}
+.art {
+  width: 100%;
+  height: 84px;
+  object-fit: cover;
+  background: #2a1a10;
+}
+.rules {
+  padding: 10px 9px 8px;
+  background: #d9d9d2;
+  color: #1f1e1a;
+  font: 400 14px/1.4 var(--public-body);
+  overflow-wrap: anywhere;
+}
+.rules p {
+  margin: 0;
+}
+.rules .flavor {
+  margin-top: 8px;
+  padding-top: 7px;
+  border-top: 1px solid #1f1e1a40;
+  color: #45423a;
+  font-size: 13px;
+  font-style: italic;
+}
+.letter button {
+  min-height: 44px;
+  margin-top: 7px;
+  border: 0;
+  border-radius: 4px;
+  background: var(--accent);
+  color: var(--public-bg);
+  font: 600 14px var(--public-body);
+  cursor: pointer;
+}
+.letter button:hover {
+  background: var(--accent-hover);
+}
+/* A card on its way to the table drops through him. */
+:global([data-board]:has(.tabletop-surface[data-dragging])) :is(.hit, .letter) {
+  pointer-events: none;
+}

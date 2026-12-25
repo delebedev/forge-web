@@ -1,0 +1,281 @@
+import type { Meta, StoryObj } from '@storybook/react-vite'
+import type { ReactElement } from 'react'
+import { expect, userEvent, waitFor, within } from 'storybook/test'
+import type { SavedMessages } from '@engine/testing/saved-messages'
+import counterOrServo from '@engine/testing/saved-messages/fabricate-counter-or-servo.json'
+import fleshgorger from '@engine/testing/saved-messages/life-or-discard-cost.json'
+import targets from '@engine/testing/saved-messages/graveyard-targets.json'
+import { authStore } from '@shared/auth/auth'
+import { openSavedMatch, SavedMatchBoard } from '@features/match/catalogue/SavedMessagesStory'
+import { BoardFamiliar } from './BoardFamiliar'
+
+const letter = {
+  id: 'letter-1',
+  title: 'Know Your Bracket',
+  body: "Open a deck's list when you set up a Commander game to see its <b>minimum bracket</b>. Click it to see why.",
+  flavor: 'They put me in bracket one. I ate the bracket.',
+}
+
+type Reply = () => Response | Promise<Response>
+let letters: Reply
+let asked: string[]
+
+const meta = {
+  title: 'Gameplay/Familiar',
+  id: 'familiar',
+  parameters: {
+    layout: 'fullscreen',
+    controls: { disable: true },
+    docs: {
+      description: {
+        component:
+          'Gingerbrute brings a letter to a live board fed by saved engine messages (docs/saved-engine-messages.md).',
+      },
+    },
+  },
+  beforeEach: async () => {
+    letters = () => Response.json([letter])
+    asked = []
+    sessionStorage.removeItem('forgeweb:familiar:visited')
+    const fetch = window.fetch
+    window.fetch = Object.assign(
+      async (input: RequestInfo | URL, init?: RequestInit) => {
+        const { pathname } = new URL(
+          String(input instanceof Request ? input.url : input),
+          location.href,
+        )
+        if (!pathname.startsWith('/api/letters')) {
+          return fetch.call(window, input, init)
+        }
+        asked.push(`${init?.method ?? 'GET'} ${pathname}`)
+        return pathname === '/api/letters' ? letters() : new Response(null, { status: 204 })
+      },
+      { preconnect: () => {} },
+    )
+    await waitFor(() => expect(authStore.ready).toBe(true))
+    authStore.setAuthenticated({ id: 'player-1', name: 'Player' })
+    return () => {
+      window.fetch = fetch
+      authStore.clear()
+    }
+  },
+} satisfies Meta
+
+export default meta
+type Story = StoryObj<typeof meta>
+type Mount = (ui: ReactElement) => Promise<unknown>
+
+async function openBoard(mount: Mount, file: unknown, options?: { beforeReply?: boolean }) {
+  sessionStorage.removeItem('forgeweb:familiar:visited')
+  const match = openSavedMatch(file as SavedMessages, options)
+  await mount(
+    <SavedMatchBoard
+      key={crypto.randomUUID()}
+      match={match}
+      visitor={(board) => <BoardFamiliar board={board} />}
+    />,
+  )
+  return match
+}
+
+const familiar = () => document.querySelector<HTMLElement>('[data-familiar]')
+const phase = (name: string) =>
+  waitFor(() => expect(familiar()).toHaveAttribute('data-familiar', name), { timeout: 12_000 })
+const gone = () => waitFor(() => expect(familiar()).toBeNull(), { timeout: 12_000 })
+
+/** Every enabled control of the board, and those of them that he or his letter lies on. */
+function controls() {
+  const all = [
+    ...document.querySelectorAll<HTMLElement>('[data-board] :is(button,a,[role=button]):enabled'),
+  ].filter((el) => !el.closest('[data-familiar]') && el.checkVisibility())
+  const covered = all.filter((el) => {
+    const r = el.getBoundingClientRect()
+    const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)
+    return top?.closest('[data-familiar]')
+  })
+  return { count: all.length, covered }
+}
+
+/** He may need a moment to make way for what the board has just shown. */
+const expectNothingCovered = () =>
+  waitFor(
+    async () => {
+      const { count, covered } = controls()
+      await expect(count).toBeGreaterThan(3)
+      await expect(covered).toEqual([])
+    },
+    { timeout: 5000 },
+  )
+
+async function takeLetter() {
+  const him = within(familiar()!)
+  await userEvent.click(him.getByRole('button', { name: 'Take the letter from Gingerbrute' }))
+  const sheet = await him.findByRole('dialog', { name: letter.title })
+  await waitFor(() => expect(sheet).toBeVisible())
+  await waitFor(() => expect(sheet.getAnimations()).toEqual([]))
+  return sheet
+}
+
+/** Passes priority with the Space key. Until the board takes keys a press does nothing. */
+const passWithSpace = (answers: () => Promise<unknown[]>) =>
+  waitFor(
+    async () => {
+      await userEvent.keyboard(' ')
+      await expect(await answers()).toHaveLength(1)
+    },
+    { timeout: 5000 },
+  )
+
+export const Visit: Story = {
+  name: 'A visit',
+  parameters: {
+    modes: {
+      'reduced motion': { prefersReducedMotion: 'reduce' },
+      phone: { viewport: { width: 360, height: 740 }, prefersReducedMotion: 'reduce' },
+    },
+  },
+  play: async ({ mount }) => {
+    await openBoard(mount, fleshgorger, { beforeReply: true })
+    await phase('waiting')
+    await expect(document.activeElement).toBe(document.body)
+    await expectNothingCovered()
+    await expect(asked).toEqual(['GET /api/letters'])
+
+    // A mouse click leaves the focus with the card that had it.
+    const card = document.querySelector<HTMLElement>('#hand button')!
+    card.focus()
+    const sheet = await takeLetter()
+    await expect(card).toHaveFocus()
+    await waitFor(() =>
+      expect(asked).toEqual(['GET /api/letters', 'POST /api/letters/letter-1/read']),
+    )
+    // The letter is text, whatever it holds.
+    await expect(sheet).toHaveTextContent(letter.body)
+    await expect(sheet.querySelector('b')).toBeNull()
+    const box = sheet.getBoundingClientRect()
+    await expect(box.left).toBeGreaterThanOrEqual(0)
+    await expect(box.right).toBeLessThanOrEqual(window.innerWidth)
+    // On a phone there is no room beside the creatures, but every way to act stays in reach.
+    const { covered } = controls()
+    await expect(covered.filter((el) => el.matches('.possible,#hand *,footer *'))).toEqual([])
+
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Feed it to him' }))
+    await gone()
+  },
+}
+
+export const Keyboard: Story = {
+  name: 'By keyboard',
+  play: async ({ mount }) => {
+    await openBoard(mount, fleshgorger, { beforeReply: true })
+    await phase('waiting')
+    const him = within(familiar()!)
+    him.getByRole('button', { name: 'Take the letter from Gingerbrute' }).focus()
+    await userEvent.keyboard('{Enter}')
+    await waitFor(() => expect(him.getByRole('button', { name: 'Feed it to him' })).toHaveFocus())
+    await userEvent.keyboard('{Escape}')
+    await gone()
+    await expect(document.activeElement).toBe(document.body)
+  },
+}
+
+export const Shortcut: Story = {
+  name: 'Space while he comes and waits',
+  play: async ({ mount }) => {
+    for (const until of ['running', 'waiting']) {
+      const { answers } = await openBoard(mount, fleshgorger, { beforeReply: true })
+      await phase(until)
+      await expect(await answers()).toEqual([])
+      await passWithSpace(answers)
+    }
+  },
+}
+
+export const ShortcutWithLetter: Story = {
+  name: 'Space while the letter is open and he leaves',
+  play: async ({ mount }) => {
+    for (const until of ['open', 'leaving']) {
+      const { answers } = await openBoard(mount, fleshgorger, { beforeReply: true })
+      await phase('waiting')
+      const sheet = await takeLetter()
+      if (until === 'leaving') {
+        await userEvent.click(within(sheet).getByRole('button', { name: 'Feed it to him' }))
+      }
+      await phase(until)
+      await expect(await answers()).toEqual([])
+      await passWithSpace(answers)
+    }
+  },
+}
+
+export const Decisions: Story = {
+  name: 'A decision comes up beside him',
+  play: async ({ mount }) => {
+    // Under an open letter.
+    const targeting = await openBoard(mount, targets, { beforeReply: true })
+    await phase('waiting')
+    await takeLetter()
+    targeting.reply()
+    await waitFor(() => expect(targeting.board.getSnapshot().prompt).toBeTruthy())
+    await expectNothingCovered()
+
+    // Where he stands; its answer goes out as without him.
+    const choosing = await openBoard(mount, counterOrServo, { beforeReply: true })
+    await phase('waiting')
+    choosing.reply()
+    const servo = await within(document.body).findByRole('button', { name: /Servo/ })
+    await expectNothingCovered()
+    const before = (await choosing.answers()).length
+    await userEvent.click(servo)
+    await waitFor(async () => expect((await choosing.answers()).length).toBeGreaterThan(before))
+  },
+}
+
+export const LetterMakesWay: Story = {
+  name: 'The letter makes way',
+  play: async ({ mount }) => {
+    await openBoard(mount, fleshgorger, { beforeReply: true })
+    await phase('waiting')
+    const at = (await takeLetter()).getBoundingClientRect()
+    // A choice appears right where the letter lies.
+    const choice = document.createElement('button')
+    choice.className = 'possible'
+    Object.assign(choice.style, {
+      position: 'absolute',
+      left: `${at.left}px`,
+      top: `${at.top}px`,
+      width: `${at.width}px`,
+      height: '60px',
+    })
+    familiar()!.before(choice)
+    await expect(controls().covered).toContain(choice)
+    await expectNothingCovered()
+  },
+}
+
+export const NoLetter: Story = {
+  name: 'No letter, no change',
+  play: async ({ mount }) => {
+    const replies: Reply[] = [
+      () => new Promise(() => {}),
+      () => new Response(null, { status: 500 }),
+      () => new Response(null, { status: 401 }),
+      () => Promise.reject(new TypeError('Failed to fetch')),
+    ]
+    for (const reply of replies) {
+      letters = reply
+      asked = []
+      const { answers } = await openBoard(mount, fleshgorger, { beforeReply: true })
+      await waitFor(() => expect(asked).toEqual(['GET /api/letters']), { timeout: 5000 })
+      await passWithSpace(answers)
+      await expect(familiar()).toBeNull()
+      await expect(authStore.isAuthenticated).toBe(true)
+    }
+    // Nobody signed in: not even a request.
+    authStore.clear()
+    asked = []
+    const { answers } = await openBoard(mount, fleshgorger, { beforeReply: true })
+    await passWithSpace(answers)
+    await expect(asked).toEqual([])
+  },
+}

@@ -1,4 +1,5 @@
-import { useSyncExternalStore } from 'react'
+import { useSyncExternalStore, type ReactNode } from 'react'
+import type { BoardSnapshot } from '@engine/runtime/snapshot'
 import { fullControlOf } from '@engine/priority/priority-policy'
 import { offlineGreStore } from '@engine/testing/offline-match'
 import { openSavedMessages, type SavedMessages } from '@engine/testing/saved-messages'
@@ -13,7 +14,13 @@ export function openSavedMatch(saved: SavedMessages, options?: { beforeReply?: b
 }
 
 /** The live board of a saved match, bound to its store as a live match binds it (GrePlay.tsx). */
-export function SavedMatchBoard({ match }: { match: ReturnType<typeof openSavedMatch> }) {
+export function SavedMatchBoard({
+  match,
+  visitor,
+}: {
+  match: ReturnType<typeof openSavedMatch>
+  visitor?: (board: BoardSnapshot) => ReactNode
+}) {
   const board = useSyncExternalStore(match.board.subscribe, match.board.getSnapshot)
   return (
     <BoardStory
@@ -21,6 +28,8 @@ export function SavedMatchBoard({ match }: { match: ReturnType<typeof openSavedM
       promptBinding={match.store.bindPrompt(board.prompt)}
       fullControl={fullControlOf(match.store.prioritySettings)}
       onLegalAction={(action) => void match.store.performLegalAction(action)}
+      onPass={() => void match.store.passPriority()}
+      visitor={visitor?.(board)}
     />
   )
 }
