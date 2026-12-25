@@ -29,7 +29,7 @@ import {
 } from '@engine/generated/gre'
 import { createFixture } from './fixture-builder'
 
-const ART = {
+export const ART = {
   llanowarElves:
     'https://cards.scryfall.io/normal/front/6/a/6a0b230b-d391-4998-a3f7-7b158a0ec2cd.jpg',
   questingBeast:
@@ -997,6 +997,7 @@ export function opponentDecidingBoard(): BoardSnapshot {
     legalActions: [],
     nonHandActionCards: [],
     preparedSpells: [],
+    playableHeldCards: [],
     canPass: false,
     prompt: null,
   }

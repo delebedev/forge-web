@@ -224,6 +224,7 @@ export function createFixture(startId = 100) {
         return actionCard ? [{ action: legalAction, card: actionCard }] : []
       }),
       preparedSpells: [],
+      playableHeldCards: [],
       prompt: null,
       canPass: true,
       viewerSeatId: VIEWER_SEAT,

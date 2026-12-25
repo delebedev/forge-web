@@ -226,11 +226,16 @@ function pose(
   }
 }
 
+const STRIP = 0.36
+
+/** The lane width that the cards a permanent holds in exile add to it, in cards. */
+export const heldWidth = (card: Card) => Math.min(1, STRIP * (card.held?.length ?? 0))
+
 function attachmentWidth(el: HTMLElement, wide = false) {
   if (el.matches('.selected') || (el.matches('.possible') && el.closest('[data-phase=target]'))) {
     return 0.62
   }
-  return wide && !el.matches('.source,.possible') ? 0.21 : 0.36
+  return wide && !el.matches('.source,.possible') ? 0.21 : STRIP
 }
 
 // Attachments buy just a strip of lane width, more while selectable.
@@ -251,6 +256,14 @@ export function layoutRow(
       return { el, kind, card: find(Number(el.dataset['id'])), share }
     },
   )
+  // However many cards a permanent holds, they never take more room than it does.
+  for (const item of items) {
+    const host = item.el.dataset['heldBy']
+    if (host) {
+      const held = items.filter(({ el }) => el.dataset['heldBy'] === host).length
+      item.share = Math.min(item.share, 1 / held)
+    }
+  }
   const count = items.reduce((n, item) => n + item.share, 0)
   // Keep crowded battlefield rows independently scrollable. The browser moves
   // the same buttons used by keyboard focus, touch, combat and the camera.

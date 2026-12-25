@@ -5,9 +5,12 @@ import { stats, counterLabels } from './pieces'
 import { mayAttack } from './attack-hint'
 
 export function controllerText(
-  m: Pick<Card['modifiers'][number], 'mine' | 'controller'>,
+  m: Pick<Card['modifiers'][number], 'mine' | 'controller' | 'held'>,
   names?: Scene['names'],
 ) {
+  if (m.held) {
+    return 'Exiled'
+  }
   const name = names?.get(m.controller)
   return m.mine && !name ? 'You control' : (name ?? 'Opponent') + ' controls'
 }
@@ -142,12 +145,19 @@ export function createReader(
     clearInspection = render(host, card)
     byId('dismiss').textContent =
       byId('zones').open && byId('zones').dataset['pile'] ? 'Back to pile' : 'Return to table'
-    for (const id of [card.attachedTo, ...(card.attachments ?? [])]) {
+    for (const id of [card.heldBy, card.attachedTo, ...(card.attachments ?? [])]) {
       const related = id && lookup(id)
       if (!related) {
         continue
       }
-      const button = cardLink(related, id === card.attachedTo ? 'Attached to ' : 'Attachment · ')
+      const button = cardLink(
+        related,
+        id === card.heldBy
+          ? 'Exiled by '
+          : id === card.attachedTo
+            ? 'Attached to '
+            : 'Attachment · ',
+      )
       const effect = card.modifiers?.find((m) => m.source === id)
       if (effect) {
         button.replaceChildren(modifierNote(effect, scene.names))
