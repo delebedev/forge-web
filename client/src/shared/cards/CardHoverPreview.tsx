@@ -5,8 +5,9 @@ import styles from './CardHoverPreview.module.css'
 
 const HALF_HEIGHT = 'var(--card-face-width-inspection) * 88 / 126'
 const GAP = 16
-/** The width a preview needs next to the word, with a gap on both sides. */
-const SIDE_ROOM = 260
+const WIDTH = 220
+/** What a preview needs next to the word, with a gap on both sides. */
+const sideRoom = (width: number) => width + 40
 
 /** The preview is centred on `top`; keep all of it in the window. */
 function withinWindow(top: string): string {
@@ -14,11 +15,12 @@ function withinWindow(top: string): string {
 }
 
 /** To the right of the word or card, to its left, or below or above it where the window is too narrow. */
-function besideStyle(word: DOMRect, right = window.innerWidth): CSSProperties {
-  if (Math.min(right, window.innerWidth) - word.right >= SIDE_ROOM) {
+function besideStyle(word: DOMRect, width: number, right = window.innerWidth): CSSProperties {
+  const room = sideRoom(width)
+  if (Math.min(right, window.innerWidth) - word.right >= room) {
     return { top: withinWindow(`${(word.top + word.bottom) / 2}px`), left: word.right + GAP }
   }
-  if (word.left >= SIDE_ROOM) {
+  if (word.left >= room) {
     return {
       top: withinWindow(`${(word.top + word.bottom) / 2}px`),
       right: window.innerWidth - word.left + GAP,
@@ -36,6 +38,7 @@ export function CardHoverPreview({
   y = 0,
   beside,
   within,
+  width = WIDTH,
 }: {
   card?: CatalogCard | null
   /** The height to centre the preview on, beside a panel at the right. */
@@ -44,19 +47,21 @@ export function CardHoverPreview({
   beside?: DOMRect
   /** With `beside`, goes to the left rather than past the right edge of this part. */
   within?: DOMRect
+  /** How wide the card is, in pixels. */
+  width?: number
 }) {
   if (!card) {
     return null
   }
 
   const positionStyle: CSSProperties = beside
-    ? besideStyle(beside, within?.right)
+    ? besideStyle(beside, width, within?.right)
     : { top: withinWindow(`${y}px`), right: 290 }
 
   return (
     <aside
       className={`${styles.hoverPreview} ${beside ? styles.beside : ''}`.trim()}
-      style={positionStyle}
+      style={{ ...positionStyle, '--card-face-width-inspection': `${width}px` } as CSSProperties}
       aria-label={`${card.name} inspection`}
     >
       <Card card={catalogCardView(card)} variant="preview" actionChrome={false} />

@@ -86,7 +86,7 @@
 .typeLine {
   display: flex;
   align-items: center;
-  min-height: clamp(14px, 10.2cqi, 31px);
+  min-height: var(--card-title-height, clamp(14px, 10.2cqi, 31px));
   border-bottom: 1px solid rgb(239 238 232 / 15%);
   padding: clamp(2px, 1.32cqi, 4px) clamp(4px, 2.64cqi, 8px);
   background: color-mix(in srgb, var(--affinity) 18%, #292725);
