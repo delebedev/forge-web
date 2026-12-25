@@ -18,6 +18,7 @@ import {
   type PayCostsReq,
 } from '@engine/generated/gre'
 import type { GreTables } from '@engine/state/gre-tables'
+import type { CardMeta } from '@engine/state/gre-view-types'
 
 test('payment actions preserve the request envelope and exact server action', async () => {
   const sent: Array<{ type: string; payload: ClientToGREMessage; generation: number }> = []
@@ -348,17 +349,28 @@ function optionalPaymentDispatch(
   objectId = 50,
   actions: Action[] = [{ actionType: 4, instanceId: 70, grpId: 71, abilityGrpId: 1001 }],
   count = 2,
+  below: number[] = [],
 ) {
   const sent: { type: string; payload: ClientToGREMessage }[] = []
   const tables: GreTables = {
     objects: new Map([
       [50, { instanceId: 50, grpId: 500, type: 1, zoneId: 28 }],
+      [61, { instanceId: 61, grpId: 501, type: 1, zoneId: 27 }],
+      [80, { instanceId: 80, grpId: 502, type: 1, zoneId: 28 }],
       ...(abilityOnStack
         ? [[60, { instanceId: 60, grpId: 900, type: 3, zoneId: 27, parentId: 50 }] as const]
         : []),
     ]),
     zones: new Map([
-      [27, { zoneId: 27, type: 4, ownerSeatId: 0, objectInstanceIds: [60] }],
+      [
+        27,
+        {
+          zoneId: 27,
+          type: 4,
+          ownerSeatId: 0,
+          objectInstanceIds: abilityOnStack ? [60, ...below] : below,
+        },
+      ],
       [28, { zoneId: 28, type: 3, ownerSeatId: 0, objectInstanceIds: [50] }],
     ]),
     players: new Map(),
@@ -367,7 +379,7 @@ function optionalPaymentDispatch(
     dispatchHost({
       tables: () => tables,
       cardMeta: () =>
-        new Map([
+        new Map<number, CardMeta>([
           [
             500,
             {
@@ -378,6 +390,15 @@ function optionalPaymentDispatch(
                   text: 'Whenever an opponent draws a card, that player may pay {2}. If the player doesn’t, you create a Treasure token.',
                 },
               },
+            },
+          ],
+          [501, { grpId: 501, name: 'Mana Leak', rulesText: 'Counter unless they pay {3}.' }],
+          [
+            502,
+            {
+              grpId: 502,
+              name: 'Azorius Signet',
+              abilities: { 1010: { text: '{1}, {T}: Add {W}{U}.' } },
             },
           ],
         ]),
@@ -413,7 +434,6 @@ test('an optional payment names its cost and source and explains what declining 
     optional: { cost: '{2}', declineLabel: 'Don’t pay' },
     instruction:
       'Whenever an opponent draws a card, that player may pay {2}. If the player doesn’t, you create a Treasure token.',
-    payCostCandidates: [],
   })
 })
 
@@ -426,7 +446,7 @@ test('an optional payment for a trigger on the stack is named by its card and ex
   })
 })
 
-test('an optional payment offers each different mana source, by colour, and sends the one chosen', async () => {
+test('an optional payment offers each mana source, by colour, and sends the one chosen', async () => {
   const tower: Action = {
     actionType: 4,
     instanceId: 72,
@@ -446,10 +466,11 @@ test('an optional payment offers each different mana source, by colour, and send
   const candidates = viewFor(dispatch, 'payCosts').payCostCandidates!
   expect(candidates.map(({ instanceId, manaColor }) => [instanceId, manaColor])).toEqual([
     [70, undefined],
+    [74, undefined],
     [72, 1],
     [72, 3],
   ])
-  expect(await bindingFor(dispatch, 'payCosts').controls.pay(candidates[2]!)).toBe(true)
+  expect(await bindingFor(dispatch, 'payCosts').controls.pay(candidates[3]!)).toBe(true)
   expect(sent).toEqual([
     {
       type: 'PerformActionResp_097b',
@@ -490,13 +511,30 @@ test('a source with one mana ability for each colour names the colour of each', 
 })
 
 test('an optional payment floating mana covers still names what resolves, and offers no more mana', () => {
-  const { dispatch } = optionalPaymentDispatch(AllowCancel.Continue, true, 60, redOrBlue, 0)
+  const { dispatch } = optionalPaymentDispatch(AllowCancel.Continue, true, 60, redOrBlue, 0, [61])
   expect(viewFor(dispatch, 'payCosts')).toMatchObject({
     message: 'Pay this cost for Smothering Tithe?',
     source: { instanceId: 50, name: 'Smothering Tithe' },
     instruction: expect.stringContaining('that player may pay {2}'),
     payCostCandidates: [],
   })
+})
+
+test('an optional payment for a resolving spell shows the text of the spell', () => {
+  const { dispatch } = optionalPaymentDispatch(AllowCancel.Continue, false, 0, [], 0, [61])
+  expect(viewFor(dispatch, 'payCosts')).toMatchObject({
+    message: 'Pay this cost for Mana Leak?',
+    instruction: 'Counter unless they pay {3}.',
+  })
+})
+
+test('a mana source that costs mana to use says so', () => {
+  const { dispatch } = optionalPaymentDispatch(AllowCancel.Continue, true, 60, [
+    { actionType: 4, instanceId: 80, grpId: 502, abilityGrpId: 1010 },
+  ])
+  expect(viewFor(dispatch, 'payCosts').payCostCandidates!.map(({ name }) => name)).toEqual([
+    'Pay {1} and tap Azorius Signet',
+  ])
 })
 
 test('declining an optional payment cancels without a respId; paying finishes the request', async () => {
@@ -552,7 +590,7 @@ test('an optional payment without its ability on the stack falls back to a gener
   const { dispatch } = optionalPaymentDispatch(AllowCancel.Continue, false)
   expect(viewFor(dispatch, 'payCosts')).toMatchObject({
     message: 'Pay {2} for Smothering Tithe?',
-    instruction: 'Pay to stop the effect, or decline and let it happen.',
+    instruction: 'Choose whether to pay this cost.',
   })
 })
 

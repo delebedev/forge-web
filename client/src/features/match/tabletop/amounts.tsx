@@ -4,6 +4,7 @@ import { promptHeading } from '@engine/state/gre-prompt-view'
 import { card, type Card } from './cards'
 import { Decision, Stepper } from './decision'
 import { Cost } from './mana'
+import { manaChoices } from '../board/board-derive'
 
 type AmountBinding = Extract<PromptBinding, { kind: 'numericInput' | 'distribution' | 'payCosts' }>
 
@@ -26,6 +27,8 @@ export function Amounts({
   const total = rows?.reduce((sum, c) => sum + c.amount, 0) ?? 0
   const limit = b.kind === 'distribution' ? b.view.maxSelect : (costs?.amountToGather ?? 0)
   const optional = costs?.optional
+  const candidates = costs?.payCostCandidates ?? []
+  const payable = optional ? manaChoices(candidates, cards) : candidates
   const submitLabel = numeric
     ? (numeric.numericAmount || numeric.unit ? 'Choose ' : 'Choose X = ') + numeric.numericValue
     : costs
@@ -113,13 +116,13 @@ export function Amounts({
       })}
       {b.kind === 'payCosts' &&
         !rows &&
-        b.view.payCostCandidates?.map((c) => (
+        payable.map((c) => (
           <button
             key={[c.actionIndex, c.instanceId, c.abilityGrpId, c.manaColor].join('/')}
             className="cast-action"
             onClick={() => void b.controls?.pay(c)}
           >
-            {c.name}
+            <Cost text={c.name} />
           </button>
         ))}
     </Decision>

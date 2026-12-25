@@ -4,7 +4,6 @@ import {
   AllowCancel,
   EffectCostType,
   GameObjectType,
-  ZoneType,
   type Action,
   type GREToClientMessage,
 } from '@engine/generated/gre'
@@ -137,10 +136,7 @@ export function paymentPrompt(message: GREToClientMessage): PromptFamily | null 
               ]
             }),
       }
-      const effect = optional
-        ? resolvingAbilityText(ability, tables, cardMeta) ||
-          (trigger && !context.waiting ? 'Pay to get the effect, or decline to go without it.' : '')
-        : ''
+      const effect = optional ? resolvingText(payingFor, ability, tables, cardMeta) : ''
       return {
         ...view,
         instruction: effect || paymentInstruction({ ...view, waiting: context.waiting }),
@@ -233,10 +229,7 @@ export function paymentPrompt(message: GREToClientMessage): PromptFamily | null 
   }
 }
 
-/**
- * The mana a player can make toward an optional payment instead of letting Pay choose. Copies of one
- * card are one choice, and a single choice is what Pay does anyway.
- */
+/** The mana a player can make toward an optional payment instead of letting Pay choose. */
 function manaCandidates(
   actions: Action[],
   interactionKey: number,
@@ -258,27 +251,26 @@ function manaCandidates(
       cardName: objectLabel(instanceId, tables, cardMeta, 'Mana source'),
     }))
   })
-  const choices = new Map<string, PayCostCandidate>()
-  for (const { action, actionIndex, instanceId, color, several, cardName } of offers) {
+  return offers.map(({ action, actionIndex, instanceId, color, several, cardName }) => {
     // One card can make different colours with one ability or with several.
     const named =
       color && offers.some((other) => other.cardName === cardName && other.color !== color)
-    const name = `Tap ${cardName}${named ? ` for ${manaColorLabel(color).toLowerCase()}` : ''}`
-    const key = `${name}/${action.abilityGrpId ?? 0}`
-    if (!choices.has(key)) {
-      choices.set(key, {
-        interactionKey,
-        actionIndex,
-        instanceId,
-        actionType: ActionType.ActivateMana,
-        grpId: action.grpId ?? 0,
-        abilityGrpId: action.abilityGrpId ?? 0,
-        ...(several ? { manaColor: color } : {}),
-        name,
-      })
+    const abilityGrpId = action.abilityGrpId ?? 0
+    const source = cardMeta.get(tables.objects.get(instanceId)?.grpId ?? 0)
+    const text = abilityCard(abilityGrpId, source, cardMeta)?.abilities?.[abilityGrpId]?.text ?? ''
+    // The game pays the ability's own mana, such as a Signet's {1}, from other sources.
+    const price = /^(?:\{(?![TQ]\})[^}]+\})+/.exec(text)?.[0]
+    return {
+      interactionKey,
+      actionIndex,
+      instanceId,
+      actionType: ActionType.ActivateMana,
+      grpId: action.grpId ?? 0,
+      abilityGrpId,
+      ...(several ? { manaColor: color } : {}),
+      name: `${price ? `Pay ${price} and tap` : 'Tap'} ${cardName}${named ? ` for ${manaColorLabel(color).toLowerCase()}` : ''}`,
     }
-  }
-  return choices.size > 1 ? [...choices.values()] : []
+  })
 }
 
 /** The ability on the stack a payment is for: named by the request, or the only one of the card it names. */
@@ -290,27 +282,28 @@ function resolvingAbility(payingFor: number, tables: GreTables): GameObject | un
   if (named?.type === GameObjectType.Ability) {
     return named
   }
-  const stackZones = new Set(
-    [...tables.zones.values()]
-      .filter((zone) => zone.type === ZoneType.Stack)
-      .map((zone) => zone.zoneId),
-  )
+  const onStack = stackObjectIds(tables)
   const abilities = [...tables.objects.values()].filter(
     (object) =>
       object.type === GameObjectType.Ability &&
       object.parentId === payingFor &&
-      stackZones.has(object.zoneId ?? 0),
+      onStack.has(object.instanceId),
   )
   return abilities.length === 1 ? abilities[0] : undefined
 }
 
-/** The ability's rules text, which says what happens if the payment is declined. */
-function resolvingAbilityText(
+/** The rules text of the resolving ability or spell, which says what paying or declining does. */
+function resolvingText(
+  payingFor: number,
   ability: GameObject | undefined,
   tables: GreTables,
   cardMeta: Map<number, CardMeta>,
 ): string {
-  const grpId = ability?.grpId ?? 0
+  if (!ability) {
+    const spell = stackObjectIds(tables).has(payingFor) ? tables.objects.get(payingFor) : undefined
+    return cardMeta.get(spell?.grpId ?? 0)?.rulesText ?? ''
+  }
+  const grpId = ability.grpId ?? 0
   const source = cardMeta.get(abilitySourceGrpId(ability, tables) ?? 0)
   return abilityCard(grpId, source, cardMeta)?.abilities?.[grpId]?.text ?? ''
 }
@@ -327,7 +320,7 @@ export function paymentInstruction(prompt: PaymentPromptView): string {
     return `${total} of ${prompt.amountToGather ?? 0} counters selected. Choose how many to remove from each creature, then submit.`
   }
   if (prompt.optional) {
-    return 'Pay to stop the effect, or decline and let it happen.'
+    return 'Choose whether to pay this cost.'
   }
   return 'Choose one payment source, or finish paying.'
 }

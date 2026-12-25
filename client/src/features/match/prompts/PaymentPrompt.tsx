@@ -3,6 +3,7 @@ import type { CardView } from '@engine/state/gre-view-types'
 import { ObjectIdentity, choiceCard, choiceIdentityId, objectIdentityProps } from './ChoiceLabel'
 import type { PaymentControls } from '@engine/runtime/prompts/family'
 import { cx } from '@shared/react/cx'
+import { manaChoices } from '../board/board-derive'
 import styles from './PromptDock.module.css'
 
 export function PaymentPrompt({
@@ -14,6 +15,8 @@ export function PaymentPrompt({
   cards?: CardView[]
   controls: PaymentControls | null
 }) {
+  const candidates = view.payCostCandidates ?? []
+  const payable = view.optional ? manaChoices(candidates, cards) : candidates
   return (
     <>
       <div className={styles.promptBody}>
@@ -77,7 +80,7 @@ export function PaymentPrompt({
 
         {!view.gatherCounterCandidates && (
           <div className={styles.targetList}>
-            {(view.payCostCandidates ?? []).map((candidate) => {
+            {payable.map((candidate) => {
               const card = choiceCard(cards, candidate.instanceId)
               const identityId = choiceIdentityId(
                 view.interactionKey,
