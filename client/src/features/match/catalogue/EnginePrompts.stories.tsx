@@ -1,11 +1,12 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import type { ReactElement } from 'react'
 import { expect, userEvent, waitFor, within } from 'storybook/test'
-import { ManaColor, OptionResponse } from '@engine/generated/gre'
+import { ActionType, ManaColor, OptionResponse } from '@engine/generated/gre'
 import type { SavedMessages } from '@engine/testing/saved-messages'
 import cardType from '@engine/testing/saved-messages/choose-card-type.json'
 import openColor from '@engine/testing/saved-messages/choose-color.json'
 import colorless from '@engine/testing/saved-messages/colorless-protection.json'
+import convokePaid from '@engine/testing/saved-messages/convoke-nothing-left-to-pay.json'
 import fabricate from '@engine/testing/saved-messages/fabricate-counter-or-servo.json'
 import graveyardTargets from '@engine/testing/saved-messages/graveyard-targets.json'
 import lifeCost from '@engine/testing/saved-messages/life-or-discard-cost.json'
@@ -21,6 +22,7 @@ import qualityChoice from '@engine/testing/saved-messages/protection-quality-cho
 import opponentSearch from '@engine/testing/saved-messages/search-opponent-library.json'
 import split from '@engine/testing/saved-messages/split-damage.json'
 import trample from '@engine/testing/saved-messages/trample-damage.json'
+import waterbendLands from '@engine/testing/saved-messages/waterbend-only-lands-left.json'
 import { openSavedMatch, SavedMatchBoard } from './SavedMessagesStory'
 
 const meta = {
@@ -241,6 +243,27 @@ export const CounterPayment: Story = {
         (await answers()).map((answer) => answer.effectCostResp?.gatherResp?.gatherings),
       ).toEqual([sources.map(({ sourceId }) => ({ instanceId: sourceId, amount: 1 }))]),
     )
+  },
+}
+
+export const PaymentWithoutCancel: Story = {
+  name: 'Payment without Cancel',
+  play: async ({ mount }) => {
+    // The engine would pay on Cancel once no cost is left, or once it offers nothing more to choose.
+    for (const file of [convokePaid, waterbendLands]) {
+      const { prompt, answers } = await openPrompt(mount, file)
+      const done = await prompt.findByRole('button', { name: 'Done paying' })
+      await expect(prompt.queryByRole('button', { name: 'Cancel' })).toBeNull()
+      await userEvent.keyboard('{Escape}')
+      await userEvent.click(done)
+      await waitFor(async () =>
+        expect(
+          (await answers()).map((answer) =>
+            answer.performActionResp?.actions?.map((action) => action.actionType),
+          ),
+        ).toEqual([[ActionType.Pass]]),
+      )
+    }
   },
 }
 

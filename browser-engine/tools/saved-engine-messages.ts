@@ -187,6 +187,19 @@ export class Player {
     await this.decision()
   }
 
+  /** Chooses every permanent that can help pay, one request at a time. */
+  async payWithEveryHelper(): Promise<void> {
+    for (;;) {
+      const { view, controls } = this.prompt('payCosts')
+      const helper = view.payCostCandidates?.[0]
+      if (!helper) {
+        return
+      }
+      await controls.pay(helper)
+      await this.decision()
+    }
+  }
+
   /** Chooses each target by name, and confirms if the engine still waits for that. */
   async target(...names: string[]): Promise<void> {
     for (const name of names) {
