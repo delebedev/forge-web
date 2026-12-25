@@ -18,7 +18,7 @@ Primary clay marks an available commitment, active priority and combat links. It
 
 **The Action Accent Rule.** Use clay for commitments, priority, combat and legal-action cues outside the hand. Use soft yellow for playable hand-card rings. Use off-white boundaries and explicit selection marks to distinguish selection from availability.
 
-The Classic board uses a quiet radial tonal gradient. Settings also offers illustrated playmats, so board text and cues must stay readable over each of them. Card faces, mana symbols, state colors and card backs keep their own semantics; the interface palette does not recolor them. Shared colors and typefaces live in [public-theme.css](../client/src/shell/public-theme.css) and apply to the root, `.public-theme` and `[data-board]`.
+The board starts on the Celestial playmat, a dark blue picture. Settings also offers other illustrated playmats and Classic, a quiet radial tonal gradient, so board text and cues must stay readable over each of them. Card faces, mana symbols, state colors and card backs keep their own semantics; the interface palette does not recolor them. Shared colors and typefaces live in [public-theme.css](../client/src/shell/public-theme.css) and apply to the root, `.public-theme` and `[data-board]`.
 
 ## Typography
 

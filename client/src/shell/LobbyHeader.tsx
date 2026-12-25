@@ -66,9 +66,7 @@ export function LobbyHeader() {
         </a>
         <a className="nav-link-with-badge" href={dailyBrowserChallengePath()} onClick={follow}>
           Daily puzzle
-          <span className="nav-badge" data-complete={dailyComplete}>
-            {dailyComplete ? 'Done' : 'New'}
-          </span>
+          {dailyComplete && <span className="nav-badge">Done</span>}
         </a>
         {friendsAvailable && <a href="/play/friends">Invite a friend</a>}
       </nav>

@@ -300,7 +300,7 @@ export function Board({
       data-phase={board.phaseName + ' ' + board.stepName}
       data-priority={board.prioritySeatId}
       data-stack={board.stackCount}
-      data-playmat={watchOnly ? 'Classic' : view.playmat}
+      data-playmat={view.playmat}
       data-card-art={view.hideCardArt ? 'off' : 'on'}
       data-presentation-seq={board.presentation?.seq}
       data-win-hold={winHold}

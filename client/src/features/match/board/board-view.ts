@@ -3,7 +3,7 @@ import { localStore } from '@shared/browser-storage'
 export const PLAYMATS = ['Classic', 'Jade', 'Celestial', 'Ember', 'Ginkgo'] as const
 export type Playmat = (typeof PLAYMATS)[number]
 export type BoardViewSnapshot = { hideCardArt: boolean; playmat: Playmat }
-export const BOARD_VIEW_DEFAULTS: BoardViewSnapshot = { hideCardArt: false, playmat: 'Classic' }
+export const BOARD_VIEW_DEFAULTS: BoardViewSnapshot = { hideCardArt: false, playmat: 'Celestial' }
 
 const ART_KEY = 'forge:gre:priority-flag:hideCardArt'
 const MAT_KEY = 'forge-web.board-view.playmat'
