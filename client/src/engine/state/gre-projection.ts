@@ -186,7 +186,13 @@ export function buildBoardProjection(
     return card ? [{ action, card }] : []
   })
 
-  const withRelationships = ongoingRelationships(state, current, cardMeta, visibleRows, currentRows)
+  const { withRelationships, withHeldCards } = ongoingRelationships(
+    state,
+    current,
+    cardMeta,
+    visibleRows,
+    currentRows,
+  )
   // The creature's controller may cast the copy, whoever the copy belongs to.
   const preparedSpells = [...preparedCopies(currentRows)].flatMap(([sourceId, copyId]) => {
     const { objects } = current.tables
@@ -209,13 +215,24 @@ export function buildBoardProjection(
   const decorate = permanentState(visibleRows, cardMeta, tables.objects)
   const seatIds = [viewerSeatId, ...players.filter((p) => !p.isViewer).map((p) => p.seatId)]
   const commanderIds = commanderTaxes(visibleRows, tables)
+  const exiles = new Map(
+    seatIds.map((seatId) => [
+      seatId,
+      cardsInZone(tables, ZoneType.Exile, seatId, actions, cardMeta, viewerSeatId).map(
+        withRelationships,
+      ),
+    ]),
+  )
+  const holding = withHeldCards([...exiles.values()].flat())
   const fields = withAttackTargets(
     seatIds.map((seatId) =>
       cardsInZone(tables, ZoneType.Battlefield, seatId, actions, cardMeta, viewerSeatId).map(
         (card) =>
-          commanderIds.has(card.instanceId) && !card.faceDown
-            ? { ...decorate(card), commander: true }
-            : decorate(card),
+          holding(
+            commanderIds.has(card.instanceId) && !card.faceDown
+              ? { ...decorate(card), commander: true }
+              : decorate(card),
+          ),
       ),
     ),
   )
@@ -250,9 +267,7 @@ export function buildBoardProjection(
               ? hand
               : visibleHandCards(current.tables, id, viewerSeatId, cardMeta),
             graveyard: cardsInZone(tables, ZoneType.Graveyard, id, actions, cardMeta, viewerSeatId),
-            exile: cardsInZone(tables, ZoneType.Exile, id, actions, cardMeta, viewerSeatId).map(
-              withRelationships,
-            ),
+            exile: exiles.get(id) ?? [],
           }
         })
       : undefined
@@ -289,9 +304,7 @@ export function buildBoardProjection(
       cardMeta,
       viewerSeatId,
     ),
-    exile: cardsInZone(tables, ZoneType.Exile, viewerSeatId, actions, cardMeta, viewerSeatId).map(
-      withRelationships,
-    ),
+    exile: exiles.get(viewerSeatId) ?? [],
     sideboard: cardsInZone(tables, ZoneType.Sideboard, viewerSeatId, actions, cardMeta),
     libraryTop: visibleLibraryTop(tables, viewerSeatId, viewerSeatId, actions, cardMeta),
     opponentLibraryTop:
@@ -323,12 +336,7 @@ export function buildBoardProjection(
       opponentSeatId > 0
         ? cardsInZone(tables, ZoneType.Graveyard, opponentSeatId, actions, cardMeta, viewerSeatId)
         : [],
-    opponentExile:
-      opponentSeatId > 0
-        ? cardsInZone(tables, ZoneType.Exile, opponentSeatId, actions, cardMeta, viewerSeatId).map(
-            withRelationships,
-          )
-        : [],
+    opponentExile: exiles.get(opponentSeatId) ?? [],
     canPass: passAction(actions) != null,
     freeCastOffers: freeCastOfferKeys(legalActions, current.actionsPromptId),
   }

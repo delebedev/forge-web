@@ -46,6 +46,47 @@ test('two identical departing cards use the public id changes for their differen
   ])
 })
 
+test('an exiled card travels under the permanent that holds it and back from there', () => {
+  const bears = card('Grizzly Bears', { id: 91, owner: 'opponent' })
+  const trap = card('Memory Trap', { id: 92 })
+  const exiled = { ...bears, instanceId: 93 }
+  const holding = { ...trap, exiledCards: [exiled] }
+  const before = step(board({ battlefield: [trap], opponentBattlefield: [bears] }), 1, {})
+  const move = { fromOwnerSeatId: 2, toOwnerSeatId: 2, hidden: false }
+  const after = step(
+    before,
+    2,
+    { battlefield: [holding], opponentBattlefield: [], opponentExile: [exiled] },
+    [
+      {
+        ...move,
+        key: 'exile',
+        from: 'battlefield',
+        to: 'exile',
+        instanceId: 93,
+        previousInstanceId: 91,
+      },
+    ],
+  )
+  expect(transfers(before, after)).toMatchObject([{ from: 91, to: 93, zone: 'exile' }])
+  const returned = step(
+    after,
+    3,
+    { battlefield: [], opponentBattlefield: [{ ...bears, instanceId: 94 }], opponentExile: [] },
+    [
+      {
+        ...move,
+        key: 'return',
+        from: 'exile',
+        to: 'battlefield',
+        instanceId: 94,
+        previousInstanceId: 93,
+      },
+    ],
+  )
+  expect(transfers(after, returned)).toMatchObject([{ from: 93, to: 94, zone: 'battlefield' }])
+})
+
 test("the player's land travels from the hand piece to its lane", () => {
   const plains = land('Plains', { id: 9001 })
   const before = step(board({ hand: [plains] }), 1, {})

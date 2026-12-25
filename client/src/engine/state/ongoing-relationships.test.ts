@@ -140,6 +140,50 @@ test('exile link and permission live independently and grant no action', () => {
   expect(project(removed).opponentExile[0]?.exileLinks).toBeUndefined()
 })
 
+test('a permanent carries the card it holds in exile until the link or the exile ends', () => {
+  const start = initial([link])
+  const [light, warden] = project(start).battlefield
+  expect(light?.exiledCards).toMatchObject([
+    {
+      instanceId: 102,
+      name: 'Grizzly Bears',
+      exileLinks: [{ kind: 'linked', name: 'Banishing Light', temporary: true }],
+    },
+  ])
+  expect(warden).not.toHaveProperty('exiledCards')
+  const unlinked = applyGsm(start, { gameStateId: 2, diffDeletedPersistentAnnotationIds: [10] })
+  expect(project(unlinked).battlefield[0]).not.toHaveProperty('exiledCards')
+  const returned = applyGsm(start, {
+    gameStateId: 2,
+    zones: [
+      { zoneId: 28, type: ZoneType.Battlefield, objectInstanceIds: [101, 103, 102] },
+      { zoneId: 29, type: ZoneType.Exile, objectInstanceIds: [] },
+    ],
+  })
+  expect(project(returned).battlefield[0]).not.toHaveProperty('exiledCards')
+})
+
+test('held cards keep one order, and a face-down one is held without its identity', () => {
+  const start = applyGsm(initial([{ ...link, affectedIds: [105, 102] }]), {
+    gameStateId: 2,
+    zones: [{ zoneId: 29, type: ZoneType.Exile, objectInstanceIds: [105, 102] }],
+    gameObjects: [
+      {
+        instanceId: 105,
+        type: O.Card,
+        zoneId: 29,
+        ownerSeatId: 2,
+        isFacedown: true,
+        visibility: Visibility.Public,
+      },
+    ],
+  })
+  const held = project(start).battlefield[0]?.exiledCards
+  expect(held?.map((card) => card.instanceId)).toEqual([102, 105])
+  expect(held?.[1]).toMatchObject({ faceDown: true, grpId: 0 })
+  expect(held?.[1]?.hiddenFace).toBeUndefined()
+})
+
 test('a triggering ability keeps its stack identity when only its parent has a printed face', () => {
   const shown = applyGsm(initial([]), {
     gameStateId: 2,

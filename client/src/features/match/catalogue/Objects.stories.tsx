@@ -1,7 +1,12 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { expect, fireEvent, fn, waitFor } from 'storybook/test'
 import { BoardStory } from './BoardStory'
-import { attachmentsBoard, type AttachmentStage } from './fixtures'
+import {
+  attachmentsBoard,
+  heldCardsBoard,
+  severalHeldCardsBoard,
+  type AttachmentStage,
+} from './fixtures'
 
 type AttachmentsArgs = { stage: AttachmentStage; onLegalAction: ReturnType<typeof fn> }
 
@@ -97,4 +102,29 @@ export const PressTappedHostEdge: Story = {
     const box = strip.getBoundingClientRect()
     await expect(await press(strip, box.right - 3, box.top + box.height / 2)).toEqual([host])
   },
+}
+
+/** A card exiled until a permanent leaves lies under it, on both sides, and enlarges on hover. */
+export const ExiledByThisPermanent: Story = {
+  name: 'Exiled by this permanent',
+  parameters: { controls: { include: [] } },
+  render: (args) => <BoardStory board={heldCardsBoard()} onLegalAction={args.onLegalAction} />,
+  play: async ({ canvasElement: root }) => {
+    const held = await waitFor(() => settled(root, 302))
+    await expect(held).toHaveAttribute('data-host', '301')
+    await expect(await waitFor(() => settled(root, 304))).toHaveAttribute('data-host', '303')
+    held.focus({ focusVisible: true } as FocusOptions)
+    await waitFor(() => expect(held).toHaveAttribute('data-spread'))
+  },
+}
+
+/** Several held cards, one of them face down, keep their own strips beside an Aura. */
+export const SeveralExiledCards: Story = {
+  parameters: {
+    controls: { include: [] },
+    modes: { phone: { viewport: { width: 390, height: 844 } } },
+  },
+  render: (args) => (
+    <BoardStory board={severalHeldCardsBoard()} onLegalAction={args.onLegalAction} />
+  ),
 }

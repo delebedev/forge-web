@@ -13,14 +13,16 @@ export function counterLabels(card: Card) {
 }
 export const allCards = (scene: Scene) => [
   ...scene.effects.map((effect) => effect.card),
-  ...scene.attackers,
-  ...scene.blockers,
+  ...[
+    ...scene.attackers,
+    ...scene.blockers,
+    ...scene.enemySupports,
+    ...scene.ownSupports,
+    ...scene.enemyLands,
+    ...scene.ownLands,
+  ].flatMap((c) => [c, ...(c.held ?? [])]),
   ...scene.hand,
   ...(scene.outside ?? []),
-  ...scene.enemySupports,
-  ...scene.ownSupports,
-  ...scene.enemyLands,
-  ...scene.ownLands,
   ...scene.knownHand,
   ...scene.enemyCommand,
   ...[scene.ownDetails, scene.enemyDetails].flatMap((d) => [...d.top, ...d.dungeon]),
@@ -120,6 +122,7 @@ function tile(dom: boolean, card: Card, kind: string, index: number, length: num
       ? (card.face.layout === 'planeswalker' ? 'Loyalty ' : 'Defense ') + card.value
       : '',
     ...(card.modifiers ?? []).map((m) => [m.name, m.text].filter(Boolean).join(' · ')),
+    card.heldBy ? 'exiled' : '',
     card.phasedOut ? 'phased out' : '',
     card.attackTarget ? 'Attacking ' + card.attackTarget : '',
     card.tax ? 'Commander tax +' + card.tax : '',
@@ -207,6 +210,7 @@ function tile(dom: boolean, card: Card, kind: string, index: number, length: num
         card.tapped +
         '"' +
         (card.attachedTo ? ' data-attached-to="' + card.attachedTo + '"' : '') +
+        (card.heldBy ? ' data-held-by="' + card.heldBy + '"' : '') +
         (card.phasedOut ? ' data-phased-out="true"' : '') +
         (card.pile > 1 ? ' data-pile-count="' + card.pile + '"' : '') +
         (dom && stats(card) ? ' data-pt="' + stats(card) + '"' : '')) +

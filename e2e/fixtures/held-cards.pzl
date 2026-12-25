@@ -1,0 +1,19 @@
+[metadata]
+Name:Held Cards
+Goal:Win
+Turns:20
+Difficulty:Easy
+Description:Exile Serra Angel with Memory Trap and Grizzly Bears with Banisher Priest. The opponent does the same to you.
+
+[state]
+ActivePlayer=Human
+ActivePhase=Main1
+HumanLife=20
+AILife=20
+
+humanhand=Memory Trap;Banisher Priest;Doom Blade
+humanbattlefield=Plains;Plains;Plains;Plains;Plains;Plains;Swamp;Swamp;Hill Giant
+humanlibrary=Plains;Plains;Plains;Plains;Plains
+aihand=Banisher Priest
+aibattlefield=Plains;Plains;Plains;Serra Angel;Grizzly Bears
+ailibrary=Plains;Plains;Plains;Plains;Plains
