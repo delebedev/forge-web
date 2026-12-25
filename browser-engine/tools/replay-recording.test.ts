@@ -135,9 +135,9 @@ test('a cut leaves the clocks out, and a message that holds only a clock', () =>
   expect(cut[0]![0]!.gameStateMessage).not.toHaveProperty('timers')
 })
 
-test('a card is saved with its picture and without the engine’s token mark', () => {
-  const cards = { 2: { name: 'Goblin Token', isToken: true } }
-  expect(picturedCards(cards as never, { '1:goblin': ['token'] })).toEqual({
+test('a card is saved with its picture and without the engine’s token script', () => {
+  const cards = { 2: { name: 'Goblin Token', tokenScript: 'r_1_1_goblin' } }
+  expect(picturedCards(cards as never, { 'token:r_1_1_goblin': ['token'] })).toEqual({
     2: { name: 'Goblin Token', imageUrl: 'token' },
   } as never)
 })

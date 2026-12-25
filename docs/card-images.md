@@ -14,6 +14,12 @@ identity:
   is the lower-cased card name plus the token flag, so a card and a token that
   share a name keep separate artwork. `back_url` is set only for the front face
   of a two-faced card.
+- `token_images(script, normal_url)` — the picture of each Forge token script.
+  Many tokens share a name, so the script decides: among the tokens printed
+  under its name, the index takes the one closest in types, then colour and
+  size, then rules. A token printed only as a card, such as a dungeon, takes
+  the picture of the card, if both have the same card type. `normal_url` is null for a token that was never printed;
+  the board then shows its name.
 - `metadata(key, value)` — `schema_version`, the Scryfall bulk file's
   `source_uri` and `source_updated_at`, and `generated_at`.
 
@@ -36,8 +42,9 @@ gets a combined-name row pointing at its first face.
   brotli-encoded as `card-images.json.br`), adds the
   same `A-` aliases, and the browser release manifest hashes the result. The
   worker verifies and loads it at initialization, then fills each card's
-  `imageUrl` from the local map. Forge card identity and rules metadata remain
-  authoritative — image lookup never substitutes a different gameplay card.
+  `imageUrl` from the local map: a token's by its script, a card's by its name.
+  Forge card identity and rules metadata remain authoritative — image lookup
+  never substitutes a different gameplay card.
 
 - **Product UI:** card surfaces outside gameplay load `card-images.json.br`
   with the static card index (`card-index.json.br`, built by the
@@ -54,7 +61,8 @@ any other engine asset.
 Refresh the index when:
 
 - a set releases and its cards show no artwork,
-- a token name has no row, or
+- Forge adds a token script: `bun run browser:assets`, and so CI, fails and
+  names the scripts the index has not looked for, or
 - a card was added to the catalog after the index's `source_updated_at`.
 
 The index is built from Scryfall's public `oracle-cards` bulk file, so a card
@@ -66,6 +74,9 @@ that Scryfall has not published yet cannot be indexed until it does.
 bun run cards:index
 bun run browser:assets
 ```
+
+The refresh prints the token scripts that have no picture. That list is
+information, not a fault.
 
 `bun run cards:index` downloads the current Oracle bulk file, streams it, and
 rewrites `content/card-images.sqlite` atomically. To reuse an
@@ -94,7 +105,7 @@ release manifest from the new file.
 ## Verifying a refresh
 
 ```bash
-bun test content/tools/build-card-image-index.test.ts
+bun test ./content/tools/
 sqlite3 content/card-images.sqlite \
   "select count(*) from card_images; select * from metadata;"
 ```

@@ -20,22 +20,19 @@ fun CardRepository.cardPresentation(
 ): GreCardMetaDto {
     val data = findByGrpId(grpId)
     val name = findNameByGrpId(grpId)
-    // A token identity is a distinct catalog identity for a token name. Name
-    // resolution cannot stand in for it: a split or modal face whose name has no
-    // unique parent resolves to no card at all, and copying a spell reuses the
-    // printed card's identity.
-    val isToken = name != null && (name.endsWith(" Token") || findTokenGrpIdByName(name) == grpId)
+    // The script defines the token. Its name does not: several tokens, or a token and a card, can share one.
+    val tokenScript = findTokenScript(grpId)
     // Catalog identities represent definitions, so use Forge's preferred printing for display.
     val printing =
-        if (this is ForgeCardRepository && !isToken) {
+        if (this is ForgeCardRepository && tokenScript == null) {
             name?.let { StaticData.instance().commonCards.getCard(it) }
         } else {
             null
         }
     val rules =
         if (this is ForgeCardRepository) {
-            if (isToken) {
-                StaticData.instance().allTokens.rules.values.singleOrNull { it.mainPart.name == name }
+            if (tokenScript != null) {
+                StaticData.instance().allTokens.getTokenRules(tokenScript)
             } else {
                 printing?.rules
             }
@@ -58,7 +55,7 @@ fun CardRepository.cardPresentation(
         types = data?.typeLine(),
         subtypes = data?.subtypeNames?.joinToString(" ")?.takeIf { it.isNotBlank() } ?: data?.subtypeLine(),
         rulesText = face?.oracleText?.replace("\\n", "\n")?.trim()?.takeIf { it.isNotBlank() },
-        isToken = isToken,
+        tokenScript = tokenScript,
         keywords = data?.keywordNames?.takeIf { it.isNotEmpty() } ?: data?.let(EvergreenKeywords::of).orEmpty(),
         mechanicHelp =
             if (this is ForgeCardRepository) {

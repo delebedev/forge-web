@@ -2,7 +2,6 @@ package forge.web.browser.runtime
 
 import forge.web.browser.cards.cardPresentation
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.encodeToJsonElement
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -49,9 +48,7 @@ class BrowserCardMetadataTest {
         val metadata = Json.parseToJsonElement(cards.metadata(ids.joinToString(","))).jsonObject
         ids.forEach { id ->
             val shared = cards.cardPresentation(id, includeAbilities = true)
-            val worker = metadata.getValue(id.toString()).jsonObject
-            assertEquals(Json.encodeToJsonElement(shared), JsonObject(worker.filterKeys { it != "isToken" }))
-            assertEquals(shared.isToken.toString(), worker.getValue("isToken").jsonPrimitive.content)
+            assertEquals(Json.encodeToJsonElement(shared), metadata.getValue(id.toString()))
         }
     }
 

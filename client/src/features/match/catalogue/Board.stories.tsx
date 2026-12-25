@@ -9,6 +9,7 @@ import { unpayableCostNotice } from '@engine/runtime/action-notice'
 import {
   crowdedBoard,
   identicalTokensBoard,
+  tokenPicturesBoard,
   midgameBoard,
   mixedSupportBoard,
   paymentPreviewBoard,
@@ -300,6 +301,11 @@ export const Crowded: Story = {
     <BoardStory board={crowdedBoard(args.crowdedVariant)} onLegalAction={args.onLegalAction} />
   ),
   parameters: { modes: { phonePortrait }, controls: { include: ['crowdedVariant'] } },
+}
+
+/** A token nobody printed shows a larger name, clear of the marks on its frame. */
+export const TokenPictures: Story = {
+  args: { board: tokenPicturesBoard() },
 }
 
 export const IdenticalTokens: Story = {
