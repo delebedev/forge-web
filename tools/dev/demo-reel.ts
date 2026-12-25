@@ -12,7 +12,7 @@
  *                      filmed worktree's branch name.
  *   --viewports <list> desktop,phone (default both).
  *   --scenes <ids>     Comma list of scene ids (see e2e/demo/reel.spec.ts); default all.
- *   --show-art         Film card art. Default: Board options > Hide card art on, so a clip
+ *   --show-art         Film card art. Default: `forge-web.hide-card-art` is on, so a clip
  *                      can be attached to a pull request as it is.
  *   --assets <dir>     Built browser-engine assets to copy into the filmed worktree when it has
  *                      none (see below). Default: <main checkout>/client/public/browser-engine.

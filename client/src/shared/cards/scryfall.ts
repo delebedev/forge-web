@@ -26,7 +26,9 @@ export function handleImageError(e: Event) {
  *
  * Handles both image forms in play: the CDN path (`/normal/` → `/art_crop/`)
  * and the image route (`version=normal` → `version=art_crop`). Anything else
- * is returned unchanged, so a non-Scryfall URL degrades to the full image.
+ * keeps its address, so a non-Scryfall URL degrades to the full image.
+ *
+ * The result already went through `cardPicture`, so it is a blank picture while card art is hidden.
  */
 export function artCropUrl(imageUrl: string): string {
   return cardPicture(cropped(imageUrl), 626, 457)

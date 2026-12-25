@@ -448,9 +448,20 @@ test('a visitor without an account explores ready-made decks and signs in to add
 })
 
 // The pages Storybook has no story for; the catalogue's own run checks the board, draft and tables.
-test('hidden card art leaves blank pictures on Decks and Game setup', async ({ page }) => {
+test('hidden card art leaves blank pictures on the landing page, Decks and Game setup', async ({
+  page,
+}) => {
   await hideCardArt(page)
   const asked = cardArtRequests(page)
+  const desktop = page.viewportSize()!
+  // Only a narrow landing page shows the board as a still.
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/')
+  await expect(page.getByAltText('A Commander game in Forge Web')).toHaveAttribute(
+    'src',
+    /^data:image\/svg/,
+  )
+  await page.setViewportSize(desktop)
   await signIn(page, 'hidden-art')
   const blank = page.locator('img[src^="data:image/svg+xml"]')
 

@@ -26,8 +26,12 @@ export function cardArtRequests(page: Page): string[] {
   const asked: string[] = []
   page.on('request', (request) => {
     const url = request.url()
-    // Our own image route redirects to the CDN.
-    if (CARD_ART.test(url) || url.includes('/api/public/cards/image?')) {
+    // Our own image route redirects to the CDN. The letter's face and the landing board are bundled,
+    // and the dev server also asks for a bundled picture as a script.
+    const bundled =
+      request.resourceType() === 'image' &&
+      /\/(?:gingerbrute-face|landing-board)[^/]*\.webp/.test(url)
+    if (CARD_ART.test(url) || url.includes('/api/public/cards/image?') || bundled) {
       asked.push(url)
     }
   })
