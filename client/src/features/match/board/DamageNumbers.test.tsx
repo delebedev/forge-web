@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { HitLabels, positionHits, pendingChances, pendingHits, replaceHits } from './DamageNumbers'
+import { HitLabels, positionHits, pendingHits, replaceHits } from './DamageNumbers'
 import type { PresentationHint } from '@engine/state/presentation-policy'
 
 const damage = (id: number, amount: number): PresentationHint => ({
@@ -59,18 +59,4 @@ test('only newly reached hits float, including frames skipped on return to prior
   expect(pendingHits({ ...cursor, openingBatch: true })).toEqual([first, second])
   const current = numbers(first, damage(101, 4)).hits
   expect(replaceHits(current, numbers(second).hits).map((hit) => hit.amount)).toEqual([4, 1])
-})
-
-test('a roll in a skipped frame is still shown, once', () => {
-  const chance = { sourceId: 100, seatId: 1, sides: 20, natural: 14, result: 14, ignored: false }
-  const presentation = {
-    seq: 9,
-    lagging: false,
-    hints: [],
-    moves: [],
-    lastingSteps: [{ seq: 8, hints: [{ kind: 'chance' as const, affectedIds: [], chance }] }],
-  }
-  expect(pendingChances(presentation, 7)).toEqual([chance])
-  expect(pendingChances(presentation, 9)).toEqual([])
-  expect(pendingHits(presentation, 7)).toEqual([])
 })

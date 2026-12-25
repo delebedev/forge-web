@@ -43,10 +43,11 @@ export function mountChanceResults(byId: ById) {
         y: at.top + item.offsetTop - stack.scrollTop + item.offsetHeight / 2,
       }
     }
-    const own = scene.seats.find((s) => s.player.seatId === seatId)?.player.isViewer
-    const plate = scene.seats.length && !own ? `opponent-${seatId}-plate` : ''
     const piece = field.querySelector(`[data-piece][data-instance-id="${sourceId}"]`)
-    const seat = byId(plate || (seatId === scene.viewerSeatId ? 'player' : 'opponent'))
+    // A larger table's opponent plates exist only once it has been drawn.
+    const seat =
+      field.querySelector(`#opponent-${seatId}-plate`) ??
+      byId(seatId === scene.viewerSeatId ? 'player' : 'opponent')
     const at = (piece?.getClientRects().length ? piece : seat).getBoundingClientRect()
     return { x: at.left + at.width / 2, y: at.top + at.height / 2 }
   }
