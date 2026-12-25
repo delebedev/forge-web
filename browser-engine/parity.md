@@ -37,7 +37,7 @@ for answer. The
 compares Java exceptions, regex replacement, and accent folding for card names
 and deck entry. The [monitor canary](src/main/java/forge/web/browser/runtime/MonitorCanary.java)
 checks that a thread can acquire a released monitor while preserving a pending
-interrupt.
+interrupt, and that a future's timeout fires only when nothing completed it first.
 
 ### Timing and recovery fixtures
 
