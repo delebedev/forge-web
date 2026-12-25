@@ -47,6 +47,20 @@ Desktop acceptance covers 1280×720, 1440×900, 1440×1080 and 1920×1080 or lar
 
 [Tabletop](adr/012-tabletop-rendering.md) owns the match layout. Keep surface styles scoped to the board and shared controls in their CSS Modules. Board geometry, projection and input must agree on each visible instance.
 
+## Screens outside the game
+
+Give one job one surface. Before adding another screen, dialog or variant, say what the existing one cannot do. A deck looks and works the same wherever it is opened.
+
+Keep the page still and let its content scroll, in one direction. Space is earned all the time: what is read now and then floats or opens on demand. Opening a tool leaves the content in view and at its height.
+
+Use few card sizes, each with a job: small cards in a grid, one normal-size preview. Say a thing once, and remove a label, statistic or button that repeats what is on screen.
+
+Take people straight to the result and settle problems there. Correct what is nearly certain, say what changed and make it one press to reverse. Ask only what the player alone knows.
+
+Name where Back goes. It takes one step and returns to the same place with choices kept.
+
+Design with real, untidy content and try it at tablet landscape before anything wider.
+
 ## Elevation & Depth
 
 Open space, tonal contrast and thin lines define the resting table. Card shadows and slight tap rotation distinguish physical objects. Previews, zone drawers and dialogs use soft shadows to rise above the table. Desktop stack entries use card faces or filled rows. Docked prompts stay transparent. A tray rises over a dimmed table, and dialogs remain appropriate for outcomes and ambiguous action choices. Component styles define shadows. The [presentation policy](../client/src/engine/state/presentation-policy.ts) sets card travel times.
