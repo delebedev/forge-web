@@ -182,6 +182,14 @@ export class DecksStore {
     }
   }
 
+  private async readDeck(id: string): Promise<DeckView> {
+    const response = await this.request(`/api/decks/${encodeURIComponent(id)}`)
+    if (!response.ok) {
+      throw new Error('Could not load this deck.')
+    }
+    return readJson(response, DeckViewSchema)
+  }
+
   async fetchDeckDetail(id: string): Promise<SavedDeck | null> {
     if (!this.state.accountId) {
       return null
@@ -192,11 +200,7 @@ export class DecksStore {
     const current = () => generation === this.generation && version === this.selectionVersion
     this.commit({ selectedDeck: null, loadingDetail: true, error: null })
     try {
-      const response = await this.request(`/api/decks/${encodeURIComponent(id)}`)
-      if (!response.ok) {
-        throw new Error('Could not load this deck.')
-      }
-      const raw = await readJson(response, DeckViewSchema)
+      const raw = await this.readDeck(id)
       const deck = savedDeck(raw, await this.loadMetadata([raw]))
       if (!current()) {
         return null
@@ -241,7 +245,10 @@ export class DecksStore {
     return libraryCard(indexDraftCard(card), 1)
   }
 
-  /** `sameCards`: only the name is new, so the cards need no check. */
+  /**
+   * `sameCards`: the library holds these cards already, so they need no check. A new name leaves a
+   * deck the cards it has by now, which another tab may have changed.
+   */
   async saveDeck(draft: DeckDraft, sameCards = false): Promise<SavedDeck | null> {
     if (!this.state.accountId || draft.accountId !== this.state.accountId) {
       throw new Error('Your account changed. Reopen this deck before saving.')
@@ -263,6 +270,18 @@ export class DecksStore {
       }
       const rows = (cards: LibraryCard[]) =>
         cards.map(({ name, quantity }) => ({ cardName: name, quantity }))
+      const { format, mainDeck, sideboard, commandZone } =
+        sameCards && draft.id
+          ? await this.readDeck(draft.id)
+          : {
+              format: draft.format,
+              mainDeck: rows(draft.cards),
+              sideboard: rows(draft.sideboard),
+              commandZone: rows(draft.commandZone),
+            }
+      if (!current()) {
+        return null
+      }
       const response = await this.request(
         draft.id ? `/api/decks/${encodeURIComponent(draft.id)}` : '/api/decks',
         {
@@ -271,10 +290,10 @@ export class DecksStore {
           body: JSON.stringify({
             playerId: draft.accountId,
             name: draft.name,
-            format: draft.format,
-            mainDeck: rows(draft.cards),
-            sideboard: rows(draft.sideboard),
-            commandZone: rows(draft.commandZone),
+            format,
+            mainDeck,
+            sideboard,
+            commandZone,
           }),
         },
       )

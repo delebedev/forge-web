@@ -5,6 +5,7 @@
  */
 
 import { useEffect, useRef, useState } from 'react'
+import { MAX_DECK_NAME_LENGTH } from '@contract/wire-schemas'
 import { useRouter } from '@shared/router'
 import { saveStoredDeck } from '@engine/runtime/gre-launch'
 import { setupPath } from '@features/game-setup/setup-game-start'
@@ -21,7 +22,7 @@ import {
 } from '@shared/observability/analytics'
 import { Button } from '@shared/ui/Button'
 import { DeckList } from './DeckList'
-import { LibraryDeck, LONGEST_DECK_NAME } from './LibraryDeck'
+import { LibraryDeck } from './LibraryDeck'
 import { DeckEditor } from './DeckEditor'
 import { DeckImportDialog, type ImportedDeck } from '@shared/cards/DeckImportDialog'
 import styles from './DecksView.module.css'
@@ -45,6 +46,9 @@ export function DecksView({ initialDeckId }: { initialDeckId?: string }) {
   const [importOpen, setImportOpen] = useState(false)
   /** The deck just deleted, ready to save again. */
   const [deleted, setDeleted] = useState<DeckDraft | null>(null)
+  const undo = useRef<HTMLButtonElement>(null)
+  /** The deck just made by Duplicate or Undo. */
+  const [addedId, setAddedId] = useState<string | null>(null)
 
   const readyMade = useReadyMadeDecks(initialDeckId)
   const readyMadeOpen = isReadyMadeDeck(initialDeckId)
@@ -77,6 +81,13 @@ export function DecksView({ initialDeckId }: { initialDeckId?: string }) {
     }
   }, [lostAccount, router, signInPath])
 
+  useEffect(() => {
+    // The deck went away with the focus.
+    if (deleted && document.activeElement === document.body) {
+      undo.current?.focus()
+    }
+  }, [deleted])
+
   function selectDeck(deck: DeckSummary): void {
     viewGeneration.current++
     const path = `/decks/${encodeURIComponent(deck.id)}`
@@ -100,9 +111,12 @@ export function DecksView({ initialDeckId }: { initialDeckId?: string }) {
     const generation = viewGeneration.current
     const copy = decksStore.draft({ ...deck, id: undefined })
     const ok = await decksStore.deleteDeck(deck.id)
-    if (ok && generation === viewGeneration.current) {
-      trackDeckDeleted(deck.id)
-      setDeleted(copy)
+    if (!ok) {
+      return
+    }
+    trackDeckDeleted(deck.id)
+    setDeleted(copy)
+    if (generation === viewGeneration.current) {
       router.navigate('/decks', true)
     }
   }
@@ -125,6 +139,9 @@ export function DecksView({ initialDeckId }: { initialDeckId?: string }) {
 
   /** Saves cards the library already holds: a new name, a copy, or a deleted deck again. */
   async function saveKnown(draft: DeckDraft): Promise<void> {
+    if (decks.mutating) {
+      return
+    }
     const generation = viewGeneration.current
     // The store shows what went wrong.
     const saved = await decksStore.saveDeck(draft, true).catch(() => null)
@@ -136,13 +153,14 @@ export function DecksView({ initialDeckId }: { initialDeckId?: string }) {
       setDeleted(null)
     }
     if (!draft.id && generation === viewGeneration.current) {
+      setAddedId(saved.id)
       router.navigate(`/decks/${encodeURIComponent(saved.id)}`, true)
     }
   }
 
   function handleDuplicate(deck: SavedDeck): void {
     if (!signInToAdd()) {
-      const name = `${deck.name.slice(0, LONGEST_DECK_NAME - 5)} copy`
+      const name = `${deck.name.slice(0, MAX_DECK_NAME_LENGTH - 5)} copy`
       void saveKnown(decksStore.draft({ ...deck, id: undefined, name }))
     }
   }
@@ -247,6 +265,19 @@ export function DecksView({ initialDeckId }: { initialDeckId?: string }) {
         </div>
         <div className={styles.deck}>
           {decks.error && <p role="alert">{decks.error}</p>}
+          {deleted?.accountId === decks.accountId && deleted && (
+            <p role="status">
+              {deleted.name} is deleted.{' '}
+              <Button
+                ref={undo}
+                variant="secondary"
+                size="compact"
+                onClick={() => void saveKnown(deleted)}
+              >
+                Undo
+              </Button>
+            </p>
+          )}
           {loading ? (
             <p role="status">Loading deck…</p>
           ) : selectedDeck ? (
@@ -254,6 +285,7 @@ export function DecksView({ initialDeckId }: { initialDeckId?: string }) {
               key={selectedDeck.id}
               deck={selectedDeck}
               busy={decks.mutating}
+              added={selectedDeck.id === addedId}
               onBack={closeDeck}
               onPlay={() => handlePlay(selectedDeck)}
               onEdit={handleEdit}
@@ -261,18 +293,6 @@ export function DecksView({ initialDeckId }: { initialDeckId?: string }) {
               onDuplicate={() => handleDuplicate(selectedDeck)}
               onDelete={() => void handleDelete(selectedDeck)}
             />
-          ) : deleted?.accountId === decks.accountId && deleted ? (
-            <p role="status">
-              {deleted.name} is deleted.{' '}
-              <Button
-                variant="secondary"
-                size="compact"
-                disabled={decks.mutating}
-                onClick={() => void saveKnown(deleted)}
-              >
-                Undo
-              </Button>
-            </p>
           ) : (
             <p>Choose a deck to see its cards.</p>
           )}

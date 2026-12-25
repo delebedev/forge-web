@@ -35,8 +35,9 @@
 
 .header {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 20px;
+  gap: 10px 20px;
   min-height: 56px;
   margin-bottom: 14px;
 }
@@ -81,8 +82,9 @@
   color: var(--public-muted);
 }
 
+/* Beside a list in a narrow window the controls go below a name they would squeeze out. */
 .title {
-  flex: 1;
+  flex: 1 1 240px;
   min-width: 0;
 }
 
@@ -155,10 +157,6 @@
 
   .split[data-viewing] > .seats {
     display: none;
-  }
-
-  .header {
-    flex-wrap: wrap;
   }
 
   .back,

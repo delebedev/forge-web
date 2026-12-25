@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test'
 import type { GreStartConfig } from '@engine/runtime/start'
 import type { DeckDetail } from '@shared/api/contracts'
-import { asRecentUserDeck, recentDeckToDetail, shouldReplaceAutoDeck } from './recent-decks'
+import { asRecentUserDeck, recentDeckToDetail, isUnavailableDeck } from './recent-decks'
 import { createGameSetupStarter } from './setup-game-start'
 
 function selectedDeck(name: string): DeckDetail {
@@ -100,7 +100,7 @@ describe('recent constructed decks', () => {
 
   it('replaces the persisted summary-only selection left by the old auto-fill', () => {
     expect(
-      shouldReplaceAutoDeck({
+      isUnavailableDeck({
         id: 'deck-1',
         name: 'Playable-looking deck',
         colors: [],
@@ -121,7 +121,7 @@ describe('recent constructed decks', () => {
 
   it('replaces a persisted selection containing placeholder card names', () => {
     expect(
-      shouldReplaceAutoDeck({
+      isUnavailableDeck({
         id: 'deck-1',
         name: 'Unavailable deck',
         colors: [],
@@ -151,5 +151,9 @@ describe('recent constructed decks', () => {
         content: null,
       }),
     ).toBe(true)
+  })
+
+  it('keeps a playable deck whatever its name is', () => {
+    expect(isUnavailableDeck(selectedDeck('Burn test'))).toBe(false)
   })
 })

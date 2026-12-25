@@ -21,7 +21,7 @@ game survives. For other routes navigation is client-side.
 | `/play/friends`            | `TableRoute` → `OpenTable`     | no          | On an enabled origin, Play with a friend on Home and Invite a friend in the app menu. Choose a format and a name and open a table.                                     |
 | `/play/table#<code>`       | `TableRoute` → `TablePage`     | no          | The table: lobby, game and result, for its host and its guests. The code is the invite and stays in the fragment. `?as=2` seats a second person from the same browser. |
 | `/play/friend#<code>`      | `Friends`                      | no          | Two-player invites from a page opened before tables had a lobby. Without a code it hosts such a room in development; production returns 404.                           |
-| `/play/game`               | `GameSetupRoute` → `GameSetup` | no          | Constructed setup: deck, format, opponent; saved decks need an account                                                                                                 |
+| `/play/game`               | `GameSetupRoute` → `GameSetup` | no          | Setup: format, deck, opponent. Opens on Commander, or Constructed with `?format=constructed`; saved decks need an account                                                                                                 |
 | `/play/limited`            | `LimitedRoute` → `LimitedView` | account     | Draft/sealed mode picker, `?mode=draft\|sealed`                                                                                                                        |
 | `/challenges`              | `ChallengesView`               | dev         | Curated puzzle browser; production returns 404                                                                                                                         |
 | `/challenges/:challengeId` | `ChallengesView` → `GrePlay`   | dev         | Launch a curated puzzle on the standard match route                                                                                                                    |
@@ -166,8 +166,9 @@ Refresh mid-draft or mid-build: {draft,sealed}Store.tryResume() → GET /api/cou
 ### Play saved deck
 
 ```
-/decks → select saved draft/sealed deck → Play button
-  → hydrate both complete decks → browser-local launch → router.navigate('/match/draft')
+/decks → open a saved or ready-made deck → Play button
+  → stored as the player's deck → /play/game for a Commander deck, /play/game?format=constructed for any other
+  → GameSetup in that format with the deck chosen
 ```
 
 ### Constructed deck builder
@@ -276,14 +277,14 @@ be commanders reads them as its commanders (`commandersFromSideboard` in
 `client/src/shared/cards/parse-decklist.ts`), the layout many exports use.
 POST /api/decks creates an account deck, PUT /api/decks/{deckId} updates it in
 place. Reads return commandZone. The editor preserves and displays commanders
-while editing the mainboard. Copy Decklist includes every persisted section.
+while editing the mainboard. Copy as text includes every persisted section.
 
 The library owns list/detail loading and save/delete aftermath; callers do not invalidate or refetch after mutations. Authentication changes clear account-owned values immediately. Editors retain exact card identities and all sections, and drafts cannot cross account identities. See [ADR-007](adr/007-own-complete-decks-in-the-library.md).
 
 The lobby filters library decks by presence of commandZone and sends that zone
 in the Commander launch list. Browser storage remembers a selection; the account
 database owns saved decks. A new library is empty: ready-made decks come with the
-client, and Copy Decklist then Import saves an editable version of one.
+client, and Duplicate saves an editable version of one.
 [Commander deck sources and plans](../content/decks/commander/README.md) records their origins.
 
 ## Landing game

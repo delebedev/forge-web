@@ -262,11 +262,13 @@ test('a deck in the library is played, renamed, duplicated, deleted and copied a
   await name.fill('Elf army')
   await page.keyboard.press('Enter')
   await expect(heading).toHaveText('Elf army')
+  await expect(heading.getByRole('button')).toBeFocused()
   await expect(page).toHaveURL(new RegExp(`/decks/${id}$`))
   expect(await named()).toEqual(['Elf army'])
 
   await act('Duplicate')
   await expect(heading).toHaveText('Elf army copy')
+  await expect(heading.getByRole('button')).toBeFocused()
   await expect(page).not.toHaveURL(new RegExp(`/decks/${id}$`))
   expect(await named()).toEqual(['Elf army', 'Elf army copy'])
 
@@ -274,8 +276,10 @@ test('a deck in the library is played, renamed, duplicated, deleted and copied a
   await expect(page.getByRole('status')).toContainText('Elf army copy is deleted.')
   await expect(page).toHaveURL(/\/decks$/)
   expect(await named()).toEqual(['Elf army'])
-  await page.getByRole('button', { name: 'Undo' }).click()
+  await expect(page.getByRole('button', { name: 'Undo' })).toBeFocused()
+  await page.keyboard.press('Enter')
   await expect(heading).toHaveText('Elf army copy')
+  await expect(heading.getByRole('button')).toBeFocused()
   await expect(page.getByRole('region', { name: 'Lands' })).toContainText('×98')
   expect(await named()).toEqual(['Elf army', 'Elf army copy'])
 
@@ -305,12 +309,43 @@ test('a deck in the library is played, renamed, duplicated, deleted and copied a
   await expect(page.getByRole('button', { name: 'Start game', exact: true })).toBeEnabled()
   await page.goto('/decks')
   await page.getByRole('button', { name: 'Red Burn 60 cards' }).click()
+  await act('Duplicate')
+  await expect(heading).toHaveText('Red Burn copy')
+  expect(await named()).toContain('Red Burn copy')
+  // Undo outlives the way to another deck, taken before the server has answered.
+  await page.route('**/api/decks/*', async (route) => {
+    await opened
+    await route.continue()
+  })
+  let open = () => {}
+  const opened = new Promise<void>((resolve) => (open = resolve))
+  await act('Delete')
+  await page.getByRole('button', { name: 'Red Burn 60 cards' }).click()
+  await expect(page.getByRole('region', { name: 'Ready-made deck: Red Burn' })).toBeVisible()
+  open()
+  await page.getByRole('button', { name: 'Undo' }).click()
+  await expect(heading).toHaveText('Red Burn copy')
+  await page.unroute('**/api/decks/*')
+  await page.getByRole('button', { name: 'Red Burn 60 cards' }).click()
   await page.getByRole('button', { name: 'Play', exact: true }).click()
   await expect(own).toHaveText('Red Burn')
   await expect(page.getByRole('button', { name: 'Constructed', exact: true })).toHaveAttribute(
     'aria-pressed',
     'true',
   )
+
+  // The address follows the format, so a reload keeps it, with a deck of that format.
+  await page.getByRole('button', { name: 'Commander', exact: true }).click()
+  await expect(page).toHaveURL(/\/play\/game$/)
+  await page.getByRole('button', { name: 'Krenko - Goblin Swarm 100 cards' }).click()
+  await page.reload()
+  await expect(own).toHaveText('Krenko - Goblin Swarm')
+  await page.getByRole('button', { name: 'Constructed', exact: true }).click()
+  await expect(page).toHaveURL(/format=constructed/)
+  await page.evaluate(() => localStorage.removeItem('forge:game:playerDeck'))
+  await page.reload()
+  await expect(own).not.toBeEmpty()
+  await expect(page.getByRole('button', { name: 'Start game', exact: true })).toBeEnabled()
 })
 
 // A player who looks at a deck and comes back must find the game as they set it up. The browser's
@@ -538,6 +573,12 @@ test('a visitor without an account explores ready-made decks and signs in to add
     await expect(page.getByRole('button', { name: 'Edit', exact: true })).toHaveCount(0)
   }
   await expectKrenko()
+  await page.getByRole('button', { name: 'Deck actions' }).click()
+  await expect(page.getByRole('dialog', { name: 'Deck actions' }).getByRole('button')).toHaveText([
+    'Copy as text',
+    'Duplicate',
+  ])
+  await page.keyboard.press('Escape')
   await page.screenshot({ path: testInfo.outputPath('guest-ready-made-deck.png') })
   await page.reload()
   await expectKrenko()

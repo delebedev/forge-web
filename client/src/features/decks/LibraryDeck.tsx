@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { MAX_DECK_NAME_LENGTH } from '@contract/wire-schemas'
 import { deckDetailSizeProblem } from '@features/game-setup/deck-size'
 import { Button } from '@shared/ui/Button'
 import { TextArea } from '@shared/ui/Field'
@@ -8,12 +9,11 @@ import { DeckSurface } from './DeckSurface'
 import type { SavedDeck } from './deck-value'
 import styles from './LibraryDeck.module.css'
 
-export const LONGEST_DECK_NAME = 200
-
 /** The library's open deck and what a player can do with it. Ready-made decks stay as they are. */
 export function LibraryDeck({
   deck,
   busy,
+  added,
   onBack,
   onPlay,
   onEdit,
@@ -24,6 +24,8 @@ export function LibraryDeck({
   deck: SavedDeck
   /** A change to the library is still being saved. */
   busy: boolean
+  /** The player just made this deck by Duplicate or Undo, whose button went away with the focus. */
+  added: boolean
   onBack: () => void
   onPlay: () => void
   onEdit: () => void
@@ -35,7 +37,20 @@ export function LibraryDeck({
   const [renamed, setRenamed] = useState(false)
   const [copied, setCopied] = useState(false)
   const [text, setText] = useState<string | null>(null)
+  const nameButton = useRef<HTMLButtonElement>(null)
   const problem = deckDetailSizeProblem(deck)
+
+  useEffect(() => {
+    if (added && document.activeElement === document.body) {
+      nameButton.current?.focus()
+    }
+  }, [added])
+
+  function rename() {
+    if (!busy) {
+      setRenaming(true)
+    }
+  }
 
   async function copy() {
     const list = deck.content ?? ''
@@ -60,7 +75,7 @@ export function LibraryDeck({
           <RenameForm
             name={deck.name}
             label="Deck name"
-            maxLength={LONGEST_DECK_NAME}
+            maxLength={MAX_DECK_NAME_LENGTH}
             valid={(draft) => draft.trim() || null}
             onSave={(name) => name !== deck.name && onRename(name)}
             onClose={() => {
@@ -71,12 +86,12 @@ export function LibraryDeck({
         ) : deck.userOwned ? (
           <h2>
             <button
+              ref={nameButton}
               type="button"
               className={styles.name}
               title="Rename"
               autoFocus={renamed}
-              disabled={busy}
-              onClick={() => setRenaming(true)}
+              onClick={rename}
             >
               {deck.name}
             </button>
@@ -107,7 +122,7 @@ export function LibraryDeck({
         <Menu
           label="Deck actions"
           trigger={
-            <Button variant="secondary" size="compact" disabled={busy}>
+            <Button variant="secondary" size="compact">
               •••
             </Button>
           }
@@ -120,7 +135,7 @@ export function LibraryDeck({
           </button>
           {deck.userOwned && (
             <>
-              <button type="button" onClick={() => setRenaming(true)}>
+              <button type="button" onClick={rename}>
                 Rename
               </button>
               <button type="button" onClick={onDelete}>
