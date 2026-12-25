@@ -242,7 +242,7 @@ export function project(
     names,
     rival,
     viewerName,
-    turnTitle: myTurn && !viewerName ? 'Your turn' : (myTurn ? viewerName : rival) + '’s turn',
+    turnTitle: myTurn ? 'Your turn' : rival + '’s turn',
     // Out of a game that others are still playing.
     out: !!names && !spectator && !!board.viewer.eliminated,
     links: board.targetArrows

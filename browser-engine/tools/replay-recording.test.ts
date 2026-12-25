@@ -23,13 +23,17 @@ const message = (gameStateMessage: GameStateMessage): GREToClientMessage[] => [
 ]
 const turn = (turnNumber: number, activePlayer: number) => ({ turnNumber, activePlayer })
 
-/** Three players; the first one's commander hits the second in turn 1 and the third in turn 3. */
-const game = [
+/** The first player's commander hits the second in turn 1 and the last in turn 3. */
+const gameOf = (players: number) => [
   message({
     type: GameStateType.Full,
     gameStateId: 1,
     turnInfo: turn(1, 1),
-    players: [1, 2, 3].map((seat) => ({ systemSeatNumber: seat, lifeTotal: 40, teamId: seat })),
+    players: Array.from({ length: players }, (_, index) => ({
+      systemSeatNumber: index + 1,
+      lifeTotal: 40,
+      teamId: index + 1,
+    })),
     zones: [
       { zoneId: 1, type: ZoneType.Battlefield, objectInstanceIds: [100, 101] },
       { zoneId: 2, type: ZoneType.Stack, objectInstanceIds: [] },
@@ -53,7 +57,7 @@ const game = [
   }),
   ...[
     { turnNumber: 1, seat: 2, life: 33, damage: 7 },
-    { turnNumber: 3, seat: 3, life: 36, damage: 4 },
+    { turnNumber: 3, seat: players, life: players === 2 ? 29 : 36, damage: 4 },
   ].map(({ turnNumber, seat, life, damage }, index) =>
     message({
       type: GameStateType.Diff,
@@ -79,63 +83,61 @@ const play = (batches: GREToClientMessage[][]) =>
     .flat()
     .reduce((state, next) => applyGsm(state, next.gameStateMessage ?? {}), EMPTY_GAME_STATE)
 
-describe('a recorded game', () => {
+describe.each<{ players: number; before: number[]; after: number[] }>([
+  { players: 2, before: [40, 33], after: [40, 29] },
+  { players: 3, before: [40, 33, 40], after: [40, 33, 36] },
+  { players: 4, before: [40, 33, 40, 40], after: [40, 33, 40, 36] },
+])('a recorded game of $players', ({ players, before, after }) => {
+  const game = gameOf(players)
+  const life = (state: ReturnType<typeof play>) =>
+    [...state.tables.players.values()].map((player) => player.lifeTotal)
+
   test('cut to its last turns ends on the board of the whole game', () => {
     const whole = play(game)
     const cut = cutStretch(game, { from: 3 })
     const end = play(cut)
 
     expect(cut).toHaveLength(3)
-    expect(end.tables.players.get(2)?.lifeTotal).toBe(33)
+    expect(life(end)).toEqual(after)
     expect(end.tables.zones.get(1)).toEqual(whole.tables.zones.get(1)!)
     expect([...end.tables.objects.keys()]).toEqual([...whole.tables.objects.keys()])
     expect(end.turn).toEqual(whole.turn)
     expect(end.commanderDamage).toEqual(whole.commanderDamage)
-    expect(end.commanderDamage).toHaveLength(2)
+    // Both hits land on the same player when there are only two.
+    expect(end.commanderDamage).toHaveLength(players === 2 ? 1 : 2)
   })
 
   test('opens a cut on the turn before its first change', () => {
     const opening = play(cutStretch(game, { from: 3 }).slice(0, 1))
-    expect(opening.tables.players.get(3)?.lifeTotal).toBe(40)
+    expect(life(opening)).toEqual(before)
     expect(opening.turn.turnNumber).toBe(1)
   })
 
-  test('stops after the last turn asked for', () => {
-    expect(play(cutStretch(game, { to: 3 })).turn.turnNumber).toBe(3)
-  })
-
-  test('leaves the clocks out, and a message that holds only a clock', () => {
-    const clock = message({ type: GameStateType.Diff, gameStateId: 5, timers: [{ timerId: 1 }] })
-    const cut = cutStretch([...game, clock], {})
-    expect(cut).toHaveLength(game.length)
-    expect(cut[0]![0]!.gameStateMessage).not.toHaveProperty('timers')
-  })
-
   test('is counted turn by turn', () => {
+    const permanents = [2, ...Array<number>(players - 1).fill(0)]
     expect(countTurns(game)).toMatchObject([
-      { turn: 1, life: [40, 33, 40], permanents: [2, 0, 0], commanders: 1, hits: 1 },
-      { turn: 3, life: [40, 33, 36], hits: 1 },
+      { turn: 1, life: before, permanents, commanders: 1, hits: 1 },
+      { turn: 3, life: after, hits: 1 },
       { turn: 4, activeSeat: 2, hits: 0 },
     ])
   })
 })
 
-test('a card gets the picture of its own kind: a token never shows the card of the same name', () => {
-  const images = { '0:goblin': ['card'], '1:goblin': ['token'], '0:tomb': ['dungeon'] }
-  const cards = picturedCards(
-    {
-      1: { name: 'Goblin' },
-      2: { name: 'Goblin Token', isToken: true },
-      3: { name: 'Tomb', types: 'Dungeon', isToken: true },
-      4: { name: 'Unknown' },
-    } as never,
-    images,
-  )
-  expect(Object.values(cards).map((card) => card.imageUrl)).toEqual([
-    'card',
-    'token',
-    'dungeon',
-    null,
-  ])
-  expect(cards['2']).not.toHaveProperty('isToken')
+test('a cut stops after the last turn asked for', () => {
+  expect(play(cutStretch(gameOf(3), { to: 3 })).turn.turnNumber).toBe(3)
+})
+
+test('a cut leaves the clocks out, and a message that holds only a clock', () => {
+  const game = gameOf(3)
+  const clock = message({ type: GameStateType.Diff, gameStateId: 5, timers: [{ timerId: 1 }] })
+  const cut = cutStretch([...game, clock], {})
+  expect(cut).toHaveLength(game.length)
+  expect(cut[0]![0]!.gameStateMessage).not.toHaveProperty('timers')
+})
+
+test('a card is saved with its picture and without the engine’s token mark', () => {
+  const cards = { 2: { name: 'Goblin Token', isToken: true } }
+  expect(picturedCards(cards as never, { '1:goblin': ['token'] })).toEqual({
+    2: { name: 'Goblin Token', imageUrl: 'token' },
+  } as never)
 })

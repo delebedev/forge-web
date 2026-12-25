@@ -1,6 +1,7 @@
 /**
  * What the board calls the players. At a private table the table's page names everyone but the viewer. In a recorded
- * game that nobody here plays, each player goes by their commander, the near one too. Any other game names nobody.
+ * game of three or more that nobody here plays, each player goes by their commander, the near one too. Any other
+ * game names nobody.
  * `nameBoard` puts the names in the log and the prompt before the board is drawn. Texts the tabletop builds while
  * drawing take them from `scene.names`, through `opponentName` or `seatName` in projection.ts, and from
  * `scene.viewerName` for the near player, and a new text about a player must do the same.
@@ -24,11 +25,14 @@ export function playerNames(
     : undefined
 }
 
-/** Every player by the short name of their commander, "Krenko" for "Krenko, Mob Boss", for a game nobody here plays. */
-export function commanderNames(board: Pick<BoardSnapshot, 'commanderNames'>): PlayerNames {
+/**
+ * Every player by the short name of their commander, "Krenko" for "Krenko, Mob Boss", for a game nobody here plays.
+ * Only a table of three or more has `seatBoards`, so a game of two names nobody.
+ */
+export function commanderNames(board: Pick<BoardSnapshot, 'seatBoards'>): PlayerNames {
   return new Map(
-    Array.from(board.commanderNames ?? []).flatMap(([id, names]) =>
-      names.length ? [[id, names.map(shortName).join(' & ')]] : [],
+    (board.seatBoards ?? []).flatMap(({ player, commanderNames: names }) =>
+      names.length ? [[player.seatId, names.map(shortName).join(' & ')]] : [],
     ),
   )
 }
@@ -56,12 +60,12 @@ export function otherPeople(board: Pick<BoardSnapshot, 'viewerSeatId'>, people: 
 /** Whose turn it is. Outside a private table the names are absent and the texts stay general. */
 export function turnText(board: BoardSnapshot, friend: boolean, names?: PlayerNames): string {
   const id = board.activeSeatId
-  const known = names?.get(id)
-  if (!known && id === board.viewerSeatId) {
+  if (id === board.viewerSeatId) {
     return 'Your turn'
   }
   const name =
-    known ?? (friend ? 'Your friend' : board.seatBoards ? 'Seat ' + String(id) : 'Opponent')
+    names?.get(id) ??
+    (friend ? 'Your friend' : board.seatBoards ? 'Seat ' + String(id) : 'Opponent')
   return name + '’s turn'
 }
 

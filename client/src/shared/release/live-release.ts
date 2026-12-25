@@ -2,7 +2,7 @@
  * Tells a tab whether the site moved to a newer release since the tab loaded. A release
  * replaces the site's files and can change the API and engine files an old tab still
  * asks for, so a tab on an older release asks the player to reload, and reloads itself
- * before a game start, instead of failing.
+ * instead of failing: before a game start, and when a page's files are gone (load-page.ts).
  *
  * The build writes its revision into the bundle (`__GIT_SHA__`) and into `/version.json`
  * (vite.config.ts); the edge serves that file uncached, so it names the live release.
@@ -14,7 +14,7 @@ export const VERSION_PATH = '/version.json'
 /** Checks closer together than this reuse the last answer. */
 const CHECK_INTERVAL_MS = 60_000
 
-/** The revision this tab last reloaded from to start a game (sessionStorage). */
+/** The revision this tab last reloaded itself from, for a start or a missing page (sessionStorage). */
 const START_RELOAD_KEY = 'forge:release:startReloadFrom'
 
 /** The live revision differs from this tab's; an unknown revision on either side never does. */
