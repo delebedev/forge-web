@@ -3,5 +3,11 @@
   "compilerOptions": {
     "types": ["node", "bun", "vite/client", "react", "react-dom"]
   },
-  "include": [".", "../browser-engine/tools/saved-engine-messages.ts", "../client/src/env.d.ts"]
+  "include": [
+    ".",
+    "../browser-engine/tools/saved-engine-messages.ts",
+    "../browser-engine/tools/record-game.ts",
+    "../browser-engine/tools/replay-recording.test.ts",
+    "../client/src/env.d.ts"
+  ]
 }

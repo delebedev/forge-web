@@ -41,6 +41,7 @@
     "engine:bench": "bun tools/dev/engine-benchmark.ts",
     "engine:wasm": "./leyline/gradlew -p browser-engine wasmModule",
     "engine:wasm-play": "node browser-engine/tools/wasm-play.ts",
+    "replay:record": "bun build browser-engine/tools/record-game.ts --target=node --define import.meta.env={} --outfile=browser-engine/build/record-game.mjs && env PATH=\"$(echo $PATH | sed 's/[^:]*bun-node[^:]*://g')\" node browser-engine/build/record-game.mjs",
     "engine:messages": "bun build browser-engine/tools/saved-engine-messages.ts --target=node --define import.meta.env={} --outfile=browser-engine/build/saved-engine-messages.mjs && env PATH=\"$(echo $PATH | sed 's/[^:]*bun-node[^:]*://g')\" node browser-engine/build/saved-engine-messages.mjs",
     "engine:wasm-parity": "./leyline/gradlew -p browser-engine wasmParity",
     "engine:wasm-ai-replay": "./leyline/gradlew -p browser-engine wasmAiReplay",

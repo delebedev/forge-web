@@ -4,15 +4,21 @@ import { type ById, escape } from './dom'
 import { stats, counterLabels } from './pieces'
 import { mayAttack } from './attack-hint'
 
+export function controllerText(
+  m: Pick<Card['modifiers'][number], 'mine' | 'controller'>,
+  names?: Scene['names'],
+) {
+  const name = names?.get(m.controller)
+  return m.mine && !name ? 'You control' : (name ?? 'Opponent') + ' controls'
+}
+
 export function modifierNote(m: Card['modifiers'][number], names?: Scene['names']) {
   const note = document.createElement('span')
   note.className = 'modifier-note'
   const source = document.createElement('strong')
   source.textContent = m.name
   const controller = document.createElement('span')
-  controller.textContent = m.mine
-    ? 'You control'
-    : (names?.get(m.controller) ?? 'Opponent') + ' controls'
+  controller.textContent = controllerText(m, names)
   source.append(controller)
   note.append(source)
   if (m.text) {

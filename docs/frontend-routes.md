@@ -13,7 +13,7 @@ game survives. For other routes navigation is client-side.
 
 | Path                       | Component                      | Auth?       | Purpose                                                                                                                                                                |
 | -------------------------- | ------------------------------ | ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `/`                        | `LandingPage`                  | no          | Introduction for new visitors; opens Play once this browser has played                                                                                                                         |
+| `/`                        | `LandingPage`                  | no          | Introduction for new visitors; opens Play once this browser has played                                                                                                 |
 | `/about`                   | `AboutPage`                    | no          | Marketing/info page                                                                                                                                                    |
 | `/roadmap`                 | `RoadmapPage`                  | no          | Curated public feature board; voting needs an account                                                                                                                  |
 | `/changelog`               | `ChangelogRoute`               | no          | Every published update; the web server adds the entries, so links load the page in full                                                                                |
@@ -274,9 +274,19 @@ database owns saved decks. A new library is empty: ready-made decks come with th
 client, and Copy Decklist then Import saves an editable version of one.
 [Commander deck sources and plans](../content/decks/commander/README.md) records their origins.
 
-## Landing games
+## Landing game
 
-The landing table plays allowlisted complete games from `client/public/replays/` through `TranscriptFrameSource` and the production board. It does not initialize the browser engine. Each game starts from normal opening hands and plays through its terminal outcome. After a short result dwell, the next game starts automatically. Public viewing has no playback controls, timeline, picker or live-status claim. Card inspection stays available. Playback and pending rotation pause when the page or table is hidden, and stop on unmount. The operator file picker, arbitrary `?src` loading and full playback controls remain development-only at `/play/replay`. Provenance lives in `docs/curated-replays.md`.
+On a window of at least 920 by 590 pixels the landing page plays one recorded four-player Commander game
+in a loop, through `TranscriptFrameSource` and the production board. It does not start the browser engine.
+Smaller windows get a still picture and download neither the board nor the game. The picture also stands in
+when the board cannot be downloaded.
+
+`RECORDED_GAME` in `ReplayView.tsx` names what this board leaves out, in the terms of `board-shows.ts`: the
+hand, the prompt, the turn line, the log, the menu, the shortcuts and every control. Nothing on it can be
+pressed or focused, and pointing at a card still shows it. Matches, puzzles, bug reports and `/play/replay`
+keep everything. The game waits while the page or the table is hidden and stops when the page is left. The
+file picker, `?src` loading and the playback controls exist only in development, at `/play/replay`.
+How the game was recorded: `docs/curated-replays.md`.
 
 ## Private tables
 

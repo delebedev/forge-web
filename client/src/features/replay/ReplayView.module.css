@@ -287,6 +287,8 @@
 }
 
 .loading { position: absolute; inset: 0; display: grid; place-items: center; background: var(--public-bg); color: var(--public-muted); }
+/* The board paints its cards a moment after it has their art. */
+.loading[data-lifted] { opacity: 0; pointer-events: none; transition: opacity .4s ease-out .5s; }
 
 @media (max-width: 760px) {
   .stage:not(.continuous) { padding-bottom: calc(105px + env(safe-area-inset-bottom,0px)); }

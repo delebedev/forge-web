@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
-import { WIDE_TABLE_QUERY } from './dom'
+import { WIDE_TABLE_QUERY } from './wide-table'
 import { Cost } from './mana'
 
 // Mounted with the live interaction key. Looking away never clears its draft.

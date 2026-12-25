@@ -1,11 +1,36 @@
-# Curated full games
+# The recorded game on the landing page
 
-The landing page plays three recorded games. They start from normal shuffled decks and opening hands and continue to a normal terminal result. They use complete authored starter decks, not puzzle positions, player submissions or production games. Their formats and files are listed in `client/src/features/replay/curated-replays.json`.
+The landing page plays turns 24 to 30 of a Commander game between four computer players: Cloud, Atraxa, Vivi
+Ornitier and Hearthhull, from the decks in `content/decks/commander/`. Forge's AI played it from shuffled
+decks and opening hands. It is not a player's game or a prepared position.
 
-Generated October 17, 2026 with Forge Web `7cd21a6`, Leyline `49969416cd8772b2469ac1a5e33d42334a9b04b4`, Forge `89a3a0b8f166d4a8a35f02e12e0e9d09dbe9e09d`, Java 21 and seed 42. Both seats used Forge AI. Red Burn won on turn 35, Atraxa won on turn 18, and White Lifegain won on turn 32. No external match data was used.
+## Record a game
 
-A temporary local harness launched each pair of full decks through `InProcessMatchRuntime` in AI-versus-AI mode, with ordinary mulligans and no puzzle definition. After the normal authentication and connection handshake, the engine played to completion. The existing replay writer supplied visible GRE batches and card metadata from the same catalog. The harness is not part of the product or retained server functionality.
+Build the browser engine first (`bun run browser:assets`). Then name two to four decks and a seed:
 
-The public bundles contain visible GRE messages, card metadata and completeness status. Operator context, transport envelopes, player submissions, top-level match and release context are omitted. Stack ability identities also include their source card’s published ability text. Generated card identities, rules and indexed image URLs let playback run without a metadata API. Artwork still loads from its normal external host.
+```sh
+D=content/decks/commander
+sed 's/^1 Psychic Paper.*/1 Bloodspore Thrinax/' "$D/Atraxa - Counter Growth.txt" > /tmp/atraxa.txt
+bun run replay:record --deck "$D/Cloud - Equipment.txt" --deck /tmp/atraxa.txt \
+  --deck "$D/Vivi - Spellslinger.txt" --deck "$D/Hearthhull - Land Sacrifice.txt" \
+  --seed 409 --out game.greplay.json
+```
 
-To replace a sample, run complete authored decks from normal opening hands to a normal result, export the same version-1 transcript shape with local card metadata, and inspect the resulting full game. Update the versioned public asset and its `curated-replays.json` entry together. Verify automatic beginning-to-end playback, outcome dwell and rotation, hidden-page suspension and inspection. Do not replace a sample with a partial game, a prepared puzzle position, or unrelated content under the same versioned identity.
+It prints every turn with life, permanents, commanders, spells and attackers. The same decks, seed and engine
+play the same game, so pick a stretch and record again with `--from 24 --to 30`. The file then starts with
+the whole board at that turn. Load it at `/play/replay` in development to watch it.
+
+Psychic Paper is swapped out because it renames a creature, and the board then shows the chosen name.
+
+## Choose a stretch
+
+- Every player has a board from the first frame, and is still in the game at the last one.
+- There is combat, and a commander is cast.
+- Every card has a picture; the command names those without one.
+- The file stays under 1 MB.
+
+## Replace the game
+
+Save the file under a new name in `client/public/replays/`, name it in `curated-replays.ts` and delete the old
+one. `curated-replays.test.ts` checks the boards, the pictures and the ending. The picture for small windows
+is `client/src/features/replay/landing-board.webp`, a screenshot of a two-player recording at phone width.

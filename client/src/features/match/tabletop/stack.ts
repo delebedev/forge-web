@@ -44,6 +44,7 @@ export function stackTargetNames(
   replay = false,
   seats: ReadonlyMap<number, string> = new Map(),
   opponent = replay ? 'Far side' : 'Opponent',
+  viewer = replay ? 'Near side' : 'You',
 ): Map<number, string[]> {
   const names = new Map(cards.map((card) => [String(card.instanceId), card.name]))
   const byEntry = new Map<number, string[]>()
@@ -53,9 +54,7 @@ export function stackTargetNames(
     }
     const name =
       arrow.to === 'self'
-        ? replay
-          ? 'Near side'
-          : 'You'
+        ? viewer
         : arrow.to === 'opponent'
           ? opponent
           : seats.get(Number(arrow.to)) || names.get(arrow.to) || 'Hidden card'

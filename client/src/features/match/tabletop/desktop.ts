@@ -358,6 +358,19 @@ export function desktop(
   })
   return {
     clear,
+    /** Read the card at a point of a table whose controls are off: no pointer event reaches its cards. */
+    readAt(x: number, y: number) {
+      if (!wide.matches || !view) {
+        return
+      }
+      const el = Array.from(game.querySelectorAll<HTMLElement>(PIECE))
+        .reverse()
+        .find((piece) => {
+          const box = piece.getBoundingClientRect()
+          return x >= box.left && x < box.right && y >= box.top && y < box.bottom
+        })
+      show(el && cardAt(el), false, el?.dataset['pile'])
+    },
     preview: show,
     readBeside(card: Card) {
       if (!wide.matches || !beside()) {

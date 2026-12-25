@@ -62,6 +62,8 @@ export type BoardProjection = {
   opponentCommandZone: CardView[]
   /** A seat has a Commander designation, so the board keeps room for commander tiles all game. */
   commanderGame: boolean
+  /** Each player's commanders by name, wherever those cards are now. */
+  commanderNames: ReadonlyMap<number, string[]>
   emblems: CardView[]
   opponentEmblems: CardView[]
   pendingEffects: PendingEffect[]
@@ -200,14 +202,16 @@ export function buildBoardProjection(
     ),
   )
   const [battlefield = [], opponentBattlefield = []] = fields
-  const commanders = players.length > 2 ? designatedCommanders(visibleRows, seatIds) : []
+  const commanders = designatedCommanders(visibleRows, seatIds)
+  const leadersOf = (id: number) =>
+    commanders.filter((c) => c.commanderSeatId === id).map((c) => cardMeta.get(c.grpId))
+  const commanderNames = new Map(
+    seatIds.map((id) => [id, leadersOf(id).flatMap((c) => c?.name ?? [])]),
+  )
   const seatBoards =
     players.length > 2
       ? players.map((player) => {
           const id = player.seatId
-          const leaders = commanders
-            .filter((c) => c.commanderSeatId === id)
-            .map((c) => cardMeta.get(c.grpId))
           return {
             player,
             libraryTop: visibleLibraryTop(tables, id, viewerSeatId, actions, cardMeta),
@@ -216,8 +220,8 @@ export function buildBoardProjection(
             ),
             dungeon: dungeons.get(id) ?? null,
             dungeonCard: dungeonCardView(dungeons.get(id) ?? null, id),
-            commanderNames: leaders.flatMap((c) => c?.name ?? []),
-            commanderPortrait: leaders.find((c) => c?.imageUrl)?.imageUrl ?? undefined,
+            commanderNames: commanderNames.get(id) ?? [],
+            commanderPortrait: leadersOf(id).find((c) => c?.imageUrl)?.imageUrl ?? undefined,
             battlefield: fields[seatIds.indexOf(id)] ?? [],
             commanders: commandZoneCards(
               current.tables,
@@ -246,6 +250,7 @@ export function buildBoardProjection(
         ? commandZoneCards(current.tables, opponentSeatId, [], cardMeta, currentRows)
         : [],
     commanderGame: hasCommanderRows(currentRows),
+    commanderNames,
     pendingEffects: pendingEffects(tables, visibleRows, fields, cardMeta),
     emblems: cardsInZone(current.tables, ZoneType.Command, viewerSeatId, [], cardMeta).filter(
       (card) => card.objectType === GameObjectType.Emblem,

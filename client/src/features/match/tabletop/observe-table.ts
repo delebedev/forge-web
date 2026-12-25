@@ -31,7 +31,11 @@ export function observeTable(
     if (wide.matches) {
       const panel = answers.querySelector('.casting[data-beside][open]')
       const bounds = field.getBoundingClientRect()
-      const top = (panel ?? byId('decision')).getBoundingClientRect().top
+      const command = panel ?? byId('decision')
+      // A board without a decision keeps nothing clear.
+      const top = command.getClientRects().length
+        ? command.getBoundingClientRect().top
+        : bounds.bottom + 12
       const clearance = Math.max(8, bounds.bottom - top + 12)
       // The table reaches below the field at a Commander pod, and the plays stand on the table.
       const floor = Math.max(bounds.bottom, byId('table').getBoundingClientRect().bottom)

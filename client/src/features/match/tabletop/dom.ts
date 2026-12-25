@@ -1,5 +1,4 @@
 import { manaText } from '@shared/cards/mana'
-export const WIDE_TABLE_QUERY = '(min-width: 920px) and (min-height: 590px)'
 
 type ElementFor<K> = K extends 'inspect' | 'zones'
   ? HTMLDialogElement

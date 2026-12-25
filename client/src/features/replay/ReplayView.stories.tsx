@@ -17,15 +17,22 @@ export const LoadedTranscript: Story = {
   name: 'Loaded transcript',
   play: async () => {
     const body = within(document.body)
-    const bundle = await (await fetch('/replays/green-stompy-v-red-burn-v1.greplay.json')).text()
+    const bundle = await (
+      await fetch('/replays/cloud-atraxa-vivi-hearthhull-v1.greplay.json')
+    ).text()
     await userEvent.upload(
       body.getByLabelText('Load transcript'),
       new File([bundle], 'game.greplay.json', { type: 'application/json' }),
     )
-    await expect(await body.findByText(/1108 frames/)).toBeVisible()
+    await expect(await body.findByText(/136 frames/)).toBeVisible()
+    // Only the landing page's board leaves parts out.
+    const board = document.querySelector('[data-board]')!
+    await expect(board).not.toHaveAttribute('data-hides')
+    await expect(board.querySelector('.tabletop-surface')).not.toHaveAttribute('inert')
+    await expect(body.getByRole('button', { name: 'Board options' })).toBeInTheDocument()
     const stack = () => document.querySelector('[aria-label="Stack"]')
     await expect(stack()).not.toBeVisible()
     await userEvent.click(body.getByRole('button', { name: 'Stack ▸' }))
-    await waitFor(() => expect(stack()).toBeVisible())
+    await waitFor(() => expect(stack()).toBeVisible(), { timeout: 5_000 })
   },
 }

@@ -160,7 +160,7 @@ export function createTimeline(
       item.disabled = true
       item.setAttribute(
         'aria-label',
-        [entry.mine ? 'You' : (entry.player ?? 'Opponent'), entry.label].join(' · '),
+        [entry.player ?? (entry.mine ? 'You' : 'Opponent'), entry.label].join(' · '),
       )
       const duration = reduced.matches ? 1 : timing.resolve * 0.55
       const delay = Math.max(0, until - now)
