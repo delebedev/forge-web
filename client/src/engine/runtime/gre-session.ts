@@ -828,6 +828,7 @@ export class GreSessionStore {
     this.browserStatus = 'Resuming your game…'
     // The match view waits for a match being rebuilt; an idle one would start it anew.
     this.browserPhase = 'recovering'
+    this.browserStartedAt = performance.now()
     this.notify()
     if (via === 'offer') {
       reactNavigate(
@@ -836,7 +837,7 @@ export class GreSessionStore {
           : this.matchPath(this.configGameType(config) ?? 'constructed'),
       )
     }
-    if (await this.reloadForResume(config)) {
+    if (await this.reloadForResume(saved)) {
       return false
     }
     const detail = {
@@ -887,11 +888,13 @@ export class GreSessionStore {
    * board from the same inputs. The save and the tab's config stay as they are, so the reloaded
    * match page resumes. True when this page no longer resumes the match.
    */
-  private async reloadForResume(config: GreStartConfig): Promise<boolean> {
-    if (!config.frontendBuild || config.frontendBuild === ANALYTICS_RELEASE) {
+  private async reloadForResume({ config, savedBy }: SavedMatch): Promise<boolean> {
+    // Saves from before `savedBy` name the release the match started on.
+    const release = savedBy ?? config.frontendBuild
+    if (!release || release === ANALYTICS_RELEASE) {
       return false
     }
-    const reload = await this.release.reloadBeforeStart(config.frontendBuild)
+    const reload = await this.release.reloadBeforeStart(release)
     return this.config !== config || (reload && this.release.reload())
   }
 

@@ -41,6 +41,8 @@ export class LiveRelease {
   private stale = false
   /** The live revision the last answered check named. */
   private live: string | null = null
+  /** This page is reloading: a second caller waits for that reload instead of carrying on here. */
+  private reloading = false
   private checkedAt = Number.NEGATIVE_INFINITY
   private pending: Promise<boolean> | null = null
   private readonly listeners = new Set<() => void>()
@@ -71,8 +73,9 @@ export class LiveRelease {
   }
 
   /**
-   * Resolves true when this tab is on an older release. A failed check counts as current:
-   * the next request reports its own failure, and the next check asks again.
+   * Resolves true when this tab is on an older release. A failed check keeps the last answer,
+   * which is current until a check found a newer release: the next request reports its own
+   * failure, and the next check asks again. A forced check always asks.
    */
   check(force = false): Promise<boolean> {
     if (this.stale && !force) {
@@ -113,10 +116,10 @@ export class LiveRelease {
    * With `onto`, only when that revision is the live one.
    */
   async reloadBeforeStart(onto?: string): Promise<boolean> {
+    const older = await this.check(true)
     return (
-      (await this.check(true)) &&
-      (onto === undefined || this.live === onto) &&
-      this.reloadedFrom() === false
+      this.reloading ||
+      (older && (onto === undefined || this.live === onto) && this.reloadedFrom() === false)
     )
   }
 
@@ -136,6 +139,9 @@ export class LiveRelease {
    * the guard could loop). A reload the player asked for (`asked`) needs no guard.
    */
   reload(asked = false): boolean {
+    if (this.reloading && !asked) {
+      return true
+    }
     if (!asked && this.reloadedFrom() !== false) {
       return false
     }
@@ -147,6 +153,7 @@ export class LiveRelease {
         return false
       }
     }
+    this.reloading = true
     this.deps.reload()
     return true
   }
@@ -155,7 +162,7 @@ export class LiveRelease {
 export const liveRelease = new LiveRelease({
   revision: typeof __GIT_SHA__ === 'string' ? __GIT_SHA__ : 'dev',
   fetchVersion: async () => {
-    // A slow check must not hold a game start; a timeout counts as current.
+    // A slow check must not hold a game start; a timeout keeps the last answer.
     const response = await fetch(VERSION_PATH, {
       cache: 'no-store',
       signal: AbortSignal.timeout(3000),

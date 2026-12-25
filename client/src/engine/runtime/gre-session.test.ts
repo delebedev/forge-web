@@ -2414,7 +2414,7 @@ describe('resuming a saved browser match', () => {
         reload: () => reloads++,
       })
       const session = reloaded(saved, 'engine-a', release)
-      return { session, started, reloads: () => reloads }
+      return { session, release, started, reloads: () => reloads }
     }
 
     const wait = () => new Promise((resolve) => setTimeout(resolve, 20))
@@ -2453,6 +2453,48 @@ describe('resuming a saved browser match', () => {
       expect(old.session.snapshot().browserPhase).toBe('recovering')
       expect(router.reactNavigate).toHaveBeenCalledWith('/match/constructed')
       expect(saved.saved).toEqual(before)
+    })
+
+    it('a match a newer page carried on moves there, whichever release it started on', async () => {
+      const values = tab({ ...start, frontendBuild: analytics.ANALYTICS_RELEASE })
+      const saved = new MemorySavedMatches()
+      const { config: carried } = savedMatch({ config: JSON.parse([...values.values()][0]!) })
+      saved.saved = savedMatch({ config: carried, savedBy: 'bbbbbbb' })
+      const before = structuredClone(saved.saved)
+      const old = load(saved, 'aaaaaaa', 'bbbbbbb')
+      await wait()
+      expect(old.reloads()).toBe(1)
+      expect(old.started).toEqual([])
+      expect(saved.saved).toEqual(before)
+    })
+
+    it('a page that already reloads for another reason does not resume meanwhile', async () => {
+      tab(start)
+      const saved = new MemorySavedMatches()
+      saved.saved = savedMatch({ config: start })
+      const old = load(saved, 'aaaaaaa', 'bbbbbbb')
+      expect(old.release.reload()).toBe(true)
+      await wait()
+      expect(old.reloads()).toBe(1)
+      expect(old.started).toEqual([])
+      expect(saved.saved).not.toBeNull()
+    })
+
+    it('a cancel during the release check counts from the resume', async () => {
+      tab({})
+      const recovery = spyOn(analytics, 'trackGameRecovery').mockImplementation(() => {})
+      spies.push(recovery)
+      const saved = new MemorySavedMatches()
+      saved.saved = savedMatch({ config: start })
+      const page = load(saved, 'aaaaaaa', 'bbbbbbb')
+      const from = performance.now()
+      const resuming = page.session.resumeSaved(saved.saved, 'offer')
+      void page.session.leave()
+      expect(await resuming).toBe(false)
+      expect(page.reloads()).toBe(0)
+      const [outcome, , duration] = recovery.mock.calls.at(-1)!
+      expect(outcome).toBe('cancelled')
+      expect(duration).toBeLessThanOrEqual(performance.now() - from)
     })
 
     it('a reload that brings the old page back resumes there, without another', async () => {

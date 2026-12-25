@@ -152,6 +152,14 @@ describe('LiveRelease', () => {
     expect(await old.subject.reloadBeforeStart()).toBe(true)
   })
 
+  test('a second caller on a page that is reloading waits for that reload', async () => {
+    const page = release(() => ({ revision: 'bbbbbbb' }))
+    expect(page.subject.reload()).toBe(true)
+    expect(await page.subject.reloadBeforeStart('ccccccc')).toBe(true)
+    expect(page.subject.reload()).toBe(true)
+    expect(page.reloads()).toBe(1)
+  })
+
   test('a reload that cannot record its guard does not happen', async () => {
     let reloads = 0
     const make = (storage: () => Pick<Storage, 'getItem' | 'setItem'> | null) =>
