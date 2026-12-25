@@ -56,7 +56,8 @@ type Version = {
   face: Face
   title: string
   cost?: string
-  unavailable?: boolean
+  /** Shown on what can't be chosen; true for a plain "Unavailable". */
+  unavailable?: boolean | string
   selected?: boolean
   choose: () => void
 }
@@ -93,6 +94,64 @@ function optionAttributes(option: NonNullable<Version['option']>, group = option
   }
 }
 
+/** Rules text without its reminders, which an offer spells out and the card leaves to its help. */
+function withoutReminders(text: string): string {
+  return text
+    .replace(/\s*\([^()]*\)/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
+/** The printed loyalty abilities an offered one can be. */
+function printedAs(face: Face, ability = '') {
+  const [line] = parsePlaneswalkerRulesText(withoutReminders(ability))
+  return face.layout === 'planeswalker'
+    ? face.abilities.filter(
+        ({ label, text }) =>
+          label && line?.text === withoutReminders(text) && (!line.label || line.label === label),
+      )
+    : []
+}
+
+/**
+ * Every loyalty ability of a planeswalker with its cost, in printed order, those that can't be
+ * activated now included. Null when the menu offers anything else, or an ability whose cost the
+ * card does not tell.
+ */
+export function loyaltyVersions({ card: { face }, offers, close }: OfferMenu): Version[] | null {
+  if (face.layout !== 'planeswalker') {
+    return null
+  }
+  const left = [...offers]
+  const versions = face.abilities.flatMap((printed): Version[] => {
+    const { label: title, text } = printed
+    if (!title) {
+      return []
+    }
+    const at = left.findIndex(({ ability }) => printedAs(face, ability).includes(printed))
+    const version = { title, face: withRules(face, text), label: `${title}: ${text}` }
+    if (at >= 0) {
+      const [offer] = left.splice(at, 1)
+      const { cost, key } = offer
+      const label = [version.label, cost].filter(Boolean).join(' · ')
+      return [{ ...version, label, offer, cost, choose: () => close(key) }]
+    }
+    const spent = Number(/^−(\d+)$/.exec(title)?.[1])
+    // The printed cost is not a threshold: other cards change it. The loyalty is a fact.
+    const short = face.loyalty !== undefined && spent > Number(face.loyalty)
+    const reason = short ? `Loyalty is ${face.loyalty}` : 'Unavailable'
+    return [
+      {
+        ...version,
+        label: `${version.label} ${reason}`,
+        unavailable: reason,
+        choose: () => {},
+      },
+    ]
+  })
+  return left.length ? null : versions
+}
+
 export function offeredVersions({ card, offers, close }: OfferMenu): Version[] {
   const ordered = [...offers].sort(
     (a, b) =>
@@ -105,10 +164,7 @@ export function offeredVersions({ card, offers, close }: OfferMenu): Version[] {
       const choose = () => close(key)
       if (offer.ability) {
         const ability = offer.ability
-        const printed =
-          face.layout === 'planeswalker'
-            ? face.abilities.filter((a) => a.label && a.text === ability)
-            : []
+        const printed = printedAs(face, ability)
         const lines = face.layout === 'planeswalker' ? parsePlaneswalkerRulesText(ability) : []
         const explicit = lines.length === 1 && lines[0].label ? lines[0] : undefined
         const loyalty = explicit?.label ?? (printed.length === 1 ? printed[0].label : undefined)
@@ -259,8 +315,10 @@ export function CastSheet({
       ? options[0]
       : null
   const actions = menu && menu.offers.every(isMana)
+  const loyalty = menu && !source.zone ? loyaltyVersions(menu) : null
   const versions =
-    menu && !actions ? offeredVersions(menu) : cast ? spellVersions(source.face, cast) : []
+    loyalty ??
+    (menu && !actions ? offeredVersions(menu) : cast ? spellVersions(source.face, cast) : [])
   const draft = versions.some((v) => v.selected !== undefined) ? options?.[0] : undefined
   const count =
     draft?.modalOptions.reduce((n, m) => n + (m.selectedCount ?? Number(m.selected)), 0) ?? 0
@@ -307,7 +365,9 @@ export function CastSheet({
   }
   const heading = instruction()
   const effects =
-    versions.length > 0 && versions.every((v) => v.offer?.ability || v.option?.modalOptions.length)
+    !loyalty &&
+    versions.length > 0 &&
+    versions.every((v) => v.offer?.ability || v.option?.modalOptions.length)
   return (
     <Decision
       besideBoard={effects || !!either || !!actions}
@@ -369,7 +429,9 @@ export function CastSheet({
                   {...(offer && offerAttributes(offer))}
                   {...(option && optionAttributes(option, group))}
                   aria-pressed={selected}
-                  disabled={draft?.repeatsAllowed ? !draft.modalOptions[i].selectable : unavailable}
+                  disabled={
+                    draft?.repeatsAllowed ? !draft.modalOptions[i].selectable : !!unavailable
+                  }
                   onClick={choose}
                 >
                   <span className="cast-label">
@@ -390,7 +452,11 @@ export function CastSheet({
                   <div className="cast-face">
                     <ComposedCardBody card={face} showFaceRules />
                   </div>
-                  {unavailable && <span className="unavailable">Unavailable</span>}
+                  {unavailable && (
+                    <span className="unavailable">
+                      {unavailable === true ? 'Unavailable' : unavailable}
+                    </span>
+                  )}
                 </button>
                 {draft?.repeatsAllowed && (
                   <Stepper

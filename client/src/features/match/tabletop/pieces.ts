@@ -34,7 +34,7 @@ export function requiresMenu(scene: Scene, card: Card, count: number) {
     count > 1 ||
     (count === 1 &&
       card.face.layout === 'planeswalker' &&
-      scene.ownSupports.some((c) => c.id === card.id))
+      [...scene.ownSupports, ...scene.blockers].some((c) => c.id === card.id))
   )
 }
 
