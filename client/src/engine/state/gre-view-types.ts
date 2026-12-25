@@ -474,6 +474,8 @@ export type PayCostCandidate = {
   instanceId: number
   grpId: number
   abilityGrpId: number
+  /** The colour to make, for a mana source that can make more than one. */
+  manaColor?: number
   name: string
 }
 

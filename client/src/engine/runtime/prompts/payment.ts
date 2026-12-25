@@ -4,13 +4,19 @@ import {
   AllowCancel,
   EffectCostType,
   GameObjectType,
-  ZoneType,
   type Action,
   type GREToClientMessage,
 } from '@engine/generated/gre'
-import { manaRequirementsText } from '@engine/state/gre-labels'
-import { objectLabel, type GreTables } from '@engine/state/gre-tables'
-import { abilityCard, type CardMeta } from '@engine/state/gre-view-types'
+import { manaColorLabel, manaRequirementsText } from '@engine/state/gre-labels'
+import { manaActionColors, selectManaAction } from '@engine/state/gre-legal-actions'
+import {
+  abilitySourceGrpId,
+  objectLabel,
+  type GameObject,
+  type GreTables,
+} from '@engine/state/gre-tables'
+import { stackObjectIds } from '@engine/state/gre-zone-queries'
+import { abilityCard, type CardMeta, type PayCostCandidate } from '@engine/state/gre-view-types'
 import type { PromptFamily, PromptResponse } from './family'
 
 export function paymentPrompt(message: GREToClientMessage): PromptFamily | null {
@@ -26,7 +32,8 @@ export function paymentPrompt(message: GREToClientMessage): PromptFamily | null 
     return null
   }
   const actions = payment?.actions ?? []
-  // A payment that prevents an effect ("unless pays", ward): declining it lets the resolution go on.
+  // A payment asked for while an ability resolves ("unless pays", ward, "you may pay"): declining it lets
+  // the resolution go on.
   const optional = !gather && message.allowCancel === AllowCancel.Continue
   // Cancel takes the player's own spell or ability back. Leyline sends Abort for every such payment, but
   // when no cost is left, or no action is offered and unlisted mana covers the rest, its
@@ -37,7 +44,7 @@ export function paymentPrompt(message: GREToClientMessage): PromptFamily | null 
     actions.length > 0 &&
     (req.manaCost ?? []).some((entry) => (entry.count ?? 0) > 0)
   const cost = manaRequirementsText(req.manaCost)
-  const sourceId = req.manaCost?.find((entry) => (entry.objectId ?? 0) > 0)?.objectId ?? 0
+  const costObject = req.manaCost?.find((entry) => (entry.objectId ?? 0) > 0)?.objectId ?? 0
   const sources = (gather?.sources ?? []).flatMap((source) => {
     const id = source.sourceId ?? 0
     const min = Math.max(0, source.minAmount ?? 0)
@@ -82,7 +89,17 @@ export function paymentPrompt(message: GREToClientMessage): PromptFamily | null 
         return { ...view, instruction: paymentInstruction({ ...view, waiting: context.waiting }) }
       }
 
-      const sourceName = sourceId ? objectLabel(sourceId, tables, cardMeta, '') : ''
+      // A trigger's own cost names the trigger on the stack; the player knows it by its card.
+      // Floating mana can leave no cost entry to name it: then it is what resolves, on top of the stack.
+      const payingFor = costObject || (optional ? ([...stackObjectIds(tables)][0] ?? 0) : 0)
+      const ability = resolvingAbility(payingFor, tables)
+      const trigger = ability?.instanceId === payingFor ? ability : undefined
+      const sourceId = trigger?.parentId || payingFor
+      const sourceName = trigger
+        ? (cardMeta.get(abilitySourceGrpId(trigger, tables) ?? 0)?.name ?? '')
+        : payingFor
+          ? objectLabel(payingFor, tables, cardMeta, '')
+          : ''
       const view: PaymentPromptView = {
         kind: 'payCosts',
         interactionKey,
@@ -99,25 +116,27 @@ export function paymentPrompt(message: GREToClientMessage): PromptFamily | null 
         ...(optional ? { optional: { cost, declineLabel: 'Don’t pay' } } : {}),
         canSubmit: true,
         canCancel: canTakeBack,
-        payCostCandidates: actions.flatMap((action, actionIndex) => {
-          if (action.actionType !== ActionType.MakePayment) {
-            return []
-          }
-          const instanceId = action.instanceId ?? 0
-          return [
-            {
-              interactionKey,
-              actionIndex,
-              instanceId,
-              actionType: ActionType.MakePayment,
-              grpId: action.grpId ?? 0,
-              abilityGrpId: action.abilityGrpId ?? 0,
-              name: objectLabel(instanceId, tables, cardMeta, 'Payment source'),
-            },
-          ]
-        }),
+        payCostCandidates: optional
+          ? manaCandidates(cost ? actions : [], interactionKey, tables, cardMeta)
+          : actions.flatMap((action, actionIndex) => {
+              if (action.actionType !== ActionType.MakePayment) {
+                return []
+              }
+              const instanceId = action.instanceId ?? 0
+              return [
+                {
+                  interactionKey,
+                  actionIndex,
+                  instanceId,
+                  actionType: ActionType.MakePayment,
+                  grpId: action.grpId ?? 0,
+                  abilityGrpId: action.abilityGrpId ?? 0,
+                  name: objectLabel(instanceId, tables, cardMeta, 'Payment source'),
+                },
+              ]
+            }),
       }
-      const effect = optional ? resolvingAbilityText(sourceId, tables, cardMeta) : ''
+      const effect = optional ? resolvingText(payingFor, ability, tables, cardMeta) : ''
       return {
         ...view,
         instruction: effect || paymentInstruction({ ...view, waiting: context.waiting }),
@@ -138,15 +157,17 @@ export function paymentPrompt(message: GREToClientMessage): PromptFamily | null 
                 gather ||
                 candidate.interactionKey !== view.interactionKey ||
                 !action ||
-                action.actionType !== ActionType.MakePayment ||
-                candidate.actionType !== ActionType.MakePayment ||
+                action.actionType !==
+                  (optional ? ActionType.ActivateMana : ActionType.MakePayment) ||
+                candidate.actionType !== action.actionType ||
                 (action.instanceId ?? 0) !== candidate.instanceId ||
                 (action.grpId ?? 0) !== candidate.grpId ||
                 (action.abilityGrpId ?? 0) !== candidate.abilityGrpId
               ) {
                 return null
               }
-              return actionResponse(action)
+              const chosen = optional ? selectManaAction(action, candidate.manaColor) : action
+              return chosen && actionResponse(chosen)
             }, 'state'),
           finish: () =>
             scope.continue(
@@ -208,33 +229,83 @@ export function paymentPrompt(message: GREToClientMessage): PromptFamily | null 
   }
 }
 
-/**
- * The rules text of the source's ability on the stack, which says what happens if the payment is declined.
- */
-function resolvingAbilityText(
-  sourceId: number,
+/** The mana a player can make toward an optional payment instead of letting Pay choose. */
+function manaCandidates(
+  actions: Action[],
+  interactionKey: number,
   tables: GreTables,
   cardMeta: Map<number, CardMeta>,
-): string {
-  if (!sourceId) {
-    return ''
+): PayCostCandidate[] {
+  const offers = actions.flatMap((action, actionIndex) => {
+    if (action.actionType !== ActionType.ActivateMana) {
+      return []
+    }
+    const instanceId = action.instanceId ?? 0
+    const colors = manaActionColors(action)
+    return (colors.length ? colors : [undefined]).map((color) => ({
+      action,
+      actionIndex,
+      instanceId,
+      color,
+      several: colors.length > 1,
+      cardName: objectLabel(instanceId, tables, cardMeta, 'Mana source'),
+    }))
+  })
+  return offers.map(({ action, actionIndex, instanceId, color, several, cardName }) => {
+    // One card can make different colours with one ability or with several.
+    const named =
+      color && offers.some((other) => other.cardName === cardName && other.color !== color)
+    const abilityGrpId = action.abilityGrpId ?? 0
+    const source = cardMeta.get(tables.objects.get(instanceId)?.grpId ?? 0)
+    const text = abilityCard(abilityGrpId, source, cardMeta)?.abilities?.[abilityGrpId]?.text ?? ''
+    // The game pays the ability's own mana, such as a Signet's {1}, from other sources.
+    const price = /^(?:\{(?![TQ]\})[^}]+\})+/.exec(text)?.[0]
+    const taps = !price || text.split(':', 1)[0]!.includes('{T}')
+    return {
+      interactionKey,
+      actionIndex,
+      instanceId,
+      actionType: ActionType.ActivateMana,
+      grpId: action.grpId ?? 0,
+      abilityGrpId,
+      ...(several ? { manaColor: color } : {}),
+      name: `${price ? `Pay ${price} ${taps ? 'and tap' : 'to use'}` : 'Tap'} ${cardName}${named ? ` for ${manaColorLabel(color).toLowerCase()}` : ''}`,
+    }
+  })
+}
+
+/** The ability on the stack a payment is for: named by the request, or the only one of the card it names. */
+function resolvingAbility(payingFor: number, tables: GreTables): GameObject | undefined {
+  if (!payingFor) {
+    return undefined
   }
-  const stackZones = new Set(
-    [...tables.zones.values()]
-      .filter((zone) => zone.type === ZoneType.Stack)
-      .map((zone) => zone.zoneId),
-  )
+  const named = tables.objects.get(payingFor)
+  if (named?.type === GameObjectType.Ability) {
+    return named
+  }
+  const onStack = stackObjectIds(tables)
   const abilities = [...tables.objects.values()].filter(
     (object) =>
       object.type === GameObjectType.Ability &&
-      object.parentId === sourceId &&
-      stackZones.has(object.zoneId ?? 0),
+      object.parentId === payingFor &&
+      onStack.has(object.instanceId),
   )
-  if (abilities.length !== 1) {
-    return ''
+  return abilities.length === 1 ? abilities[0] : undefined
+}
+
+/** The rules text of the resolving ability or spell, which says what paying or declining does. */
+function resolvingText(
+  payingFor: number,
+  ability: GameObject | undefined,
+  tables: GreTables,
+  cardMeta: Map<number, CardMeta>,
+): string {
+  if (!ability) {
+    const spell = stackObjectIds(tables).has(payingFor) ? tables.objects.get(payingFor) : undefined
+    return cardMeta.get(spell?.grpId ?? 0)?.rulesText ?? ''
   }
-  const grpId = abilities[0]!.grpId ?? 0
-  const source = cardMeta.get(tables.objects.get(sourceId)?.grpId ?? 0)
+  const grpId = ability.grpId ?? 0
+  const source = cardMeta.get(abilitySourceGrpId(ability, tables) ?? 0)
   return abilityCard(grpId, source, cardMeta)?.abilities?.[grpId]?.text ?? ''
 }
 
@@ -250,7 +321,7 @@ export function paymentInstruction(prompt: PaymentPromptView): string {
     return `${total} of ${prompt.amountToGather ?? 0} counters selected. Choose how many to remove from each creature, then submit.`
   }
   if (prompt.optional) {
-    return 'Pay to stop the effect, or decline and let it happen.'
+    return 'Choose whether to pay this cost.'
   }
   return 'Choose one payment source, or finish paying.'
 }

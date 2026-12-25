@@ -7,6 +7,7 @@ import {
   attachmentsOf,
   lanesOf,
   manaOffersOf,
+  manaChoices,
   pilesOf,
   promptCandidateIds,
   supportKindsOf,
@@ -314,5 +315,58 @@ test('Support permanents group by kind in lane order, keeping arrival order with
     ['enchantment', ['Prison', 'Oath']],
     ['artifact', ['Stone']],
     ['token', ['Treasure']],
+  ])
+})
+
+const tapOffer = (card: CardView) => ({
+  interactionKey: 1,
+  actionIndex: card.instanceId,
+  actionType: 4,
+  instanceId: card.instanceId,
+  grpId: card.grpId,
+  abilityGrpId: card.name.length,
+  name: `Tap ${card.name}`,
+})
+const choiceNames = (tapped: CardView[], others: CardView[] = []) =>
+  manaChoices(tapped.map(tapOffer), [...tapped, ...others]).map(({ name }) => name)
+
+test('a payment lists copies in the same state once, and nothing when that leaves one choice', () => {
+  const forests = [permanent('Forest'), permanent('Forest', { grpId: 9, imageUrl: 'other-art' })]
+  expect(choiceNames(forests)).toEqual([])
+  expect(choiceNames([...forests, permanent('Island')])).toEqual(['Tap Forest', 'Tap Island'])
+})
+
+test('a payment lists copies that differ, each saying how', () => {
+  const enchanted = permanent('Forest')
+  const sprawl = permanent('Utopia Sprawl', { attachedTo: enchanted.instanceId })
+  const animated = permanent('Forest', {
+    typeLine: 'Land Creature — Forest Elemental',
+    powerToughness: '3/3',
+    counters: [{ type: 1, name: '+1/+1', count: 3 }],
+  })
+  expect(choiceNames([enchanted, permanent('Forest'), animated], [sprawl])).toEqual([
+    'Tap Forest (Utopia Sprawl)',
+    'Tap Forest',
+    'Tap Forest (+1/+1 ×3, 3/3)',
+  ])
+})
+
+test('a payment keeps a Ring-bearer and a prepared creature apart from a plain copy', () => {
+  const elves = (overrides: Partial<CardView> = {}) =>
+    permanent('Llanowar Elves', {
+      typeLine: 'Creature — Elf Druid',
+      powerToughness: '1/1',
+      ...overrides,
+    })
+  expect(
+    choiceNames([
+      elves({ ringBearer: true }),
+      elves({ prepared: { spell: 'Giant Growth' } }),
+      elves(),
+    ]),
+  ).toEqual([
+    'Tap Llanowar Elves (1/1, Ring-bearer)',
+    'Tap Llanowar Elves (1/1, Prepared · Giant Growth)',
+    'Tap Llanowar Elves (1/1)',
   ])
 })
