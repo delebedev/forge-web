@@ -15,6 +15,7 @@ import { test, expect, type Page } from '@playwright/test'
 import { mkdirSync } from 'node:fs'
 import { resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { hideCardArt } from '../support/card-art'
 import { uniqueEmail } from '../support/sign-in'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
@@ -97,6 +98,7 @@ const SHELLS = [
 
 for (const shell of SHELLS) {
   test(`screenshot: ${shell.name}`, async ({ page }, testInfo) => {
+    await hideCardArt(page)
     await authenticate(page)
     const deckId = shell.seedDeck ? await seedDeck(page, SEEDED_DECK) : null
     const dir = outDir(testInfo.project.name)

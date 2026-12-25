@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { parseManaSymbols } from '@shared/cards/mana'
 import type { DeckCard, DeckDetail } from '@shared/api/contracts'
+import { cardPicture } from '@shared/cards/card-picture'
 import { scryfallUrl } from '@shared/cards/scryfall'
 import { Button } from '@shared/ui/Button'
 import styles from './DeckDetailPane.module.css'
@@ -100,7 +101,9 @@ export function DeckDetailPane({
         <div className={styles.detailScroll}>
           <div className={styles.detailHeader}>
             <div>
-              {cover && <img className={styles.detailCover} src={scryfallUrl(cover)} alt="" />}
+              {cover && (
+                <img className={styles.detailCover} src={cardPicture(scryfallUrl(cover))} alt="" />
+              )}
               <div className={styles.detailTitleRow}>
                 <div className={styles.detailTitleLeft}>
                   <h2 className={styles.detailName}>{deck.name}</h2>

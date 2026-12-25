@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { expect, test, type Page } from '@playwright/test'
+import { cardArtRequests } from '../support/card-art'
 
 type Entry = { id: string; type: 'story' | 'docs' }
 type Mode = {
@@ -52,6 +53,7 @@ async function render(page: Page, id: string, mode: Mode = {}) {
   await page.setViewportSize(viewport ?? desktop)
   await page.emulateMedia({ reducedMotion: prefersReducedMotion ?? 'no-preference' })
   const pageErrors: string[] = []
+  const cardArt = cardArtRequests(page)
   page.on('pageerror', (error) => pageErrors.push(error.message))
   const url = new URLSearchParams({
     id,
@@ -69,6 +71,8 @@ async function render(page: Page, id: string, mode: Mode = {}) {
     detail: expect.objectContaining({ storyId: id, status: 'success' }) as unknown,
   })
   expect(pageErrors).toEqual([])
+  // Every story renders with card art hidden, so a picture that ignores the switch shows up here.
+  expect(cardArt).toEqual([])
 }
 
 for (const { id } of stories) {

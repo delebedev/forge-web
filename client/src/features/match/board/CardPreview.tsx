@@ -1,5 +1,6 @@
 import type { CardView } from '@engine/state/gre-view-types'
 import { CardMechanicHelp } from './CardMechanicHelp'
+import { cardPicture } from '@shared/cards/card-picture'
 import { ComposedCardBody, type ComposedCardBodyModel } from '@shared/cards/ComposedCardBody'
 import { inspectionModel } from './inspection'
 import styles from './CardPreview.module.css'
@@ -15,7 +16,7 @@ export function CardPreviewFace({
   return (
     <div className={styles.cardPreview}>
       {/\bDungeon\b/i.test(body.typeLine) && body.imageUrl && !hideCardArt ? (
-        <img className={styles.dungeonPreview} src={body.imageUrl} alt={body.name} />
+        <img className={styles.dungeonPreview} src={cardPicture(body.imageUrl)} alt={body.name} />
       ) : (
         <ComposedCardBody card={body} showFaceRules />
       )}

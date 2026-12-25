@@ -161,7 +161,6 @@ export function DeckSeat({
   format,
   picked,
   checkDeck,
-  showCoverArt,
   canUseSavedDecks,
   offer,
   onSelect,
@@ -170,7 +169,6 @@ export function DeckSeat({
   format: Format
   picked: DeckDetail | null
   checkDeck: DecklistChecker
-  showCoverArt: boolean
   canUseSavedDecks: boolean
   offer?: string | null
   onSelect: (deck: DeckDetail | null) => void
@@ -179,7 +177,7 @@ export function DeckSeat({
   return (
     <section className={styles.seat} aria-label={title}>
       <div className={styles.cover}>
-        {showCoverArt && cover && <img src={artCropUrl(scryfallUrl(cover))} alt="" />}
+        {cover && <img src={artCropUrl(scryfallUrl(cover))} alt="" />}
         <div>
           <span className={styles.kicker}>{title}</span>
           <h2>{picked?.name || offer || 'Imported deck'}</h2>

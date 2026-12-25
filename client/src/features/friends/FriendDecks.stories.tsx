@@ -16,7 +16,6 @@ function TableSetup({ host }: { host: boolean }) {
         <FriendDecks
           room={room}
           state={{ host, format: 'commander', loan: host ? null : 'Goblin Swarm' }}
-          showCoverArt={false}
         />
       </div>
     </main>

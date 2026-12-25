@@ -2,6 +2,7 @@ import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import type { PlayerLetter } from '@contract/wire-schemas'
 import { findPlace, isFree, takenOn, type Box, type Point } from './placement'
 import { actionMs, BODY, BODY_OFFSET, createSprite, loadPictures, type Sprite } from './sprite'
+import { cardPicture } from '@shared/cards/card-picture'
 import face from './gingerbrute-face.webp'
 import styles from './Visit.module.css'
 
@@ -417,7 +418,7 @@ export default function Visit({ letter, calm, over, onArrive, onRead, onGone }: 
           }}
         >
           <strong className={styles.name}>{letter.title}</strong>
-          <img className={styles.art} src={face} alt="" />
+          <img className={styles.art} src={cardPicture(face, 440, 190)} alt="" />
           <span className={styles.type}>Letter — Your report</span>
           <div className={styles.rules}>
             <p>{letter.body}</p>

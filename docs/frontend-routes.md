@@ -196,16 +196,17 @@ blocks storage, or a full store, keeps the value for the page instead of throwin
 
 ### localStorage
 
-| Key                                     | Purpose                                           |
-| --------------------------------------- | ------------------------------------------------- |
-| `forge:game:playerDeck`                 | Last selected player deck                         |
-| `forge:played`                          | A game with a deck started here; Home opens Play  |
-| `forge:game:opponentDeck`               | Last selected opponent deck                       |
-| `forge:gre:priority-flag:hideCardArt`   | Hide card art on the board                        |
-| `forge-web.board-view.playmat`          | Selected board playmat                            |
-| `forge-web.gameplay.manualTriggerOrder` | Ask before ordering simultaneous triggers         |
-| `forge.dismissedPuzzleLoadIds`          | Dismissed puzzle intros                           |
-| `forge.deviceId`                        | Random device id for replay uploads and telemetry |
+| Key                                     | Purpose                                              |
+| --------------------------------------- | ---------------------------------------------------- |
+| `forge:game:playerDeck`                 | Last selected player deck                            |
+| `forge:played`                          | A game with a deck started here; Home opens Play     |
+| `forge:game:opponentDeck`               | Last selected opponent deck                          |
+| `forge:gre:priority-flag:hideCardArt`   | Hide card art on the board                           |
+| `forge-web.hide-card-art`               | Hide card art on every page, for local and test runs |
+| `forge-web.board-view.playmat`          | Selected board playmat                               |
+| `forge-web.gameplay.manualTriggerOrder` | Ask before ordering simultaneous triggers            |
+| `forge.dismissedPuzzleLoadIds`          | Dismissed puzzle intros                              |
+| `forge.deviceId`                        | Random device id for replay uploads and telemetry    |
 
 ### sessionStorage
 

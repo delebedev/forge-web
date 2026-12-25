@@ -132,7 +132,7 @@ export async function openScene(
   await context.addInitScript(
     ({ touch, hide }) => {
       ;(window as unknown as Record<string, unknown>)['__reelTouch'] = touch
-      localStorage.setItem('forge:gre:priority-flag:hideCardArt', hide ? 'true' : 'false')
+      localStorage.setItem('forge-web.hide-card-art', hide ? 'true' : 'false')
     },
     { touch: profile.touch, hide: hideArt },
   )

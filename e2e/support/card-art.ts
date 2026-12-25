@@ -15,3 +15,25 @@ export async function stubCardArt(page: Page): Promise<void> {
     route.fulfill({ status: 200, contentType: 'image/png', body: STUB_ART }),
   )
 }
+
+/** Hides card art on every page, as docs/local-iteration.md describes; call it before the first `goto`. */
+export async function hideCardArt(page: Page): Promise<void> {
+  await page.addInitScript(() => localStorage.setItem('forge-web.hide-card-art', 'true'))
+}
+
+/** The card pictures the page asks for from now on. With card art hidden there are none. */
+export function cardArtRequests(page: Page): string[] {
+  const asked: string[] = []
+  page.on('request', (request) => {
+    const url = request.url()
+    // Our own image route redirects to the CDN. The letter's face and the landing board are bundled,
+    // and the dev server also asks for a bundled picture as a script.
+    const bundled =
+      request.resourceType() === 'image' &&
+      /\/(?:gingerbrute-face|landing-board)[^/]*\.webp/.test(url)
+    if (CARD_ART.test(url) || url.includes('/api/public/cards/image?') || bundled) {
+      asked.push(url)
+    }
+  })
+  return asked
+}

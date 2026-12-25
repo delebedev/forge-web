@@ -164,7 +164,7 @@ export const Midgame: Story = {
     await expect(
       within(
         root.querySelector<HTMLElement>('[data-owner="self"][data-zone="graveyard"]')!,
-      ).getByRole('button', { name: 'Giant Growth' }),
+      ).getByRole('button', { name: /Giant Growth/ }),
     ).toBeVisible()
   },
 }

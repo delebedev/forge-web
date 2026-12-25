@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test'
 
+import { cardPicture, setCardPicturesHidden } from './card-picture'
 import { artCropUrl, normalizeCardImageUrl, scryfallUrl } from './scryfall'
 
 test('routes card images through the local index and preserves face and crop choices', () => {
@@ -23,4 +24,17 @@ test('routes legacy API image URLs through the local lookup', () => {
 test('preserves direct image URLs', () => {
   const url = 'https://cards.scryfall.io/normal/front/example.jpg'
   expect(normalizeCardImageUrl('Lightning Bolt', url)).toBe(url)
+})
+
+test('hidden card art answers with a blank picture of the same size', () => {
+  const url = 'https://cards.scryfall.io/normal/front/example.jpg'
+  setCardPicturesHidden(true)
+  try {
+    expect(decodeURIComponent(cardPicture(url))).toMatch(/^data:.* width="488" height="680"/)
+    expect(decodeURIComponent(artCropUrl(url))).toMatch(/^data:.* width="626" height="457"/)
+    expect(artCropUrl('')).toBe('')
+  } finally {
+    setCardPicturesHidden(false)
+  }
+  expect(cardPicture(url)).toBe(url)
 })
