@@ -1,11 +1,11 @@
 import { createHash } from 'node:crypto'
 import type { BrowserContext } from '@playwright/test'
 
-/** Serves a card index that knows one card, "Test Bolt", and no engine. */
+/** Serves a card index that knows one card, "Test Bolt", and no engine. Returns its files' paths. */
 export async function stubCardIndex(
   context: BrowserContext,
   onRequest?: (path: string) => void,
-): Promise<void> {
+): Promise<string[]> {
   const files = {
     'catalog/card-index.json.br': {
       catalogVersion: 'check',
@@ -39,4 +39,5 @@ export async function stubCardIndex(
     const asset = assets.find(({ url }) => url === pathname)
     return asset ? route.fulfill({ body: asset.body }) : route.abort()
   })
+  return assets.map(({ url }) => url)
 }

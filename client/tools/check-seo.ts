@@ -30,7 +30,7 @@ async function checkCardPreviews(): Promise<void> {
     const context = await browser.newContext({ viewport, hasTouch: viewport.width < 900 })
     const engineRequests: string[] = []
     let workers = 0
-    await stubCardIndex(context, (path) => engineRequests.push(path))
+    const files = await stubCardIndex(context, (path) => engineRequests.push(path))
     const page = await context.newPage()
     page.on('worker', () => workers++)
     await page.goto(new URL('/changelog', base).href)
@@ -67,7 +67,7 @@ async function checkCardPreviews(): Promise<void> {
     await expect(page.getByText("Nobody's Card")).toBeVisible()
     assert.deepEqual(
       engineRequests.toSorted(),
-      ['/browser-engine/release.json', ...assets.map(({ url }) => url)].toSorted(),
+      ['/browser-engine/release.json', ...files].toSorted(),
       'a preview loads the card index and nothing else of the engine',
     )
     assert.equal(workers, 0, 'a preview starts no engine')
