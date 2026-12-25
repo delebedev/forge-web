@@ -91,6 +91,8 @@ Keep a decision tied to its source. Compare casting costs and modes on equal-siz
 
 On desktop, put the library, graveyard and exile beside the seat. A pile shows its count and only a visible top card. Hover or focus to inspect it. Click to browse that pile first and switch zones within the same seat. Draws and departing cards travel to or from the corresponding pile. Keep plays from other zones in the hand row so browsing never commits an action.
 
+A card a permanent exiles for a time also lies under that permanent, drawn as an attachment, and travels there and back. Name it as "Exiled" in the permanent's preview. A face-down one shows only a card back. Held cards together widen the permanent's place by at most one card and do not shrink it. One that may be played stands in the hand row instead.
+
 Open a seat's zones from its counts. Show only cards available in the current snapshot. A revealed opponent hand displays the known cards and the number concealed. A permission ending, a seek or leaving the match must retire stale inspection. Replay and spectator views permit reading without issuing gameplay commands.
 
 ## Board checks
