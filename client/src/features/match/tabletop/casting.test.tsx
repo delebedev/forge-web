@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { ActionType } from '@engine/generated/gre'
 import type { CardView, LegalAction } from '@engine/state/gre-view-types'
 import { midgameBoard } from '../catalogue/fixtures'
-import { card } from './cards'
+import { card, type Card } from './cards'
 import { CastSheet, offeredVersions, offerOf } from './casting'
 import { Cost } from './mana'
 
@@ -120,6 +120,63 @@ test('each face in the casting menu is drawn in its own colour', () => {
     linkedFaces: [quest],
   }
   expect(frames(familiar, [Cast])).toEqual([['Bramble Familiar', 'black', 'ordinary']])
+})
+
+const JACE = card({
+  ...midgameBoard().battlefield[0]!,
+  name: 'Jace',
+  typeLine: 'Token Legendary Planeswalker — Jace',
+  rulesText: '[−1]: Surveil 1.\n[−3]: Draw a card.',
+  counters: [{ type: 7, name: 'Loyalty', count: 2 }],
+})
+const SURVEIL =
+  'Surveil 1. (Look at the top card of your library. You may put it into your graveyard.)'
+
+function loyaltyChoice(source: Card, abilities: string[]) {
+  const offers = abilities.map((text, i) =>
+    offerOf({
+      cardName: source.name,
+      label: source.name + ' — ' + text,
+      actionType: ActionType.Activate,
+      instanceId: source.id,
+      abilityGrpId: i + 1,
+    } as LegalAction),
+  )
+  const html = renderToStaticMarkup(
+    <CastSheet source={source} menu={{ card: source, offers, close: () => {} }} />,
+  )
+  return {
+    layout: /data-beside|cast-effect/.test(html) ? 'side panel' : 'comparison',
+    rows: [...html.matchAll(/<button type="button" class="cast-version"(.*?)<\/button>/gs)].map(
+      ([, row]) => ({
+        cost: /class="cast-label"><span>(.*?)<\/span>/.exec(row!)?.[1],
+        state: /class="unavailable">(.*?)</.exec(row!)?.[1] ?? 'offered',
+        disabled: / disabled=""/.test(row!),
+      }),
+    ),
+  }
+}
+
+test('a loyalty choice compares every ability with its cost', () => {
+  // The offer spells out the reminder; the card does not.
+  expect(loyaltyChoice(JACE, [SURVEIL])).toEqual({
+    layout: 'comparison',
+    rows: [
+      { cost: '−1', state: 'offered', disabled: false },
+      { cost: '−3', state: 'Needs 3 loyalty', disabled: true },
+    ],
+  })
+  const { rows } = loyaltyChoice(
+    { ...JACE, face: { ...JACE.face, loyalty: '3' } as Card['face'] },
+    ['−1: ' + SURVEIL],
+  )
+  expect(rows[1]).toEqual({ cost: '−3', state: 'Unavailable', disabled: true })
+})
+
+test('an ability the card does not print keeps the list of offers', () => {
+  const { layout, rows } = loyaltyChoice(JACE, [SURVEIL, 'Untap target land.'])
+  expect(layout).toBe('side panel')
+  expect(rows).toHaveLength(2)
 })
 
 test('a loyalty choice shows its cost once and sends the exact offer', () => {

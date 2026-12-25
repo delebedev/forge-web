@@ -92,6 +92,36 @@ export const LandCreature: Story = {
   },
 }
 
+/** Every loyalty ability side by side with its cost, those out of reach dimmed with the reason. */
+export const LoyaltyChoice: Story = {
+  name: 'Choosing a loyalty ability',
+  parameters: {
+    modes: {
+      desktop: { viewport: { width: 1440, height: 900 } },
+      phone: { viewport: { width: 390, height: 844 } },
+    },
+  },
+  play: async ({ mount }) => {
+    const fixture = createFixture()
+    const walker = {
+      ...fixture.card('Jace', {
+        type: 'Token Legendary Planeswalker — Jace',
+        rules: '[−1]: Surveil 1.\n[−3]: Draw a card.',
+      }),
+      counters: [{ type: 7, name: 'Loyalty', count: 2 }],
+    }
+    const surveil = fixture.action(
+      'Jace — Surveil 1. (Look at the top card of your library. You may put it into your graveyard.)',
+      { card: walker, actionType: ActionType.Activate, abilityGrpId: 1 },
+    )
+    await show(mount, fixture.board({ battlefield: [walker], legalActions: [surveil] }))
+    await read(await piece(walker.name))
+    const choice = await within(document.body).findByRole('dialog', { name: /Jace/ })
+    await expect(within(choice).getByRole('button', { name: /Surveil 1/ })).toBeEnabled()
+    await expect(within(choice).getByRole('button', { name: /Needs 3 loyalty/ })).toBeDisabled()
+  },
+}
+
 export const LoyaltyUses: Story = {
   name: 'Loyalty uses left',
   play: async ({ mount }) => {

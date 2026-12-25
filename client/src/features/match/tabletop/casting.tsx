@@ -56,7 +56,8 @@ type Version = {
   face: Face
   title: string
   cost?: string
-  unavailable?: boolean
+  /** Why it can't be chosen, or true when the client does not know. */
+  unavailable?: boolean | string
   selected?: boolean
   choose: () => void
 }
@@ -91,6 +92,52 @@ function optionAttributes(option: NonNullable<Version['option']>, group = option
     'data-grp-id': group || undefined,
     'data-ability-grp-id': option.abilityGrpId || undefined,
   }
+}
+
+/** Rules text without its reminders, which an offer spells out and the card leaves to its help. */
+function withoutReminders(text: string): string {
+  return text
+    .replace(/\s*\([^()]*\)/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
+/**
+ * Every loyalty ability of a planeswalker with its cost, in printed order, those that can't be
+ * activated now included. Null when the menu offers anything else, or an ability whose cost the
+ * card does not tell.
+ */
+function loyaltyVersions({ card: { face }, offers, close }: OfferMenu): Version[] | null {
+  if (face.layout !== 'planeswalker') {
+    return null
+  }
+  const left = [...offers]
+  const versions = face.abilities.flatMap(({ label: title, text }): Version[] => {
+    if (!title) {
+      return []
+    }
+    const at = left.findIndex(({ ability }) => {
+      const [line] = parsePlaneswalkerRulesText(withoutReminders(ability ?? ''))
+      return line?.text === withoutReminders(text) && (!line.label || line.label === title)
+    })
+    const version = { title, face: withRules(face, text) }
+    if (at >= 0) {
+      const [offer] = left.splice(at, 1)
+      return [{ ...version, offer, cost: offer.cost, choose: () => close(offer.key) }]
+    }
+    const spent = Number(/^−(\d+)$/.exec(title)?.[1])
+    const short = face.loyalty !== undefined && spent > Number(face.loyalty)
+    const unavailable = short ? `Needs ${spent} loyalty` : true
+    return [
+      {
+        ...version,
+        label: `${title}: ${text} ${short ? unavailable : 'Unavailable'}`,
+        unavailable,
+        choose: () => {},
+      },
+    ]
+  })
+  return left.length ? null : versions
 }
 
 export function offeredVersions({ card, offers, close }: OfferMenu): Version[] {
@@ -259,8 +306,10 @@ export function CastSheet({
       ? options[0]
       : null
   const actions = menu && menu.offers.every(isMana)
+  const loyalty = menu && !source.zone ? loyaltyVersions(menu) : null
   const versions =
-    menu && !actions ? offeredVersions(menu) : cast ? spellVersions(source.face, cast) : []
+    loyalty ??
+    (menu && !actions ? offeredVersions(menu) : cast ? spellVersions(source.face, cast) : [])
   const draft = versions.some((v) => v.selected !== undefined) ? options?.[0] : undefined
   const count =
     draft?.modalOptions.reduce((n, m) => n + (m.selectedCount ?? Number(m.selected)), 0) ?? 0
@@ -307,7 +356,9 @@ export function CastSheet({
   }
   const heading = instruction()
   const effects =
-    versions.length > 0 && versions.every((v) => v.offer?.ability || v.option?.modalOptions.length)
+    !loyalty &&
+    versions.length > 0 &&
+    versions.every((v) => v.offer?.ability || v.option?.modalOptions.length)
   return (
     <Decision
       besideBoard={effects || !!either || !!actions}
@@ -369,7 +420,9 @@ export function CastSheet({
                   {...(offer && offerAttributes(offer))}
                   {...(option && optionAttributes(option, group))}
                   aria-pressed={selected}
-                  disabled={draft?.repeatsAllowed ? !draft.modalOptions[i].selectable : unavailable}
+                  disabled={
+                    draft?.repeatsAllowed ? !draft.modalOptions[i].selectable : !!unavailable
+                  }
                   onClick={choose}
                 >
                   <span className="cast-label">
@@ -390,7 +443,11 @@ export function CastSheet({
                   <div className="cast-face">
                     <ComposedCardBody card={face} showFaceRules />
                   </div>
-                  {unavailable && <span className="unavailable">Unavailable</span>}
+                  {unavailable && (
+                    <span className="unavailable">
+                      {unavailable === true ? 'Unavailable' : unavailable}
+                    </span>
+                  )}
                 </button>
                 {draft?.repeatsAllowed && (
                   <Stepper
