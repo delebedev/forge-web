@@ -46,6 +46,21 @@ rewritten. Card names are checked with Scryfall: a name it does not know, or eve
 it does not answer, is published as plain text. What's new and the changelog page show the names in
 bold, with our card preview for the ones our card index has.
 
+## What was never live
+
+Players know only the release before. Before the model sees the changes, `mark_unreleased` settles
+what a rule can decide, as internal:
+
+- a Leyline change that touches only files outside the web build (`NOT_ON_WEB`), or whose title
+  starts with `Copilot:` or `fix(copilot):`. A copilot change in shared code needs such a title;
+- a change and its exact revert, both first deployed now;
+- a change that an earlier entry of the day left out as internal, or whose line was taken back.
+
+A change whose description mentions another change first deployed with it gets `same_release`. The
+model must then answer whether players had the fault (`fault_was_live`), and a **Fixed** line without
+a yes is refused. So a fix names the pull request that brought the fault. When it does not, and for a
+Leyline fault that the web client never showed, only the model's own reading stands in the way.
+
 ## Drafting
 
 Every source needs a player, internal or uncertain classification. Public bullets
@@ -73,15 +88,21 @@ published, the same job renders the whole history from the releases and `tools/r
 with `changelog SHA256`, and checks that the public page carries it. The web server adds the
 file to the built page ([seo.md](seo.md#changelog)). A failure there fails the action but leaves
 the feed, the release and the current page as they are; the next run with player changes
-rebuilds the whole page, or rerun the job. To take a published statement back, look at
-the day's latest published run. Up to the run in `REWRITTEN_THROUGH`, edit the day in
-`history.md`; after it, edit the release body, even for a day `history.md` also holds. The edit
-shows after the next deployment with player changes is published. Do not rerun the run of a
-release whose body you edited: it restores the text from the attached `draft.json`. Do not
-delete the release either: a missing day stops the page from updating.
-An internal-only day does not create an empty public entry. Retries of already-generated snapshots
+rebuilds the whole page, or rerun the job. An internal-only day does not create an empty public entry. Retries of already-generated snapshots
 reuse stored copy without a model call.
 
+To take published lines back, find the day's latest published run. Up to the run in
+`REWRITTEN_THROUGH`, edit the day in `history.md`. After it, name each line word for word, with its
+card marks, then publish the run again, which needs no model and shows the result at once:
+
+```sh
+python3 tools/release/release_notes.py retract --tag deploy-<run id> --line 'The untrue line' --output <folder>
+gh workflow run release-notes.yml -R delebedev/forge-web -f mode=publish -f run_id=<run id>
+```
+
+This corrects the release body and its attached `manifest.json` and `draft.json`, and later entries
+of the day leave the lines out. Only a day's latest run can be corrected this way. Do not edit only the body: a rerun restores the
+text from `draft.json`. Do not delete the release either: a missing day stops the page from updating.
 `history.md` holds every day through 24 December 2026, rewritten once in the current style. It
 replaces the bodies of the releases up to the run in `REWRITTEN_THROUGH`, which keep their first
 text on GitHub. Rerunning one of those runs therefore cannot bring the old text back.
