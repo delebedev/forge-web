@@ -115,7 +115,7 @@ export function Amounts({
         !rows &&
         b.view.payCostCandidates?.map((c) => (
           <button
-            key={[c.actionIndex, c.instanceId, c.abilityGrpId].join('/')}
+            key={[c.actionIndex, c.instanceId, c.abilityGrpId, c.manaColor].join('/')}
             className="cast-action"
             onClick={() => void b.controls?.pay(c)}
           >

@@ -81,11 +81,11 @@ export function PaymentPrompt({
               const card = choiceCard(cards, candidate.instanceId)
               const identityId = choiceIdentityId(
                 view.interactionKey,
-                `pay-${candidate.actionIndex}-${candidate.instanceId}-${candidate.abilityGrpId}`,
+                `pay-${candidate.actionIndex}-${candidate.instanceId}-${candidate.abilityGrpId}-${candidate.manaColor ?? 0}`,
               )
               return (
                 <button
-                  key={`${candidate.actionIndex}:${candidate.instanceId}:${candidate.abilityGrpId}`}
+                  key={`${candidate.actionIndex}:${candidate.instanceId}:${candidate.abilityGrpId}:${candidate.manaColor ?? 0}`}
                   className={styles.target}
                   data-action-index={candidate.actionIndex}
                   data-instance-id={candidate.instanceId}
