@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from 'bun:test'
 import { installCardIndexForTest } from './card-index'
 import { testCardIndex } from './card-index-test-fixtures'
+import { cardSearchKey } from './card-search'
 import { DecklistCheck, PASTED_LINK_MESSAGE } from './decklist-check'
 import type { DecklistChecker } from './parse-decklist'
 
@@ -251,21 +252,25 @@ describe('commander preselection', () => {
 
   /** Reads `N Name` lines, and `SB:` or `CMDR:` ones into their sections. */
   const reader: DecklistChecker = async (text) => {
+    const known = [...legends, 'Lightning Bolt', 'Mountain']
     const rows = text.split('\n').flatMap((line) => {
-      const [, section, quantity, name] = /^(SB: |CMDR: )?(\d+) (.+)$/.exec(line) ?? []
-      return name ? [{ section, name, quantity: Number(quantity) }] : []
+      const [, section, quantity, written] = /^(SB: |CMDR: )?(\d+)x? ([^(]+)/.exec(line) ?? []
+      if (!written) {
+        return []
+      }
+      const name = known.find((card) => cardSearchKey(card) === cardSearchKey(written)) ?? written
+      return [{ section, name, quantity: Number(quantity) }]
     })
-    const known = new Set([...legends, 'Lightning Bolt', 'Mountain'])
     const of = (wanted?: string) =>
       rows
-        .filter(({ section, name }) => section === wanted && known.has(name))
+        .filter(({ section, name }) => section === wanted && known.includes(name))
         .map(({ name, quantity }) => ({ name, quantity }))
     return {
       mainboard: of(),
       sideboard: of('SB: '),
       commandZone: of('CMDR: '),
       errors: rows
-        .filter(({ name }) => !known.has(name))
+        .filter(({ name }) => !known.includes(name))
         .map(({ name }) => `Card not found: ${name}`),
     }
   }
@@ -325,18 +330,18 @@ describe('commander preselection', () => {
     expect(first.getState().deck).not.toBeNull()
   })
 
-  it("keeps the player's choice through a recheck", async () => {
+  it('offers nothing when a later section lost a line', async () => {
     indexLegends()
-    const check = new DecklistCheck('setup', reader, 'Commander')
-    check.setText(HEADINGLESS)
+    const check = new DecklistCheck('decks', reader)
+    check.setText('1 Zurgo Helmsmasher\n98 Mountain\n\n1 Not A Card')
     await check.check()
-
-    check.setCommander('1')
-    await check.check(HEADINGLESS, true)
-    expect(check.getState().commanderIndex).toBe('1')
-
-    check.setCommander('')
-    await check.check(HEADINGLESS, true)
+    await check.continueWithout()
     expect(check.getState().commanderIndex).toBe('')
+  })
+
+  it('reads the first line as loosely as the engine does', async () => {
+    for (const line of ['1 Akroma Angel of Fury', '1x Akroma, Angel of Fúry (LEG) 5 *F*']) {
+      expect(await chosen(`${line}\n99 Mountain`, 'Commander')).toBe('0')
+    }
   })
 })

@@ -78,7 +78,8 @@ export const FirstLineCommander: Story = {
       mainboard: [
         { name: 'Rograkh, Son of Rohgahh', quantity: 1 },
         { name: 'Akroma, Angel of Fury', quantity: 1 },
-        { name: 'Plains', quantity: 98 },
+        // 99 cards, so only the dialog's Commander format makes the offer.
+        { name: 'Plains', quantity: 97 },
       ],
       sideboard: [],
       commandZone: [],
@@ -89,7 +90,7 @@ export const FirstLineCommander: Story = {
     const body = within(document.body)
     await userEvent.type(
       await body.findByRole('textbox', { name: 'Deck list' }),
-      '1 Rograkh, Son of Rohgahh\n1 Akroma, Angel of Fury\n98 Plains',
+      '1 Rograkh, Son of Rohgahh\n1 Akroma, Angel of Fury\n97 Plains',
     )
     await userEvent.click(body.getByRole('button', { name: 'Check deck' }))
     await expect(await body.findByRole('combobox', { name: /Choose commander/ })).toHaveValue('0')

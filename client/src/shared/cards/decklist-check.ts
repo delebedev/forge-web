@@ -14,10 +14,11 @@ import {
 import { type ParseDecklistResponse } from '@shared/api/contracts'
 import { decklistRejectionCauses } from './decklist-rejection'
 import { decklistDialect, pastedLinkHost, type DeckLinkHost } from './decklist-dialect'
-import { loadCardIndex } from './card-index'
+import { loadCardIndex, loadedCardIndex } from './card-index'
 import {
   decklistNames,
   describeUnresolvedName,
+  listedName,
   namedCopies,
   removeCardLines,
   replaceCardName,
@@ -73,9 +74,12 @@ const INITIAL: DecklistCheckState = {
 export class DecklistCheck {
   private state = INITIAL
   private version = 0
-  /** Cards on the lines the player left out, and whether the first line was one. */
+  /**
+   * Cards on the lines the player left out, and whether one may have been the commander:
+   * the first line, or any line of a list with sections, which removing it can erase.
+   */
   private leftOutCopies = 0
-  private leftOutFirstLine = false
+  private leftOutMayLead = false
   private readonly listeners = new Set<() => void>()
   readonly source: DeckListSource
   private readonly checker: DecklistChecker | undefined
@@ -142,12 +146,7 @@ export class DecklistCheck {
         return null
       }
       if (result.ok) {
-        // A recheck of a checked list keeps the player's choice, none included.
-        const choice =
-          recovery && this.state.deck
-            ? keptCommanders(this.state, result.deck)
-            : this.firstLineCommander(text, result.deck)
-        this.set({ deck: result.deck, ...choice })
+        this.set({ deck: result.deck, ...this.firstLineCommander(text, result.deck) })
         return result.deck
       }
       const names = await recoverableNames(text, result.errors)
@@ -189,7 +188,8 @@ export class DecklistCheck {
     })
     this.leftOutCopies += namedCopies(this.state.text, names)
     const first = firstLine(this.state.text)
-    this.leftOutFirstLine ||= names.some((name) => decklistNames(first, name))
+    this.leftOutMayLead ||=
+      !isFlatList(this.state.text) || names.some((name) => decklistNames(first, name))
     this.set({ leftOut: [...this.state.leftOut, ...names] })
     return this.recheck(removeCardLines(this.state.text, names))
   }
@@ -287,17 +287,17 @@ export class DecklistCheck {
     const leads =
       offered &&
       !deck.commandZone.length &&
-      !this.leftOutFirstLine &&
+      !this.leftOutMayLead &&
       first?.quantity === 1 &&
       commanderCandidates(deck.mainboard).some(({ index }) => index === 0) &&
       // The first row is a later line's card when the first line went to another section.
-      decklistNames(firstLine(text).toLowerCase(), first.card.name.toLowerCase())
+      listsCard(firstLine(text), first.card.name)
     return { commanderIndex: leads ? '0' : '', partnerIndex: '' }
   }
 
   private forgetLeftOut(): void {
     this.leftOutCopies = 0
-    this.leftOutFirstLine = false
+    this.leftOutMayLead = false
   }
 
   private recheck(text: string): Promise<ParseDecklistResponse | null> {
@@ -367,19 +367,24 @@ export function useDecklistCheck(
 
 type CommanderIndexes = Pick<DecklistCheckState, 'commanderIndex' | 'partnerIndex'>
 
-/** The chosen commanders at their rows in [deck]; a card no longer there is dropped. */
-function keptCommanders(state: DecklistCheckState, deck: ParseDecklistResponse): CommanderIndexes {
-  const rowIn = (index: string) => {
-    const name = index && state.deck?.mainboard[Number(index)]?.card.name
-    const row = deck.mainboard.findIndex((card) => card.card.name === name)
-    return row < 0 ? '' : String(row)
-  }
-  const commanderIndex = rowIn(state.commanderIndex)
-  return { commanderIndex, partnerIndex: commanderIndex && rowIn(state.partnerIndex) }
-}
-
 function firstLine(text: string): string {
   return text.split('\n').find((line) => line.trim()) ?? ''
+}
+
+/** True when [line] lists the card called [name], spelled as loosely as the engine accepts. */
+function listsCard(line: string, name: string): boolean {
+  const index = loadedCardIndex()
+  const written = listedName(line)
+  // A two-faced card may be listed as `Front // Back`.
+  return [written, written.split('/')[0]!].some((part) => index?.isCalled(name, part))
+}
+
+/** True when every line is a quantity and a name, with no heading, tag or blank line. */
+function isFlatList(text: string): boolean {
+  return text
+    .trim()
+    .split('\n')
+    .every((line) => /^\s*\d+x?\s+[^[#]*$/i.test(line) && !/\*CMDR\*/i.test(line))
 }
 
 /** The size or commander rule [deck] breaks for [format], or null. */
