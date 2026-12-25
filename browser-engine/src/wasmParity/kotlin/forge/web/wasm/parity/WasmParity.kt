@@ -96,7 +96,7 @@ const val AI_LIMIT = "ai-limit"
 const val LOW_AI_LIMIT_SECONDS = 1
 
 /** How many times as fast the AI's clock runs in an [AI_LIMIT] game, so that a fast machine is cut off too. */
-const val LOW_AI_LIMIT_CLOCK = 20L
+const val LOW_AI_LIMIT_CLOCK = 100L
 
 /**
  * A puzzle the JVM records as usual. The module replays it with its first AI decision held longer than Leyline's

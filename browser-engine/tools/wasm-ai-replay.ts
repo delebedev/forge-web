@@ -32,7 +32,7 @@ const TURNS = Number(values.turns)
 // The browser's AI limit; the cuts, not the limit, decide a replay.
 const AI_LIMIT_SECONDS = 15
 // The slow device: the AI's clock runs this many times as fast as real time. Tried in order until the game changes.
-const SLOW_SCALES = [200, 400, 800, 1600]
+const SLOW_SCALES = [200, 400, 800, 1600, 3200, 6400, 12800]
 const GAME = {
   seed: 1002,
   deck1: '26-01-10-naya-control-yunk3r-798417.txt',
