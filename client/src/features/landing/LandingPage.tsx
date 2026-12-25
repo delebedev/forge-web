@@ -86,8 +86,8 @@ export function LandingPage({
               </a>
               <h1 id="entry-title">{signInHeading(returnPath)}</h1>
               <p className={styles.description}>
-                An account saves your decks, keeps your draft and sealed runs, and lets you vote on
-                the roadmap. Enter your email and we’ll send you a sign-in code.
+                An account saves your decks and keeps your draft and sealed runs. Enter your email
+                and we’ll send you a sign-in code.
               </p>
               {login}
               <div className={styles.guest}>

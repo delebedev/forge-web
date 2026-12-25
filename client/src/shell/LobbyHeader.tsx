@@ -80,9 +80,6 @@ export function LobbyHeader() {
           <button type="button" onClick={openWhatsNew}>
             What's new
           </button>
-          <a href="/roadmap" onClick={follow}>
-            Roadmap
-          </a>
           <a href="/about" onClick={follow}>
             About
           </a>

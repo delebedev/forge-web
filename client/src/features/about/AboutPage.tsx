@@ -105,8 +105,8 @@ export function AboutPage() {
         <details>
           <summary>Do I need an account?</summary>
           <p>
-            No. You can play without one. Sign in with your email to save decks, draft and vote on
-            the roadmap. There’s no password: we email you a code.
+            No. You can play without one. Sign in with your email to save decks and keep your draft
+            and sealed runs. There’s no password: we email you a code.
           </p>
         </details>
         <details>

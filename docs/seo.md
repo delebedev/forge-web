@@ -1,6 +1,6 @@
 # Public HTML and indexing
 
-`bun run build` produces route-specific HTML for the public pages (including the roadmap), login and
+`bun run build` produces route-specific HTML for the public pages (including the changelog), login and
 constructed and limited setup, plus `private.html`, `404.html`, `sitemap.xml` and
 `seo-routes.conf`. `client/src/app/seo.ts` owns metadata for both initial HTML and
 client navigation. The introduction inside `#app` is readable without
@@ -11,7 +11,7 @@ document renders `NotFoundPage` itself at build time. Its scoped stylesheet
 loads in the initial HTML so the public theme also works without JavaScript.
 
 Public pages use self-referencing canonical URLs. The retired `/watch` addresses redirect
-permanently to `/`. Account pages and unavailable
+permanently to `/`, and the retired `/roadmap` addresses redirect permanently to `/changelog`. Account pages and unavailable
 routes use `noindex`. The three unlisted invite routes share `private.html` and
 stay out of the sitemap. The product server controls whether a table can open. Robots allows
 crawling so search engines can read those directives. Authentication still

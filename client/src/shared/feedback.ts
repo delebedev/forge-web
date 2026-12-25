@@ -14,7 +14,7 @@ export function productionFeedbackEnabled(): boolean {
 }
 
 export type BugReportContext = {
-  source: 'sidebar' | 'header' | 'board' | 'roadmap'
+  source: 'sidebar' | 'header' | 'board'
   accountId?: string
   matchId?: string
   deckId?: string

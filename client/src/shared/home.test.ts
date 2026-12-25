@@ -22,7 +22,7 @@ test('a deck picked before the mark existed counts as having played', () => {
 
 test('only home moves', () => {
   markPlayed()
-  for (const path of ['/about', '/login?returnTo=/decks', '/play/game', '/roadmap']) {
+  for (const path of ['/about', '/login?returnTo=/decks', '/play/game', '/changelog']) {
     expect(homePath(path)).toBe(path)
   }
 })

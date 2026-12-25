@@ -3,7 +3,7 @@
 The [client](../client/) owns the board, pages and browser worker.
 All gameplay runs in a browser worker through the pinned Leyline runtime.
 The product server in `server/` owns accounts, saved decks, course records,
-roadmap votes, player letters and replay uploads. It builds without Leyline, Forge
+player letters and replay uploads. It builds without Leyline, Forge
 or `browser-engine` and constructs no games. Its optional [private table relay](adr/010-invite-only-tables.md)
 holds the lobby of each table and forwards binary packets between the host's page and its
 guests. The host worker runs every player and each client receives one GRE projection.
@@ -82,7 +82,7 @@ graph TB
   - `auth/`: login email, sessions and codes (`WebAuth`), and the auth routes.
   - `replays/`: browser replay journal codec, retention index, quota and eviction, the store,
     upload admission and routes. Storage imports nothing from the HTTP layer.
-  - Feature modules at the root: decks, course records, roadmap, player letters and card images.
+  - Feature modules at the root: decks, course records, player letters and card images.
   - `test/`: shared test support and fixtures.
 - `browser-engine/` is one Gradle build. Its `forge.web.browser.cards` package owns the card presentation DTOs, Forge projection and Web decklist rules used by the browser worker and its card index build.
 - The browser reads cards from the static card index in the

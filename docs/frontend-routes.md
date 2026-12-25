@@ -16,7 +16,6 @@ game survives. For other routes navigation is client-side.
 | `/`                        | `LandingPage`                  | no          | Introduction for new visitors; opens Play once this browser has played                                                                                                 |
 | `/about`                   | `AboutPage`                    | no          | Marketing/info page                                                                                                                                                    |
 | `/privacy`                 | `PrivacyPage`                  | no          | What the site keeps about players, in plain words; linked from About. `docs/analytics.md` has the detail                                                               |
-| `/roadmap`                 | `RoadmapPage`                  | no          | Curated public feature board; voting needs an account                                                                                                                  |
 | `/changelog`               | `ChangelogRoute`               | no          | Every published update; the web server adds the entries, so links load the page in full                                                                                |
 | `/login`                   | `LoginPage`                    | no          | Login/signup forms, replay backdrop                                                                                                                                    |
 | `/play/friends`            | `TableRoute` → `OpenTable`     | no          | On an enabled origin, Play with a friend on Home and Invite a friend in the app menu. Choose a format and a name and open a table.                                     |
@@ -38,9 +37,8 @@ game survives. For other routes navigation is client-side.
 
 `/` introduces the site to someone new. Once this browser has picked a deck or started a game, `/`,
 the logo and every Home link open `/play/game` instead (`client/src/shared/home.ts`). Opening Play or
-solving a puzzle does not count. The old `/watch` addresses redirect permanently to `/`.
-
-Roadmap curation and status changes are described in [roadmap.md](roadmap.md).
+solving a puzzle does not count. The old `/watch` addresses redirect permanently to `/`, and the
+old `/roadmap` addresses redirect permanently to `/changelog`.
 
 `/play/puzzle` and `/play/puzzle/:id` carry no `ROUTES` entry: the puzzle
 components are deleted, so those pathnames fall through
@@ -231,11 +229,10 @@ Draft/sealed refresh-resume reads course state from
    decks also wait for `authStore`, then render without an account; New and
    Import lead to sign-in. Every other route renders without an account.
 4. The sign-in heading names what the account is for at that destination, and
-   the description lists what an account keeps: decks, draft and sealed runs,
-   and roadmap votes.
+   the description lists what an account keeps: decks, draft and sealed runs.
 5. `LoginPage` navigates to the allowlisted destination after sign-in:
-   `returnTo`, else the current path. `loginReturnPath` allows `/roadmap`,
-   `/decks`, `/decks/:deckId` and `/play/limited` with its mode; anything else returns to `/play/game`. `authStore.logout()`
+   `returnTo`, else the current path. `loginReturnPath` allows `/decks`,
+   `/decks/:deckId` and `/play/limited` with its mode; anything else returns to `/play/game`. `authStore.logout()`
    navigates to `/login`.
 6. Without an account, game setup offers starter decks and pasted decklists for
    one game; saving an import needs an account.

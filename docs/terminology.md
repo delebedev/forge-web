@@ -11,7 +11,7 @@ A person who plays Forge Web. Use this for the product audience, including signe
 _Avoid_: Customer, user, WebPlayer
 
 **Account**:
-A returning player's email-linked identity for saved decks, draft and sealed, roadmap votes and player letters. Nothing else needs one.
+A returning player's email-linked identity for saved decks, draft and sealed, and player letters. Nothing else needs one.
 _Avoid_: player, WebPlayer, session
 
 **Guest**:

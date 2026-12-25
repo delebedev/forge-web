@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url'
 import { preview } from 'vite'
 import { stubCardIndex } from '../../e2e/support/card-index'
 import { PUBLIC_META } from '../src/app/seo'
+import { CHANGELOG_FOCUS } from '../src/features/changelog/ChangelogPage'
 import {
   BROWSER_CHALLENGES,
   browserChallengePath,
@@ -100,6 +101,7 @@ try {
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
   }
   await page.goto(new URL('/changelog', base).href)
+  await expect(page.getByText(CHANGELOG_FOCUS, { exact: true })).toBeVisible()
   assert.ok((await page.locator('.changelog-day li').count()) > 0, 'changelog entries without JS')
   await expect(page.locator('.changelog-day li').first()).toBeVisible()
   const oldestDay = await page.locator('.changelog-day').last().getAttribute('id')
@@ -165,11 +167,31 @@ try {
     assert.equal(response.status, 308, path)
     assert.equal(new URL(response.headers.get('location')!, base).pathname, '/', path)
   }
+  for (const path of [
+    '/roadmap',
+    '/roadmap/',
+    '/roadmap?source=seo',
+    '/roadmap.html',
+    '/roadmap.html?source=seo',
+  ]) {
+    const response = await fetch(new URL(path, base), { redirect: 'manual' })
+    assert.equal(response.status, 308, path)
+    const location = new URL(response.headers.get('location')!, base)
+    assert.equal(location.pathname, '/changelog', path)
+    if (path.includes('?')) {
+      assert.equal(location.search, '?source=seo', path)
+    }
+  }
+  const roadmap = await page.goto(new URL('/roadmap', base).href)
+  assert.equal(roadmap?.status(), 200)
+  assert.equal(new URL(page.url()).pathname, '/changelog')
+  await expect(page.getByRole('heading', { name: 'Changelog', exact: true })).toBeVisible()
   const xml = await (await fetch(new URL('/sitemap.xml', base))).text()
   assert.deepEqual(
     [...xml.matchAll(/<loc>(.*?)<\/loc>/g)].map((match) => match[1]),
     Object.values(PUBLIC_META).map((meta) => meta.canonical),
   )
+  assert.ok(!xml.includes('/roadmap'), 'sitemap has no roadmap URL')
   const robots = await (await fetch(new URL('/robots.txt', base))).text()
   assert.ok(robots.includes('Sitemap: https://forgeweb.app/sitemap.xml'))
   assert.ok(!robots.includes('Disallow:'))
