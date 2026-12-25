@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
-import { DeckInspection } from './DeckInspection'
-import { PodOpponents } from './PodOpponents'
+import { SeatLine } from './SeatLine'
+import { PodOpponents, podSeat } from './PodOpponents'
 import { DuelOpponentPicker } from './DuelOpponentPicker'
+import { SeatsLayout } from '@features/decks/DeckSurface'
+import { useOpenDeck } from '@features/decks/open-seat'
 import { useAccountScope } from '@features/decks/account-scope'
 import { useDecksSnapshot } from '@features/decks/decks-hooks'
 import { decksStore } from '@features/decks/decks-store'
@@ -16,6 +18,8 @@ import { PRECONSTRUCTED_DECKS, COMMANDER_DECKS, pastedDeck } from './preconstruc
 import { podLineup } from './pod-lineup'
 import { deckFitsGameType, pickedDeckPlayable } from './setup-game-start'
 import { partitionByDeckSize } from './deck-size'
+import { Button } from '@shared/ui/Button'
+import { Segmented } from '@shared/ui/Segmented'
 import { useRouter } from '@shared/router'
 import {
   trackDeckImportOpened,
@@ -109,6 +113,20 @@ export function GameSetup({
     selectedStarter.content?.trim().replace(/\n+/g, '\n') !==
       playerDeck?.content?.trim().replace(/\n+/g, '\n')
   const opponentUsable = deckFitsGameType(opponentDeck, gameType)
+  const open = useOpenDeck([
+    { seat: 'mine', owner: 'Your deck', deck: usable ? playerDeck : null },
+    ...(fourPlayer
+      ? podDecks.map(podSeat)
+      : aiMode === 'pick'
+        ? [
+            {
+              seat: 'opponent',
+              owner: 'Opponent’s deck',
+              deck: opponentUsable ? opponentDeck : null,
+            },
+          ]
+        : []),
+  ])
   const cover =
     playerDeck?.commandZone?.[0] ??
     playerDeck?.cards.find((card) => !/^(Forest|Mountain|Plains|Island|Swamp)$/.test(card.name)) ??
@@ -198,193 +216,203 @@ export function GameSetup({
 
   return (
     <div className={styles.lobby}>
-      <header className={styles.heading}>
+      <header className={styles.heading} hidden={open !== null}>
         <div>
           <h1>What are you playing?</h1>
           <p>Choose a deck or bring your own.</p>
         </div>
-        <div className={styles.formats} aria-label="Game format">
-          {(['commander', 'constructed'] as const).map((type) => (
-            <button
-              type="button"
-              key={type}
-              aria-pressed={gameType === type}
-              onClick={() => changeGameType(type)}
-            >
-              {type === 'constructed' ? 'Constructed' : 'Commander'}
-            </button>
-          ))}
-        </div>
+        <Segmented
+          label="Game format"
+          value={commander ? 'commander' : 'constructed'}
+          options={{ commander: 'Commander', constructed: 'Constructed' }}
+          onChange={changeGameType}
+        />
       </header>
-      <div className={styles.layout}>
-        <section className={styles.collection} aria-label="Choose your deck">
-          <div className={styles.library}>
-            {library.loading && <p role="status">Loading your decks…</p>}
-            {library.error && (
-              <p role="alert">
-                {library.error}{' '}
+      <SeatsLayout
+        bracket
+        open={open}
+        back="All decks"
+        actions={
+          open?.seat === 'mine' &&
+          offersCurrentList && (
+            <Button
+              variant="secondary"
+              size="compact"
+              onClick={() => choose(selectedStarter, 'starter')}
+            >
+              Play the current starter list
+            </Button>
+          )
+        }
+        main={
+          <section aria-label="Choose your deck">
+            <div className={styles.library}>
+              {library.loading && <p role="status">Loading your decks…</p>}
+              {library.error && (
+                <p role="alert">
+                  {library.error}{' '}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      void decksStore.fetchDecks(true)
+                    }}
+                  >
+                    Try again
+                  </button>
+                </p>
+              )}
+              <div className={styles.deckGrid}>
                 <button
                   type="button"
+                  className={styles.importTile}
                   onClick={() => {
-                    void decksStore.fetchDecks(true)
+                    setError(null)
+                    setImportOpen(true)
+                    trackDeckImportOpened('setup')
                   }}
+                  aria-label="Import a deck"
                 >
-                  Try again
+                  <span aria-hidden="true">+</span>Import deck
                 </button>
+                {visibleDecks.map((deck) => (
+                  <button
+                    type="button"
+                    key={deck.id}
+                    className={styles.deckTile}
+                    disabled={library.loadingDetail}
+                    aria-label={`${deck.name} ${deck.cardCount} cards`}
+                    aria-pressed={
+                      playerDeck?.id === deck.id ||
+                      (playerDeck?.userOwned === false &&
+                        playerDeck.name === deck.name.replace(/^Pauper /, ''))
+                    }
+                    onClick={() => void chooseDeckDetail(deck.id)}
+                  >
+                    <img
+                      src={artCropUrl(
+                        deck.coverName ? scryfallUrl({ name: deck.coverName }) : CARD_BACK_URL,
+                      )}
+                      alt=""
+                    />
+                    <div>
+                      <span className={styles.deckName}>{deck.name}</span>
+                      {!commander && <span>{deck.cardCount} cards</span>}
+                    </div>
+                  </button>
+                ))}
+                {librarySizes.unplayable.map(({ deck, problem }) => (
+                  <div
+                    key={deck.id}
+                    className={`${styles.deckTile} ${styles.unplayable}`}
+                    role="group"
+                    aria-label={`${deck.name} can't be played yet: ${problem}`}
+                  >
+                    <img
+                      src={artCropUrl(
+                        deck.coverName ? scryfallUrl({ name: deck.coverName }) : CARD_BACK_URL,
+                      )}
+                      alt=""
+                    />
+                    <div>
+                      <span className={styles.deckName}>{deck.name}</span>
+                      <span>Can’t play yet · {problem}</span>
+                      <a
+                        href={`/decks/${encodeURIComponent(deck.id)}`}
+                        aria-label={`Open ${deck.name} in Decks`}
+                        onClick={(event) => {
+                          if (
+                            event.button ||
+                            event.metaKey ||
+                            event.ctrlKey ||
+                            event.shiftKey ||
+                            event.altKey
+                          ) {
+                            return
+                          }
+                          event.preventDefault()
+                          router.navigate(event.currentTarget.getAttribute('href')!)
+                        }}
+                      >
+                        Open in Decks
+                      </a>
+                    </div>
+                  </div>
+                ))}
+                {bundledDecks.map((deck) => (
+                  <button
+                    type="button"
+                    key={deck.id}
+                    className={styles.deckTile}
+                    aria-label={`${deck.name} ${deck.stats.totalCards} cards`}
+                    aria-pressed={playerDeck?.id === deck.id}
+                    onClick={() => choose(deck, 'starter')}
+                  >
+                    <img
+                      src={artCropUrl(scryfallUrl(deck.commandZone?.[0] ?? deck.cards[0]!))}
+                      alt=""
+                    />
+                    <div>
+                      <span className={styles.deckName}>{deck.name}</span>
+                      {!commander && <span>{deck.stats.totalCards} cards</span>}
+                    </div>
+                  </button>
+                ))}
+              </div>
+            </div>
+            {importOpen && (
+              <DeckImportDialog
+                key={importScope}
+                source="setup"
+                format={commander ? 'Commander' : 'Timeless'}
+                destination="play"
+                onClose={() => setImportOpen(false)}
+                onImport={importDeck}
+              />
+            )}
+            {!importOpen && error && (
+              <p className={styles.error} role="alert">
+                {error}
               </p>
             )}
-            <div className={styles.deckGrid}>
-              <button
-                type="button"
-                className={styles.importTile}
-                onClick={() => {
-                  setError(null)
-                  setImportOpen(true)
-                  trackDeckImportOpened('setup')
-                }}
-                aria-label="Import a deck"
-              >
-                <span aria-hidden="true">+</span>Import deck
-              </button>
-              {visibleDecks.map((deck) => (
-                <button
-                  type="button"
-                  key={deck.id}
-                  className={styles.deckTile}
-                  disabled={library.loadingDetail}
-                  aria-label={`${deck.name} ${deck.cardCount} cards`}
-                  aria-pressed={
-                    playerDeck?.id === deck.id ||
-                    (playerDeck?.userOwned === false &&
-                      playerDeck.name === deck.name.replace(/^Pauper /, ''))
-                  }
-                  onClick={() => void chooseDeckDetail(deck.id)}
-                >
-                  <img
-                    src={artCropUrl(
-                      deck.coverName ? scryfallUrl({ name: deck.coverName }) : CARD_BACK_URL,
-                    )}
-                    alt=""
-                  />
-                  <div>
-                    <span className={styles.deckName}>{deck.name}</span>
-                    {!commander && <span>{deck.cardCount} cards</span>}
-                  </div>
-                </button>
-              ))}
-              {librarySizes.unplayable.map(({ deck, problem }) => (
-                <div
-                  key={deck.id}
-                  className={`${styles.deckTile} ${styles.unplayable}`}
-                  role="group"
-                  aria-label={`${deck.name} can't be played yet: ${problem}`}
-                >
-                  <img
-                    src={artCropUrl(
-                      deck.coverName ? scryfallUrl({ name: deck.coverName }) : CARD_BACK_URL,
-                    )}
-                    alt=""
-                  />
-                  <div>
-                    <span className={styles.deckName}>{deck.name}</span>
-                    <span>Can’t play yet · {problem}</span>
-                    <a
-                      href={`/decks/${encodeURIComponent(deck.id)}`}
-                      aria-label={`Open ${deck.name} in Decks`}
-                      onClick={(event) => {
-                        if (
-                          event.button ||
-                          event.metaKey ||
-                          event.ctrlKey ||
-                          event.shiftKey ||
-                          event.altKey
-                        ) {
-                          return
-                        }
-                        event.preventDefault()
-                        router.navigate(event.currentTarget.getAttribute('href')!)
-                      }}
-                    >
-                      Open in Decks
-                    </a>
-                  </div>
-                </div>
-              ))}
-              {bundledDecks.map((deck) => (
-                <button
-                  type="button"
-                  key={deck.id}
-                  className={styles.deckTile}
-                  aria-label={`${deck.name} ${deck.stats.totalCards} cards`}
-                  aria-pressed={playerDeck?.id === deck.id}
-                  onClick={() => choose(deck, 'starter')}
-                >
-                  <img
-                    src={artCropUrl(scryfallUrl(deck.commandZone?.[0] ?? deck.cards[0]!))}
-                    alt=""
-                  />
-                  <div>
-                    <span className={styles.deckName}>{deck.name}</span>
-                    {!commander && <span>{deck.stats.totalCards} cards</span>}
-                  </div>
-                </button>
-              ))}
-            </div>
-          </div>
-          {importOpen && (
-            <DeckImportDialog
-              key={importScope}
-              source="setup"
-              format={commander ? 'Commander' : 'Timeless'}
-              destination="play"
-              onClose={() => setImportOpen(false)}
-              onImport={importDeck}
-            />
-          )}
-          {!importOpen && error && (
-            <p className={styles.error} role="alert">
-              {error}
-            </p>
-          )}
-          {notice && (
-            <p className={styles.notice} role="status">
-              {notice}
-            </p>
-          )}
-        </section>
+            {notice && (
+              <p className={styles.notice} role="status">
+                {notice}
+              </p>
+            )}
+          </section>
+        }
+      >
         <aside
           className={styles.matchup}
           aria-label="Next game"
           data-four-player={fourPlayer || undefined}
         >
           <h2>Your next game</h2>
-          <div className={styles.selectedDeck}>
-            {cover && usable ? (
-              <img src={cardPicture(scryfallUrl(cover))} alt={cover.name} />
-            ) : (
-              <div className={styles.emptyCard} aria-hidden="true">
-                F
-              </div>
-            )}
-            <div>
-              <span className={styles.caption}>Your deck</span>
-              <h3>{usable ? playerDeck.name : 'Choose your deck'}</h3>
-              {!usable && <p>Pick a deck from the list.</p>}
-              {usable && !commander && <p>{playerDeck.stats.totalCards} cards</p>}
-            </div>
-          </div>
-          {usable && (
-            <DeckInspection
-              deck={playerDeck}
-              compare={fourPlayer || (aiMode === 'pick' && opponentUsable)}
-            >
-              {offersCurrentList && (
-                <button type="button" onClick={() => choose(selectedStarter, 'starter')}>
-                  Play the current starter list
-                </button>
+          <div className={styles.seat}>
+            <div className={styles.selectedDeck}>
+              {cover && usable ? (
+                <img src={cardPicture(scryfallUrl(cover))} alt={cover.name} />
+              ) : (
+                <div className={styles.emptyCard} aria-hidden="true">
+                  F
+                </div>
               )}
-            </DeckInspection>
-          )}
+              <div>
+                <span className={styles.caption}>Your deck</span>
+                <h3>{usable ? playerDeck.name : 'Choose your deck'}</h3>
+                {!usable && <p>Pick a deck from the list.</p>}
+                {usable && !commander && <p>{playerDeck.stats.totalCards} cards</p>}
+              </div>
+            </div>
+            {usable && (
+              <SeatLine
+                seat="mine"
+                owner="Your deck"
+                deck={playerDeck}
+                compare={fourPlayer || (aiMode === 'pick' && opponentUsable)}
+              />
+            )}
+          </div>
           {commander && (
             <label className={styles.opponent}>
               Commander table
@@ -473,7 +501,7 @@ export function GameSetup({
             </p>
           )}
         </aside>
-      </div>
+      </SeatsLayout>
     </div>
   )
 }

@@ -3,12 +3,20 @@ import type { DraftCard } from '@shared/api/contracts'
 // --- Types ---
 
 export type IndexedCard = DraftCard & { poolIndex: number }
-export type CmcBucket = { key: string; label: string; cards: IndexedCard[] }
+/** A card in a pile. Copies of one card may share a row with their count. */
+type PileCard = DraftCard & { quantity?: number }
+export type CardPile<T extends PileCard = PileCard> = {
+  key: string
+  label: string
+  cards: T[]
+  /** Which stretch of a pile that takes several columns, from 0. */
+  part?: number
+}
 
 // --- Constants ---
 
 export const BASIC_LAND_NAMES = new Set(['Plains', 'Island', 'Swamp', 'Mountain', 'Forest'])
-export const CMC_BUCKETS = ['0', '1', '2', '3', '4', '5', '6+'] as const
+export const MANA_VALUES = ['0', '1', '2', '3', '4', '5', '6+'] as const
 export type LandName = 'Plains' | 'Island' | 'Swamp' | 'Mountain' | 'Forest'
 export const LAND_COLORS: LandName[] = ['Plains', 'Island', 'Swamp', 'Mountain', 'Forest']
 
@@ -36,7 +44,7 @@ export function cmcOf(card: DraftCard): number {
   return total
 }
 
-export function cmcBucketKey(card: DraftCard): string {
+export function manaValueKey(card: DraftCard): string {
   if (card.typeLine?.toLowerCase().includes('land')) {
     return 'L'
   }
@@ -44,34 +52,81 @@ export function cmcBucketKey(card: DraftCard): string {
   return c >= 6 ? '6+' : String(c)
 }
 
-export function buildCmcGroups(cards: IndexedCard[]): CmcBucket[] {
-  const map: Record<string, IndexedCard[]> = {}
-  const landCards: IndexedCard[] = []
-  for (const b of CMC_BUCKETS) {
-    map[b] = []
-  }
-  for (const card of cards) {
-    const key = cmcBucketKey(card)
-    if (key === 'L') {
-      landCards.push(card)
-      continue
-    }
-    ;(map[key] ??= []).push(card)
-  }
-  for (const arr of Object.values(map)) {
-    arr.sort((a, b) => a.name.localeCompare(b.name))
-  }
-  landCards.sort((a, b) => a.name.localeCompare(b.name))
+const byName = (a: DraftCard, b: DraftCard) => a.name.localeCompare(b.name)
 
-  const groups: CmcBucket[] = CMC_BUCKETS.filter((k) => (map[k]?.length ?? 0) > 0).map((k) => ({
-    key: k,
-    label: k,
-    cards: map[k]!,
-  }))
-  if (landCards.length > 0) {
-    groups.push({ key: 'L', label: 'Land', cards: landCards })
+/** One pile for each mana value the cards have, then the lands. */
+export function manaValuePiles<T extends DraftCard>(cards: T[]): CardPile<T>[] {
+  return [...MANA_VALUES, 'L'].flatMap((key) => {
+    const own = cards.filter((card) => manaValueKey(card) === key)
+    return own.length ? [{ key, label: key === 'L' ? 'Lands' : key, cards: own.sort(byName) }] : []
+  })
+}
+
+const CARD_TYPES = [
+  ['Land', 'Lands'],
+  ['Creature', 'Creatures'],
+  ['Planeswalker', 'Planeswalkers'],
+  ['Battle', 'Battles'],
+  ['Artifact', 'Artifacts'],
+  ['Enchantment', 'Enchantments'],
+  ['Instant', 'Instants'],
+  ['Sorcery', 'Sorceries'],
+] as const
+
+/** One pile for each card type, cheapest first. An artifact creature is a creature; lands come last. */
+export function typePiles<T extends DraftCard>(cards: T[]): CardPile<T>[] {
+  const typeOf = (card: T) => CARD_TYPES.find(([type]) => card.typeLine?.includes(type))?.[0]
+  const [lands, ...spells] = CARD_TYPES
+  return [...spells, lands, [undefined, 'Other'] as const].flatMap(([type, label]) => {
+    const own = cards.filter((card) => typeOf(card) === type)
+    return own.length
+      ? [{ key: label, label, cards: own.sort((a, b) => cmcOf(a) - cmcOf(b) || byName(a, b)) }]
+      : []
+  })
+}
+
+export function pileCount(pile: CardPile): number {
+  return pile.cards.reduce((sum, card) => sum + (card.quantity ?? 1), 0)
+}
+
+/** Cards in one column before a pile goes on in the next, and what a column holds at most. */
+const PILE_ROWS = 21
+/** A pile's heading and its uncovered card take the room of this many covered cards. */
+const PILE_ENDS = 9
+const COLUMN_ROWS = PILE_ROWS + PILE_ENDS
+
+/**
+ * Lays piles out so a whole deck fits one screen: a tall pile goes on in the next column, and
+ * short neighbours share one while there are more columns than wanted. More stay where none fit.
+ */
+export function pileColumns<T extends DraftCard>(
+  piles: CardPile<T>[],
+  wanted: number,
+): CardPile<T>[][] {
+  const columns = piles.flatMap((pile) => {
+    const parts = Math.ceil(pile.cards.length / PILE_ROWS)
+    const rows = Math.ceil(pile.cards.length / parts)
+    return Array.from({ length: parts }, (_, part) => [
+      { ...pile, part, cards: pile.cards.slice(part * rows, (part + 1) * rows) },
+    ])
+  })
+  const height = (column: CardPile<T>[]) =>
+    column.reduce((sum, pile) => sum + pile.cards.length + PILE_ENDS, 0)
+  // Only neighbours share a column, so the piles stay in order and a split pile stays together.
+  while (columns.length > wanted) {
+    let best = { rows: COLUMN_ROWS + 1, left: 0 }
+    for (let left = 0; left < columns.length - 1; left++) {
+      const rows = height(columns[left]!) + height(columns[left + 1]!)
+      if (rows < best.rows) {
+        best = { rows, left }
+      }
+    }
+    if (best.rows > COLUMN_ROWS) {
+      break
+    }
+    columns[best.left]!.push(...columns.splice(best.left + 1, 1)[0]!)
   }
-  return groups
+  return columns
 }
 
 // --- Basic land counts ---
@@ -97,13 +152,13 @@ export function totalLandCount(counts: BasicLandCounts): number {
   return LAND_COLORS.reduce((sum, land) => sum + counts[land], 0)
 }
 
-// --- Mana curve (built from buildCmcGroups(), excluding the land bucket) ---
+// --- Mana curve (built from manaValuePiles(), without the lands) ---
 
-export function curveCounts(groups: CmcBucket[]): Record<string, number> {
+export function curveCounts(piles: CardPile[]): Record<string, number> {
   const counts: Record<string, number> = {}
-  for (const group of groups) {
-    if (group.key !== 'L') {
-      counts[group.key] = group.cards.length
+  for (const pile of piles) {
+    if (pile.key !== 'L') {
+      counts[pile.key] = pileCount(pile)
     }
   }
   return counts

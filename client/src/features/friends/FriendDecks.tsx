@@ -1,6 +1,9 @@
 import { useState } from 'react'
 import type { DeckDetail } from '@shared/api/contracts'
 import { Button } from '@shared/ui/Button'
+import { SeatsLayout } from '@features/decks/DeckSurface'
+import { useOpenDeck } from '@features/decks/open-seat'
+import { Segmented } from '@shared/ui/Segmented'
 import { DeckSeat, pack, startersFor } from './DeckSeat'
 import type { Format } from './friend-link'
 import type { FriendRoom, RoomState } from './friend-room'
@@ -25,10 +28,15 @@ function Seats({
   const [mine, setMine] = useState<DeckDetail | null>(!host && loan ? null : defaults[host ? 0 : 1])
   const [offer, setOffer] = useState(false)
   const [second, setSecond] = useState(defaults[1])
+  const open = useOpenDeck([
+    { seat: 'mine', owner: 'Your deck', deck: mine },
+    { seat: 'loan', owner: 'Deck to lend', deck: host && offer ? second : null },
+  ])
   return (
-    <>
+    <SeatsLayout open={open} back="Both decks">
       <div className={styles.seats}>
         <DeckSeat
+          seat="mine"
           title="Your deck"
           format={format}
           picked={mine}
@@ -39,6 +47,7 @@ function Seats({
         />
         {host && offer ? (
           <DeckSeat
+            seat="loan"
             title="Deck to lend"
             format={format}
             picked={second}
@@ -93,7 +102,7 @@ function Seats({
           <Button onClick={() => room.join(mine && pack(mine))}>Join game</Button>
         )}
       </footer>
-    </>
+    </SeatsLayout>
   )
 }
 
@@ -112,18 +121,12 @@ export function FriendDecks({
       <div className={styles.headline}>
         <h1>{state.host && !state.invite ? 'Play with a friend' : 'Choose your deck'}</h1>
         {state.host ? (
-          <div className={styles.formats} role="group" aria-label="Format">
-            {(['commander', 'constructed'] as const).map((value) => (
-              <button
-                key={value}
-                type="button"
-                aria-pressed={value === format}
-                onClick={() => setFormat(value)}
-              >
-                {value}
-              </button>
-            ))}
-          </div>
+          <Segmented
+            label="Format"
+            value={format}
+            options={{ commander: 'Commander', constructed: 'Constructed' }}
+            onChange={setFormat}
+          />
         ) : (
           <strong className={styles.format}>{format}</strong>
         )}

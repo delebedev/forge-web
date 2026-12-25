@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import {
-  buildCmcGroups,
+  manaValuePiles,
   emptyLandCounts,
   BASIC_LAND_NAMES,
   type LandName,
@@ -93,7 +93,7 @@ export function DeckEditor({
   const mainboardCount = mainboard.reduce((s, c) => s + c.quantity, 0)
   const totalCards = mainboardCount + initialCommandZone.reduce((n, c) => n + c.quantity, 0)
 
-  const cmcGroups = buildCmcGroups(activeCards.map((c, i): IndexedCard => ({ ...c, poolIndex: i })))
+  const cmcGroups = manaValuePiles(activeCards.map((c, i): IndexedCard => ({ ...c, poolIndex: i })))
 
   function addCard(card: DraftCard): void {
     setSections((prev) => ({

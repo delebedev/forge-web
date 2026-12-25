@@ -704,8 +704,10 @@ test('a guest returning to a bundled Commander deck gets the current list', asyn
     )
   })
   await page.reload()
-  await page.getByText('View deck list', { exact: true }).click()
-  await expect(page.locator('details pre')).toContainText('1 Broadside Bombardiers')
+  await page.getByRole('button', { name: 'View deck: Your deck' }).click()
+  await expect(page.getByRole('region', { name: 'Your deck' })).toContainText(
+    'Broadside Bombardiers',
+  )
 })
 
 test('an edited Commander deck can play the current starter and keep its saved list', async ({
@@ -721,11 +723,11 @@ test('an edited Commander deck can play the current starter and keep its saved l
   ])
   await expect(page.getByText('Loading your decks…')).toBeHidden()
   await page.getByRole('button', { name: `${saved.name} 100 cards`, exact: true }).click()
-  await page.getByText('View deck list', { exact: true }).click()
-  const detail = page.locator('details', { hasText: 'View deck list' })
-  await expect(detail.locator('pre')).toContainText('99 Mountain')
-  await detail.getByRole('button', { name: 'Play the current starter list' }).click()
-  await expect(detail.locator('pre')).toContainText('1 Broadside Bombardiers')
+  await page.getByRole('button', { name: 'View deck: Your deck' }).click()
+  const deck = page.getByRole('region', { name: 'Your deck' })
+  await expect(deck.getByRole('region', { name: 'Lands' })).toContainText('×99')
+  await deck.getByRole('button', { name: 'Play the current starter list' }).click()
+  await expect(deck).toContainText('Broadside Bombardiers')
   expect((await (await page.request.get(path)).json()).mainDeck).toEqual(mainDeck)
 })
 

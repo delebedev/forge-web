@@ -95,11 +95,20 @@ Single-writer pattern — one store owns each signal.
 ### Commander setup
 
 On `/play/game`, your deck, a chosen duel opponent and every four-player
-opponent expose the same list used at launch. Each opponent seat accepts
+opponent have View deck. It shows the list used at launch as card piles beside
+the seats (`DeckSurface`). Each opponent seat accepts
 a ready-made deck or a saved Commander deck. Only the duel pick persists.
 The worker's decklist check returns Forge's suggested minimum bracket and
 explanation when all five lists are available. The report is optional and
 never gates Start game.
+
+### Viewing a deck
+
+Play, a friend's table and the lend page share `SeatsLayout`. The open seat lives
+in the history entry (`open-seat.ts`) and the address stays the same, so the
+browser's Back closes the deck and the page keeps every choice. At a table a player
+opens their own deck and a computer's, never another person's. The table carries deck
+names only, so a computer's deck opens if it is ready-made or was chosen in the same page.
 
 ### Constructed game
 
