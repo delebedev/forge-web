@@ -22,7 +22,13 @@ test('the declare-blockers window marks the creatures that can block', async ({ 
   await blockers.first().click()
   await attacker.click()
   await expect(assignments).toHaveText('Juggernaut · 1 blocker')
-  await blockers.last().dragTo(attacker)
+  // A card held still opens its details. dragTo checks the target while the button is down,
+  // which can take that long on a slow runner, so find the target before pressing.
+  const target = (await attacker.boundingBox())!
+  await blockers.last().hover()
+  await page.mouse.down()
+  await page.mouse.move(target.x + target.width / 2, target.y + target.height / 2)
+  await page.mouse.up()
   await expect(assignments).toHaveText('Juggernaut · 2 blockers')
   await blockers.first().click()
   await expect(assignments).toHaveText('Juggernaut · 1 blocker')
