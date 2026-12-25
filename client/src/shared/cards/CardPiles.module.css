@@ -1,0 +1,103 @@
+.column {
+  container-type: inline-size;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 104px;
+  max-width: 160px;
+}
+
+.label {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding: 0 2px 3px;
+  color: var(--public-text);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+/* The pile goes on from the column before, under the same heading. */
+.label[data-continued] {
+  visibility: hidden;
+}
+
+.count {
+  color: var(--public-muted);
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.cards {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.card {
+  /* Every name has one of two sizes. */
+  --card-name-size: 10px;
+  --card-name-small: 8px;
+  --card-cost-size: 8px;
+  position: relative;
+  /* Keep each card face below the next strip, even when it has keyboard focus. */
+  z-index: 0;
+  outline: none;
+}
+
+.card:not(:last-child) {
+  /* All that shows of a covered card. */
+  height: var(--pile-strip, 22px);
+  /* The narrow font of the rules text, so that a whole name fits at a size to read. */
+  --card-name-font: 'Roboto Condensed', 'Arial Narrow', sans-serif;
+  --card-name-size: 11px;
+  --card-name-small: 9px;
+}
+
+/* The whole card has room for its cost on a second line. */
+.card:last-child {
+  --card-name-basis: auto;
+  --card-title-wrap: wrap;
+}
+
+/* Too narrow for names with costs: then no covered card shows its cost, so the rows stay alike. */
+@container (max-width: 139px) {
+  .card:not(:last-child) {
+    --card-cost-display: none;
+  }
+}
+
+.card > [data-card] {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 63/88;
+  min-height: 0;
+  vertical-align: top;
+}
+
+.card:hover > [data-card] {
+  /* A moving face changes the hit target at the edge of an overlapping strip. */
+  transform: none;
+}
+
+.card:hover > [data-card],
+.card:focus-visible > [data-card],
+.card > [data-card]:focus-visible {
+  box-shadow: 0 0 0 2px var(--public-text);
+}
+
+.quantity {
+  position: absolute;
+  z-index: 3;
+  top: 6px;
+  right: 6px;
+  padding: 0 4px;
+  border-radius: 3px;
+  background: var(--public-bg);
+  color: var(--public-text);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 15px;
+  pointer-events: none;
+}

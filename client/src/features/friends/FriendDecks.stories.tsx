@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
-import { expect, userEvent, within } from 'storybook/test'
+import { expect, userEvent, waitFor, within } from 'storybook/test'
 import { FriendDecks } from './FriendDecks'
 import styles from './Friends.module.css'
 
@@ -39,6 +39,16 @@ export const LendADeck: Story = {
     await userEvent.selectOptions(loan, 'precon:Vivi - Spellslinger')
     await userEvent.click(canvas.getByRole('button', { name: 'Remove deck' }))
     await userEvent.click(canvas.getByRole('button', { name: 'Lend a deck' }))
+    await expect(canvas.getByRole('combobox', { name: 'Deck to lend' })).toHaveValue(
+      'precon:Vivi - Spellslinger',
+    )
+    // The deck to lend opens in the page, and Back finds both decks as they were.
+    await userEvent.click(canvas.getByRole('button', { name: 'View deck: Deck to lend' }))
+    await expect(document.activeElement).toHaveTextContent('Vivi - Spellslinger')
+    await userEvent.click(canvas.getByRole('button', { name: 'Both decks' }))
+    await waitFor(() =>
+      expect(canvas.getByRole('button', { name: 'View deck: Deck to lend' })).toHaveFocus(),
+    )
     await expect(canvas.getByRole('combobox', { name: 'Deck to lend' })).toHaveValue(
       'precon:Vivi - Spellslinger',
     )

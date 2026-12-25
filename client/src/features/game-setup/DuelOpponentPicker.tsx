@@ -1,4 +1,4 @@
-import { DeckInspection } from './DeckInspection'
+import { SeatLine } from './SeatLine'
 import type { AiMode, DeckDetail } from '@shared/api/contracts'
 import styles from './GameSetup.module.css'
 
@@ -41,7 +41,7 @@ export function DuelOpponentPicker({
         </select>
       </label>
       {mode === 'pick' && (
-        <>
+        <div className={styles.seat}>
           <label className={styles.opponent}>
             Opponent deck
             <select value={selected?.id ?? ''} onChange={(e) => choose(e.target.value)}>
@@ -61,8 +61,8 @@ export function DuelOpponentPicker({
               {hasSavedDecks && <option value="library">Browse saved decks…</option>}
             </select>
           </label>
-          {selected && <DeckInspection deck={selected} opponent="Opponent" />}
-        </>
+          {selected && <SeatLine seat="opponent" owner="Opponent’s deck" deck={selected} compare />}
+        </div>
       )}
     </>
   )

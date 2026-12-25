@@ -106,7 +106,7 @@ export const GuestLobby: Story = {
 
 /** A pasted list that carries a starter's name stays apart from the starter, and nothing is lost unsaid. */
 export const PastedDeck: Story = {
-  args: { view: viewOf(tableOf([ana({ deck: null, ready: false }), ben()])) },
+  args: { view: viewOf(tableOf([ana({ deck: null, ready: false }), ben(), cleo()])) },
   beforeEach: () => {
     const cards = ['Plains', 'Akroma, Angel of Fury'].map((name, i) => ({ grpId: i + 1, name }))
     installCardIndexForTest(testCardIndex(cards))
@@ -132,6 +132,15 @@ export const PastedDeck: Story = {
     await userEvent.click(await paste())
     const deck = screen.getByRole('combobox', { name: 'Deck for seat 1' })
     await waitFor(() => expect(deck).toHaveDisplayValue(`${STARTERS.krenko} (custom)`))
+    // It opens as the player's own list, not the starter's. The table has no list for Cleo's own deck.
+    await expect(seat(2).getByRole('button', { name: /^View deck/ })).toBeVisible()
+    await expect(seat(3).queryByRole('button', { name: /^View deck/ })).toBeNull()
+    await userEvent.click(seat(1).getByRole('button', { name: 'View deck: Your deck' }))
+    const shown = within(screen.getByRole('region', { name: /^Your deck: / }))
+    await expect(await shown.findByText('×99')).toBeVisible()
+    await press('Your table')
+    await waitFor(() => expect(deck).toBeVisible())
+    await expect(deck).toHaveDisplayValue(`${STARTERS.krenko} (custom)`)
     await userEvent.selectOptions(deck, `precon:${STARTERS.krenko}`)
     await expect(deck).toHaveDisplayValue(STARTERS.krenko)
   },

@@ -15,10 +15,16 @@ function withinWindow(top: string): string {
   return `clamp(calc(${HALF_HEIGHT} + ${GAP}px), ${top}, calc(100dvh - ${HALF_HEIGHT} - ${GAP}px))`
 }
 
-/** To the right of the word, or below or above it where the window is too narrow. */
-function besideStyle(word: DOMRect): CSSProperties {
-  if (window.innerWidth - word.right >= SIDE_ROOM) {
+/** To the right of the word or card, to its left, or below or above it where the window is too narrow. */
+function besideStyle(word: DOMRect, right = window.innerWidth): CSSProperties {
+  if (Math.min(right, window.innerWidth) - word.right >= SIDE_ROOM) {
     return { top: withinWindow(`${(word.top + word.bottom) / 2}px`), left: word.right + GAP }
+  }
+  if (word.left >= SIDE_ROOM) {
+    return {
+      top: withinWindow(`${(word.top + word.bottom) / 2}px`),
+      right: window.innerWidth - word.left + GAP,
+    }
   }
   const top =
     word.top < window.innerHeight / 2
@@ -33,6 +39,7 @@ export function CardHoverPreview({
   y = 0,
   position = 'follow-mouse',
   beside,
+  within,
 }: {
   card?: CatalogCard | null
   x?: number
@@ -40,13 +47,15 @@ export function CardHoverPreview({
   position?: Position
   /** Places the preview next to this part of the window, at every width. Replaces the other placements. */
   beside?: DOMRect
+  /** With `beside`, goes to the left rather than past the right edge of this part. */
+  within?: DOMRect
 }) {
   if (!card) {
     return null
   }
 
   const positionStyle: CSSProperties = beside
-    ? besideStyle(beside)
+    ? besideStyle(beside, within?.right)
     : {
         top: withinWindow(`${y}px`),
         ...(position === 'fixed-right'

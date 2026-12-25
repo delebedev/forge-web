@@ -4,7 +4,7 @@ import { parseManaSymbols } from '@shared/cards/mana'
 import {
   LAND_COLORS,
   LAND_PIPS,
-  type CmcBucket,
+  type CardPile,
   type LandName,
   type BasicLandCounts,
 } from '@shared/cards/deck-builder'
@@ -31,7 +31,7 @@ export function DeckEditorColumns({
   onCardHover,
   onCardLeave,
 }: {
-  cmcGroups: CmcBucket[]
+  cmcGroups: CardPile[]
   mainboard: LibraryCard[]
   section: EditableSection
   mainCount: number
