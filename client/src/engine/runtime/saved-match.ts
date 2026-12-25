@@ -28,6 +28,8 @@ export type SavedMatchMeta = {
   attemptId: string
   /** The config the match started with, with its match id and engine build. */
   config: GreStartConfig & { attemptId: string; matchId: string }
+  /** The release whose page last wrote this save, and so its checkpoint's fingerprint. */
+  savedBy?: string
   startedAt: number
   savedAt: number
   turn: number

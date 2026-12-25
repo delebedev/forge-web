@@ -1,7 +1,7 @@
 import type { GREToClientMessage } from '@engine/generated/gre'
 import { applyGsm, EMPTY_GAME_STATE, type GameState } from '@engine/state/gre-accumulator'
 import type { BrowserReplayCollector } from '@engine/replay/browser-replay-collector'
-import { trackGameResume } from '@shared/observability/analytics'
+import { ANALYTICS_RELEASE, trackGameResume } from '@shared/observability/analytics'
 import { fingerprintState, greInput, journalPayloads } from '@engine/worker/browser-match-recovery'
 import { browserContext } from './browser-context'
 import { clearGreMatchConfig, loadGreMatchConfig } from './gre-match'
@@ -83,6 +83,7 @@ export class GreMatchSaver implements Required<
     const meta: SavedMatchMeta = {
       attemptId: config.attemptId,
       config: { ...start, attemptId: config.attemptId },
+      savedBy: ANALYTICS_RELEASE,
       startedAt: now,
       savedAt: now,
       turn: this.state.turn?.turnNumber ?? 0,

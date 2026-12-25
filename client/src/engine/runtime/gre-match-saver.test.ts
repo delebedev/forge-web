@@ -26,7 +26,7 @@ afterEach(() => spies.splice(0).forEach((spy) => spy.mockRestore()))
 it('saves each input as it is sent and checkpoints each answer', async () => {
   const storage = new MemorySavedMatches()
   const saver = new GreMatchSaver(storage)
-  saver.sourceAttached(config)
+  saver.sourceAttached({ ...config, frontendBuild: 'another-release' })
   const bootstrap = await buildBootstrapMessages('match-1', 1)
   const keep = await buildGreWrapper({
     type: 15,
@@ -66,6 +66,8 @@ it('saves each input as it is sent and checkpoints each answer', async () => {
 
   const saved = (await storage.load())!
   expect(saved.inputs).toHaveLength(2 * bootstrap.length + 4)
+  expect(saved.savedBy).toBe(analytics.ANALYTICS_RELEASE)
+  expect(saved.config.frontendBuild).toBe('another-release')
   expect(saved.checkpoint).toMatchObject({
     inputCount: bootstrap.length + 1,
     request,

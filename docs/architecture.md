@@ -72,7 +72,10 @@ graph TB
   on, whatever the reason, so a `/version.json` that keeps disagreeing never loops. After that, a start
   still refused offers a Reload page button, and a page that does not load is reported and offers Try again.
   A browser reuses a `no-cache` page without asking the server when the player goes back to it
-  or a phone restores the tab, so such a tab can bring back an old release at any time.
+  or a phone restores the tab, so such a tab can bring back an old release at any time. A page on another
+  release than the one that saved a match reloads onto the live release before it resumes the match, when
+  that is the release that saved it: older code rebuilds a different board from the same inputs. The
+  save is not touched, and without that reload the page resumes the match itself.
   - `platform/`: configuration, the product database and [schema migrations](database-migrations.md),
     HTTP routing and errors, logging, error reporting, rate limits and embedded resources.
   - `contract/`: [the HTTP contract](http-contract.md), shared with the frontend.

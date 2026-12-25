@@ -22,6 +22,7 @@ import { BrowserReplayCollector } from '@engine/replay/browser-replay-collector'
 import * as recovery from '../worker/browser-match-recovery'
 import { buildBootstrapMessages } from '@engine/wire/gre-bootstrap'
 import { buildGreWrapper } from '@engine/wire/gre-proto'
+import { LiveRelease } from '@shared/release/live-release'
 import { MemorySavedMatches, SAVED_MATCH_TTL_MS, type SavedMatch } from './saved-match'
 
 let greStore: GreStore
@@ -2331,7 +2332,7 @@ describe('resuming a saved browser match', () => {
     session.clear()
   })
 
-  function reloaded(saved: MemorySavedMatches, releaseId = 'engine-a') {
+  function reloaded(saved: MemorySavedMatches, releaseId = 'engine-a', release?: LiveRelease) {
     const engine = {
       releaseId,
       createMatch: () => Promise.resolve({ matchId: config.matchId, source: {} }),
@@ -2344,6 +2345,7 @@ describe('resuming a saved browser match', () => {
       reportFailure,
       markers: new LiveMatchMarkers(fakeOrigin().page().marker),
       saved,
+      ...(release && { release }),
     })
   }
 
@@ -2385,6 +2387,145 @@ describe('resuming a saved browser match', () => {
       ['resumed', 'reload'],
     ])
     session.clear()
+  })
+
+  describe('on a page of another release than the one that saved the match', () => {
+    const start = { ...config, frontendBuild: 'bbbbbbb' }
+
+    /** One page load of the tab on `revision`, while the site says `live`. */
+    function load(saved: MemorySavedMatches, revision: string, live: string | null) {
+      let reloads = 0
+      const started: string[] = []
+      const resume = spyOn(analytics, 'trackGameResume').mockImplementation((outcome) => {
+        started.push(outcome)
+      })
+      const replay = spyOn(recovery, 'replayBrowserMatch').mockImplementation(() =>
+        Promise.resolve({ collector: undefined, batches: [], request: null, history: [] } as never),
+      )
+      const connect = spyOn(greStore, 'connectSource').mockImplementation(() => {})
+      const navigate = spyOn(router, 'reactNavigate').mockImplementation(() => {})
+      spies.push(resume, replay, connect, navigate)
+      const release = new LiveRelease({
+        revision,
+        fetchVersion: () =>
+          live ? Promise.resolve({ revision: live }) : Promise.reject(new Error('offline')),
+        now: () => 0,
+        storage: () => sessionStorage,
+        reload: () => reloads++,
+      })
+      const session = reloaded(saved, 'engine-a', release)
+      return { session, release, started, reloads: () => reloads }
+    }
+
+    const wait = () => new Promise((resolve) => setTimeout(resolve, 20))
+
+    it('an old page moves onto the live release first and leaves the save alone', async () => {
+      const values = tab(start)
+      const saved = new MemorySavedMatches()
+      saved.saved = savedMatch({ config: start })
+      const before = structuredClone(saved.saved)
+      const old = load(saved, 'aaaaaaa', 'bbbbbbb')
+      await wait()
+      expect(old.reloads()).toBe(1)
+      expect(old.started).toEqual([])
+      expect(saved.saved).toEqual(before)
+      expect(JSON.parse(values.get('forge:gre:lastMatchConfig')!)).toMatchObject({
+        attemptId: 'attempt-saved',
+        frontendBuild: 'bbbbbbb',
+      })
+
+      const live = load(saved, 'bbbbbbb', 'bbbbbbb')
+      await settle(live.session)
+      expect(live.reloads()).toBe(0)
+      expect(live.started).toEqual(['started', 'resumed'])
+      live.session.clear()
+    })
+
+    it('an old page that takes the offer moves the same way, to the match page', async () => {
+      tab({})
+      const saved = new MemorySavedMatches()
+      saved.saved = savedMatch({ config: start, inputs: [new Uint8Array([1, 2])] })
+      const before = structuredClone(saved.saved)
+      const old = load(saved, 'aaaaaaa', 'bbbbbbb')
+      expect(await old.session.resumeSaved(saved.saved, 'offer')).toBe(false)
+      expect(old.reloads()).toBe(1)
+      expect(old.started).toEqual([])
+      expect(old.session.snapshot().browserPhase).toBe('recovering')
+      expect(router.reactNavigate).toHaveBeenCalledWith('/match/constructed')
+      expect(saved.saved).toEqual(before)
+    })
+
+    it('a match a newer page carried on moves there, whichever release it started on', async () => {
+      const values = tab({ ...start, frontendBuild: analytics.ANALYTICS_RELEASE })
+      const saved = new MemorySavedMatches()
+      const { config: carried } = savedMatch({ config: JSON.parse([...values.values()][0]!) })
+      saved.saved = savedMatch({ config: carried, savedBy: 'bbbbbbb' })
+      const before = structuredClone(saved.saved)
+      const old = load(saved, 'aaaaaaa', 'bbbbbbb')
+      await wait()
+      expect(old.reloads()).toBe(1)
+      expect(old.started).toEqual([])
+      expect(saved.saved).toEqual(before)
+    })
+
+    it('a page that already reloads for another reason does not resume meanwhile', async () => {
+      tab(start)
+      const saved = new MemorySavedMatches()
+      saved.saved = savedMatch({ config: start })
+      const old = load(saved, 'aaaaaaa', 'bbbbbbb')
+      expect(old.release.reload()).toBe(true)
+      await wait()
+      expect(old.reloads()).toBe(1)
+      expect(old.started).toEqual([])
+      expect(saved.saved).not.toBeNull()
+    })
+
+    it('a cancel during the release check counts from the resume', async () => {
+      tab({})
+      const recovery = spyOn(analytics, 'trackGameRecovery').mockImplementation(() => {})
+      spies.push(recovery)
+      const saved = new MemorySavedMatches()
+      saved.saved = savedMatch({ config: start })
+      const page = load(saved, 'aaaaaaa', 'bbbbbbb')
+      const from = performance.now()
+      const resuming = page.session.resumeSaved(saved.saved, 'offer')
+      void page.session.leave()
+      expect(await resuming).toBe(false)
+      expect(page.reloads()).toBe(0)
+      const [outcome, , duration] = recovery.mock.calls.at(-1)!
+      expect(outcome).toBe('cancelled')
+      expect(duration).toBeLessThanOrEqual(performance.now() - from)
+    })
+
+    it('a reload that brings the old page back resumes there, without another', async () => {
+      tab(start)
+      const saved = new MemorySavedMatches()
+      saved.saved = savedMatch({ config: start })
+      const first = load(saved, 'aaaaaaa', 'bbbbbbb')
+      await wait()
+      expect(first.reloads()).toBe(1)
+      const second = load(saved, 'aaaaaaa', 'bbbbbbb')
+      await settle(second.session)
+      expect(second.reloads()).toBe(0)
+      expect(second.started).toEqual(['started', 'resumed'])
+      second.session.clear()
+    })
+
+    it.each([
+      ['the live release cannot be read', 'aaaaaaa', null],
+      ['the old release is still live', 'aaaaaaa', 'aaaaaaa'],
+      ['the live release is newer than the match too', 'aaaaaaa', 'ccccccc'],
+      ['the page is newer than the match', 'ccccccc', 'ccccccc'],
+    ] as const)('resumes in place when %s', async (_name, revision, live) => {
+      tab(start)
+      const saved = new MemorySavedMatches()
+      saved.saved = savedMatch({ config: start })
+      const page = load(saved, revision, live)
+      await settle(page.session)
+      expect(page.reloads()).toBe(0)
+      expect(page.started).toEqual(['started', 'resumed'])
+      page.session.clear()
+    })
   })
 
   it.each<[string, () => SavedMatch | null, string]>([

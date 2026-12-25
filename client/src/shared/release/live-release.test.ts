@@ -142,6 +142,33 @@ describe('LiveRelease', () => {
     expect(restored.subject.reload()).toBe(true)
   })
 
+  test('a reload onto a named release happens only while that release is live', async () => {
+    let live = 'bbbbbbb'
+    const old = release(() => ({ revision: live }))
+    expect(await old.subject.reloadBeforeStart('bbbbbbb')).toBe(true)
+    // The tab already knows it is old; the answer still names the release live now.
+    live = 'ccccccc'
+    expect(await old.subject.reloadBeforeStart('bbbbbbb')).toBe(false)
+    expect(await old.subject.reloadBeforeStart()).toBe(true)
+  })
+
+  test('a second caller on a page that is reloading waits for that reload', async () => {
+    const page = release(() => ({ revision: 'bbbbbbb' }))
+    expect(page.subject.reload()).toBe(true)
+    expect(await page.subject.reloadBeforeStart('ccccccc')).toBe(true)
+    expect(page.subject.reload()).toBe(true)
+    expect(page.reloads()).toBe(1)
+  })
+
+  test('a page whose reload was stopped carries on in place', async () => {
+    const page = release(() => ({ revision: 'bbbbbbb' }))
+    expect(page.subject.reload()).toBe(true)
+    page.advance(10_000)
+    expect(await page.subject.reloadBeforeStart()).toBe(false)
+    expect(page.subject.reload()).toBe(false)
+    expect(page.reloads()).toBe(1)
+  })
+
   test('a reload that cannot record its guard does not happen', async () => {
     let reloads = 0
     const make = (storage: () => Pick<Storage, 'getItem' | 'setItem'> | null) =>
