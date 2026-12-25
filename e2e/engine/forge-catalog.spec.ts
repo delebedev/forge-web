@@ -91,7 +91,8 @@ test('imports, saves, reloads, and searches the same catalog identity', async ({
   await expect(deckButton).toBeVisible({ timeout: 15_000 })
   await deckButton.click()
   await expect(page.getByText(FORGE_CARD, { exact: true })).toBeVisible()
-  await expect(page.getByText(SPLIT_CARD, { exact: true })).toBeVisible()
+  // A covered card's title is its front face.
+  await expect(page.getByRole('article', { name: 'Dead', exact: true })).toBeVisible()
   await expect(page.getByText(TRANSFORM_CARD, { exact: true })).toBeVisible()
 
   await page.getByRole('button', { name: 'Edit', exact: true }).click()
