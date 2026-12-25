@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
+import { expect, waitFor } from 'storybook/test'
 import type { CardView } from '@engine/state/gre-view-types'
 import { Card } from './Card'
 import { ComposedCardBody, cardBodyFromView } from './ComposedCardBody'
@@ -88,6 +89,19 @@ export const SectionedRules: Story = {
           'On an enlarged card, are short loyalty abilities as large as ordinary rules text, and do long ones, Saga chapters and Class levels all still fit?',
       },
     },
+  },
+  play: async ({ canvasElement: root }) => {
+    const faces = [...root.querySelectorAll<HTMLElement>('[data-layout]')]
+    const size = (face: HTMLElement) =>
+      parseFloat(getComputedStyle(face.querySelector('li')!).fontSize)
+    await waitFor(async () => {
+      for (const face of faces) {
+        const rows = face.querySelector('ol')!.parentElement!
+        await expect(rows.scrollHeight, face.ariaLabel!).toBeLessThanOrEqual(rows.clientHeight + 1)
+      }
+      // Ordinary rules text is 4.93% of the card's width.
+      await expect(size(faces[0]!)).toBeGreaterThan(faces[0]!.clientWidth * 0.045)
+    })
   },
 }
 
