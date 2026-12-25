@@ -1,10 +1,14 @@
 package forge.web.browser.runtime;
 
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+
 /**
- * Monitor hand-off between threads, checked the same way on every runtime. Leyline delivers late game updates
+ * Monitor hand-off between threads and future timeouts, checked the same way on every runtime. Leyline delivers late game updates
  * from a thread that enters the session's monitor while the player's receive may hold it; a runtime that never
  * lets that thread in loses every later frame. Each case starts a thread that blocks on a held monitor, then
- * releases it. The Wasm parity gate compares this report from the JVM with the module's.
+ * releases it. The future cases cover match clock deadlines. The Wasm parity gate compares this report from the JVM with the module's.
  */
 public final class MonitorCanary {
     private MonitorCanary() {}
@@ -16,7 +20,55 @@ public final class MonitorCanary {
 
     public static String report() throws InterruptedException {
         return "contended monitor: " + contended(false) + "\n"
-                + "contended monitor, waiter interrupted: " + contended(true) + "\n";
+                + "contended monitor, waiter interrupted: " + contended(true) + "\n"
+                + "future timeout: " + timeout() + "\n"
+                + "future timeout, cancelled first: " + cancelledTimeout() + "\n"
+                + "async action on a done future: " + asyncOnDone() + "\n";
+    }
+
+    private static String timeout() throws InterruptedException {
+        CountDownLatch ran = new CountDownLatch(1);
+        long start = System.nanoTime();
+        CompletableFuture<String> future = new CompletableFuture<String>()
+                .completeOnTimeout("timed out", HOLD_MS, TimeUnit.MILLISECONDS);
+        future.thenRunAsync(ran::countDown);
+        boolean early = future.isDone();
+        if (!ran.await(ENTER_MS, TimeUnit.MILLISECONDS)) {
+            return "never completed";
+        }
+        // A clock may round a millisecond down.
+        boolean waited = System.nanoTime() - start >= TimeUnit.MILLISECONDS.toNanos(HOLD_MS - 2);
+        return future.join() + (early || !waited ? " too early" : " after the delay");
+    }
+
+    private static String cancelledTimeout() throws InterruptedException {
+        boolean[] ran = new boolean[1];
+        CompletableFuture<String> future = new CompletableFuture<String>()
+                .completeOnTimeout("timed out", HOLD_MS, TimeUnit.MILLISECONDS);
+        future.thenRunAsync(() -> ran[0] = true);
+        future.cancel(false);
+        Thread.sleep(HOLD_MS * 3);
+        return future.isCancelled() && !ran[0] ? "never fired" : "fired";
+    }
+
+    private static String asyncOnDone() throws InterruptedException {
+        Object monitor = new Object();
+        boolean[] ran = new boolean[1];
+        boolean inline;
+        CountDownLatch done = new CountDownLatch(1);
+        synchronized (monitor) {
+            CompletableFuture.completedFuture("done").thenRunAsync(() -> {
+                synchronized (monitor) {
+                    ran[0] = true;
+                }
+                done.countDown();
+            });
+            inline = ran[0];
+        }
+        if (!done.await(ENTER_MS, TimeUnit.MILLISECONDS)) {
+            return "never ran";
+        }
+        return inline ? "ran on the caller" : "ran apart from the caller";
     }
 
     private static String contended(boolean interrupt) throws InterruptedException {
