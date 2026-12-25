@@ -120,6 +120,43 @@ describe('appended journals', () => {
     expect(Object.keys((await store.export(matchId()))!.cards)).toEqual(['card-1', 'card-2'])
   })
 
+  test('the AI cuts of later chunks and the random position of inputs are kept', async () => {
+    const { open, store } = fixture()
+    const send = (seq: number, cuts: object, random?: number) => {
+      const body = chunkBundle(seq)
+      return store.ingestBrowserChunk(
+        DEVICE,
+        matchId(),
+        seq - 1,
+        new TextEncoder().encode(
+          JSON.stringify({
+            ...body,
+            events: body.events.map((event) => ({ ...event, direction: 'inbound', random })),
+            context: { ...body.context, ...cuts },
+          }),
+        ),
+      )
+    }
+    await send(1, { aiCuts: [], aiCutsAt: [], aiCutsReplayed: 0 }, 12)
+    await send(2, { aiCuts: [4], aiCutsAt: [1], aiCutsReplayed: 0 })
+    // The match resumed: the replay carried cut 4 over, and the AI was cut off again.
+    await send(3, { aiCuts: [4, 9], aiCutsAt: [2, 3], aiCutsReplayed: 1 }, 40)
+    // A retry of a chunk sent before its input's position was known still matches.
+    expect(await send(2, { aiCuts: [4], aiCutsAt: [1], aiCutsReplayed: 0 }, 20)).toBe(3)
+    const exported = (await open().export(matchId()))!
+    expect(exported.context).toMatchObject({
+      deviceId: 'device-1',
+      aiCuts: [4, 9],
+      aiCutsAt: [2, 3],
+      aiCutsReplayed: 1,
+    })
+    expect(exported.events.map((event) => event.random)).toEqual([12, undefined, 40])
+
+    // The browser leaves the list out once a cut may be missing, and an older one never sends it.
+    await send(4, {})
+    expect((await open().export(matchId()))!.context).not.toHaveProperty('aiCuts')
+  })
+
   test('a status-only chunk commits status and drops an unacknowledged tail', async () => {
     const { root, store } = fixture()
     await store.ingestBrowserChunk(DEVICE, matchId(), 0, chunk(1, { empty: true, complete: true }))

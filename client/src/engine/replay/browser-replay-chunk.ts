@@ -35,6 +35,10 @@ export function prepareReplayChunk(
 ): ReplayChunk {
   const source = collector.chunk(cursor.seq, cursor.batches, cursor.responses, reason, reportId)
   const events = source.events ?? []
+  const { context } = source
+  if (shift !== ZERO_BASE && context?.aiCutsAt) {
+    context.aiCutsAt = context.aiCutsAt.map((seq) => Math.max(0, seq + shift.seq))
+  }
   const cards = Object.entries(source.cards).filter(([key]) => !cursor.cards.has(key))
   const bundle = (eventCount: number, cardCount: number): TranscriptBundle => {
     const selected = events.slice(0, eventCount).map((event) =>

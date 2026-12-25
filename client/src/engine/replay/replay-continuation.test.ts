@@ -315,3 +315,29 @@ test('delivery records keep only well-formed positions, deduplicated, in flight 
   storage.setItem('forgeweb:replay-delivery', '{not json')
   expect(records.read('browser-8')).toBeNull()
 })
+
+test('a resumed match places its AI cuts by the stored journal, not its own numbering', async () => {
+  const sent: unknown[] = []
+  const server = new JournalServer()
+  const upload = server.upload
+  server.upload = ((input, init) => {
+    sent.push(JSON.parse(String(init?.body)).context.aiCutsAt)
+    return upload(input, init)
+  }) as typeof fetch
+  const records = pageRecords()
+  const first = collector()
+  play(first, 1, 4)
+  first.aiCut(7)
+  await streamer(first, server, records, []).flush()
+  // The replay stops after turn 2 and carries the cut over; the next one is the match's own.
+  const second = collector()
+  play(second, 1, 2)
+  second.continueAiCuts([7])
+  second.markResume()
+  second.outgoing(new Uint8Array([0]))
+  second.incoming([{ resync: 2 }])
+  second.aiCut(9)
+  await streamer(second, server, records, []).flush()
+  expect(sent).toEqual([[8], [8, 10]])
+  expect(server.refusals).toEqual([])
+})
