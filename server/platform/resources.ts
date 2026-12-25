@@ -11,6 +11,7 @@ import v9 from '../migrations/V9__course_records.sql' with { type: 'text' }
 import v10 from '../migrations/V10__drop_engine_tables.sql' with { type: 'text' }
 import v11 from '../migrations/V11__keep_match_outcomes.sql' with { type: 'text' }
 import v12 from '../migrations/V12__player_letters.sql' with { type: 'text' }
+import v13 from '../migrations/V13__clear_unknown_deck_times.sql' with { type: 'text' }
 import cardImagesPath from '../../content/card-images.sqlite' with { type: 'file' }
 
 export interface MigrationScript {
@@ -31,6 +32,7 @@ export const migrationScripts: MigrationScript[] = [
   { script: 'V10__drop_engine_tables.sql', sql: v10 },
   { script: 'V11__keep_match_outcomes.sql', sql: v11 },
   { script: 'V12__player_letters.sql', sql: v12 },
+  { script: 'V13__clear_unknown_deck_times.sql', sql: v13 },
 ]
 
 export const cardImagesFile: string = cardImagesPath
