@@ -2,7 +2,7 @@ import type { Database } from 'bun:sqlite'
 import { sessionPlayer } from './auth/routes.ts'
 import { isGuestEmail, type WebAuth } from './auth/web-auth.ts'
 import { writeTransaction } from './platform/db.ts'
-import { empty, json, type Context, type Routes } from './platform/http.ts'
+import { empty, json, sameOrigin, type Context, type Routes } from './platform/http.ts'
 import type { RoadmapItem } from './contract/wire-schemas.ts'
 
 interface ItemRow {
@@ -79,23 +79,6 @@ export function voteRoadmap(
     }
     return true
   })
-}
-
-/** A cross-site vote is refused: a present Origin must match the request's scheme and Host. */
-function sameOrigin(ctx: Context): boolean {
-  const origin = ctx.req.headers.get('Origin')
-  if (origin === null) {
-    return true
-  }
-  const match = /^([A-Za-z][A-Za-z0-9+.-]*):\/\/([^/?#]*)/.exec(origin)
-  const scheme = ctx.req.headers.get('X-Forwarded-Proto') ?? 'http'
-  const host = ctx.req.headers.get('Host')
-  return (
-    match !== null &&
-    match[1]?.toLowerCase() === scheme.toLowerCase() &&
-    host !== null &&
-    match[2]?.toLowerCase() === host.toLowerCase()
-  )
 }
 
 export function roadmapRoutes(auth: WebAuth, db: Database): Routes {

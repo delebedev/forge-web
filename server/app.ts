@@ -12,6 +12,7 @@ import { clientIp, json, serveRoutes, type HttpOptions, type Routes } from './pl
 import { replayRoutes } from './replays/routes.ts'
 import type { ReplayAdmission } from './replays/admission.ts'
 import type { MatchReplayStore } from './replays/store.ts'
+import { LetterStore, letterRoutes } from './letters.ts'
 import { roadmapRoutes } from './roadmap.ts'
 import type { TableSocketData } from './table-lobby.ts'
 
@@ -33,6 +34,7 @@ export function productRoutes(services: WebServices): Routes {
     '/api/health': { GET: () => json({ status: 'ok', replay: services.replays.health() }) },
     ...authRoutes(services.auth, services.operatorToken),
     ...roadmapRoutes(services.auth, services.db),
+    ...letterRoutes(services.auth, new LetterStore(services.db), services.operatorToken),
     ...cardImageRoutes(services.cardImages),
     ...courseRecordRoutes(services.auth, services.courseRecords),
     ...deckRoutes(services.auth, services.decks),

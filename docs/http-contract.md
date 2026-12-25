@@ -51,6 +51,20 @@ Static browser-engine assets, downloaded replay bundles and bundled puzzle text
 have separate owners. Deck browser views and placeholder cards remain frontend
 presentation values with their existing normalization and defaults.
 
+## Player letters
+
+An operator can send a signed-in player a short plain-text letter. Every response is `no-store`.
+
+- `PUT /api/operator/letters/{id}` takes `{ playerId, title, body, flavor }`. It answers 201 for a new letter, 200 when
+  the id was already waiting, whose text it replaces, 409 when it was read or belongs to another player, 404 for an
+  unknown or guest player and 400 for a body it cannot read. The operator picks the id, so sending twice makes one letter.
+- `GET` on the same path tells when it was sent and read. `DELETE` withdraws it: 204, or 409 once read.
+- `GET /api/letters` lists the player's unread letters, oldest first. It answers 401 signed out.
+- `POST /api/letters/{id}/read` answers 204, also when the letter was read before, 404 when it is not the player's
+  and 403 from another origin.
+
+Operator routes take the bearer token of the replay export and answer 404 without it.
+
 ## Private tables
 
 Home and Play check `GET /api/friends/availability` without credentials. It
