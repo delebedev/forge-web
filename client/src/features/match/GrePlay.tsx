@@ -168,7 +168,7 @@ export function GrePlay({
     courseUnsaved && (!board.outcome?.viewerResult || board.outcome.viewerResult === 'unknown')
   const autoStartSent = useRef<number | null>(null)
   const puzzle = initialConfig?.puzzleText ?? ''
-  const bugReport = useBoardReport(board)
+  const reportBug = useBoardReport(board)
 
   async function startGreGame(config: GreStartConfig, signal?: AbortSignal): Promise<void> {
     const matchId = await greSession.connectBrowser(config, signal)
@@ -377,8 +377,7 @@ export function GrePlay({
             onRecover={onRecoverBrowser ? () => void onRecoverBrowser() : undefined}
             onStartAgain={onPlayAgain ? restartGame : undefined}
             onChooseDeck={onBackToPlay ? leaveGame : undefined}
-            reportUrl={bugReport.url}
-            onReportOpen={bugReport.onOpen}
+            onReport={reportBug}
           />
         )}
 
@@ -425,9 +424,9 @@ export function GrePlay({
                   Back to Play
                 </button>
               )}
-              <a href={bugReport.url} target="_blank" rel="noreferrer" onClick={bugReport.onOpen}>
+              <button type="button" aria-haspopup="dialog" onClick={reportBug}>
                 Report a problem
-              </a>
+              </button>
             </div>
           </section>
         )}
@@ -520,7 +519,7 @@ export function GrePlay({
               )
             }
             tableControls={tableControls}
-            bugReport={tableControls !== undefined ? undefined : bugReport}
+            onReportBug={tableControls !== undefined ? undefined : reportBug}
             visitor={interactive && <BoardFamiliar board={board} />}
           />
         )}

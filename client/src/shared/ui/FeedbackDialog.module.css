@@ -1,0 +1,67 @@
+.dialog {
+  box-sizing: border-box;
+  width: min(640px, 92vw);
+  margin: auto;
+  padding: 0;
+  animation: none;
+}
+.dialog:not([open]) {
+  display: none;
+}
+.dialog:focus {
+  outline: none;
+}
+.dialog::backdrop {
+  background: rgba(6, 8, 12, 0.62);
+  backdrop-filter: blur(3px);
+}
+.panel {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.frame {
+  flex: 0 1 460px;
+  box-sizing: border-box;
+  width: 100%;
+  height: 460px;
+  min-height: 0;
+  padding: 0 16px;
+  border: 0;
+  color-scheme: normal;
+}
+/* The form drops what is typed before it has loaded. */
+.frame[data-loading] {
+  opacity: 0.4;
+  pointer-events: none;
+}
+.dialog .message {
+  display: grid;
+  justify-items: start;
+  gap: 20px;
+  padding: 24px;
+}
+.dialog .message p,
+.dialog .ask p {
+  margin: 0;
+  font: 400 16px/1.5 var(--public-body);
+}
+.dialog a {
+  color: var(--public-accent);
+}
+.dialog .ask {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 24px;
+  border-bottom: 1px solid var(--public-line);
+}
+.dialog .ask p {
+  flex: 1 1 240px;
+}
+.dialog .slow {
+  margin: 0;
+  padding: 12px 24px;
+  font: 400 14px/1.5 var(--public-body);
+}

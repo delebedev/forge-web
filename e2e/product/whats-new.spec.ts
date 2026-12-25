@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { uniqueEmail } from '../support/sign-in'
+import { stubCardIndex } from '../support/card-index'
 
 const LOGIN_CODE = '123456'
 const FEED_SOURCE = `## 2026-09-18
@@ -110,6 +111,47 @@ test('a guest opens the production feed from More and closes with focus restored
   await expect(dialog).toBeVisible()
   await expect(dialog.getByRole('button', { name: 'Close' })).toBeInViewport()
   await page.screenshot({ path: testInfo.outputPath('whats-new-guest-narrow.png') })
+})
+
+test("card names in What's new show the card", async ({ page }) => {
+  await stubCardIndex(page.context())
+  await page.route('**/whats-new.md', (route) =>
+    route.fulfill({
+      contentType: 'text/markdown',
+      body: "## 2026-09-18\n\n- **Test Bolt**: dealt no damage\n- **Nobody's Card**: did nothing\n",
+    }),
+  )
+  await page.goto('/play/game')
+  await openFeed(page)
+  const dialog = page.getByRole('dialog', { name: "What's new" })
+  const name = dialog.getByRole('button', { name: 'Test Bolt' })
+  const card = page.getByRole('complementary', { name: 'Test Bolt inspection' })
+
+  await name.hover()
+  await expect(card).toBeInViewport({ ratio: 1 })
+  // On top of the dialog, not only in the page.
+  expect(
+    await card.evaluate((preview) => {
+      preview.style.pointerEvents = 'auto'
+      const box = preview.getBoundingClientRect()
+      return preview.contains(
+        document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2),
+      )
+    }),
+  ).toBe(true)
+  // A name the index does not have stays bold text.
+  await expect(dialog.getByRole('button', { name: "Nobody's Card" })).toHaveCount(0)
+  await expect(dialog.getByText("Nobody's Card")).toHaveCSS('font-weight', '600')
+
+  await page.mouse.move(2, 2)
+  await expect(card).toBeHidden()
+  await name.focus()
+  await expect(card).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(card).toBeHidden()
+  await expect(dialog).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(dialog).toBeHidden()
 })
 
 test('authenticated lobby stays clear of auto-dialogs, then supports manual header and Decks entries', async ({

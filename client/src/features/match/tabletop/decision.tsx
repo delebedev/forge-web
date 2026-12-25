@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { useFeedbackOpen } from '@shared/ui/FeedbackDialog'
 import { WIDE_TABLE_QUERY } from './wide-table'
 import { Cost } from './mana'
 
@@ -40,6 +41,8 @@ export function Decision({
     () => typeof matchMedia === 'function' && matchMedia(WIDE_TABLE_QUERY).matches,
   )
   const beside = besideBoard && wide
+  // A decision that arrives while the player writes feedback opens once they are done.
+  const waiting = useFeedbackOpen() && !beside
   useLayoutEffect(() => {
     if (!besideBoard) {
       return
@@ -53,7 +56,7 @@ export function Decision({
   const pressed = useRef<Element | null>(null)
   useLayoutEffect(() => {
     const dialog = ref.current!
-    if (!aside) {
+    if (!aside && !waiting) {
       if (beside) {
         dialog.show()
       } else {
@@ -62,7 +65,7 @@ export function Decision({
       dialog.querySelector('h2')?.focus({ preventScroll: true })
     }
     return () => dialog.close()
-  }, [aside, beside])
+  }, [aside, beside, waiting])
   const viewBoard = !beside && (
     <button className="view-board" onClick={() => setAside(true)}>
       <svg aria-hidden="true">

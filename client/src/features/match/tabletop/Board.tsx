@@ -13,6 +13,7 @@ import { BoardConnectionDetails } from '@features/match/board/BoardConnectionDet
 import { GameLogDrawer } from '@features/match/board/GameLogDrawer'
 import { PhaseRail } from '@features/match/board/PhaseRail'
 import { TableNotices } from '@features/match/board/TableNotices'
+import { useFeedbackOpen } from '@shared/ui/FeedbackDialog'
 import { useTablePeople } from '@features/match/people'
 import { mountSurface } from './mount'
 import {
@@ -62,7 +63,7 @@ export type BoardProps = {
   winHoldMs?: number
   extraSettings?: ReactNode
   tableControls?: ReactNode
-  bugReport?: { url: string; onOpen: () => void }
+  onReportBug?: () => void
   /** Stands on the table above everything the game draws, and under its dialogs. */
   visitor?: ReactNode
 }
@@ -157,7 +158,7 @@ export function Board({
   winHoldMs = 0,
   extraSettings,
   tableControls,
-  bugReport,
+  onReportBug,
   visitor,
 }: BoardProps) {
   const people = useTablePeople()
@@ -176,6 +177,7 @@ export function Board({
   const outcome = board.outcome
   const outcomeDialogRef = useRef<HTMLDialogElement>(null)
   const [inspectedResult, inspectResult] = useState<typeof outcome>(null)
+  const writingFeedback = useFeedbackOpen()
   const canInspect = !outcomeContent && tableControls === undefined
   const inspecting = !!outcome && canInspect && inspectedResult === outcome
   // A win is first seen on the board: the result waits for the last motion, then a short hold, or a tap.
@@ -208,7 +210,7 @@ export function Board({
   }, [holdingWin, outcome, presentationLagging, winHoldMs])
   useEffect(() => {
     const dialog = outcomeDialogRef.current
-    if (!outcome || !interactive || !dialog || holdingWin) {
+    if (!outcome || !interactive || !dialog || holdingWin || writingFeedback) {
       return
     }
     dialog.showModal()
@@ -217,7 +219,7 @@ export function Board({
         dialog.close()
       }
     }
-  }, [holdingWin, interactive, outcome, inspecting])
+  }, [holdingWin, interactive, outcome, inspecting, writingFeedback])
   const canEndMatch =
     interactive &&
     Boolean(board.currentMatchId) &&
@@ -334,32 +336,31 @@ export function Board({
             Game log
           </button>
         )}
-        {interactive && bugReport && (
-          <a
+        {interactive && onReportBug && (
+          <button
             className={styles.report}
-            href={bugReport.url}
-            onClick={bugReport.onOpen}
-            target="_blank"
-            rel="noopener noreferrer"
+            type="button"
+            aria-haspopup="dialog"
+            onClick={onReportBug}
           >
-            Report a bug ↗
-          </a>
+            Report a bug
+          </button>
         )}
         {!watchOnly && (
           <BoardSettings
             links={
               <>
                 {extraSettings}
-                {interactive && bugReport && (
-                  <a
+                {interactive && onReportBug && (
+                  <button
                     className={styles.mobileReport}
-                    href={bugReport.url}
-                    onClick={bugReport.onOpen}
-                    target="_blank"
-                    rel="noopener noreferrer"
+                    data-close-options
+                    type="button"
+                    aria-haspopup="dialog"
+                    onClick={onReportBug}
                   >
-                    Report a bug ↗
-                  </a>
+                    Report a bug
+                  </button>
                 )}
                 {tableControls}
                 <div className={styles.actions}>
@@ -404,7 +405,7 @@ export function Board({
                 {interactive && (
                   <div className={styles.support}>
                     <BoardConnectionDetails board={board} />
-                    {bugReport && (
+                    {onReportBug && (
                       <>
                         <a {...discordLinkProps('bug-report')}>Discord ↗</a>
                       </>

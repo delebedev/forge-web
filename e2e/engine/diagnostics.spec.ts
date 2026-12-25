@@ -6,6 +6,7 @@ import type { TranscriptBundle } from '../../client/src/engine/replay/gre-transc
 import { decodeMessage } from '../../client/src/engine/wire/gre-proto'
 import { ENGINE_WORKER } from '../support/engine-worker'
 import { signIn } from '../support/sign-in'
+import { atProductionOrigin, PRODUCTION_ORIGIN } from '../support/production-origin'
 
 // The token of whichever suite's server runs this spec (`makeSmokeConfig`).
 function operatorAuth(): { Authorization: string } {
@@ -16,8 +17,8 @@ async function authenticate(page: Page): Promise<string> {
   return (await signIn(page, 'browser-engine-diagnostics')).playerId
 }
 
-async function startBrowserGame(page: Page): Promise<string> {
-  await page.goto('/play/game?traffic=smoke')
+async function startBrowserGame(page: Page, origin = ''): Promise<string> {
+  await page.goto(`${origin}/play/game?traffic=smoke`)
   await page.getByRole('button', { name: 'Constructed', exact: true }).click()
   await page.getByRole('button', { name: 'Red Burn 60 cards' }).click()
   await page.getByRole('combobox', { name: 'AI opponent' }).selectOption('mirror')
@@ -39,9 +40,14 @@ async function exportReplay(page: Page, matchId: string): Promise<unknown> {
   return response.json()
 }
 
-test('a bug report carries a replay that opens', async ({ page }, info) => {
+test('a bug report carries a replay that opens', async ({ page, baseURL }, info) => {
+  await atProductionOrigin(page, baseURL!)
   await authenticate(page)
-  const matchId = await startBrowserGame(page)
+  const { cookies } = await page.context().storageState()
+  await page
+    .context()
+    .addCookies(cookies.map((cookie) => ({ ...cookie, domain: 'forgeweb.app', secure: true })))
+  const matchId = await startBrowserGame(page, PRODUCTION_ORIGIN)
   // The match streams its replay while it is played.
   await expect
     .poll(
@@ -54,9 +60,32 @@ test('a bug report carries a replay that opens', async ({ page }, info) => {
       { timeout: 60_000, message: 'Expected an in-progress browser replay' },
     )
     .toBeGreaterThan(0)
-  const popup = page.waitForEvent('popup')
-  await page.getByRole('link', { name: 'Report a bug ↗', exact: true }).click()
-  await popup.then((opened) => opened.close())
+  const board = () =>
+    page.evaluate(() => {
+      const state = window.__greState!()!
+      return { gsId: state.gsId, prompt: state.horizon?.promptKey }
+    })
+  // The shortcuts act once the player has priority, not on the opening hand.
+  await page.getByRole('button', { name: 'Keep hand', exact: true }).click()
+  // The opponent may take the first turn.
+  await expect(page.getByRole('button', { name: /^(?:Pass|To combat)$/ })).toBeEnabled({
+    timeout: 60_000,
+  })
+  const before = await board()
+  const report = page.getByRole('button', { name: 'Report a bug', exact: true })
+  await report.click()
+  const dialog = page.getByRole('dialog', { name: 'Feedback' })
+  const src = await dialog.locator('iframe').getAttribute('src')
+  expect(new URL(src!).searchParams.get('match_id')).toBe(matchId)
+  // The board's shortcuts, on the dialog and then in the form.
+  await page.keyboard.press('Space')
+  await page.keyboard.press('e')
+  await page.frameLocator('iframe[title="Feedback form"]').getByRole('textbox').click()
+  await page.keyboard.type('Wrong card\n1 2 e z')
+  await dialog.getByRole('button', { name: 'Close', exact: true }).click()
+  await dialog.getByRole('button', { name: 'Discard' }).click()
+  await expect(report).toBeFocused()
+  expect(await board()).toEqual(before)
   const status = async () =>
     ((await exportReplay(page, matchId)) as { status: { complete: boolean; reportId?: string } })
       .status

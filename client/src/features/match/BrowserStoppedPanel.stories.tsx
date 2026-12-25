@@ -14,7 +14,7 @@ const meta = {
     onRecover: fn(),
     onStartAgain: fn(),
     onChooseDeck: fn(),
-    reportUrl: '#report',
+    onReport: fn(),
   },
   render: (args) => (
     <div style={{ position: 'relative', height: '100vh' }}>

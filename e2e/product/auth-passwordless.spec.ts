@@ -62,10 +62,7 @@ test('the landing page does not require auth', async ({ page }) => {
 
 test('a visitor can sign in from the roadmap', async ({ page }, testInfo) => {
   await page.goto('/roadmap')
-  await expect(page.getByRole('link', { name: 'Share feedback' })).toHaveAttribute(
-    'href',
-    '/about#contact-title',
-  )
+  await expect(page.getByRole('button', { name: 'Share feedback' })).toBeVisible()
   await page.getByRole('link', { name: 'Sign in to vote' }).click()
   await expect(page).toHaveURL(/\/login\?returnTo=\/roadmap$/)
   await expect(page.getByRole('heading', { name: 'Sign in to vote.' })).toBeVisible()

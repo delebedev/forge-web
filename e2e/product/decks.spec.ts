@@ -160,10 +160,7 @@ test('deck library import, editing and selection retain their controls at laptop
   expect(new URL(page.url()).pathname).toBe(`/decks/${deckId}`)
   await page.reload()
   await expect(page.getByRole('heading', { name: 'Forest library', exact: true })).toBeVisible()
-  await expect(page.getByRole('link', { name: 'Feedback', exact: true })).toHaveAttribute(
-    'href',
-    '/about#contact-title',
-  )
+  await expect(page.getByRole('button', { name: 'Feedback', exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'Edit', exact: true }).click()
   await page.getByRole('textbox', { name: 'Search cards', exact: true }).fill('  Llanowar Elves  ')
   await expect(page.getByRole('button', { name: /Llanowar Elves/ }).first()).toBeVisible({

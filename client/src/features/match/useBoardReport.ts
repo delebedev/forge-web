@@ -2,9 +2,10 @@ import { useMemo } from 'react'
 import { greSession } from '@engine/runtime/gre-session'
 import type { BoardSnapshot } from '@engine/runtime/snapshot'
 import { authStore } from '@shared/auth/auth'
-import { prepareBugReport, trackBugReportOpen } from '@shared/feedback'
+import { feedbackForm, prepareBugReport } from '@shared/feedback'
 
-export function useBoardReport(board: BoardSnapshot) {
+/** Opens the feedback form for this match and keeps its recording with the report. */
+export function useBoardReport(board: BoardSnapshot): () => void {
   const reportContext = greSession.config
   const reportAccountId = authStore.player?.id
   return useMemo(() => {
@@ -21,14 +22,11 @@ export function useBoardReport(board: BoardSnapshot) {
       frontendBuild: reportContext?.frontendBuild,
       engineBuild: reportContext?.engineBuild,
     })
-    return {
-      url: prepared.url,
-      onOpen: () => {
-        if (reportContext?.execution === 'browser') {
-          void greSession.uploadBrowserReplay('feedback', prepared.reportId)
-        }
-        trackBugReportOpen(prepared)
-      },
+    return () => {
+      if (reportContext?.execution === 'browser') {
+        void greSession.uploadBrowserReplay('feedback', prepared.reportId)
+      }
+      feedbackForm.open(prepared)
     }
   }, [
     board.connected,

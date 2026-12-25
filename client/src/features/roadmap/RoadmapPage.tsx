@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState, type MouseEvent } from 'reac
 import { useRouter } from '@shared/router'
 import { apiFetch } from '@shared/api/client'
 import { useAuthSnapshot } from '@shared/auth/hooks'
-import { prepareBugReport, trackBugReportOpen } from '@shared/feedback'
+import { feedbackForm, prepareBugReport } from '@shared/feedback'
 import { SiteHeader } from '@shell/SiteHeader'
 import '@shell/public-theme.css'
 import styles from './RoadmapPage.module.css'
@@ -106,15 +106,14 @@ export function RoadmapPage() {
                 Sign in to vote
               </a>
             )}
-            <a
+            <button
+              type="button"
               className={styles.report}
-              href={report.url}
-              onClick={() => trackBugReportOpen(report)}
-              target="_blank"
-              rel="noopener noreferrer"
+              aria-haspopup="dialog"
+              onClick={() => feedbackForm.open(report)}
             >
-              Share feedback ↗
-            </a>
+              Share feedback
+            </button>
           </div>
         </header>
 

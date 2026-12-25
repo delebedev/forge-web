@@ -1,0 +1,3 @@
+/* Marked as something to point at only once it has a preview. */
+.changelog-card[role="button"] { cursor: help; text-decoration: underline dotted var(--public-muted); text-decoration-thickness: 1px; text-underline-offset: 4px; }
+.changelog-card[role="button"]:is(:hover, :focus-visible) { color: var(--public-accent); text-decoration-color: currentColor; }

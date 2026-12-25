@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
-import { createHash } from 'node:crypto'
 import { chromium, expect } from '@playwright/test'
 import { fileURLToPath } from 'node:url'
 import { preview } from 'vite'
+import { stubCardIndex } from '../../e2e/support/card-index'
 import { PUBLIC_META } from '../src/app/seo'
 import {
   BROWSER_CHALLENGES,
@@ -23,28 +23,6 @@ const browser = await chromium.launch({ channel: 'chromium' })
 
 /** The changelog's card names, against a card index with one card. */
 async function checkCardPreviews(): Promise<void> {
-  const files = {
-    'catalog/card-index.json.br': {
-      catalogVersion: 'check',
-      sets: [],
-      cards: [{ grpId: 1, name: 'Test Bolt', types: 'Instant', rulesText: 'Deals 3 damage.' }],
-    },
-    'catalog/card-images.json.br': {},
-  }
-  const assets = Object.entries(files).map(([path, content]) => {
-    const body = JSON.stringify(content)
-    const contentSha256 = createHash('sha256').update(body).digest('hex')
-    // The browser gets the content; the stored size and hash are those of the compressed file.
-    return {
-      path,
-      url: `/browser-engine/objects/${contentSha256}`,
-      bytes: 1,
-      sha256: 'compressed',
-      contentBytes: body.length,
-      contentSha256,
-      body,
-    }
-  })
   for (const viewport of [
     { width: 1280, height: 800 },
     { width: 390, height: 760 },
@@ -52,17 +30,7 @@ async function checkCardPreviews(): Promise<void> {
     const context = await browser.newContext({ viewport, hasTouch: viewport.width < 900 })
     const engineRequests: string[] = []
     let workers = 0
-    await context.route('**/browser-engine/**', (route) => {
-      const { pathname } = new URL(route.request().url())
-      engineRequests.push(pathname)
-      if (pathname === '/browser-engine/release.json') {
-        return route.fulfill({
-          json: { schemaVersion: 2, releaseId: 'check', assets, startupAssets: [], runtimes: {} },
-        })
-      }
-      const asset = assets.find(({ url }) => url === pathname)
-      return asset ? route.fulfill({ body: asset.body }) : route.abort()
-    })
+    const files = await stubCardIndex(context, (path) => engineRequests.push(path))
     const page = await context.newPage()
     page.on('worker', () => workers++)
     await page.goto(new URL('/changelog', base).href)
@@ -99,7 +67,7 @@ async function checkCardPreviews(): Promise<void> {
     await expect(page.getByText("Nobody's Card")).toBeVisible()
     assert.deepEqual(
       engineRequests.toSorted(),
-      ['/browser-engine/release.json', ...assets.map(({ url }) => url)].toSorted(),
+      ['/browser-engine/release.json', ...files].toSorted(),
       'a preview loads the card index and nothing else of the engine',
     )
     assert.equal(workers, 0, 'a preview starts no engine')
