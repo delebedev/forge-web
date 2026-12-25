@@ -6,6 +6,7 @@ import type { TableEnd } from './session'
 void mock.module('@features/game-setup/preconstructed', () => ({
   PRECONSTRUCTED_DECKS: [],
   COMMANDER_DECKS: [],
+  startersFor: () => [],
   pastedDeck: () => null,
 }))
 const { lastGame, waitingFor } = await import('./Lobby')

@@ -5,8 +5,10 @@ import {
   type TableSeat as Seat,
   type TableState,
 } from '@contract/table-wire'
-import { ViewDeck } from '@features/decks/ViewDeck'
-import { DeckPicker, pack, startersFor } from '@features/friends/DeckSeat'
+import type { SeatDeck } from '@features/decks/open-seat'
+import { SeatLinks } from '@features/decks/SeatLinks'
+import { pack } from '@features/friends/pack'
+import { startersFor } from '@features/game-setup/preconstructed'
 import type { DeckDetail } from '@shared/api/contracts'
 import { Button } from '@shared/ui/Button'
 import { TextField } from '@shared/ui/Field'
@@ -20,19 +22,9 @@ type SeatProps = {
   seat: Seat
   table: TableState
   session: TableSession
-  connected: boolean
-  canUseSavedDecks: boolean
   onAsk: (what: AskFor) => void
   /** Beside an open deck a seat keeps to its deck and whether it is ready. */
   viewing: boolean
-}
-
-/** The table knows a deck by name only; a starter's name also finds its place in the list. */
-function pickedDeck(name: string | null, format: TableFormat) {
-  if (name === null) {
-    return null
-  }
-  return startersFor(format).find((deck) => deck.name === name) ?? { id: 'chosen', name }
 }
 
 /** Someone's own list may carry a starter's name; the table must still tell the two apart. */
@@ -49,48 +41,36 @@ const chosen = new WeakMap<TableSession, Map<string, DeckDetail>>()
  * A seat's deck where this player may look at it: their own or a computer's, if this page has its
  * list. Another person's deck stays closed, a starter too.
  */
-export function seatDeck(seat: Seat, table: TableState, session: TableSession) {
+export function seatDeck(seat: Seat, table: TableState, session: TableSession): SeatDeck {
   const mine = seat.seat === table.you
   const starter = startersFor(table.format).find((deck) => deck.name === seat.deck)
   const picked = chosen.get(session)?.get(`${seat.seat} ${seat.deck}`)
   return {
     seat: `seat-${seat.seat}`,
     owner: mine ? 'Your deck' : `${seat.name ?? `Seat ${seat.seat}`}’s deck`,
-    deck: mine || seat.kind === 'computer' ? (starter ?? picked) : null,
+    deck: mine || seat.kind === 'computer' ? (starter ?? picked ?? null) : null,
+    change:
+      table.stage === 'lobby' && (mine || (seat.kind === 'computer' && isHost(table)))
+        ? 'tiles'
+        : null,
   }
 }
 
-function SeatDeck({
-  seat,
-  table,
-  session,
-  connected,
-  canUseSavedDecks,
-  onPick,
-}: Omit<SeatProps, 'onAsk' | 'viewing'> & { onPick: (deck: ReturnType<typeof pack>) => void }) {
-  return (
-    <DeckPicker
-      label={`Deck for seat ${seat.seat}`}
-      place={`seat ${seat.seat}`}
-      format={table.format}
-      picked={pickedDeck(seat.deck, table.format)}
-      checkDeck={session.checkDeck}
-      canUseSavedDecks={canUseSavedDecks}
-      connected={connected}
-      onSelect={(deck) => {
-        if (!deck) {
-          return
-        }
-        const packed = packForTable(deck, table.format)
-        const lists = chosen.get(session) ?? new Map<string, DeckDetail>()
-        chosen.set(
-          session,
-          lists.set(`${seat.seat} ${packed.name}`, { ...deck, name: packed.name }),
-        )
-        onPick(packed)
-      }}
-    />
-  )
+/** Gives a seat of this player, or one of the host's computers, its deck. */
+export function chooseDeck(
+  seat: Seat,
+  table: TableState,
+  session: TableSession,
+  deck: DeckDetail,
+): void {
+  const packed = packForTable(deck, table.format)
+  const lists = chosen.get(session) ?? new Map<string, DeckDetail>()
+  chosen.set(session, lists.set(`${seat.seat} ${packed.name}`, { ...deck, name: packed.name }))
+  if (seat.seat === table.you) {
+    session.pickDeck(packed)
+  } else {
+    session.seatComputer(seat.seat, packed)
+  }
 }
 
 function OwnName({ seat, session }: { seat: Seat; session: TableSession }) {
@@ -186,12 +166,7 @@ function computerDeck(table: TableState) {
   return pack((free ?? starters[0])!)
 }
 
-function HostControls({
-  seat,
-  table,
-  session,
-  onAsk,
-}: Omit<SeatProps, 'canUseSavedDecks' | 'connected' | 'viewing'>) {
+function HostControls({ seat, table, session, onAsk }: Omit<SeatProps, 'viewing'>) {
   const place = `seat ${seat.seat}`
   if (seat.kind === 'person') {
     return (
@@ -241,15 +216,7 @@ function HostControls({
   )
 }
 
-export function TableSeat({
-  seat,
-  table,
-  session,
-  connected,
-  canUseSavedDecks,
-  onAsk,
-  viewing,
-}: SeatProps) {
+export function TableSeat({ seat, table, session, onAsk, viewing }: SeatProps) {
   const heading = useRef<HTMLHeadingElement>(null)
   const focused = useRef(false)
   // A seat that changes hands swaps its controls. Focus that was on one of them stays in the seat.
@@ -262,7 +229,6 @@ export function TableSeat({
   const host = isHost(table)
   const lobby = table.stage === 'lobby'
   const view = seatDeck(seat, table, session)
-  const deckProps = { seat, table, session, connected, canUseSavedDecks }
   return (
     <section
       className={cx(styles.seat, (seat.kind === 'open' || seat.kind === 'closed') && styles.empty)}
@@ -281,14 +247,7 @@ export function TableSeat({
           {seatTitle(seat)}
         </h2>
         <SeatStatus seat={seat} lobby={lobby} />
-        {view.deck && <ViewDeck seat={view.seat} owner={view.owner} />}
-      </div>
-      {/* Hidden, not removed, beside an open deck: it holds what was picked. */}
-      <div hidden={viewing}>
-        {lobby && mine && <SeatDeck {...deckProps} onPick={session.pickDeck} />}
-        {lobby && host && seat.kind === 'computer' && (
-          <SeatDeck {...deckProps} onPick={(deck) => session.seatComputer(seat.seat, deck)} />
-        )}
+        {(view.deck || view.change) && <SeatLinks {...view} />}
       </div>
       {lobby && (viewing ? mine && !seat.host : mine || host) && (
         <div className={styles.controls}>

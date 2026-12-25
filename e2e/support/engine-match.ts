@@ -1,5 +1,6 @@
 import { expect, type Page } from '@playwright/test'
 import { driveMatch } from '../../tools/browser-driver/runner.ts'
+import { mirrorDeck } from './choose-deck.ts'
 
 /** Drives a browser engine match: a seeded start, the advisor's plays, and the board settling. */
 
@@ -102,7 +103,7 @@ export async function startGame(page: Page, game: GameStart): Promise<void> {
     await page.getByRole('button', { name: game.format, exact: true }).click()
     if (game.format === 'Constructed') {
       await page.getByRole('button', { name: 'Red Burn 60 cards' }).click()
-      await page.getByRole('combobox', { name: 'AI opponent' }).selectOption('mirror')
+      await mirrorDeck(page)
     }
     await page.getByRole('button', { name: 'Start game', exact: true }).click()
   }

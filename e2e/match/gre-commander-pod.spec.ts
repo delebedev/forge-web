@@ -1,5 +1,8 @@
+import { readFileSync } from 'node:fs'
 import { type Locator, type Page } from '@playwright/test'
+import { loadStarterDecks } from '../../content/decks/starter-decks'
 import { expect, startPuzzleGame, test } from '../support/gre-test'
+import { chooseDeck } from '../support/choose-deck'
 
 /** Pass only a visible priority decision, once per engine position, until the requested UI is ready. */
 async function passTo(page: Page, goal: Locator): Promise<void> {
@@ -26,28 +29,18 @@ test('start a four-deck Commander game from desktop setup and keep the opening h
   await page.goto('/play/game?seed=117')
   await page.getByRole('button', { name: 'Krenko - Goblin Swarm 100 cards' }).click()
   await page.getByRole('combobox', { name: 'Commander table' }).selectOption('pod')
-  const lineup = page.getByRole('group', { name: 'Opposing commanders' })
-  for (const slot of await lineup.getByRole('combobox').all()) {
-    await expect(slot.getByRole('option')).toHaveText([
-      "Atraxa, Praetors' Voice",
-      'Giada, Font of Hope',
-      'Teval, the Balanced Scale',
-      'Vivi Ornitier',
-      "Y'shtola, Night's Blessed",
-      'Cloud, Ex-SOLDIER',
-      'The Ur-Dragon',
-      'Hearthhull, the Worldseed',
-      'Krenko, Mob Boss',
-    ])
-  }
-  const selected = lineup.locator('option:checked')
-  const recommended = await selected.allTextContents()
+  const opponents = page.getByRole('group', { name: /^Opponent \d’s deck$/ }).getByRole('heading')
+  await expect(opponents).toHaveCount(3)
+  const recommended = await opponents.allTextContents()
   expect(new Set(recommended).size).toBe(3)
-  await lineup
-    .getByRole('combobox', { name: 'Opponent 2' })
-    .selectOption({ label: 'Cloud, Ex-SOLDIER' })
-  const commanders = await selected.allTextContents()
-  expect(commanders).toEqual([recommended[0], 'Cloud, Ex-SOLDIER', recommended[2]])
+  await chooseDeck(page, 'Opponent 2’s deck', 'Cloud - Equipment')
+  const decks = [recommended[0]!, 'Cloud - Equipment', recommended[2]!]
+  await expect(opponents).toHaveText(decks)
+  const starters = loadStarterDecks((file) => readFileSync(`content/decks/${file}`, 'utf8'))
+  const commanders = decks.map(
+    (name) =>
+      starters.find(({ request }) => request.name === name)!.request.commandZone[0]!.cardName,
+  )
   await page.getByRole('button', { name: 'Start game', exact: true }).click()
   const pod = page.locator('[data-tabletop="pod"]')
   await expect(pod.locator('[data-seat-id]')).toHaveCount(4, { timeout: 120_000 })
@@ -65,7 +58,7 @@ test('start a four-deck Commander game from desktop setup and keep the opening h
   for (const [index, commander] of commanders.entries()) {
     await expect(
       pod.locator('[data-seat-id="' + (index + 2) + '"] [data-seat-name]').last(),
-    ).toHaveText(commander)
+    ).toContainText(commander)
   }
   await expect(pod.locator('#hand [data-card]').first()).toBeVisible()
   await pod.locator('[data-seat-id="4"] .zones').click()

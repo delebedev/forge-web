@@ -100,6 +100,7 @@ export const DeckSummarySchema = z.object({
   set: z.string().nullable().optional(),
   colors: z.array(z.string()),
   cardCount: z.number(),
+  content: z.string().nullable().optional(),
   hasCommander: z.boolean().optional().default(false),
   userOwned: z.boolean().nullable().optional(),
 })
@@ -151,5 +152,3 @@ export type DeckSummary = z.infer<typeof DeckSummarySchema>
 export type DeckCard = z.infer<typeof DeckCardSchema>
 export type DeckStats = z.infer<typeof DeckStatsSchema>
 export type DeckDetail = z.infer<typeof DeckDetailSchema>
-
-export type AiMode = 'random' | 'mirror' | 'pick'

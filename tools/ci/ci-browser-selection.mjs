@@ -10,7 +10,7 @@ export const representatives = {
       'deck library import, editing and selection retain their controls at laptop size',
     ],
     'e2e/product/product-smoke.spec.ts': [
-      'lobby imports a playable deck into the library and launches it',
+      'lobby imports a playable deck and launches it against a saved one',
       'public header fits upright phones without wrapping a link',
     ],
   },

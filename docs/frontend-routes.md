@@ -96,24 +96,26 @@ Single-writer pattern — one store owns each signal.
 
 On `/play/game`, your deck, a chosen duel opponent and every four-player
 opponent have View deck. It shows the list used at launch as card piles beside
-the seats (`DeckSurface`). Each opponent seat accepts
-a ready-made deck or a saved Commander deck. Only the duel pick persists.
+the seats (`DeckSurface`). Each opponent seat accepts any deck in the tiles. Your own
+deck and a deck chosen for the duel opponent are remembered. A remembered opponent
+deck that was deleted, or no longer fits, gives way to a random one.
 The worker's decklist check returns Forge's suggested minimum bracket and
 explanation when all five lists are available. The report is optional and
 never gates Start game.
 
-### Viewing a deck
+### Viewing and choosing a deck
 
 Play, a friend's table and the lend page share `SeatsLayout`. The open seat lives
 in the history entry (`open-seat.ts`) and the address stays the same, so the
-browser's Back closes the deck and the page keeps every choice. At a table a player
+browser's Back closes it and the page keeps every choice. `DeckTiles` chooses the deck of
+any seat, from saved and ready-made decks or a pasted list. At a table a player
 opens their own deck and a computer's, never another person's. The table carries deck
 names only, so a computer's deck opens if it is ready-made or was chosen in the same page.
 
 ### Constructed game
 
 ```
-/play/game → pick deck (DeckPickerModal) → pick opponent → Start
+/play/game → choose a deck for each seat (DeckTiles) → Start
   → greSession.startBrowser() → router.navigate('/match/constructed')
   → browser worker starts the match → GRE projection → hydrate
 ```

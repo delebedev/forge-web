@@ -1438,13 +1438,23 @@ void test('ordinary launch chooses a ready-made opponent directly from the setup
       contentType: 'text/html',
       body: `
         <button aria-pressed="true">Constructed</button>
-        <label>AI opponent<select id="mode"><option>Random</option><option value="pick">Choose</option></select></label>
-        <label>Opponent deck<select id="deck"><optgroup label="Ready-made decks"><option value="green">Green Stompy</option><option value="red">Red Burn</option></optgroup></select></label>
+        <button id="change">Choose: Opponent&rsquo;s deck</button>
+        <section id="tiles" hidden>
+          <h2>Choose a deck</h2>
+          <button>Green Stompy 60 cards</button>
+          <button>Red Burn 60 cards</button>
+        </section>
         <button id="start">Start game</button>
         <script>
+          let opponent = 'random'
+          change.onclick = () => { tiles.hidden = false }
+          tiles.onclick = (event) => {
+            opponent = event.target.textContent
+            tiles.hidden = true
+          }
           start.onclick = () => {
             history.pushState(null, '', '/match/constructed')
-            window.__greState = () => ({matchId: 'browser-' + mode.value + '-' + deck.value})
+            window.__greState = () => ({matchId: 'browser-' + opponent})
           }
         </script>`,
     }),
@@ -1459,7 +1469,10 @@ void test('ordinary launch chooses a ready-made opponent directly from the setup
     },
     Date.now() + 2000,
   )
-  assert.equal(await page.evaluate(() => window.__greState?.()?.matchId), 'browser-pick-red')
+  assert.equal(
+    await page.evaluate(() => window.__greState?.()?.matchId),
+    'browser-Red Burn 60 cards',
+  )
   await page.close()
 })
 

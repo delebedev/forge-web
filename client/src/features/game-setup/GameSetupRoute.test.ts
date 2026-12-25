@@ -50,7 +50,7 @@ describe('recent constructed decks', () => {
     const starts: GreStartConfig[] = []
     const start = createGameSetupStarter({ start: (config) => starts.push(config) })
     expect(
-      start({ gameType: 'constructed', mode: 'play', opponentMode: 'mirror' }, deck, null),
+      start({ gameType: 'constructed', mode: 'play', opponentDeckList: '60 Plains' }, deck),
     ).toEqual({ ok: true })
     expect(starts).toEqual([
       { seat1Deck: '60 Plains', seat2Deck: '60 Plains', deckId: 'deck-1', gameType: 'constructed' },
@@ -63,52 +63,13 @@ describe('recent constructed decks', () => {
 
     expect(
       start(
-        { gameType: 'constructed', mode: 'play', opponentMode: 'pick' },
+        { gameType: 'constructed', mode: 'play', opponentDeckList: '60 Island' },
         selectedDeck('Plains'),
-        selectedDeck('Island'),
       ),
     ).toEqual({ ok: true })
     expect(starts).toEqual([
       { seat1Deck: '60 Plains', seat2Deck: '60 Island', deckId: 'plains', gameType: 'constructed' },
     ])
-  })
-
-  it('refuses a remembered opponent deck from the other format', async () => {
-    const starts: GreStartConfig[] = []
-    const start = createGameSetupStarter({ start: (config) => starts.push(config) })
-    const commanderDeck = {
-      ...selectedDeck('Island'),
-      content: '[Commander]\n1 Empress Galina\n[Deck]\n99 Island',
-      stats: { ...selectedDeck('Island').stats, totalCards: 100 },
-      hasCommander: true,
-    }
-
-    expect(
-      start(
-        { gameType: 'commander', mode: 'play', opponentMode: 'pick' },
-        commanderDeck,
-        selectedDeck('Forest'),
-      ),
-    ).toEqual({ ok: false, error: 'Choose an opponent deck for this format.' })
-    expect(starts).toEqual([])
-  })
-
-  it('refuses a remembered opponent deck that is not a legal size, naming its count', async () => {
-    const starts: GreStartConfig[] = []
-    const start = createGameSetupStarter({ start: (config) => starts.push(config) })
-    const shortDeck = {
-      ...selectedDeck('Forest'),
-      stats: { ...selectedDeck('Forest').stats, totalCards: 42 },
-    }
-
-    expect(
-      start(
-        { gameType: 'constructed', mode: 'play', opponentMode: 'pick' },
-        selectedDeck('Plains'),
-        shortDeck,
-      ),
-    ).toEqual({ ok: false, error: 'Forest can’t be played yet: 42/60 cards. Finish it in Decks.' })
-    expect(starts).toEqual([])
   })
 
   it('starts a commander deck for both seats', async () => {
@@ -117,11 +78,7 @@ describe('recent constructed decks', () => {
     const start = createGameSetupStarter({ start: (config) => starts.push(config) })
 
     expect(
-      start(
-        { gameType: 'commander', mode: 'play', deckList: deck, opponentMode: 'mirror' },
-        null,
-        null,
-      ),
+      start({ gameType: 'commander', mode: 'play', deckList: deck, opponentDeckList: deck }, null),
     ).toEqual({ ok: true })
     expect(starts).toEqual([{ seat1Deck: deck, seat2Deck: deck, gameType: 'commander' }])
   })
@@ -130,7 +87,7 @@ describe('recent constructed decks', () => {
     const starts: GreStartConfig[] = []
     const start = createGameSetupStarter({ start: (config) => starts.push(config) })
 
-    const result = start({ gameType: 'constructed', mode: 'play' }, null, null)
+    const result = start({ gameType: 'constructed', mode: 'play' }, null)
 
     expect(result).toEqual({
       ok: false,

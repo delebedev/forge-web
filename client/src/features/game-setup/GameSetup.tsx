@@ -1,32 +1,29 @@
 import { useEffect, useRef, useState } from 'react'
-import { SeatLine } from './SeatLine'
-import { PodOpponents, podSeat } from './PodOpponents'
-import { DuelOpponentPicker } from './DuelOpponentPicker'
-import { SeatsLayout } from '@features/decks/DeckSurface'
-import { useOpenDeck } from '@features/decks/open-seat'
+import { DeckBracket } from '@features/decks/DeckBracket'
+import { DeckSeat } from '@features/decks/DeckSeat'
+import { SeatsLayout, SeatsPanel } from '@features/decks/DeckSurface'
+import { DeckTiles } from '@features/decks/DeckTiles'
+import { closeSeat, useOpenDeck, type SeatDeck } from '@features/decks/open-seat'
 import { useAccountScope } from '@features/decks/account-scope'
 import { useDecksSnapshot } from '@features/decks/decks-hooks'
 import { decksStore } from '@features/decks/decks-store'
-import { importedContent } from '@features/decks/deck-value'
-import { DeckImportDialog, type ImportedDeck } from '@shared/cards/DeckImportDialog'
-import { cardPicture } from '@shared/cards/card-picture'
-import { scryfallUrl, artCropUrl, CARD_BACK_URL } from '@shared/cards/scryfall'
-import type { DeckDetail, AiMode } from '@shared/api/contracts'
+import type { DeckDetail } from '@shared/api/contracts'
 import { deckDetailToGreDeck } from '@engine/runtime/gre-match'
 import type { GameTypeId } from './game-types'
-import { PRECONSTRUCTED_DECKS, COMMANDER_DECKS, pastedDeck } from './preconstructed'
+import { COMMANDER_DECKS, startersFor } from './preconstructed'
 import { podLineup } from './pod-lineup'
-import { deckFitsGameType, pickedDeckPlayable } from './setup-game-start'
-import { partitionByDeckSize } from './deck-size'
+import { pickedDeckPlayable } from './setup-game-start'
+import { canWarmEngine } from './warm-engine'
 import { Button } from '@shared/ui/Button'
 import { Segmented } from '@shared/ui/Segmented'
-import { useRouter } from '@shared/router'
-import {
-  trackDeckImportOpened,
-  trackSetupDeckSelected,
-  type SetupDeckSource,
-} from '@shared/observability/analytics'
+import { trackSetupDeckSelected, type SetupDeckSource } from '@shared/observability/analytics'
 import styles from './GameSetup.module.css'
+
+/** What the computer plays in a duel: a deck chosen for it, or one of these. */
+type DuelOpponent = 'random' | 'mirror' | DeckDetail
+
+const MIRROR = 'The same deck as yours'
+const RANDOM = 'A random deck'
 
 export interface GameStartConfig {
   gameType: GameTypeId
@@ -34,22 +31,50 @@ export interface GameStartConfig {
   format?: string
   mode: 'play'
   deckList?: string
-  opponentMode?: AiMode
   opponentDeckList?: string
   additionalAiDecks?: string[]
   deck1List?: string
   deck2List?: string
 }
 
+/** A pick remembered from an earlier visit may predate edits made in Decks. */
+function useCurrentList(deck: DeckDetail | null, show: (deck: DeckDetail) => void) {
+  const library = useDecksSnapshot()
+  const refreshed = useRef<string | null>(null)
+  const latest = useRef(deck)
+  useEffect(() => {
+    latest.current = deck
+  }, [deck])
+  useEffect(() => {
+    const saved = deck && library.decks.find(({ id }) => id === deck.id)
+    const key = saved && JSON.stringify([saved.id, saved.name, saved.content])
+    // The library loads one deck at a time.
+    if (
+      !key ||
+      (saved.name === deck.name && saved.content === deck.content) ||
+      refreshed.current === key ||
+      decksStore.snapshot().loadingDetail
+    ) {
+      return
+    }
+    refreshed.current = key
+    void decksStore.fetchDeckDetail(saved.id).then((current) => {
+      // The player may have chosen another deck since.
+      if (current && current.id === latest.current?.id) {
+        show(current)
+      }
+    })
+  }, [library.decks, library.loadingDetail, deck, show])
+}
+
 export function GameSetup({
   initialGameType = 'commander',
   onRetryBrowser,
   playerDeck,
-  opponentDeck,
-  onBrowseOpponentDecks,
-  onChooseOpponentDeck,
   onChooseDeck,
   onShowDeck,
+  rememberedOpponent = null,
+  onChooseOpponent,
   onStartDefault,
   onGameTypeChange,
   deckError,
@@ -59,12 +84,13 @@ export function GameSetup({
   initialGameType?: GameTypeId
   onRetryBrowser?: () => void
   playerDeck: DeckDetail | null
-  opponentDeck: DeckDetail | null
-  onBrowseOpponentDecks: () => void
-  onChooseOpponentDeck: (deck: DeckDetail) => void
   onChooseDeck: (deck: DeckDetail) => void
   /** Selects a deck the player did not pick: a format's own, or a remembered pick's new contents. */
   onShowDeck: (deck: DeckDetail) => void
+  /** The duel opponent's deck from an earlier visit. */
+  rememberedOpponent?: DeckDetail | null
+  /** Takes the duel opponent's deck, or null when it is not a chosen one. */
+  onChooseOpponent?: (deck: DeckDetail | null) => void
   onStartDefault: (config: GameStartConfig) => void
   onGameTypeChange?: (type: GameTypeId) => void
   deckError?: string | null
@@ -72,38 +98,29 @@ export function GameSetup({
   browserAvailability: { status: 'available' } | { status: 'unavailable'; message: string }
 }) {
   const [gameType, setGameType] = useState<GameTypeId>(initialGameType)
-  const [importOpen, setImportOpen] = useState(false)
-  const [aiMode, setAiMode] = useState<AiMode>('random')
+  const [picked, setPicked] = useState<DuelOpponent>(rememberedOpponent ?? 'random')
+  const [pickedHere, setPickedHere] = useState(false)
   const [fourPlayer, setFourPlayer] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  const [notice, setNotice] = useState<string | null>(null)
   const library = useDecksSnapshot()
-  const router = useRouter()
-  const importScope = useAccountScope(library.accountId)
+  const accountScope = useAccountScope(library.accountId)
   const [pod, setPod] = useState<{ scope: number; picks: Record<number, DeckDetail> }>({
-    scope: importScope,
+    scope: accountScope,
     picks: {},
   })
-  const opponentPicks = pod.scope === importScope ? pod.picks : {}
-  useEffect(() => {
-    void decksStore.fetchDecks()
-  }, [library.accountId])
+  const opponentPicks = pod.scope === accountScope ? pod.picks : {}
   const commander = gameType === 'commander'
-  const readyDecks = commander ? COMMANDER_DECKS : PRECONSTRUCTED_DECKS
+  const format = commander ? 'commander' : 'constructed'
+  const starters = startersFor(format)
   const playerCommander = playerDeck?.commandZone?.[0]?.name
   const podDecks = podLineup(COMMANDER_DECKS, playerCommander, opponentPicks)
-  const isReadyMade = (name: string) =>
-    readyDecks.some((deck) => deck.name === name.replace(/^Pauper /, ''))
-  const librarySizes = partitionByDeckSize(
-    library.decks.filter((deck) => Boolean(deck.hasCommander) === commander),
-  )
-  const visibleDecks = librarySizes.playable.sort(
-    (a, b) => Number(isReadyMade(a.name)) - Number(isReadyMade(b.name)),
-  )
-  const bundledDecks = readyDecks.filter(
-    (deck) => !visibleDecks.some((saved) => saved.name.replace(/^Pauper /, '') === deck.name),
-  )
   const usable = pickedDeckPlayable(playerDeck, gameType, library.decks)
+  // A deck of the other format waits for its own; one deleted in Decks is gone.
+  const duel: DuelOpponent =
+    typeof picked === 'string' ||
+    (pickedDeckPlayable(picked, gameType, library.decks) &&
+      !(picked.userOwned && library.loaded && !library.decks.some(({ id }) => id === picked.id)))
+      ? picked
+      : 'random'
   const selectedStarter =
     commander && playerDeck?.userOwned
       ? COMMANDER_DECKS.find((deck) => deck.name === playerDeck.name)
@@ -112,39 +129,34 @@ export function GameSetup({
     selectedStarter &&
     selectedStarter.content?.trim().replace(/\n+/g, '\n') !==
       playerDeck?.content?.trim().replace(/\n+/g, '\n')
-  const opponentUsable = deckFitsGameType(opponentDeck, gameType)
-  const open = useOpenDeck([
-    { seat: 'mine', owner: 'Your deck', deck: usable ? playerDeck : null },
-    ...(fourPlayer
-      ? podDecks.map(podSeat)
-      : aiMode === 'pick'
-        ? [
-            {
-              seat: 'opponent',
-              owner: 'Opponent’s deck',
-              deck: opponentUsable ? opponentDeck : null,
-            },
-          ]
-        : []),
-  ])
-  const cover =
-    playerDeck?.commandZone?.[0] ??
-    playerDeck?.cards.find((card) => !/^(Forest|Mountain|Plains|Island|Swamp)$/.test(card.name)) ??
-    playerDeck?.cards[0]
+  const mine: SeatDeck = {
+    seat: 'mine',
+    owner: 'Your deck',
+    deck: usable ? playerDeck : null,
+    change: 'page',
+  }
+  const opponents: SeatDeck[] = fourPlayer
+    ? podDecks.map((deck, seat) => ({
+        seat: `opponent-${seat + 1}`,
+        owner: `Opponent ${seat + 1}’s deck`,
+        deck,
+        change: 'tiles',
+      }))
+    : [
+        {
+          seat: 'opponent',
+          owner: 'Opponent’s deck',
+          deck: typeof duel === 'string' ? null : duel,
+          change: 'tiles',
+        },
+      ]
+  const open = useOpenDeck([mine, ...opponents])
+  // Visiting Play alone must not start the engine; opening a deck checks its bracket.
+  const compare =
+    (fourPlayer || pickedHere) && opponents.some(({ deck }) => deck) && canWarmEngine()
   const formatSelections = useRef<Partial<Record<GameTypeId, DeckDetail>>>({})
-  const refreshedPick = useRef<string | null>(null)
-  useEffect(() => {
-    // A pick remembered from an earlier visit may predate edits made in Decks.
-    const saved = playerDeck && library.decks.find((deck) => deck.id === playerDeck.id)
-    const key = saved && `${saved.id}:${saved.cardCount}`
-    if (!saved || !key || saved.cardCount === playerDeck.stats.totalCards) {
-      return
-    }
-    if (refreshedPick.current !== key) {
-      refreshedPick.current = key
-      void decksStore.fetchDeckDetail(saved.id).then((deck) => deck && onShowDeck(deck))
-    }
-  }, [library.decks, playerDeck, onShowDeck])
+  useCurrentList(playerDeck, onShowDeck)
+  useCurrentList(typeof picked === 'string' ? null : picked, rememberDuel)
 
   function startConfig(): GameStartConfig {
     if (fourPlayer) {
@@ -155,28 +167,40 @@ export function GameSetup({
         additionalAiDecks: podDecks.slice(1).map((deck) => deckDetailToGreDeck(deck)!),
       }
     }
-    const random = readyDecks[Math.floor(Math.random() * readyDecks.length)]!
-    return {
-      gameType,
-      mode: 'play',
-      opponentMode: aiMode,
-      ...(aiMode === 'random' ? { opponentDeckList: random.content! } : {}),
-    }
+    const opponent =
+      duel === 'random'
+        ? starters[Math.floor(Math.random() * starters.length)]!
+        : duel === 'mirror'
+          ? playerDeck
+          : duel
+    return { gameType, mode: 'play', opponentDeckList: deckDetailToGreDeck(opponent)! }
   }
 
   function choose(deck: DeckDetail, source: SetupDeckSource) {
     formatSelections.current[gameType] = deck
     trackSetupDeckSelected({ source, format: gameType, deckId: deck.id })
     onChooseDeck(deck)
-    setError(null)
-    setNotice(null)
   }
 
-  async function chooseDeckDetail(deckId: string): Promise<void> {
-    const deck = await decksStore.fetchDeckDetail(deckId)
-    if (deck) {
-      choose(deck, 'saved')
+  function rememberDuel(opponent: DuelOpponent) {
+    setPicked(opponent)
+    onChooseOpponent?.(typeof opponent === 'string' ? null : opponent)
+  }
+
+  function chooseDuel(opponent: DuelOpponent) {
+    rememberDuel(opponent)
+    setPickedHere(true)
+    closeSeat()
+  }
+
+  function chooseOpponent(deck: DeckDetail) {
+    if (!fourPlayer) {
+      chooseDuel(deck)
+      return
     }
+    const seat = opponents.findIndex((opponent) => opponent.seat === open?.seat)
+    setPod({ scope: accountScope, picks: { ...opponentPicks, [seat]: deck } })
+    closeSeat()
   }
 
   function changeGameType(type: GameTypeId) {
@@ -185,33 +209,12 @@ export function GameSetup({
     }
     setGameType(type)
     setFourPlayer(false)
-    setAiMode('random')
+    setPicked((opponent) => (opponent === 'mirror' ? 'random' : opponent))
     onGameTypeChange?.(type)
     onShowDeck(
       formatSelections.current[type] ??
-        (type === 'commander' ? COMMANDER_DECKS[0]! : PRECONSTRUCTED_DECKS[0]!),
+        startersFor(type === 'commander' ? type : 'constructed')[0]!,
     )
-    setError(null)
-    setNotice(null)
-    setImportOpen(false)
-  }
-
-  async function importDeck({ name, deck }: ImportedDeck): Promise<void> {
-    if (!library.accountId) {
-      choose(pastedDeck(name, deck), 'imported')
-      setImportOpen(false)
-      setNotice('Ready for this game. Sign in to save decks to your library.')
-      return
-    }
-    const saved = await decksStore.saveDeck(
-      decksStore.draft(importedContent(name, deck, commander ? 'Commander' : 'Timeless')),
-    )
-    if (!saved) {
-      throw new Error('Your account changed. Import this deck again.')
-    }
-    choose(saved, 'imported')
-    setImportOpen(false)
-    setNotice('Imported and saved to your library.')
   }
 
   return (
@@ -223,7 +226,7 @@ export function GameSetup({
         </div>
         <Segmented
           label="Game format"
-          value={commander ? 'commander' : 'constructed'}
+          value={format}
           options={{ commander: 'Commander', constructed: 'Constructed' }}
           onChange={changeGameType}
         />
@@ -244,177 +247,44 @@ export function GameSetup({
             </Button>
           )
         }
+        tiles={
+          open?.choosing && (
+            <DeckTiles
+              format={format}
+              chosen={open.deck}
+              others={
+                fourPlayer
+                  ? []
+                  : [
+                      {
+                        label: RANDOM,
+                        chosen: duel === 'random',
+                        onChoose: () => chooseDuel('random'),
+                      },
+                      {
+                        label: MIRROR,
+                        chosen: duel === 'mirror',
+                        onChoose: () => chooseDuel('mirror'),
+                      },
+                    ]
+              }
+              onChoose={chooseOpponent}
+            />
+          )
+        }
         main={
           <section aria-label="Choose your deck">
-            <div className={styles.library}>
-              {library.loading && <p role="status">Loading your decks…</p>}
-              {library.error && (
-                <p role="alert">
-                  {library.error}{' '}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      void decksStore.fetchDecks(true)
-                    }}
-                  >
-                    Try again
-                  </button>
-                </p>
-              )}
-              <div className={styles.deckGrid}>
-                <button
-                  type="button"
-                  className={styles.importTile}
-                  onClick={() => {
-                    setError(null)
-                    setImportOpen(true)
-                    trackDeckImportOpened('setup')
-                  }}
-                  aria-label="Import a deck"
-                >
-                  <span aria-hidden="true">+</span>Import deck
-                </button>
-                {visibleDecks.map((deck) => (
-                  <button
-                    type="button"
-                    key={deck.id}
-                    className={styles.deckTile}
-                    disabled={library.loadingDetail}
-                    aria-label={`${deck.name} ${deck.cardCount} cards`}
-                    aria-pressed={
-                      playerDeck?.id === deck.id ||
-                      (playerDeck?.userOwned === false &&
-                        playerDeck.name === deck.name.replace(/^Pauper /, ''))
-                    }
-                    onClick={() => void chooseDeckDetail(deck.id)}
-                  >
-                    <img
-                      src={artCropUrl(
-                        deck.coverName ? scryfallUrl({ name: deck.coverName }) : CARD_BACK_URL,
-                      )}
-                      alt=""
-                    />
-                    <div>
-                      <span className={styles.deckName}>{deck.name}</span>
-                      {!commander && <span>{deck.cardCount} cards</span>}
-                    </div>
-                  </button>
-                ))}
-                {librarySizes.unplayable.map(({ deck, problem }) => (
-                  <div
-                    key={deck.id}
-                    className={`${styles.deckTile} ${styles.unplayable}`}
-                    role="group"
-                    aria-label={`${deck.name} can't be played yet: ${problem}`}
-                  >
-                    <img
-                      src={artCropUrl(
-                        deck.coverName ? scryfallUrl({ name: deck.coverName }) : CARD_BACK_URL,
-                      )}
-                      alt=""
-                    />
-                    <div>
-                      <span className={styles.deckName}>{deck.name}</span>
-                      <span>Can’t play yet · {problem}</span>
-                      <a
-                        href={`/decks/${encodeURIComponent(deck.id)}`}
-                        aria-label={`Open ${deck.name} in Decks`}
-                        onClick={(event) => {
-                          if (
-                            event.button ||
-                            event.metaKey ||
-                            event.ctrlKey ||
-                            event.shiftKey ||
-                            event.altKey
-                          ) {
-                            return
-                          }
-                          event.preventDefault()
-                          router.navigate(event.currentTarget.getAttribute('href')!)
-                        }}
-                      >
-                        Open in Decks
-                      </a>
-                    </div>
-                  </div>
-                ))}
-                {bundledDecks.map((deck) => (
-                  <button
-                    type="button"
-                    key={deck.id}
-                    className={styles.deckTile}
-                    aria-label={`${deck.name} ${deck.stats.totalCards} cards`}
-                    aria-pressed={playerDeck?.id === deck.id}
-                    onClick={() => choose(deck, 'starter')}
-                  >
-                    <img
-                      src={artCropUrl(scryfallUrl(deck.commandZone?.[0] ?? deck.cards[0]!))}
-                      alt=""
-                    />
-                    <div>
-                      <span className={styles.deckName}>{deck.name}</span>
-                      {!commander && <span>{deck.stats.totalCards} cards</span>}
-                    </div>
-                  </button>
-                ))}
-              </div>
-            </div>
-            {importOpen && (
-              <DeckImportDialog
-                key={importScope}
-                source="setup"
-                format={commander ? 'Commander' : 'Timeless'}
-                destination="play"
-                onClose={() => setImportOpen(false)}
-                onImport={importDeck}
-              />
-            )}
-            {!importOpen && error && (
-              <p className={styles.error} role="alert">
-                {error}
-              </p>
-            )}
-            {notice && (
-              <p className={styles.notice} role="status">
-                {notice}
-              </p>
-            )}
+            <DeckTiles key={format} format={format} chosen={playerDeck} onChoose={choose} />
           </section>
         }
       >
-        <aside
-          className={styles.matchup}
-          aria-label="Next game"
-          data-four-player={fourPlayer || undefined}
-        >
+        <SeatsPanel label="Next game">
           <h2>Your next game</h2>
-          <div className={styles.seat}>
-            <div className={styles.selectedDeck}>
-              {cover && usable ? (
-                <img src={cardPicture(scryfallUrl(cover))} alt={cover.name} />
-              ) : (
-                <div className={styles.emptyCard} aria-hidden="true">
-                  F
-                </div>
-              )}
-              <div>
-                <span className={styles.caption}>Your deck</span>
-                <h3>{usable ? playerDeck.name : 'Choose your deck'}</h3>
-                {!usable && <p>Pick a deck from the list.</p>}
-                {usable && !commander && <p>{playerDeck.stats.totalCards} cards</p>}
-              </div>
-            </div>
-            {usable && (
-              <SeatLine
-                seat="mine"
-                owner="Your deck"
-                deck={playerDeck}
-                compare={fourPlayer || (aiMode === 'pick' && opponentUsable)}
-              />
-            )}
-          </div>
+          <DeckSeat {...mine} empty="Choose your deck">
+            {compare && mine.deck && <DeckBracket deck={mine.deck} quiet />}
+          </DeckSeat>
           {commander && (
-            <label className={styles.opponent}>
+            <label className={styles.table}>
               Commander table
               <select
                 value={fourPlayer ? 'pod' : 'duel'}
@@ -425,26 +295,11 @@ export function GameSetup({
               </select>
             </label>
           )}
-          {fourPlayer ? (
-            <PodOpponents
-              key={importScope}
-              decks={podDecks}
-              hasSavedDecks={librarySizes.playable.length > 0}
-              onChoose={(seat, deck) =>
-                setPod({ scope: importScope, picks: { ...opponentPicks, [seat]: deck } })
-              }
-            />
-          ) : (
-            <DuelOpponentPicker
-              mode={aiMode}
-              onModeChange={setAiMode}
-              readyMade={readyDecks}
-              selected={opponentUsable ? opponentDeck : null}
-              hasSavedDecks={librarySizes.playable.length + librarySizes.unplayable.length > 0}
-              onChoose={onChooseOpponentDeck}
-              onBrowse={onBrowseOpponentDecks}
-            />
-          )}
+          {opponents.map((opponent) => (
+            <DeckSeat key={opponent.seat} {...opponent} empty={duel === 'mirror' ? MIRROR : RANDOM}>
+              {compare && opponent.deck && <DeckBracket deck={opponent.deck} quiet />}
+            </DeckSeat>
+          ))}
           <p className={styles.rules}>
             {fourPlayer
               ? 'Commander · 40 life · Four players'
@@ -473,16 +328,12 @@ export function GameSetup({
               !usable ||
               (fourPlayer && podDecks.length !== 3) ||
               starting ||
-              library.loadingDetail ||
-              (!fourPlayer && aiMode === 'pick' && !opponentUsable)
+              library.loadingDetail
             }
             aria-describedby={
               browserAvailability.status === 'unavailable' ? 'browser-availability' : undefined
             }
-            onClick={() => {
-              setError(null)
-              onStartDefault(startConfig())
-            }}
+            onClick={() => onStartDefault(startConfig())}
           >
             {starting
               ? 'Preparing game…'
@@ -500,7 +351,7 @@ export function GameSetup({
               )}
             </p>
           )}
-        </aside>
+        </SeatsPanel>
       </SeatsLayout>
     </div>
   )

@@ -1,17 +1,24 @@
 /**
- * Which seat's deck a page shows. It lives in the history entry, so the browser's Back closes the
- * deck and the page behind it keeps its choices.
+ * Which seat's deck a page shows or chooses. It lives in the history entry, so the browser's Back
+ * closes it and the page behind keeps its choices.
  */
 import { useEffect, useSyncExternalStore } from 'react'
 import type { DeckDetail } from '@shared/api/contracts'
 
-/** A deck a page can show. */
+/** A place at the table with its deck. */
 export interface SeatDeck {
   seat: string
   /** Whose deck this is, such as "Opponent 2’s deck". */
   owner: string
-  deck: DeckDetail | null | undefined
+  /** Null while there is none, or this page does not have its list. */
+  deck: DeckDetail | null
+  /** Where this player chooses the seat's deck: in tiles of its own or on the page itself. */
+  change: 'tiles' | 'page' | null
 }
+
+export type OpenSeat = SeatDeck & { choosing: boolean }
+
+type HistoryState = { openSeat?: string; choosing?: boolean } | null
 
 const listeners = new Set<() => void>()
 let closing = false
@@ -39,16 +46,20 @@ function subscribe(listener: () => void) {
 }
 
 function current(): string | null {
-  const state = history.state as { openSeat?: string } | null
-  return state?.openSeat ?? null
+  return (history.state as HistoryState)?.openSeat ?? null
 }
 
-function useOpenSeat(): string | null {
+function choosing(): boolean {
+  return (history.state as HistoryState)?.choosing ?? false
+}
+
+export function useOpenSeat(): string | null {
   return useSyncExternalStore(subscribe, current, () => null)
 }
 
-export function openSeat(seat: string): void {
-  const state = { openSeat: seat }
+/** Shows a seat's deck in the page, or the decks to choose from. */
+export function openSeat(seat: string, choosing = false): void {
+  const state = { openSeat: seat, choosing }
   // Going from one deck to the next is still one step away from the page.
   if (current()) {
     history.replaceState(state, '')
@@ -65,21 +76,29 @@ export function closeSeat(): void {
   }
 }
 
-/** Whether this seat's deck is the one on show. */
-export function useViewing(seat: string): boolean {
-  return useOpenSeat() === seat
+function useChoosing(): boolean {
+  return useSyncExternalStore(subscribe, choosing, () => false)
 }
 
-/** The deck to show, or null while the page shows its own content. */
-export function useOpenDeck(seats: SeatDeck[]): (SeatDeck & { deck: DeckDetail }) | null {
+/** What the page has open for this seat. */
+export function useSeatOpen(seat: string): 'deck' | 'choice' | null {
+  const open = useOpenSeat() === seat
+  const choice = useChoosing()
+  return open ? (choice ? 'choice' : 'deck') : null
+}
+
+/** The seat to show, or null while the page shows its own content. */
+export function useOpenDeck(seats: SeatDeck[]): OpenSeat | null {
   const seat = useOpenSeat()
+  const choosing = useChoosing()
   const open = seats.find((own) => own.seat === seat)
-  const lost = seat !== null && !open?.deck
+  const shown = open && (choosing ? open.change === 'tiles' : open.deck !== null)
+  const lost = seat !== null && !shown
   useEffect(() => {
-    // Someone left, or the seat no longer has a deck to show.
+    // Someone left, or the seat no longer has a deck to show or choose.
     if (lost) {
       closeSeat()
     }
   }, [lost])
-  return open?.deck ? { ...open, deck: open.deck } : null
+  return shown ? { ...open, choosing } : null
 }

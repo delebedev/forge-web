@@ -3,8 +3,10 @@ import { HOST_GRACE_MS, startProblem, type LastGame, type TableState } from '@co
 import { Button } from '@shared/ui/Button'
 import { TextField } from '@shared/ui/Field'
 import { SeatsLayout } from '@features/decks/DeckSurface'
-import { useOpenDeck } from '@features/decks/open-seat'
-import { seatDeck, TableSeat } from './TableSeat'
+import { DeckTiles } from '@features/decks/DeckTiles'
+import { useDecksSnapshot } from '@features/decks/decks-hooks'
+import { closeSeat, useOpenDeck } from '@features/decks/open-seat'
+import { chooseDeck, seatDeck, TableSeat } from './TableSeat'
 import { awayPlayers, hostName, isHost, seatAt, seatsShown } from './TableFrame'
 import type { AskFor } from './TableDialog'
 import type { TableSession } from './session'
@@ -104,22 +106,43 @@ export function Lobby({
   table,
   connected,
   session,
-  canUseSavedDecks,
   onAsk,
 }: {
   table: TableState
   connected: boolean
   session: TableSession
-  canUseSavedDecks: boolean
   onAsk: (what: AskFor) => void
 }) {
   const host = isHost(table)
+  const { loadingDetail } = useDecksSnapshot()
   const running = table.stage !== 'lobby'
   const title = host ? 'Your table' : `${hostName(table)}’s table`
   const seats = seatsShown(table)
   const open = useOpenDeck(seats.map((seat) => seatDeck(seat, table, session)))
+  const choosing = open?.choosing && seats.find((seat) => `seat-${seat.seat}` === open.seat)
   return (
-    <SeatsLayout open={open} back={title}>
+    <SeatsLayout
+      open={open}
+      back={title}
+      tiles={
+        choosing && (
+          <DeckTiles
+            format={table.format}
+            chosen={open.deck}
+            checkDeck={session.checkDeck}
+            onChoose={(deck) => {
+              if (connected) {
+                chooseDeck(choosing, table, session, deck)
+                closeSeat()
+              }
+              return connected
+                ? undefined
+                : 'The connection dropped, so the deck did not change. Choose it again.'
+            }}
+          />
+        )
+      }
+    >
       {!open && (
         <div className={styles.headline}>
           <h1>{title}</h1>
@@ -131,16 +154,14 @@ export function Lobby({
           You lost the connection to the table. Getting it back…
         </p>
       )}
-      {table.last && !running && !open && <p className={styles.last}>{lastGame(table.last)}</p>}
-      <fieldset className={styles.seats} disabled={!connected} aria-label="Seats">
+      {table.last && !running && <p className={styles.last}>{lastGame(table.last)}</p>}
+      <fieldset className={styles.seats} disabled={!connected || loadingDetail} aria-label="Seats">
         {seats.map((seat) => (
           <TableSeat
             key={seat.seat}
             seat={seat}
             table={table}
             session={session}
-            connected={connected}
-            canUseSavedDecks={canUseSavedDecks}
             onAsk={onAsk}
             viewing={open !== null}
           />
@@ -179,7 +200,7 @@ export function Lobby({
               </Button>
             ) : (
               <Button
-                disabled={!connected || startProblem(table.seats) !== null}
+                disabled={!connected || loadingDetail || startProblem(table.seats) !== null}
                 onClick={session.start}
               >
                 Start game
