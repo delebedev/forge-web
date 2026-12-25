@@ -14,6 +14,7 @@ import {
 } from '../platform/http.ts'
 import { Logger } from '../platform/log.ts'
 import { ReplayAdmission } from './admission.ts'
+import type { ReplayArchive } from './archive.ts'
 import { BROWSER_MATCH_ID, InvalidReplay } from './journal.ts'
 import { ReplayStorageCapacityExceeded } from './quota.ts'
 import { ReplayJournalRetired, ReplayStorageBusy, type MatchReplayStore } from './store.ts'
@@ -52,12 +53,17 @@ const log = new Logger('forge.web.server.match.BrowserReplayRoutes')
 const AFTER_SEQ = /^[+-]?\d{1,18}$/
 
 const pinRequest = z.object({ reportId: z.string() })
+const deleteRequest = z
+  .object({ deviceId: z.uuid().toLowerCase(), accountId: z.uuid().toLowerCase() })
+  .partial()
+  .refine((player) => player.deviceId ?? player.accountId)
 
 export function replayRoutes(
   auth: WebAuth,
   store: MatchReplayStore,
   operatorToken: string,
   admission = new ReplayAdmission(),
+  archive: ReplayArchive | null = null,
 ): Routes {
   const operatorOnly = (ctx: Context) => {
     ctx.headers.set('Cache-Control', 'no-store')
@@ -134,6 +140,21 @@ export function replayRoutes(
         const { reportId } = await readJson(ctx, pinRequest)
         const pinned = await storage(() => store.pin(ctx.params['matchId'] ?? '', reportId))
         return empty(pinned ? 204 : 404)
+      },
+    },
+    // A player asked for their games to be deleted: from the disk store, and from the archive.
+    '/api/operator/player-replays/delete': {
+      POST: async (ctx) => {
+        if (!operatorOnly(ctx)) {
+          return empty(404)
+        }
+        const player = await readJson(ctx, deleteRequest)
+        const { deleted, failed } = await store.deletePlayer(player)
+        return json({
+          stored: deleted,
+          failed,
+          archived: archive === null ? null : await archive.deletePlayer(player),
+        })
       },
     },
   }

@@ -2,6 +2,7 @@ import { mkdirSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { parseDsn } from '../browser-errors.ts'
+import type { ArchiveBucketConfig } from '../replays/archive.ts'
 
 export const DEV_WEB_AUTH_SECRET = 'dev-web-auth-secret'
 
@@ -28,6 +29,10 @@ const SCHEMA: Record<'web' | 'paths', Record<string, [Kind, Value]>> = {
     replay_pinned_retention_days: ['int', 30],
     replay_max_bytes: ['long', 512 * 1024 * 1024],
     replay_max_match_bytes: ['long', 32 * 1024 * 1024],
+    replay_archive_endpoint: ['string', ''],
+    replay_archive_bucket: ['string', ''],
+    replay_archive_access_key_id: ['string', ''],
+    replay_archive_secret_access_key: ['string', ''],
     browser_errors_dsn: ['string', ''],
     friends_preview_origin: ['string', ''],
   },
@@ -42,6 +47,8 @@ const SECRET_PATHS = new Set([
   'web.login_code',
   'web.resend_api_key',
   'web.replay_operator_token',
+  'web.replay_archive_access_key_id',
+  'web.replay_archive_secret_access_key',
 ])
 
 export interface WebSettings {
@@ -60,6 +67,8 @@ export interface WebSettings {
   replayPinnedRetentionDays: number
   replayMaxBytes: number
   replayMaxMatchBytes: number
+  /** Null archives nothing. */
+  replayArchive: ArchiveBucketConfig | null
   browserErrorsDsn: string
   friendsPreviewOrigin: string
 }
@@ -116,6 +125,25 @@ function parseScalar(kind: Kind, raw: string): Value {
     case 'string':
       return raw
   }
+}
+
+function replayArchive(get: (path: string) => string): ArchiveBucketConfig | null {
+  const config = {
+    endpoint: get('web.replay_archive_endpoint').trim(),
+    bucket: get('web.replay_archive_bucket').trim(),
+    accessKeyId: get('web.replay_archive_access_key_id').trim(),
+    secretAccessKey: get('web.replay_archive_secret_access_key').trim(),
+  }
+  const values = Object.values(config)
+  if (values.every((value) => value === '')) {
+    return null
+  }
+  if (values.includes('')) {
+    throw new ServerConfigError(
+      'web.replay_archive_* needs endpoint, bucket, access_key_id and secret_access_key together',
+    )
+  }
+  return config
 }
 
 function validate(web: WebSettings, artifacts: string): void {
@@ -208,6 +236,7 @@ export function resolveServerConfig(
     replayPinnedRetentionDays: get('web.replay_pinned_retention_days'),
     replayMaxBytes: get('web.replay_max_bytes'),
     replayMaxMatchBytes: get('web.replay_max_match_bytes'),
+    replayArchive: replayArchive(get),
     browserErrorsDsn: get('web.browser_errors_dsn'),
     friendsPreviewOrigin: get('web.friends_preview_origin'),
   }
@@ -245,6 +274,7 @@ export function resolveServerConfig(
       `    player_db: ${playerDatabaseFile(stateDir)}`,
       `    artifacts: ${artifactsRoot}`,
       `    replays: ${join(stateDir, 'replays')} [enabled]`,
+      `    replay_archive: ${web.replayArchive === null ? 'disabled' : 'enabled'}`,
       `    operator_access: ${web.replayOperatorToken.trim() === '' ? 'disabled' : 'enabled'}`,
     )
     return lines.join('\n') + '\n'

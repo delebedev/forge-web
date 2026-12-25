@@ -40,7 +40,7 @@ const contextSchema = z.object({
   aiCutsAt: z.array(long).optional(),
   aiCutsReplayed: long.optional(),
 })
-const statusSchema = z.object({
+export const statusSchema = z.object({
   complete: z.boolean(),
   reason: z.string(),
   truncated: z.boolean(),
@@ -79,7 +79,10 @@ const bundleSchema = z.object({
   status: statusSchema,
   context: contextSchema.nullable().default(null),
 })
-const headerSchema = z.object({ ...headerShape, context: contextSchema.nullable().default(null) })
+export const headerSchema = z.object({
+  ...headerShape,
+  context: contextSchema.nullable().default(null),
+})
 export const deltaSchema = z.object(deltaShape)
 const journalSchema = z.object({
   generation: long,
@@ -97,8 +100,11 @@ export const metadataSchema = z.object({
   createdAtMs: long.nullable().default(null),
   artifacts: z.array(z.string()).default([]),
   journal: journalSchema.nullable().default(null),
+  /** The archive holds this journal; the next chunk drops the mark. */
+  archived: z.boolean().optional(),
 })
 
+export type ReplayDelta = z.infer<typeof deltaSchema>
 export type ReplayBundle = z.infer<typeof bundleSchema>
 export type ReplayContext = z.infer<typeof contextSchema>
 export type ReplayStatus = z.infer<typeof statusSchema>
@@ -132,11 +138,22 @@ export function decodeBundle(bytes: Uint8Array): ReplayBundle {
 
 export function bundle(
   header: ReplayHeader,
-  delta: z.infer<typeof deltaSchema>,
+  delta: ReplayDelta,
   status: ReplayStatus,
 ): ReplayBundle {
   const { context, ...fields } = header
   return { ...fields, ...delta, status, context }
+}
+
+export function mergeDeltas(deltas: Iterable<ReplayDelta>): ReplayDelta {
+  const merged: ReplayDelta = { batches: [], cards: {}, responses: [], events: [] }
+  for (const delta of deltas) {
+    merged.batches.push(...delta.batches)
+    Object.assign(merged.cards, delta.cards)
+    merged.responses.push(...delta.responses)
+    merged.events.push(...delta.events)
+  }
+  return merged
 }
 
 export function headerOf(replay: ReplayBundle): ReplayHeader {

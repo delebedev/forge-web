@@ -10,6 +10,7 @@ import { SOCKET_LIMITS } from './friend-access.ts'
 import type { FriendRelay, FriendSocketData } from './friends.ts'
 import { clientIp, json, serveRoutes, type HttpOptions, type Routes } from './platform/http.ts'
 import { replayRoutes } from './replays/routes.ts'
+import type { ReplayArchive } from './replays/archive.ts'
 import type { ReplayAdmission } from './replays/admission.ts'
 import type { MatchReplayStore } from './replays/store.ts'
 import { LetterStore, letterRoutes } from './letters.ts'
@@ -24,6 +25,7 @@ export interface WebServices {
   courseRecords: CourseRecordStore
   replays: MatchReplayStore
   replayAdmission?: ReplayAdmission
+  replayArchive?: ReplayArchive | null
   operatorToken: string
   /** The browser bundle's reporting DSN, which `/api/errors` forwards to; blank turns it off. */
   browserErrorsDsn?: string
@@ -31,7 +33,14 @@ export interface WebServices {
 
 export function productRoutes(services: WebServices): Routes {
   return {
-    '/api/health': { GET: () => json({ status: 'ok', replay: services.replays.health() }) },
+    '/api/health': {
+      GET: () =>
+        json({
+          status: 'ok',
+          replay: services.replays.health(),
+          ...(services.replayArchive && { replayArchive: services.replayArchive.health() }),
+        }),
+    },
     ...authRoutes(services.auth, services.operatorToken),
     ...roadmapRoutes(services.auth, services.db),
     ...letterRoutes(services.auth, new LetterStore(services.db), services.operatorToken),
@@ -44,6 +53,7 @@ export function productRoutes(services: WebServices): Routes {
       services.replays,
       services.operatorToken,
       services.replayAdmission,
+      services.replayArchive,
     ),
   }
 }
