@@ -13,7 +13,7 @@ import { STORAGE_KEY_GAME_PLAYER } from '@shared/home'
 import { decksStore } from '@features/decks/decks-store'
 import type { DeckSummary } from '@shared/api/contracts'
 import { useDecksSnapshot } from '@features/decks/decks-hooks'
-import { useAccountScope, useEditSignIn, useSignInPath } from '@features/decks/account-scope'
+import { useAccountScope, useEditSignIn, signInPath } from '@features/decks/account-scope'
 import {
   trackDeckDeleted,
   trackDeckImportOpened,
@@ -72,7 +72,6 @@ export function DecksView({ initialDeckId }: { initialDeckId?: string }) {
     }
   }, [initialDeckId, decks.accountId])
 
-  const signInPath = useSignInPath()
   useEditSignIn(draft !== null)
 
   useEffect(() => {
@@ -163,7 +162,7 @@ export function DecksView({ initialDeckId }: { initialDeckId?: string }) {
     if (decks.accountId) {
       return false
     }
-    router.navigate(signInPath)
+    router.navigate(signInPath())
     return true
   }
 

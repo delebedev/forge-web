@@ -149,6 +149,13 @@ test('a deck edited from Play comes back to its seat with the changes', async ({
     page.getByRole('region', { name: 'Opponent’s deck: Elves' }).getByRole('alert'),
   ).toBeVisible()
   await page.unroute('**/api/decks/*')
+  await page.keyboard.press('Escape')
+  await page.getByRole('button', { name: 'View deck: Your deck' }).click()
+  const mine = page.getByRole('region', { name: 'Your deck: Elves' })
+  await expect(mine).toBeVisible()
+  await expect(mine.getByRole('alert')).toHaveCount(0)
+  await page.keyboard.press('Escape')
+  await page.getByRole('button', { name: 'View deck: Opponent’s deck' }).click()
   // A deck saved unfinished says so where it is chosen.
   await edit()
   await page.getByRole('button', { name: 'Remove one Llanowar Elves', exact: true }).click()

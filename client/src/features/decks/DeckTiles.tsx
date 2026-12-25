@@ -48,10 +48,11 @@ export function DeckTiles({
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const [checking, setChecking] = useState(false)
-  useEffect(() => {
-    onChecking?.(checking)
-    return () => onChecking?.(false)
-  }, [checking, onChecking])
+  function showChecking(now: boolean) {
+    setChecking(now)
+    onChecking?.(now)
+  }
+  useEffect(() => () => onChecking?.(false), [onChecking])
   const library = useDecksSnapshot()
   const importScope = useAccountScope(library.accountId)
   const router = useRouter()
@@ -91,7 +92,7 @@ export function DeckTiles({
 
   /** Leaves behind a choice still loading or being checked. */
   function newPick(): number {
-    setChecking(false)
+    showChecking(false)
     return ++pick.current
   }
 
@@ -112,12 +113,12 @@ export function DeckTiles({
     if (checkDeck && !problem(deck)) {
       setError(null)
       setNotice(null)
-      setChecking(true)
+      showChecking(true)
       const checked = await validateDecklist(deckDetailToGreDeck(deck)!, format, checkDeck)
       if (mine !== pick.current) {
         return
       }
-      setChecking(false)
+      showChecking(false)
       if (!checked.ok) {
         setError(checked.errors[0]!)
         return

@@ -19,7 +19,7 @@ import type { DeckDetail } from '@shared/api/contracts'
 import { deckDetailToGreDeck } from '@engine/runtime/gre-match'
 import type { GameTypeId } from './game-types'
 import { COMMANDER_DECKS, startersFor } from './preconstructed'
-import { podLineup } from './pod-lineup'
+import { playablePicks, podLineup, replacePick } from './pod-lineup'
 import { deckFitsGameType, pickedDeckPlayable } from './setup-game-start'
 import { canWarmEngine } from './warm-engine'
 import { Button } from '@shared/ui/Button'
@@ -117,12 +117,7 @@ export function GameSetup({
     picks: {},
   })
   const podPicks = pod.scope === accountScope ? pod.picks : {}
-  // A seat whose deck an edit left unfinished plays another until the deck fits again.
-  const opponentPicks = Object.fromEntries(
-    Object.entries(podPicks).filter(([, deck]) =>
-      pickedDeckPlayable(deck, 'commander', library.decks),
-    ),
-  )
+  const opponentPicks = playablePicks(podPicks, library.decks)
   const commander = gameType === 'commander'
   const format = commander ? 'commander' : 'constructed'
   const starters = startersFor(format)
@@ -165,9 +160,10 @@ export function GameSetup({
           change: 'tiles',
         },
       ]
-  const open = useOpenDeck([mine, ...opponents])
   /** The open seat's deck while the player edits it. */
   const [draft, setDraft] = useState<DeckDraft | null>(null)
+  const [editError, setEditError] = useState<{ seat: string; message: string } | null>(null)
+  const open = useOpenDeck([mine, ...opponents], draft?.accountId === library.accountId)
   useEditSignIn(open?.view === 'edit' && draft !== null)
   const editable = library.decks.some(({ id }) => id === open?.deck?.id)
   // Visiting Play alone must not start the engine; opening a deck checks its bracket.
@@ -239,18 +235,20 @@ export function GameSetup({
     if (typeof picked !== 'string' && picked.id === deck.id) {
       setDuel(deck)
     }
-    setPod({
-      scope: accountScope,
-      picks: Object.fromEntries(
-        Object.entries(podPicks).map(([seat, held]) => [seat, held.id === deck.id ? deck : held]),
-      ),
-    })
+    setPod({ scope: accountScope, picks: replacePick(podPicks, deck) })
   }
 
   async function edit({ seat, deck }: SeatDeck) {
+    setEditError(null)
     // A remembered deck may lack its sideboard or its latest changes.
     const saved = await decksStore.fetchDeckDetail(deck!.id)
-    if (saved && currentSeat() === seat) {
+    if (currentSeat() !== seat) {
+      return
+    }
+    const { error } = decksStore.snapshot()
+    if (!saved && error) {
+      setEditError({ seat, message: error })
+    } else if (saved) {
       setDraft(decksStore.draft(saved))
       openSeat(seat, 'edit')
     }
@@ -303,7 +301,7 @@ export function GameSetup({
         bracket
         open={open}
         back="All decks"
-        note={editable && library.error && <p role="alert">{library.error}</p>}
+        note={editError && editError.seat === open?.seat && <p role="alert">{editError.message}</p>}
         actions={
           <>
             {open?.seat === 'mine' && offersCurrentList && (

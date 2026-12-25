@@ -91,12 +91,19 @@ export function useSeatOpen(seat: string): SeatView | null {
   return open ? view : null
 }
 
-/** The seat to show, or null while the page shows its own content. */
-export function useOpenDeck(seats: SeatDeck[]): OpenSeat | null {
+/**
+ * The seat to show, or null while the page shows its own content. A seat being edited stays open
+ * when saving leaves its deck unfit to play.
+ */
+export function useOpenDeck(seats: SeatDeck[], editing = false): OpenSeat | null {
   const seat = useOpenSeat()
   const view = useView()
   const open = seats.find((own) => own.seat === seat)
-  const shown = open && (view === 'choice' ? open.change === 'tiles' : open.deck !== null)
+  const shown =
+    open &&
+    (view === 'choice'
+      ? open.change === 'tiles'
+      : open.deck !== null || (view === 'edit' && editing))
   const lost = seat !== null && !shown
   useEffect(() => {
     // Someone left, or the seat no longer has a deck to show or choose.

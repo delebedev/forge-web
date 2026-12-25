@@ -33,19 +33,18 @@ export function useAccountScope(accountId: string | null): number {
 }
 
 /** The way to sign in and return to this page. */
-export function useSignInPath(): string {
-  return `/login?returnTo=${encodeURIComponent(useRouter().path)}`
+export function signInPath(): string {
+  return `/login?returnTo=${encodeURIComponent(location.pathname + location.search)}`
 }
 
 /** A session that ends under an open editor asks for sign-in instead of closing it unsaid. */
 export function useEditSignIn(editing: boolean): void {
   const router = useRouter()
-  const signInPath = useSignInPath()
   const { accountId } = useDecksSnapshot()
   const lost = editing && !accountId
   useEffect(() => {
     if (lost) {
-      router.navigate(signInPath, true)
+      router.navigate(signInPath(), true)
     }
-  }, [lost, router, signInPath])
+  }, [lost, router])
 }
