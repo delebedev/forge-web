@@ -23,6 +23,11 @@
   visibility: hidden;
 }
 
+.label > :first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .count {
   color: var(--public-muted);
   font-size: 13px;

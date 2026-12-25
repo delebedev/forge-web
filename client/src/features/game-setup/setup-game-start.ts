@@ -20,6 +20,11 @@ export function deckFitsGameType(deck: DeckDetail | null, gameType: string): dec
   )
 }
 
+/** Where setup opens with this deck's format. On its own it opens on Commander. */
+export function setupPath(deck: DeckDetail): string {
+  return deck.hasCommander ? '/play/game' : '/play/game?format=constructed'
+}
+
 /**
  * The picked deck can start a game of this type. A pick remembered from an earlier visit
  * may predate edits in Decks, so the library's current count wins when it holds the deck.

@@ -14,6 +14,7 @@ import {
 import { Logger } from './platform/log.ts'
 import {
   CreateDeckRequestInputSchema,
+  MAX_DECK_NAME_LENGTH,
   type CreateDeckRequest,
   type DeckView,
   type ParseDecklistErrorResponse,
@@ -38,7 +39,7 @@ export const OUT_OF_DATE_DECK_SAVE =
 export const MAX_DECKS = 200
 const MAX_SECTION_CARDS = 250
 const MAX_COMMANDERS = 2
-const MAX_NAME_LENGTH = 200
+const MAX_CARD_NAME_LENGTH = 200
 const FORMATS = new Set([
   'Standard',
   'Historic',
@@ -66,11 +67,11 @@ export function deckRejected(errors: string[]): ResponseError {
 /** The server checks only the shape, section sizes and the per-account deck count; the browser checks legality. */
 export function validateDeck(request: DeckRequest): void {
   const errors: string[] = []
-  if (request.name.trim() === '' || request.name.length > MAX_NAME_LENGTH) {
-    errors.push(`Deck name must be 1 to ${MAX_NAME_LENGTH} characters.`)
+  if (request.name.trim() === '' || request.name.length > MAX_DECK_NAME_LENGTH) {
+    errors.push(`Deck name must be 1 to ${MAX_DECK_NAME_LENGTH} characters.`)
   }
   if (!FORMATS.has(request.format)) {
-    errors.push(`Unsupported deck format: ${request.format.slice(0, MAX_NAME_LENGTH)}`)
+    errors.push(`Unsupported deck format: ${request.format.slice(0, MAX_CARD_NAME_LENGTH)}`)
   }
   for (const [label, cards, limit] of [
     ['Main deck', request.mainDeck, MAX_SECTION_CARDS],
@@ -80,7 +81,7 @@ export function validateDeck(request: DeckRequest): void {
     const invalid = cards.some(
       (card) =>
         card.cardName.trim() === '' ||
-        card.cardName.length > MAX_NAME_LENGTH ||
+        card.cardName.length > MAX_CARD_NAME_LENGTH ||
         card.quantity < 1 ||
         card.quantity > limit,
     )

@@ -147,9 +147,11 @@ test('deck library import, editing and selection retain their controls at laptop
   await expect(savedButton).toHaveAccessibleDescription('Colors: Green')
   await savedButton.click()
   await expect(page.getByRole('heading', { name: 'Forest library', exact: true })).toBeVisible()
-  await expect(page.getByText('56', { exact: true })).toBeVisible()
-  await expect(page.getByText('1.0', { exact: true })).toBeVisible()
-  await expect(page.getByText('Negate', { exact: true })).toBeVisible()
+  const open = page.getByRole('region', { name: 'Your deck: Forest library' })
+  await expect(open).toContainText('60 cards')
+  await expect(open.getByRole('region', { name: '1', exact: true })).toContainText('×4')
+  await expect(open.getByRole('region', { name: 'Lands' })).toContainText('×56')
+  await expect(open.getByRole('region', { name: 'Sideboard' })).toContainText('Negate')
   expect(detailReads).toBe(1)
   page.off('request', countDetail)
   await page.screenshot({ path: testInfo.outputPath('deck-library.png') })
@@ -202,10 +204,7 @@ test('deck library import, editing and selection retain their controls at laptop
   ).toBe(60)
   expect(reopened.sideboard).toHaveLength(1)
   expect(reopened.sideboard[0].quantity).toBe(2)
-  await expect(page.getByText('Negate', { exact: true })).toBeVisible()
-  await page.getByRole('button', { name: 'Delete', exact: true }).click()
-  await expect(page.getByRole('button', { name: 'Confirm Delete', exact: true })).toBeInViewport()
-  await page.getByRole('button', { name: 'Cancel', exact: true }).click()
+  await expect(open.getByRole('region', { name: 'Sideboard' })).toContainText('Negate')
   await page.goto('/play/game', { waitUntil: 'domcontentloaded' })
   await page.getByRole('button', { name: 'Constructed', exact: true }).click()
   await chooseDeck(page, 'Opponent’s deck', 'Forest library renamed')
@@ -216,13 +215,143 @@ test('deck library import, editing and selection retain their controls at laptop
   await expect(opponentDeck.getByRole('region', { name: 'Sideboard' })).toContainText('Negate')
   await page.screenshot({ path: testInfo.outputPath('forge-opponent-deck.png') })
   expect(retiredRequests).toEqual([])
+})
 
-  await page.goto(`/decks/${deckId}`)
-  await page.getByRole('button', { name: 'Delete', exact: true }).click()
-  await page.getByRole('button', { name: 'Confirm Delete', exact: true }).click()
+test('a deck in the library is played, renamed, duplicated, deleted and copied as text', async ({
+  page,
+}) => {
+  await stubCardArt(page)
+  const { playerId } = await signIn(page, 'library-actions')
+  const created = await page.request.post('/api/decks', {
+    data: {
+      playerId,
+      name: 'Elves',
+      format: 'Commander',
+      mainDeck: [
+        { cardName: 'Llanowar Elves', quantity: 1 },
+        { cardName: 'Forest', quantity: 98 },
+      ],
+      sideboard: [],
+      commandZone: [{ cardName: 'Ezuri, Renegade Leader', quantity: 1 }],
+    },
+  })
+  const { id } = (await created.json()) as { id: string }
+  const act = async (name: string) => {
+    await page.getByRole('button', { name: 'Deck actions' }).click()
+    await page.getByRole('button', { name, exact: true }).click()
+  }
+  const heading = page
+    .getByRole('region', { name: /^Your deck: / })
+    .getByRole('heading')
+    .first()
+  const named = async () =>
+    ((await (await page.request.get('/api/decks')).json()) as { name: string }[])
+      .map((deck) => deck.name)
+      .sort()
+  await page.goto(`/decks/${id}`)
+
+  // The name is the way to change it. Escape keeps the old one.
+  const name = page.getByRole('textbox', { name: 'Deck name' })
+  await heading.getByRole('button').click()
+  await expect(name).toBeFocused()
+  await name.fill('Other')
+  await page.keyboard.press('Escape')
+  await expect(heading).toHaveText('Elves')
+  await act('Rename')
+  await expect(name).toBeFocused()
+  await name.fill('Elf army')
+  await page.keyboard.press('Enter')
+  await expect(heading).toHaveText('Elf army')
+  await expect(heading.getByRole('button')).toBeFocused()
+  await expect(page).toHaveURL(new RegExp(`/decks/${id}$`))
+  expect(await named()).toEqual(['Elf army'])
+
+  await act('Duplicate')
+  await expect(heading).toHaveText('Elf army copy')
+  await expect(heading.getByRole('button')).toBeFocused()
+  await expect(page).not.toHaveURL(new RegExp(`/decks/${id}$`))
+  expect(await named()).toEqual(['Elf army', 'Elf army copy'])
+
+  await act('Delete')
+  await expect(page.getByRole('status')).toContainText('Elf army copy is deleted.')
   await expect(page).toHaveURL(/\/decks$/)
-  await expect(page.getByText('14 decks', { exact: true })).toBeVisible()
-  expect((await page.request.get(`/api/decks/${deckId}`)).status()).toBe(404)
+  expect(await named()).toEqual(['Elf army'])
+  await expect(page.getByRole('button', { name: 'Undo' })).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(heading).toHaveText('Elf army copy')
+  await expect(heading.getByRole('button')).toBeFocused()
+  await expect(page.getByRole('region', { name: 'Lands' })).toContainText('×98')
+  expect(await named()).toEqual(['Elf army', 'Elf army copy'])
+
+  // A browser that blocks the clipboard gets the list to copy by hand.
+  await page.evaluate(() => {
+    navigator.clipboard.writeText = () => Promise.reject(new Error('blocked'))
+  })
+  await act('Copy as text')
+  const text = page.getByRole('textbox', { name: 'Deck list to copy' })
+  await expect(text).toBeFocused()
+  await expect(text).toHaveValue(/Ezuri, Renegade Leader[\s\S]*98 Forest/)
+  await page.getByRole('button', { name: 'Done' }).click()
+  await page.evaluate(() => {
+    navigator.clipboard.writeText = (list) => {
+      document.body.setAttribute('data-copied', list)
+      return Promise.resolve()
+    }
+  })
+  await act('Copy as text')
+  await expect(page.getByRole('status')).toHaveText('Copied')
+  await expect(page.locator('body')).toHaveAttribute('data-copied', /98 Forest/)
+
+  // Play opens setup with the deck chosen, in its own format, ready-made decks too.
+  const own = page.getByRole('group', { name: 'Your deck' }).getByRole('heading')
+  await page.getByRole('button', { name: 'Play', exact: true }).click()
+  await expect(own).toHaveText('Elf army copy')
+  await expect(page.getByRole('button', { name: 'Start game', exact: true })).toBeEnabled()
+  await page.goto('/decks')
+  await page.getByRole('button', { name: 'Red Burn 60 cards' }).click()
+  await act('Duplicate')
+  await expect(heading).toHaveText('Red Burn copy')
+  expect(await named()).toContain('Red Burn copy')
+  // Undo outlives the way to another deck, taken before the server has answered.
+  await page.route('**/api/decks/*', async (route) => {
+    await opened
+    await route.continue()
+  })
+  let open = () => {}
+  const opened = new Promise<void>((resolve) => (open = resolve))
+  await act('Delete')
+  await page.getByRole('button', { name: 'Red Burn 60 cards' }).click()
+  await expect(page.getByRole('region', { name: 'Ready-made deck: Red Burn' })).toBeVisible()
+  // One change at a time: the menu says so instead of dropping the next one.
+  await page.getByRole('button', { name: 'Deck actions' }).click()
+  await expect(page.getByRole('button', { name: 'Duplicate', exact: true })).toBeDisabled()
+  await expect(page.getByRole('button', { name: 'Copy as text' })).toBeEnabled()
+  open()
+  await expect(page.getByRole('button', { name: 'Duplicate', exact: true })).toBeEnabled()
+  await page.keyboard.press('Escape')
+  await page.getByRole('button', { name: 'Undo' }).click()
+  await expect(heading).toHaveText('Red Burn copy')
+  await page.unroute('**/api/decks/*')
+  await page.getByRole('button', { name: 'Red Burn 60 cards' }).click()
+  await page.getByRole('button', { name: 'Play', exact: true }).click()
+  await expect(own).toHaveText('Red Burn')
+  await expect(page.getByRole('button', { name: 'Constructed', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  )
+
+  // The address follows the format, so a reload keeps it, with a deck of that format.
+  await page.getByRole('button', { name: 'Commander', exact: true }).click()
+  await expect(page).toHaveURL(/\/play\/game$/)
+  await page.getByRole('button', { name: 'Krenko - Goblin Swarm 100 cards' }).click()
+  await page.reload()
+  await expect(own).toHaveText('Krenko - Goblin Swarm')
+  await page.getByRole('button', { name: 'Constructed', exact: true }).click()
+  await expect(page).toHaveURL(/format=constructed/)
+  await page.evaluate(() => localStorage.removeItem('forge:game:playerDeck'))
+  await page.reload()
+  await expect(own).not.toBeEmpty()
+  await expect(page.getByRole('button', { name: 'Start game', exact: true })).toBeEnabled()
 })
 
 // A player who looks at a deck and comes back must find the game as they set it up. The browser's
@@ -444,16 +573,18 @@ test('a visitor without an account explores ready-made decks and signs in to add
 
   const expectKrenko = async () => {
     await expect(page.getByRole('heading', { name: 'Krenko - Goblin Swarm' })).toBeVisible()
-    await expect(page.getByText('Commanders', { exact: true })).toBeVisible()
-    await expect(page.getByText('Krenko, Mob Boss', { exact: true })).toBeVisible()
-    // Every listed copy counts: a cover-only or partly loaded list falls short of 100.
-    const quantities = await page.getByText(/^\d+x$/).allTextContents()
-    expect(quantities.reduce((sum, text) => sum + parseInt(text), 0)).toBe(100)
-    await expect(page.getByText('Others', { exact: true })).toHaveCount(0)
+    const open = page.getByRole('region', { name: 'Ready-made deck: Krenko - Goblin Swarm' })
+    await expect(open.getByRole('region', { name: 'Commander' })).toContainText('Krenko, Mob Boss')
+    await expect(open).toContainText('100 cards')
     await expect(page.getByRole('button', { name: 'Edit', exact: true })).toHaveCount(0)
-    await expect(page.getByRole('button', { name: 'Delete', exact: true })).toHaveCount(0)
   }
   await expectKrenko()
+  await page.getByRole('button', { name: 'Deck actions' }).click()
+  await expect(page.getByRole('dialog', { name: 'Deck actions' }).getByRole('button')).toHaveText([
+    'Copy as text',
+    'Duplicate',
+  ])
+  await page.keyboard.press('Escape')
   await page.screenshot({ path: testInfo.outputPath('guest-ready-made-deck.png') })
   await page.reload()
   await expectKrenko()
@@ -509,8 +640,9 @@ test('hidden card art leaves blank pictures on the landing page, Decks and Game 
   await page.goto('/decks')
   await expect(blank).toHaveCount(14)
   await page.getByRole('button').filter({ has: blank }).first().click()
-  await expect(page.getByRole('button', { name: 'Copy Decklist' })).toBeVisible()
-  await expect(blank).toHaveCount(15)
+  await expect(page.getByRole('button', { name: 'Deck actions' })).toBeVisible()
+  // The open deck's cards come after the pictures in the list.
+  await expect(blank.nth(14)).toBeVisible()
 
   await page.goto('/play/game')
   await expect(blank.first()).toBeVisible()

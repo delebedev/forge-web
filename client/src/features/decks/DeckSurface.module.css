@@ -35,8 +35,9 @@
 
 .header {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 20px;
+  gap: 10px 20px;
   min-height: 56px;
   margin-bottom: 14px;
 }
@@ -59,6 +60,10 @@
   border-right: 1px solid var(--public-line);
 }
 
+.back[data-phone] {
+  display: none;
+}
+
 .back:hover,
 .view:hover {
   color: var(--public-text);
@@ -77,8 +82,9 @@
   color: var(--public-muted);
 }
 
+/* Beside a list in a narrow window the controls go below a name they would squeeze out. */
 .title {
-  flex: 1;
+  flex: 1 1 240px;
   min-width: 0;
 }
 
@@ -153,10 +159,6 @@
     display: none;
   }
 
-  .header {
-    flex-wrap: wrap;
-  }
-
   .back,
   .title {
     flex-basis: 100%;
@@ -166,6 +168,10 @@
     padding: 6px 0;
     border: 0;
     text-align: left;
+  }
+
+  .back[data-phone] {
+    display: block;
   }
 
   .piles {

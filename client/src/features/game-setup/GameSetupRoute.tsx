@@ -18,14 +18,15 @@ import { usePreviousGameNotice } from '@engine/runtime/hooks'
 import { localStore } from '@shared/browser-storage'
 import { STORAGE_KEY_GAME_PLAYER } from '@shared/home'
 import type { DeckDetail } from '@shared/api/contracts'
-import { COMMANDER_DECKS, PRECONSTRUCTED_DECKS } from './preconstructed'
+import { useRouter } from '@shared/router'
+import { COMMANDER_DECKS, PRECONSTRUCTED_DECKS, startersFor } from './preconstructed'
 import { useAuthSnapshot } from '@shared/auth/hooks'
 import { GameSetup, type GameStartConfig } from './GameSetup'
 import {
   asRecentUserDeck,
+  isUnavailableDeck,
   type RecentUserDeck,
   recentDeckToDetail,
-  shouldReplaceAutoDeck,
 } from './recent-decks'
 import { createGameSetupStarter } from './setup-game-start'
 import { deckSizeProblem } from './deck-size'
@@ -58,10 +59,17 @@ function rememberedDeck(key: string): DeckDetail | null {
 
 export function GameSetupRoute() {
   const auth = useAuthSnapshot()
+  const router = useRouter()
   const previousGameNotice = usePreviousGameNotice()
+  const query = new URLSearchParams(window.location.search)
+  const [format] = useState<'commander' | 'constructed'>(() =>
+    query.get('format') === 'constructed' ? 'constructed' : 'commander',
+  )
   const [playerDeck, setPlayerDeck] = useState<DeckDetail | null>(() => {
     const stored = rememberedDeck(STORAGE_KEY_GAME_PLAYER)
-    return stored?.hasCommander ? stored : COMMANDER_DECKS[0]!
+    return stored && Boolean(stored.hasCommander) === (format === 'commander')
+      ? stored
+      : startersFor(format)[0]!
   })
   const [rememberedOpponent] = useState(() => rememberedDeck(STORAGE_KEY_GAME_OPPONENT))
   // Decks the player chose, as opposed to ones setup offered. Showing a Commander one again
@@ -74,7 +82,7 @@ export function GameSetupRoute() {
     return unsupported ? { status: 'unavailable', ...unsupported } : { status: 'available' }
   })
   const [recentDecksLoaded, setRecentDecksLoaded] = useState(false)
-  const seedParam = new URLSearchParams(window.location.search).get('seed')
+  const seedParam = query.get('seed')
   const requestedSeed = seedParam == null ? Number.NaN : Number(seedParam)
   const seed = Number.isSafeInteger(requestedSeed) && requestedSeed >= 0 ? requestedSeed : undefined
   const [startBrowserGame] = useState(() =>
@@ -134,7 +142,7 @@ export function GameSetupRoute() {
         if (launchableDecks.length === 0 || cancelled) {
           return
         }
-        if (shouldReplaceAutoDeck(selectionRef.current)) {
+        if (isUnavailableDeck(selectionRef.current)) {
           setPlayerDeck(launchableDecks[0]!)
         }
       } catch {
@@ -167,6 +175,7 @@ export function GameSetupRoute() {
         <p role="status">{previousGameNotice} Start a new local game below.</p>
       )}
       <GameSetup
+        initialGameType={format}
         onRetryBrowser={() => {
           const failure = currentBrowserPreflight()
           setBrowserAvailability(
@@ -200,7 +209,17 @@ export function GameSetupRoute() {
           }
         }}
         onStartDefault={handleDefaultGameStart}
-        onGameTypeChange={() => setDeckSelectionError(null)}
+        onGameTypeChange={(type) => {
+          setDeckSelectionError(null)
+          // A reload opens the format on screen with the deck remembered for it.
+          const next = new URL(window.location.href)
+          if (type === 'commander') {
+            next.searchParams.delete('format')
+          } else {
+            next.searchParams.set('format', 'constructed')
+          }
+          router.navigate(next.pathname + next.search, true)
+        }}
         deckError={deckSelectionError}
         starting={starting}
         browserAvailability={browserAvailability}

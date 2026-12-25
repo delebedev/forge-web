@@ -20,6 +20,18 @@
   flex: 1;
 }
 
+/* The padding keeps focus rings inside the part that scrolls. */
+.deck {
+  min-width: 0;
+  margin: -4px;
+  padding: 4px;
+  overflow-y: auto;
+}
+
+.deck > p {
+  color: var(--public-muted);
+}
+
 .headerBtns {
   display: flex;
   gap: 0.25rem;
@@ -32,5 +44,11 @@
 
   .decksLayout > :first-child {
     max-height: 300px;
+  }
+}
+
+@media (max-width: 700px) {
+  .decksLayout[data-open] > .deckLibraryColumn {
+    display: none;
   }
 }

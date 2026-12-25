@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { deckDetailToGreDeck } from '@engine/runtime/gre-match'
+import { deckDetailSizeProblem } from '@features/game-setup/deck-size'
 import type { DeckDetail } from '@shared/api/contracts'
 import { CardPiles } from '@shared/cards/CardPiles'
 import { loadCardIndex, loadedCardIndex, type CardIndex } from '@shared/cards/card-index'
@@ -10,6 +11,7 @@ import { Button } from '@shared/ui/Button'
 import { Segmented } from '@shared/ui/Segmented'
 import { deckSections } from '../../../../content/decks/starter-decks'
 import { DeckBracket } from './DeckBracket'
+import { DeckColors } from './DeckColors'
 import { cardMetadata, savedDeck, type SavedDeck } from './deck-value'
 import { closeSeat, type OpenSeat } from './open-seat'
 import styles from './DeckSurface.module.css'
@@ -111,26 +113,36 @@ export function SeatsPanel({ label, children }: { label: string; children: React
 /** Names what is open and leads back to the page. */
 function SurfaceHeader({
   back,
+  onBack,
   title,
   about,
   children,
 }: {
   back: string
-  title: string
+  /** For a deck the page shows beside its list, which only a phone needs to leave. */
+  onBack?: () => void
+  /** A name, or the heading itself. */
+  title: ReactNode
   about: ReactNode
   children?: ReactNode
 }) {
   const heading = useRef<HTMLHeadingElement>(null)
+  const inPlace = !onBack
   useEffect(() => {
-    heading.current?.focus()
-  }, [])
-  useEffect(() => {
-    // Another deck for the same seat takes the focus only when the control that chose it is gone.
-    if (document.activeElement === document.body) {
+    if (inPlace) {
       heading.current?.focus()
     }
-  }, [title])
+  }, [inPlace])
   useEffect(() => {
+    // Another deck for the same seat takes the focus only when the control that chose it is gone.
+    if (inPlace && document.activeElement === document.body) {
+      heading.current?.focus()
+    }
+  }, [title, inPlace])
+  useEffect(() => {
+    if (!inPlace) {
+      return
+    }
     function escape(event: KeyboardEvent) {
       // An open popover or dialog takes Escape first. The resume notice is neither.
       if (
@@ -143,16 +155,25 @@ function SurfaceHeader({
     }
     window.addEventListener('keydown', escape)
     return () => window.removeEventListener('keydown', escape)
-  }, [])
+  }, [inPlace])
   return (
     <header className={styles.header}>
-      <button type="button" className={styles.back} onClick={closeSeat}>
+      <button
+        type="button"
+        className={styles.back}
+        data-phone={inPlace ? undefined : ''}
+        onClick={onBack ?? closeSeat}
+      >
         <span aria-hidden="true">←</span> {back}
       </button>
       <div className={styles.title}>
-        <h2 ref={heading} tabIndex={-1}>
-          {title}
-        </h2>
+        {typeof title === 'string' ? (
+          <h2 ref={heading} tabIndex={-1}>
+            {title}
+          </h2>
+        ) : (
+          title
+        )}
         <p>{about}</p>
       </div>
       {children}
@@ -161,17 +182,28 @@ function SurfaceHeader({
 }
 
 /** A deck's cards in piles, shown in the page. */
-function DeckSurface({
+export function DeckSurface({
   deck,
   owner,
+  about = owner,
+  title = deck.name,
   back,
+  onBack,
   bracket,
+  note,
   children,
 }: {
   deck: DeckDetail
   owner: string
+  /** What to say about the deck besides its size. */
+  about?: string
+  title?: ReactNode
   back: string
+  onBack?: () => void
   bracket?: boolean
+  /** Shown between the header and the cards. */
+  note?: ReactNode
+  /** The header's controls. */
   children?: ReactNode
 }) {
   const [byType, setByType] = useState(false)
@@ -192,16 +224,17 @@ function DeckSurface({
       <SurfaceHeader
         key={owner}
         back={back}
-        title={deck.name}
+        onBack={onBack}
+        title={title}
         about={
           <>
-            {owner}
-            {cards && ` · ${cards.stats.totalCards} cards`}
+            {cards && <DeckColors colors={cards.colors} />}
+            {about}
+            {cards && ` · ${deckDetailSizeProblem(cards) ?? `${cards.stats.totalCards} cards`}`}
             {bracket && <DeckBracket deck={deck} />}
           </>
         }
       >
-        {children}
         <ManaCurve piles={manaValues} />
         <Segmented
           label="Sort cards by"
@@ -209,7 +242,9 @@ function DeckSurface({
           options={{ mana: 'Mana value', type: 'Type' }}
           onChange={(value) => setByType(value === 'type')}
         />
+        {children}
       </SurfaceHeader>
+      {note}
       {piles ? (
         <div className={styles.piles}>
           <CardPiles piles={piles} columns={COLUMNS} />

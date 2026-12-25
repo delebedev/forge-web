@@ -801,7 +801,7 @@ export type SetupDeckSource = 'starter' | 'saved' | 'imported'
 let lastSetupDeck = ''
 
 /**
- * The player's deck for the next game on `/play/game`. Picking the same saved or starter deck
+ * The player's deck for the next game on `/play/game`, picked there or with Play in Decks. Picking the same saved or starter deck
  * again sends nothing, but every import is a new pick; the deck's name and list never leave the
  * page.
  */

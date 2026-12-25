@@ -95,6 +95,8 @@ export type DeckView = z.infer<typeof DeckViewSchema>
 
 export const WebDeckCardInputSchema = WebDeckCardSchema
 
+export const MAX_DECK_NAME_LENGTH = 200
+
 /** Omitted sections are empty and an omitted format is Standard. */
 export const CreateDeckRequestInputSchema = z.object({
   playerId: z.string(),

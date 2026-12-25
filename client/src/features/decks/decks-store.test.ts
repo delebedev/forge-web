@@ -442,3 +442,13 @@ test('old-account save and delete completions cannot change the new account libr
     expect(published).toBe(0)
   }
 })
+
+test('a new name leaves a deck the cards another page has saved since', async () => {
+  const { store, values } = harness()
+  const open = (await store.fetchDeckDetail('A'))!
+  const mainDeck = [{ cardName: 'Swamp', quantity: 60 }]
+  values.set('A', { ...fixture(), mainDeck })
+  const renamed = (await store.saveDeck({ ...store.draft(open), name: 'New' }, true))!
+  expect(values.get('A')).toEqual({ ...fixture(), name: 'New', mainDeck })
+  expect(renamed.cards.map((card) => card.quantity)).toEqual([60])
+})

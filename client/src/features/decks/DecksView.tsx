@@ -5,24 +5,34 @@
  */
 
 import { useEffect, useRef, useState } from 'react'
+import { MAX_DECK_NAME_LENGTH } from '@contract/wire-schemas'
 import { useRouter } from '@shared/router'
+import { saveStoredDeck } from '@engine/runtime/gre-launch'
+import { setupPath } from '@features/game-setup/setup-game-start'
+import { STORAGE_KEY_GAME_PLAYER } from '@shared/home'
 import { decksStore } from '@features/decks/decks-store'
-import type { DeckSummary, DeckCard, DeckDetail } from '@shared/api/contracts'
+import type { DeckSummary } from '@shared/api/contracts'
 import { useDecksSnapshot } from '@features/decks/decks-hooks'
 import { useAccountScope } from '@features/decks/account-scope'
 import {
   trackDeckDeleted,
   trackDeckImportOpened,
   trackDeckSaved,
+  trackSetupDeckSelected,
 } from '@shared/observability/analytics'
-import { CardHoverPreview } from '@shared/cards/CardHoverPreview'
 import { Button } from '@shared/ui/Button'
 import { DeckList } from './DeckList'
-import { DeckDetailPane } from './DeckDetailPane'
+import { LibraryDeck } from './LibraryDeck'
 import { DeckEditor } from './DeckEditor'
 import { DeckImportDialog, type ImportedDeck } from '@shared/cards/DeckImportDialog'
 import styles from './DecksView.module.css'
-import { deckSummary, importedContent, matchesFilters, type DeckDraft } from './deck-value'
+import {
+  deckSummary,
+  importedContent,
+  matchesFilters,
+  type DeckDraft,
+  type SavedDeck,
+} from './deck-value'
 import { isReadyMadeDeck, useReadyMadeDecks } from './ready-made-decks'
 
 export function DecksView({ initialDeckId }: { initialDeckId?: string }) {
@@ -34,8 +44,11 @@ export function DecksView({ initialDeckId }: { initialDeckId?: string }) {
   const [mode, setMode] = useState<'browse' | 'edit'>('browse')
   const [editSeed, setEditSeed] = useState<DeckDraft | null>(null)
   const [importOpen, setImportOpen] = useState(false)
-  const [hoveredCard, setHoveredCard] = useState<DeckCard | null>(null)
-  const [tooltipY, setTooltipY] = useState(0)
+  /** The deck just deleted, ready to save again. */
+  const [deleted, setDeleted] = useState<DeckDraft | null>(null)
+  const undo = useRef<HTMLButtonElement>(null)
+  /** The deck just made by Duplicate or Undo. */
+  const [addedId, setAddedId] = useState<string | null>(null)
 
   const readyMade = useReadyMadeDecks(initialDeckId)
   const readyMadeOpen = isReadyMadeDeck(initialDeckId)
@@ -68,6 +81,13 @@ export function DecksView({ initialDeckId }: { initialDeckId?: string }) {
     }
   }, [lostAccount, router, signInPath])
 
+  useEffect(() => {
+    // The deck went away with the focus.
+    if (deleted && document.activeElement === document.body) {
+      undo.current?.focus()
+    }
+  }, [deleted])
+
   function selectDeck(deck: DeckSummary): void {
     viewGeneration.current++
     const path = `/decks/${encodeURIComponent(deck.id)}`
@@ -76,11 +96,6 @@ export function DecksView({ initialDeckId }: { initialDeckId?: string }) {
     } else if (!isReadyMadeDeck(deck.id)) {
       void decksStore.fetchDeckDetail(deck.id)
     }
-  }
-
-  function handleCardHover(card: DeckCard | null, y: number): void {
-    setHoveredCard(card)
-    setTooltipY(y)
   }
 
   function handleEdit(): void {
@@ -92,13 +107,71 @@ export function DecksView({ initialDeckId }: { initialDeckId?: string }) {
     setMode('edit')
   }
 
-  async function handleDelete(deck: DeckDetail): Promise<void> {
+  async function handleDelete(deck: SavedDeck): Promise<void> {
     const generation = viewGeneration.current
+    const copy = decksStore.draft({ ...deck, id: undefined })
     const ok = await decksStore.deleteDeck(deck.id)
-    if (ok && generation === viewGeneration.current) {
-      trackDeckDeleted(deck.id)
+    if (!ok) {
+      return
+    }
+    trackDeckDeleted(deck.id)
+    setDeleted(copy)
+    if (generation === viewGeneration.current) {
       router.navigate('/decks', true)
     }
+  }
+
+  function closeDeck(): void {
+    viewGeneration.current++
+    decksStore.closeDeck()
+    router.navigate('/decks', true)
+  }
+
+  function handlePlay(deck: SavedDeck): void {
+    trackSetupDeckSelected({
+      source: deck.userOwned ? 'saved' : 'starter',
+      format: deck.hasCommander ? 'commander' : 'constructed',
+      deckId: deck.id,
+    })
+    saveStoredDeck(STORAGE_KEY_GAME_PLAYER, deck)
+    router.navigate(setupPath(deck))
+  }
+
+  /** Saves cards the library already holds: a new name, a copy, or a deleted deck again. */
+  async function saveKnown(draft: DeckDraft): Promise<void> {
+    if (decks.mutating) {
+      return
+    }
+    const generation = viewGeneration.current
+    // The store shows what went wrong.
+    const saved = await decksStore.saveDeck(draft, true).catch(() => null)
+    if (!saved) {
+      return
+    }
+    reportSaved(saved, draft.id ? 'update' : 'create')
+    if (draft === deleted) {
+      setDeleted(null)
+    }
+    if (!draft.id && generation === viewGeneration.current) {
+      setAddedId(saved.id)
+      router.navigate(`/decks/${encodeURIComponent(saved.id)}`, true)
+    }
+  }
+
+  function handleDuplicate(deck: SavedDeck): void {
+    if (!signInToAdd()) {
+      const name = `${deck.name.slice(0, MAX_DECK_NAME_LENGTH - 5)} copy`
+      void saveKnown(decksStore.draft({ ...deck, id: undefined, name }))
+    }
+  }
+
+  function reportSaved(deck: SavedDeck, operation: 'create' | 'update'): void {
+    trackDeckSaved({
+      deckId: deck.id,
+      operation,
+      format: deck.format,
+      cardCount: deck.cards.reduce((total, card) => total + card.quantity, 0),
+    })
   }
 
   /** Adding a deck needs an account. */
@@ -147,12 +220,7 @@ export function DecksView({ initialDeckId }: { initialDeckId?: string }) {
     if (generation !== viewGeneration.current) {
       return
     }
-    trackDeckSaved({
-      deckId: saved.id,
-      operation: draft.id ? 'update' : 'create',
-      format: draft.format,
-      cardCount: draft.cards.reduce((total, card) => total + card.quantity, 0),
-    })
+    reportSaved(saved, draft.id ? 'update' : 'create')
     setMode('browse')
     setEditSeed(null)
     router.navigate(`/decks/${encodeURIComponent(saved.id)}`, true)
@@ -168,9 +236,10 @@ export function DecksView({ initialDeckId }: { initialDeckId?: string }) {
     return <DeckEditor initialDeck={editSeed} onSave={handleSave} onCancel={handleCancel} />
   }
 
+  const loading = readyMadeOpen ? readyMade.loading : decks.loadingDetail
   return (
     <>
-      <div className={styles.decksLayout}>
+      <div className={styles.decksLayout} data-open={selectedDeck || loading ? '' : undefined}>
         <div className={styles.deckLibraryColumn}>
           <DeckList
             decks={visible(decks.decks)}
@@ -194,15 +263,41 @@ export function DecksView({ initialDeckId }: { initialDeckId?: string }) {
             }
           />
         </div>
-        <DeckDetailPane
-          deck={selectedDeck}
-          loading={readyMadeOpen ? readyMade.loading : decks.loadingDetail}
-          error={decks.error}
-          onEdit={selectedDeck?.userOwned ? handleEdit : undefined}
-          onDelete={selectedDeck?.userOwned ? (deck) => void handleDelete(deck) : undefined}
-          onCardHover={handleCardHover}
-        />
-        <CardHoverPreview card={hoveredCard} y={tooltipY} position="fixed-left" />
+        <div className={styles.deck}>
+          {decks.error && <p role="alert">{decks.error}</p>}
+          {deleted?.accountId === decks.accountId && deleted && (
+            <p role="status">
+              {deleted.name} is deleted.{' '}
+              <Button
+                ref={undo}
+                variant="secondary"
+                size="compact"
+                aria-disabled={decks.mutating}
+                onClick={() => void saveKnown(deleted)}
+              >
+                Undo
+              </Button>
+            </p>
+          )}
+          {loading ? (
+            <p role="status">Loading deck…</p>
+          ) : selectedDeck ? (
+            <LibraryDeck
+              key={selectedDeck.id}
+              deck={selectedDeck}
+              busy={decks.mutating}
+              added={selectedDeck.id === addedId}
+              onBack={closeDeck}
+              onPlay={() => handlePlay(selectedDeck)}
+              onEdit={handleEdit}
+              onRename={(name) => void saveKnown(decksStore.draft({ ...selectedDeck, name }))}
+              onDuplicate={() => handleDuplicate(selectedDeck)}
+              onDelete={() => void handleDelete(selectedDeck)}
+            />
+          ) : (
+            <p>Choose a deck to see its cards.</p>
+          )}
+        </div>
       </div>
 
       {importOpen && (
