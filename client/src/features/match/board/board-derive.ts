@@ -140,9 +140,9 @@ export function manaOffersOf(actions: readonly LegalAction[]): Map<number, strin
  * Groups identical permanents into piles (see `pileKeyOf`, plus each card's
  * `manaOffers`). Anything the player can act on stays on its own, since a pile
  * would hide which instance an action belongs to: a playable card, a card in
- * combat, a ring-bearer, and every id in `standAlone` (attachment hosts, prompt
- * candidates, cards with an offered action other than a mana ability, stack
- * arrow ends). Order follows first appearance.
+ * combat, a ring-bearer, a prepared creature, and every id in `standAlone`
+ * (attachment hosts, prompt candidates, cards with an offered action other than
+ * a mana ability, stack arrow ends). Order follows first appearance.
  */
 export function pilesOf(
   cards: CardView[],
@@ -161,6 +161,7 @@ export function pilesOf(
       card.blocked != null ||
       (card.blocking?.length ?? 0) > 0 ||
       card.ringBearer ||
+      card.preparedSpell ||
       standAlone.has(card.instanceId)
     const key = actionable
       ? `solo:${card.instanceId}`

@@ -1,7 +1,9 @@
 import { expect, test } from 'bun:test'
-import { applyGsm, EMPTY_GAME_STATE } from './gre-accumulator'
+import { nonHandActionEntries } from '@features/match/board/non-hand-actions'
+import { applyActions, applyGsm, EMPTY_GAME_STATE } from './gre-accumulator'
 import { buildBoardProjection } from './gre-projection'
 import {
+  ActionType,
   AnnotationType as A,
   GameStateType,
   GameObjectType as O,
@@ -227,4 +229,63 @@ test('a matching printing cannot stand in for a hidden grantor', () => {
     { ...permission, affectorId: 101, details: [detail('QualificationType', 47)] },
   ])
   expect(project(exact).opponentExile[0]?.exileLinks?.[0]?.name).toBe('Banishing Light')
+})
+
+test('a prepared spell stays in view until it is cast, castable or not', () => {
+  const prepared = {
+    id: 13,
+    type: [A.Designation],
+    affectorId: 101,
+    affectedIds: [101],
+    details: [detail('PreparedCopyZcid', 105), detail('DesignationType', 24)],
+  }
+  const base = initial([prepared])
+  const ready = applyGsm(base, {
+    type: GameStateType.Diff,
+    gameStateId: 2,
+    zones: [{ zoneId: 29, type: ZoneType.Exile, objectInstanceIds: [105, 102] }],
+    gameObjects: [
+      {
+        instanceId: 105,
+        grpId: 502,
+        type: O.Card,
+        zoneId: 29,
+        parentId: 101,
+        controllerSeatId: 1,
+        ownerSeatId: 1,
+        visibility: Visibility.Public,
+      },
+    ],
+  })
+  const cast = { actionType: ActionType.Cast, instanceId: 105, grpId: 502 }
+  const offered = applyActions(ready, { actionsAvailableReq: { actions: [cast] } })
+  const elsewhere = applyActions(ready, {
+    actionsAvailableReq: { actions: [], inactiveActions: [cast] },
+  })
+  for (const board of [
+    project(offered),
+    // A submission in flight, another spell on the stack or too little mana offers nothing.
+    buildBoardProjection(offered, meta, true),
+    project(elsewhere),
+    project(ready),
+  ]) {
+    expect(nonHandActionEntries(board).map((e) => [e.card.name, e.zone])).toEqual([
+      ['Grizzly Bears', 'Exile'],
+    ])
+    expect(board.preparedSpells[0]?.exileLinks).toEqual([
+      { kind: 'prepared', name: 'Banishing Light' },
+    ])
+    expect(board.battlefield.find((c) => c.instanceId === 101)?.preparedSpell).toBe('Grizzly Bears')
+  }
+  expect(nonHandActionEntries(project(offered))[0]?.actions).toHaveLength(1)
+
+  const spent = applyGsm(ready, {
+    type: GameStateType.Diff,
+    gameStateId: 3,
+    diffDeletedPersistentAnnotationIds: [13],
+  })
+  expect(project(spent).preparedSpells).toEqual([])
+  expect(
+    project(spent).battlefield.find((c) => c.instanceId === 101)?.preparedSpell,
+  ).toBeUndefined()
 })

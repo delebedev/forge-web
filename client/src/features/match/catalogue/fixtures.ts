@@ -996,6 +996,7 @@ export function opponentDecidingBoard(): BoardSnapshot {
     targetArrows: [],
     legalActions: [],
     nonHandActionCards: [],
+    preparedSpells: [],
     canPass: false,
     prompt: null,
   }

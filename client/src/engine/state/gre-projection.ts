@@ -25,6 +25,7 @@ import {
   hasCommanderRows,
   objectVisibleToViewer,
   playerViews,
+  preparedCopies,
   stackEntryCount,
   visibleLibraryTop,
   visibleHandCards,
@@ -88,6 +89,8 @@ export type BoardProjection = {
   targetArrows: BoardArrow[]
   legalActions: LegalAction[]
   nonHandActionCards: Array<{ action: LegalAction; card: CardView }>
+  /** The viewer's prepared spells in exile, castable now or not. */
+  preparedSpells: CardView[]
   players: PlayerView[]
   viewer: PlayerView
   opponent: PlayerView | null
@@ -184,6 +187,16 @@ export function buildBoardProjection(
   })
 
   const withRelationships = ongoingRelationships(state, current, cardMeta, visibleRows, currentRows)
+  const preparedIds = new Set(preparedCopies(currentRows).values())
+  const preparedSpells = cardsInZone(
+    current.tables,
+    ZoneType.Exile,
+    viewerSeatId,
+    actions,
+    cardMeta,
+  )
+    .filter((card) => preparedIds.has(card.instanceId))
+    .map((card) => withPrice(withRelationships(card)))
   const stack = cardsInZone(tables, ZoneType.Stack, 0, actions, cardMeta, viewerSeatId)
   const stackTargets = stack.some((card) => card.abilityModes?.length)
     ? targetSpecAbilityIds(visibleRows)
@@ -294,6 +307,7 @@ export function buildBoardProjection(
     targetArrows: targetSpecArrows(visibleRows, tables, viewerSeatId, opponentSeatId),
     legalActions,
     nonHandActionCards,
+    preparedSpells,
     players,
     viewer,
     opponent,

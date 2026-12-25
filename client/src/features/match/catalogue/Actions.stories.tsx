@@ -69,6 +69,7 @@ function ChangingAvailability({
         prioritySeatId: board.opponentSeatId,
         legalActions: [],
         nonHandActionCards: [],
+        preparedSpells: [],
       }
   return (
     <>

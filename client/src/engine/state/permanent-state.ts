@@ -10,6 +10,7 @@ import {
 import { AnnotationType, type AnnotationInfo } from '../generated/gre'
 import { GRANTED_KEYWORDS } from '../generated/granted-keywords'
 import type { GameObject } from './gre-tables'
+import { preparedCopies } from './gre-zone-queries'
 import {
   abilityCard,
   type CardCounter,
@@ -53,6 +54,7 @@ export function permanentState(
   const solved = new Set<number>()
   const unlockedRoomDoors = new Map<number, Set<number>>()
   const chosenValues = new Map<number, ChosenValue[]>()
+  const prepared = preparedCopies(persistent)
   for (const annotation of persistent) {
     const chosen = chosenValue(annotation)
     if (chosen && annotation.affectorId) {
@@ -137,6 +139,10 @@ export function permanentState(
       }
     }
   }
+  const spellName = (id: number | undefined) => {
+    const spell = id ? objects?.get(id) : undefined
+    return spell?.grpId ? cardMeta.get(spell.grpId)?.name || undefined : undefined
+  }
   const decorate = (card: CardView): CardView => {
     const granted = [...(grantedAbilities.get(card.instanceId) ?? [])]
     const grantedNames = new Set(granted.map((grpId) => keywordNames.get(grpId)!))
@@ -164,6 +170,7 @@ export function permanentState(
         ringBearer:
           card.controllerSeatId > 0 && bearerSeats.get(card.instanceId) === card.controllerSeatId,
         solved: solved.has(card.instanceId),
+        preparedSpell: spellName(prepared.get(card.instanceId)),
         chosenValues: chosenValues.get(card.instanceId),
         roomDoors: card.roomDoors?.map((door, index) => ({
           ...door,
