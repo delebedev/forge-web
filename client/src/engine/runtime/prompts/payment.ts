@@ -28,6 +28,14 @@ export function paymentPrompt(message: GREToClientMessage): PromptFamily | null 
   const actions = payment?.actions ?? []
   // A payment that prevents an effect ("unless pays", ward): declining it lets the resolution go on.
   const optional = !gather && message.allowCancel === AllowCancel.Continue
+  // Cancel takes the player's own spell or ability back. Leyline sends Abort for every such payment, but
+  // when no cost is left, or no action is offered and unlisted mana covers the rest, its
+  // MatchManaSourcePaymentRuntime.cancel pays instead. Offer no Cancel there: only Done paying.
+  const canTakeBack =
+    !gather &&
+    message.allowCancel === AllowCancel.Abort &&
+    actions.length > 0 &&
+    (req.manaCost ?? []).some((entry) => (entry.count ?? 0) > 0)
   const cost = manaRequirementsText(req.manaCost)
   const sourceId = req.manaCost?.find((entry) => (entry.objectId ?? 0) > 0)?.objectId ?? 0
   const sources = (gather?.sources ?? []).flatMap((source) => {
@@ -79,8 +87,10 @@ export function paymentPrompt(message: GREToClientMessage): PromptFamily | null 
         kind: 'payCosts',
         interactionKey,
         message: waitingFor
-          ? optional && waitingFor === 'cancellation'
-            ? 'Declining payment…'
+          ? waitingFor === 'cancellation'
+            ? optional
+              ? 'Declining payment…'
+              : 'Cancelling…'
             : 'Confirming payment…'
           : optional
             ? `Pay ${cost || 'this cost'}${sourceName ? ` for ${sourceName}` : ''}?`
@@ -88,6 +98,7 @@ export function paymentPrompt(message: GREToClientMessage): PromptFamily | null 
         ...(optional && sourceName ? { source: { instanceId: sourceId, name: sourceName } } : {}),
         ...(optional ? { optional: { cost, declineLabel: 'Don’t pay' } } : {}),
         canSubmit: true,
+        canCancel: canTakeBack,
         payCostCandidates: actions.flatMap((action, actionIndex) => {
           if (action.actionType !== ActionType.MakePayment) {
             return []
@@ -187,10 +198,9 @@ export function paymentPrompt(message: GREToClientMessage): PromptFamily | null 
             ),
           // Counter-payment abort retains respId, unlike the ordinary cancellation envelope.
           cancel: () =>
-            scope.continue(
-              () => (gather ? { type: 'CancelActionReq_097b', payload: {} } : null),
-              'state',
-            ),
+            gather
+              ? scope.continue(() => ({ type: 'CancelActionReq_097b', payload: {} }), 'state')
+              : scope.cancel(() => canTakeBack),
           decline: () => scope.cancel(() => optional),
         },
       }

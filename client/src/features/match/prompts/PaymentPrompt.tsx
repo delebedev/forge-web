@@ -130,7 +130,7 @@ export function PaymentPrompt({
             {view.optional.declineLabel}
           </button>
         )}
-        {view.gatherCounterCandidates && view.canCancel && (
+        {view.canCancel && (
           <button
             className={styles.target}
             disabled={!controls || view.waiting}
