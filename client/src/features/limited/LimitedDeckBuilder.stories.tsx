@@ -50,6 +50,15 @@ export const MovesOneCardAfterAnother: Story = {
     await expect(pile.children[0]).toBe(second)
     await userEvent.hover(second!)
     await expect(screen.getByRole('complementary', { name: / inspection$/ })).toBeVisible()
+    await userEvent.unhover(second!)
+    // By keyboard the focus goes on to the next card, and its preview with it.
+    const third = pile.children[1]!
+    await userEvent.tab()
+    second!.querySelector('button')!.focus()
+    await userEvent.keyboard('{Enter}')
+    await expect(second).not.toBeInTheDocument()
+    await expect(third.querySelector('button')).toHaveFocus()
+    await expect(screen.getByRole('complementary', { name: / inspection$/ })).toBeVisible()
   },
 }
 

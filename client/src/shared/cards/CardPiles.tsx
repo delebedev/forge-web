@@ -1,4 +1,5 @@
 import { useState, type CSSProperties } from 'react'
+import { flushSync } from 'react-dom'
 import { Card } from './Card'
 import { CardHoverPreview } from './CardHoverPreview'
 import { catalogCardView } from './catalog-card-view'
@@ -11,6 +12,21 @@ type Shown = CardPile['cards'][number] & { poolIndex?: number }
 /** Keeps the name and cost clear of the number of copies. */
 const countRoom = (quantity: number) =>
   ({ '--covered-title-width': `${13 + 7 * String(quantity).length}px` }) as CSSProperties
+
+/** Takes a card out of its pile. A keyboard player goes on from the card that takes its place. */
+function takeOut(take: () => void) {
+  const row = document.activeElement?.matches(':focus-visible')
+    ? document.activeElement.closest('li')
+    : null
+  const rows = [...(row?.closest(`.${styles.column}`)?.parentElement?.querySelectorAll('li') ?? [])]
+  const at = rows.indexOf(row!)
+  const next =
+    row?.nextElementSibling ?? row?.previousElementSibling ?? rows[at + 1] ?? rows[at - 1]
+  flushSync(take)
+  if (row && !row.isConnected) {
+    next?.querySelector('button')?.focus()
+  }
+}
 
 /**
  * Overlapping piles of cards, each card larger under the pointer or on focus. The last card of a
@@ -84,7 +100,7 @@ export function CardPiles<T extends Shown>({
                           onCardClick &&
                           (() => {
                             hide()
-                            onCardClick(card)
+                            takeOut(() => onCardClick(card))
                           })
                         }
                       />
