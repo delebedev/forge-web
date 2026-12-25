@@ -290,7 +290,10 @@ export function drawControls(
         { caption: n && directions[scene.next ?? ''] ? 'To blockers' : '', turn: '' },
       )
     } else if (scene.phase === 'watch') {
-      display(scene.turnTitle, '', scene.turnTitle, '', false, 'plain', { turn: '' })
+      // A replay, or a board still catching up, has no button to name the turn.
+      display(scene.turnTitle, '', scene.turnTitle, '', false, 'plain', {
+        turn: scene.readOnly ? undefined : '',
+      })
     } else if (scene.phase === 'done') {
       display('Game over', '', 'Result', 'check', false)
     } else if (scene.freeCast.length) {
@@ -358,7 +361,9 @@ const fightStages: Record<string, string> = {
 /** What the button does: go on, send creatures into a fight, let a chance go, or none of these. */
 type Tone = 'go' | 'fight' | 'let' | 'plain'
 
-// Where a pass leads when nobody acts. Only the engine's own next step is named.
+// Where a pass leads when nobody acts: the engine's own next step. The draw and
+// cleanup steps have no words here, so nothing is named before them. Only
+// "To blockers", while attackers are chosen, runs ahead of the engine.
 const directions: Record<string, string> = {
   Main1: 'To main phase',
   BeginCombat: 'To combat',

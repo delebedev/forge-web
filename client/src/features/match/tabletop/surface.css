@@ -222,6 +222,11 @@ footer { margin-left:0 }
 #confirm[data-tone=fight] { background:var(--fight); color:#fff }
 #confirm[data-tone=let] { background:var(--ink) }
 #confirm[data-tone=plain] { border:1px solid #ffffff40; color:var(--ink); background:var(--stock) }
+/* The waiting button is where the turn is written: quiet, but not faded. A long commander name is cut. */
+&[data-phase=watch] #confirm {
+  opacity:1; color:#a9a49b;
+  span { max-width:42vw; overflow:hidden; text-overflow:ellipsis }
+}
 #fight { position:absolute; right:2px; bottom:calc(100% - 10px); display:flex; gap:10px; pointer-events:none }
 #fight[hidden] { display:none }
 #fight svg { width:15px; height:18px; padding-bottom:3px; border-bottom:2px solid transparent; color:var(--secondary); opacity:.55 }
@@ -434,7 +439,7 @@ dialog p { font-size:var(--body-size); line-height:1.32; margin:12px 0 15px; whi
 /* Keep the hit area fixed. A brief lock between priority offers should
    not strobe the button. Input is disabled from the first frame. */
 @media (prefers-reduced-motion:no-preference) {
-  &[data-phase=watch] #confirm:disabled { transition:opacity 120ms ease 120ms }
+  &[data-phase=watch] #confirm:disabled { transition:background-color 120ms ease 120ms,color 120ms ease 120ms }
 }
 &[data-replay] footer { opacity:.45 }
 

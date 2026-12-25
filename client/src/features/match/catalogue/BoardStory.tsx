@@ -18,6 +18,8 @@ export type BoardStoryProps = {
   onResolveAll?: () => void
   onEndTurn?: () => void
   onPass?: () => void
+  /** Given while the player is passing the whole turn. */
+  onStopPassing?: () => void
   visitor?: ReactNode
 }
 
@@ -32,6 +34,7 @@ export function BoardStory({
   onResolveAll = () => {},
   onEndTurn = () => {},
   onPass = () => {},
+  onStopPassing,
   visitor,
 }: BoardStoryProps) {
   useEffect(() => {
@@ -64,6 +67,7 @@ export function BoardStory({
           }
           stops={new Set<string>()}
           onToggleStop={() => {}}
+          onStopPassing={onStopPassing}
           fullControl={fullControl}
           onFullControl={() => {}}
           onBackToPlay={() => {}}

@@ -151,6 +151,23 @@ test('while the game goes on alone, the button names the turn and no earlier mom
   })
 })
 
+test('with no button to name it, the heading shows whose turn it is', () => {
+  const byId = surface()
+  drawControls(byId, {
+    scene: { ...project(midgameBoard(), 'watch', ''), readOnly: true },
+    selected: null,
+    looking: false,
+    viewingBoard: false,
+    layout: 'wide',
+    front: false,
+    find: () => {
+      throw new Error('no card selected')
+    },
+  })
+  expect(byId('confirm').hidden).toBe(true)
+  expect(byId('headline').innerHTML).toBe('Your turn')
+})
+
 function declaring(selected: boolean, owed?: string) {
   const board = combatBoard()
   const row = board.prompt!.kind === 'attackers' ? board.prompt!.attackers[0]! : undefined

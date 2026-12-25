@@ -2,11 +2,12 @@ import type { Meta, StoryObj } from '@storybook/react-vite'
 import type { PromptBinding } from '@engine/runtime/prompts/family'
 import type { BoardSnapshot } from '@engine/runtime/snapshot'
 import type { PromptView } from '@engine/state/gre-prompt-types'
-import { expect, fn, waitFor } from 'storybook/test'
+import { expect, fn, userEvent, waitFor } from 'storybook/test'
 import { BoardStory } from './BoardStory'
 import { createFixture, type BoardOptions } from './fixture-builder'
 import { combatBoard } from './fixtures'
 import { blockersBoard } from './prompt-kinds-fixture'
+import { tableBoard } from './table-fixtures'
 
 type Args = {
   board: BoardSnapshot
@@ -17,6 +18,7 @@ type Args = {
   tone: 'go' | 'fight' | 'let' | 'plain'
   /** The second choice beside the button. */
   other?: string
+  passing?: boolean
 }
 
 /** A moment to act in, with a card the player could play. */
@@ -102,10 +104,11 @@ const meta = {
       },
     },
   },
-  render: ({ board }) => (
+  render: ({ board, passing }) => (
     <BoardStory
       board={board}
       onLegalAction={() => {}}
+      onStopPassing={passing ? () => {} : undefined}
       promptBinding={
         board.prompt && ({ kind: board.prompt.kind, view: board.prompt, controls } as PromptBinding)
       }
@@ -195,6 +198,14 @@ export const BlockersChosen: Story = {
     tone: 'fight',
     other: 'Cancel blocks',
   },
+  play: async (context) => {
+    await meta.play(context)
+    controls.clear.mockClear()
+    controls.submit.mockClear()
+    await userEvent.click(context.canvas.getByRole('button', { name: 'Cancel blocks' }))
+    await expect(controls.clear).toHaveBeenCalledTimes(1)
+    await expect(controls.submit).not.toHaveBeenCalled()
+  },
 }
 
 export const OpponentSpell: Story = {
@@ -218,5 +229,33 @@ export const Waiting: Story = {
     },
     word: 'Opponent’s turn',
     tone: 'plain',
+  },
+}
+
+const partners = tableBoard()
+
+/** The longest name a waiting button gets, beside the way to stop passing. */
+export const WaitingForPartners: Story = {
+  args: {
+    board: {
+      ...partners,
+      seatBoards: partners.seatBoards!.map((seat) =>
+        seat.player.seatId === partners.activeSeatId
+          ? { ...seat, commanderNames: ['Thrasios, Triton Hero', 'Tymna the Weaver'] }
+          : seat,
+      ),
+    },
+    word: 'Thrasios, Triton Hero & Tymna the Weaver’s turn',
+    tone: 'plain',
+    passing: true,
+  },
+  parameters: { modes: { phonePortrait: { viewport: { width: 390, height: 664 } } } },
+  play: async (context) => {
+    await meta.play(context)
+    for (const id of ['#end-turn', '#confirm']) {
+      const box = context.canvasElement.querySelector(id)!.getBoundingClientRect()
+      await expect(box.left).toBeGreaterThanOrEqual(0)
+      await expect(box.right).toBeLessThanOrEqual(window.innerWidth)
+    }
   },
 }
