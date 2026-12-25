@@ -3,7 +3,7 @@ import type { GameState } from './gre-accumulator'
 import { annotationDetail, annotationDetailInt, annotationHasType } from './gre-records'
 import { objectZoneType } from './gre-tables'
 import type { CardMeta, CardView, ExileLink } from './gre-view-types'
-import { objectVisibleToViewer } from './gre-zone-queries'
+import { objectVisibleToViewer, preparedCopies } from './gre-zone-queries'
 
 /** The persistent rows on this board own both ends of each link. Rebuild
  * from them on replacement or retirement. Never infer an action from a link. */
@@ -131,6 +131,11 @@ export function ongoingRelationships(
       if (links.length) {
         exile.set(id, links)
       }
+    }
+  }
+  for (const [source, copy] of preparedCopies(active)) {
+    if (objectZoneType(copy, tables) === ZoneType.Exile) {
+      exile.set(copy, [...(exile.get(copy) ?? []), { kind: 'prepared', name: named(source) }])
     }
   }
   return (card: CardView): CardView => {

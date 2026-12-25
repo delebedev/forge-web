@@ -11,7 +11,7 @@ import {
   type ManaInfo,
 } from '../generated/gre'
 import { cardView, typeLine } from './gre-card-view'
-import { DESIGNATION_TYPE_COMMANDER } from './gre-constants'
+import { DESIGNATION_TYPE_COMMANDER, DESIGNATION_TYPE_PREPARED } from './gre-constants'
 import { annotationDetail, annotationDetailInt, annotationHasType } from './gre-records'
 import { abilitySourceGrpId, objectIsPhasedOut, objectZoneType } from './gre-tables'
 import type { GameObject, GreTables, Zone } from './gre-tables'
@@ -166,6 +166,23 @@ export function commandZoneCards(
           const tax = commanders.get(card.instanceId)!
           return tax > 0 ? { ...card, commanderTax: tax } : card
         })
+}
+
+/** Each prepared permanent and the exiled copy of its spell, from the live Prepared rows. */
+export function preparedCopies(annotations: Iterable<AnnotationInfo>): Map<number, number> {
+  const copies = new Map<number, number>()
+  for (const row of annotations) {
+    const copy = annotationDetailInt(row, 'PreparedCopyZcid')
+    if (
+      row.affectorId &&
+      copy &&
+      annotationHasType(row, AnnotationType.Designation) &&
+      annotationDetailInt(row, 'DesignationType') === DESIGNATION_TYPE_PREPARED
+    ) {
+      copies.set(row.affectorId, copy)
+    }
+  }
+  return copies
 }
 
 /** Whether either seat has a Commander designation row: a Commander game. */
