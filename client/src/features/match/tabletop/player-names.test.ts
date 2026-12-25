@@ -261,16 +261,11 @@ test('the result names the winner for everyone who did not win', () => {
 })
 
 test('a watched game calls every player, the near one too, by their commander', () => {
-  for (const [active, turnTitle] of [
-    [1, 'Atraxa’s turn'],
-    [3, 'Muldrotha’s turn'],
-  ] as const) {
+  for (const active of [1, 3]) {
     const board = tableBoard({ active })
     const names = commanderNames(board)
     const scene = project(nameBoard(board, names), 'watch', '', 0, undefined, true, false, names)
     expect([...names.values()]).toEqual(['Atraxa', 'Kraum', 'Muldrotha', 'Tymna the Weaver'])
-    expect(turnText(board, false, names)).toBe(turnTitle)
-    expect(scene.turnTitle).toBe(turnTitle)
     expect(scene.viewerName).toBe('Atraxa')
     expect(JSON.stringify([scene.rival, scene.piles, scene.stack])).not.toMatch(
       /\b(You|Your|Opponent|Near side|Far side)\b/,

@@ -25,10 +25,10 @@ export function playerNames(
 }
 
 /** Every player by the short name of their commander, "Krenko" for "Krenko, Mob Boss", for a game nobody here plays. */
-export function commanderNames(board: Pick<BoardSnapshot, 'commanderNames'>): PlayerNames {
+export function commanderNames(board: Pick<BoardSnapshot, 'seatBoards'>): PlayerNames {
   return new Map(
-    Array.from(board.commanderNames ?? []).flatMap(([id, names]) =>
-      names.length ? [[id, names.map(shortName).join(' & ')]] : [],
+    (board.seatBoards ?? []).flatMap(({ player, commanderNames: names }) =>
+      names.length ? [[player.seatId, names.map(shortName).join(' & ')]] : [],
     ),
   )
 }
@@ -56,12 +56,12 @@ export function otherPeople(board: Pick<BoardSnapshot, 'viewerSeatId'>, people: 
 /** Whose turn it is. Outside a private table the names are absent and the texts stay general. */
 export function turnText(board: BoardSnapshot, friend: boolean, names?: PlayerNames): string {
   const id = board.activeSeatId
-  const known = names?.get(id)
-  if (!known && id === board.viewerSeatId) {
+  if (id === board.viewerSeatId) {
     return 'Your turn'
   }
   const name =
-    known ?? (friend ? 'Your friend' : board.seatBoards ? 'Seat ' + String(id) : 'Opponent')
+    names?.get(id) ??
+    (friend ? 'Your friend' : board.seatBoards ? 'Seat ' + String(id) : 'Opponent')
   return name + '’s turn'
 }
 

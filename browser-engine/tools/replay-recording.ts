@@ -19,6 +19,7 @@ import { DESIGNATION_TYPE_COMMANDER } from '@engine/state/gre-constants'
 import { annotationDetailInt, annotationHasType } from '@engine/state/gre-records'
 import { applyGsm, EMPTY_GAME_STATE, type GameState } from '@engine/state/gre-accumulator'
 import type { TranscriptBundle } from '@engine/replay/gre-transcript'
+import { cardImage } from '@engine/worker/card-image'
 
 const PACKAGE = 'wotc.mtgo.gre.external.messaging'
 const root = protobuf.Root.fromJSON(messagesDescriptor as protobuf.INamespace)
@@ -211,21 +212,17 @@ export function shownCards(batches: GREToClientMessage[][]): number[] {
   return [...ids]
 }
 
-type EngineCard = NonNullable<TranscriptBundle['cards']>[string] & { isToken?: boolean }
+type EngineCard = NonNullable<TranscriptBundle['cards']>[string] & Parameters<typeof cardImage>[1]
 
-/** The engine's own answer about each card, with the picture the browser would add (`engine-worker.ts`). */
+/** The engine's own answer about each card, with the picture the browser would add. */
 export function picturedCards(
   cards: Record<string, EngineCard>,
   images: Record<string, string[]>,
 ): NonNullable<TranscriptBundle['cards']> {
   return Object.fromEntries(
-    Object.entries(cards).map(([id, { isToken, ...card }]) => {
-      const token = isToken && card.types !== 'Dungeon' ? 1 : 0
-      const name = (card.name ?? '')
-        .replace(/ Token$/, '')
-        .trim()
-        .toLowerCase()
-      return [id, { ...card, imageUrl: images[`${token}:${name}`]?.[0] ?? null }]
+    Object.entries(cards).map(([id, card]) => {
+      const { isToken: _, ...shown } = card
+      return [id, { ...shown, imageUrl: cardImage(images, card) }]
     }),
   )
 }

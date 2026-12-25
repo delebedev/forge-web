@@ -15,7 +15,6 @@ import { PhaseRail } from '@features/match/board/PhaseRail'
 import { TableNotices } from '@features/match/board/TableNotices'
 import { useTablePeople } from '@features/match/people'
 import { mountSurface } from './mount'
-import { type BoardShows, hiddenParts, MATCH_BOARD } from './board-shows'
 import {
   commanderNames,
   nameBinding,
@@ -32,7 +31,7 @@ import './zone-piles.css'
 import './stack.css'
 import './decisions.css'
 import './fallback.css'
-import './board-shows.css'
+import './watch-only.css'
 import styles from './Board.module.css'
 
 export type BoardProps = {
@@ -40,8 +39,11 @@ export type BoardProps = {
   commands?: Commands
   interactive: boolean
   replay?: boolean
-  /** How this board differs from a match's. */
-  shows?: Partial<BoardShows>
+  /**
+   * A recorded game that nobody here plays, players named by their commanders. It leaves out the hand, the decision, the
+   * turn line and every control, and takes no focus or keys; pointing at a card still shows it.
+   */
+  watchOnly?: boolean
   onStopPassing?: () => void
   stops?: Set<string>
   fullControl?: boolean
@@ -67,12 +69,12 @@ type Recap = { play: () => void; label: RecapLabel }
 function Surface({
   frame,
   silent,
-  controls,
+  watchOnly,
   onRecap,
 }: {
   frame: TableFrame
   silent: boolean
-  controls: boolean
+  watchOnly: boolean
   onRecap: (value: Recap | null) => void
 }) {
   const element = useRef<HTMLDivElement>(null)
@@ -115,7 +117,7 @@ function Surface({
   // Inert leaves nothing on the table to click, focus or type at. Reading a card still follows the pointer.
   useEffect(() => {
     const board = element.current?.parentElement
-    if (controls || !board) {
+    if (!watchOnly || !board) {
       return
     }
     const listening = new AbortController()
@@ -127,8 +129,8 @@ function Surface({
       )
     }
     return () => listening.abort()
-  }, [controls])
-  return <div className="tabletop-surface" inert={!controls} ref={element} />
+  }, [watchOnly])
+  return <div className="tabletop-surface" inert={watchOnly} ref={element} />
 }
 
 export function Board({
@@ -136,7 +138,7 @@ export function Board({
   commands,
   interactive,
   replay = false,
-  shows: differences,
+  watchOnly = false,
   onStopPassing,
   stops,
   fullControl,
@@ -156,16 +158,14 @@ export function Board({
   bugReport,
 }: BoardProps) {
   const people = useTablePeople()
-  const shows = { ...MATCH_BOARD, ...differences }
   const names = useMemo(
-    () =>
-      shows.players === 'commanders' ? commanderNames(snapshot) : playerNames(snapshot, people),
-    [snapshot, people, shows.players],
+    () => (watchOnly ? commanderNames(snapshot) : playerNames(snapshot, people)),
+    [snapshot, people, watchOnly],
   )
   const board = useMemo(() => {
     const named = nameBoard(snapshot, names)
-    return shows.hand ? named : { ...named, hand: [] }
-  }, [snapshot, names, shows.hand])
+    return watchOnly ? { ...named, hand: [] } : named
+  }, [snapshot, names, watchOnly])
   const view = useBoardView()
   const [recap, setRecap] = useState<Recap | null>(null)
   const [gameLogOpen, setGameLogOpen] = useState(false)
@@ -288,7 +288,7 @@ export function Board({
       className={styles.board}
       aria-label="Battlefield"
       data-board="true"
-      data-hides={hiddenParts(shows)}
+      data-watch-only={watchOnly || undefined}
       data-challenge={context?.turns ? 'true' : undefined}
       data-replay={replay}
       data-player-count={board.seatBoards?.length ?? 2}
@@ -300,7 +300,7 @@ export function Board({
       data-phase={board.phaseName + ' ' + board.stepName}
       data-priority={board.prioritySeatId}
       data-stack={board.stackCount}
-      data-playmat={shows.playmat ?? view.playmat}
+      data-playmat={watchOnly ? 'Classic' : view.playmat}
       data-card-art={view.hideCardArt ? 'off' : 'on'}
       data-presentation-seq={board.presentation?.seq}
       data-win-hold={winHold}
@@ -309,7 +309,7 @@ export function Board({
         key={board.currentMatchId}
         frame={frame}
         silent={!interactive}
-        controls={shows.controls}
+        watchOnly={watchOnly}
         onRecap={setRecap}
       />
       <div className={styles.phases}>{phases}</div>
@@ -320,7 +320,7 @@ export function Board({
             {recap.label}
           </button>
         )}
-        {shows.log && (
+        {!watchOnly && (
           <button
             className={styles.log}
             type="button"
@@ -341,7 +341,7 @@ export function Board({
             Report a bug ↗
           </a>
         )}
-        {shows.menu && (
+        {!watchOnly && (
           <BoardSettings
             links={
               <>
@@ -447,7 +447,7 @@ export function Board({
         names={names}
         opening={friendOpening}
       />
-      {shows.turn && (
+      {!watchOnly && (
         <div className={styles.matchState} aria-label="Match status" role="status">
           <span>
             {board.turnNumber > 0
