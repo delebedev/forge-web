@@ -1,4 +1,6 @@
 import type { Chance } from '@engine/state/game-events'
+import { playerLabel } from '@engine/state/gre-constants'
+import { stackBox } from './connections'
 import type { ById } from './dom'
 import type { Scene } from './projection'
 
@@ -33,15 +35,9 @@ export function mountChanceResults(byId: ById) {
 
   /** The middle of what asked for the roll, else of the player who made it. */
   function place({ sourceId, seatId }: Chance, scene: Scene): { x: number; y: number } {
-    const stack = byId('stack')
-    const item = stack.querySelector<HTMLElement>(`[data-stack-id="${sourceId}"]`)
-    if (item?.offsetWidth) {
-      // Where the item rests: it can still be flying in from the hand.
-      const at = stack.getBoundingClientRect()
-      return {
-        x: at.left + item.offsetLeft - stack.scrollLeft + item.offsetWidth / 2,
-        y: at.top + item.offsetTop - stack.scrollTop + item.offsetHeight / 2,
-      }
+    const item = stackBox(byId, sourceId)
+    if (item?.width) {
+      return { x: item.x + item.width / 2, y: item.y + item.height / 2 }
     }
     const piece = field.querySelector(`[data-piece][data-instance-id="${sourceId}"]`)
     // A larger table's opponent plates exist only once it has been drawn.
@@ -61,13 +57,18 @@ export function mountChanceResults(byId: ById) {
     show(chances: Chance[], scene: Scene) {
       for (const sourceId of new Set(chances.map((c) => c.sourceId))) {
         const own = chances.filter((c) => c.sourceId === sourceId)
+        const several = own.some((c) => c.seatId !== own[0]!.seatId)
         const at = place(own[0]!, scene)
         remove(sourceId)
         const el = document.createElement('div')
         el.className = 'chance-results'
         el.setAttribute('role', 'status')
         for (const chance of own) {
-          const [result, detail] = chanceLabel(chance)
+          const [result, rolled] = chanceLabel(chance)
+          const who =
+            scene.names?.get(chance.seatId) ??
+            playerLabel(chance.seatId, scene.viewerSeatId, scene.seats.length)
+          const detail = several ? `${who} · ${rolled}` : rolled
           const item = document.createElement('span')
           item.className = 'chance-result'
           const value = document.createElement('b')

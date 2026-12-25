@@ -39,6 +39,7 @@ export function SeatMarkers({
             delay={150}
             className={styles.seatMarker}
             data-marker={marker.kind}
+            data-monarch={marker.icon === 'crown' ? '' : undefined}
             data-wide={wide(marker, hideCardArt) ? '' : undefined}
             aria-label={
               marker.kind === 'designation'
@@ -50,6 +51,8 @@ export function SeatMarkers({
             <span className={styles.markerIcon} aria-hidden="true">
               {art(marker, hideCardArt) ? (
                 <img src={artCropUrl(marker.imageUrl!)} alt="" />
+              ) : marker.icon === 'crown' ? (
+                <Crown />
               ) : marker.icon ? (
                 <i className={marker.icon} />
               ) : (
@@ -91,6 +94,14 @@ export function SeatMarkers({
         </Popover.Root>
       ))}
     </div>
+  )
+}
+
+function Crown() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M3 7.5 7.5 11 12 4l4.5 7L21 7.5 19 17H5zM5 18.5h14V21H5z" />
+    </svg>
   )
 }
 

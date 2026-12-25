@@ -14,7 +14,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'A die or coin result shows for a moment where the spell or ability that asked for it was, then the outcome follows. Press Step to resolve.',
+          'A die or coin result shows for a moment where the spell or ability that asked for it was, as the outcome appears. Press Step to resolve.',
       },
     },
   },
@@ -36,7 +36,9 @@ function story(name: string, shown: string[], ...chances: ChanceResult[]): Story
   }
 }
 
-type ChanceResult = Chance extends infer C ? Omit<C, 'sourceId' | 'seatId'> : never
+type ChanceResult<C = Chance> = C extends Chance
+  ? Omit<C, 'sourceId' | 'seatId'> & { seatId?: number }
+  : never
 const die = (natural: number, result = natural, ignored = false) => ({
   sides: 20,
   natural,
@@ -54,3 +56,9 @@ export const IgnoredDie = story(
 )
 export const CoinWon = story('Coin flip won', ['Woncoin flip'], { won: true })
 export const CoinLost = story('Coin flip lost', ['Lostcoin flip'], { won: false })
+export const EachPlayer = story(
+  'Each player flips a coin',
+  ['WonYou · coin flip', 'LostOpponent · coin flip'],
+  { won: true },
+  { won: false, seatId: 2 },
+)

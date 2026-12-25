@@ -120,6 +120,13 @@ function logParts(event: GameEvent, viewer: number, seats: number): LogPart[][] 
         ],
       ]
     }
+    case 'monarch':
+      return [
+        [
+          playerLabel(event.seatId, viewer, seats),
+          event.seatId === viewer ? ' become the monarch.' : ' becomes the monarch.',
+        ],
+      ]
     case 'choice': {
       const self = event.seatId === viewer
       const chosen: LogPart[] = event.chosen.length

@@ -1287,7 +1287,7 @@ export function chanceBoards(chances: object[]): BoardSnapshot[] {
           ...chances.map((chance) => ({
             kind: 'chance' as const,
             affectedIds: [],
-            chance: { ...chance, sourceId: spell!.instanceId, seatId: 1 } as Chance,
+            chance: { seatId: 1, ...chance, sourceId: spell!.instanceId } as Chance,
           })),
         ],
       },

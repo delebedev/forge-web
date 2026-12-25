@@ -729,3 +729,26 @@ test('logs each die with the number thrown and what it counts as, and each coin'
     'Opponent loses a coin flip for Shock.',
   ])
 })
+
+test('logs who becomes the monarch', () => {
+  const log = new GameLog()
+  log.append(EMPTY_GAME_STATE, initial, true)
+  const gain = (id: number, seat: number, type: number): AnnotationInfo => ({
+    id,
+    type: [AnnotationType.GainDesignation],
+    affectorId: seat,
+    affectedIds: [seat],
+    details: [{ key: 'DesignationType', valueInt32: [type] }],
+  })
+  const mine = applyGsm(initial, { gameStateId: 2, annotations: [gain(5, 1, 2)] })
+  log.append(initial, mine, false)
+  const theirs = applyGsm(mine, { gameStateId: 3, annotations: [gain(6, 2, 2)] })
+  log.append(mine, theirs, false)
+  // The city's blessing arrives as the same kind of row.
+  const blessed = applyGsm(theirs, { gameStateId: 4, annotations: [gain(7, 1, 6)] })
+  log.append(theirs, blessed, false)
+  expect(log.snapshot(meta).map((entry) => entry.text)).toEqual([
+    'You become the monarch.',
+    'Opponent becomes the monarch.',
+  ])
+})

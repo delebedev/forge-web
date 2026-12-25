@@ -10,6 +10,7 @@ import {
 import type { GameState } from './gre-accumulator'
 import { EMPTY_ID_CHAIN, processIdChanges, resolveId, type IdChain } from './gre-id-chain'
 import { annotationDetail, annotationDetailInt, annotationHasType } from './gre-records'
+import { DESIGNATION_TYPE_MONARCH } from './gre-constants'
 import { staticChoiceLabel } from './gre-candidates'
 import { abilitySourceGrpId, type Zone } from './gre-tables'
 import { objectVisibleToViewer } from './gre-zone-queries'
@@ -52,6 +53,7 @@ export type GameEvent =
   | LifeEvent
   | ChoiceEvent
   | { kind: 'chance'; chance: Chance; source: CardReference | null }
+  | { kind: 'monarch'; seatId: number }
 
 /**
  * What a player chose for one effect, from its `ChoiceResult` rows: objects, or named values such
@@ -292,6 +294,14 @@ export function projectGameEvents(previous: GameState, state: GameState): GameEv
           choice.chosen.push(eventCard(value))
         }
       }
+      continue
+    }
+    if (
+      annotationHasType(annotation, AnnotationType.GainDesignation) &&
+      annotationDetailInt(annotation, 'DesignationType') === DESIGNATION_TYPE_MONARCH &&
+      affected[0]
+    ) {
+      events.push({ kind: 'monarch', seatId: affected[0] })
       continue
     }
     if (annotationHasType(annotation, AnnotationType.UserActionTaken)) {
