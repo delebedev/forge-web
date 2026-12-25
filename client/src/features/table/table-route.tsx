@@ -36,7 +36,7 @@ export default function TableRoute({ code, as, canUseSavedDecks, unavailable }: 
       canUseSavedDecks={canUseSavedDecks}
     />
   ) : (
-    <Seated code={code} as={as} canUseSavedDecks={canUseSavedDecks} />
+    <Seated code={code} as={as} />
   )
 }
 
@@ -59,11 +59,7 @@ function useTablesEnabled(): boolean | undefined {
   return enabled
 }
 
-function Seated({
-  code,
-  as,
-  canUseSavedDecks,
-}: { code: string } & Omit<Props, 'code' | 'unavailable'>) {
+function Seated({ code, as }: { code: string; as: number }) {
   const [room] = useState(() => new TableRoom(code, as))
   useEffect(() => {
     // The browser kept this page after it gave its connection up; start afresh.
@@ -88,5 +84,5 @@ function Seated({
       room.dispose()
     }
   }, [room])
-  return <TablePage session={room} canUseSavedDecks={canUseSavedDecks} />
+  return <TablePage session={room} />
 }

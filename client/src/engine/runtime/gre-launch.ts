@@ -7,14 +7,11 @@ import {
 } from './gre-match'
 import type { GreStartConfig } from './start'
 
-export const STORAGE_KEY_GAME_OPPONENT = 'forge:game:opponentDeck'
-
 export type GreLaunchGameStartConfig = {
   gameType: GreStartConfig['gameType']
   mode: 'play'
   seed?: number
   deckList?: string
-  opponentMode?: string
   opponentDeckList?: string
   additionalAiDecks?: string[]
   deck1List?: string
@@ -42,12 +39,9 @@ export function saveStoredDeck(key: string, deck: DeckDetail): void {
 export function gameSetupToGreStartConfig(
   config: GreLaunchGameStartConfig,
   playerDeck: DeckDetail | null,
-  opponentDeck: DeckDetail | null,
 ): GreStartConfig {
   const seat1Deck = config.deckList?.trim() || deckDetailToGreDeck(playerDeck)
-  const seat2Deck =
-    config.opponentDeckList?.trim() ||
-    (config.opponentMode === 'mirror' ? seat1Deck : deckDetailToGreDeck(opponentDeck))
+  const seat2Deck = config.opponentDeckList?.trim()
 
   return {
     ...(seat1Deck ? { seat1Deck } : {}),

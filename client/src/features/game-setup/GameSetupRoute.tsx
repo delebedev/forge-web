@@ -1,38 +1,29 @@
 import { DeckViewSchema } from '@contract/wire-schemas'
 import { readJson } from '@shared/api/decoding'
 /**
- * AppShell-hosted `/play/game` — owns the persisted player/opponent deck
+ * AppShell-hosted `/play/game` — owns the persisted player deck
  * selection (plus the "recent decks" auto-fill) that this route keeps at the app
  * root, since that state belongs to this route, not to chrome.
  */
 
 import { useEffect, useRef, useState } from 'react'
 import { apiFetch } from '@shared/api/client'
-import {
-  loadStoredDeck,
-  saveStoredDeck,
-  STORAGE_KEY_GAME_OPPONENT,
-} from '@engine/runtime/gre-launch'
+import { loadStoredDeck, saveStoredDeck } from '@engine/runtime/gre-launch'
 import { greSession } from '@engine/runtime/gre-session'
 import { usePreviousGameNotice } from '@engine/runtime/hooks'
-import { localStore } from '@shared/browser-storage'
 import { STORAGE_KEY_GAME_PLAYER } from '@shared/home'
-import { decksStore } from '@features/decks/decks-store'
 import type { DeckDetail } from '@shared/api/contracts'
 import { COMMANDER_DECKS, PRECONSTRUCTED_DECKS } from './preconstructed'
-import { COMMANDER_VARIANTS, type GameTypeId } from './game-types'
-import { DeckPickerModal } from '@features/decks/DeckPickerModal'
 import { useAuthSnapshot } from '@shared/auth/hooks'
 import { GameSetup, type GameStartConfig } from './GameSetup'
 import {
   asRecentUserDeck,
-  isUnavailableDeck,
   type RecentUserDeck,
   recentDeckToDetail,
   shouldReplaceAutoDeck,
 } from './recent-decks'
 import { createGameSetupStarter } from './setup-game-start'
-import { deckSizeError, deckSizeProblem } from './deck-size'
+import { deckSizeProblem } from './deck-size'
 import {
   currentBrowserPreflight,
   reportUnsupportedBrowser,
@@ -67,22 +58,16 @@ export function GameSetupRoute() {
     const stored = rememberedDeck(STORAGE_KEY_GAME_PLAYER)
     return stored?.hasCommander ? stored : COMMANDER_DECKS[0]!
   })
-  const [opponentDeck, setOpponentDeck] = useState<DeckDetail | null>(() =>
-    rememberedDeck(STORAGE_KEY_GAME_OPPONENT),
-  )
   // Decks the player chose, as opposed to ones setup offered. Showing a Commander one again
   // remembers it again; a Constructed one must not replace it, since Play opens on Commander.
   const pickedIds = useRef(new Set([loadStoredDeck(STORAGE_KEY_GAME_PLAYER)?.id]))
-  const [opponentLibraryOpen, setOpponentLibraryOpen] = useState(false)
   const [deckSelectionError, setDeckSelectionError] = useState<string | null>(null)
   const [starting, setStarting] = useState(false)
   const [browserAvailability, setBrowserAvailability] = useState<BrowserAvailability>(() => {
     const unsupported = currentBrowserPreflight()
     return unsupported ? { status: 'unavailable', ...unsupported } : { status: 'available' }
   })
-  const [gameTypeId, setGameTypeId] = useState<GameTypeId>('commander')
   const [recentDecksLoaded, setRecentDecksLoaded] = useState(false)
-  const requireCommander = COMMANDER_VARIANTS.includes(gameTypeId)
   const seedParam = new URLSearchParams(window.location.search).get('seed')
   const requestedSeed = seedParam == null ? Number.NaN : Number(seedParam)
   const seed = Number.isSafeInteger(requestedSeed) && requestedSeed >= 0 ? requestedSeed : undefined
@@ -109,10 +94,10 @@ export function GameSetupRoute() {
   // have picked a deck themselves. It reads the selection through this ref so
   // it decides against what is on screen now rather than what was there when
   // the request went out.
-  const selectionRef = useRef({ player: playerDeck, opponent: opponentDeck })
+  const selectionRef = useRef(playerDeck)
   useEffect(() => {
-    selectionRef.current = { player: playerDeck, opponent: opponentDeck }
-  }, [playerDeck, opponentDeck])
+    selectionRef.current = playerDeck
+  }, [playerDeck])
 
   useEffect(() => {
     if (!auth.isAuthenticated || recentDecksLoaded) {
@@ -140,19 +125,12 @@ export function GameSetupRoute() {
           .filter((deck): deck is RecentUserDeck => deck != null)
           .filter(isPlayableRecentDeck)
         const launchableDecks = decks.map(recentDeckToDetail)
-        // Bail after unmount too: the writes below persist to storage, so a
-        // late response would outlive the route it was filling in for.
         if (launchableDecks.length === 0 || cancelled) {
           return
         }
-        const { player: currentPlayer, opponent: currentOpponent } = selectionRef.current
-        const player = shouldReplaceAutoDeck(currentPlayer) ? launchableDecks[0]! : currentPlayer!
-        const opponent = shouldReplaceAutoDeck(currentOpponent)
-          ? (launchableDecks[1] ?? launchableDecks[0]!)
-          : currentOpponent!
-        setPlayerDeck(player)
-        setOpponentDeck(opponent)
-        saveStoredDeck(STORAGE_KEY_GAME_OPPONENT, opponent)
+        if (shouldReplaceAutoDeck(selectionRef.current)) {
+          setPlayerDeck(launchableDecks[0]!)
+        }
       } catch {
         /* ignore */
       }
@@ -163,36 +141,6 @@ export function GameSetupRoute() {
     }
   }, [auth.isAuthenticated, auth.player?.id, recentDecksLoaded])
 
-  function browseOpponentDecks(): void {
-    decksStore.clearSelection()
-    setOpponentLibraryOpen(true)
-  }
-
-  function chooseOpponentDeck(deck: DeckDetail): void {
-    if (isUnavailableDeck(deck)) {
-      setDeckSelectionError(
-        deckSizeError(deck) ??
-          `${deck.name} cannot launch with the local card database. Choose another deck or paste a decklist.`,
-      )
-      setOpponentLibraryOpen(false)
-      return
-    }
-    setDeckSelectionError(null)
-    selectionRef.current.opponent = deck
-    setOpponentDeck(deck)
-    saveStoredDeck(STORAGE_KEY_GAME_OPPONENT, deck)
-    setOpponentLibraryOpen(false)
-  }
-
-  function handleGameTypeChange(gt: GameTypeId): void {
-    setGameTypeId(gt)
-    setDeckSelectionError(null)
-    if (COMMANDER_VARIANTS.includes(gt) && opponentDeck && !opponentDeck.hasCommander) {
-      setOpponentDeck(null)
-      localStore.removeItem(STORAGE_KEY_GAME_OPPONENT)
-    }
-  }
-
   function handleDefaultGameStart(config: GameStartConfig): void {
     setDeckSelectionError(null)
     const unsupported = currentBrowserPreflight()
@@ -201,11 +149,7 @@ export function GameSetupRoute() {
       return
     }
     setBrowserAvailability({ status: 'available' })
-    const result = startBrowserGame(
-      { ...config, ...(seed == null ? {} : { seed }) },
-      playerDeck,
-      opponentDeck,
-    )
+    const result = startBrowserGame({ ...config, ...(seed == null ? {} : { seed }) }, playerDeck)
     if (result && !result.ok) {
       setDeckSelectionError(result.error)
     }
@@ -224,16 +168,15 @@ export function GameSetupRoute() {
           )
         }}
         playerDeck={playerDeck}
-        opponentDeck={opponentDeck}
         onChooseDeck={(deck) => {
           pickedIds.current.add(deck.id)
-          selectionRef.current.player = deck
+          selectionRef.current = deck
           setPlayerDeck(deck)
           setDeckSelectionError(null)
           saveStoredDeck(STORAGE_KEY_GAME_PLAYER, deck)
         }}
         onShowDeck={(deck) => {
-          selectionRef.current.player = deck
+          selectionRef.current = deck
           setPlayerDeck(deck)
           if (
             loadStoredDeck(STORAGE_KEY_GAME_PLAYER)?.id === deck.id ||
@@ -242,19 +185,11 @@ export function GameSetupRoute() {
             saveStoredDeck(STORAGE_KEY_GAME_PLAYER, deck)
           }
         }}
-        onBrowseOpponentDecks={browseOpponentDecks}
-        onChooseOpponentDeck={chooseOpponentDeck}
         onStartDefault={handleDefaultGameStart}
-        onGameTypeChange={handleGameTypeChange}
+        onGameTypeChange={() => setDeckSelectionError(null)}
         deckError={deckSelectionError}
         starting={starting}
         browserAvailability={browserAvailability}
-      />
-      <DeckPickerModal
-        open={opponentLibraryOpen}
-        onClose={() => setOpponentLibraryOpen(false)}
-        onSelect={chooseOpponentDeck}
-        requireCommander={requireCommander}
       />
     </>
   )

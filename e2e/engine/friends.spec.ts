@@ -10,7 +10,7 @@ import { ENGINE_WORKER } from '../support/engine-worker'
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 
 async function paste(page: Page, list: string) {
-  await button(page, 'Paste deck list').click()
+  await button(page, 'Import a deck').click()
   await page.getByRole('textbox', { name: 'Deck list' }).fill(list)
   await button(page, 'Check deck').click()
   await button(page, 'Import and select').click({ timeout: 90_000 })
@@ -93,7 +93,6 @@ test(
       // Where a page from before tables had a lobby hosts its room.
       await host.goto('/play/friend')
       await host.getByRole('button', { name: /^constructed$/i }).click()
-      await expect(button(host, 'Saved decks')).toHaveCount(0)
       await paste(host, '60 Mountain')
       const created = host.waitForResponse((r) => r.url().endsWith('/api/friends/rooms'))
       await button(host, 'Create invite link').click()
@@ -101,7 +100,6 @@ test(
       await expect(button(host, 'Copy invite link')).toBeVisible()
       await guest.goto('/play/friend#' + code)
       await expect(button(guest, 'Join game')).toBeVisible()
-      await expect(button(guest, 'Saved decks')).toHaveCount(0)
       await paste(guest, '60 Forest')
       await button(guest, 'Join game').click()
       const keepHost = button(host, 'Keep hand')
@@ -229,11 +227,8 @@ test('four friends gather at a table, play, and learn who won', async ({ browser
         await page.getByLabel(`Your name in seat ${seat}`).fill(name)
         await button(page, `Save name in seat ${seat}`).click()
       }
-      await button(page, `Paste deck list for seat ${seat}`).click()
-      const list = `Commander\n1 ${commander}\n\nDeck\n99 ${land}`
-      await page.getByRole('textbox', { name: 'Deck list' }).fill(list)
-      await button(page, 'Check deck').click()
-      await button(page, 'Import and select').click({ timeout: 90_000 })
+      await button(page, 'Choose: Your deck').click()
+      await paste(page, `Commander\n1 ${commander}\n\nDeck\n99 ${land}`)
       if (index) {
         await button(page, `I’m ready, seat ${seat}`).click()
       }

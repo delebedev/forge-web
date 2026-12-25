@@ -104,7 +104,6 @@ function ShellRoute() {
           <Friends
             key={code}
             invite={import.meta.env.DEV && !code ? undefined : code}
-            canUseSavedDecks={canUseSavedDecks}
             unavailable={<NotFoundPage />}
           />
         ) : (

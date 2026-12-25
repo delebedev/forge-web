@@ -1,0 +1,127 @@
+.library {
+  display: grid;
+  gap: 8px;
+}
+.error {
+  color: var(--public-error);
+  font-size: 13px;
+}
+.notice {
+  color: var(--public-accent);
+  font-size: 13px;
+}
+.deckGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  margin-top: 0;
+}
+.deckTile {
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  padding: 0;
+  overflow: hidden;
+  text-align: left;
+  border: 1px solid var(--public-line);
+  border-radius: 5px;
+  background: var(--public-surface);
+  color: var(--public-text);
+  font: inherit;
+  cursor: pointer;
+}
+.deckTile > img {
+  width: 100%;
+  height: clamp(80px, 10vh, 120px);
+  object-fit: cover;
+  display: block;
+}
+.deckTile > div {
+  padding: 12px;
+}
+.deckTile span {
+  display: block;
+  font-size: 12px;
+  color: var(--public-muted);
+}
+.deckTile .deckName {
+  font: 400 24px/1.15 var(--public-display);
+  color: var(--public-text);
+}
+.deckTile .deckName:not(:last-child) {
+  margin-bottom: 7px;
+}
+.deckGrid [aria-pressed='true'] {
+  border-color: var(--public-accent);
+  box-shadow: 0 0 0 1px var(--public-accent);
+}
+.deckTile:hover {
+  border-color: var(--public-accent);
+}
+.plainTile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 150px;
+  border: 1px dashed var(--public-line);
+  border-radius: 5px;
+  background: transparent;
+  color: var(--public-accent);
+  font: 14px var(--public-body);
+  cursor: pointer;
+}
+.plainTile span {
+  font-size: 36px;
+  font-weight: 300;
+}
+.plainTile:hover {
+  border-color: var(--public-accent);
+  background: #ffffff04;
+}
+
+.deckTile.unplayable {
+  cursor: default;
+  border-style: dashed;
+}
+.deckTile.unplayable:hover {
+  border-color: var(--public-line);
+}
+.deckTile.unplayable > img {
+  opacity: 0.45;
+}
+.deckTile.unplayable a {
+  display: inline-block;
+  margin-top: 8px;
+  font-size: 12px;
+  color: var(--public-accent);
+}
+
+@media (max-width: 1050px) {
+  .deckGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1051px) and (max-height: 800px) {
+  .deckGrid {
+    gap: 12px;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .deckTile > img {
+    height: 68px;
+  }
+  .deckTile > div {
+    padding: 8px 10px;
+  }
+  .deckTile .deckName {
+    font-size: 21px;
+  }
+  .deckTile .deckName:not(:last-child) {
+    margin-bottom: 4px;
+  }
+  .plainTile {
+    min-height: 132px;
+  }
+}

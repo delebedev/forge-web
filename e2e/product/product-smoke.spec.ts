@@ -4,6 +4,7 @@ import type { DeckView } from '../../server/contract/wire-schemas'
 import { checkDeck, expect, test } from '../support/gre-test'
 import { dailyBrowserChallengePath } from '../../client/src/features/challenges/browser-challenges'
 import { uniqueEmail } from '../support/sign-in'
+import { mirrorDeck } from '../support/choose-deck'
 
 async function signIn(page: Page): Promise<string> {
   const email = uniqueEmail('product')
@@ -470,7 +471,7 @@ test('lobby selects a ready-made deck and starts a mirrored game', async ({ page
   await page.goto('/play/game')
   await page.getByRole('button', { name: 'Constructed', exact: true }).click()
   await page.getByRole('button', { name: 'Green Stompy 60 cards' }).click()
-  await page.getByRole('combobox', { name: 'AI opponent' }).selectOption('mirror')
+  await mirrorDeck(page)
   await localStart(page).click()
   await page.waitForURL(/\/match\/(?:commander|constructed)$/)
   const body = await savedConfig(page)
@@ -752,7 +753,9 @@ test('Commander selection waits for detail before launching the saved deck', asy
   await page.getByRole('button', { name: `${deck.name} 100 cards`, exact: true }).click()
   await expect(browserStart).toBeDisabled()
   releaseDeckDetail()
-  await expect(page.getByRole('combobox', { name: 'AI opponent' })).toHaveValue('random')
+  await expect(
+    page.getByRole('group', { name: 'Opponent’s deck' }).getByRole('heading'),
+  ).toHaveText('A random deck')
   await localStart(page).click()
   await page.waitForURL(/\/match\/(?:commander|constructed)$/)
   expect((await savedConfig(page)).seat2Deck).toContain('[Commander]')
@@ -791,7 +794,9 @@ test('lobby fits a laptop viewport and imports through a card dialog', async ({ 
   await expect(page.getByRole('button', { name: /100 cards$/ })).toHaveCount(
     commanderFixtures.length,
   )
-  await expect(page.getByRole('combobox', { name: 'AI opponent' })).toHaveValue('random')
+  await expect(
+    page.getByRole('group', { name: 'Opponent’s deck' }).getByRole('heading'),
+  ).toHaveText('A random deck')
   await expect(page.getByText('Choose a deck or bring your own.', { exact: true })).toBeVisible()
   await expect(page.getByText(/take a seat|private game against/i)).toHaveCount(0)
   await page.getByRole('button', { name: 'Constructed', exact: true }).click()

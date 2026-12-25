@@ -3,6 +3,7 @@ import { checkDeck, expect } from '../support/gre-test'
 import { test, readyForVideo, recordDemos } from '../support/demo-test'
 import { cardArtRequests, hideCardArt, stubCardArt } from '../support/card-art'
 import { signIn, uniqueEmail } from '../support/sign-in'
+import { chooseDeck } from '../support/choose-deck'
 
 test('imported sideboard cards move, edit, save and reopen with their quantities', async ({
   page,
@@ -207,24 +208,7 @@ test('deck library import, editing and selection retain their controls at laptop
   await page.getByRole('button', { name: 'Cancel', exact: true }).click()
   await page.goto('/play/game', { waitUntil: 'domcontentloaded' })
   await page.getByRole('button', { name: 'Constructed', exact: true }).click()
-  await page.getByRole('combobox', { name: 'AI opponent' }).selectOption('pick')
-  await page.getByRole('combobox', { name: 'Opponent deck', exact: true }).focus()
-  await page.getByRole('combobox', { name: 'Opponent deck', exact: true }).selectOption('library')
-  const picker = page.getByRole('dialog', { name: 'Choose a Deck' })
-  await picker.getByRole('button', { name: 'Forest library renamed 60 cards', exact: true }).click()
-  await expect(
-    picker.getByRole('button', { name: 'Select This Deck', exact: true }),
-  ).toBeInViewport()
-  await page.keyboard.press('Escape')
-  await expect(picker).toHaveCount(0)
-  await expect(page.getByRole('combobox', { name: 'Opponent deck', exact: true })).toBeFocused()
-  await page.getByRole('combobox', { name: 'Opponent deck', exact: true }).selectOption('library')
-  await picker.getByRole('button', { name: 'Forest library renamed 60 cards', exact: true }).click()
-  await picker.getByRole('button', { name: 'Select This Deck', exact: true }).click()
-  await expect(picker).toHaveCount(0)
-  await expect(
-    page.getByRole('combobox', { name: 'Opponent deck', exact: true }).locator('option:checked'),
-  ).toHaveText('Forest library renamed')
+  await chooseDeck(page, 'Opponent’s deck', 'Forest library renamed')
   await page.getByRole('button', { name: 'View deck: Opponent’s deck' }).click()
   const opponentDeck = page.getByRole('region', { name: 'Opponent’s deck' })
   await expect(opponentDeck.getByRole('region', { name: '1', exact: true })).toContainText('×4')
@@ -248,9 +232,9 @@ test('every way back from an open deck keeps the game as it was set up', async (
   await page.goto('/play/game')
   await page.getByRole('button', { name: 'Krenko - Goblin Swarm 100 cards' }).click()
   await page.getByRole('combobox', { name: 'Commander table' }).selectOption('pod')
-  const opponent = page.getByRole('combobox', { name: 'Opponent 2' })
-  await opponent.selectOption({ label: 'Cloud, Ex-SOLDIER' })
-  const chosen = await page.locator('option:checked').allTextContents()
+  await chooseDeck(page, 'Opponent 2’s deck', 'Cloud - Equipment')
+  const seats = page.getByRole('complementary', { name: 'Next game' }).getByRole('heading')
+  const chosen = await seats.allTextContents()
   const view = page.getByRole('button', { name: 'View deck: Opponent 2’s deck' })
   const deck = page.getByRole('region', { name: 'Opponent 2’s deck' })
   for (const back of [
@@ -259,31 +243,32 @@ test('every way back from an open deck keeps the game as it was set up', async (
     () => page.goBack(),
   ]) {
     await view.click()
-    await expect(deck.getByRole('region', { name: 'Commander' })).toContainText('Cloud')
+    // The first deck waits for the card index.
+    await expect(deck.getByRole('region', { name: 'Commander' })).toContainText('Cloud', {
+      timeout: 30_000,
+    })
     // Only the uncovered card of a pile loads its picture.
     await expect(deck.locator('li:last-child img').first()).toBeAttached()
     await expect(deck.locator('li:not(:last-child) img')).toHaveCount(0)
     // From one seat's deck to another's is still one step from the setup.
-    // Another choice for the open seat shows its deck and leaves the focus where it was.
-    await opponent.selectOption({ label: 'Giada, Font of Hope' })
-    await opponent.focus()
-    await opponent.selectOption({ label: 'Cloud, Ex-SOLDIER' })
-    await expect(deck.getByRole('region', { name: 'Commander' })).toContainText('Cloud')
-    await expect(opponent).toBeFocused()
     await page.getByRole('button', { name: 'View deck: Your deck' }).click()
     await expect(deck).toHaveCount(0)
     await expect(page.getByRole('region', { name: 'Your deck' })).toContainText('Krenko, Mob Boss')
     await back()
     await expect(page.getByRole('heading', { name: 'What are you playing?' })).toBeVisible()
     await expect(page.getByRole('button', { name: 'View deck: Your deck' })).toBeFocused()
-    expect(await page.locator('option:checked').allTextContents()).toEqual(chosen)
+    await expect(seats).toHaveText(chosen)
     await expect(page).toHaveURL(/\/play\/game$/)
   }
+  // The choice of another deck closes the same ways, and changes nothing.
+  await page.getByRole('button', { name: 'Change: Opponent 2’s deck' }).click()
+  await expect(page.getByRole('heading', { name: 'Choose a deck' })).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('button', { name: 'Change: Opponent 2’s deck' })).toBeFocused()
+  await expect(seats).toHaveText(chosen)
 })
 
-test('opponent picker excludes incompatible decks and guards stale details in both formats', async ({
-  page,
-}) => {
+test('an opponent plays any deck of the format, saved or ready-made', async ({ page }) => {
   // A new guest can choose an explicit matchup before creating a deck or account.
   await page.goto('/play/game')
   for (const [format, name, cards] of [
@@ -291,10 +276,7 @@ test('opponent picker excludes incompatible decks and guards stale details in bo
     ['Constructed', 'Red Burn', 'Lightning Strike'],
   ] as const) {
     await page.getByRole('button', { name: format, exact: true }).click()
-    await page.getByRole('combobox', { name: 'AI opponent' }).selectOption('pick')
-    const opponent = page.getByRole('combobox', { name: 'Opponent deck', exact: true })
-    await expect(opponent.locator('option[value="library"]')).toHaveCount(0)
-    await opponent.selectOption({ label: name })
+    await chooseDeck(page, 'Opponent’s deck', name)
     // Two decks to compare show their brackets under the seats before either is open.
     if (format === 'Commander') {
       await expect(
@@ -351,45 +333,26 @@ test('opponent picker excludes incompatible decks and guards stale details in bo
     ['Commander', decks[2], decks[0]],
   ] as const) {
     await page.getByRole('button', { name: format, exact: true }).click()
-    await page.getByRole('combobox', { name: 'AI opponent' }).selectOption('pick')
-    await page.getByRole('combobox', { name: 'Opponent deck', exact: true }).selectOption('library')
-    const picker = page.getByRole('dialog', { name: 'Choose a Deck' })
-    const compatibleRow = picker.getByRole('button', { name: new RegExp(`^${compatible.name} `) })
-    await expect(compatibleRow).toBeVisible()
+    await page.getByRole('button', { name: 'Choose: Opponent’s deck' }).click()
+    const tiles = page.getByRole('region', { name: 'Choose a deck: Opponent’s deck' })
     await expect(
-      picker.getByRole('button', { name: new RegExp(`^${incompatible.name} `) }),
-    ).toHaveCount(0)
-    // A shared library detail can change independently of the picker list.
-    const staleDetailId = await page.evaluate(async (id) => {
-      const modulePath = '/src/features/decks/decks-store.ts'
-      const { decksStore } = await import(modulePath)
-      await decksStore.fetchDeckDetail(id)
-      return decksStore.snapshot().selectedDeck?.id
-    }, incompatible.id)
-    expect(staleDetailId).toBe(incompatible.id)
-    await expect(picker.getByRole('heading', { name: incompatible.name, exact: true })).toHaveCount(
-      0,
-    )
-    await expect(picker.getByRole('button', { name: 'Select This Deck', exact: true })).toHaveCount(
-      0,
-    )
-    await compatibleRow.click()
-    await expect(
-      picker.getByRole('button', { name: 'Select This Deck', exact: true }),
-    ).toBeEnabled()
+      tiles.getByRole('button', { name: new RegExp(`^${compatible.name} `) }),
+    ).toBeVisible()
+    await expect(tiles).not.toContainText(incompatible.name)
+    if (format === 'Constructed') {
+      // A deck of the wrong size says so and cannot be chosen.
+      await expect(tiles.getByRole('group', { name: /^Short fixture .*40\/60/ })).toBeVisible()
+      await expect(tiles.getByRole('button', { name: /^Short fixture/ })).toHaveCount(0)
+    }
     await page.keyboard.press('Escape')
-    await expect(picker).toHaveCount(0)
+    await expect(tiles).toHaveCount(0)
   }
-  // A saved pick belongs to the seat that opened the shared library, even after the duel picker was used.
+  // A deck chosen for one opponent leaves the others as they were.
   await page.getByRole('combobox', { name: 'Commander table' }).selectOption('pod')
-  const lineup = page.getByRole('group', { name: 'Opposing commanders' })
-  const before = await lineup.locator('option:checked').allTextContents()
-  await lineup.getByRole('combobox', { name: 'Opponent 2' }).selectOption('library')
-  const library = page.getByRole('dialog', { name: 'Choose a Deck' })
-  await library.getByRole('button', { name: /^Commander fixture / }).click()
-  await library.getByRole('button', { name: 'Select This Deck' }).click()
-  await expect(lineup.getByText('Saved · Commander fixture')).toBeVisible()
-  await lineup.getByRole('button', { name: 'View deck: Opponent 2’s deck' }).click()
+  const opponents = page.getByRole('group', { name: /^Opponent \d’s deck$/ }).getByRole('heading')
+  const before = await opponents.allTextContents()
+  await chooseDeck(page, 'Opponent 2’s deck', 'Commander fixture')
+  await page.getByRole('button', { name: 'View deck: Opponent 2’s deck' }).click()
   const saved = page.getByRole('region', { name: 'Opponent 2’s deck' })
   await expect(saved.getByRole('region', { name: 'Commander' })).toContainText('Ezuri')
   await expect(saved.getByRole('region', { name: 'Lands' })).toContainText('×99')
@@ -397,23 +360,7 @@ test('opponent picker excludes incompatible decks and guards stale details in bo
     timeout: 90_000,
   })
   await page.getByRole('button', { name: 'All decks' }).click()
-  await expect(lineup.locator('option:checked')).toHaveText([
-    before[0]!,
-    'Ezuri, Renegade Leader',
-    before[2]!,
-  ])
-
-  // An error about one format's deck goes away with the format.
-  await page.getByRole('button', { name: 'Constructed', exact: true }).click()
-  await page.getByRole('combobox', { name: 'AI opponent' }).selectOption('pick')
-  await page.getByRole('combobox', { name: 'Opponent deck', exact: true }).selectOption('library')
-  const picker = page.getByRole('dialog', { name: 'Choose a Deck' })
-  await picker.getByRole('button', { name: /^Short fixture / }).click()
-  await picker.getByRole('button', { name: 'Select This Deck', exact: true }).click()
-  const sizeError = page.getByText('Short fixture can’t be played yet: 40/60 cards')
-  await expect(sizeError).toBeVisible()
-  await page.getByRole('button', { name: 'Commander', exact: true }).click()
-  await expect(sizeError).toHaveCount(0)
+  await expect(opponents).toHaveText([before[0]!, 'Commander fixture', before[2]!])
 })
 
 // The route's access, the bundled lists, the card index and the return from sign-in meet only in

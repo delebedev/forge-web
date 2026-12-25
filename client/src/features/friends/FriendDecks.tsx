@@ -1,12 +1,16 @@
 import { useState } from 'react'
 import type { DeckDetail } from '@shared/api/contracts'
 import { Button } from '@shared/ui/Button'
-import { SeatsLayout } from '@features/decks/DeckSurface'
-import { useOpenDeck } from '@features/decks/open-seat'
+import { DeckSeat } from '@features/decks/DeckSeat'
+import { SeatsLayout, SeatsPanel } from '@features/decks/DeckSurface'
+import { DeckTiles } from '@features/decks/DeckTiles'
+import { useDecksSnapshot } from '@features/decks/decks-hooks'
+import { closeSeat, useOpenDeck, type SeatDeck } from '@features/decks/open-seat'
+import { startersFor } from '@features/game-setup/preconstructed'
 import { Segmented } from '@shared/ui/Segmented'
-import { DeckSeat, pack, startersFor } from './DeckSeat'
 import type { Format } from './friend-link'
 import type { FriendRoom, RoomState } from './friend-room'
+import { pack } from './pack'
 import styles from './Friends.module.css'
 
 type DeckSetupActions = Pick<FriendRoom, 'host' | 'join' | 'checkDeck'>
@@ -16,105 +20,99 @@ function Seats({
   room,
   state,
   format,
-  canUseSavedDecks,
 }: {
   room: DeckSetupActions
   state: DeckSetupState
   format: Format
-  canUseSavedDecks: boolean
 }) {
   const { host, loan, invite } = state
+  const { loadingDetail } = useDecksSnapshot()
   const defaults = startersFor(format)
   const [mine, setMine] = useState<DeckDetail | null>(!host && loan ? null : defaults[host ? 0 : 1])
   const [offer, setOffer] = useState(false)
   const [second, setSecond] = useState(defaults[1])
-  const open = useOpenDeck([
-    { seat: 'mine', owner: 'Your deck', deck: mine },
-    { seat: 'loan', owner: 'Deck to lend', deck: host && offer ? second : null },
-  ])
+  const own: SeatDeck = { seat: 'mine', owner: 'Your deck', deck: mine, change: 'page' }
+  const lent: SeatDeck = { seat: 'loan', owner: 'Deck to lend', deck: second, change: 'tiles' }
+  const lending = host && offer
+  const open = useOpenDeck(lending ? [own, lent] : [own])
   return (
-    <SeatsLayout open={open} back="Both decks">
-      <div className={styles.seats}>
-        <DeckSeat
-          seat="mine"
-          title="Your deck"
+    <SeatsLayout
+      open={open}
+      back="Your decks"
+      tiles={
+        <DeckTiles
           format={format}
-          picked={mine}
+          chosen={second}
           checkDeck={room.checkDeck}
-          canUseSavedDecks={canUseSavedDecks}
-          offer={host ? null : loan}
-          onSelect={setMine}
+          onChoose={(deck) => {
+            setSecond(deck)
+            closeSeat()
+          }}
         />
-        {host && offer ? (
-          <DeckSeat
-            seat="loan"
-            title="Deck to lend"
+      }
+      main={
+        <section aria-label="Choose your deck">
+          <DeckTiles
             format={format}
-            picked={second}
+            chosen={mine}
+            others={
+              !host && loan
+                ? [{ label: `Borrow ${loan}`, chosen: !mine, onChoose: () => setMine(null) }]
+                : []
+            }
             checkDeck={room.checkDeck}
-            canUseSavedDecks={canUseSavedDecks}
-            onSelect={(deck) => deck && setSecond(deck)}
+            onChoose={(deck) => setMine(deck)}
           />
-        ) : (
-          <section className={styles.other}>
-            <div className={styles.backs} aria-hidden="true">
-              <i />
-              <i />
-            </div>
-            <h2>{host ? 'Your friend’s deck' : 'Your friend is ready'}</h2>
+        </section>
+      }
+    >
+      <SeatsPanel label="Your game">
+        <DeckSeat {...own} empty={loan ?? 'Choose your deck'} />
+        {lending && <DeckSeat {...lent} empty="Choose a deck" />}
+        {host && (
+          <>
             <p>
-              {host
-                ? 'They can bring their own deck, pick a starter or borrow one of yours.'
-                : 'Joining starts the game. If you paste a deck list, we’ll send it to your friend’s browser to check it.'}
+              {offer
+                ? 'Your friend can still choose their own deck.'
+                : 'Your friend can bring their own deck, pick a starter or borrow one of yours.'}
             </p>
-            {host && (
-              <Button variant="secondary" size="compact" onClick={() => setOffer(true)}>
-                Lend a deck
-              </Button>
-            )}
-          </section>
+            <Button variant="secondary" size="compact" onClick={() => setOffer(!offer)}>
+              {offer ? 'Remove deck' : 'Lend a deck'}
+            </Button>
+          </>
         )}
-      </div>
-      {host && offer && (
-        <div className={styles.loan}>
-          <span>Your friend can still choose their own deck.</span>
-          <Button size="compact" variant="secondary" onClick={() => setOffer(false)}>
-            Remove deck
-          </Button>
-        </div>
-      )}
-      <footer className={styles.footer}>
         <p>
           {host
             ? 'Invite someone you trust. Your browser runs the game and has access to both hands and decks.'
-            : 'Only join someone you trust. Your friend’s browser runs the game and has access to both hands and decks.'}
+            : 'Joining starts the game. Only join someone you trust. Your friend’s browser runs the game, checks the lists you paste and has access to both hands and decks.'}
         </p>
         {host ? (
           <Button
-            disabled={!mine}
-            onClick={() =>
-              mine && void room.host(format, pack(mine), offer ? pack(second) : undefined)
-            }
+            disabled={!mine || loadingDetail}
+            onClick={() => {
+              closeSeat()
+              void room.host(format, pack(mine!), offer ? pack(second) : undefined)
+            }}
           >
             {invite ? 'Ready' : 'Create invite link'}
           </Button>
         ) : (
-          <Button onClick={() => room.join(mine && pack(mine))}>Join game</Button>
+          <Button
+            disabled={loadingDetail}
+            onClick={() => {
+              closeSeat()
+              room.join(mine && pack(mine))
+            }}
+          >
+            Join game
+          </Button>
         )}
-      </footer>
+      </SeatsPanel>
     </SeatsLayout>
   )
 }
 
-export function FriendDecks({
-  room,
-  state,
-  canUseSavedDecks = false,
-}: {
-  room: DeckSetupActions
-  state: DeckSetupState
-  canUseSavedDecks?: boolean
-}) {
+export function FriendDecks({ room, state }: { room: DeckSetupActions; state: DeckSetupState }) {
   const [format, setFormat] = useState(state.format)
   return (
     <>
@@ -132,13 +130,7 @@ export function FriendDecks({
         )}
       </div>
       {state.error && <p role="alert">{state.error}</p>}
-      <Seats
-        key={format}
-        room={room}
-        state={state}
-        format={format}
-        canUseSavedDecks={canUseSavedDecks}
-      />
+      <Seats key={format} room={room} state={state} format={format} />
     </>
   )
 }

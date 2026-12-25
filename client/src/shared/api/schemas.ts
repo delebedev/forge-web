@@ -151,5 +151,3 @@ export type DeckSummary = z.infer<typeof DeckSummarySchema>
 export type DeckCard = z.infer<typeof DeckCardSchema>
 export type DeckStats = z.infer<typeof DeckStatsSchema>
 export type DeckDetail = z.infer<typeof DeckDetailSchema>
-
-export type AiMode = 'random' | 'mirror' | 'pick'

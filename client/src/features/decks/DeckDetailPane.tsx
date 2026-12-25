@@ -55,8 +55,6 @@ function deckListText(detail: DeckDetail): string {
 export function DeckDetailPane({
   deck = null,
   loading = false,
-  pickMode = false,
-  onSelect,
   onEdit,
   onDelete,
   onCardHover,
@@ -64,8 +62,6 @@ export function DeckDetailPane({
 }: {
   deck: DeckDetail | null
   loading?: boolean
-  pickMode?: boolean
-  onSelect?: (deck: DeckDetail) => void
   onEdit?: (deck: DeckDetail) => void
   onDelete?: (deck: DeckDetail) => void
   onCardHover?: (card: DeckCard | null, y: number) => void
@@ -125,52 +121,44 @@ export function DeckDetailPane({
                   <Button variant="secondary" size="compact" onClick={() => void copyDecklist()}>
                     {copyFeedback ? 'Copied!' : 'Copy Decklist'}
                   </Button>
-                  {pickMode ? (
-                    <Button size="compact" onClick={() => onSelect?.(deck)}>
-                      Select This Deck
+                  {onEdit && (
+                    <Button variant="secondary" size="compact" onClick={() => onEdit?.(deck)}>
+                      Edit
                     </Button>
-                  ) : (
-                    <>
-                      {onEdit && (
-                        <Button variant="secondary" size="compact" onClick={() => onEdit?.(deck)}>
-                          Edit
-                        </Button>
-                      )}
-                      {onDelete &&
-                        (confirmingDelete ? (
-                          <>
-                            <Button
-                              variant="danger"
-                              size="compact"
-                              onClick={() => {
-                                onDelete?.(deck)
-                                setConfirmingDelete(false)
-                              }}
-                            >
-                              Confirm Delete
-                            </Button>
-                            <Button
-                              variant="secondary"
-                              size="compact"
-                              onClick={() => setConfirmingDelete(false)}
-                            >
-                              Cancel
-                            </Button>
-                          </>
-                        ) : (
-                          <Button
-                            variant="danger"
-                            size="compact"
-                            onClick={() => setConfirmingDelete(true)}
-                          >
-                            Delete
-                          </Button>
-                        ))}
-                      <Button variant="secondary" size="compact" disabled title="Coming soon">
-                        Play
-                      </Button>
-                    </>
                   )}
+                  {onDelete &&
+                    (confirmingDelete ? (
+                      <>
+                        <Button
+                          variant="danger"
+                          size="compact"
+                          onClick={() => {
+                            onDelete?.(deck)
+                            setConfirmingDelete(false)
+                          }}
+                        >
+                          Confirm Delete
+                        </Button>
+                        <Button
+                          variant="secondary"
+                          size="compact"
+                          onClick={() => setConfirmingDelete(false)}
+                        >
+                          Cancel
+                        </Button>
+                      </>
+                    ) : (
+                      <Button
+                        variant="danger"
+                        size="compact"
+                        onClick={() => setConfirmingDelete(true)}
+                      >
+                        Delete
+                      </Button>
+                    ))}
+                  <Button variant="secondary" size="compact" disabled title="Coming soon">
+                    Play
+                  </Button>
                 </div>
               </div>
               {deck.description && <p className={styles.detailDesc}>{deck.description}</p>}

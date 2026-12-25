@@ -11,7 +11,7 @@ import { Segmented } from '@shared/ui/Segmented'
 import { deckSections } from '../../../../content/decks/starter-decks'
 import { DeckBracket } from './DeckBracket'
 import { cardMetadata, savedDeck, type SavedDeck } from './deck-value'
-import { closeSeat, type SeatDeck } from './open-seat'
+import { closeSeat, type OpenSeat } from './open-seat'
 import styles from './DeckSurface.module.css'
 
 /** The columns that fit beside the seats on a desktop. */
@@ -48,23 +48,26 @@ function useCardIndex() {
 }
 
 /**
- * A page's seats, with an open deck beside them. The deck takes the place of the page's own `main`
- * part, which keeps its state underneath.
+ * A page's seats, with an open deck or the decks to choose from beside them. They take the place of
+ * the page's own `main` part, which keeps its state underneath.
  */
 export function SeatsLayout({
   open,
   back,
   main,
   bracket,
+  tiles,
   actions,
   children,
 }: {
-  open: (SeatDeck & { deck: DeckDetail }) | null
+  open: OpenSeat | null
   /** Where Back leads. */
   back: string
   main?: ReactNode
   /** Shows a Commander deck's bracket, which starts the engine of a solo game. */
   bracket?: boolean
+  /** The decks to choose from for the open seat. */
+  tiles?: ReactNode
   /** What else the open deck offers. */
   actions?: ReactNode
   children: ReactNode
@@ -75,13 +78,85 @@ export function SeatsLayout({
       data-viewing={open ? '' : undefined}
     >
       {main && <div hidden={open !== null}>{main}</div>}
-      {open && (
-        <DeckSurface deck={open.deck} owner={open.owner} back={back} bracket={bracket}>
-          {actions}
-        </DeckSurface>
+      {open?.choosing ? (
+        <section
+          key={open.seat}
+          className={styles.surface}
+          aria-label={`Choose a deck: ${open.owner}`}
+        >
+          <SurfaceHeader back={back} title="Choose a deck" about={open.owner} />
+          {tiles}
+        </section>
+      ) : (
+        open?.deck && (
+          <DeckSurface deck={open.deck} owner={open.owner} back={back} bracket={bracket}>
+            {actions}
+          </DeckSurface>
+        )
       )}
       <div className={styles.seats}>{children}</div>
     </div>
+  )
+}
+
+/** The seats of the next game in their panel. They stay in view while a long page scrolls. */
+export function SeatsPanel({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <aside className={styles.panel} aria-label={label}>
+      {children}
+    </aside>
+  )
+}
+
+/** Names what is open and leads back to the page. */
+function SurfaceHeader({
+  back,
+  title,
+  about,
+  children,
+}: {
+  back: string
+  title: string
+  about: ReactNode
+  children?: ReactNode
+}) {
+  const heading = useRef<HTMLHeadingElement>(null)
+  useEffect(() => {
+    heading.current?.focus()
+  }, [])
+  useEffect(() => {
+    // Another deck for the same seat takes the focus only when the control that chose it is gone.
+    if (document.activeElement === document.body) {
+      heading.current?.focus()
+    }
+  }, [title])
+  useEffect(() => {
+    function escape(event: KeyboardEvent) {
+      // An open popover or dialog takes Escape first. The resume notice is neither.
+      if (
+        event.key === 'Escape' &&
+        !event.defaultPrevented &&
+        !document.querySelector('[role=dialog][data-open], dialog[open]')
+      ) {
+        closeSeat()
+      }
+    }
+    window.addEventListener('keydown', escape)
+    return () => window.removeEventListener('keydown', escape)
+  }, [])
+  return (
+    <header className={styles.header}>
+      <button type="button" className={styles.back} onClick={closeSeat}>
+        <span aria-hidden="true">←</span> {back}
+      </button>
+      <div className={styles.title}>
+        <h2 ref={heading} tabIndex={-1}>
+          {title}
+        </h2>
+        <p>{about}</p>
+      </div>
+      {children}
+    </header>
   )
 }
 
@@ -99,33 +174,9 @@ function DeckSurface({
   bracket?: boolean
   children?: ReactNode
 }) {
-  const heading = useRef<HTMLHeadingElement>(null)
   const [byType, setByType] = useState(false)
   const { index, failed, retry } = useCardIndex()
   const cards = useMemo(() => index && deckCards(deck, index), [deck, index])
-  useEffect(() => {
-    heading.current?.focus()
-  }, [owner])
-  useEffect(() => {
-    // Another deck for the same seat takes the focus only when the control that chose it is gone.
-    if (document.activeElement === document.body) {
-      heading.current?.focus()
-    }
-  }, [deck.id])
-  useEffect(() => {
-    function escape(event: KeyboardEvent) {
-      // An open popover or dialog takes Escape first. The resume notice is neither.
-      if (
-        event.key === 'Escape' &&
-        !event.defaultPrevented &&
-        !document.querySelector('[role=dialog][data-open], dialog[open]')
-      ) {
-        closeSeat()
-      }
-    }
-    window.addEventListener('keydown', escape)
-    return () => window.removeEventListener('keydown', escape)
-  }, [])
   const manaValues = cards ? manaValuePiles([...cards.commandZone, ...cards.cards]) : []
   const piles = cards && [
     ...(cards.commandZone.length
@@ -138,20 +189,18 @@ function DeckSurface({
   ]
   return (
     <section className={styles.surface} aria-label={`${owner}: ${deck.name}`}>
-      <header className={styles.header}>
-        <button type="button" className={styles.back} onClick={closeSeat}>
-          <span aria-hidden="true">←</span> {back}
-        </button>
-        <div className={styles.title}>
-          <h2 ref={heading} tabIndex={-1}>
-            {deck.name}
-          </h2>
-          <p>
+      <SurfaceHeader
+        key={owner}
+        back={back}
+        title={deck.name}
+        about={
+          <>
             {owner}
             {cards && ` · ${cards.stats.totalCards} cards`}
             {bracket && <DeckBracket deck={deck} />}
-          </p>
-        </div>
+          </>
+        }
+      >
         {children}
         <ManaCurve piles={manaValues} />
         <Segmented
@@ -160,7 +209,7 @@ function DeckSurface({
           options={{ mana: 'Mana value', type: 'Type' }}
           onChange={(value) => setByType(value === 'type')}
         />
-      </header>
+      </SurfaceHeader>
       {piles ? (
         <div className={styles.piles}>
           <CardPiles piles={piles} columns={COLUMNS} />
