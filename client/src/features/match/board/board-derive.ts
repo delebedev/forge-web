@@ -243,6 +243,8 @@ function stateText(card: CardView, attachments: CardView[]): string {
     card.damage ? `${card.damage} damage` : '',
     ...(card.grantedKeywords ?? []),
     ...(card.chosenValues ?? []).map(({ label }) => label),
+    card.ringBearer ? 'Ring-bearer' : '',
+    card.prepared ? ['Prepared', card.prepared.spell].filter(Boolean).join(' · ') : '',
     card.attacking ? 'attacking' : '',
     card.blocking?.length ? 'blocking' : '',
   ]

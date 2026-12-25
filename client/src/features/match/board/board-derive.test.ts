@@ -350,3 +350,23 @@ test('a payment lists copies that differ, each saying how', () => {
     'Tap Forest (+1/+1 ×3, 3/3)',
   ])
 })
+
+test('a payment keeps a Ring-bearer and a prepared creature apart from a plain copy', () => {
+  const elves = (overrides: Partial<CardView> = {}) =>
+    permanent('Llanowar Elves', {
+      typeLine: 'Creature — Elf Druid',
+      powerToughness: '1/1',
+      ...overrides,
+    })
+  expect(
+    choiceNames([
+      elves({ ringBearer: true }),
+      elves({ prepared: { spell: 'Giant Growth' } }),
+      elves(),
+    ]),
+  ).toEqual([
+    'Tap Llanowar Elves (1/1, Ring-bearer)',
+    'Tap Llanowar Elves (1/1, Prepared · Giant Growth)',
+    'Tap Llanowar Elves (1/1)',
+  ])
+})

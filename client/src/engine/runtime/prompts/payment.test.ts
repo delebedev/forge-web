@@ -357,6 +357,7 @@ function optionalPaymentDispatch(
       [50, { instanceId: 50, grpId: 500, type: 1, zoneId: 28 }],
       [61, { instanceId: 61, grpId: 501, type: 1, zoneId: 27 }],
       [80, { instanceId: 80, grpId: 502, type: 1, zoneId: 28 }],
+      [81, { instanceId: 81, grpId: 503, type: 1, zoneId: 28 }],
       ...(abilityOnStack
         ? [[60, { instanceId: 60, grpId: 900, type: 3, zoneId: 27, parentId: 50 }] as const]
         : []),
@@ -399,6 +400,14 @@ function optionalPaymentDispatch(
               grpId: 502,
               name: 'Azorius Signet',
               abilities: { 1010: { text: '{1}, {T}: Add {W}{U}.' } },
+            },
+          ],
+          [
+            503,
+            {
+              grpId: 503,
+              name: 'Prismite',
+              abilities: { 1011: { text: '{2}: Add one mana of any color.' } },
             },
           ],
         ]),
@@ -528,12 +537,14 @@ test('an optional payment for a resolving spell shows the text of the spell', ()
   })
 })
 
-test('a mana source that costs mana to use says so', () => {
+test('a mana source that costs mana to use says so, and says whether it taps', () => {
   const { dispatch } = optionalPaymentDispatch(AllowCancel.Continue, true, 60, [
     { actionType: 4, instanceId: 80, grpId: 502, abilityGrpId: 1010 },
+    { actionType: 4, instanceId: 81, grpId: 503, abilityGrpId: 1011 },
   ])
   expect(viewFor(dispatch, 'payCosts').payCostCandidates!.map(({ name }) => name)).toEqual([
     'Pay {1} and tap Azorius Signet',
+    'Pay {2} to use Prismite',
   ])
 })
 

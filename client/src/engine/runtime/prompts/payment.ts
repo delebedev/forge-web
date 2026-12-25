@@ -260,6 +260,7 @@ function manaCandidates(
     const text = abilityCard(abilityGrpId, source, cardMeta)?.abilities?.[abilityGrpId]?.text ?? ''
     // The game pays the ability's own mana, such as a Signet's {1}, from other sources.
     const price = /^(?:\{(?![TQ]\})[^}]+\})+/.exec(text)?.[0]
+    const taps = !price || text.split(':', 1)[0]!.includes('{T}')
     return {
       interactionKey,
       actionIndex,
@@ -268,7 +269,7 @@ function manaCandidates(
       grpId: action.grpId ?? 0,
       abilityGrpId,
       ...(several ? { manaColor: color } : {}),
-      name: `${price ? `Pay ${price} and tap` : 'Tap'} ${cardName}${named ? ` for ${manaColorLabel(color).toLowerCase()}` : ''}`,
+      name: `${price ? `Pay ${price} ${taps ? 'and tap' : 'to use'}` : 'Tap'} ${cardName}${named ? ` for ${manaColorLabel(color).toLowerCase()}` : ''}`,
     }
   })
 }
