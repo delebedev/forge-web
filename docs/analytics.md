@@ -1,5 +1,9 @@
 # Product analytics contract
 
+`/privacy` (`client/src/features/about/PrivacyPage.tsx`) tells players in plain words what
+this page describes in detail, and what an account stores (`server/migrations`). A change to
+what is collected, how long it is kept or who can see it updates both in the same pull request.
+
 Product analytics is optional. Tracking failures must never interrupt auth,
 deck editing or a match action. Local previews and development
 routes remain excluded by the browser filter.
@@ -74,15 +78,16 @@ recorder has no stop/restart API, so eligibility controls when collection starts
 for the remainder of that page load.
 
 Replay and heatmap expiry is managed by the operator deployment, independently
-of the recorder duration cap. Saved replay retention follows the operator
-policy.
+of the recorder duration cap: both are deleted within about a week, except a replay the
+operator saved to fix a problem it shows.
 
 Match replay journals are separate product diagnostics. They contain one
 player seat's match traffic and submitted gameplay choices, exclude GRE
 authentication handshakes, and are available only through the operator route.
 Normal journals expire after 7 days; report-pinned journals expire after 30
 days. Both periods and the 512 MiB total / 32 MiB per-match bounds are
-server-configurable.
+server-configurable. An operator export may be kept longer, so `/privacy` tells players that
+recorded games may be kept for good.
 
 Replay storage has one dedicated worker for uploads, operator reads, pinning and
 retention maintenance. Requests suspend while it works, with at most eight
@@ -205,13 +210,13 @@ also carries `format`, the dialect the text was written in, from the closed set 
 | `deck-saved`                                                                                              | `deck_id`, `operation`, `format`, `cardCount`                                                                                                                                                                                                                                                                                                                                              |
 | `deck-deleted`                                                                                            | `deck_id`                                                                                                                                                                                                                                                                                                                                                                                  |
 | `bug-report-opened`                                                                                       | `report_id`, `source` (`header`, `sidebar`, or `board`), optional `match_id`, `deck_id`, `close_category`, numeric `close_code`, `connection_status`                                                                                                                                                                                                                                       |
-| `whats-new-opened`                                                                                        | `source` (`header` or `auto`), `latest_date` (ISO publication date or empty)                                                                                                                                                                                                                                                                                                               |
-| `whats-new-closed`                                                                                        | `source` (`header` or `auto`), `latest_date` from that opening                                                                                                                                                                                                                                                                                                                             |
+| `whats-new-opened`                                                                                        | `source` (`header` or `auto`), `latest_date` (ISO publication date or empty)                                                                                                                                                                                                                                                                                                   |
+| `whats-new-closed`                                                                                        | `source` (`header` or `auto`), `latest_date` from that opening                                                                                                                                                                                                                                                                                                                 |
 | `discord-click`                                                                                           | `placement` (`post-game`, `whats-new`, or `bug-report`)                                                                                                                                                                                                                                                                                                                                    |
 | `play-without-account`                                                                                    | `source` (`login`)                                                                                                                                                                                                                                                                                                                                                                         |
 | `game-resume`                                                                                             | `execution=browser`, opaque match/attempt IDs and browser context, bounded `outcome` (`offered`, `started`, `resumed`, `declined`, `failed`, `save-failed`), `via` (`reload` or `offer`), `turn`, `inputs`, `age_ms`, `duration_ms` on `resumed` and `failed`, `replay_ms` on `resumed`, `reason` on `failed` and `save-failed`, `error` (an error class name)                             |
 | `visit-start`                                                                                             | `new_device` (this load created the device id), `device_storage` (`persistent` or `memory` when localStorage is unavailable), `entry_path` (the landing route pattern, normalised like pageviews); `navigation` (`navigate`, `reload`, `back_forward`, `prerender`), `was_discarded`; once per document load                                                                               |
-| `setup-deck-selected`                                                                                     | `source` (`starter`, `saved` or `imported`), `format` (`commander` or `constructed`); the player's deck on `/play/game`, not sent again for the same saved or starter pick; every import sends                                                                                                                                                                                             |
+| `setup-deck-selected`                                                                                     | `source` (`starter`, `saved` or `imported`), `format` (`commander` or `constructed`); the player's deck on `/play/game`, not sent again for the same saved or starter pick; every import sends                                                                                                                                                                          |
 | `deck-import-opened`                                                                                      | `source` (`setup` or `decks`)                                                                                                                                                                                                                                                                                                                                                              |
 | `challenge-opened`, `challenge-restart`, `challenge-first-action`, `challenge-solved`, `challenge-failed` | Bounded `challengeId`; first action includes numeric `actionType`, terminal events include `result`                                                                                                                                                                                                                                                                                        |
 
@@ -489,10 +494,10 @@ zero count in the current release.
 | `challenge-opened`                  | Restore for browser links        | `BrowserChallenge` on opening a curated link                                          | Which challenge attempts open?                                 |
 | `challenge-first-action`            | Restore for browser links        | `GameAnalytics.actionSent` after the first non-pass action                            | Which opened challenges reach interaction?                     |
 | `challenge-stack-opened`            | Remove                           | The duplicate challenge action seam was removed                                       | Which challenge attempts exercise the stack interaction?       |
-| `spectator-start`                   | Remove                           | The landing plays saved games                                                         | Historical live spectator launches                             |
-| `spectator-complete`                | Remove                           | The landing plays saved games                                                         | Historical live spectator outcomes                             |
+| `spectator-start`                   | Remove                           | The landing plays saved games                                                        | Historical live spectator launches                             |
+| `spectator-complete`                | Remove                           | The landing plays saved games                                                        | Historical live spectator outcomes                             |
 | `visit-start`                       | New                              | `main.ts` once per document load                                                      | How many visits come from new devices, and where do they land? |
-| `setup-deck-selected`               | New                              | `GameSetup` on a deck pick                                                            | Which deck sources do players start from?                      |
+| `setup-deck-selected`               | New                              | `GameSetup` on a deck pick            | Which deck sources do players start from?                      |
 | `deck-import-opened`                | New                              | The import buttons in `GameSetup` and `DecksView`                                     | How often is deck import opened, and from where?               |
 | `journey-attempt`, `journey-result` | Remove                           | Startup and readiness use `browser-lifecycle`                                         | Historical launch, reconnect and action-response timings       |
 | `journey-disconnected`              | Remove                           | A browser match ends through `failed`, `left` or `game-complete`                      | Historical unexpected connection losses                        |

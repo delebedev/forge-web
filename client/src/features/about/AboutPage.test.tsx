@@ -39,4 +39,5 @@ test('production About retains feedback without a GitHub account', () => {
   const html = about('https://forgeweb.app')
   expect(html).toContain('https://tally.so/r/obMXDX')
   expect(html).toContain('title="Contact Forge Web"')
+  expect(html).toContain('href="/privacy"')
 })

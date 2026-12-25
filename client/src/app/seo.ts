@@ -29,6 +29,12 @@ export const ROUTE_META: Record<string, PageMeta> = {
       'Learn how Forge Web uses the open-source Forge rules engine to run Magic games in your browser, from a Standard duel to four-player Commander on desktop.',
     canonical: `${SITE_URL}/about`,
   },
+  privacy: {
+    title: `Privacy | ${SITE_NAME}`,
+    description:
+      'What Forge Web keeps about your games, your visits and your account, and how to have it deleted.',
+    canonical: `${SITE_URL}/privacy`,
+  },
   roadmap: {
     title: `Roadmap | ${SITE_NAME}`,
     description:
@@ -88,6 +94,7 @@ export const PUBLIC_META: Record<string, PageMeta> = Object.fromEntries(
   [
     ROUTE_META['landing']!,
     ROUTE_META['about']!,
+    ROUTE_META['privacy']!,
     ROUTE_META['roadmap']!,
     ROUTE_META['changelog']!,
   ].map((meta) => [new URL(meta.canonical!).pathname, meta]),

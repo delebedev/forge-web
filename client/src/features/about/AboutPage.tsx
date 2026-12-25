@@ -121,6 +121,9 @@ export function AboutPage() {
         <a className="public-primary" href="/play/game" onClick={follow}>
           Play a game
         </a>
+        <a href="/privacy" onClick={follow}>
+          Privacy
+        </a>
       </div>
       <footer className={styles.disclaimer}>
         Not affiliated with, endorsed, sponsored, or approved by Wizards of the Coast LLC. Magic:
