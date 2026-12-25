@@ -174,9 +174,10 @@ Refresh mid-draft or mid-build: {draft,sealed}Store.tryResume() → GET /api/cou
 ### Constructed deck builder
 
 ```
-/decks → "New" button → DeckEditor (full-width, mode='edit')
-  → search the card index → click to add
-  → adjust lands (+/-) → name deck → Save
+/decks → "New" button → DeckEditor (card search beside the deck in piles)
+  → search the card index → click a card to add it, click it in the deck to take it out
+  → drag, right click or the card's button moves it to the sideboard and back
+  → a card the deck may not have is marked, the reason by the count → name deck → Save
   → library save → POST /api/decks → committed list and selected deck → browse
 
 /decks → "Import" button → DeckImportDialog (modal)
@@ -186,11 +187,15 @@ Refresh mid-draft or mid-build: {draft,sealed}Store.tryResume() → GET /api/cou
 
 /decks → select user-owned deck → Edit button
   → complete selected value → DeckEditor draft → library save (PUT /api/decks/{id})
+
+/play/game → View deck → Edit → DeckEditor → Save or Cancel → the same seat, with the saved deck
 ```
 
 **Key components:**
 
-- `DeckEditor.tsx` — full-width editor (CMC columns + card search + land controls + stats bar)
+- `DeckSurface.tsx` — `DeckSurface`, a deck's cards in piles; `OpenDeck`, a finished deck shown on it; `DeckLayout`, a side column and the deck, shared by the library and the editor
+- `DeckEditor.tsx` — the editor on the same surface, with `CardSearch.tsx` and basic lands at its side
+- `deck-editing.ts` — the draft's card moves and the legality marks
 - `shared/cards/decklist-check.ts` — the shared pasted-deck check: parse, unresolved-name recovery, commander selection, format rules and validation
 - `shared/cards/DeckImportDialog.tsx` — the import dialog, a view over that check
 - `decks-store.ts` — account and selection correlation, card index hydration, committed mutation results
@@ -267,7 +272,7 @@ it for lobby and library imports.
 The library opens the editor with the resolved deck. The lobby requires a playable
 deck for its selected format, then saves and selects it. Unmarked imports can
 select an optional second commander. The browser engine checks Commander
-legality on import and save: commander eligibility, pairing, and the combined
+legality on import and while a deck is edited: commander eligibility, pairing, and the combined
 color identity of both commanders across the mainboard and sideboard. The server
 checks only a save's shape, including at most two commanders and a commander
 for Commander decks (see `docs/architecture.md`). The parser returns

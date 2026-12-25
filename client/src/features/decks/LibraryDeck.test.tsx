@@ -28,7 +28,7 @@ function playButton(forests: number, commandZone: DeckView['mainDeck'] = []) {
         new Map(),
       )}
       busy={false}
-      added={false}
+      takesFocus={false}
       onBack={nothing}
       onPlay={nothing}
       onEdit={nothing}

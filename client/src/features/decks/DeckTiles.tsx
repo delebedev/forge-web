@@ -5,7 +5,7 @@ import { pastedDeck, startersFor } from '@features/game-setup/preconstructed'
 import { deckFitsGameType } from '@features/game-setup/setup-game-start'
 import type { DeckDetail } from '@shared/api/contracts'
 import { DeckImportDialog, type ImportedDeck } from '@shared/cards/DeckImportDialog'
-import type { DecklistChecker } from '@shared/cards/parse-decklist'
+import { validateDecklist, type DecklistChecker } from '@shared/cards/parse-decklist'
 import { artCropUrl, CARD_BACK_URL, scryfallUrl } from '@shared/cards/scryfall'
 import { trackDeckImportOpened, type SetupDeckSource } from '@shared/observability/analytics'
 import { cx } from '@shared/react/cx'
@@ -27,6 +27,7 @@ export function DeckTiles({
   chosen,
   others = [],
   checkDeck,
+  onChecking,
   onChoose,
 }: {
   format: 'commander' | 'constructed'
@@ -38,12 +39,20 @@ export function DeckTiles({
    * not leave the page.
    */
   checkDeck?: DecklistChecker
+  /** Says when a chosen deck is being checked, so nothing starts with the one before it. */
+  onChecking?: (checking: boolean) => void
   /** Takes the deck, or says why it cannot. */
   onChoose: (deck: DeckDetail, source: SetupDeckSource) => string | void
 }) {
   const [importOpen, setImportOpen] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
+  const [checking, setChecking] = useState(false)
+  function showChecking(now: boolean) {
+    setChecking(now)
+    onChecking?.(now)
+  }
+  useEffect(() => () => onChecking?.(false), [onChecking])
   const library = useDecksSnapshot()
   const importScope = useAccountScope(library.accountId)
   const router = useRouter()
@@ -81,19 +90,41 @@ export function DeckTiles({
       : null
   }
 
+  /** Leaves behind a choice still loading or being checked. */
+  function newPick(): number {
+    showChecking(false)
+    return ++pick.current
+  }
+
   function choose(deck: DeckDetail, source: SetupDeckSource, says: string | null = null) {
-    pick.current++
+    newPick()
     const wrong = problem(deck) ?? take.current(deck, source) ?? null
     setError(wrong)
     setNotice(wrong ? null : says)
   }
 
   async function chooseSaved(id: string): Promise<void> {
-    const mine = ++pick.current
+    const mine = newPick()
     const deck = await decksStore.fetchDeckDetail(id)
-    if (deck && mine === pick.current) {
-      choose(deck, 'saved')
+    if (!deck || mine !== pick.current) {
+      return
     }
+    // Decks save with any card. A solo game checks them as it starts, a table as they are chosen.
+    if (checkDeck && !problem(deck)) {
+      setError(null)
+      setNotice(null)
+      showChecking(true)
+      const checked = await validateDecklist(deckDetailToGreDeck(deck)!, format, checkDeck)
+      if (mine !== pick.current) {
+        return
+      }
+      showChecking(false)
+      if (!checked.ok) {
+        setError(checked.errors[0]!)
+        return
+      }
+    }
+    choose(deck, 'saved')
   }
 
   async function importDeck({ name, deck }: ImportedDeck): Promise<void> {
@@ -124,6 +155,7 @@ export function DeckTiles({
   return (
     <div className={styles.library}>
       {library.loading && <p role="status">Loading your decks…</p>}
+      {checking && <p role="status">Checking this deck…</p>}
       {library.error && (
         <p role="alert">
           {library.error}{' '}
@@ -150,7 +182,7 @@ export function DeckTiles({
             className={styles.plainTile}
             aria-pressed={other.chosen}
             onClick={() => {
-              pick.current++
+              newPick()
               other.onChoose()
             }}
           >

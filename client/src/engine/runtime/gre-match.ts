@@ -130,6 +130,9 @@ export function parseGreMatchConfig(raw: string): GreStartConfig | null {
       }
       config.additionalAiDecks = decks
     }
+    if (Array.isArray(parsed['savedDecks'])) {
+      config.savedDecks = parsed['savedDecks'].filter(Number.isSafeInteger)
+    }
     if (typeof parsed['challengeId'] === 'string') {
       config.challengeId = parsed['challengeId']
     }

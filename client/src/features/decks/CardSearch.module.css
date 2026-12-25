@@ -1,0 +1,20 @@
+.search {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-height: 0;
+}
+
+/* The padding keeps focus rings inside the part that scrolls. */
+.results {
+  min-height: 0;
+  margin: -4px;
+  padding: 4px;
+  overflow-y: auto;
+}
+
+.results p {
+  margin: 0;
+  color: var(--public-muted);
+  font-size: 13px;
+}

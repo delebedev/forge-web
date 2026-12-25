@@ -703,17 +703,15 @@ export function trackDeckSearch(props: {
   track(EVENTS.DECK_SEARCH, props)
 }
 
-export function trackDeckSaved(props: {
-  deckId: string
-  operation: 'create' | 'update'
-  format: string
-  cardCount: number
-}): void {
+export function trackDeckSaved(
+  deck: { id: string; format: string; cards: { quantity: number }[] },
+  operation: 'create' | 'update',
+): void {
   track(EVENTS.DECK_SAVED, {
-    deck_id: props.deckId,
-    operation: props.operation,
-    format: props.format,
-    cardCount: props.cardCount,
+    deck_id: deck.id,
+    operation,
+    format: deck.format,
+    cardCount: deck.cards.reduce((total, card) => total + card.quantity, 0),
   })
 }
 

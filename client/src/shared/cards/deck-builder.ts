@@ -4,18 +4,22 @@ import type { DraftCard } from '@shared/api/contracts'
 
 export type IndexedCard = DraftCard & { poolIndex: number }
 /** A card in a pile. Copies of one card may share a row with their count. */
-type PileCard = DraftCard & { quantity?: number }
+export type PileCard = DraftCard & { quantity?: number }
 export type CardPile<T extends PileCard = PileCard> = {
   key: string
   label: string
   cards: T[]
   /** Which stretch of a pile that takes several columns, from 0. */
   part?: number
+  /** Its cards stay where they are while the others can be taken out. */
+  fixed?: boolean
 }
 
 // --- Constants ---
 
 export const BASIC_LAND_NAMES = new Set(['Plains', 'Island', 'Swamp', 'Mountain', 'Forest'])
+/** The key of the sideboard's pile. */
+export const SIDEBOARD = 'sideboard'
 export const MANA_VALUES = ['0', '1', '2', '3', '4', '5', '6+'] as const
 export type LandName = 'Plains' | 'Island' | 'Swamp' | 'Mountain' | 'Forest'
 export const LAND_COLORS: LandName[] = ['Plains', 'Island', 'Swamp', 'Mountain', 'Forest']
@@ -104,7 +108,7 @@ export function pileColumns<T extends DraftCard>(
   wanted: number,
 ): CardPile<T>[][] {
   const columns = piles.flatMap((pile) => {
-    const parts = Math.ceil(pile.cards.length / PILE_ROWS)
+    const parts = Math.max(1, Math.ceil(pile.cards.length / PILE_ROWS))
     const rows = Math.ceil(pile.cards.length / parts)
     return Array.from({ length: parts }, (_, part) => [
       { ...pile, part, cards: pile.cards.slice(part * rows, (part + 1) * rows) },
@@ -130,6 +134,19 @@ export function pileColumns<T extends DraftCard>(
 }
 
 // --- Basic land counts ---
+
+/** A basic land as a card of a deck. */
+export function basicLand(name: LandName): DraftCard {
+  return {
+    name,
+    manaCost: null,
+    typeLine: `Basic Land — ${name}`,
+    rarity: null,
+    colors: [],
+    setCode: null,
+    collectorNumber: null,
+  }
+}
 
 export type BasicLandCounts = Record<LandName, number>
 

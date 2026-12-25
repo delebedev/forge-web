@@ -4,7 +4,7 @@ import { deckDetailSizeProblem } from '@features/game-setup/deck-size'
 import type { DeckDetail } from '@shared/api/contracts'
 import { CardPiles } from '@shared/cards/CardPiles'
 import { loadCardIndex, loadedCardIndex, type CardIndex } from '@shared/cards/card-index'
-import { manaValuePiles, typePiles } from '@shared/cards/deck-builder'
+import { manaValuePiles, SIDEBOARD, typePiles, type PileCard } from '@shared/cards/deck-builder'
 import { ManaCurve } from '@shared/cards/ManaCurve'
 import { cx } from '@shared/react/cx'
 import { Button } from '@shared/ui/Button'
@@ -60,6 +60,7 @@ export function SeatsLayout({
   bracket,
   tiles,
   actions,
+  note,
   children,
 }: {
   open: OpenSeat | null
@@ -72,6 +73,8 @@ export function SeatsLayout({
   tiles?: ReactNode
   /** What else the open deck offers. */
   actions?: ReactNode
+  /** Shown above the open deck's cards. */
+  note?: ReactNode
   children: ReactNode
 }) {
   return (
@@ -80,7 +83,7 @@ export function SeatsLayout({
       data-viewing={open ? '' : undefined}
     >
       {main && <div hidden={open !== null}>{main}</div>}
-      {open?.choosing ? (
+      {open?.view === 'choice' ? (
         <section
           key={open.seat}
           className={styles.surface}
@@ -91,9 +94,9 @@ export function SeatsLayout({
         </section>
       ) : (
         open?.deck && (
-          <DeckSurface deck={open.deck} owner={open.owner} back={back} bracket={bracket}>
+          <OpenDeck deck={open.deck} owner={open.owner} back={back} bracket={bracket} note={note}>
             {actions}
-          </DeckSurface>
+          </OpenDeck>
         )
       )}
       <div className={styles.seats}>{children}</div>
@@ -118,7 +121,8 @@ function SurfaceHeader({
   about,
   children,
 }: {
-  back: string
+  /** Where Back leads. A deck being built has its own ways out. */
+  back?: string
   /** For a deck the page shows beside its list, which only a phone needs to leave. */
   onBack?: () => void
   /** A name, or the heading itself. */
@@ -127,7 +131,7 @@ function SurfaceHeader({
   children?: ReactNode
 }) {
   const heading = useRef<HTMLHeadingElement>(null)
-  const inPlace = !onBack
+  const inPlace = back !== undefined && !onBack
   useEffect(() => {
     if (inPlace) {
       heading.current?.focus()
@@ -158,14 +162,16 @@ function SurfaceHeader({
   }, [inPlace])
   return (
     <header className={styles.header}>
-      <button
-        type="button"
-        className={styles.back}
-        data-phone={inPlace ? undefined : ''}
-        onClick={onBack ?? closeSeat}
-      >
-        <span aria-hidden="true">←</span> {back}
-      </button>
+      {back !== undefined && (
+        <button
+          type="button"
+          className={styles.back}
+          data-phone={inPlace ? undefined : ''}
+          onClick={onBack ?? closeSeat}
+        >
+          <span aria-hidden="true">←</span> {back}
+        </button>
+      )}
       <div className={styles.title}>
         {typeof title === 'string' ? (
           <h2 ref={heading} tabIndex={-1}>
@@ -181,8 +187,111 @@ function SurfaceHeader({
   )
 }
 
-/** A deck's cards in piles, shown in the page. */
-export function DeckSurface({
+/** The library's list, a search or a pool beside the deck it leads to. Each part scrolls alone. */
+export function DeckLayout({
+  side,
+  open = false,
+  busy = false,
+  children,
+}: {
+  side: ReactNode
+  /** Whether a deck is there to see. On a phone it takes the place of the side. */
+  open?: boolean
+  /** Holds every control still. */
+  busy?: boolean
+  children: ReactNode
+}) {
+  return (
+    <fieldset className={styles.beside} data-open={open ? '' : undefined} disabled={busy}>
+      <div className={styles.side}>{side}</div>
+      <div className={styles.deck}>{children}</div>
+    </fieldset>
+  )
+}
+
+/** The parts of a deck. */
+export interface DeckCards<T extends PileCard = PileCard> {
+  commandZone: T[]
+  cards: T[]
+  sideboard: T[]
+}
+
+/** A deck's cards in piles under its name, to look at or to build. */
+export function DeckSurface<T extends PileCard & { poolIndex?: number }>({
+  label,
+  title,
+  about,
+  back,
+  onBack,
+  cards,
+  unread,
+  problems,
+  onCardClick,
+  onCardMove,
+  note,
+  children,
+}: {
+  label: string
+  title: ReactNode
+  about: ReactNode
+  back?: string
+  onBack?: () => void
+  cards: DeckCards<T> | null
+  /** What to say while there are no cards to show. */
+  unread?: ReactNode
+  /** Cards the deck may not have, by name, each with the reason. */
+  problems?: ReadonlyMap<string, string>
+  /** Commanders stay where they are. */
+  onCardClick?: (card: T, pile: string) => void
+  onCardMove?: (card: T, pile: string) => void
+  /** Shown between the header and the cards. */
+  note?: ReactNode
+  /** The header's controls. */
+  children?: ReactNode
+}) {
+  const [byType, setByType] = useState(false)
+  const manaValues = cards ? manaValuePiles([...cards.commandZone, ...cards.cards]) : []
+  const piles = cards && [
+    ...(cards.commandZone.length
+      ? [{ key: 'commander', label: 'Commander', cards: cards.commandZone, fixed: true }]
+      : []),
+    ...(byType ? typePiles(cards.cards) : manaValuePiles(cards.cards)),
+    ...(cards.sideboard.length || onCardMove
+      ? [{ key: SIDEBOARD, label: 'Sideboard', cards: cards.sideboard }]
+      : []),
+  ]
+  return (
+    <section className={styles.surface} aria-label={label}>
+      <SurfaceHeader back={back} onBack={onBack} title={title} about={about}>
+        <ManaCurve piles={manaValues} />
+        <Segmented
+          label="Sort cards by"
+          value={byType ? 'type' : 'mana'}
+          options={{ mana: 'Mana value', type: 'Type' }}
+          onChange={(value) => setByType(value === 'type')}
+        />
+        {children}
+      </SurfaceHeader>
+      {note}
+      {piles ? (
+        <div className={styles.piles}>
+          <CardPiles
+            piles={piles}
+            columns={COLUMNS}
+            problems={problems}
+            onCardClick={onCardClick}
+            onCardMove={onCardMove}
+          />
+        </div>
+      ) : (
+        unread
+      )}
+    </section>
+  )
+}
+
+/** A finished deck, shown in the page. */
+export function OpenDeck({
   deck,
   owner,
   about = owner,
@@ -201,66 +310,44 @@ export function DeckSurface({
   back: string
   onBack?: () => void
   bracket?: boolean
-  /** Shown between the header and the cards. */
   note?: ReactNode
-  /** The header's controls. */
   children?: ReactNode
 }) {
-  const [byType, setByType] = useState(false)
   const { index, failed, retry } = useCardIndex()
   const cards = useMemo(() => index && deckCards(deck, index), [deck, index])
-  const manaValues = cards ? manaValuePiles([...cards.commandZone, ...cards.cards]) : []
-  const piles = cards && [
-    ...(cards.commandZone.length
-      ? [{ key: 'commander', label: 'Commander', cards: cards.commandZone }]
-      : []),
-    ...(byType ? typePiles(cards.cards) : manaValuePiles(cards.cards)),
-    ...(cards.sideboard.length
-      ? [{ key: 'sideboard', label: 'Sideboard', cards: cards.sideboard }]
-      : []),
-  ]
   return (
-    <section className={styles.surface} aria-label={`${owner}: ${deck.name}`}>
-      <SurfaceHeader
-        key={owner}
-        back={back}
-        onBack={onBack}
-        title={title}
-        about={
-          <>
-            {cards && <DeckColors colors={cards.colors} />}
-            {about}
-            {cards && ` · ${deckDetailSizeProblem(cards) ?? `${cards.stats.totalCards} cards`}`}
-            {bracket && <DeckBracket deck={deck} />}
-          </>
-        }
-      >
-        <ManaCurve piles={manaValues} />
-        <Segmented
-          label="Sort cards by"
-          value={byType ? 'type' : 'mana'}
-          options={{ mana: 'Mana value', type: 'Type' }}
-          onChange={(value) => setByType(value === 'type')}
-        />
-        {children}
-      </SurfaceHeader>
-      {note}
-      {piles ? (
-        <div className={styles.piles}>
-          <CardPiles piles={piles} columns={COLUMNS} />
-        </div>
-      ) : index ? (
-        <p role="alert">This deck’s list can’t be read.</p>
-      ) : failed ? (
-        <p role="alert">
-          The cards did not load.{' '}
-          <Button variant="secondary" size="compact" onClick={retry}>
-            Try again
-          </Button>
-        </p>
-      ) : (
-        <p role="status">Loading cards…</p>
-      )}
-    </section>
+    <DeckSurface
+      key={owner}
+      label={`${owner}: ${deck.name}`}
+      title={title}
+      back={back}
+      onBack={onBack}
+      cards={cards}
+      about={
+        <>
+          {cards && <DeckColors colors={cards.colors} />}
+          {about}
+          {cards && ` · ${deckDetailSizeProblem(cards) ?? `${cards.stats.totalCards} cards`}`}
+          {bracket && <DeckBracket deck={deck} />}
+        </>
+      }
+      unread={
+        index ? (
+          <p role="alert">This deck’s list can’t be read.</p>
+        ) : failed ? (
+          <p role="alert">
+            The cards did not load.{' '}
+            <Button variant="secondary" size="compact" onClick={retry}>
+              Try again
+            </Button>
+          </p>
+        ) : (
+          <p role="status">Loading cards…</p>
+        )
+      }
+      note={note}
+    >
+      {children}
+    </DeckSurface>
   )
 }

@@ -1,185 +1,135 @@
-/** Owns the editable main deck and sideboard, card search, and save draft. */
-
-import { useEffect, useRef, useState } from 'react'
-import {
-  manaValuePiles,
-  emptyLandCounts,
-  BASIC_LAND_NAMES,
-  type LandName,
-  type IndexedCard,
-} from '@shared/cards/deck-builder'
-import { decksStore } from './decks-store'
-import { libraryCard, type DeckDraft } from './deck-value'
-import {
-  changeCardQuantity,
-  moveDeckCard,
-  type EditableSections,
-  type EditableSection,
-} from './deck-editing'
-import { indexDraftCard, webDraftCards } from '@shared/cards/catalog'
-import { loadCardIndex } from '@shared/cards/card-index'
-import { trackDeckSearch } from '@shared/observability/analytics'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { MAX_DECK_NAME_LENGTH } from '@contract/wire-schemas'
+import { deckSizeProblem } from '@features/game-setup/deck-size'
 import type { DraftCard } from '@shared/api/contracts'
-import { CardHoverPreview } from '@shared/cards/CardHoverPreview'
+import { BasicLands } from '@shared/cards/BasicLands'
+import {
+  basicLand,
+  emptyLandCounts,
+  LAND_COLORS,
+  SIDEBOARD,
+  type LandName,
+} from '@shared/cards/deck-builder'
+import { validateDecklist } from '@shared/cards/parse-decklist'
+import { trackDeckSaved } from '@shared/observability/analytics'
 import { Button } from '@shared/ui/Button'
 import { TextField } from '@shared/ui/Field'
-import { DeckEditorColumns } from './DeckEditorColumns'
-import { DeckEditorSearchPanel } from './DeckEditorSearchPanel'
+import { CardSearch } from './CardSearch'
+import {
+  cardProblems,
+  changeCardQuantity,
+  checkedDeck,
+  legalityErrors,
+  moveDeckCard,
+  type EditableSection,
+} from './deck-editing'
+import { libraryCard, type DeckDraft, type LibraryCard, type SavedDeck } from './deck-value'
+import { DeckColors } from './DeckColors'
+import { DeckLayout, DeckSurface } from './DeckSurface'
+import { decksStore } from './decks-store'
 import styles from './DeckEditor.module.css'
 
-const COLOR_ORDER = ['W', 'U', 'B', 'R', 'G']
+/** A pause in the player's changes, so the engine checks a deck and not every step towards it. */
+const CHECK_AFTER_MS = 600
 
+/** Why the engine would refuse the deck. It keeps the last answer while a new one is on its way. */
+function useLegality(deck: DeckDraft): string[] {
+  const [errors, setErrors] = useState<string[]>([])
+  const { text, gameType } = checkedDeck(deck)
+  const empty = !deck.cards.length && !deck.commandZone.length
+  useEffect(() => {
+    if (empty) {
+      return
+    }
+    let active = true
+    const wait = setTimeout(() => {
+      void validateDecklist(text, gameType).then((result) => {
+        if (active) {
+          setErrors(result.ok ? [] : legalityErrors(result.errors))
+        }
+      })
+    }, CHECK_AFTER_MS)
+    return () => {
+      active = false
+      clearTimeout(wait)
+    }
+  }, [text, gameType, empty])
+  return empty ? [] : errors
+}
+
+const count = (cards: LibraryCard[]) => cards.reduce((sum, card) => sum + card.quantity, 0)
+
+/** Builds a deck: cards to add on the left, the deck itself beside them. */
 export function DeckEditor({
   initialDeck,
-  onSave,
+  onSaved,
   onCancel,
 }: {
   initialDeck: DeckDraft
-  onSave: (deck: DeckDraft) => Promise<void>
+  /** Called only while the editor is still open. */
+  onSaved: (deck: SavedDeck) => void
   onCancel: () => void
 }) {
-  const [deckName, setDeckName] = useState(initialDeck.name)
-  const [sections, setSections] = useState<EditableSections>(() => ({
-    mainboard: [...initialDeck.cards],
-    sideboard: [...initialDeck.sideboard],
-  }))
-  const [section, setSection] = useState<EditableSection>('mainboard')
-  const mainboard = sections.mainboard
-  const activeCards = sections[section]
-  const initialCommandZone = initialDeck.commandZone
-  const landCounts = emptyLandCounts()
-  for (const card of activeCards) {
-    if (BASIC_LAND_NAMES.has(card.name)) {
-      landCounts[card.name as LandName] += card.quantity
-    }
-  }
+  const [name, setName] = useState(initialDeck.name)
+  const [sections, setSections] = useState({
+    mainboard: initialDeck.cards,
+    sideboard: initialDeck.sideboard,
+  })
   const [saving, setSaving] = useState(false)
-  const [pendingLands, setPendingLands] = useState(0)
   const [saveError, setSaveError] = useState<string | null>(null)
-  const expectedSize = initialCommandZone.length ? 100 : 60
-
-  const [searchQuery, setSearchQuery] = useState('')
-  const [searchResults, setSearchResults] = useState<DraftCard[]>([])
-  const [searching, setSearching] = useState(false)
-  const searchTimeout = useRef<ReturnType<typeof setTimeout> | null>(null)
-
-  const [hoveredCard, setHoveredCard] = useState<DraftCard | null>(null)
-  const [tooltipY, setTooltipY] = useState(0)
-
-  const [initialMetadata, setInitialMetadata] = useState<Map<string, DraftCard>>(new Map())
+  const open = useRef(false)
   useEffect(() => {
-    let current = true
-    const names = [...initialDeck.cards, ...initialDeck.sideboard, ...initialDeck.commandZone].map(
-      (card) => card.name,
-    )
-    void webDraftCards(names).then((cards) => {
-      if (current) {
-        setInitialMetadata(
-          new Map(cards.filter((card) => card.typeLine != null).map((card) => [card.name, card])),
-        )
-      }
-    })
+    open.current = true
     return () => {
-      current = false
+      open.current = false
     }
-  }, [initialDeck])
-  const inspectedCard = hoveredCard
-    ? { ...hoveredCard, ...initialMetadata.get(hoveredCard.name) }
-    : null
+  }, [])
 
-  const totalLands = mainboard
-    .filter((card) => card.typeLine?.includes('Land'))
-    .reduce((sum, card) => sum + card.quantity, 0)
-  const mainboardCount = mainboard.reduce((s, c) => s + c.quantity, 0)
-  const totalCards = mainboardCount + initialCommandZone.reduce((n, c) => n + c.quantity, 0)
-
-  const cmcGroups = manaValuePiles(activeCards.map((c, i): IndexedCard => ({ ...c, poolIndex: i })))
-
-  function addCard(card: DraftCard): void {
-    setSections((prev) => ({
-      ...prev,
-      [section]: changeCardQuantity(prev[section], libraryCard(card, 1), 1),
-    }))
+  const { mainboard, sideboard } = sections
+  const draft: DeckDraft = { ...initialDeck, name: name.trim(), cards: mainboard, sideboard }
+  const { commandZone } = draft
+  const errors = useLegality(draft)
+  const problems = useMemo(
+    () =>
+      cardProblems(
+        errors,
+        [...commandZone, ...mainboard, ...sideboard].map((card) => card.name),
+      ),
+    [errors, commandZone, mainboard, sideboard],
+  )
+  const cardCount = count(mainboard) + count(commandZone)
+  const size = deckSizeProblem({ cardCount, hasCommander: commandZone.length > 0 })
+  const lands = emptyLandCounts()
+  for (const land of LAND_COLORS) {
+    lands[land] = mainboard.find((card) => card.name === land)?.quantity ?? 0
   }
 
-  function removeCard(name: string): void {
-    setSections((prev) => {
-      const card = prev[section].find((entry) => entry.name === name)
-      return card ? { ...prev, [section]: changeCardQuantity(prev[section], card, -1) } : prev
-    })
+  function change(section: EditableSection, card: LibraryCard, delta: number) {
+    setSections((now) => ({ ...now, [section]: changeCardQuantity(now[section], card, delta) }))
   }
+  const add = (section: EditableSection) => (card: DraftCard) =>
+    change(section, libraryCard(card, 1), 1)
+  const changeLand = (land: LandName, delta: number) =>
+    change('mainboard', libraryCard(basicLand(land), 1), delta)
+  const sectionOf = (pile: string): EditableSection =>
+    pile === SIDEBOARD ? 'sideboard' : 'mainboard'
 
-  async function incrementLand(land: LandName): Promise<void> {
-    setPendingLands((count) => count + 1)
-    try {
-      const existing = activeCards.find((card) => card.name === land)
-      addCard(existing ?? (await decksStore.basicLand(land)))
-    } catch (error) {
-      setSaveError(error instanceof Error ? error.message : 'Could not add this land.')
-    } finally {
-      setPendingLands((count) => count - 1)
-    }
-  }
-
-  function decrementLand(land: LandName): void {
-    const card = activeCards.find((card) => card.name === land)
-    if (card) {
-      removeCard(card.name)
-    }
-  }
-
-  async function doSearch(q: string): Promise<void> {
-    const query = q.trim()
-    if (query.length < 2) {
-      setSearchResults([])
-      return
-    }
-    setSearching(true)
-    try {
-      const results = (await loadCardIndex()).search(query).map(indexDraftCard)
-      setSearchResults(results)
-      trackDeckSearch({
-        queryLength: query.length,
-        outcome: 'success',
-        resultCount: results.length,
-      })
-    } catch {
-      trackDeckSearch({ queryLength: query.length, outcome: 'network' })
-    } finally {
-      setSearching(false)
-    }
-  }
-
-  function onSearchInput(value: string): void {
-    setSearchQuery(value)
-    if (searchTimeout.current) {
-      clearTimeout(searchTimeout.current)
-    }
-    searchTimeout.current = setTimeout(() => void doSearch(value), 300)
-  }
-
-  function handleCardHover(card: DraftCard, y: number): void {
-    setHoveredCard(card)
-    setTooltipY(y)
-  }
-
-  function handleCardLeave(): void {
-    setHoveredCard(null)
-  }
-
-  async function handleSave(): Promise<void> {
-    if (saving || pendingLands > 0 || totalCards === 0 || !deckName.trim()) {
-      return
-    }
+  async function save() {
     setSaving(true)
     setSaveError(null)
     try {
-      await onSave({
-        ...initialDeck,
-        name: deckName.trim(),
-        cards: mainboard,
-        sideboard: sections.sideboard,
-      })
+      const saved = await decksStore.saveDeck(draft)
+      if (saved) {
+        trackDeckSaved(saved, initialDeck.id ? 'update' : 'create')
+      }
+      if (!open.current) {
+        return
+      }
+      if (saved) {
+        onSaved(saved)
+      } else {
+        setSaveError('Your account changed. Reopen this deck before saving.')
+      }
     } catch (error) {
       setSaveError(error instanceof Error ? error.message : 'Could not save your deck.')
     } finally {
@@ -188,78 +138,69 @@ export function DeckEditor({
   }
 
   return (
-    <div className={styles.deckEditor}>
-      <div className={styles.editorHeader}>
-        <TextField
-          className={styles.deckNameInput}
-          type="text"
-          placeholder="Deck name..."
-          aria-label="Deck name"
-          disabled={saving}
-          value={deckName}
-          onChange={(e) => setDeckName(e.currentTarget.value)}
-        />
-        <div className={styles.editorActions}>
-          <Button
-            size="compact"
-            onClick={() => void handleSave()}
-            disabled={saving || pendingLands > 0 || totalCards === 0 || !deckName.trim()}
-          >
-            {saving ? 'Saving...' : initialDeck.id ? 'Save' : 'Create'}
-          </Button>
-          <Button variant="secondary" size="compact" onClick={onCancel} disabled={saving}>
+    <DeckLayout
+      busy={saving}
+      side={
+        <>
+          <CardSearch onAdd={add('mainboard')} onAddToSideboard={add('sideboard')} />
+          <BasicLands
+            counts={lands}
+            onAdd={(land) => changeLand(land, 1)}
+            onRemove={(land) => changeLand(land, -1)}
+          />
+        </>
+      }
+    >
+      <DeckSurface
+        label="Your deck"
+        title={
+          <TextField
+            className={styles.name}
+            placeholder="Deck name"
+            aria-label="Deck name"
+            maxLength={MAX_DECK_NAME_LENGTH}
+            value={name}
+            onChange={(event) => setName(event.currentTarget.value)}
+          />
+        }
+        about={
+          <>
+            <DeckColors
+              colors={[...new Set([...commandZone, ...mainboard].flatMap((card) => card.colors))]}
+            />
+            <span>{size ?? `${cardCount} cards`}</span>
+          </>
+        }
+        cards={{ commandZone, cards: mainboard, sideboard }}
+        problems={problems}
+        onCardClick={(card, pile) => change(sectionOf(pile), card, -1)}
+        onCardMove={(card, pile) =>
+          setSections((now) => moveDeckCard(now, sectionOf(pile), card.name))
+        }
+        note={
+          <>
+            {saveError && <p role="alert">{saveError}</p>}
+            <div role="status" className={styles.problems}>
+              {errors.map((error) => (
+                <p key={error}>{error}</p>
+              ))}
+            </div>
+          </>
+        }
+      >
+        <div className={styles.actions}>
+          <Button variant="secondary" size="compact" onClick={onCancel}>
             Cancel
           </Button>
+          <Button
+            size="compact"
+            disabled={cardCount === 0 || !draft.name}
+            onClick={() => void save()}
+          >
+            {saving ? 'Saving…' : initialDeck.id ? 'Save' : 'Create'}
+          </Button>
         </div>
-      </div>
-
-      {pendingLands > 0 && <p role="status">Adding lands…</p>}
-      {saveError && <p role="alert">{saveError}</p>}
-      {initialCommandZone.length > 0 && (
-        <p>Commander: {initialCommandZone.map((card) => card.name).join(' / ')}</p>
-      )}
-      <fieldset className={styles.editorBody} disabled={saving}>
-        <DeckEditorColumns
-          cmcGroups={cmcGroups}
-          mainboard={activeCards}
-          section={section}
-          mainCount={mainboardCount}
-          sideCount={sections.sideboard.reduce((sum, card) => sum + card.quantity, 0)}
-          onSectionChange={setSection}
-          onMoveCard={(name) => setSections((prev) => moveDeckCard(prev, section, name))}
-          landCounts={landCounts}
-          onRemoveCard={removeCard}
-          onIncrementLand={(land) => void incrementLand(land)}
-          onDecrementLand={decrementLand}
-          onCardHover={handleCardHover}
-          onCardLeave={handleCardLeave}
-        />
-        <DeckEditorSearchPanel
-          searchQuery={searchQuery}
-          searchResults={searchResults}
-          searching={searching}
-          onSearchInput={onSearchInput}
-          onAddCard={addCard}
-          onCardHover={handleCardHover}
-          onCardLeave={handleCardLeave}
-        />
-      </fieldset>
-
-      <div className={styles.editorFooter}>
-        <span
-          className={`${styles.statCount} ${totalCards < expectedSize && totalCards > 0 ? styles.warn : ''}`}
-        >
-          {totalCards}/{expectedSize} cards
-        </span>
-        <span className={styles.statColors}>
-          {COLOR_ORDER.filter((c) => mainboard.some((card) => card.colors.includes(c))).map((c) => (
-            <i key={c} className={`ms ms-cost ms-${c.toLowerCase()}`} />
-          ))}
-        </span>
-        <span className={styles.statLands}>{totalLands} lands</span>
-      </div>
-
-      <CardHoverPreview card={inspectedCard} y={tooltipY} position="fixed-left" />
-    </div>
+      </DeckSurface>
+    </DeckLayout>
   )
 }

@@ -68,7 +68,7 @@ export function SeatLinks({
           label={deck ? 'Change' : 'Choose'}
           openLabel="Choosing…"
           open={open === 'choice'}
-          onOpen={() => (change === 'page' ? closeSeat() : openSeat(seat, true))}
+          onOpen={() => (change === 'page' ? closeSeat() : openSeat(seat, 'choice'))}
         />
       )}
       {children}

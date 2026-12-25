@@ -115,11 +115,14 @@ export function Lobby({
 }) {
   const host = isHost(table)
   const { loadingDetail } = useDecksSnapshot()
+  const [checking, setChecking] = useState(false)
+  const choosingDeck = loadingDetail || checking
   const running = table.stage !== 'lobby'
   const title = host ? 'Your table' : `${hostName(table)}’s table`
   const seats = seatsShown(table)
   const open = useOpenDeck(seats.map((seat) => seatDeck(seat, table, session)))
-  const choosing = open?.choosing && seats.find((seat) => `seat-${seat.seat}` === open.seat)
+  const choosing =
+    open?.view === 'choice' && seats.find((seat) => `seat-${seat.seat}` === open.seat)
   return (
     <SeatsLayout
       open={open}
@@ -130,6 +133,7 @@ export function Lobby({
             format={table.format}
             chosen={open.deck}
             checkDeck={session.checkDeck}
+            onChecking={setChecking}
             onChoose={(deck) => {
               if (connected) {
                 chooseDeck(choosing, table, session, deck)
@@ -155,7 +159,7 @@ export function Lobby({
         </p>
       )}
       {table.last && !running && <p className={styles.last}>{lastGame(table.last)}</p>}
-      <fieldset className={styles.seats} disabled={!connected || loadingDetail} aria-label="Seats">
+      <fieldset className={styles.seats} disabled={!connected || choosingDeck} aria-label="Seats">
         {seats.map((seat) => (
           <TableSeat
             key={seat.seat}
@@ -200,7 +204,7 @@ export function Lobby({
               </Button>
             ) : (
               <Button
-                disabled={!connected || loadingDetail || startProblem(table.seats) !== null}
+                disabled={!connected || choosingDeck || startProblem(table.seats) !== null}
                 onClick={session.start}
               >
                 Start game

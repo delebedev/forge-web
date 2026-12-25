@@ -247,5 +247,5 @@ test('an explicit commander exception reaches the editor and retains its command
   })
   await page.getByPlaceholder('Deck name...').fill('Marked commander')
   await page.getByRole('button', { name: 'Open in Editor' }).click()
-  await expect(page.getByText('Commander: Teferi, Temporal Archmage')).toBeVisible()
+  await expect(page.getByRole('article', { name: 'Teferi, Temporal Archmage' })).toBeVisible()
 })

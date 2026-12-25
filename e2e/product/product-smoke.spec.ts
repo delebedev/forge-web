@@ -574,9 +574,11 @@ test('lobby resolves a case-insensitive commander name, persists it and launches
   await page.goto(`/decks/${imported.id}`)
   await page.getByRole('button', { name: 'Edit', exact: true }).click()
   await expect(
-    page.getByText('Commander: Kenrith, the Returned King', { exact: true }),
+    page
+      .getByRole('region', { name: 'Commander', exact: true })
+      .getByRole('article', { name: 'Kenrith, the Returned King' }),
   ).toBeVisible()
-  await page.getByPlaceholder('Deck name...').fill('Kenrith saved')
+  await page.getByRole('textbox', { name: 'Deck name', exact: true }).fill('Kenrith saved')
   const updated = page.waitForResponse(
     (response) =>
       response.request().method() === 'PUT' && response.url().endsWith(`/api/decks/${imported.id}`),
