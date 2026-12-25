@@ -530,8 +530,8 @@ test('each command calls its module export with its arguments and reads its answ
     receiveSilently: 'ok',
     detachSeat: 'ok',
     metadata: JSON.stringify({
-      7: { name: 'Island', isToken: false },
-      8: { name: 'Elf Token', isToken: true },
+      7: { name: 'Island' },
+      8: { name: 'Elf Token', tokenScript: 'g_1_1_elf_warrior' },
     }),
     decklist: '{"cards":1}',
     validatePuzzle: '{"valid":true}',
@@ -674,7 +674,7 @@ test('metadata is answered while an AI turn holds the queue, but waits for the c
         new Promise<string>((resolve) => {
           finish = () => resolve('true')
         }),
-      metadata: async () => JSON.stringify({ 7: { name: 'Island', isToken: false } }),
+      metadata: async () => JSON.stringify({ 7: { name: 'Island' } }),
     },
   })
   // While the catalog installs, metadata queues behind initialize.
@@ -712,7 +712,7 @@ test('a lookup still unanswered when the send ends starts before the next comman
         }),
       metadata: () =>
         new Promise<string>((resolve) => {
-          answer = () => resolve(JSON.stringify({ 7: { name: 'Island', isToken: false } }))
+          answer = () => resolve(JSON.stringify({ 7: { name: 'Island' } }))
         }),
     },
   })

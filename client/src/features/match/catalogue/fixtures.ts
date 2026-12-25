@@ -27,7 +27,7 @@ import {
   ZoneType,
   type AnnotationInfo,
 } from '@engine/generated/gre'
-import { createFixture } from './fixture-builder'
+import { createFixture, type CardOptions } from './fixture-builder'
 
 const ART = {
   llanowarElves:
@@ -304,6 +304,34 @@ export function identicalTokensBoard(): BoardSnapshot {
       ...base.battlefield.filter((permanent) => /land/i.test(permanent.typeLine)),
       ...Array.from({ length: 5 }, soldier),
       ...Array.from({ length: 3 }, treasure),
+    ],
+    stack: [],
+    stackCount: 0,
+    targetArrows: [],
+    legalActions: [],
+  }
+}
+
+/** Tokens with a picture and tokens nobody printed, in the states that share the space of the name. */
+export function tokenPicturesBoard(): BoardSnapshot {
+  const base = midgameBoard()
+  const { card } = createFixture(1600)
+  const token = (name: string, options: CardOptions) =>
+    card(name, { type: 'Token Creature', pt: '1/1', ...options })
+  return {
+    ...base,
+    battlefield: [
+      ...base.battlefield.filter((permanent) => /land/i.test(permanent.typeLine)),
+      token('Cadet', {
+        pt: '2/2',
+        type: 'Token Creature — Wizard Soldier',
+        art: 'https://cards.scryfall.io/normal/front/8/f/8f4534d8-2783-484f-8ebf-a47b1cc4c6df.jpg',
+      }),
+      token('Kelp', { pt: '0/1', keywords: ['Defender'] }),
+      token('Spawn of Azar', { pt: '3/4', tapped: true }),
+      ...Array.from({ length: 3 }, () => token('Gorilla', { pt: '2/2' })),
+      token('Goblin Scout', { keywords: ['Mountainwalk', 'Haste', 'Trample'] }),
+      token('Zeppelin', { type: 'Token Artifact — Vehicle', pt: '5/5' }),
     ],
     stack: [],
     stackCount: 0,

@@ -9,7 +9,6 @@ import wotc.mtgo.gre.external.messaging.Messages.ManaColor
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -54,7 +53,7 @@ class CardProjectorTest {
             listOf(GreMechanicHelpDto("Menace", "Menace", "This creature can't be blocked except by two or more creatures.")),
             card.mechanicHelp,
         )
-        assertFalse(card.isToken)
+        assertNull(card.tokenScript)
         assertNotNull(card.setCode)
         assertEquals("Common", card.rarity)
     }
@@ -95,7 +94,7 @@ class CardProjectorTest {
         val gorma = cards.cardPresentation(assertNotNull(cards.findGrpIdByName("Gorma, the Gullet")))
         assertEquals("Pest Frog", gorma.subtypes)
         val maritLage = cards.cardPresentation(assertNotNull(cards.findTokenGrpIdByScript("marit_lage")))
-        assertTrue(maritLage.isToken)
+        assertEquals("marit_lage", maritLage.tokenScript)
         assertEquals("Legendary Creature", maritLage.types)
         assertEquals("Avatar", maritLage.subtypes)
     }
@@ -120,23 +119,32 @@ class CardProjectorTest {
         for (face in faces) {
             val meta = cards.cardPresentation(face)
             assertEquals(cards.findNameByGrpId(face), meta.name)
-            assertFalse(meta.isToken, meta.name.orEmpty())
+            assertNull(meta.tokenScript, meta.name.orEmpty())
         }
     }
 
     @Test
-    fun `shared-name token identities stay tokens without a unique name lookup`() {
-        // Two token scripts print the same name, so the name alone cannot pick
-        // one identity. Both are still tokens.
+    fun `shared-name token identities each keep their own script and rules`() {
+        // Two token scripts print the same name, so the name alone cannot pick one identity.
         val decayed = assertNotNull(cards.findTokenGrpIdByScript("b_2_2_zombie_decayed"))
         val plain = assertNotNull(cards.findTokenGrpIdByScript("b_2_2_zombie"))
         val name = assertNotNull(cards.findNameByGrpId(decayed))
         assertEquals(name, cards.findNameByGrpId(plain))
         assertNull(cards.findTokenGrpIdByName(name))
-        for (id in listOf(decayed, plain)) {
-            val meta = cards.cardPresentation(id)
-            assertEquals(name, meta.name)
-            assertTrue(meta.isToken, meta.name.orEmpty())
+        assertEquals("b_2_2_zombie_decayed", cards.cardPresentation(decayed).tokenScript)
+        assertEquals("Decayed", cards.cardPresentation(decayed).rulesText)
+        assertEquals("b_2_2_zombie", cards.cardPresentation(plain).tokenScript)
+        assertNull(cards.cardPresentation(plain).rulesText)
+    }
+
+    @Test
+    fun `a token several cards make is a token, whichever card makes it`() {
+        for (maker in listOf("Germinate Recruits", "Stingerquill Charm")) {
+            val card = assertNotNull(cards.findByGrpId(assertNotNull(cards.findGrpIdByName(maker))))
+            val cadet = cards.cardPresentation(card.tokenGrpIds.values.single())
+            assertEquals("Cadet", cadet.name)
+            assertEquals("cadet", cadet.tokenScript)
+            assertNull(cadet.setCode)
         }
     }
 
@@ -150,7 +158,7 @@ class CardProjectorTest {
         assertEquals("3", back.power)
         assertEquals("2", back.toughness)
         assertTrue(back.mechanicHelp.any { it.keyword == "Flying" })
-        assertFalse(back.isToken)
+        assertNull(back.tokenScript)
         assertNotNull(front.setCode)
         assertEquals(front.setCode, back.setCode)
         assertEquals(front.rarity, back.rarity)
@@ -159,12 +167,12 @@ class CardProjectorTest {
     @Test
     fun `token name collision never borrows the ordinary card text`() {
         val token = cards.cardPresentation(assertNotNull(cards.findTokenGrpIdByScript("scrap")))
-        assertTrue(token.isToken)
+        assertEquals("scrap", token.tokenScript)
         assertNull(token.rulesText)
         assertNull(token.setCode)
         assertNull(token.rarity)
         val clue = cards.cardPresentation(assertNotNull(cards.findTokenGrpIdByScript("c_a_clue_draw")))
-        assertTrue(clue.isToken)
+        assertEquals("c_a_clue_draw", clue.tokenScript)
         assertEquals("{2}, Sacrifice this token: Draw a card.", clue.rulesText)
         val ward = cards.cardPresentation(assertNotNull(cards.findTokenGrpIdByScript("w_1_1_human_ward")))
         assertEquals("{2}", ward.mechanicHelp.single { it.keyword == "Ward" }.cost)

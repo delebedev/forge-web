@@ -104,6 +104,16 @@ export function counterBadges(counters: Card['counters'], crest?: Card['face']['
   return { visible: rest.slice(0, 2), more: rest.length > 2 }
 }
 
+/** Splits a name into at most two lines that fit `max`; a longer last line is left to be squeezed. */
+export function nameLines(name: string, max: number, measure: (line: string) => number): string[] {
+  const words = name.split(' ')
+  let first = words.shift()!
+  while (words.length && measure(`${first} ${words[0]}`) <= max) {
+    first += ' ' + words.shift()
+  }
+  return words.length ? [first, words.join(' ')] : [first]
+}
+
 export function paint(
   card: Card,
   kind: string,
@@ -229,14 +239,22 @@ export function paint(
       text(String(paying), 42, h - 18, 22, 'bold 21px ' + sans, ivory)
     }
   } else {
-    const top = titled ? 15 : 3
+    // Without a picture the name is what tells the card apart, so it is larger and keeps every word.
+    const size = image?.naturalWidth ? 9.8 : 13.5
+    const title = card.name.split(',')[0] || card.name
+    ctx.font = `700 ${size}px ${serif}`
+    const lines = !titled
+      ? []
+      : image?.naturalWidth
+        ? [title]
+        : nameLines(title, 88, (line) => ctx.measureText(line).width)
+    const top = titled ? 1.5 + lines.length * (size + 0.2) + 3.5 : 3
     art(3, 3, 94, h - 6, 3)
     protection(ctx, card.keywords, top, h, aiming || mark === 'hover')
     if (token) {
       tokenStock(ctx, h)
     }
     if (titled) {
-      const title = card.name.split(',')[0] || card.name
       ctx.save()
       const shade = ctx.createLinearGradient(0, 3, 0, 24)
       shade.addColorStop(0, '#0e0d0bd9')
@@ -248,7 +266,9 @@ export function paint(
       ctx.fill()
       ctx.shadowColor = '#000'
       ctx.shadowBlur = 2
-      text(title, 6, 9.8, 88, '700 9.8px ' + serif, '#fff7e7', 'left')
+      for (const [i, line] of lines.entries()) {
+        text(line, 6, 3 + size * (i + 0.7), 88, `700 ${size}px ${serif}`, '#fff7e7', 'left')
+      }
       ctx.restore()
     }
     if (card.tapped) {

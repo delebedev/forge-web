@@ -221,7 +221,7 @@ export function picturedCards(
 ): NonNullable<TranscriptBundle['cards']> {
   return Object.fromEntries(
     Object.entries(cards).map(([id, card]) => {
-      const { isToken: _, ...shown } = card
+      const { tokenScript: _, ...shown } = card
       return [id, { ...shown, imageUrl: cardImage(images, card) }]
     }),
   )

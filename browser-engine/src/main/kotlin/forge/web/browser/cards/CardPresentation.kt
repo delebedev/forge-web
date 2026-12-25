@@ -19,7 +19,8 @@ data class GreCardMetaDto(
     val subtypes: String? = null,
     val rulesText: String? = null,
     val imageUrl: String? = null,
-    @kotlinx.serialization.Transient val isToken: Boolean = false,
+    /** The Forge script that defines a token; the worker picks the token's picture by it. */
+    val tokenScript: String? = null,
     /** Evergreen keywords the card is printed with, for display as marks. */
     val keywords: List<String> = emptyList(),
     val mechanicHelp: List<GreMechanicHelpDto> = emptyList(),
