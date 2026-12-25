@@ -180,6 +180,7 @@ test('a complete draft course plays its three games and saves the result', async
         // A random hand can hold a card that may begin the game on the battlefield.
         if (await openingHand.isVisible()) {
           await openingHand.getByRole('button', { name: 'Done', exact: true }).click()
+          await expect(openingHand).toBeHidden({ timeout: 20_000 })
           return false
         }
         return (
@@ -187,7 +188,7 @@ test('a complete draft course plays its three games and saves the result', async
         )
       },
       {
-        timeout: 20_000,
+        timeout: 60_000,
       },
     )
     .toBe(true)
