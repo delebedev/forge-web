@@ -97,7 +97,7 @@ const COLUMN_ROWS = PILE_ROWS + PILE_ENDS
 
 /**
  * Lays piles out so a whole deck fits one screen: a tall pile goes on in the next column, and
- * short neighbours share one while there are more columns than wanted.
+ * short neighbours share one while there are more columns than wanted. More stay where none fit.
  */
 export function pileColumns<T extends DraftCard>(
   piles: CardPile<T>[],
@@ -112,26 +112,19 @@ export function pileColumns<T extends DraftCard>(
   })
   const height = (column: CardPile<T>[]) =>
     column.reduce((sum, pile) => sum + pile.cards.length + PILE_ENDS, 0)
-  /** Joins the two shortest columns with at most `apart` steps between them, if they fit. */
-  function join(apart: number): boolean {
-    let best = { rows: COLUMN_ROWS + 1, left: 0, right: 0 }
-    for (let left = 0; left < columns.length; left++) {
-      for (let right = left + 1; right < columns.length && right - left <= apart; right++) {
-        const rows = height(columns[left]!) + height(columns[right]!)
-        if (rows < best.rows) {
-          best = { rows, left, right }
-        }
+  // Only neighbours share a column, so the piles stay in order and a split pile stays together.
+  while (columns.length > wanted) {
+    let best = { rows: COLUMN_ROWS + 1, left: 0 }
+    for (let left = 0; left < columns.length - 1; left++) {
+      const rows = height(columns[left]!) + height(columns[left + 1]!)
+      if (rows < best.rows) {
+        best = { rows, left }
       }
     }
     if (best.rows > COLUMN_ROWS) {
-      return false
+      break
     }
-    columns[best.left]!.push(...columns.splice(best.right, 1)[0]!)
-    return true
-  }
-  // Neighbours first, so the piles stay in order where they can.
-  while (columns.length > wanted && (join(1) || join(Infinity))) {
-    // Each pass leaves one column fewer.
+    columns[best.left]!.push(...columns.splice(best.left + 1, 1)[0]!)
   }
   return columns
 }

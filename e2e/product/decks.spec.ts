@@ -264,6 +264,12 @@ test('every way back from an open deck keeps the game as it was set up', async (
     await expect(deck.locator('li:last-child img').first()).toBeAttached()
     await expect(deck.locator('li:not(:last-child) img')).toHaveCount(0)
     // From one seat's deck to another's is still one step from the setup.
+    // Another choice for the open seat shows its deck and leaves the focus where it was.
+    await opponent.selectOption({ label: 'Giada, Font of Hope' })
+    await opponent.focus()
+    await opponent.selectOption({ label: 'Cloud, Ex-SOLDIER' })
+    await expect(deck.getByRole('region', { name: 'Commander' })).toContainText('Cloud')
+    await expect(opponent).toBeFocused()
     await page.getByRole('button', { name: 'View deck: Your deck' }).click()
     await expect(deck).toHaveCount(0)
     await expect(page.getByRole('region', { name: 'Your deck' })).toContainText('Krenko, Mob Boss')
@@ -289,6 +295,14 @@ test('opponent picker excludes incompatible decks and guards stale details in bo
     const opponent = page.getByRole('combobox', { name: 'Opponent deck', exact: true })
     await expect(opponent.locator('option[value="library"]')).toHaveCount(0)
     await opponent.selectOption({ label: name })
+    // Two decks to compare show their brackets under the seats before either is open.
+    if (format === 'Commander') {
+      await expect(
+        page
+          .getByRole('complementary', { name: 'Next game' })
+          .getByRole('button', { name: /^Minimum bracket \d/ }),
+      ).toHaveCount(2, { timeout: 90_000 })
+    }
     await page.getByRole('button', { name: 'View deck: Opponent’s deck' }).click()
     const deck = page.getByRole('region', { name: 'Opponent’s deck' })
     await expect(deck).toContainText(cards)

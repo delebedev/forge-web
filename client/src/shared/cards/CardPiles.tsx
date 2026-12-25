@@ -5,7 +5,8 @@ import { catalogCardView } from './catalog-card-view'
 import { pileColumns, pileCount, type CardPile } from './deck-builder'
 import styles from './CardPiles.module.css'
 
-type Shown = CardPile['cards'][number]
+/** A deck list names each card once; a pool can hold several of one name, told apart by place. */
+type Shown = CardPile['cards'][number] & { poolIndex?: number }
 
 /** Keeps the name and cost clear of the number of copies. */
 const countRoom = (quantity: number) =>
@@ -57,7 +58,7 @@ export function CardPiles<T extends Shown>({
                     })
                   return (
                     <li
-                      key={index}
+                      key={card.poolIndex ?? card.name}
                       className={styles.card}
                       style={quantity > 1 ? countRoom(quantity) : undefined}
                       tabIndex={onCardClick ? undefined : 0}

@@ -106,8 +106,9 @@ never gates Start game.
 
 Play, a friend's table and the lend page share `SeatsLayout`. The open seat lives
 in the history entry (`open-seat.ts`) and the address stays the same, so the
-browser's Back closes the deck and the page keeps every choice. A table carries
-deck names only: a player can open ready-made decks and lists chosen in their own page.
+browser's Back closes the deck and the page keeps every choice. At a table a player
+opens their own deck and a computer's, never another person's. The table carries deck
+names only, so a computer's deck opens if it is ready-made or was chosen in the same page.
 
 ### Constructed game
 

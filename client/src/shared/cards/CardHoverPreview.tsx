@@ -3,8 +3,6 @@ import { Card } from './Card'
 import { catalogCardView, type CatalogCard } from './catalog-card-view'
 import styles from './CardHoverPreview.module.css'
 
-type Position = 'fixed-right' | 'fixed-left' | 'follow-mouse'
-
 const HALF_HEIGHT = 'var(--card-face-width-inspection) * 88 / 126'
 const GAP = 16
 /** The width a preview needs next to the word, with a gap on both sides. */
@@ -35,17 +33,16 @@ function besideStyle(word: DOMRect, right = window.innerWidth): CSSProperties {
 
 export function CardHoverPreview({
   card = null,
-  x = 0,
   y = 0,
-  position = 'follow-mouse',
+  position,
   beside,
   within,
 }: {
   card?: CatalogCard | null
-  x?: number
+  /** With `position`, the height to centre the preview on. */
   y?: number
-  position?: Position
-  /** Places the preview next to this part of the window, at every width. Replaces the other placements. */
+  position?: 'fixed-right' | 'fixed-left'
+  /** Places the preview next to this part of the window, at every width. Replaces `position`. */
   beside?: DOMRect
   /** With `beside`, goes to the left rather than past the right edge of this part. */
   within?: DOMRect
@@ -58,11 +55,7 @@ export function CardHoverPreview({
     ? besideStyle(beside, within?.right)
     : {
         top: withinWindow(`${y}px`),
-        ...(position === 'fixed-right'
-          ? { right: 290 }
-          : position === 'fixed-left'
-            ? { left: 360 }
-            : { left: x, translate: 'calc(-100% - 16px) 0' }),
+        ...(position === 'fixed-right' ? { right: 290 } : { left: 360 }),
       }
 
   return (

@@ -55,6 +55,7 @@ export function SeatsLayout({
   open,
   back,
   main,
+  bracket,
   actions,
   children,
 }: {
@@ -62,6 +63,8 @@ export function SeatsLayout({
   /** Where Back leads. */
   back: string
   main?: ReactNode
+  /** Shows a Commander deck's bracket, which starts the engine of a solo game. */
+  bracket?: boolean
   /** What else the open deck offers. */
   actions?: ReactNode
   children: ReactNode
@@ -73,7 +76,7 @@ export function SeatsLayout({
     >
       {main && <div hidden={open !== null}>{main}</div>}
       {open && (
-        <DeckSurface deck={open.deck} owner={open.owner} back={back}>
+        <DeckSurface deck={open.deck} owner={open.owner} back={back} bracket={bracket}>
           {actions}
         </DeckSurface>
       )}
@@ -87,11 +90,13 @@ function DeckSurface({
   deck,
   owner,
   back,
+  bracket,
   children,
 }: {
   deck: DeckDetail
   owner: string
   back: string
+  bracket?: boolean
   children?: ReactNode
 }) {
   const heading = useRef<HTMLHeadingElement>(null)
@@ -100,14 +105,20 @@ function DeckSurface({
   const cards = useMemo(() => index && deckCards(deck, index), [deck, index])
   useEffect(() => {
     heading.current?.focus()
-  }, [deck.id, owner])
+  }, [owner])
+  useEffect(() => {
+    // Another deck for the same seat takes the focus only when the control that chose it is gone.
+    if (document.activeElement === document.body) {
+      heading.current?.focus()
+    }
+  }, [deck.id])
   useEffect(() => {
     function escape(event: KeyboardEvent) {
-      // An open menu or dialog takes Escape first.
+      // An open popover or dialog takes Escape first. The resume notice is neither.
       if (
         event.key === 'Escape' &&
         !event.defaultPrevented &&
-        !document.querySelector('[role=dialog]')
+        !document.querySelector('[role=dialog][data-open], dialog[open]')
       ) {
         closeSeat()
       }
@@ -138,7 +149,7 @@ function DeckSurface({
           <p>
             {owner}
             {cards && ` · ${cards.stats.totalCards} cards`}
-            <DeckBracket deck={deck} />
+            {bracket && <DeckBracket deck={deck} />}
           </p>
         </div>
         {children}

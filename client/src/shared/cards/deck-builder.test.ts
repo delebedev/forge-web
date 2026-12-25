@@ -84,6 +84,17 @@ describe('pileColumns', () => {
     const piles = [pile('1', 15), pile('2', 15), pile('5', 2), pile('6+', 1), pile('L', 20)]
     expect(shape(pileColumns(piles, 4))).toEqual([['1:15'], ['2:15'], ['5:2', '6+:1'], ['L:20']])
   })
+
+  it('keeps both parts of a split pile side by side when the columns do not fit', () => {
+    const sizes = { commander: 1, 1: 12, 2: 18, 3: 15, 4: 12, 5: 6, '6+': 4, L: 23 }
+    const order = ['commander', '1', '2', '3', '4', '5', '6+', 'L'] as const
+    const columns = pileColumns(
+      order.map((key) => pile(key, sizes[key])),
+      7,
+    )
+    expect(shape(columns).slice(-2)).toEqual([['L:12'], ['L:11']])
+    expect(columns.flat().map(({ key }) => key)).toEqual([...order, 'L'])
+  })
 })
 
 describe('curveCounts / maxCurveCount', () => {

@@ -45,14 +45,18 @@ function packForTable(deck: DeckDetail, format: TableFormat) {
 /** The lists this page chose. The table itself carries only their names. */
 const chosen = new WeakMap<TableSession, Map<string, DeckDetail>>()
 
-/** A seat's deck where this page has its list: a starter, or one chosen here. */
+/**
+ * A seat's deck where this player may look at it: their own or a computer's, if this page has its
+ * list. Another person's deck stays closed, a starter too.
+ */
 export function seatDeck(seat: Seat, table: TableState, session: TableSession) {
+  const mine = seat.seat === table.you
   const starter = startersFor(table.format).find((deck) => deck.name === seat.deck)
-  const ours = seat.seat === table.you || (seat.kind === 'computer' && isHost(table))
+  const picked = chosen.get(session)?.get(`${seat.seat} ${seat.deck}`)
   return {
     seat: `seat-${seat.seat}`,
-    owner: seat.seat === table.you ? 'Your deck' : `${seat.name ?? `Seat ${seat.seat}`}’s deck`,
-    deck: starter ?? (ours ? chosen.get(session)?.get(`${seat.seat} ${seat.deck}`) : null),
+    owner: mine ? 'Your deck' : `${seat.name ?? `Seat ${seat.seat}`}’s deck`,
+    deck: mine || seat.kind === 'computer' ? (starter ?? picked) : null,
   }
 }
 

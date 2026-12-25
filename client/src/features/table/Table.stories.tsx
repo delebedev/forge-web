@@ -132,9 +132,7 @@ export const PastedDeck: Story = {
     await userEvent.click(await paste())
     const deck = screen.getByRole('combobox', { name: 'Deck for seat 1' })
     await waitFor(() => expect(deck).toHaveDisplayValue(`${STARTERS.krenko} (custom)`))
-    // It opens as the player's own list, not the starter's. The table has no list for Cleo's own deck.
-    await expect(seat(2).getByRole('button', { name: /^View deck/ })).toBeVisible()
-    await expect(seat(3).queryByRole('button', { name: /^View deck/ })).toBeNull()
+    // It opens as the player's own list, not the starter's.
     await userEvent.click(seat(1).getByRole('button', { name: 'View deck: Your deck' }))
     const shown = within(screen.getByRole('region', { name: /^Your deck: / }))
     await expect(await shown.findByText('×99')).toBeVisible()
@@ -188,15 +186,31 @@ export const WaitsForReady = startWait('ready', 1, 'Waiting for Ben to be ready.
 
 const full = [ana(), ben(), cleo(), computer(4, STARTERS.vivi)]
 
+/** A player opens their own deck and a computer's. Another person's shows its name only. */
+async function opensOwnAndComputerDecks() {
+  const open = screen.getAllByRole('button', { name: /^View deck/ })
+  await expect(open.map((view) => view.getAttribute('aria-label'))).toEqual([
+    'View deck: Your deck',
+    'View deck: Vivi’s deck',
+  ])
+  for (const { seat: number, deck } of full) {
+    await expect(seat(number).getByText(deck!, { selector: 'span' })).toBeVisible()
+  }
+}
+
 export const FullTableReady: Story = {
   args: { view: viewOf(tableOf(full)) },
   play: async () => {
+    await opensOwnAndComputerDecks()
     await press('Start game')
     await expect(screen.getByRole('heading', { name: 'Dealing opening hands…' })).toBeVisible()
   },
 }
 
-export const WaitsForTheHost: Story = { args: { view: viewOf(tableOf(full, { you: 2 })) } }
+export const WaitsForTheHost: Story = {
+  args: { view: viewOf(tableOf(full, { you: 2 })) },
+  play: opensOwnAndComputerDecks,
+}
 
 export const HostAway: Story = {
   args: { view: viewOf(tableOf([ana({ connected: false }), ben(), cleo()], { you: 2 })) },

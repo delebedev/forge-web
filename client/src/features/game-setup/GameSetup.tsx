@@ -229,6 +229,7 @@ export function GameSetup({
         />
       </header>
       <SeatsLayout
+        bracket
         open={open}
         back="All decks"
         actions={
