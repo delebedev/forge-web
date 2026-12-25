@@ -333,9 +333,12 @@ export function drawControls(
   } else if (selected != null) {
     display(find(selected!).name, blockHint(scene, selected, reach), 'Cancel', 'x', true, 'plain')
   } else {
+    if (n) {
+      alternative('Cancel blocks')
+    }
     display(
       'Declare blockers',
-      n ? blockHint(scene, null, reach) : '',
+      '',
       n ? 'Block with ' + n : 'No blocks',
       '',
       scene.canSubmit,

@@ -66,12 +66,10 @@ test('a drag only adds a block and the hints follow the blockers', () => {
   const wallBlocksBears = scene(offers, [[wall, bears]])
   expect(dragTargets(wallBlocksBears, wall)).toEqual([runeclaw])
   expect(dragTargets(wallBlocksBears, guard)).toEqual([bears])
-  expect(blockHint(wallBlocksBears, null, false)).toBe('Tap a blocker to change its blocks.')
   expect(blockHint(wallBlocksBears, wall, false)).toBe(
     'Tap an attacker to block it, or a blocked one to free it.',
   )
   expect(blockHint(wallBlocksBears, guard, false)).toBe('Tap an attacker to block it.')
   const ordinary = scene([[guard, bears]], [[guard, bears]])
   expect(dragTargets(ordinary, guard)).toEqual([])
-  expect(blockHint(ordinary, null, false)).toBe('Tap a blocker again to free it.')
 })

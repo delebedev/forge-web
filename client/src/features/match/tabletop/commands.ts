@@ -79,6 +79,9 @@ export function bindCommands(
           }
           return void table.editAttack()
         }
+        if (scene.phase === 'block') {
+          return void table.clearBlocks()
+        }
         if (scene.phase === 'target' || scene.phase === 'select') {
           return void table.cancel()
         }

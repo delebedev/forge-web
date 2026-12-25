@@ -86,6 +86,7 @@ const targetControls = {
 
 const blockerControls = {
   choose: fn(async () => true).mockName('chooseBlock'),
+  clear: fn(async () => true).mockName('clearBlocks'),
   submit: fn(async () => true).mockName('submitBlockers'),
 }
 

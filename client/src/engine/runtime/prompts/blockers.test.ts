@@ -100,6 +100,21 @@ test('block assignments redirect, remove, retain other echoed rows and reject un
   ).toEqual([])
 })
 
+test('clearing takes every block back in one answer', async () => {
+  const h = encodedPromptHarness()
+  const request = blockerRequest(50, 60, true)
+  request.declareBlockersReq!.blockers!.push(
+    { blockerInstanceId: 103, attackerInstanceIds: [], selectedAttackerInstanceIds: [100, 104] },
+    { blockerInstanceId: 105, attackerInstanceIds: [100] },
+  )
+  h.owner.applyFamilyRequest(request)
+  expect(await bindingFor(h.owner, 'blockers').controls.clear()).toBe(true)
+  const answer = await decodeGre(h.sent[0])
+  const cleared = answer.declareBlockersResp!.selectedBlockers!
+  expect(cleared.map((row) => row.blockerInstanceId)).toEqual([101, 103])
+  expect(cleared.flatMap((row) => row.selectedAttackerInstanceIds ?? [])).toEqual([])
+})
+
 test('insufficient-blockers warnings explain the attacker and block only invalid submission', async () => {
   const h = encodedPromptHarness()
   h.tables.objects.set(100, { instanceId: 100, grpId: 300 })

@@ -228,6 +228,8 @@ footer { margin-left:0 }
 #fight[data-at=attack] :nth-child(1),
 #fight[data-at=block] :nth-child(2),
 #fight[data-at=damage] :nth-child(3) { opacity:1; color:var(--ink); border-color:currentColor }
+/* A heading with only spoken words keeps a box, so assistive tools and tests still find it. */
+#headline { min-height:1px }
 .spoken { position:absolute; width:1px; height:1px; clip-path:inset(50%); white-space:nowrap; overflow:hidden }
 dialog { color:var(--ink); padding:20px; max-height:81dvh; width:min(88%,360px); background:var(--stock); border:0; border-radius:5px; box-shadow:0 8px 40px #16171b35 }
 dialog::backdrop { background:#10100ec9 }
