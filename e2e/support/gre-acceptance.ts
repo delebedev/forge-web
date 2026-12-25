@@ -1479,9 +1479,6 @@ async function distribute(
   await expect(prompt).toBeVisible({ timeout: 20_000 })
   for (const assignment of assignments) {
     const instanceId = await battlefieldInstanceId(page, assignment.side, assignment.card)
-    if (instanceId == null) {
-      throw new Error(`Distribution target not found: ${assignment.side} ${assignment.card}`)
-    }
     const row = prompt.locator(`[data-instance-id="${instanceId}"]`)
     await expect(row).toBeVisible({ timeout: 20_000 })
     const assigned = Number(await row.locator('strong').textContent())
@@ -1554,9 +1551,6 @@ async function attack(page: Page, spec: AttackSpec): Promise<void> {
   await expect(promptLocator(page, 'DeclareAttackersReq')).toBeVisible({ timeout: 20_000 })
   for (const card of spec.cards) {
     const attackerId = await battlefieldInstanceId(page, 'ours', card)
-    if (attackerId == null) {
-      throw new Error(`Attacker not found on battlefield: ${card}`)
-    }
     const piece = page.locator(
       `[data-prompt="attackers"] [data-zone="battlefield"] [data-instance-id="${attackerId}"]`,
     )
@@ -1564,10 +1558,7 @@ async function attack(page: Page, spec: AttackSpec): Promise<void> {
       await piece.click()
       if (await page.getByRole('heading', { name: 'Attack with ' + card }).isVisible()) {
         if (typeof spec.target === 'object') {
-          // Selecting the attacker redraws the board, which can outlast battlefieldInstanceId's short wait.
-          const target = await zoneLocator(page, spec.target.side, 'battlefield', spec.target.card)
-            .first()
-            .getAttribute('data-instance-id', { timeout: 20_000 })
+          const target = await battlefieldInstanceId(page, spec.target.side, spec.target.card)
           await page.locator(`[data-instance-id="${target}"]`).click()
         } else {
           await page.locator('[data-player="opponent"]').click()
@@ -1586,9 +1577,6 @@ async function attack(page: Page, spec: AttackSpec): Promise<void> {
         throw new Error('Attack target must be on the battlefield')
       }
       const targetId = await battlefieldInstanceId(page, spec.target.side, spec.target.card)
-      if (targetId == null) {
-        throw new Error(`Attack target not found: ${spec.target.card}`)
-      }
       attackers = attackers.and(page.locator(`[data-recipient$=":${targetId}"]`))
     }
     const attacker =
@@ -2069,16 +2057,15 @@ async function battlefieldPowerToughness(
   return match ? [Number(match[1]), Number(match[2])] : [NaN, NaN]
 }
 
-async function battlefieldInstanceId(
-  page: Page,
-  side: string,
-  card: string,
-): Promise<number | null> {
-  const value = await zoneLocator(page, side, 'battlefield', card)
-    .first()
-    .getAttribute('data-instance-id', { timeout: 100 })
-    .catch(() => null)
-  return value == null ? null : Number(value)
+/** Waits for the card: a prompt can show before the board has drawn it. */
+async function battlefieldInstanceId(page: Page, side: string, card: string): Promise<number> {
+  const piece = zoneLocator(page, side, 'battlefield', card).first()
+  await expect(piece, `${side} ${card} on the battlefield`).toHaveAttribute(
+    'data-instance-id',
+    /^\d+$/,
+    { timeout: 20_000 },
+  )
+  return Number(await piece.getAttribute('data-instance-id'))
 }
 
 async function currentPhase(page: Page): Promise<string> {
