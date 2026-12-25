@@ -14,6 +14,7 @@ write_image_index = catalog["write_image_index"]
 rebalanced_card_names = catalog["rebalanced_card_names"]
 zip_bytes = catalog["zip_bytes"]
 core_catalog_files = catalog["core_catalog_files"]
+without_left_out = catalog["without_left_out"]
 
 FORGE_CONSTANTS = '''
     public static final String RES_DIR = ASSETS_DIR + "res" + PATH_SEPARATOR;
@@ -63,6 +64,12 @@ class CoreCatalogFilesTest(unittest.TestCase):
             core_catalog_files("readFile(ForgeConstants.RENAMED_FILE)", FORGE_CONSTANTS)
         with self.assertRaisesRegex(ValueError, "names no resource file"):
             core_catalog_files("", FORGE_CONSTANTS)
+
+    def test_leaves_out_only_the_named_files(self):
+        read = ["lists/ai-card-roles.txt", "lists/ai-combos.txt"]
+        self.assertEqual(["lists/ai-combos.txt"], without_left_out(read, frozenset({"lists/ai-card-roles.txt"})))
+        with self.assertRaisesRegex(ValueError, "lists/renamed.txt"):
+            without_left_out(read, frozenset({"lists/renamed.txt"}))
 
 
 class BrowserImageIndexTest(unittest.TestCase):
