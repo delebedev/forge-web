@@ -333,7 +333,12 @@ test('an opponent plays any deck of the format, saved or ready-made', async ({ p
     ['Commander', decks[2], decks[0]],
   ] as const) {
     await page.getByRole('button', { name: format, exact: true }).click()
-    await page.getByRole('button', { name: 'Choose: Opponent’s deck' }).click()
+    // The last deck chosen for the opponent is remembered, and waits for its own format.
+    const opponent = page.getByRole('group', { name: 'Opponent’s deck' })
+    await expect(opponent.getByRole('heading')).toHaveText(
+      format === 'Constructed' ? 'Red Burn' : 'A random deck',
+    )
+    await opponent.getByRole('button', { name: /^(Choose|Change): / }).click()
     const tiles = page.getByRole('region', { name: 'Choose a deck: Opponent’s deck' })
     await expect(
       tiles.getByRole('button', { name: new RegExp(`^${compatible.name} `) }),
@@ -347,11 +352,29 @@ test('an opponent plays any deck of the format, saved or ready-made', async ({ p
     await page.keyboard.press('Escape')
     await expect(tiles).toHaveCount(0)
   }
+  // A remembered deck is gone once it is deleted.
+  await chooseDeck(page, 'Opponent’s deck', 'Commander fixture')
+  const duel = page.getByRole('group', { name: 'Opponent’s deck' }).getByRole('heading')
+  await page.reload()
+  await expect(duel).toHaveText('Commander fixture')
+  const kept = await page.request.post('/api/decks', {
+    data: {
+      playerId,
+      name: 'Commander fixture 2',
+      format: 'Commander',
+      mainDeck: [{ cardName: 'Forest', quantity: 99 }],
+      commandZone: [{ cardName: 'Ezuri, Renegade Leader', quantity: 1 }],
+    },
+  })
+  expect(kept.ok()).toBe(true)
+  expect((await page.request.delete(`/api/decks/${decks[2].id}`)).ok()).toBe(true)
+  await page.reload()
+  await expect(duel).toHaveText('A random deck')
   // A deck chosen for one opponent leaves the others as they were.
   await page.getByRole('combobox', { name: 'Commander table' }).selectOption('pod')
   const opponents = page.getByRole('group', { name: /^Opponent \d’s deck$/ }).getByRole('heading')
   const before = await opponents.allTextContents()
-  await chooseDeck(page, 'Opponent 2’s deck', 'Commander fixture')
+  await chooseDeck(page, 'Opponent 2’s deck', 'Commander fixture 2')
   await page.getByRole('button', { name: 'View deck: Opponent 2’s deck' }).click()
   const saved = page.getByRole('region', { name: 'Opponent 2’s deck' })
   await expect(saved.getByRole('region', { name: 'Commander' })).toContainText('Ezuri')
@@ -360,7 +383,7 @@ test('an opponent plays any deck of the format, saved or ready-made', async ({ p
     timeout: 90_000,
   })
   await page.getByRole('button', { name: 'All decks' }).click()
-  await expect(opponents).toHaveText([before[0]!, 'Commander fixture', before[2]!])
+  await expect(opponents).toHaveText([before[0]!, 'Commander fixture 2', before[2]!])
 })
 
 // The route's access, the bundled lists, the card index and the return from sign-in meet only in

@@ -1,16 +1,21 @@
 import { DeckViewSchema } from '@contract/wire-schemas'
 import { readJson } from '@shared/api/decoding'
 /**
- * AppShell-hosted `/play/game` — owns the persisted player deck
+ * AppShell-hosted `/play/game` — owns the persisted player and duel opponent deck
  * selection (plus the "recent decks" auto-fill) that this route keeps at the app
  * root, since that state belongs to this route, not to chrome.
  */
 
 import { useEffect, useRef, useState } from 'react'
 import { apiFetch } from '@shared/api/client'
-import { loadStoredDeck, saveStoredDeck } from '@engine/runtime/gre-launch'
+import {
+  loadStoredDeck,
+  saveStoredDeck,
+  STORAGE_KEY_GAME_OPPONENT,
+} from '@engine/runtime/gre-launch'
 import { greSession } from '@engine/runtime/gre-session'
 import { usePreviousGameNotice } from '@engine/runtime/hooks'
+import { localStore } from '@shared/browser-storage'
 import { STORAGE_KEY_GAME_PLAYER } from '@shared/home'
 import type { DeckDetail } from '@shared/api/contracts'
 import { COMMANDER_DECKS, PRECONSTRUCTED_DECKS } from './preconstructed'
@@ -58,6 +63,7 @@ export function GameSetupRoute() {
     const stored = rememberedDeck(STORAGE_KEY_GAME_PLAYER)
     return stored?.hasCommander ? stored : COMMANDER_DECKS[0]!
   })
+  const [rememberedOpponent] = useState(() => rememberedDeck(STORAGE_KEY_GAME_OPPONENT))
   // Decks the player chose, as opposed to ones setup offered. Showing a Commander one again
   // remembers it again; a Constructed one must not replace it, since Play opens on Commander.
   const pickedIds = useRef(new Set([loadStoredDeck(STORAGE_KEY_GAME_PLAYER)?.id]))
@@ -183,6 +189,14 @@ export function GameSetupRoute() {
             (deck.hasCommander && pickedIds.current.has(deck.id))
           ) {
             saveStoredDeck(STORAGE_KEY_GAME_PLAYER, deck)
+          }
+        }}
+        rememberedOpponent={rememberedOpponent}
+        onChooseOpponent={(deck) => {
+          if (deck) {
+            saveStoredDeck(STORAGE_KEY_GAME_OPPONENT, deck)
+          } else {
+            localStore.removeItem(STORAGE_KEY_GAME_OPPONENT)
           }
         }}
         onStartDefault={handleDefaultGameStart}

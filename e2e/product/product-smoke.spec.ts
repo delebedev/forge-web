@@ -4,7 +4,7 @@ import type { DeckView } from '../../server/contract/wire-schemas'
 import { checkDeck, expect, test } from '../support/gre-test'
 import { dailyBrowserChallengePath } from '../../client/src/features/challenges/browser-challenges'
 import { uniqueEmail } from '../support/sign-in'
-import { mirrorDeck } from '../support/choose-deck'
+import { chooseDeck, mirrorDeck } from '../support/choose-deck'
 
 async function signIn(page: Page): Promise<string> {
   const email = uniqueEmail('product')
@@ -488,8 +488,18 @@ test('lobby selects a ready-made deck and starts a mirrored game', async ({ page
   )
 })
 
-test('lobby imports a playable deck into the library and launches it', async ({ page }) => {
-  await signIn(page)
+test('lobby imports a playable deck and launches it against a saved one', async ({ page }) => {
+  const playerId = await signIn(page)
+  const rival = await page.request.post('/api/decks', {
+    data: {
+      playerId,
+      name: 'Plains rival',
+      format: 'Standard',
+      mainDeck: [{ cardName: 'Plains', quantity: 60 }],
+      commandZone: [],
+    },
+  })
+  expect(rival.ok()).toBe(true)
   await page.goto('/play/game')
   await page.getByRole('button', { name: 'Import a deck', exact: true }).click()
   await page.getByRole('button', { name: 'Close', exact: true }).click()
@@ -514,8 +524,12 @@ test('lobby imports a playable deck into the library and launches it', async ({ 
   await expect(tiles.first()).toHaveAccessibleName('Import a deck')
   await expect(tiles.nth(1)).toHaveAccessibleName('Forest test deck 60 cards')
   await page.getByRole('button', { name: 'Forest test deck 60 cards' }).last().click()
+  await chooseDeck(page, 'Opponent’s deck', 'Plains rival')
   await localStart(page).click()
   await page.waitForURL(/\/match\/(?:commander|constructed)$/)
+  const launched = await savedConfig(page)
+  expect(launched.seat1Deck).toContain('60 Forest')
+  expect(launched.seat2Deck).toContain('60 Plains')
   await waitForLocalBoard(page)
 })
 

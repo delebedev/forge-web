@@ -44,6 +44,8 @@ export interface DecksSnapshot {
   decks: DeckSummary[]
   selectedDeck: SavedDeck | null
   loading: boolean
+  /** The list is the account's own, not one still to come. */
+  loaded: boolean
   loadingDetail: boolean
   mutating: boolean
   error: string | null
@@ -58,7 +60,6 @@ export class DecksStore {
   private selectionVersion = 0
   private selectedId: string | null = null
   private listVersion = 0
-  private fetched = false
   private subscribers = new Set<() => void>()
 
   private account: Pick<typeof authStore, 'snapshot' | 'subscribe'>
@@ -95,6 +96,7 @@ export class DecksStore {
       decks: [],
       selectedDeck: null,
       loading: false,
+      loaded: false,
       loadingDetail: false,
       mutating: false,
       error: null,
@@ -143,7 +145,6 @@ export class DecksStore {
     this.selectedId = null
     this.selectionVersion++
     this.listVersion++
-    this.fetched = false
     this.commit(this.emptyState())
   }
 
@@ -154,7 +155,7 @@ export class DecksStore {
 
   async fetchDecks(refresh = false): Promise<void> {
     const accountId = this.state.accountId
-    if (!accountId || (this.fetched && !refresh) || this.state.loading) {
+    if (!accountId || (this.state.loaded && !refresh) || this.state.loading) {
       return
     }
     const generation = this.generation
@@ -170,8 +171,7 @@ export class DecksStore {
       const metadata = await this.loadMetadata(raw)
       const decks = raw.map((deck) => savedDeck(deck, metadata))
       if (current()) {
-        this.fetched = true
-        this.commit({ decks: decks.map(deckSummary) })
+        this.commit({ decks: decks.map(deckSummary), loaded: true })
       }
     } catch (error) {
       if (current()) {
@@ -306,7 +306,7 @@ export class DecksStore {
         loading: false,
         ...(selectSaved ? { selectedDeck: deck, loadingDetail: false } : {}),
       })
-      if (!this.fetched) {
+      if (!this.state.loaded) {
         await this.fetchDecks(true)
       }
       return current() ? deck : null
@@ -346,7 +346,7 @@ export class DecksStore {
         this.commit({ selectedDeck: null, loadingDetail: false })
       }
       this.commit({ decks: this.state.decks.filter((deck) => deck.id !== id), loading: false })
-      if (!this.fetched) {
+      if (!this.state.loaded) {
         await this.fetchDecks(true)
       }
       return generation === this.generation

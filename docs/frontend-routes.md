@@ -97,7 +97,8 @@ Single-writer pattern — one store owns each signal.
 On `/play/game`, your deck, a chosen duel opponent and every four-player
 opponent have View deck. It shows the list used at launch as card piles beside
 the seats (`DeckSurface`). Each opponent seat accepts any deck in the tiles. Your own
-deck is remembered; opponents are chosen again on each visit.
+deck and a deck chosen for the duel opponent are remembered. A remembered opponent
+deck that was deleted, or no longer fits, gives way to a random one.
 The worker's decklist check returns Forge's suggested minimum bracket and
 explanation when all five lists are available. The report is optional and
 never gates Start game.

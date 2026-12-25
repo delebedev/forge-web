@@ -37,12 +37,44 @@ export interface GameStartConfig {
   deck2List?: string
 }
 
+/** A pick remembered from an earlier visit may predate edits made in Decks. */
+function useCurrentList(deck: DeckDetail | null, show: (deck: DeckDetail) => void) {
+  const library = useDecksSnapshot()
+  const refreshed = useRef<string | null>(null)
+  const latest = useRef(deck)
+  useEffect(() => {
+    latest.current = deck
+  }, [deck])
+  useEffect(() => {
+    const saved = deck && library.decks.find(({ id }) => id === deck.id)
+    const key = saved && `${saved.id}:${saved.cardCount}`
+    // The library loads one deck at a time.
+    if (
+      !key ||
+      saved.cardCount === deck.stats.totalCards ||
+      refreshed.current === key ||
+      decksStore.snapshot().loadingDetail
+    ) {
+      return
+    }
+    refreshed.current = key
+    void decksStore.fetchDeckDetail(saved.id).then((current) => {
+      // The player may have chosen another deck since.
+      if (current && current.id === latest.current?.id) {
+        show(current)
+      }
+    })
+  }, [library.decks, library.loadingDetail, deck, show])
+}
+
 export function GameSetup({
   initialGameType = 'commander',
   onRetryBrowser,
   playerDeck,
   onChooseDeck,
   onShowDeck,
+  rememberedOpponent = null,
+  onChooseOpponent,
   onStartDefault,
   onGameTypeChange,
   deckError,
@@ -55,6 +87,10 @@ export function GameSetup({
   onChooseDeck: (deck: DeckDetail) => void
   /** Selects a deck the player did not pick: a format's own, or a remembered pick's new contents. */
   onShowDeck: (deck: DeckDetail) => void
+  /** The duel opponent's deck from an earlier visit. */
+  rememberedOpponent?: DeckDetail | null
+  /** Takes the duel opponent's deck, or null when it is not a chosen one. */
+  onChooseOpponent?: (deck: DeckDetail | null) => void
   onStartDefault: (config: GameStartConfig) => void
   onGameTypeChange?: (type: GameTypeId) => void
   deckError?: string | null
@@ -62,7 +98,8 @@ export function GameSetup({
   browserAvailability: { status: 'available' } | { status: 'unavailable'; message: string }
 }) {
   const [gameType, setGameType] = useState<GameTypeId>(initialGameType)
-  const [duel, setDuel] = useState<DuelOpponent>('random')
+  const [picked, setPicked] = useState<DuelOpponent>(rememberedOpponent ?? 'random')
+  const [pickedHere, setPickedHere] = useState(false)
   const [fourPlayer, setFourPlayer] = useState(false)
   const library = useDecksSnapshot()
   const accountScope = useAccountScope(library.accountId)
@@ -77,6 +114,13 @@ export function GameSetup({
   const playerCommander = playerDeck?.commandZone?.[0]?.name
   const podDecks = podLineup(COMMANDER_DECKS, playerCommander, opponentPicks)
   const usable = pickedDeckPlayable(playerDeck, gameType, library.decks)
+  // A deck of the other format waits for its own; one deleted in Decks is gone.
+  const duel: DuelOpponent =
+    typeof picked === 'string' ||
+    (pickedDeckPlayable(picked, gameType, library.decks) &&
+      !(picked.userOwned && library.loaded && !library.decks.some(({ id }) => id === picked.id)))
+      ? picked
+      : 'random'
   const selectedStarter =
     commander && playerDeck?.userOwned
       ? COMMANDER_DECKS.find((deck) => deck.name === playerDeck.name)
@@ -108,21 +152,11 @@ export function GameSetup({
       ]
   const open = useOpenDeck([mine, ...opponents])
   // Visiting Play alone must not start the engine; opening a deck checks its bracket.
-  const compare = opponents.some(({ deck }) => deck) && canWarmEngine()
+  const compare =
+    (fourPlayer || pickedHere) && opponents.some(({ deck }) => deck) && canWarmEngine()
   const formatSelections = useRef<Partial<Record<GameTypeId, DeckDetail>>>({})
-  const refreshedPick = useRef<string | null>(null)
-  useEffect(() => {
-    // A pick remembered from an earlier visit may predate edits made in Decks.
-    const saved = playerDeck && library.decks.find((deck) => deck.id === playerDeck.id)
-    const key = saved && `${saved.id}:${saved.cardCount}`
-    if (!saved || !key || saved.cardCount === playerDeck.stats.totalCards) {
-      return
-    }
-    if (refreshedPick.current !== key) {
-      refreshedPick.current = key
-      void decksStore.fetchDeckDetail(saved.id).then((deck) => deck && onShowDeck(deck))
-    }
-  }, [library.decks, playerDeck, onShowDeck])
+  useCurrentList(playerDeck, onShowDeck)
+  useCurrentList(typeof picked === 'string' ? null : picked, rememberDuel)
 
   function startConfig(): GameStartConfig {
     if (fourPlayer) {
@@ -148,8 +182,14 @@ export function GameSetup({
     onChooseDeck(deck)
   }
 
+  function rememberDuel(opponent: DuelOpponent) {
+    setPicked(opponent)
+    onChooseOpponent?.(typeof opponent === 'string' ? null : opponent)
+  }
+
   function chooseDuel(opponent: DuelOpponent) {
-    setDuel(opponent)
+    rememberDuel(opponent)
+    setPickedHere(true)
     closeSeat()
   }
 
@@ -169,7 +209,7 @@ export function GameSetup({
     }
     setGameType(type)
     setFourPlayer(false)
-    setDuel('random')
+    setPicked((opponent) => (opponent === 'mirror' ? 'random' : opponent))
     onGameTypeChange?.(type)
     onShowDeck(
       formatSelections.current[type] ??
