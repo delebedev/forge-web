@@ -58,7 +58,8 @@ export function findPlace(
 const DECISION =
   '#decision,#hand,#hand button,#choices,#assign,footer button,#under-hand button,#answers [data-surface],' +
   '#answers .casting,#stack,.possible,#game .seat'
-// Everything else that occupies the table. He never stands on these.
+// Everything else that occupies the table. He stands on these only while his letter is open and a decision needs his
+// place on a full table.
 const TABLE =
   '#game button,#game [data-id],.seat-info > *,.zone-piles,#plays > *,#keys,#graphics,#announcement,#preview[aria-hidden=false],' +
   '.creature-lane [data-instance-id],[data-table-notices] > *'
