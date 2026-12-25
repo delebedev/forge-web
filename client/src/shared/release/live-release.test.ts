@@ -142,6 +142,16 @@ describe('LiveRelease', () => {
     expect(restored.subject.reload()).toBe(true)
   })
 
+  test('a reload onto a named release happens only while that release is live', async () => {
+    let live = 'bbbbbbb'
+    const old = release(() => ({ revision: live }))
+    expect(await old.subject.reloadBeforeStart('bbbbbbb')).toBe(true)
+    // The tab already knows it is old; the answer still names the release live now.
+    live = 'ccccccc'
+    expect(await old.subject.reloadBeforeStart('bbbbbbb')).toBe(false)
+    expect(await old.subject.reloadBeforeStart()).toBe(true)
+  })
+
   test('a reload that cannot record its guard does not happen', async () => {
     let reloads = 0
     const make = (storage: () => Pick<Storage, 'getItem' | 'setItem'> | null) =>

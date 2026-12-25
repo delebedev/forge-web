@@ -190,7 +190,7 @@ export function startAutoRetryable(diagnostic: BrowserFailureDiagnostic): boolea
 
 /** Moves a start in a tab on an older release onto the live release, before it asks for engine files. */
 type ReleaseGate = {
-  reloadBeforeStart(): Promise<boolean> | boolean
+  reloadBeforeStart(onto?: string): Promise<boolean> | boolean
   reload(asked?: boolean): boolean
 }
 
@@ -826,6 +826,19 @@ export class GreSessionStore {
     this.config = config
     saveGreMatchConfig(config)
     this.browserStatus = 'Resuming your game…'
+    // The match view waits for a match being rebuilt; an idle one would start it anew.
+    this.browserPhase = 'recovering'
+    this.notify()
+    if (via === 'offer') {
+      reactNavigate(
+        config.challengeId
+          ? `/challenge/${config.challengeId}`
+          : this.matchPath(this.configGameType(config) ?? 'constructed'),
+      )
+    }
+    if (await this.reloadForResume(config)) {
+      return false
+    }
     const detail = {
       via,
       inputs: saved.inputs.length,
@@ -836,13 +849,6 @@ export class GreSessionStore {
       this.browserTerminalAttemptId = ''
       trackBrowserLifecycle('retry', context, { reason: 'resume', cold: true })
       trackGameResume('started', context, detail)
-    }
-    if (via === 'offer') {
-      reactNavigate(
-        config.challengeId
-          ? `/challenge/${config.challengeId}`
-          : this.matchPath(this.configGameType(config) ?? 'constructed'),
-      )
     }
     if (detail.ageMs > SAVED_MATCH_TTL_MS) {
       return this.endResume(config, 'expired', detail)
@@ -873,6 +879,20 @@ export class GreSessionStore {
       detail,
       outcome.error,
     )
+  }
+
+  /**
+   * Reloads a page of another release onto the live one when that is the release that saved the
+   * match: a browser can bring an old page back from its cache, and its code rebuilds a different
+   * board from the same inputs. The save and the tab's config stay as they are, so the reloaded
+   * match page resumes. True when this page no longer resumes the match.
+   */
+  private async reloadForResume(config: GreStartConfig): Promise<boolean> {
+    if (!config.frontendBuild || config.frontendBuild === ANALYTICS_RELEASE) {
+      return false
+    }
+    const reload = await this.release.reloadBeforeStart(config.frontendBuild)
+    return this.config !== config || (reload && this.release.reload())
   }
 
   /** Lets the saved match go: the player leaves it, as Leave would. */

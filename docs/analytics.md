@@ -265,7 +265,9 @@ the same attempt says it came back. `failed` carries `reason`: a replay reason
 above, `not-saved` (a reloaded match page had a live match and found no save of it), `load-failed`,
 `expired`, `replay-timeout` or `engine-failed`. `save-failed` means saving stopped
 mid-match (`reason=save-failed`, `error`), after one retry on a new storage connection; that match
-cannot resume. A match page reloaded after its match ended sends no `game-resume`. One reloaded
+cannot resume. A page on an older release than the match reloads onto the live release first and sends
+nothing, so a `game-resume` whose `release` is older than its `frontend_build` is a page that could
+not. A match page reloaded after its match ended sends no `game-resume`. One reloaded
 before its match existed, while loading or after a failed start, starts the same setup as a new
 attempt that begins with `retry` and `reason=reload`. That happens once per launch: when the page
 goes away again before a match exists, the next load sends `retry-stopped` with `reason=reload` for
