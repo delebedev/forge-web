@@ -8,7 +8,7 @@ const CARD_NAME_FIT_STEP = 0.25
 // A search can reveal a whole library at once. Read every card at the
 // current size before changing any of them, so each pass costs one layout.
 const names = new Set<HTMLElement>()
-const rules = new Map<HTMLElement, number[]>()
+const rules = new Map<HTMLElement, 'rules' | 'sections'>()
 
 function fitText() {
   const titles = Array.from(names).filter((e) => e.isConnected)
@@ -18,9 +18,11 @@ function fitText() {
   for (const title of titles) {
     title.style.removeProperty('font-size')
   }
-  for (const [box] of boxes) {
+  for (const [box, kind] of boxes) {
     box.style.removeProperty('font-size')
-    box.dataset['density'] = 'comfortable'
+    if (kind === 'rules') {
+      box.dataset['density'] = 'comfortable'
+    }
   }
   let shrinking = titles
     .map((title) => {
@@ -34,9 +36,10 @@ function fitText() {
     .filter((t) => t.width > t.available && t.available > 0)
   let overflowing = boxes
     .filter(([box]) => box.clientHeight > 0)
-    .map(([box, scales]) => ({
+    .map(([box, kind]) => ({
       box,
-      scales,
+      kind,
+      scales: kind === 'rules' ? RULES_FONT_SCALES : SECTION_FONT_SCALES,
       base: parseFloat(getComputedStyle(box).fontSize),
     }))
   for (const t of shrinking) {
@@ -59,8 +62,10 @@ function fitText() {
     if (!overflowing.length) {
       break
     }
-    for (const { box, scales, base } of overflowing) {
-      box.dataset['density'] = 'compact'
+    for (const { box, kind, scales, base } of overflowing) {
+      if (kind === 'rules') {
+        box.dataset['density'] = 'compact'
+      }
       box.style.fontSize = Math.max(MIN_RULES_FONT_SIZE, base * scales[step]!) + 'px'
     }
   }
@@ -79,7 +84,7 @@ export function fitCardText(element: HTMLElement, kind: 'title' | 'rules' | 'sec
     if (kind === 'title') {
       names.add(element)
     } else {
-      rules.set(element, kind === 'rules' ? RULES_FONT_SCALES : SECTION_FONT_SCALES)
+      rules.set(element, kind)
     }
   }
   // A font can start loading only once this text is laid out, and changes how it wraps.

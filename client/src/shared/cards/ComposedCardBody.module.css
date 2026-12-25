@@ -517,6 +517,8 @@
   min-height: 0;
   aspect-ratio: 1;
   border-radius: 0;
+  /* The diamond does not grow with the text, and a label can be as long as II, III. */
+  font-size: clamp(3.5px, 2.3cqi, 7px);
   clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
 }
 
@@ -753,7 +755,7 @@
 
   /* Wide enough for −12, and for a mark such as Level 2-6. */
   .abilityBox li {
-    grid-template-columns: 2.4em minmax(0, 1fr);
+    grid-template-columns: max(2.4em, clamp(12px, 8.22cqi, 25px)) minmax(0, 1fr);
   }
 
   .progressionBox li {

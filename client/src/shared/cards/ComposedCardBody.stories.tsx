@@ -92,15 +92,29 @@ export const SectionedRules: Story = {
   },
   play: async ({ canvasElement: root }) => {
     const faces = [...root.querySelectorAll<HTMLElement>('[data-layout]')]
-    const size = (face: HTMLElement) =>
-      parseFloat(getComputedStyle(face.querySelector('li')!).fontSize)
+    const size = (element: Element) => parseFloat(getComputedStyle(element).fontSize)
     await waitFor(async () => {
       for (const face of faces) {
-        const rows = face.querySelector('ol')!.parentElement!
-        await expect(rows.scrollHeight, face.ariaLabel!).toBeLessThanOrEqual(rows.clientHeight + 1)
+        const name = face.ariaLabel!
+        const rows = face.querySelector('ol')!
+        const box = rows.parentElement!
+        await expect(box.scrollHeight, name).toBeLessThanOrEqual(box.clientHeight + 1)
+        // Without fitting, rows are 2.7% of the card's width. Only the fullest card goes back to that.
+        if (name !== 'The Wandering Emperor') {
+          await expect(size(rows.children[0]!), name).toBeGreaterThan(face.clientWidth * 0.03)
+        }
+        for (const [mark, text] of [...rows.children].map((row) => [...row.children])) {
+          if (mark && text) {
+            await expect(mark.getBoundingClientRect().right, name).toBeLessThanOrEqual(
+              text.getBoundingClientRect().left,
+            )
+          }
+        }
       }
       // Ordinary rules text is 4.93% of the card's width.
-      await expect(size(faces[0]!)).toBeGreaterThan(faces[0]!.clientWidth * 0.045)
+      const row = faces[0]!.querySelector('li')!
+      await expect(size(row)).toBeGreaterThan(faces[0]!.clientWidth * 0.045)
+      await expect(size(row.children[0]!)).toBeCloseTo(size(row))
     })
   },
 }

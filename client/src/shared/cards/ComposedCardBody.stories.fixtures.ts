@@ -296,12 +296,33 @@ const jaceMindSculptor = card({
   imageUrl: image('Jace, the Mind Sculptor'),
 })
 
-/** Rules in rows: short and long planeswalkers, a Saga, a Class, a Case and a leveler. */
+const wanderingEmperor = card({
+  name: 'The Wandering Emperor',
+  manaCost: '{2}{W}{W}',
+  typeLine: 'Legendary Planeswalker',
+  rulesText:
+    'Flash\nAs long as The Wandering Emperor entered this turn, you may activate her loyalty abilities any time you could cast an instant.\n[+1]: Up to one target creature gets a +1/+1 counter. It gains first strike until end of turn.\n[-1]: Create a 2/2 white Samurai creature token with vigilance.\n[-2]: Exile target tapped creature. You gain 2 life.',
+  loyalty: '4',
+  imageUrl: image('The Wandering Emperor'),
+})
+
+const fallOfTheThran = card({
+  name: 'Fall of the Thran',
+  manaCost: '{5}{W}',
+  typeLine: 'Enchantment — Saga',
+  rulesText:
+    '(As this Saga enters and after your draw step, add a lore counter. Sacrifice after III.)\nI — Destroy all lands.\nII, III — Each player returns two land cards from their graveyard to the battlefield.',
+  imageUrl: image('Fall of the Thran'),
+})
+
+/** Rules in rows: short and long planeswalkers, Sagas, a Class, a Case and a leveler. */
 export const sectionViews = [
   jaceToken,
   narset,
   jaceMindSculptor,
+  wanderingEmperor,
   restorationOfEiganjo,
+  fallOfTheThran,
   rangerClass,
   solvedCase,
   leveler,
