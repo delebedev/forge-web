@@ -92,9 +92,11 @@ export function ongoingRelationships(
       continue
     }
     for (const id of ids) {
+      // Only an exile that ends with the permanent. The engine links others for good.
       // That a face-down card is held is public. The exile view conceals its face.
       if (
         held &&
+        annotationDetailInt(row, 'TemporaryZoneTransfer') === 1 &&
         source !== id &&
         objectZoneType(id, tables) === ZoneType.Exile &&
         (visible(id) || tables.objects.get(id)?.isFacedown)

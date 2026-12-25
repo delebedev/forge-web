@@ -163,6 +163,25 @@ test('a permanent carries the card it holds in exile until the link or the exile
   expect(project(returned).battlefield[0]).not.toHaveProperty('exiledCards')
 })
 
+test('a permanent does not hold a card it exiled for good', () => {
+  const board = project(initial([{ ...link, details: [] }]))
+  expect(board.battlefield[0]).not.toHaveProperty('exiledCards')
+  expect(board.opponentExile[0]?.exileLinks).toMatchObject([{ kind: 'linked' }])
+})
+
+test('a held card offered for play is not under its permanent, a pending submit included', () => {
+  const offered = applyActions(initial([link]), {
+    actionsAvailableReq: {
+      actions: [{ actionType: ActionType.Cast, instanceId: 102, grpId: 502 }],
+    },
+  })
+  for (const actionsInFlight of [false, true]) {
+    const board = buildBoardProjection(offered, meta, actionsInFlight)
+    expect(board.nonHandActionCards).toHaveLength(actionsInFlight ? 0 : 1)
+    expect(board.battlefield[0]).not.toHaveProperty('exiledCards')
+  }
+})
+
 test('held cards keep one order, and a face-down one is held without its identity', () => {
   const start = applyGsm(initial([{ ...link, affectedIds: [105, 102] }]), {
     gameStateId: 2,

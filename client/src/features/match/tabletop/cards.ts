@@ -10,7 +10,6 @@ import {
   promptCandidateIds,
 } from '@features/match/board/board-derive'
 import { GameObjectType } from '@engine/generated/gre'
-import { heldUnder } from '@features/match/board/non-hand-actions'
 import { sharedAttackChoices } from './turns'
 import type { TableBoard } from './session'
 import type { CardView, ExileLink } from '@engine/state/gre-view-types'
@@ -220,7 +219,6 @@ export function battlefield(
   for (const id of board.manaSourceHints ?? []) {
     offers.set(id, (offers.get(id) ?? '') + '/hint')
   }
-  const heldBy = heldUnder(board)
   function permanent(c: CardView): Card {
     const item = card(c)
     if (c.attacking && c.attackTargetId != null) {
@@ -229,7 +227,7 @@ export function battlefield(
     item.sick = !!c.hasSummoningSickness && isCreature(c)
     item.flying =
       !c.phasedOut && isCreature(c) && item.keywords.some((k) => k.toLowerCase() === 'flying')
-    const under = heldBy(c)
+    const under = c.exiledCards ?? []
     item.modifiers = [
       ...under.map((held) => ({
         ...modifier(held, board.viewerSeatId),

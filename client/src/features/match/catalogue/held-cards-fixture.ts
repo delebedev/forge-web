@@ -32,7 +32,7 @@ const heldMetadata = new Map<number, CardMeta>(
       manaCost: '{1}{W}',
       imageUrl: ART.pacifism,
     },
-    { name: 'Bane Alley Broker', types: 'Creature', manaCost: '{1}{U}{B}' },
+    { name: 'Deputy of Detention', types: 'Creature', manaCost: '{1}{W}{U}' },
   ].map((meta, i) => [201 + i, { grpId: 201 + i, imageUrl: null, ...meta }]),
 )
 
@@ -119,7 +119,7 @@ export function heldCardsBoard(): BoardSnapshot {
 /** A tapped creature under an Aura holds two known cards and a hidden one. An enchantment holds two. */
 export function severalHeldCardsBoard(): BoardSnapshot {
   return heldBoard([
-    { card: 'Bane Alley Broker', seat: 2, pt: [0, 3], tapped: true },
+    { card: 'Deputy of Detention', seat: 2, pt: [1, 3], tapped: true },
     { card: 'Llanowar Elves', seat: 2, by: 301, pt: [1, 1] },
     { card: 'Questing Beast', seat: 2, by: 301, pt: [4, 4] },
     { card: '', seat: 2, by: 301, faceDown: true },

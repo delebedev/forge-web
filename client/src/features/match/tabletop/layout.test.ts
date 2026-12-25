@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test'
 import { card } from './cards'
-import { layoutRow } from './layout'
+import { heldWidth, layoutRow } from './layout'
 import { createFixture } from '../catalogue/fixture-builder'
 
 const settings = { wide: true, spread: 0.5 }
@@ -31,6 +31,33 @@ test('an attachment gives up lane width at rest and gets it back while it can be
   expect(chosen).toBeGreaterThan(usable)
   expect(strip([], { ...settings, wide: false }).share).toBeGreaterThan(rest)
   expect(strip([]).attachment.el.dataset).toMatchObject({ depth: '1' })
+})
+
+test('the cards a permanent holds take at most the room of one card', () => {
+  const view = createFixture().card('Grizzly Bears', { pt: '2/2' })
+  const room = (count: number) => {
+    const items = Array.from({ length: count + 2 }, (_, i) => ({
+      dataset: (i < count
+        ? { piece: 'attachment', heldBy: '9', id: String(i) }
+        : { piece: 'creature', id: String(9 + i - count) }) as Record<string, string>,
+      matches: () => false,
+      closest: () => null,
+    }))
+    const row = {
+      querySelectorAll: () => items,
+      classList: { contains: () => false },
+      toggleAttribute: () => false,
+    } as unknown as HTMLElement
+    const poses = layoutRow(row, lane, () => card(view), settings, 0)
+    const x = (i: number) => poses[i]!.base.x
+    expect(poses.every((pose) => pose.width > 0)).toBe(true)
+    return (x(count) - x(0)) / (x(count + 1) - x(count))
+  }
+  expect(room(1)).toBeLessThan(0.5)
+  expect(room(6)).toBeCloseTo(1)
+  const host = (count: number) => ({ ...card(view), held: Array(count).fill(card(view)) })
+  expect(heldWidth(host(1))).toBeLessThan(0.5)
+  expect(heldWidth(host(6))).toBe(1)
 })
 
 test('outside offers overlap to a third of a card and leave the room to the hand', () => {

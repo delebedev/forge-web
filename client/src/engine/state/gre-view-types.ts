@@ -37,7 +37,7 @@ export type CardView = {
   /** Estimate published for this stack object when it was cast or activated. */
   predictedDamage?: number
   exileLinks?: ExileLink[]
-  /** Cards in exile this permanent holds, oldest first. A face-down one carries no identity. */
+  /** Cards exiled until this permanent leaves, oldest first, except those offered for play. */
   exiledCards?: CardView[]
   instanceId: number
   grpId: number

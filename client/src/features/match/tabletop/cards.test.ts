@@ -1,9 +1,9 @@
 import { expect, test } from 'bun:test'
-import { GameObjectType, ZoneType } from '@engine/generated/gre'
+import { GameObjectType } from '@engine/generated/gre'
 import { createFixture } from '../catalogue/fixture-builder'
 import { battlefield } from './cards'
 
-const { action, board, card } = createFixture(9500)
+const { board, card } = createFixture(9500)
 const names = new Map<number, string>()
 
 test('a permanent holding a card stays out of a pile of its equals and names the card', () => {
@@ -28,18 +28,4 @@ test('a permanent holding a card stays out of a pile of its equals and names the
   expect(ownSupports[1]?.modifiers).toMatchObject([
     { name: 'Questing Beast', held: true, text: '', warning: false },
   ])
-})
-
-test('a held card offered for play is shown beside the hand only', () => {
-  const held = card('Questing Beast', { id: 11 })
-  const host = { ...card('Memory Trap', { id: 12, type: 'Enchantment' }), exiledCards: [held] }
-  const play = action('Cast', { card: held, zoneType: ZoneType.Exile })
-  const { ownSupports } = battlefield(
-    {
-      ...board({ battlefield: [host] }),
-      nonHandActionCards: [{ action: play, card: held }],
-    },
-    names,
-  )
-  expect(ownSupports[0]).toMatchObject({ attachments: [], held: [] })
 })

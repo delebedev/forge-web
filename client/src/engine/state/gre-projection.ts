@@ -159,7 +159,8 @@ export function buildBoardProjection(
   const dungeons = dungeonViews(visibleRows, cardMeta)
   const dungeon = dungeons.get(viewerSeatId) ?? null
   const opponentDungeon = dungeons.get(opponentSeatId) ?? null
-  const legalActions = deriveLegalActions(actions, current.tables, cardMeta)
+  const offered = deriveLegalActions(current.actions, current.tables, cardMeta)
+  const legalActions = actionsInFlight ? [] : offered
   const withPrice = displayPrices(current, actionsInFlight, cardMeta)
   const commandZone = commandZoneCards(
     current.tables,
@@ -223,7 +224,14 @@ export function buildBoardProjection(
       ),
     ]),
   )
-  const holding = withHeldCards([...exiles.values()].flat())
+  // A card offered from exile is beside the hand, not under its permanent. It stays
+  // there while a submit withholds the actions, so it does not jump on every play.
+  const beside = new Set(
+    offered.filter((a) => a.zoneType === ZoneType.Exile).map((a) => a.instanceId),
+  )
+  const holding = withHeldCards(
+    [...exiles.values()].flat().filter((card) => !beside.has(card.instanceId)),
+  )
   const fields = withAttackTargets(
     seatIds.map((seatId) =>
       cardsInZone(tables, ZoneType.Battlefield, seatId, actions, cardMeta, viewerSeatId).map(
