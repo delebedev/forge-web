@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test'
 import { DriverFailure, executeProposal, readGreState } from './executor.ts'
+import { pageAnswer } from './page-answer.ts'
 import type { BrowserGreState, CopilotProposal, DecisionRecord, RunTerminal } from './types.ts'
 
 export type DriveOptions = {
@@ -50,7 +51,7 @@ export async function requestBrowserAdvice(
     )
   })
   const value: unknown = await Promise.race([
-    page.evaluate(() => window.__greBrowserAdvice?.()),
+    pageAnswer(page, () => ({ answer: window.__greBrowserAdvice?.() })),
     expired,
   ]).finally(() => clearTimeout(timeout))
   if (!isProposal(value)) {

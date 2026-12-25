@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import type { Page } from '@playwright/test'
-import { appLoaded, enterWarmApp, startAcrossReload, waitForBrowserGameReady } from './gre-test'
+import { pageAnswer } from '../../tools/browser-driver/page-answer.ts'
+import { appLoaded, enterWarmApp, waitForBrowserGameReady } from './gre-test'
 
 /**
  * Set up the real runtime; all scenario actions remain visible browser input.
@@ -30,9 +31,10 @@ export async function startPuzzle(
   } else {
     await page.goto('/play/game?traffic=smoke')
   }
-  const start = () =>
-    page.evaluate(
-      async ({ name, text, seed, launch }) => {
+  await pageAnswer(
+    page,
+    ({ name, text, seed, launch }) => {
+      const run = async () => {
         const modulePath = '/src/engine/runtime/gre-session.ts'
         const { greSession } = await import(modulePath)
         const config = {
@@ -45,10 +47,11 @@ export async function startPuzzle(
           ...launch,
         }
         greSession.startBrowser(config)
-      },
-      { name, text, seed, launch },
-    )
-  await startAcrossReload(page, start)
+      }
+      return { answer: run() }
+    },
+    { name, text, seed, launch },
+  )
   await page.waitForURL(/\/match\/puzzle/, { timeout: 20_000 })
   await waitForBrowserGameReady(page)
 }

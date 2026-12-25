@@ -988,6 +988,38 @@ void test('bounds browser advice by the remaining run budget', async () => {
   await page.close()
 })
 
+void test('keeps an answer when garbage is collected before Chromium reads it', async () => {
+  const collecting = await chromium.launch({
+    channel: 'chromium',
+    headless: true,
+    args: ['--js-flags=--expose-gc'],
+  })
+  try {
+    const page = await collecting.newPage()
+    await page.evaluate((value) => {
+      const collect = (window as unknown as { gc: () => void }).gc
+      window.__greBrowserAdvice = () =>
+        new Promise((resolve) => {
+          setTimeout(() => {
+            // These microtasks run after the answer settles and before Chromium's own callback.
+            let left = 12
+            const churn = () => {
+              collect()
+              if (--left > 0) {
+                queueMicrotask(churn)
+              }
+            }
+            resolve(value)
+            queueMicrotask(churn)
+          }, 10)
+        })
+    }, proposal({}))
+    assert.deepEqual(await requestBrowserAdvice(page, 5_000), proposal({}))
+  } finally {
+    await collecting.close()
+  }
+})
+
 void test('waits for the visible presentation before consulting advice', async () => {
   const page = await fixture('<button id="pass">Pass</button>', actionHorizon)
   const next: DecisionHorizon = {

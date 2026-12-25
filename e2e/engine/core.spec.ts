@@ -1,7 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { setTimeout as delay } from 'node:timers/promises'
 import { driveMatch } from '../../tools/browser-driver/runner.ts'
-import type { CopilotProposal } from '../../tools/browser-driver/types.ts'
 import type { BrowserRelease } from '../../client/src/engine/worker/browser-release'
 import { ENGINE_WORKER } from '../support/engine-worker'
 import { recordAnalytics } from '../support/engine-runtime'
@@ -94,7 +93,6 @@ test('browser play is the lazy default and opens both shared match formats', asy
     timeoutMs: 60_000,
     progressTimeoutMs: 30_000,
     stallLimit: 4,
-    getAdvice: () => page.evaluate(() => window.__greBrowserAdvice()) as Promise<CopilotProposal>,
   })
   expect(played.decisions.length).toBeGreaterThan(1)
   await expect(page.getByText('Preparing game')).toBeHidden()
@@ -192,7 +190,6 @@ test(
       timeoutMs: 60_000,
       progressTimeoutMs: 30_000,
       stallLimit: 2,
-      getAdvice: () => page.evaluate(() => window.__greBrowserAdvice()) as Promise<CopilotProposal>,
     })
     expect(progressed.decisions).toHaveLength(1)
     // The AI plays on after the answer; the save stands at the player's next decision.

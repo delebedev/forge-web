@@ -13,6 +13,7 @@ import type {
   GreDebugResult,
   GreDebugWindow,
 } from '../../client/src/engine/debug/gre-debug-contract'
+import { pageAnswer } from '../../tools/browser-driver/page-answer.ts'
 import { stubCardArt } from './card-art'
 import { signIn } from './sign-in'
 
@@ -245,18 +246,7 @@ export function promptZone(page: Page) {
  * setup route, so the match screen mounts fresh, with session and preferences re-read.
  */
 export async function enterWarmApp(page: Page): Promise<void> {
-  try {
-    await navigateToSetup(page)
-  } catch (error) {
-    // The dev server can reload an idle warm page, and the reload destroys the
-    // context these steps evaluate in. The reloaded app is fresh, so repeat them.
-    if (!isNavigationError(error)) {
-      throw error
-    }
-    await page.waitForLoadState('load')
-    await expect.poll(() => appLoaded(page), { timeout: 20_000 }).toBe(true)
-    await navigateToSetup(page)
-  }
+  await navigateToSetup(page)
   await page.waitForURL(/\/play\/game/, { timeout: 20_000 })
   await expect(page.getByRole('region', { name: 'Battlefield', exact: true })).toHaveCount(0)
 }
@@ -264,15 +254,14 @@ export async function enterWarmApp(page: Page): Promise<void> {
 async function navigateToSetup(page: Page): Promise<void> {
   // The session first, so the setup route loads the current test's account.
   await refreshAppState(page)
-  await page.evaluate(async () => {
-    const routerPath = '/src/shared/router.tsx'
-    const { reactNavigate } = await import(routerPath)
-    reactNavigate('/play/game?traffic=smoke')
+  await pageAnswer(page, () => {
+    const run = async () => {
+      const routerPath = '/src/shared/router.tsx'
+      const { reactNavigate } = await import(routerPath)
+      reactNavigate('/play/game?traffic=smoke')
+    }
+    return { answer: run() }
   })
-}
-
-function isNavigationError(error: unknown): boolean {
-  return error instanceof Error && error.message.includes('Execution context was destroyed')
 }
 
 /**
@@ -281,66 +270,50 @@ function isNavigationError(error: unknown): boolean {
  * same values the app just loaded.
  */
 export async function refreshAppState(page: Page): Promise<void> {
-  await page.evaluate(async () => {
-    const authPath = '/src/shared/auth/auth.ts'
-    const boardViewPath = '/src/features/match/board/board-view.ts'
-    const audioPath = '/src/features/match/board/audio.ts'
-    const [{ authStore }, { boardView }, { boardAudio }] = await Promise.all([
-      import(authPath),
-      import(boardViewPath),
-      import(audioPath),
-    ])
-    boardView.reload()
-    boardAudio.reload()
-    await authStore.refresh()
-  })
-}
-
-/**
- * Runs a match start on a loaded app. The dev server can reload the page under it, as under
- * `enterWarmApp`, and the reload destroys the context the start runs in. Wherever the reload
- * lands, the reloaded page runs no start of this test (a match route left by the reload ends its
- * game), so the start repeats once from the setup route. The test notes the reload.
- */
-export async function startAcrossReload(page: Page, start: () => Promise<unknown>): Promise<void> {
-  try {
-    await start()
-  } catch (error) {
-    if (!isNavigationError(error)) {
-      throw error
+  await pageAnswer(page, () => {
+    const run = async () => {
+      const authPath = '/src/shared/auth/auth.ts'
+      const boardViewPath = '/src/features/match/board/board-view.ts'
+      const audioPath = '/src/features/match/board/audio.ts'
+      const [{ authStore }, { boardView }, { boardAudio }] = await Promise.all([
+        import(authPath),
+        import(boardViewPath),
+        import(audioPath),
+      ])
+      boardView.reload()
+      boardAudio.reload()
+      await authStore.refresh()
     }
-    await page.waitForLoadState('load')
-    await expect.poll(() => appLoaded(page), { timeout: 20_000 }).toBe(true)
-    test.info().annotations.push({ type: 'start-reloaded', description: page.url() })
-    await enterWarmApp(page)
-    await start()
-  }
+    return { answer: run() }
+  })
 }
 
 /** Starts a Leyline puzzle; a loaded app starts it in place and keeps its engine. */
 export async function startPuzzleGame(page: Page, puzzle: string): Promise<void> {
-  const start = () =>
-    page.evaluate(async (puzzleId) => {
-      const challengePath = '/src/features/challenges/model/challenge.ts'
-      const launchPath = '/src/engine/runtime/gre-launch.ts'
-      const sessionPath = '/src/engine/runtime/gre-session.ts'
-      const [{ fetchDevPuzzle }, { puzzleToGreStartConfig }, { greSession }] = await Promise.all([
-        import(challengePath),
-        import(launchPath),
-        import(sessionPath),
-      ])
-      const content = await fetchDevPuzzle(puzzleId)
-      if (!content) {
-        throw new Error(`Puzzle content is unavailable: ${puzzleId}`)
-      }
-      greSession.startBrowser({
-        ...puzzleToGreStartConfig(puzzleId, content.challenge),
-        puzzleText: content.text,
-      })
-    }, puzzle)
   if (await appLoaded(page)) {
     await enterWarmApp(page)
-    await startAcrossReload(page, start)
+    await pageAnswer(
+      page,
+      (puzzleId: string) => {
+        const run = async () => {
+          const challengePath = '/src/features/challenges/model/challenge.ts'
+          const launchPath = '/src/engine/runtime/gre-launch.ts'
+          const sessionPath = '/src/engine/runtime/gre-session.ts'
+          const [{ fetchDevPuzzle }, { puzzleToGreStartConfig }, { greSession }] =
+            await Promise.all([import(challengePath), import(launchPath), import(sessionPath)])
+          const content = await fetchDevPuzzle(puzzleId)
+          if (!content) {
+            throw new Error(`Puzzle content is unavailable: ${puzzleId}`)
+          }
+          greSession.startBrowser({
+            ...puzzleToGreStartConfig(puzzleId, content.challenge),
+            puzzleText: content.text,
+          })
+        }
+        return { answer: run() }
+      },
+      puzzle,
+    )
   } else {
     await page.goto(`/dev/puzzle/${encodeURIComponent(puzzle)}`)
   }
