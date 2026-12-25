@@ -91,6 +91,8 @@ export type BoardProjection = {
   nonHandActionCards: Array<{ action: LegalAction; card: CardView }>
   /** The viewer's prepared spells in exile, castable now or not. */
   preparedSpells: CardView[]
+  /** Cards a permanent holds in exile that the viewer may play, a pending submit included. */
+  playableHeldCards: CardView[]
   players: PlayerView[]
   viewer: PlayerView
   opponent: PlayerView | null
@@ -187,7 +189,7 @@ export function buildBoardProjection(
     return card ? [{ action, card }] : []
   })
 
-  const { withRelationships, withHeldCards } = ongoingRelationships(
+  const { withRelationships, withHeldCards, isHeld } = ongoingRelationships(
     state,
     current,
     cardMeta,
@@ -224,14 +226,16 @@ export function buildBoardProjection(
       ),
     ]),
   )
-  // A card offered from exile is beside the hand, not under its permanent. It stays
-  // there while a submit withholds the actions, so it does not jump on every play.
+  // A held card offered for play is beside the hand, not under its permanent. It stays
+  // there while a submit withholds the actions.
   const beside = new Set(
     offered.filter((a) => a.zoneType === ZoneType.Exile).map((a) => a.instanceId),
   )
-  const holding = withHeldCards(
-    [...exiles.values()].flat().filter((card) => !beside.has(card.instanceId)),
-  )
+  const exiled = [...exiles.values()].flat()
+  const playableHeldCards = exiled
+    .filter((card) => beside.has(card.instanceId) && isHeld(card))
+    .map(withPrice)
+  const holding = withHeldCards(exiled.filter((card) => !beside.has(card.instanceId)))
   const fields = withAttackTargets(
     seatIds.map((seatId) =>
       cardsInZone(tables, ZoneType.Battlefield, seatId, actions, cardMeta, viewerSeatId).map(
@@ -331,6 +335,7 @@ export function buildBoardProjection(
     legalActions,
     nonHandActionCards,
     preparedSpells,
+    playableHeldCards,
     players,
     viewer,
     opponent,

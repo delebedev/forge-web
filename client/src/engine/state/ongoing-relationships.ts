@@ -92,7 +92,7 @@ export function ongoingRelationships(
       continue
     }
     for (const id of ids) {
-      // Only an exile that ends with the permanent. The engine links others for good.
+      // Only a temporary exile. The engine also links cards exiled for good.
       // That a face-down card is held is public. The exile view conceals its face.
       if (
         held &&
@@ -178,5 +178,6 @@ export function ongoingRelationships(
       return cards.length ? { ...card, exiledCards: cards } : card
     }
   }
-  return { withRelationships, withHeldCards }
+  const isHeld = (card: CardView) => [...heldBy.values()].some((ids) => ids.has(card.instanceId))
+  return { withRelationships, withHeldCards, isHeld }
 }

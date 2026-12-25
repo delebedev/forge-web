@@ -177,7 +177,10 @@ test('a held card offered for play is not under its permanent, a pending submit 
   })
   for (const actionsInFlight of [false, true]) {
     const board = buildBoardProjection(offered, meta, actionsInFlight)
-    expect(board.nonHandActionCards).toHaveLength(actionsInFlight ? 0 : 1)
+    const beside = nonHandActionEntries(board)
+    expect(beside.map((e) => [e.card.name, e.actions.length])).toEqual([
+      ['Grizzly Bears', actionsInFlight ? 0 : 1],
+    ])
     expect(board.battlefield[0]).not.toHaveProperty('exiledCards')
   }
 })
