@@ -29,7 +29,7 @@ Stories render production components with authored, typed inputs. Use the
 viewport toolbar for desktop, phone portrait, and phone landscape inspection.
 Use 1440×900 as the single desktop viewport. Add viewport modes deliberately
 when they cover a supported layout or an existing regression case.
-Use the Card art toolbar toggle to inspect card layouts without images.
+Use the Card art toolbar toggle to [hide card art](local-iteration.md#hide-card-art), the board's included.
 For match changes, also check the interactive board in portrait with browser controls visible and in standalone mode. The toolbar alone cannot exercise safe-area insets or touch handling.
 
 Prefer configuration over duplication: use bounded args and Controls for

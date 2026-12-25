@@ -1,5 +1,6 @@
 import { lazy, Suspense, useSyncExternalStore } from 'react'
 import { WIDE_TABLE_QUERY } from '@features/match/tabletop/wide-table'
+import { cardPicture } from '@shared/cards/card-picture'
 import { LANDING_GAME } from './curated-replays'
 import still from './landing-board.webp'
 import styles from './CuratedReplays.module.css'
@@ -44,5 +45,11 @@ export function CuratedReplays({ active }: { active: boolean }) {
 }
 
 function BoardStill() {
-  return <img className={styles.still} src={still} alt="A Commander game in Forge Web" />
+  return (
+    <img
+      className={styles.still}
+      src={cardPicture(still, 780, 1180)}
+      alt="A Commander game in Forge Web"
+    />
+  )
 }

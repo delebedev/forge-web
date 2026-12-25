@@ -13,13 +13,11 @@ function Seats({
   room,
   state,
   format,
-  showCoverArt,
   canUseSavedDecks,
 }: {
   room: DeckSetupActions
   state: DeckSetupState
   format: Format
-  showCoverArt: boolean
   canUseSavedDecks: boolean
 }) {
   const { host, loan, invite } = state
@@ -35,7 +33,6 @@ function Seats({
           format={format}
           picked={mine}
           checkDeck={room.checkDeck}
-          showCoverArt={showCoverArt}
           canUseSavedDecks={canUseSavedDecks}
           offer={host ? null : loan}
           onSelect={setMine}
@@ -46,7 +43,6 @@ function Seats({
             format={format}
             picked={second}
             checkDeck={room.checkDeck}
-            showCoverArt={showCoverArt}
             canUseSavedDecks={canUseSavedDecks}
             onSelect={(deck) => deck && setSecond(deck)}
           />
@@ -104,12 +100,10 @@ function Seats({
 export function FriendDecks({
   room,
   state,
-  showCoverArt = true,
   canUseSavedDecks = false,
 }: {
   room: DeckSetupActions
   state: DeckSetupState
-  showCoverArt?: boolean
   canUseSavedDecks?: boolean
 }) {
   const [format, setFormat] = useState(state.format)
@@ -140,7 +134,6 @@ export function FriendDecks({
         room={room}
         state={state}
         format={format}
-        showCoverArt={showCoverArt}
         canUseSavedDecks={canUseSavedDecks}
       />
     </>

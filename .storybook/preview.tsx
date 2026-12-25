@@ -3,6 +3,7 @@ import { expect } from 'storybook/test'
 import '../client/src/app/app.css'
 import '../client/src/shared/cards/mana.css'
 import './preview.css'
+import { setCardPicturesHidden } from '../client/src/shared/cards/card-picture'
 
 const productRequests: string[] = []
 // The account store asks who is signed in as soon as it is imported, and the match store imports it.
@@ -45,11 +46,16 @@ const preview: Preview = {
     },
   },
   decorators: [
-    (Story, context) => (
-      <div data-card-art={context.globals['cardArt']}>
-        <Story />
-      </div>
-    ),
+    (Story, context) => {
+      const cardArt = String(context.globals['cardArt'])
+      setCardPicturesHidden(cardArt === 'off')
+      // Pictures are addressed on render, so a flip of the switch renders the story afresh.
+      return (
+        <div key={cardArt}>
+          <Story />
+        </div>
+      )
+    },
   ],
   parameters: {
     options: {

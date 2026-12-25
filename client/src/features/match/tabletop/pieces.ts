@@ -1,4 +1,5 @@
 import { actionTuples } from '@shared/cards/action-tuples'
+import { cardPicture } from '@shared/cards/card-picture'
 import { creatureValues, modificationLabel } from '@shared/cards/creature-values'
 import { changedCost, handFace, type Card } from './cards'
 import type { Scene } from './projection'
@@ -146,7 +147,7 @@ function tile(dom: boolean, card: Card, kind: string, index: number, length: num
   const style = [
     hand && '--index:' + offset + ';--arc:' + offset ** 2 * 3,
     // Only a session recording, which has no canvas, paints this printed face.
-    !dom && card.art && '--print:url("' + card.view.imageUrl + '")',
+    !dom && card.art && '--print:url("' + cardPicture(card.view.imageUrl) + '")',
   ]
     .filter(Boolean)
     .join(';')

@@ -76,6 +76,22 @@ Set `FORGE_WEB_REVIEW_DIR` to a dedicated private directory to change it.
 Links expire as older files rotate out. No review routes, fixtures or saving
 controls are enabled in a normal production build.
 
+### Hide card art
+
+Pull request pictures must not show card art. Run this in the browser console,
+then reload:
+
+```js
+localStorage.setItem('forge-web.hide-card-art', 'true')
+```
+
+Every card picture, on the board and on every other page, becomes a blank one of
+the same size, so the layout stays as it is. Remove the key to bring the art back.
+In a browser test call `hideCardArt(page)` from `e2e/support/card-art.ts`. Storybook's
+Card art toolbar item is the same switch, and `bun run shots` turns it on unless
+you pass `--art`. **Hide card art** in Board options is a player's setting: it covers
+only the board and rearranges the stack.
+
 ### Edit and troubleshoot
 
 - If sign-in or deck loading fails, check `/api/health` on both ports. If you change

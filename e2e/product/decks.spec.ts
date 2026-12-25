@@ -1,7 +1,8 @@
 import type { Request } from '@playwright/test'
 import { checkDeck, expect } from '../support/gre-test'
 import { test, readyForVideo, recordDemos } from '../support/demo-test'
-import { uniqueEmail } from '../support/sign-in'
+import { cardArtRequests, hideCardArt } from '../support/card-art'
+import { signIn, uniqueEmail } from '../support/sign-in'
 
 test('imported sideboard cards move, edit, save and reopen with their quantities', async ({
   page,
@@ -444,4 +445,22 @@ test('a visitor without an account explores ready-made decks and signs in to add
   await page.context().clearCookies()
   await page.getByRole('button', { name: 'Create', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Sign in to save decks.' })).toBeVisible()
+})
+
+// The pages Storybook has no story for; the catalogue's own run checks the board, draft and tables.
+test('hidden card art leaves blank pictures on Decks and Game setup', async ({ page }) => {
+  await hideCardArt(page)
+  const asked = cardArtRequests(page)
+  await signIn(page, 'hidden-art')
+  const blank = page.locator('img[src^="data:image/svg+xml"]')
+
+  await page.goto('/decks')
+  await expect(blank).toHaveCount(14)
+  await page.getByRole('button').filter({ has: blank }).first().click()
+  await expect(page.getByRole('button', { name: 'Copy Decklist' })).toBeVisible()
+  await expect(blank).toHaveCount(15)
+
+  await page.goto('/play/game')
+  await expect(blank.first()).toBeVisible()
+  expect(asked).toEqual([])
 })

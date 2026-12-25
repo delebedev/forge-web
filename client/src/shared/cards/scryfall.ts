@@ -1,4 +1,5 @@
 import { loadedCardIndex } from './card-index'
+import { cardPicture } from './card-picture'
 
 type ScryfallCard = {
   name: string
@@ -28,9 +29,10 @@ export function handleImageError(e: Event) {
  * is returned unchanged, so a non-Scryfall URL degrades to the full image.
  */
 export function artCropUrl(imageUrl: string): string {
-  if (!imageUrl) {
-    return imageUrl
-  }
+  return cardPicture(cropped(imageUrl), 626, 457)
+}
+
+function cropped(imageUrl: string): string {
   if (imageUrl.includes('/normal/')) {
     return imageUrl.replace('/normal/', '/art_crop/')
   }

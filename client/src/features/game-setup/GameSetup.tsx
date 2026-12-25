@@ -7,6 +7,7 @@ import { useDecksSnapshot } from '@features/decks/decks-hooks'
 import { decksStore } from '@features/decks/decks-store'
 import { importedContent } from '@features/decks/deck-value'
 import { DeckImportDialog, type ImportedDeck } from '@shared/cards/DeckImportDialog'
+import { cardPicture } from '@shared/cards/card-picture'
 import { scryfallUrl, artCropUrl, CARD_BACK_URL } from '@shared/cards/scryfall'
 import type { DeckDetail, AiMode } from '@shared/api/contracts'
 import { deckDetailToGreDeck } from '@engine/runtime/gre-match'
@@ -260,11 +261,9 @@ export function GameSetup({
                   onClick={() => void chooseDeckDetail(deck.id)}
                 >
                   <img
-                    src={
-                      deck.coverName
-                        ? artCropUrl(scryfallUrl({ name: deck.coverName }))
-                        : CARD_BACK_URL
-                    }
+                    src={artCropUrl(
+                      deck.coverName ? scryfallUrl({ name: deck.coverName }) : CARD_BACK_URL,
+                    )}
                     alt=""
                   />
                   <div>
@@ -281,11 +280,9 @@ export function GameSetup({
                   aria-label={`${deck.name} can't be played yet: ${problem}`}
                 >
                   <img
-                    src={
-                      deck.coverName
-                        ? artCropUrl(scryfallUrl({ name: deck.coverName }))
-                        : CARD_BACK_URL
-                    }
+                    src={artCropUrl(
+                      deck.coverName ? scryfallUrl({ name: deck.coverName }) : CARD_BACK_URL,
+                    )}
                     alt=""
                   />
                   <div>
@@ -363,7 +360,7 @@ export function GameSetup({
           <h2>Your next game</h2>
           <div className={styles.selectedDeck}>
             {cover && usable ? (
-              <img src={scryfallUrl(cover)} alt={cover.name} />
+              <img src={cardPicture(scryfallUrl(cover))} alt={cover.name} />
             ) : (
               <div className={styles.emptyCard} aria-hidden="true">
                 F

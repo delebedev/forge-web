@@ -32,7 +32,8 @@ completed issue and `Refs #123` for work that covers part of it.
 
 Include a captioned screenshot or short video when it helps a reviewer see
 the result. For comparisons, use the same scenario and viewport. Use local
-test accounts and decks, and turn on **Hide card art** before filming the board.
+test accounts and decks, and [hide card art](docs/local-iteration.md#hide-card-art)
+before you take the picture, on every page and not only the board.
 
 Keep player reports, production replays, logs and credentials private.
 Check attachments for personal data, internal diagnostics and private hostnames.
