@@ -132,12 +132,13 @@ public final class SemanticsCanary {
     }
 
     /**
-     * What {@link #aiLists} reports when the archive holds Forge's AI lists, one line for each file. Forge reads a
-     * missing list as an empty one, on the JVM too, so the parity gate checks these lines before it plays.
+     * What {@link #aiLists} reports for the archive's AI lists, one line for each file. Forge reads a missing list as
+     * an empty one, on the JVM too, so the parity gate checks these lines before it plays. The archive leaves out
+     * {@code ai-card-roles.txt} (forge-web#664).
      */
     public static final String AI_LISTS =
             """
-            ai-card-roles true
+            ai-card-roles false
             commander-bracket-combos [Tidespout Tyrant + Sol Ring]
             ai-commander-combos [Devoted Druid + Melira, Sylvok Outcast]
             ai-combos true

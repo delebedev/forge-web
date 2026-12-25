@@ -34,6 +34,11 @@ RESOURCE_FILES = (
     "languages/en-US.properties",
 )
 
+# Files `CoreCatalog` reads that the archive leaves out, so the engine plays with an empty list. Update
+# `SemanticsCanary.AI_LISTS` with this set.
+# ai-card-roles.txt: with it the AI can hold the turn for minutes in long games (forge-web#664).
+LEFT_OUT_FILES = frozenset({"lists/ai-card-roles.txt"})
+
 # The engine's catalog start-up, and the Forge constants that name the files it reads.
 CORE_CATALOG = "leyline/engine/src/main/kotlin/leyline/bridge/bootstrap/CoreCatalog.kt"
 FORGE_CONSTANTS = "leyline/forge/forge-gui/src/main/java/forge/localinstance/properties/ForgeConstants.java"
@@ -104,6 +109,13 @@ def core_catalog_files(core_catalog: str, forge_constants: str) -> list[str]:
     return [resolve(name) for name in names]
 
 
+def without_left_out(read_by_catalog: list[str], left_out: frozenset[str]) -> list[str]:
+    unread = left_out.difference(read_by_catalog)
+    if unread:
+        raise ValueError(f"CoreCatalog does not read {', '.join(sorted(unread))}: remove it from LEFT_OUT_FILES")
+    return [name for name in read_by_catalog if name not in left_out]
+
+
 def card_entries(cards_root: Path) -> tuple[list[tuple[str, bytes]], set[str]]:
     entries: list[tuple[str, bytes]] = []
     rebalanced: set[str] = set()
@@ -157,9 +169,12 @@ def main() -> None:
     card_archive = zip_bytes(card_files)
 
     entries: list[tuple[str, bytes]] = [("res/cardsfolder/cardsfolder.zip", card_archive)]
-    read_by_catalog = core_catalog_files(
-        (repo / CORE_CATALOG).read_text(encoding="utf-8"),
-        (repo / FORGE_CONSTANTS).read_text(encoding="utf-8"),
+    read_by_catalog = without_left_out(
+        core_catalog_files(
+            (repo / CORE_CATALOG).read_text(encoding="utf-8"),
+            (repo / FORGE_CONSTANTS).read_text(encoding="utf-8"),
+        ),
+        LEFT_OUT_FILES,
     )
     entries.extend((f"res/{name}", (forge_res / name).read_bytes()) for name in (*RESOURCE_FILES, *read_by_catalog))
     directories = [("draft/rankings", "*.rnk"), ("ai", "*.ai"), ("editions", "*.txt"), ("blockdata", "*.txt"), ("tokenscripts", "*.txt")]
