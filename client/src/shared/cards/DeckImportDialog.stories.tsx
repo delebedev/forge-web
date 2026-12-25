@@ -37,6 +37,7 @@ const meta = {
         ['Plains', ...commanders.map((card) => card.name)].map((name, i) => ({
           grpId: i + 1,
           name,
+          canBeCommander: name !== 'Plains',
         })),
       ),
     )
@@ -67,4 +68,31 @@ export const IllegalPartnership: Story = {
 export const OutsideColorIdentity: Story = {
   ...refused("Cards outside the commander's color identity: Plains"),
   name: 'Outside the color identity',
+}
+
+/** A plain export: no commander heading, the commander first and the rest alphabetical. */
+export const FirstLineCommander: Story = {
+  name: 'Commander preselected from the first line',
+  args: {
+    checker: async () => ({
+      mainboard: [
+        { name: 'Rograkh, Son of Rohgahh', quantity: 1 },
+        { name: 'Akroma, Angel of Fury', quantity: 1 },
+        // 99 cards, so only the dialog's Commander format makes the offer.
+        { name: 'Plains', quantity: 97 },
+      ],
+      sideboard: [],
+      commandZone: [],
+      errors: [],
+    }),
+  },
+  play: async () => {
+    const body = within(document.body)
+    await userEvent.type(
+      await body.findByRole('textbox', { name: 'Deck list' }),
+      '1 Rograkh, Son of Rohgahh\n1 Akroma, Angel of Fury\n97 Plains',
+    )
+    await userEvent.click(body.getByRole('button', { name: 'Check deck' }))
+    await expect(await body.findByRole('combobox', { name: /Choose commander/ })).toHaveValue('0')
+  },
 }

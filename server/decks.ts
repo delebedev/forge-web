@@ -193,7 +193,7 @@ export class DeckStore {
       }
       this.db
         .query(
-          'INSERT INTO decks (deck_id, player_id, name, tile_name, format, cards) VALUES (?, ?, ?, ?, ?, ?)',
+          'INSERT INTO decks (deck_id, player_id, name, tile_name, format, cards, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
         )
         .run(
           id,
@@ -202,6 +202,7 @@ export class DeckStore {
           tileName(request),
           request.format,
           encodeCards(request.mainDeck, request.sideboard, request.commandZone, []),
+          new Date().toISOString(),
         )
     })
     return this.find(playerId, id)!
@@ -219,12 +220,15 @@ export class DeckStore {
       }
       const companions = (JSON.parse(row.cards) as CardsBlob).Companions ?? []
       this.db
-        .query('UPDATE decks SET name = ?, tile_name = ?, format = ?, cards = ? WHERE deck_id = ?')
+        .query(
+          'UPDATE decks SET name = ?, tile_name = ?, format = ?, cards = ?, updated_at = ? WHERE deck_id = ?',
+        )
         .run(
           request.name,
           tileName(request),
           request.format,
           encodeCards(request.mainDeck, request.sideboard, request.commandZone, companions),
+          new Date().toISOString(),
           deckId,
         )
       return this.find(playerId, deckId)

@@ -27,6 +27,8 @@ type Modifier = {
   controller: number
   text: string
   warning: boolean
+  /** The permanent holds this card in exile. It is not attached. */
+  held?: boolean
 }
 function modifier(c: CardView, viewer: number): Modifier {
   const lines =
@@ -105,6 +107,8 @@ export function card(c: CardView) {
     attackTarget: c.attackTargetName,
     attackTargetId: c.attackTargetId,
     attachedTo: c.attachedTo,
+    heldBy: undefined as number | undefined,
+    /** Cards drawn under this one: those it holds in exile, then what is attached to it. */
     attachments: [] as number[],
     modifiers: [] as Modifier[],
     phasedOut: c.phasedOut,
@@ -123,6 +127,7 @@ export type Card = ReturnType<typeof card> & {
   payment?: number[]
   offeredCost?: string
   pileIds?: number[]
+  held?: Card[]
   outsideOffer?: { cast: boolean; name: string; label: string; cost: string; method?: string }
 }
 
@@ -214,7 +219,7 @@ export function battlefield(
   for (const id of board.manaSourceHints ?? []) {
     offers.set(id, (offers.get(id) ?? '') + '/hint')
   }
-  function permanent(c: CardView) {
+  function permanent(c: CardView): Card {
     const item = card(c)
     if (c.attacking && c.attackTargetId != null) {
       item.attackTarget ??= seatNames.get(c.attackTargetId)
@@ -222,10 +227,18 @@ export function battlefield(
     item.sick = !!c.hasSummoningSickness && isCreature(c)
     item.flying =
       !c.phasedOut && isCreature(c) && item.keywords.some((k) => k.toLowerCase() === 'flying')
-    item.modifiers =
-      attachments.get(c.instanceId)?.map((a) => modifier(a, board.viewerSeatId)) ?? []
+    const under = c.exiledCards ?? []
+    item.modifiers = [
+      ...under.map((held) => ({
+        ...modifier(held, board.viewerSeatId),
+        text: '',
+        warning: false,
+        held: true,
+      })),
+      ...(attachments.get(c.instanceId)?.map((a) => modifier(a, board.viewerSeatId)) ?? []),
+    ]
     item.attachments = item.modifiers.map((m) => m.source)
-    return item
+    return { ...item, held: under.map((held) => ({ ...card(held), heldBy: c.instanceId })) }
   }
   function membersOf(pile: Pile) {
     return pile.members.map((c, i) => ({

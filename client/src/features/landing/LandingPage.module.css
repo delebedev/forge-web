@@ -26,6 +26,7 @@
 .guest a:hover { border-color: var(--public-accent); color: var(--public-accent); }
 
 .about { display: block; height: calc(100svh - var(--public-header-height)); overflow-y: auto; padding: 0 2.5% 0 3.5%; }
+.privacy { height: calc(100svh - var(--public-header-height) - var(--notice-height)); }
 .notice { box-sizing: border-box; height: var(--notice-height); padding: 0 4%; color: var(--public-muted); font-size: 11px; line-height: var(--notice-height); }
 
 /* Too narrow for the whole group in one row. */

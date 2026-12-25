@@ -7,7 +7,6 @@ void mock.module('@features/game-setup/preconstructed', () => ({
   PRECONSTRUCTED_DECKS: [],
   COMMANDER_DECKS: [],
   startersFor: () => [],
-  pastedDeck: () => null,
 }))
 const { LibraryDeck } = await import('./LibraryDeck')
 const { savedDeck } = await import('./deck-value')

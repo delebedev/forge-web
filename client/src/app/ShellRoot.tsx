@@ -7,7 +7,7 @@
  * one they show the sign-in prompt in place and return there after sign-in.
  * `/decks` itself and the ready-made decks are open to everyone.
  *
- * `dev`, `landing`, `about`, `login`, `roadmap`, `changelog`, and `not-found` render standalone.
+ * `dev`, `landing`, `about`, `privacy`, `login`, `roadmap`, `changelog`, and `not-found` render standalone.
  */
 
 import { loadPage } from '@shared/release/load-page'
@@ -15,8 +15,9 @@ import { greSession } from '@engine/runtime/gre-session'
 import { useRouter } from '@shared/router'
 import { DecksView } from '@features/decks/DecksView'
 import { isReadyMadeDeck } from '@features/decks/ready-made-decks'
-import { LandingPage } from '@features/landing/LandingPage'
+import { LandingPage, type LandingScreen } from '@features/landing/LandingPage'
 import { AboutPage } from '@features/about/AboutPage'
+import { PrivacyPage } from '@features/about/PrivacyPage'
 import { RoadmapPage } from '@features/roadmap/RoadmapPage'
 import { ChangelogRoute } from '@features/changelog/ChangelogRoute'
 import { LoginPage } from '@features/auth/LoginPage'
@@ -91,8 +92,14 @@ function ShellRoute() {
     }
   }, [router.route])
 
-  if (router.route === 'landing' || router.route === 'login' || router.route === 'about') {
-    return <LandingPage screen={router.route} login={<LoginPage />} about={<AboutPage />} />
+  if (['landing', 'login', 'about', 'privacy'].includes(router.route)) {
+    return (
+      <LandingPage
+        screen={router.route as LandingScreen}
+        login={<LoginPage />}
+        about={router.route === 'privacy' ? <PrivacyPage /> : <AboutPage />}
+      />
+    )
   }
   if (['friends', 'friend', 'table'].includes(router.route)) {
     const code = router.route === 'friends' ? undefined : location.hash.slice(1)

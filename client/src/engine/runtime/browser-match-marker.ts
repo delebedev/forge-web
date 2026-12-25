@@ -1,3 +1,4 @@
+import { hasPastedName } from '@shared/cards/pasted-deck-id'
 import {
   trackBrowserLifecycle,
   type BrowserAnalyticsContext,
@@ -117,7 +118,13 @@ export class LiveMatchMarkers {
   read(): LiveMatchMarker[] {
     try {
       const parsed: unknown = JSON.parse(this.page.storage?.getItem(STORAGE_KEY) ?? '[]')
-      return Array.isArray(parsed) ? parsed.filter(validMarker) : []
+      const markers = Array.isArray(parsed) ? parsed.filter(validMarker) : []
+      for (const marker of markers) {
+        if (marker.deckId && hasPastedName(marker.deckId)) {
+          delete marker.deckId
+        }
+      }
+      return markers
     } catch {
       return []
     }

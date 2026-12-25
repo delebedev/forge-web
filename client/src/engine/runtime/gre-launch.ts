@@ -1,4 +1,5 @@
 import { DeckDetailSchema, type DeckDetail } from '@shared/api/contracts'
+import { withoutPastedName } from '@shared/cards/pasted-deck-id'
 import { localStore } from '@shared/browser-storage'
 import {
   DEFAULT_GRE_OPPONENT_DECK,
@@ -28,7 +29,9 @@ export function loadStoredDeck(key: string): DeckDetail | null {
       return null
     }
     const parsed = DeckDetailSchema.safeParse(JSON.parse(raw))
-    return parsed.success ? parsed.data : null
+    return parsed.success
+      ? { ...parsed.data, id: withoutPastedName(parsed.data.id, parsed.data.content ?? '') }
+      : null
   } catch {
     return null
   }

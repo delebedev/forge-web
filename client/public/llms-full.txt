@@ -46,6 +46,7 @@ https://forgeweb.app/about.
 
 - Website: https://forgeweb.app/
 - About and contact: https://forgeweb.app/about
+- Privacy: https://forgeweb.app/privacy
 - Upstream Card-Forge rules engine: https://github.com/Card-Forge/forge
 
 The upstream engine link is not the Forge Web application repository.

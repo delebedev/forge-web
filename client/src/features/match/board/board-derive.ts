@@ -5,7 +5,7 @@
  */
 
 import { ActionType, GameObjectType } from '@engine/generated/gre'
-import type { CardView, LegalAction } from '@engine/state/gre-view-types'
+import type { CardView, LegalAction, PayCostCandidate } from '@engine/state/gre-view-types'
 import type { BoardSnapshot } from '@engine/runtime/snapshot'
 import type { PromptView } from '@engine/state/gre-prompt-types'
 
@@ -206,6 +206,50 @@ export function attachmentsOf(cards: CardView[]): Map<number, CardView[]> {
     groups.set(card.attachedTo, group)
   }
   return groups
+}
+
+/**
+ * The mana sources an optional payment offers, once for each that differs. Copies of a card in the
+ * same state are one choice, and copies that differ say how. A single choice is what Pay does.
+ */
+export function manaChoices(candidates: PayCostCandidate[], cards: CardView[]): PayCostCandidate[] {
+  const byId = new Map(cards.map((card) => [card.instanceId, card]))
+  const attachments = attachmentsOf(cards)
+  const choices = new Map<string, Map<string, PayCostCandidate>>()
+  for (const candidate of candidates) {
+    const card = byId.get(candidate.instanceId)
+    const state = card ? stateText(card, attachments.get(card.instanceId) ?? []) : ''
+    const offer = `${candidate.name}/${candidate.abilityGrpId}`
+    const copies = choices.get(offer) ?? new Map<string, PayCostCandidate>()
+    choices.set(offer, copies)
+    if (!copies.has(state)) {
+      copies.set(state, candidate)
+    }
+  }
+  const listed = [...choices.values()].flatMap((copies) =>
+    [...copies].map(([state, candidate]) =>
+      copies.size > 1 && state ? { ...candidate, name: `${candidate.name} (${state})` } : candidate,
+    ),
+  )
+  return listed.length > 1 ? listed : []
+}
+
+/** What sets a permanent apart from an untouched copy of its card. */
+function stateText(card: CardView, attachments: CardView[]): string {
+  return [
+    ...attachments.map((attachment) => attachment.name).sort(),
+    ...(card.counters ?? []).map(({ name, count }) => `${name} ×${count}`),
+    /\bcreature\b/i.test(card.typeLine) ? card.powerToughness : '',
+    card.damage ? `${card.damage} damage` : '',
+    ...(card.grantedKeywords ?? []),
+    ...(card.chosenValues ?? []).map(({ label }) => label),
+    card.ringBearer ? 'Ring-bearer' : '',
+    card.prepared ? ['Prepared', card.prepared.spell].filter(Boolean).join(' · ') : '',
+    card.attacking ? 'attacking' : '',
+    card.blocking?.length ? 'blocking' : '',
+  ]
+    .filter(Boolean)
+    .join(', ')
 }
 
 export type SupportKind = 'planeswalker' | 'enchantment' | 'artifact' | 'token' | 'other'

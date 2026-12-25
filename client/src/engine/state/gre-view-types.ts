@@ -37,6 +37,8 @@ export type CardView = {
   /** Estimate published for this stack object when it was cast or activated. */
   predictedDamage?: number
   exileLinks?: ExileLink[]
+  /** Cards this permanent exiled for a time, oldest first, except those offered for play. */
+  exiledCards?: CardView[]
   instanceId: number
   grpId: number
   /**
@@ -472,6 +474,8 @@ export type PayCostCandidate = {
   instanceId: number
   grpId: number
   abilityGrpId: number
+  /** The colour to make, for a mana source that can make more than one. */
+  manaColor?: number
   name: string
 }
 

@@ -100,7 +100,8 @@ function manaOptionColor(option: ManaPaymentOption, instanceId: number): number 
     : null
 }
 
-function manaActionColors(action: Action): number[] {
+/** The colours a mana action can make one of; empty when it makes several at once. */
+export function manaActionColors(action: Action): number[] {
   if (action.actionType !== ActionType.ActivateMana) {
     return []
   }

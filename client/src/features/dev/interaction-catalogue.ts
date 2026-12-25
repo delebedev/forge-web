@@ -34,6 +34,11 @@ export const REVIEW_INTERACTIONS: readonly { title: string; goal: string; puzzle
     puzzle: 'strong-back-equip',
   },
   {
+    title: 'Exiled cards',
+    goal: 'Exile Grizzly Bears with Banishing Light and find it under the enchantment.',
+    puzzle: 'linked-exile-returns',
+  },
+  {
     title: 'Commander',
     goal: 'Bolt Arabella and return her to the command zone.',
     puzzle: 'commander-return-self-bolt',

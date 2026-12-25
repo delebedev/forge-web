@@ -14,10 +14,12 @@ import {
 import { type ParseDecklistResponse } from '@shared/api/contracts'
 import { decklistRejectionCauses } from './decklist-rejection'
 import { decklistDialect, pastedLinkHost, type DeckLinkHost } from './decklist-dialect'
-import { loadCardIndex } from './card-index'
+import { loadCardIndex, loadedCardIndex } from './card-index'
 import {
   decklistNames,
   describeUnresolvedName,
+  listedName,
+  namedCopies,
   removeCardLines,
   replaceCardName,
   unresolvedCardNames,
@@ -25,6 +27,7 @@ import {
   type UnresolvedName,
 } from './unresolved-card-names'
 import {
+  commanderCandidates,
   formatDecklist,
   parseDecklist,
   selectCommanders,
@@ -71,14 +74,23 @@ const INITIAL: DecklistCheckState = {
 export class DecklistCheck {
   private state = INITIAL
   private version = 0
+  /**
+   * Cards on the lines the player left out, and whether one may have been the commander:
+   * the first line, or any line of a list with sections, which removing it can erase.
+   */
+  private leftOutCopies = 0
+  private leftOutMayLead = false
   private readonly listeners = new Set<() => void>()
   readonly source: DeckListSource
   private readonly checker: DecklistChecker | undefined
+  /** The format the list is imported for; undefined where either is open. */
+  private readonly format: DecklistFormat | undefined
 
   /** [checker] replaces the browser engine in tests. */
-  constructor(source: DeckListSource, checker?: DecklistChecker) {
+  constructor(source: DeckListSource, checker?: DecklistChecker, format?: DecklistFormat) {
     this.source = source
     this.checker = checker
+    this.format = format
   }
 
   subscribe = (listener: () => void): (() => void) => {
@@ -100,6 +112,7 @@ export class DecklistCheck {
 
   /** New text drops the deck checked from the old text. */
   setText(text: string): void {
+    this.forgetLeftOut()
     this.restart({ text, deck: null })
   }
 
@@ -133,7 +146,7 @@ export class DecklistCheck {
         return null
       }
       if (result.ok) {
-        this.set({ deck: result.deck, commanderIndex: '', partnerIndex: '' })
+        this.set({ deck: result.deck, ...this.firstLineCommander(text, result.deck) })
         return result.deck
       }
       const names = await recoverableNames(text, result.errors)
@@ -173,6 +186,10 @@ export class DecklistCheck {
       action: 'without',
       kinds: unresolvedNameKinds(this.state.unresolved),
     })
+    this.leftOutCopies += namedCopies(this.state.text, names)
+    const first = firstLine(this.state.text)
+    this.leftOutMayLead ||=
+      !isFlatList(this.state.text) || names.some((name) => decklistNames(first, name))
     this.set({ leftOut: [...this.state.leftOut, ...names] })
     return this.recheck(removeCardLines(this.state.text, names))
   }
@@ -243,6 +260,7 @@ export class DecklistCheck {
   /** Back to an empty paste. */
   reset(): void {
     this.version += 1
+    this.forgetLeftOut()
     this.set({ ...INITIAL, saving: this.state.saving })
   }
 
@@ -255,6 +273,31 @@ export class DecklistCheck {
       deck,
       [commanderIndex, partnerIndex].filter((index) => index !== '').map(Number),
     )
+  }
+
+  /**
+   * The commander to offer for a list that names none: the first pasted line, when it is
+   * one copy of a card that can lead a deck, as exports that carry no commander heading
+   * list it. Only for a Commander import, or a 100-card list where the format is open.
+   */
+  private firstLineCommander(text: string, deck: ParseDecklistResponse): CommanderIndexes {
+    const size = deck.mainboard.reduce((total, card) => total + card.quantity, this.leftOutCopies)
+    const offered = this.format === 'Commander' || (!this.format && size === 100)
+    const first = deck.mainboard[0]
+    const leads =
+      offered &&
+      !deck.commandZone.length &&
+      !this.leftOutMayLead &&
+      first?.quantity === 1 &&
+      commanderCandidates(deck.mainboard).some(({ index }) => index === 0) &&
+      // The first row is a later line's card when the first line went to another section.
+      listsCard(firstLine(text), first.card.name)
+    return { commanderIndex: leads ? '0' : '', partnerIndex: '' }
+  }
+
+  private forgetLeftOut(): void {
+    this.leftOutCopies = 0
+    this.leftOutMayLead = false
   }
 
   private recheck(text: string): Promise<ParseDecklistResponse | null> {
@@ -314,11 +357,34 @@ export class DecklistCheck {
 export function useDecklistCheck(
   source: DeckListSource,
   checker?: DecklistChecker,
+  format?: DecklistFormat,
 ): [DecklistCheckState, DecklistCheck] {
-  const [check] = useState(() => new DecklistCheck(source, checker))
+  const [check] = useState(() => new DecklistCheck(source, checker, format))
   const state = useSyncExternalStore(check.subscribe, check.getState, check.getState)
   useEffect(() => () => check.dispose(), [check])
   return [state, check]
+}
+
+type CommanderIndexes = Pick<DecklistCheckState, 'commanderIndex' | 'partnerIndex'>
+
+function firstLine(text: string): string {
+  return text.split('\n').find((line) => line.trim()) ?? ''
+}
+
+/** True when [line] lists the card called [name], spelled as loosely as the engine accepts. */
+function listsCard(line: string, name: string): boolean {
+  const index = loadedCardIndex()
+  const written = listedName(line)
+  // A two-faced card may be listed as `Front // Back`.
+  return [written, written.split('/')[0]!].some((part) => index?.isCalled(name, part))
+}
+
+/** True when every line is a quantity and a name, with no heading, tag or blank line. */
+function isFlatList(text: string): boolean {
+  return text
+    .trim()
+    .split('\n')
+    .every((line) => /^\s*\d+x?\s+[^[#]*$/i.test(line) && !/\*CMDR\*/i.test(line))
 }
 
 /** The size or commander rule [deck] breaks for [format], or null. */

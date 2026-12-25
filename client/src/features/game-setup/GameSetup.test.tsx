@@ -10,7 +10,6 @@ void mock.module('./preconstructed', () => ({
   PRECONSTRUCTED_DECKS: [],
   COMMANDER_DECKS: [],
   startersFor: () => [],
-  pastedDeck: () => null,
 }))
 const { GameSetup } = await import('./GameSetup')
 

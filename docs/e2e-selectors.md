@@ -54,6 +54,7 @@ so they survive restyling and recomposition.
 | `data-controller-seat` | Table card | Current controller's seat id |
 | `data-controller` | Table card | `self` or `opponent` even when the card sits on the other side |
 | `data-attached-to` | Attachment | Host instance id |
+| `data-held-by` | Table card | Instance id of the permanent that holds this card in exile. The card is drawn as an `attachment` in that permanent's lane, but it is not on the battlefield. |
 | `data-counter-count` | Planeswalker or battle | Current loyalty or defense |
 | `data-moving` | Table card | Present during travel, including while another card moves through the same fan |
 | `data-art` | Table canvas | `ready` after the visible art has settled |

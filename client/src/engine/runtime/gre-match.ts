@@ -1,5 +1,6 @@
 import type { DeckDetail } from '@shared/api/contracts'
 import { sessionStore } from '@shared/browser-storage'
+import { withoutPastedName } from '@shared/cards/pasted-deck-id'
 import type { GreStartConfig } from './start'
 
 const STORAGE_KEY = 'forge:gre:lastMatchConfig'
@@ -155,7 +156,7 @@ export function parseGreMatchConfig(raw: string): GreStartConfig | null {
       config.matchId = parsed['matchId']
     }
     if (typeof parsed['deckId'] === 'string') {
-      config.deckId = parsed['deckId']
+      config.deckId = withoutPastedName(parsed['deckId'], config.seat1Deck ?? '')
     }
     if (typeof parsed['returnPath'] === 'string') {
       config.returnPath = parsed['returnPath']

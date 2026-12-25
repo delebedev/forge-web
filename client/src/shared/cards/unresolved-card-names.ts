@@ -81,6 +81,16 @@ function nameOffset(line: string, name: string): number {
   return line.startsWith(name, at) && AFTER_NAME.has(line.charAt(at + name.length)) ? at : -1
 }
 
+/** The name a card line lists, without its quantity and printing decorations. */
+export function listedName(line: string): string {
+  const normalized = normalizeLine(line).trim()
+  const rest = normalized.slice(NAME_START.exec(normalized)![0].length)
+  // A CSV row's name field ends at its closing quote, or unquoted at the next comma.
+  const csv = /^"?\d+"?\s*,\s*("?)/.exec(normalized)
+  const name = csv ? rest.split(csv[1] ? '"' : ',', 1)[0]! : rest
+  return name.split(/[([*^|#]/, 1)[0]!.trim()
+}
+
 /** True when some line of [text] names [name]. */
 export function decklistNames(text: string, name: string): boolean {
   return text.split('\n').some((line) => nameOffset(normalizeLine(line).trim(), name) >= 0)
@@ -96,6 +106,19 @@ export function replaceCardName(text: string, from: string, to: string): string 
       return at < 0 ? line : normalized.slice(0, at) + to + normalized.slice(at + from.length)
     })
     .join('\n')
+}
+
+/** Cards on the lines of [text] that name one of [names]; a line without a quantity is one. */
+export function namedCopies(text: string, names: string[]): number {
+  return text.split('\n').reduce((total, raw) => {
+    const line = normalizeLine(raw).trim()
+    const at = Math.max(...names.map((name) => nameOffset(line, name)))
+    if (at < 0) {
+      return total
+    }
+    const quantity = /\d+/.exec(line.slice(0, at).replace(/\[[^\]]*\]/g, ''))
+    return total + Number(quantity?.[0] ?? 1)
+  }, 0)
 }
 
 /** Drops every line that names one of [names]. */

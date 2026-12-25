@@ -15,6 +15,7 @@ game survives. For other routes navigation is client-side.
 | -------------------------- | ------------------------------ | ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `/`                        | `LandingPage`                  | no          | Introduction for new visitors; opens Play once this browser has played                                                                                                 |
 | `/about`                   | `AboutPage`                    | no          | Marketing/info page                                                                                                                                                    |
+| `/privacy`                 | `PrivacyPage`                  | no          | What the site keeps about players, in plain words; linked from About. `docs/analytics.md` has the detail                                                               |
 | `/roadmap`                 | `RoadmapPage`                  | no          | Curated public feature board; voting needs an account                                                                                                                  |
 | `/changelog`               | `ChangelogRoute`               | no          | Every published update; the web server adds the entries, so links load the page in full                                                                                |
 | `/login`                   | `LoginPage`                    | no          | Login/signup forms, replay backdrop                                                                                                                                    |
@@ -49,7 +50,7 @@ to the 404 case like any other unmatched path.
 
 ```
 ShellRoot
-├─ landing, about, login, not-found, dev, board-review — standalone
+├─ landing, about, privacy, login, not-found, dev, board-review — standalone
 └─ AppShell (game, replay, match, decks, limited, challenges; only limited and a saved deck's page need an account)
    ├─ TopBar or LobbyHeader (navigation, account, and match controls)
    └─ Content
@@ -227,10 +228,10 @@ blocks storage, or a full store, keeps the value for the page instead of throwin
 
 ### sessionStorage
 
-| Key                             | Purpose                                                                                                                                                                                                                                                          |
-| ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `forge:gre:lastMatchConfig`     | Current tab's local launch config; a refresh resumes its match, or starts it, once, when none existed yet; cleared once the match ends                                                                                                                           |
-| `forge:gre:resumeAfterReload`   | Attempt id of a start that reloaded the tab onto the live release; the reloaded page reads and removes it, and starts the saved config as a new attempt                                                                                                          |
+| Key                             | Purpose                                                                                                                                                                                                                                                                         |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `forge:gre:lastMatchConfig`     | Current tab's local launch config; a refresh resumes its match, or starts it, once, when none existed yet; cleared once the match ends                                                                                                                                          |
+| `forge:gre:resumeAfterReload`   | Attempt id of a start that reloaded the tab onto the live release; the reloaded page reads and removes it, and starts the saved config as a new attempt                                                                                                                         |
 | `forge:release:startReloadFrom` | Revision the tab last reloaded itself from, for a game start, a saved match or a page whose files are gone; a page still on that revision does not reload again, so a disagreeing `/version.json` or engine costs one reload per revision. A page on another revision clears it |
 
 Draft/sealed refresh-resume reads course state from

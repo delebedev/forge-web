@@ -2,6 +2,7 @@ import type { GameObject } from './gre-tables'
 import type { CardMeta, CardView } from './gre-view-types'
 
 const RING_SOURCE = 87496
+export const MONARCH_SOURCE = 108720
 
 /** Emblem identity belongs to the object; display metadata belongs to its creator. */
 export function emblemCardView(object: GameObject, cardMeta: Map<number, CardMeta>): CardView {
@@ -10,7 +11,12 @@ export function emblemCardView(object: GameObject, cardMeta: Map<number, CardMet
   const ringAbilities = ring
     ? new Set(object.uniqueAbilities?.map((ability) => ability.grpId).filter(Boolean)).size
     : undefined
-  return effectView(object, source, 'Emblem', ring ? 'The Ring' : 'Emblem', ringAbilities)
+  const fallback = ring
+    ? 'The Ring'
+    : object.objectSourceGrpId === MONARCH_SOURCE
+      ? 'The Monarch'
+      : 'Emblem'
+  return effectView(object, source, 'Emblem', fallback, ringAbilities)
 }
 
 export function effectView(

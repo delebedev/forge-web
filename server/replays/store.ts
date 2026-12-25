@@ -75,6 +75,17 @@ function owns(
   return storedAccountId === null || storedAccountId === owner.accountId
 }
 
+/** Stored events as a retry must repeat them. `random` can be learnt between the two sends. */
+const eventsKey = (events: readonly ReplayEvent[]) =>
+  JSON.stringify(events.map(({ random: _random, ...event }) => event))
+
+/** The first chunk's context with the latest chunk's AI cuts: every chunk lists all known so far. */
+function withCuts(first: ReplayContext, latest: ReplayContext): ReplayContext {
+  const { aiCuts: _cuts, aiCutsAt: _at, aiCutsReplayed: _replayed, ...context } = first
+  const { aiCuts, aiCutsAt, aiCutsReplayed } = latest
+  return aiCuts ? { ...context, aiCuts, aiCutsAt, aiCutsReplayed } : context
+}
+
 export interface ReplayStoreConfig {
   root: string
   retentionDays?: number
@@ -267,7 +278,7 @@ export class MatchReplayStore {
         (event) => event.seq > afterSeq && event.seq <= afterSeq + chunk.events.length,
       )
       requireReplay(
-        JSON.stringify(written) === JSON.stringify(chunk.events) &&
+        eventsKey(written) === eventsKey(chunk.events) &&
           afterSeq + chunk.events.length <= committedSeq,
         'Replay chunk conflicts with stored sequence',
       )
@@ -296,7 +307,7 @@ export class MatchReplayStore {
     const decodedBytes = (prior?.decodedBytes ?? 0) + line.length
     const header: ReplayHeader = {
       ...headerOf(chunk),
-      context: prior?.header.context ?? { ...context, deviceId, accountId },
+      context: withCuts(prior?.header.context ?? { ...context, deviceId, accountId }, context),
     }
     requireReplay(
       decodedBytes + envelopeBytes(header, status) <= this.maxMatchBytes,

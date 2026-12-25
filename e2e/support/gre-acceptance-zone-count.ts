@@ -54,7 +54,7 @@ export async function zoneCount(page: Page, spec: ZoneCountSpec): Promise<number
   // A Siege can face its controller and an Aura can be under a rival's creature.
   const cards = page.locator(
     spec.zone === 'battlefield'
-      ? `[data-zone="battlefield"] [data-card][data-controller="${owner}"]`
+      ? `[data-zone="battlefield"] [data-card][data-controller="${owner}"]:not([data-held-by])`
       : scope + ' [data-card]',
   )
   if (!spec.card && spec.zone !== 'battlefield') {

@@ -18,6 +18,18 @@ const deck = (playerId: string, overrides: Partial<DeckRequest> = {}): DeckReque
   ...overrides,
 })
 
+test('creating and changing a deck store the time', () => {
+  const db = testDatabase()
+  const decks = new DeckStore(db)
+  const time = () => (db.query('SELECT updated_at AS at FROM decks').get() as { at: string }).at
+  const before = new Date().toISOString()
+  const saved = decks.create('p1', deck('p1'))
+  expect(time() >= before && time() <= new Date().toISOString()).toBe(true)
+  db.run("UPDATE decks SET updated_at = ''")
+  decks.update('p1', saved.id, deck('p1', { name: 'Renamed' }))
+  expect(time() >= before && time() <= new Date().toISOString()).toBe(true)
+})
+
 describe('deck routes', () => {
   test('rejected saves report every error and leave the saved deck unchanged', async () => {
     server = testServer()
