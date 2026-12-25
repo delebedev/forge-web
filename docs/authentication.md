@@ -1,12 +1,12 @@
 # Authentication boundaries
 
 The product API issues opaque cookie sessions after an emailed one-time code.
-Only saved decks, draft and sealed, and roadmap votes need an account. Play,
+Only saved decks, draft and sealed, roadmap votes and player letters need an account. Play,
 challenges and replay uploads work without one; the
 browser identifies itself to replay uploads with a random device id.
 
 The server no longer creates guest identities. Existing guest sessions keep
-working, and guest accounts cannot vote on the roadmap.
+working, and guest accounts can neither vote on the roadmap nor be sent letters.
 
 Login codes expire after ten minutes, allow five incorrect attempts, and have a
 30-second resend cooldown. Sessions expire after 30 idle days or 90 absolute days.

@@ -30,7 +30,6 @@ import { createExternalStore } from '@shared/react/create-external-store'
 import { cx } from '@shared/react/cx'
 import { artCropUrl } from '@shared/cards/scryfall'
 import { Board } from '@features/match/tabletop/Board'
-import type { BoardShows } from '@features/match/tabletop/board-shows'
 import { buildReplayTimeline, nextStackRun, type ReplayTimeline } from './replay-timeline'
 import type { CuratedReplay } from './curated-replays'
 import styles from './ReplayView.module.css'
@@ -43,20 +42,6 @@ const EMPTY_POSITION: TranscriptPosition = {
   batchTotal: 0,
 }
 const EMPTY_TIMELINE: ReplayTimeline = { occupied: [], runs: [] }
-
-/** A recorded game on the landing page is only watched: nobody there plays it or sets it up. */
-const RECORDED_GAME: Partial<BoardShows> = {
-  players: 'commanders',
-  turn: false,
-  log: false,
-  menu: false,
-  shortcuts: false,
-  recentPlays: false,
-  hand: false,
-  prompt: false,
-  controls: false,
-  playmat: 'Classic',
-}
 
 /** How long the last board of a recorded game stays before it starts again. */
 const END_DWELL_MS = 3_000
@@ -286,7 +271,7 @@ export function ReplayView({
       data-replay-id={curated?.id}
       data-replay-frame={curated ? position.index : undefined}
     >
-      <Board board={board} interactive={false} replay shows={curated ? RECORDED_GAME : undefined} />
+      <Board board={board} interactive={false} replay watchOnly={!!curated} />
 
       {!started && !curated && (
         <div className={styles.curtain}>

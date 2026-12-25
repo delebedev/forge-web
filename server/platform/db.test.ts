@@ -28,7 +28,7 @@ describe('migrate', () => {
         'SELECT installed_rank, version, description, type, script, checksum, installed_by, success FROM flyway_schema_history',
       )
       .all()
-    expect(rows).toHaveLength(11)
+    expect(rows).toHaveLength(12)
     expect(rows[0]).toEqual({
       installed_rank: 1,
       version: '1',
@@ -42,7 +42,7 @@ describe('migrate', () => {
     // Checksums Flyway computed for the same scripts.
     expect(migrationScripts.map((script) => flywayChecksum(script.sql))).toEqual([
       -804907241, -1746738572, -774043303, -1843266107, -1295234804, 874364225, 1613305339,
-      -1503855439, -410657886, -107026384, -601604119,
+      -1503855439, -410657886, -107026384, -601604119, 92988820,
     ])
     expect(db.query('SELECT COUNT(*) AS n FROM roadmap_items').get()).toEqual({ n: 6 })
     expect(db.query('PRAGMA foreign_keys').get()).toEqual({ foreign_keys: 1 })
@@ -58,14 +58,14 @@ describe('migrate', () => {
       n: 0,
     })
     migrate(db)
-    expect(db.query('SELECT COUNT(*) AS n FROM flyway_schema_history').get()).toEqual({ n: 11 })
+    expect(db.query('SELECT COUNT(*) AS n FROM flyway_schema_history').get()).toEqual({ n: 12 })
   })
 
   test('reopening a current database applies nothing', () => {
     const file = databaseFile()
     openPlayerDatabase(file).close()
     const db = openPlayerDatabase(file)
-    expect(db.query('SELECT COUNT(*) AS n FROM flyway_schema_history').get()).toEqual({ n: 11 })
+    expect(db.query('SELECT COUNT(*) AS n FROM flyway_schema_history').get()).toEqual({ n: 12 })
     db.close()
   })
 
@@ -82,11 +82,11 @@ describe('migrate', () => {
         'SELECT installed_rank, version, script FROM flyway_schema_history ORDER BY installed_rank',
       )
       .all()
-    expect(rows).toHaveLength(11)
+    expect(rows).toHaveLength(12)
     expect(rows.at(-1)).toEqual({
-      installed_rank: 11,
-      version: '11',
-      script: 'V11__keep_match_outcomes.sql',
+      installed_rank: 12,
+      version: '12',
+      script: 'V12__player_letters.sql',
     })
     expect(
       db.query("SELECT COUNT(*) AS n FROM sqlite_master WHERE name = 'match_outcomes'").get(),
@@ -106,7 +106,7 @@ describe('migrate', () => {
       v: 10,
     })
     migrate(db)
-    expect(db.query('SELECT COUNT(*) AS n FROM flyway_schema_history').get()).toEqual({ n: 11 })
+    expect(db.query('SELECT COUNT(*) AS n FROM flyway_schema_history').get()).toEqual({ n: 12 })
   })
 
   test('refuses a database at a newer version, with a failed migration, or without history', () => {
@@ -118,10 +118,10 @@ describe('migrate', () => {
     const newer = new Database(':memory:')
     migrate(newer)
     newer.run(
-      "INSERT INTO flyway_schema_history (installed_rank, version, description, type, script, checksum, installed_by, execution_time, success) VALUES (12, '12', 'next', 'SQL', 'V12__next.sql', 0, '', 0, 1)",
+      "INSERT INTO flyway_schema_history (installed_rank, version, description, type, script, checksum, installed_by, execution_time, success) VALUES (13, '13', 'next', 'SQL', 'V13__next.sql', 0, '', 0, 1)",
     )
     expect(() => migrate(newer)).toThrow(
-      'Schema history ends at version 12; this server requires 11',
+      'Schema history ends at version 13; this server requires 12',
     )
 
     const unmanaged = new Database(':memory:')

@@ -61,7 +61,7 @@ export function json(body: unknown, status = 200, headers?: HeadersInit): Respon
 export async function readJson<T>(ctx: Context, schema: z.ZodType<T>): Promise<T> {
   const type = ctx.req.headers.get('Content-Type')?.split(';')[0]?.trim().toLowerCase()
   if (type !== 'application/json') {
-    throw new Error(`Cannot read ${type ?? 'missing'} content as JSON`)
+    throw new MalformedBody(`Cannot read ${type ?? 'missing'} content as JSON`)
   }
   let value: unknown
   try {
@@ -87,6 +87,23 @@ export function cookie(req: Request, name: string): string | undefined {
     }
   }
   return found
+}
+
+/** False for a cross-site request: a present Origin must match the request's scheme and Host. */
+export function sameOrigin(ctx: Context): boolean {
+  const origin = ctx.req.headers.get('Origin')
+  if (origin === null) {
+    return true
+  }
+  const match = /^([A-Za-z][A-Za-z0-9+.-]*):\/\/([^/?#]*)/.exec(origin)
+  const scheme = ctx.req.headers.get('X-Forwarded-Proto') ?? 'http'
+  const host = ctx.req.headers.get('Host')
+  return (
+    match !== null &&
+    match[1]?.toLowerCase() === scheme.toLowerCase() &&
+    host !== null &&
+    match[2]?.toLowerCase() === host.toLowerCase()
+  )
 }
 
 /** `X-Backend-Release`: the deployed reporting release when it is a commit hash. */

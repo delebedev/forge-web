@@ -1,20 +1,29 @@
-/* The parts of the table a board can leave out (board-shows.ts). */
-[data-hides~='turn'] :is(.opponent-heading small, #timing),
-[data-hides~='shortcuts'] #keys,
-[data-hides~='recentPlays'] #plays,
-[data-hides~='prompt'] :is(#decision, footer),
-[data-hides~='hand'] #palm,
-[data-hides~='controls'] :is(#look, .pile-toggle, .token-toggle, [data-zone-pile][data-empty]) {
+/* What a board that is only watched leaves out (`watchOnly` in Board.tsx). */
+[data-watch-only]
+  :is(
+    .opponent-heading small,
+    #timing,
+    #keys,
+    #plays,
+    #decision,
+    footer,
+    #palm,
+    #look,
+    .pile-toggle,
+    .token-toggle,
+    [data-zone-pile][data-empty]
+  ) {
   /* Over the layouts, which place these parts by several IDs. */
   display: none !important;
 }
-[data-hides~='controls'] .zones::after {
+[data-watch-only] .zones::after {
   content: none;
 }
 
 /* Without a hand or a decision a table of players has their row to itself, and its cards grow. */
 @media (min-width: 920px) {
-  [data-hides~='hand'][data-hides~='prompt'] .tabletop-surface #game[data-tabletop='pod'] {
+  /* Both attributes sit on the board; one alone could lose to its own layouts. */
+  [data-board][data-watch-only] .tabletop-surface #game[data-tabletop='pod'] {
     grid-template-rows: 40px minmax(0, 1fr) 0;
     padding-block: 4px 10px;
 

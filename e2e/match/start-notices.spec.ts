@@ -136,17 +136,18 @@ test('a page the live engine keeps refusing offers a reload, not a retry', async
       }`,
     }),
   )
-  let documents = 0
-  page.on('domcontentloaded', () => documents++)
   await page.goto('/play/game')
+  // The refused page reloads itself before it says anything.
+  let reloaded = page.waitForEvent('domcontentloaded')
   await button(page, 'Start game').click()
+  await reloaded
   const alert = page.getByRole('alert').filter({ hasText: 'Forge Web was updated' })
   const reload = alert.getByRole('button', { name: 'Reload page', exact: true })
   await expect(reload).toBeVisible()
   await expect(button(page, 'Retry in browser')).toHaveCount(0)
-  const before = documents
+  reloaded = page.waitForEvent('domcontentloaded')
   await reload.click()
-  await expect.poll(() => documents).toBeGreaterThan(before)
+  await reloaded
   // The start goes on after the reload, and is refused again.
   await expect(reload).toBeVisible()
 })

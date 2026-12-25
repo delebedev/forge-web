@@ -26,6 +26,7 @@ Psychic Paper is swapped out because it renames a creature, and the board then s
 
 - Every player has a board from the first frame, and is still in the game at the last one.
 - There is combat, and a commander is cast.
+- Three or more players: the board names each player by their commander, but in a game of two it names nobody.
 - Every card has a picture; the command names those without one.
 - The file stays under 1 MB.
 

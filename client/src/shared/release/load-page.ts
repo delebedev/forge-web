@@ -1,8 +1,10 @@
+import { reportDiagnostic } from '@shared/observability/reporting'
 import { liveRelease } from './live-release'
 
 /**
  * Loads a page kept out of the first download. A release replaces the site's files, so a tab from before it may not
  * find the page: that tab reloads onto the live release, once, and its address and saved start bring it back here.
+ * Any other failure is reported, and the caller shows it.
  */
 export async function loadPage<T>(
   load: () => Promise<T>,
@@ -14,6 +16,7 @@ export async function loadPage<T>(
     if ((await release.reloadBeforeStart()) && release.reload()) {
       return new Promise<never>(() => {})
     }
+    reportDiagnostic(error, 'Page did not load', { failure_category: 'page-load' })
     throw error
   }
 }

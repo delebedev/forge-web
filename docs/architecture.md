@@ -3,7 +3,7 @@
 The [client](../client/) owns the board, pages and browser worker.
 All gameplay runs in a browser worker through the pinned Leyline runtime.
 The product server in `server/` owns accounts, saved decks, course records,
-roadmap votes and replay uploads. It builds without Leyline, Forge
+roadmap votes, player letters and replay uploads. It builds without Leyline, Forge
 or `browser-engine` and constructs no games. Its optional [private table relay](adr/010-invite-only-tables.md)
 holds the lobby of each table and forwards binary packets between the host's page and its
 guests. The host worker runs every player and each client receives one GRE projection.
@@ -67,8 +67,10 @@ graph TB
   for engine files the site may no longer serve; the reloaded page starts the saved setup.
   When that check misses (it failed, timed out or the page is a cached copy), the live engine
   worker refuses a page of an older protocol with a `stalePage` reply, and the start reloads the
-  same way. A tab reloads for a start at most once per revision it was on, so a `/version.json`
-  that keeps disagreeing never loops; a page still refused after it offers a Reload page button.
+  same way. An old tab also reloads when the files of a match or puzzle page are gone
+  (`client/src/shared/release/load-page.ts`). A tab reloads itself at most once per revision it was
+  on, whatever the reason, so a `/version.json` that keeps disagreeing never loops. After that, a start
+  still refused offers a Reload page button, and a page that does not load is reported and offers Try again.
   A browser reuses a `no-cache` page without asking the server when the player goes back to it
   or a phone restores the tab, so such a tab can bring back an old release at any time.
   - `platform/`: configuration, the product database and [schema migrations](database-migrations.md),
@@ -77,7 +79,7 @@ graph TB
   - `auth/`: login email, sessions and codes (`WebAuth`), and the auth routes.
   - `replays/`: browser replay journal codec, retention index, quota and eviction, the store,
     upload admission and routes. Storage imports nothing from the HTTP layer.
-  - Feature modules at the root: decks, course records, roadmap and card images.
+  - Feature modules at the root: decks, course records, roadmap, player letters and card images.
   - `test/`: shared test support and fixtures.
 - `browser-engine/` is one Gradle build. Its `forge.web.browser.cards` package owns the card presentation DTOs, Forge projection and Web decklist rules used by the browser worker and its card index build.
 - The browser reads cards from the static card index in the

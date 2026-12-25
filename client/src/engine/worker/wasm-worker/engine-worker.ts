@@ -19,6 +19,7 @@ import {
   type EngineCommandType,
 } from '../engine-commands'
 import { ENGINE_RUNTIME } from '../browser-runtime'
+import { cardImage } from '../card-image'
 import { assetMatches } from '../release-asset'
 import { instantiateEngine, type EngineFrame, type EngineModule } from './engine-module'
 
@@ -582,12 +583,7 @@ async function execute(data: CommandMessage): Promise<unknown> {
         { name: string; isToken?: boolean; types?: string; imageUrl?: string | null }
       >
       for (const card of Object.values(result)) {
-        const name = card.name
-          .replace(/ Token$/, '')
-          .trim()
-          .toLowerCase()
-        card.imageUrl =
-          cardImages[`${card.isToken && card.types !== 'Dungeon' ? 1 : 0}:${name}`]?.[0] ?? null
+        card.imageUrl = cardImage(cardImages, card)
         delete card.isToken
       }
       return result

@@ -28,7 +28,6 @@ type OptionalBoardFields =
   | 'commandZone'
   | 'opponentCommandZone'
   | 'commanderGame'
-  | 'commanderNames'
   | 'emblems'
   | 'opponentEmblems'
   | 'pendingEffects'

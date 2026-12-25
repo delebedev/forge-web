@@ -16,6 +16,30 @@ function setHidden(page: Page, hidden: boolean) {
   }, hidden)
 }
 
+/** Counts the playback timers that run; call it after the page's clock is installed. */
+async function playbackTimers(page: Page) {
+  await page.addInitScript((stepMs) => {
+    const running = new Set<number>()
+    const { setInterval: start, clearInterval: stop } = window
+    Object.assign(window, {
+      playbackTimers: running,
+      setInterval: (run: () => void, ms?: number) => {
+        const id = start(run, ms)
+        if (ms === stepMs) {
+          running.add(id)
+        }
+        return id
+      },
+      clearInterval: (id?: number) => {
+        running.delete(id!)
+        stop(id)
+      },
+    })
+  }, 200)
+  return () =>
+    page.evaluate(() => (window as unknown as { playbackTimers: Set<number> }).playbackTimers.size)
+}
+
 test('the recorded game loops, waits while hidden and stops on unmount', async ({ page }) => {
   test.setTimeout(60_000)
   await publicViewer(page)
@@ -23,6 +47,7 @@ test('the recorded game loops, waits while hidden and stops on unmount', async (
   // the in-between animation frames as the clock advances through the game.
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.clock.install()
+  const timers = await playbackTimers(page)
   const response = await page.request.get(LANDING_GAME.url)
   expect(response.ok()).toBe(true)
   const { batches } = (await response.json()) as { batches: { messages: unknown[] }[] }
@@ -53,10 +78,14 @@ test('the recorded game loops, waits while hidden and stops on unmount', async (
   await setHidden(page, false)
   await page.clock.runFor(3_500)
   await expect.poll(frame).toBeLessThan(frames)
+  const restarted = await frame()
+  await page.clock.runFor(2_000)
+  await expect.poll(frame).toBeGreaterThan(restarted)
+  expect(await timers()).toBe(1)
   await page.getByRole('link', { name: 'Play a game' }).click()
   await expect(page.getByRole('heading', { name: 'What are you playing?' })).toBeVisible()
   await expect(page.getByRole('region', { name: 'Continuous gameplay' })).toHaveCount(0)
-  await page.clock.runFor(frames * 200 + 4_000)
+  expect(await timers()).toBe(0)
   expect(requests).toEqual([LANDING_GAME.url])
 })
 

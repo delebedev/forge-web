@@ -27,7 +27,7 @@ export const LoadedTranscript: Story = {
     await expect(await body.findByText(/136 frames/)).toBeVisible()
     // Only the landing page's board leaves parts out.
     const board = document.querySelector('[data-board]')!
-    await expect(board).not.toHaveAttribute('data-hides')
+    await expect(board).not.toHaveAttribute('data-watch-only')
     await expect(board.querySelector('.tabletop-surface')).not.toHaveAttribute('inert')
     await expect(body.getByRole('button', { name: 'Board options' })).toBeInTheDocument()
     const stack = () => document.querySelector('[aria-label="Stack"]')

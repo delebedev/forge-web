@@ -209,11 +209,11 @@ blocks storage, or a full store, keeps the value for the page instead of throwin
 
 ### sessionStorage
 
-| Key                             | Purpose                                                                                                                                                                                                                   |
-| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `forge:gre:lastMatchConfig`     | Current tab's local launch config; a refresh resumes its match, or starts it, once, when none existed yet; cleared once the match ends                                                                                    |
-| `forge:gre:resumeAfterReload`   | Attempt id of a start that reloaded the tab onto the live release; the reloaded page reads and removes it, and starts the saved config as a new attempt                                                                   |
-| `forge:release:startReloadFrom` | Revision the tab last reloaded from for a game start; a page still on that revision does not reload again, so a disagreeing `/version.json` or engine costs one reload per revision. A page on another revision clears it |
+| Key                             | Purpose                                                                                                                                                                                                                                                          |
+| ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `forge:gre:lastMatchConfig`     | Current tab's local launch config; a refresh resumes its match, or starts it, once, when none existed yet; cleared once the match ends                                                                                                                           |
+| `forge:gre:resumeAfterReload`   | Attempt id of a start that reloaded the tab onto the live release; the reloaded page reads and removes it, and starts the saved config as a new attempt                                                                                                          |
+| `forge:release:startReloadFrom` | Revision the tab last reloaded itself from, for a game start or a page whose files are gone; a page still on that revision does not reload again, so a disagreeing `/version.json` or engine costs one reload per revision. A page on another revision clears it |
 
 Draft/sealed refresh-resume reads course state from
 `GET /api/course-records` instead of a stored session ID.
@@ -281,12 +281,11 @@ in a loop, through `TranscriptFrameSource` and the production board. It does not
 Smaller windows get a still picture and download neither the board nor the game. The picture also stands in
 when the board cannot be downloaded.
 
-`RECORDED_GAME` in `ReplayView.tsx` names what this board leaves out, in the terms of `board-shows.ts`: the
-hand, the prompt, the turn line, the log, the menu, the shortcuts and every control. Nothing on it can be
-pressed or focused, and pointing at a card still shows it. Matches, puzzles, bug reports and `/play/replay`
-keep everything. The game waits while the page or the table is hidden and stops when the page is left. The
-file picker, `?src` loading and the playback controls exist only in development, at `/play/replay`.
-How the game was recorded: `docs/curated-replays.md`.
+This board is `watchOnly` (`Board.tsx`): it leaves out the hand, the prompt, the turn line, the log, the
+menu, the shortcuts and every control. Nothing on it can be pressed or focused, and pointing at a card still
+shows it. Matches, puzzles, bug reports and `/play/replay` keep everything. The game waits while the page or
+the table is hidden and stops when the page is left. The file picker, `?src` loading and the playback
+controls exist only in development, at `/play/replay`. How the game was recorded: `docs/curated-replays.md`.
 
 ## Private tables
 
