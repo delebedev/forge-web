@@ -146,8 +146,31 @@ describe('resolveServerConfig', () => {
     )
   })
 
+  test('the replay archive is off by default and needs all its settings', () => {
+    const settings = {
+      LEYLINE_WEB_REPLAY_ARCHIVE_ENDPOINT: 'https://storage.example.test',
+      LEYLINE_WEB_REPLAY_ARCHIVE_BUCKET: 'games',
+      LEYLINE_WEB_REPLAY_ARCHIVE_ACCESS_KEY_ID: 'key-id',
+      LEYLINE_WEB_REPLAY_ARCHIVE_SECRET_ACCESS_KEY: 'key-secret',
+    }
+    expect(resolve(root()).web.replayArchive).toBeNull()
+    expect(resolve(root(), settings).web.replayArchive).toEqual({
+      endpoint: 'https://storage.example.test',
+      bucket: 'games',
+      accessKeyId: 'key-id',
+      secretAccessKey: 'key-secret',
+    })
+    expect(() =>
+      resolve(root(), { ...settings, LEYLINE_WEB_REPLAY_ARCHIVE_SECRET_ACCESS_KEY: ' ' }),
+    ).toThrow('web.replay_archive_* needs')
+  })
+
   test('web secrets are redacted', () => {
     const report = resolve(root(), {
+      LEYLINE_WEB_REPLAY_ARCHIVE_ENDPOINT: 'https://storage.example.test',
+      LEYLINE_WEB_REPLAY_ARCHIVE_BUCKET: 'games',
+      LEYLINE_WEB_REPLAY_ARCHIVE_ACCESS_KEY_ID: 'archive-key-id',
+      LEYLINE_WEB_REPLAY_ARCHIVE_SECRET_ACCESS_KEY: 'archive-key-secret',
       LEYLINE_WEB_LOGIN_CODE: '123456',
       LEYLINE_WEB_ALLOW_FIXED_LOGIN_CODE: 'true',
       LEYLINE_WEB_RESEND_API_KEY: 're_secret',
@@ -156,7 +179,7 @@ describe('resolveServerConfig', () => {
     expect(report).toContain('web.login_code = <redacted> [ENV]')
     expect(report).toContain('web.resend_api_key = <redacted> [ENV]')
     expect(report).toContain('web.replay_operator_token = <redacted> [DEFAULT]')
-    for (const secret of [SECRET, '123456', 're_secret']) {
+    for (const secret of [SECRET, '123456', 're_secret', 'archive-key-id', 'archive-key-secret']) {
       expect(report).not.toContain(secret)
     }
   })

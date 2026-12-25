@@ -43,6 +43,10 @@ export class RetentionIndex {
     this.refresh()
   }
 
+  lastWriteMs(matchId: string): number | undefined {
+    return this.entries.get(matchId)?.lastWriteMs
+  }
+
   pinned(matchId: string, untilMs: number) {
     const entry = this.entries.get(matchId)
     if (entry) {

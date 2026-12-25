@@ -15,6 +15,7 @@ import { DeckStore } from './decks.ts'
 import { FriendRelay } from './friends.ts'
 import { backendRelease } from './platform/http.ts'
 import { Logger, configureLogging } from './platform/log.ts'
+import { ReplayArchive, s3Bucket } from './replays/archive.ts'
 import { MatchReplayStore } from './replays/store.ts'
 import { closeErrorReporting, installErrorReporting } from './platform/reporting.ts'
 import { cardImagesFile } from './platform/resources.ts'
@@ -49,6 +50,7 @@ const replays = new MatchReplayStore({
   maxBytes: web.replayMaxBytes,
   maxMatchBytes: web.replayMaxMatchBytes,
 })
+const archive = web.replayArchive && new ReplayArchive(replays, s3Bucket(web.replayArchive))
 const auth = new WebAuth({
   db,
   secret: web.authSecret,
@@ -71,6 +73,7 @@ const server = startHttpServer(
     decks,
     courseRecords: new CourseRecordStore(db),
     replays,
+    replayArchive: archive,
     operatorToken: web.replayOperatorToken,
     browserErrorsDsn: web.browserErrorsDsn,
   },
@@ -85,8 +88,10 @@ const server = startHttpServer(
 )
 new Logger('io.ktor.server.Application').info(`Responding at http://${web.host}:${server.port}`)
 replays.startMaintenance()
+archive?.start()
 
 const stop = async () => {
+  archive?.close()
   replays.close()
   friends?.stop()
   await server.stop()
