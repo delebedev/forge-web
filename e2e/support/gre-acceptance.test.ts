@@ -27,6 +27,7 @@ import {
   castActionButtonSelector,
   conditionsMet,
   modalIndices,
+  modeSubmitName,
   resolutionContinuation,
   resolveStack,
   targetDecisionRetired,
@@ -805,4 +806,17 @@ test('modal choices preserve order and repetitions without defaulting a missing 
   expect(modalIndices({ indices: [0, 1, 0] })).toEqual([0, 1, 0])
   expect(() => modalIndices({ indices: [] })).toThrow('Unsupported')
   expect(() => modalIndices({ index: -1 })).toThrow('Unsupported')
+})
+
+test('a mode choice that needs several modes is recognised before any mode is chosen', () => {
+  for (const label of [
+    'Select modes',
+    'Submit modes',
+    'Submit modes (2)',
+    'Continue without modes',
+    'Continue with no mode',
+  ]) {
+    expect(label).toMatch(modeSubmitName)
+  }
+  expect('Mode 1').not.toMatch(modeSubmitName)
 })

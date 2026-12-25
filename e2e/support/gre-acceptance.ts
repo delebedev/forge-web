@@ -989,15 +989,16 @@ export function modalIndices(spec: ModalChoice) {
   return indices
 }
 
+/** The button that sends the chosen modes. Its text depends on how many are chosen and how many are required. */
+export const modeSubmitName =
+  /^(?:Select modes|Submit modes(?: \(\d+\))?|Continue without modes|Continue with no mode)$/
+
 async function modalChoice(page: Page, spec: ModalChoice): Promise<void> {
   const prompt = promptLocator(page, 'CastingTimeOptionsReq')
   await expect(prompt).toBeVisible({ timeout: 20_000 })
   const choices = prompt.locator('button[data-cto-id][data-grp-id]')
   const indices = modalIndices(spec)
-  // An optional mode choice with nothing chosen reads "Continue with no mode".
-  const submit = prompt.getByRole('button', {
-    name: /^(?:Submit modes(?: \(\d+\))?|Continue without modes|Continue with no mode)$/,
-  })
+  const submit = prompt.getByRole('button', { name: modeSubmitName })
   const staged = await submit.isVisible()
   if (!staged && indices.length !== 1) {
     throw new Error('A single-choice prompt cannot accept multiple modes')
