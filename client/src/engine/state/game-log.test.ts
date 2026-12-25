@@ -688,6 +688,48 @@ test('logs a random-number row as a number chosen at random, never as a card', (
   expect(lines.join('\n')).not.toContain('card')
 })
 
+test('logs each die with the number thrown and what it counts as, and each coin', () => {
+  const die = (id: number, seat: number, natural: number, result: number, ignored = 'FALSE') => ({
+    id,
+    type: [AnnotationType.DieRoll],
+    affectorId: 100,
+    affectedIds: [seat],
+    details: [
+      { key: 'Faces', valueInt32: [20] },
+      { key: 'NaturalResult', valueInt32: [natural] },
+      { key: 'Result', valueInt32: [result] },
+      { key: 'Ignored', valueString: [ignored] },
+    ],
+  })
+  const coin = (id: number, seat: number, result: number) => ({
+    id,
+    type: [AnnotationType.CoinFlip],
+    affectorId: 100,
+    affectedIds: [seat],
+    details: [{ key: 'CoinFlipResult', valueInt32: [result] }],
+  })
+  const log = new GameLog()
+  log.append(EMPTY_GAME_STATE, initial, true)
+  const rolled = applyGsm(initial, {
+    gameStateId: 2,
+    annotations: [
+      die(1, 1, 12, 12),
+      die(2, 2, 12, 14),
+      die(3, 1, 3, 3, 'TRUE'),
+      coin(4, 1, 1),
+      coin(5, 2, 2),
+    ],
+  })
+  log.append(initial, rolled, false)
+  expect(log.snapshot(meta).map((entry) => entry.text)).toEqual([
+    'You roll a d20 for Shock: 12.',
+    'Opponent rolls a d20 for Shock: 12, changed to 14.',
+    'You roll a d20 for Shock: 3, ignored.',
+    'You win a coin flip for Shock.',
+    'Opponent loses a coin flip for Shock.',
+  ])
+})
+
 test('logs who becomes the monarch', () => {
   const log = new GameLog()
   log.append(EMPTY_GAME_STATE, initial, true)

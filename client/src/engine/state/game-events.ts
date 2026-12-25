@@ -20,6 +20,10 @@ type ActionVerb = 'Cast' | 'Play' | 'Activate'
 type EventRecipient = { seatId: number } | { card: CardReference | null }
 type TransferZone = Pick<Zone, 'type' | 'ownerSeatId'>
 type DamageFact = { sourceId: number; affectedIds: number[]; amount: number }
+/** One die or coin, with its final result. A die keeps the number it showed beside the one that counts. */
+export type Chance = { sourceId: number; seatId: number } & (
+  { sides: number; natural: number; result: number; ignored: boolean } | { won: boolean }
+)
 type LifeFact = { seatId: number; amount: number; source: CardReference | null }
 type TransferIdentity = { zoneId: number; card: CardReference }
 export type DamageEvent = DamageFact & {
@@ -48,6 +52,7 @@ export type GameEvent =
     }
   | LifeEvent
   | ChoiceEvent
+  | { kind: 'chance'; chance: Chance; source: CardReference | null }
   | { kind: 'monarch'; seatId: number }
 
 /**
@@ -120,6 +125,23 @@ export function damageFact(annotation: AnnotationInfo): DamageFact | null {
     affectedIds: (annotation.affectedIds ?? []).filter((id) => id > 0),
     amount: annotationDetailInt(annotation, 'damage'),
   }
+}
+
+export function chanceFact(annotation: AnnotationInfo): Chance | null {
+  const owner = { sourceId: annotation.affectorId ?? 0, seatId: annotation.affectedIds?.[0] ?? 0 }
+  if (annotationHasType(annotation, AnnotationType.DieRoll)) {
+    return {
+      ...owner,
+      sides: annotationDetailInt(annotation, 'Faces'),
+      natural: annotationDetailInt(annotation, 'NaturalResult'),
+      result: annotationDetailInt(annotation, 'Result'),
+      ignored: annotationDetail(annotation, 'Ignored')?.valueString?.[0] === 'TRUE',
+    }
+  }
+  if (annotationHasType(annotation, AnnotationType.CoinFlip)) {
+    return { ...owner, won: annotationDetailInt(annotation, 'CoinFlipResult') === 1 }
+  }
+  return null
 }
 
 function cardReference(grpId: number | undefined): CardReference | null {
@@ -297,6 +319,11 @@ export function projectGameEvents(previous: GameState, state: GameState): GameEv
           ),
         })
       }
+      continue
+    }
+    const chance = chanceFact(annotation)
+    if (chance) {
+      events.push({ kind: 'chance', chance, source: sourceCard(chance.sourceId) })
       continue
     }
     const damage = damageFact(annotation)

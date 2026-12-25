@@ -37,13 +37,20 @@ export function positionHits(
   return hits
 }
 
-export function pendingHits(presentation: BoardPresentation, last?: number) {
+/** Hints the board has not shown yet, including those of skipped frames. */
+function pendingHints(presentation: BoardPresentation, last?: number) {
   const after = last ?? (presentation.openingBatch ? -1 : presentation.seq - 1)
-  return (presentation.damageSteps ?? [presentation]).flatMap((entry) =>
-    entry.seq > after && entry.seq <= presentation.seq
-      ? entry.hints.filter((h) => h.kind === 'damage' && h.amount)
-      : [],
+  return (presentation.lastingSteps ?? [presentation]).flatMap((entry) =>
+    entry.seq > after && entry.seq <= presentation.seq ? entry.hints : [],
   )
+}
+
+export function pendingHits(presentation: BoardPresentation, last?: number) {
+  return pendingHints(presentation, last).filter((h) => h.kind === 'damage' && h.amount)
+}
+
+export function pendingChances(presentation: BoardPresentation, last?: number) {
+  return pendingHints(presentation, last).flatMap((h) => h.chance ?? [])
 }
 
 export function replaceHits(current: Hit[], next: Hit[]) {

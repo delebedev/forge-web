@@ -16,7 +16,7 @@ import {
 } from '@engine/state/presentation-policy'
 import { TURN_HANDOFF_MS } from '@engine/state/presentation-queue'
 import { STEP_RING_CAPACITY } from '@engine/state/gre-accumulator'
-import { pendingHits } from '@features/match/board/DamageNumbers'
+import { pendingChances, pendingHits } from '@features/match/board/DamageNumbers'
 import {
   ActionType,
   GameObjectType,
@@ -486,20 +486,20 @@ test('priority can overtake damage without losing it or replaying it across rese
   const snap = store.snapshot()
   expect(snap.presentation?.seq).toBe(2)
   expect(snap.presentation?.openingBatch).toBe(true)
-  expect(snap.presentation?.damageSteps).toEqual([
+  expect(snap.presentation?.lastingSteps).toEqual([
     { seq: 1, hints: [{ kind: 'damage', amount: 2, affectedIds: [100] }] },
   ])
   sink.onReset()
   sink.onBatch({ byteLength: 0, messages: [frame(1, false), frame(2, false), frame(3, false)] })
   expect(store.snapshot().motionGeneration).not.toBe(snap.motionGeneration)
-  expect(store.snapshot().presentation?.damageSteps).toEqual([])
+  expect(store.snapshot().presentation?.lastingSteps).toEqual([])
   const generation = store.snapshot().motionGeneration
   sink.onBatch({
     byteLength: 0,
     messages: [frame(4, false, [hit]), frame(1, false), frame(2, false)],
   })
   expect(store.snapshot().motionGeneration).not.toBe(generation)
-  expect(store.snapshot().presentation?.damageSteps).toEqual([])
+  expect(store.snapshot().presentation?.lastingSteps).toEqual([])
 })
 
 test('a hit survives a live burst that evicts its step before the board shows it', async () => {
@@ -529,6 +529,35 @@ test('a hit survives a live burst that evicts its step before the board shows it
   expect(pendingHits(presentation, shownBefore)).toEqual([
     { kind: 'damage', amount: 2, affectedIds: [100] },
   ])
+})
+
+test('a coin flip survives a live burst that evicts its step before the board shows it', async () => {
+  const { store, source } = await boardWith(TAP_DWELL, true)
+  const flip = {
+    id: 10,
+    type: [AnnotationType.CoinFlip],
+    affectorId: 100,
+    affectedIds: [1],
+    details: [{ key: 'CoinFlipResult', valueInt32: [1] }],
+  }
+  source.sink!.onBatch({ byteLength: 0, messages: [frame(1, false)] })
+  source.sink!.onBatch({ byteLength: 0, messages: [frame(2, true, [TAP_ANNOTATION])] })
+  const shownBefore = store.snapshot().presentation!.seq
+  source.sink!.onBatch({
+    byteLength: 0,
+    messages: [
+      frame(3, true, [flip]),
+      ...Array.from({ length: STEP_RING_CAPACITY + 4 }, (_, i) => frame(i + 4, true)),
+    ],
+  })
+  jest.advanceTimersByTime(TAP_DWELL_MS + 60)
+
+  const presentation = store.snapshot().presentation!
+  expect(presentation.seq).toBeGreaterThan(shownBefore + 1)
+  expect(pendingChances(presentation, shownBefore)).toEqual([
+    { sourceId: 100, seatId: 1, won: true },
+  ])
+  expect(pendingChances(presentation, presentation.seq)).toEqual([])
 })
 
 test('rapid solo turns keep their handoffs through phase eviction before ordinary priority', async () => {

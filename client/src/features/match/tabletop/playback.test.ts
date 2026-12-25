@@ -31,6 +31,7 @@ const motion = {
   payments: [],
   resolving: [],
   hits: [],
+  chances: [],
   cues: [],
 } as unknown as MotionFrame
 
