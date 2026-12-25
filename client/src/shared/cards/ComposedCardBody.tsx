@@ -225,10 +225,10 @@ function SagaBody({ card, decorativeArt }: BodyProps<SagaCardBody>) {
   return (
     <>
       <div className={styles.sagaBody}>
-        <div className={styles.chapterRail}>
+        <SectionBox className={styles.chapterRail} sections={card.chapters}>
           <p className={styles.reminder}>{card.reminderText}</p>
           <SectionList sections={card.chapters} marks="chapter" />
-        </div>
+        </SectionBox>
         <CardArt card={card} decorative={decorativeArt} />
       </div>
       <TypeLine card={card} />
@@ -241,9 +241,9 @@ function PlaneswalkerBody({ card, decorativeArt }: BodyProps<PlaneswalkerCardBod
     <>
       <CardArt card={card} compact decorative={decorativeArt} />
       <TypeLine card={card} />
-      <div className={styles.abilityBox}>
+      <SectionBox className={styles.abilityBox} sections={card.abilities}>
         <SectionList sections={card.abilities} marks="loyalty" />
-      </div>
+      </SectionBox>
       {card.loyalty && <ValueBadge label="Loyalty">{card.loyalty}</ValueBadge>}
     </>
   )
@@ -337,12 +337,12 @@ function ProgressionBody({ card, decorativeArt }: BodyProps<ProgressionCardBody>
     <>
       <CardArt card={card} compact decorative={decorativeArt} />
       <TypeLine card={card} />
-      <div className={styles.progressionBox}>
+      <SectionBox className={styles.progressionBox} sections={card.sections}>
         {card.introText && (
           <p className={styles.progressionIntro}>{renderRulesText(card.introText)}</p>
         )}
         <SectionList sections={card.sections} activeLabel={card.activeLabel} />
-      </div>
+      </SectionBox>
       {card.powerToughness && (
         <CreatureBadge pair={card.powerToughness} modified={card.modifiedStats} />
       )}
@@ -521,6 +521,30 @@ function RulesBox({
   )
 }
 
+/** Rules in rows. The text is as large as ordinary rules text unless the rows need the room. */
+function SectionBox({
+  children,
+  className,
+  sections,
+}: {
+  children: ReactNode
+  className?: string
+  sections: RulesSection[]
+}) {
+  const ref = useRef<HTMLDivElement>(null)
+  const text = sections.map((section) => section.text).join('\n')
+
+  useLayoutEffect(() => {
+    return ref.current ? fitCardText(ref.current, 'sections') : undefined
+  }, [text])
+
+  return (
+    <div ref={ref} className={cx(styles.sectionBox, className)}>
+      {children}
+    </div>
+  )
+}
+
 function CreatureBadge({ pair, modified }: { pair: string; modified?: CardView['modifiedStats'] }) {
   const values = modified && creatureValues(pair, modified)
   if (!values) {
@@ -559,7 +583,13 @@ function SectionList({
           data-active={section.label === activeLabel || undefined}
         >
           {section.label && (
-            <span className={cx(styles.sectionMark, marks === 'chapter' && styles.chapterMark)}>
+            <span
+              className={cx(
+                styles.sectionMark,
+                marks === 'chapter' && styles.chapterMark,
+                marks === 'loyalty' && styles.loyaltyMark,
+              )}
+            >
               {section.label}
             </span>
           )}

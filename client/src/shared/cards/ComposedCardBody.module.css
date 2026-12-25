@@ -469,7 +469,7 @@
     clamp(2px, 1.32cqi, 4px);
   font-family: var(--card-rules);
   font-weight: 500;
-  font-size: clamp(4px, 2.7cqi, 8.2px);
+  font-size: max(clamp(4px, 2.7cqi, 8.2px), 1em);
   line-height: 1.2;
   overflow-wrap: anywhere;
 }
@@ -507,7 +507,7 @@
   border-radius: 3px;
   background: color-mix(in srgb, var(--affinity) 38%, #efeee8);
   font-family: var(--public-body, sans-serif);
-  font-size: clamp(3.5px, 2.3cqi, 7px);
+  font-size: max(3.5px, 0.75em);
   font-weight: 800;
 }
 
@@ -536,7 +536,7 @@
   padding: clamp(3px, 2.3cqi, 7px);
   font-family: var(--card-rules);
   font-weight: 500;
-  font-size: clamp(4px, 2.64cqi, 8px);
+  font-size: max(clamp(4px, 2.64cqi, 8px), 1em);
   line-height: 1.25;
   white-space: pre-line;
 }
@@ -717,6 +717,47 @@
   .abilityBox,
   .progressionBox {
     scrollbar-width: none;
+  }
+}
+
+/* Cards wide enough to read show rows at the size of ordinary rules text. `fitCardText` shrinks
+   the box until they fit. Smaller cards keep the fixed row sizes. */
+.sectionBox {
+  font-size: 0;
+}
+
+@container (min-width: 170px) {
+  .sectionBox {
+    overflow: hidden auto;
+    font-size: clamp(4px, 4.93cqi, 14px);
+    scrollbar-width: thin;
+  }
+
+  .sectionBox .sectionList {
+    grid-auto-rows: auto;
+  }
+
+  .sagaBody {
+    grid-template-rows: minmax(0, 1fr);
+  }
+
+  /* Clears the loyalty or power and toughness badge in the corner. */
+  .abilityBox,
+  .progressionBox:has(~ .valueBadge) {
+    padding-bottom: 10cqi;
+  }
+
+  .loyaltyMark {
+    font-size: 1em;
+  }
+
+  /* Wide enough for −12, and for a mark such as Level 2-6. */
+  .abilityBox li {
+    grid-template-columns: 2.4em minmax(0, 1fr);
+  }
+
+  .progressionBox li {
+    grid-template-columns: 3.8em minmax(0, 1fr);
   }
 }
 

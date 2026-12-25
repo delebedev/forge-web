@@ -9,6 +9,7 @@ import {
   dynamicViews,
   lightningBolt,
   longMulticolorCard,
+  sectionViews,
   textViews,
 } from './ComposedCardBody.stories.fixtures'
 import './ComposedCardBody.stories.css'
@@ -68,6 +69,23 @@ export const LayoutFamilies: Story = {
       description: {
         story:
           'Do Saga, planeswalker, Battle, split, Adventure, two-faced, Room, progression, and supplemental layouts remain readable at the selected size?',
+      },
+    },
+  },
+}
+
+export const SectionedRules: Story = {
+  render: ({ size }, { globals }) => (
+    <Gallery
+      views={sectionViews}
+      size={(globals['cardFaceSize'] as FaceSize | undefined) ?? size}
+    />
+  ),
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'On an enlarged card, are short loyalty abilities as large as ordinary rules text, and do long ones, Saga chapters and Class levels all still fit?',
       },
     },
   },

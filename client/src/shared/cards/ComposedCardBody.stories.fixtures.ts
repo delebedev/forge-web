@@ -278,6 +278,35 @@ const supplemental = card({
   imageUrl: image('Lost Mine of Phandelver'),
 })
 
+const jaceToken = card({
+  name: 'Jace',
+  typeLine: 'Token Legendary Planeswalker — Jace',
+  colors: ['U'],
+  rulesText: '[-1]: Surveil 1.\n[-3]: Draw a card.',
+  loyalty: '5',
+})
+
+const jaceMindSculptor = card({
+  name: 'Jace, the Mind Sculptor',
+  manaCost: '{2}{U}{U}',
+  typeLine: 'Legendary Planeswalker — Jace',
+  rulesText:
+    "[+2]: Look at the top card of target player's library. You may put that card on the bottom of that player's library.\n[0]: Draw three cards, then put two cards from your hand on top of your library in any order.\n[-1]: Return target creature to its owner's hand.\n[-12]: Exile all cards from target player's library, then that player shuffles their hand into their library.",
+  loyalty: '3',
+  imageUrl: image('Jace, the Mind Sculptor'),
+})
+
+/** Rules in rows: short and long planeswalkers, a Saga, a Class, a Case and a leveler. */
+export const sectionViews = [
+  jaceToken,
+  narset,
+  jaceMindSculptor,
+  restorationOfEiganjo,
+  rangerClass,
+  solvedCase,
+  leveler,
+]
+
 const layoutViews = [
   restorationOfEiganjo,
   liliana,
