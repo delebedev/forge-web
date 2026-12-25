@@ -86,6 +86,8 @@
 .cast-face:has([data-layout=ordinary] [data-density]+*) [data-density] { padding-bottom:13px }
 @media(min-width:601px) {
   #answers .cast-versions[data-count="3"] .cast-version { width:min(27vw,calc(var(--room)*.385),275px) }
+  .cast-versions[data-count="4"] { gap:min(2vw,16px) }
+  #answers .cast-versions[data-count="4"] .cast-version { width:min(21vw,calc(var(--room)*.385),222px) }
 }
 #answers .casting[data-payment] {
   width:min(96%,420px); margin:auto auto 0; background:var(--stock); border:1px solid var(--line); border-radius:10px

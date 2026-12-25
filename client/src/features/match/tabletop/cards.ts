@@ -50,7 +50,13 @@ function modifier(c: CardView, viewer: number): Modifier {
 
 export function exileLabel(link: ExileLink) {
   const kind =
-    link.kind === 'permission' ? 'Play permission' : link.temporary ? 'Temporary exile' : 'Linked'
+    link.kind === 'linked'
+      ? link.temporary
+        ? 'Temporary exile'
+        : 'Linked'
+      : link.kind === 'prepared'
+        ? 'Prepared spell'
+        : 'Play permission'
   return link.name ? kind + ' · ' + link.name : kind
 }
 
@@ -86,6 +92,7 @@ export function card(c: CardView) {
           c.commander ? 'Commander' : '',
           c.ringBearer ? 'Ring-bearer' : '',
           c.solved ? 'Solved' : '',
+          c.prepared ? ['Prepared', c.prepared.spell].filter(Boolean).join(' · ') : '',
         ].filter(Boolean),
     face,
     value:

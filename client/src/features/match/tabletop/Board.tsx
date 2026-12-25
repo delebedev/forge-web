@@ -64,6 +64,8 @@ export type BoardProps = {
   extraSettings?: ReactNode
   tableControls?: ReactNode
   onReportBug?: () => void
+  /** Stands on the table above everything the game draws, and under its dialogs. */
+  visitor?: ReactNode
 }
 
 type Recap = { play: () => void; label: RecapLabel }
@@ -157,6 +159,7 @@ export function Board({
   extraSettings,
   tableControls,
   onReportBug,
+  visitor,
 }: BoardProps) {
   const people = useTablePeople()
   const names = useMemo(
@@ -314,6 +317,7 @@ export function Board({
         watchOnly={watchOnly}
         onRecap={setRecap}
       />
+      {visitor}
       <div className={styles.phases}>{phases}</div>
       {control && <div className={styles.control}>{control}</div>}
       <div className={styles.options}>

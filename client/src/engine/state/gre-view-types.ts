@@ -29,7 +29,8 @@ export type CardFaceView = {
 }
 
 export type ExileLink =
-  { kind: 'linked'; name?: string; temporary: boolean } | { kind: 'permission'; name?: string }
+  | { kind: 'linked'; name?: string; temporary: boolean }
+  | { kind: 'permission' | 'prepared'; name?: string }
 
 export type CardView = {
   triggeredBy?: { instanceId: number; name: string }[]
@@ -126,6 +127,8 @@ export type CardView = {
   ringAbilities?: number
   limitedAbilities?: { text: string; usesRemaining: number }[]
   solved?: boolean
+  /** Set while the permanent is prepared, with the spell its controller may cast a copy of when known. */
+  prepared?: { spell?: string }
   /** A type or colour the permanent remembers choosing, such as Cavern of Souls' creature type. */
   chosenValues?: ChosenValue[]
   mechanicHelp?: MechanicHelp[]

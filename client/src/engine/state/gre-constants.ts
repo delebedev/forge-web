@@ -2,6 +2,7 @@
 export const PHASED_OUT_ZONE_ID = 12
 
 export const DESIGNATION_TYPE_COMMANDER = 1
+export const DESIGNATION_TYPE_PREPARED = 24
 
 /** Partial duel frames can precede the player table. */
 export function playerSeatIds(registered: Iterable<number>): ReadonlySet<number> {

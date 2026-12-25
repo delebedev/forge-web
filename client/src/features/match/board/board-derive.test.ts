@@ -195,6 +195,12 @@ function soldier(overrides: Partial<CardView> = {}): CardView {
   })
 }
 
+test('prepared tokens stand alone, so each spell keeps its creature', () => {
+  const sizes = (cards: CardView[]) => pilesOf(cards).map((pile) => pile.members.length)
+  expect(sizes([soldier(), soldier()])).toEqual([2])
+  expect(sizes([soldier({ prepared: {} }), soldier({ prepared: {} })])).toEqual([1, 1])
+})
+
 test('counters, marked damage and changed stats split a token from its pile', () => {
   const plain = [soldier(), soldier()]
   const countered = soldier({

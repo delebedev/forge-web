@@ -14,6 +14,7 @@ function entryKey(entry: NonHandActionEntry): string {
 
 type NonHandActionBoard = Pick<BoardSnapshot, 'nonHandActionCards'> & {
   commandZone?: CardView[]
+  preparedSpells?: CardView[]
 }
 
 function zoneLabel(zoneType: number): NonHandActionEntry['zone'] | null {
@@ -32,14 +33,14 @@ function zoneLabel(zoneType: number): NonHandActionEntry['zone'] | null {
 
 export function nonHandActionEntries(board: NonHandActionBoard): NonHandActionEntry[] {
   const entries = new Map<string, NonHandActionEntry>()
-  const commandZone = board.commandZone ?? []
-  for (const card of commandZone) {
-    entries.set(entryKey({ card, zone: 'Command zone', zoneType: ZoneType.Command, actions: [] }), {
-      card,
-      zone: 'Command zone',
-      zoneType: ZoneType.Command,
-      actions: [],
-    })
+  // These stay in view while no action is offered, such as during another spell.
+  const standing = [
+    ...(board.commandZone ?? []).map((card) => ({ card, zoneType: ZoneType.Command })),
+    ...(board.preparedSpells ?? []).map((card) => ({ card, zoneType: ZoneType.Exile })),
+  ]
+  for (const { card, zoneType } of standing) {
+    const entry = { card, zone: zoneLabel(zoneType)!, zoneType, actions: [] }
+    entries.set(entryKey(entry), entry)
   }
 
   for (const { action, card } of board.nonHandActionCards) {

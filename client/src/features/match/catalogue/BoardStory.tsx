@@ -17,6 +17,8 @@ export type BoardStoryProps = {
   /** The two ways to pass more than once, for a story that checks which the board uses. */
   onResolveAll?: () => void
   onEndTurn?: () => void
+  onPass?: () => void
+  visitor?: ReactNode
 }
 
 export function BoardStory({
@@ -29,6 +31,8 @@ export function BoardStory({
   tableControls,
   onResolveAll = () => {},
   onEndTurn = () => {},
+  onPass = () => {},
+  visitor,
 }: BoardStoryProps) {
   useEffect(() => {
     const previous = boardView.snapshot()
@@ -52,7 +56,7 @@ export function BoardStory({
               ? {
                   binding: promptBinding ?? null,
                   play: onLegalAction,
-                  pass: () => {},
+                  pass: onPass,
                   resolveAll: onResolveAll,
                   endTurn: onEndTurn,
                 }
@@ -66,6 +70,7 @@ export function BoardStory({
           onReportBug={() => {}}
           onPlayAgain={() => {}}
           tableControls={tableControls}
+          visitor={visitor}
         />
       </div>
     </main>

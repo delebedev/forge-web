@@ -3,8 +3,10 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { ActionType } from '@engine/generated/gre'
 import type { CardView, LegalAction } from '@engine/state/gre-view-types'
 import { midgameBoard } from '../catalogue/fixtures'
-import { card } from './cards'
-import { CastSheet, offeredVersions, offerOf } from './casting'
+import { card, type Card } from './cards'
+import { requiresMenu } from './pieces'
+import type { Scene } from './projection'
+import { CastSheet, loyaltyVersions, offeredVersions, offerOf } from './casting'
 import { Cost } from './mana'
 
 test('two ways to turn a card face up show their costs as mana symbols', () => {
@@ -122,6 +124,86 @@ test('each face in the casting menu is drawn in its own colour', () => {
   expect(frames(familiar, [Cast])).toEqual([['Bramble Familiar', 'black', 'ordinary']])
 })
 
+const JACE = card({
+  ...midgameBoard().battlefield[0]!,
+  name: 'Jace',
+  typeLine: 'Token Legendary Planeswalker — Jace',
+  rulesText: '[−1]: Surveil 1.\n[−3]: Draw a card.',
+  counters: [{ type: 7, name: 'Loyalty', count: 2 }],
+})
+const SURVEIL =
+  'Surveil 1. (Look at the top card of your library. You may put it into your graveyard.)'
+
+function loyaltyChoice(source: Card, abilities: string[]) {
+  const offers = abilities.map((text, i) =>
+    offerOf({
+      cardName: source.name,
+      label: source.name + ' — ' + text,
+      actionType: ActionType.Activate,
+      instanceId: source.id,
+      abilityGrpId: i + 1,
+    } as LegalAction),
+  )
+  const html = renderToStaticMarkup(
+    <CastSheet source={source} menu={{ card: source, offers, close: () => {} }} />,
+  )
+  return {
+    layout: /data-beside|cast-effect/.test(html) ? 'side panel' : 'comparison',
+    rows: [...html.matchAll(/<button type="button" class="cast-version"(.*?)<\/button>/gs)].map(
+      ([, row]) => ({
+        cost: /class="cast-label"><span>(.*?)<\/span>/.exec(row!)?.[1],
+        state: /class="unavailable">(.*?)</.exec(row!)?.[1] ?? 'offered',
+        disabled: / disabled=""/.test(row!),
+      }),
+    ),
+  }
+}
+
+test('a loyalty choice compares every ability with its cost', () => {
+  // The offer spells out the reminder; the card does not.
+  expect(loyaltyChoice(JACE, [SURVEIL])).toEqual({
+    layout: 'comparison',
+    rows: [
+      { cost: '−1', state: 'offered', disabled: false },
+      { cost: '−3', state: 'Loyalty is 2', disabled: true },
+    ],
+  })
+  const { rows } = loyaltyChoice(
+    { ...JACE, face: { ...JACE.face, loyalty: '3' } as Card['face'] },
+    ['−1: ' + SURVEIL],
+  )
+  expect(rows[1]).toEqual({ cost: '−3', state: 'Unavailable', disabled: true })
+})
+
+test('a loyalty ability that also costs mana says so in its name', () => {
+  const offer = offerOf({
+    cardName: JACE.name,
+    label: JACE.name + ' — ' + SURVEIL,
+    actionType: ActionType.Activate,
+    instanceId: JACE.id,
+    abilityGrpId: 1,
+    manaCost: '{1}',
+  } as LegalAction)
+  const html = renderToStaticMarkup(
+    <CastSheet source={JACE} menu={{ card: JACE, offers: [offer], close: () => {} }} />,
+  )
+  expect(html).toContain('aria-label="−1: Surveil 1. · {1}"')
+})
+
+test('an ability the card does not print keeps the list of offers', () => {
+  const { layout, rows } = loyaltyChoice(JACE, [SURVEIL, 'Untap target land.'])
+  expect(layout).toBe('side panel')
+  expect(rows.map(({ cost }) => cost)).toEqual(['−1', 'Activate'])
+})
+
+test('one loyalty ability asks first, also when the planeswalker is a creature', () => {
+  const none = { ownSupports: [], blockers: [] } as unknown as Scene
+  const mine = [{ ...JACE, pileIds: undefined }]
+  expect(requiresMenu({ ...none, ownSupports: mine }, JACE, 1)).toBe(true)
+  expect(requiresMenu({ ...none, blockers: mine }, JACE, 1)).toBe(true)
+  expect(requiresMenu(none, JACE, 1)).toBe(false)
+})
+
 test('a loyalty choice shows its cost once and sends the exact offer', () => {
   const source = card({
     ...midgameBoard().battlefield[0]!,
@@ -140,7 +222,7 @@ test('a loyalty choice shows its cost once and sends the exact offer', () => {
       } as LegalAction),
   )
   const sent: (string | undefined)[] = []
-  const versions = offeredVersions({ card: source, offers, close: (key) => sent.push(key) })
+  const versions = loyaltyVersions({ card: source, offers, close: (key) => sent.push(key) })!
   expect(
     versions.map(({ title, face }) => [title, face.layout === 'ordinary' && face.rulesText]),
   ).toEqual([

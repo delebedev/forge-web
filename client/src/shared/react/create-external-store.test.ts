@@ -45,6 +45,7 @@ function snapshot(status: string): BoardSnapshot {
     targetArrows: [],
     legalActions: [],
     nonHandActionCards: [],
+    preparedSpells: [],
     prompt: null,
     canPass: false,
     viewerSeatId: 1,

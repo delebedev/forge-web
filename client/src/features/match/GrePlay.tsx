@@ -17,6 +17,7 @@ import type { GreStartConfig } from '@engine/runtime/start'
 import { useBoardReport } from './useBoardReport'
 import { cx } from '@shared/react/cx'
 import { Board } from './tabletop/Board'
+import { BoardFamiliar } from './familiar/BoardFamiliar'
 import { usePrioritySnapshot } from './priority-runtime'
 import styles from './GrePlay.module.css'
 import { BrowserStoppedPanel } from './BrowserStoppedPanel'
@@ -519,6 +520,7 @@ export function GrePlay({
             }
             tableControls={tableControls}
             onReportBug={tableControls !== undefined ? undefined : reportBug}
+            visitor={interactive && <BoardFamiliar board={board} />}
           />
         )}
       </section>
