@@ -87,8 +87,8 @@ def resources(metric):
 def render(root, metadata):
     run = metadata['run']
     scope = {'full': 'Runtime builds', 'web': 'UI-only'}.get(metadata['scope'], metadata['scope'])
-    breadth = {'pr': 'representative + changed specs', 'full': 'full regressions'}.get(
-        metadata.get('breadth'), 'breadth unavailable')
+    breadth = ('three journeys and three integration checks' if metadata['scope'] == 'full'
+               else 'no runtime journeys')
     lines = ['## Forge Web CI', '',
              f"Validation: **{cell(scope)}** · browser proof: **{cell(breadth)}** · "
              f"attempt **{run['run_attempt']}**",
@@ -140,8 +140,7 @@ def render(root, metadata):
                          f"{duration(metric['seconds'])} | {duration(cpu)} | {memory} | "
                          f"{events} | {metric['exitCode']} |")
         lines += ['', 'Memory is sampled once per second. CPU and event counts are deltas '
-                  'for each command, not billed minutes. Browser Local reports a command '
-                  'result rather than a JUnit test count.', '']
+                  'for each command, not billed minutes.', '']
     if slow:
         lines += ['<details><summary>Slowest reported unit/server tests and browser journeys</summary>', '']
         for browser in [False, True]:

@@ -1,7 +1,5 @@
-import { pageAnswer } from '../../tools/browser-driver/page-answer.ts'
 import type { GreStore } from '../../client/src/engine/runtime/gre-store'
 import { test, expect, errors, type Locator, type Page } from '@playwright/test'
-import { appLoaded, enterWarmApp, startPuzzleGame, waitForBrowserGameReady } from './gre-test'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { parse } from 'yaml'
@@ -44,9 +42,6 @@ export type RawScenario = {
   run?: string
   expect?: string
   web?: { skip?: string }
-  /** A constructed start from these decks instead of a puzzle, e.g. `30 Leyline Axe`. */
-  deck?: string[]
-  opponent_deck?: string[]
   steps: RawStep[]
   headless?: { full_control?: boolean }
 }
@@ -77,53 +72,6 @@ export function loadAcceptanceSuite(suiteName: string): RawSuite {
     suiteName.endsWith('.yaml') ? suiteName : `${suiteName}.yaml`,
   )
   return parse(readFileSync(suitePath, 'utf8')) as RawSuite
-}
-
-export function loadAcceptanceScenarios(suiteName: string): RawScenario[] {
-  return loadAcceptanceSuite(suiteName).scenarios
-}
-
-export async function runGreAcceptanceScenario(page: Page, scenario: RawScenario): Promise<void> {
-  await startAcceptanceGame(page, scenario)
-  await runGreAcceptanceSteps(page, scenario)
-}
-
-/** A seed whose opening hands are fixed, so a deck start deals the same hand each run. */
-export const ACCEPTANCE_DECK_SEED = 1
-
-/** Starts the scenario's puzzle, or a constructed game from its decks. */
-async function startAcceptanceGame(
-  page: Page,
-  scenario: Pick<RawScenario, 'puzzle' | 'deck' | 'opponent_deck'>,
-): Promise<void> {
-  if (!scenario.deck) {
-    await startPuzzleGame(page, scenario.puzzle)
-    return
-  }
-  // A loaded app starts the match in place and keeps its engine.
-  if (await appLoaded(page)) {
-    await enterWarmApp(page)
-  } else {
-    await page.goto('/play/game')
-  }
-  await pageAnswer(
-    page,
-    (config) => {
-      const run = async () => {
-        const modulePath = '/src/engine/runtime/gre-session.ts'
-        const { greSession } = await import(modulePath)
-        greSession.startBrowser(config)
-      }
-      return { answer: run() }
-    },
-    {
-      gameType: 'constructed',
-      seat1Deck: scenario.deck.join('\n'),
-      seat2Deck: (scenario.opponent_deck ?? ['60 Plains']).join('\n'),
-      seed: ACCEPTANCE_DECK_SEED,
-    },
-  )
-  await waitForBrowserGameReady(page)
 }
 
 /** Execute a scenario after another entry point has already launched its puzzle. */

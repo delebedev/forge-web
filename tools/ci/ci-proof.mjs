@@ -33,7 +33,6 @@ export function assertGate(needs, reused, scope, breadth) {
     'wasm-parity': built ? 'success' : 'skipped',
     'engine-messages': built ? 'success' : 'skipped',
     runtime: built ? 'success' : 'skipped',
-    'browser-local': built ? 'success' : 'skipped',
   }
   for (const [job, result] of Object.entries(expected)) {
     if (needs[job]?.result !== result) {

@@ -41,11 +41,12 @@ Read only the guides relevant to the change. See `docs/` for individual features
 
 Start with the smallest test that exercises the change.
 
-- For gameplay decisions, run the affected [browser scenario](e2e/suites.json)
-  with `bun run gre -- -g '<test name>'`. Check the next decision or the match result.
+- For gameplay fixes, use the [lowest test layer](docs/adr/013-prove-claims-at-the-lowest-layer.md)
+  that shows the fault. When verifying a game by hand, check the next decision or result.
 - For UI changes, inspect the affected flow on desktop unless another viewport
-  is requested. Use `bun run product:smoke` for product flows. For a story or
-  its component, run the [built Storybook checks](docs/storybook.md#storybook-in-ci).
+  is requested. Use [local browser checks](docs/local-iteration.md#browser-checks)
+  for product flows and [built Storybook checks](docs/storybook.md#storybook-in-ci)
+  for stories and their components.
 
 Before pushing, run `bun run ci:local`. It lists checks for **committed changes**
 and runs none. Run the relevant [CI lanes](docs/ci.md#local-ci-lanes) with
