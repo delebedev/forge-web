@@ -65,6 +65,8 @@ test('the queue retains every spell and ability in resolution order', () => {
   cards.push(entry({ instanceId: 8, objectType: GameObjectType.TriggerHolder, name: 'Holder' }))
   const entries = stackEntries(cards, 1)
   expect(entries).toHaveLength(7)
+  expect(entries[0]?.context).toContain('Resolves next')
+  expect(entries.slice(1).every((entry) => !entry.context.includes('Resolves next'))).toBe(true)
   expect(entries.map((e) => e.source.name)).toEqual([
     'Activated ability',
     'Spell 6',

@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, test } from 'bun:test'
+import { afterEach, describe, expect, setSystemTime, test } from 'bun:test'
 import { fileURLToPath } from 'node:url'
 import { starterDecks } from '../content/decks/bun-starter-decks.ts'
 import { parseStarterDeck } from '../content/decks/starter-decks.ts'
@@ -18,16 +18,22 @@ const deck = (playerId: string, overrides: Partial<DeckRequest> = {}): DeckReque
   ...overrides,
 })
 
-test('creating and changing a deck store the time', () => {
+test('renaming a deck advances its saved timestamp', () => {
   const db = testDatabase()
   const decks = new DeckStore(db)
   const time = () => (db.query('SELECT updated_at AS at FROM decks').get() as { at: string }).at
-  const before = new Date().toISOString()
-  const saved = decks.create('p1', deck('p1'))
-  expect(time() >= before && time() <= new Date().toISOString()).toBe(true)
-  db.run("UPDATE decks SET updated_at = ''")
-  decks.update('p1', saved.id, deck('p1', { name: 'Renamed' }))
-  expect(time() >= before && time() <= new Date().toISOString()).toBe(true)
+  const created = new Date('2026-01-01T10:00:00Z')
+  const renamed = new Date('2026-01-01T10:05:00Z')
+  try {
+    setSystemTime(created)
+    const saved = decks.create('p1', deck('p1'))
+    expect(time()).toBe(created.toISOString())
+    setSystemTime(renamed)
+    decks.update('p1', saved.id, deck('p1', { name: 'Renamed' }))
+    expect(time()).toBe(renamed.toISOString())
+  } finally {
+    setSystemTime()
+  }
 })
 
 describe('deck routes', () => {

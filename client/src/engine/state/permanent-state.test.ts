@@ -350,69 +350,6 @@ test('Room doors follow the expanded face order when metadata links through a pa
   ])
 })
 
-test('annotation-only frames publish fresh counter and attachment snapshots', async () => {
-  Object.defineProperty(globalThis, 'location', {
-    configurable: true,
-    value: new URL('http://localhost'),
-  })
-  const { GreStore } = await import('@engine/runtime/gre-store')
-  const { TranscriptFrameSource } = await import('@engine/replay/gre-transcript')
-  const first = initial()
-  const source = new TranscriptFrameSource({
-    version: 1,
-    label: 'Permanent state',
-    source: 'test',
-    viewerSeatId: 1,
-    cards: {},
-    batches: [
-      {
-        messages: [
-          {
-            type: 1,
-            gameStateMessage: {
-              type: GameStateType.Full,
-              gameStateId: 1,
-              gameObjects: [...first.tables.objects.values()],
-              zones: [...first.tables.zones.values()],
-              players: [...first.tables.players.values()],
-              persistentAnnotations: [...first.persistentAnnotations.values()],
-            },
-          },
-          {
-            type: 1,
-            gameStateMessage: {
-              type: 2,
-              gameStateId: 2,
-              persistentAnnotations: [counter(2, 1, 4)],
-              diffDeletedPersistentAnnotationIds: [1],
-            },
-          },
-        ],
-      },
-    ],
-  })
-  await source.ready()
-  const store = new GreStore()
-  store.attachSource(source)
-  let publications = 0
-  const unsubscribe = store.subscribe(() => {
-    publications += 1
-  })
-  source.stepForward()
-  const before = store.snapshot()
-  const publishedBefore = publications
-  source.stepForward()
-  const after = store.snapshot()
-  expect(publications).toBeGreaterThan(publishedBefore)
-  expect(after).not.toBe(before)
-  expect(before.battlefield[0]?.counters?.[0]?.count).toBe(3)
-  expect(after.battlefield[0]?.counters?.[0]?.count).toBe(4)
-  expect(before.opponentBattlefield[0]?.attachedTo).toBe(101)
-  expect(after.opponentBattlefield[0]?.attachedTo).toBeUndefined()
-  unsubscribe()
-  source.stop()
-})
-
 test('the hidden face of an own face-down permanent carries its counters and granted keywords', () => {
   const state = applyGsm(initial(), {
     gameObjects: [

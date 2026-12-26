@@ -175,14 +175,14 @@ describe('appended journals', () => {
     expect(other.health().bytesUsed).toBe(stored(otherRoot))
   })
 
-  test('retries return the committed sequence; conflicts, gaps and completed journals are refused', async () => {
+  test('a completed replay acknowledges an exact retry and refuses further changes', async () => {
     const { store } = fixture()
     await store.ingestBrowserChunk(DEVICE, matchId(), 0, chunk(1))
     await store.ingestBrowserChunk(DEVICE, matchId(), 1, chunk(2, { complete: true }))
     expect(await store.ingestBrowserChunk(DEVICE, matchId(), 0, chunk(1))).toBe(2)
     const changed = chunkBundle(1)
     changed.events[0]!.timeMs = 7
-    expect(
+    await expect(
       store.ingestBrowserChunk(
         DEVICE,
         matchId(),
@@ -190,16 +190,24 @@ describe('appended journals', () => {
         new TextEncoder().encode(JSON.stringify(changed)),
       ),
     ).rejects.toThrow('Replay chunk conflicts with stored sequence')
-    expect(store.ingestBrowserChunk(DEVICE, matchId(), 5, chunk(6))).rejects.toThrow(
-      'Replay chunk has a gap',
-    )
-    expect(store.ingestBrowserChunk(DEVICE, matchId(), 2, chunk(3))).rejects.toThrow(
+    await expect(store.ingestBrowserChunk(DEVICE, matchId(), 2, chunk(3))).rejects.toThrow(
       'Replay is already complete',
     )
     expect((await store.export(matchId()))!.events).toHaveLength(2)
   })
 
-  test('the stored owner keeps the journal', async () => {
+  test('a gap leaves the journal ready for the missing chunk', async () => {
+    const { store } = fixture()
+    await store.ingestBrowserChunk(DEVICE, matchId(), 0, chunk(1))
+    await expect(store.ingestBrowserChunk(DEVICE, matchId(), 2, chunk(3))).rejects.toThrow(
+      'Replay chunk has a gap',
+    )
+    expect(await store.ingestBrowserChunk(DEVICE, matchId(), 1, chunk(2))).toBe(2)
+    expect(await store.ingestBrowserChunk(DEVICE, matchId(), 2, chunk(3))).toBe(3)
+    expect((await store.export(matchId()))!.events.map((event) => event.seq)).toEqual([1, 2, 3])
+  })
+
+  test('a journal stays with its original device and retains the opening account', async () => {
     const { store } = fixture()
     await store.ingestBrowserChunk(
       { deviceId: 'device-1', accountId: 'account-1' },
@@ -207,7 +215,7 @@ describe('appended journals', () => {
       0,
       chunk(1),
     )
-    expect(
+    await expect(
       store.ingestBrowserChunk(
         { deviceId: 'device-2', accountId: 'account-1' },
         matchId(),
@@ -233,7 +241,7 @@ describe('appended journals', () => {
       ...chunkBundle(1),
       context: { ...chunkBundle(1).context, gameType: 'gauntlet' },
     }
-    expect(
+    await expect(
       store.ingestBrowserChunk(
         DEVICE,
         matchId(),
@@ -243,7 +251,7 @@ describe('appended journals', () => {
     ).rejects.toThrow('Invalid replay format')
     await store.ingestBrowserChunk(DEVICE, matchId(), 0, chunk(1, { padding: 30_000 }))
     await store.ingestBrowserChunk(DEVICE, matchId(), 1, chunk(2, { padding: 30_000 }))
-    expect(
+    await expect(
       store.ingestBrowserChunk(DEVICE, matchId(), 2, chunk(3, { padding: 6_000 })),
     ).rejects.toThrow('Replay match quota exceeded')
   })
@@ -367,7 +375,7 @@ test('a legacy snapshot is not exported, refuses chunks, and still expires', asy
   )
   const reopened = open()
   expect(await reopened.export(matchId())).toBeNull()
-  expect(reopened.ingestBrowserChunk(DEVICE, matchId(), 1, chunk(2))).rejects.toBeInstanceOf(
+  await expect(reopened.ingestBrowserChunk(DEVICE, matchId(), 1, chunk(2))).rejects.toBeInstanceOf(
     ReplayJournalRetired,
   )
   clock.now += 31 * DAY
@@ -380,7 +388,7 @@ test('a full storage queue is busy instead of buffering', async () => {
   const pending = Array.from({ length: 8 }, (_, index) =>
     store.ingestBrowserChunk(DEVICE, matchId(), index, chunk(index + 1)),
   )
-  expect(store.ingestBrowserChunk(DEVICE, matchId(), 8, chunk(9))).rejects.toThrow(
+  await expect(store.ingestBrowserChunk(DEVICE, matchId(), 8, chunk(9))).rejects.toThrow(
     'Replay storage is busy; retry later',
   )
   expect(await Promise.all(pending)).toEqual([1, 2, 3, 4, 5, 6, 7, 8])

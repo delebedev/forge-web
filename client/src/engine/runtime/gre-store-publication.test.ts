@@ -3,6 +3,8 @@ import { decodeGre, viewFor } from '@engine/testing/prompt-test-harness'
 import { expect, test } from 'bun:test'
 import {
   ActionType,
+  ZoneType,
+  type AnnotationInfo,
   AutoPassOption,
   SelectionContext,
   OptionContext,
@@ -12,29 +14,8 @@ import {
   PlayerStatus,
   type GREToClientMessage,
 } from '@engine/generated/gre'
-import type { GreFrameSink, GreFrameSource } from './gre-frame-source'
+import { FakeSource } from '../testing/fake-source'
 import { diffGameState, fullGameState } from '../testing/gre-test-frames'
-
-class FakeSource implements GreFrameSource {
-  sink: GreFrameSink | null = null
-  isOpen = true
-  readonly canSend = true
-  sent: Uint8Array[] = []
-  failSends = false
-
-  start(sink: GreFrameSink): void {
-    this.sink = sink
-  }
-  stop(): void {
-    this.isOpen = false
-  }
-  send(bytes: Uint8Array): void {
-    if (this.failSends) {
-      throw new Error('send failed')
-    }
-    this.sent.push(bytes)
-  }
-}
 
 async function publicationHarness() {
   Object.defineProperty(globalThis, 'location', {
@@ -44,6 +25,7 @@ async function publicationHarness() {
   const { GreStore } = await import('./gre-store')
   const store = new GreStore()
   const source = new FakeSource()
+  source.canSend = true
   store.attachSource(source)
   return { store, source }
 }
@@ -547,4 +529,56 @@ test('failed trigger ordering restores the manual controls and never hides a suc
   expect(store.decisionHorizon?.respId).toBe(81)
   expect(store.prompt).toMatchObject({ kind: 'selectN', waiting: false })
   expect(source.sent).toHaveLength(0)
+})
+
+test('an annotation-only update publishes new counters and detaches without mutating the old board', async () => {
+  const { store, source } = await publicationHarness()
+  const counters = (count: number): AnnotationInfo => ({
+    id: 2,
+    type: [5, 6, 14],
+    affectedIds: [101],
+    details: [
+      { key: 'counter_type', valueInt32: [1] },
+      { key: 'count', valueInt32: [count] },
+    ],
+  })
+  source.sink!.onBatch({
+    byteLength: 0,
+    messages: [
+      fullGameState(1, {
+        players: [{ systemSeatNumber: 1 }, { systemSeatNumber: 2 }],
+        zones: [{ zoneId: 30, type: ZoneType.Battlefield, objectInstanceIds: [101, 102] }],
+        gameObjects: [
+          { instanceId: 101, grpId: 101, controllerSeatId: 1 },
+          { instanceId: 102, grpId: 102, controllerSeatId: 2 },
+        ],
+        persistentAnnotations: [
+          { id: 1, type: [20], affectorId: 102, affectedIds: [101] },
+          counters(3),
+        ],
+      }),
+    ],
+  })
+  const before = store.snapshot()
+  let publications = 0
+  const unsubscribe = store.subscribe(() => {
+    publications++
+  })
+  source.sink!.onBatch({
+    byteLength: 0,
+    messages: [
+      diffGameState(2, {
+        persistentAnnotations: [counters(4)],
+        diffDeletedPersistentAnnotationIds: [1],
+      }),
+    ],
+  })
+  unsubscribe()
+  const after = store.snapshot()
+  expect(publications).toBe(1)
+  expect(after).not.toBe(before)
+  expect(before.battlefield[0]?.counters?.[0]?.count).toBe(3)
+  expect(after.battlefield[0]?.counters?.[0]?.count).toBe(4)
+  expect(before.opponentBattlefield[0]?.attachedTo).toBe(101)
+  expect(after.opponentBattlefield[0]?.attachedTo).toBeUndefined()
 })

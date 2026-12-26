@@ -7,6 +7,12 @@ test('a Constructed deck needs at least 60 cards', () => {
   expect(deckSizeProblem({ cardCount: 75 })).toBeNull()
 })
 
+test('a deck awaiting the card index can start, but a known missing card blocks play', () => {
+  const saved = { cardCount: 60, format: 'Timeless' }
+  expect(deckSizeProblem({ ...saved, metadataComplete: undefined })).toBeNull()
+  expect(deckSizeProblem({ ...saved, metadataComplete: false })).toBe('Card not found')
+})
+
 test('a Commander deck needs exactly 100 cards and says which way to fix it', () => {
   expect(deckSizeProblem({ cardCount: 87, hasCommander: true })).toBe('87/100 cards')
   expect(deckSizeProblem({ cardCount: 101, hasCommander: true })).toBe(

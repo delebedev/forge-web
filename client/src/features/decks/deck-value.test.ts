@@ -1,5 +1,4 @@
 import { expect, test } from 'bun:test'
-import { deckSizeProblem } from '@features/game-setup/deck-size'
 import { cardMetadata, deckSummary, importedContent, savedDeck, type DeckView } from './deck-value'
 import type { DecklistCard } from '@shared/api/contracts'
 
@@ -61,7 +60,7 @@ test('existing saved duplicate rows reopen as one counted identity per section',
   expect(wire.mainDeck).toHaveLength(2)
 })
 
-test('without the card index a saved deck keeps every card and stays playable', () => {
+test('the saved deck summary counts cards even before the index loads', () => {
   const list = {
     id: 'saved',
     playerId: 'player',
@@ -74,6 +73,6 @@ test('without the card index a saved deck keeps every card and stays playable', 
   const deck = savedDeck(list, cardMetadata([list], null))
   const summary = deckSummary(deck)
   expect(deck.metadataComplete).toBeUndefined()
+  expect(summary.metadataComplete).toBeUndefined()
   expect(summary.cardCount).toBe(60)
-  expect(deckSizeProblem(summary)).toBeNull()
 })
