@@ -818,7 +818,7 @@ export function trackSetupDeckSelected(props: {
 /** The deck import dialog opened, from game setup or the Decks page. */
 export function trackDeckImportOpened(
   source: 'setup' | 'decks',
-  method: 'button' | 'shortcut' = 'button',
+  method: 'button' | 'tile' | 'shortcut' = 'button',
 ): void {
   track(EVENTS.DECK_IMPORT_OPENED, { source, method })
 }

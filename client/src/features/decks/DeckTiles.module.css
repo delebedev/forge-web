@@ -54,3 +54,33 @@
 .paste h2 {font:400 23px/1.2 var(--public-display);margin:0}
 .paste textarea {background:var(--public-bg)}
 .pasteActions {display:flex;gap:10px;justify-content:flex-end}
+
+.importTile {
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  background: transparent;
+  box-shadow: none;
+  border: 1px dashed var(--public-border, #ffffff45);
+  font: 400 18px/1.2 var(--public-display);
+}
+.importTile::before {content:none}
+.importTile svg {color:var(--public-accent)}
+.importTile:is(:hover,:focus-visible) {
+  background:var(--public-surface);
+  border-color:transparent;
+}
+.importTile:only-child {
+  grid-column: 1 / -1;
+  flex-direction: row;
+  aspect-ratio: auto;
+  min-height: 88px;
+}
+.loading {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+  overflow: hidden;
+  white-space: nowrap;
+}

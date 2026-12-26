@@ -331,6 +331,7 @@ export function GameSetup({
                   onChange={changeGameType}
                 />
               }
+              importTile
               key={format}
               format={format}
               chosen={playerDeck}

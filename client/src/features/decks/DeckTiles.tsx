@@ -27,12 +27,14 @@ export function DeckTiles({
   format,
   chosen,
   controls,
+  importTile = false,
   others = [],
   checkDeck,
   onChecking,
   onChoose,
 }: {
   controls?: ReactNode
+  importTile?: boolean
   format: 'commander' | 'constructed'
   chosen: DeckDetail | null
   /** Choices that are not decks, such as a random one. */
@@ -49,6 +51,17 @@ export function DeckTiles({
 }) {
   const container = useRef<HTMLDivElement>(null)
   const { paste, anchor, open: showImport } = useImport(!checkDeck, container)
+  const tile = useRef<HTMLButtonElement>(null)
+  const [tileVisible, setTileVisible] = useState(false)
+  useEffect(() => {
+    if (!tile.current || paste !== null) return
+    const observer = new IntersectionObserver(
+      ([entry]) => setTileVisible(entry!.intersectionRatio >= 0.6),
+      { threshold: 0.6 },
+    )
+    observer.observe(tile.current)
+    return () => observer.disconnect()
+  }, [importTile, paste])
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const [checking, setChecking] = useState(false)
@@ -81,6 +94,16 @@ export function DeckTiles({
   const readyMade = starters.filter(
     (deck) => !saved.some(({ name }) => starterName(name) === deck.name),
   )
+
+  function startImport(method: 'button' | 'tile') {
+    setError(null)
+    if (paste !== null) {
+      history.back()
+      return
+    }
+    showImport()
+    if (!checkDeck) trackDeckImportOpened('setup', method)
+  }
 
   function problem(deck: DeckDetail): string | null {
     if (commanderFormat(deck) !== commander) {
@@ -136,27 +159,25 @@ export function DeckTiles({
     <div ref={container} className={styles.library}>
       <div className={styles.tools}>
         {controls}
-        <Button
-          ref={anchor}
-          aria-expanded={paste !== null}
-          aria-haspopup="dialog"
-          variant="secondary"
-          size="compact"
-          onClick={() => {
-            setError(null)
-            if (paste !== null) {
-              history.back()
-              return
-            }
-            showImport()
-            if (!checkDeck) trackDeckImportOpened('setup')
-          }}
-        >
-          Import deck
-        </Button>
+        {!tileVisible && (
+          <Button
+            ref={anchor}
+            aria-expanded={paste !== null}
+            aria-haspopup="dialog"
+            variant="secondary"
+            size="compact"
+            onClick={() => startImport('button')}
+          >
+            Import deck
+          </Button>
+        )}
       </div>
       <div className={styles.collection}>
-        {library.loading && <p role="status">Loading your decks…</p>}
+        {library.loading && (
+          <span className={styles.loading} role="status">
+            Loading your decks…
+          </span>
+        )}
         {checking && <p role="status">Checking this deck…</p>}
         {library.error && (
           <p role="alert">
@@ -194,7 +215,7 @@ export function DeckTiles({
             ))}
           </div>
         )}
-        {(saved.length > 0 || unplayable.length > 0) && (
+        {(importTile || saved.length > 0 || unplayable.length > 0) && (
           <>
             <h2 className={styles.group}>Your decks</h2>
             <div className={styles.deckGrid}>
@@ -230,6 +251,26 @@ export function DeckTiles({
                   }}
                 />
               ))}
+              {importTile && (
+                <button
+                  ref={tile}
+                  type="button"
+                  className={`${styles.deckTile} ${styles.importTile}`}
+                  aria-haspopup="dialog"
+                  aria-expanded={paste !== null && tileVisible}
+                  onClick={() => startImport('tile')}
+                >
+                  <svg aria-hidden="true" width="40" height="40" viewBox="0 0 40 40">
+                    <path
+                      d="M20 4v32M4 20h32"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                    />
+                  </svg>
+                  Import deck
+                </button>
+              )}
             </div>
           </>
         )}
@@ -258,7 +299,7 @@ export function DeckTiles({
       </div>
       {paste !== null && (
         <ImportDeck
-          anchor={anchor}
+          anchor={tileVisible ? tile : anchor}
           initial={paste}
           key={importScope}
           back={checkDeck ? 'Table' : 'Play'}
