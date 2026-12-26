@@ -7,6 +7,8 @@ import { chanceBoards } from './fixtures'
 const meta = {
   title: 'Gameplay/Dice and coins',
   id: 'dice-and-coins',
+  // The story factory supplies the play function.
+  tags: ['check-render'],
   component: MotionBoardStory,
   parameters: {
     layout: 'fullscreen',

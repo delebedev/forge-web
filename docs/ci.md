@@ -298,7 +298,7 @@ they need no Java or nested Forge checkout.
 | Formatting, types, reducers, stores, prompt rules and bootstrap helpers | UI checks |
 | HTTP contracts, persistence and packaging | Server tests and offline parity on the compiled server |
 | JVM engine adapter and shipped dependency graph | Browser-engine JVM checks |
-| Stories render and respond in each mode | [Storybook](storybook.md#storybook-in-ci) |
+| Story interactions, declared layout modes and focused screen checks | [Storybook](storybook.md#storybook-in-ci) |
 | Replacement prompts, match routes, start notices and course results | Vite-only `transport` suite; no engine or real login |
 | Saved engine prompts still match the shape the UI tests consume | [Saved engine messages](saved-engine-messages.md) on the built engine |
 | The Wasm module agrees with the JVM on games, pool, draft and canaries | Wasm parity gate |
