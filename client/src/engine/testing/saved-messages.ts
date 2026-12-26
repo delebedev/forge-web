@@ -22,6 +22,10 @@ export type SavedMessages = {
   messages: GREToClientMessage[]
 }
 
+export type SavedMessagesOptions = {
+  beforeReply?: boolean | ((message: GREToClientMessage) => boolean)
+}
+
 /** The game message in `bytes` the page sent; null for its connection handshake. */
 async function gameMessage(bytes: Uint8Array): Promise<ClientToGREMessage | null> {
   const { clientToMatchServiceMessageType: type, payload } = await decodeMessage(
@@ -39,14 +43,13 @@ async function gameMessage(bytes: Uint8Array): Promise<ClientToGREMessage | null
  * Plays saved messages into `store` as a live match, so that it shows the prompt and can answer it.
  * `answers()` resolves to what the page has sent since. Nothing replies on its own.
  *
- * With `beforeReply`, the match opens at the player's last priority that the engine replied to, and
- * `reply()` plays that reply: for a page that must see the board change, or that remembers the card
- * pressed before a prompt.
+ * With `beforeReply`, the match opens at the last matching message (or the last priority request
+ * before the end when true). `reply()` plays the rest into that same match.
  */
 export function openSavedMessages(
   store: GreStore,
   saved: SavedMessages,
-  { beforeReply = false } = {},
+  { beforeReply = false }: SavedMessagesOptions = {},
 ) {
   let sink: GreFrameSink | undefined
   const sent: Uint8Array[] = []
@@ -74,10 +77,12 @@ export function openSavedMessages(
   store.seedCardMeta(parseGreCardMeta(saved.cards))
   // The store takes ownership of what it folds, and a file may be opened more than once.
   const messages = structuredClone(saved.messages)
-  const priority = messages.map(
-    (message, at) => !!message.actionsAvailableReq && at < messages.length - 1,
+  const matches = messages.map(
+    typeof beforeReply === 'function'
+      ? beforeReply
+      : (message, at) => !!message.actionsAvailableReq && at < messages.length - 1,
   )
-  const held = beforeReply ? messages.splice(priority.lastIndexOf(true) + 1) : []
+  const held = beforeReply ? messages.splice(matches.lastIndexOf(true) + 1) : []
   sink?.onBatch({ byteLength: 0, messages })
   return {
     reply: () => sink?.onBatch({ byteLength: 0, messages: held }),

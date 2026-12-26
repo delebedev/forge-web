@@ -41,12 +41,16 @@ export const scenarios: Record<string, Scenario> = {
   },
   'lost-keywords': {
     puzzle: 'e2e/fixtures/sludge-monster-lost-keywords.pzl',
-    prompt: 'attackers',
+    prompt: 'priority',
     play: async (player) => {
       await player.cast('Sludge Monster')
       await player.passUntil('targets')
       await player.target('Serra Angel')
-      await player.passUntil('attackers')
+      await player.attack('Serra Angel')
+      await player.fullControl()
+      await player.cast('Unsummon')
+      await player.target('Sludge Monster')
+      await player.pass()
     },
   },
   'ring-bearer-leaves': {

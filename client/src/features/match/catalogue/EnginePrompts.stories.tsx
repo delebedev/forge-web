@@ -118,12 +118,20 @@ export const UnavailableCast: Story = {
 
 export const LostKeywords: Story = {
   play: async ({ mount, canvasElement }) => {
-    const { answers } = await openPrompt(mount, lostKeywords)
+    const match = openSavedMatch(lostKeywords as SavedMessages, {
+      beforeReply: (message) => !!message.declareAttackersReq,
+    })
+    await mount(<SavedMatchBoard match={match} />)
     const canvas = within(canvasElement)
+    await waitFor(
+      () => expect(canvasElement.querySelector('[data-prompt="attackers"]')).toBeVisible(),
+      { timeout: 10_000 },
+    )
     const sentry = await canvas.findByRole('button', { name: /Steadfast Sentry.*Vigilance/ })
     sentry.focus()
-    await expect(await canvas.findByRole('heading', { name: 'Vigilance' })).toBeVisible()
+    await waitFor(() => expect(canvas.getByRole('heading', { name: 'Vigilance' })).toBeVisible())
     const angel = canvas.getByRole('button', { name: /Serra Angel/ })
+    const angelId = angel.dataset['id']
     await expect(angel).not.toHaveAccessibleName(/Flying|Vigilance/)
     await expect(angel).not.toHaveAttribute('data-flying')
     angel.focus()
@@ -132,9 +140,29 @@ export const LostKeywords: Story = {
     await userEvent.keyboard('{Enter}')
     await waitFor(async () =>
       expect(
-        (await answers()).map((answer) => answer.declareAttackersResp?.selectedAttackers),
-      ).toMatchObject([[{ attackerInstanceId: Number(angel.dataset['id']) }]]),
+        (await match.answers()).map((answer) => answer.declareAttackersResp?.selectedAttackers),
+      ).toMatchObject([[{ attackerInstanceId: Number(angelId) }]]),
     )
+    match.reply()
+    const returned = await canvas.findByRole(
+      'button',
+      { name: /Serra Angel.*Flying/ },
+      { timeout: 10_000 },
+    )
+    await expect(returned).toHaveAttribute('data-id', angelId!)
+    await expect(returned).toHaveAccessibleName(/Vigilance/)
+    await expect(returned).toHaveAttribute('data-flying')
+    await expect(returned).toHaveAttribute('data-tapped', 'true')
+    const restoredHand = within(canvas.getByRole('region', { name: /^Your hand:/ }))
+    await expect(restoredHand.getByRole('button', { name: /Sludge Monster/ })).toBeVisible()
+    returned.focus()
+    await waitFor(async () => {
+      const inspection = within(
+        canvas.getByRole('complementary', { name: 'Serra Angel inspection' }),
+      )
+      await expect(inspection.getByRole('heading', { name: 'Flying' })).toBeVisible()
+      await expect(inspection.getByRole('heading', { name: 'Vigilance' })).toBeVisible()
+    })
   },
 }
 
