@@ -55,7 +55,7 @@ test('every local command is a command its CI job runs', () => {
 test('web scope selects only the jobs every run starts', () => {
   assert.deepEqual(
     plan('web').map((lane) => lane.lane),
-    ['classify', 'ui', 'storybook', 'report', 'gate'],
+    ['classify', 'ui', 'frontend', 'storybook', 'report', 'gate'],
   )
 })
 
@@ -66,6 +66,7 @@ test('full scope adds runtime builds and both static runtime lanes', () => {
     [
       'classify',
       'ui',
+      'frontend',
       'storybook',
       'server',
       'browser-runtime',
@@ -117,7 +118,7 @@ test('an unknown lane fails before anything reads Git', () => {
     env: { ...process.env, GIT_DIR: '/nonexistent' },
   })
   assert.equal(result.status, 2)
-  assert.match(result.stderr, /Unknown lane nope; lanes: classify, ui, storybook/)
+  assert.match(result.stderr, /Unknown lane nope; lanes: classify, ui, frontend, storybook/)
 })
 
 test('naming a CI-only job rejects the whole request before a lane runs or Git is read', () => {

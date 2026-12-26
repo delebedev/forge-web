@@ -78,6 +78,7 @@ test('gate rejects failures and unintended skips in required jobs', () => {
     [
       'changes',
       'ui',
+      'frontend',
       'storybook',
       'server',
       'browser-runtime',
@@ -105,7 +106,12 @@ test('gate rejects failures and unintended skips in required jobs', () => {
   assertGate(reused, true, 'full', 'full')
   assert.throws(() => assertGate(reused, false, 'full', 'full'))
   assertGate(
-    { ...reused, ui: { result: 'success' }, storybook: { result: 'success' } },
+    {
+      ...reused,
+      ui: { result: 'success' },
+      frontend: { result: 'success' },
+      storybook: { result: 'success' },
+    },
     false,
     'web',
     'pr',

@@ -2,7 +2,7 @@
 
 `tools/ci/ci_scope.py` selects **web-only** or **full** for PRs. Docs,
 styles, stories, frontend unit tests and some release tooling take the web-only
-path: script checks, UI (including transport) and Storybook. Other changes,
+path: script checks, UI (including transport), frontend distribution and Storybook. Other changes,
 including unknown paths, take the full path. Main and manual dispatches
 require full proof. A manual dispatch builds the engine and runs Wasm parity
 fresh by default. A newer push cancels the run before it.
@@ -250,7 +250,12 @@ Cancelled runs do not produce a successful proof receipt. This follows
 
 ## Build and test pyramid
 
-UI validation and the two runtime builders use separate `ubuntu-latest` hosted runners.
+UI validation and the three distribution builders use separate hosted runners.
+`Frontend distribution` builds once, tests public pages against that Vite preview
+and seals the same `dist` for both runtime jobs. This costs another runner setup
+and can start journeys even if UI validation later fails. In [one run before the split](https://github.com/delebedev/forge-web/actions/runs/52018735543),
+checks (123 s), driver (44 s) and transport (93 s) occupied 260 s of the
+304 s UI job. They still gate CI, but no longer delay artifact delivery.
 The server builder validates and packages the compiled Bun server and
 cross-compiles the linux-arm64 release binary. It needs neither Java nor Forge,
 so it checks out Leyline without its nested submodules.
@@ -281,7 +286,7 @@ Maven Central. A miss installs Forge with up to three attempts and saves the
 repository when the job succeeds.
 Bun installs enforce `bun.lock` and use no persistent cache.
 
-Both runtime jobs wait for the UI, server build and browser runtime build, not
+Both runtime jobs wait for the frontend, server and browser runtime builds, not
 for the engine JVM checks. They verify sealed server, frontend and browser
 assets against the tested tree, Leyline pin, variant, producer run/attempt and
 file hashes. Failed-job reruns can reuse artifacts from an earlier attempt
@@ -298,8 +303,8 @@ they need no Java or nested Forge checkout.
 | Saved engine prompts still match the shape the UI tests consume | [Saved engine messages](saved-engine-messages.md) on the built engine |
 | The Wasm module agrees with the JVM on games, pool, draft and canaries | Wasm parity gate |
 
-`build:ci` omits the duplicate TypeScript pass only within the UI job after
-`check`. Normal `build` retains it for local and release callers. Java artifacts
+`build:ci` omits the TypeScript pass because `check` runs in parallel in the
+required UI job. Normal `build` retains it for local and release callers. Java artifacts
 are built for every full-scope revision; an uncertain path never bypasses checks.
 
 Each substantial CI command emits duration, credential-free process-role RSS,
