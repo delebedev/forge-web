@@ -17,6 +17,7 @@
     "browser:assets": "./leyline/gradlew -p browser-engine browserAssets",
     "release:build": "bun run browser:assets && bun run build",
     "preview": "vite preview",
+    "focus": "bun tools/dev/focus.ts",
     "test": "mkdir -p test-results/unit && bun test --path-ignore-patterns '**/browser-replay-lifecycle.test.ts' ./client/src ./client/tools ./server ./content/tools ./browser-engine/tools ./tools/dev ./tools/lib ./tools/release ./tools/browser-driver/config.test.ts ./tools/browser-driver/generate.test.ts ./e2e/support ./e2e/production/release-objects.test.ts && mv test-results/junit.xml test-results/unit/junit.xml && bun run test:replay-memory",
     "test:replay-memory": "mkdir -p test-results && BUN_JSC_useConcurrentJIT=false bun test ./client/src/engine/replay/browser-replay-lifecycle.test.ts",
     "typecheck": "bun run css:types && tsc --noEmit && tsc -p server --noEmit",
