@@ -106,21 +106,19 @@ test('a deck saved over a newer course reloads it and saves on retry', async ({ 
   })
   await page.goto('/play/limited?mode=draft')
   await page.getByRole('group', { name: EVENT }).getByRole('button', { name: 'Edit' }).click()
-  await expect(page.getByRole('heading', { name: 'Build your draft deck' })).toBeVisible()
-  await page.getByRole('button', { name: 'Auto-build deck' }).click()
+  await expect(page.getByRole('region', { name: 'Draft deck', exact: true })).toBeVisible()
 
   // Another browser records a game first.
   const other = await page.request.put(`/api/course-records/${EVENT}`, {
     data: { revision: 1, document: JSON.stringify({ ...course, losses: 1 }) },
   })
   expect(other.ok()).toBe(true)
-  await page.getByRole('button', { name: 'Start Game', exact: true }).click()
+  await page.getByRole('button', { name: 'Play', exact: true }).click()
   await expect(page.getByText('This course changed in another window.')).toBeVisible()
-  await expect(page.getByRole('heading', { name: 'Build your draft deck' })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Draft deck', exact: true })).toBeVisible()
   expect((await savedCourse(page)).revision).toBe(2)
 
-  await page.getByRole('button', { name: 'Auto-build deck' }).click()
-  await page.getByRole('button', { name: 'Start Game', exact: true }).click()
+  await page.getByRole('button', { name: 'Play', exact: true }).click()
   await expect(page).toHaveURL(/\/match\/draft$/, { timeout: 30_000 })
   expect(await savedCourse(page)).toMatchObject({
     revision: 3,
@@ -142,15 +140,22 @@ test('a deck saved over a newer course reloads it and saves on retry', async ({ 
 test('opens a sealed pool, builds a deck and plays it', async ({ page }) => {
   await page.goto('/play/limited?mode=sealed')
   await page.getByRole('button', { name: 'Open Packs', exact: true }).click()
-  await expect(page.getByRole('heading', { name: 'Sealed Deck Build' })).toBeVisible({
+  await expect(page.getByRole('region', { name: 'Sealed deck', exact: true })).toBeVisible({
     timeout: 120_000,
   })
   await page.reload()
-  await expect(page.getByRole('heading', { name: 'Sealed Deck Build' })).toBeVisible({
+  await expect(page.getByRole('region', { name: 'Sealed deck', exact: true })).toBeVisible({
     timeout: 30_000,
   })
-  await page.getByRole('button', { name: 'Auto-build deck' }).click()
-  await page.getByRole('button', { name: 'Start Game', exact: true }).click()
+  // Sealed suggests no deck: take 23 cards from the pool and fill the rest with lands.
+  const pool = page.getByRole('complementary', { name: 'Add cards' })
+  await page.getByRole('button', { name: 'Fill with lands' }).waitFor()
+  const next = pool.getByRole('button', { name: /^Add / }).first()
+  for (let card = 0; card < 23; card++) {
+    await next.click()
+  }
+  await pool.getByRole('button', { name: 'Fill with lands' }).click()
+  await page.getByRole('button', { name: 'Play', exact: true }).click()
   await expect(page).toHaveURL(/\/match\/sealed$/, { timeout: 30_000 })
   await expect(page.getByRole('region', { name: 'Battlefield', exact: true })).toBeVisible({
     timeout: 120_000,

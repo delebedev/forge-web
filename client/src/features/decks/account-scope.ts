@@ -1,4 +1,6 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { useRouter } from '@shared/router'
+import { useDecksSnapshot } from './decks-hooks'
 
 export interface AccountScope {
   accountId: string | null
@@ -28,4 +30,21 @@ export function useAccountScope(accountId: string | null): number {
     setScope(next)
   }
   return next.generation
+}
+
+/** The way to sign in and return to this page. */
+export function signInPath(): string {
+  return `/login?returnTo=${encodeURIComponent(location.pathname + location.search)}`
+}
+
+/** A session that ends under an open editor asks for sign-in instead of closing it unsaid. */
+export function useEditSignIn(editing: boolean): void {
+  const router = useRouter()
+  const { accountId } = useDecksSnapshot()
+  const lost = editing && !accountId
+  useEffect(() => {
+    if (lost) {
+      router.navigate(signInPath(), true)
+    }
+  }, [lost, router])
 }

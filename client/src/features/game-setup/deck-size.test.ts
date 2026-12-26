@@ -23,3 +23,9 @@ test('decks split into playable ones and ones listed with their problem', () => 
     unplayable: [{ deck: short, problem: '42/60 cards' }],
   })
 })
+
+test('the stored format makes a deck Commander, so one without a commander starts no game', () => {
+  const unfinished = { cardCount: 99, format: 'Commander', hasCommander: false }
+  expect(deckSizeProblem(unfinished)).toBe('Choose a commander')
+  expect(deckSizeProblem({ ...unfinished, cardCount: 100 })).toBe('Choose a commander')
+})

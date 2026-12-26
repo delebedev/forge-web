@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test'
-import { importedContent, savedDeck, type DeckView } from './deck-value'
+import { deckSizeProblem } from '@features/game-setup/deck-size'
+import { cardMetadata, deckSummary, importedContent, savedDeck, type DeckView } from './deck-value'
 import type { DecklistCard } from '@shared/api/contracts'
 
 const entry = (grpId: number, quantity: number): DecklistCard => ({
@@ -58,4 +59,21 @@ test('existing saved duplicate rows reopen as one counted identity per section',
   expect(deck.stats.totalCards).toBe(3)
   expect(deck.content).toBe('[Deck]\n3 Shock\n[Sideboard]\n5 Shock')
   expect(wire.mainDeck).toHaveLength(2)
+})
+
+test('without the card index a saved deck keeps every card and stays playable', () => {
+  const list = {
+    id: 'saved',
+    playerId: 'player',
+    name: 'Forests',
+    format: 'Timeless',
+    mainDeck: [{ cardName: 'Forest', quantity: 60 }],
+    sideboard: [],
+    commandZone: [],
+  }
+  const deck = savedDeck(list, cardMetadata([list], null))
+  const summary = deckSummary(deck)
+  expect(deck.metadataComplete).toBeUndefined()
+  expect(summary.cardCount).toBe(60)
+  expect(deckSizeProblem(summary)).toBeNull()
 })

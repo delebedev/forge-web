@@ -1,4 +1,7 @@
 import type { DeckDetail } from '@shared/api/contracts'
+import { pickedDeckPlayable } from './setup-game-start'
+
+type Picks = Record<number, DeckDetail>
 
 /**
  * The three computer decks of a four-player game. A seat without a pick keeps its default deck, so
@@ -18,4 +21,14 @@ export function podLineup<Deck extends Pick<DeckDetail, 'id' | 'commandZone'>>(
   )
   const alternatives = recommended.filter((deck) => !lineup.includes(deck) && !taken(deck))
   return lineup.map((deck) => deck ?? alternatives.shift()).filter((deck) => deck != null)
+}
+
+/** A seat whose deck an edit left unfinished plays another until the deck fits again. */
+export function playablePicks(
+  picks: Picks,
+  library: Parameters<typeof pickedDeckPlayable>[2],
+): Picks {
+  return Object.fromEntries(
+    Object.entries(picks).filter(([, deck]) => pickedDeckPlayable(deck, 'commander', library)),
+  )
 }

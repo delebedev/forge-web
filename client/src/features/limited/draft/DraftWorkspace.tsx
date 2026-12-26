@@ -133,7 +133,7 @@ export function DraftWorkspace({
         onCardLeave={() => setHoveredPoolCard(null)}
       />
 
-      <CardHoverPreview card={hoveredPoolCard} y={poolTooltipY} position="fixed-right" />
+      <CardHoverPreview card={hoveredPoolCard} y={poolTooltipY} />
     </div>
   )
 }

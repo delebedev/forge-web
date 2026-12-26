@@ -6,7 +6,7 @@ import {
   saveCourse,
   type Course,
 } from '@shared/api/course-records'
-import { authStore } from '@shared/auth/auth'
+
 import { webDraftCards } from '@shared/cards/catalog'
 import {
   emptyCourse,
@@ -27,6 +27,7 @@ export interface SealedSnapshot {
   phase: SealedPhase
   eventName: string | null
   pool: DraftCard[]
+  savedDeck?: string[]
   matchLaunch: LimitedMatchLaunch | null
   /** A deck save is pending; the builder takes no second submit. */
   submitting: boolean
@@ -61,6 +62,9 @@ export class SealedStore {
       phase: this.phase,
       eventName: this.eventName,
       pool: this.pool,
+      savedDeck: this.course?.document.deck?.mainDeck.flatMap((row) =>
+        Array<string>(row.quantity).fill(row.cardName),
+      ),
       matchLaunch: this.matchLaunch,
       submitting: this.submitting,
       error: this.error,
@@ -86,7 +90,7 @@ export class SealedStore {
 
   /** Resume a sealed pool that has no submitted deck yet, after a reload or in another browser. */
   async tryResume(): Promise<boolean> {
-    if (this.phase !== 'idle' || !authStore.player?.id) {
+    if (this.phase !== 'idle') {
       return false
     }
     try {
@@ -112,12 +116,6 @@ export class SealedStore {
     this.pool = []
     this.matchLaunch = null
     this.notify()
-    if (!authStore.player?.id) {
-      this.error = 'auth_required'
-      this.phase = 'idle'
-      this.notify()
-      return false
-    }
     const eventName = sealedEventName(setCode)
     try {
       const existing = await loadCourse(eventName)

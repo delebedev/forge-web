@@ -59,26 +59,23 @@ describe('gameSetupToGreStartConfig', () => {
           seed: 42,
         },
         null,
-        null,
       ),
     ).toMatchObject({ seed: 42 })
   })
 
-  it('prefers pasted play decks and mirrors the player deck when requested', () => {
+  it('takes both decks as lists', () => {
     const config = gameSetupToGreStartConfig(
-      { gameType: 'constructed', mode: 'play', deckList: '1 Shock', opponentMode: 'mirror' },
-      null,
+      { gameType: 'constructed', mode: 'play', deckList: '1 Shock', opponentDeckList: '1 Opt' },
       null,
     )
 
-    expect(config).toEqual({ seat1Deck: '1 Shock', seat2Deck: '1 Shock', gameType: 'constructed' })
+    expect(config).toEqual({ seat1Deck: '1 Shock', seat2Deck: '1 Opt', gameType: 'constructed' })
   })
 
   it('falls back to the picked deck content when no paste text is given', () => {
     const config = gameSetupToGreStartConfig(
-      { gameType: 'constructed', mode: 'play', opponentMode: 'random' },
+      { gameType: 'constructed', mode: 'play', opponentDeckList: '1 Mountain' },
       deck('1 Island'),
-      deck('1 Mountain'),
     )
 
     expect(config).toEqual({

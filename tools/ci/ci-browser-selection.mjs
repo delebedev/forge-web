@@ -6,11 +6,13 @@ import ts from 'typescript'
 export const representatives = {
   product: {
     'e2e/product/auth-passwordless.spec.ts': ['email code login persists after reload'],
+    'e2e/product/deck-journeys.spec.ts': [
+      'journey 1: a clean list is pasted, played and reaches the game',
+    ],
     'e2e/product/decks.spec.ts': [
-      'deck library import, editing and selection retain their controls at laptop size',
+      'a deck in the library is played, renamed, duplicated, deleted and copied as text',
     ],
     'e2e/product/product-smoke.spec.ts': [
-      'lobby imports a playable deck into the library and launches it',
       'public header fits upright phones without wrapping a link',
     ],
   },

@@ -11,13 +11,7 @@ import type { TableSession, TableView } from './session'
 import styles from './Table.module.css'
 
 /** Draws every state of a table. The session says what is so; this page only asks and tells. */
-export function TablePage({
-  session,
-  canUseSavedDecks,
-}: {
-  session: TableSession
-  canUseSavedDecks: boolean
-}) {
+export function TablePage({ session }: { session: TableSession }) {
   const view = useSyncExternalStore(session.subscribe, session.snapshot, session.snapshot)
   const [ask, setAsk] = useState<Ask>()
   const { table, link, screen } = view
@@ -30,12 +24,7 @@ export function TablePage({
       {screen === 'game' ? (
         <Game view={view} session={session} onAsk={onAsk} />
       ) : (
-        <Gathering
-          view={view}
-          session={session}
-          canUseSavedDecks={canUseSavedDecks}
-          onAsk={onAsk}
-        />
+        <Gathering view={view} session={session} onAsk={onAsk} />
       )}
       {ask && table && (
         <TableDialog
@@ -60,12 +49,7 @@ function leaveLabel(view: TableView): string {
   return isHost(view.table) ? 'Close table' : 'Leave table'
 }
 
-function Gathering({
-  view,
-  session,
-  canUseSavedDecks,
-  onAsk,
-}: ScreenProps & { canUseSavedDecks: boolean }) {
+function Gathering({ view, session, onAsk }: ScreenProps) {
   const { link, table, screen } = view
   if (link === 'over') {
     return (
@@ -95,13 +79,7 @@ function Gathering({
       {screen === 'dealing' ? (
         <Dealing view={view} />
       ) : (
-        <Lobby
-          table={table}
-          connected={link === 'open'}
-          session={session}
-          canUseSavedDecks={canUseSavedDecks}
-          onAsk={onAsk}
-        />
+        <Lobby table={table} connected={link === 'open'} session={session} onAsk={onAsk} />
       )}
     </TableFrame>
   )

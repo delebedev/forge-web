@@ -1,0 +1,116 @@
+/** Decks kept in this browser, for players without an account. They stay here after signing in. */
+import { DeckViewSchema } from '@contract/wire-schemas'
+import { localStore, type PageStorage } from '@shared/browser-storage'
+import { formatDecklist } from '@shared/cards/parse-decklist'
+import { pastedDeckId } from '@shared/cards/pasted-deck-id'
+import type { DeckKeeper, StoredDeck } from './deck-session'
+import type { DeckView } from './deck-value'
+
+export const BROWSER_DECKS_KEY = 'forge:decks'
+export const NOT_KEPT =
+  'This browser could not keep the deck, so it is gone when you close the page. Free some space or allow this site to store data.'
+
+/** Every other deck's id comes from the server or names a ready-made one. */
+export const isBrowserDeck = (id: string | null | undefined): boolean =>
+  Boolean(id?.startsWith('pasted:'))
+
+const contents = ({ name, format, mainDeck, sideboard, commandZone }: StoredDeck) =>
+  JSON.stringify([
+    name,
+    format,
+    ...[mainDeck, sideboard, commandZone].map((rows) =>
+      rows.map(({ cardName, quantity }) => [cardName, quantity]),
+    ),
+  ])
+
+function listOf(deck: StoredDeck): string {
+  const rows = (cards: StoredDeck['mainDeck']) =>
+    cards.map(({ cardName, quantity }) => ({ card: { name: cardName }, quantity }))
+  return formatDecklist({
+    mainboard: rows(deck.mainDeck),
+    sideboard: rows(deck.sideboard),
+    commandZone: rows(deck.commandZone),
+  })
+}
+
+export class BrowserDecks implements DeckKeeper {
+  private readonly storage: PageStorage
+  constructor(storage: PageStorage = localStore) {
+    this.storage = storage
+  }
+
+  list(): DeckView[] {
+    try {
+      const stored: unknown = JSON.parse(this.storage.getItem(BROWSER_DECKS_KEY) ?? '[]')
+      // One unreadable deck does not hide the others.
+      return (Array.isArray(stored) ? stored : []).flatMap((deck) => {
+        const parsed = DeckViewSchema.safeParse(deck)
+        return parsed.success ? [parsed.data] : []
+      })
+    } catch {
+      return []
+    }
+  }
+
+  find(id: string): DeckView | null {
+    return this.list().find((deck) => deck.id === id) ?? null
+  }
+
+  /** False when only this page holds the decks now. */
+  private keep(decks: DeckView[]): boolean {
+    return this.storage.setItem(BROWSER_DECKS_KEY, JSON.stringify(decks))
+  }
+
+  /**
+   * An id that no deck has. It is a hash of the cards, so a list pasted twice would meet its first
+   * copy, which the player may have edited since.
+   */
+  private freeId(decks: DeckView[], deck: StoredDeck): string {
+    const list = listOf(deck)
+    for (let copy = 1; ; copy++) {
+      const id = pastedDeckId(copy === 1 ? list : `${list}\n${copy}`)
+      if (!decks.some((other) => other.id === id)) {
+        return id
+      }
+    }
+  }
+
+  write(
+    id: string | null,
+    deck: StoredDeck,
+    replaces: StoredDeck | null,
+  ): ReturnType<DeckKeeper['write']> {
+    const decks = this.list()
+    const at = decks.findIndex((other) => other.id === id)
+    const current = decks[at]
+    if (
+      current &&
+      replaces &&
+      contents(current) !== contents(replaces) &&
+      contents(current) !== contents(deck)
+    ) {
+      return Promise.resolve({ newer: current })
+    }
+    const { name, format, mainDeck, sideboard, commandZone } = deck
+    const saved = {
+      id: current?.id ?? id ?? this.freeId(decks, deck),
+      playerId: '',
+      name,
+      format,
+      mainDeck,
+      sideboard,
+      commandZone,
+    }
+    if (current) {
+      decks[at] = saved
+    } else {
+      decks.unshift(saved)
+    }
+    const kept = this.keep(decks)
+    return Promise.resolve({ saved, ...(!kept && { problem: NOT_KEPT }) })
+  }
+
+  delete(id: string): void {
+    this.keep(this.list().filter((deck) => deck.id !== id))
+  }
+}

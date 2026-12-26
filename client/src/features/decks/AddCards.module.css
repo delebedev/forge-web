@@ -1,0 +1,162 @@
+.column {
+  display: flex;
+  width: calc(var(--column) + 36px);
+  box-sizing: border-box;
+  flex: none;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 24px 0 12px;
+  border-radius: 8px 0 0;
+  background: var(--public-surface);
+}
+
+.column .search {
+  min-height: 36px;
+  padding: 6px 10px;
+}
+
+.colors {
+  display: flex;
+  gap: 2px;
+}
+
+.colors button {
+  flex: 1;
+  max-width: 36px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: none;
+  cursor: pointer;
+}
+
+.colors button:is(:hover, [aria-pressed='true']) {
+  background: var(--selected-bg);
+}
+
+/* The rings around a pressed or flagged card need the padding. */
+.list {
+  flex: 1;
+  min-height: 0;
+  margin: 0 -3px;
+  padding: 3px 3px 20px;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+
+.rows {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rows > li {
+  min-width: 0;
+}
+
+.problem {
+  margin-bottom: 12px;
+}
+
+.problem h3 {
+  margin: 0;
+  padding: 4px 0 8px;
+  color: var(--public-warning);
+  font: 600 14px/1.4 var(--public-body);
+}
+
+.problem[data-quiet] h3 {
+  color: inherit;
+}
+
+.problem p,
+.reason,
+.none {
+  margin: 0 0 8px;
+  color: var(--public-muted);
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+.choice {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  margin: 2px 0 8px;
+  padding: 7px 8px;
+  border: 1.5px dashed var(--public-muted);
+  border-radius: 5px;
+  background: none;
+  color: var(--public-text);
+  font: 13px/1.3 var(--public-body);
+  text-align: left;
+  cursor: pointer;
+}
+
+.choice:hover {
+  background: var(--public-field);
+}
+
+.choice span {
+  display: block;
+  color: var(--public-muted);
+  font-size: 12px;
+}
+
+.unknown {
+  position: relative;
+}
+
+.unknown .choice {
+  padding-right: 34px;
+  border-color: var(--public-warning);
+}
+
+.leaveOut {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--public-muted);
+  cursor: pointer;
+}
+
+.leaveOut:hover {
+  color: var(--public-text);
+}
+
+.heading {
+  position: sticky;
+  top: -3px;
+  z-index: 2;
+  display: flex;
+  justify-content: space-between;
+  margin: 0;
+  background: var(--public-surface);
+  font: 600 14px/36px var(--public-body);
+}
+
+.heading button {
+  display: flex;
+  width: 100%;
+  justify-content: space-between;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.heading span {
+  color: var(--public-muted);
+  font-weight: 400;
+}

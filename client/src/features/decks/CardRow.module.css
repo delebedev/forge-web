@@ -1,0 +1,95 @@
+.item {
+  display: flex;
+  align-items: center;
+}
+
+.row {
+  /* The strip of a covered card, in the narrow font of the rules text. */
+  --card-title-height: 24px;
+  --card-name-font: 'Roboto Condensed', 'Arial Narrow', sans-serif;
+  --card-name-size: 13px;
+  --card-cost-size: 11px;
+  position: relative;
+  display: block;
+  box-sizing: border-box;
+  flex: 1;
+  min-width: 0;
+  height: 29px;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: none;
+  overflow: hidden;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  -webkit-touch-callout: none;
+  user-select: none;
+}
+
+.row[data-whole] {
+  height: auto;
+}
+
+.row > [data-card] {
+  width: 100%;
+  height: auto;
+  min-height: 0;
+  aspect-ratio: 63/88;
+  vertical-align: top;
+}
+
+.row:hover > [data-card] {
+  transform: none;
+}
+
+.row:is(:hover, [data-pinned], :focus-visible, [data-problem], [data-flash]) {
+  z-index: 1;
+  outline: 2px solid var(--public-text);
+  outline-offset: 0;
+}
+
+.row[data-problem] {
+  outline-color: var(--public-warning);
+}
+
+.row[data-flash] {
+  animation: arrived 1.4s forwards;
+}
+
+@keyframes arrived {
+  60% {
+    outline-color: var(--public-text);
+  }
+  to {
+    outline-color: transparent;
+  }
+}
+
+.quantity {
+  position: absolute;
+  top: 7px;
+  right: 7px;
+  z-index: 3;
+  padding: 0 4px;
+  border-radius: 3px;
+  background: var(--public-bg);
+  color: var(--public-text);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 16px;
+}
+
+.drop {
+  width: 24px;
+  height: 29px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--public-muted);
+  cursor: pointer;
+}
+
+.drop:hover {
+  color: var(--public-text);
+}

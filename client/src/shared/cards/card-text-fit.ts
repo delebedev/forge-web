@@ -24,14 +24,16 @@ function fitText() {
       box.dataset['density'] = 'comfortable'
     }
   }
-  let shrinking = titles
+  const tooWide = titles
     .map((title) => {
       const range = document.createRange()
       range.selectNodeContents(title)
       const available = title.getBoundingClientRect().width - 1
       const width = range.getBoundingClientRect().width
-      const size = parseFloat(getComputedStyle(title).fontSize)
-      return { title, range, available, width, size }
+      const style = getComputedStyle(title)
+      const size = parseFloat(style.fontSize)
+      const small = style.getPropertyValue('--card-name-small')
+      return { title, range, available, width, size, small }
     })
     .filter((t) => t.width > t.available && t.available > 0)
   let overflowing = boxes
@@ -42,6 +44,11 @@ function fitText() {
       scales: kind === 'rules' ? RULES_FONT_SCALES : SECTION_FONT_SCALES,
       base: parseFloat(getComputedStyle(box).fontSize),
     }))
+  // Cards in piles share two sizes, so their names line up. Other names shrink until they fit.
+  for (const t of tooWide.filter(({ small }) => small)) {
+    t.title.style.fontSize = t.small
+  }
+  let shrinking = tooWide.filter(({ small }) => !small)
   for (const t of shrinking) {
     t.size = Math.max(MIN_CARD_NAME_SIZE, (t.size * t.available) / t.width)
     t.title.style.fontSize = t.size + 'px'

@@ -30,7 +30,11 @@ export function OpenTable({
   onCreated: (code: string) => void
   canUseSavedDecks: boolean
 }) {
-  const [format, setFormat] = useState<TableFormat>('commander')
+  const [format, setFormat] = useState<TableFormat>(() =>
+    new URLSearchParams(window.location.search).get('format') === 'constructed'
+      ? 'constructed'
+      : 'commander',
+  )
   const [name, setName] = useState('')
   const [opening, setOpening] = useState(false)
   const [failure, setFailure] = useState<Extract<CreateTableResult, { problem: unknown }>>()
@@ -94,7 +98,7 @@ export function OpenTable({
         </p>
         {!canUseSavedDecks && (
           <p>
-            To play one of your saved decks, <a href="/login">sign in</a> before you open the table.
+            For decks saved in your account, <a href="/login">sign in</a> before you open the table.
           </p>
         )}
         {failure && (

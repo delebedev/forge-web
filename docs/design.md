@@ -22,7 +22,7 @@ The board starts on the Celestial playmat, a dark blue picture. Settings also of
 
 ## Typography
 
-DM Sans is both display and body type, with a sans-serif fallback. Google Fonts supplies weights 400–700. Interface hierarchy uses scale, weight and spacing rather than a separate display face. Composed card faces use locally bundled Libre Baskerville Bold for names, type lines and statistics, and Roboto Condensed Medium for rules and chapter prose. DM Sans carries card state and metadata. Card lettering stays local to the face rather than changing interface typography. Life totals are the exception: they use Libre Baskerville Bold through `--life`. Names, types and statistics scale with card width up to their documented sizes. Names shrink to fit the space left by the mana cost, down to 6px; only smaller available space uses an ellipsis. Short rules blocks center vertically within the available text area. Rules scale with card width up to 14px. Dense rules fit down to about 79% of that size with tighter leading and a 4px thumbnail floor, remaining scrollable when the small face cannot contain them. The 98px landing face is a thumbnail for inspection, not a prose reading surface.
+DM Sans is both display and body type, with a sans-serif fallback. Google Fonts supplies weights 400–700. Interface hierarchy uses scale, weight and spacing rather than a separate display face. Composed card faces use locally bundled Libre Baskerville Bold for names, type lines and statistics, and Roboto Condensed Medium for rules and chapter prose. DM Sans carries card state and metadata. Card lettering stays local to the face rather than changing interface typography. Life totals are the exception: they use Libre Baskerville Bold through `--life`. Names, types and statistics scale with card width up to their documented sizes. Names shrink to fit the space left by the mana cost, down to 6px; only smaller available space uses an ellipsis. In card piles names keep one of two sizes so the rows line up: 11px or 9px in Roboto Condensed on a covered card, 10px or 8px in the usual font on the whole one. A name too long for the smaller size ends in an ellipsis. Short rules blocks center vertically within the available text area. Rules scale with card width up to 14px. Dense rules fit down to about 79% of that size with tighter leading and a 4px thumbnail floor, remaining scrollable when the small face cannot contain them. The 98px landing face is a thumbnail for inspection, not a prose reading surface.
 
 Use tabular numerals for life totals so the digits stay aligned as life changes. Stack names and action labels are compact (13–14px). Secondary game labels are smaller (10–13px). Outcome headings expand with available space (32–48px). These compact game labels are contextual, not a default body size for new pages.
 
@@ -48,6 +48,34 @@ Desktop acceptance covers 1280×720, 1440×900, 1440×1080 and 1920×1080 or lar
 **The Visible Commitment Rule.** Scroll decision choices inside their body. Keep the decision heading and commitment footer outside that scrolling area.
 
 [Tabletop](adr/012-tabletop-rendering.md) owns the match layout. Keep surface styles scoped to the board and shared controls in their CSS Modules. Board geometry, projection and input must agree on each visible instance.
+
+## Screens outside the game
+
+When navigation already names the page, use the first row for actions and choices.
+
+Give one job one surface. Before adding another screen, dialog or variant, say what the existing one cannot do. A deck looks and works the same wherever it is opened.
+
+Keep the page still and let its content scroll, in one direction. Space is earned all the time: what is read now and then floats or opens on demand. Opening a tool leaves the content in view and at its height.
+
+Use few card sizes, each with a job: small cards in a grid, one normal-size preview. Say a thing once, and remove a label, statistic or button that repeats what is on screen.
+
+Take people straight to the result and settle problems there. Correct what is nearly certain, say what changed and make it one press to reverse. Ask only what the player alone knows.
+
+Name where Back goes. It takes one step and returns to the same place with choices kept.
+
+Design with real, untidy content and try it at tablet landscape before anything wider.
+
+### Choosing from a collection
+
+Give the same item the same face wherever it appears. A deck keeps its name and artwork from the collection to its seat at the table. Crop around the subject. At thumbnail size, show the art and set the name beside it so nobody has to read a tiny card.
+
+Keep the decision in view while the choices scroll. In Play, the matchup and Start game stay put. A loading message should never move a target under the pointer. When details expand, hold the heading still and grow down into the space available.
+
+Let the object open its details. Give that target visible hover and keyboard focus, and use the accent for the action that changes the choice. When Change becomes Cancel in place, show Back only where the active seat is out of view.
+
+Put an action where its result belongs. Import occupies the next spot in Your decks, including the first spot in an empty collection. Offer a toolbar shortcut when that spot scrolls away.
+
+Lead with the answer a player needs to compare options. A bracket shows a minimum at a glance. Open it for the reasons, then inspect the cards behind each reason.
 
 ## Elevation & Depth
 

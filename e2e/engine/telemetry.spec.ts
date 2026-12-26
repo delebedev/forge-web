@@ -3,6 +3,7 @@ import { expect, test, type Route } from '@playwright/test'
 import { writeFile } from 'node:fs/promises'
 import { ENGINE_WORKER } from '../support/engine-worker'
 import { uniqueEmail } from '../support/sign-in'
+import { mirrorDeck } from '../support/choose-deck'
 
 test('browser failure reaches actual Umami and Better Stack sinks', async ({ page }, info) => {
   test.skip(process.env['BROWSER_ENGINE_LIVE_TELEMETRY'] !== '1')
@@ -83,7 +84,7 @@ test('browser failure reaches actual Umami and Better Stack sinks', async ({ pag
   await expect.poll(() => page.evaluate(() => Boolean(window.umami))).toBe(true)
   await page.getByRole('button', { name: 'Constructed', exact: true }).click()
   await page.getByRole('button', { name: 'Red Burn 60 cards' }).click()
-  await page.getByRole('combobox', { name: 'AI opponent' }).selectOption('mirror')
+  await mirrorDeck(page)
   await page.getByRole('button', { name: 'Start game', exact: true }).click()
   await expect
     .poll(() => page.evaluate(() => window.__greState?.()?.horizon?.promptKey), {

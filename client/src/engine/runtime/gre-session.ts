@@ -35,6 +35,7 @@ import { greStore, type GreStore } from './gre-store'
 import { liveMatchMarkers, type LiveMatchMarkers } from './browser-match-marker'
 import { browserContext } from './browser-context'
 import { attemptVisibility } from './page-visibility'
+import { CheckedDecklistSchema } from '@shared/cards/parse-decklist'
 import { reactNavigate } from '@shared/router'
 import {
   ANALYTICS_RELEASE,
@@ -92,6 +93,23 @@ function browserLaunch(
     aiCuts,
     config.additionalAiDecks,
   ]
+}
+
+/** Refuses a saved deck with cards its format does not allow, which the engine would play. */
+async function checkSavedDecks(engine: BrowserEngine, config: GreStartConfig): Promise<void> {
+  const decks = [config.seat1Deck, config.seat2Deck, ...(config.additionalAiDecks ?? [])]
+  for (const seat of config.savedDecks!) {
+    const { errors } = CheckedDecklistSchema.parse(
+      await engine.checkDecklist(
+        decks[seat - 1] ?? '',
+        config.gameType === 'commander' ? 'commander' : undefined,
+        false,
+      ),
+    )
+    if (errors[0]) {
+      throw new BrowserDeckRejected(seat, 'invalid', errors[0])
+    }
+  }
 }
 
 function browserWarmupAnalytics() {
@@ -552,6 +570,10 @@ export class GreSessionStore {
       }
       signal?.throwIfAborted()
       const connectedEngine = engine
+      if (config.savedDecks) {
+        await checkSavedDecks(connectedEngine, config)
+        signal?.throwIfAborted()
+      }
       const match = await connectedEngine.createMatch(...browserLaunch(config))
       signal?.throwIfAborted()
       if (generation !== this.browserLaunchGeneration || this.browserEngine !== connectedEngine) {

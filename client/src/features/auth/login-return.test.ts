@@ -19,6 +19,8 @@ test('sign-in returns to the account route the player was headed to', () => {
   expect(loginReturnPath(readyMade)).toBe(readyMade)
   expect(loginReturnPath(null, '/play/limited?mode=sealed')).toBe('/play/limited?mode=sealed')
   expect(loginReturnPath(null, '/play/limited?mode=other')).toBe('/play/limited')
+  expect(loginReturnPath('/play/game?format=constructed')).toBe('/play/game?format=constructed')
+  expect(loginReturnPath('/play/game?format=other')).toBe('/play/game')
   expect(loginReturnPath('/decks/a/b')).toBe('/play/game')
   expect(loginReturnPath(null, '/login?')).toBe('/play/game')
 })

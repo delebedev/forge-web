@@ -2,7 +2,7 @@
   "product": [
     "e2e/product/auth-passwordless.spec.ts",
     "e2e/product/bootstrap.spec.ts",
-    "e2e/product/deck-import.spec.ts",
+    "e2e/product/deck-journeys.spec.ts",
     "e2e/product/decks.spec.ts",
     "e2e/product/draft.spec.ts",
     "e2e/product/error-reporting.spec.ts",

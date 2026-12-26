@@ -13,6 +13,7 @@ import { driveMatch } from '../../tools/browser-driver/runner.ts'
 import { completedRun, type EngineBenchmarkRun } from '../../tools/lib/engine-browser'
 import { WorkerHeapProbe } from '../support/worker-heap'
 import { signIn } from '../support/sign-in'
+import { mirrorDeck } from '../support/choose-deck'
 
 declare global {
   interface Window {
@@ -63,7 +64,7 @@ async function startMatch(page: Page): Promise<number> {
   if ((await constructed.getAttribute('aria-pressed')) !== 'true') {
     await constructed.click()
   }
-  await page.getByRole('combobox', { name: 'AI opponent' }).selectOption('mirror')
+  await mirrorDeck(page)
   const start = page.getByRole('button', { name: 'Start game', exact: true })
   await expect(start).toBeEnabled()
   const clicked = performance.now()

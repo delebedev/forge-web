@@ -1,0 +1,27 @@
+.segmented {
+  display: flex;
+  flex-shrink: 0;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--public-line);
+  border-radius: var(--public-radius);
+}
+
+.segmented button {
+  padding: 6px 12px;
+  border: 0;
+  border-radius: 2px;
+  background: transparent;
+  color: var(--public-muted);
+  font: 500 13px/1.4 var(--public-body);
+  cursor: pointer;
+}
+
+.segmented button:hover {
+  color: var(--public-text);
+}
+
+.segmented button[aria-pressed='true'] {
+  background: var(--selected-bg);
+  color: var(--public-text);
+}

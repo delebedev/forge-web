@@ -32,3 +32,7 @@ const starterDecks: DeckDetail[] = loadStarterDecks((file) => lists[`./${file}`]
 
 export const PRECONSTRUCTED_DECKS = starterDecks.filter((deck) => !deck.hasCommander)
 export const COMMANDER_DECKS = starterDecks.filter((deck) => deck.hasCommander)
+
+export function startersFor(format: 'commander' | 'constructed'): DeckDetail[] {
+  return format === 'commander' ? COMMANDER_DECKS : PRECONSTRUCTED_DECKS
+}

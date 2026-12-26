@@ -342,13 +342,6 @@ const managedConfigs: Record<string, PlaywrightTestConfig> = {
     frontendPort: 15173,
     webPort: 15183,
   }),
-  'deck-import': makeSmokeConfig({
-    name: 'deck-import',
-    testMatch: /deck-import\.spec\.ts/,
-    timeout: 90_000,
-    frontendPort: 15178,
-    webPort: 15188,
-  }),
   'forge-catalog': defineConfig({
     ...forgeCatalogBase,
     outputDir: process.env['FORGE_CATALOG_OUTPUT_DIR'],

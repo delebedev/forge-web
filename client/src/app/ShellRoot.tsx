@@ -3,8 +3,7 @@
  * views get the shell chrome around them.
  *
  * `game`, `replay`, `match`, `decks`, `limited` and `challenges` render inside
- * `AppShell`. Only `limited` and a saved deck's own page need an account; without
- * one they show the sign-in prompt in place and return there after sign-in.
+ * `AppShell`. An account deck opens after sign-in. Guests keep decks and pools locally.
  * `/decks` itself and the ready-made decks are open to everyone.
  *
  * `dev`, `landing`, `about`, `privacy`, `login`, `changelog`, and `not-found` render standalone.
@@ -14,6 +13,7 @@ import { loadPage } from '@shared/release/load-page'
 import { greSession } from '@engine/runtime/gre-session'
 import { useRouter } from '@shared/router'
 import { DecksView } from '@features/decks/DecksView'
+import { isBrowserDeck } from '@features/decks/browser-decks'
 import { isReadyMadeDeck } from '@features/decks/ready-made-decks'
 import { LandingPage, type LandingScreen } from '@features/landing/LandingPage'
 import { AboutPage } from '@features/about/AboutPage'
@@ -59,6 +59,10 @@ const DevLoader =
         import('@features/dev/DevLoader').then((module) => ({ default: module.DevLoader })),
       )
     : null
+
+/** Ready-made decks, decks kept in this browser and one just being made. */
+const opensWithoutAccount = (deckId: string) =>
+  isReadyMadeDeck(deckId) || isBrowserDeck(deckId) || deckId === 'new'
 
 export function ShellRoot() {
   const router = useRouter()
@@ -110,7 +114,6 @@ function ShellRoute() {
           <Friends
             key={code}
             invite={import.meta.env.DEV && !code ? undefined : code}
-            canUseSavedDecks={canUseSavedDecks}
             unavailable={<NotFoundPage />}
           />
         ) : (
@@ -168,9 +171,7 @@ function ShellRoute() {
     }
     const deckId = router.params['deckId']
     const needsSignIn =
-      router.route === 'limited'
-        ? !auth.isAuthenticated
-        : deckId && !isReadyMadeDeck(deckId) && (!auth.isAuthenticated || auth.guest)
+      deckId && !opensWithoutAccount(deckId) && (!auth.isAuthenticated || auth.guest)
     if (needsSignIn) {
       return <LandingPage screen="login" login={<LoginPage />} about={<AboutPage />} />
     }
