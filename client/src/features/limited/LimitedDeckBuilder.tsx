@@ -44,8 +44,11 @@ export function LimitedDeckBuilder({
         [],
       )
     const cards = rows(true)
-    for (const name of LAND_COLORS)
-      if (lands[name]) cards.push(libraryCard(basicLand(name), lands[name]))
+    for (const name of LAND_COLORS) {
+      if (lands[name]) {
+        cards.push(libraryCard(basicLand(name), lands[name]))
+      }
+    }
     return {
       name: draft ? 'Draft deck' : 'Sealed deck',
       format: 'Limited',
@@ -77,7 +80,9 @@ export function LimitedDeckBuilder({
       note={error && <p role="alert">{error}</p>}
       onChange={setDeck}
       onPlay={() => {
-        if (!submitting) onSubmit(names(deck.cards), names(deck.sideboard))
+        if (!submitting) {
+          onSubmit(names(deck.cards), names(deck.sideboard))
+        }
       }}
     />
   )

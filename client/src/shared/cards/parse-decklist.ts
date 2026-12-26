@@ -1,36 +1,12 @@
 import { z } from 'zod'
 import type { DecklistCard, ParseDecklistResponse } from '@shared/api/contracts'
 import { indexDraftCard } from './catalog'
-import { loadCardIndex, loadedCardIndex } from './card-index'
+import { loadCardIndex } from './card-index'
 
 export type ParseDecklistResult =
   { ok: true; deck: ParseDecklistResponse } | { ok: false; errors: string[] }
 
 export type DecklistValidationResult = { ok: true } | { ok: false; errors: string[] }
-
-export function selectCommanders(
-  deck: ParseDecklistResponse,
-  indices: number[],
-): ParseDecklistResponse {
-  if (indices.length < 1 || indices.length > 2 || new Set(indices).size !== indices.length) {
-    throw new Error('Choose one or two distinct commanders')
-  }
-  const commanders = indices.map((index) => {
-    const card = deck.mainboard[index]
-    if (!card) {
-      throw new Error('Choose a commander')
-    }
-    return { ...card, quantity: 1 }
-  })
-  const mainboard = deck.mainboard.flatMap((card, index) =>
-    !indices.includes(index)
-      ? [card]
-      : card.quantity > 1
-        ? [{ ...card, quantity: card.quantity - 1 }]
-        : [],
-  )
-  return { ...deck, mainboard, commandZone: commanders }
-}
 
 const COMMANDER_DECK_SIZE = 100
 
@@ -55,16 +31,6 @@ export function commandersFromSideboard(
     return deck
   }
   return { ...deck, sideboard: [], commandZone: deck.sideboard }
-}
-
-/** Main-deck rows the card index marks as able to be a commander, with their row index. */
-export function commanderCandidates(
-  mainboard: DecklistCard[],
-): { card: DecklistCard; index: number }[] {
-  const index = loadedCardIndex()
-  return mainboard.flatMap((card, row) =>
-    index?.card(card.card.name)?.canBeCommander ? [{ card, index: row }] : [],
-  )
 }
 
 type DecklistRow = { card: { name: string }; quantity: number }

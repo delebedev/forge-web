@@ -7,7 +7,6 @@ import { useRouter } from '@shared/router'
 import { feedbackForm, prepareBugReport } from '@shared/feedback'
 import { authStore } from '@shared/auth/auth'
 import { useAuthSnapshot } from '@shared/auth/hooks'
-import { useDecksSnapshot } from '@features/decks/decks-hooks'
 import { useFriendAvailability } from '@features/friends/use-friend-availability'
 import { useBoardSnapshot, useGreSessionSnapshot } from '@engine/runtime/hooks'
 import styles from './LobbyHeader.module.css'
@@ -19,7 +18,6 @@ export function LobbyHeader() {
   const router = useRouter()
   const auth = useAuthSnapshot()
   const board = useBoardSnapshot()
-  const decks = useDecksSnapshot()
   const session = useGreSessionSnapshot()
   const { openWhatsNew } = useWhatsNew()
   const dailyComplete = hasCompletedDailyPuzzle()
@@ -28,7 +26,7 @@ export function LobbyHeader() {
     session.config?.matchId && board.connected && !board.gameOver ? router.lastMatchPath : null
   const friendsAvailable = useFriendAvailability(!returnToGame)
   const onDecks = router.route === 'decks'
-  const reportDeckId = onDecks ? (decks.selectedDeck?.id ?? router.params['deckId']) : undefined
+  const reportDeckId = onDecks ? router.params['deckId'] : undefined
   const report = useMemo(
     () =>
       prepareBugReport({

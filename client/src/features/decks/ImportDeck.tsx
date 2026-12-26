@@ -1,111 +1,28 @@
 import { Popover } from '@base-ui/react/popover'
-import { track, EVENTS, trackDeckImportOpened } from '@shared/observability/analytics'
+import { trackDeckImportOpened } from '@shared/observability/analytics'
+import {
+  trackDeckImportRejected,
+  trackDeckPaste,
+} from '@shared/observability/analytics-deck-import'
 import styles from './DeckTiles.module.css'
 import { type RefObject, useEffect, useEffectEvent, useRef, useState } from 'react'
-import { loadCardIndex } from '@shared/cards/card-index'
-import { pastedLinkHost } from '@shared/cards/decklist-dialect'
-import { parseDecklist, type DecklistChecker } from '@shared/cards/parse-decklist'
-import {
-  describeUnresolvedName,
-  listedName,
-  namedCopies,
-  removeCardLines,
-  replaceCardName,
-  unresolvedCardNames,
-} from '@shared/cards/unresolved-card-names'
+import { decklistDialect, pastedLinkHost } from '@shared/cards/decklist-dialect'
+import { decklistRejectionCauses } from '@shared/cards/decklist-rejection'
+import type { DecklistChecker } from '@shared/cards/parse-decklist'
+import { cardCount } from './deck-piles'
+import { ListRefused, NOT_A_LIST, readList } from './read-list'
 import { TextArea } from '@shared/ui/Field'
 import { Button } from '@shared/ui/Button'
 import { DeckScreen } from './DeckScreen'
 import { SavedDeckScreen, playedDeck } from './SavedDeckScreen'
-import { hydratedCard, importedContent, type SavedDeck, type DeckContent } from './deck-value'
-import { lead, mainCount, DECK_SIZES, deckKind } from './deck-changes'
-import { deckProblems } from './deck-problems'
+import type { SavedDeck } from './deck-value'
 import { decksStore } from './decks-store'
-import type { SpellingFix } from './AddCards'
 import type { DeckSession } from './deck-session'
 
-const invalid = 'That does not look like a deck list.'
-async function readList(input: string, format?: string, checker?: DecklistChecker) {
-  let text = input.trim()
-  if (pastedLinkHost(text)) {
-    throw Error('That is a link. On that site, copy the deck as text and paste it here.')
-  }
-  if (!text) {
-    throw Error(invalid)
-  }
-  const index = await loadCardIndex()
-  const fixed: SpellingFix[] = []
-  const missing: DeckContent['cards'] = []
-  let result = await parseDecklist(text, checker)
-  for (let pass = 0; !result.ok && pass < 4; pass++) {
-    const previous = text
-    for (const error of result.errors) {
-      const line =
-        /^(?:Unrecognized line|Invalid quantity on line|Missing card name on line): (.+)$/.exec(
-          error,
-        )?.[1]
-      if (line && text.split('\n').some((raw) => raw.trim() === line)) {
-        missing.push(hydratedCard({ cardName: line, quantity: 1 }))
-        text = text
-          .split('\n')
-          .filter((raw) => raw.trim() !== line)
-          .join('\n')
-      }
-    }
-    const names = unresolvedCardNames(result.errors)
-    for (const was of new Set(names)) {
-      const quantity = namedCopies(text, [was])
-      if (!quantity) {
-        continue
-      }
-      const name = describeUnresolvedName(index, was).suggestion
-      if (name) {
-        text = replaceCardName(text, was, name)
-        fixed.push({ was, name })
-      } else {
-        missing.push(hydratedCard({ cardName: was, quantity }))
-        text = removeCardLines(text, [was])
-      }
-    }
-    if (!text.trim() || text === previous) {
-      break
-    }
-    result = await parseDecklist(text, checker)
-  }
-  if (!result.ok && result.errors[0]?.startsWith('Could not')) {
-    throw Error(result.errors[0])
-  }
-  if (!result.ok || !(result.deck.mainboard.length || result.deck.commandZone.length)) {
-    throw Error(invalid)
-  }
-  let deck = importedContent('Imported deck', result.deck, 'Timeless')
-  deck.cards.push(...missing)
-  const count = deck.cards.reduce((n, c) => n + c.quantity, 0)
-  const legends = deck.cards.filter((c) => index.card(c.name)?.canBeCommander)
-  const first = listedName(input.trim().split('\n')[0]!)
-  const leader = legends.find(
-    (c) => index.isCalled(c.name, first) || fixed.some((f) => f.was === first && f.name === c.name),
-  )
-  if (
-    deck.commandZone.length ||
-    (format ? format === 'Commander' : count >= 90 || /^commander\s*$/im.test(input))
-  ) {
-    deck.format = 'Commander'
-    const candidate = leader ?? (legends.length === 1 ? legends[0] : undefined)
-    if (!deck.commandZone.length && candidate) {
-      deck = lead(deck, candidate)
-    }
-    deck.name = deck.commandZone[0]?.name ?? 'Imported Commander deck'
-  }
-  const problems = deckProblems(deck, [], index)
-  const startsOpen = !!(
-    fixed.length ||
-    problems.count ||
-    problems.partners.length ||
-    mainCount(deck) < DECK_SIZES[deckKind(deck)]
-  )
-  return { deck, fixed, startsOpen }
-}
+const size = (text: string) => ({
+  inputLength: text.length,
+  lineCount: text.split('\n').filter((line) => line.trim()).length,
+})
 
 export function useImport(enabled = true, container?: RefObject<HTMLElement | null>) {
   const anchor = useRef<HTMLButtonElement>(null)
@@ -181,23 +98,30 @@ export function ImportDeck({
       if (!active.current) {
         return
       }
-      if (!checker) {
-        track(EVENTS.DECK_IMPORT_RESULT, {
-          source,
-          result: list.startsOpen ? 'needs_review' : 'ready',
-        })
-      }
+      const { commandZone, cards, sideboard } = list.deck
+      trackDeckPaste({
+        source,
+        format: decklistDialect(value),
+        cardCount: cardCount([...commandZone, ...cards, ...sideboard]),
+        ...size(value),
+        suggestionsAccepted: list.fixed.length,
+        namesLeftOut: list.leftOut,
+      })
       setOpened({ ...list, session: checker ? undefined : decksStore.create(list.deck) })
     } catch (error) {
-      if (!checker) {
-        track(EVENTS.DECK_IMPORT_RESULT, {
-          source,
-          result: pastedLinkHost(value) ? 'link' : 'rejected',
-        })
-      }
+      const errors = error instanceof ListRefused ? error.errors : []
+      const linkHost = pastedLinkHost(value)
+      trackDeckImportRejected({
+        source,
+        stage: 'parse',
+        causes: linkHost ? { link: 1 } : decklistRejectionCauses(errors),
+        errorCount: Math.max(1, errors.length),
+        ...size(value),
+        ...(linkHost && { linkHost }),
+      })
       field.current?.focus()
       field.current?.select()
-      setMessage(error instanceof Error ? error.message : invalid)
+      setMessage(error instanceof Error ? error.message : NOT_A_LIST)
     } finally {
       setBusy(false)
     }

@@ -29,7 +29,6 @@ export type DeckContent = {
 }
 export type SavedDeck = DeckDetail & DeckContent & { metadataComplete: boolean }
 /** The draft keeps the account that authorized its edit, even across a later sign-in. */
-export type DeckDraft = DeckContent & { id: string | null; accountId: string }
 
 export function libraryCard(card: DraftCard, quantity: number): LibraryCard {
   return {

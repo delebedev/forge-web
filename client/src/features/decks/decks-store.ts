@@ -12,7 +12,6 @@ import {
   deckSummary,
   savedDeck,
   type DeckContent,
-  type DeckDraft,
   type DeckView,
   type SavedDeck,
   type LibraryCard,
@@ -21,7 +20,6 @@ import {
 export interface DecksSnapshot {
   accountId: string | null
   decks: DeckSummary[]
-  selectedDeck: SavedDeck | null
   loading: boolean
   /** The list is the account's own, not one still to come. */
   loaded: boolean
@@ -32,7 +30,7 @@ export interface DecksSnapshot {
   colorFilter: Set<string>
 }
 
-/** Owns account-scoped reads and committed library values. Editors own unsaved drafts. */
+/** Owns account-scoped reads and the deck list. An open `DeckSession` owns its changes. */
 export class DecksStore {
   private state: DecksSnapshot
   private generation = 0
@@ -82,7 +80,6 @@ export class DecksStore {
     return {
       accountId: this.accountId(),
       decks: [],
-      selectedDeck: null,
       loading: false,
       loaded: false,
       loadingDetail: false,
@@ -117,12 +114,6 @@ export class DecksStore {
       colorFilter.add(color)
     }
     this.commit({ colorFilter })
-  }
-  /** Closes the open saved deck and retires a pending one; the list keeps its filters. */
-  closeDeck(): void {
-    this.selectionVersion++
-    this.selectedId = null
-    this.commit({ selectedDeck: null, loadingDetail: false, error: null })
   }
   reset(): void {
     this.generation++
@@ -223,10 +214,12 @@ export class DecksStore {
       !accountId || isBrowserDeck(id)
         ? this.browser
         : { write: (id, deck, replaces) => this.writeToAccount(accountId, id, deck, replaces) }
+    const generation = this.generation
     return {
       write: async (...deck) => {
         const result = await keeper.write(...deck)
-        if ('saved' in result) {
+        // A save that lands after another account signed in is not that account's deck.
+        if ('saved' in result && generation === this.generation) {
           void this.listed(result.saved)
         }
         return result
@@ -345,14 +338,13 @@ export class DecksStore {
     const version = ++this.selectionVersion
     this.selectedId = id
     const current = () => generation === this.generation && version === this.selectionVersion
-    this.commit({ selectedDeck: null, loadingDetail: true, error: null })
+    this.commit({ loadingDetail: true, error: null })
     try {
       const raw = await this.readDeck(id)
       const deck = savedDeck(raw, await this.loadMetadata([raw]))
       if (!current()) {
         return null
       }
-      this.commit({ selectedDeck: deck })
       return deck
     } catch (error) {
       if (current()) {
@@ -364,101 +356,6 @@ export class DecksStore {
     } finally {
       if (current()) {
         this.commit({ loadingDetail: false })
-      }
-    }
-  }
-
-  draft(deck?: DeckContent & { id?: string }): DeckDraft {
-    const accountId = this.state.accountId
-    if (!accountId) {
-      throw new Error('Sign in to edit a deck.')
-    }
-    return {
-      accountId,
-      id: deck?.id ?? null,
-      name: deck?.name ?? '',
-      format: deck?.format ?? 'Timeless',
-      cards: [...(deck?.cards ?? [])],
-      sideboard: [...(deck?.sideboard ?? [])],
-      commandZone: [...(deck?.commandZone ?? [])],
-    }
-  }
-
-  /**
-   * Saves any deck the server can store. Whether it may be played is not its concern. A new name
-   * alone (`sameCards`) leaves the deck the cards it has by now, which another tab may have changed.
-   */
-  async saveDeck(draft: DeckDraft, sameCards = false): Promise<SavedDeck | null> {
-    if (!this.state.accountId || draft.accountId !== this.state.accountId) {
-      throw new Error('Your account changed. Reopen this deck before saving.')
-    }
-    if (this.state.mutating) {
-      throw new Error('Wait for the current deck change to finish.')
-    }
-    const generation = this.generation
-    const selection = this.selectionVersion
-    const current = () => generation === this.generation
-    this.commit({ mutating: true, error: null })
-    try {
-      const rows = (cards: LibraryCard[]) =>
-        cards.map(({ name, quantity }) => ({ cardName: name, quantity }))
-      const { format, mainDeck, sideboard, commandZone } =
-        sameCards && draft.id
-          ? await this.readDeck(draft.id)
-          : {
-              format: draft.format,
-              mainDeck: rows(draft.cards),
-              sideboard: rows(draft.sideboard),
-              commandZone: rows(draft.commandZone),
-            }
-      if (!current()) {
-        return null
-      }
-      const response = await this.request(
-        draft.id ? `/api/decks/${encodeURIComponent(draft.id)}` : '/api/decks',
-        {
-          method: draft.id ? 'PUT' : 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            playerId: draft.accountId,
-            name: draft.name,
-            format,
-            mainDeck,
-            sideboard,
-            commandZone,
-          }),
-        },
-      )
-      if (!response.ok) {
-        const parsed = ParseDecklistErrorResponseSchema.safeParse(
-          await response.json().catch(() => null),
-        )
-        throw new Error(parsed.success ? parsed.data.errors.join(' ') : 'Could not save your deck.')
-      }
-      const raw = await readJson(response, DeckViewSchema)
-      const deck = savedDeck(raw, await this.loadMetadata([raw]))
-      if (!current()) {
-        return null
-      }
-      const selectSaved = selection === this.selectionVersion
-      if (selectSaved) {
-        this.selectionVersion++
-        this.selectedId = deck.id
-      }
-      if (selectSaved) {
-        this.commit({ selectedDeck: deck, loadingDetail: false })
-      }
-      await this.listed(raw)
-      return current() ? deck : null
-    } catch (error) {
-      if (!current()) {
-        return null
-      }
-      this.commit({ error: error instanceof Error ? error.message : 'Could not save your deck.' })
-      throw error
-    } finally {
-      if (current()) {
-        this.commit({ mutating: false })
       }
     }
   }
@@ -487,7 +384,7 @@ export class DecksStore {
       if (this.selectedId === id) {
         this.selectionVersion++
         this.selectedId = null
-        this.commit({ selectedDeck: null, loadingDetail: false })
+        this.commit({ loadingDetail: false })
       }
       this.accountDecks = this.accountDecks.filter((deck) => deck.id !== id)
       this.browserList = this.browserList.filter((deck) => deck.id !== id)

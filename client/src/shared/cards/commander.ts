@@ -13,7 +13,9 @@ const symbols = (text: string | null | undefined) =>
 /** The colors a card brings into a Commander deck, in WUBRG order. */
 export function colorIdentity(card: Printed): string[] {
   const faces = card.linkedFaces ?? []
-  const text = [card, ...faces].map((face) => symbols(face.manaCost) + symbols(face.rulesText)).join('')
+  const text = [card, ...faces]
+    .map((face) => symbols(face.manaCost) + symbols(face.rulesText))
+    .join('')
   const types = [card.typeLine, ...faces.map((face) => face.subtypes)].join(' ')
   return LAND_COLORS.filter(
     (land) => text.includes(LAND_PIPS[land]!) || new RegExp(`\\b${land}\\b`).test(types),
@@ -43,7 +45,8 @@ export function canPair(a: DraftCard, b: DraftCard): boolean {
     return false
   }
   const [one, two] = [pairing(a), pairing(b)]
-  const either = (test: (x: typeof one, y: typeof one) => boolean) => test(one, two) || test(two, one)
+  const either = (test: (x: typeof one, y: typeof one) => boolean) =>
+    test(one, two) || test(two, one)
   return (
     (one.group !== undefined && one.group === two.group) ||
     (one.named === b.name.toLowerCase() && two.named === a.name.toLowerCase()) ||

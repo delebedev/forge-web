@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test'
 import { DecksStore } from './decks-store'
 import type { AuthSnapshot } from '@shared/auth/auth'
-import { type DeckView, type CardMetadata } from './deck-value'
+import { type DeckContent, type DeckView, type CardMetadata } from './deck-value'
 import type { CardIndex } from '@shared/cards/card-index'
 import { testCardIndex } from '@shared/cards/card-index-test-fixtures'
 
@@ -65,6 +65,16 @@ const metadata: Record<string, CardMetadata> = {
 const cardIndex = testCardIndex(
   Object.values(metadata).map((card) => ({ ...card, name: card.name! })),
 )
+const newDeck: DeckContent = {
+  name: 'new',
+  format: 'Timeless',
+  cards: [],
+  sideboard: [],
+  commandZone: [],
+}
+/** The list follows a save on its own time. */
+const settled = () => new Promise((done) => setTimeout(done, 0))
+
 function harness(
   handler?: (path: string, init?: RequestInit) => Promise<Response> | Response,
   cards: () => Promise<CardIndex> = () => Promise.resolve(cardIndex),
@@ -102,7 +112,9 @@ function harness(
         return new Response(null, { status: 204 })
       }
       if (init?.method === 'POST' || init?.method === 'PUT') {
-        const body = JSON.parse(init.body as string) as Omit<DeckView, 'id'>
+        const { replaces: _, ...body } = JSON.parse(init.body as string) as Omit<DeckView, 'id'> & {
+          replaces?: unknown
+        }
         const deck = { ...body, id: init.method === 'POST' ? 'created' : path.split('/').at(-1)! }
         values.set(deck.id, deck)
         return json(deck)
@@ -124,11 +136,16 @@ function harness(
   }
 }
 
-test('select edit save reopen preserves exact card identities, metadata and all sections', async () => {
+const creatures = (quantity: number) => (deck: DeckContent) => ({
+  ...deck,
+  cards: deck.cards.map((card) => (card.name === 'Creature' ? { ...card, quantity } : card)),
+})
+
+test('open, change and reopen preserves exact card identities, metadata and all sections', async () => {
   const { store, requests } = harness()
   await store.fetchDecks()
-  const selected = (await store.fetchDeckDetail('A'))!
-  expect(selected.stats).toEqual({
+  const opened = (await store.fetchDeckDetail('A'))!
+  expect(opened.stats).toEqual({
     totalCards: 25,
     creatures: 3,
     nonCreatures: 0,
@@ -136,19 +153,17 @@ test('select edit save reopen preserves exact card identities, metadata and all 
     manaCurve: { '2': 2, '4': 1 },
     averageCmc: 8 / 3,
   })
-  expect(selected.cards[0]).toMatchObject({
+  expect(opened.cards[0]).toMatchObject({
     name: 'Creature',
     manaCost: '{1}{G}',
     typeLine: 'Creature — Elf',
     power: '2',
     setCode: 'TEST',
   })
-  const draft = store.draft(selected)
-  const saved = (await store.saveDeck({
-    ...draft,
-    name: 'Renamed',
-    cards: draft.cards.map((card) => (card.name === 'Creature' ? { ...card, quantity: 3 } : card)),
-  }))!
+  const session = await store.open('A')
+  session.change((deck) => ({ ...creatures(3)(deck), name: 'Renamed' }))
+  await session.flush()
+  await settled()
   const request = requests.find(({ init }) => init?.method === 'PUT')!
   expect(JSON.parse(request.init!.body as string)).toMatchObject({
     mainDeck: [
@@ -157,38 +172,35 @@ test('select edit save reopen preserves exact card identities, metadata and all 
     ],
     sideboard: fixture().sideboard,
     commandZone: fixture().commandZone,
+    replaces: { name: 'A' },
   })
-  expect(saved.cards[0]).toMatchObject({ quantity: 3, colors: ['G'], typeLine: 'Creature — Elf' })
-  expect(store.snapshot().selectedDeck).toBe(saved)
   expect(store.snapshot().decks.find((deck) => deck.id === 'A')).toMatchObject({
     name: 'Renamed',
     cardCount: 26,
   })
-  expect(await store.fetchDeckDetail('A')).toEqual(saved)
+  const saved = (await store.fetchDeckDetail('A'))!
+  expect(saved.cards[0]).toMatchObject({ quantity: 3, colors: ['G'], typeLine: 'Creature — Elf' })
   expect(saved.content).toContain('[Sideboard]\n3 Side spell')
   expect(requests.filter(({ path }) => path.includes('/cards/'))).toEqual([])
 })
 
 test('a deck with two commanders saves and reopens both', async () => {
   const { store, requests } = harness()
-  await store.fetchDecks()
-  const draft = store.draft((await store.fetchDeckDetail('A'))!)
-  const [commander] = draft.commandZone
-  const partner = { ...commander!, name: 'Side spell' }
+  const session = await store.open('A')
+  session.change((deck) => ({
+    ...deck,
+    commandZone: [deck.commandZone[0]!, { ...deck.commandZone[0]!, name: 'Side spell' }],
+  }))
+  await session.flush()
 
-  const saved = (await store.saveDeck({ ...draft, commandZone: [commander!, partner] }))!
-
-  const pair = [
+  const request = requests.find(({ init }) => init?.method === 'PUT')!
+  expect(JSON.parse(request.init!.body as string).commandZone).toEqual([
     { cardName: 'Commander', quantity: 1 },
     { cardName: 'Side spell', quantity: 1 },
-  ]
-  const request = requests.find(({ init }) => init?.method === 'PUT')!
-  expect(JSON.parse(request.init!.body as string).commandZone).toEqual(pair)
-  expect(saved.content).toContain('[Commander]\n1 Commander\n1 Side spell')
-  expect((await store.fetchDeckDetail('A'))!.commandZone.map((card) => card.name)).toEqual([
-    'Commander',
-    'Side spell',
   ])
+  const reopened = (await store.fetchDeckDetail('A'))!
+  expect(reopened.content).toContain('[Commander]\n1 Commander\n1 Side spell')
+  expect(reopened.commandZone.map((card) => card.name)).toEqual(['Commander', 'Side spell'])
 })
 
 test('only the latest detail selection can publish, including loading and errors', async () => {
@@ -198,24 +210,23 @@ test('only the latest detail selection can publish, including loading and errors
   const first = store.fetchDeckDetail('A'),
     second = store.fetchDeckDetail('B')
   b.resolve(json(fixture('B')))
-  await second
+  expect((await second)?.id).toBe('B')
   a.resolve(json({ error: 'gone' }, 404))
   expect(await first).toBeNull()
   expect(store.snapshot()).toMatchObject({
-    selectedDeck: { id: 'B' },
     loadingDetail: false,
     error: null,
   })
 })
 
-test('account switch synchronously clears library, filters and cached metadata and rejects old reads and drafts', async () => {
+test('account switch synchronously clears library, filters and cached metadata and refuses changes to an old deck', async () => {
   const pending = deferred<Response>()
   let delayed = false
   const { store, switchAccount, requests } = harness((path) =>
     delayed ? pending.promise : json(path.includes('?') ? [fixture()] : fixture()),
   )
   await store.fetchDecks()
-  const draft = store.draft((await store.fetchDeckDetail('A'))!)
+  const session = await store.open('A')
   store.setSearchQuery('old')
   store.toggleColor('G')
   delayed = true
@@ -224,7 +235,6 @@ test('account switch synchronously clears library, filters and cached metadata a
   expect(store.snapshot()).toMatchObject({
     accountId: 'account-B',
     decks: [],
-    selectedDeck: null,
     loadingDetail: false,
     error: null,
     searchQuery: '',
@@ -232,9 +242,12 @@ test('account switch synchronously clears library, filters and cached metadata a
   expect(store.snapshot().colorFilter.size).toBe(0)
   pending.resolve(json(fixture('B')))
   expect(await old).toBeNull()
-  expect(await store.saveDeck(draft).catch((error: Error) => error.message)).toContain(
-    'account changed',
-  )
+  session.change(creatures(3))
+  await session.flush()
+  expect(session.snapshot()).toMatchObject({
+    save: 'failed',
+    error: expect.stringContaining('signed out'),
+  })
   expect(requests.some(({ init }) => init?.method === 'PUT')).toBe(false)
 })
 
@@ -243,10 +256,8 @@ test('signing out leaves nothing of the saved decks', async () => {
     json(path.includes('?') ? [fixture()] : fixture()),
   )
   await store.fetchDecks()
-  await store.fetchDeckDetail('A')
-  expect(store.snapshot().selectedDeck?.id).toBe('A')
   switchAccount(null)
-  expect(store.snapshot()).toMatchObject({ accountId: null, decks: [], selectedDeck: null })
+  expect(store.snapshot()).toMatchObject({ accountId: null, decks: [] })
 })
 
 test('reset invalidates pending list and detail without late publications', async () => {
@@ -265,7 +276,6 @@ test('reset invalidates pending list and detail without late publications', asyn
   await Promise.all([list, detail])
   expect(store.snapshot()).toMatchObject({
     decks: [],
-    selectedDeck: null,
     loading: false,
     loadingDetail: false,
     error: null,
@@ -280,53 +290,36 @@ test('save and delete failure retain committed values and expose errors', async 
       : json(path.includes('?') ? [fixture()] : fixture()),
   )
   await store.fetchDecks()
-  const selected = (await store.fetchDeckDetail('A'))!
-  expect(
-    await store
-      .saveDeck({ ...store.draft(selected), name: 'Lost' })
-      .catch((error: Error) => error.message),
-  ).toBe('Rejected deck')
+  const session = await store.open('A')
+  session.change((deck) => ({ ...deck, name: 'Lost' }))
+  await session.flush()
+  expect(session.snapshot()).toMatchObject({ save: 'failed', error: 'Rejected deck' })
   expect(await store.deleteDeck('A')).toBe(false)
   expect(store.snapshot()).toMatchObject({
-    selectedDeck: { name: 'A' },
     decks: [{ name: 'A' }],
     mutating: false,
     error: 'Could not delete your deck. Try again.',
   })
 })
 
-test('saved deck cannot replace a newer selection and deleted detail cannot reappear', async () => {
-  const save = deferred<Response>(),
-    detail = deferred<Response>()
-  let delayDetail = false
+test('a deck deleted while it loads cannot reappear', async () => {
+  const detail = deferred<Response>()
   const { store } = harness((path, init) =>
-    init?.method === 'PUT'
-      ? save.promise
-      : init?.method === 'DELETE'
-        ? new Response(null, { status: 204 })
-        : path.includes('?')
-          ? json([fixture(), fixture('B')])
-          : delayDetail
-            ? detail.promise
-            : json(fixture(path.split('/').at(-1))),
+    init?.method === 'DELETE'
+      ? new Response(null, { status: 204 })
+      : path.includes('?')
+        ? json([fixture(), fixture('B')])
+        : detail.promise,
   )
   await store.fetchDecks()
-  const original = (await store.fetchDeckDetail('A'))!
-  const saving = store.saveDeck({ ...store.draft(original), name: 'Saved' })
-  await store.fetchDeckDetail('B')
-  save.resolve(json({ ...fixture(), name: 'Saved' }))
-  await saving
-  expect(store.snapshot().selectedDeck?.id).toBe('B')
-  delayDetail = true
   const loading = store.fetchDeckDetail('A')
   expect(await store.deleteDeck('A')).toBe(true)
   detail.resolve(json(fixture()))
   expect(await loading).toBeNull()
-  expect(store.snapshot().selectedDeck).toBeNull()
   expect(store.snapshot().decks.map((deck) => deck.id)).toEqual(['B'])
 })
 
-test('successful create during initial list loading reconciles the complete library internally', async () => {
+test('a deck made during initial list loading reconciles the complete library', async () => {
   const oldList = deferred<Response>()
   let reads = 0
   const { store } = harness((_path, init) =>
@@ -337,33 +330,25 @@ test('successful create during initial list loading reconciles the complete libr
         : json([fixture(), fixture('new')]),
   )
   const loading = store.fetchDecks()
-  const saved = await store.saveDeck(store.draft())
-  expect(saved?.id).toBe('new')
+  const session = store.create(newDeck)
+  session.change((deck) => ({ ...deck, name: 'New' }))
+  await session.flush()
+  expect(session.snapshot().id).toBe('new')
   oldList.resolve(json([fixture()]))
   await loading
+  await settled()
   expect(store.snapshot().decks.map((deck) => deck.id)).toEqual(['A', 'new'])
-  expect(store.snapshot().selectedDeck?.id).toBe('new')
 })
 
-test('card index failure after creation still commits the saved identity and never invites a duplicate retry', async () => {
+test('a card index failure after creation keeps the saved identity and makes no second deck', async () => {
   const { store, requests } = harness(
     (_path, init) => (init?.method === 'POST' ? json(fixture('new')) : json([fixture('new')])),
     () => Promise.reject(new Error('index unavailable')),
   )
-  const saved = await store.saveDeck(store.draft())
-  expect(saved).toMatchObject({
-    id: 'new',
-    metadataComplete: false,
-    cards: [
-      { name: 'Creature', quantity: 2 },
-      { name: 'Swamp', quantity: 22 },
-    ],
-  })
-  expect(store.snapshot()).toMatchObject({
-    selectedDeck: { id: 'new' },
-    error: null,
-    mutating: false,
-  })
+  const session = store.create(newDeck)
+  session.change((deck) => ({ ...deck, name: 'New' }))
+  await session.flush()
+  expect(session.snapshot()).toMatchObject({ id: 'new', save: 'saved', error: null })
   expect(requests.filter(({ init }) => init?.method === 'POST')).toHaveLength(1)
 })
 
@@ -374,30 +359,26 @@ test('old-account save and delete completions cannot change the new account libr
       init ? pending.promise : json(path.includes('?') ? [fixture()] : fixture()),
     )
     await store.fetchDecks()
-    const deck = (await store.fetchDeckDetail('A'))!
-    const change = method === 'save' ? store.saveDeck(store.draft(deck)) : store.deleteDeck('A')
+    const session = await store.open('A')
+    let change: Promise<unknown>
+    if (method === 'save') {
+      session.change(creatures(3))
+      change = session.flush()
+    } else {
+      change = store.deleteDeck('A')
+    }
     switchAccount('account-B')
     let published = 0
     store.subscribe(() => published++)
     pending.resolve(method === 'save' ? json(fixture()) : new Response(null, { status: 204 }))
-    expect(await change).toBe(method === 'save' ? null : false)
+    await change
+    await settled()
     expect(store.snapshot()).toMatchObject({
       accountId: 'account-B',
       decks: [],
-      selectedDeck: null,
       mutating: false,
       error: null,
     })
     expect(published).toBe(0)
   }
-})
-
-test('a new name leaves a deck the cards another page has saved since', async () => {
-  const { store, values } = harness()
-  const open = (await store.fetchDeckDetail('A'))!
-  const mainDeck = [{ cardName: 'Swamp', quantity: 60 }]
-  values.set('A', { ...fixture(), mainDeck })
-  const renamed = (await store.saveDeck({ ...store.draft(open), name: 'New' }, true))!
-  expect(values.get('A')).toEqual({ ...fixture(), name: 'New', mainDeck })
-  expect(renamed.cards.map((card) => card.quantity)).toEqual([60])
 })

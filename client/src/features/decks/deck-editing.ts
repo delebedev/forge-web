@@ -2,9 +2,6 @@ import { decklistRejectionCause } from '@shared/cards/decklist-rejection'
 import { formatDecklist } from '@shared/cards/parse-decklist'
 import type { DeckContent, LibraryCard } from './deck-value'
 
-export type EditableSections = { mainboard: LibraryCard[]; sideboard: LibraryCard[] }
-export type EditableSection = keyof EditableSections
-
 export function changeCardQuantity(
   cards: LibraryCard[],
   card: LibraryCard,
@@ -18,23 +15,6 @@ export function changeCardQuantity(
   return existing
     ? cards.map((entry) => (entry.name === card.name ? { ...entry, quantity } : entry))
     : [...cards, { ...card, quantity }]
-}
-
-export function moveDeckCard(
-  sections: EditableSections,
-  from: EditableSection,
-  name: string,
-): EditableSections {
-  const card = sections[from].find((entry) => entry.name === name)
-  if (!card) {
-    return sections
-  }
-  const to = from === 'mainboard' ? 'sideboard' : 'mainboard'
-  return {
-    ...sections,
-    [from]: changeCardQuantity(sections[from], card, -1),
-    [to]: changeCardQuantity(sections[to], card, 1),
-  }
 }
 
 /** Saved formats whose legality differs from the decklist's inferred game type. */

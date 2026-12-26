@@ -25,7 +25,6 @@ export const EVENTS = {
   LOGIN: 'login',
   DECK_PASTE: 'deck-paste',
   DECK_IMPORT_REJECTED: 'deck-import-rejected',
-  DECK_IMPORT_UNRESOLVED: 'deck-import-unresolved',
   DECK_SEARCH: 'deck-search',
   DECK_SAVED: 'deck-saved',
   DECK_DELETED: 'deck-deleted',
@@ -38,7 +37,6 @@ export const EVENTS = {
   SETUP_DECK_SELECTED: 'setup-deck-selected',
   PLAY_FRIEND_CLICK: 'play-friend-click',
   SETUP_ACTION: 'setup-action',
-  DECK_IMPORT_RESULT: 'deck-import-result',
   DECK_IMPORT_OPENED: 'deck-import-opened',
 } as const
 

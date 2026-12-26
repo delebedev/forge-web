@@ -5,6 +5,7 @@ import { listCourses } from '@shared/api/course-records'
 import { BrowserReplayCollector } from './browser-replay-collector'
 import { BrowserReplayStreamer, type ReplayClock } from './browser-replay-streamer'
 import { RetiredReplayDeliveries, retiredReplayDeliveries } from './retired-replay-deliveries'
+import { authStore } from '@shared/auth/auth'
 
 let retired: RetiredReplayDeliveries
 let reportFailure: ReturnType<typeof mock<typeof reporting.reportDiagnostic>>
@@ -228,6 +229,7 @@ test('unrelated response decoding cannot consume a streamer diagnostic budget', 
     return body.promise
   })
   const request = spyOn(globalThis, 'fetch').mockResolvedValue(response)
+  authStore.setAuthenticated({ id: 'player-1', name: 'Test Player' })
   const metadata = listCourses().catch((error: unknown) => error)
   const journal = collector('reporter-isolation')
   journal.incoming([{ type: 1 }])
@@ -266,6 +268,7 @@ test('unrelated response decoding cannot consume a streamer diagnostic budget', 
       },
     ])
   } finally {
+    authStore.clear()
     body.reject(failure)
     await metadata
     streamer.abandon()

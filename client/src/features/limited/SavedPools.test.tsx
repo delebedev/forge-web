@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, it } from 'bun:test'
 import { courseRecordServer } from '@shared/api/course-records-test-server'
 import { listCourses } from '@shared/api/course-records'
 import { deleteSavedCourse } from './SavedPools'
+import { authStore } from '@shared/auth/auth'
 
 const EVENT = 'Sealed_FDN_20260307'
 const originalFetch = globalThis.fetch
@@ -22,11 +23,13 @@ const document = (wins: number) => ({
 })
 
 beforeEach(() => {
+  authStore.setAuthenticated({ id: 'player-1', name: 'Test Player' })
   server = courseRecordServer()
   globalThis.fetch = server.fetch
 })
 
 afterEach(() => {
+  authStore.clear()
   globalThis.fetch = originalFetch
 })
 

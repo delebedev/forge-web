@@ -1,10 +1,9 @@
 import { describe, expect, it } from 'bun:test'
 import { testCardIndex } from './card-index-test-fixtures'
 import {
-  decklistNames,
-  describeUnresolvedName,
   removeCardLines,
   replaceCardName,
+  suggestedName,
   unresolvedCardNames,
 } from './unresolved-card-names'
 
@@ -33,46 +32,20 @@ describe('unresolved card names', () => {
     ).toEqual(['Lightnig Bolt', 'Totally Fake'])
   })
 
-  it('suggests the closest card and classifies each name', () => {
-    expect(describeUnresolvedName(index, 'Lightnig Bolt')).toEqual({
-      name: 'Lightnig Bolt',
-      suggestion: 'Lightning Bolt',
-      kind: 'close_match',
-    })
-    expect(describeUnresolvedName(index, 'Ligthning Bolt').suggestion).toBe('Lightning Bolt')
-    expect(describeUnresolvedName(index, 'Glimpse, the Unthinkable').suggestion).toBe(
-      'Glimpse the Unthinkable',
-    )
-    expect(describeUnresolvedName(index, 'Lightning Bolt x4').suggestion).toBe('Lightning Bolt')
-    expect(describeUnresolvedName(index, 'Bonecrusher')).toMatchObject({
-      suggestion: 'Bonecrusher Giant',
-    })
-    expect(describeUnresolvedName(index, 'A-Ocelot Pride')).toEqual({
-      name: 'A-Ocelot Pride',
-      suggestion: 'Ocelot Pride',
-      kind: 'alchemy_prefix',
-    })
-    expect(describeUnresolvedName(index, 'A-Unknown Rebalance')).toMatchObject({
-      suggestion: null,
-      kind: 'alchemy_prefix',
-    })
-    expect(describeUnresolvedName(index, 'Ζωή Χωρίς Τέλος')).toEqual({
-      name: 'Ζωή Χωρίς Τέλος',
-      suggestion: null,
-      kind: 'non_ascii',
-    })
-    expect(describeUnresolvedName(index, 'Totally Fake')).toMatchObject({ kind: 'other' })
-    expect(describeUnresolvedName(index, 'Totally Fake™ – “promo”')).toMatchObject({
-      kind: 'other',
-    })
-    expect(describeUnresolvedName(index, 'Zauberstab des Bösen')).toMatchObject({
-      kind: 'non_ascii',
-    })
+  it('suggests the closest card', () => {
+    expect(suggestedName(index, 'Lightnig Bolt')).toBe('Lightning Bolt')
+    expect(suggestedName(index, 'Ligthning Bolt')).toBe('Lightning Bolt')
+    expect(suggestedName(index, 'Glimpse, the Unthinkable')).toBe('Glimpse the Unthinkable')
+    expect(suggestedName(index, 'Lightning Bolt x4')).toBe('Lightning Bolt')
+    expect(suggestedName(index, 'Bonecrusher')).toBe('Bonecrusher Giant')
+    expect(suggestedName(index, 'A-Ocelot Pride')).toBe('Ocelot Pride')
+    expect(suggestedName(index, 'A-Unknown Rebalance')).toBeNull()
+    expect(suggestedName(index, 'Totally Fake')).toBeNull()
   })
 
   it('offers nothing when two cards are equally close or several contain the name', () => {
-    expect(describeUnresolvedName(index, 'Atraxa').suggestion).toBeNull()
-    expect(describeUnresolvedName(index, 'Sol').suggestion).toBeNull()
+    expect(suggestedName(index, 'Atraxa')).toBeNull()
+    expect(suggestedName(index, 'Sol')).toBeNull()
   })
 
   it('edits only lines that name the card, keeping quantity and decorations', () => {
@@ -85,8 +58,6 @@ describe('unresolved card names', () => {
       'SB: 2 Totally Fake',
     ].join('\n')
 
-    expect(decklistNames(text, 'Totally Fake')).toBe(true)
-    expect(decklistNames(text, 'Lightnig Bol')).toBe(false)
     expect(replaceCardName(text, 'Lightnig Bolt', 'Lightning Bolt').split('\n')).toEqual([
       '4 Lightning Bolt (M10) 146 *F*',
       '1x "Lightning Bolt" [Burn]',
@@ -136,8 +107,8 @@ describe('unresolved card names', () => {
       { grpId: 4, name: 'Fireball' },
     ])
 
-    expect(describeUnresolvedName(duplicated, 'Lightnig Bolt').suggestion).toBe('Lightning Bolt')
-    expect(describeUnresolvedName(duplicated, 'Firebal').suggestion).toBe('Fireball')
-    expect(describeUnresolvedName(duplicated, 'Fire').suggestion).toBe('Fireball')
+    expect(suggestedName(duplicated, 'Lightnig Bolt')).toBe('Lightning Bolt')
+    expect(suggestedName(duplicated, 'Firebal')).toBe('Fireball')
+    expect(suggestedName(duplicated, 'Fire')).toBe('Fireball')
   })
 })

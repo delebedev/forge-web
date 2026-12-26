@@ -1,6 +1,14 @@
 import { afterEach, beforeEach, expect, it } from 'bun:test'
-import { CourseConflict, deleteCourse, loadCourse, recordCourseResult } from './course-records'
+import {
+  CourseConflict,
+  CourseDocumentSchema,
+  deleteCourse,
+  loadCourse,
+  recordCourseResult,
+  saveCourse,
+} from './course-records'
 import { courseRecordServer } from './course-records-test-server'
+import { authStore } from '@shared/auth/auth'
 
 const EVENT = 'Sealed_FDN_20260307'
 const originalFetch = globalThis.fetch
@@ -21,11 +29,13 @@ const course = (wins: number, losses: number) => ({
 })
 
 beforeEach(() => {
+  authStore.setAuthenticated({ id: 'player-1', name: 'Test Player' })
   server = courseRecordServer()
   globalThis.fetch = server.fetch
 })
 
 afterEach(() => {
+  authStore.clear()
   globalThis.fetch = originalFetch
 })
 
@@ -89,4 +99,21 @@ it('a stale save reloads the course and records the result on it', async () => {
   server.conflictOnce()
   expect(await recordCourseResult(EVENT, 1, 0, false)).toEqual({ wins: 0, losses: 1 })
   expect(server.document(EVENT)).toMatchObject({ revision: 2, losses: 1 })
+})
+
+it('a signed-out player keeps a course in this browser and never asks the server', async () => {
+  authStore.clear()
+  globalThis.fetch = (async () => {
+    throw new Error('no request expected')
+  }) as unknown as typeof fetch
+  const document = CourseDocumentSchema.parse(course(0, 0))
+  const saved = await saveCourse({ eventName: EVENT, revision: 0, document })
+  expect(await recordCourseResult(EVENT, 1, 0, true)).toEqual({ wins: 1, losses: 0 })
+  const refused = await saveCourse({ ...saved }).then(
+    () => null,
+    (error: unknown) => error,
+  )
+  expect(refused).toBeInstanceOf(CourseConflict)
+  await deleteCourse((await loadCourse(EVENT))!)
+  expect(await loadCourse(EVENT)).toBeNull()
 })

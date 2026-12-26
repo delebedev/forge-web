@@ -106,23 +106,8 @@
   font-size: 13px;
 }
 
-.piles > * {
-  min-width: 0;
-}
-
-.piles {
-  display: flex;
-  gap: 9px;
-  align-items: flex-start;
-  padding-bottom: 4px;
-}
-
 /* A whole deck on a short screen. */
 @media (min-width: 701px) and (max-height: 800px) {
-  .piles {
-    --pile-strip: 19px;
-  }
-
   .header {
     margin-bottom: 8px;
   }
@@ -173,28 +158,27 @@
   .back[data-phone] {
     display: block;
   }
-
-  .piles {
-    overflow-x: auto;
-  }
-
-  .piles > * {
-    flex: 0 0 132px;
-  }
 }
 
 /* Keep the table and its actions in reach while browsing either seat's decks. */
-@media (min-width:701px) {
+@media (min-width: 701px) {
   .split[data-setup] {
     flex: 1;
     min-height: 0;
-    grid-template-rows: minmax(0,1fr);
-    gap: clamp(18px,2.4vw,36px);
+    grid-template-rows: minmax(0, 1fr);
+    gap: clamp(18px, 2.4vw, 36px);
   }
-  .split[data-setup] > div:not(.seats) { min-height:0; min-width:0; }
-  .split[data-setup] > div:not(.seats) > section {height:100%}
+  .split[data-setup] > div:not(.seats) {
+    min-height: 0;
+    min-width: 0;
+  }
+  .split[data-setup] > div:not(.seats) > section {
+    height: 100%;
+  }
 
-  .split[data-setup] > .surface {display:flex; flex-direction:column;
+  .split[data-setup] > .surface {
+    display: flex;
+    flex-direction: column;
     overflow: hidden auto;
     scrollbar-width: thin;
     padding: 0;
@@ -210,22 +194,35 @@
     gap: 12px;
   }
 }
-[data-matchup] .links {justify-content:flex-end}
-[data-matchup][data-mine] .links:has(.view:only-child) {min-height:21px}
-[data-matchup] .view[data-action=view] {
-  position:absolute;
-  inset:0;
-  width:100%;
-  font-size:0;
-  border-radius:6px;
+[data-matchup] .links {
+  justify-content: flex-end;
 }
-[data-matchup] .view[data-action=choose] {position:relative;z-index:1}
-[data-setup] .view[aria-pressed=true] {color:var(--public-accent)}
+[data-matchup][data-mine] .links:has(.view:only-child) {
+  min-height: 21px;
+}
+[data-matchup] .view[data-action='view'] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  font-size: 0;
+  border-radius: 6px;
+}
+[data-matchup] .view[data-action='choose'] {
+  position: relative;
+  z-index: 1;
+}
+[data-setup] .view[aria-pressed='true'] {
+  color: var(--public-accent);
+}
 
 .split[data-setup] .surface .header {
-  margin:0;
-  min-height:36px;
-  gap:12px;
+  margin: 0;
+  min-height: 36px;
+  gap: 12px;
 }
-.split[data-setup] .surface .title {flex-basis:auto}
-.split[data-setup] .surface .title h2 {font-size:20px}
+.split[data-setup] .surface .title {
+  flex-basis: auto;
+}
+.split[data-setup] .surface .title h2 {
+  font-size: 20px;
+}
