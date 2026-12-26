@@ -513,12 +513,12 @@ export const SpellOnTheStackLeavesHandReachable: Story = {
         document.querySelectorAll('[data-zone="hand"][data-owner="self"] [data-card]'),
       ).toHaveLength(6),
     )
-    const phone = innerWidth < 600
-    await waitFor(() =>
-      expect(
-        outOfReach(['Resolve', 'Pass turn', phone ? 'Board options' : 'Full control · On']),
-      ).toEqual([]),
-    )
+    await waitFor(() => expect(outOfReach(['Resolve', 'Pass turn', 'Board options'])).toEqual([]))
+    const options = body.getByRole('button', { name: 'Board options' })
+    await userEvent.click(options)
+    const control = body.getByRole('button', { name: 'Full control · On' })
+    await expect(control).toHaveAttribute('aria-pressed', 'true')
+    await userEvent.click(options)
   },
 }
 

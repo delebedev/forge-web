@@ -1,6 +1,6 @@
 import { clickVisibleCard } from '../support/gre-acceptance'
 import { startScenario } from '../support/gre-scenario'
-import { expect, test } from '../support/gre-test'
+import { expect, test, toggleFullControl } from '../support/gre-test'
 
 test('ward keeps the cause, target and payment separate in a four-player game', async ({
   page,
@@ -11,7 +11,7 @@ test('ward keeps the cause, target and payment separate in a four-player game', 
   const bolt = stack.locator('[data-card="Lightning Bolt"]')
   const vren = page.locator('[data-piece][data-card="Vren, the Relentless"]')
   const trigger = stack.locator('[data-card="Vren, the Relentless"]')
-  await page.getByRole('button', { name: 'Full control' }).click()
+  await toggleFullControl(page, true)
   await clickVisibleCard(page.locator('[data-piece="hand"][data-card="Lightning Bolt"]'))
   await expect(vren).toHaveAttribute('data-target-index', /\d+/)
   await clickVisibleCard(vren)

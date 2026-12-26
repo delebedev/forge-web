@@ -16,7 +16,9 @@ test('the declare-blockers window marks the creatures that can block', async ({ 
   await expect(blockers).toHaveCount(2)
   await expect(blockers.first()).toHaveClass(/possible/)
   await expect(blockers.last()).toHaveClass(/possible/)
-  const assignments = page.getByRole('complementary', { name: 'Combat assignments' })
+  const assignments = page
+    .getByRole('complementary', { name: 'Combat assignments' })
+    .getByRole('paragraph')
   await expect(assignments).toHaveText('Juggernaut · Unblocked')
   const attacker = page.locator('[data-piece="attacker"][data-card="Juggernaut"]')
   await blockers.first().click()

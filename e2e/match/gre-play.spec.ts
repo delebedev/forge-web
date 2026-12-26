@@ -5,6 +5,7 @@ import {
   authenticateShell,
   expect,
   handZone,
+  openGameLog,
   promptZone,
   startPuzzleGame,
   test,
@@ -244,8 +245,7 @@ test('handles game over after lethal burn puzzle', async ({ page }) => {
   await page.keyboard.press('Escape')
   const result = page.getByRole('button', { name: 'Return to result' })
   await expect(result).toBeVisible()
-  await page.getByRole('button', { name: 'Game log', exact: true }).click()
-  const history = page.getByRole('dialog', { name: 'Game log' })
+  const history = await openGameLog(page)
   await expect(history).toContainText('Lightning Bolt')
   await page.keyboard.press('Escape')
   await expect(history).toBeHidden()
