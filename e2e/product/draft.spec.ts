@@ -4,6 +4,7 @@ import { completionState } from '../support/gre-action-completion'
 import { uniqueEmail } from '../support/sign-in'
 
 test.setTimeout(600_000)
+test.use({ actionTimeout: 10_000 })
 
 async function signIn(page: Page): Promise<void> {
   const email = uniqueEmail('draft')
@@ -199,7 +200,7 @@ test('a complete draft course plays its three games and saves the result', async
     // An unplayable random opening can auto-pass to the cleanup discard.
     await expect(page.getByRole('status', { name: 'Match status' })).toContainText('Cleanup')
     await choice.locator('[data-choice-id]').first().click()
-    await choice.getByRole('button', { name: 'Submit selection', exact: true }).click()
+    await choice.getByRole('button', { name: 'Confirm (1)', exact: true }).click()
   } else {
     await pass.click()
   }
