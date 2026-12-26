@@ -187,9 +187,7 @@ jobs:
           overwrite: true
     env:
       FORGE_CI_REPORT_DIR: test-results/ci
-  # The Storybook catalogue (docs/storybook.md): every story's play function from source, then the
-  # built catalogue renders every story in each of its modes. Beside the UI job, so it adds no wait
-  # before the runtime lanes.
+  # Build the full catalogue; Chromium checks interactions, layout modes and focused screens.
   storybook:
     name: Storybook
     needs: changes

@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 // Never let a developer's running preview replace the built catalogue in CI.
 export const liveURL = !process.env['CI'] && process.env['STORYBOOK_URL']
 
-type Entry = { id: string; type: 'story' | 'docs' }
+type Entry = { id: string; type: 'story' | 'docs'; tags: string[] }
 
 export async function stories() {
   const index = JSON.parse(

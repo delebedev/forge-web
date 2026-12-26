@@ -50,6 +50,7 @@ export const CardTravel: Story = {
 
 export const ReducedMotion: Story = {
   ...CardTravel,
+  tags: ['check-render'],
   name: 'Reduced motion',
   parameters: {
     ...CardTravel.parameters,

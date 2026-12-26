@@ -58,6 +58,7 @@ export const OrdinaryTypes: Story = {
 }
 
 export const LayoutFamilies: Story = {
+  tags: ['check-render'],
   render: ({ size }, { globals }) => (
     <Gallery views={layoutViews} size={(globals['cardFaceSize'] as FaceSize | undefined) ?? size} />
   ),
@@ -202,6 +203,7 @@ export const ProductionSizes: Story = {
 }
 
 export const TextFit: Story = {
+  tags: ['check-render'],
   render: ({ size }, { globals }) => (
     <Gallery
       views={Object.values(textViews)}

@@ -71,9 +71,21 @@ unset for local CI lanes and the built checks below. GitHub CI always uses the b
 
 ## Storybook in CI
 
-The `Storybook` job of Web CI runs beside the UI job on every revision that runs tests, and the CI
-gate requires it. It builds the static catalogue, then renders every story of the built catalogue in
-Chromium at 1440 by 900 with card art hidden, once with default globals and once per mode. A story
+The required `Storybook` job builds the whole catalogue. Chromium runs stories
+with `play` functions, stories marked `tags: ['check-render']` and the focused
+reload and resize checks in `screens.spec.ts`. Keep static examples for design
+review. They still build and can be run against the live preview, but a render
+error in an unselected example won't fail CI.
+
+Storybook indexes direct `play` functions as `play-fn`. For a factory, a spread
+or a layout example with `parameters.modes`, put `check-render` on the story
+or its meta if the whole group needs it. A browser check loads the composed
+definitions of unselected stories without mounting them and fails if any has a
+play function or modes. When introduced, the index alone found 174 of 211 stories
+and missed 18 with plays or modes. With explicit tags, 195 got individual tests
+instead of 211. Two of the remaining 16 still run through the focused checks.
+
+Selected stories render at 1440 by 900 with card art hidden, once with default globals and once per mode. A story
 fails when its render or `play` function throws, its `play` reports a failure, it makes a product
 (`/api/`) request other than the account store's sign-in check, or the page raises an uncaught
 error. Run it locally after a build:
@@ -130,8 +142,8 @@ stands and the miss is kept with its errors. Errors a story raises (a failing `p
 are printed and kept in `errors.json`; missing card art is not reported.
 `--globals` and `--args` take Storybook's `key:value;key:value` form.
 
-Phone `play` failures here are worth reading but are not CI failures: CI runs
-`play` at 1440 by 900 only.
+Phone `play` failures here are CI failures only if a story declares that mode
+and the failure also occurs with CI's args and globals.
 
 Keep component interaction checks in story `play` functions and engine-backed
 product journeys in Playwright. Each check has one owner; the built-catalogue

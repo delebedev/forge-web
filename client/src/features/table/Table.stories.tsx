@@ -33,6 +33,8 @@ let session: Session
 export default {
   title: 'Play/Table',
   id: 'play-table',
+  // startWait and after supply play functions the static index can't see.
+  tags: ['check-render'],
   parameters: { layout: 'fullscreen' },
   args: { canUseSavedDecks: false, view: viewOf(tableOf([ana()])) },
   argTypes: { view: { table: { disable: true } } },

@@ -416,7 +416,7 @@ test('the nightly wide Wasm parity run takes a dated or given seed, reports, and
   assert.ok(!readFileSync('.github/workflows/web-ci.yml', 'utf8').includes('wasm-parity-wide'))
 })
 
-test('Storybook renders every story beside the UI job and gates the run', () => {
+test('Storybook checks the built catalogue beside the UI job and gates the run', () => {
   const storybook = workflow.jobs.storybook
   assert.equal(storybook.needs, 'changes')
   const runs = storybook.steps.map((step) => step.run ?? '').join('\n')

@@ -5,7 +5,6 @@ import { liveURL } from './catalogue'
 const port = liveURL ? undefined : reserveManagedPorts({ frontend: 14241 }).frontend
 const baseURL = liveURL || `http://127.0.0.1:${port}`
 
-// Renders every story of the built catalogue (`bun run build-storybook`) in each of its modes.
 export default defineConfig({
   testDir: '.',
   testMatch: '*.spec.ts',
