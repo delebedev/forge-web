@@ -165,7 +165,7 @@ export function GameSetup({
           change: 'tiles',
         },
       ]
-  const open = useOpenDeck([mine, ...opponents])
+  const open = useOpenDeck([mine, ...opponents], playerDeck?.userOwned ? playerDeck : null)
   // Visiting Play alone must not start the engine; opening a deck checks its bracket.
   useEffect(() => {
     if (open?.view === 'deck') {

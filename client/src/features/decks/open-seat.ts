@@ -16,8 +16,8 @@ export interface SeatDeck {
   change: 'tiles' | 'page' | null
 }
 
-/** What a page shows for a seat: its deck, the decks to choose from, or its deck being edited. */
-export type SeatView = 'deck' | 'choice' | 'edit'
+/** What a page shows for a seat: its deck, or the decks to choose from. */
+export type SeatView = 'deck' | 'choice'
 
 export type OpenSeat = SeatDeck & { view: SeatView }
 
@@ -92,18 +92,15 @@ export function useSeatOpen(seat: string): SeatView | null {
 }
 
 /**
- * The seat to show, or null while the page shows its own content. A seat being edited stays open
- * when saving leaves its deck unfit to play.
+ * The seat to show, or null while the page shows its own content. The player's saved deck, given as
+ * `mine`, stays open for its own seat while a change to it leaves it unfit to play.
  */
-export function useOpenDeck(seats: SeatDeck[], editing = false): OpenSeat | null {
+export function useOpenDeck(seats: SeatDeck[], mine: DeckDetail | null = null): OpenSeat | null {
   const seat = useOpenSeat()
   const view = useView()
-  const open = seats.find((own) => own.seat === seat)
-  const shown =
-    open &&
-    (view === 'choice'
-      ? open.change === 'tiles'
-      : open.deck !== null || (view === 'edit' && editing))
+  const found = seats.find((own) => own.seat === seat)
+  const open = found?.seat === 'mine' && !found.deck ? { ...found, deck: mine } : found
+  const shown = open && (view === 'choice' ? open.change === 'tiles' : open.deck !== null)
   const lost = seat !== null && !shown
   useEffect(() => {
     // Someone left, or the seat no longer has a deck to show or choose.
