@@ -1,0 +1,231 @@
+/* A deck beside the seats of the next game. The seats stay in view while a long deck scrolls. */
+.split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 330px;
+  gap: 48px;
+}
+
+.split[data-viewing] {
+  gap: 32px;
+}
+
+.seats {
+  min-width: 0;
+}
+
+.panel {
+  position: sticky;
+  top: 18px;
+  display: grid;
+  gap: 18px;
+  padding: 20px;
+  border-radius: 5px;
+  background: var(--public-surface);
+}
+
+.panel h2 {
+  margin: 0;
+  font: 400 29px/1.2 var(--public-display);
+  letter-spacing: normal;
+}
+
+.surface {
+  min-width: 0;
+}
+
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 20px;
+  min-height: 56px;
+  margin-bottom: 14px;
+}
+
+.back,
+.view {
+  border: 0;
+  padding: 0;
+  background: none;
+  color: var(--public-accent-hover);
+  font: 500 14px/1.5 var(--public-body);
+  white-space: nowrap;
+  justify-self: start;
+  cursor: pointer;
+}
+
+.back {
+  align-self: stretch;
+  padding-right: 20px;
+  border-right: 1px solid var(--public-line);
+}
+
+.back[data-phone] {
+  display: none;
+}
+
+.back:hover,
+.view:hover {
+  color: var(--public-text);
+}
+
+.view[aria-pressed='true'] {
+  color: var(--public-muted);
+}
+
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 16px;
+  font-size: 12px;
+  color: var(--public-muted);
+}
+
+/* Beside a list in a narrow window the controls go below a name they would squeeze out. */
+.title {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+
+.surface .title h2 {
+  margin: 0;
+  overflow: hidden;
+  font: 400 24px/1.25 var(--public-display);
+  letter-spacing: normal;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  outline: none;
+}
+
+.title p {
+  display: flex;
+  gap: 14px;
+  margin: 2px 0 0;
+  color: var(--public-muted);
+  font-size: 13px;
+}
+
+.piles > * {
+  min-width: 0;
+}
+
+.piles {
+  display: flex;
+  gap: 9px;
+  align-items: flex-start;
+  padding-bottom: 4px;
+}
+
+/* A whole deck on a short screen. */
+@media (min-width: 701px) and (max-height: 800px) {
+  .piles {
+    --pile-strip: 19px;
+  }
+
+  .header {
+    margin-bottom: 8px;
+  }
+
+  .panel {
+    gap: 10px;
+    padding: 12px 20px;
+  }
+
+  .panel h2 {
+    font-size: 23px;
+  }
+}
+
+@media (max-width: 700px), (max-height: 500px) {
+  .panel {
+    position: static;
+  }
+}
+
+@media (max-width: 950px) {
+  .split {
+    grid-template-columns: minmax(0, 1fr) 290px;
+    gap: 24px;
+  }
+}
+
+@media (max-width: 700px) {
+  .split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .split[data-viewing] > .seats {
+    display: none;
+  }
+
+  .back,
+  .title {
+    flex-basis: 100%;
+  }
+
+  .back {
+    padding: 6px 0;
+    border: 0;
+    text-align: left;
+  }
+
+  .back[data-phone] {
+    display: block;
+  }
+
+  .piles {
+    overflow-x: auto;
+  }
+
+  .piles > * {
+    flex: 0 0 132px;
+  }
+}
+
+/* Keep the table and its actions in reach while browsing either seat's decks. */
+@media (min-width:701px) {
+  .split[data-setup] {
+    flex: 1;
+    min-height: 0;
+    grid-template-rows: minmax(0,1fr);
+    gap: clamp(18px,2.4vw,36px);
+  }
+  .split[data-setup] > div:not(.seats) { min-height:0; min-width:0; }
+  .split[data-setup] > div:not(.seats) > section {height:100%}
+
+  .split[data-setup] > .surface {display:flex; flex-direction:column;
+    overflow: hidden auto;
+    scrollbar-width: thin;
+    padding: 0;
+  }
+  .split[data-setup] .panel {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    box-sizing: border-box;
+    position: static;
+    border-radius: 10px;
+    padding: 18px;
+    gap: 12px;
+  }
+}
+[data-matchup] .links {justify-content:flex-end}
+[data-matchup][data-mine] .links:has(.view:only-child) {min-height:21px}
+[data-matchup] .view[data-action=view] {
+  position:absolute;
+  inset:0;
+  width:100%;
+  font-size:0;
+  border-radius:6px;
+}
+[data-matchup] .view[data-action=choose] {position:relative;z-index:1}
+[data-setup] .view[aria-pressed=true] {color:var(--public-accent)}
+
+.split[data-setup] .surface .header {
+  margin:0;
+  min-height:36px;
+  gap:12px;
+}
+.split[data-setup] .surface .title {flex-basis:auto}
+.split[data-setup] .surface .title h2 {font-size:20px}

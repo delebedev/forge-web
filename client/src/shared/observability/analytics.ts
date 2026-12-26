@@ -36,6 +36,9 @@ export const EVENTS = {
   PLAY_WITHOUT_ACCOUNT: 'play-without-account',
   VISIT_START: 'visit-start',
   SETUP_DECK_SELECTED: 'setup-deck-selected',
+  PLAY_FRIEND_CLICK: 'play-friend-click',
+  SETUP_ACTION: 'setup-action',
+  DECK_IMPORT_RESULT: 'deck-import-result',
   DECK_IMPORT_OPENED: 'deck-import-opened',
 } as const
 
@@ -699,17 +702,15 @@ export function trackDeckSearch(props: {
   track(EVENTS.DECK_SEARCH, props)
 }
 
-export function trackDeckSaved(props: {
-  deckId: string
-  operation: 'create' | 'update'
-  format: string
-  cardCount: number
-}): void {
+export function trackDeckSaved(
+  deck: { id: string; format: string; cards: { quantity: number }[] },
+  operation: 'create' | 'update',
+): void {
   track(EVENTS.DECK_SAVED, {
-    deck_id: props.deckId,
-    operation: props.operation,
-    format: props.format,
-    cardCount: props.cardCount,
+    deck_id: deck.id,
+    operation,
+    format: deck.format,
+    cardCount: deck.cards.reduce((total, card) => total + card.quantity, 0),
   })
 }
 
@@ -797,7 +798,7 @@ export type SetupDeckSource = 'starter' | 'saved' | 'imported'
 let lastSetupDeck = ''
 
 /**
- * The player's deck for the next game on `/play/game`. Picking the same saved or starter deck
+ * The player's deck for the next game on `/play/game`, picked there or with Play in Decks. Picking the same saved or starter deck
  * again sends nothing, but every import is a new pick; the deck's name and list never leave the
  * page.
  */
@@ -815,8 +816,11 @@ export function trackSetupDeckSelected(props: {
 }
 
 /** The deck import dialog opened, from game setup or the Decks page. */
-export function trackDeckImportOpened(source: 'setup' | 'decks'): void {
-  track(EVENTS.DECK_IMPORT_OPENED, { source })
+export function trackDeckImportOpened(
+  source: 'setup' | 'decks',
+  method: 'button' | 'tile' | 'shortcut' = 'button',
+): void {
+  track(EVENTS.DECK_IMPORT_OPENED, { source, method })
 }
 
 /** A visitor on the sign-in screen chose to play without an account. */
@@ -834,4 +838,28 @@ export function trackChallengeEvent(props: {
     data['challengeId'] = props.challengeId
   }
   track(props.event, data)
+}
+
+/** The public entry point only. Private table pages stay out of analytics. */
+export function trackFriendClick(source: 'landing' | 'navigation' | 'setup') {
+  track(EVENTS.PLAY_FRIEND_CLICK, { source })
+}
+
+export function trackSetupAction(
+  action:
+    | 'view-deck'
+    | 'choose-opponent'
+    | 'opponent-selected'
+    | 'check-bracket'
+    | 'bracket-details'
+    | 'change-table'
+    | 'start',
+  context: {
+    seat?: 'player' | 'opponent'
+    format?: 'commander' | 'constructed'
+    players?: number
+    choice?: 'random' | 'mirror' | 'deck'
+  } = {},
+) {
+  track(EVENTS.SETUP_ACTION, { action, ...context })
 }

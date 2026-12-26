@@ -1,14 +1,17 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   TableNameSchema,
   type TableFormat,
   type TableSeat as Seat,
   type TableState,
 } from '@contract/table-wire'
-import { DeckPicker, pack, startersFor } from '@features/friends/DeckSeat'
+import type { SeatDeck } from '@features/decks/open-seat'
+import { SeatLinks } from '@features/decks/SeatLinks'
+import { pack } from '@features/friends/pack'
+import { startersFor } from '@features/game-setup/preconstructed'
 import type { DeckDetail } from '@shared/api/contracts'
 import { Button } from '@shared/ui/Button'
-import { TextField } from '@shared/ui/Field'
+import { RenameForm } from '@shared/ui/RenameForm'
 import { cx } from '@shared/react/cx'
 import { isHost } from './TableFrame'
 import type { AskFor } from './TableDialog'
@@ -19,17 +22,9 @@ type SeatProps = {
   seat: Seat
   table: TableState
   session: TableSession
-  connected: boolean
-  canUseSavedDecks: boolean
   onAsk: (what: AskFor) => void
-}
-
-/** The table knows a deck by name only; a starter's name also finds its place in the list. */
-function pickedDeck(name: string | null, format: TableFormat) {
-  if (name === null) {
-    return null
-  }
-  return startersFor(format).find((deck) => deck.name === name) ?? { id: 'chosen', name }
+  /** Beside an open deck a seat keeps to its deck and whether it is ready. */
+  viewing: boolean
 }
 
 /** Someone's own list may carry a starter's name; the table must still tell the two apart. */
@@ -39,82 +34,74 @@ function packForTable(deck: DeckDetail, format: TableFormat) {
   return alike ? { ...packed, name: `${packed.name} (custom)` } : packed
 }
 
-function SeatDeck({
-  seat,
-  table,
-  session,
-  connected,
-  canUseSavedDecks,
-  onPick,
-}: Omit<SeatProps, 'onAsk'> & { onPick: (deck: ReturnType<typeof pack>) => void }) {
-  return (
-    <DeckPicker
-      label={`Deck for seat ${seat.seat}`}
-      place={`seat ${seat.seat}`}
-      format={table.format}
-      picked={pickedDeck(seat.deck, table.format)}
-      checkDeck={session.checkDeck}
-      canUseSavedDecks={canUseSavedDecks}
-      connected={connected}
-      onSelect={(deck) => deck && onPick(packForTable(deck, table.format))}
-    />
-  )
+/** The lists this page chose. The table itself carries only their names. */
+const chosen = new WeakMap<TableSession, Map<string, DeckDetail>>()
+
+/**
+ * A seat's deck where this player may look at it: their own or a computer's, if this page has its
+ * list. Another person's deck stays closed, a starter too.
+ */
+export function seatDeck(seat: Seat, table: TableState, session: TableSession): SeatDeck {
+  const mine = seat.seat === table.you
+  const starter = startersFor(table.format).find((deck) => deck.name === seat.deck)
+  const picked = chosen.get(session)?.get(`${seat.seat} ${seat.deck}`)
+  return {
+    seat: `seat-${seat.seat}`,
+    owner: mine ? 'Your deck' : `${seat.name ?? `Seat ${seat.seat}`}’s deck`,
+    deck: mine || seat.kind === 'computer' ? (starter ?? picked ?? null) : null,
+    change:
+      table.stage === 'lobby' && (mine || (seat.kind === 'computer' && isHost(table)))
+        ? 'tiles'
+        : null,
+  }
+}
+
+/** Gives a seat of this player, or one of the host's computers, its deck. */
+export function chooseDeck(
+  seat: Seat,
+  table: TableState,
+  session: TableSession,
+  deck: DeckDetail,
+): void {
+  const packed = packForTable(deck, table.format)
+  const lists = chosen.get(session) ?? new Map<string, DeckDetail>()
+  chosen.set(session, lists.set(`${seat.seat} ${packed.name}`, { ...deck, name: packed.name }))
+  if (seat.seat === table.you) {
+    session.pickDeck(packed)
+  } else {
+    session.seatComputer(seat.seat, packed)
+  }
 }
 
 function OwnName({ seat, session }: { seat: Seat; session: TableSession }) {
-  const [draft, setDraft] = useState<string | null>(null)
+  const [renaming, setRenaming] = useState(false)
   const [edited, setEdited] = useState(false)
-  function close() {
-    setDraft(null)
-    setEdited(true)
-  }
-  if (draft === null) {
+  if (!renaming) {
     return (
       <Button
         variant="secondary"
         size="compact"
         autoFocus={edited}
         aria-label={`Change name in seat ${seat.seat}`}
-        onClick={() => setDraft(seat.name ?? '')}
+        onClick={() => setRenaming(true)}
       >
         Change name
       </Button>
     )
   }
-  const name = TableNameSchema.safeParse(draft)
-  function save(event: FormEvent) {
-    event.preventDefault()
-    if (name.success) {
-      session.rename(name.data)
-      close()
-    }
-  }
   return (
-    <form className={styles.rename} onSubmit={save}>
-      <TextField
-        autoFocus
-        aria-label={`Your name in seat ${seat.seat}`}
-        value={draft}
-        maxLength={TableNameSchema.maxLength ?? undefined}
-        onChange={(event) => setDraft(event.currentTarget.value)}
-      />
-      <Button
-        type="submit"
-        size="compact"
-        disabled={!name.success}
-        aria-label={`Save name in seat ${seat.seat}`}
-      >
-        Save
-      </Button>
-      <Button
-        variant="secondary"
-        size="compact"
-        aria-label={`Cancel name change in seat ${seat.seat}`}
-        onClick={close}
-      >
-        Cancel
-      </Button>
-    </form>
+    <RenameForm
+      name={seat.name ?? ''}
+      label="Your name"
+      where={`in seat ${seat.seat}`}
+      maxLength={TableNameSchema.maxLength ?? undefined}
+      valid={(draft) => TableNameSchema.safeParse(draft).data ?? null}
+      onSave={(name) => session.rename(name)}
+      onClose={() => {
+        setRenaming(false)
+        setEdited(true)
+      }}
+    />
   )
 }
 
@@ -154,12 +141,7 @@ function computerDeck(table: TableState) {
   return pack((free ?? starters[0])!)
 }
 
-function HostControls({
-  seat,
-  table,
-  session,
-  onAsk,
-}: Omit<SeatProps, 'canUseSavedDecks' | 'connected'>) {
+function HostControls({ seat, table, session, onAsk }: Omit<SeatProps, 'viewing'>) {
   const place = `seat ${seat.seat}`
   if (seat.kind === 'person') {
     return (
@@ -209,7 +191,7 @@ function HostControls({
   )
 }
 
-export function TableSeat({ seat, table, session, connected, canUseSavedDecks, onAsk }: SeatProps) {
+export function TableSeat({ seat, table, session, onAsk, viewing }: SeatProps) {
   const heading = useRef<HTMLHeadingElement>(null)
   const focused = useRef(false)
   // A seat that changes hands swaps its controls. Focus that was on one of them stays in the seat.
@@ -221,7 +203,7 @@ export function TableSeat({ seat, table, session, connected, canUseSavedDecks, o
   const mine = seat.seat === table.you
   const host = isHost(table)
   const lobby = table.stage === 'lobby'
-  const deckProps = { seat, table, session, connected, canUseSavedDecks }
+  const view = seatDeck(seat, table, session)
   return (
     <section
       className={cx(styles.seat, (seat.kind === 'open' || seat.kind === 'closed') && styles.empty)}
@@ -240,12 +222,9 @@ export function TableSeat({ seat, table, session, connected, canUseSavedDecks, o
           {seatTitle(seat)}
         </h2>
         <SeatStatus seat={seat} lobby={lobby} />
+        {(view.deck || view.change) && <SeatLinks {...view} />}
       </div>
-      {lobby && mine && <SeatDeck {...deckProps} onPick={session.pickDeck} />}
-      {lobby && host && seat.kind === 'computer' && (
-        <SeatDeck {...deckProps} onPick={(deck) => session.seatComputer(seat.seat, deck)} />
-      )}
-      {lobby && (mine || host) && (
+      {lobby && (viewing ? mine && !seat.host : mine || host) && (
         <div className={styles.controls}>
           {mine ? (
             <>
@@ -260,7 +239,7 @@ export function TableSeat({ seat, table, session, connected, canUseSavedDecks, o
                   {seat.ready ? 'I’m not ready' : 'I’m ready'}
                 </Button>
               )}
-              <OwnName seat={seat} session={session} />
+              {!viewing && <OwnName seat={seat} session={session} />}
             </>
           ) : (
             <HostControls seat={seat} table={table} session={session} onAsk={onAsk} />

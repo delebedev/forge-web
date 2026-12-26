@@ -3,8 +3,10 @@ import { expect, fn, screen, spyOn, userEvent, waitFor, within } from 'storybook
 import { TABLE_CLOSE, type LastGame, type TableCloseReason } from '@contract/table-wire'
 import { greStore } from '@engine/runtime/gre-store'
 import { outcomeBoard } from '@features/match/catalogue/fixtures'
+import { authStore } from '@shared/auth/auth'
 import { installCardIndexForTest } from '@shared/cards/card-index'
 import { testCardIndex } from '@shared/cards/card-index-test-fixtures'
+import { RouterProvider } from '@shared/router'
 import { NeedsDesktop } from './NeedsDesktop'
 import { OpenTable } from './OpenTable'
 import { ending } from './TableEnd'
@@ -40,8 +42,10 @@ export default {
       return { session }
     },
   ],
-  render: ({ canUseSavedDecks }, { loaded }) => (
-    <TablePage session={loaded['session'] as Session} canUseSavedDecks={canUseSavedDecks} />
+  render: (_, { loaded }) => (
+    <RouterProvider>
+      <TablePage session={loaded['session'] as Session} />
+    </RouterProvider>
   ),
 } satisfies Meta<Args>
 
@@ -51,6 +55,15 @@ const button = (name: string) => screen.getByRole('button', { name })
 const seat = (number: number) => within(screen.getByRole('region', { name: `Seat ${number}` }))
 const press = (name: string) => userEvent.click(button(name))
 
+/** Chooses a seat's deck in the tiles that open in the page. */
+async function choose(owner: string, deck: string) {
+  await userEvent.click(
+    screen.getByRole('button', { name: new RegExp(`^(Choose|Change): ${owner}`) }),
+  )
+  await userEvent.click(screen.getByRole('button', { name: new RegExp(`^${deck}`) }))
+  await waitFor(() => expect(screen.queryByRole('region', { name: /^Choose a deck/ })).toBeNull())
+}
+
 /** The host fills the table alone: a computer, a closed seat, and the start opens. */
 export const HostLobby: Story = {
   args: { view: viewOf(tableOf([ana({ deck: null, ready: false }), ben()])) },
@@ -58,20 +71,14 @@ export const HostLobby: Story = {
     await expect(screen.getByText('Waiting for someone to take seat 3.')).toBeVisible()
     await press('Add computer to seat 3')
     await expect(seat(3).getByRole('heading', { name: 'Giada' })).toHaveFocus()
-    await userEvent.selectOptions(
-      screen.getByRole('combobox', { name: 'Deck for seat 3' }),
-      `precon:${STARTERS.vivi}`,
-    )
+    await choose('Giada’s deck', STARTERS.vivi)
     await expect(seat(3).getByRole('heading', { name: 'Vivi' })).toBeVisible()
     await press('Close seat 4')
     await press('Open seat 4')
     await press('Close seat 4')
     await expect(screen.getByText('Waiting for you to choose a deck.')).toBeVisible()
     await expect(button('Start game')).toBeDisabled()
-    await userEvent.selectOptions(
-      screen.getByRole('combobox', { name: 'Deck for seat 1' }),
-      `precon:${STARTERS.krenko}`,
-    )
+    await choose('Your deck', STARTERS.krenko)
     await press('Remove Ben from seat 2')
     await expect(screen.getByText(/Ben loses their seat/)).toBeVisible()
     await press('Cancel')
@@ -88,10 +95,7 @@ export const GuestLobby: Story = {
   args: { view: viewOf(tableOf([ana(), ben({ deck: null, ready: false })], { you: 2 })) },
   play: async () => {
     await expect(button('I’m ready, seat 2')).toBeDisabled()
-    await userEvent.selectOptions(
-      screen.getByRole('combobox', { name: 'Deck for seat 2' }),
-      `precon:${STARTERS.teval}`,
-    )
+    await choose('Your deck', STARTERS.teval)
     await press('I’m ready, seat 2')
     await expect(button('I’m not ready, seat 2')).toBeVisible()
     await press('Change name in seat 2')
@@ -104,9 +108,54 @@ export const GuestLobby: Story = {
   },
 }
 
+/** Decks save with any card, so the table checks a saved one before it takes the seat. */
+export const SavedDeckRefused: Story = {
+  args: { view: viewOf(tableOf([ana({ deck: null, ready: false })])) },
+  beforeEach: async () => {
+    const saved = {
+      id: 'saved',
+      playerId: 'player-1',
+      name: 'Too many rings',
+      format: 'Commander',
+      mainDeck: [
+        { cardName: 'Plains', quantity: 97 },
+        { cardName: 'Sol Ring', quantity: 2 },
+      ],
+      sideboard: [],
+      commandZone: [{ cardName: 'Akroma, Angel of Fury', quantity: 1 }],
+    }
+    const real = window.fetch
+    const request = spyOn(window, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input instanceof Request ? input.url : input)
+      return url.includes('/api/decks')
+        ? Response.json(url.includes('/api/decks/') ? saved : [saved])
+        : real.call(window, input, init)
+    })
+    await waitFor(() => expect(authStore.ready).toBe(true))
+    authStore.setAuthenticated({ id: 'player-1', name: 'Player' })
+    return () => {
+      request.mockRestore()
+      authStore.clear()
+    }
+  },
+  play: async () => {
+    const refusal = 'Sol Ring allows at most 1 copy.'
+    const checked = Promise.withResolvers<Awaited<ReturnType<typeof session.checkDeck>>>()
+    session.checkDeck.mockReturnValue(checked.promise)
+    await userEvent.click(screen.getByRole('button', { name: /^Choose: Your deck/ }))
+    await userEvent.click(await screen.findByRole('button', { name: /^Too many rings/ }))
+    await expect(await screen.findByText('Checking this deck…')).toHaveRole('status')
+    await expect(screen.getByRole('group', { name: 'Seats' })).toBeDisabled()
+    checked.resolve({ mainboard: [], sideboard: [], commandZone: [], errors: [refusal] })
+    await expect(await screen.findByText(refusal)).toHaveRole('alert')
+    await expect(screen.getByRole('group', { name: 'Seats' })).toBeEnabled()
+    await expect(session.pickDeck).not.toHaveBeenCalled()
+  },
+}
+
 /** A pasted list that carries a starter's name stays apart from the starter, and nothing is lost unsaid. */
 export const PastedDeck: Story = {
-  args: { view: viewOf(tableOf([ana({ deck: null, ready: false }), ben()])) },
+  args: { view: viewOf(tableOf([ana({ deck: null, ready: false }), ben(), cleo()])) },
   beforeEach: () => {
     const cards = ['Plains', 'Akroma, Angel of Fury'].map((name, i) => ({ grpId: i + 1, name }))
     installCardIndexForTest(testCardIndex(cards))
@@ -114,7 +163,7 @@ export const PastedDeck: Story = {
   },
   play: async () => {
     async function paste() {
-      await press('Paste deck list for seat 1')
+      await press('Import a deck')
       const dialog = within(await screen.findByRole('dialog'))
       await userEvent.type(await dialog.findByRole('textbox', { name: 'Deck list' }), '99 Plains')
       await userEvent.click(dialog.getByRole('button', { name: 'Check deck' }))
@@ -123,17 +172,24 @@ export const PastedDeck: Story = {
       await userEvent.type(name, STARTERS.krenko)
       return dialog.getByRole('button', { name: 'Import and select' })
     }
+    await press('Choose: Your deck')
     const lost = await paste()
     session.show({ link: 'retrying' })
     await userEvent.click(lost)
-    await expect(await seat(1).findByRole('alert')).toHaveTextContent('Choose it again')
+    await expect(await screen.findByText(/Choose it again/)).toBeVisible()
     await expect(session.pickDeck).not.toHaveBeenCalled()
     session.show({ link: 'open' })
     await userEvent.click(await paste())
-    const deck = screen.getByRole('combobox', { name: 'Deck for seat 1' })
-    await waitFor(() => expect(deck).toHaveDisplayValue(`${STARTERS.krenko} (custom)`))
-    await userEvent.selectOptions(deck, `precon:${STARTERS.krenko}`)
-    await expect(deck).toHaveDisplayValue(STARTERS.krenko)
+    await expect(await seat(1).findByText(`${STARTERS.krenko} (custom)`)).toBeVisible()
+    // It opens as the player's own list, not the starter's.
+    await press('View deck: Your deck')
+    const shown = within(screen.getByRole('region', { name: /^Your deck: / }))
+    await expect(await shown.findByText('×99')).toBeVisible()
+    await press('Your table')
+    await waitFor(() => expect(button('Copy invite link')).toBeVisible())
+    await expect(seat(1).getByText(`${STARTERS.krenko} (custom)`)).toBeVisible()
+    await choose('Your deck', STARTERS.krenko)
+    await expect(seat(1).getByText(STARTERS.krenko)).toBeVisible()
   },
 }
 
@@ -179,15 +235,31 @@ export const WaitsForReady = startWait('ready', 1, 'Waiting for Ben to be ready.
 
 const full = [ana(), ben(), cleo(), computer(4, STARTERS.vivi)]
 
+/** A player opens their own deck and a computer's. Another person's shows its name only. */
+async function opensOwnAndComputerDecks() {
+  const open = screen.getAllByRole('button', { name: /^View deck/ })
+  await expect(open.map((view) => view.getAttribute('aria-label'))).toEqual([
+    'View deck: Your deck',
+    'View deck: Vivi’s deck',
+  ])
+  for (const { seat: number, deck } of full) {
+    await expect(seat(number).getByText(deck!, { selector: 'span' })).toBeVisible()
+  }
+}
+
 export const FullTableReady: Story = {
   args: { view: viewOf(tableOf(full)) },
   play: async () => {
+    await opensOwnAndComputerDecks()
     await press('Start game')
     await expect(screen.getByRole('heading', { name: 'Dealing opening hands…' })).toBeVisible()
   },
 }
 
-export const WaitsForTheHost: Story = { args: { view: viewOf(tableOf(full, { you: 2 })) } }
+export const WaitsForTheHost: Story = {
+  args: { view: viewOf(tableOf(full, { you: 2 })) },
+  play: opensOwnAndComputerDecks,
+}
 
 export const HostAway: Story = {
   args: { view: viewOf(tableOf([ana({ connected: false }), ben(), cleo()], { you: 2 })) },
@@ -218,7 +290,7 @@ export const Dealing: Story = {
 export const GameStillRunning: Story = {
   args: { view: viewOf(playing([ana(), ben({ connected: false }), cleo()])) },
   play: async () => {
-    await expect(screen.queryByRole('combobox')).toBeNull()
+    await expect(screen.queryByRole('button', { name: /^(Choose|Change): / })).toBeNull()
     await press('Remove Ben from seat 2')
     await expect(screen.getByText(/lose this game and their seat/)).toBeVisible()
     const away = session.snapshot().table

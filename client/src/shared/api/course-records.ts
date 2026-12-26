@@ -1,3 +1,4 @@
+import { authStore } from '@shared/auth/auth'
 import { z } from 'zod'
 import { apiFetch } from './client'
 import { readJson } from './decoding'
@@ -55,10 +56,32 @@ function decode(record: z.output<typeof CourseRecordSchema>): Course | null {
   }
 }
 
+const local = () => !authStore.player?.id || authStore.guest
+const key = 'forge:courses'
+function courses(): Course[] {
+  return z
+    .array(
+      z.object({ eventName: z.string(), revision: z.number(), document: CourseDocumentSchema }),
+    )
+    .parse(JSON.parse(localStorage.getItem(key) ?? '[]'))
+}
+function updateLocal(
+  { eventName, revision }: Pick<Course, 'eventName' | 'revision'>,
+  document?: CourseDocument,
+) {
+  const all = courses()
+  if ((all.find((c) => c.eventName === eventName)?.revision ?? 0) !== revision)
+    throw new CourseConflict()
+  const next = all.filter((c) => c.eventName !== eventName)
+  if (document) next.unshift({ eventName, revision: revision + 1, document })
+  localStorage.setItem(key, JSON.stringify(next))
+}
+
 const path = (eventName: string) => `/api/course-records/${encodeURIComponent(eventName)}`
 
 /** The account's readable courses; a document this release cannot read is skipped. */
 export async function listCourses(): Promise<Course[]> {
+  if (local()) return courses()
   const response = await apiFetch('/api/course-records')
   if (!response.ok) {
     throw new Error(`Saved courses could not be loaded (${response.status}).`)
@@ -70,6 +93,7 @@ export async function listCourses(): Promise<Course[]> {
 
 /** The saved course, or null when there is none. A course this release cannot read is an error, so it is never replaced. */
 export async function loadCourse(eventName: string): Promise<Course | null> {
+  if (local()) return courses().find((c) => c.eventName === eventName) ?? null
   const response = await apiFetch(path(eventName))
   if (response.status === 404) {
     return null
@@ -88,6 +112,10 @@ export async function loadCourse(eventName: string): Promise<Course | null> {
 
 /** Saves against the revision the course was read at; revision 0 creates it. */
 export async function saveCourse(course: Course): Promise<Course> {
+  if (local()) {
+    updateLocal(course, course.document)
+    return { ...course, revision: course.revision + 1 }
+  }
   const response = await apiFetch(path(course.eventName), {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
@@ -108,6 +136,7 @@ export async function saveCourse(course: Course): Promise<Course> {
 
 /** Deletes the course as it was read; a course changed since then conflicts and stays. */
 export async function deleteCourse(course: Pick<Course, 'eventName' | 'revision'>): Promise<void> {
+  if (local()) return updateLocal(course)
   const response = await apiFetch(`${path(course.eventName)}?revision=${course.revision}`, {
     method: 'DELETE',
   })

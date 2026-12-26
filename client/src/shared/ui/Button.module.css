@@ -25,7 +25,7 @@
 .danger { background: transparent; color: var(--public-error); }
 .danger:hover:not(:disabled) { border-color: var(--public-error); background: rgb(255 180 166 / .08); }
 .button:focus-visible { outline: 2px solid var(--public-text); outline-offset: 4px; }
-.button:disabled { opacity: .4; cursor: not-allowed; }
+.button:is(:disabled, [aria-disabled="true"]) { opacity: .4; cursor: not-allowed; }
 
 @media (prefers-reduced-motion: reduce) {
   .button { transition: none; }

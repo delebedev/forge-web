@@ -1,14 +1,30 @@
 import type { DeckDetail } from '@shared/api/contracts'
 
-type SizedDeck = { cardCount: number; hasCommander?: boolean }
+type SizedDeck = {
+  metadataComplete?: boolean
+  cardCount: number
+  hasCommander?: boolean
+  format?: string
+}
+
+export function commanderFormat(deck: { format?: string; hasCommander?: boolean }) {
+  return deck.format ? ['Commander', 'Brawl'].includes(deck.format) : Boolean(deck.hasCommander)
+}
 
 /**
  * Why a deck cannot start a game at its current size, in player copy, or null when it can.
  * A Commander deck needs exactly 100 cards including its commander; any other deck needs
  * at least 60 main-deck cards.
  */
-export function deckSizeProblem({ cardCount, hasCommander }: SizedDeck): string | null {
-  if (hasCommander) {
+export function deckSizeProblem(deck: SizedDeck): string | null {
+  const { cardCount, hasCommander } = deck
+  if (deck.metadataComplete === false) {
+    return 'Card not found'
+  }
+  if (commanderFormat(deck)) {
+    if (!hasCommander) {
+      return 'Choose a commander'
+    }
     if (cardCount === 100) {
       return null
     }
@@ -19,7 +35,12 @@ export function deckSizeProblem({ cardCount, hasCommander }: SizedDeck): string 
 
 /** The size rule for a complete deck, counted the way the library summary counts it. */
 export function deckDetailSizeProblem(deck: DeckDetail): string | null {
-  return deckSizeProblem({ cardCount: deck.stats.totalCards, hasCommander: deck.hasCommander })
+  return deckSizeProblem({
+    cardCount: deck.stats.totalCards,
+    metadataComplete: deck.metadataComplete,
+    format: deck.format,
+    hasCommander: deck.hasCommander,
+  })
 }
 
 /** Splits decks into ones that can start a game and ones listed with their size problem. */

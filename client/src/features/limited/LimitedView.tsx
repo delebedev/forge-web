@@ -341,27 +341,6 @@ export function LimitedView({
   if (phase === 'deck_build') {
     return (
       <div className={styles.buildScreen}>
-        <div className={styles.buildHeader}>
-          <Button
-            variant="secondary"
-            size="compact"
-            onClick={handleBack}
-            disabled={submitting || enteringGame}
-          >
-            Back to Saved Pools
-          </Button>
-          <h2 className={styles.buildTitle}>{cfg.buildTitle}</h2>
-          {mode === 'draft' && <GuideButton set={draftSet} pool={pool} />}
-          <span className={styles.poolInfo}>{pool.length} cards in pool</span>
-          <button
-            className={styles.newBtn}
-            type="button"
-            onClick={mode === 'draft' ? () => setConfirmDiscard(true) : handleReset}
-            disabled={submitting || enteringGame}
-          >
-            {cfg.newLabel}
-          </button>
-        </div>
         <Modal
           open={confirmDiscard}
           title="Discard this draft?"
@@ -386,9 +365,19 @@ export function LimitedView({
         </Modal>
         <div className={styles.builderContainer}>
           <LimitedDeckBuilder
+            onBack={handleBack}
+            actions={mode === 'draft' && <GuideButton set={draftSet} pool={pool} />}
+            menu={
+              <button
+                type="button"
+                onClick={mode === 'draft' ? () => setConfirmDiscard(true) : handleReset}
+              >
+                {cfg.newLabel}
+              </button>
+            }
             pool={pool}
             suggestedDeck={mode === 'draft' ? draft.suggestedDeck : undefined}
-            savedDeck={mode === 'draft' ? draft.savedDeck : undefined}
+            savedDeck={mode === 'draft' ? draft.savedDeck : sealed.savedDeck}
             sidePicks={mode === 'draft' ? draft.sidePicks : undefined}
             initialSide={cfg.initialSide}
             poolLabel={cfg.poolLabel}

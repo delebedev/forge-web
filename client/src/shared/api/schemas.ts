@@ -93,6 +93,8 @@ export type SealedSet = z.output<typeof SealedSetSchema>
 
 // Deck browser values are presentation models, not product HTTP DTOs.
 export const DeckSummarySchema = z.object({
+  metadataComplete: z.boolean().optional(),
+  format: z.string().optional(),
   id: z.string(),
   name: z.string(),
   coverName: z.string().optional(),
@@ -100,6 +102,7 @@ export const DeckSummarySchema = z.object({
   set: z.string().nullable().optional(),
   colors: z.array(z.string()),
   cardCount: z.number(),
+  content: z.string().nullable().optional(),
   hasCommander: z.boolean().optional().default(false),
   userOwned: z.boolean().nullable().optional(),
 })
@@ -132,6 +135,7 @@ export const DeckStatsSchema = z.object({
 })
 
 export const DeckDetailSchema = z.object({
+  format: z.string().optional(),
   id: z.string(),
   name: z.string(),
   description: z.string().nullable().optional(),
@@ -151,5 +155,3 @@ export type DeckSummary = z.infer<typeof DeckSummarySchema>
 export type DeckCard = z.infer<typeof DeckCardSchema>
 export type DeckStats = z.infer<typeof DeckStatsSchema>
 export type DeckDetail = z.infer<typeof DeckDetailSchema>
-
-export type AiMode = 'random' | 'mirror' | 'pick'

@@ -35,7 +35,7 @@ describe('deck routes', () => {
     server = testServer()
     const { cookie, playerId } = await server.signIn()
     const saved = await (await server.post('/api/decks', deck(playerId), { Cookie: cookie })).json()
-    const invalid = deck(playerId, { name: '', commandZone: [] })
+    const invalid = deck(playerId, { name: '', format: 'Pauper' })
     for (const rejected of [
       await server.post('/api/decks', invalid, { Cookie: cookie }),
       await server.request(`/api/decks/${saved.id}`, {
@@ -46,7 +46,7 @@ describe('deck routes', () => {
     ]) {
       expect(rejected.status).toBe(400)
       expect(await rejected.json()).toEqual({
-        errors: ['Deck name must be 1 to 200 characters.', 'Commander decks need a commander.'],
+        errors: ['Deck name must be 1 to 200 characters.', 'Unsupported deck format: Pauper'],
       })
     }
     expect(
@@ -59,6 +59,26 @@ describe('deck routes', () => {
     const response = await server.post('/api/decks', { name: 'Old shape', cards: [] })
     expect(response.status).toBe(400)
     expect(await response.json()).toEqual({ errors: [OUT_OF_DATE_DECK_SAVE] })
+  })
+
+  test('a save based on an older deck leaves the newer one and returns it', async () => {
+    server = testServer()
+    const { cookie, playerId } = await server.signIn()
+    const saved = await (await server.post('/api/decks', deck(playerId), { Cookie: cookie })).json()
+    const put = (name: string, replaces: unknown) =>
+      server!.request(`/api/decks/${saved.id}`, {
+        method: 'PUT',
+        headers: { Cookie: cookie, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...deck(playerId, { name }), replaces }),
+      })
+    expect((await put('First tab', saved)).status).toBe(200)
+    const late = await put('Second tab', saved)
+    expect(late.status).toBe(409)
+    const newer = await late.json()
+    expect(newer.name).toBe('First tab')
+    // The same save again is not a conflict: its answer may have been lost.
+    expect((await put('First tab', saved)).status).toBe(200)
+    expect((await put('Second tab', newer)).status).toBe(200)
   })
 
   test('decks belong to the signed-in player', async () => {
@@ -101,6 +121,12 @@ describe('DeckStore', () => {
     })
     expect(store.update('p2', created.id, deck('p2'))).toBeNull()
     expect(store.delete('p2', created.id)).toBe(false)
+  })
+
+  test('keeps an unfinished Commander deck', () => {
+    const store = new DeckStore(testDatabase())
+    const unfinished = deck('p1', { mainDeck: [], commandZone: [] })
+    expect(store.create('p1', unfinished)).toMatchObject({ format: 'Commander', commandZone: [] })
   })
 
   test('a full library refuses another deck', () => {

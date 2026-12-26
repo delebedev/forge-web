@@ -160,7 +160,6 @@ describe('decks', () => {
           'Deck name must be 1 to 200 characters.',
           'Main deck has an invalid card row.',
           'Sideboard has an invalid card row.',
-          'Commander decks need a commander.',
         ],
       })
     }

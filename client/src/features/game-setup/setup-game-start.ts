@@ -3,12 +3,10 @@ import type { GreStartConfig } from '@engine/runtime/start'
 import type { DeckDetail } from '@shared/api/contracts'
 import type { GameStartConfig } from './GameSetup'
 import { isUnavailableDeck } from './recent-decks'
-import { deckDetailSizeProblem, deckSizeError, deckSizeProblem } from './deck-size'
+import { commanderFormat, deckDetailSizeProblem, deckSizeError, deckSizeProblem } from './deck-size'
 
 const SELECTED_DECK_ERROR =
   'The selected deck has cards unavailable in the local card database. Choose another deck or paste a decklist.'
-
-const OPPONENT_FORMAT_ERROR = 'Choose an opponent deck for this format.'
 
 /**
  * A Commander game needs a deck with a commander; any other game needs one without. Either
@@ -17,9 +15,14 @@ const OPPONENT_FORMAT_ERROR = 'Choose an opponent deck for this format.'
 export function deckFitsGameType(deck: DeckDetail | null, gameType: string): deck is DeckDetail {
   return (
     deck != null &&
-    Boolean(deck.hasCommander) === (gameType === 'commander') &&
+    commanderFormat(deck) === (gameType === 'commander') &&
     !deckDetailSizeProblem(deck)
   )
+}
+
+/** Where setup opens with this deck's format. On its own it opens on Commander. */
+export function setupPath(deck: DeckDetail): string {
+  return commanderFormat(deck) ? '/play/game' : '/play/game?format=constructed'
 }
 
 /**
@@ -35,19 +38,11 @@ export function pickedDeckPlayable(
   return deckFitsGameType(deck, gameType) && !(current && deckSizeProblem(current))
 }
 
-function opponentDeckError(deck: DeckDetail | null, gameType: string): string | null {
-  if (!deck || Boolean(deck.hasCommander) !== (gameType === 'commander')) {
-    return OPPONENT_FORMAT_ERROR
-  }
-  return deckSizeError(deck)
-}
-
 type StartResult = { ok: true } | { ok: false; error: string; clearPlayerDeck?: true }
 
 /**
- * Starts a game from setup. Decks reach setup already checked: library decks on save,
- * pasted lists on import, and starter and bot decks are trusted. The engine's own start
- * rejects anything else through the match screen's launch failure and retry.
+ * Starts a game from setup. Pasted lists were checked on import and starter decks are trusted.
+ * The match checks saved decks as it starts, and shows a refusal on its own screen.
  */
 export function createGameSetupStarter({
   start,
@@ -57,30 +52,17 @@ export function createGameSetupStarter({
   onStarting?: (starting: boolean) => void
 }) {
   let starting = false
-  return (
-    config: GameStartConfig,
-    playerDeck: DeckDetail | null,
-    opponentDeck: DeckDetail | null,
-  ): StartResult | undefined => {
+  return (config: GameStartConfig, playerDeck: DeckDetail | null): StartResult | undefined => {
     if (starting) {
       return undefined
     }
     starting = true
     onStarting(true)
     try {
-      const startConfig = gameSetupToGreStartConfig(config, playerDeck, opponentDeck)
+      const startConfig = gameSetupToGreStartConfig(config, playerDeck)
       if (config.mode === 'play' && !config.deckList?.trim() && isUnavailableDeck(playerDeck)) {
         const sizeError = playerDeck && deckSizeError(playerDeck)
         return { ok: false, error: sizeError ?? SELECTED_DECK_ERROR, clearPlayerDeck: true }
-      }
-      // A remembered opponent deck may come from the other format or no longer be a legal
-      // size; the engine would reject it.
-      const opponentError =
-        config.opponentMode === 'pick' && !config.opponentDeckList?.trim()
-          ? opponentDeckError(opponentDeck, config.gameType)
-          : null
-      if (opponentError) {
-        return { ok: false, error: opponentError }
       }
       start(startConfig)
       return { ok: true }

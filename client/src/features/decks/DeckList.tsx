@@ -3,16 +3,10 @@ import type { DeckSummary } from '@shared/api/contracts'
 import { cx } from '@shared/react/cx'
 import { scryfallUrl, artCropUrl } from '@shared/cards/scryfall'
 import { TextField } from '@shared/ui/Field'
+import { COLOR_NAMES, DeckColors } from './DeckColors'
 import styles from './DeckList.module.css'
 
 const COLORS = ['W', 'U', 'B', 'R', 'G'] as const
-const COLOR_NAMES: Record<string, string> = {
-  W: 'White',
-  U: 'Blue',
-  B: 'Black',
-  R: 'Red',
-  G: 'Green',
-}
 
 export function DeckList({
   decks,
@@ -138,21 +132,7 @@ function DeckRow({
       <div className={styles.deckRowBody}>
         <div className={styles.deckRowMain}>
           <span className={styles.deckRowName}>{deck.name}</span>
-          <span
-            className={styles.deckRowColors}
-            id={colorsId}
-            role="img"
-            aria-label={`Colors: ${deck.colors.map((color) => COLOR_NAMES[color] ?? color).join(', ')}`}
-          >
-            {deck.colors.map((c, i) => (
-              <i
-                aria-hidden="true"
-                key={i}
-                className={`ms ms-cost ms-${c.toLowerCase()}`}
-                title={COLOR_NAMES[c]}
-              />
-            ))}
-          </span>
+          <DeckColors id={colorsId} colors={deck.colors} />
         </div>
         <div className={styles.deckRowMeta}>
           <span className={styles.deckRowCount}>{deck.cardCount} cards</span>

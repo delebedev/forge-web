@@ -1,8 +1,9 @@
 import type { Request } from '@playwright/test'
 import { checkDeck, expect } from '../support/gre-test'
 import { test, readyForVideo, recordDemos } from '../support/demo-test'
-import { cardArtRequests, hideCardArt } from '../support/card-art'
+import { cardArtRequests, hideCardArt, stubCardArt } from '../support/card-art'
 import { signIn, uniqueEmail } from '../support/sign-in'
+import { chooseDeck } from '../support/choose-deck'
 
 test('imported sideboard cards move, edit, save and reopen with their quantities', async ({
   page,
@@ -27,63 +28,156 @@ test('imported sideboard cards move, edit, save and reopen with their quantities
     await page.waitForTimeout(1000)
   }
   await page.getByRole('button', { name: 'Open in Editor', exact: true }).click()
-  await page.screenshot({ path: info.outputPath('imported-editor.png') })
-  await expect(page.getByRole('button', { name: /^Sideboard \(/ })).toBeVisible()
-  await page.getByRole('button', { name: /^Sideboard \(/ }).click()
+  const copies = (pile: string, name: string) =>
+    page
+      .getByRole('region', { name: pile, exact: true })
+      .getByRole('listitem')
+      .filter({ has: page.getByRole('button', { name: `Remove one ${name}`, exact: true }) })
+  await expect(copies('2', 'Grizzly Bears')).toContainText('×2')
   await page
     .getByRole('button', { name: 'Move one Grizzly Bears to main deck', exact: true })
     .click()
-  await page.getByRole('button', { name: /^Main deck \(/ }).click()
-  await page.getByRole('button', { name: 'Move one Forest to sideboard', exact: true }).click()
-  await page.getByRole('button', { name: /^Sideboard \(/ }).click()
-  await page.getByRole('button', { name: 'Remove one Island', exact: true }).click()
+  // A right click and a drag move a card too.
+  await copies('Lands', 'Forest').click({ button: 'right' })
+  await expect(copies('Sideboard', 'Forest')).toBeVisible()
+  await copies('Sideboard', 'Forest').dragTo(page.getByRole('region', { name: 'Lands' }))
+  await expect(copies('Sideboard', 'Forest')).toHaveCount(0)
+  await copies('Lands', 'Forest').dragTo(page.getByRole('region', { name: 'Sideboard' }))
+  await copies('Sideboard', 'Island')
+    .getByRole('button', { name: 'Remove one Island' })
+    // The next card of the pile covers all but the title.
+    .click({ position: { x: 20, y: 10 } })
   await page.screenshot({ path: info.outputPath('edited-sideboard.png') })
   if (recordDemos) {
     await page.waitForTimeout(1000)
   }
+  // A card the deck may not have is marked with the reason, and the deck still saves.
+  const refused = page.getByRole('img', { name: /Grizzly Bears allows at most 4 copies/ })
   await page.getByRole('textbox', { name: 'Search cards', exact: true }).fill('Grizzly Bears')
-  await page.getByRole('button', { name: /^Grizzly Bears/ }).click()
-  await page.getByRole('button', { name: 'Create', exact: true }).click()
-  await expect(page.getByRole('alert')).toContainText('at most 4 copies')
-  await expect(page.getByRole('textbox', { name: 'Deck name', exact: true })).toHaveValue(
-    'Sideboard editing',
-  )
-  await page.screenshot({ path: info.outputPath('copy-limit-error.png') })
+  await page.getByRole('button', { name: 'Add Grizzly Bears', exact: true }).click()
+  await expect(refused).toHaveCount(2, { timeout: 60_000 })
+  await expect(page.getByRole('status')).toContainText('at most 4 copies')
+  await page.screenshot({ path: info.outputPath('copy-limit.png') })
   if (recordDemos) {
     await page.waitForTimeout(1000)
   }
-  await page.getByRole('button', { name: 'Remove one Grizzly Bears', exact: true }).click()
   await page.getByRole('button', { name: 'Create', exact: true }).click()
+  await page.getByRole('button', { name: 'Edit', exact: true }).click()
+  await expect(refused).toHaveCount(2, { timeout: 60_000 })
+  await copies('2', 'Grizzly Bears')
+    .getByRole('button', { name: /^Remove/ })
+    .click()
+  await expect(refused).toHaveCount(0)
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
   await expect(page.getByRole('button', { name: 'Edit', exact: true })).toBeVisible()
   await page.reload()
   await page.getByRole('button', { name: 'Edit', exact: true }).click()
-  await expect(
-    page.getByRole('button', { name: 'Remove one Grizzly Bears', exact: true }),
-  ).toContainText('x3')
-  await expect(page.getByRole('button', { name: 'Remove one Forest', exact: true })).toContainText(
-    'x9',
-  )
-  await page.getByRole('button', { name: /^Sideboard \(/ }).click()
-  await expect(
-    page.getByRole('button', { name: 'Remove one Grizzly Bears', exact: true }),
-  ).toContainText('x1')
-  await expect(page.getByRole('button', { name: 'Remove one Forest', exact: true })).toContainText(
-    'x1',
-  )
-  await expect(page.getByRole('button', { name: 'Remove one Island', exact: true })).toContainText(
-    'x1',
-  )
+  await expect(copies('2', 'Grizzly Bears')).toContainText('×3')
+  await expect(copies('Lands', 'Forest')).toContainText('×9')
+  for (const name of ['Grizzly Bears', 'Forest', 'Island']) {
+    await expect(copies('Sideboard', name)).toBeVisible()
+    await expect(copies('Sideboard', name)).not.toContainText('×')
+  }
   await page.screenshot({ path: info.outputPath('reopened-sideboard.png') })
   if (recordDemos) {
     await page.waitForTimeout(1000)
   }
 })
 
+test('a deck edited from Play comes back to its seat with the changes', async ({ page }) => {
+  // The start loads the browser engine cold.
+  test.setTimeout(120_000)
+  await stubCardArt(page)
+  const { playerId } = await signIn(page, 'edit-from-play')
+  const created = await page.request.post('/api/decks', {
+    data: {
+      playerId,
+      name: 'Elves',
+      format: 'Timeless',
+      mainDeck: [
+        { cardName: 'Llanowar Elves', quantity: 4 },
+        { cardName: 'Forest', quantity: 56 },
+      ],
+    },
+  })
+  expect(created.ok()).toBe(true)
+  await page.goto('/play/game?format=constructed')
+  const setupUrl = page.url()
+  await page.getByRole('button', { name: 'Elves 60 cards' }).click()
+  await chooseDeck(page, 'Opponent’s deck', 'Elves')
+  const edit = () => page.getByRole('button', { name: 'Edit', exact: true }).click()
+  const add = page.getByRole('button', { name: 'Add Forest', exact: true })
+  for (const [seat, before, after] of [
+    ['Your deck', '60 cards', '61 cards'],
+    ['Opponent’s deck', '61 cards', '62 cards'],
+  ] as const) {
+    await page.getByRole('button', { name: `View deck: ${seat}` }).click()
+    const deck = page.getByRole('region', { name: `${seat}: Elves` })
+    await edit()
+    await add.click()
+    await page.getByRole('button', { name: 'Cancel', exact: true }).click()
+    await expect(deck).toContainText(before)
+    await edit()
+    await add.click()
+    await page.getByRole('button', { name: 'Save', exact: true }).click()
+    await expect(deck).toContainText(after)
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('group', { name: seat }).getByRole('heading')).toHaveText('Elves')
+  }
+  // A deck saved with cards the rules refuse waits for a fix instead of starting a game.
+  await page.getByRole('button', { name: 'View deck: Your deck' }).click()
+  await edit()
+  await page.getByRole('textbox', { name: 'Search cards', exact: true }).fill('Llanowar Elves')
+  await page.getByRole('button', { name: 'Add Llanowar Elves', exact: true }).click()
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(page.getByRole('region', { name: 'Your deck: Elves' })).toContainText('63 cards')
+  await page.keyboard.press('Escape')
+  // Also when the library does not load.
+  await page.route('**/api/decks**', (route) => route.abort())
+  await page.goto(setupUrl)
+  await expect(page.getByRole('alert')).toBeVisible()
+  await page.getByRole('button', { name: 'Start game', exact: true }).click()
+  const refusal = page.getByRole('alert').filter({ hasText: "This deck can't be played" })
+  await expect(refusal).toContainText('Llanowar Elves allows at most 4 copies', { timeout: 60_000 })
+  await page.unroute('**/api/decks**')
+  await page.goto(setupUrl)
+  // A deck that cannot be read for editing says so.
+  await page.getByRole('button', { name: 'View deck: Opponent’s deck' }).click()
+  await page.route('**/api/decks/*', (route) => route.abort())
+  await edit()
+  await expect(
+    page.getByRole('region', { name: 'Opponent’s deck: Elves' }).getByRole('alert'),
+  ).toBeVisible()
+  await page.unroute('**/api/decks/*')
+  await page.keyboard.press('Escape')
+  await page.getByRole('button', { name: 'View deck: Your deck' }).click()
+  const mine = page.getByRole('region', { name: 'Your deck: Elves' })
+  await expect(mine).toBeVisible()
+  await expect(mine.getByRole('alert')).toHaveCount(0)
+  await page.keyboard.press('Escape')
+  await page.getByRole('button', { name: 'View deck: Opponent’s deck' }).click()
+  // A deck saved unfinished says so where it is chosen.
+  await edit()
+  await page.getByRole('button', { name: 'Remove one Llanowar Elves', exact: true }).click()
+  for (let cards = 62; cards > 59; cards--) {
+    await page.getByRole('button', { name: 'Remove Forest', exact: true }).click()
+  }
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  const unfinished = page.getByRole('group', { name: "Elves can't be played yet: 59/60 cards" })
+  await expect(
+    page.getByRole('region', { name: 'Choose a deck: Opponent’s deck' }).locator(unfinished),
+  ).toBeVisible()
+  await page.keyboard.press('Escape')
+  // The same deck is on the player's own seat, so nothing starts until one is chosen.
+  await expect(unfinished).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Start game', exact: true })).toBeDisabled()
+  expect(page.url()).toBe(setupUrl)
+})
+
 test('deck library import, editing and selection retain their controls at laptop size', async ({
   page,
 }, testInfo) => {
-  // Import validation and the post-reload save each start the browser engine cold,
-  // which takes 20-30 seconds apiece on a CI runner.
+  // Import validation starts the browser engine cold, which takes 20-30 seconds on a CI runner.
   test.setTimeout(150_000)
   const retiredRequests: string[] = []
   page.on('request', (request) => {
@@ -146,9 +240,11 @@ test('deck library import, editing and selection retain their controls at laptop
   await expect(savedButton).toHaveAccessibleDescription('Colors: Green')
   await savedButton.click()
   await expect(page.getByRole('heading', { name: 'Forest library', exact: true })).toBeVisible()
-  await expect(page.getByText('56', { exact: true })).toBeVisible()
-  await expect(page.getByText('1.0', { exact: true })).toBeVisible()
-  await expect(page.getByText('Negate', { exact: true })).toBeVisible()
+  const open = page.getByRole('region', { name: 'Your deck: Forest library' })
+  await expect(open).toContainText('60 cards')
+  await expect(open.getByRole('region', { name: '1', exact: true })).toContainText('×4')
+  await expect(open.getByRole('region', { name: 'Lands' })).toContainText('×56')
+  await expect(open.getByRole('region', { name: 'Sideboard' })).toContainText('Negate')
   expect(detailReads).toBe(1)
   page.off('request', countDetail)
   await page.screenshot({ path: testInfo.outputPath('deck-library.png') })
@@ -164,7 +260,7 @@ test('deck library import, editing and selection retain their controls at laptop
   await expect(page.getByRole('button', { name: 'Feedback', exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'Edit', exact: true }).click()
   await page.getByRole('textbox', { name: 'Search cards', exact: true }).fill('  Llanowar Elves  ')
-  await expect(page.getByRole('button', { name: /Llanowar Elves/ }).first()).toBeVisible({
+  await expect(page.getByRole('button', { name: 'Add Llanowar Elves', exact: true })).toBeVisible({
     timeout: 15_000,
   })
   await page.getByRole('button', { name: 'Cancel', exact: true }).click()
@@ -186,10 +282,7 @@ test('deck library import, editing and selection retain their controls at laptop
   await expect(page.getByRole('button', { name: 'Cancel', exact: true })).toBeDisabled()
   await expect(page.getByRole('textbox', { name: 'Deck name', exact: true })).toBeDisabled()
   finishSave()
-  // After the reload, the save's legality check starts the browser engine cold.
-  await expect(page.getByRole('button', { name: 'Edit', exact: true })).toBeVisible({
-    timeout: 60_000,
-  })
+  await expect(page.getByRole('button', { name: 'Edit', exact: true })).toBeVisible()
   expect(new URL(page.url()).pathname).toBe(`/decks/${deckId}`)
   await page.reload()
   await expect(
@@ -201,64 +294,222 @@ test('deck library import, editing and selection retain their controls at laptop
   ).toBe(60)
   expect(reopened.sideboard).toHaveLength(1)
   expect(reopened.sideboard[0].quantity).toBe(2)
-  await expect(page.getByText('Negate', { exact: true })).toBeVisible()
-  await page.getByRole('button', { name: 'Delete', exact: true }).click()
-  await expect(page.getByRole('button', { name: 'Confirm Delete', exact: true })).toBeInViewport()
-  await page.getByRole('button', { name: 'Cancel', exact: true }).click()
+  await expect(open.getByRole('region', { name: 'Sideboard' })).toContainText('Negate')
   await page.goto('/play/game', { waitUntil: 'domcontentloaded' })
   await page.getByRole('button', { name: 'Constructed', exact: true }).click()
-  await page.getByRole('combobox', { name: 'AI opponent' }).selectOption('pick')
-  await page.getByRole('combobox', { name: 'Opponent deck', exact: true }).focus()
-  await page.getByRole('combobox', { name: 'Opponent deck', exact: true }).selectOption('library')
-  const picker = page.getByRole('dialog', { name: 'Choose a Deck' })
-  await picker.getByRole('button', { name: 'Forest library renamed 60 cards', exact: true }).click()
-  await expect(
-    picker.getByRole('button', { name: 'Select This Deck', exact: true }),
-  ).toBeInViewport()
-  await page.keyboard.press('Escape')
-  await expect(picker).toHaveCount(0)
-  await expect(page.getByRole('combobox', { name: 'Opponent deck', exact: true })).toBeFocused()
-  await page.getByRole('combobox', { name: 'Opponent deck', exact: true }).selectOption('library')
-  await picker.getByRole('button', { name: 'Forest library renamed 60 cards', exact: true }).click()
-  await picker.getByRole('button', { name: 'Select This Deck', exact: true }).click()
-  await expect(picker).toHaveCount(0)
-  await expect(
-    page.getByRole('combobox', { name: 'Opponent deck', exact: true }).locator('option:checked'),
-  ).toHaveText('Forest library renamed')
-  const opponentList = page.getByRole('group', { name: 'Opponent deck list' })
-  await opponentList.getByText('View opponent deck list', { exact: true }).click()
-  await expect(opponentList.getByText('4 Jungle Lion')).toBeVisible()
-  await expect(opponentList.getByText('56 Forest')).toBeVisible()
-  await page.screenshot({ path: testInfo.outputPath('forge-opponent-deck-list.png') })
+  await chooseDeck(page, 'Opponent’s deck', 'Forest library renamed')
+  await page.getByRole('button', { name: 'View deck: Opponent’s deck' }).click()
+  const opponentDeck = page.getByRole('region', { name: 'Opponent’s deck' })
+  await expect(opponentDeck.getByRole('region', { name: '1', exact: true })).toContainText('×4')
+  await expect(opponentDeck.getByRole('region', { name: 'Lands' })).toContainText('×56')
+  await expect(opponentDeck.getByRole('region', { name: 'Sideboard' })).toContainText('Negate')
+  await page.screenshot({ path: testInfo.outputPath('forge-opponent-deck.png') })
   expect(retiredRequests).toEqual([])
-
-  await page.goto(`/decks/${deckId}`)
-  await page.getByRole('button', { name: 'Delete', exact: true }).click()
-  await page.getByRole('button', { name: 'Confirm Delete', exact: true }).click()
-  await expect(page).toHaveURL(/\/decks$/)
-  await expect(page.getByText('14 decks', { exact: true })).toBeVisible()
-  expect((await page.request.get(`/api/decks/${deckId}`)).status()).toBe(404)
 })
 
-test('opponent picker excludes incompatible decks and guards stale details in both formats', async ({
+test('a deck in the library is played, renamed, duplicated, deleted and copied as text', async ({
   page,
 }) => {
+  await stubCardArt(page)
+  const { playerId } = await signIn(page, 'library-actions')
+  const created = await page.request.post('/api/decks', {
+    data: {
+      playerId,
+      name: 'Elves',
+      format: 'Commander',
+      mainDeck: [
+        { cardName: 'Llanowar Elves', quantity: 1 },
+        { cardName: 'Forest', quantity: 98 },
+      ],
+      sideboard: [],
+      commandZone: [{ cardName: 'Ezuri, Renegade Leader', quantity: 1 }],
+    },
+  })
+  const { id } = (await created.json()) as { id: string }
+  const act = async (name: string) => {
+    await page.getByRole('button', { name: 'Deck actions' }).click()
+    await page.getByRole('button', { name, exact: true }).click()
+  }
+  const heading = page
+    .getByRole('region', { name: /^Your deck: / })
+    .getByRole('heading')
+    .first()
+  const named = async () =>
+    ((await (await page.request.get('/api/decks')).json()) as { name: string }[])
+      .map((deck) => deck.name)
+      .sort()
+  await page.goto(`/decks/${id}`)
+
+  // The name is the way to change it. Escape keeps the old one.
+  const name = page.getByRole('textbox', { name: 'Deck name' })
+  await heading.getByRole('button').click()
+  await expect(name).toBeFocused()
+  await name.fill('Other')
+  await page.keyboard.press('Escape')
+  await expect(heading).toHaveText('Elves')
+  await act('Rename')
+  await expect(name).toBeFocused()
+  await name.fill('Elf army')
+  await page.keyboard.press('Enter')
+  await expect(heading).toHaveText('Elf army')
+  await expect(heading.getByRole('button')).toBeFocused()
+  await expect(page).toHaveURL(new RegExp(`/decks/${id}$`))
+  expect(await named()).toEqual(['Elf army'])
+
+  await act('Duplicate')
+  await expect(heading).toHaveText('Elf army copy')
+  await expect(heading.getByRole('button')).toBeFocused()
+  await expect(page).not.toHaveURL(new RegExp(`/decks/${id}$`))
+  expect(await named()).toEqual(['Elf army', 'Elf army copy'])
+
+  await act('Delete')
+  await expect(page.getByRole('status')).toContainText('Elf army copy is deleted.')
+  await expect(page).toHaveURL(/\/decks$/)
+  expect(await named()).toEqual(['Elf army'])
+  await expect(page.getByRole('button', { name: 'Undo' })).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(heading).toHaveText('Elf army copy')
+  await expect(heading.getByRole('button')).toBeFocused()
+  await expect(page.getByRole('region', { name: 'Lands' })).toContainText('×98')
+  expect(await named()).toEqual(['Elf army', 'Elf army copy'])
+
+  // A browser that blocks the clipboard gets the list to copy by hand.
+  await page.evaluate(() => {
+    navigator.clipboard.writeText = () => Promise.reject(new Error('blocked'))
+  })
+  await act('Copy as text')
+  const text = page.getByRole('textbox', { name: 'Deck list to copy' })
+  await expect(text).toBeFocused()
+  await expect(text).toHaveValue(/Ezuri, Renegade Leader[\s\S]*98 Forest/)
+  await page.getByRole('button', { name: 'Done' }).click()
+  await page.evaluate(() => {
+    navigator.clipboard.writeText = (list) => {
+      document.body.setAttribute('data-copied', list)
+      return Promise.resolve()
+    }
+  })
+  await act('Copy as text')
+  await expect(page.getByRole('status')).toHaveText('Copied')
+  await expect(page.locator('body')).toHaveAttribute('data-copied', /98 Forest/)
+
+  // Play opens setup with the deck chosen, in its own format, ready-made decks too.
+  const own = page.getByRole('group', { name: 'Your deck' }).getByRole('heading')
+  await page.getByRole('button', { name: 'Play', exact: true }).click()
+  await expect(own).toHaveText('Elf army copy')
+  await expect(page.getByRole('button', { name: 'Start game', exact: true })).toBeEnabled()
+  await page.goto('/decks')
+  await page.getByRole('button', { name: 'Red Burn 60 cards' }).click()
+  await act('Duplicate')
+  await expect(heading).toHaveText('Red Burn copy')
+  expect(await named()).toContain('Red Burn copy')
+  // Undo outlives the way to another deck, taken before the server has answered.
+  await page.route('**/api/decks/*', async (route) => {
+    await opened
+    await route.continue()
+  })
+  let open = () => {}
+  const opened = new Promise<void>((resolve) => (open = resolve))
+  await act('Delete')
+  await page.getByRole('button', { name: 'Red Burn 60 cards' }).click()
+  await expect(page.getByRole('region', { name: 'Ready-made deck: Red Burn' })).toBeVisible()
+  // One change at a time: the menu says so instead of dropping the next one.
+  await page.getByRole('button', { name: 'Deck actions' }).click()
+  await expect(page.getByRole('button', { name: 'Duplicate', exact: true })).toBeDisabled()
+  await expect(page.getByRole('button', { name: 'Copy as text' })).toBeEnabled()
+  open()
+  await expect(page.getByRole('button', { name: 'Duplicate', exact: true })).toBeEnabled()
+  await page.keyboard.press('Escape')
+  await page.getByRole('button', { name: 'Undo' }).click()
+  await expect(heading).toHaveText('Red Burn copy')
+  await page.unroute('**/api/decks/*')
+  await page.getByRole('button', { name: 'Red Burn 60 cards' }).click()
+  await page.getByRole('button', { name: 'Play', exact: true }).click()
+  await expect(own).toHaveText('Red Burn')
+  await expect(page.getByRole('button', { name: 'Constructed', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  )
+
+  // The address follows the format, so a reload keeps it, with a deck of that format.
+  await page.getByRole('button', { name: 'Commander', exact: true }).click()
+  await expect(page).toHaveURL(/\/play\/game$/)
+  await page.getByRole('button', { name: 'Krenko - Goblin Swarm 100 cards' }).click()
+  await page.reload()
+  await expect(own).toHaveText('Krenko - Goblin Swarm')
+  await page.getByRole('button', { name: 'Constructed', exact: true }).click()
+  await expect(page).toHaveURL(/format=constructed/)
+  await page.evaluate(() => localStorage.removeItem('forge:game:playerDeck'))
+  await page.reload()
+  await expect(own).not.toBeEmpty()
+  await expect(page.getByRole('button', { name: 'Start game', exact: true })).toBeEnabled()
+})
+
+// A player who looks at a deck and comes back must find the game as they set it up. The browser's
+// own Back button and the pictures it asks for need a real page.
+test('every way back from an open deck keeps the game as it was set up', async ({ page }) => {
+  await stubCardArt(page)
+  await page.goto('/play/game')
+  await page.getByRole('button', { name: 'Krenko - Goblin Swarm 100 cards' }).click()
+  await page.getByRole('combobox', { name: 'Commander table' }).selectOption('pod')
+  await chooseDeck(page, 'Opponent 2’s deck', 'Cloud - Equipment')
+  const seats = page.getByRole('complementary', { name: 'Next game' }).getByRole('heading')
+  const chosen = await seats.allTextContents()
+  const view = page.getByRole('button', { name: 'View deck: Opponent 2’s deck' })
+  const deck = page.getByRole('region', { name: 'Opponent 2’s deck' })
+  for (const back of [
+    () => page.getByRole('button', { name: 'All decks' }).click(),
+    () => page.keyboard.press('Escape'),
+    () => page.goBack(),
+  ]) {
+    await view.click()
+    // The first deck waits for the card index.
+    await expect(deck.getByRole('region', { name: 'Commander' })).toContainText('Cloud', {
+      timeout: 30_000,
+    })
+    // Only the uncovered card of a pile loads its picture.
+    await expect(deck.locator('li:last-child img').first()).toBeAttached()
+    await expect(deck.locator('li:not(:last-child) img')).toHaveCount(0)
+    // From one seat's deck to another's is still one step from the setup.
+    await page.getByRole('button', { name: 'View deck: Your deck' }).click()
+    await expect(deck).toHaveCount(0)
+    await expect(page.getByRole('region', { name: 'Your deck' })).toContainText('Krenko, Mob Boss')
+    await back()
+    await expect(page.getByRole('heading', { name: 'What are you playing?' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'View deck: Your deck' })).toBeFocused()
+    await expect(seats).toHaveText(chosen)
+    await expect(page).toHaveURL(/\/play\/game$/)
+  }
+  // The choice of another deck closes the same ways, and changes nothing.
+  await page.getByRole('button', { name: 'Change: Opponent 2’s deck' }).click()
+  await expect(page.getByRole('heading', { name: 'Choose a deck' })).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('button', { name: 'Change: Opponent 2’s deck' })).toBeFocused()
+  await expect(seats).toHaveText(chosen)
+})
+
+test('an opponent plays any deck of the format, saved or ready-made', async ({ page }) => {
   // A new guest can choose an explicit matchup before creating a deck or account.
   await page.goto('/play/game')
   for (const [format, name, cards] of [
-    ['Commander', 'Krenko - Goblin Swarm', '1 Krenko, Mob Boss'],
-    ['Constructed', 'Red Burn', '4 Lightning Strike'],
+    ['Commander', 'Krenko - Goblin Swarm', 'Krenko, Mob Boss'],
+    ['Constructed', 'Red Burn', 'Lightning Strike'],
   ] as const) {
     await page.getByRole('button', { name: format, exact: true }).click()
-    await page.getByRole('combobox', { name: 'AI opponent' }).selectOption('pick')
-    const opponent = page.getByRole('combobox', { name: 'Opponent deck', exact: true })
-    await expect(opponent.locator('option[value="library"]')).toHaveCount(0)
-    await opponent.selectOption({ label: name })
-    const list = page.getByRole('group', { name: 'Opponent deck list' })
+    await chooseDeck(page, 'Opponent’s deck', name)
+    // Two decks to compare show their brackets under the seats before either is open.
+    if (format === 'Commander') {
+      await expect(
+        page
+          .getByRole('complementary', { name: 'Next game' })
+          .getByRole('button', { name: /^Minimum bracket \d/ }),
+      ).toHaveCount(2, { timeout: 90_000 })
+    }
+    await page.getByRole('button', { name: 'View deck: Opponent’s deck' }).click()
+    const deck = page.getByRole('region', { name: 'Opponent’s deck' })
+    await expect(deck).toContainText(cards)
     // Only a real worker loads the packaged combo lists that explain this minimum.
     if (format === 'Commander') {
-      await expect(page.getByText('100 cards', { exact: true })).toHaveCount(0)
-      const help = list.getByRole('button', { name: 'Minimum bracket 4' })
+      const help = deck.getByRole('button', { name: 'Minimum bracket 4' })
       await help.click({ timeout: 90_000 })
       const explanation = page.getByRole('dialog', { name: 'Commander brackets' })
       await expect(explanation).toContainText('Blasphemous Act')
@@ -266,11 +517,12 @@ test('opponent picker excludes incompatible decks and guards stale details in bo
       await expect(explanation).not.toContainText('None')
       await page.keyboard.press('Escape')
       await expect(explanation).toBeHidden()
-      await expect(list.locator('pre')).toBeHidden()
+      // Escape closed the explanation, not the deck behind it.
+      await expect(deck).toBeVisible()
     }
-    await list.getByText('View opponent deck list', { exact: true }).click()
-    await expect(list.locator('pre')).toContainText(cards)
     await expect(page.getByRole('button', { name: 'Start game', exact: true })).toBeEnabled()
+    await page.keyboard.press('Escape')
+    await expect(deck).toHaveCount(0)
   }
   const email = uniqueEmail('picker-format')
   await page.request.post('/api/auth/request-code', { data: { email } })
@@ -300,68 +552,76 @@ test('opponent picker excludes incompatible decks and guards stale details in bo
     ['Commander', decks[2], decks[0]],
   ] as const) {
     await page.getByRole('button', { name: format, exact: true }).click()
-    await page.getByRole('combobox', { name: 'AI opponent' }).selectOption('pick')
-    await page.getByRole('combobox', { name: 'Opponent deck', exact: true }).selectOption('library')
-    const picker = page.getByRole('dialog', { name: 'Choose a Deck' })
-    const compatibleRow = picker.getByRole('button', { name: new RegExp(`^${compatible.name} `) })
-    await expect(compatibleRow).toBeVisible()
-    await expect(
-      picker.getByRole('button', { name: new RegExp(`^${incompatible.name} `) }),
-    ).toHaveCount(0)
-    // A shared library detail can change independently of the picker list.
-    const staleDetailId = await page.evaluate(async (id) => {
-      const modulePath = '/src/features/decks/decks-store.ts'
-      const { decksStore } = await import(modulePath)
-      await decksStore.fetchDeckDetail(id)
-      return decksStore.snapshot().selectedDeck?.id
-    }, incompatible.id)
-    expect(staleDetailId).toBe(incompatible.id)
-    await expect(picker.getByRole('heading', { name: incompatible.name, exact: true })).toHaveCount(
-      0,
+    // The last deck chosen for the opponent is remembered, and waits for its own format.
+    const opponent = page.getByRole('group', { name: 'Opponent’s deck' })
+    await expect(opponent.getByRole('heading')).toHaveText(
+      format === 'Constructed' ? 'Red Burn' : 'A random deck',
     )
-    await expect(picker.getByRole('button', { name: 'Select This Deck', exact: true })).toHaveCount(
-      0,
-    )
-    await compatibleRow.click()
+    await opponent.getByRole('button', { name: /^(Choose|Change): / }).click()
+    const tiles = page.getByRole('region', { name: 'Choose a deck: Opponent’s deck' })
     await expect(
-      picker.getByRole('button', { name: 'Select This Deck', exact: true }),
-    ).toBeEnabled()
+      tiles.getByRole('button', { name: new RegExp(`^${compatible.name} `) }),
+    ).toBeVisible()
+    await expect(tiles).not.toContainText(incompatible.name)
+    if (format === 'Constructed') {
+      // A deck of the wrong size says so and cannot be chosen.
+      await expect(tiles.getByRole('group', { name: /^Short fixture .*40\/60/ })).toBeVisible()
+      await expect(tiles.getByRole('button', { name: /^Short fixture/ })).toHaveCount(0)
+    }
     await page.keyboard.press('Escape')
-    await expect(picker).toHaveCount(0)
+    await expect(tiles).toHaveCount(0)
   }
-  // A saved pick belongs to the seat that opened the shared library, even after the duel picker was used.
+  // A remembered deck is gone once it is deleted.
+  await chooseDeck(page, 'Opponent’s deck', 'Commander fixture')
+  const duel = page.getByRole('group', { name: 'Opponent’s deck' }).getByRole('heading')
+  await page.reload()
+  await expect(duel).toHaveText('Commander fixture')
+  // It follows an edit in Decks that keeps the card count.
+  const swapped = await page.request.put(`/api/decks/${decks[2].id}`, {
+    data: {
+      playerId,
+      name: 'Commander fixture',
+      format: 'Commander',
+      mainDeck: [
+        { cardName: 'Forest', quantity: 98 },
+        { cardName: 'Llanowar Elves', quantity: 1 },
+      ],
+      commandZone: [{ cardName: 'Ezuri, Renegade Leader', quantity: 1 }],
+    },
+  })
+  expect(swapped.ok()).toBe(true)
+  await page.reload()
+  await page.getByRole('button', { name: 'View deck: Opponent’s deck' }).click()
+  const edited = page.getByRole('region', { name: 'Opponent’s deck' })
+  await expect(edited.getByRole('region', { name: 'Lands' })).toContainText('×98')
+  await page.keyboard.press('Escape')
+  const kept = await page.request.post('/api/decks', {
+    data: {
+      playerId,
+      name: 'Commander fixture 2',
+      format: 'Commander',
+      mainDeck: [{ cardName: 'Forest', quantity: 99 }],
+      commandZone: [{ cardName: 'Ezuri, Renegade Leader', quantity: 1 }],
+    },
+  })
+  expect(kept.ok()).toBe(true)
+  expect((await page.request.delete(`/api/decks/${decks[2].id}`)).ok()).toBe(true)
+  await page.reload()
+  await expect(duel).toHaveText('A random deck')
+  // A deck chosen for one opponent leaves the others as they were.
   await page.getByRole('combobox', { name: 'Commander table' }).selectOption('pod')
-  const lineup = page.getByRole('group', { name: 'Opposing commanders' })
-  const before = await lineup.locator('option:checked').allTextContents()
-  await lineup.getByRole('combobox', { name: 'Opponent 2' }).selectOption('library')
-  const library = page.getByRole('dialog', { name: 'Choose a Deck' })
-  await library.getByRole('button', { name: /^Commander fixture / }).click()
-  await library.getByRole('button', { name: 'Select This Deck' }).click()
-  await expect(lineup.getByText('Saved · Commander fixture')).toBeVisible()
-  const saved = lineup.getByRole('group', { name: 'Opponent 2 deck list' })
-  await saved.getByText('View deck list').click()
-  await expect(saved.locator('pre')).toContainText('1 Ezuri, Renegade Leader')
-  await expect(saved.locator('pre')).toContainText('99 Forest')
+  const opponents = page.getByRole('group', { name: /^Opponent \d’s deck$/ }).getByRole('heading')
+  const before = await opponents.allTextContents()
+  await chooseDeck(page, 'Opponent 2’s deck', 'Commander fixture 2')
+  await page.getByRole('button', { name: 'View deck: Opponent 2’s deck' }).click()
+  const saved = page.getByRole('region', { name: 'Opponent 2’s deck' })
+  await expect(saved.getByRole('region', { name: 'Commander' })).toContainText('Ezuri')
+  await expect(saved.getByRole('region', { name: 'Lands' })).toContainText('×99')
   await expect(saved.getByRole('button', { name: 'Minimum bracket 1' })).toBeVisible({
     timeout: 90_000,
   })
-  await expect(lineup.locator('option:checked')).toHaveText([
-    before[0]!,
-    'Ezuri, Renegade Leader',
-    before[2]!,
-  ])
-
-  // An error about one format's deck goes away with the format.
-  await page.getByRole('button', { name: 'Constructed', exact: true }).click()
-  await page.getByRole('combobox', { name: 'AI opponent' }).selectOption('pick')
-  await page.getByRole('combobox', { name: 'Opponent deck', exact: true }).selectOption('library')
-  const picker = page.getByRole('dialog', { name: 'Choose a Deck' })
-  await picker.getByRole('button', { name: /^Short fixture / }).click()
-  await picker.getByRole('button', { name: 'Select This Deck', exact: true }).click()
-  const sizeError = page.getByText('Short fixture can’t be played yet: 40/60 cards')
-  await expect(sizeError).toBeVisible()
-  await page.getByRole('button', { name: 'Commander', exact: true }).click()
-  await expect(sizeError).toHaveCount(0)
+  await page.getByRole('button', { name: 'All decks' }).click()
+  await expect(opponents).toHaveText([before[0]!, 'Commander fixture 2', before[2]!])
 })
 
 // The route's access, the bundled lists, the card index and the return from sign-in meet only in
@@ -403,16 +663,18 @@ test('a visitor without an account explores ready-made decks and signs in to add
 
   const expectKrenko = async () => {
     await expect(page.getByRole('heading', { name: 'Krenko - Goblin Swarm' })).toBeVisible()
-    await expect(page.getByText('Commanders', { exact: true })).toBeVisible()
-    await expect(page.getByText('Krenko, Mob Boss', { exact: true })).toBeVisible()
-    // Every listed copy counts: a cover-only or partly loaded list falls short of 100.
-    const quantities = await page.getByText(/^\d+x$/).allTextContents()
-    expect(quantities.reduce((sum, text) => sum + parseInt(text), 0)).toBe(100)
-    await expect(page.getByText('Others', { exact: true })).toHaveCount(0)
+    const open = page.getByRole('region', { name: 'Ready-made deck: Krenko - Goblin Swarm' })
+    await expect(open.getByRole('region', { name: 'Commander' })).toContainText('Krenko, Mob Boss')
+    await expect(open).toContainText('100 cards')
     await expect(page.getByRole('button', { name: 'Edit', exact: true })).toHaveCount(0)
-    await expect(page.getByRole('button', { name: 'Delete', exact: true })).toHaveCount(0)
   }
   await expectKrenko()
+  await page.getByRole('button', { name: 'Deck actions' }).click()
+  await expect(page.getByRole('dialog', { name: 'Deck actions' }).getByRole('button')).toHaveText([
+    'Copy as text',
+    'Duplicate',
+  ])
+  await page.keyboard.press('Escape')
   await page.screenshot({ path: testInfo.outputPath('guest-ready-made-deck.png') })
   await page.reload()
   await expectKrenko()
@@ -468,8 +730,9 @@ test('hidden card art leaves blank pictures on the landing page, Decks and Game 
   await page.goto('/decks')
   await expect(blank).toHaveCount(14)
   await page.getByRole('button').filter({ has: blank }).first().click()
-  await expect(page.getByRole('button', { name: 'Copy Decklist' })).toBeVisible()
-  await expect(blank).toHaveCount(15)
+  await expect(page.getByRole('button', { name: 'Deck actions' })).toBeVisible()
+  // The open deck's cards come after the pictures in the list.
+  await expect(blank.nth(14)).toBeVisible()
 
   await page.goto('/play/game')
   await expect(blank.first()).toBeVisible()

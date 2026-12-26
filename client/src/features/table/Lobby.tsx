@@ -2,7 +2,11 @@ import { useState } from 'react'
 import { HOST_GRACE_MS, startProblem, type LastGame, type TableState } from '@contract/table-wire'
 import { Button } from '@shared/ui/Button'
 import { TextField } from '@shared/ui/Field'
-import { TableSeat } from './TableSeat'
+import { SeatsLayout } from '@features/decks/DeckSurface'
+import { DeckTiles } from '@features/decks/DeckTiles'
+import { useDecksSnapshot } from '@features/decks/decks-hooks'
+import { closeSeat, useOpenDeck } from '@features/decks/open-seat'
+import { chooseDeck, seatDeck, TableSeat } from './TableSeat'
 import { awayPlayers, hostName, isHost, seatAt, seatsShown } from './TableFrame'
 import type { AskFor } from './TableDialog'
 import type { TableSession } from './session'
@@ -102,39 +106,68 @@ export function Lobby({
   table,
   connected,
   session,
-  canUseSavedDecks,
   onAsk,
 }: {
   table: TableState
   connected: boolean
   session: TableSession
-  canUseSavedDecks: boolean
   onAsk: (what: AskFor) => void
 }) {
   const host = isHost(table)
+  const { loadingDetail } = useDecksSnapshot()
+  const [checking, setChecking] = useState(false)
+  const choosingDeck = loadingDetail || checking
   const running = table.stage !== 'lobby'
+  const title = host ? 'Your table' : `${hostName(table)}’s table`
+  const seats = seatsShown(table)
+  const open = useOpenDeck(seats.map((seat) => seatDeck(seat, table, session)))
+  const choosing =
+    open?.view === 'choice' && seats.find((seat) => `seat-${seat.seat}` === open.seat)
   return (
-    <>
-      <div className={styles.headline}>
-        <h1>{host ? 'Your table' : `${hostName(table)}’s table`}</h1>
-        <Invite />
-      </div>
+    <SeatsLayout
+      open={open}
+      back={title}
+      tiles={
+        choosing && (
+          <DeckTiles
+            format={table.format}
+            chosen={open.deck}
+            checkDeck={session.checkDeck}
+            onChecking={setChecking}
+            onChoose={(deck) => {
+              if (connected) {
+                chooseDeck(choosing, table, session, deck)
+                closeSeat()
+              }
+              return connected
+                ? undefined
+                : 'The connection dropped, so the deck did not change. Choose it again.'
+            }}
+          />
+        )
+      }
+    >
+      {!open && (
+        <div className={styles.headline}>
+          <h1>{title}</h1>
+          <Invite />
+        </div>
+      )}
       {!connected && (
         <p className={styles.problem} role="alert">
           You lost the connection to the table. Getting it back…
         </p>
       )}
       {table.last && !running && <p className={styles.last}>{lastGame(table.last)}</p>}
-      <fieldset className={styles.seats} disabled={!connected} aria-label="Seats">
-        {seatsShown(table).map((seat) => (
+      <fieldset className={styles.seats} disabled={!connected || choosingDeck} aria-label="Seats">
+        {seats.map((seat) => (
           <TableSeat
             key={seat.seat}
             seat={seat}
             table={table}
             session={session}
-            connected={connected}
-            canUseSavedDecks={canUseSavedDecks}
             onAsk={onAsk}
+            viewing={open !== null}
           />
         ))}
       </fieldset>
@@ -143,11 +176,13 @@ export function Lobby({
           <p className={styles.waiting} role="status">
             {waitingFor(table)}
           </p>
-          <p>
-            {host
-              ? 'The game runs in your browser, which can see every hand and deck. Closing this tab ends the table.'
-              : `The game runs in ${hostName(table)}’s browser, which can see every hand and deck.`}
-          </p>
+          {!open && (
+            <p>
+              {host
+                ? 'The game runs in your browser, which can see every hand and deck. Closing this tab ends the table.'
+                : `The game runs in ${hostName(table)}’s browser, which can see every hand and deck.`}
+            </p>
+          )}
         </div>
         {host && (
           <div className={styles.actions}>
@@ -169,7 +204,7 @@ export function Lobby({
               </Button>
             ) : (
               <Button
-                disabled={!connected || startProblem(table.seats) !== null}
+                disabled={!connected || choosingDeck || startProblem(table.seats) !== null}
                 onClick={session.start}
               >
                 Start game
@@ -178,6 +213,6 @@ export function Lobby({
           </div>
         )}
       </footer>
-    </>
+    </SeatsLayout>
   )
 }

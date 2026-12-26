@@ -3,19 +3,14 @@ import { readJson } from '@shared/api/decoding'
 import type { DeckSummary } from '@shared/api/contracts'
 import { ParseDecklistErrorResponseSchema } from '@shared/api/contracts'
 import { apiFetch } from '@shared/api/client'
-import { indexDraftCard } from '@shared/cards/catalog'
-import { loadCardIndex, type CardIndex } from '@shared/cards/card-index'
-import {
-  formatDecklist,
-  validateDecklist,
-  type DecklistValidationResult,
-} from '@shared/cards/parse-decklist'
+import { loadCardIndex, loadedCardIndex, type CardIndex } from '@shared/cards/card-index'
 import { authStore } from '@shared/auth/auth'
+import { BROWSER_DECKS_KEY, BrowserDecks, isBrowserDeck } from './browser-decks'
+import { DeckSession, type DeckKeeper } from './deck-session'
 import {
   cardMetadata,
   deckSummary,
   savedDeck,
-  libraryCard,
   type DeckContent,
   type DeckDraft,
   type DeckView,
@@ -23,27 +18,13 @@ import {
   type LibraryCard,
 } from './deck-value'
 
-/** Saved formats whose legality differs from the decklist's inferred game type. */
-const SAVE_GAME_TYPES: Partial<Record<string, string>> = { Commander: 'commander', Brawl: 'brawl' }
-
-/** Checks a draft's legality in the browser engine; the server checks only its shape. */
-function checkDraft(draft: DeckDraft): Promise<DecklistValidationResult> {
-  const rows = (cards: LibraryCard[]) => cards.map((card) => ({ card, quantity: card.quantity }))
-  return validateDecklist(
-    formatDecklist({
-      mainboard: rows(draft.cards),
-      sideboard: rows(draft.sideboard),
-      commandZone: rows(draft.commandZone),
-    }),
-    SAVE_GAME_TYPES[draft.format],
-  )
-}
-
 export interface DecksSnapshot {
   accountId: string | null
   decks: DeckSummary[]
   selectedDeck: SavedDeck | null
   loading: boolean
+  /** The list is the account's own, not one still to come. */
+  loaded: boolean
   loadingDetail: boolean
   mutating: boolean
   error: string | null
@@ -58,28 +39,36 @@ export class DecksStore {
   private selectionVersion = 0
   private selectedId: string | null = null
   private listVersion = 0
-  private fetched = false
   private subscribers = new Set<() => void>()
+  /** Every deck opened here that has changes to save, also after its screen closed. */
+  private sessions = new Set<DeckSession>()
+  private accountDecks: DeckSummary[] = []
+  private browserList: DeckSummary[] = []
 
   private account: Pick<typeof authStore, 'snapshot' | 'subscribe'>
   private request: typeof apiFetch
   private cards: () => Promise<CardIndex>
-  private check: (draft: DeckDraft) => Promise<DecklistValidationResult>
+  private browser: BrowserDecks
 
   constructor(
     account: Pick<typeof authStore, 'snapshot' | 'subscribe'> = authStore,
     request: typeof apiFetch = apiFetch,
     cards: () => Promise<CardIndex> = loadCardIndex,
-    check: (draft: DeckDraft) => Promise<DecklistValidationResult> = checkDraft,
+    browser: BrowserDecks = new BrowserDecks(),
   ) {
     this.account = account
     this.request = request
     this.cards = cards
-    this.check = check
+    this.browser = browser
     this.state = this.emptyState()
     account.subscribe(() => {
       if (this.accountId() !== this.state.accountId) {
         this.reset()
+      }
+    })
+    globalThis.window?.addEventListener('storage', (event) => {
+      if (event.key === BROWSER_DECKS_KEY && this.state.loaded) {
+        void this.listBrowserDecks()
       }
     })
   }
@@ -95,6 +84,7 @@ export class DecksStore {
       decks: [],
       selectedDeck: null,
       loading: false,
+      loaded: false,
       loadingDetail: false,
       mutating: false,
       error: null,
@@ -134,16 +124,14 @@ export class DecksStore {
     this.selectedId = null
     this.commit({ selectedDeck: null, loadingDetail: false, error: null })
   }
-  clearSelection(): void {
-    this.closeDeck()
-    this.commit({ searchQuery: '', colorFilter: new Set() })
-  }
   reset(): void {
     this.generation++
+    this.accountDecks = []
+    this.browserList = []
+    this.sessions.clear()
     this.selectedId = null
     this.selectionVersion++
     this.listVersion++
-    this.fetched = false
     this.commit(this.emptyState())
   }
 
@@ -154,7 +142,7 @@ export class DecksStore {
 
   async fetchDecks(refresh = false): Promise<void> {
     const accountId = this.state.accountId
-    if (!accountId || (this.fetched && !refresh) || this.state.loading) {
+    if ((this.state.loaded && !refresh) || this.state.loading) {
       return
     }
     const generation = this.generation
@@ -162,16 +150,11 @@ export class DecksStore {
     const current = () => generation === this.generation && version === this.listVersion
     this.commit({ loading: true, error: null })
     try {
-      const response = await this.request(`/api/decks?playerId=${encodeURIComponent(accountId)}`)
-      if (!response.ok) {
-        throw new Error('Failed to load decks')
-      }
-      const raw = await readJson(response, DeckViewSchema.array())
-      const metadata = await this.loadMetadata(raw)
-      const decks = raw.map((deck) => savedDeck(deck, metadata))
+      await this.listBrowserDecks()
+      const accountDecks = accountId ? await this.summaries(await this.readDecks(accountId)) : []
       if (current()) {
-        this.fetched = true
-        this.commit({ decks: decks.map(deckSummary) })
+        this.accountDecks = accountDecks
+        this.commit({ decks: this.allDecks(), loaded: true })
       }
     } catch (error) {
       if (current()) {
@@ -186,8 +169,176 @@ export class DecksStore {
     }
   }
 
+  private async readDecks(accountId: string): Promise<DeckView[]> {
+    const response = await this.request(`/api/decks?playerId=${encodeURIComponent(accountId)}`)
+    if (!response.ok) {
+      throw new Error('Failed to load decks')
+    }
+    return readJson(response, DeckViewSchema.array())
+  }
+
+  private async summaries(raw: DeckView[]): Promise<DeckSummary[]> {
+    const metadata = raw.length ? await this.loadMetadata(raw) : new Map<string, LibraryCard>()
+    return raw.map((deck) => deckSummary(savedDeck(deck, metadata)))
+  }
+
+  /** The account's decks, then the ones this browser keeps. */
+  private allDecks(): DeckSummary[] {
+    return [...this.accountDecks, ...this.browserList]
+  }
+
+  private async listBrowserDecks(): Promise<void> {
+    const generation = this.generation
+    const list = await this.summaries(this.browser.list())
+    if (generation === this.generation) {
+      this.browserList = list
+      this.commit({ decks: this.allDecks() })
+    }
+  }
+
+  /** Shows a deck just kept in the lists that hold it. */
+  private async listed(raw: DeckView): Promise<void> {
+    if (isBrowserDeck(raw.id)) {
+      return this.listBrowserDecks()
+    }
+    const generation = this.generation
+    this.listVersion++
+    const [summary] = await this.summaries([raw])
+    if (generation !== this.generation) {
+      return
+    }
+    const at = this.accountDecks.findIndex(({ id }) => id === raw.id)
+    this.accountDecks = [...this.accountDecks]
+    this.accountDecks.splice(Math.max(at, 0), at < 0 ? 0 : 1, summary!)
+    this.commit({ decks: this.allDecks(), loading: false })
+    if (!this.state.loaded) {
+      await this.fetchDecks(true)
+    }
+  }
+
+  /** Where new decks are kept, and a deck that is there already. */
+  private keeper(id: string | null): DeckKeeper {
+    const { accountId } = this.state
+    const keeper: DeckKeeper =
+      !accountId || isBrowserDeck(id)
+        ? this.browser
+        : { write: (id, deck, replaces) => this.writeToAccount(accountId, id, deck, replaces) }
+    return {
+      write: async (...deck) => {
+        const result = await keeper.write(...deck)
+        if ('saved' in result) {
+          void this.listed(result.saved)
+        }
+        return result
+      },
+    }
+  }
+
+  private async writeToAccount(
+    playerId: string,
+    ...[id, deck, replaces]: Parameters<DeckKeeper['write']>
+  ): ReturnType<DeckKeeper['write']> {
+    if (this.state.accountId !== playerId) {
+      throw new Error('You are signed out. Sign in to save this deck.')
+    }
+    const response = await this.request(
+      id ? `/api/decks/${encodeURIComponent(id)}` : '/api/decks',
+      {
+        method: id ? 'PUT' : 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        // The page may close right after the last change.
+        keepalive: true,
+        body: JSON.stringify({ playerId, ...deck, ...(id && replaces && { replaces }) }),
+      },
+    )
+    if (response.status === 409) {
+      return { newer: await readJson(response, DeckViewSchema) }
+    }
+    if (response.status === 404) {
+      throw new Error('This deck was deleted in another tab.')
+    }
+    if (!response.ok) {
+      const parsed = ParseDecklistErrorResponseSchema.safeParse(
+        await response.json().catch(() => null),
+      )
+      throw new Error(parsed.success ? parsed.data.errors.join(' ') : 'Could not save your deck.')
+    }
+    return { saved: await readJson(response, DeckViewSchema) }
+  }
+
+  private session(deck: DeckContent, stored: DeckView | null): DeckSession {
+    const session = new DeckSession(
+      this.keeper(stored?.id ?? null),
+      (newer) => savedDeck(newer, cardMetadata([newer], loadedCardIndex())),
+      deck,
+      stored,
+    )
+    // One with nothing left to save can be read again.
+    for (const other of this.sessions) {
+      if (!other.pending) {
+        this.sessions.delete(other)
+      }
+    }
+    this.sessions.add(session)
+    return session
+  }
+
+  /** Opens a kept deck to look at and to change. One left with changes to save goes on. */
+  async open(id: string): Promise<DeckSession> {
+    for (const session of this.sessions) {
+      if (session.pending && session.snapshot().id === id) {
+        return session
+      }
+    }
+    const raw = isBrowserDeck(id) ? this.browser.find(id) : await this.readDeck(id)
+    if (!raw) {
+      throw new Error('This deck is no longer in this browser.')
+    }
+    return this.session(savedDeck(raw, await this.loadMetadata([raw])), raw)
+  }
+
+  /** Starts a deck. It is kept from its first change on, or at once when it has cards. */
+  create(deck: DeckContent): DeckSession {
+    const session = this.session(deck, null)
+    if (deck.cards.length || deck.commandZone.length) {
+      session.change((now) => ({ ...now }))
+      void session.flush()
+    }
+    return session
+  }
+
+  /** Deletes an open deck, and gives what it held to make it again. Null when it is still there. */
+  async remove(session: DeckSession): Promise<DeckContent | null> {
+    // A save on its way would bring the deck back.
+    await session.flush()
+    const { id, deck } = session.snapshot()
+    if (id && !(await this.deleteDeck(id))) {
+      return null
+    }
+    session.discard()
+    this.sessions.delete(session)
+    return deck
+  }
+
+  /** A deck whose last changes could not be saved after its screen closed. */
+  unsaved(): DeckSession | null {
+    return [...this.sessions].find(({ snapshot }) => snapshot().save === 'failed') ?? null
+  }
+
+  private async readDeck(id: string): Promise<DeckView> {
+    const kept = isBrowserDeck(id) && this.browser.find(id)
+    if (kept) {
+      return kept
+    }
+    const response = await this.request(`/api/decks/${encodeURIComponent(id)}`)
+    if (!response.ok) {
+      throw new Error('Could not load this deck.')
+    }
+    return readJson(response, DeckViewSchema)
+  }
+
   async fetchDeckDetail(id: string): Promise<SavedDeck | null> {
-    if (!this.state.accountId) {
+    if (!this.state.accountId && !isBrowserDeck(id)) {
       return null
     }
     const generation = this.generation
@@ -196,11 +347,7 @@ export class DecksStore {
     const current = () => generation === this.generation && version === this.selectionVersion
     this.commit({ selectedDeck: null, loadingDetail: true, error: null })
     try {
-      const response = await this.request(`/api/decks/${encodeURIComponent(id)}`)
-      if (!response.ok) {
-        throw new Error('Could not load this deck.')
-      }
-      const raw = await readJson(response, DeckViewSchema)
+      const raw = await this.readDeck(id)
       const deck = savedDeck(raw, await this.loadMetadata([raw]))
       if (!current()) {
         return null
@@ -237,15 +384,11 @@ export class DecksStore {
     }
   }
 
-  async basicLand(name: string): Promise<LibraryCard> {
-    const card = (await this.cards().catch(() => null))?.card(name)
-    if (!card) {
-      throw new Error(`Could not load ${name}. Try again.`)
-    }
-    return libraryCard(indexDraftCard(card), 1)
-  }
-
-  async saveDeck(draft: DeckDraft): Promise<SavedDeck | null> {
+  /**
+   * Saves any deck the server can store. Whether it may be played is not its concern. A new name
+   * alone (`sameCards`) leaves the deck the cards it has by now, which another tab may have changed.
+   */
+  async saveDeck(draft: DeckDraft, sameCards = false): Promise<SavedDeck | null> {
     if (!this.state.accountId || draft.accountId !== this.state.accountId) {
       throw new Error('Your account changed. Reopen this deck before saving.')
     }
@@ -257,15 +400,20 @@ export class DecksStore {
     const current = () => generation === this.generation
     this.commit({ mutating: true, error: null })
     try {
-      const checked = await this.check(draft)
+      const rows = (cards: LibraryCard[]) =>
+        cards.map(({ name, quantity }) => ({ cardName: name, quantity }))
+      const { format, mainDeck, sideboard, commandZone } =
+        sameCards && draft.id
+          ? await this.readDeck(draft.id)
+          : {
+              format: draft.format,
+              mainDeck: rows(draft.cards),
+              sideboard: rows(draft.sideboard),
+              commandZone: rows(draft.commandZone),
+            }
       if (!current()) {
         return null
       }
-      if (!checked.ok) {
-        throw new Error(checked.errors.join(' '))
-      }
-      const rows = (cards: LibraryCard[]) =>
-        cards.map(({ name, quantity }) => ({ cardName: name, quantity }))
       const response = await this.request(
         draft.id ? `/api/decks/${encodeURIComponent(draft.id)}` : '/api/decks',
         {
@@ -274,10 +422,10 @@ export class DecksStore {
           body: JSON.stringify({
             playerId: draft.accountId,
             name: draft.name,
-            format: draft.format,
-            mainDeck: rows(draft.cards),
-            sideboard: rows(draft.sideboard),
-            commandZone: rows(draft.commandZone),
+            format,
+            mainDeck,
+            sideboard,
+            commandZone,
           }),
         },
       )
@@ -292,23 +440,15 @@ export class DecksStore {
       if (!current()) {
         return null
       }
-      this.listVersion++
-      const decks = this.state.decks.filter((value) => value.id !== deck.id)
-      const index = this.state.decks.findIndex((value) => value.id === deck.id)
-      decks.splice(index < 0 ? 0 : index, 0, deckSummary(deck))
       const selectSaved = selection === this.selectionVersion
       if (selectSaved) {
         this.selectionVersion++
         this.selectedId = deck.id
       }
-      this.commit({
-        decks,
-        loading: false,
-        ...(selectSaved ? { selectedDeck: deck, loadingDetail: false } : {}),
-      })
-      if (!this.fetched) {
-        await this.fetchDecks(true)
+      if (selectSaved) {
+        this.commit({ selectedDeck: deck, loadingDetail: false })
       }
+      await this.listed(raw)
       return current() ? deck : null
     } catch (error) {
       if (!current()) {
@@ -324,17 +464,21 @@ export class DecksStore {
   }
 
   async deleteDeck(id: string): Promise<boolean> {
-    if (!this.state.accountId || this.state.mutating) {
+    if (this.state.mutating) {
       return false
     }
     const generation = this.generation
     this.commit({ mutating: true, error: null })
     try {
-      const response = await this.request(`/api/decks/${encodeURIComponent(id)}`, {
-        method: 'DELETE',
-      })
-      if (!response.ok) {
-        throw new Error('Could not delete your deck. Try again.')
+      if (isBrowserDeck(id)) {
+        this.browser.delete(id)
+      } else {
+        const response = await this.request(`/api/decks/${encodeURIComponent(id)}`, {
+          method: 'DELETE',
+        })
+        if (!response.ok) {
+          throw new Error('Could not delete your deck. Try again.')
+        }
       }
       if (generation !== this.generation) {
         return false
@@ -345,8 +489,10 @@ export class DecksStore {
         this.selectedId = null
         this.commit({ selectedDeck: null, loadingDetail: false })
       }
-      this.commit({ decks: this.state.decks.filter((deck) => deck.id !== id), loading: false })
-      if (!this.fetched) {
+      this.accountDecks = this.accountDecks.filter((deck) => deck.id !== id)
+      this.browserList = this.browserList.filter((deck) => deck.id !== id)
+      this.commit({ decks: this.allDecks(), loading: false })
+      if (!this.state.loaded) {
         await this.fetchDecks(true)
       }
       return generation === this.generation

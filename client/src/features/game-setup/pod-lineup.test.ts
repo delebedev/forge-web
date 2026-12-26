@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test'
+import type { DeckDetail } from '@shared/api/contracts'
 import { starterDecks } from '../../../../content/decks/bun-starter-decks'
-import { podLineup } from './pod-lineup'
+import { playablePicks, podLineup, replacePick } from './pod-lineup'
 
 const KRENKO = 'Krenko, Mob Boss'
 const decks = starterDecks
@@ -53,4 +54,19 @@ test('a saved list takes its chosen seat and displaces a matching default comman
     expect(pod).not.toContain(decks[0]!)
     expect(pod).toHaveLength(3)
   }
+})
+
+test('an edited deck changes on every seat that holds it, and waits while it does not fit', () => {
+  const commanderDeck = (id: string) =>
+    ({ id, hasCommander: true, stats: { totalCards: 100 } }) as Partial<DeckDetail> as DeckDetail
+  const [saved, other] = [commanderDeck('saved'), commanderDeck('other')]
+  const picks = { 0: saved, 1: other, 2: saved }
+  const short = { ...saved, stats: { ...saved.stats, totalCards: 99 } }
+  const edited = replacePick(picks, short)
+  expect(edited).toEqual({ 0: short, 1: other, 2: short })
+  expect(playablePicks(edited, [])).toEqual({ 1: other })
+  expect(playablePicks(picks, [{ id: 'saved', cardCount: 99, hasCommander: true }])).toEqual({
+    1: other,
+  })
+  expect(playablePicks(replacePick(edited, saved), [])).toEqual(picks)
 })

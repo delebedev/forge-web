@@ -4,6 +4,7 @@ import type { DeckView } from '../../server/contract/wire-schemas'
 import { checkDeck, expect, test } from '../support/gre-test'
 import { dailyBrowserChallengePath } from '../../client/src/features/challenges/browser-challenges'
 import { uniqueEmail } from '../support/sign-in'
+import { chooseDeck, mirrorDeck } from '../support/choose-deck'
 
 async function signIn(page: Page): Promise<string> {
   const email = uniqueEmail('product')
@@ -468,7 +469,7 @@ test('lobby selects a ready-made deck and starts a mirrored game', async ({ page
   await page.goto('/play/game')
   await page.getByRole('button', { name: 'Constructed', exact: true }).click()
   await page.getByRole('button', { name: 'Green Stompy 60 cards' }).click()
-  await page.getByRole('combobox', { name: 'AI opponent' }).selectOption('mirror')
+  await mirrorDeck(page)
   await localStart(page).click()
   await page.waitForURL(/\/match\/(?:commander|constructed)$/)
   const body = await savedConfig(page)
@@ -485,8 +486,18 @@ test('lobby selects a ready-made deck and starts a mirrored game', async ({ page
   )
 })
 
-test('lobby imports a playable deck into the library and launches it', async ({ page }) => {
-  await signIn(page)
+test('lobby imports a playable deck and launches it against a saved one', async ({ page }) => {
+  const playerId = await signIn(page)
+  const rival = await page.request.post('/api/decks', {
+    data: {
+      playerId,
+      name: 'Plains rival',
+      format: 'Standard',
+      mainDeck: [{ cardName: 'Plains', quantity: 60 }],
+      commandZone: [],
+    },
+  })
+  expect(rival.ok()).toBe(true)
   await page.goto('/play/game')
   await page.getByRole('button', { name: 'Import a deck', exact: true }).click()
   await page.getByRole('button', { name: 'Close', exact: true }).click()
@@ -511,8 +522,12 @@ test('lobby imports a playable deck into the library and launches it', async ({ 
   await expect(tiles.first()).toHaveAccessibleName('Import a deck')
   await expect(tiles.nth(1)).toHaveAccessibleName('Forest test deck 60 cards')
   await page.getByRole('button', { name: 'Forest test deck 60 cards' }).last().click()
+  await chooseDeck(page, 'Opponent’s deck', 'Plains rival')
   await localStart(page).click()
   await page.waitForURL(/\/match\/(?:commander|constructed)$/)
+  const launched = await savedConfig(page)
+  expect(launched.seat1Deck).toContain('60 Forest')
+  expect(launched.seat2Deck).toContain('60 Plains')
   await waitForLocalBoard(page)
 })
 
@@ -557,9 +572,11 @@ test('lobby resolves a case-insensitive commander name, persists it and launches
   await page.goto(`/decks/${imported.id}`)
   await page.getByRole('button', { name: 'Edit', exact: true }).click()
   await expect(
-    page.getByText('Commander: Kenrith, the Returned King', { exact: true }),
+    page
+      .getByRole('region', { name: 'Commander', exact: true })
+      .getByRole('article', { name: 'Kenrith, the Returned King' }),
   ).toBeVisible()
-  await page.getByPlaceholder('Deck name...').fill('Kenrith saved')
+  await page.getByRole('textbox', { name: 'Deck name', exact: true }).fill('Kenrith saved')
   const updated = page.waitForResponse(
     (response) =>
       response.request().method() === 'PUT' && response.url().endsWith(`/api/decks/${imported.id}`),
@@ -702,8 +719,10 @@ test('a guest returning to a bundled Commander deck gets the current list', asyn
     )
   })
   await page.reload()
-  await page.getByText('View deck list', { exact: true }).click()
-  await expect(page.locator('details pre')).toContainText('1 Broadside Bombardiers')
+  await page.getByRole('button', { name: 'View deck: Your deck' }).click()
+  await expect(page.getByRole('region', { name: 'Your deck' })).toContainText(
+    'Broadside Bombardiers',
+  )
 })
 
 test('an edited Commander deck can play the current starter and keep its saved list', async ({
@@ -719,11 +738,11 @@ test('an edited Commander deck can play the current starter and keep its saved l
   ])
   await expect(page.getByText('Loading your decks…')).toBeHidden()
   await page.getByRole('button', { name: `${saved.name} 100 cards`, exact: true }).click()
-  await page.getByText('View deck list', { exact: true }).click()
-  const detail = page.locator('details', { hasText: 'View deck list' })
-  await expect(detail.locator('pre')).toContainText('99 Mountain')
-  await detail.getByRole('button', { name: 'Play the current starter list' }).click()
-  await expect(detail.locator('pre')).toContainText('1 Broadside Bombardiers')
+  await page.getByRole('button', { name: 'View deck: Your deck' }).click()
+  const deck = page.getByRole('region', { name: 'Your deck' })
+  await expect(deck.getByRole('region', { name: 'Lands' })).toContainText('×99')
+  await deck.getByRole('button', { name: 'Play the current starter list' }).click()
+  await expect(deck).toContainText('Broadside Bombardiers')
   expect((await (await page.request.get(path)).json()).mainDeck).toEqual(mainDeck)
 })
 
@@ -748,7 +767,9 @@ test('Commander selection waits for detail before launching the saved deck', asy
   await page.getByRole('button', { name: `${deck.name} 100 cards`, exact: true }).click()
   await expect(browserStart).toBeDisabled()
   releaseDeckDetail()
-  await expect(page.getByRole('combobox', { name: 'AI opponent' })).toHaveValue('random')
+  await expect(
+    page.getByRole('group', { name: 'Opponent’s deck' }).getByRole('heading'),
+  ).toHaveText('A random deck')
   await localStart(page).click()
   await page.waitForURL(/\/match\/(?:commander|constructed)$/)
   expect((await savedConfig(page)).seat2Deck).toContain('[Commander]')
@@ -787,7 +808,9 @@ test('lobby fits a laptop viewport and imports through a card dialog', async ({ 
   await expect(page.getByRole('button', { name: /100 cards$/ })).toHaveCount(
     commanderFixtures.length,
   )
-  await expect(page.getByRole('combobox', { name: 'AI opponent' })).toHaveValue('random')
+  await expect(
+    page.getByRole('group', { name: 'Opponent’s deck' }).getByRole('heading'),
+  ).toHaveText('A random deck')
   await expect(page.getByText('Choose a deck or bring your own.', { exact: true })).toBeVisible()
   await expect(page.getByText(/take a seat|private game against/i)).toHaveCount(0)
   await page.getByRole('button', { name: 'Constructed', exact: true }).click()

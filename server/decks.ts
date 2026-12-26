@@ -1,4 +1,5 @@
 import type { Database } from 'bun:sqlite'
+import type { ZodType } from 'zod'
 import { requireOwnedPlayer, requirePlayer } from './auth/routes.ts'
 import { type WebAuth } from './auth/web-auth.ts'
 import { writeTransaction } from './platform/db.ts'
@@ -14,9 +15,12 @@ import {
 import { Logger } from './platform/log.ts'
 import {
   CreateDeckRequestInputSchema,
+  MAX_DECK_NAME_LENGTH,
   type CreateDeckRequest,
   type DeckView,
   type ParseDecklistErrorResponse,
+  UpdateDeckRequestInputSchema,
+  type UpdateDeckRequest,
   type WebDeckCard,
 } from './contract/wire-schemas.ts'
 
@@ -38,7 +42,7 @@ export const OUT_OF_DATE_DECK_SAVE =
 export const MAX_DECKS = 200
 const MAX_SECTION_CARDS = 250
 const MAX_COMMANDERS = 2
-const MAX_NAME_LENGTH = 200
+const MAX_CARD_NAME_LENGTH = 200
 const FORMATS = new Set([
   'Standard',
   'Historic',
@@ -66,11 +70,11 @@ export function deckRejected(errors: string[]): ResponseError {
 /** The server checks only the shape, section sizes and the per-account deck count; the browser checks legality. */
 export function validateDeck(request: DeckRequest): void {
   const errors: string[] = []
-  if (request.name.trim() === '' || request.name.length > MAX_NAME_LENGTH) {
-    errors.push(`Deck name must be 1 to ${MAX_NAME_LENGTH} characters.`)
+  if (request.name.trim() === '' || request.name.length > MAX_DECK_NAME_LENGTH) {
+    errors.push(`Deck name must be 1 to ${MAX_DECK_NAME_LENGTH} characters.`)
   }
   if (!FORMATS.has(request.format)) {
-    errors.push(`Unsupported deck format: ${request.format.slice(0, MAX_NAME_LENGTH)}`)
+    errors.push(`Unsupported deck format: ${request.format.slice(0, MAX_CARD_NAME_LENGTH)}`)
   }
   for (const [label, cards, limit] of [
     ['Main deck', request.mainDeck, MAX_SECTION_CARDS],
@@ -80,7 +84,7 @@ export function validateDeck(request: DeckRequest): void {
     const invalid = cards.some(
       (card) =>
         card.cardName.trim() === '' ||
-        card.cardName.length > MAX_NAME_LENGTH ||
+        card.cardName.length > MAX_CARD_NAME_LENGTH ||
         card.quantity < 1 ||
         card.quantity > limit,
     )
@@ -89,9 +93,6 @@ export function validateDeck(request: DeckRequest): void {
     } else if (cards.reduce((sum, card) => sum + card.quantity, 0) > limit) {
       errors.push(`${label} holds at most ${limit} cards.`)
     }
-  }
-  if (request.format === 'Commander' && request.commandZone.length === 0) {
-    errors.push('Commander decks need a commander.')
   }
   if (errors.length > 0) {
     throw deckRejected(errors)
@@ -151,6 +152,14 @@ function toView(row: DeckRow): DeckView {
   }
 }
 
+type DeckContents = Pick<DeckView, 'name' | 'format' | 'mainDeck' | 'sideboard' | 'commandZone'>
+
+const sameContents = (a: DeckContents, b: DeckContents) =>
+  a.name === b.name &&
+  a.format === b.format &&
+  encodeCards(a.mainDeck, a.sideboard, a.commandZone, []) ===
+    encodeCards(b.mainDeck, b.sideboard, b.commandZone, [])
+
 const tileName = (request: DeckRequest) =>
   (request.commandZone[0] ?? request.mainDeck[0])?.cardName ?? ''
 const COLUMNS = 'deck_id, player_id, name, format, cards'
@@ -207,15 +216,27 @@ export class DeckStore {
     return this.find(playerId, id)!
   }
 
-  /** Replaces a deck's contents, keeping companions the editor does not show. */
-  update(playerId: string, deckId: string, request: DeckRequest): DeckView | null {
+  /**
+   * Replaces a deck's contents, keeping companions the editor does not show. A deck that is no
+   * longer the one it `replaces` stays as it is and comes back as `newer`.
+   */
+  update(
+    playerId: string,
+    deckId: string,
+    request: DeckRequest,
+    replaces?: DeckContents,
+  ): DeckView | { newer: DeckView } | null {
     validateDeck(request)
     return writeTransaction(this.db, () => {
       const row = this.db
-        .query('SELECT cards FROM decks WHERE deck_id = ? AND player_id = ?')
-        .get(deckId, playerId) as { cards: string } | null
+        .query(`SELECT ${COLUMNS} FROM decks WHERE deck_id = ? AND player_id = ?`)
+        .get(deckId, playerId) as DeckRow | null
       if (!row) {
         return null
+      }
+      const current = toView(row)
+      if (replaces && !sameContents(current, replaces) && !sameContents(current, request)) {
+        return { newer: current }
       }
       const companions = (JSON.parse(row.cards) as CardsBlob).Companions ?? []
       this.db
@@ -243,9 +264,12 @@ export class DeckStore {
 }
 
 /** A body that does not match the request comes from a page built against an older shape. */
-async function readDeckRequest(ctx: Context): Promise<DeckRequest> {
+async function readDeckRequest<T extends CreateDeckRequest>(
+  ctx: Context,
+  schema: ZodType<T>,
+): Promise<T> {
   try {
-    return withDefaults(await readJson(ctx, CreateDeckRequestInputSchema))
+    return await readJson(ctx, schema)
   } catch (cause) {
     if (cause instanceof MalformedBody) {
       throw deckRejected([OUT_OF_DATE_DECK_SAVE])
@@ -260,7 +284,7 @@ export function deckRoutes(auth: WebAuth, decks: DeckStore): Routes {
       GET: (ctx) =>
         json(decks.list(requireOwnedPlayer(auth, ctx, ctx.url.searchParams.get('playerId')))),
       POST: async (ctx) => {
-        const request = await readDeckRequest(ctx)
+        const request = withDefaults(await readDeckRequest(ctx, CreateDeckRequestInputSchema))
         return json(decks.create(requireOwnedPlayer(auth, ctx, request.playerId), request))
       },
     },
@@ -270,12 +294,19 @@ export function deckRoutes(auth: WebAuth, decks: DeckStore): Routes {
         return deck ? json(deck) : empty(404)
       },
       PUT: async (ctx) => {
-        const request = await readDeckRequest(ctx)
+        const { replaces, ...request }: UpdateDeckRequest = await readDeckRequest(
+          ctx,
+          UpdateDeckRequestInputSchema,
+        )
         const deck = decks.update(
           requireOwnedPlayer(auth, ctx, request.playerId),
           ctx.params['deckId'] ?? '',
-          request,
+          withDefaults(request),
+          replaces,
         )
+        if (deck && 'newer' in deck) {
+          return json(deck.newer, 409)
+        }
         return deck ? json(deck) : empty(404)
       },
       DELETE: (ctx) =>

@@ -1,7 +1,8 @@
+import { trackFriendClick } from '@shared/observability/analytics'
 import { SettingsButton } from '@features/match/board/BoardSettings'
 import { useMemo, type MouseEvent } from 'react'
 import { SiteHeader } from './SiteHeader'
-import { HeaderMenu } from './HeaderMenu'
+import { Menu } from '@shared/ui/Menu'
 import { useRouter } from '@shared/router'
 import { feedbackForm, prepareBugReport } from '@shared/feedback'
 import { authStore } from '@shared/auth/auth'
@@ -68,7 +69,11 @@ export function LobbyHeader() {
           Daily puzzle
           {dailyComplete && <span className="nav-badge">Done</span>}
         </a>
-        {friendsAvailable && <a href="/play/friends">Play with a friend</a>}
+        {friendsAvailable && (
+          <a href="/play/friends" onClick={() => trackFriendClick('navigation')}>
+            Play with a friend
+          </a>
+        )}
       </nav>
       <div className={styles.utilities}>
         {returnToGame && (
@@ -76,7 +81,7 @@ export function LobbyHeader() {
             Return to game
           </a>
         )}
-        <HeaderMenu label="More">
+        <Menu label="More">
           <button type="button" onClick={openWhatsNew}>
             What's new
           </button>
@@ -88,7 +93,7 @@ export function LobbyHeader() {
               Challenges
             </a>
           )}
-        </HeaderMenu>
+        </Menu>
         <button
           type="button"
           className={styles.feedback}
@@ -99,12 +104,12 @@ export function LobbyHeader() {
         </button>
         <SettingsButton />
         {auth.isAuthenticated ? (
-          <HeaderMenu label="Account">
+          <Menu label="Account">
             <span>{auth.player?.name ?? 'Player'}</span>
             <button type="button" onClick={() => void authStore.logout()}>
               Sign out
             </button>
-          </HeaderMenu>
+          </Menu>
         ) : (
           <a
             href={onDecks ? `/login?returnTo=${encodeURIComponent(router.path)}` : '/login'}

@@ -9,6 +9,7 @@ import { decksStore } from '@features/decks/decks-store'
 void mock.module('./preconstructed', () => ({
   PRECONSTRUCTED_DECKS: [],
   COMMANDER_DECKS: [],
+  startersFor: () => [],
 }))
 const { GameSetup } = await import('./GameSetup')
 
@@ -47,9 +48,6 @@ async function setup(
       <GameSetup
         initialGameType={gameType}
         playerDeck={playerDeck}
-        opponentDeck={null}
-        onBrowseOpponentDecks={() => {}}
-        onChooseOpponentDeck={() => {}}
         onChooseDeck={() => {}}
         onShowDeck={() => {}}
         onStartDefault={() => {}}

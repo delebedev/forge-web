@@ -90,7 +90,7 @@ const BracketSchema = z.object({
 })
 export type CommanderBracket = z.output<typeof BracketSchema>
 
-const CheckedDecklistSchema = z.object({
+export const CheckedDecklistSchema = z.object({
   mainboard: z.array(CheckedRowSchema),
   sideboard: z.array(CheckedRowSchema),
   commandZone: z.array(CheckedRowSchema),
@@ -106,7 +106,7 @@ export type DecklistChecker = (
 
 /**
  * Checks run in the session's browser engine, which the next match reuses, so
- * importing, saving and launching a deck start at most one engine.
+ * importing, editing and launching a deck start at most one engine.
  */
 async function checkInEngine(
   text: string,

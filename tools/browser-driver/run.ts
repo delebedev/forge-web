@@ -293,18 +293,21 @@ export async function launchInput(
   if ((await format.getAttribute('aria-pressed')) !== 'true') {
     await format.click()
   }
-  if (input.deck) {
+  const chooseDeck = async (deck: string) => {
     boundStartup(page, deadline)
-    const escaped = input.deck.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    const escaped = deck.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
     const choices = page.getByRole('button', { name: new RegExp(`^${escaped}(?: |$)`) })
     await choices.first().waitFor()
     if ((await choices.count()) !== 1) {
       throw new DriverFailure(
         'ui_missing',
-        `Expected one visible deck named ${input.deck}; found ${await choices.count()}`,
+        `Expected one visible deck named ${deck}; found ${await choices.count()}`,
       )
     }
     await choices.click()
+  }
+  if (input.deck) {
+    await chooseDeck(input.deck)
     boundStartup(page, deadline)
     await page.getByRole('heading', { name: input.deck, exact: true }).waitFor()
   }
@@ -313,42 +316,9 @@ export async function launchInput(
   }
   if (input.opponentDeck) {
     boundStartup(page, deadline)
-    const opponentMode = page.getByLabel('AI opponent')
-    await opponentMode.selectOption('pick')
-    const picker = page.getByRole('combobox', { name: 'Opponent deck', exact: true })
-    await picker.waitFor()
-    const readyMade = await picker.evaluate(
-      (select: HTMLSelectElement, name) =>
-        Array.from(select.options).find(
-          (option) => option.parentElement instanceof HTMLOptGroupElement && option.label === name,
-        )?.value,
-      input.opponentDeck,
-    )
-    if (readyMade) {
-      await picker.selectOption(readyMade)
-    } else {
-      await picker.selectOption('library')
-      await page.getByRole('heading', { name: 'Choose a Deck', exact: true }).waitFor()
-      await page
-        .getByRole('textbox', { name: 'Search decks', exact: true })
-        .fill(input.opponentDeck)
-      const opponent = page
-        .locator('[data-deck-id]')
-        .filter({ has: page.getByText(input.opponentDeck, { exact: true }) })
-      await opponent.first().waitFor()
-      if ((await opponent.count()) !== 1) {
-        throw new DriverFailure(
-          'ui_missing',
-          `Expected one visible opponent deck named ${input.opponentDeck}; found ${await opponent.count()}`,
-        )
-      }
-      await opponent.click()
-      await page.getByRole('heading', { name: input.opponentDeck, exact: true }).waitFor()
-      await page.getByRole('button', { name: 'Select This Deck', exact: true }).click()
-      await page
-        .getByRole('heading', { name: 'Choose a Deck', exact: true })
-        .waitFor({ state: 'hidden' })
-    }
+    await page.getByRole('button', { name: /^(Choose|Change): Opponent( 1)?’s deck/ }).click()
+    await chooseDeck(input.opponentDeck)
+    await page.getByRole('heading', { name: 'Choose a deck' }).waitFor({ state: 'hidden' })
   }
   const start = page.getByRole('button', {
     name: 'Start game',

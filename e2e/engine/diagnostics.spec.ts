@@ -7,6 +7,7 @@ import { decodeMessage } from '../../client/src/engine/wire/gre-proto'
 import { ENGINE_WORKER } from '../support/engine-worker'
 import { signIn } from '../support/sign-in'
 import { atProductionOrigin, PRODUCTION_ORIGIN } from '../support/production-origin'
+import { mirrorDeck } from '../support/choose-deck'
 
 // The token of whichever suite's server runs this spec (`makeSmokeConfig`).
 function operatorAuth(): { Authorization: string } {
@@ -21,7 +22,7 @@ async function startBrowserGame(page: Page, origin = ''): Promise<string> {
   await page.goto(`${origin}/play/game?traffic=smoke`)
   await page.getByRole('button', { name: 'Constructed', exact: true }).click()
   await page.getByRole('button', { name: 'Red Burn 60 cards' }).click()
-  await page.getByRole('combobox', { name: 'AI opponent' }).selectOption('mirror')
+  await mirrorDeck(page)
   await page.getByRole('button', { name: 'Start game', exact: true }).click()
   await page.waitForURL(/\/match\/constructed/)
   await expect
@@ -183,7 +184,7 @@ for (const format of ['Constructed', 'Commander'] as const) {
         await page.getByRole('button', { name: format, exact: true }).click()
         if (format === 'Constructed') {
           await page.getByRole('button', { name: 'Red Burn 60 cards' }).click()
-          await page.getByRole('combobox', { name: 'AI opponent' }).selectOption('mirror')
+          await mirrorDeck(page)
         }
         await page.getByRole('button', { name: 'Start game', exact: true }).click()
       }
