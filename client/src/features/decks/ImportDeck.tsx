@@ -215,7 +215,6 @@ export function ImportDeck({
               ref={field}
               rows={4}
               aria-label="Paste your deck list"
-
               value={text}
               readOnly={busy}
               onChange={(e) => {

@@ -442,7 +442,7 @@ export function DeckScreen({
         onClick={preview.unpin}
       >
         {Array.from({ length: columns }, (_, place) => (
-          <div key={place} className={styles.column}>
+          <div key={place} className={styles.column} data-column="">
             {place === 0 && (deck.commandZone.length > 0 || needsCommander) && (
               <>
                 {section({ key: 'Commander', label: 'Commander', cards: deck.commandZone }, 'all')}

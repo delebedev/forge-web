@@ -32,7 +32,7 @@
     "e2e/product/auth-passwordless.spec.ts": 19,
     "e2e/product/bootstrap.spec.ts": 6,
     "e2e/product/curated-replays.config.ts": 26,
-    "e2e/product/deck-import.spec.ts": 74,
+    "e2e/product/deck-journeys.spec.ts": 70,
     "e2e/product/decks.spec.ts": 58,
     "e2e/product/draft.spec.ts": 94,
     "e2e/product/error-reporting.spec.ts": 1,

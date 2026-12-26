@@ -35,6 +35,29 @@ class WebDecklistTest {
         assertContains(rejection { cards.import("1 Missing Card") }, "Missing Card")
     }
 
+    /** One list as each site named under the paste box copies it: 60 in the deck, 2 beside it. */
+    private fun importsFrom(text: String) {
+        val deck = cards.import(text)
+
+        assertEquals(listOf(2 to 4, 1 to 56), deck.mainDeck.map { it.grpId to it.quantity })
+        assertEquals(listOf(2 to 2), deck.sideboard.map { it.grpId to it.quantity })
+    }
+
+    @Test
+    fun `a Moxfield list imports`() =
+        importsFrom("4 Lightning Bolt (M10) 146\n56 Mountain (FDN) 279 *F*\n\nSIDEBOARD:\n2 Lightning Bolt (M10) 146")
+
+    @Test
+    fun `an Archidekt list imports`() =
+        importsFrom("4x Lightning Bolt (m10) 146 [Removal]\n56x Mountain (fdn) 279 [Land]\n2x Lightning Bolt (m10) 146 [Sideboard]")
+
+    @Test
+    fun `an Arena list imports`() =
+        importsFrom("Deck\n4 Lightning Bolt (M10) 146\n56 Mountain (FDN) 279\n\nSideboard\n2 Lightning Bolt (M10) 146")
+
+    @Test
+    fun `an MTGO list imports`() = importsFrom("4 Lightning Bolt\n56 Mountain\n\n2 Lightning Bolt")
+
     @Test
     fun `common import headings retain zones and omit maybeboard cards`() {
         val text =
