@@ -1,4 +1,4 @@
-import { OwnDeck, OtherDeckScreen } from './SavedDeckScreen'
+import { DeckWait, OwnDeck, OtherDeckScreen } from './SavedDeckScreen'
 import { decksStore } from './decks-store'
 import type { DeckSession } from './deck-session'
 import { useDecksSnapshot } from './decks-hooks'
@@ -207,10 +207,15 @@ function SeatScreen({
   }
   if (failed || (index && !cards)) {
     return (
-      <p role="alert">
-        Could not load cards. <Button onClick={retry}>Try again</Button>
-        <Button onClick={closeSeat}>Back</Button>
-      </p>
+      <DeckWait
+        back={back}
+        onBack={closeSeat}
+        error={
+          <>
+            Could not load cards. <Button onClick={retry}>Try again</Button>
+          </>
+        }
+      />
     )
   }
   return (

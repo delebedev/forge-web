@@ -221,14 +221,14 @@ export function SavedDeckScreen({
 }
 
 /** What the screen shows before its deck is there. */
-function DeckWait({
+export function DeckWait({
   back,
   onBack,
   error,
 }: {
   back: string
   onBack: () => void
-  error?: string | null
+  error?: ReactNode
 }) {
   return (
     <DeckScreenFrame label="Deck" back={back} onBack={onBack} title={null}>
