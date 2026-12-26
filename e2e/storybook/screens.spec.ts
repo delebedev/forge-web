@@ -16,7 +16,9 @@ test('an unfinished guest deck survives reload and waits for fresh validation', 
     }
   })
   // Advance past the save and legality debounces without resolving the pending check.
-  await page.clock.install()
+  const now = Date.now()
+  await page.clock.install({ time: now })
+  await page.clock.pauseAt(now + 60_000)
   const advanceDebounces = () => page.clock.fastForward(1_000)
   await render(page, 'decks-saved-deck--unfinished')
   const button = (name: string) => page.getByRole('button', { name, exact: true })
@@ -26,6 +28,9 @@ test('an unfinished guest deck survives reload and waits for fresh validation', 
   const deck = page.getByRole('region', { name: 'Later', exact: true })
   async function validate(count: string) {
     await expect(deck).toContainText(count)
+    // An edit must block Play immediately, even before the validator starts.
+    await expect(accept).toHaveCount(0)
+    await expect(play).toBeDisabled()
     await advanceDebounces()
     await expect(accept).toBeVisible()
     await expect(saved).toBeVisible()
