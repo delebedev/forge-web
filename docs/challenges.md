@@ -36,10 +36,9 @@ win, at most about four permanents a side and four cards in hand.
 `e2e/challenges/challenge-plays.ts` records each puzzle's solution and that
 wrong line as board gestures. `bun run challenge:browser:check --plays` plays
 both for every puzzle at 390x844 against the browser engine: the solution must
-end Solved and the wrong line Not solved yet. CI runs it in the Browser Local
-lane, so a new puzzle needs an entry there. The AI's choices can be random; a
-wrong line must lose whatever it picks (Forge's default AI counters a spell of
-mana value 1 only some of the time, for example).
+end Solved and the wrong line Not solved yet. Add both lines for a new puzzle
+and run the check before opening a PR; it is not a Web CI gate. The AI's
+choices can be random, so a wrong line must lose whatever it picks.
 
 ## Retired generated puzzles
 

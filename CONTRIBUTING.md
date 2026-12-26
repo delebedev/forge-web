@@ -15,7 +15,9 @@ Use [Storybook](docs/local-iteration.md#storybook-only) to work on a component
 or [run the full app](docs/local-iteration.md#select-and-start) to play a game.
 Inspect UI changes on desktop. For a gameplay fix, play through the next
 decision or the end of the match. A button can look right and still send
-the wrong move.
+the wrong move. Choose the [lowest test layer that shows the fault](docs/adr/013-prove-claims-at-the-lowest-layer.md);
+use the [local browser checks](docs/local-iteration.md#browser-checks) for claims
+that need the browser.
 
 ## PR evidence
 

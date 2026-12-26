@@ -133,9 +133,20 @@ git -C leyline fetch origin
 git -C leyline merge-base --is-ancestor "$(git rev-parse HEAD:leyline)" origin/main
 ```
 
-## Engine journeys in other browsers
+## Browser checks
 
-After building the assets, run `bun run e2e engine` for Chrome. Set
-`FORGE_WEB_ENGINE_BROWSER` to `chromium`, `firefox`, or `webkit` to use an
-installed Playwright browser. The [Playwright configuration](../playwright.config.ts)
-also accepts `FORGE_WEB_ENGINE_DEVICE` values of `iphone`, `ipad` or `android`.
+After `bun run browser:assets`, pick the suite or filter to one scenario:
+
+```sh
+bun run e2e product --workers=1
+bun run e2e engine --workers=1 -g 'a reloaded match page'
+```
+
+The engine suite defaults to desktop Chrome. To use another installed
+Playwright browser, set `FORGE_WEB_ENGINE_BROWSER` to `chromium`, `firefox`, or
+`webkit`. `FORGE_WEB_ENGINE_DEVICE` accepts `iphone`, `ipad`, or `android`.
+
+`bun run e2e transport --workers=1` checks the browser without an engine.
+Use [challenge tools](challenges.md) for puzzle playthroughs and
+`bun run e2e telemetry` to check live telemetry delivery. Both are manual;
+the telemetry check sends events to external sinks.

@@ -68,24 +68,22 @@ product journey proves that a pasted deck can start a real game.
 5. **A flaky test leaves the pull request gate.** Fix it, move it down or delete
    it. A retry or a longer timeout is not a fix.
 
-### The engine list
+### Six real-browser games in Web CI
 
-The tests that start, break, reload or recover the engine (the `engine` suite)
-become a fixed list of about ten, under five minutes of test time in total. A new one
-replaces one on the list or moves down a layer. Wider recovery and resume cases
-run nightly and when the engine changes.
+| Suite | Scenario | Fault only it shows |
+| --- | --- | --- |
+| `product` | Guest starts with a starter deck, makes a move, finishes and returns to Play | The signed-out path cannot complete a game and return to setup |
+| `product` | Account imports and saves a deck, signs in from a fresh context, reopens the deck and plays | The saved deck does not survive a new login as a playable deck |
+| `product` | Draft auto-picks, auto-builds, plays one game and saves its result | The drafted pool cannot reach a real game with a saved result |
+| `engine` | Reload a running match and continue | The save and the rebuilt engine disagree |
+| `engine` | Recover a match after its worker crashes | A replacement worker cannot restore play |
+| `engine` | Two people exchange moves while the guest cannot see the host's hand | The browser table cannot exchange moves or exposes the host's hand |
 
-| Test on the list                                           | Fault only it shows                                      |
-| ---------------------------------------------------------- | -------------------------------------------------------- |
-| Commander, then Constructed, start and play from the lobby | A default game does not start, or a second game breaks   |
-| Four friends gather and play, and one of them reloads      | Crossed hands, or a table that cannot continue           |
-| A reloaded match resumes and plays on, in Chromium         | The saved match and the engine's replay disagree         |
-| The same in WebKit at iPhone size                          | Safari's engine or storage fails where Chromium's works  |
-| A match recovers after its worker dies, and plays on       | A new worker cannot rebuild the game                     |
-| A corrupt engine download offers a retry that plays        | A failed start leaves the page unable to start again     |
-| A closed match is offered on the next visit and resumes    | The save does not survive its page                       |
-| A page from an older release reloads once and starts       | The live worker's refusal and the page's reload disagree |
-| A bug report carries a replay that opens                   | Player reports arrive without a game we can read         |
+No other Web CI test starts a real browser game. `product` also runs four
+no-game bootstrap checks. [The manifest](../../e2e/suites.json) defines suite
+membership and `tools/ci/ci-browser-selection.test.mjs` checks the boundary.
+Replace a scenario only by updating this decision. For other claims, use a
+lower layer or a focused manual check.
 
 ### Not tested
 
@@ -96,9 +94,8 @@ run nightly and when the engine changes.
 
 ### Removing a test
 
-Never failing is not a reason to delete a test. Break the code the way the test
-guards against, and name the other test that fails. If none does, write the
-lower-layer test first.
+Never failing is not a reason to delete a test. Name the check that still fails
+for the fault, add one at a lower layer or explicitly accept the coverage loss.
 
 ## Alternatives and consequences
 
@@ -108,15 +105,24 @@ lower-layer test first.
   that matter.
 - **Keeping every test and buying more runners** shortens the wait but keeps the
   flakes and the tests that break on intended changes.
+- **Representative PR runs with wider main runs or nightly browser games**
+  keep two scopes to plan and debug, and find omitted faults later. Run the
+  same six scenarios on every full run instead.
 
-Some rare recovery and resume faults will show up in the nightly run instead of
-on the pull request. We accept a day's delay for them.
+We lose automatic real-browser coverage of Safari/iPhone resume, later turns and
+formats of resume and recovery, four-person tables, release mismatch and
+failed-download retries through a successful game, and bug-report replay opening.
+The GRE, catalog and Browser Local sweeps no longer play through card decisions
+or bundled puzzle solutions and wrong lines in Web CI. Curated replays no longer
+have a dedicated browser gate. The six paths do not substitute for those checks.
+
+Use Forge or Leyline tests and [Wasm parity](../../browser-engine/parity.md) for
+mechanics and compiled-engine behavior; use server tests, transport checks and
+stories for their own contracts. [Play challenges locally](../challenges.md),
+try a targeted game on [another browser or device](../local-iteration.md#browser-checks),
+or open a replay by hand when the change needs that proof. Production smoke
+still checks that the live release can start and play a game.
 
 A page test is only as good as the message it is fed. Take the message from the
 engine rather than writing it from memory, and refresh it when the engine's
 output changes ([Saved engine messages](../saved-engine-messages.md)).
-
-Web CI enforces the list and its time limit (`tools/ci/engine-list.test.mjs`). The
-limit uses recorded seconds, so a slowdown shows when they are refreshed. The
-shared-engine `gre` and `catalog` suites follow the same rules and are reviewed
-next.
