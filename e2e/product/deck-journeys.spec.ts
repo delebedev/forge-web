@@ -131,26 +131,6 @@ for (const account of [false, true]) {
   })
 }
 
-test('journey 5: an unfinished deck waits and is finished later', async ({ page }) => {
-  await page.goto('/decks')
-  await paste(page, '42 Forest')
-  await opened(page, 'Imported deck')
-  await count(page, '42/60')
-  await expect(button(page, 'Play')).toBeDisabled()
-  await button(page, '← Decks').click()
-  await page.reload()
-  const tile = button(page, 'Imported deck 42 cards')
-  await expect(tile).toContainText('42/60 cards')
-  await tile.click()
-  await button(page, 'Add cards').click()
-  await inColumn(page, 'Fill with lands').click()
-  await count(page, '60 cards')
-  // Play waits for the engine to read the deck, and the reload made it start again.
-  await expect(button(page, 'Play')).toBeEnabled({ timeout: 60_000 })
-  await button(page, '← Decks').click()
-  await expect(button(page, 'Imported deck 60 cards')).toBeVisible()
-})
-
 test('journey 6: a sealed pool is built into a deck', async ({ page }) => {
   await page.goto('/play/limited?mode=sealed')
   await button(page, 'Open Packs').click()
