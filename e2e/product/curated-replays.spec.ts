@@ -83,7 +83,7 @@ test('the recorded game loops, waits while hidden and stops on unmount', async (
   await expect.poll(frame).toBeGreaterThan(restarted)
   expect(await timers()).toBe(1)
   await page.getByRole('link', { name: 'Play a game' }).click()
-  await expect(page.getByRole('heading', { name: 'What are you playing?' })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Choose your deck' })).toBeVisible()
   await expect(page.getByRole('region', { name: 'Continuous gameplay' })).toHaveCount(0)
   expect(await timers()).toBe(0)
   expect(requests).toEqual([LANDING_GAME.url])

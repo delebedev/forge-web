@@ -4,7 +4,7 @@ import type { Page, TestInfo } from '@playwright/test'
 import type { CardView } from '../../client/src/engine/state/gre-view-types'
 import { writeFileSync } from 'node:fs'
 import { test as demoTest, readyForVideo } from '../support/demo-test'
-import { checkDeck, expect, test, startPuzzleGame } from '../support/gre-test'
+import { expect, test, startPuzzleGame } from '../support/gre-test'
 import { runGreAcceptanceSteps, type RawScenario } from '../support/gre-acceptance'
 import { uniqueEmail } from '../support/sign-in'
 
@@ -44,65 +44,26 @@ test('imports, saves, reloads, and searches the same catalog identity', async ({
   })
   await authenticate(page)
   await page.goto('/decks')
-  await page.getByRole('button', { name: 'Import', exact: true }).click()
-  const dialog = page.getByRole('dialog', { name: 'Import a deck' })
-  await expect(dialog.getByText('Arena cards only.')).toHaveCount(0)
-  await dialog
-    .getByRole('textbox', { name: 'Deck list' })
+  await page.getByRole('button', { name: 'Import deck' }).click()
+  await page
+    .getByRole('textbox', { name: 'Paste your deck list' })
     .fill(
       `1 ${SPLIT_CARD}\n1 Dead\n1 Gone\n1 ${TRANSFORM_CARD}\n1 ${TRANSFORM_FACE}\n1 ${TRANSFORM_COMBINED}\n1 ${FORGE_CARD}\n53 Forest`,
     )
-  await checkDeck(page)
-  await expect(dialog.getByText(FORGE_CARD, { exact: true }).last()).toBeVisible({
-    timeout: 60_000,
-  })
-  await expect(dialog.getByText(SPLIT_CARD, { exact: true }).last()).toBeVisible()
-  await expect(dialog.getByText(TRANSFORM_CARD, { exact: true }).last()).toBeVisible()
+  // The list opens as a deck and is saved without a further step.
+  await page.getByRole('button', { name: 'Open', exact: true }).click()
+  const card = (name: string) =>
+    page.getByRole('button', { name: new RegExp(`^(Take out )?${name}(,|$)`) })
+  await expect(card(SPLIT_CARD)).toHaveAccessibleName(/3 copies/, { timeout: 60_000 })
+  await expect(card(TRANSFORM_CARD)).toHaveAccessibleName(/3 copies/)
+  await expect(card(FORGE_CARD).first()).toBeVisible()
+  await page.getByRole('button', { name: 'Imported deck: deck actions' }).click()
+  await page.getByRole('button', { name: 'Rename', exact: true }).click()
+  await page.getByRole('textbox', { name: 'Deck name' }).fill('Forge catalog proof')
+  await page.keyboard.press('Enter')
 
-  await dialog.getByRole('textbox', { name: 'Deck name' }).fill('Forge catalog proof')
-  await dialog.getByRole('button', { name: 'Open in Editor' }).click()
-  const entry = (name: string) =>
-    page
-      .getByRole('listitem')
-      .filter({ has: page.getByRole('button', { name: `Remove one ${name}`, exact: true }) })
-  const splitEntry = entry(SPLIT_CARD)
-  await expect(splitEntry).toHaveCount(1)
-  await expect(splitEntry).toContainText('×3')
-  await expect(entry(TRANSFORM_CARD)).toContainText('×3')
-  await page.getByRole('textbox', { name: 'Search cards', exact: true }).fill(SPLIT_CARD)
-  const splitSearch = page.getByRole('button', { name: `Add ${SPLIT_CARD}`, exact: true })
-  await expect(splitSearch).toBeVisible()
-  await splitSearch.click()
-  await expect(splitEntry).toContainText('×4')
-  await expect(page.getByText('61 cards', { exact: true })).toBeVisible()
-  // The next card of the pile covers all but the title.
-  await splitEntry.click({ position: { x: 20, y: 10 } })
-  await expect(splitEntry).toContainText('×3')
-  await expect(page.getByText('60 cards', { exact: true })).toBeVisible()
-  const saveResponse = page.waitForResponse(
-    (response) =>
-      response.url().endsWith('/api/decks') &&
-      response.request().method() === 'POST' &&
-      response.ok(),
-  )
-  await page.getByRole('button', { name: 'Create', exact: true }).click()
-  const saved = (await saveResponse.then((response) => response.json())) as DeckResponse
-  expect(saved.mainDeck.map((entry) => entry.quantity).sort((a, b) => a - b)).toEqual([1, 3, 3, 53])
-
-  await page.reload()
-  const deckButton = page.getByRole('button', { name: 'Forge catalog proof 60 cards', exact: true })
-  await expect(deckButton).toBeVisible({ timeout: 15_000 })
-  await deckButton.click()
-  await expect(page.getByText(FORGE_CARD, { exact: true })).toBeVisible()
-  // A covered card's title is its front face.
-  await expect(page.getByRole('article', { name: 'Dead', exact: true })).toBeVisible()
-  await expect(page.getByText(TRANSFORM_CARD, { exact: true })).toBeVisible()
-
-  await page.getByRole('button', { name: 'Edit', exact: true }).click()
-  await page.getByRole('textbox', { name: 'Search cards', exact: true }).fill(FORGE_CARD)
-  await page.getByRole('button', { name: `Add ${FORGE_CARD}`, exact: true }).click()
-  await expect(entry(FORGE_CARD)).toContainText('×2')
-
+  await page.getByRole('button', { name: /^(Add cards|Fix \d+)$/ }).click()
+  const search = page.getByRole('textbox', { name: 'Card name' })
   for (const query of [
     SPLIT_CARD,
     'Dead',
@@ -111,12 +72,28 @@ test('imports, saves, reloads, and searches the same catalog identity', async ({
     TRANSFORM_FACE,
     TRANSFORM_COMBINED,
   ]) {
-    await page.getByRole('textbox', { name: 'Search cards', exact: true }).fill(query)
+    await search.fill(query)
     const expectedName = query.includes('Dead') || query === 'Gone' ? SPLIT_CARD : TRANSFORM_CARD
     await expect(
       page.getByRole('button', { name: `Add ${expectedName}`, exact: true }),
     ).toBeVisible()
   }
+  await search.fill(SPLIT_CARD)
+  await page.getByRole('button', { name: `Add ${SPLIT_CARD}`, exact: true }).click()
+  await expect(card(SPLIT_CARD)).toHaveAccessibleName(/4 copies/)
+  await card(SPLIT_CARD).click()
+  await expect(card(SPLIT_CARD)).toHaveAccessibleName(/3 copies/)
+  await expect(page.locator('[data-deck-screen]')).toContainText('saved')
+
+  const [saved] = (await (await page.request.get('/api/decks')).json()) as DeckResponse[]
+  expect(saved!.mainDeck.map((entry) => entry.quantity).sort((a, b) => a - b)).toEqual([
+    1, 3, 3, 53,
+  ])
+  await page.reload()
+  await page.getByRole('button', { name: 'Forge catalog proof 60 cards', exact: true }).click()
+  await expect(card(FORGE_CARD).first()).toBeVisible()
+  await expect(card(SPLIT_CARD).first()).toBeVisible()
+  await expect(card(TRANSFORM_CARD).first()).toBeVisible()
 
   await page.screenshot({ path: testInfo.outputPath('catalog-desktop.png'), fullPage: true })
   await page.setViewportSize({ width: 390, height: 844 })
@@ -131,7 +108,7 @@ test('imports, saves, reloads, and searches the same catalog identity', async ({
   await expect
     .poll(() => page.evaluate(() => window.__greState()?.connected), { timeout: 240_000 })
     .toBe(true)
-  await attachState(testInfo, 'catalog-identities', { saved: saved.mainDeck })
+  await attachState(testInfo, 'catalog-identities', { saved: saved!.mainDeck })
 })
 
 test('casts Jungle Lion from the catalog and deals combat damage', async ({ page }, testInfo) => {

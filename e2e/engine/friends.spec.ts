@@ -10,11 +10,12 @@ import { ENGINE_WORKER } from '../support/engine-worker'
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 
 async function paste(page: Page, list: string) {
-  await button(page, 'Import a deck').click()
-  await page.getByRole('textbox', { name: 'Deck list' }).fill(list)
-  await button(page, 'Check deck').click()
-  await button(page, 'Import and select').click({ timeout: 90_000 })
-  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await button(page, 'Import deck').click()
+  await page.getByRole('textbox', { name: 'Paste your deck list' }).fill(list)
+  await button(page, 'Open').click()
+  // The first list loads the engine that checks it.
+  await button(page, 'Play').click({ timeout: 90_000 })
+  await expect(page.locator('[data-deck-screen]')).toHaveCount(0)
 }
 
 async function handIds(page: Page) {

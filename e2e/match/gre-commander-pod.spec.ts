@@ -29,11 +29,11 @@ test('start a four-deck Commander game from desktop setup and keep the opening h
   await page.goto('/play/game?seed=117')
   await page.getByRole('button', { name: 'Krenko - Goblin Swarm 100 cards' }).click()
   await page.getByRole('combobox', { name: 'Commander table' }).selectOption('pod')
-  const opponents = page.getByRole('group', { name: /^Opponent \d’s deck$/ }).getByRole('heading')
+  const opponents = page.getByRole('group', { name: /^Opponent \d$/ }).getByRole('heading')
   await expect(opponents).toHaveCount(3)
   const recommended = await opponents.allTextContents()
   expect(new Set(recommended).size).toBe(3)
-  await chooseDeck(page, 'Opponent 2’s deck', 'Cloud - Equipment')
+  await chooseDeck(page, 'Opponent 2', 'Cloud - Equipment')
   const decks = [recommended[0]!, 'Cloud - Equipment', recommended[2]!]
   await expect(opponents).toHaveText(decks)
   const starters = loadStarterDecks((file) => readFileSync(`content/decks/${file}`, 'utf8'))

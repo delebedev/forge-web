@@ -9,6 +9,11 @@
 }
 .browserAvailability { margin: 9px 0 0; color: var(--public-muted); font-size: 11px; line-height: 1.45; }
 .error { color: var(--public-error); font-size: 13px; }
+/* The seats and Start game stay on screen while the decks scroll. Narrower windows otherwise let
+   the app grow with its content, which a tablet cannot scroll. */
+@media(min-width:701px) and (min-height:501px) {
+  :global(#app):has(.lobby) { height: 100dvh; overflow: hidden; }
+}
 @media(min-width:701px) {
   .lobby { height:100%; min-height:0; overflow:hidden; }
 }

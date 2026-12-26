@@ -153,7 +153,7 @@ export const SavedDeckRefused: Story = {
   },
 }
 
-/** A pasted list that carries a starter's name stays apart from the starter, and nothing is lost unsaid. */
+/** A list pasted at a table goes to the seat, and nothing is lost unsaid. */
 export const PastedDeck: Story = {
   args: { view: viewOf(tableOf([ana({ deck: null, ready: false }), ben(), cleo()])) },
   beforeEach: () => {
@@ -163,14 +163,12 @@ export const PastedDeck: Story = {
   },
   play: async () => {
     async function paste() {
-      await press('Import a deck')
-      const dialog = within(await screen.findByRole('dialog'))
-      await userEvent.type(await dialog.findByRole('textbox', { name: 'Deck list' }), '99 Plains')
-      await userEvent.click(dialog.getByRole('button', { name: 'Check deck' }))
-      const name = await dialog.findByRole('textbox', { name: /name/i })
-      await userEvent.clear(name)
-      await userEvent.type(name, STARTERS.krenko)
-      return dialog.getByRole('button', { name: 'Import and select' })
+      await press('Import deck')
+      const box = await screen.findByRole('textbox', { name: 'Paste your deck list' })
+      await userEvent.type(box, '99 Plains')
+      await press('Open')
+      await screen.findByText(/For this table only/)
+      return button('Play')
     }
     await press('Choose: Your deck')
     const lost = await paste()
@@ -180,16 +178,8 @@ export const PastedDeck: Story = {
     await expect(session.pickDeck).not.toHaveBeenCalled()
     session.show({ link: 'open' })
     await userEvent.click(await paste())
-    await expect(await seat(1).findByText(`${STARTERS.krenko} (custom)`)).toBeVisible()
-    // It opens as the player's own list, not the starter's.
-    await press('View deck: Your deck')
-    const shown = within(screen.getByRole('region', { name: /^Your deck: / }))
-    await expect(await shown.findByText('×99')).toBeVisible()
-    await press('Your table')
-    await waitFor(() => expect(button('Copy invite link')).toBeVisible())
-    await expect(seat(1).getByText(`${STARTERS.krenko} (custom)`)).toBeVisible()
-    await choose('Your deck', STARTERS.krenko)
-    await expect(seat(1).getByText(STARTERS.krenko)).toBeVisible()
+    await expect(await seat(1).findByText('Imported deck')).toBeVisible()
+    await expect(button('Copy invite link')).toBeVisible()
   },
 }
 

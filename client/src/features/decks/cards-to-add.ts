@@ -36,8 +36,13 @@ export function catalogCards(index: CardIndex): CardToAdd[] {
   if (!cards) {
     const { compare } = new Intl.Collator('en')
     cards = index.cards
-      .filter((card) => !ELSEWHERE.test(card.types ?? ''))
-      .map((card) => cardToAdd(libraryCard(indexDraftCard(card), 1), card.canBeCommander))
+      .map((card, row) => ({ card, names: index.searchNames[row]! }))
+      .filter(({ card }) => !ELSEWHERE.test(card.types ?? ''))
+      .map(({ card, names }) => ({
+        ...cardToAdd(libraryCard(indexDraftCard(card), 1), card.canBeCommander),
+        // A face's name finds the card too; a search term has no spaces to match across them.
+        key: names.join(' '),
+      }))
       .sort((a, b) => compare(a.card.name, b.card.name))
     known.set(index, cards)
   }
