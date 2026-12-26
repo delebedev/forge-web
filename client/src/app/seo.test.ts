@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test'
 import { readFileSync } from 'node:fs'
 import { metaTags, pageMeta, PUBLIC_META } from './seo'
 import { initialPageMeta, nginxRoutes, renderHtml, sitemap, STATIC_META } from '../../tools/seo'
+import { CHANGELOG_FOCUS } from '../features/changelog/ChangelogPage'
 
 test('public HTML and sitemap agree on canonical URLs without stale metadata', () => {
   const template = readFileSync(new URL('../../index.html', import.meta.url), 'utf8')
@@ -64,6 +65,7 @@ test('valid initial routes never flash a not-found page before JavaScript mounts
     '/about/',
     '/about.html',
     '/login',
+    '/changelog',
     '/play/game',
     '/play/limited',
     '/decks',
@@ -82,7 +84,14 @@ test('valid initial routes never flash a not-found page before JavaScript mounts
   expect(initialPageMeta('/index.html')).toBe(pageMeta('landing'))
   expect(initialPageMeta('/play/limited').title).toBe('Draft and sealed | Forge Web')
   expect(pageMeta('limited').title).toBe('Draft and sealed | Forge Web')
-  for (const path of ['/missing', '/dev/board', '/challenges', '/play/replay', '/toString']) {
+  for (const path of [
+    '/missing',
+    '/roadmap',
+    '/dev/board',
+    '/challenges',
+    '/play/replay',
+    '/toString',
+  ]) {
     expect(initialPageMeta(path)).toBe(pageMeta('not-found'))
   }
 })
@@ -99,13 +108,20 @@ test('the changelog page leaves its entries to the web server and names a fallba
   const template = readFileSync(new URL('../../index.html', import.meta.url), 'utf8')
   const html = renderHtml(template, initialPageMeta('/changelog'))
   expect(html).toContain('<h1>Changelog</h1>')
+  expect(html).toContain(CHANGELOG_FOCUS)
   expect(html).toContain('<!--# include virtual="/changelog-entries.html"')
   expect(html).toContain('GitHub releases')
   expect(renderHtml(template, pageMeta('about'))).not.toContain('<!--#')
   const routes = nginxRoutes()
+  expect(routes.startsWith('absolute_redirect off;\n')).toBe(true)
+  expect(routes.match(/^absolute_redirect off;$/gm)).toHaveLength(1)
   expect(routes).toContain('location = /changelog { ssi on;')
   expect(routes).toContain('location ~ ^/watch(/|$) { return 308 /; }')
+  expect(routes).toContain(
+    'location ~ ^/roadmap(?:/?|\\.html)$ { return 308 /changelog$is_args$args; }',
+  )
   expect(routes).toContain('location = /changelog-entries.html { internal;')
+  expect(sitemap()).not.toContain('/roadmap')
 })
 
 test('text a visitor can read never says "against AI"', () => {

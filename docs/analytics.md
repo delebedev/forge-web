@@ -83,11 +83,39 @@ operator saved to fix a problem it shows.
 
 Match replay journals are separate product diagnostics. They contain one
 player seat's match traffic and submitted gameplay choices, exclude GRE
-authentication handshakes, and are available only through the operator route.
-Normal journals expire after 7 days; report-pinned journals expire after 30
-days. Both periods and the 512 MiB total / 32 MiB per-match bounds are
-server-configurable. An operator export may be kept longer, so `/privacy` tells players that
-recorded games may be kept for good.
+authentication handshakes. The copies on the server's disk are available only through the
+operator routes; archived copies (below) also to anyone with the bucket's key.
+On the server's disk, normal journals expire after 7 days and report-pinned ones
+after 30. Both periods and the 512 MiB total / 32 MiB per-match bounds are
+server-configurable.
+
+### Replay archive
+
+With a bucket configured, the server also keeps every solo game for good
+(`server/replays/archive.ts`). Without one it archives nothing. The four settings go together:
+`LEYLINE_WEB_REPLAY_ARCHIVE_ENDPOINT`, `_BUCKET`, `_ACCESS_KEY_ID` and
+`_SECRET_ACCESS_KEY`. Any S3-compatible bucket works; keep it private, with a key
+that reaches only that bucket.
+
+- **When:** each minute, one at a time, games that ended and games silent for 30
+  minutes. The first pass takes everything on disk, pinned journals included.
+- **What:** `<yyyy>/<mm>/<dd>/<match>.<device>.<account>.jsonl.zst`, dated by the
+  game's first upload. The first line is the header and status, the later lines
+  are the uploaded chunks. A resumed game replaces its file.
+  `bun tools/dev/open-archived-replay.ts <file>` writes the `.greplay.json` the operator
+  export would give.
+- **Failures:** the journal's commit record says which state the archive holds, so a failed
+  upload or a restart leaves the game due; a game that failed is tried again after the
+  others. `/api/health` reports `replayArchive`: the games `pending`; since the start, the
+  uploads (`archived`, a resumed game again) and the failed attempts (`failures`, a game that
+  keeps failing each time); and `lost`, games the disk store dropped before they were archived.
+- **Load:** the journal is never parsed, and decompression and compression run off the
+  main thread.
+- **Deleting a player's games:** `POST /api/operator/player-replays/delete` with the operator
+  token and `{ "deviceId" }`, `{ "accountId" }` or both removes them from disk and from the
+  archive, and answers how many games went from each (`stored`, `archived`)
+  and how many on disk could not be checked or removed (`failed`). Games played before
+  signing in carry only the device.
 
 Replay storage has one dedicated worker for uploads, operator reads, pinning and
 retention maintenance. Requests suspend while it works, with at most eight

@@ -81,6 +81,7 @@ test('a guest opens the production feed from More and closes with focus restored
     await expect(dialog).toContainText(HEADLINE)
   }
   await expect(dialog).toContainText('Your reports help us prioritize what to fix next.')
+  await expect(dialog).not.toContainText('Our focus right now: Commander.')
   const grouped = dialog.getByRole('article').filter({ hasText: 'September 9' })
   await expect(grouped.getByRole('heading')).toHaveText(['New', 'Fixed'])
   await expect(grouped.getByRole('listitem')).toHaveText([

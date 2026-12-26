@@ -23,18 +23,6 @@ export const LoginResponseSchema = z.object({
 })
 export type LoginResponse = z.infer<typeof LoginResponseSchema>
 
-export const RoadmapItemSchema = z.object({
-  id: z.string(),
-  title: z.string(),
-  description: z.string(),
-  status: z.string(),
-  note: z.string().nullable(),
-  statusUpdatedAt: z.string().nullable(),
-  votes: int32,
-  voted: z.boolean(),
-})
-export type RoadmapItem = z.infer<typeof RoadmapItemSchema>
-
 /** A letter as its player gets it. Every field is plain text. */
 export const PlayerLetterSchema = z.object({
   id: z.string(),
@@ -204,9 +192,6 @@ export const responseSchemas = {
   'POST /api/auth/request-code': {},
   'POST /api/auth/verify': { '200': LoginResponseSchema },
   'POST /api/auth/logout': {},
-  'GET /api/roadmap': { '200': z.array(RoadmapItemSchema) },
-  'PUT /api/roadmap/{itemId}/vote': {},
-  'DELETE /api/roadmap/{itemId}/vote': {},
   'PUT /api/operator/letters/{id}': {},
   'GET /api/operator/letters/{id}': { '200': LetterReceiptSchema },
   'DELETE /api/operator/letters/{id}': {},

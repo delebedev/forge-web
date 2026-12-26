@@ -49,6 +49,8 @@ export type AttackerControls = {
 }
 export type BlockerControls = {
   choose(candidate: BlockCandidate, attackerInstanceId: number): Promise<boolean>
+  /** Takes every block back in one answer. */
+  clear(): Promise<boolean>
   submit(): Promise<boolean>
 }
 

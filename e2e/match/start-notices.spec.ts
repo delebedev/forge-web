@@ -223,13 +223,18 @@ test('a saved match the player lets go is not offered again', async ({ page }) =
 })
 
 test('home and Play lead to a private table when friends can play', async ({ page }) => {
-  const invite = page.getByRole('link', { name: 'Invite a friend', exact: true })
   const setup = page.getByRole('heading', { name: 'Open a private table' })
   await page.goto('/')
-  await page.getByRole('link', { name: 'Play with a friend', exact: true }).click()
+  await page
+    .getByRole('main')
+    .getByRole('link', { name: 'Play with a friend', exact: true })
+    .click()
   await expect(setup).toBeVisible()
   await page.goto('/play/game')
-  await page.getByRole('navigation', { name: 'Main navigation' }).locator(invite).click()
+  await page
+    .getByRole('navigation', { name: 'Main navigation' })
+    .getByRole('link', { name: 'Play with a friend', exact: true })
+    .click()
   await expect(setup).toBeVisible()
 })
 

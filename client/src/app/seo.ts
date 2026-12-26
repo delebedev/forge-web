@@ -35,12 +35,6 @@ export const ROUTE_META: Record<string, PageMeta> = {
       'What Forge Web keeps about your games, your visits and your account, and how to have it deleted.',
     canonical: `${SITE_URL}/privacy`,
   },
-  roadmap: {
-    title: `Roadmap | ${SITE_NAME}`,
-    description:
-      'What we’re building now, what we might build next, and what shipped. Sign in to vote.',
-    canonical: `${SITE_URL}/roadmap`,
-  },
   changelog: {
     title: `Changelog | ${SITE_NAME}`,
     description:
@@ -55,7 +49,7 @@ export const ROUTE_META: Record<string, PageMeta> = {
   login: {
     title: `Sign in | ${SITE_NAME}`,
     description:
-      'Sign in with a code sent to your email to save decks, draft and vote on the roadmap.',
+      'Sign in with a code sent to your email to save decks and keep your draft and sealed runs.',
     robots: NOINDEX_ROBOTS,
   },
   game: {
@@ -95,7 +89,6 @@ export const PUBLIC_META: Record<string, PageMeta> = Object.fromEntries(
     ROUTE_META['landing']!,
     ROUTE_META['about']!,
     ROUTE_META['privacy']!,
-    ROUTE_META['roadmap']!,
     ROUTE_META['changelog']!,
   ].map((meta) => [new URL(meta.canonical!).pathname, meta]),
 )

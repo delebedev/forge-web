@@ -7,7 +7,7 @@
  * one they show the sign-in prompt in place and return there after sign-in.
  * `/decks` itself and the ready-made decks are open to everyone.
  *
- * `dev`, `landing`, `about`, `privacy`, `login`, `roadmap`, `changelog`, and `not-found` render standalone.
+ * `dev`, `landing`, `about`, `privacy`, `login`, `changelog`, and `not-found` render standalone.
  */
 
 import { loadPage } from '@shared/release/load-page'
@@ -19,7 +19,6 @@ import { isReadyMadeDeck } from '@features/decks/ready-made-decks'
 import { LandingPage, type LandingScreen } from '@features/landing/LandingPage'
 import { AboutPage } from '@features/about/AboutPage'
 import { PrivacyPage } from '@features/about/PrivacyPage'
-import { RoadmapPage } from '@features/roadmap/RoadmapPage'
 import { ChangelogRoute } from '@features/changelog/ChangelogRoute'
 import { LoginPage } from '@features/auth/LoginPage'
 import { NotFoundPage } from '@features/not-found/NotFoundPage'
@@ -129,9 +128,6 @@ function ShellRoute() {
         )}
       </Suspense>
     )
-  }
-  if (router.route === 'roadmap') {
-    return <RoadmapPage />
   }
   if (router.route === 'changelog') {
     return <ChangelogRoute />

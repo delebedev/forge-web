@@ -64,7 +64,7 @@ export async function resolveResult(
         pass: async (state) => {
           const scope = page.locator('[data-board]:not([data-stack="0"])')
           const pass = scope
-            .getByRole('button', { name: /^(Pass|Resolve|To combat|Pass priority)$/ })
+            .getByRole('button', { name: /^(Pass|Next|End turn|Resolve|Pass priority)$/ })
             .and(page.locator('button:not([data-action-key])'))
             .filter({ visible: true })
             .first()

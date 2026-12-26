@@ -12,6 +12,7 @@
  */
 import { foldCommanderDamage, type CommanderDamage } from './commander-damage'
 import { outcomeFromResults, type GameOutcome } from './gre-outcome'
+import { phaseLabel, stepLabel } from './gre-labels'
 import { isLiveTargetSpec } from './target-spec'
 import { annotationHasType } from './gre-records'
 import { applyGsmToTables, type GreTables } from './gre-tables'
@@ -66,6 +67,7 @@ export const EMPTY_GAME_STATE: GameState = {
   turn: {
     phase: '',
     step: '',
+    next: '-',
     turnNumber: 0,
     activeSeatId: 0,
     prioritySeatId: 0,
@@ -171,6 +173,7 @@ function mergeTurn(current: TurnView, gsm: GameStateMessage): TurnView {
   return {
     phase: String(turnInfo.phase ?? ''),
     step: String(turnInfo.step ?? ''),
+    next: turnInfo.nextStep ? stepLabel(turnInfo.nextStep) : phaseLabel(turnInfo.nextPhase ?? ''),
     turnNumber: turnInfo.turnNumber ?? 0,
     activeSeatId: turnInfo.activePlayer ?? 0,
     prioritySeatId: turnInfo.priorityPlayer ?? 0,

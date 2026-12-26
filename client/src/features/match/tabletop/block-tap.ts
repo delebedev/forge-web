@@ -43,18 +43,12 @@ export function blockTap(
   return optionsFor(scene, id).length ? 'select' : undefined
 }
 
-/** The block-phase hint once a blocker is selected or a block is assigned. */
-export function blockHint(scene: Blocks, selected: number | null, reach: boolean) {
-  if (selected != null) {
-    if (reach) {
-      return 'Pick from the row below.'
-    }
-    return held(scene, selected).length
-      ? 'Tap an attacker to block it, or a blocked one to free it.'
-      : 'Tap an attacker to block it.'
+/** What completes the block once a blocker is picked up. */
+export function blockHint(scene: Blocks, selected: number, reach: boolean) {
+  if (reach) {
+    return 'Pick from the row below.'
   }
-  const blockers = new Set(scene.pairs.map(([from]) => from))
-  return [...blockers].every((id) => held(scene, id).length === 1 && blockerFull(scene, id))
-    ? 'Tap a blocker again to free it.'
-    : 'Tap a blocker to change its blocks.'
+  return held(scene, selected).length
+    ? 'Tap an attacker to block it, or a blocked one to free it.'
+    : 'Tap an attacker to block it.'
 }

@@ -237,7 +237,7 @@ test('handles game over after lethal burn puzzle', async ({ page }) => {
   await expect(page.getByText('You won by game action', { exact: true })).toBeVisible({
     timeout: 10_000,
   })
-  await expect(page.getByRole('button', { name: /^(Pass|Resolve|To combat)$/ })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: /^(Pass|Next|End turn|Resolve)$/ })).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Pass turn', exact: true })).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Concede', exact: true })).toBeHidden()
   await expect(handZone(page).first()).toHaveAttribute('aria-disabled', 'true')
@@ -274,7 +274,7 @@ test('concede shows GRE defeat outcome', async ({ page }) => {
   await expect(page.getByText('You lost by concession', { exact: true })).toBeVisible({
     timeout: 10_000,
   })
-  await expect(page.getByRole('button', { name: /^(Pass|Resolve|To combat)$/ })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: /^(Pass|Next|End turn|Resolve)$/ })).toHaveCount(0)
   await page.keyboard.press('Escape')
   await expect(page.getByRole('button', { name: 'Return to result' })).toBeFocused()
   await page.keyboard.press('Enter')

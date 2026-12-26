@@ -75,7 +75,7 @@ test('block a later opponent’s attack and counter their draw spell', async ({ 
   const cast = table.locator('#hand button.possible[data-card="Counterspell"]')
   const draw = table.locator('#stack button[data-card="Divination"]')
   const pass = table
-    .getByRole('button', { name: /^(?:Pass|Resolve|To combat)$/ })
+    .getByRole('button', { name: /^(?:Pass|Next|End turn|Resolve)$/ })
     .and(table.locator('button:enabled'))
   const passPriority = async () => {
     const before = await page.evaluate(() => window.__greState()?.gsId)
@@ -98,7 +98,7 @@ test('block a later opponent’s attack and counter their draw spell', async ({ 
         (await attacker.getAttribute('data-id')) ?? '',
       )
       await page.screenshot({ path: info.outputPath('wall-blocks-seat-three.png') })
-      await table.getByRole('button', { name: 'Confirm', exact: true }).click()
+      await table.getByRole('button', { name: 'Block with 1', exact: true }).click()
       await expect(wall).toHaveCount(0)
       await expect(table.locator('button[data-player-seat="1"]')).toHaveAccessibleName(/4 life$/)
       blocked = true

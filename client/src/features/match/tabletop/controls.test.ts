@@ -1,7 +1,6 @@
 import { expect, test } from 'bun:test'
 import { combatBoard, midgameBoard } from '../catalogue/fixtures'
 import type { BoardSnapshot } from '@engine/runtime/snapshot'
-import { mayAttack } from './attack-hint'
 import type { ById } from './dom'
 import { drawControls } from './controls'
 import { project } from './projection'
@@ -32,12 +31,15 @@ function surface() {
   return byId as unknown as ById
 }
 
+const words = (html: string) => html.replace('<small', ' <small').replace(/<[^>]*>/g, '')
+
 function window(
   step: string,
   phaseName: string,
   options: {
     mine?: boolean
     playable?: boolean
+    next?: string | undefined
     phase?: ReturnType<typeof turnDecision>
     on?: ById
   } = {},
@@ -48,6 +50,7 @@ function window(
     stack: [],
     targetArrows: [],
     stepName: step,
+    nextStepName: options.next,
     phaseName,
     canPass: true,
     activeSeatId: options.mine ? base.viewerSeatId : base.opponent!.seatId,
@@ -66,85 +69,103 @@ function window(
       throw new Error('no card selected')
     },
   })
+  const button = byId('confirm')
   return {
-    headline: byId('headline').textContent,
-    hint: byId('hint').textContent,
-    pass: byId('confirm') as unknown as { innerHTML: string; disabled: boolean },
+    headline: words(byId('headline').innerHTML),
+    button: words(button.innerHTML),
+    tone: button.dataset['tone'],
+    disabled: (button as HTMLButtonElement).disabled,
   }
 }
 
 const opponentSteps = [
-  ['Upkeep', 'Beginning', 'Opponent’s upkeep.'],
-  ['Draw', 'Beginning', 'Opponent’s draw step.'],
-  ['', 'Main1', 'Opponent’s main phase.'],
-  ['BeginCombat', 'Combat', 'Opponent’s beginning of combat.'],
-  ['DeclareAttack', 'Combat', 'Opponent’s combat, after attacks.'],
-  ['DeclareBlock', 'Combat', 'Opponent’s combat, before damage.'],
-  ['CombatDamage', 'Combat', 'Opponent’s combat, after damage.'],
-  ['EndCombat', 'Combat', 'Opponent’s end of combat.'],
-  ['', 'Main2', 'Opponent’s second main phase.'],
-  ['End', 'Ending', 'Opponent’s end step.'],
+  ['Upkeep', 'Beginning', 'Draw', 'upkeep', ''],
+  ['Draw', 'Beginning', 'Main1', 'draw step', 'To main phase'],
+  ['', 'Main1', 'BeginCombat', 'main phase', 'To combat'],
+  ['BeginCombat', 'Combat', 'DeclareAttack', 'beginning of combat', 'To attackers'],
+  ['DeclareAttack', 'Combat', 'DeclareBlock', 'combat, after attacks', 'To blockers'],
+  ['DeclareBlock', 'Combat', 'CombatDamage', 'combat, before damage', 'To damage'],
+  ['CombatDamage', 'Combat', 'EndCombat', 'combat, after damage', 'To end of combat'],
+  ['EndCombat', 'Combat', 'Main2', 'end of combat', 'To main phase'],
+  ['', 'Main2', 'End', 'second main phase', 'To end step'],
+  ['End', 'Ending', 'Cleanup', 'end step', ''],
 ] as const
 
-for (const [step, phaseName, moment] of opponentSteps) {
+for (const [step, phaseName, next, moment, caption] of opponentSteps) {
   test(`a priority window at the opponent's ${step || phaseName} is the player's to answer`, () => {
-    const shown = window(step, phaseName)
-    expect(shown.headline).toBe('Your priority')
-    expect(shown.hint).toBe(moment + ' Play a card, or pass to let them continue.')
-    expect(shown.pass.innerHTML).toContain('Pass')
-    expect(shown.pass.disabled).toBe(false)
+    expect(window(step, phaseName, { next })).toMatchObject({
+      headline: 'Opponent’s turn, Your priority, ' + moment,
+      button: ('Pass ' + caption).trim(),
+      tone: 'let',
+      disabled: false,
+    })
   })
 }
 
-test("the opponent's end step with nothing to play still says the player must pass", () => {
-  const shown = window('End', 'Ending', { playable: false })
-  expect(shown.headline).toBe('Your priority')
-  expect(shown.hint).toBe('Opponent’s end step. Pass to let them continue.')
+const ownSteps = [
+  ['', 'Main1', 'BeginCombat', 'Next To combat', 'go'],
+  ['DeclareAttack', 'Combat', 'DeclareBlock', 'Next To blockers', 'go'],
+  ['DeclareBlock', 'Combat', 'FirstStrikeDamage', 'Next To damage', 'fight'],
+  ['FirstStrikeDamage', 'Combat', 'CombatDamage', 'Next To damage', 'fight'],
+  ['', 'Main2', 'BeginCombat', 'Next To combat', 'go'],
+  ['', 'Main2', 'End', 'End turn', 'go'],
+  ['End', 'Ending', 'Cleanup', 'End turn', 'go'],
+  // An engine that names no next step gets no direction.
+  ['', 'Main1', '-', 'Pass', 'go'],
+  ['DeclareBlock', 'Combat', undefined, 'Pass', 'go'],
+] as const
+
+for (const [step, phaseName, next, button, tone] of ownSteps) {
+  test(`on the player's ${step || phaseName} with ${next} next the button reads ${button}`, () => {
+    expect(window(step, phaseName, { mine: true, next })).toMatchObject({ button, tone })
+  })
+}
+
+test('a playable card changes neither the word nor the colour', () => {
+  const at = { mine: true, next: 'BeginCombat' }
+  expect(window('', 'Main1', { ...at, playable: false })).toEqual(window('', 'Main1', at))
 })
 
-test("the opponent's turn reads as theirs when the player holds no window", () => {
-  expect(window('End', 'Ending', { phase: 'watch' }).headline).toBe('Opponent’s turn')
-})
-
-test("the player's own steps name the step as theirs", () => {
-  expect(window('Upkeep', 'Beginning', { mine: true }).headline).toBe('Your upkeep')
-  expect(window('Draw', 'Beginning', { mine: true }).headline).toBe('Your draw step')
-  expect(window('', 'Main1', { mine: true }).headline).toBe('Your main phase')
-  expect(window('BeginCombat', 'Combat', { mine: true }).headline).toBe('Begin combat')
-  expect(window('End', 'Ending', { mine: true }).headline).toBe('Your end step')
-})
-
-test("a pass on the opponent's turn does not hold the priority caption", () => {
+test('the combat strip marks where the fight stands and leaves with it', () => {
   const on = surface()
-  expect(window('End', 'Ending', { on }).headline).toBe('Your priority')
-  expect(window('End', 'Ending', { phase: 'watch', on }).headline).toBe('Opponent’s turn')
+  const strip = on('fight')
+  window('DeclareBlock', 'Combat', { mine: true, on })
+  expect([strip.hidden, strip.dataset['at']]).toEqual([false, 'block'])
+  window('FirstStrikeDamage', 'Combat', { mine: true, on })
+  expect(strip.dataset['at']).toBe('damage')
+  window('', 'Main2', { mine: true, on })
+  expect(strip.hidden).toBe(true)
 })
 
-test("a pass on the player's own turn holds the caption while the board catches up", () => {
+test('while the game goes on alone, the button names the turn and no earlier moment', () => {
   const on = surface()
-  expect(window('', 'Main1', { mine: true, on }).headline).toBe('Your main phase')
-  expect(window('', 'Main1', { mine: true, phase: 'watch', on }).headline).toBe('Your main phase')
+  window('DeclareBlock', 'Combat', { mine: true, next: 'CombatDamage', on })
+  expect(window('CombatDamage', 'Combat', { mine: true, phase: 'watch', on })).toMatchObject({
+    headline: 'Your turn',
+    button: 'Your turn',
+    disabled: true,
+  })
+  expect(window('End', 'Ending', { phase: 'watch', on })).toMatchObject({
+    button: 'Opponent’s turn',
+    disabled: true,
+  })
 })
 
-test('the first main phase names combat on the pass control when a creature could attack', () => {
-  const shown = window('', 'Main1', { mine: true })
-  expect(shown.hint).toBe('Tap or drag a highlighted card to play. Go to combat to attack.')
-  expect(shown.pass.innerHTML).toContain('To combat')
-  expect(window('', 'Main1', { mine: true, playable: false }).hint).toBe(
-    'No cards to play. Go to combat to attack.',
-  )
-})
-
-test('only the first main phase promises an attack, and only for a creature that is ready', () => {
-  expect(window('', 'Main2', { mine: true }).pass.innerHTML).toContain('Pass')
-  expect(window('', 'Main2', { mine: true }).hint).not.toContain('combat')
-  expect(window('', 'Main1').hint).not.toContain('combat')
-  const board = { ...midgameBoard(), phaseName: 'Main1', stack: [] } as BoardSnapshot
-  const scene = project(board, 'priority', '')
-  const creature = scene.blockers[0]!
-  expect(mayAttack({ ...scene, myTurn: true }, creature)).toBe(true)
-  expect(mayAttack({ ...scene, myTurn: true }, { ...creature, sick: true })).toBe(false)
-  expect(mayAttack({ ...scene, myTurn: true }, { ...creature, tapped: true })).toBe(false)
+test('with no button to name it, the heading shows whose turn it is', () => {
+  const byId = surface()
+  drawControls(byId, {
+    scene: { ...project(midgameBoard(), 'watch', ''), readOnly: true },
+    selected: null,
+    looking: false,
+    viewingBoard: false,
+    layout: 'wide',
+    front: false,
+    find: () => {
+      throw new Error('no card selected')
+    },
+  })
+  expect(byId('confirm').hidden).toBe(true)
+  expect(byId('headline').innerHTML).toBe('Your turn')
 })
 
 function declaring(selected: boolean, owed?: string) {
@@ -157,7 +178,11 @@ function declaring(selected: boolean, owed?: string) {
     required: owed ? [{ attackerInstanceId: 999, name: owed, met: false, recipients: [] }] : [],
     canSubmit: !owed,
   }
-  const scene = project({ ...board, prompt } as BoardSnapshot, turnDecision(board, 'play'), '')
+  const scene = project(
+    { ...board, nextStepName: 'EndCombat', prompt } as BoardSnapshot,
+    turnDecision(board, 'play'),
+    '',
+  )
   const byId = surface()
   drawControls(byId, {
     scene,
@@ -174,27 +199,27 @@ function declaring(selected: boolean, owed?: string) {
   const other = byId('decline') as unknown as { hidden: boolean }
   return {
     hint: text('hint'),
-    primary: (byId('confirm') as unknown as { innerHTML: string }).innerHTML.replace(
-      /<[^>]*>/g,
-      '',
-    ),
+    primary: words(byId('confirm').innerHTML),
+    tone: byId('confirm').dataset['tone'],
     other: other.hidden ? '' : text('decline'),
   }
 }
 
-test('declare attackers says what to tap and offers more than No attacks', () => {
+test('declare attackers offers no attacks first and all attack beside it', () => {
   expect(declaring(false)).toEqual({
-    hint: 'Choose attackers, then confirm.',
+    hint: '',
     primary: 'No attacks',
-    other: 'Select all',
+    tone: 'let',
+    other: 'All attack',
   })
 })
 
-test('with an attacker chosen the window says how to change it and confirms the count', () => {
-  const chosen = declaring(true)
-  expect(chosen.hint).toBe('Select again to remove an attacker.')
-  expect(chosen.other).toBe('Cancel attacks')
-  expect(chosen.primary).toBe('Attack with 1')
+test('with an attacker chosen the button counts the attack and leads to blockers', () => {
+  expect(declaring(true)).toMatchObject({
+    primary: 'Attack with 1 To blockers',
+    tone: 'fight',
+    other: 'Cancel attacks',
+  })
 })
 
 test('a refused attack names the creature that still has to attack', () => {

@@ -1,5 +1,5 @@
 import type { SoundCue } from '@features/match/board/sound-cues'
-import { pendingHits } from '@features/match/board/DamageNumbers'
+import { pendingChances, pendingHits } from '@features/match/board/DamageNumbers'
 import type { BoardSnapshot } from '@engine/runtime/snapshot'
 import {
   COMBAT_MS,
@@ -216,6 +216,7 @@ export type MotionFrame = {
   resolving: number[]
   payments: Payment[]
   hits: ReturnType<typeof pendingHits>
+  chances: ReturnType<typeof pendingChances>
   transfers: Transfer[]
   strikes: Strike[]
   timing: typeof timings
@@ -325,6 +326,7 @@ export function createPresentation(
         payments:
           frame && previous?.presentation?.seq !== frame.seq ? (frame.payments?.slice() ?? []) : [],
         hits: frame ? pendingHits(frame, previous?.presentation?.seq) : [],
+        chances: frame ? pendingChances(frame, previous?.presentation?.seq) : [],
         strikes,
         timing: timings,
         cues,

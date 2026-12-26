@@ -516,12 +516,7 @@ export const SpellOnTheStackLeavesHandReachable: Story = {
     const phone = innerWidth < 600
     await waitFor(() =>
       expect(
-        outOfReach([
-          'Resolve',
-          'Resolve all',
-          'Pass turn',
-          phone ? 'Board options' : 'Full control · On',
-        ]),
+        outOfReach(['Resolve', 'Pass turn', phone ? 'Board options' : 'Full control · On']),
       ).toEqual([]),
     )
   },

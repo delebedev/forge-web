@@ -22,7 +22,7 @@ export function PrivacyPage() {
           <h2>Your account</h2>
           <p>
             You can play without one. If you sign in, we keep your email, decks, draft and sealed
-            runs, roadmap votes, and a record of your sign-ins.
+            runs, and a record of your sign-ins.
           </p>
         </section>
         <section>

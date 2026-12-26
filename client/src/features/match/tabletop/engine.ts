@@ -167,6 +167,10 @@ export function createTable() {
         ? b.controls?.all()
         : b.controls?.choose(b.view.attackers)
     },
+    clearBlocks() {
+      const b = binding()
+      return b?.kind === 'blockers' ? b.controls?.clear() : undefined
+    },
     attack(ids: number[], recipient: string) {
       const b = binding()
       if (b?.kind !== 'attackers') {

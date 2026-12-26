@@ -3,92 +3,11 @@ import { expectEmpty, expectText, readJson, useServer } from './support'
 
 const { api, signIn, server } = useServer()
 
-describe('roadmap', () => {
-  const vote = (itemId: string) => `/api/roadmap/${itemId}/vote`
-
-  test('lists items and counts one vote per player', async () => {
-    const items = await readJson(await api('/api/roadmap'), 'GET /api/roadmap', '200')
-    expect(items.map((item) => item.id)).toEqual([
-      'play-stability',
-      'card-interactions',
-      'puzzle-gameplay',
-      'draft-and-play',
-      'saved-decks',
-      'daily-puzzle',
-    ])
-    expect(items.every((item) => item.votes === 0 && !item.voted)).toBe(true)
-
-    const player = await signIn('roadmap@example.com')
-    const session = player.token
-    await expectEmpty(await api(vote('play-stability'), { method: 'PUT', session }), 204)
-    await expectEmpty(await api(vote('play-stability'), { method: 'PUT', session }), 204)
-    const voted = await readJson(await api('/api/roadmap', { session }), 'GET /api/roadmap', '200')
-    expect(voted.find((item) => item.id === 'play-stability')).toMatchObject({
-      votes: 1,
-      voted: true,
-    })
-    const anonymous = await readJson(await api('/api/roadmap'), 'GET /api/roadmap', '200')
-    expect(anonymous.find((item) => item.id === 'play-stability')).toMatchObject({
-      votes: 1,
-      voted: false,
-    })
-    await expectEmpty(await api(vote('play-stability'), { method: 'DELETE', session }), 204)
-    const cleared = await readJson(
-      await api('/api/roadmap', { session }),
-      'GET /api/roadmap',
-      '200',
-    )
-    expect(cleared.find((item) => item.id === 'play-stability')).toMatchObject({
-      votes: 0,
-      voted: false,
-    })
-    await expectEmpty(await api(vote('unknown-item'), { method: 'PUT', session }), 404)
-    await expectEmpty(await api(vote('draft-and-play'), { method: 'PUT', session }), 404)
-  })
-
-  test('voting needs an account and a same-origin request', async () => {
-    await expectEmpty(await api(vote('puzzle-gameplay'), { method: 'PUT' }), 401)
-    await expectEmpty(await api(vote('puzzle-gameplay'), { method: 'DELETE' }), 401)
-    const guest = await signIn(`${crypto.randomUUID()}@guest.local`)
-    await expectEmpty(
-      await api(vote('puzzle-gameplay'), { method: 'PUT', session: guest.token }),
-      403,
-    )
-    const guestList = await readJson(
-      await api('/api/roadmap', { session: guest.token }),
-      'GET /api/roadmap',
-      '200',
-    )
-    expect(guestList.every((item) => !item.voted)).toBe(true)
-
-    const { token: session } = await signIn('roadmap-origin@example.com')
-    const { host } = new URL(server().url)
-    for (const origin of ['https://evil.example', `https://${host}`, 'not a url']) {
-      await expectEmpty(
-        await api(vote('puzzle-gameplay'), {
-          method: 'PUT',
-          session,
-          headers: { Origin: origin },
-        }),
-        403,
-      )
-    }
-    await expectEmpty(
-      await api(vote('puzzle-gameplay'), {
-        method: 'PUT',
-        session,
-        headers: { Origin: `https://${host}`, 'X-Forwarded-Proto': 'https' },
-      }),
-      204,
-    )
-    await expectEmpty(
-      await api(vote('puzzle-gameplay'), {
-        method: 'DELETE',
-        session,
-        headers: { Origin: server().url },
-      }),
-      204,
-    )
+describe('retired roadmap', () => {
+  test('its API routes answer 404', async () => {
+    await expectEmpty(await api('/api/roadmap'), 404)
+    await expectEmpty(await api('/api/roadmap/play-stability/vote', { method: 'PUT' }), 404)
+    await expectEmpty(await api('/api/roadmap/play-stability/vote', { method: 'DELETE' }), 404)
   })
 })
 

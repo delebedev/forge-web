@@ -490,6 +490,7 @@ for (const kind of [
       adjust: () => true,
       submit: async () => true,
       choose: async () => true,
+      clear: async () => true,
       respond: async () => true,
       chooseCastingOption: async () => true,
       chooseCastingOptionSelect: async () => true,

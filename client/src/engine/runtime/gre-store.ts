@@ -166,7 +166,7 @@ export class GreStore {
   private shownSeq: number | null = null
   private motionGeneration = 0
   private openingBatch = false
-  private damageSteps: { seq: number; hints: ReturnType<typeof presentationHints> }[] = []
+  private lastingSteps: { seq: number; hints: ReturnType<typeof presentationHints> }[] = []
   private holdTimer: ReturnType<typeof setTimeout> | null = null
   private readonly presentationQueue = new PresentationQueue()
   private dwell: DwellPolicy = NO_DWELL
@@ -541,6 +541,7 @@ export class GreStore {
       gameStateId: this.gameStateId,
       phaseName: phaseLabel(displayTurn.phase),
       stepName: stepLabel(displayTurn.step),
+      nextStepName: displayTurn.next,
       turnNumber: displayTurn.turnNumber,
       activeSeatId: displayTurn.activeSeatId,
       prioritySeatId: displayTurn.prioritySeatId,
@@ -580,7 +581,7 @@ export class GreStore {
       payments: paymentsFor(step),
       hints: presentationHints(step),
       openingBatch: this.openingBatch,
-      damageSteps: this.damageSteps.filter((entry) => entry.seq <= step.seq),
+      lastingSteps: this.lastingSteps.filter((entry) => entry.seq <= step.seq),
       moves: presentationMoves(step, previous, this.cardMeta, this.idChain),
     }
   }
@@ -972,7 +973,7 @@ export class GreStore {
     this.presentationQueue.reset()
     this.steps.reset()
     this.motionGeneration++
-    this.damageSteps = []
+    this.lastingSteps = []
     this.dependencies.annotationHistory?.reset()
     this.gameLog.reset()
     this.actionNotice.clear()
@@ -1295,13 +1296,15 @@ export class GreStore {
       // The first live arrival can contain hits after its snapshot. A replay
       // seek also starts with a snapshot, but must never play old hits.
       this.openingBatch = this.source?.canSend === true
-      this.damageSteps = []
+      this.lastingSteps = []
     } else {
-      // A hit outlives its step. A burst can evict steps before the board shows
-      // them, and the board still plays each hit once as its cursor passes it.
-      const hints = presentationHints(step).filter((h) => h.kind === 'damage' && h.amount)
+      // A hit or a roll outlives its step. A burst can evict steps before the board shows
+      // them, and the board still plays each one once as its cursor passes it.
+      const hints = presentationHints(step).filter(
+        (h) => (h.kind === 'damage' && h.amount) || h.kind === 'chance',
+      )
       if (hints.length) {
-        this.damageSteps = [...this.damageSteps, { seq: step.seq, hints }].slice(
+        this.lastingSteps = [...this.lastingSteps, { seq: step.seq, hints }].slice(
           -STEP_RING_CAPACITY,
         )
       }

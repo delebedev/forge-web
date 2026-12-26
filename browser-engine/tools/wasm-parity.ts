@@ -24,7 +24,7 @@ mkdirSync(out, { recursive: true })
 // Must match WasmParity.kt's AI_LIMIT_SECONDS, LOW_AI_LIMIT_SECONDS, LOW_AI_LIMIT_CLOCK and FRAMES_AFTER_AI_TIMEOUT.
 const AI_LIMIT_SECONDS = 600
 const LOW_AI_LIMIT_SECONDS = 1
-const LOW_AI_LIMIT_CLOCK = 20
+const LOW_AI_LIMIT_CLOCK = 100
 const FRAMES_AFTER_AI_TIMEOUT = 20
 // A late-ai row holds its first AI decision this long: past Leyline's 15 s priority wait (WasmParity.kt, LATE_AI).
 const LATE_AI_MS = 16_000

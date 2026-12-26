@@ -3,7 +3,7 @@
 The [client](../client/) owns the board, pages and browser worker.
 All gameplay runs in a browser worker through the pinned Leyline runtime.
 The product server in `server/` owns accounts, saved decks, course records,
-roadmap votes, player letters and replay uploads. It builds without Leyline, Forge
+player letters and replay uploads. It builds without Leyline, Forge
 or `browser-engine` and constructs no games. Its optional [private table relay](adr/010-invite-only-tables.md)
 holds the lobby of each table and forwards binary packets between the host's page and its
 guests. The host worker runs every player and each client receives one GRE projection.
@@ -82,7 +82,7 @@ graph TB
   - `auth/`: login email, sessions and codes (`WebAuth`), and the auth routes.
   - `replays/`: browser replay journal codec, retention index, quota and eviction, the store,
     upload admission and routes. Storage imports nothing from the HTTP layer.
-  - Feature modules at the root: decks, course records, roadmap, player letters and card images.
+  - Feature modules at the root: decks, course records, player letters and card images.
   - `test/`: shared test support and fixtures.
 - `browser-engine/` is one Gradle build. Its `forge.web.browser.cards` package owns the card presentation DTOs, Forge projection and Web decklist rules used by the browser worker and its card index build.
 - The browser reads cards from the static card index in the
@@ -132,7 +132,7 @@ graph TB
   `gre-store-events.ts` and never write its fields.
   React reads it through `engine/runtime/hooks.ts`.
   Stack zone membership is top-first. The board projection preserves this order, and the stack panel marks its first visible entry as the next to resolve. When a zone row trails new ability objects, the accumulator preserves their incoming batch order above older entries until explicit membership arrives. Object refreshes retain that fallback order; deletion, stack exit and full state replacement retire it.
-  Its `state/game-log.ts` fold retains at most 100 gameplay events for the board's Game log drawer. It reads transient action, transfer and damage annotations, `ChoiceResult` rows (the objects a player chose for an effect, and named values: a static-list value such as a creature type, colour or card name, a chosen number, or a number chosen at random; a static list with no names to show, such as counter types, is left out), plus authoritative life totals. Card references enter history only when visible to the viewer in that frame. Full snapshots do not invent events, recovery discards events beyond a rolled-back boundary, and an explicit source reset or new match clears the history. Same-match reconnects retain it.
+  Its `state/game-log.ts` fold retains at most 100 gameplay events for the board's Game log drawer. It reads transient action, transfer and damage annotations, `DieRoll` and `CoinFlip` rows, `ChoiceResult` rows (the objects a player chose for an effect, and named values: a static-list value such as a creature type, colour or card name, a chosen number, or a number chosen at random; a static list with no names to show, such as counter types, is left out), plus authoritative life totals. Card references enter history only when visible to the viewer in that frame. Full snapshots do not invent events, recovery discards events beyond a rolled-back boundary, and an explicit source reset or new match clears the history. Same-match reconnects retain it.
 - `runtime/gre-dispatch.ts` owns prompt lifetime, response correlation, source
   guards, waiting, rejection, retirement, and publication. Every interactive
   family under `runtime/prompts/` owns its request, draft, constraints, projected

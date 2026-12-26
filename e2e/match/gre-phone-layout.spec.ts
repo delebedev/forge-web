@@ -30,7 +30,7 @@ async function startCommanderHand(
   await authenticateShell(page, slug)
   await startScenario(page, 'phone-commander-hand', 42, launch)
   await expect(handZone(page)).toHaveCount(7)
-  await expect(page.getByRole('button', { name: /^(?:Pass|To combat)$/ })).toBeEnabled()
+  await expect(page.getByRole('button', { name: /^(?:Pass|Next|End turn)$/ })).toBeEnabled()
 }
 
 async function box(target: Locator, label: string): Promise<Box> {
@@ -109,9 +109,9 @@ async function expectApart(a: Locator, b: Locator, label: string): Promise<void>
 }
 
 function button(page: Page, name: string): Locator {
-  // A first main phase with a ready creature names combat on the pass control.
+  // The pass control names the move it makes.
   return page.getByRole('button', {
-    name: name === 'Pass' ? /^(?:Pass|To combat)$/ : name,
+    name: name === 'Pass' ? /^(?:Pass|Next|End turn)$/ : name,
     exact: name !== 'Pass',
   })
 }
@@ -135,11 +135,9 @@ for (const viewport of viewports) {
         await expectControlReachable(button(page, name), name)
       }
       const turn = page.locator('[data-player="opponent"]').getByText(/^Turn \d+$/)
-      const phase = page.getByRole('heading', { level: 1 })
       const zones = page.getByRole('button', { name: /^Opponent zones, Hand 5/ })
       await expect(turn).toBeVisible()
-      await expect(phase).toBeVisible()
-      await expectApart(phase, button(page, 'Pass'), 'phase clears Pass')
+      await expect(page.getByRole('heading', { name: 'Your main phase' })).toBeAttached()
       await expectApart(zones, turn, 'opponent counts clear the turn line')
       await expectApart(zones, button(page, 'Board options'), 'opponent counts clear the menu')
       for (const lane of ['Opponent lands', 'Opponent creatures']) {

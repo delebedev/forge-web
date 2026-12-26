@@ -62,6 +62,16 @@ const BASIC_LAND_MANA: Record<string, string> = {
   Swamp: 'B',
 }
 
+/** What the engine names next at the moments the fixtures show. */
+const FOLLOWING: Record<string, string> = {
+  Main1: 'BeginCombat',
+  DeclareAttack: 'DeclareBlock',
+  DeclareBlock: 'CombatDamage',
+  CombatDamage: 'EndCombat',
+  Main2: 'End',
+  End: 'Cleanup',
+}
+
 /** A deterministic identity scope for one authored fixture. */
 export function createFixture(startId = 100) {
   let nextId = startId
@@ -178,6 +188,7 @@ export function createFixture(startId = 100) {
       gameStateId: 1,
       phaseName: options.phase ?? 'Main1',
       stepName: options.step ?? '',
+      nextStepName: FOLLOWING[options.step || (options.phase ?? 'Main1')],
       turnNumber: options.turnNumber ?? 5,
       activeSeatId,
       prioritySeatId,

@@ -46,7 +46,7 @@ test('only newly reached hits float, including frames skipped on return to prior
     lagging: false,
     hints: [],
     moves: [],
-    damageSteps: [
+    lastingSteps: [
       { seq: 2, hints: [first] },
       { seq: 3, hints: [second] },
       { seq: 5, hints: [damage(100, 9)] },

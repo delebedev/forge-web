@@ -1,3 +1,4 @@
+import type { Chance } from '@engine/state/game-events'
 import { optionalActionInstruction } from '@engine/runtime/prompts/optional-action'
 import { mulliganCost, mulliganInstruction } from '@engine/runtime/prompts/mulligan'
 import { attackersInstruction } from '@engine/runtime/prompts/attackers'
@@ -1268,6 +1269,30 @@ export function motionBoards(): BoardSnapshot[] {
     },
   }
   return [base, cast, resolved]
+}
+
+/** A spell on the stack, then resolved with these dice or coins. */
+export function chanceBoards(chances: object[]): BoardSnapshot[] {
+  const [, cast, resolved] = motionBoards()
+  const presentation = resolved!.presentation!
+  const [spell] = cast!.stack
+  return [
+    cast!,
+    {
+      ...resolved!,
+      presentation: {
+        ...presentation,
+        hints: [
+          ...presentation.hints,
+          ...chances.map((chance) => ({
+            kind: 'chance' as const,
+            affectedIds: [],
+            chance: { seatId: 1, ...chance, sourceId: spell!.instanceId } as Chance,
+          })),
+        ],
+      },
+    },
+  ]
 }
 
 /**
