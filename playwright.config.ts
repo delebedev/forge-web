@@ -12,14 +12,12 @@ const IPAD_VIEWPORT = { width: 1024, height: 1366 }
 // e2e/suites.json lists the specs of each CI suite; CI selection reads the same file.
 const suiteSpecs = JSON.parse(
   readFileSync(new URL('./e2e/suites.json', import.meta.url), 'utf8'),
-) as Record<'product' | 'gre' | 'catalog' | 'transport' | 'engine', string[]>
+) as Record<'product' | 'transport' | 'engine', string[]>
 
 function suiteMatch(name: keyof typeof suiteSpecs): RegExp {
   const files = suiteSpecs[name].map((file) => file.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
   return new RegExp(`/(?:${files.join('|')})$`)
 }
-
-const GRE_SPECS = suiteMatch('gre')
 
 const standaloneConfig = defineConfig({
   testDir: './e2e',
@@ -59,8 +57,6 @@ function makeSmokeConfig({
   frontendPort,
   webPort,
   builtFrontendPort,
-  reportingIngestPort,
-  warmEngine = false,
 }: {
   name: string
   testMatch: string | RegExp
@@ -68,22 +64,16 @@ function makeSmokeConfig({
   frontendPort: number
   webPort: number
   builtFrontendPort?: number
-  /** Browser error reporting on, through `/api/errors` to a recorder the specs start here. */
-  reportingIngestPort?: number
-  /** One page and booted engine per worker; see `e2e/support/gre-test.ts`. */
-  warmEngine?: boolean
 }): PlaywrightTestConfig {
   if (suite === name) {
     const ports = reserveManagedPorts({
       frontend: frontendPort,
       backend: webPort,
       ...(builtFrontendPort ? { preview: builtFrontendPort } : {}),
-      ...(reportingIngestPort ? { reporting: reportingIngestPort } : {}),
     })
     frontendPort = ports.frontend
     webPort = ports.backend
     builtFrontendPort = ports.preview
-    reportingIngestPort = ports.reporting
   }
   // Env names are ServerConfigResolver's mechanical section.field -> LEYLINE_SECTION_FIELD
   // mapping (e.g. web.port -> LEYLINE_WEB_PORT). paths.state isolates each suite's
@@ -97,10 +87,7 @@ function makeSmokeConfig({
     : 'bun server/main.ts'
   const serverLog = `/tmp/forge-web-${name}-${webPort}-${process.pid}-web.log`
   const journeyBrowser = requestedEngineBrowser()
-  // A recorder the product specs start, or the live reporting address the build was given.
-  const reportingDsn = reportingIngestPort
-    ? `http://e2epublickey@127.0.0.1:${reportingIngestPort}/1`
-    : (process.env['VITE_SENTRY_DSN']?.trim() ?? '')
+  const reportingDsn = process.env['VITE_SENTRY_DSN']?.trim() ?? ''
   const operatorToken = `forge-web-${name}-operator-secret-1234567890`
   const friends =
     name === 'engine' ? `LEYLINE_WEB_FRIENDS_PREVIEW_ORIGIN=http://127.0.0.1:${frontendPort} ` : ''
@@ -125,8 +112,6 @@ function makeSmokeConfig({
       deviceScaleFactor: 2,
       colorScheme: 'dark',
       trace: 'retain-on-failure',
-      // Read by the warmEngine worker option in e2e/support/gre-test.ts.
-      ...({ warmEngine } as object),
     },
     projects: [
       {
@@ -148,7 +133,7 @@ function makeSmokeConfig({
         reuseExistingServer: false,
       },
       {
-        command: `${reportingIngestPort ? `VITE_SENTRY_DSN=${reportingDsn} ` : ''}LEYLINE_WEBDOOR_URL=http://127.0.0.1:${webPort} node node_modules/vite/bin/vite.js --host 127.0.0.1 --port ${frontendPort} --strictPort`,
+        command: `LEYLINE_WEBDOOR_URL=http://127.0.0.1:${webPort} node node_modules/vite/bin/vite.js --host 127.0.0.1 --port ${frontendPort} --strictPort`,
         // Vite logs why it reloads pages, which explains a test's lost page context.
         stdout: 'pipe',
         url: `http://127.0.0.1:${frontendPort}`,
@@ -178,25 +163,6 @@ const challengeVideoBase = makeSmokeConfig({
   webPort: 8173,
 })
 
-const reactChallengeBase = makeSmokeConfig({
-  name: 'react-challenge',
-  testMatch: /react-challenge\.spec\.ts/,
-  timeout: 90_000,
-  frontendPort: 15175,
-  webPort: 15185,
-})
-
-const greBase = makeSmokeConfig({
-  name: 'gre',
-  testMatch: GRE_SPECS,
-  // Managed runs serve the app from Vite rather than a built bundle, so the
-  // first scenarios absorb on-demand transforms on top of engine warmup.
-  timeout: 90_000,
-  frontendPort: 15176,
-  webPort: 15186,
-  warmEngine: true,
-})
-
 const screenshotsBase = makeSmokeConfig({
   name: 'screenshots',
   testMatch: /screenshots\.spec\.ts/,
@@ -205,19 +171,9 @@ const screenshotsBase = makeSmokeConfig({
   webPort: 15187,
 })
 
-const forgeCatalogBase = makeSmokeConfig({
-  name: 'forge-catalog',
-  testMatch: suiteMatch('catalog'),
-  timeout: 120_000,
-  frontendPort: 15179,
-  webPort: 15189,
-  warmEngine: true,
-})
-
 const engineBase = makeSmokeConfig({
   name: 'engine',
-  // The CI journeys, plus the live telemetry check, which runs only locally.
-  testMatch: [suiteMatch('engine'), /\/e2e\/engine\/telemetry\.spec\.ts$/],
+  testMatch: suiteMatch('engine'),
   timeout: 300_000,
   frontendPort: 15183,
   webPort: 15193,
@@ -236,7 +192,7 @@ const engineBenchBase = makeSmokeConfig({
  * WebKit. They need a release with the Wasm engine.
  */
 function engineProject() {
-  // Listing the tests, as tools/ci/engine-list.test.mjs does, needs no engine.
+  // Listing the tests needs no engine.
   if ((suite === 'engine' || suite === 'engine-bench') && !process.argv.includes('--list')) {
     assertReleaseShipsWasm('client/public/browser-engine/release.json')
   }
@@ -335,19 +291,13 @@ const managedConfigs: Record<string, PlaywrightTestConfig> = {
       reuseExistingServer: false,
     },
   }),
-  auth: makeSmokeConfig({
-    name: 'auth',
-    testMatch: /auth-passwordless\.spec\.ts/,
-    timeout: 30_000,
-    frontendPort: 15173,
-    webPort: 15183,
+  telemetry: makeSmokeConfig({
+    name: 'telemetry',
+    testMatch: /engine\/telemetry\.spec\.ts/,
+    timeout: 300_000,
+    frontendPort: 15183,
+    webPort: 15193,
   }),
-  'forge-catalog': defineConfig({
-    ...forgeCatalogBase,
-    outputDir: process.env['FORGE_CATALOG_OUTPUT_DIR'],
-    preserveOutput: 'always',
-  }),
-  gre: greBase,
   screenshots: defineConfig({
     ...screenshotsBase,
     projects: [
@@ -372,29 +322,6 @@ const managedConfigs: Record<string, PlaywrightTestConfig> = {
     frontendPort: 15174,
     webPort: 15184,
     builtFrontendPort: 15164,
-    reportingIngestPort: 15154,
-  }),
-  'react-challenge': defineConfig({
-    ...reactChallengeBase,
-    projects: [
-      {
-        name: 'desktop',
-        use: {
-          browserName: 'chromium',
-          channel: 'chromium',
-          viewport: { width: 1440, height: 960 },
-          deviceScaleFactor: 1,
-        },
-      },
-      {
-        name: 'mobile',
-        use: {
-          ...devices['iPhone 13'],
-          browserName: 'chromium',
-          channel: 'chromium',
-        },
-      },
-    ],
   }),
   'challenge-video': defineConfig({
     ...challengeVideoBase,
@@ -415,10 +342,6 @@ const managedConfigs: Record<string, PlaywrightTestConfig> = {
   }),
   engine: defineConfig({
     ...engineBase,
-    // A pull request runs the fixed list; the wide cases run in engine-nightly.yml.
-    ...(process.env['FORGE_WEB_ENGINE_NIGHTLY'] === '1'
-      ? { grep: /@nightly/ }
-      : { grepInvert: /@nightly/ }),
     outputDir: process.env['BROWSER_ENGINE_OUTPUT_DIR'],
     preserveOutput: 'always',
     projects: [engineProject()],

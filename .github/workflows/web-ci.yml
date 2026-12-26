@@ -34,12 +34,8 @@ jobs:
     timeout-minutes: 5
     outputs:
       kind: ${{ steps.scope.outputs.kind }}
-      breadth: ${{ steps.scope.outputs.breadth }}
-      breadth-product: ${{ steps.scope.outputs.breadth-product }}
-      breadth-gre: ${{ steps.scope.outputs.breadth-gre }}
-      breadth-catalog: ${{ steps.scope.outputs.breadth-catalog }}
+      breadth: full
       run-tests: ${{ steps.reuse.outputs.run-tests }}
-      lanes: ${{ steps.lanes.outputs.lanes }}
       source-run: ${{ steps.candidate.outputs.result }}
     steps:
       - uses: actions/checkout@v4
@@ -99,33 +95,13 @@ jobs:
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
-          suites=(product gre catalog)
-          declare -A suite_breadth
           if [[ "$GITHUB_EVENT_NAME" == 'pull_request' ]]; then
             kind=$(python3 tools/ci/ci_scope.py . "$BASE_SHA")
-            breadth=$(python3 tools/ci/ci_scope.py . "$BASE_SHA" --breadth)
-            for suite in "${suites[@]}"; do
-              suite_breadth[$suite]=$(python3 tools/ci/ci_scope.py . "$BASE_SHA" "--breadth=$suite")
-            done
           else
             kind=full
-            breadth=full
-            for suite in "${suites[@]}"; do suite_breadth[$suite]=full; done
           fi
           printf 'kind=%s\n' "$kind" >> "$GITHUB_OUTPUT"
-          printf 'breadth=%s\n' "$breadth" >> "$GITHUB_OUTPUT"
-          for suite in "${suites[@]}"; do
-            printf 'breadth-%s=%s\n' "$suite" "${suite_breadth[$suite]}" >> "$GITHUB_OUTPUT"
-          done
-          printf 'CI scope: %s, browser proof: product %s, gre %s, catalog %s\n' "$kind" \
-            "${suite_breadth[product]}" "${suite_breadth[gre]}" "${suite_breadth[catalog]}" >> "$GITHUB_STEP_SUMMARY"
-      - name: Choose runtime lanes
-        id: lanes
-        env:
-          BREADTH_PRODUCT: ${{ steps.scope.outputs.breadth-product }}
-          BREADTH_GRE: ${{ steps.scope.outputs.breadth-gre }}
-          BREADTH_CATALOG: ${{ steps.scope.outputs.breadth-catalog }}
-        run: node tools/ci/ci-lane-count.mjs "$GITHUB_EVENT_NAME" "$BREADTH_PRODUCT" "$BREADTH_GRE" "$BREADTH_CATALOG" >> "$GITHUB_OUTPUT"
+          printf 'CI scope: %s\n' "$kind" >> "$GITHUB_STEP_SUMMARY"
   ui:
     name: UI (TypeScript)
     needs: changes
@@ -145,7 +121,7 @@ jobs:
       - name: Install dependencies
         run: bun install --frozen-lockfile
       - name: Check
-        run: python3 tools/ci/ci-measure.py ui-check bash -eo pipefail -c 'bun run check && node --test tools/ci/ci-browser-selection.test.mjs tools/ci/ci-lanes.test.mjs tools/ci/ci-local.test.mjs tools/ci/ci-workflow.test.mjs tools/ci/engine-list.test.mjs'
+        run: python3 tools/ci/ci-measure.py ui-check bash -eo pipefail -c 'bun run check && node --test tools/ci/ci-browser-selection.test.mjs tools/ci/ci-local.test.mjs tools/ci/ci-workflow.test.mjs'
       - name: Build
         run: python3 tools/ci/ci-measure.py ui-build bash -eo pipefail -c 'bun run build:ci'
       - name: Install browser
@@ -634,9 +610,7 @@ jobs:
           overwrite: true
     env:
       FORGE_CI_REPORT_DIR: test-results/ci
-  # The runtime lanes of every full-scope run. Six lanes (two on a representative pull request) share
-  # the product, GRE, catalog and engine specs this run selects and the curated replays, binned by measured
-  # seconds (tools/ci/ci-lanes.mjs); engine specs and the curated replays always run in full.
+  # Three player journeys and three browser integration checks (ADR 013).
   runtime:
     name: Runtime (${{ matrix.lane }})
     needs:
@@ -650,15 +624,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Six lanes, or two for a pull request that runs only representative cases (ci-lane-count.mjs).
-        include: ${{ fromJSON(needs.changes.outputs.lanes) }}
+        lane: [product, engine]
     steps:
       - uses: actions/checkout@v4
         with:
           # Journeys read Leyline puzzles; the tested runtime artifact replaces its nested Forge checkout.
           submodules: true
           persist-credentials: false
-          fetch-depth: 0
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
@@ -690,35 +662,8 @@ jobs:
         uses: ./.github/actions/playwright-browsers
       - name: Run browser journeys
         env:
-          SUITE: ${{ matrix.suite }}
-          SHARD: ${{ matrix.shard }}
           LANE: ${{ matrix.lane }}
-        run: |
-          case "$LANE" in
-            journeys-[1-6])
-              [[ "$SUITE" == journeys && "$SHARD" =~ ^([1-6])/([26])$ && "${BASH_REMATCH[1]}" == "${LANE#journeys-}" &&
-                "${BASH_REMATCH[1]}" -le "${BASH_REMATCH[2]}" ]] || exit 1
-              ;;
-            *) echo "Unknown runtime lane: $LANE" >&2; exit 1 ;;
-          esac
-          # Each suite in the lane writes its own output directory (Playwright clears it).
-          python3 tools/ci/ci-measure.py "$LANE" node tools/ci/ci-lanes.mjs run "$SHARD" "$BASE_SHA" --workers=1 --max-failures=2
-      # iOS phones lose the most matches to a page that goes away: one reload resume runs in WebKit
-      # at phone size, on the first lane only. Turn 2 only: the WebKit page crashes now and then
-      # while playing to turn 5, which engine-nightly.yml resumes in Chromium.
-      - name: Install WebKit
-        if: ${{ !cancelled() && matrix.lane == 'journeys-1' }}
-        uses: ./.github/actions/playwright-browsers
-        with:
-          browsers: webkit
-      - name: Resume a reloaded match in WebKit at phone size
-        if: ${{ !cancelled() && matrix.lane == 'journeys-1' }}
-        env:
-          FORGE_WEB_ENGINE_BROWSER: webkit
-          FORGE_WEB_ENGINE_DEVICE: iphone
-          # Apart from the lane's own engine report, which has the same name.
-          FORGE_CI_REPORT_DIR: test-results/ci/webkit-resume
-        run: bun run e2e engine e2e/engine/resume.spec.ts -g "resumes the match \\(constructed turn 2\\)" --workers=1 --output=test-results/journeys-1-webkit-resume
+        run: python3 tools/ci/ci-measure.py "$LANE" bun run e2e "$LANE" --workers=1 --output="test-results/$LANE"
       - name: Upload Playwright output
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
@@ -735,10 +680,6 @@ jobs:
           overwrite: true
     env:
       FORGE_CI_REPORT_DIR: test-results/ci
-      BREADTH_PRODUCT: ${{ needs.changes.outputs.breadth-product }}
-      BREADTH_GRE: ${{ needs.changes.outputs.breadth-gre }}
-      BREADTH_CATALOG: ${{ needs.changes.outputs.breadth-catalog }}
-      BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
       FORGE_WEB_SERVER_DIST: ci-runtime/server
       FORGE_WEB_FRONTEND_DIST: dist
       # The engine config defaults to installed Chrome; the lanes install Playwright's Chromium.

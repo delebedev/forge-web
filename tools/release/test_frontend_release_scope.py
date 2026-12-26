@@ -154,7 +154,7 @@ class FrontendScopeTest(unittest.TestCase):
             git('commit', '-qm', 'base')
             base = git('rev-parse', 'HEAD')
             for path in ['content/decks/Pauper Red Burn.txt',
-                         'e2e/challenges/check-browser-challenges.ts', 'tools/ci/ci-lanes.mjs',
+                         'e2e/challenges/check-browser-challenges.ts', 'tools/ci/ci-browser-selection.test.mjs',
                          'tools/dev/story-shots.mjs',
                          'tools/lib/playwright-ports.ts', 'tools/browser-driver/executor.ts']:
                 (root / path).parent.mkdir(parents=True, exist_ok=True)

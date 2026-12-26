@@ -87,8 +87,8 @@ def resources(metric):
 def render(root, metadata):
     run = metadata['run']
     scope = {'full': 'Runtime builds', 'web': 'UI-only'}.get(metadata['scope'], metadata['scope'])
-    breadth = {'pr': 'representative + changed specs', 'full': 'full regressions'}.get(
-        metadata.get('breadth'), 'breadth unavailable')
+    breadth = ('three journeys and three integration checks' if metadata['scope'] == 'full'
+               else 'no runtime journeys')
     lines = ['## Forge Web CI', '',
              f"Validation: **{cell(scope)}** · browser proof: **{cell(breadth)}** · "
              f"attempt **{run['run_attempt']}**",

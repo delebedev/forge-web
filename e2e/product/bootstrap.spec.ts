@@ -3,6 +3,11 @@ import { expect, test, type Route } from '@playwright/test'
 
 test.use({ baseURL: `http://127.0.0.1:${managedPorts({ preview: 15164 }).preview}` })
 
+// Boot and recovery must work before the game runtime is available.
+test.beforeEach(async ({ context }) => {
+  await context.route('**/browser-engine/**', (route) => route.abort())
+})
+
 test('a rendering crash shows a recovery screen that reloads the app', async ({
   page,
 }, testInfo) => {

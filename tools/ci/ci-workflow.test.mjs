@@ -6,24 +6,8 @@ import { join } from 'node:path'
 import test from 'node:test'
 import YAML from 'yaml'
 import { CACHED_PATHS, GAMES_VERDICT, MANIFEST, VERDICT } from './engine-cache.mjs'
-import { LANES, PR_LANES, laneMatrix } from './ci-lanes.mjs'
 
 const workflow = YAML.parse(readFileSync('.github/workflows/web-ci.yml', 'utf8'))
-
-test('curated smoke retains observations after a timeout without changing its workload budget', () => {
-  const steps = workflow.jobs['browser-local'].steps
-  const run = steps.find((step) => step.name === 'Run Browser Local smoke').run
-  assert.match(
-    run,
-    /challenge:saved:check[^;]*; timeout 4m bun run challenge:browser:check --smoke[^;]*; timeout 12m bun run challenge:browser:check --plays/,
-  )
-  const upload = steps.find((step) => step.name === 'Upload Browser Local output')
-  assert.equal(upload.if, '${{ !cancelled() }}')
-  assert.ok(upload.with.path.split('\n').includes('browser-smoke-output/'))
-  const driver = readFileSync('e2e/challenges/check-browser-challenges.ts', 'utf8')
-  assert.match(driver, /browserSmokeDiagnostics\('browser-smoke-output'\)/)
-  assert.match(driver, /toBeVisible\(\{ timeout: 240_000 \}\)/)
-})
 
 test('the Server job fails on a GRE descriptor that differs from the pinned Leyline proto', () => {
   const server = workflow.jobs.server
@@ -68,37 +52,18 @@ test('only bounded build cleanup remains cancellation resistant', () => {
   }
 })
 
-test('the runtime lanes come from the lane count the changes job chooses, one worker each', () => {
+test('runtime runs the two reviewed suites once each on the verified distributions', () => {
   const runtime = workflow.jobs.runtime
-  assert.equal(runtime.strategy.matrix.include, '${{ fromJSON(needs.changes.outputs.lanes) }}')
-  const choose = workflow.jobs.changes.steps.find((step) => step.name === 'Choose runtime lanes')
-  assert.match(
-    choose.run,
-    /ci-lane-count\.mjs "\$GITHUB_EVENT_NAME" "\$BREADTH_PRODUCT" "\$BREADTH_GRE" "\$BREADTH_CATALOG"/,
-  )
-  assert.equal(workflow.jobs.changes.outputs.lanes, '${{ steps.lanes.outputs.lanes }}')
+  assert.deepEqual(runtime.strategy.matrix, { lane: ['product', 'engine'] })
+  assert.equal(workflow.jobs['browser-local'], undefined)
   const verify = runtime.steps.find((step) => step.name === 'Verify tested distributions').run
   for (const variant of ['server', 'frontend', 'browser']) {
     assert.match(verify, new RegExp(`verify ${variant}`))
   }
   assert.doesNotMatch(verify, /matrix.lane/)
   const journeys = runtime.steps.find((step) => step.name === 'Run browser journeys')
-  assert.deepEqual(journeys.env, {
-    SUITE: '${{ matrix.suite }}',
-    SHARD: '${{ matrix.shard }}',
-    LANE: '${{ matrix.lane }}',
-  })
-  assert.match(
-    journeys.run,
-    /ci-lanes\.mjs run "\$SHARD" "\$BASE_SHA" --workers=1 --max-failures=2\n$/,
-  )
-  // Each suite's breadth reaches the lane plan; engine specs always run in full.
-  for (const suite of ['product', 'gre', 'catalog']) {
-    assert.equal(
-      runtime.env[`BREADTH_${suite.toUpperCase()}`],
-      `\${{ needs.changes.outputs.breadth-${suite} }}`,
-    )
-  }
+  assert.equal(journeys.env.LANE, '${{ matrix.lane }}')
+  assert.match(journeys.run, /bun run e2e "\$LANE" --workers=1 --output="test-results\/\$LANE"$/)
   assert.equal(runtime.env.FORGE_WEB_ENGINE_BROWSER, 'chromium')
   assert.ok(!runtime.steps.some((step) => /curated-replays/.test(step.run ?? '')))
   const upload = runtime.steps.find((step) => step.name === 'Upload Playwright output')
@@ -108,64 +73,11 @@ test('the runtime lanes come from the lane count the changes job chooses, one wo
   assert.equal(workflow.jobs.engine, undefined)
 })
 
-test('runtime dispatch executes every declared lane and rejects unknown or inconsistent entries', () => {
-  const runtime = workflow.jobs.runtime
-  const command = runtime.steps.find((step) => step.name === 'Run browser journeys').run
-  const dir = mkdtempSync(join(tmpdir(), 'ci-dispatch-'))
-  try {
-    const python = join(dir, 'python3')
-    writeFileSync(python, '#!/bin/sh\nprintf "%s\\n" "$@"\n')
-    chmodSync(python, 0o755)
-    const invoke = ({ lane, suite, shard = '' }) =>
-      spawnSync('bash', ['-eo', 'pipefail', '-c', command], {
-        encoding: 'utf8',
-        env: {
-          ...process.env,
-          PATH: `${dir}:${process.env.PATH}`,
-          LANE: lane,
-          SUITE: suite,
-          SHARD: shard,
-          BASE_SHA: 'a'.repeat(40),
-        },
-      })
-    for (const entry of [...laneMatrix(LANES), ...laneMatrix(PR_LANES)]) {
-      const result = invoke(entry)
-      assert.equal(result.status, 0, result.stderr)
-      assert.match(result.stdout, /--workers=1/)
-      assert.match(result.stdout, /--max-failures=2/)
-      assert.equal(
-        result.stdout,
-        `tools/ci/ci-measure.py\n${entry.lane}\nnode\ntools/ci/ci-lanes.mjs\nrun\n${entry.shard}\n${'a'.repeat(40)}\n--workers=1\n--max-failures=2\n`,
-      )
-    }
-    for (const entry of [
-      { lane: 'unknown', suite: 'journeys' },
-      { lane: 'journeys-7', suite: 'journeys', shard: '7/6' },
-      { lane: 'journeys-1', suite: 'journeys', shard: '2/6' },
-      { lane: 'journeys-1', suite: 'journeys', shard: '1/4' },
-      { lane: 'journeys-1', suite: 'journeys', shard: '1/3' },
-      { lane: 'journeys-3', suite: 'journeys', shard: '3/2' },
-      { lane: 'journeys-1', suite: 'journeys', shard: '11/6' },
-      { lane: 'journeys-1', suite: 'journeys' },
-      { lane: 'journeys-1', suite: 'gre', shard: '1/6' },
-      { lane: 'gre-1', suite: 'gre', shard: '1/6' },
-      { lane: 'engine-1', suite: 'engine', shard: '1/3' },
-      { lane: 'smoke', suite: 'smoke' },
-    ]) {
-      const result = invoke(entry)
-      assert.notEqual(result.status, 0, JSON.stringify(entry) + result.stdout)
-      assert.equal(result.stdout, '')
-    }
-  } finally {
-    rmSync(dir, { recursive: true, force: true })
-  }
-})
-
 test('untrusted checks use hosted runners with no workflow write permission and always trigger', () => {
   assert.deepEqual(workflow.on.pull_request.types, ['opened', 'synchronize', 'reopened'])
   assert.deepEqual(workflow.permissions, { actions: 'read', contents: 'read' })
   for (const [name, job] of Object.entries(workflow.jobs)) {
-    const browserJob = ['ui', 'storybook', 'browser-local', 'runtime'].includes(name)
+    const browserJob = ['ui', 'storybook', 'runtime'].includes(name)
     assert.equal(job['runs-on'], browserJob ? 'ubuntu-24.04' : 'ubuntu-latest')
   }
   assert.match(workflow.jobs.report.if, /head.repo.full_name == github.repository/)
@@ -229,7 +141,7 @@ test('browser jobs install Playwright browsers through the cached, bounded actio
   const installs = Object.values(workflow.jobs).filter((job) =>
     job.steps.some((step) => step.uses === './.github/actions/playwright-browsers'),
   )
-  assert.equal(installs.length, 4)
+  assert.equal(installs.length, 3)
 })
 
 test('browser OS packages install only when the image lacks a library, never for fonts alone', () => {
@@ -489,9 +401,7 @@ test('Storybook renders every story beside the UI job and gates the run', () => 
   assert.match(runs, /bun run build-storybook/)
   assert.match(runs, /playwright test -c e2e\/storybook\/storybook\.config\.ts/)
   // The runtime lanes do not wait for it; the gate and the report do.
-  for (const job of ['runtime', 'browser-local']) {
-    assert.ok(![workflow.jobs[job].needs].flat().includes('storybook'), job)
-  }
+  assert.ok(!workflow.jobs.runtime.needs.includes('storybook'))
   assert.ok(workflow.jobs.gate.needs.includes('storybook'))
   assert.ok(workflow.jobs.report.needs.includes('storybook'))
 })
@@ -505,9 +415,7 @@ test('saved engine messages are checked on the built engine, beside the runtime 
   assert.match(runs, /engine:messages --check --engine ci-runtime\/browser-engine/)
   const node = job.steps.find((step) => step.uses === 'actions/setup-node@v4')
   assert.equal(node.with['node-version'], 26)
-  for (const name of ['runtime', 'browser-local']) {
-    assert.ok(!workflow.jobs[name].needs.includes('engine-messages'), name)
-  }
+  assert.ok(!workflow.jobs.runtime.needs.includes('engine-messages'))
   assert.ok(workflow.jobs.gate.needs.includes('engine-messages'))
   assert.ok(workflow.jobs.report.needs.includes('engine-messages'))
 })

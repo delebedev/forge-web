@@ -33,19 +33,16 @@ class CiReportTest(unittest.TestCase):
         self.assertEqual(cpu, 2)
         self.assertEqual(events, '2 / 0 / 0')
 
-    def test_focused_browser_proof_is_not_reported_as_a_full_gate(self):
+    def test_web_only_run_does_not_claim_runtime_journeys(self):
         with tempfile.TemporaryDirectory() as directory:
             metadata = {
                 'run': {'head_sha': 'a' * 40, 'created_at': '', 'run_attempt': 1},
-                'scope': 'full', 'breadth': 'pr', 'leyline': 'b' * 40, 'jobs': [],
+                'scope': 'web', 'leyline': 'b' * 40, 'jobs': [],
             }
             report = ci_report.render(Path(directory), metadata)
-            self.assertIn('Runtime builds', report)
-            self.assertIn('representative + changed specs', report)
-            self.assertNotIn('full regressions', report)
-            self.assertNotIn('Full gate', report)
-            metadata['breadth'] = 'full'
-            self.assertIn('full regressions', ci_report.render(Path(directory), metadata))
+            self.assertIn('no runtime journeys', report)
+            metadata['scope'] = 'full'
+            self.assertIn('three journeys and three integration checks', ci_report.render(Path(directory), metadata))
 
     def test_reused_proof_without_test_artifacts_is_explicit(self):
         with tempfile.TemporaryDirectory() as directory:
