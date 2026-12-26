@@ -140,8 +140,7 @@ def render(root, metadata):
                          f"{duration(metric['seconds'])} | {duration(cpu)} | {memory} | "
                          f"{events} | {metric['exitCode']} |")
         lines += ['', 'Memory is sampled once per second. CPU and event counts are deltas '
-                  'for each command, not billed minutes. Browser Local reports a command '
-                  'result rather than a JUnit test count.', '']
+                  'for each command, not billed minutes.', '']
     if slow:
         lines += ['<details><summary>Slowest reported unit/server tests and browser journeys</summary>', '']
         for browser in [False, True]:

@@ -73,7 +73,7 @@ test('partial, stale, missing and foreign receipts cannot authorize reuse', () =
   }
 })
 
-test('gate rejects failures and unintended skips including Browser Local', () => {
+test('gate rejects failures and unintended skips in required jobs', () => {
   const needs = Object.fromEntries(
     [
       'changes',
@@ -85,7 +85,6 @@ test('gate rejects failures and unintended skips including Browser Local', () =>
       'wasm-parity',
       'engine-messages',
       'runtime',
-      'browser-local',
     ].map((job) => [job, { result: 'success' }]),
   )
   assertGate(needs, false, 'full', 'full')
