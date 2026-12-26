@@ -86,6 +86,11 @@
       background:var(--mat); font:600 11px/1.2 var(--public-body);
     }
   }
+  .effect-pins button:not([data-pending]) {
+    width:calc(var(--size) * 1.14);height:calc(var(--size) * 1.2);
+    span {clip-path:polygon(0 0,100% 0,100% 68%,83% 85%,50% 100%,17% 85%,0 68%);border-radius:6px;background:var(--rim);border:0;padding:2px;box-sizing:border-box;color:var(--mat)}
+    img {clip-path:inherit;border-radius:4px}
+  }
   #game > .zone-piles .effect-pins {position:absolute; left:4px; right:4px}
   #own-piles .effect-pins {bottom:100%}
   #enemy-piles .effect-pins {top:100%}
@@ -117,9 +122,10 @@
     b {display:none}
   }
   /* The inspection column normally occupies the piles' space. Read a pile alongside it. */
-  #game:has(> .zone-piles button:is(:hover,:focus-visible)) #preview { translate:var(--rail) 0 }
-  #game[data-tabletop=pod]:has(.effect-pins button:is(:hover,:focus-visible)) #preview {
-    translate:var(--rail) 0; align-self:center; height:75%; margin-bottom:0;
+  #game:has(> .zone-piles button:is(:hover,:focus-visible)) #preview:not([data-emblem]) { translate:var(--rail) 0 }
+  #preview[data-emblem] {translate:clamp(50px,7dvh,64px) 0}
+  #game[data-tabletop=pod] #preview[data-emblem] {
+    align-self:center; height:75%; margin-bottom:0;
     width:min(100%,var(--rail)); min-width:min(215px,23vw);
   }
 }

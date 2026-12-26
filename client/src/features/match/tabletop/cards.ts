@@ -21,6 +21,7 @@ import { artCropUrl } from '@shared/cards/scryfall'
 // A caption quotes the attached card, never a rules verdict. The worker
 // exposes the link and printed text, not the continuous-effect layer.
 type Modifier = {
+  imageUrl?: string
   source: number
   name: string
   mine: boolean
@@ -39,6 +40,7 @@ function modifier(c: CardView, viewer: number): Modifier {
           .map((s) => s.trim())
           .filter((s) => /^(?:Enchanted|Equipped|Fortified) /i.test(s))
   return {
+    imageUrl: c.faceDown ? undefined : c.imageUrl,
     source: c.instanceId,
     mine: c.controllerSeatId === viewer,
     controller: c.controllerSeatId,
@@ -85,6 +87,7 @@ export function card(c: CardView) {
     restrictions: c.faceDown
       ? []
       : [
+          ...(c.combatRestrictions ?? []),
           ...(c.limitedAbilities ?? []).map((a) => a.text + ' · ' + a.usesRemaining + ' remaining'),
           c.loyaltyActivationsRemaining != null
             ? c.loyaltyActivationsRemaining +

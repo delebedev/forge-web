@@ -32,6 +32,13 @@ export type ExileLink =
   | { kind: 'linked'; name?: string; temporary: boolean }
   | { kind: 'permission' | 'prepared'; name?: string }
 
+export type EffectSource = {
+  instanceId: number
+  name: string
+  imageUrl?: string
+  text?: string
+}
+
 export type CardView = {
   triggeredBy?: { instanceId: number; name: string }[]
   /** Estimate published for this stack object when it was cast or activated. */
@@ -85,6 +92,12 @@ export type CardView = {
    */
   commanderTax?: number
   inactiveCastCost?: string
+  /** Public facts from the current decision and standing effects. */
+  combatRestrictions?: string[]
+  activationRestrictions?: { source: EffectSource; abilityGrpId?: number; effect?: string }[]
+  printedTypeLine?: string
+  abilityLoss?: EffectSource | null
+  statSources?: EffectSource[]
   commander?: boolean
   /** A copy of another object, such as a token copy of a creature. Set only when true. */
   copy?: boolean
@@ -108,6 +121,7 @@ export type CardView = {
   blocking?: number[]
   playableLand: boolean
   playableSpell: boolean
+  tapForMana?: boolean
   playableActivation: boolean
   imageUrl: string
   controllerSeatId: number
@@ -131,7 +145,7 @@ export type CardView = {
   solved?: boolean
   /** Set while the permanent is prepared, with the spell its controller may cast a copy of when known. */
   prepared?: { spell?: string }
-  /** A type or colour the permanent remembers choosing, such as Cavern of Souls' creature type. */
+  /** A name, type or colour the permanent remembers choosing, such as Cavern of Souls' creature type. */
   chosenValues?: ChosenValue[]
   mechanicHelp?: MechanicHelp[]
   /** Ordered faces for a Room card. The first face is its left door. */
@@ -524,7 +538,7 @@ export type MessageTypeEntry = {
 }
 
 export interface ChosenValue {
-  kind: 'type' | 'color'
+  kind: 'type' | 'color' | 'card'
   label: string
 }
 

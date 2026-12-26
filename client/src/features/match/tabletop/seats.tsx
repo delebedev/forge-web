@@ -59,7 +59,7 @@ function EffectPins({
               {c.art && !hideArt ? (
                 <img alt="" src={c.art} draggable={false} />
               ) : (
-                c.name.slice(0, 2)
+                c.name.replace(/^The /, '').slice(0, 2)
               )}
             </span>
             {count > 1 ? (

@@ -66,6 +66,7 @@ h1 { font-size:var(--decision-size); line-height:1.12; letter-spacing:-.035em; f
 .card-label { position:absolute; width:1px; height:1px; clip-path:inset(50%); white-space:nowrap; overflow:hidden }
 #hand > span, #hand [data-non-hand-action] {display:contents}
 &[data-card-art=off] img { visibility:hidden }
+&[data-card-art=off] .modifier-note img {display:none}
 #game {
   display:grid; grid-template-rows:62px minmax(0,1fr) clamp(105px,16.8%,158px) 79px;
   padding:max(calc(var(--safe-top) + var(--status-clearance)),6px) 0 max(var(--safe-bottom),10px);
@@ -496,18 +497,32 @@ dialog p { font-size:var(--body-size); line-height:1.32; margin:12px 0 15px; whi
   #preview { position:relative; --face:min(100cqw,71cqh); --face-top:calc(50cqh - var(--face) * .7) }
   #lens { --preview-face:var(--face); flex:none }
   #preview #lens [data-mechanic-help], #preview #lens-effects:not(:empty) {
-    position:absolute; left:calc(50cqw + var(--face) / 2 + 12px); width:clamp(196px,15vw,236px); margin:0
+    position:absolute; left:calc(50cqw + var(--face) / 2 + var(--note-gap,12px)); width:clamp(196px,15vw,236px); margin:0
   }
+  #preview:has([data-tone]) { --note-gap:36px }
   #preview #lens [data-mechanic-help] {
     --mechanic-title-size:13px; --mechanic-body-size:12px; --mechanic-icon-size:15px;
     --mechanic-icon-text:10px; --mechanic-padding:7px 9px;
     top:var(--face-top); max-height:calc(100cqh - var(--face-top));
     overflow:auto; scrollbar-width:thin; pointer-events:none
   }
-  #preview:has(#lens-effects:not(:empty)) #lens [data-mechanic-help] { max-height:calc(var(--face) * .95) }
+  #preview:has(#lens-effects:not(:empty)) #lens [data-mechanic-help] { max-height:calc(var(--face) * .71) }
   #preview #lens [data-mechanic-help]:focus-visible { outline:2px solid var(--chosen); outline-offset:2px }
-  #preview #lens-effects:not(:empty) { bottom:var(--face-top); max-height:calc(var(--face) * .4); overflow:hidden }
-  #lens-effects .modifier-note { padding:8px 0 0 }
+  #preview #lens-effects:not(:empty) { bottom:var(--face-top); max-height:calc(var(--face) * .65); overflow:hidden }
+  #preview:not(:has([data-mechanic-help])) #lens-effects:not(:empty) {max-height:calc(var(--face) * 1.35)}
+  #lens-effects .modifier-note {
+    display:grid; grid-template-columns:auto minmax(0,1fr); column-gap:8px; padding:8px 10px;
+    border:1px solid var(--panel-border); border-radius:var(--public-radius);
+    background:var(--panel); box-shadow:0 11px 25px #0008;
+    font-size:13px; line-height:1.35; overflow-wrap:anywhere;
+  }
+  #lens-effects .modifier-note img {grid-row:1 / 3; margin:0; align-self:center}
+  #lens-effects .modifier-note > :not(img) {grid-column:2}
+  #lens-effects .modifier-note + .modifier-note { margin-top:4px }
+  #lens-effects .modifier-note strong {font-size:14px; margin-bottom:2px}
+  #lens-effects .modifier-note strong span {
+    display:block; float:none; font-size:11px; font-weight:400
+  }
   #game:not(:has(#stack:not([hidden]))) #plays:not(:empty) {
     grid-area:2 / 3; align-self:end; display:grid; gap:10px; margin:0 0 max(30px,var(--plays-clearance,0px)) 20px; pointer-events:none;
     font-size:clamp(12px,1vw,15px); color:var(--secondary); line-height:1.3
