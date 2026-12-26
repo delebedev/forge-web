@@ -32,10 +32,3 @@ export function playablePicks(
     Object.entries(picks).filter(([, deck]) => pickedDeckPlayable(deck, 'commander', library)),
   )
 }
-
-/** Gives the edited deck to every seat that holds it. */
-export function replacePick(picks: Picks, edited: DeckDetail): Picks {
-  return Object.fromEntries(
-    Object.entries(picks).map(([seat, deck]) => [seat, deck.id === edited.id ? edited : deck]),
-  )
-}

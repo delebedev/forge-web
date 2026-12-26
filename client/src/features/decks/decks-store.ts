@@ -126,7 +126,7 @@ export class DecksStore {
     this.commit(this.emptyState())
   }
 
-  private async loadMetadata(decks: DeckView[]): Promise<ReadonlyMap<string, LibraryCard>> {
+  private async loadMetadata(decks: DeckView[]) {
     // Retain persisted identities when the card index is unavailable.
     return cardMetadata(decks, await this.cards().catch(() => null))
   }
@@ -313,9 +313,12 @@ export class DecksStore {
     return deck
   }
 
-  /** A deck whose last changes could not be saved after its screen closed. */
+  /** A deck whose last changes were not saved when its screen closed. */
   unsaved(): DeckSession | null {
-    return [...this.sessions].find(({ snapshot }) => snapshot().save === 'failed') ?? null
+    return (
+      [...this.sessions].find(({ snapshot }) => ['failed', 'newer'].includes(snapshot().save)) ??
+      null
+    )
   }
 
   private async readDeck(id: string): Promise<DeckView> {

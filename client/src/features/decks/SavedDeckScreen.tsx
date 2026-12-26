@@ -15,6 +15,7 @@ import type { SpellingFix } from './AddCards'
 import { deckKind } from './deck-changes'
 import { DeckScreen, DeckScreenFrame } from './DeckScreen'
 import { storedDeck, type DeckSession, type DeckSessionState } from './deck-session'
+import { loadedCardIndex } from '@shared/cards/card-index'
 import { savedDeck, type DeckContent, type SavedDeck } from './deck-value'
 import { decksStore } from './decks-store'
 import styles from './DeckScreen.module.css'
@@ -38,7 +39,8 @@ export function playedDeck(deck: DeckContent, id: string): SavedDeck {
   const known = new Map(
     [...deck.cards, ...deck.sideboard, ...deck.commandZone].map((card) => [card.name, card]),
   )
-  return savedDeck({ id, ...storedDeck(deck) }, known)
+  const played = savedDeck({ id, ...storedDeck(deck) }, known)
+  return loadedCardIndex() ? played : { ...played, metadataComplete: undefined }
 }
 
 const rows = (cards: DeckContent['cards']) =>

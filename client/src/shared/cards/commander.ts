@@ -22,6 +22,16 @@ export function colorIdentity(card: Printed): string[] {
   ).map((land) => LAND_PIPS[land]!)
 }
 
+/**
+ * The colors Add cards narrows to for these commanders, or null when they cannot be told: a face
+ * without a mana cost may carry a color indicator, which the page does not know. A hint only; the
+ * engine says what is legal.
+ */
+export function identityHint(commanders: Printed[]): Set<string> | null {
+  const hidden = commanders.some((card) => card.linkedFaces?.some((face) => !face.manaCost))
+  return !commanders.length || hidden ? null : new Set(commanders.flatMap(colorIdentity))
+}
+
 /** The lines of a card that say whom it can share the command zone with. */
 function pairing(card: DraftCard) {
   const lines = (card.rulesText ?? '')

@@ -27,7 +27,7 @@ export type DeckContent = {
   sideboard: LibraryCard[]
   commandZone: LibraryCard[]
 }
-export type SavedDeck = DeckDetail & DeckContent & { metadataComplete: boolean }
+export type SavedDeck = DeckDetail & DeckContent
 /** The draft keeps the account that authorized its edit, even across a later sign-in. */
 
 export function libraryCard(card: DraftCard, quantity: number): LibraryCard {
@@ -97,11 +97,14 @@ export function hydratedCard(row: WebDeckCard, meta?: CardMetadata): LibraryCard
 export function cardMetadata(
   decks: DeckRows[],
   index: CardIndex | null,
-): ReadonlyMap<string, LibraryCard> {
+): ReadonlyMap<string, LibraryCard> | null {
+  if (!index) {
+    return null
+  }
   const metadata = new Map<string, LibraryCard>()
   for (const deck of decks) {
     for (const row of [...deck.mainDeck, ...deck.sideboard, ...deck.commandZone]) {
-      const card = index?.card(row.cardName)
+      const card = index.card(row.cardName)
       if (card && !metadata.has(row.cardName)) {
         metadata.set(row.cardName, hydratedCard({ cardName: row.cardName, quantity: 1 }, card))
       }
@@ -110,11 +113,15 @@ export function cardMetadata(
   return metadata
 }
 
-export function savedDeck(deck: DeckRows, metadata: ReadonlyMap<string, LibraryCard>): SavedDeck {
+/** Without the card index, [metadata] is null and nothing is said about any card being missing. */
+export function savedDeck(
+  deck: DeckRows,
+  metadata: ReadonlyMap<string, LibraryCard> | null,
+): SavedDeck {
   const hydrate = (rows: DeckView['mainDeck']) =>
     mergeCardQuantities(
       rows.map((row) => {
-        const card = metadata.get(row.cardName)
+        const card = metadata?.get(row.cardName)
         return card ? { ...card, quantity: row.quantity } : hydratedCard(row)
       }),
     )
@@ -143,7 +150,9 @@ export function savedDeck(deck: DeckRows, metadata: ReadonlyMap<string, LibraryC
     colors: [...new Set(counted.flatMap((card) => card.colors))],
     hasCommander: commandZone.length > 0,
     userOwned: true,
-    metadataComplete: [...counted, ...sideboard].every((card) => card.metadataAvailable),
+    metadataComplete: metadata
+      ? [...counted, ...sideboard].every((card) => card.metadataAvailable)
+      : undefined,
     stats: {
       totalCards: count(counted),
       creatures,
@@ -173,7 +182,8 @@ export function deckSummary(deck: SavedDeck): DeckSummary {
     set: null,
     colors: deck.colors,
     cardCount: [...deck.cards, ...deck.commandZone].reduce(
-      (count, c) => count + (c.metadataAvailable ? c.quantity : 0),
+      (count, c) =>
+        count + (c.metadataAvailable || deck.metadataComplete === undefined ? c.quantity : 0),
       0,
     ),
     content: deck.content,

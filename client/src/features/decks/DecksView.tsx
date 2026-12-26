@@ -73,6 +73,14 @@ export function DecksView({ initialDeckId: openId }: { initialDeckId?: string })
     setMade(decksStore.create(deck))
     open('new')
   }
+  /** A new deck that was never saved has no address of its own. */
+  function reopen(session: DeckSession) {
+    const { id } = session.snapshot()
+    if (!id) {
+      setMade(session)
+    }
+    open(id ?? 'new')
+  }
   function play(deck: DeckDetail) {
     trackSetupDeckSelected({
       source: deck.userOwned ? 'saved' : 'starter',
@@ -115,7 +123,7 @@ export function DecksView({ initialDeckId: openId }: { initialDeckId?: string })
   const own = shown(decks.decks)
   const bundled = shown(readyMade.decks.map(deckSummary))
   const loading = decks.loading || readyMade.loading
-  const unsaved = decksStore.unsaved()?.snapshot()
+  const unsaved = decksStore.unsaved()
   const grid = (list: DeckSummary[], editable = false) => (
     <div className={tiles.deckGrid}>
       {list.map((deck) => {
@@ -242,10 +250,10 @@ export function DecksView({ initialDeckId: openId }: { initialDeckId?: string })
           {deleted} is deleted.
         </p>
       )}
-      {!openId && unsaved?.id && (
+      {!openId && unsaved && (
         <p role="alert">
-          The last changes to {unsaved.deck.name} are not saved.{' '}
-          <Button variant="secondary" size="compact" onClick={() => open(unsaved.id!)}>
+          The last changes to {unsaved.snapshot().deck.name} are not saved.{' '}
+          <Button variant="secondary" size="compact" onClick={() => reopen(unsaved)}>
             Open it
           </Button>
         </p>

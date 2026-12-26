@@ -1,6 +1,6 @@
 /** What stands between a deck and a game, apart from its size. */
 import { useEffect, useMemo, useState } from 'react'
-import { canPair, colorIdentity } from '@shared/cards/commander'
+import { canPair } from '@shared/cards/commander'
 import type { CardIndex } from '@shared/cards/card-index'
 import { decklistRejectionCause } from '@shared/cards/decklist-rejection'
 import { validateDecklist, type DecklistChecker } from '@shared/cards/parse-decklist'
@@ -77,27 +77,22 @@ export function deckProblems(
       ? deck.cards.filter((card) => canLead(card) && canPair(first, card))
       : []
 
-  const colors = new Set(commandZone.flatMap(colorIdentity))
-  const leaders = commandZone.map((card) => shortName(card.name)).join(' and ')
-  const outside =
-    first && !commandZone.some(isUnknown)
-      ? deck.cards.filter((card) => colorIdentity(card).some((color) => !colors.has(color)))
-      : []
+  const written = [...commandZone, ...deck.cards, ...deck.sideboard].map((card) => card.name)
   const ruled = errors.filter(
-    (error) =>
-      !['color_identity', 'commander_missing', 'card_not_found'].includes(
-        decklistRejectionCause(error),
-      ),
+    (error) => !['commander_missing', 'card_not_found'].includes(decklistRejectionCause(error)),
   )
-  const cards = cardProblems(
-    ruled,
-    [...commandZone, ...deck.cards, ...deck.sideboard].map((card) => card.name),
-  )
-  const other = ruled.filter((error) => ![...cards.values()].includes(error))
-  for (const { name } of outside) {
+  // Colors are the engine's to judge: a color indicator shows in nothing the page knows of a card.
+  const offColor = ruled.filter((error) => decklistRejectionCause(error) === 'color_identity')
+  const rest = ruled.filter((error) => !offColor.includes(error))
+  const cards = cardProblems(rest, written)
+  const outside = cardProblems(offColor, written)
+  const named = [...cards.values(), ...outside.values()]
+  const other = ruled.filter((error) => !named.includes(error))
+  const leaders = commandZone.map((card) => shortName(card.name)).join(' and ')
+  for (const name of outside.keys()) {
     cards.set(name, `Not in ${leaders}’s colors`)
   }
-  const wrongColors = outside.length > WRONG_COLOR_ROWS ? outside.length : 0
+  const wrongColors = outside.size > WRONG_COLOR_ROWS ? outside.size : 0
   return {
     commanders,
     partners,

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { basicLand, LAND_COLORS, LAND_PIPS } from '@shared/cards/deck-builder'
-import { colorIdentity } from '@shared/cards/commander'
+import { identityHint } from '@shared/cards/commander'
 import type { CardIndex } from '@shared/cards/card-index'
 import { trackDeckSearch } from '@shared/observability/analytics'
 import { TextField } from '@shared/ui/Field'
@@ -123,13 +123,12 @@ export function AddCards({
           : [],
     [pool, sideboard, index],
   )
-  const { identity, deckColors } = useMemo(
-    () => ({
-      identity: commandZone.length ? new Set(commandZone.flatMap(colorIdentity)) : null,
-      deckColors: new Set([...commandZone, ...cards].flatMap((card) => card.colors)),
-    }),
-    [commandZone, cards],
-  )
+  const { identity, deckColors } = useMemo(() => {
+    const identity = identityHint(commandZone)
+    // Commanders whose colors cannot be told must not hide cards by their printed cost either.
+    const colored = commandZone.length && !identity ? [] : [...commandZone, ...cards]
+    return { identity, deckColors: new Set(colored.flatMap((card) => card.colors)) }
+  }, [commandZone, cards])
   const found = useMemo(() => {
     const taken = new Set([
       ...out.map((card) => card.name),
