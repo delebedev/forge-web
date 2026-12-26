@@ -341,7 +341,7 @@ export function GameSetup({
         }
       >
         <SeatsPanel label="Next game">
-          <div className={styles.matchup}>
+          <div className={styles.matchup} data-duel={!fourPlayer ? '' : undefined}>
             {commander && (
               <Segmented
                 label="Computer opponents"
@@ -353,11 +353,12 @@ export function GameSetup({
                 }}
               />
             )}
-            <DeckSeat {...mine} empty="Choose your deck">
+            <DeckSeat matchup {...mine} empty="Choose your deck">
               {bracket(mine.deck)}
             </DeckSeat>
             {opponents.map((opponent) => (
               <DeckSeat
+                matchup
                 key={opponent.seat}
                 {...opponent}
                 empty={duel === 'mirror' ? MIRROR : RANDOM}

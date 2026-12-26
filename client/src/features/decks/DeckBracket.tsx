@@ -129,8 +129,15 @@ function BracketHelp({ bracket }: { bracket: CommanderBracket }) {
         }
       }}
     >
-      <Popover.Trigger ref={trigger} openOnHover delay={250} className={styles.minimum}>
-        Minimum bracket {bracket.minimum}
+      <Popover.Trigger
+        aria-label={`Minimum bracket ${bracket.minimum}`}
+        ref={trigger}
+        openOnHover
+        delay={250}
+        className={styles.minimum}
+      >
+        <span className={styles.full}>Minimum bracket {bracket.minimum}</span>
+        <span className={styles.short}>Bracket {bracket.minimum}+</span>
         <span aria-hidden="true">?</span>
       </Popover.Trigger>
       <Popover.Portal>

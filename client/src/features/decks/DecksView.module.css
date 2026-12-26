@@ -43,3 +43,18 @@
 }
 
 @media(max-width:600px){.filters{flex-wrap:wrap}.filters input{width:100%}}
+.saved {position:relative;min-width:0}
+.more {
+  position:absolute;
+  right:9px;
+  top:9px;
+  width:36px;
+  height:30px;
+  border:1px solid #ffffff40;
+  border-radius:6px;
+  background:#100e10bd;
+  color:white;
+  cursor:pointer;
+  letter-spacing:1px;
+}
+.more:is(:hover,:focus-visible,[data-popup-open]) {background:var(--public-bg);color:var(--public-accent)}

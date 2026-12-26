@@ -26,3 +26,6 @@
  .matchup {gap:13px}
  .matchup > div[aria-label="Your deck"] {padding-bottom:9px}
 }
+.matchup[data-duel] {gap:24px}
+.matchup[data-duel] > div[aria-label="Your deck"] {padding-bottom:24px}
+.rules {margin-bottom:-4px}

@@ -39,6 +39,8 @@ export function DecksView({ initialDeckId: openId }: { initialDeckId?: string })
   const [made, setMade] = useState<DeckSession | null>(null)
   /** What the deck just deleted held. */
   const [deleted, setDeleted] = useState<DeckContent | null>(null)
+  const [removing, setRemoving] = useState(false)
+  const [removeError, setRemoveError] = useState(false)
   const undo = useRef<HTMLButtonElement>(null)
   /** The list is the page before the open deck. */
   const fromList = useRef(false)
@@ -81,7 +83,20 @@ export function DecksView({ initialDeckId: openId }: { initialDeckId?: string })
     saveStoredDeck(STORAGE_KEY_GAME_PLAYER, deck)
     navigate(setupPath(deck))
   }
-  async function remove(session: DeckSession) {
+  async function removeFromGrid(id: string) {
+    setRemoving(true)
+    setRemoveError(false)
+    try {
+      const session = await decksStore.open(id)
+      if (decksStore.snapshot().accountId === decks.accountId) await remove(session, false)
+    } catch {
+      setRemoveError(true)
+    } finally {
+      setRemoving(false)
+    }
+  }
+
+  async function remove(session: DeckSession, leaveDeck = true) {
     const { id } = session.snapshot()
     const deck = await decksStore.remove(session)
     if (deck) {
@@ -89,7 +104,7 @@ export function DecksView({ initialDeckId: openId }: { initialDeckId?: string })
         trackDeckDeleted(id)
         setDeleted(deck)
       }
-      back()
+      if (leaveDeck) back()
     }
   }
 
@@ -98,11 +113,11 @@ export function DecksView({ initialDeckId: openId }: { initialDeckId?: string })
   const bundled = shown(readyMade.decks.map(deckSummary))
   const loading = decks.loading || readyMade.loading
   const unsaved = decksStore.unsaved()?.snapshot()
-  const grid = (list: DeckSummary[]) => (
+  const grid = (list: DeckSummary[], editable = false) => (
     <div className={tiles.deckGrid}>
       {list.map((deck) => {
         const problem = deckSizeProblem(deck)
-        return (
+        const poster = (
           <DeckTile
             key={deck.id}
             name={deck.name}
@@ -113,6 +128,31 @@ export function DecksView({ initialDeckId: openId }: { initialDeckId?: string })
             unfinished={problem !== null}
             onChoose={() => open(deck.id)}
           />
+        )
+        if (!editable) return poster
+        return (
+          <div key={deck.id} className={styles.saved}>
+            {poster}
+            <Menu
+              label={`Actions for ${deck.name}`}
+              trigger={
+                <button type="button" className={styles.more}>
+                  •••
+                </button>
+              }
+            >
+              <button type="button" onClick={() => open(deck.id)}>
+                Open deck
+              </button>
+              <button
+                type="button"
+                disabled={removing || decks.mutating}
+                onClick={() => void removeFromGrid(deck.id)}
+              >
+                Delete
+              </button>
+            </Menu>
+          </div>
         )
       })}
     </div>
@@ -191,6 +231,7 @@ export function DecksView({ initialDeckId: openId }: { initialDeckId?: string })
           </Button>
         </p>
       )}
+      {removeError && <p role="alert">Could not delete the deck. Try again.</p>}
       {deleted && (
         <p role="status">
           {deleted.name} is deleted.{' '}
@@ -210,7 +251,7 @@ export function DecksView({ initialDeckId: openId }: { initialDeckId?: string })
       {own.length > 0 && (
         <section>
           <h2>Your decks</h2>
-          {grid(own)}
+          {grid(own, true)}
         </section>
       )}
       {bundled.length > 0 && (

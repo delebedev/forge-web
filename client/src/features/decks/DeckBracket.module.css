@@ -10,7 +10,9 @@
 .minimum[data-popup-open] {
   color: var(--public-text);
 }
-.minimum span {
+.short, [data-matchup] .full {display:none}
+[data-matchup] .short {display:inline}
+.minimum span[aria-hidden] {
   display: inline-grid;
   place-items: center;
   width: 14px;
