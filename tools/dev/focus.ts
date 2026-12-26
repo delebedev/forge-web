@@ -19,10 +19,14 @@ export function affected(edits: string[], sources: string[]) {
       if (!path.startsWith('.') && !path.startsWith('@')) {
         continue
       }
-      const target = relative(
-        process.cwd(),
-        Bun.resolveSync(path.split('?')[0]!, resolve(dirname(file))),
-      )
+      let resolved: string
+      try {
+        resolved = Bun.resolveSync(path.split('?')[0]!, resolve(dirname(file)))
+      } catch {
+        console.warn(`Cannot resolve ${path} in ${file}; selection may be incomplete.`)
+        continue
+      }
+      const target = relative(process.cwd(), resolved)
       const uses = consumers.get(target) ?? []
       uses.push(file)
       consumers.set(target, uses)
@@ -43,7 +47,11 @@ if (import.meta.main) {
   const paths = args.filter((arg) => arg !== '--list')
   const edits = paths.length
     ? paths.map((path) => relative(process.cwd(), resolve(path)))
-    : [...git('diff', '--name-only', 'HEAD'), ...git('ls-files', '--others', '--exclude-standard')]
+    : [
+        ...git('diff', '--name-only', '--cached'),
+        ...git('diff', '--name-only'),
+        ...git('ls-files', '--others', '--exclude-standard'),
+      ]
   const sources = git('ls-files', '--cached', '--others', '--exclude-standard').filter(
     (path) => /^(client\/src|server)\//.test(path) && Bun.file(path).size > 0,
   )
@@ -64,15 +72,25 @@ if (import.meta.main) {
     if (!url) {
       console.log('For preview links, run bun run storybook and set STORYBOOK_URL.')
     } else {
-      const index = await (await fetch(new URL('/index.json', url))).json()
-      for (const { id, type, importPath } of Object.values(index.entries) as {
-        id: string
-        type: string
-        importPath: string
-      }[]) {
-        if (type === 'story' && stories.includes(importPath.replace(/^\.\//, ''))) {
-          console.log(new URL(`/?path=/story/${id}`, url).href)
+      try {
+        const response = await fetch(new URL('/index.json', url), {
+          signal: AbortSignal.timeout(1500),
+        })
+        if (!response.ok) {
+          throw new Error(`HTTP ${response.status}`)
         }
+        const index = await response.json()
+        for (const { id, type, importPath } of Object.values(index.entries) as {
+          id: string
+          type: string
+          importPath: string
+        }[]) {
+          if (type === 'story' && stories.includes(importPath.replace(/^\.\//, ''))) {
+            console.log(new URL(`/?path=/story/${id}`, url).href)
+          }
+        }
+      } catch {
+        console.warn('Storybook index unavailable; skipping preview links.')
       }
     }
   }
