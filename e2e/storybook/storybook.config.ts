@@ -11,7 +11,8 @@ export default defineConfig({
   testMatch: '*.spec.ts',
   timeout: 30_000,
   retries: 0,
-  workers: 1,
+  fullyParallel: true,
+  workers: 2,
   use: {
     baseURL,
     viewport: { width: 1440, height: 900 },
