@@ -2,11 +2,16 @@ import { useState } from 'react'
 import { DeckPickerModal } from '@features/decks/DeckPickerModal'
 import { decksStore } from '@features/decks/decks-store'
 import type { DeckDetail } from '@shared/api/contracts'
-import { DeckInspection } from './DeckInspection'
+import { SeatLine } from './SeatLine'
 import { COMMANDER_DECKS } from './preconstructed'
 import { isUnavailableDeck } from './recent-decks'
 import { deckSizeError } from './deck-size'
 import styles from './GameSetup.module.css'
+
+/** An opponent's place at the table, for its deck in the page. */
+export function podSeat(deck: DeckDetail, seat: number) {
+  return { seat: `opponent-${seat + 1}`, owner: `Opponent ${seat + 1}’s deck`, deck }
+}
 
 export function PodOpponents({
   decks,
@@ -35,7 +40,7 @@ export function PodOpponents({
     <fieldset className={styles.lineup}>
       <legend>Opposing commanders</legend>
       {decks.map((deck, seat) => (
-        <div key={seat}>
+        <div key={seat} className={styles.seat}>
           <label className={styles.opponent}>
             Opponent {seat + 1}
             <select value={deck.id} onChange={(event) => choose(seat, event.target.value)}>
@@ -53,7 +58,7 @@ export function PodOpponents({
             </select>
           </label>
           {deck.userOwned && <p className={styles.savedName}>Saved · {deck.name}</p>}
-          <DeckInspection deck={deck} opponent={'Opponent ' + (seat + 1)} />
+          <SeatLine {...podSeat(deck, seat)} compare />
         </div>
       ))}
       {error && (

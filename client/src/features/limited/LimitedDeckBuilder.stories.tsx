@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
-import { expect, fn, userEvent, within } from 'storybook/test'
+import { expect, fn, screen, userEvent, waitFor, within } from 'storybook/test'
 import { LimitedStoryFrame, deckPool } from './Limited.stories.fixtures'
 import { LimitedDeckBuilder } from './LimitedDeckBuilder'
 
@@ -36,6 +36,29 @@ export const FortyCardDeck: Story = {
     await expect(start).toBeEnabled()
     await userEvent.click(start)
     await expect(args.onSubmit).toHaveBeenCalledOnce()
+  },
+}
+
+/** The card that takes the place of one just moved shows its own preview. */
+export const MovesOneCardAfterAnother: Story = {
+  play: async ({ canvasElement }) => {
+    const pile = canvasElement.querySelector('section[aria-label] ul')!
+    const [first, second] = [...pile.children]
+    await userEvent.hover(first!)
+    await userEvent.click(first!.querySelector('button')!)
+    await waitFor(() => expect(first).not.toBeInTheDocument())
+    await expect(pile.children[0]).toBe(second)
+    await userEvent.hover(second!)
+    await expect(screen.getByRole('complementary', { name: / inspection$/ })).toBeVisible()
+    await userEvent.unhover(second!)
+    // By keyboard the focus goes on to the next card, and its preview with it.
+    const third = pile.children[1]!
+    await userEvent.tab()
+    second!.querySelector('button')!.focus()
+    await userEvent.keyboard('{Enter}')
+    await expect(second).not.toBeInTheDocument()
+    await expect(third.querySelector('button')).toHaveFocus()
+    await expect(screen.getByRole('complementary', { name: / inspection$/ })).toBeVisible()
   },
 }
 

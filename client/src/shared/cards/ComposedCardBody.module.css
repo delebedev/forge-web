@@ -107,8 +107,8 @@
   min-width: 0;
   margin: 0;
   overflow: hidden;
-  font-family: var(--card-title);
-  font-size: clamp(6px, 5.4cqi, 17px);
+  font-family: var(--card-name-font, var(--card-title));
+  font-size: var(--card-name-size, clamp(6px, 5.4cqi, 17px));
   font-weight: 700;
   letter-spacing: -0.025em;
   line-height: 1.15;
@@ -121,10 +121,10 @@
 }
 
 .mana {
-  display: flex;
+  display: var(--card-cost-display, flex);
   flex: none;
   gap: clamp(1px, 0.66cqi, 2px);
-  font-size: clamp(6px, 4.2cqi, 13px);
+  font-size: var(--card-cost-size, clamp(6px, 4.2cqi, 13px));
 }
 
 .mana[data-modified-cost] {

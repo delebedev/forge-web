@@ -2,50 +2,40 @@
  * Mainboard CMC columns plus the basic-land adjuster column.
  */
 
-import type { DraftCard } from '@shared/api/contracts'
 import {
   LAND_COLORS,
   LAND_PIPS,
   type BasicLandCounts,
-  type CmcBucket,
+  type CardPile,
   type IndexedCard,
   type LandName,
 } from '@shared/cards/deck-builder'
 import { parseManaSymbols } from '@shared/cards/mana'
 import { cx } from '@shared/react/cx'
-import { LimitedCardColumns } from './LimitedCardColumns'
+import { CardPiles } from '@shared/cards/CardPiles'
 import styles from './LimitedMainboardColumns.module.css'
 
 export function LimitedMainboardColumns({
-  mainboardGroups,
+  mainboardPiles,
   totalLands,
   landCounts,
   onRemoveCard,
   onIncrementLand,
   onDecrementLand,
   onAutoFillLands,
-  onCardHover,
-  onCardLeave,
 }: {
-  mainboardGroups: CmcBucket[]
+  mainboardPiles: CardPile<IndexedCard>[]
   totalLands: number
   landCounts: BasicLandCounts
   onRemoveCard: (card: IndexedCard) => void
   onIncrementLand: (land: LandName) => void
   onDecrementLand: (land: LandName) => void
   onAutoFillLands: () => void
-  onCardHover: (card: DraftCard, x: number, y: number) => void
-  onCardLeave: () => void
 }) {
   return (
     <div className={styles.mainboard}>
       <div className={styles.columns}>
-        <LimitedCardColumns
-          groups={mainboardGroups}
-          onCardClick={onRemoveCard}
-          onCardHover={onCardHover}
-          onCardLeave={onCardLeave}
-        />
+        <CardPiles piles={mainboardPiles} onCardClick={onRemoveCard} />
 
         <div className={styles.landCol}>
           <div className={styles.colLabel}>
@@ -89,7 +79,7 @@ export function LimitedMainboardColumns({
           </div>
         </div>
 
-        {mainboardGroups.length === 0 && totalLands === 0 && (
+        {mainboardPiles.length === 0 && totalLands === 0 && (
           <div className={styles.emptyHint}>Click cards in pool to add</div>
         )}
       </div>

@@ -4,6 +4,7 @@ import { COMMANDER_DECKS, PRECONSTRUCTED_DECKS } from '@features/game-setup/prec
 import { pastedDeck } from '@features/game-setup/pasted-deck'
 import { deckFitsGameType } from '@features/game-setup/setup-game-start'
 import { deckDetailSizeProblem } from '@features/game-setup/deck-size'
+import { ViewDeck } from '@features/decks/ViewDeck'
 import type { DeckDetail } from '@shared/api/contracts'
 import { DeckImportDialog } from '@shared/cards/DeckImportDialog'
 import type { DecklistChecker } from '@shared/cards/parse-decklist'
@@ -154,6 +155,7 @@ export function DeckPicker({
 }
 
 export function DeckSeat({
+  seat,
   title,
   format,
   picked,
@@ -162,6 +164,8 @@ export function DeckSeat({
   offer,
   onSelect,
 }: {
+  /** Names this seat for its deck in the page. */
+  seat: string
   title: string
   format: Format
   picked: DeckDetail | null
@@ -181,6 +185,7 @@ export function DeckSeat({
           <p>
             {picked ? picked.description || cover?.name : 'Your friend is lending you this deck'}
           </p>
+          {picked && <ViewDeck seat={seat} owner={title} />}
         </div>
       </div>
       <DeckPicker

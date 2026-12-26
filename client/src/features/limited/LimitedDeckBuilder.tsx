@@ -13,16 +13,13 @@ import {
   type IndexedCard,
   type LandName,
   BASIC_LAND_NAMES,
-  CMC_BUCKETS,
-  buildCmcGroups,
+  manaValuePiles,
   emptyLandCounts,
   incrementLand as incLandCount,
   decrementLand as decLandCount,
   totalLandCount,
-  curveCounts as cmcCurveCounts,
-  maxCurveCount,
 } from '@shared/cards/deck-builder'
-import { CardHoverPreview } from '@shared/cards/CardHoverPreview'
+import { ManaCurve } from '@shared/cards/ManaCurve'
 import { cx } from '@shared/react/cx'
 import { LimitedPoolStrip } from './LimitedPoolStrip'
 import { LimitedMainboardColumns } from './LimitedMainboardColumns'
@@ -119,10 +116,6 @@ export function LimitedDeckBuilder({
   const [searchQuery, setSearchQuery] = useState('')
   const [colorFilter, setColorFilter] = useState<Set<string>>(() => new Set())
 
-  const [hoveredCard, setHoveredCard] = useState<DraftCard | null>(null)
-  const [tooltipX, setTooltipX] = useState(0)
-  const [tooltipY, setTooltipY] = useState(0)
-
   const indexedPool: IndexedCard[] = pool.map((c, i) => ({ ...c, poolIndex: i }))
   const mainboardCards = indexedPool.filter((c) => mainboardIndices.has(c.poolIndex))
   const sideboardCards = indexedPool
@@ -139,15 +132,13 @@ export function LimitedDeckBuilder({
       (c) => c.colors.length === 0 || c.colors.some((clr) => colorFilter.has(clr)),
     )
   }
-  const filteredSideboardGroups = buildCmcGroups(filteredSideboardCards)
+  const filteredSideboardPiles = manaValuePiles(filteredSideboardCards)
 
   const totalLands = totalLandCount(landCounts)
   const deckSize = mainboardCards.length + totalLands
   const canSubmit = deckSize >= 40
 
-  const mainboardGroups = buildCmcGroups(mainboardCards)
-  const curveCounts = cmcCurveCounts(mainboardGroups)
-  const maxCurve = maxCurveCount(curveCounts)
+  const mainboardPiles = manaValuePiles(mainboardCards)
 
   function moveToMainboard(idx: number): void {
     setRemovedIndices((prev) => {
@@ -234,16 +225,6 @@ export function LimitedDeckBuilder({
     )
   }
 
-  function showPreview(card: DraftCard, x: number, y: number): void {
-    setHoveredCard(card)
-    setTooltipX(x < 390 ? x + 390 : x)
-    setTooltipY(y)
-  }
-
-  function hidePreview(): void {
-    setHoveredCard(null)
-  }
-
   return (
     <div className={styles.deckBuilder}>
       <div className={styles.toolbar}>
@@ -284,12 +265,10 @@ export function LimitedDeckBuilder({
       {!poolCollapsed && (
         <LimitedPoolStrip
           poolLabel={poolLabel}
-          groups={filteredSideboardGroups}
+          piles={filteredSideboardPiles}
           isEmpty={filteredSideboardCards.length === 0}
           sideboardIsEmpty={sideboardCards.length === 0}
           onCardClick={moveToMainboard}
-          onCardHover={showPreview}
-          onCardLeave={hidePreview}
         />
       )}
 
@@ -304,7 +283,7 @@ export function LimitedDeckBuilder({
           </span>
           <span className={styles.composition}>
             {mainboardCards.filter((c) => c.typeLine?.includes('Creature')).length} creatures ·{' '}
-            {totalLands + (mainboardGroups.find((group) => group.key === 'L')?.cards.length ?? 0)}{' '}
+            {totalLands + (mainboardPiles.find((pile) => pile.key === 'L')?.cards.length ?? 0)}{' '}
             lands
           </span>
           {deckSize > 0 && (
@@ -313,20 +292,7 @@ export function LimitedDeckBuilder({
             </button>
           )}
         </div>
-        <div className={styles.miniCurve}>
-          {CMC_BUCKETS.map((cmc) => {
-            const count = curveCounts[cmc] ?? 0
-            return (
-              <div key={cmc} className={styles.miniCurveCol}>
-                <div
-                  className={styles.miniCurveBar}
-                  style={{ height: count > 0 ? Math.max(3, (count / maxCurve) * 28) : 0 }}
-                />
-                <div className={styles.miniCurveLabel}>{cmc}</div>
-              </div>
-            )
-          })}
-        </div>
+        <ManaCurve piles={mainboardPiles} />
         <div className={styles.deckHeaderRight}>
           {(suggestion || import.meta.env.DEV) && (
             <button
@@ -354,18 +320,14 @@ export function LimitedDeckBuilder({
       </div>
 
       <LimitedMainboardColumns
-        mainboardGroups={mainboardGroups}
+        mainboardPiles={mainboardPiles}
         totalLands={totalLands}
         landCounts={landCounts}
         onRemoveCard={removeFromMainboard}
         onIncrementLand={incrementLand}
         onDecrementLand={decrementLand}
         onAutoFillLands={autoFillLands}
-        onCardHover={showPreview}
-        onCardLeave={hidePreview}
       />
-
-      <CardHoverPreview card={hoveredCard} x={tooltipX} y={tooltipY} position="follow-mouse" />
     </div>
   )
 }

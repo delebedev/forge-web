@@ -12,6 +12,8 @@ import { cmcOf } from '@shared/cards/deck-builder'
 import type { CardIndex } from '@shared/cards/card-index'
 
 export type { DeckView }
+/** A deck as card names and counts. */
+export type DeckRows = Omit<DeckView, 'playerId'>
 export type CardMetadata = GreCardMetaDto & {
   linkedFaces?: GreCardMetaDto[]
   colors?: string[]
@@ -94,7 +96,7 @@ export function hydratedCard(row: WebDeckCard, meta?: CardMetadata): LibraryCard
 
 /** Card details for every name in the decks; a name the index lacks keeps only its identity. */
 export function cardMetadata(
-  decks: DeckView[],
+  decks: DeckRows[],
   index: CardIndex | null,
 ): ReadonlyMap<string, LibraryCard> {
   const metadata = new Map<string, LibraryCard>()
@@ -109,7 +111,7 @@ export function cardMetadata(
   return metadata
 }
 
-export function savedDeck(deck: DeckView, metadata: ReadonlyMap<string, LibraryCard>): SavedDeck {
+export function savedDeck(deck: DeckRows, metadata: ReadonlyMap<string, LibraryCard>): SavedDeck {
   const hydrate = (rows: DeckView['mainDeck']) =>
     mergeCardQuantities(
       rows.map((row) => {

@@ -60,8 +60,8 @@ interface StarterCard {
   quantity: number
 }
 
-/** Reads the sections of a bundled list and checks the main deck and commander size. */
-export function parseStarterDeck(name: string, text: string) {
+/** Reads the sections of a list as the game takes it. Throws on a row that is not a count and a name. */
+export function deckSections(text: string) {
   const sections: Record<string, StarterCard[]> = {}
   let section = 'deck'
   for (const line of text.split(/\r?\n/).map((row) => row.trim())) {
@@ -71,18 +71,26 @@ export function parseStarterDeck(name: string, text: string) {
     if (line.startsWith('[') && line.endsWith(']')) {
       section = line.slice(1, -1).toLowerCase()
       if (!['commander', 'deck', 'sideboard'].includes(section)) {
-        throw new Error(`Unsupported starter section: ${line}`)
+        throw new Error(`Unsupported deck section: ${line}`)
       }
       continue
     }
     const row = /^(\d+)\s+(.+)$/.exec(line)
     if (!row) {
-      throw new Error(`Invalid starter row: ${line}`)
+      throw new Error(`Invalid deck row: ${line}`)
     }
     ;(sections[section] ??= []).push({ cardName: row[2]!, quantity: Number(row[1]) })
   }
-  const mainDeck = sections['deck'] ?? []
-  const commandZone = sections['commander'] ?? []
+  return {
+    mainDeck: sections['deck'] ?? [],
+    sideboard: sections['sideboard'] ?? [],
+    commandZone: sections['commander'] ?? [],
+  }
+}
+
+/** Reads a bundled list and checks the main deck and commander size. */
+export function parseStarterDeck(name: string, text: string) {
+  const { mainDeck, sideboard, commandZone } = deckSections(text)
   const totalCards = [...mainDeck, ...commandZone].reduce((sum, card) => sum + card.quantity, 0)
   if (totalCards !== (commandZone.length > 0 ? 100 : 60)) {
     throw new Error(`Invalid starter deck size: ${name}`)
@@ -92,7 +100,7 @@ export function parseStarterDeck(name: string, text: string) {
       name,
       format: commandZone.length > 0 ? 'Commander' : 'Timeless',
       mainDeck,
-      sideboard: sections['sideboard'] ?? [],
+      sideboard,
       commandZone,
     },
     totalCards,
