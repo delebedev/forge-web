@@ -52,6 +52,28 @@ test('only bounded build cleanup remains cancellation resistant', () => {
   }
 })
 
+test('runtime waits for the SEO-tested build, not UI validation; both gate the run', () => {
+  const { frontend, ui, runtime, gate, report } = workflow.jobs
+  assert.deepEqual(runtime.needs, ['changes', 'frontend', 'server', 'browser-runtime'])
+  assert.equal(frontend.needs, 'changes')
+  assert.equal(frontend.if, ui.if)
+  for (const job of ['frontend', 'ui']) {
+    assert.ok(gate.needs.includes(job))
+    assert.ok(report.needs.includes(job))
+  }
+  const commands = frontend.steps.map((step) => step.run ?? step.with?.name).join('\n')
+  assert.match(
+    commands,
+    /bun run build:ci.*bun run seo:check.*seal frontend dist.*tar -czf frontend.tgz dist.*frontend-dist/s,
+  )
+  assert.equal(
+    Object.values(workflow.jobs)
+      .flatMap((job) => job.steps)
+      .filter((step) => step.run?.includes('bun run build:ci')).length,
+    1,
+  )
+})
+
 test('runtime runs the two reviewed suites once each on the verified distributions', () => {
   const runtime = workflow.jobs.runtime
   assert.deepEqual(runtime.strategy.matrix, { lane: ['product', 'engine'] })
@@ -77,7 +99,7 @@ test('untrusted checks use hosted runners with no workflow write permission and 
   assert.deepEqual(workflow.on.pull_request.types, ['opened', 'synchronize', 'reopened'])
   assert.deepEqual(workflow.permissions, { actions: 'read', contents: 'read' })
   for (const [name, job] of Object.entries(workflow.jobs)) {
-    const browserJob = ['ui', 'storybook', 'runtime'].includes(name)
+    const browserJob = ['ui', 'frontend', 'storybook', 'runtime'].includes(name)
     assert.equal(job['runs-on'], browserJob ? 'ubuntu-24.04' : 'ubuntu-latest')
   }
   assert.match(workflow.jobs.report.if, /head.repo.full_name == github.repository/)
@@ -138,10 +160,10 @@ test('browser jobs install Playwright browsers through the cached, bounded actio
       }
     }
   }
-  const installs = Object.values(workflow.jobs).filter((job) =>
-    job.steps.some((step) => step.uses === './.github/actions/playwright-browsers'),
+  const installs = Object.keys(workflow.jobs).filter((name) =>
+    workflow.jobs[name].steps.some((step) => step.uses === './.github/actions/playwright-browsers'),
   )
-  assert.equal(installs.length, 3)
+  assert.deepEqual(installs.sort(), ['frontend', 'runtime', 'storybook', 'ui'])
 })
 
 test('browser OS packages install only when the image lacks a library, never for fonts alone', () => {

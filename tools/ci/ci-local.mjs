@@ -28,14 +28,19 @@ export const JOBS = [
     lane: 'ui',
     job: 'ui',
     scope: 'all',
-    cost: 'minutes: bun run check and the build, then Playwright Chromium',
+    cost: 'minutes: bun run check, browser driver and transport',
     commands: [
       'bun run check && node --test tools/ci/ci-browser-selection.test.mjs tools/ci/ci-local.test.mjs tools/ci/ci-workflow.test.mjs',
-      'bun run build:ci',
       'node --test --experimental-strip-types tools/browser-driver/executor.browser.test.ts && bun x tsc -p tools/browser-driver/tsconfig.json',
-      'bun run seo:check',
       'bun run e2e transport --workers=1 --output=test-results/transport',
     ],
+  },
+  {
+    lane: 'frontend',
+    job: 'frontend',
+    scope: 'all',
+    cost: 'build and SEO checks in Chromium',
+    commands: ['bun run build:ci', 'bun run seo:check'],
   },
   {
     lane: 'storybook',
