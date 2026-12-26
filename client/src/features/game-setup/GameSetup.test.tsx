@@ -4,11 +4,14 @@ import type { DeckDetail } from '@shared/api/contracts'
 import { RouterProvider } from '@shared/router'
 import { authStore } from '@shared/auth/auth'
 import { decksStore } from '@features/decks/decks-store'
+import { installCardIndexForTest } from '@shared/cards/card-index'
+import { testCardIndex } from '@shared/cards/card-index-test-fixtures'
 
 // The bundled deck lists load through Vite's import.meta.glob, which Bun cannot evaluate.
 void mock.module('./preconstructed', () => ({
   PRECONSTRUCTED_DECKS: [],
   COMMANDER_DECKS: [],
+  startersFor: () => [],
 }))
 const { GameSetup } = await import('./GameSetup')
 
@@ -16,6 +19,7 @@ const originalFetch = globalThis.fetch
 afterEach(() => {
   globalThis.fetch = originalFetch
   authStore.clear()
+  installCardIndexForTest(null)
 })
 
 const deck = (id: string, name: string, cards: number, commander = false) => ({
@@ -40,6 +44,12 @@ async function setup(
           deck('goblins', 'Goblin Pile', 87, true),
         ])
       : new Response(null, { status: 404 })) as typeof fetch
+  installCardIndexForTest(
+    testCardIndex([
+      { grpId: 1, name: 'Mountain', types: 'Basic Land' },
+      { grpId: 2, name: 'Krenko, Mob Boss', types: 'Legendary Creature', canBeCommander: true },
+    ]),
+  )
   authStore.setAuthenticated({ id: 'player-1', name: 'Test Player' })
   await decksStore.fetchDecks(true)
   return renderToStaticMarkup(
@@ -47,9 +57,6 @@ async function setup(
       <GameSetup
         initialGameType={gameType}
         playerDeck={playerDeck}
-        opponentDeck={null}
-        onBrowseOpponentDecks={() => {}}
-        onChooseOpponentDeck={() => {}}
         onChooseDeck={() => {}}
         onShowDeck={() => {}}
         onStartDefault={() => {}}
@@ -59,21 +66,20 @@ async function setup(
   )
 }
 
-test('an undersized Constructed deck is listed with its count and a link to Decks', async () => {
+/** An unfinished deck's tile says what is missing where a finished one says what it is. */
+const unfinished = (name: string, cards: number, problem: string) =>
+  new RegExp(`aria-label="${name} ${cards} cards"(?:(?!</button>).)*<span>${problem}</span>`)
+
+test('an undersized Constructed deck is listed with what it lacks', async () => {
   const html = await setup('constructed')
   expect(html).toContain('aria-label="Mono Red 60 cards"')
-  expect(html).toContain(
-    'role="group" aria-label="Burn Sketch can&#x27;t be played yet: 42/60 cards"',
-  )
-  expect(html).not.toContain('aria-label="Burn Sketch 42 cards"')
-  expect(html).toContain('href="/decks/short" aria-label="Open Burn Sketch in Decks"')
+  expect(html).toMatch(unfinished('Burn Sketch', 42, '42/60 cards'))
   expect(html).not.toContain('Goblin Pile')
 })
 
 test('a Commander deck that is not exactly 100 cards is listed with its count', async () => {
   const html = await setup('commander')
-  expect(html).toContain('Goblin Pile can&#x27;t be played yet: 87/100 cards')
-  expect(html).toContain('href="/decks/goblins" aria-label="Open Goblin Pile in Decks"')
+  expect(html).toMatch(unfinished('Goblin Pile', 87, '87/100 cards'))
   expect(html).not.toContain('Burn Sketch')
 })
 

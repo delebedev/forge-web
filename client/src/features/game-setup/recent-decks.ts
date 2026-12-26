@@ -63,6 +63,7 @@ export function recentDeckToDetail(deck: RecentUserDeck): DeckDetail {
     id: deck.id,
     name: deck.name,
     description: deck.format,
+    format: deck.format,
     set: null,
     colors: deck.colors,
     cards,
@@ -79,12 +80,7 @@ export function recentDeckToDetail(deck: RecentUserDeck): DeckDetail {
   }
 }
 
-/** A summary-only deck looked selected but cannot produce a GRE decklist. */
-export function shouldReplaceAutoDeck(deck: DeckDetail | null): boolean {
-  return isUnavailableDeck(deck) || /\b(test|sample|demo|debug)\b/i.test(deck!.name)
-}
-
-/** Explicit selection depends on playable content, not the user's deck name. */
+/** Whether a deck cannot start a game. That depends on its cards, never on its name. */
 export function isUnavailableDeck(deck: DeckDetail | null): boolean {
   if (!deck) {
     return true

@@ -15,9 +15,9 @@ export type GreLaunchGameStartConfig = {
   mode: 'play'
   seed?: number
   deckList?: string
-  opponentMode?: string
   opponentDeckList?: string
   additionalAiDecks?: string[]
+  savedDecks?: number[]
   deck1List?: string
   deck2List?: string
 }
@@ -45,17 +45,15 @@ export function saveStoredDeck(key: string, deck: DeckDetail): void {
 export function gameSetupToGreStartConfig(
   config: GreLaunchGameStartConfig,
   playerDeck: DeckDetail | null,
-  opponentDeck: DeckDetail | null,
 ): GreStartConfig {
   const seat1Deck = config.deckList?.trim() || deckDetailToGreDeck(playerDeck)
-  const seat2Deck =
-    config.opponentDeckList?.trim() ||
-    (config.opponentMode === 'mirror' ? seat1Deck : deckDetailToGreDeck(opponentDeck))
+  const seat2Deck = config.opponentDeckList?.trim()
 
   return {
     ...(seat1Deck ? { seat1Deck } : {}),
     ...(seat2Deck ? { seat2Deck } : {}),
     ...(config.additionalAiDecks ? { additionalAiDecks: config.additionalAiDecks } : {}),
+    ...(config.savedDecks?.length ? { savedDecks: config.savedDecks } : {}),
     ...(!config.deckList?.trim() && playerDeck?.id ? { deckId: playerDeck.id } : {}),
     gameType: config.gameType,
     ...(config.seed == null ? {} : { seed: config.seed }),

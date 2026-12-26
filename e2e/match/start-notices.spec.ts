@@ -153,6 +153,7 @@ test('a page the live engine keeps refusing offers a reload, not a retry', async
 })
 
 test('a saved match the player lets go is not offered again', async ({ page }) => {
+  await page.route('**/browser-engine/release.json', (route) => route.fulfill({ status: 404 }))
   await page.goto('/play/game')
   await expect(button(page, 'Start game')).toBeVisible()
   await page.evaluate(async () => {
@@ -192,6 +193,14 @@ test('a saved match the player lets go is not offered again', async ({ page }) =
   await expect(page).toHaveURL(/\/play\/game$/)
   const offer = page.getByRole('dialog', { name: 'Game in progress' })
   await expect(offer).toContainText('on turn 3')
+  // The notice stays up without taking Escape from an open deck.
+  await button(page, 'Constructed').click()
+  await button(page, 'View deck: Your deck').click()
+  // With no release there are no card details: the screen says so and still leads back.
+  await expect(page.getByRole('alert').filter({ hasText: 'Could not load cards.' })).toBeVisible()
+  await expect(button(page, '← Play')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(button(page, '← Play')).toHaveCount(0)
   await offer.getByRole('button', { name: 'Let it go', exact: true }).click()
   await expect(offer).toBeHidden()
   await expect

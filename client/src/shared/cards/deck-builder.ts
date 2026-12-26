@@ -3,12 +3,12 @@ import type { DraftCard } from '@shared/api/contracts'
 // --- Types ---
 
 export type IndexedCard = DraftCard & { poolIndex: number }
-export type CmcBucket = { key: string; label: string; cards: IndexedCard[] }
-
+/** A card in a pile. Copies of one card may share a row with their count. */
+export type PileCard = DraftCard & { quantity?: number }
 // --- Constants ---
 
 export const BASIC_LAND_NAMES = new Set(['Plains', 'Island', 'Swamp', 'Mountain', 'Forest'])
-export const CMC_BUCKETS = ['0', '1', '2', '3', '4', '5', '6+'] as const
+export const MANA_VALUES = ['0', '1', '2', '3', '4', '5', '6+'] as const
 export type LandName = 'Plains' | 'Island' | 'Swamp' | 'Mountain' | 'Forest'
 export const LAND_COLORS: LandName[] = ['Plains', 'Island', 'Swamp', 'Mountain', 'Forest']
 
@@ -36,7 +36,7 @@ export function cmcOf(card: DraftCard): number {
   return total
 }
 
-export function cmcBucketKey(card: DraftCard): string {
+export function manaValueKey(card: DraftCard): string {
   if (card.typeLine?.toLowerCase().includes('land')) {
     return 'L'
   }
@@ -44,37 +44,20 @@ export function cmcBucketKey(card: DraftCard): string {
   return c >= 6 ? '6+' : String(c)
 }
 
-export function buildCmcGroups(cards: IndexedCard[]): CmcBucket[] {
-  const map: Record<string, IndexedCard[]> = {}
-  const landCards: IndexedCard[] = []
-  for (const b of CMC_BUCKETS) {
-    map[b] = []
-  }
-  for (const card of cards) {
-    const key = cmcBucketKey(card)
-    if (key === 'L') {
-      landCards.push(card)
-      continue
-    }
-    ;(map[key] ??= []).push(card)
-  }
-  for (const arr of Object.values(map)) {
-    arr.sort((a, b) => a.name.localeCompare(b.name))
-  }
-  landCards.sort((a, b) => a.name.localeCompare(b.name))
-
-  const groups: CmcBucket[] = CMC_BUCKETS.filter((k) => (map[k]?.length ?? 0) > 0).map((k) => ({
-    key: k,
-    label: k,
-    cards: map[k]!,
-  }))
-  if (landCards.length > 0) {
-    groups.push({ key: 'L', label: 'Land', cards: landCards })
-  }
-  return groups
-}
-
 // --- Basic land counts ---
+
+/** A basic land as a card of a deck. */
+export function basicLand(name: LandName): DraftCard {
+  return {
+    name,
+    manaCost: null,
+    typeLine: `Basic Land — ${name}`,
+    rarity: null,
+    colors: [],
+    setCode: null,
+    collectorNumber: null,
+  }
+}
 
 export type BasicLandCounts = Record<LandName, number>
 
@@ -82,33 +65,28 @@ export function emptyLandCounts(): BasicLandCounts {
   return { Plains: 0, Island: 0, Swamp: 0, Mountain: 0, Forest: 0 }
 }
 
-export function incrementLand(counts: BasicLandCounts, land: LandName): BasicLandCounts {
-  return { ...counts, [land]: counts[land] + 1 }
-}
-
-export function decrementLand(counts: BasicLandCounts, land: LandName): BasicLandCounts {
-  if (counts[land] <= 0) {
-    return counts
-  }
-  return { ...counts, [land]: counts[land] - 1 }
-}
-
 export function totalLandCount(counts: BasicLandCounts): number {
   return LAND_COLORS.reduce((sum, land) => sum + counts[land], 0)
 }
 
-// --- Mana curve (built from buildCmcGroups(), excluding the land bucket) ---
-
-export function curveCounts(groups: CmcBucket[]): Record<string, number> {
-  const counts: Record<string, number> = {}
-  for (const group of groups) {
-    if (group.key !== 'L') {
-      counts[group.key] = group.cards.length
+/** Splits a number of basic lands by the mana symbols in the cards' costs, evenly without any. */
+export function landSplit(cards: PileCard[], total: number): BasicLandCounts {
+  const pips = emptyLandCounts()
+  for (const card of cards) {
+    for (const land of LAND_COLORS) {
+      const own = card.manaCost?.split(`{${LAND_PIPS[land]}}`).length ?? 1
+      pips[land] += (own - 1) * (card.quantity ?? 1)
     }
   }
+  const wanted = totalLandCount(pips)
+    ? pips
+    : { Plains: 1, Island: 1, Swamp: 1, Mountain: 1, Forest: 1 }
+  const sum = totalLandCount(wanted)
+  const counts = emptyLandCounts()
+  // Each land goes where the split falls shortest of what the costs ask for.
+  for (let placed = 1; placed <= total; placed++) {
+    const lag = (land: LandName) => (wanted[land] * placed) / sum - counts[land]
+    counts[LAND_COLORS.reduce((best, land) => (lag(land) > lag(best) ? land : best))]++
+  }
   return counts
-}
-
-export function maxCurveCount(counts: Record<string, number>): number {
-  return Math.max(1, ...Object.values(counts))
 }

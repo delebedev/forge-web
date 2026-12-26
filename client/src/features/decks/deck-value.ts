@@ -12,6 +12,8 @@ import { cmcOf } from '@shared/cards/deck-builder'
 import type { CardIndex } from '@shared/cards/card-index'
 
 export type { DeckView }
+/** A deck as card names and counts. */
+export type DeckRows = Omit<DeckView, 'playerId'>
 export type CardMetadata = GreCardMetaDto & {
   linkedFaces?: GreCardMetaDto[]
   colors?: string[]
@@ -25,9 +27,8 @@ export type DeckContent = {
   sideboard: LibraryCard[]
   commandZone: LibraryCard[]
 }
-export type SavedDeck = DeckDetail & DeckContent & { metadataComplete: boolean }
+export type SavedDeck = DeckDetail & DeckContent
 /** The draft keeps the account that authorized its edit, even across a later sign-in. */
-export type DeckDraft = DeckContent & { id: string | null; accountId: string }
 
 export function libraryCard(card: DraftCard, quantity: number): LibraryCard {
   return {
@@ -94,13 +95,16 @@ export function hydratedCard(row: WebDeckCard, meta?: CardMetadata): LibraryCard
 
 /** Card details for every name in the decks; a name the index lacks keeps only its identity. */
 export function cardMetadata(
-  decks: DeckView[],
+  decks: DeckRows[],
   index: CardIndex | null,
-): ReadonlyMap<string, LibraryCard> {
+): ReadonlyMap<string, LibraryCard> | null {
+  if (!index) {
+    return null
+  }
   const metadata = new Map<string, LibraryCard>()
   for (const deck of decks) {
     for (const row of [...deck.mainDeck, ...deck.sideboard, ...deck.commandZone]) {
-      const card = index?.card(row.cardName)
+      const card = index.card(row.cardName)
       if (card && !metadata.has(row.cardName)) {
         metadata.set(row.cardName, hydratedCard({ cardName: row.cardName, quantity: 1 }, card))
       }
@@ -109,11 +113,15 @@ export function cardMetadata(
   return metadata
 }
 
-export function savedDeck(deck: DeckView, metadata: ReadonlyMap<string, LibraryCard>): SavedDeck {
+/** Without the card index, [metadata] is null and nothing is said about any card being missing. */
+export function savedDeck(
+  deck: DeckRows,
+  metadata: ReadonlyMap<string, LibraryCard> | null,
+): SavedDeck {
   const hydrate = (rows: DeckView['mainDeck']) =>
     mergeCardQuantities(
       rows.map((row) => {
-        const card = metadata.get(row.cardName)
+        const card = metadata?.get(row.cardName)
         return card ? { ...card, quantity: row.quantity } : hydratedCard(row)
       }),
     )
@@ -142,7 +150,9 @@ export function savedDeck(deck: DeckView, metadata: ReadonlyMap<string, LibraryC
     colors: [...new Set(counted.flatMap((card) => card.colors))],
     hasCommander: commandZone.length > 0,
     userOwned: true,
-    metadataComplete: [...counted, ...sideboard].every((card) => card.metadataAvailable),
+    metadataComplete: metadata
+      ? [...counted, ...sideboard].every((card) => card.metadataAvailable)
+      : undefined,
     stats: {
       totalCards: count(counted),
       creatures,
@@ -165,11 +175,18 @@ export function deckSummary(deck: SavedDeck): DeckSummary {
   return {
     id: deck.id,
     name: deck.name,
+    metadataComplete: deck.metadataComplete,
     description: deck.description,
+    format: deck.format,
     coverName: (deck.commandZone[0] ?? deck.cards[0])?.name,
     set: null,
     colors: deck.colors,
-    cardCount: deck.stats.totalCards,
+    cardCount: [...deck.cards, ...deck.commandZone].reduce(
+      (count, c) =>
+        count + (c.metadataAvailable || deck.metadataComplete === undefined ? c.quantity : 0),
+      0,
+    ),
+    content: deck.content,
     hasCommander: deck.hasCommander,
     userOwned: deck.userOwned,
   }

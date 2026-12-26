@@ -20,7 +20,9 @@ export function loginReturnPath(value: string | null, currentPath: string | null
     const mode = url.searchParams.get('mode')
     return mode && LIMITED_MODES.has(mode) ? `/play/limited?mode=${mode}` : '/play/limited'
   }
-  return '/play/game'
+  return url.pathname === '/play/game' && url.searchParams.get('format') === 'constructed'
+    ? '/play/game?format=constructed'
+    : '/play/game'
 }
 
 /** Where Back leads from sign-in: the public page that asked for it, else Home. */

@@ -75,7 +75,8 @@ function lookupKey(name: string): string {
 export class CardIndex {
   readonly sets: SealedSet[]
   readonly cards: IndexedCard[]
-  private readonly searchNames: string[][]
+  /** Per card of `cards`, the keys of its catalog names: its own, its faces', other printed ones. */
+  readonly searchNames: string[][]
   private readonly byName = new Map<string, IndexedCard>()
   private readonly byGrpId = new Map<number, IndexedCard>()
   private readonly images: CardImages

@@ -13,11 +13,9 @@ type TableProps = { room: FriendRoom; state: RoomState }
 
 export default function Friends({
   invite,
-  canUseSavedDecks,
   unavailable,
 }: {
   invite?: string
-  canUseSavedDecks: boolean
   unavailable: ReactNode
 }) {
   const [enabled, setEnabled] = useState<boolean>()
@@ -44,7 +42,7 @@ export default function Friends({
   ) {
     return unavailable
   }
-  return <Table invite={invite} canUseSavedDecks={canUseSavedDecks} />
+  return <Table invite={invite} />
 }
 
 function Invite({ state }: { state: RoomState }) {
@@ -257,7 +255,7 @@ function Closed({ reason, host }: { reason: CloseReason; host: boolean }) {
   )
 }
 
-function Table({ invite, canUseSavedDecks }: { invite?: string; canUseSavedDecks: boolean }) {
+function Table({ invite }: { invite?: string }) {
   const [room] = useState(() => new FriendRoom(invite === undefined))
   const state = useSyncExternalStore(room.subscribe, room.snapshot)
   useEffect(() => {
@@ -307,7 +305,7 @@ function Table({ invite, canUseSavedDecks }: { invite?: string; canUseSavedDecks
             )}
           </div>
         ) : phase === 'choose' ? (
-          <FriendDecks room={room} state={state} canUseSavedDecks={canUseSavedDecks} />
+          <FriendDecks room={room} state={state} />
         ) : phase === 'waiting' && host && !connected ? (
           <Invite state={state} />
         ) : phase === 'closed' ? (

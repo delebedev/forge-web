@@ -36,7 +36,7 @@ export interface TableSession {
   rename: (name: string) => void
   pickDeck: (deck: TableDeck | null) => void
   setReady: (ready: boolean) => void
-  /** The shape `DeckImportDialog` takes as its `checker`. A guest's list is checked by the host. */
+  /** The shape a deck list `checker` has. A guest's list is checked by the host. */
   checkDeck: (text: string, gameType: string | undefined, importing: boolean) => Promise<unknown>
   concede: () => void
   /** From the final board back to the lobby. */

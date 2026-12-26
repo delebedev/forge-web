@@ -5,7 +5,7 @@
 import type { DraftCard, SealedSet } from '@shared/api/contracts'
 import { parseManaSymbols } from '@shared/cards/mana'
 import { ColorPips, leaningTheme, poolColors } from '../SetGuide'
-import { CMC_BUCKETS, cmcBucketKey } from '@shared/cards/deck-builder'
+import { MANA_VALUES, manaValueKey } from '@shared/cards/deck-builder'
 import { mainPickIndices } from '../draft-deck'
 import styles from './DraftPoolSidebar.module.css'
 
@@ -74,8 +74,8 @@ export function DraftPoolSidebar({
   const side = pool.filter((_, index) => !mainIndices.has(index))
   const poolByColor = { ...groupByColor(main), Sideboard: side }
   const lean = set && leaningTheme(set, main)
-  const buckets = main.map(cmcBucketKey)
-  const curve = CMC_BUCKETS.map((cost) => buckets.filter((bucket) => bucket === cost).length)
+  const buckets = main.map(manaValueKey)
+  const curve = MANA_VALUES.map((cost) => buckets.filter((bucket) => bucket === cost).length)
   const curveMax = Math.max(...curve, 1)
 
   return (
@@ -94,7 +94,7 @@ export function DraftPoolSidebar({
         ))}
       </div>
       <div className={styles.curve} aria-label="Mana curve">
-        {CMC_BUCKETS.map((cost, index) => (
+        {MANA_VALUES.map((cost, index) => (
           <div key={cost}>
             <span>{curve[index] || ''}</span>
             <div style={{ height: (curve[index]! * 36) / curveMax }} />

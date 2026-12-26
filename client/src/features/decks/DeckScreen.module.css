@@ -1,0 +1,190 @@
+.screen {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  outline: none;
+  overflow: hidden;
+}
+
+.header {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+  height: 60px;
+  box-sizing: border-box;
+  padding: 0 24px;
+}
+
+.title {
+  flex: 1;
+  min-width: 0;
+}
+
+.title h2 {
+  margin: 0;
+  overflow: hidden;
+  font: 400 20px/1.3 var(--public-display);
+  letter-spacing: normal;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.title p {
+  margin: 0;
+  overflow: hidden;
+  color: var(--public-muted);
+  font-size: 13px;
+  line-height: 1.3;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+button.name {
+  display: inline-flex;
+  max-width: 100%;
+  align-items: center;
+  gap: 8px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+button.name span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+button.name::after {
+  content: '';
+  flex: none;
+  width: 6px;
+  height: 6px;
+  margin-top: -4px;
+  border: solid var(--public-muted);
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg);
+}
+
+.count {
+  margin: 0 6px 0 10px;
+  font-size: 18px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.count[data-short] {
+  color: var(--public-warning);
+}
+
+.note {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 12px;
+  margin: 0;
+  padding: 6px 24px;
+  background: var(--public-surface);
+  font-size: 13px;
+}
+
+.body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+/* Only the piles scroll. */
+.piles {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  align-items: flex-start;
+  padding: 0 12px 20px 24px;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  scroll-padding: 32px 0 12px;
+}
+
+.column {
+  width: var(--column);
+  flex: none;
+}
+
+.pile {
+  margin-bottom: 18px;
+}
+
+.pile h3 {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  justify-content: space-between;
+  margin: 0;
+  background: var(--public-bg);
+  font: 600 14px/27px var(--public-body);
+}
+
+.pile h3 span {
+  color: var(--public-muted);
+  font-weight: 400;
+}
+
+.pile ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.place {
+  width: 100%;
+  height: 120px;
+  margin-bottom: 18px;
+  border: 1.5px dashed var(--public-warning);
+  border-radius: 7px;
+  background: none;
+  color: var(--public-text);
+  font: 14px/1.4 var(--public-body);
+  cursor: pointer;
+}
+
+.place:hover {
+  background: var(--public-field);
+}
+
+/* Phones only have to stay usable: two columns, with the cards to add over them. */
+@media (max-width: 600px) {
+  .header {
+    flex-wrap: wrap;
+    height: auto;
+    padding: 8px 12px;
+  }
+
+  .title {
+    flex-basis: 60%;
+  }
+
+  .piles {
+    flex-wrap: wrap;
+  }
+
+  .body {
+    flex-direction: column-reverse;
+  }
+
+  .body aside {
+    width: auto;
+    height: 50%;
+  }
+}
+
+.wait {
+  margin: 40px auto;
+  color: var(--public-muted);
+}

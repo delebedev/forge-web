@@ -328,6 +328,37 @@ it('routes native start rejection through browser failure recovery', async () =>
   }
 })
 
+it('refuses a saved deck whose cards the format does not allow', async () => {
+  const engine = new BrowserEngine(() => {})
+  const createMatch = spyOn(engine, 'createMatch')
+  const check = spyOn(engine, 'checkDecklist').mockImplementation(async (text) => ({
+    mainboard: [],
+    sideboard: [],
+    commandZone: [],
+    errors: text.includes('5 Grizzly Bears') ? ['Grizzly Bears allows at most 4 copies.'] : [],
+  }))
+  const navigate = spyOn(router, 'reactNavigate').mockImplementation(() => {})
+  const session = sessionStore(null, () => engine)
+  try {
+    session.startBrowser({
+      gameType: 'constructed',
+      seat1Deck: '60 Forest',
+      seat2Deck: '55 Forest\n5 Grizzly Bears',
+      savedDecks: [1, 2],
+      seed: 42,
+    })
+    const failure = await session.connectBrowser(session.config!).catch((error: unknown) => error)
+    expect(failure).toBeInstanceOf(BrowserDeckRejected)
+    expect(failure).toMatchObject({ seat: 2 })
+    expect(createMatch).not.toHaveBeenCalled()
+  } finally {
+    session.clear()
+    createMatch.mockRestore()
+    check.mockRestore()
+    navigate.mockRestore()
+  }
+})
+
 it('ends an unplayable deck launch without a crash report and keeps the engine', async () => {
   const engine = new BrowserEngine(() => {})
   const rejected = new BrowserDeckRejected(1, 'no-commander', 'Commander section is empty')

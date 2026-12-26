@@ -11,6 +11,17 @@
 .panel h1 { font: 600 clamp(28px, 3vw, 40px)/1.12 var(--public-display); letter-spacing: -.045em; overflow-wrap: anywhere; }
 .panel h2 { font: 600 21px/1.25 var(--public-display); letter-spacing: -.028em; overflow-wrap: anywhere; }
 .panel p, .dialog p { color: var(--public-muted); text-wrap: pretty; }
+/* An open deck beside the seats needs the whole window. */
+.panel:has([data-viewing]) { max-width: 1376px; margin-top: 24px; }
+[data-viewing] .seats { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+[data-viewing] .seat { min-height: 0; padding-bottom: 12px; }
+[data-viewing] .who { grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 3px 12px; padding: 12px 18px 0; }
+[data-viewing] .who > :is(.kicker, .status) { grid-column: 1 / -1; }
+[data-viewing] .status { order: 1; }
+[data-viewing] .controls { margin-top: 10px; padding: 0 18px; }
+[data-viewing] .footer { flex-direction: column; align-items: stretch; gap: 12px; }
+[data-viewing] .footer button { width: 100%; }
+.seat:has([aria-pressed='true']) { border-color: var(--public-muted); }
 .headline { margin-bottom: 24px; }
 .invite { flex-shrink: 0; }
 .invite input { width: 340px; }
@@ -28,8 +39,6 @@
 .status span[data-on] { color: var(--public-text); }
 .status span[data-off] { color: var(--public-error); }
 .controls { flex-wrap: wrap; gap: 8px; margin-top: auto; padding: 0 24px 20px; }
-.rename { display: flex; flex: 1 1 260px; gap: 8px; }
-.rename input { flex: 1; min-width: 120px; min-height: 36px; padding-block: 6px; }
 .footer { position: sticky; bottom: 0; gap: 30px; margin-top: 8px; padding: 16px 0 24px; background: var(--public-bg); }
 .footer p { font-size: 14px; }
 .footer .waiting { color: var(--public-text); font-size: 16px; font-weight: 500; }

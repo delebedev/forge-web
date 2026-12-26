@@ -1,9 +1,10 @@
 import { endMatch } from '../support/engine-match'
 import type { Page } from '@playwright/test'
 import type { DeckView } from '../../server/contract/wire-schemas'
-import { checkDeck, expect, test } from '../support/gre-test'
+import { expect, test } from '../support/gre-test'
 import { dailyBrowserChallengePath } from '../../client/src/features/challenges/browser-challenges'
 import { uniqueEmail } from '../support/sign-in'
+import { mirrorDeck } from '../support/choose-deck'
 
 async function signIn(page: Page): Promise<string> {
   const email = uniqueEmail('product')
@@ -80,13 +81,15 @@ test('a phone can return from four-player setup to a duel without downloading th
     const page = await context.newPage()
     const engineRequests: string[] = []
     page.on('request', (request) => {
-      if (request.url().includes('/browser-engine/objects/')) {
+      // The card list that draws the deck tiles is not the engine.
+      const url = request.url()
+      if (url.includes('/browser-engine/objects/') && !/\/card-(index|images)\.json/.test(url)) {
         engineRequests.push(request.url())
       }
     })
     await page.goto('/play/game')
-    const size = page.getByRole('combobox', { name: 'Commander table' })
-    await size.selectOption('pod')
+    const table = (name: string) => page.getByRole('button', { name, exact: true })
+    await table('Four players').click()
     const notice = page.getByText('Open Forge Web on a desktop to play four-player Commander.')
     await expect(notice).toBeVisible()
     await expect(localStart(page)).toBeHidden()
@@ -94,7 +97,7 @@ test('a phone can return from four-player setup to a duel without downloading th
     await expect(notice).toBeVisible()
     await expect(localStart(page)).toBeHidden()
     await page.getByRole('button', { name: 'Set up a duel' }).click()
-    await expect(size).toHaveValue('duel')
+    await expect(table('Duel')).toHaveAttribute('aria-pressed', 'true')
     await expect(localStart(page)).toBeEnabled()
     expect(engineRequests).toEqual([])
   } finally {
@@ -106,7 +109,7 @@ test('constructed setup shell renders with authenticated web user', async ({ pag
   await signIn(page)
   await page.goto('/play/game')
 
-  await expect(page.getByRole('heading', { name: 'What are you playing?' })).toBeVisible({
+  await expect(page.getByRole('region', { name: 'Choose your deck' })).toBeVisible({
     timeout: 20_000,
   })
   await expect(page).not.toHaveURL(/\/login/)
@@ -217,7 +220,7 @@ test('public navigation preserves the replay through sign-in and About', async (
 
 test('Home is the landing until this browser picks a deck, then Play', async ({ page }) => {
   const landing = page.getByRole('heading', { name: 'Play Magic in your browser' })
-  const setup = page.getByRole('heading', { name: 'What are you playing?' })
+  const setup = page.getByRole('region', { name: 'Choose your deck' })
   const home = page.getByRole('link', { name: 'Forge Web home', exact: true })
   await signIn(page)
   await page.goto('/')
@@ -256,7 +259,7 @@ test('Home is the landing until this browser picks a deck, then Play', async ({ 
 
 test('switching format keeps the deck the player picked', async ({ page }) => {
   const home = page.getByRole('link', { name: 'Forge Web home', exact: true })
-  const setup = page.getByRole('heading', { name: 'What are you playing?' })
+  const setup = page.getByRole('region', { name: 'Choose your deck' })
   const format = (name: string) => page.getByRole('button', { name, exact: true }).click()
   const krenko = page.getByRole('button', { name: 'Krenko - Goblin Swarm 100 cards' })
   const burn = page.getByRole('button', { name: 'Red Burn 60 cards' })
@@ -413,7 +416,7 @@ test('a player without an account plays from the landing page and uploads the re
   )
   await page.goto('/')
   await page.getByRole('link', { name: 'Play a game', exact: true }).click()
-  await expect(page.getByRole('heading', { name: 'What are you playing?' })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Choose your deck' })).toBeVisible()
   await expect(page.getByRole('link', { name: 'Sign in', exact: true })).toBeVisible()
   await localStart(page).click()
   await page.waitForURL(/\/match\/(?:commander|constructed)$/)
@@ -430,28 +433,7 @@ test('a player without an account plays from the landing page and uploads the re
   expect(await (await page.request.get('/api/auth/me')).json()).toMatchObject({ playerId: null })
 })
 
-test('a player without an account plays a pasted decklist without saving it', async ({ page }) => {
-  await page.goto('/play/game')
-  await page.getByRole('button', { name: 'Constructed', exact: true }).click()
-  await page.getByRole('button', { name: 'Import a deck', exact: true }).click()
-  await page.getByRole('textbox', { name: 'Deck list', exact: true }).fill('60 Forest')
-  await checkDeck(page)
-  await page.getByRole('textbox', { name: 'Deck name', exact: true }).fill('Pasted forests')
-  await page.getByRole('button', { name: 'Import and select', exact: true }).click()
-  await expect(
-    page.getByText('Ready for this game. Sign in to save decks to your library.', { exact: true }),
-  ).toBeVisible()
-  await localStart(page).click()
-  await page.waitForURL(/\/match\/constructed$/)
-  expect((await savedConfig(page)).seat1Deck).toBe('[Deck]\n60 Forest')
-  await waitForLocalBoard(page)
-})
-
 test('account routes ask for sign-in and return the player there', async ({ page }) => {
-  await page.goto('/play/limited?mode=draft')
-  await expect(
-    page.getByRole('heading', { name: 'Sign in to play draft and sealed.' }),
-  ).toBeVisible()
   await page.goto('/decks/saved-deck')
   await expect(page.getByRole('heading', { name: 'Sign in to save decks.' })).toBeVisible()
   await page.getByTestId('auth-email').fill(uniqueEmail('decks'))
@@ -459,7 +441,7 @@ test('account routes ask for sign-in and return the player there', async ({ page
   await page.getByTestId('auth-code').fill('123456')
   await page.getByTestId('auth-verify').click()
   await expect(page).toHaveURL(/\/decks\/saved-deck$/)
-  await expect(page.getByRole('button', { name: 'Import' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Import deck' })).toBeVisible()
 })
 
 test('lobby selects a ready-made deck and starts a mirrored game', async ({ page }) => {
@@ -468,7 +450,7 @@ test('lobby selects a ready-made deck and starts a mirrored game', async ({ page
   await page.goto('/play/game')
   await page.getByRole('button', { name: 'Constructed', exact: true }).click()
   await page.getByRole('button', { name: 'Green Stompy 60 cards' }).click()
-  await page.getByRole('combobox', { name: 'AI opponent' }).selectOption('mirror')
+  await mirrorDeck(page)
   await localStart(page).click()
   await page.waitForURL(/\/match\/(?:commander|constructed)$/)
   const body = await savedConfig(page)
@@ -478,151 +460,11 @@ test('lobby selects a ready-made deck and starts a mirrored game', async ({ page
   await waitForLocalBoard(page)
   await expectReadinessPairedWithAttempt(journeyEvents)
   await endMatch(page)
-  await expect(page.getByRole('heading', { name: 'What are you playing?' })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Choose your deck' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Commander', exact: true })).toHaveAttribute(
     'aria-pressed',
     'true',
   )
-})
-
-test('lobby imports a playable deck into the library and launches it', async ({ page }) => {
-  await signIn(page)
-  await page.goto('/play/game')
-  await page.getByRole('button', { name: 'Import a deck', exact: true }).click()
-  await page.getByRole('button', { name: 'Close', exact: true }).click()
-  await page.getByRole('button', { name: 'Constructed', exact: true }).click()
-  await page.getByRole('button', { name: 'Import a deck', exact: true }).click()
-  await page
-    .getByRole('textbox', { name: 'Deck list', exact: true })
-    .fill('45 Forest\n[Sideboard]\n15 Plains')
-  await checkDeck(page)
-  await page.getByRole('button', { name: 'Import and select', exact: true }).click()
-  await expect(page.getByRole('alert')).toContainText('at least 60 main-deck cards')
-  await page.getByRole('button', { name: 'Back', exact: true }).click()
-  await page
-    .getByRole('textbox', { name: 'Deck list', exact: true })
-    .fill('60 Forest\n[Sideboard]\n15 Plains')
-  await checkDeck(page)
-  await page.getByRole('textbox', { name: 'Deck name', exact: true }).fill('Forest test deck')
-  await page.getByRole('button', { name: 'Import and select', exact: true }).click()
-  await expect(page.getByText('Imported and saved to your library.', { exact: true })).toBeVisible()
-  await expect(page.getByRole('dialog')).toHaveCount(0)
-  const tiles = page.getByRole('region', { name: 'Choose your deck' }).getByRole('button')
-  await expect(tiles.first()).toHaveAccessibleName('Import a deck')
-  await expect(tiles.nth(1)).toHaveAccessibleName('Forest test deck 60 cards')
-  await page.getByRole('button', { name: 'Forest test deck 60 cards' }).last().click()
-  await localStart(page).click()
-  await page.waitForURL(/\/match\/(?:commander|constructed)$/)
-  await waitForLocalBoard(page)
-})
-
-test('lobby resolves a case-insensitive commander name, persists it and launches Commander', async ({
-  page,
-}, info) => {
-  // Import and saved-deck reopen each start a fresh browser runtime.
-  test.setTimeout(300_000)
-  await signIn(page)
-  await page.goto('/play/game')
-  await page.getByRole('button', { name: 'Commander', exact: true }).click()
-  await page.getByRole('button', { name: 'Import a deck', exact: true }).click()
-  await page
-    .getByRole('textbox', { name: 'Deck list', exact: true })
-    .fill('99 Plains\n1 kenrith, the returned king')
-  await checkDeck(page)
-  // The first decklist check starts the browser engine.
-  await expect(page.getByRole('combobox', { name: 'Choose commander', exact: true })).toHaveValue(
-    '',
-    { timeout: 60_000 },
-  )
-  await page.getByRole('button', { name: 'Import and select', exact: true }).click()
-  await expect(page.getByRole('alert')).toContainText('Choose a commander')
-  await expect(page.getByRole('dialog')).toBeVisible()
-  await page.getByRole('textbox', { name: 'Deck name', exact: true }).fill('Kenrith')
-  await page
-    .getByRole('combobox', { name: 'Choose commander', exact: true })
-    .selectOption({ label: 'Kenrith, the Returned King' })
-  await page.getByRole('dialog').screenshot({ path: info.outputPath('commander-import.png') })
-  await page.getByRole('button', { name: 'Import and select', exact: true }).click()
-  await expect(page.getByText('Imported and saved to your library.', { exact: true })).toBeVisible()
-  await localStart(page).click()
-  await page.waitForURL(/\/match\/(?:commander|constructed)$/)
-  expect((await savedConfig(page)).seat1Deck).toBe(
-    '[Commander]\n1 Kenrith, the Returned King\n[Deck]\n99 Plains',
-  )
-  await waitForLocalBoard(page)
-  await endMatch(page)
-  const imported = (await (await page.request.get('/api/decks')).json()).find(
-    (deck: { name: string }) => deck.name === 'Kenrith',
-  )
-  await page.goto(`/decks/${imported.id}`)
-  await page.getByRole('button', { name: 'Edit', exact: true }).click()
-  await expect(
-    page.getByText('Commander: Kenrith, the Returned King', { exact: true }),
-  ).toBeVisible()
-  await page.getByPlaceholder('Deck name...').fill('Kenrith saved')
-  const updated = page.waitForResponse(
-    (response) =>
-      response.request().method() === 'PUT' && response.url().endsWith(`/api/decks/${imported.id}`),
-  )
-  await page.getByRole('button', { name: 'Save', exact: true }).click()
-  expect((await updated).ok()).toBe(true)
-  const persisted = await (await page.request.get(`/api/decks/${imported.id}`)).json()
-  expect(persisted.commandZone).toEqual(imported.commandZone)
-  expect(persisted.format).toBe('Commander')
-  await page.evaluate(() => localStorage.clear())
-  await page.goto('/play/game')
-  await page.getByRole('button', { name: 'Commander', exact: true }).click()
-  await page.getByRole('button', { name: 'Kenrith saved 100 cards', exact: true }).click()
-  await localStart(page).click()
-  await page.waitForURL(/\/match\/(?:commander|constructed)$/)
-  expect((await savedConfig(page)).gameType).toBe('commander')
-  await waitForLocalBoard(page)
-  await expect(page.getByRole('region', { name: 'Battlefield', exact: true })).toContainText('40')
-})
-
-test('an exported Commander list with set codes, tags and a bare card name imports', async ({
-  page,
-}, info) => {
-  test.setTimeout(300_000)
-  await page.addInitScript(() =>
-    localStorage.setItem('forge:gre:priority-flag:hideCardArt', 'true'),
-  )
-  await signIn(page)
-  await page.goto('/play/game')
-  await page.getByRole('button', { name: 'Commander', exact: true }).click()
-  await page.getByRole('button', { name: 'Import a deck', exact: true }).click()
-  await page
-    .getByRole('textbox', { name: 'Deck list', exact: true })
-    .fill(
-      [
-        'Commander (1)',
-        '1x Kenrith, the Returned King (eld) 303 *F* [Commander{top}]',
-        '',
-        'Creature (1)',
-        '1x Isamaru, Hound of Konda (chk) 35 [Creature] ^Have,#37d67a^',
-        'Artifact',
-        'Sol Ring',
-        'Lands (97)',
-        '97x Plains (eld) 250 [Land]',
-      ].join('\n'),
-    )
-  await checkDeck(page)
-  // The first decklist check starts the browser engine.
-  await expect(page.getByRole('button', { name: 'Import and select', exact: true })).toBeEnabled({
-    timeout: 60_000,
-  })
-  await expect(page.getByRole('alert')).toHaveCount(0)
-  await page.getByRole('textbox', { name: 'Deck name', exact: true }).fill('Kenrith export')
-  await page.getByRole('dialog').screenshot({ path: info.outputPath('exported-list-import.png') })
-  await page.getByRole('button', { name: 'Import and select', exact: true }).click()
-  await expect(page.getByText('Imported and saved to your library.', { exact: true })).toBeVisible()
-  const saved = (await (await page.request.get('/api/decks')).json()).find(
-    (deck: DeckView) => deck.name === 'Kenrith export',
-  ) as DeckView
-  const cards = (zone: DeckView['mainDeck']) =>
-    zone.map((card) => `${card.quantity} ${card.cardName}`)
-  expect(cards(saved.commandZone)).toEqual(['1 Kenrith, the Returned King'])
-  expect(cards(saved.mainDeck)).toEqual(['1 Isamaru, Hound of Konda', '1 Sol Ring', '97 Plains'])
 })
 
 const commanderFixtures = [
@@ -667,10 +509,11 @@ test('a new account has no saved decks and can choose every ready-made one', asy
   await signIn(page)
   expect(await (await page.request.get('/api/decks')).json()).toEqual([])
   await page.goto('/decks')
-  const readyMade = page.getByRole('region', { name: 'Ready-made decks' })
-  await expect(readyMade.getByRole('button')).toHaveCount(14)
-  await expect(page.locator('[data-deck-id]')).toHaveCount(14)
-  await expect(page.getByText('14 decks', { exact: true })).toBeVisible()
+  const readyMade = page
+    .locator('section')
+    .filter({ has: page.getByRole('heading', { name: 'Ready-made decks' }) })
+  await expect(readyMade.getByRole('button', { name: / cards$/ })).toHaveCount(14)
+  await expect(page.getByRole('heading', { name: 'Your decks' })).toHaveCount(0)
   await page.screenshot({ path: testInfo.outputPath('new-account-decks.png') })
 
   await page.goto('/play/game')
@@ -702,8 +545,10 @@ test('a guest returning to a bundled Commander deck gets the current list', asyn
     )
   })
   await page.reload()
-  await page.getByText('View deck list', { exact: true }).click()
-  await expect(page.locator('details pre')).toContainText('1 Broadside Bombardiers')
+  await page.getByRole('button', { name: 'View deck: Your deck' }).click()
+  await expect(
+    page.getByRole('region', { name: 'Krenko - Goblin Swarm', exact: true }),
+  ).toContainText('Broadside Bombardiers')
 })
 
 test('an edited Commander deck can play the current starter and keep its saved list', async ({
@@ -719,11 +564,11 @@ test('an edited Commander deck can play the current starter and keep its saved l
   ])
   await expect(page.getByText('Loading your decks…')).toBeHidden()
   await page.getByRole('button', { name: `${saved.name} 100 cards`, exact: true }).click()
-  await page.getByText('View deck list', { exact: true }).click()
-  const detail = page.locator('details', { hasText: 'View deck list' })
-  await expect(detail.locator('pre')).toContainText('99 Mountain')
-  await detail.getByRole('button', { name: 'Play the current starter list' }).click()
-  await expect(detail.locator('pre')).toContainText('1 Broadside Bombardiers')
+  await page.getByRole('button', { name: 'View deck: Your deck' }).click()
+  const deck = page.getByRole('region', { name: 'Krenko - Goblin Swarm', exact: true })
+  await expect(deck.getByRole('region', { name: 'Lands' })).toContainText('×99')
+  await deck.getByRole('button', { name: 'Play the current starter list' }).click()
+  await expect(deck).toContainText('Broadside Bombardiers')
   expect((await (await page.request.get(path)).json()).mainDeck).toEqual(mainDeck)
 })
 
@@ -748,7 +593,9 @@ test('Commander selection waits for detail before launching the saved deck', asy
   await page.getByRole('button', { name: `${deck.name} 100 cards`, exact: true }).click()
   await expect(browserStart).toBeDisabled()
   releaseDeckDetail()
-  await expect(page.getByRole('combobox', { name: 'AI opponent' })).toHaveValue('random')
+  await expect(page.getByRole('group', { name: 'Opponent' }).getByRole('heading')).toHaveText(
+    'A random deck',
+  )
   await localStart(page).click()
   await page.waitForURL(/\/match\/(?:commander|constructed)$/)
   expect((await savedConfig(page)).seat2Deck).toContain('[Commander]')
@@ -773,59 +620,6 @@ test('Commander selection waits for detail before launching the saved deck', asy
   await expect(feedback).toBeHidden()
 })
 
-test('lobby fits a laptop viewport and imports through a card dialog', async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 720 })
-  await signIn(page)
-  await page.goto('/play/game')
-  await expect(page.getByRole('button', { name: 'Commander', exact: true })).toHaveAttribute(
-    'aria-pressed',
-    'true',
-  )
-  await expect(
-    page.getByRole('button', { name: 'Atraxa - Counter Growth 100 cards', exact: true }),
-  ).toHaveAttribute('aria-pressed', 'true')
-  await expect(page.getByRole('button', { name: /100 cards$/ })).toHaveCount(
-    commanderFixtures.length,
-  )
-  await expect(page.getByRole('combobox', { name: 'AI opponent' })).toHaveValue('random')
-  await expect(page.getByText('Choose a deck or bring your own.', { exact: true })).toBeVisible()
-  await expect(page.getByText(/take a seat|private game against/i)).toHaveCount(0)
-  await page.getByRole('button', { name: 'Constructed', exact: true }).click()
-  await expect(
-    page.getByRole('button', { name: 'Green Stompy 60 cards', exact: true }),
-  ).toHaveAttribute('aria-pressed', 'true')
-  await expect(localStart(page)).toBeEnabled()
-  await page.getByRole('button', { name: 'Commander', exact: true }).click()
-  await expect(
-    page.getByRole('button', { name: 'Atraxa - Counter Growth 100 cards', exact: true }),
-  ).toHaveAttribute('aria-pressed', 'true')
-  expect(await localStart(page).evaluate((el) => el.getBoundingClientRect().bottom)).toBeLessThan(
-    720,
-  )
-  expect(
-    await page.evaluate(
-      () =>
-        Array.from(document.querySelectorAll('*')).filter((el) => {
-          const style = getComputedStyle(el)
-          return (
-            !el.closest('details:not([open])') &&
-            el.getClientRects().length &&
-            ['auto', 'scroll'].includes(style.overflowY) &&
-            el.scrollHeight > el.clientHeight + 2
-          )
-        }).length,
-    ),
-  ).toBe(0)
-  await page.getByRole('button', { name: 'Import a deck', exact: true }).click()
-  await expect(page.getByRole('dialog', { name: 'Import Commander deck' })).toBeVisible()
-  await page.keyboard.press('Escape')
-  await expect(page.getByRole('dialog')).toHaveCount(0)
-  await expect(page.getByRole('button', { name: 'Import a deck', exact: true })).toBeFocused()
-  await localStart(page).click()
-  await page.waitForURL(/\/match\/(?:commander|constructed)$/)
-  await waitForLocalBoard(page)
-})
-
 test('return to game resumes a local match and stays hidden after leaving', async ({ page }) => {
   await signIn(page)
   await page.goto('/play/game')
@@ -847,7 +641,7 @@ test('return to game resumes a local match and stays hidden after leaving', asyn
   await endMatch(page)
   await expect(page.getByRole('link', { name: 'Return to game' })).toHaveCount(0)
   await page.getByRole('link', { name: 'Forge Web home' }).click()
-  await expect(page.getByRole('heading', { name: 'What are you playing?' })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Choose your deck' })).toBeVisible()
   await expect(page.getByRole('link', { name: 'Return to game' })).toHaveCount(0)
 })
 
