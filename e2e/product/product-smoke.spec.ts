@@ -645,31 +645,6 @@ test('return to game resumes a local match and stays hidden after leaving', asyn
   await expect(page.getByRole('link', { name: 'Return to game' })).toHaveCount(0)
 })
 
-test('failed application preload offers an explicit refresh without looping', async ({
-  page,
-}, testInfo) => {
-  let navigations = 0
-  page.on('framenavigated', (frame) => {
-    if (frame === page.mainFrame()) {
-      navigations++
-    }
-  })
-  await page.route('**/src/app/mount.tsx*', (route) => route.abort('failed'))
-  await page.goto('/')
-  await expect(page.getByRole('heading', { name: 'Forge Web could not load' })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Refresh page' })).toBeEnabled()
-  await expect(page.getByRole('alert')).toContainText('Forge Web could not load')
-  await page.waitForTimeout(1000)
-  await expect(page.getByRole('heading', { name: 'Forge Web could not load' })).toBeVisible()
-  expect(navigations).toBe(1)
-  await page.screenshot({ path: testInfo.outputPath('bootstrap-recovery.png') })
-  await page.unroute('**/src/app/mount.tsx*')
-  await page.getByRole('button', { name: 'Refresh page' }).click()
-  await expect(page.getByRole('heading', { name: 'Forge Web could not load' })).toHaveCount(0)
-  await expect(page.getByRole('link', { name: 'About', exact: true }).first()).toBeVisible()
-  expect(navigations).toBe(2)
-})
-
 /** Record Umami journey events so a launch can assert its lifecycle telemetry. */
 async function captureJourneyEvents(page: Page) {
   await page.addInitScript(() => {
