@@ -16,7 +16,7 @@
 .seat-info [data-mana-pool] button {font-size:13px}
 .seat-info [data-marker] {font-size:var(--caption-size)}
 @media (max-width: 600px) {
-  .seat-info [data-marker] {padding-inline:3px; gap:2px}
+  .seat-info [data-marker] {font-size:12px; padding-inline:3px; gap:2px}
 }
 .seat-info [data-mana-pool] > span {display:none}
 .seat-info [data-mana-pool] > div {flex-wrap:nowrap}

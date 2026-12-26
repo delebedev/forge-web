@@ -594,7 +594,8 @@ dialog p { font-size:var(--body-size); line-height:1.32; margin:12px 0 15px; whi
       white-space:normal; text-wrap:balance; overflow-wrap:anywhere;
     }
     #confirm { grid-area:1 / 2; font-size:var(--action-size); line-height:1.2 }
-    #confirm :is(svg,small) { display:none }
+    #confirm svg, #confirm:not([data-next]) small { display:none }
+    #confirm[data-next] small { margin-top:1px; font-size:clamp(12px,1vw,13px); line-height:1.15 }
     #confirm[data-tone=let] { background:var(--commit) }
     footer #decline, #confirm[data-cancel] {
       grid-area:1 / 1; color:var(--ink); border:1px solid #efeee840;

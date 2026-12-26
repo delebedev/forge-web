@@ -151,6 +151,7 @@ export function drawControls(
     byId('hint').toggleAttribute('data-notice', !!scene.notice || shown === scene.refusal)
     byId('hint').textContent = shown
     confirmButton.toggleAttribute('data-cancel', label === 'Cancel')
+    confirmButton.toggleAttribute('data-next', label === 'Next')
     confirmButton.innerHTML =
       (symbol && icon(symbol)) +
       '<span>' +
