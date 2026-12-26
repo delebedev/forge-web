@@ -13,7 +13,7 @@ or persisted result. Follow the [selector guide](../docs/e2e-selectors.md).
 
 ## Gameplay waits
 
-For gameplay action completion, read the module headers in [gre-actions.ts](support/gre-actions.ts), [gre-action-completion.ts](support/gre-action-completion.ts) and [action-completion.ts](support/action-completion.ts) before authoring or changing resolution waits.
+Before changing resolution waits, read [gre-action-completion.ts](support/gre-action-completion.ts) and [action-completion.ts](support/action-completion.ts).
 
 Read the answer of an async page call that waits on the engine or the network with [pageAnswer](../tools/browser-driver/page-answer.ts), not `page.evaluate`: Chromium can drop such an answer during garbage collection and blame a navigation that never happened.
 

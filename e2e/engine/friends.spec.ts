@@ -99,11 +99,11 @@ test('two friends exchange moves without exposing the host’s hand', async ({
     // With these decks, once the land is played, default priority advances to the other player.
     await Promise.all(
       [
-        { actor: host, observer: guest, land: 'Mountain' },
-        { actor: guest, observer: host, land: 'Forest' },
-      ].map(async ({ actor, observer, land }) => {
+        { actor: host, observer: guest, region: 'Ann lands', land: 'Mountain' },
+        { actor: guest, observer: host, region: 'Ben lands', land: 'Forest' },
+      ].map(async ({ actor, observer, region, land }) => {
         const played = observer
-          .getByRole('region', { name: 'Opponent lands', exact: true })
+          .getByRole('region', { name: region, exact: true })
           .locator(`[data-card="${land}"]`)
         await expect(played).toHaveCount(0)
         await handZone(actor)

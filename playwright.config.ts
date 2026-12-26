@@ -108,6 +108,7 @@ function makeSmokeConfig({
       : [['list']],
     use: {
       baseURL: `http://127.0.0.1:${frontendPort}`,
+      actionTimeout: name === 'product' || name === 'engine' ? 15_000 : 0,
       viewport: { width: 1280, height: 800 },
       deviceScaleFactor: 2,
       colorScheme: 'dark',

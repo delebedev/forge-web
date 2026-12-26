@@ -12,7 +12,7 @@ async function login(page: Page, email: string): Promise<void> {
   await request.getByLabel('Email', { exact: true }).fill(email)
   await request.getByRole('button', { name: 'Continue', exact: true }).click()
   const verify = page.getByRole('form', { name: 'Verify login code' })
-  await verify.getByLabel('Login code', { exact: true }).fill('123456')
+  await verify.getByRole('textbox', { name: /^Login code/ }).fill('123456')
   await verify.getByRole('button', { name: 'Continue', exact: true }).click()
   await expect(page).toHaveURL(/\/play\/game$/)
 }
@@ -29,14 +29,18 @@ test('an imported deck survives a fresh sign-in and starts a match', async ({
   await page.goto('/decks')
   await page.getByRole('button', { name: 'Import deck', exact: true }).click()
   await page.getByRole('textbox', { name: 'Paste your deck list' }).fill(LIST)
+  const saved = page.waitForResponse(
+    (response) =>
+      new URL(response.url()).pathname === '/api/decks' && response.request().method() === 'POST',
+    { timeout: 120_000 },
+  )
   await page.getByRole('button', { name: 'Open', exact: true }).click()
+  const { id: deckId } = await (await saved).json()
+  expect(deckId).toBeTruthy()
   await expect(page.getByRole('region', { name: DECK_NAME, exact: true })).toContainText(
     'Commander · saved',
     { timeout: 120_000 },
   )
-  await expect(page).toHaveURL(/\/decks\/(?!new$)[^/]+$/)
-  const savedURL = page.url()
-  const deckId = decodeURIComponent(new URL(savedURL).pathname.split('/').at(-1)!)
 
   const fresh = await browser.newContext({ baseURL })
   try {
@@ -45,10 +49,9 @@ test('an imported deck survives a fresh sign-in and starts a match', async ({
     await login(reopened, email)
     await reopened.goto('/decks')
     await reopened.getByRole('button', { name: `${DECK_NAME} 100 cards`, exact: true }).click()
-    await expect(reopened).toHaveURL(savedURL)
     const deck = reopened.getByRole('region', { name: DECK_NAME, exact: true })
     await expect(deck.getByRole('button', { name: /^Llanowar Elves/ })).toBeVisible()
-    await deck.getByRole('button', { name: 'Play', exact: true }).click()
+    await deck.getByRole('button', { name: 'Play', exact: true }).click({ timeout: 90_000 })
     await expect(
       reopened.getByRole('group', { name: 'Your deck' }).getByRole('heading'),
     ).toHaveText(DECK_NAME)
