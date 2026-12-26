@@ -151,10 +151,6 @@ export function drawControls(
     byId('hint').toggleAttribute('data-notice', !!scene.notice || shown === scene.refusal)
     byId('hint').textContent = shown
     confirmButton.toggleAttribute('data-cancel', label === 'Cancel')
-    if (desktop && label === 'Next' && caption) {
-      label = caption
-      caption = ''
-    }
     confirmButton.innerHTML =
       (symbol && icon(symbol)) +
       '<span>' +
@@ -285,9 +281,9 @@ export function drawControls(
       }
       const n = scene.attacking.length
       if (n) {
-        alternative(desktop ? 'Clear attacks' : 'Cancel attacks')
+        alternative('Cancel attacks')
       } else if (scene.canAttackAll) {
-        alternative(desktop ? 'Attack all' : 'All attack')
+        alternative('All attack')
       }
       display(
         'Declare attackers',
@@ -347,7 +343,7 @@ export function drawControls(
     display(find(selected!).name, blockHint(scene, selected, reach), 'Cancel', 'x', true, 'plain')
   } else {
     if (n) {
-      alternative(desktop ? 'Clear blocks' : 'Cancel blocks')
+      alternative('Cancel blocks')
     }
     display(
       'Declare blockers',

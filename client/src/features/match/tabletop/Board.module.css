@@ -27,6 +27,7 @@
     --status-clearance:min(24px,var(--safe-top));
   }
 }
+.stopReplay { background:var(--stock,var(--public-bg)); color:var(--accent); border:1px solid currentColor; border-radius:4px; padding:10px 12px; font:500 var(--board-body) var(--public-body); cursor:pointer }
 .report { font:500 var(--board-body) var(--public-body); color:var(--muted); padding:12px 6px; text-decoration:none }
 :is(.report,.inspect) { border:none; background:none; cursor:pointer }
 .inspect { color:var(--accent) }

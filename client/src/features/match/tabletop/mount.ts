@@ -497,7 +497,7 @@ export function mountSurface(
   })
   const recap = byId('play-recap')
   const playback = createPlayback(game, timeline, feedback, receive, reduced, (label) => {
-    recap.hidden = silent || !label || label === 'Replay last action'
+    recap.hidden = silent || !(label === 'Replay combat' || label === 'Replay resolution')
     recap.textContent = label
     onRecap(label)
   })

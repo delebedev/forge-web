@@ -320,6 +320,11 @@ export function Board({
       {visitor}
       <div className={styles.phases}>{phases}</div>
       <div className={styles.options}>
+        {interactive && recap?.label === 'Stop replay' && (
+          <button className={styles.stopReplay} type="button" onClick={recap.play}>
+            {recap.label}
+          </button>
+        )}
         {interactive && onReportBug && (
           <button
             className={styles.report}
@@ -364,7 +369,7 @@ export function Board({
                       {playAgainLabel}
                     </button>
                   )}
-                  {interactive && recap && (
+                  {interactive && recap && recap.label !== 'Stop replay' && (
                     <button data-close-options type="button" onClick={recap.play}>
                       {recap.label}
                     </button>

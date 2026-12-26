@@ -40,7 +40,7 @@ function fitText() {
   let overflowing = boxes
     .filter(([box]) => box.clientHeight > 0)
     .map(([box, kind]) => {
-      const readable = box.closest('[data-reading-size="readable"]')
+      const readable = box.parentElement?.closest('[data-reading-size="readable"]')
       return {
         box,
         kind,

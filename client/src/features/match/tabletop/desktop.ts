@@ -34,6 +34,7 @@ export function desktop(
   const plays = byId('plays')
   const lines = byId('play-lines')
   const historyButton = byId('play-history')
+  let renderedEntries: string | undefined
   function expandHistory(expanded: boolean) {
     historyButton.setAttribute('aria-expanded', String(expanded))
     plays.toggleAttribute('data-expanded', expanded)
@@ -54,11 +55,11 @@ export function desktop(
     const history = expanded ? events : events.slice(-2)
     const key = combat.length
       ? combat.join('/')
-      : expanded + '/' + history.map((h) => h.id + ' ' + h.text).join('/')
-    if (plays.dataset['entries'] === key) {
+      : expanded + '/' + history.map((h) => h.turn + ' ' + h.id + ' ' + h.text).join('/')
+    if (renderedEntries === key) {
       return
     }
-    plays.dataset['entries'] = key
+    renderedEntries = key
     plays.toggleAttribute('data-combat', combat.length > 0)
     plays.setAttribute('aria-label', combat.length ? 'Combat assignments' : 'Recent plays')
     const offset = lines.scrollTop
@@ -449,7 +450,7 @@ export function desktop(
       view = s
       if (!wide.matches || s.phase === 'mulligan' || s.phase === 'bottom') {
         lines.replaceChildren()
-        delete plays.dataset['entries']
+        renderedEntries = undefined
         return clear()
       }
       renderPlays(s)
