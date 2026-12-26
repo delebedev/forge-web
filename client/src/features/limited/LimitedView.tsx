@@ -32,12 +32,10 @@ const CONFIG = {
     startLabel: 'Start Draft',
     startingLabel: 'Starting draft...',
     connectingLabel: 'Starting draft...',
-    poolLabel: 'Sideboard',
     initialSide: 'mainboard' as const,
     formats: ['draft'] as string[],
     finishedLabel: 'Draft Complete',
     newLabel: 'New Draft',
-    buildTitle: 'Build your draft deck',
   },
   sealed: {
     title: 'Sealed Deck',
@@ -45,12 +43,10 @@ const CONFIG = {
     startLabel: 'Open Packs',
     startingLabel: 'Opening packs...',
     connectingLabel: 'Opening booster packs...',
-    poolLabel: 'Pool',
     initialSide: 'sideboard' as const,
     formats: ['sealed'] as string[],
     finishedLabel: 'Sealed Complete',
     newLabel: 'New Sealed',
-    buildTitle: 'Sealed Deck Build',
   },
 } as const
 
@@ -380,7 +376,6 @@ export function LimitedView({
             savedDeck={mode === 'draft' ? draft.savedDeck : sealed.savedDeck}
             sidePicks={mode === 'draft' ? draft.sidePicks : undefined}
             initialSide={cfg.initialSide}
-            poolLabel={cfg.poolLabel}
             error={error}
             submitting={submitting}
             onSubmit={(m, s) => void handleSubmitDeck(m, s)}

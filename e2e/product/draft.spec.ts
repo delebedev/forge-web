@@ -141,18 +141,18 @@ test('a complete draft course plays its three games and saves the result', async
   // The first pack waits for the browser engine's cold start.
   await expect(page.locator('button[data-card]').first()).toBeVisible({ timeout: 120_000 })
   await page.getByRole('button', { name: 'Auto-pick draft' }).click()
-  await expect(page.getByRole('heading', { name: 'Build your draft deck' })).toBeVisible({
+  await expect(page.getByRole('region', { name: 'Draft deck', exact: true })).toBeVisible({
     timeout: 120_000,
   })
   await page.reload()
   await page.getByRole('button', { name: 'Resume draft' }).click()
-  await expect(page.getByRole('heading', { name: 'Build your draft deck' })).toBeVisible({
+  await expect(page.getByRole('region', { name: 'Draft deck', exact: true })).toBeVisible({
     timeout: 30_000,
   })
-  await page.getByRole('button', { name: 'Auto-build deck' }).click()
-  await expect(page.getByText('40/40')).toBeVisible()
+  await page.getByRole('button', { name: 'Auto-build', exact: true }).click()
+  await expect(page.getByText('40 cards', { exact: true })).toBeVisible()
   await page.screenshot({ path: testInfo.outputPath('draft-deck.png') })
-  await page.getByRole('button', { name: 'Start Game', exact: true }).click()
+  await page.getByRole('button', { name: 'Play', exact: true }).click()
 
   await expect(page).toHaveURL(/\/match\/draft$/, { timeout: 30_000 })
   await expect(page.getByRole('region', { name: 'Battlefield', exact: true })).toBeVisible({

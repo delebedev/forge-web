@@ -24,7 +24,6 @@ export function LimitedDeckBuilder({
 }: {
   pool: DraftCard[]
   initialSide?: 'mainboard' | 'sideboard'
-  poolLabel?: string
   suggestedDeck?: string[]
   savedDeck?: string[]
   sidePicks?: string[]

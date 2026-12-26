@@ -14,7 +14,6 @@ const meta = {
   args: {
     pool: deckPool,
     initialSide: 'mainboard',
-    poolLabel: 'Sideboard',
     error: null,
     submitting: false,
     onSubmit: fn(),

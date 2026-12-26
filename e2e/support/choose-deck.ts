@@ -9,5 +9,4 @@ export async function chooseDeck(page: Page, owner: string, deck: string): Promi
 }
 
 /** The computer plays the same list as the player. */
-export const mirrorDeck = (page: Page) =>
-  chooseDeck(page, 'Opponent', 'The same deck as yours')
+export const mirrorDeck = (page: Page) => chooseDeck(page, 'Opponent', 'The same deck as yours')

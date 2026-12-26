@@ -28,7 +28,7 @@ test('start a four-deck Commander game from desktop setup and keep the opening h
 }, info) => {
   await page.goto('/play/game?seed=117')
   await page.getByRole('button', { name: 'Krenko - Goblin Swarm 100 cards' }).click()
-  await page.getByRole('combobox', { name: 'Commander table' }).selectOption('pod')
+  await page.getByRole('button', { name: 'Four players', exact: true }).click()
   const opponents = page.getByRole('group', { name: /^Opponent \d$/ }).getByRole('heading')
   await expect(opponents).toHaveCount(3)
   const recommended = await opponents.allTextContents()

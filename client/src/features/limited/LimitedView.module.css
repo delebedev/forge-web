@@ -112,46 +112,6 @@
   padding: 24px 4%;
 }
 
-.buildHeader {
-  display: flex;
-  align-items: baseline;
-  gap: 12px;
-  flex-shrink: 0;
-  padding-bottom: 14px;
-  border-bottom: 1px solid var(--public-line);
-}
-
-.buildTitle {
-  margin: 0;
-  color: var(--public-text);
-  font-size: 24px;
-  font-weight: 500;
-  line-height: 1.15;
-  letter-spacing: -0.035em;
-}
-
-.poolInfo {
-  color: var(--public-muted);
-  font-size: 13px;
-}
-
-.newBtn {
-  min-height: 36px;
-  margin-left: auto;
-  padding: 8px 12px;
-  border: 1px solid var(--public-line);
-  border-radius: var(--public-radius);
-  background: transparent;
-  color: var(--public-muted);
-  font: 600 13px/1.4 var(--public-body);
-  cursor: pointer;
-}
-
-.newBtn:hover {
-  border-color: var(--public-text);
-  color: var(--public-text);
-}
-
 .builderContainer {
   flex: 1;
   min-height: 0;
