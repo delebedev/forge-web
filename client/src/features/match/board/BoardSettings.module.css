@@ -6,12 +6,12 @@
 .trigger {
   display: grid;
   place-items: center;
-  width: 28px;
-  height: 28px;
-  border: 1px solid var(--panel-border);
-  border-radius: 8px;
-  background: var(--bg-inset);
-  color: var(--muted);
+  width: 44px;
+  height: 44px;
+  border: 1px solid #ffffff1f;
+  border-radius: 6px;
+  background: #ffffff0a;
+  color: var(--ink);
   font-size: 14px;
   line-height: 1;
   cursor: pointer;
@@ -113,7 +113,7 @@
 
 /* A puzzle on an upright phone keeps its help links here, out of the way of play; elsewhere they sit in the header. */
 .links { display:grid; gap:6px }
-.trigger { width:44px; height:44px; color:var(--ink); background:none; border:0; border-radius:50% }
+
 .menu { width:min(320px,calc(100vw - 32px)); max-width:none; background:var(--public-surface,#262422); padding:12px; box-sizing:border-box; border-radius:6px }
 .group {font:500 13px var(--public-body); letter-spacing:0; color:var(--muted); text-transform:none}
 .choice,.option { min-height:40px; font-size:14px }

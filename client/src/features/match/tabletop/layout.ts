@@ -268,7 +268,8 @@ export function layoutRow(
   // Keep crowded battlefield rows independently scrollable. The browser moves
   // the same buttons used by keyboard focus, touch, combat and the camera.
   const small = row.classList.contains('lands')
-  const stride = small ? 48 : options.wide ? 78 : 62
+  // Let a narrow desktop fit eight creatures before it needs a scrolling lane.
+  const stride = small ? 48 : options.wide ? Math.min(78, Math.max(64, lane.width / 8)) : 62
   const overflow =
     (small || row.classList.contains('row')) &&
     count * stride > lane.width &&
@@ -294,9 +295,9 @@ export function layoutRow(
       const base = pose(stock, host.kind, slot, count, host.card, options, gap)
       if (overflow) {
         base.x = lane.left + (slot + 0.5) * stride - scroll
-        // Small lanes sit beside other live controls. Don't paint a
-        // scrolled-out land or artifact across the next lane's buttons.
-        const edge = small ? 0 : base.w / 2
+        // Desktop rows share their edges with zones and the stack.
+        // Keep scrolled-out cards clear of those controls.
+        const edge = small || options.wide ? 0 : base.w / 2
         base.clipped = base.x + edge < lane.left || base.x - edge > lane.right
       }
       return base

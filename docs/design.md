@@ -16,7 +16,7 @@ in a game as well as in any [Storybook examples](storybook.md) that cover it.
 
 Primary clay marks an available commitment, active priority and combat links. Its lighter hover state adds feedback without changing the surface. Playable cards in hand use a 2px soft yellow ring (`--hand-playable-border`) to distinguish availability from clay actions and red card frames. Neutral charcoal is the canvas; the lighter neutral surface supports forms, dialogs and previews. Off-white carries essential text; muted warm gray carries secondary labels. Translucent text-colored lines and fields define boundaries without enclosing every region. Error coral remains distinct from normal muted status text.
 
-**The Action Accent Rule.** Use clay for commitments, priority, combat and legal-action cues outside the hand. Use soft yellow for playable hand-card rings. Use off-white boundaries and explicit selection marks to distinguish selection from availability.
+**The Action Accent Rule.** Clay marks commitments, priority and combat. On the battlefield, turquoise edges show available actions, with a thinner edge for mana. A heavier amber edge marks the player’s selection. Reserve off-white outlines for keyboard focus and soft yellow rings for playable cards in hand.
 
 The board starts on the Celestial playmat, a dark blue picture. Settings also offers other illustrated playmats and Classic, a quiet radial tonal gradient, so board text and cues must stay readable over each of them. Card faces, mana symbols, state colors and card backs keep their own semantics; the interface palette does not recolor them. Shared colors and typefaces live in [public-theme.css](../client/src/shell/public-theme.css) and apply to the root, `.public-theme` and `[data-board]`.
 
@@ -26,14 +26,15 @@ The board starts on the Celestial playmat, a dark blue picture. Settings also of
 | --- | --- |
 | Interface, card state and metadata | DM Sans with a sans-serif fallback |
 | Card names, type lines, statistics and life totals | Libre Baskerville Bold |
-| Card rules and chapter text | Roboto Condensed Medium |
+| Inspection and stack rules | DM Sans Regular |
+| Miniature card rules | Roboto Condensed Medium |
 
 Use scale, weight and spacing to set the hierarchy.
 
 - **Card titles.** Scale with card width. Shrink to 6px before using an ellipsis, leaving room for the mana cost. In piles, use 11px or 9px Roboto Condensed on covered cards and 10px or 8px in the usual font on exposed cards.
-- **Rules.** Center short text. Scale up to 14px, then tighten dense text to about 79% of that size with a 4px minimum before allowing scrolling. Open inspection to read the rules on a 98px thumbnail.
+- **Rules.** Hover, inspection and the stack share a 14px reading size. Keep artwork steady. In inspection, tighten dense rules to 13px or 12px, then scroll the text. Keep chapter numbers and loyalty costs beside their effects and clear of the card’s stats.
 
-Use tabular numerals for life totals so the digits stay aligned as life changes. Stack names and action labels are compact (13–14px). Secondary game labels are smaller (10–13px). Outcome headings expand with available space (32–48px). These compact game labels are contextual, not a default body size for new pages.
+Use tabular numerals for life totals so the digits stay aligned as life changes. Desktop actions use 16px, body text 15px and captions 13px. Outcome headings expand with available space (32–48px). These compact game labels are contextual, not a default body size for new pages.
 
 **The Card Art Rule.** Let card art carry richness. Use compact interface text for identity and state; inspect the full face for rules text.
 
@@ -44,7 +45,7 @@ Desktop acceptance covers 1280×720, 1440×900, 1440×1080 and 1920×1080 or lar
 - The two battlefields face each other across the center. Lands group from the left. Creatures, planeswalkers and other permanents use the same frame language. Attachments sit behind the affected permanent and retain their own hit targets.
 - The desktop table reserves side space for inspection on the left and the stack on the right. On smaller screens use a compact stack, tap or hold for inspection and keep the current action within thumb reach. Preserve the browser and installed app safe areas.
 - Keep emblems, pending abilities and marked temporary permanents beside their controller’s piles as compact markers. Hover or focus to read the effect, and click for detail. Its trigger goes on the stack separately. A waiting ability follows its public object's lifetime. It can outlast its source or a turn boundary.
-- Keep the game log, the available replay button, the report link and one menu in the desktop corner. Put those controls in the menu on a phone, with settings, connection details and match actions.
+- On desktop, show recent plays in the stack column while it is free. Expand them in place to read by turn. Keep the full game log, replay and Full control in Board options, reachable even when the stack occupies that column. Keep Stop replay outside the inactive board.
 - A hand fans from the center. Playable cards get an edge highlight without moving out of the arc. On desktop, hovering raises the printed card upright over its original slot. The adjacent slots stay put. Keyboard focus keeps the inspection column and its scrollable help available. Available cards from other zones keep a gap to the right of the hand, at hand scale. Mark their origin. A hand card or commander shows the engine’s single price for it, highlighted when it differs from the printed cost. While the engine gives no single price, a commander keeps its printed cost and a “+2” tax mark. The accessible description and inspection always name the tax.
 - Answer questions about visible objects directly on the board. A choice that requires comparison, a hidden zone, or several valid meanings for the same tap gets a separate decision surface. Keep the commit action reachable as its contents scroll. The opening hand has its own layer. Viewing the board and returning to a choice retains the draft.
 - At a friend table, show who is choosing an opening hand, whether the player has kept, and elapsed waiting time. Use “Your friend’s turn” in the track, status and handoff. Opening actions offered together stay in one checklist.
@@ -52,7 +53,7 @@ Desktop acceptance covers 1280×720, 1440×900, 1440×1080 and 1920×1080 or lar
 - Puzzle end: a solved puzzle stays on the board for 1.2 seconds after its last motion (a tap shows the result sooner), so the winning damage and life total are seen; a missed one opens its result at once. The result speaks in puzzle terms: Solved or Not solved yet, how it ended, the tries it took and the daily streak, the bundled set as one dot per puzzle, and one primary action: the next unsolved puzzle by name after a solve, Retry after a miss. Progress stays on the device.
 - Shell: the shared public header remains compact (64px). Existing landing/login continuity, deck setup, library and editor compositions retain their local ownership while inheriting shared theme tokens.
 
-**The Action Button Rule.** One main button takes the player on. Its word says what a press does, and a small caption names the next step the engine sends, or nothing when it sends none. With attackers chosen the caption says “To blockers”, because the engine cannot know of blocks before the attack is declared. “No attacks”, “End turn” and the step before the draw or cleanup step have no caption. The fill says what kind of move it is: clay goes on, red (`--fight`) attacks, blocks or lets damage happen, off-white lets a chance go, and a dim outline waits or backs out. A second choice is outlined; “Pass turn” is quiet text below.
+**The Action Button Rule.** One main button takes the player on. Next shows the step the engine names in a small caption. On desktop, other destinations stay in the accessible description. Clay marks the main action and red commits attackers. Compact layouts also show captions on passes and combat choices, use red for blocks and damage, and use off-white for passing. With attackers chosen the caption says “To blockers”, because the engine cannot know of blocks before the attack is declared. “No attacks”, “End turn” and the step before the draw or cleanup step have no caption. A second choice is outlined. “Pass turn” is quiet text below.
 
 **The Visible Commitment Rule.** Scroll decision choices inside their body. Keep the decision heading and commitment footer outside that scrolling area.
 

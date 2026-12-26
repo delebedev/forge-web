@@ -22,6 +22,7 @@ interface CardBodyBase {
   printedTypeLine?: string
   abilitiesRemoved?: boolean
   blockedLines?: Set<number>
+  keywords?: string[]
   grantedKeywords?: string[]
   modifiedCost?: boolean
   modifiedStats?: CardView['modifiedStats']
@@ -115,18 +116,23 @@ export type ComposedCardBodyModel =
   | SupplementalCardBody
   | FaceDownCardBody
 
+export type CardReadingSize = 'miniature' | 'readable'
+type StackContent = { effect: string; ability: boolean; details: ReactNode }
+
 export function ComposedCardBody({
   card,
   decorativeArt = false,
   showFaceRules = false,
   stack,
+  readingSize = stack ? 'readable' : 'miniature',
 }: {
+  readingSize?: CardReadingSize
   card: ComposedCardBodyModel
   decorativeArt?: boolean
   /** Shows the other face's rules text; meant for inspection-sized cards. */
   showFaceRules?: boolean
   /** Display just the spell or ability currently resolving inside the printed frame. */
-  stack?: { effect: string; ability: boolean; details: ReactNode }
+  stack?: StackContent
 }) {
   const cost = stack?.ability ? '' : card.manaCost
   const faceDown = card.layout === 'face-down'
@@ -140,6 +146,7 @@ export function ComposedCardBody({
         faceDown && styles.back,
       )}
       data-layout={card.layout}
+      data-reading-size={readingSize}
       data-stack-face={stack && (stack.ability ? 'ability' : 'spell')}
       aria-label={card.name}
     >
@@ -147,14 +154,7 @@ export function ComposedCardBody({
         <CardTitle name={card.name} cost={cost} modified={card.modifiedCost} />
 
         {stack ? (
-          <>
-            <CardArt card={card} decorative />
-            <TypeLine card={stack.ability ? { ...card, typeLine: 'Ability' } : card} />
-            <div className={styles.stackText}>
-              <div>{renderRulesText(stack.effect)}</div>
-              {stack.details}
-            </div>
-          </>
+          <StackBody card={card} stack={stack} />
         ) : (
           <CardBody card={card} decorativeArt={decorativeArt} showFaceRules={showFaceRules} />
         )}
@@ -172,6 +172,19 @@ export function ComposedCardBody({
         </div>
       </div>
     </div>
+  )
+}
+
+function StackBody({ card, stack }: { card: ComposedCardBodyModel; stack: StackContent }) {
+  return (
+    <>
+      <CardArt card={card} decorative />
+      <TypeLine card={stack.ability ? { ...card, typeLine: 'Ability' } : card} />
+      <div className={styles.stackText}>
+        <div>{renderRulesText(stack.effect)}</div>
+        {stack.details}
+      </div>
+    </>
   )
 }
 
@@ -544,6 +557,16 @@ function LiveRules({ card }: { card: CardBodyBase & { rulesText: string } }) {
       {card.rulesText.split('\n').map((line, index) => (
         <span
           key={index}
+          data-keywords={
+            card.keywords?.length &&
+            line
+              .split(', ')
+              .every((word) =>
+                card.keywords?.some((keyword) => keyword.toLowerCase() === word.toLowerCase()),
+              )
+              ? ''
+              : undefined
+          }
           className={
             card.abilitiesRemoved || card.blockedLines?.has(index) ? styles.removed : undefined
           }
@@ -579,7 +602,11 @@ function RulesBox({
   }, [text, granted])
 
   return (
-    <div ref={ref} className={cx(styles.rulesBox, expanded && styles.expandedRules)}>
+    <div
+      ref={ref}
+      data-card-rules=""
+      className={cx(styles.rulesBox, expanded && styles.expandedRules)}
+    >
       {chosen?.length ? (
         <div className={styles.chosenValues}>
           {chosen.map(({ kind, label }) => (
@@ -612,7 +639,7 @@ function SectionBox({
   }, [text])
 
   return (
-    <div ref={ref} className={cx(styles.sectionBox, className)}>
+    <div ref={ref} data-card-rules="" className={cx(styles.sectionBox, className)}>
       {children}
     </div>
   )
@@ -707,6 +734,7 @@ export function cardBodyFromView(
     printedTypeLine: card.printedTypeLine,
     abilitiesRemoved: card.abilityLoss !== undefined,
     blockedLines: blockedRules(card, rulesText),
+    keywords: card.keywords,
     grantedKeywords: card.grantedKeywords,
     modifiedStats: card.modifiedStats,
     chosenValues: card.chosenValues,

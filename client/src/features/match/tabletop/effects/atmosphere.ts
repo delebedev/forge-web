@@ -1,12 +1,15 @@
 import { Mesh, ShaderMaterial, Vector3 } from 'three'
+import { HighlightType } from '@engine/generated/gre'
 import type { Piece } from '../meshes'
 
 // A second pass only on affected cards. The face and its mipmaps stay cached.
+export type EdgeLight = 'target' | 'action' | 'combat' | 'selection'
+
 const fragmentShader = `
 varying vec2 p;
 uniform float time, fog, lift, turn, payment, pile, polish;
 uniform vec3 hue;
-uniform float offered, reveal, loyalty;
+uniform float offered, reveal, loyalty, phased, heat;
 float noise(vec2 p) {
   vec2 i=floor(p), f=fract(p);
   f=f*f*(3.-2.*f);
@@ -21,6 +24,22 @@ void main(){
   float edge=length(max(d,0.))+min(max(d.x,d.y),0.)-.046;
   vec3 color=vec3(0.);
   float a=0.;
+  if(phased>0.){
+    // Strands drift vertically through the artwork and break into echoes beyond the edge.
+    float t=time*.52;
+    float n=noise(vec2(p.x*9., p.y*3.-t));
+    float drift=.018*sin(p.y*11.+t)+.035*(n-.5);
+    float seam=fract((p.x+drift+.15*p.y)*4.+t*.18);
+    float silk=pow(seam,5.)*.42+peak(seam-.96,.022)*.36;
+    float inner=smoothstep(-.51,-.36,p.y)*(1.-smoothstep(.24,.43,p.y));
+    float frame=peak(edge+.009+drift,.028)*(.45+n)+.8*peak(edge-.043-drift,.017)*smoothstep(.31,.72,n);
+    float veil=(.10+silk)*inner*(1.-smoothstep(-.04,.01,edge));
+    float clearText=smoothstep(.07,.115,abs(p.y+.10));
+    color=mix(vec3(.34,.20,.67),vec3(.84,.79,1.),min(1.,frame+seam*.68));
+    a=min(.94,frame*.76+veil*clearText);
+    gl_FragColor=vec4(color,a);
+    return;
+  }
   if(fog>0. && q.x<.466 && p.y<.21 && p.y>-.213){
     float y=p.y+.09;
     vec2 v=vec2(p.x*4.-time*.63,y*12.);
@@ -64,9 +83,13 @@ void main(){
     float sweep=peak(p.x+.34*p.y+.94-1.88*reveal,.31);
     float rim=peak(edge+.004,.019);
     float bloom=exp(-abs(edge)*27.)*(.49+.29*corner+.33*sweep);
-    float strength=(rim*.85+bloom)*(.78+.22*step(1.5,offered));
-    vec3 light=mix(vec3(.09,.71,1.),vec3(.87,1.,1.),rim*(.26+.46*corner+.6*sweep));
-    if(offered>2.5)light=mix(vec3(1.,.49,.13),vec3(1.,.97,.71),rim);
+    float strength=(rim*.68+bloom)*(.52+.18*step(1.5,offered)+.26*step(3.5,offered));
+    vec3 tint=vec3(.16,.79,.76);
+    if(heat<-.5)tint=vec3(.34,.69,.95);
+    if(heat>.5)tint=vec3(1.,.47,.40);
+    vec3 light=mix(tint,vec3(.89,1.,.97),rim*(.26+.46*corner+.6*sweep));
+    if(offered>2.5)light=mix(vec3(.99,.38,.28),vec3(1.,.83,.72),rim);
+    if(offered>3.5)light=mix(vec3(1.,.63,.20),vec3(1.,.90,.56),rim);
     if(strength>a){color=light;a=min(1.,strength);}
   }
   gl_FragColor=vec4(color,a);
@@ -96,10 +119,26 @@ export function atmosphere(node: Piece) {
     offered = { value: 0 },
     reveal = { value: 1 },
     polish = { value: 0 }
+  const phased = { value: 0 },
+    heat = { value: 0 }
   const loyalty = { value: 0 }
   const hue = { value: new Vector3().fromArray(tint(node.card.type)) }
   const material = new ShaderMaterial({
-    uniforms: { loyalty, time, fog, lift, turn, payment, hue, pile, polish, offered, reveal },
+    uniforms: {
+      phased,
+      heat,
+      loyalty,
+      time,
+      fog,
+      lift,
+      turn,
+      payment,
+      hue,
+      pile,
+      polish,
+      offered,
+      reveal,
+    },
     transparent: true,
     depthWrite: false,
     vertexShader: `varying vec2 p;
@@ -120,9 +159,13 @@ export function atmosphere(node: Piece) {
       reduced: boolean,
       paying: boolean,
       shine: number | undefined,
-      offer: 'target' | 'action' | 'combat' | undefined,
+      offer: EdgeLight | undefined,
     ) {
-      const level = offer === 'combat' ? 3 : offer === 'target' ? 2 : offer ? 1 : 0
+      phased.value = Number(!!node.card.phasedOut)
+      const hint = offer === 'target' ? Number(node.el.dataset['targetHighlight']) : undefined
+      heat.value = hint === HighlightType.Cold ? -1 : hint === HighlightType.Hot ? 1 : 0
+      const level =
+        offer === 'selection' ? 4 : offer === 'combat' ? 3 : offer === 'target' ? 2 : offer ? 1 : 0
       if (level !== offered.value) {
         offeredAt = now
         offered.value = level
@@ -153,6 +196,7 @@ export function atmosphere(node: Piece) {
         !reduced && m?.turn ? Math.max(0, Math.min(1, (now - m.start) / (m.duration || 210))) : 0
       const shining = shine != null
       mesh.visible = !!(
+        phased.value ||
         offered.value ||
         fog.value ||
         lift.value ||
@@ -161,7 +205,12 @@ export function atmosphere(node: Piece) {
         shining
       )
       return (
-        !reduced && (reveal.value < 1 || shining || fog.value > 0 || (paying && payment.value < 1))
+        !reduced &&
+        (phased.value > 0 ||
+          reveal.value < 1 ||
+          shining ||
+          fog.value > 0 ||
+          (paying && payment.value < 1))
       )
     },
     dispose() {

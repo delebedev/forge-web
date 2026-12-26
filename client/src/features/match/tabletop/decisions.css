@@ -160,7 +160,8 @@
 }
 #detail aside > aside h2 { font-size:var(--body-size); letter-spacing:normal; margin:0 0 3px }
 #detail aside > aside p { font-size:14px; line-height:1.28; text-align:left; margin:0 }
-#detail:has(aside > aside) { --preview-face:32dvh }
+#detail { --preview-face:var(--reading-width) }
+#detail [data-card-rules] { pointer-events:auto; touch-action:pan-y }
 #inspect:has(aside > aside) { max-height:calc(100dvh - var(--safe-top) - var(--safe-bottom) - 16px) }
 
 .placement {
@@ -184,7 +185,7 @@
    inspection column live, with room above the question for the stack. */
 .tabletop-surface:has(.casting[data-beside][open]) {
   :is(#decision, footer, #plays) { visibility:hidden }
-  #answers { grid-area:2 / 3 / -1 / 4; padding-left:12px }
+  #answers { grid-area:2 / 3 / -1 / 4; padding-left:max(0px,calc(var(--rail) - 268px)) }
   &:has(#stack:not([hidden])) #answers { --choice-height:69cqh }
   /* The far seats use the top half of both rails. The question can use
      the lower field and the whole command row, even with the stack open. */
@@ -195,7 +196,7 @@
     height:calc(25% + .75 * var(--command-row)); --choice-height:100cqh
   }
   #answers .casting[data-beside] {
-    --cast-gap:8px; --action-size:14px; --action-height:48px;
+    --cast-gap:8px;
     position:static; margin:0; width:100%; max-height:100%; overflow:auto;
     .cast-layout {
       display:grid; grid-template-columns:minmax(0,1fr);
@@ -203,13 +204,14 @@
       gap:10px; padding:6px 0; max-height:var(--choice-height,100cqh); text-align:left;
     }
     .cast-copy { margin:0 }
-    .cast-copy h2 { font-size:clamp(18px,1.5vw,24px) }
-    .cast-copy p { font-size:14px; margin:5px 0 0; max-width:none }
+    .cast-copy h2 { font:var(--rail-heading); letter-spacing:-.02em }
+    .cast-copy p { font:var(--rail-copy); margin:4px 0 0; max-width:none; text-wrap:pretty }
     .decision-body { display:block; margin:0; padding:5px; min-height:0; max-height:100%; overflow:auto; touch-action:pan-y }
     .cast-layout:has(.decision-body:empty) { grid-template-rows:auto auto }
     .decision-body:empty { display:none }
-    .cast-tools { width:100%; margin:0; flex-wrap:wrap }
-    .cast-tools button { min-width:0; flex:1 1 80px; padding:4px 6px }
+    .cast-tools { width:100%; margin:0; flex-wrap:wrap; justify-content:end }
+    .cast-tools button { min-width:0; flex:1 1 80px; padding:4px 6px; font-size:14px }
+    .cast-tools button.cast-submit { max-width:154px; font-size:var(--action-size); font-weight:600 }
     .cast-tools button[data-optional-response] { flex:1 1 0; min-width:0; padding-inline:2px }
     .cast-versions { display:grid; grid-template-columns:minmax(0,1fr); gap:10px; padding:0; overflow:visible }
     .cast-version {
@@ -225,18 +227,19 @@
     .cast-version[aria-pressed] .cast-label { color:var(--available) }
     .cast-mana { font-size:16px }
     .cast-face, .cast-version:has(.unavailable) + .stepper { display:none }
-    .cast-effect { display:block; line-height:1.32; font-size:clamp(14px,1.1vw,16px) }
+    .cast-effect { display:block; line-height:1.32; font-size:var(--body-size) }
     .unavailable { position:static }
-    .amount-row { align-items:start; flex-direction:column; margin-bottom:10px }
-    .amount-row .stepper { align-self:center }
+    .amount-row { gap:6px; margin-bottom:10px; flex-wrap:wrap }
+    .amount-row > button { font-size:var(--body-size); flex:1 1 96px; overflow-wrap:anywhere }
+    .amount-row .stepper { margin-left:auto; font-size:var(--action-size) }
     /* A list of choices is its own scroll box, between the question and its actions. */
     .decision-body:has(> .pick-scroll) { display:flex; flex-direction:column }
     /* The column is short: words pair up, and a long choice keeps its own row.
        Focus and selection stay inside each button, clear of its neighbours. */
     .pick-list {
-      padding:6px 4px 4px; gap:4px;
+      padding:3px; gap:8px;
       .pick { width:auto; min-width:44%; flex:1 1 auto }
-      .pick-face { min-height:44px; padding-block:10px }
+      .pick-face { min-height:44px; font:500 var(--body-size)/1.3 var(--public-body); padding-block:10px }
       .pick-face[aria-pressed=true] { translate:none }
       .pick-face:focus-visible { outline:3px solid var(--warm); outline-offset:-3px }
     }

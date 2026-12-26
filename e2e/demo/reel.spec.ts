@@ -73,13 +73,9 @@ const lifeOf = (scene: Scene, player: 'self' | 'opponent', life: number) =>
 
 async function enableFullControl(scene: Scene) {
   const menu = button(scene, 'Board options')
-  if (scene.profile.touch) {
-    await press(scene, menu)
-  }
+  await press(scene, menu)
   await press(scene, button(scene, 'Full control'))
-  if (scene.profile.touch) {
-    await press(scene, menu)
-  }
+  await press(scene, menu)
 }
 
 /** A single target can submit automatically. */

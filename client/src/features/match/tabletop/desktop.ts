@@ -1,6 +1,6 @@
 import type { Card } from './cards'
 import type { Scene } from './projection'
-import { playLine, sourceNotes } from './reader'
+import { sourceNotes } from './reader'
 import { combatSummary } from './combat-summary'
 import type { ById } from './dom'
 import { ActionType, GameObjectType } from '@engine/generated/gre'
@@ -32,10 +32,86 @@ export function desktop(
 ) {
   const game = byId('game')
   const plays = byId('plays')
+  const lines = byId('play-lines')
+  const historyButton = byId('play-history')
+  let renderedEntries: string | undefined
+  function expandHistory(expanded: boolean) {
+    historyButton.setAttribute('aria-expanded', String(expanded))
+    plays.toggleAttribute('data-expanded', expanded)
+    renderPlays(view)
+  }
+  historyButton.onclick = () => expandHistory(!plays.hasAttribute('data-expanded'))
+  plays.onkeydown = (event) => {
+    if (event.key === 'Escape' && plays.hasAttribute('data-expanded')) {
+      event.stopPropagation()
+      expandHistory(false)
+      historyButton.focus()
+    }
+  }
+  function renderPlays(scene: Scene) {
+    const combat = combatSummary(scene)
+    const expanded = plays.hasAttribute('data-expanded')
+    const events = scene.history ?? []
+    const history = expanded ? events : events.slice(-2)
+    const key = combat.length
+      ? combat.join('/')
+      : expanded + '/' + history.map((h) => h.turn + ' ' + h.id + ' ' + h.text).join('/')
+    if (renderedEntries === key) {
+      return
+    }
+    renderedEntries = key
+    plays.toggleAttribute('data-combat', combat.length > 0)
+    plays.setAttribute('aria-label', combat.length ? 'Combat assignments' : 'Recent plays')
+    const offset = lines.scrollTop
+    const height = lines.scrollHeight
+    lines.replaceChildren()
+    for (const text of combat) {
+      const row = document.createElement('p')
+      row.textContent = text
+      lines.append(row)
+    }
+    if (combat.length) {
+      return
+    }
+    const group = document.createElement('div')
+    let turn: number | undefined
+    for (const entry of history) {
+      if (entry.turn !== turn) {
+        turn = entry.turn
+        const label = document.createElement('div')
+        label.textContent = turn ? 'Turn ' + turn : 'Opening hand'
+        group.append(label)
+      }
+      const line = document.createElement('p')
+      line.textContent = entry.text
+      group.append(line)
+    }
+    if (history.length) {
+      lines.append(group)
+    }
+    lines.scrollTop = expanded && offset < 0 ? offset + height - lines.scrollHeight : 0
+  }
   const lens = byId('lens')
   const effects = byId('lens-effects')
   const beside = () => game.querySelector<HTMLDialogElement>('.casting[data-beside][open]')
   const help = () => lens.querySelector<HTMLElement>('[data-mechanic-help]')
+  function scrollPanel(event: MouseEvent) {
+    const rules = lens.querySelector<HTMLElement>('[data-card-rules]')
+    const panel = [rules, help()].find(
+      (item) => item && item.scrollHeight > item.clientHeight && inside(event, item),
+    )
+    if (
+      panel ||
+      !(event instanceof WheelEvent) ||
+      !rules ||
+      rules.scrollHeight <= rules.clientHeight
+    ) {
+      return panel
+    }
+    // A hovered card may be far from its preview. Keep the pointer on the source.
+    const source = (event.target as Element).closest<HTMLElement>(PIECE)
+    return source && cardAt(source)?.id === previous?.id ? rules : undefined
+  }
   let view: Scene, previous: Card | undefined
   let inspection: ReturnType<typeof mountInspection> | undefined
   let leavePreview: ReturnType<typeof setTimeout> | undefined
@@ -123,13 +199,7 @@ export function desktop(
       return
     }
     clearTimeout(leavePreview)
-    const panel = help()
-    if (
-      e instanceof MouseEvent &&
-      panel &&
-      panel.scrollHeight > panel.clientHeight &&
-      inside(e, panel)
-    ) {
+    if (e instanceof MouseEvent && scrollPanel(e)) {
       return
     }
     const el = (e.target as HTMLElement).closest<HTMLElement>(PIECE)
@@ -323,14 +393,8 @@ export function desktop(
   game.addEventListener(
     'wheel',
     (e) => {
-      const panel = help()
-      if (
-        !previous ||
-        !panel ||
-        !inside(e, panel) ||
-        panel.scrollHeight <= panel.clientHeight ||
-        e.ctrlKey
-      ) {
+      const panel = scrollPanel(e)
+      if (!previous || !panel || e.ctrlKey) {
         return
       }
       clearTimeout(leavePreview)
@@ -385,28 +449,11 @@ export function desktop(
     update(s: Scene) {
       view = s
       if (!wide.matches || s.phase === 'mulligan' || s.phase === 'bottom') {
-        plays.replaceChildren()
-        delete plays.dataset['entries']
+        lines.replaceChildren()
+        renderedEntries = undefined
         return clear()
       }
-      const history = s.history?.slice(-4) ?? []
-      const combat = combatSummary(s)
-      const key = combat.length
-        ? combat.join('/')
-        : history.map((h) => h.id + ' ' + h.text).join('/')
-      if (plays.dataset['entries'] !== key) {
-        plays.dataset['entries'] = key
-        plays.setAttribute('aria-label', combat.length ? 'Combat assignments' : 'Recent plays')
-        plays.replaceChildren(
-          ...(combat.length
-            ? combat.map((line) => {
-                const row = document.createElement('div')
-                row.textContent = line
-                return row
-              })
-            : history.map(playLine)),
-        )
-      }
+      renderPlays(s)
       if (inspectedPile) {
         // Follow the pile rather than a card that moved or became private.
         return show(s.piles.find((p) => p.key === inspectedPile)?.top, false, inspectedPile)

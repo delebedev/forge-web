@@ -88,6 +88,9 @@ export function offerLight(
   if (linked) {
     return 'combat'
   }
+  if (mark === 'selected' || mark === 'chosen') {
+    return 'selection'
+  }
   const offered = mark === 'possible' || (mark === 'hover' && possible)
   return offered ? (targeting ? 'target' : 'action') : undefined
 }
@@ -166,6 +169,7 @@ export function meshes(
     const key = [
       aiming,
       card.view.objectType,
+      card.view.copy,
       battlefieldCaption,
       w,
       h,
