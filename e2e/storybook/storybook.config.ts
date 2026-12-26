@@ -13,6 +13,9 @@ export default defineConfig({
   retries: 0,
   fullyParallel: true,
   workers: 2,
+  reporter: process.env['CI']
+    ? [['dot'], ['junit', { outputFile: '../../test-results/storybook/junit.xml' }]]
+    : 'list',
   use: {
     baseURL,
     viewport: { width: 1440, height: 900 },
