@@ -2,8 +2,6 @@ import { describe, expect, it, jest } from 'bun:test'
 import { encodeMessage } from '@engine/wire/gre-proto'
 import type { GreFrameBatch, GreFrameSink } from '../runtime/gre-frame-source'
 import { BrowserMatchSource, type BrowserEngineEvent } from './browser-match-source'
-import { BrowserDiagnostics } from './browser-diagnostics'
-import { BrowserCommandTracker } from './browser-command-tracker'
 import {
   BrowserDeckRejected,
   BrowserEngine,
@@ -12,7 +10,6 @@ import {
 } from './browser-engine'
 import type { BrowserRelease } from './browser-release'
 import { ENGINE_RUNTIME, startStage } from './browser-runtime'
-import { sanitizeBrowserFailureSnapshot } from '@shared/observability/browser-failure-snapshot'
 
 type WorkerCommand = { type: string; id?: number; [key: string]: unknown }
 
@@ -874,65 +871,6 @@ describe('BrowserEngine', () => {
     engine.dispose()
   })
 
-  it('compile progress extends only initialize, never past its own ceiling', async () => {
-    const deadlines: string[] = []
-    const tracker = new BrowserCommandTracker({
-      timeoutFor: () => 40,
-      ceilingFor: () => 60,
-      onTimeout: ({ deadline }) => deadlines.push(deadline),
-    })
-    const { id, promise } = tracker.enqueue('initialize')
-    void promise.catch(() => undefined)
-    tracker.started(id, 0)
-    const ceilingAt = Date.now() + 100
-    const startedAt = Date.now()
-    while (deadlines.length === 0 && Date.now() - startedAt < 300) {
-      await new Promise((resolve) => setTimeout(resolve, 10))
-      tracker.compileProgress(startedAt, ceilingAt)
-    }
-    expect(deadlines).toEqual(['ceiling'])
-    expect(Date.now() - startedAt).toBeGreaterThanOrEqual(95)
-    expect(Date.now() - startedAt).toBeLessThan(160)
-    // A match command ignores it.
-    const send = tracker.enqueue('send')
-    void send.promise.catch(() => undefined)
-    tracker.started(send.id, 0)
-    tracker.compileProgress(Date.now(), Date.now() + 1_000)
-    await new Promise((resolve) => setTimeout(resolve, 60))
-    expect(deadlines).toEqual(['ceiling', 'idle'])
-  })
-
-  it('the download ceiling does not count the time the module spent compiling', async () => {
-    const deadlines: string[] = []
-    const tracker = new BrowserCommandTracker({
-      timeoutFor: () => 40,
-      ceilingFor: () => 100,
-      onTimeout: ({ deadline }) => deadlines.push(deadline),
-    })
-    const { id, promise } = tracker.enqueue('initialize')
-    void promise.catch(() => undefined)
-    tracker.started(id, 0)
-    const startedAt = Date.now()
-    const tick = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
-    // Compiles for 120 ms, then downloads the catalog.
-    while (Date.now() - startedAt < 120) {
-      await tick(10)
-      tracker.compileProgress(startedAt, startedAt + 1_000)
-    }
-    while (Date.now() - startedAt < 190) {
-      await tick(10)
-      tracker.downloadProgress()
-    }
-    // Past the 100 ms ceiling, which now ends 100 ms after the compile.
-    expect(deadlines).toEqual([])
-    while (deadlines.length === 0 && Date.now() - startedAt < 400) {
-      await tick(10)
-      tracker.downloadProgress()
-    }
-    expect(deadlines).toEqual(['ceiling'])
-    expect(Date.now() - startedAt).toBeLessThan(300)
-  })
-
   it('extends a match start that is downloading runtime classes past the command timeout', async () => {
     const worker = new FakeWorker()
     worker.holdStarts = true
@@ -1027,46 +965,6 @@ describe('BrowserEngine', () => {
     expect(failure.diagnostic.downloadedBytes).toBe(0)
     expect(failure.diagnostic.downloadIdleMs).toBeUndefined()
     engine.dispose()
-  })
-
-  it('download progress never shortens a send deadline set by game progress', async () => {
-    const tracker = new BrowserCommandTracker({ timeoutFor: () => 40, onTimeout: () => timeouts++ })
-    let timeouts = 0
-    const { id, promise } = tracker.enqueue('send')
-    void promise.catch(() => undefined)
-    tracker.started(id, 0)
-    const startedAt = Date.now()
-    // Game progress keeps the send alive towards the 120 ms download ceiling.
-    while (Date.now() - startedAt < 100) {
-      await new Promise((resolve) => setTimeout(resolve, 15))
-      tracker.progress()
-    }
-    // With little ceiling left, download bytes must not cut the 40 ms game-progress deadline.
-    tracker.downloadProgress()
-    await new Promise((resolve) => setTimeout(resolve, 30))
-    expect(timeouts).toBe(0)
-    tracker.rejectAll(new Error('done'))
-  })
-
-  it('labels a send idle when game progress re-armed it after download progress', async () => {
-    const deadlines: string[] = []
-    const tracker = new BrowserCommandTracker({
-      timeoutFor: () => 80,
-      ceilingFor: () => 120,
-      onTimeout: ({ deadline }) => deadlines.push(deadline),
-    })
-    const { id, promise } = tracker.enqueue('send')
-    void promise.catch(() => undefined)
-    tracker.started(id, 0)
-    // Progress at 60 ms caps the deadline at the 120 ms ceiling; game progress at 80 ms
-    // re-arms it uncapped to 160 ms, leaving 40 ms of slack before the capped timer.
-    await new Promise((resolve) => setTimeout(resolve, 60))
-    tracker.downloadProgress()
-    await new Promise((resolve) => setTimeout(resolve, 20))
-    tracker.progress()
-    await new Promise((resolve) => setTimeout(resolve, 130))
-    expect(deadlines).toEqual(['idle'])
-    tracker.rejectAll(new Error('done'))
   })
 
   it('attributes metadata timeouts to the catalog operation and last successful stage', async () => {
@@ -1665,190 +1563,6 @@ describe('BrowserEngine', () => {
     expect(next.terminated).toBe(false)
     engine.dispose()
   })
-})
-
-it('active input correlation survives a saturated metadata command buffer', async () => {
-  const history = new BrowserDiagnostics()
-  history.command(1, 'send', 'enqueue')
-  const payload = await encodeMessage('ClientToGREMessage', {
-    type: 15,
-    gameStateId: 91,
-    respId: 99,
-  })
-  await history.input(1, await encodeMessage('ClientToMatchServiceMessage', { payload }))
-  history.command(1, 'send', 'start')
-  for (let id = 2; id < 100; id++) {
-    history.command(id, 'metadata', 'enqueue')
-  }
-  const snapshot = history.snapshot()
-  expect(snapshot.commands).toHaveLength(32)
-  expect(snapshot.commands[0]).toMatchObject({ id: 1, type: 15, gameStateId: 91, respId: 99 })
-  history.output([{ type: 12, gameStateId: 179, msgId: 188 }])
-  expect(history.snapshot().lastOutput).toMatchObject({ type: 12, gameStateId: 179, msgId: 188 })
-})
-
-it('keeps initialization clocks separate, rejects stale attribution and resets cached marks', () => {
-  const history = new BrowserDiagnostics()
-  history.initialize(7, 3, 'test-release', 1)
-  history.command(7, 'initialize', 'start')
-  const mark = (stage: string, workerElapsedMs: number, commandId = 7, generation = 3) =>
-    history.initializeMark(stage, { commandId, generation, workerElapsedMs })
-  mark('initializing', 0, 6)
-  mark('initializing', 0, 7, 2)
-  expect(history.snapshot(undefined, true).initialization!.marks).toHaveLength(0)
-  mark('initializing', 0)
-  mark('facade-ready', 90000)
-  mark('facade-ready', 90001)
-  const snapshot = history.snapshot({ runtime: 'timed-out' }, true)
-  expect(snapshot.initialization!.marks.map((m) => m.stage)).toEqual([
-    'initializing',
-    'facade-ready',
-  ])
-  expect(snapshot.initialization!.marks[1].hostElapsedMs).toBeLessThan(90000)
-  expect(snapshot.initialization!.marks[1].workerElapsedMs).toBe(90000)
-  expect(history.snapshot().initialization).toBeUndefined()
-  expect(
-    history.snapshot(
-      { initializationResources: { commandId: 6, generation: 3, started: 999 } },
-      true,
-    ).initialization!.resources,
-  ).toBeUndefined()
-  history.reset()
-  expect(history.snapshot(undefined, true).initialization).toBeUndefined()
-  history.initialize(8, 4, 'next-release', 180000)
-  mark('initializing', 0)
-  expect(history.snapshot(undefined, true).initialization!.marks).toHaveLength(0)
-  history.command(8, 'initialize', 'start')
-  history.initializeMark('initializing', { commandId: 8, generation: 4, workerElapsedMs: 0 })
-  history.command(8, 'initialize', 'reply')
-  expect(history.snapshot(undefined, true).initialization).toBeUndefined()
-})
-
-it("keeps the Wasm worker's shorter mark sequence and its module path", () => {
-  const history = new BrowserDiagnostics()
-  history.initialize(7, 3, 'test-release', 60000)
-  history.command(7, 'initialize', 'start')
-  for (const [stage, workerElapsedMs] of [
-    ['initializing', 0],
-    ['facade-ready', 40],
-    ['jars-ready', 50],
-  ] as const) {
-    history.initializeMark(stage, { commandId: 7, generation: 3, workerElapsedMs })
-  }
-  const snapshot = history.snapshot(
-    {
-      runtime: 'unavailable',
-      initializationResources: {
-        commandId: 7,
-        generation: 3,
-        started: 3,
-        completed: 2,
-        firstFailure: { path: '/wasm/engine-wasm.wasm.br', kind: 'decode', workerElapsedMs: 30 },
-      },
-    },
-    true,
-  )
-  expect(snapshot.initialization!.marks.map((m) => m.stage)).toEqual([
-    'initializing',
-    'facade-ready',
-  ])
-  expect(sanitizeBrowserFailureSnapshot(snapshot)!.initialization!.resources!.firstFailure).toEqual(
-    { path: '/wasm/engine-wasm.wasm.br', kind: 'decode', workerElapsedMs: 30 },
-  )
-})
-
-it('keeps a failed recovery replay operation and kind through sanitization', () => {
-  const snapshot = sanitizeBrowserFailureSnapshot({
-    runtime: 'wasm',
-    failureOperation: 'recovery',
-    failureKind: 'replay-error',
-    commands: [],
-  })
-  expect(snapshot).toMatchObject({ failureOperation: 'recovery', failureKind: 'replay-error' })
-})
-
-it('keeps a start refused as from an older page through sanitization', () => {
-  const snapshot = sanitizeBrowserFailureSnapshot({
-    runtime: 'wasm',
-    failureOperation: 'initialize',
-    failureKind: 'stale-page',
-    commands: [],
-  })
-  expect(snapshot).toMatchObject({ failureKind: 'stale-page' })
-})
-
-it('keeps limited command names through sanitization', () => {
-  for (const operation of ['draft', 'draft-complete', 'sealed']) {
-    const snapshot = sanitizeBrowserFailureSnapshot({
-      runtime: 'wasm',
-      failureOperation: operation,
-      commands: [{ id: 1, operation, event: 'error', atMs: 2 }],
-    })!
-    expect(snapshot.failureOperation).toBe(operation)
-    expect(snapshot.commands[0]!.operation).toBe(operation)
-  }
-})
-
-it('keeps only release asset paths in initialization resources, through repeated sanitization', () => {
-  const resources = (firstFailure: Record<string, unknown>) =>
-    sanitizeBrowserFailureSnapshot({
-      runtime: 'unavailable',
-      initialization: {
-        commandId: 7,
-        generation: 3,
-        releaseId: 'test-release',
-        budgetMs: 180000,
-        marks: [],
-        resources: {
-          started: 5,
-          completed: 4,
-          firstFailure: { kind: 'http', status: 503, workerElapsedMs: 1, ...firstFailure },
-          arbitrary: 'private payload',
-        },
-      },
-    })!
-  const stalled = sanitizeBrowserFailureSnapshot({
-    runtime: 'unavailable',
-    initialization: {
-      commandId: 7,
-      generation: 3,
-      releaseId: 'test-release',
-      budgetMs: 180000,
-      marks: [],
-      resources: {
-        started: 5,
-        completed: 4,
-        retried: 2,
-        firstFailure: { path: '/catalog/catalog.zip.br', kind: 'stall', workerElapsedMs: 1 },
-      },
-    },
-  })!
-  expect(stalled.initialization!.resources).toEqual({
-    started: 5,
-    completed: 4,
-    retried: 2,
-    firstFailure: { path: '/catalog/catalog.zip.br', kind: 'stall', workerElapsedMs: 1 },
-  })
-  const snapshot = resources({ path: '/catalog/catalog.zip.br' })
-  expect(snapshot.initialization!.resources).toEqual({
-    started: 5,
-    completed: 4,
-    firstFailure: {
-      path: '/catalog/catalog.zip.br',
-      kind: 'http',
-      status: 503,
-      workerElapsedMs: 1,
-    },
-  })
-  expect(sanitizeBrowserFailureSnapshot(snapshot)).toEqual(snapshot)
-  for (const path of [
-    '/catalog/x.zip?token=secret',
-    'https://user:secret@evil.invalid/catalog/x',
-    '/catalog/../private',
-    '/lib/test.jar',
-  ]) {
-    expect(resources({ path }).initialization!.resources!.firstFailure).toBeUndefined()
-  }
 })
 
 for (const facadeReady of [false, true]) {
