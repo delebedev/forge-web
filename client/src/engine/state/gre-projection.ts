@@ -153,14 +153,20 @@ export function buildBoardProjection(
       ? visibleRows
       : viewerAnnotations(current, [...current.persistentAnnotations.values()])
   const markers = seatMarkers(visibleRows, cardMeta, commanderDamage, [...tables.players.keys()])
-  const players = playerViews(tables, viewerSeatId, turn, cardMeta, visibleRows).map((player) => ({
+  const displayedPlayers = playerViews(tables, viewerSeatId, turn, cardMeta, visibleRows)
+  const emblemsBySeat = new Map(
+    displayedPlayers.map(({ seatId }) => [seatId, shownEmblems(tables, seatId, cardMeta)]),
+  )
+  const players = displayedPlayers.map((player) => ({
     ...player,
     markers: (markers.get(player.seatId) ?? []).filter(
       (marker) =>
         marker.key !== `designation:${DESIGNATION_TYPE_MONARCH}` ||
-        !shownEmblems(tables, player.seatId, cardMeta).some(
-          (card) => tables.objects.get(card.instanceId)?.objectSourceGrpId === MONARCH_SOURCE,
-        ),
+        !emblemsBySeat
+          .get(player.seatId)
+          ?.some(
+            (card) => tables.objects.get(card.instanceId)?.objectSourceGrpId === MONARCH_SOURCE,
+          ),
     ),
   }))
   const viewer = players.find((player) => player.isViewer) ?? emptyPlayer(viewerSeatId)
@@ -314,7 +320,7 @@ export function buildBoardProjection(
           return {
             player,
             libraryTop: visibleLibraryTop(tables, id, viewerSeatId, actions, cardMeta),
-            emblems: shownEmblems(current.tables, id, cardMeta),
+            emblems: emblemsBySeat.get(id) ?? [],
             dungeon: dungeons.get(id) ?? null,
             dungeonCard: dungeonCardView(dungeons.get(id) ?? null, id),
             commanderNames: leaders.flatMap((c) => c?.name ?? []),
@@ -346,9 +352,8 @@ export function buildBoardProjection(
         : [],
     commanderGame: hasCommanderRows(currentRows),
     pendingEffects: pendingEffects(tables, visibleRows, fields, cardMeta),
-    emblems: shownEmblems(current.tables, viewerSeatId, cardMeta),
-    opponentEmblems:
-      opponentSeatId > 0 ? shownEmblems(current.tables, opponentSeatId, cardMeta) : [],
+    emblems: emblemsBySeat.get(viewerSeatId) ?? [],
+    opponentEmblems: emblemsBySeat.get(opponentSeatId) ?? [],
     dungeon,
     dungeonCard: dungeonCardView(dungeon, viewerSeatId),
     opponentDungeon,

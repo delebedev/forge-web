@@ -22,12 +22,13 @@ export function sourceNotes(card: Card, hover?: Pick<Scene, 'names'>) {
   if (v.faceDown) {
     return []
   }
-  const notes = new Map<number, HTMLElement>()
+  const notes = new Map<number, EffectSource>()
   function add(source: EffectSource, text: string) {
     if (!hover && card.modifiers?.some((m) => m.source === source.instanceId)) {
       return
     }
-    notes.set(source.instanceId, modifierNote({ ...source, text }))
+    const prior = notes.get(source.instanceId)
+    notes.set(source.instanceId, { ...source, text: prior?.text ? prior.text + ' ' + text : text })
   }
   for (const { source } of v.activationRestrictions ?? []) {
     add(source, 'Prevents activation.')
@@ -41,14 +42,15 @@ export function sourceNotes(card: Card, hover?: Pick<Scene, 'names'>) {
       source.text && source.text.length <= 120 ? source.text : 'Changes power or toughness.',
     )
   }
+  const elements = [...notes.values()].map((source) => modifierNote(source))
   if (hover) {
     for (const m of card.modifiers ?? []) {
       if (!notes.has(m.source)) {
-        notes.set(m.source, modifierNote(m, hover.names))
+        elements.push(modifierNote(m, hover.names))
       }
     }
   }
-  return [...notes.values()]
+  return elements
 }
 
 export function modifierNote(m: Card['modifiers'][number] | EffectSource, names?: Scene['names']) {
@@ -70,7 +72,9 @@ export function modifierNote(m: Card['modifiers'][number] | EffectSource, names?
   }
   note.append(source)
   if (m.text) {
-    note.append(m.text)
+    const description = document.createElement('span')
+    description.textContent = m.text
+    note.append(description)
   }
   if ('warning' in m && m.warning) {
     note.dataset['warning'] = 'true'

@@ -66,6 +66,7 @@ h1 { font-size:var(--decision-size); line-height:1.12; letter-spacing:-.035em; f
 .card-label { position:absolute; width:1px; height:1px; clip-path:inset(50%); white-space:nowrap; overflow:hidden }
 #hand > span, #hand [data-non-hand-action] {display:contents}
 &[data-card-art=off] img { visibility:hidden }
+&[data-card-art=off] .modifier-note img {display:none}
 #game {
   display:grid; grid-template-rows:62px minmax(0,1fr) clamp(105px,16.8%,158px) 79px;
   padding:max(calc(var(--safe-top) + var(--status-clearance)),6px) 0 max(var(--safe-bottom),10px);
@@ -510,13 +511,13 @@ dialog p { font-size:var(--body-size); line-height:1.32; margin:12px 0 15px; whi
   #preview #lens-effects:not(:empty) { bottom:var(--face-top); max-height:calc(var(--face) * .65); overflow:hidden }
   #preview:not(:has([data-mechanic-help])) #lens-effects:not(:empty) {max-height:calc(var(--face) * 1.35)}
   #lens-effects .modifier-note {
-    display:grid; grid-template-columns:auto 1fr; column-gap:8px; padding:8px 10px;
+    display:grid; grid-template-columns:auto minmax(0,1fr); column-gap:8px; padding:8px 10px;
     border:1px solid var(--panel-border); border-radius:var(--public-radius);
     background:var(--panel); box-shadow:0 11px 25px #0008;
     font-size:13px; line-height:1.35; overflow-wrap:anywhere;
   }
   #lens-effects .modifier-note img {grid-row:1 / 3; margin:0; align-self:center}
-  #lens-effects .modifier-note:not(:has(img)) {grid-template-columns:1fr}
+  #lens-effects .modifier-note > :not(img) {grid-column:2}
   #lens-effects .modifier-note + .modifier-note { margin-top:4px }
   #lens-effects .modifier-note strong {font-size:14px; margin-bottom:2px}
   #lens-effects .modifier-note strong span {

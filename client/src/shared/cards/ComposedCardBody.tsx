@@ -16,7 +16,7 @@ import { cardRulesPresentation, normalizeRulesText } from './card-rules'
 
 type CardAffinity = 'white' | 'blue' | 'black' | 'red' | 'green' | 'multicolor' | 'colorless'
 type CardMaterial = 'ordinary' | 'artifact' | 'land'
-type RulesSection = { label: string; text: string; cost?: string }
+type RulesSection = { label: string; text: string; cost?: string; dimmed?: boolean }
 
 interface CardBodyBase {
   printedTypeLine?: string
@@ -653,6 +653,7 @@ function SectionList({
       {sections.map((section) => (
         <li
           key={`${section.label}-${section.text}`}
+          className={section.dimmed ? styles.removed : undefined}
           data-active={section.label === activeLabel || undefined}
         >
           {section.label && (
@@ -734,7 +735,14 @@ export function cardBodyFromView(
     return {
       ...base,
       layout: 'planeswalker',
-      abilities: parsePlaneswalkerRulesText(rulesText),
+      abilities: normalizeRulesText(rulesText)
+        .split('\n')
+        .flatMap((line, index) =>
+          parsePlaneswalkerRulesText(line).map((ability) => ({
+            ...ability,
+            dimmed: base.abilitiesRemoved || base.blockedLines?.has(index),
+          })),
+        ),
       loyalty: currentValue(card, 'loyalty') ?? card.loyalty,
     }
   }
