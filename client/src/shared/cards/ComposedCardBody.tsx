@@ -19,6 +19,10 @@ type CardMaterial = 'ordinary' | 'artifact' | 'land'
 type RulesSection = { label: string; text: string; cost?: string }
 
 interface CardBodyBase {
+  printedTypeLine?: string
+  abilitiesRemoved?: boolean
+  blockedLines?: Set<number>
+  grantedKeywords?: string[]
   modifiedCost?: boolean
   modifiedStats?: CardView['modifiedStats']
   name: string
@@ -211,8 +215,12 @@ function OrdinaryBody({ card, decorativeArt }: BodyProps<OrdinaryCardBody>) {
     <>
       <CardArt card={card} decorative={decorativeArt} />
       <TypeLine card={card} />
-      <RulesBox text={card.rulesText} chosen={card.chosenValues}>
-        {renderRulesText(card.rulesText)}
+      <RulesBox
+        text={card.rulesText}
+        chosen={card.chosenValues}
+        granted={card.grantedKeywords?.join()}
+      >
+        <LiveRules card={card} />
       </RulesBox>
       {card.powerToughness && (
         <CreatureBadge pair={card.powerToughness} modified={card.modifiedStats} />
@@ -263,8 +271,9 @@ function BattleBody({
         text={`${card.rulesText}\n${faceRules}`}
         expanded={Boolean(faceRules)}
         chosen={card.chosenValues}
+        granted={card.grantedKeywords?.join()}
       >
-        {renderRulesText(card.rulesText)}
+        <LiveRules card={card} />
         {card.reverseFace && (
           <FaceCue face={card.reverseFace} label="Defeated face" rulesText={faceRules} />
         )}
@@ -301,8 +310,9 @@ function TwoFacedBody({
         text={`${card.rulesText}\n${faceRules}`}
         expanded={Boolean(faceRules)}
         chosen={card.chosenValues}
+        granted={card.grantedKeywords?.join()}
       >
-        {renderRulesText(card.rulesText)}
+        <LiveRules card={card} />
         {card.reverseFace && (
           <FaceCue face={card.reverseFace} label="Other face" rulesText={faceRules} />
         )}
@@ -355,8 +365,12 @@ function SupplementalBody({ card, decorativeArt }: BodyProps<SupplementalCardBod
     <>
       <CardArt card={card} compact decorative={decorativeArt} />
       <TypeLine card={card} />
-      <RulesBox text={card.rulesText} chosen={card.chosenValues}>
-        {renderRulesText(card.rulesText)}
+      <RulesBox
+        text={card.rulesText}
+        chosen={card.chosenValues}
+        granted={card.grantedKeywords?.join()}
+      >
+        <LiveRules card={card} />
       </RulesBox>
     </>
   )
@@ -464,13 +478,26 @@ const RARITY_CLASSES: Record<string, string> = {
 
 function TypeLine({ card }: { card: CardBodyBase }) {
   const code = card.setCode?.trim().toLowerCase()
+  const printed = new Set(card.printedTypeLine?.toLowerCase().split(/\s+/))
   const rarityKey = card.rarity?.toLowerCase().replaceAll(' ', '') ?? ''
   const rarity = RARITY_CLASSES[rarityKey]
   const rarityLabel =
     rarityKey === 'basicland' ? 'basic land' : rarity === 'mythic' ? 'mythic rare' : rarityKey
   return (
     <div className={styles.typeLine}>
-      <span>{card.typeLine}</span>
+      <span>
+        {card.printedTypeLine && card.printedTypeLine !== card.typeLine
+          ? card.typeLine.split(/(\s+)/).map((word, index) =>
+              /\p{L}/u.test(word) && !printed.has(word.toLowerCase()) ? (
+                <span key={index} className={styles.addedType}>
+                  {word}
+                </span>
+              ) : (
+                word
+              ),
+            )
+          : card.typeLine}
+      </span>
       {code && /^[a-z0-9]{2,8}$/.test(code) && (
         <i
           className={cx(
@@ -488,12 +515,58 @@ function TypeLine({ card }: { card: CardBodyBase }) {
   )
 }
 
+/** The action identifies the ability. Only dim a line if its printed effect matches uniquely. */
+function blockedRules(card: CardView, rules: string) {
+  if (!card.activationRestrictions?.length) {
+    return
+  }
+  const effects = rules.split('\n').map((line) => {
+    const colon = line.indexOf(':')
+    return colon < 0 ? '' : line.slice(colon + 1).trim()
+  })
+  const blocked = new Set<number>()
+  for (const { effect } of card.activationRestrictions) {
+    if (!effect) {
+      continue
+    }
+    const text = normalizeRulesText(effect)
+    const line = effects.indexOf(text)
+    if (line >= 0 && line === effects.lastIndexOf(text)) {
+      blocked.add(line)
+    }
+  }
+  return blocked
+}
+
+function LiveRules({ card }: { card: CardBodyBase & { rulesText: string } }) {
+  return (
+    <>
+      {card.rulesText.split('\n').map((line, index) => (
+        <span
+          key={index}
+          className={
+            card.abilitiesRemoved || card.blockedLines?.has(index) ? styles.removed : undefined
+          }
+        >
+          {index > 0 && '\n'}
+          {renderRulesText(line)}
+        </span>
+      ))}
+      {card.grantedKeywords?.length ? (
+        <span className={styles.granted}>{card.grantedKeywords.join(', ')}</span>
+      ) : null}
+    </>
+  )
+}
+
 function RulesBox({
   children,
   text,
   expanded = false,
   chosen,
+  granted,
 }: {
+  granted?: string
   children: ReactNode
   text: string
   expanded?: boolean
@@ -503,7 +576,7 @@ function RulesBox({
 
   useLayoutEffect(() => {
     return ref.current ? fitCardText(ref.current, 'rules') : undefined
-  }, [text])
+  }, [text, granted])
 
   return (
     <div ref={ref} className={cx(styles.rulesBox, expanded && styles.expandedRules)}>
@@ -630,6 +703,10 @@ export function cardBodyFromView(
     rarity: card.rarity,
     ...cardFrame(card),
     stateLabels: cardStateLabels(card),
+    printedTypeLine: card.printedTypeLine,
+    abilitiesRemoved: card.abilityLoss !== undefined,
+    blockedLines: blockedRules(card, rulesText),
+    grantedKeywords: card.grantedKeywords,
     modifiedStats: card.modifiedStats,
     chosenValues: card.chosenValues,
   }
@@ -827,7 +904,6 @@ function cardStateLabels(card: CardView): string[] {
     card.solved ? 'Solved' : '',
     card.ringBearer ? 'Ring-bearer' : '',
     card.classLevel ? `Level ${card.classLevel}` : '',
-    ...(card.grantedKeywords ?? []).map((keyword) => `Gained ${keyword}`),
   ].filter(Boolean)
 }
 

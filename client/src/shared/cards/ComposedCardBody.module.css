@@ -768,3 +768,7 @@
   font-size: 0.95em;
   vertical-align: -0.08em;
 }
+
+.removed { color: #706e69; }
+.granted { display: block; color: #005987; font-weight: 700; }
+.addedType { color: #85deff; }

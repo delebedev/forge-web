@@ -1,9 +1,9 @@
 import type { Card } from './cards'
 import type { Scene } from './projection'
-import { playLine, modifierNote } from './reader'
+import { playLine, sourceNotes } from './reader'
 import { combatSummary } from './combat-summary'
 import type { ById } from './dom'
-import { ActionType } from '@engine/generated/gre'
+import { ActionType, GameObjectType } from '@engine/generated/gre'
 import type { mountInspection } from './engine'
 
 const PIECE =
@@ -44,6 +44,7 @@ export function desktop(
   let inspectedPile: string | undefined
   function clear() {
     clearTimeout(leavePreview)
+    delete byId('preview').dataset['emblem']
     byId('preview').setAttribute('aria-hidden', 'true')
     inspection?.unmount()
     effects.replaceChildren()
@@ -73,6 +74,9 @@ export function desktop(
     }
     if (lifted || card.id !== previous?.id) {
       clear()
+      if (card.view.objectType === GameObjectType.Emblem) {
+        byId('preview').dataset['emblem'] = ''
+      }
       byId('preview').removeAttribute('aria-hidden')
       const face = document.createElement('div')
       lens.replaceChildren(face)
@@ -85,7 +89,7 @@ export function desktop(
         ? card
         : undefined,
     )
-    effects.replaceChildren(...(card.modifiers ?? []).map((m) => modifierNote(m, view.names)))
+    effects.replaceChildren(...sourceNotes(card, view))
     inspection?.show(card, turnUpOffers(view, card))
   }
   function cardAt(el: HTMLElement) {

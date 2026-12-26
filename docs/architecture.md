@@ -145,6 +145,20 @@ graph TB
 - `features/limited/draft-store.ts` and `features/limited/sealed-store.ts` own limited course state (pool, phase, submitted deck, match launch). They run draft and sealed commands in the browser engine and save the course as one document under `/api/course-records`.
 - `shared/cards/catalog.ts` projects card index entries to DraftCards, holds the placeholder shape, and counts card names into deck rows.
 
+## Gameplay state and explanations
+
+Forge decides what is true and which actions are legal. Leyline carries that answer to each viewer. Web projects it into [cards and inspection](design.md#cards-and-inspection). Keep three questions separate.
+
+| Question | Evidence Web uses |
+| --- | --- |
+| What is true now? | The object's current characteristics and standing annotations. Read totals directly. Never add a modifier to an already modified value. |
+| What can I do now? | The actions and prompt for this decision. An explicit prohibition can explain an inactive ability. A missing action alone gives no reason. |
+| What caused it? | The relationship between the affected instance, its visible source and, where supplied, the specific ability. Use the catalogue for wording and artwork. Two copies with the same name can have different effects. |
+
+Resolve links in the viewer's displayed snapshot. Respect visibility, zone changes, annotation retirement and the lifetime of the decision. A replay must not borrow a later action or reveal a hidden source. Derive these facts once in the state projection so the miniature, inspection and accessible controls agree.
+
+When Forge knows a fact that the client cannot express, extend the shared Leyline projection. A card name or a sentence of rules text cannot establish a restriction, identify its source or decide legality. Check the whole transition with a real position, including an unaffected ability or second copy and the moment the effect ends.
+
 ## Limited-to-GRE Flow
 
 1. Draft or sealed starts in the browser engine (`draft`, `sealed` worker commands). Each command replays the course from `{set, seed, picks, catalogVersion}` alone, so no engine state outlives a command.

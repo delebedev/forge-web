@@ -56,6 +56,7 @@ import {
 import { PresentationQueue } from '@engine/state/presentation-queue'
 import { EMPTY_ID_CHAIN, processIdChanges, type IdChain } from '@engine/state/gre-id-chain'
 import { buildBoardProjection, type BoardProjection } from '@engine/state/gre-projection'
+import { chosenCardIds } from '@engine/state/permanent-state'
 import { dungeonCardIds } from '@engine/state/dungeon-view'
 import { buildBootstrapMessages } from '@engine/wire/gre-bootstrap'
 import { GameLog } from '@engine/state/game-log'
@@ -1402,6 +1403,7 @@ export class GreStore {
       ...(this.prompt?.kind === 'selectN' ? this.prompt.selectNCandidates : []).map(
         (candidate) => candidate.grpId,
       ),
+      ...chosenCardIds(this.state.persistentAnnotations.values()),
       ...dungeonCardIds(this.state.persistentAnnotations.values()),
     ]
     for (const grpId of grpIds) {
