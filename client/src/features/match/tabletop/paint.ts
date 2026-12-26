@@ -34,7 +34,7 @@ function symbols(card: Card, kind: string) {
     card.keywords.map((keyword) => ({ keyword, text: keyword })),
   )
     .map((icon) => ({
-      tone: enamel[icon.label.toLowerCase()],
+      tone: card.granted?.includes(icon.label) ? '#80ceff' : enamel[icon.label.toLowerCase()],
       glyph: symbol(
         icon.label.toLowerCase() === 'double strike' ? 'ms ms-ability-double-strike' : icon.classes,
       ),
@@ -59,7 +59,8 @@ export function cardStyle(style: CSSStyleDeclaration) {
     title: read('face-title'),
   }
 }
-type Mark = 'attacking' | 'normal' | 'possible' | 'hover' | 'paired' | 'selected' | 'chosen'
+type Mark =
+  'mana' | 'attacking' | 'normal' | 'possible' | 'hover' | 'paired' | 'selected' | 'chosen'
 
 /** A chosen target is 'chosen': a check like a chosen hand card's, not only a lift. */
 export function markOf(
@@ -83,9 +84,11 @@ export function markOf(
           ? 'hover'
           : has('possible') || (kind === 'support' && has('source'))
             ? 'possible'
-            : has('paired')
-              ? 'paired'
-              : 'normal'
+            : kind === 'blocker' && has('source')
+              ? 'mana'
+              : has('paired')
+                ? 'paired'
+                : 'normal'
 }
 
 // The crest already shows one live number. Keep space for two other
@@ -139,6 +142,7 @@ export function paint(
   ctx.textBaseline = 'middle'
   const accent = {
     normal: '',
+    mana: '#d2e7fa',
     attacking: palette.paired,
     possible: palette.available,
     hover: ivory,
@@ -196,23 +200,9 @@ export function paint(
     ctx.restore()
   }
 
-  function tapped() {
-    panel(10, h - 26, 24, 23, 4, graphite)
-    ctx.strokeStyle = ivory
-    ctx.lineWidth = 2.7
-    ctx.lineJoin = 'round'
-    ctx.beginPath()
-    ctx.moveTo(16, h - 9)
-    ctx.lineTo(16, h - 17)
-    ctx.quadraticCurveTo(16, h - 20, 20, h - 20)
-    ctx.lineTo(27, h - 20)
-    ctx.lineTo(27, h - 12)
-    ctx.moveTo(22, h - 16)
-    ctx.lineTo(27, h - 11)
-    ctx.lineTo(32, h - 16)
-    ctx.stroke()
-  }
   const token = card.view.objectType === GameObjectType.Token && !card.view.faceDown
+  const restricted =
+    !card.view.faceDown && !!card.view.combatRestrictions?.includes("Can't be blocked")
   const titled = battlefieldCaption || !image?.naturalWidth
   panel(0, 0, 100, h, 6, graphite)
   if (kind === 'land') {
@@ -225,7 +215,6 @@ export function paint(
       art(3, 3, h - 6, 94, 3)
       ctx.restore()
       panel(3, 3, 94, h - 6, 3, 'rgba(18,17,16,.24)')
-      tapped()
     }
     if (count > 1) {
       const label = String(count)
@@ -240,6 +229,9 @@ export function paint(
     }
   } else {
     const marks = symbols(card, kind)
+    if (kind === 'blocker' && card.view.tapForMana) {
+      marks.unshift({ glyph: symbol('ms ms-tap') || '↷' })
+    }
     // Without a picture the name is what tells the card apart, so it is larger. It wraps only
     // where no marks follow it: they keep their place above the counts and labels.
     const title = card.name.split(',')[0] || card.name
@@ -277,23 +269,30 @@ export function paint(
     if (card.tapped) {
       ctx.fillStyle = 'rgba(18,17,16,.32)'
       ctx.fillRect(3, top, 94, h - top - 3)
-      tapped()
     }
     const limit = 4
-    for (const [i, { glyph, tone }] of marks.slice(0, limit).entries()) {
-      const r = 10
-      const x = 2 + r + i * r * 2,
-        y = top + r
-      panel(x - r, y - r, r * 2, r * 2, r, '#191916dd')
-      if (tone) {
-        ctx.strokeStyle = tone
-        ctx.lineWidth = 0.85
-        ctx.stroke()
+    const marksCount = marks.length + Number(restricted)
+    for (let i = 0; i < Math.min(marksCount, limit); i++) {
+      const x = 12 + (i % 2) * 19
+      const y = h - 13 - Math.floor(i / 2) * 19
+      if (i === 0 && restricted) {
+        panel(x - 9, y - 9, 18, 18, 3, graphite)
+        ctx.fillStyle = '#f4cb57'
+        ctx.beginPath()
+        ctx.moveTo(x - 6, y - 7)
+        ctx.lineTo(x + 6, y - 7)
+        ctx.quadraticCurveTo(x + 7, y + 4, x, y + 7)
+        ctx.quadraticCurveTo(x - 7, y + 4, x - 6, y - 7)
+        ctx.fill()
+        text('!', x, y, 10, '900 14px ' + sans, graphite)
+        continue
       }
-      if (i === limit - 1 && marks.length > limit) {
-        text('+' + (marks.length - i), x, y + 1, 20, 'bold 14px ' + sans)
+      const { glyph, tone } = marks[i - Number(restricted)]!
+      panel(x - 9, y - 9, 18, 18, 3, tone || ivory)
+      if (i === limit - 1 && marksCount > limit) {
+        text('+' + (marksCount - i), x, y + 1, 17, 'bold 13px ' + sans, graphite)
       } else {
-        text(glyph, x, y, r * 1.6, r * 1.42 + 'px Mana', tone || ivory)
+        text(glyph, x, y, 15, '14px Mana', graphite)
       }
     }
     if (card.power != null && card.toughness != null) {
@@ -327,12 +326,17 @@ export function paint(
     card.counters,
     crest != null ? card.face.layout : undefined,
   )
-  const bottom = h - 14 - (card.tapped ? 24 : 0)
+  const bottom = h - 14
   for (const [index, counter] of badges.entries()) {
-    const y = bottom - index * 22
+    const y = kind === 'land' ? bottom - index * 22 : 28 + index * 22
     const classes = counterIcon(counter.name)
     const glyph = classes && symbol(classes)
+    ctx.save()
+    if (kind !== 'land') {
+      ctx.translate(56, 0)
+    }
     counterStone(ctx, counter, glyph, y, index === 1 && more, sans)
+    ctx.restore()
   }
   if (requirement) {
     // Stays while the creature is declared; it stands out until the requirement is met.
@@ -350,8 +354,8 @@ export function paint(
       'bold 13px ' + sans,
     )
   }
-  if (card.modifiers?.some((m) => m.warning)) {
-    const y = bottom - badges.length * 22
+  if (!restricted && card.modifiers?.some((m) => m.warning)) {
+    const y = bottom - 22
     panel(3, y - 12, 26, 24, 5, graphite)
     ctx.beginPath()
     ctx.moveTo(16, y - 9)
@@ -404,7 +408,7 @@ export function paint(
   if (accent) {
     ctx.beginPath()
     ctx.roundRect(1.5, 1.5, 97, h - 3, 5)
-    ctx.lineWidth = mark === 'possible' ? 2.6 : mark === 'chosen' ? 4 : 3
+    ctx.lineWidth = mark === 'mana' ? 1.8 : mark === 'possible' ? 2.6 : mark === 'chosen' ? 4 : 3
     ctx.strokeStyle = accent
     ctx.stroke()
   }

@@ -6,6 +6,10 @@ export function cardImage(
   images: Record<string, string[]>,
   { name, tokenScript }: { name: string; tokenScript?: string | null },
 ): string | null {
-  const key = tokenScript ? `token:${tokenScript}` : `0:${name.trim().toLowerCase()}`
-  return images[key]?.[0] ?? null
+  if (tokenScript) {
+    return images[`token:${tokenScript}`]?.[0] ?? null
+  }
+  // Supplemental cards such as emblems can have only a token printing.
+  const title = name.trim().toLowerCase()
+  return images[`0:${title}`]?.[0] ?? images[`1:${title}`]?.[0] ?? null
 }

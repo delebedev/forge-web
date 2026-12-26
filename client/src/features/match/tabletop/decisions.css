@@ -146,6 +146,7 @@
 #enemy-zones .zone-event { top:100%; bottom:auto }
 
 .modifier-note { display:block; width:100%; padding:8px 10px; text-align:left; font-size:var(--caption-size); line-height:1.3; color:var(--ink) }
+.modifier-note img { float:left; margin-right:8px; width:36px; height:36px; border-radius:4px; object-fit:cover }
 .modifier-note strong { display:block; color:var(--available); font-size:var(--body-size) }
 .modifier-note strong span { float:right; font-size:var(--caption-size); color:var(--secondary); font-weight:400 }
 .modifier-note[data-warning] strong { color:var(--warm) }

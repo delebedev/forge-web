@@ -184,6 +184,7 @@ export function meshes(
       card.view.modifiedStats,
       node.effects?.counterKey,
       card.tapped,
+      card.view.tapForMana,
       el.dataset['requirement'],
       el.dataset['requirementLabel'],
       card.value,
@@ -199,6 +200,8 @@ export function meshes(
       el.dataset['count'],
       card.type,
       card.keywords.join(),
+      card.granted?.join(),
+      card.view.combatRestrictions?.join(),
       paintKey,
     ].join('/')
     if (node.key === key) {

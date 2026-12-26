@@ -22,7 +22,16 @@ The board starts on the Celestial playmat, a dark blue picture. Settings also of
 
 ## Typography
 
-DM Sans is both display and body type, with a sans-serif fallback. Google Fonts supplies weights 400–700. Interface hierarchy uses scale, weight and spacing rather than a separate display face. Composed card faces use locally bundled Libre Baskerville Bold for names, type lines and statistics, and Roboto Condensed Medium for rules and chapter prose. DM Sans carries card state and metadata. Card lettering stays local to the face rather than changing interface typography. Life totals are the exception: they use Libre Baskerville Bold through `--life`. Names, types and statistics scale with card width up to their documented sizes. Names shrink to fit the space left by the mana cost, down to 6px; only smaller available space uses an ellipsis. In card piles names keep one of two sizes so the rows line up: 11px or 9px in Roboto Condensed on a covered card, 10px or 8px in the usual font on the whole one. A name too long for the smaller size ends in an ellipsis. Short rules blocks center vertically within the available text area. Rules scale with card width up to 14px. Dense rules fit down to about 79% of that size with tighter leading and a 4px thumbnail floor, remaining scrollable when the small face cannot contain them. The 98px landing face is a thumbnail for inspection, not a prose reading surface.
+| Surface | Typeface |
+| --- | --- |
+| Interface, card state and metadata | DM Sans with a sans-serif fallback |
+| Card names, type lines, statistics and life totals | Libre Baskerville Bold |
+| Card rules and chapter text | Roboto Condensed Medium |
+
+Use scale, weight and spacing to set the hierarchy.
+
+- **Card titles.** Scale with card width. Shrink to 6px before using an ellipsis, leaving room for the mana cost. In piles, use 11px or 9px Roboto Condensed on covered cards and 10px or 8px in the usual font on exposed cards.
+- **Rules.** Center short text. Scale up to 14px, then tighten dense text to about 79% of that size with a 4px minimum before allowing scrolling. Open inspection to read the rules on a 98px thumbnail.
 
 Use tabular numerals for life totals so the digits stay aligned as life changes. Stack names and action labels are compact (13–14px). Secondary game labels are smaller (10–13px). Outcome headings expand with available space (32–48px). These compact game labels are contextual, not a default body size for new pages.
 
@@ -81,7 +90,11 @@ Lead with the answer a player needs to compare options. A bracket shows a minimu
 
 Open space, tonal contrast and thin lines define the resting table. Card shadows and slight tap rotation distinguish physical objects. Previews, zone drawers and dialogs use soft shadows to rise above the table. Desktop stack entries use card faces or filled rows. Docked prompts stay transparent. A tray rises over a dimmed table, and dialogs remain appropriate for outcomes and ambiguous action choices. Component styles define shadows. The [presentation policy](../client/src/engine/state/presentation-policy.ts) sets card travel times.
 
-Motion follows presentation snapshots and protocol-derived moves. Card travel starts from the previous measured visible card position when available, with zone anchors as fallbacks. Missing endpoints produce no travel. Hidden moves use card backs. Battlefield controller changes move the visible card between its measured positions on each side. Draw, cast, resolution and zone changes have short semantic durations; tap, damage, counters, turn changes and signed life deltas add brief feedback. A die or coin result shows over the spell or ability that asked for it, for a moment and without blocking input; the game log keeps it. Presentation does not hold a pending decision or a full-state replacement. Reduced motion removes travel and life-delta effects, disables the related animations and uses no presentation dwell. Inspection remains available.
+Motion follows the displayed snapshot and engine-reported moves.
+
+- **Card travel.** Use visible card positions first and zone anchors when needed. Animate only when both endpoints are known. Use card backs for hidden moves.
+- **Feedback.** Draw, cast, resolution and zone changes get short transitions. Tap, damage, counters and life changes get brief cues. Show die and coin results over their source and keep the result in the log.
+- **Decision timing.** Keep input available during feedback. Full-state replacements skip presentation delays. Reduced motion removes travel and life-delta effects while preserving inspection.
 
 ## Shapes
 
@@ -99,15 +112,21 @@ Shared primary actions use clay with dark text, at least 48px high. Keep the cur
 
 **The Engine Authority Rule.** Bind gestures and buttons to the exact supplied legal action or prompt candidate. Never infer legality from artwork, card names, visual state or a mana estimate.
 
-Pointing at a hand card whose one offered play carries the engine's proposed automatic payment marks the permanents that payment taps: an off-white ring, a colored light around the frame; a pile adds a tap symbol and the number of its lands that pay at the lower left, with its count at the upper right. Without a mouse, pressing or dragging the card shows the same marks for the play a drop submits; a still hold also opens the card's inspection, which can cover them on a phone, so dragging is the touch path. A card with several offers, or an offer without a proposed payment, shows no preview; the board never works out a payment itself.
+Preview automatic payment only when the card has one offered play with an engine-supplied payment plan. Hover, press or drag to show the paying permanents. Give each source an off-white ring and a colored glow. A pile shows the number of cards that will tap at the lower left and its stack size at the upper right. On touch, drag to keep the preview in sight while inspection is closed.
 
 Single-action cards can click or drag to submit that action. Cards with several legal actions open an explicit chooser. Board target selection mirrors the prompt's candidates. The inspectable list preserves exact target identity. Confirmed targets use blue arrows and triggers use dotted amber links. Attacks and blocks use controller colors. Only the engine can confirm a move.
 
 ### Cards and inspection
 
-Use the same composed card in a hand, a choice and inspection. On the battlefield leave room for artwork. Keep power and remaining toughness, counters, keywords, tap state and summoning sickness legible. Inspection gives the full name, printed statistics, damage marked, abilities, keyword help and persistent effects. Never invent missing text or reveal hidden faces.
+**Show what changed on the card. Explain why beside it.** Use the same composed face in hand, in a choice and in inspection. A player should be able to read a change without losing the current decision.
 
-Desktop pointer hover and keyboard focus open the left preview. On touch, hold a card to read it without activating it. Card art preferences apply to the table, inspection, stack and decisions.
+- **At rest**, keep the artwork clear. Show combat-relevant abilities at the lower left, counters by kind and count on the right, and current power and remaining toughness at the lower right. Rotation shows a tapped permanent. A tap symbol on a ready mana creature means you can tap it for mana now.
+- **On the face**, grey only abilities that were removed or explicitly prohibited. A tapped or summoning sick creature keeps its rules text unchanged. Show gained abilities, added types and changed numbers in blue. Put a remembered choice on the permanent that made it.
+- **Beside the face**, name the visible source and what it changes. Use one compact, bordered note per source, aligned with the foot of the preview. Keep keyword help at the top. Let inspection show the full wording, current statistics, marked damage and related cards. Keep a link to an attachment or held card tied to that particular object.
+
+Hover or keyboard focus opens the desktop preview. On touch, hold to read. Keep the preview anchored until dismissed, respect card art preferences and never commit a play by inspecting. Keep public emblems with their current holder.
+
+Use [the engine's account of the change](architecture.md#gameplay-state-and-explanations). If only the result is known, show it. If the source is known but the affected line is ambiguous, name the source and leave the text intact. When an effect ends, its styling, explanation and links should disappear together.
 
 Life is a round medallion (68px, 48px on phones) beside the seat name: its ring turns clay on the active player's turn and gains a soft halo while that player has priority; the numeral stays put. Player counter totals sit near the life display, labelled by counter type and separated by player. Zero totals disappear. A non-empty mana pool sits next to the life medallion. Colored pips and quantities follow the engine pool, with source and any supplied persistence or spending restrictions available on hover and keyboard focus.
 

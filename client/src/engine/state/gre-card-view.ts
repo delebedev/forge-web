@@ -40,6 +40,28 @@ export function cardView(
   const meta = cardMeta.get(grpId)
   const sourceMeta = sourceGrpId ? cardMeta.get(sourceGrpId) : undefined
   const linkedFaces = linkedFaceViews(meta, cardMeta)
+  // A mana offer alone does not imply tapping: it may cost a sacrifice instead.
+  const tapForMana =
+    zoneType === ZoneType.Battlefield &&
+    !object.isTapped &&
+    !object.isFacedown &&
+    actions.some((action) => {
+      if (
+        action.instanceId !== object.instanceId ||
+        action.actionType !== ActionType.ActivateMana ||
+        !action.abilityGrpId
+      ) {
+        return false
+      }
+      const effect = meta?.abilities?.[action.abilityGrpId]?.text.trim()
+      if (!effect) {
+        return false
+      }
+      const lines = meta?.rulesText
+        ?.split(/\\n|\r?\n/)
+        .filter((line) => line.endsWith(': ' + effect))
+      return lines?.length === 1 && lines[0]!.split(':')[0]!.includes('{T}')
+    })
   const colors = currentColors(object)
   const ability =
     object.type === GameObjectType.Ability ? sourceMeta?.abilities?.[grpId] : undefined
@@ -56,6 +78,9 @@ export function cardView(
       sourceMeta?.name ??
       (object.type === GameObjectType.Ability ? 'Ability' : 'Card'),
     typeLine: object.type === GameObjectType.Ability ? 'Ability' : currentTypeLine(object, meta),
+    ...(zoneType === ZoneType.Battlefield &&
+      !object.isFacedown &&
+      meta?.types && { printedTypeLine: typeLine(meta) }),
     setCode: meta?.setCode ?? undefined,
     rarity: meta?.rarity ?? undefined,
     manaCost: meta?.manaCost ?? '',
@@ -79,6 +104,7 @@ export function cardView(
     ...(object.isCopy === true ? { copy: true } : {}),
     ...(object.damage ? { damage: object.damage } : {}),
     tapped: object.isTapped === true,
+    ...(tapForMana && { tapForMana: true }),
     ...(object.hasSummoningSickness ? { hasSummoningSickness: true } : {}),
     attacking: object.attackState === AttackState.Attacking,
     ...(object.attackState === AttackState.Attacking && object.attackInfo?.targetId

@@ -1,4 +1,5 @@
 import type { CardView } from '@engine/state/gre-view-types'
+import { counterIcon } from '@shared/cards/mana'
 import { CardMechanicHelp } from './CardMechanicHelp'
 import { cardPicture } from '@shared/cards/card-picture'
 import { ComposedCardBody, type ComposedCardBodyModel } from '@shared/cards/ComposedCardBody'
@@ -43,10 +44,33 @@ export function CardPreview({
     return null
   }
   const { name, body, mechanicHelp } = inspectionModel(card, replay, offers)
+  const counters = card.counters?.filter(
+    (c) =>
+      !(body.layout === 'planeswalker' && c.name === 'Loyalty') &&
+      !(body.layout === 'battle' && c.name === 'Defense'),
+  )
 
   return (
     <aside className={styles.inspection} aria-label={`${name} inspection`}>
-      <CardPreviewFace body={body} hideCardArt={hideCardArt} />
+      <div className={styles.face}>
+        <CardPreviewFace body={body} hideCardArt={hideCardArt} />
+        {!card.faceDown && !!counters?.length && (
+          <div className={styles.counters}>
+            {counters.map((c) => {
+              const icon = counterIcon(c.name)
+              return (
+                <span
+                  key={c.type}
+                  data-tone={c.name}
+                  aria-label={`${c.count} ${c.name} counter${c.count === 1 ? '' : 's'}`}
+                >
+                  {icon ? <i aria-hidden="true" className={icon} /> : c.name} {c.count}
+                </span>
+              )
+            })}
+          </div>
+        )}
+      </div>
       <CardMechanicHelp items={mechanicHelp} inline={inline} />
     </aside>
   )

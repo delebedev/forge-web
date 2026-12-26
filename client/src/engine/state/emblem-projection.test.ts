@@ -246,11 +246,42 @@ test('the Ring shows only abilities present on the emblem, including after resel
   })
 })
 
-test("the monarch's emblem is left to the crown on its holder's plate", () => {
+test('the monarch has a shield on the holder’s side alongside other emblems', () => {
   const board = buildBoardProjection(
     applyGsm(EMPTY_GAME_STATE, { ...frame, gameObjects: [emblem(131, 108720), emblem(132, 2000)] }),
     metadata,
     false,
   )
-  expect(board.emblems.map((card) => card.instanceId)).toEqual([132])
+  expect(board.emblems.map((card) => card.instanceId)).toEqual([131, 132])
+})
+
+test('the monarch emblem stays on its displayed holder when the engine is ahead', () => {
+  function monarchState(holder: number, gameStateId: number) {
+    return applyGsm(EMPTY_GAME_STATE, {
+      ...frame,
+      gameStateId,
+      gameObjects: [emblem(131, 108720, holder)],
+      persistentAnnotations: [
+        {
+          id: 9,
+          type: [AnnotationType.Designation],
+          affectorId: holder,
+          affectedIds: [holder],
+          details: [{ key: 'DesignationType', valueInt32: [2] }],
+        },
+      ],
+    })
+  }
+  const held = monarchState(1, 1)
+  const taken = monarchState(2, 2)
+
+  const lagged = buildBoardProjection(held, metadata, true, taken)
+  expect(lagged.emblems.map((card) => card.instanceId)).toEqual([131])
+  expect(lagged.opponentEmblems).toEqual([])
+  expect(lagged.viewer.markers).toEqual([])
+
+  const settled = buildBoardProjection(taken, metadata, false)
+  expect(settled.emblems).toEqual([])
+  expect(settled.opponentEmblems.map((card) => card.instanceId)).toEqual([131])
+  expect(settled.opponent?.markers).toEqual([])
 })

@@ -1,3 +1,5 @@
+import { artCropUrl } from '@shared/cards/scryfall'
+import type { EffectSource } from '@engine/state/gre-view-types'
 import { type Card, exileLabel } from './cards'
 import { opponentName, seatName, type Scene, type ZonePile } from './projection'
 import { type ById, escape } from './dom'
@@ -15,19 +17,69 @@ export function controllerText(
   return m.mine && !name ? 'You control' : (name ?? 'Opponent') + ' controls'
 }
 
-export function modifierNote(m: Card['modifiers'][number], names?: Scene['names']) {
+export function sourceNotes(card: Card, hover?: Pick<Scene, 'names'>) {
+  const v = card.view
+  if (v.faceDown) {
+    return []
+  }
+  const notes = new Map<number, EffectSource>()
+  function add(source: EffectSource, text: string) {
+    if (!hover && card.modifiers?.some((m) => m.source === source.instanceId)) {
+      return
+    }
+    const prior = notes.get(source.instanceId)
+    notes.set(source.instanceId, { ...source, text: prior?.text ? prior.text + ' ' + text : text })
+  }
+  const prohibitions = new Map(
+    v.activationRestrictions?.map(({ source }) => [source.instanceId, source]),
+  )
+  for (const source of prohibitions.values()) {
+    add(source, 'Prevents activation.')
+  }
+  if (v.abilityLoss) {
+    add(v.abilityLoss, 'Removes printed abilities.')
+  }
+  for (const source of v.statSources ?? []) {
+    add(
+      source,
+      source.text && source.text.length <= 120 ? source.text : 'Changes power or toughness.',
+    )
+  }
+  const elements = [...notes.values()].map((source) => modifierNote(source))
+  if (hover) {
+    for (const m of card.modifiers ?? []) {
+      if (!notes.has(m.source)) {
+        elements.push(modifierNote(m, hover.names))
+      }
+    }
+  }
+  return elements
+}
+
+export function modifierNote(m: Card['modifiers'][number] | EffectSource, names?: Scene['names']) {
   const note = document.createElement('span')
   note.className = 'modifier-note'
+  if (m.imageUrl) {
+    const image = document.createElement('img')
+    image.alt = ''
+    image.src = artCropUrl(m.imageUrl)
+    image.onerror = () => image.remove()
+    note.append(image)
+  }
   const source = document.createElement('strong')
   source.textContent = m.name
-  const controller = document.createElement('span')
-  controller.textContent = controllerText(m, names)
-  source.append(controller)
+  if ('controller' in m) {
+    const controller = document.createElement('span')
+    controller.textContent = controllerText(m, names)
+    source.append(controller)
+  }
   note.append(source)
   if (m.text) {
-    note.append(m.text)
+    const description = document.createElement('span')
+    description.textContent = m.text
+    note.append(description)
   }
-  if (m.warning) {
+  if ('warning' in m && m.warning) {
     note.dataset['warning'] = 'true'
   }
   return note
@@ -123,7 +175,6 @@ export function createReader(
       ...(yours || theirs
         ? card.keywords.filter((k) => !card.help?.some((h) => h.keyword === k))
         : []),
-      ...(card.granted ?? []).map((k) => 'Granted ' + k),
       ...(card.restrictions ?? []),
       ...card.links.map(exileLabel),
       card.outsideOffer &&
@@ -143,6 +194,7 @@ export function createReader(
       '<div class="reading"></div><p>' + escape(details.join(' · ')) + '</p>'
     const host = byId('detail').firstElementChild as HTMLElement
     clearInspection = render(host, card)
+    byId('detail').append(...sourceNotes(card))
     byId('dismiss').textContent =
       byId('zones').open && byId('zones').dataset['pile'] ? 'Back to pile' : 'Return to table'
     for (const id of [card.heldBy, card.attachedTo, ...(card.attachments ?? [])]) {

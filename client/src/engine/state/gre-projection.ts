@@ -31,13 +31,14 @@ import {
   visibleLibraryTop,
   visibleHandCards,
 } from './gre-zone-queries'
-import { GameObjectType, ZoneType, type Action } from '../generated/gre'
+import { ActionType, GameObjectType, ZoneType, type Action } from '../generated/gre'
 import { objectZoneType } from './gre-tables'
 import { withAttackTargets } from './combat-view'
 import { permanentState } from './permanent-state'
 import { targetSpecAbilityIds, targetSpecArrows } from './target-spec'
 import { pendingEffects, type PendingEffect } from './pending-effects'
 import { MONARCH_SOURCE } from './emblem-projection'
+import { DESIGNATION_TYPE_MONARCH } from './gre-constants'
 import { emptyPlayer } from './gre-view'
 import { dungeonCardView, dungeonViews, type DungeonView } from './dungeon-view'
 import { designatedCommanders, seatMarkers } from './seat-state'
@@ -152,9 +153,21 @@ export function buildBoardProjection(
       ? visibleRows
       : viewerAnnotations(current, [...current.persistentAnnotations.values()])
   const markers = seatMarkers(visibleRows, cardMeta, commanderDamage, [...tables.players.keys()])
-  const players = playerViews(tables, viewerSeatId, turn, cardMeta, visibleRows).map((player) => ({
+  const displayedPlayers = playerViews(tables, viewerSeatId, turn, cardMeta, visibleRows)
+  const emblemsBySeat = new Map(
+    displayedPlayers.map(({ seatId }) => [seatId, shownEmblems(tables, seatId, cardMeta)]),
+  )
+  const players = displayedPlayers.map((player) => ({
     ...player,
-    markers: markers.get(player.seatId) ?? [],
+    markers: (markers.get(player.seatId) ?? []).filter(
+      (marker) =>
+        marker.key !== `designation:${DESIGNATION_TYPE_MONARCH}` ||
+        !emblemsBySeat
+          .get(player.seatId)
+          ?.some(
+            (card) => tables.objects.get(card.instanceId)?.objectSourceGrpId === MONARCH_SOURCE,
+          ),
+    ),
   }))
   const viewer = players.find((player) => player.isViewer) ?? emptyPlayer(viewerSeatId)
   const opponent = players.find((player) => !player.isViewer) ?? null
@@ -216,7 +229,53 @@ export function buildBoardProjection(
   const stackTargets = stack.some((card) => card.abilityModes?.length)
     ? targetSpecAbilityIds(visibleRows)
     : new Map<number, Set<number>>()
-  const decorate = permanentState(visibleRows, cardMeta, tables.objects)
+  const publicSource = (id: number) => {
+    const source = tables.objects.get(id)
+    if (!source?.grpId || source.isFacedown || !objectVisibleToViewer(source, viewerSeatId)) {
+      return
+    }
+    const zone = objectZoneType(id, tables)
+    if (zone !== ZoneType.Battlefield && zone !== ZoneType.Stack && zone !== ZoneType.Graveyard) {
+      return
+    }
+    const meta = cardMeta.get(source.grpId)
+    if (!meta?.name) {
+      return
+    }
+    return {
+      instanceId: id,
+      name: meta.name,
+      imageUrl: meta.imageUrl ?? undefined,
+      text: zone === ZoneType.Graveyard ? (meta.rulesText ?? undefined) : undefined,
+    }
+  }
+  const restrictions = new Map<number, NonNullable<CardView['activationRestrictions']>>()
+  if (
+    !actionsInFlight &&
+    current.pendingActionsGameStateId === state.gameStateId &&
+    current.gameStateId === state.gameStateId
+  ) {
+    for (const action of current.inactiveActions ?? []) {
+      if (
+        !action.instanceId ||
+        !action.disqualifyingSourceId ||
+        (action.actionType !== ActionType.Activate && action.actionType !== ActionType.ActivateMana)
+      ) {
+        continue
+      }
+      const source = publicSource(action.disqualifyingSourceId)
+      if (!source) {
+        continue
+      }
+      const causes = restrictions.get(action.instanceId) ?? []
+      const abilityGrpId = action.abilityGrpId
+      const meta = cardMeta.get(tables.objects.get(action.instanceId)?.grpId ?? 0)
+      const effect = abilityGrpId ? meta?.abilities?.[abilityGrpId]?.text : undefined
+      causes.push({ source, abilityGrpId, effect })
+      restrictions.set(action.instanceId, causes)
+    }
+  }
+  const decorate = permanentState(visibleRows, cardMeta, tables.objects, publicSource, restrictions)
   const seatIds = [viewerSeatId, ...players.filter((p) => !p.isViewer).map((p) => p.seatId)]
   const commanderIds = commanderTaxes(visibleRows, tables)
   const exiles = new Map(
@@ -261,7 +320,7 @@ export function buildBoardProjection(
           return {
             player,
             libraryTop: visibleLibraryTop(tables, id, viewerSeatId, actions, cardMeta),
-            emblems: shownEmblems(current.tables, id, cardMeta),
+            emblems: emblemsBySeat.get(id) ?? [],
             dungeon: dungeons.get(id) ?? null,
             dungeonCard: dungeonCardView(dungeons.get(id) ?? null, id),
             commanderNames: leaders.flatMap((c) => c?.name ?? []),
@@ -293,9 +352,8 @@ export function buildBoardProjection(
         : [],
     commanderGame: hasCommanderRows(currentRows),
     pendingEffects: pendingEffects(tables, visibleRows, fields, cardMeta),
-    emblems: shownEmblems(current.tables, viewerSeatId, cardMeta),
-    opponentEmblems:
-      opponentSeatId > 0 ? shownEmblems(current.tables, opponentSeatId, cardMeta) : [],
+    emblems: emblemsBySeat.get(viewerSeatId) ?? [],
+    opponentEmblems: emblemsBySeat.get(opponentSeatId) ?? [],
     dungeon,
     dungeonCard: dungeonCardView(dungeon, viewerSeatId),
     opponentDungeon,
@@ -388,15 +446,13 @@ function inOtherPlayersHand(
   return false
 }
 
-/** The monarch's emblem stays out: its holder's plate already carries the crown and both rules. */
+/** Public emblems stay with their current holder, independently of their creators. */
 function shownEmblems(
   tables: GameState['tables'],
   seatId: number,
   cardMeta: Map<number, CardMeta>,
 ): CardView[] {
   return cardsInZone(tables, ZoneType.Command, seatId, [], cardMeta).filter(
-    (card) =>
-      card.objectType === GameObjectType.Emblem &&
-      tables.objects.get(card.instanceId)?.objectSourceGrpId !== MONARCH_SOURCE,
+    (card) => card.objectType === GameObjectType.Emblem,
   )
 }
