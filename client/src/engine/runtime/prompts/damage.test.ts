@@ -1,8 +1,9 @@
-import { viewFor } from '@engine/testing/prompt-test-harness'
 import { expect, test } from 'bun:test'
 import { GreDispatch } from '../gre-dispatch'
 import {
   dispatchHost,
+  promptHarness,
+  viewFor,
   bindingFor,
   encodedPromptHarness,
   decodeGre,
@@ -337,3 +338,93 @@ test('damage totals are independent and a retained candidate cannot edit a succe
   expect(h.owner.prompt).toBe(successor)
   expect(h.sent).toEqual([])
 })
+
+function blockerChoice(blockers: number[]) {
+  const { owner, sent } = promptHarness()
+  const assignments = blockers.map((assignedDamage, index) => ({
+    instanceId: 102 + index,
+    assignedDamage,
+    minDamage: 2,
+    maxDamage: 7,
+  }))
+  assignments.push({ instanceId: 2, assignedDamage: 0, minDamage: 0, maxDamage: 7 })
+  owner.applyFamilyRequest({
+    type: 30,
+    msgId: 9,
+    gameStateId: 10,
+    assignDamageReq: {
+      damageAssigners: [{ instanceId: 101, totalDamage: 7, canIgnoreBlockers: true, assignments }],
+    },
+  })
+  return { owner, sent, controls: bindingFor(owner, 'assignDamage').controls }
+}
+
+test('a complete damage split still needs an answer to the blocker question', async () => {
+  const { owner, controls, sent } = blockerChoice([4, 3])
+  expect(owner.prompt).toMatchObject({ asksIgnoreBlockers: true, canSubmit: false })
+  expect(await controls.submit()).toBe(false)
+  expect(sent).toEqual([])
+})
+
+test('ignoring blockers sends all damage to the defender in the last slot', async () => {
+  const { controls, sent } = blockerChoice([4, 3])
+  expect(await controls.ignoreBlockers()).toBe(true)
+  expect(sent).toMatchObject([
+    {
+      type: 'AssignDamageResp_097b',
+      payload: {
+        assignDamageResp: {
+          assigners: [
+            {
+              instanceId: 101,
+              totalDamage: 7,
+              canIgnoreBlockers: true,
+              assignments: [
+                { instanceId: 102, assignedDamage: 0 },
+                { instanceId: 103, assignedDamage: 0 },
+                { instanceId: 2, assignedDamage: 7 },
+              ],
+            },
+          ],
+        },
+      },
+    },
+  ])
+})
+
+test('keeping multiple blockers preserves the proposed split until submission', async () => {
+  const { owner, controls, sent } = blockerChoice([4, 3])
+  expect(await controls.keepBlockers()).toBe(true)
+  expect(sent).toEqual([])
+  const divided = bindingFor(owner, 'assignDamage')
+  expect(divided.view.asksIgnoreBlockers).toBe(false)
+  expect(divided.view.instruction).toContain('7 of 7 damage assigned')
+  expect(await divided.controls.ignoreBlockers()).toBe(false)
+  expect(await divided.controls.submit()).toBe(true)
+  expect(sent[0]?.payload.assignDamageResp?.assigners).toMatchObject([
+    {
+      instanceId: 101,
+      assignments: [
+        { instanceId: 102, assignedDamage: 4 },
+        { instanceId: 103, assignedDamage: 3 },
+        { instanceId: 2, assignedDamage: 0 },
+      ],
+    },
+  ])
+})
+
+for (const blockers of [[], [7]]) {
+  test(`keeping ${blockers.length} blockers immediately sends zero damage to the defender`, async () => {
+    const { controls, sent } = blockerChoice(blockers)
+    expect(await controls.keepBlockers()).toBe(true)
+    expect(sent[0]?.payload.assignDamageResp?.assigners).toMatchObject([
+      {
+        instanceId: 101,
+        assignments: [
+          ...(blockers.length ? [{ instanceId: 102, assignedDamage: 7 }] : []),
+          { instanceId: 2, assignedDamage: 0 },
+        ],
+      },
+    ])
+  })
+}
