@@ -2,7 +2,7 @@ import { describe, expect, it } from 'bun:test'
 import type { GreStartConfig } from '@engine/runtime/start'
 import type { DeckDetail } from '@shared/api/contracts'
 import { asRecentUserDeck, recentDeckToDetail, isUnavailableDeck } from './recent-decks'
-import { createGameSetupStarter } from './setup-game-start'
+import { createGameSetupStarter, pickedDeckPlayable } from './setup-game-start'
 
 function selectedDeck(name: string): DeckDetail {
   return {
@@ -156,4 +156,44 @@ describe('recent constructed decks', () => {
   it('keeps a playable deck whatever its name is', () => {
     expect(isUnavailableDeck(selectedDeck('Burn test'))).toBe(false)
   })
+})
+
+describe('an unfinished Commander deck', () => {
+  const unfinished = (commanders: number): DeckDetail => ({
+    ...selectedDeck('Forest'),
+    format: 'Commander',
+    hasCommander: commanders > 0,
+    stats: { ...selectedDeck('Forest').stats, totalCards: 99 },
+  })
+
+  it('starts no game, with a commander and too few cards or with none', () => {
+    for (const [commanders, problem] of [
+      [0, 'Choose a commander'],
+      [1, '99/100 cards'],
+    ] as const) {
+      const deck = unfinished(commanders)
+      const starts: GreStartConfig[] = []
+      const start = createGameSetupStarter({ start: (config) => starts.push(config) })
+
+      expect(start({ gameType: 'commander', mode: 'play' }, deck)).toMatchObject({
+        ok: false,
+        error: `Forest can’t be played yet: ${problem}. Finish it in Decks.`,
+      })
+      expect(starts).toEqual([])
+      // Nor is it taken for either seat or a pod, in either format.
+      expect(pickedDeckPlayable(deck, 'commander', [])).toBe(false)
+      expect(pickedDeckPlayable(deck, 'constructed', [])).toBe(false)
+    }
+  })
+})
+
+it('is not filled into the seat from the last saved decks', () => {
+  const summary = asRecentUserDeck({
+    id: 'deck-2',
+    name: 'Unfinished',
+    format: 'Commander',
+    mainDeck: [{ cardName: 'Forest', quantity: 99 }],
+    commandZone: [],
+  })
+  expect(isUnavailableDeck(recentDeckToDetail(summary!))).toBe(true)
 })
