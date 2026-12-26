@@ -95,6 +95,49 @@ for (const { id } of stories) {
   })
 }
 
+// Only a fresh page proves the guest editor kept the changes outside its live session.
+test('an unfinished guest deck survives reload and waits for fresh validation', async ({
+  page,
+}) => {
+  const startup: string[] = []
+  page.on('worker', (worker) => startup.push(worker.url()))
+  page.on('request', (request) => {
+    if (/\.wasm|\/release\.json/.test(request.url())) {
+      startup.push(request.url())
+    }
+  })
+  await render(page, 'decks-saved-deck--unfinished')
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  const play = button('Play')
+  const accept = button('Accept validation')
+  await expect(page.getByText('42/60', { exact: true })).toBeVisible()
+  await expect(page.getByText('Constructed · saved')).toBeVisible()
+  // A fresh copy of the fixture would have the same count, but not this name.
+  await button('Woodland: deck actions').click()
+  await page.getByText('Rename', { exact: true }).click()
+  await page.getByRole('textbox', { name: 'Deck name' }).fill('Later')
+  await button('Save name').click()
+  await expect(page.getByText('Constructed · saved')).toBeVisible()
+  await page.reload()
+  const deck = page.getByRole('region', { name: 'Later', exact: true })
+  await expect(deck).toContainText('42/60')
+  await accept.click()
+  await button('Add cards').click()
+  await expect(play).toBeDisabled()
+  await page.getByRole('button', { name: /^Fill with lands/ }).click()
+  await expect(deck).toContainText('60 cards')
+  await expect(accept).toBeVisible()
+  await expect(play).toBeDisabled()
+  await accept.click()
+  await expect(play).toBeEnabled()
+  await page.reload()
+  await expect(deck).toContainText('60 cards')
+  await expect(play).toBeDisabled()
+  await accept.click()
+  await expect(play).toBeEnabled()
+  expect(startup).toEqual([])
+})
+
 test('a chosen mode draft survives both sides of a tabletop resize', async ({ page }) => {
   const wide = { width: 1280, height: 720 }
   await render(page, 'decisions--resize-draft', { viewport: wide })

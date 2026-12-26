@@ -1,0 +1,91 @@
+import { useCallback, useState } from 'react'
+import type { Meta, StoryObj } from '@storybook/react-vite'
+import { fn } from 'storybook/test'
+import { sessionStore } from '@shared/browser-storage'
+import { installCardIndexForTest, loadedCardIndex } from '@shared/cards/card-index'
+import { testCardIndex } from '@shared/cards/card-index-test-fixtures'
+import { basicLand, LAND_COLORS } from '@shared/cards/deck-builder'
+import type { DecklistChecker } from '@shared/cards/parse-decklist'
+import { BrowserDecks } from './browser-decks'
+import type { DeckSession } from './deck-session'
+import { libraryCard } from './deck-value'
+import { DecksStore } from './decks-store'
+import { SavedDeckScreen } from './SavedDeckScreen'
+
+// Survive a reload in this tab without reading or replacing the player's decks.
+const key = 'storybook:unfinished-deck'
+const index = testCardIndex(
+  LAND_COLORS.map((name, i) => ({ name, grpId: i + 1, types: 'Basic Land' })),
+)
+const browser = new BrowserDecks({
+  getItem: () => sessionStore.getItem(key),
+  setItem: (_, value) => sessionStore.setItem(key, value),
+  removeItem: () => sessionStore.removeItem(key),
+})
+const guest = new DecksStore(
+  {
+    snapshot: () => ({ guest: true, player: null, ready: true, isAuthenticated: false }),
+    subscribe: () => () => {},
+  },
+  undefined,
+  async () => index,
+  browser,
+)
+
+function Editor({ session }: { session: DeckSession }) {
+  const [reply, setReply] = useState<() => void>()
+  const check = useCallback<DecklistChecker>(
+    () =>
+      new Promise((resolve) => {
+        setReply(() => () => {
+          resolve({ mainboard: [], sideboard: [], commandZone: [], errors: [] })
+          setReply(undefined)
+        })
+      }),
+    [],
+  )
+  return (
+    <SavedDeckScreen
+      session={session}
+      checker={check}
+      actions={reply && <button onClick={reply}>Accept validation</button>}
+      back="Decks"
+      onBack={fn()}
+      onDuplicate={fn()}
+      onDelete={fn()}
+      onPlay={fn()}
+    />
+  )
+}
+
+export default {
+  title: 'Decks/Saved deck',
+  parameters: { layout: 'fullscreen' },
+} satisfies Meta
+
+export const Unfinished: StoryObj = {
+  beforeEach: () => {
+    const previous = loadedCardIndex()
+    installCardIndexForTest(index)
+    return () => {
+      installCardIndexForTest(previous)
+      sessionStore.removeItem(key)
+    }
+  },
+  loaders: [
+    async () => {
+      const [kept] = browser.list()
+      const session = kept
+        ? await guest.open(kept.id)
+        : guest.create({
+            name: 'Woodland',
+            format: 'Timeless',
+            cards: [libraryCard(basicLand('Forest'), 42)],
+            sideboard: [],
+            commandZone: [],
+          })
+      return { session }
+    },
+  ],
+  render: (_, { loaded }) => <Editor session={loaded['session']} />,
+}
