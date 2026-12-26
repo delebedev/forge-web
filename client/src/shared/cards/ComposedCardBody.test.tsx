@@ -604,3 +604,26 @@ test('recognizes reminder costs and parameters without stripping unrelated paren
     ])
   }
 })
+
+test('an explicit prohibition dims only the uniquely matched activated ability', () => {
+  const card = view({
+    name: 'Mind Stone',
+    typeLine: 'Artifact',
+    rulesText: '{T}: Add {C}.\n{1}, {T}, Sacrifice Mind Stone: Draw a card.',
+    activationRestrictions: [
+      {
+        source: { instanceId: 33, name: 'Pithing Needle' },
+        abilityGrpId: 42,
+        effect: 'Draw a card.',
+      },
+    ],
+  })
+  expect(cardBodyFromView(card).blockedLines).toEqual(new Set([1]))
+  expect(cardBodyFromView({ ...card, activationRestrictions: [] }).blockedLines).toBeUndefined()
+  expect(
+    cardBodyFromView({
+      ...card,
+      rulesText: card.rulesText + '\n{2}: Draw a card.',
+    }).blockedLines,
+  ).toEqual(new Set())
+})
