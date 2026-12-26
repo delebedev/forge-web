@@ -1,5 +1,6 @@
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 import unittest
 
@@ -26,9 +27,10 @@ class CiScopeTest(unittest.TestCase):
                      'content/decks/Pauper Red Burn.txt', 'leyline', 'package.json', 'bunfig.toml',
                      'tools/ci/ci_scope.py', 'client/index.html', 'unknown-input',
                      'client/public/whats-new.md', '.github/workflows/web-ci.yml',
-                     '.github/actions/playwright-browsers/action.yml',
-                     'tools/release/build-server.sh',
-                     'tools/release/check-server-distribution.sh', 'e2e/suites.json']:
+                      '.github/actions/playwright-browsers/action.yml',
+                      'tools/release/build-server.sh',
+                      'tools/release/check-server-distribution.sh', 'e2e/suites.json',
+                      'e2e/product/deck-journeys.spec.ts', 'e2e/engine/telemetry.spec.ts']:
             with self.subTest(path=path):
                 self.assertEqual('full', ci_scope.classify_paths(['client/src/ui/Board.module.css', path]))
         self.assertEqual('full', ci_scope.classify_paths([]))
@@ -63,62 +65,10 @@ class CiScopeTest(unittest.TestCase):
             self.assertEqual('full', ci_scope.classify(directory, git('rev-parse', 'HEAD')))
 
 
-class ProofBreadthTest(unittest.TestCase):
-    def test_product_changes_and_engine_pins_keep_representative_pr_proof(self):
-        for paths in [['leyline'], ['client/src/engine/runtime/gre-store.ts'],
-                      ['client/src/features/match/board/Board.tsx', 'e2e/match/gre-priority.spec.ts'],
-                      ['e2e/match/gre-cost-choice.spec.ts'], ['e2e/match/gre-repeatable-cost.spec.ts'],
-                      ['e2e/match/gre-known-opponent-hand.spec.ts'],
-                      ['e2e/match/gre-hand-reach.spec.ts'], ['e2e/product/limited-course.spec.ts'],
-                      ['client/src/features/match/board/audio.test.ts'],
-                      ['client/src/features/match/MatchRoute.tsx', 'e2e/match/match-route.spec.ts'],
-                      ['browser-engine/worker/index.js'], ['tools/release/notes/history.md'],
-                      ['tools/browser-driver/runner.ts']]:
-            for suite in ci_scope.SUITES:
-                with self.subTest(paths=paths, suite=suite):
-                    self.assertEqual('pr', ci_scope.proof_breadth(paths, suite))
-            self.assertEqual('pr', ci_scope.proof_breadth(paths))
-
-    def test_server_changes_run_the_product_lane_in_full_and_gameplay_representatives(self):
-        for path in ['server/app.ts', 'server/contract/wire-schemas.ts',
-                     'content/card-images.sqlite', 'content/decks/Pauper Red Burn.txt',
-                     'e2e/server-parity/auth.test.ts']:
-            with self.subTest(path=path):
-                self.assertEqual('full', ci_scope.proof_breadth([path], 'product'))
-                self.assertEqual('pr', ci_scope.proof_breadth([path], 'gre'))
-                self.assertEqual('pr', ci_scope.proof_breadth([path], 'catalog'))
-                self.assertEqual('pr', ci_scope.proof_breadth([path]))
-
-    def test_control_inputs_helpers_fixtures_and_unknown_specs_force_full(self):
-        for path in ['tools/ci/ci_scope.py', 'tools/ci/ci-browser-selection.mjs',
-                     '.github/workflows/web-ci.yml', 'playwright.config.ts', 'e2e/suites.json',
-                     'e2e/support/gre-acceptance.ts', 'e2e/support/gre-test.ts', 'e2e/new-family.spec.ts',
-                     'e2e/fixtures/new.pzl', 'package.json', 'unknown-input']:
-            with self.subTest(path=path):
-                for suite in ci_scope.SUITES:
-                    self.assertEqual('full', ci_scope.proof_breadth(['leyline', path], suite))
-                self.assertEqual('full', ci_scope.proof_breadth(['leyline', path]))
-        self.assertEqual('full', ci_scope.proof_breadth([]))
-        self.assertEqual('full', ci_scope.proof_breadth(
-            ['e2e/fixtures/new.pzl', 'e2e/match/gre-priority.spec.ts']))
-
-    def test_explain_names_the_paths_that_widen_scope_and_breadth(self):
-        paths = ['docs/ci.md', 'server/app.ts', 'client/src/shell/AppShell.tsx']
-        self.assertEqual({
-            'paths': paths,
-            'kind': 'full',
-            'full-scope-paths': ['server/app.ts', 'client/src/shell/AppShell.tsx'],
-            'breadth': {'product': 'full', 'gre': 'pr', 'catalog': 'pr'},
-            'full-breadth-paths': {'product': ['server/app.ts'], 'gre': [], 'catalog': []},
-        }, ci_scope.explain(paths))
-        light = ci_scope.explain(['docs/ci.md'])
-        self.assertEqual(('web', []), (light['kind'], light['full-scope-paths']))
-
-    def test_manifest_lists_existing_specs(self):
-        root = Path(__file__).resolve().parents[2]
-        for spec in ci_scope.SUITE_SPECS:
-            with self.subTest(spec=spec):
-                self.assertTrue((root / spec).is_file())
+    def test_cli_emits_only_the_kind(self):
+        command = [sys.executable, ci_scope.__file__, '.', 'HEAD']
+        self.assertEqual('full\n', subprocess.check_output(command, text=True))
+        self.assertNotEqual(0, subprocess.run([*command, '--breadth'], capture_output=True).returncode)
 
 
 if __name__ == '__main__':

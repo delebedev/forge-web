@@ -4,39 +4,21 @@ import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import YAML from 'yaml'
 
-import { representatives } from './ci-browser-selection.mjs'
-import { JOBS, laneEnv, laneNames, namedLanes, parseArgs, plan } from './ci-local.mjs'
-import { PR_LANES } from './ci-lanes.mjs'
+import { checkLaneNames, JOBS, laneEnv, parseArgs, plan } from './ci-local.mjs'
 
 const workflow = YAML.parse(readFileSync('.github/workflows/web-ci.yml', 'utf8'))
-const BASE = 'a'.repeat(40)
-// Each spec holds its representative cases, one per line.
-const read = (file) =>
-  Object.values(representatives)
-    .flatMap((cases) => cases[file] ?? [])
-    .map((title) => `test('${title}', async () => {})`)
-    .join('\n')
-const explain = (kind, breadth = 'pr', paths = ['client/src/app.ts']) => ({
-  paths,
-  kind,
-  'full-scope-paths': kind === 'full' ? paths : [],
-  breadth: { product: breadth, gre: breadth, catalog: breadth },
-  'full-breadth-paths': { product: [], gre: [], catalog: [] },
-})
 
-test('every Web CI job has one local lane with the same scope', () => {
-  assert.deepEqual(JOBS.map((job) => job.job).sort(), Object.keys(workflow.jobs).sort())
-  const fullScope = (name) => {
-    const job = workflow.jobs[name]
-    const needs = [job.needs ?? []].flat()
-    // Browser Local has no condition of its own: it follows the browser runtime build.
-    return job.if ? /kind == 'full'/.test(job.if) : needs.includes('browser-runtime')
-  }
+test('every Web CI job is represented with the same scope', () => {
+  assert.deepEqual(
+    [...new Set(JOBS.map((job) => job.job))].sort(),
+    Object.keys(workflow.jobs).sort(),
+  )
   for (const job of JOBS) {
+    const condition = workflow.jobs[job.job].if ?? ''
     if (job.scope === 'dispatch') {
-      assert.match(workflow.jobs[job.job].if, /workflow_dispatch/)
+      assert.match(condition, /workflow_dispatch/)
     } else {
-      assert.equal(fullScope(job.job), job.scope === 'full', job.job)
+      assert.equal(/kind == 'full'/.test(condition), job.scope === 'full', job.job)
     }
   }
 })
@@ -45,12 +27,12 @@ test('every local command is a command its CI job runs', () => {
   const env = Object.values(workflow.env).join('\n')
   for (const job of JOBS.filter((job) => job.commands)) {
     const runs = workflow.jobs[job.job].steps.map((step) => step.run ?? '').join('\n')
+    const localRuns = job.job === 'runtime' ? runs.replaceAll('"$LANE"', job.lane) : runs
     for (const command of job.commands) {
-      assert.ok(runs.includes(command) || env.includes(command), `${job.lane}: ${command}`)
+      assert.ok(localRuns.includes(command) || env.includes(command), `${job.lane}: ${command}`)
     }
   }
-  // Every measured step of a job runs one of its lane's commands, so a step added to a job needs
-  // a local command too. The runtime lanes' step is the lane plan, checked below.
+  // Every measured shell step of a job runs one of its lane's commands.
   const expand = (command) => command.replace(/^\$([A-Z_]+)$/, (_, name) => workflow.env[name])
   for (const job of JOBS.filter((job) => job.commands)) {
     for (const step of workflow.jobs[job.job].steps) {
@@ -68,60 +50,48 @@ test('every local command is a command its CI job runs', () => {
       }
     }
   }
-  // The runtime lanes run the lane plan with the same arguments as the generated command.
-  const runtime = workflow.jobs.runtime.steps.map((step) => step.run ?? '').join('\n')
-  assert.match(runtime, /ci-lanes\.mjs run "\$SHARD" "\$BASE_SHA" --workers=1 --max-failures=2/)
-  assert.equal(
-    workflow.jobs.runtime.strategy.matrix.include,
-    '${{ fromJSON(needs.changes.outputs.lanes) }}',
-  )
 })
 
-test('a light diff selects only the jobs every run starts', () => {
-  const lanes = plan(explain('web'), BASE, read)
+test('web scope selects only the jobs every run starts', () => {
   assert.deepEqual(
-    lanes.map((lane) => lane.lane),
+    plan('web').map((lane) => lane.lane),
     ['classify', 'ui', 'storybook', 'report', 'gate'],
   )
-  assert.ok(lanes.every((lane) => lane.why === 'every pull request run'))
-  assert.deepEqual(
-    lanes.filter((lane) => lane.ciOnly).map((lane) => lane.commands),
-    [[], []],
-  )
 })
 
-test('a full diff adds the runtime builds and one journeys lane per pull request CI lane', () => {
-  const lanes = plan(explain('full', 'pr', ['server/app.ts']), BASE, read)
-  const names = lanes.map((lane) => lane.lane)
-  assert.deepEqual(names, [
-    'classify',
-    'ui',
-    'storybook',
-    'server',
-    'browser-runtime',
-    'browser-runtime-checks',
-    'wasm-parity',
-    'engine-messages',
-    'browser-local',
-    ...Array.from({ length: PR_LANES }, (_, i) => `journeys-${i + 1}`),
-    'report',
-    'gate',
-  ])
+test('full scope adds runtime builds and both static runtime lanes', () => {
+  const lanes = plan('full')
   assert.deepEqual(
-    names,
-    laneNames().filter((name) => !/^journeys-[3-6]$/.test(name)),
+    lanes.map((lane) => lane.lane),
+    [
+      'classify',
+      'ui',
+      'storybook',
+      'server',
+      'browser-runtime',
+      'browser-runtime-checks',
+      'wasm-parity',
+      'engine-messages',
+      'product',
+      'engine',
+      'report',
+      'gate',
+    ],
   )
-  const server = lanes.find((lane) => lane.lane === 'server')
-  assert.equal(server.why, 'full scope: server/app.ts')
-  const journeys = lanes.filter((lane) => lane.lane.startsWith('journeys-'))
-  journeys.forEach((lane, i) => {
-    assert.deepEqual(lane.commands, [
-      `BREADTH_PRODUCT=pr BREADTH_GRE=pr BREADTH_CATALOG=pr node tools/ci/ci-lanes.mjs run ${i + 1}/${PR_LANES} ${BASE} --workers=1 --max-failures=2`,
-    ])
-    assert.match(lane.why, /^full scope: server\/app\.ts; /)
-  })
-  // The engine suite always runs in full, so some lane names it at full breadth.
-  assert.ok(journeys.some((lane) => /engine full \(\d+ specs?\)/.test(lane.why)))
+  const runtime = lanes.filter((lane) => lane.job === 'runtime')
+  assert.deepEqual(
+    workflow.jobs.runtime.strategy.matrix.lane,
+    runtime.map((lane) => lane.lane),
+  )
+  assert.deepEqual(
+    runtime.map((lane) => lane.commands),
+    [['bun run e2e product --workers=1'], ['bun run e2e engine --workers=1']],
+  )
+  assert.ok(runtime.every((lane) => lane.assets))
+})
+
+test('both runtime lanes can be requested by name', () => {
+  assert.doesNotThrow(() => checkLaneNames(['product', 'engine']))
 })
 
 test('arguments name lanes or every selected lane, never both', () => {
@@ -166,39 +136,10 @@ test('naming a CI-only job rejects the whole request before a lane runs or Git i
   }
 })
 
-test('the plan names the WebKit check the first journeys lane skips', () => {
-  const webkit = workflow.jobs.runtime.steps.some(
-    (step) => step.env?.FORGE_WEB_ENGINE_BROWSER === 'webkit',
-  )
-  const journeys = plan(explain('full', 'pr', ['server/app.ts']), BASE, read).filter((lane) =>
-    lane.lane.startsWith('journeys-'),
-  )
-  assert.deepEqual(
-    journeys.map((lane) => /WebKit/.test(lane.ciExtra ?? '')),
-    journeys.map((_, i) => webkit && i === 0),
-  )
-})
-
 test('lane commands run with Node, not the Bun alias of package scripts', () => {
   const env = laneEnv({
     PATH: '/private/tmp/bun-node-af24e281e:/opt/homebrew/bin:/usr/bin',
     HOME: '/home',
   })
   assert.deepEqual(env, { PATH: '/opt/homebrew/bin:/usr/bin', HOME: '/home' })
-})
-
-test('naming a journeys lane beyond the plan fails with the lane count', () => {
-  const representative = explain('full', 'pr', ['server/app.ts'])
-  assert.equal(
-    namedLanes(['journeys-2', 'server'], representative, BASE, read).filter((lane) =>
-      lane.lane.startsWith('journeys-'),
-    ).length,
-    PR_LANES,
-  )
-  assert.throws(
-    () => namedLanes(['journeys-5'], representative, BASE, read),
-    /^Error: journeys-5 not in this diff's plan: it runs 2 journeys lanes/,
-  )
-  // At full breadth every CI lane is in the plan.
-  assert.ok(namedLanes(['journeys-6'], explain('full', 'full', ['server/app.ts']), BASE, read))
 })
