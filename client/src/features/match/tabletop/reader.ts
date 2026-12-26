@@ -30,7 +30,10 @@ export function sourceNotes(card: Card, hover?: Pick<Scene, 'names'>) {
     const prior = notes.get(source.instanceId)
     notes.set(source.instanceId, { ...source, text: prior?.text ? prior.text + ' ' + text : text })
   }
-  for (const { source } of v.activationRestrictions ?? []) {
+  const prohibitions = new Map(
+    v.activationRestrictions?.map(({ source }) => [source.instanceId, source]),
+  )
+  for (const source of prohibitions.values()) {
     add(source, 'Prevents activation.')
   }
   if (v.abilityLoss) {
