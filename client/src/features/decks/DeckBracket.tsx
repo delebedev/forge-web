@@ -1,3 +1,8 @@
+import { createPortal } from 'react-dom'
+import { CardHoverPreview } from '@shared/cards/CardHoverPreview'
+import { indexDraftCard } from '@shared/cards/catalog'
+import { trackSetupAction } from '@shared/observability/analytics'
+import { useCardIndex } from './use-card-index'
 import { Popover } from '@base-ui/react/popover'
 import { useEffect, useState } from 'react'
 import { deckDetailToGreDeck } from '@engine/runtime/gre-match'
@@ -59,45 +64,114 @@ export function ListBracket({ text, quiet = false }: { text: string; quiet?: boo
   )
 }
 
-function BracketHelp({ bracket }: { bracket: CommanderBracket }) {
-  // Omit empty sections of Forge's English report so the relevant cards fit in the popover.
-  const findings = bracket.explanation
+/** Keep Forge's explanation and order the reasons by the minimum it reports. */
+function findings(bracket: CommanderBracket) {
+  return bracket.explanation
     .split('\n\n')
-    .filter(
-      (section) =>
-        !section.endsWith('\n  None') &&
-        section !== `Minimum Commander Bracket: ${bracket.minimum}`,
-    )
-    .join('\n\n')
+    .flatMap((section) => {
+      const [heading, ...rows] = section.split('\n').map((line) => line.trim())
+      if (!heading || heading.startsWith('Minimum Commander Bracket:') || rows[0] === 'None')
+        return []
+      const reasons = rows.filter((row) =>
+        /at least Bracket \d|do not raise|does not raise/i.test(row),
+      )
+      const cards = rows.filter((row) => !reasons.includes(row))
+      const level = Math.max(
+        0,
+        ...reasons.map((row) => Number(/at least Bracket (\d)/i.exec(row)?.[1] ?? 0)),
+      )
+      return [{ heading, cards, reasons, level }]
+    })
+    .sort((a, b) => b.level - a.level)
+}
+
+function BracketHelp({ bracket }: { bracket: CommanderBracket }) {
+  const groups = findings(bracket)
+  const { index } = useCardIndex()
+  const [preview, setPreview] = useState<{ name: string; beside: DOMRect } | null>(null)
+  const card = preview && index?.card(preview.name)
+  function line(text: string) {
+    const parts = index?.card(text) ? [text] : text.split(/( \+ |: )/)
+    return parts.map((name, i) => {
+      if (!index?.card(name)) return name
+      function inspect(element: HTMLElement) {
+        const bounds = element.closest('details')!.getBoundingClientRect()
+        const row = element.getBoundingClientRect()
+        setPreview({ name, beside: new DOMRect(bounds.x, row.y, bounds.width, row.height) })
+      }
+      return (
+        <button
+          key={i}
+          className={styles.card}
+          type="button"
+          onMouseEnter={(e) => inspect(e.currentTarget)}
+          onMouseLeave={() => setPreview(null)}
+          onFocus={(e) => inspect(e.currentTarget)}
+          onBlur={() => setPreview(null)}
+          onClick={(e) => inspect(e.currentTarget)}
+        >
+          {name}
+        </button>
+      )
+    })
+  }
   return (
-    <Popover.Root>
-      <Popover.Trigger openOnHover delay={200} className={styles.minimum}>
+    <Popover.Root
+      onOpenChange={(open) => {
+        if (!open) setPreview(null)
+        else if (location.pathname === '/play/game') trackSetupAction('bracket-details')
+      }}
+    >
+      <Popover.Trigger openOnHover delay={250} className={styles.minimum}>
         Minimum bracket {bracket.minimum}
         <span aria-hidden="true">?</span>
       </Popover.Trigger>
       <Popover.Portal>
         <Popover.Positioner
           className={styles.positioner}
-          align="end"
-          sideOffset={6}
+          side="left"
+          align="center"
+          sideOffset={8}
           collisionPadding={10}
         >
-          <Popover.Popup className={`public-theme ${styles.bracketHelp}`}>
-            <Popover.Title>Commander brackets</Popover.Title>
+          <Popover.Popup
+            className={`public-theme ${styles.bracketHelp}`}
+            onScroll={() => setPreview(null)}
+          >
+            <Popover.Title>Minimum bracket {bracket.minimum}</Popover.Title>
             <p>
-              Brackets help you match decks of similar power. Higher brackets allow stronger cards
-              and faster combos.
+              {groups.length
+                ? 'The deck may play above this minimum.'
+                : 'Forge found no cards or combos that raise the minimum.'}
             </p>
-            <p>
-              Forge checks for cards and combos that set a minimum bracket. A deck can still play
-              above that level.
-            </p>
-            <div className={styles.explanation}>
-              {findings || 'Forge found no cards or combos that raise the minimum bracket.'}
-            </div>
+            {groups.map(({ heading, cards, reasons, level }) => (
+              <details key={heading} name="bracket-reasons" onToggle={() => setPreview(null)}>
+                <summary>
+                  <strong>{heading}</strong> <span>{cards.length}</span>
+                  {level > 0 && level < bracket.minimum && <small>Min. {level}</small>}
+                  {reasons.some((line) => line.includes('do not raise')) && (
+                    <small>No increase</small>
+                  )}
+                </summary>
+                {reasons.map((reason) => (
+                  <p key={reason}>{reason}</p>
+                ))}
+                <ul>
+                  {cards.map((text, i) => (
+                    <li key={i}>{line(text)}</li>
+                  ))}
+                </ul>
+              </details>
+            ))}
           </Popover.Popup>
         </Popover.Positioner>
       </Popover.Portal>
+      {preview &&
+        card &&
+        createPortal(
+          <CardHoverPreview card={indexDraftCard(card)} beside={preview.beside} width={270} />,
+          document.body,
+        )}
     </Popover.Root>
   )
 }

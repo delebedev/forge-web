@@ -4,12 +4,13 @@
   gap: 16px;
   align-items: center;
   border-radius: 1px;
-  outline: 1px solid transparent;
-  outline-offset: 7px;
+
 }
 
 .seat:has([aria-pressed='true']) {
-  outline-color: var(--public-muted);
+  background:var(--selected-bg);
+  box-shadow:0 0 0 5px var(--selected-bg);
+  border-radius:4px;
 }
 
 .seat > img,

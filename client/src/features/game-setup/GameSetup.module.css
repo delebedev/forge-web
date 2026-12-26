@@ -12,7 +12,7 @@
 @media(min-width:701px) {
   .lobby { height:100%; min-height:0; overflow:hidden; }
 }
-.matchup { display:flex; flex-direction:column; gap:22px; padding:3px; overflow:auto; scrollbar-width:thin; min-height:0 }
+.matchup { display:flex; flex-direction:column; gap:22px; padding:6px; margin:-3px; overflow:auto; scrollbar-width:thin; min-height:0 }
 .matchup > * {flex-shrink:0}
 .matchup > [role=group] > button {flex:1}
 .matchup > div[aria-label="Your deck"] {padding-bottom:18px;border-bottom:1px solid var(--public-line)}
@@ -23,6 +23,6 @@
 .friends {border:1px solid var(--public-line);text-align:center;color:var(--public-text);font-size:14px;text-decoration:none;padding:12px;border-radius:var(--public-radius)}
 .friends:hover {border-color:var(--public-accent)}
 @media(max-height:800px){
- .matchup {gap:10px}
+ .matchup {gap:13px}
  .matchup > div[aria-label="Your deck"] {padding-bottom:9px}
 }

@@ -1,3 +1,4 @@
+import { trackFriendClick } from '@shared/observability/analytics'
 import { SettingsButton } from '@features/match/board/BoardSettings'
 import { useMemo, type MouseEvent } from 'react'
 import { SiteHeader } from './SiteHeader'
@@ -68,7 +69,11 @@ export function LobbyHeader() {
           Daily puzzle
           {dailyComplete && <span className="nav-badge">Done</span>}
         </a>
-        {friendsAvailable && <a href="/play/friends">Play with a friend</a>}
+        {friendsAvailable && (
+          <a href="/play/friends" onClick={() => trackFriendClick('navigation')}>
+            Play with a friend
+          </a>
+        )}
       </nav>
       <div className={styles.utilities}>
         {returnToGame && (

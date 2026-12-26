@@ -239,11 +239,13 @@
     grid-template-rows: minmax(0,1fr);
     gap: clamp(18px,2.4vw,36px);
   }
-  .split[data-setup] > :first-child:not([hidden]),
-  .split[data-setup] > .surface {
+  .split[data-setup] > div:not(.seats) { min-height:0; min-width:0; }
+  .split[data-setup] > div:not(.seats) > section {height:100%}
+
+  .split[data-setup] > .surface {display:flex; flex-direction:column;
     overflow: hidden auto;
     scrollbar-width: thin;
-    padding: 4px 9px 16px 4px;
+    padding: 0;
   }
   .split[data-setup] .panel {
     display: flex;
@@ -257,3 +259,14 @@
   }
   .split[data-setup] .back[data-phone] {display:block}
 }
+[data-setup] .view[data-action=view] {color:var(--public-muted)}
+[data-setup] .view[data-action=view]:hover {color:var(--public-text)}
+[data-setup] .view[aria-pressed=true] {color:var(--public-accent)}
+
+.split[data-setup] .surface .header {
+  margin:0;
+  min-height:36px;
+  gap:12px;
+}
+.split[data-setup] .surface .title {flex-basis:auto}
+.split[data-setup] .surface .title h2 {font-size:20px}

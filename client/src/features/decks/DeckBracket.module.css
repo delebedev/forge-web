@@ -29,6 +29,7 @@
   width: min(336px, var(--available-width));
   max-height: min(470px, var(--available-height));
   overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 16px;
   background: var(--public-surface);
   color: var(--public-text);
@@ -41,13 +42,13 @@
   font: 400 23px/1.2 var(--public-display);
   margin: 0;
 }
-.bracketHelp p {
-  margin: 8px 0;
-}
-.explanation {
-  border-top: 1px solid var(--public-line);
-  white-space: pre-wrap;
-  font-size: 13px;
-  margin-top: 12px;
-  padding-top: 12px;
-}
+.bracketHelp p {color:var(--public-muted);font-size:13px;margin:5px 0 12px}
+.bracketHelp details {border-top:1px solid var(--public-line)}
+.bracketHelp summary {padding:11px 0;cursor:pointer;color:var(--public-muted)}
+.bracketHelp summary strong {color:var(--public-text);font-weight:500}
+.bracketHelp summary span {padding-left:4px}
+.bracketHelp summary small {float:right;font-size:13px}
+.bracketHelp details p {margin:0 0 8px}
+.bracketHelp ul {margin:0 0 10px;padding:0;list-style:none}
+.card {background:none;border:0;color:var(--public-accent);font:inherit;cursor:pointer;padding:3px 0;text-align:left}
+.card:hover,.card:focus-visible {text-decoration:underline}

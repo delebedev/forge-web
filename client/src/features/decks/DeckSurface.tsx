@@ -97,7 +97,7 @@ export function SeatsLayout({
           className={styles.surface}
           aria-label={`Choose a deck: ${open.owner}`}
         >
-          <SurfaceHeader back={back} title="Choose a deck" about={open.owner} />
+          {!onPlay && <SurfaceHeader back={back} title="Choose a deck" about={open.owner} />}
           {tiles}
         </section>
       ) : (
@@ -120,7 +120,7 @@ export function SeatsPanel({ label, children }: { label: string; children: React
 }
 
 /** Names what is open and leads back to the page. */
-function SurfaceHeader({
+export function SurfaceHeader({
   back,
   onBack,
   title,
@@ -186,7 +186,7 @@ function SurfaceHeader({
         ) : (
           title
         )}
-        <p>{about}</p>
+        {about && <p>{about}</p>}
       </div>
       {children}
     </header>

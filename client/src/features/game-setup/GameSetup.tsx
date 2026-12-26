@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { DeckBracket } from '@features/decks/DeckBracket'
 import { DeckSeat } from '@features/decks/DeckSeat'
-import { SeatsLayout, SeatsPanel } from '@features/decks/DeckSurface'
+import { SeatsLayout, SeatsPanel, SurfaceHeader } from '@features/decks/DeckSurface'
 import { DeckTiles } from '@features/decks/DeckTiles'
 import { closeSeat, useOpenDeck, type SeatDeck } from '@features/decks/open-seat'
 import { useAccountScope } from '@features/decks/account-scope'
@@ -19,7 +19,12 @@ import { useFriendAvailability } from '@features/friends/use-friend-availability
 import { useGreSessionSnapshot, useBoardSnapshot } from '@engine/runtime/hooks'
 import { Button } from '@shared/ui/Button'
 import { Segmented } from '@shared/ui/Segmented'
-import { trackSetupDeckSelected, type SetupDeckSource } from '@shared/observability/analytics'
+import {
+  trackFriendClick,
+  trackSetupAction,
+  trackSetupDeckSelected,
+  type SetupDeckSource,
+} from '@shared/observability/analytics'
 import styles from './GameSetup.module.css'
 
 /** What the computer plays in a duel: a deck chosen for it, or one of these. */
@@ -171,7 +176,14 @@ export function GameSetup({
     return compare ? (
       <DeckBracket deck={deck} />
     ) : (
-      <button type="button" className={styles.check} onClick={() => checkBrackets(true)}>
+      <button
+        type="button"
+        className={styles.check}
+        onClick={() => {
+          trackSetupAction('check-bracket')
+          checkBrackets(true)
+        }}
+      >
         Check bracket
       </button>
     )
@@ -221,6 +233,10 @@ export function GameSetup({
   }
 
   function setDuel(opponent: DuelOpponent) {
+    trackSetupAction('opponent-selected', {
+      choice: typeof opponent === 'string' ? opponent : 'deck',
+      players: 2,
+    })
     rememberDuel(opponent)
     checkBrackets(true)
   }
@@ -231,6 +247,7 @@ export function GameSetup({
       setDuel(deck)
       return
     }
+    trackSetupAction('opponent-selected', { choice: 'deck', players: 4 })
     const seat = opponents.findIndex((opponent) => opponent.seat === open?.seat)
     setPod({ scope: accountScope, picks: { ...podPicks, [seat]: deck } })
   }
@@ -270,6 +287,9 @@ export function GameSetup({
         tiles={
           open?.view === 'choice' && (
             <DeckTiles
+              controls={
+                <SurfaceHeader back="Play" title={`Choose for ${open.owner}`} about={null} />
+              }
               format={format}
               chosen={open.deck}
               others={
@@ -321,7 +341,10 @@ export function GameSetup({
                 label="Computer opponents"
                 value={fourPlayer ? 'pod' : 'duel'}
                 options={{ duel: 'Duel', pod: 'Four players' }}
-                onChange={(value) => setFourPlayer(value === 'pod')}
+                onChange={(value) => {
+                  trackSetupAction('change-table', { players: value === 'pod' ? 4 : 2 })
+                  setFourPlayer(value === 'pod')
+                }}
               />
             )}
             <DeckSeat {...mine} empty="Choose your deck">
@@ -372,7 +395,10 @@ export function GameSetup({
               aria-describedby={
                 browserAvailability.status === 'unavailable' ? 'browser-availability' : undefined
               }
-              onClick={() => onStartDefault(startConfig())}
+              onClick={() => {
+                trackSetupAction('start', { format, players: fourPlayer ? 4 : 2 })
+                onStartDefault(startConfig())
+              }}
             >
               {starting
                 ? 'Preparing game…'
@@ -391,7 +417,11 @@ export function GameSetup({
               </p>
             )}
             {friends && (
-              <a className={styles.friends} href={'/play/friends?format=' + format}>
+              <a
+                onClick={() => trackFriendClick('setup')}
+                className={styles.friends}
+                href={'/play/friends?format=' + format}
+              >
                 Play with a friend
               </a>
             )}

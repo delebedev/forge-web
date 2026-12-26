@@ -1,3 +1,4 @@
+import { trackSetupAction } from '@shared/observability/analytics'
 import { useEffect, useRef, type ReactNode } from 'react'
 import { closeSeat, openSeat, useOpenSeat, useSeatOpen, type SeatDeck } from './open-seat'
 import styles from './DeckSurface.module.css'
@@ -31,6 +32,7 @@ function SeatLink({
       ref={button}
       type="button"
       className={styles.view}
+      data-action={label === 'View deck' ? 'view' : 'choose'}
       aria-label={`${text}: ${owner}`}
       aria-pressed={open}
       onClick={() => (open ? closeSeat() : onOpen())}
@@ -59,16 +61,24 @@ export function SeatLinks({
           label="View deck"
           openLabel="Viewing"
           open={open === 'deck'}
-          onOpen={() => openSeat(seat)}
+          onOpen={() => {
+            if (location.pathname === '/play/game')
+              trackSetupAction('view-deck', { seat: seat === 'mine' ? 'player' : 'opponent' })
+            openSeat(seat)
+          }}
         />
       )}
       {(change === 'tiles' || (change === 'page' && covered)) && (
         <SeatLink
           owner={owner}
           label={deck ? 'Change' : 'Choose'}
-          openLabel="Choosing…"
+          openLabel="Cancel"
           open={open === 'choice'}
-          onOpen={() => (change === 'page' ? closeSeat() : openSeat(seat, 'choice'))}
+          onOpen={() => {
+            if (change === 'page') return closeSeat()
+            if (location.pathname === '/play/game') trackSetupAction('choose-opponent')
+            openSeat(seat, 'choice')
+          }}
         />
       )}
       {children}

@@ -34,7 +34,7 @@ export function DecksView({ initialDeckId: openId }: { initialDeckId?: string })
   const { navigate } = router
   const decks = useDecksSnapshot()
   const readyMade = useReadyMadeDecks(openId)
-  const { paste, open: showImport } = useImport(!openId)
+  const { paste, anchor, open: showImport } = useImport(!openId)
   /** A deck made here, which the address knows once it is saved. */
   const [made, setMade] = useState<DeckSession | null>(null)
   /** What the deck just deleted held. */
@@ -162,9 +162,16 @@ export function DecksView({ initialDeckId: openId }: { initialDeckId?: string })
           ))}
         </Menu>
         <Button
+          ref={anchor}
+          aria-expanded={paste !== null}
+          aria-haspopup="dialog"
           variant="secondary"
           size="compact"
           onClick={() => {
+            if (paste !== null) {
+              history.back()
+              return
+            }
             showImport()
             trackDeckImportOpened('decks')
           }}
@@ -239,7 +246,7 @@ export function DecksView({ initialDeckId: openId }: { initialDeckId?: string })
             onKept={(id) => navigate(deckPath(id), true)}
           />
         ))}
-      {paste !== null && <ImportDeck initial={paste} back="Decks" onPlay={play} />}
+      {paste !== null && <ImportDeck anchor={anchor} initial={paste} back="Decks" onPlay={play} />}
     </div>
   )
 }

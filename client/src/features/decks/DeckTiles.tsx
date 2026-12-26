@@ -48,7 +48,7 @@ export function DeckTiles({
   onChoose: (deck: DeckDetail, source: SetupDeckSource) => string | void
 }) {
   const container = useRef<HTMLDivElement>(null)
-  const { paste, open: showImport } = useImport(!checkDeck, container)
+  const { paste, anchor, open: showImport } = useImport(!checkDeck, container)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const [checking, setChecking] = useState(false)
@@ -134,121 +134,131 @@ export function DeckTiles({
 
   return (
     <div ref={container} className={styles.library}>
-      {library.loading && <p role="status">Loading your decks…</p>}
-      {checking && <p role="status">Checking this deck…</p>}
-      {library.error && (
-        <p role="alert">
-          {library.error}{' '}
-          <button type="button" onClick={() => void decksStore.fetchDecks(true)}>
-            Try again
-          </button>
-        </p>
-      )}
-      {paste === null && error && (
-        <p className={styles.error} role="alert">
-          {error}
-        </p>
-      )}
-      {notice && (
-        <p className={styles.notice} role="status">
-          {notice}
-        </p>
-      )}
       <div className={styles.tools}>
         {controls}
         <Button
+          ref={anchor}
+          aria-expanded={paste !== null}
+          aria-haspopup="dialog"
           variant="secondary"
           size="compact"
           onClick={() => {
             setError(null)
+            if (paste !== null) {
+              history.back()
+              return
+            }
             showImport()
-            trackDeckImportOpened('setup')
+            if (!checkDeck) trackDeckImportOpened('setup')
           }}
         >
           Import deck
         </Button>
       </div>
-      {others.length > 0 && (
-        <div className={styles.choices}>
-          {others.map((other) => (
-            <button
-              key={other.label}
-              type="button"
-              className={styles.plainTile}
-              aria-pressed={other.chosen}
-              onClick={() => {
-                newPick()
-                other.onChoose()
-              }}
-            >
-              {other.label}
+      <div className={styles.collection}>
+        {library.loading && <p role="status">Loading your decks…</p>}
+        {checking && <p role="status">Checking this deck…</p>}
+        {library.error && (
+          <p role="alert">
+            {library.error}{' '}
+            <button type="button" onClick={() => void decksStore.fetchDecks(true)}>
+              Try again
             </button>
-          ))}
-        </div>
-      )}
-      {(saved.length > 0 || unplayable.length > 0) && (
-        <>
-          <h2 className={styles.group}>Your decks</h2>
-          <div className={styles.deckGrid}>
-            {saved.map((deck) => (
-              <DeckTile
-                key={deck.id}
-                name={deck.name}
-                cover={deck.coverName}
-                colors={deck.colors}
-                cardCount={deck.cardCount}
-                about={commander ? 'Commander' : `${deck.cardCount} cards`}
-                disabled={library.loadingDetail}
-                chosen={
-                  chosen?.id === deck.id ||
-                  (chosen?.userOwned === false && chosen.name === starterName(deck.name))
-                }
-                onChoose={() => void chooseSaved(deck.id)}
-              />
-            ))}
-            {unplayable.map(({ deck, problem }) => (
-              <DeckTile
-                key={deck.id}
-                name={deck.name}
-                cover={deck.coverName}
-                colors={deck.colors}
-                cardCount={deck.cardCount}
-                unfinished
-                about={problem}
-                onChoose={() => {
-                  const url = '/decks/' + encodeURIComponent(deck.id)
-                  if (checkDeck) window.open(url, '_blank', 'noopener')
-                  else router.navigate(url)
+          </p>
+        )}
+        {paste === null && error && (
+          <p className={styles.error} role="alert">
+            {error}
+          </p>
+        )}
+        {notice && (
+          <p className={styles.notice} role="status">
+            {notice}
+          </p>
+        )}
+        {others.length > 0 && (
+          <div className={styles.choices}>
+            {others.map((other) => (
+              <button
+                key={other.label}
+                type="button"
+                className={styles.plainTile}
+                aria-pressed={other.chosen}
+                onClick={() => {
+                  newPick()
+                  other.onChoose()
                 }}
-              />
+              >
+                {other.label}
+              </button>
             ))}
           </div>
-        </>
-      )}
-      {readyMade.length > 0 && (
-        <>
-          <h2 className={styles.group}>Ready-made decks</h2>
-          <div className={styles.deckGrid}>
-            {readyMade.map((deck) => {
-              const full = bundled.find((d) => d.id === deck.id)
-              return (
+        )}
+        {(saved.length > 0 || unplayable.length > 0) && (
+          <>
+            <h2 className={styles.group}>Your decks</h2>
+            <div className={styles.deckGrid}>
+              {saved.map((deck) => (
                 <DeckTile
                   key={deck.id}
                   name={deck.name}
-                  cardCount={deck.stats.totalCards}
-                  colors={full?.colors ?? deck.colors}
-                  cover={(deck.commandZone?.[0] ?? full?.cards[0] ?? deck.cards[0])?.name}
-                  about={commander ? 'Commander' : `${deck.stats.totalCards} cards`}
-                  chosen={chosen?.id === deck.id}
-                  onChoose={() => choose(deck, 'starter')}
+                  cover={deck.coverName}
+                  colors={deck.colors}
+                  cardCount={deck.cardCount}
+                  about={commander ? 'Commander' : `${deck.cardCount} cards`}
+                  disabled={library.loadingDetail}
+                  chosen={
+                    chosen?.id === deck.id ||
+                    (chosen?.userOwned === false && chosen.name === starterName(deck.name))
+                  }
+                  onChoose={() => void chooseSaved(deck.id)}
                 />
-              )
-            })}
-          </div>
-        </>
-      )}
+              ))}
+              {unplayable.map(({ deck, problem }) => (
+                <DeckTile
+                  key={deck.id}
+                  name={deck.name}
+                  cover={deck.coverName}
+                  colors={deck.colors}
+                  cardCount={deck.cardCount}
+                  unfinished
+                  about={problem}
+                  onChoose={() => {
+                    const url = '/decks/' + encodeURIComponent(deck.id)
+                    if (checkDeck) window.open(url, '_blank', 'noopener')
+                    else router.navigate(url)
+                  }}
+                />
+              ))}
+            </div>
+          </>
+        )}
+        {readyMade.length > 0 && (
+          <>
+            <h2 className={styles.group}>Ready-made decks</h2>
+            <div className={styles.deckGrid}>
+              {readyMade.map((deck) => {
+                const full = bundled.find((d) => d.id === deck.id)
+                return (
+                  <DeckTile
+                    key={deck.id}
+                    name={deck.name}
+                    cardCount={deck.stats.totalCards}
+                    colors={full?.colors ?? deck.colors}
+                    cover={(deck.commandZone?.[0] ?? full?.cards[0] ?? deck.cards[0])?.name}
+                    about={commander ? 'Commander' : `${deck.stats.totalCards} cards`}
+                    chosen={chosen?.id === deck.id}
+                    onChoose={() => choose(deck, 'starter')}
+                  />
+                )
+              })}
+            </div>
+          </>
+        )}
+      </div>
       {paste !== null && (
         <ImportDeck
+          anchor={anchor}
           initial={paste}
           key={importScope}
           back={checkDeck ? 'Table' : 'Play'}

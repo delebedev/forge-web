@@ -7,7 +7,7 @@ import '@shell/public-theme.css'
 import { cx } from '@shared/react/cx'
 import styles from './LandingPage.module.css'
 import { productionFeedbackEnabled } from '@shared/feedback'
-import { trackPlayWithoutAccount } from '@shared/observability/analytics'
+import { trackFriendClick, trackPlayWithoutAccount } from '@shared/observability/analytics'
 import { useFriendAvailability } from '@features/friends/use-friend-availability'
 
 export type LandingScreen = 'landing' | 'login' | 'about' | 'privacy'
@@ -116,7 +116,11 @@ export function LandingPage({
                   Play a game
                 </a>
                 {friendsAvailable && (
-                  <a className={styles.secondary} href="/play/friends">
+                  <a
+                    className={styles.secondary}
+                    href="/play/friends"
+                    onClick={() => trackFriendClick('landing')}
+                  >
                     Play with a friend
                   </a>
                 )}

@@ -36,6 +36,9 @@ export const EVENTS = {
   PLAY_WITHOUT_ACCOUNT: 'play-without-account',
   VISIT_START: 'visit-start',
   SETUP_DECK_SELECTED: 'setup-deck-selected',
+  PLAY_FRIEND_CLICK: 'play-friend-click',
+  SETUP_ACTION: 'setup-action',
+  DECK_IMPORT_RESULT: 'deck-import-result',
   DECK_IMPORT_OPENED: 'deck-import-opened',
 } as const
 
@@ -813,8 +816,11 @@ export function trackSetupDeckSelected(props: {
 }
 
 /** The deck import dialog opened, from game setup or the Decks page. */
-export function trackDeckImportOpened(source: 'setup' | 'decks'): void {
-  track(EVENTS.DECK_IMPORT_OPENED, { source })
+export function trackDeckImportOpened(
+  source: 'setup' | 'decks',
+  method: 'button' | 'shortcut' = 'button',
+): void {
+  track(EVENTS.DECK_IMPORT_OPENED, { source, method })
 }
 
 /** A visitor on the sign-in screen chose to play without an account. */
@@ -832,4 +838,28 @@ export function trackChallengeEvent(props: {
     data['challengeId'] = props.challengeId
   }
   track(props.event, data)
+}
+
+/** The public entry point only. Private table pages stay out of analytics. */
+export function trackFriendClick(source: 'landing' | 'navigation' | 'setup') {
+  track(EVENTS.PLAY_FRIEND_CLICK, { source })
+}
+
+export function trackSetupAction(
+  action:
+    | 'view-deck'
+    | 'choose-opponent'
+    | 'opponent-selected'
+    | 'check-bracket'
+    | 'bracket-details'
+    | 'change-table'
+    | 'start',
+  context: {
+    seat?: 'player' | 'opponent'
+    format?: 'commander' | 'constructed'
+    players?: number
+    choice?: 'random' | 'mirror' | 'deck'
+  } = {},
+) {
+  track(EVENTS.SETUP_ACTION, { action, ...context })
 }

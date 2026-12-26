@@ -1,3 +1,6 @@
+import { Popover } from '@base-ui/react/popover'
+import { track, EVENTS, trackDeckImportOpened } from '@shared/observability/analytics'
+import styles from './DeckTiles.module.css'
 import { type RefObject, useEffect, useRef, useState } from 'react'
 import { loadCardIndex } from '@shared/cards/card-index'
 import { pastedLinkHost } from '@shared/cards/decklist-dialect'
@@ -12,7 +15,7 @@ import {
 } from '@shared/cards/unresolved-card-names'
 import { TextArea } from '@shared/ui/Field'
 import { Button } from '@shared/ui/Button'
-import { DeckScreenFrame, DeckScreen } from './DeckScreen'
+import { DeckScreen } from './DeckScreen'
 import { SavedDeckScreen, playedDeck } from './SavedDeckScreen'
 import { hydratedCard, importedContent, type SavedDeck, type DeckContent } from './deck-value'
 import { lead, mainCount, DECK_SIZES, deckKind } from './deck-changes'
@@ -93,6 +96,7 @@ async function readList(input: string, format?: string, checker?: DecklistChecke
 }
 
 export function useImport(enabled = true, container?: RefObject<HTMLElement | null>) {
+  const anchor = useRef<HTMLButtonElement>(null)
   const [paste, setPaste] = useState<string | null>(null)
   function open(text = '') {
     history.pushState({ ...history.state, importDeck: true }, '')
@@ -116,6 +120,7 @@ export function useImport(enabled = true, container?: RefObject<HTMLElement | nu
       const text = e.clipboardData?.getData('text/plain')
       if (text) {
         e.preventDefault()
+        trackDeckImportOpened(container ? 'setup' : 'decks', 'shortcut')
         open(text)
       }
     }
@@ -126,16 +131,18 @@ export function useImport(enabled = true, container?: RefObject<HTMLElement | nu
       window.removeEventListener('paste', pasted)
     }
   }, [enabled, paste, container])
-  return { paste, open }
+  return { paste, anchor, open }
 }
 
 export function ImportDeck({
+  anchor,
   initial,
   back,
   onPlay,
   format,
   checker,
 }: {
+  anchor: RefObject<HTMLButtonElement | null>
   initial: string
   back: string
   onPlay: (deck: SavedDeck) => void
@@ -152,14 +159,25 @@ export function ImportDeck({
   const active = useRef(false)
   const started = useRef(false)
   const close = () => history.back()
+  const source = back === 'Decks' ? 'decks' : 'setup'
   async function submit(value: string) {
     setMessage('')
     setBusy(true)
     try {
       const list = await readList(value, format, checker)
-      if (active.current)
-        setOpened({ ...list, session: checker ? undefined : decksStore.create(list.deck) })
+      if (!active.current) return
+      if (!checker)
+        track(EVENTS.DECK_IMPORT_RESULT, {
+          source,
+          result: list.startsOpen ? 'needs_review' : 'ready',
+        })
+      setOpened({ ...list, session: checker ? undefined : decksStore.create(list.deck) })
     } catch (error) {
+      if (!checker)
+        track(EVENTS.DECK_IMPORT_RESULT, {
+          source,
+          result: pastedLinkHost(value) ? 'link' : 'rejected',
+        })
       field.current?.focus()
       field.current?.select()
       setMessage(error instanceof Error ? error.message : invalid)
@@ -213,66 +231,82 @@ export function ImportDeck({
     )
   }
   return (
-    <DeckScreenFrame back={back} onBack={close} label="Import deck" title={<h2>Import deck</h2>}>
-      <div
-        style={{
-          margin: 'auto',
-          width: 'min(440px, 90%)',
-          paddingBottom: '10vh',
-          display: 'grid',
-          gap: 12,
-        }}
-      >
-        <TextArea
-          ref={field}
-          rows={5}
-          aria-label="Paste your deck list"
-          placeholder="Paste your deck list"
-          value={text}
-          readOnly={busy}
-          onChange={(e) => {
-            setText(e.target.value)
-            setMessage('')
-          }}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
-              e.preventDefault()
-              void submit(text)
-            }
-          }}
-          onPaste={(e) => {
-            e.preventDefault()
-            if (busy) return
-            const value = e.clipboardData.getData('text/plain')
-            setText(value)
-            void submit(value)
-          }}
-        />
-        <span
-          role={message ? 'alert' : 'status'}
-          style={{ fontSize: 14, color: 'var(--public-muted)' }}
+    <Popover.Root
+      open
+      onOpenChange={(open) => {
+        if (!open) close()
+      }}
+    >
+      <Popover.Portal>
+        <Popover.Positioner
+          className={styles.position}
+          anchor={anchor}
+          align="end"
+          sideOffset={10}
+          collisionPadding={12}
         >
-          {message || 'Copy it as text from Moxfield, Archidekt, Arena or MTGO.'}
-        </span>
-        <div style={{ justifySelf: 'end' }}>
-          <Button
-            disabled={busy}
-            onClick={async () => {
-              if (text.trim()) return submit(text)
-              try {
-                const value = await navigator.clipboard.readText()
-                setText(value)
-                await submit(value)
-              } catch {
-                setMessage('Clipboard blocked. Paste the list into the box.')
-                field.current?.focus()
-              }
-            }}
+          <Popover.Popup
+            className={`public-theme ${styles.paste}`}
+            initialFocus={field}
+            finalFocus={anchor}
           >
-            {busy ? 'Opening…' : text.trim() ? 'Open' : 'Paste'}
-          </Button>
-        </div>
-      </div>
-    </DeckScreenFrame>
+            <Popover.Title>Paste your deck list</Popover.Title>
+            <TextArea
+              ref={field}
+              rows={4}
+              aria-label="Paste your deck list"
+
+              value={text}
+              readOnly={busy}
+              onChange={(e) => {
+                setText(e.target.value)
+                setMessage('')
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+                  e.preventDefault()
+                  void submit(text)
+                }
+              }}
+              onPaste={(e) => {
+                e.preventDefault()
+                if (busy) return
+                const value = e.clipboardData.getData('text/plain')
+                setText(value)
+                void submit(value)
+              }}
+            />
+            <span
+              role={message ? 'alert' : 'status'}
+              style={{ fontSize: 14, color: 'var(--public-muted)' }}
+            >
+              {message || 'Copy it as text from Moxfield, Archidekt, Arena or MTGO.'}
+            </span>
+            <div className={styles.pasteActions}>
+              <Button size="compact" variant="secondary" onClick={close}>
+                Cancel
+              </Button>
+              <Button
+                size="compact"
+                disabled={busy}
+                onClick={async () => {
+                  if (text.trim()) return submit(text)
+                  try {
+                    const value = await navigator.clipboard.readText()
+                    setText(value)
+                    await submit(value)
+                  } catch {
+                    setMessage('Clipboard blocked. Paste the list into the box.')
+                    field.current?.focus()
+                  }
+                }}
+              >
+                {busy ? 'Opening…' : text.trim() ? 'Open' : 'Paste'}
+              </Button>
+            </div>
+          </Popover.Popup>
+        </Popover.Positioner>
+      </Popover.Portal>
+    </Popover.Root>
   )
 }
