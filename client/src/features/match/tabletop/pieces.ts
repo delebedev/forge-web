@@ -46,6 +46,11 @@ export function markTarget(el: HTMLElement, scene: Scene, id: number) {
   const target = scene.targetPrompt?.candidates.find(
     (c) => !c.isPlayer && c.targetInstanceId === id,
   )
+  if (target?.highlight != null) {
+    el.dataset['targetHighlight'] = String(target.highlight)
+  } else {
+    delete el.dataset['targetHighlight']
+  }
   if (target) {
     el.dataset['targetIndex'] = String(target.targetIdx)
   } else {

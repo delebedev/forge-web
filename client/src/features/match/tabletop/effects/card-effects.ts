@@ -1,12 +1,12 @@
 import type { Piece } from '../meshes'
-import { atmosphere } from './atmosphere'
+import { atmosphere, type EdgeLight } from './atmosphere'
 import { Spread } from './groups'
 import type { Pose } from '../layout'
 import { regalia } from './regalia'
 
 // One lifetime per board piece. Hand faces have their own CSS treatments.
 export class CardEffects {
-  offer?: 'target' | 'action' | 'combat'
+  offer?: EdgeLight
   private spread?: Spread
   private commander?: ReturnType<typeof regalia>
   private overlay?: ReturnType<typeof atmosphere>
@@ -66,7 +66,13 @@ export class CardEffects {
     }
     if (
       !this.overlay &&
-      (this.offer || card.sick || card.flying || motion?.turn || this.shineAt != null || paying)
+      (this.offer ||
+        card.phasedOut ||
+        card.sick ||
+        card.flying ||
+        motion?.turn ||
+        this.shineAt != null ||
+        paying)
     ) {
       this.overlay = atmosphere(this.node)
     }

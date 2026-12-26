@@ -1,13 +1,6 @@
 import { creaturePlate } from './lettering'
 import { creatureValues } from '@shared/cards/creature-values'
-import {
-  enamel,
-  counterStone,
-  protection,
-  tokenStock,
-  tokenCount,
-  loyaltyShield,
-} from './effects/finishes'
+import { enamel, counterStone, protection, identityFrame, loyaltyShield } from './effects/finishes'
 import { CounterType, GameObjectType } from '@engine/generated/gre'
 import type { Card } from './cards'
 import { counterIcon, keywordIcons } from '@shared/cards/mana'
@@ -53,7 +46,8 @@ export function cardStyle(style: CSSStyleDeclaration) {
     ink: read('ink'),
     stock: read('card-stock'),
     available: read('available'),
-    selected: read('chosen'),
+    offer: read('card-offer'),
+    selected: read('card-picked'),
     paired: read('warm'),
     ui: read('public-body'),
     title: read('face-title'),
@@ -62,7 +56,7 @@ export function cardStyle(style: CSSStyleDeclaration) {
 type Mark =
   'mana' | 'attacking' | 'normal' | 'possible' | 'hover' | 'paired' | 'selected' | 'chosen'
 
-/** A chosen target is 'chosen': a check like a chosen hand card's, not only a lift. */
+/** A chosen target is 'chosen': keep it distinct from a legal candidate. */
 export function markOf(
   el: Pick<HTMLElement, 'classList' | 'dataset'>,
   kind: string,
@@ -142,9 +136,9 @@ export function paint(
   ctx.textBaseline = 'middle'
   const accent = {
     normal: '',
-    mana: '#d2e7fa',
+    mana: palette.offer,
     attacking: palette.paired,
-    possible: palette.available,
+    possible: palette.offer,
     hover: ivory,
     paired: palette.paired,
     selected: palette.selected,
@@ -171,6 +165,19 @@ export function paint(
     ctx.textAlign = align
     ctx.fillStyle = colour
     ctx.fillText(value, x, y, max)
+  }
+
+  // The pile already has visible card edges. Keep the multiplier on the front card.
+  function quantity(y: number) {
+    const land = kind === 'land'
+    const label = '×' + count
+    const size = land ? 22 : 14
+    const font = '700 ' + size + 'px ' + sans
+    ctx.font = font
+    const width = Math.min(land ? 64 : 44, Math.ceil(ctx.measureText(label).width) + 8)
+    const x = land ? 97 - width : 3
+    panel(x, y - size / 2 - 3, width, size + 6, 3, graphite)
+    text(label, x + width / 2, y + 0.5, width - 6, font)
   }
 
   function art(x: number, y: number, w: number, height: number, radius: number) {
@@ -200,7 +207,10 @@ export function paint(
     ctx.restore()
   }
 
+  let counterTop = 28
+  let pileY = h - 14
   const token = card.view.objectType === GameObjectType.Token && !card.view.faceDown
+  const copy = !!card.view.copy && !card.view.faceDown
   const restricted =
     !card.view.faceDown && !!card.view.combatRestrictions?.includes("Can't be blocked")
   const titled = battlefieldCaption || !image?.naturalWidth
@@ -217,52 +227,42 @@ export function paint(
       panel(3, 3, 94, h - 6, 3, 'rgba(18,17,16,.24)')
     }
     if (count > 1) {
-      const label = String(count)
-      const width = 16 + label.length * 14
-      panel(97 - width, 3, width, 28, 4, graphite)
-      text(label, 97 - width / 2, 18, width - 6, '700 22px ' + sans, ivory)
+      quantity(17)
     }
     if (paying && count > 1) {
       panel(4, h - 33, 53, 29, 6, graphite)
       text(symbol('ms ms-tap') || '↷', 19, h - 18, 22, '20px Mana', palette.paired)
-      text(String(paying), 42, h - 18, 22, 'bold 21px ' + sans, ivory)
+      text(String(paying), 42, h - 18, 22, '700 22px ' + sans, ivory)
     }
   } else {
     const marks = symbols(card, kind)
     if (kind === 'blocker' && card.view.tapForMana) {
       marks.unshift({ glyph: symbol('ms ms-tap') || '↷' })
     }
-    // Without a picture the name is what tells the card apart, so it is larger. It wraps only
-    // where no marks follow it: they keep their place above the counts and labels.
     const title = card.name.split(',')[0] || card.name
-    const pictured = !!image?.naturalWidth
-    const width = (line: string) => ctx.measureText(line).width
-    let size = pictured ? 9.8 : 13.5
-    ctx.font = `700 ${size}px ${serif}`
-    if (marks.length && !pictured) {
-      size = Math.max(9.8, Math.min(size, (size * 88) / width(title)))
-    }
-    const lines = !titled ? [] : pictured || marks.length ? [title] : nameLines(title, 88, width)
-    const top = titled ? 1.5 + lines.length * (size + 0.2) + 3.5 : 3
+    const size = image?.naturalWidth ? 11.5 : 14
+    const font = `700 ${size}px ${sans}`
+    ctx.font = font
+    const lines = titled ? nameLines(title, 88, (line) => ctx.measureText(line).width) : []
+    const top = titled ? 5 + lines.length * size : 3
+    // A wrapped name shares the right edge with counters.
+    counterTop = Math.max(counterTop, top + 11)
     art(3, 3, 94, h - 6, 3)
     protection(ctx, card.keywords, top, h, aiming || mark === 'hover')
-    if (token) {
-      tokenStock(ctx, h)
-    }
     if (titled) {
       ctx.save()
-      const shade = ctx.createLinearGradient(0, 3, 0, 24)
+      const shade = ctx.createLinearGradient(0, 3, 0, top + 8)
       shade.addColorStop(0, '#0e0d0bd9')
       shade.addColorStop(0.43, '#100e0dcc')
       shade.addColorStop(1, '#100e0d00')
       ctx.fillStyle = shade
       ctx.beginPath()
-      ctx.roundRect(3, 3, 94, 21, 3)
+      ctx.roundRect(3, 3, 94, top + 5, 3)
       ctx.fill()
       ctx.shadowColor = '#000'
       ctx.shadowBlur = 2
       for (const [i, line] of lines.entries()) {
-        text(line, 6, 3 + size * (i + 0.7), 88, `700 ${size}px ${serif}`, '#fff7e7', 'left')
+        text(line, 6, 3 + size * (i + 0.7), 88, font, '#fff7e7', 'left')
       }
       ctx.restore()
     }
@@ -272,6 +272,7 @@ export function paint(
     }
     const limit = 4
     const marksCount = marks.length + Number(restricted)
+    pileY -= Math.ceil(Math.min(marksCount, limit) / 2) * 20
     for (let i = 0; i < Math.min(marksCount, limit); i++) {
       const x = 12 + (i % 2) * 19
       const y = h - 13 - Math.floor(i / 2) * 19
@@ -290,7 +291,7 @@ export function paint(
       const { glyph, tone } = marks[i - Number(restricted)]!
       panel(x - 9, y - 9, 18, 18, 3, tone || ivory)
       if (i === limit - 1 && marksCount > limit) {
-        text('+' + (marksCount - i), x, y + 1, 17, 'bold 13px ' + sans, graphite)
+        text('+' + (marksCount - i), x, y + 1, 17, 'bold 14px ' + sans, graphite)
       } else {
         text(glyph, x, y, 15, '14px Mana', graphite)
       }
@@ -301,6 +302,9 @@ export function paint(
         creaturePlate(ctx, values, h, serif)
       }
     }
+  }
+  if (token || copy) {
+    identityFrame(ctx, h, token, copy)
   }
   const crest = card.power == null ? card.value : undefined
   if (crest != null && card.face.layout === 'planeswalker') {
@@ -328,7 +332,7 @@ export function paint(
   )
   const bottom = h - 14
   for (const [index, counter] of badges.entries()) {
-    const y = kind === 'land' ? bottom - index * 22 : 28 + index * 22
+    const y = kind === 'land' ? bottom - index * 22 : counterTop + index * 22
     const classes = counterIcon(counter.name)
     const glyph = classes && symbol(classes)
     ctx.save()
@@ -344,18 +348,13 @@ export function paint(
     const { met } = requirement
     panel(3, h / 2 - 10, 94, 20, 4, met ? graphite : palette.paired)
     text(label, 50, h / 2, 86, 'bold 14px ' + sans, met ? ivory : graphite)
-  } else if (card.identity || card.face.layout === 'two-faced') {
-    panel(53, h / 2 - 10, 44, 19, 4, graphite)
-    text(
-      card.identity?.includes('copy') ? 'Copy' : (card.identity ?? '⇄'),
-      75,
-      h / 2,
-      39,
-      'bold 13px ' + sans,
-    )
+  } else if (card.face.layout === 'two-faced') {
+    const x = badges.length ? 25 : 75
+    panel(x - 12, h / 2 - 10, 24, 19, 4, graphite)
+    text('⇄', x, h / 2, 20, 'bold 14px ' + sans)
   }
   if (!restricted && card.modifiers?.some((m) => m.warning)) {
-    const y = bottom - 22
+    const y = Math.min(bottom - 22, pileY - (count > 1 ? 23 : 0))
     panel(3, y - 12, 26, 24, 5, graphite)
     ctx.beginPath()
     ctx.moveTo(16, y - 9)
@@ -369,13 +368,7 @@ export function paint(
     text('!', 16, y + 2, 10, '800 12px ' + sans, palette.paired)
   }
   if (count > 1 && kind !== 'land' && !requirement) {
-    const x = badges.length > 1 || card.tapped ? 75 : 23
-    if (token) {
-      tokenCount(ctx, x, h / 2, count, sans)
-    } else {
-      panel(x - 20, h / 2 - 12, 40, 24, 4, graphite)
-      text('×' + count, x, h / 2 + 1, 37, 'bold 18px ' + sans, ivory, 'center')
-    }
+    quantity(card.doors.length ? h - 46 : pileY)
   }
   for (const [i, door] of card.doors.entries()) {
     const x = i ? 74 : 26
@@ -390,8 +383,10 @@ export function paint(
     ctx.fillRect(x - 9, y - 2, 18, 12)
   }
   if (card.phasedOut) {
-    panel(2, 2, 96, h - 4, 4, 'rgba(20,20,20,.72)')
-    text('Phased out', 50, h / 2, 90, 'bold 15px ' + sans)
+    panel(2, 2, 96, h - 4, 4, '#20193694')
+    const y = h * 0.6
+    panel(14, y - 9, 72, 18, 5, '#181328d9')
+    text('Phased out', 50, y, 68, '600 12px ' + sans, '#ebe3ff')
   }
   // Light catches the upper edge of the stock, with a fine dark reveal
   // between the edge and the illustration.
@@ -406,25 +401,12 @@ export function paint(
   ctx.roundRect(1.4, 1.4, 97.2, h - 2.8, 4.8)
   ctx.stroke()
   if (accent) {
+    const picked = mark === 'chosen' || mark === 'selected'
     ctx.beginPath()
-    ctx.roundRect(1.5, 1.5, 97, h - 3, 5)
-    ctx.lineWidth = mark === 'mana' ? 1.8 : mark === 'possible' ? 2.6 : mark === 'chosen' ? 4 : 3
+    ctx.roundRect(1.8, 1.8, 96.4, h - 3.6, 4.8)
+    ctx.lineWidth = picked ? 3.2 : mark === 'mana' ? 1.6 : 2.2
     ctx.strokeStyle = accent
     ctx.stroke()
-  }
-  if (mark === 'chosen') {
-    ctx.beginPath()
-    ctx.arc(50, h * 0.36, 15, 0, 2 * Math.PI)
-    ctx.fillStyle = palette.selected
-    ctx.fill()
-    ctx.lineWidth = 2.5
-    ctx.strokeStyle = graphite
-    ctx.stroke()
-    ctx.strokeStyle = '#1e1914'
-    ctx.lineWidth = 4
-    ctx.lineCap = 'round'
-    ctx.lineJoin = 'round'
-    ctx.stroke(new Path2D(`M42 ${h * 0.36}l5.5 5.5l10.5 -11`))
   }
   return canvas
 }

@@ -36,6 +36,23 @@ export function desktop(
   const effects = byId('lens-effects')
   const beside = () => game.querySelector<HTMLDialogElement>('.casting[data-beside][open]')
   const help = () => lens.querySelector<HTMLElement>('[data-mechanic-help]')
+  function scrollPanel(event: MouseEvent) {
+    const rules = lens.querySelector<HTMLElement>('[data-card-rules]')
+    const panel = [rules, help()].find(
+      (item) => item && item.scrollHeight > item.clientHeight && inside(event, item),
+    )
+    if (
+      panel ||
+      !(event instanceof WheelEvent) ||
+      !rules ||
+      rules.scrollHeight <= rules.clientHeight
+    ) {
+      return panel
+    }
+    // A hovered card may be far from its preview. Keep the pointer on the source.
+    const source = (event.target as Element).closest<HTMLElement>(PIECE)
+    return source && cardAt(source)?.id === previous?.id ? rules : undefined
+  }
   let view: Scene, previous: Card | undefined
   let inspection: ReturnType<typeof mountInspection> | undefined
   let leavePreview: ReturnType<typeof setTimeout> | undefined
@@ -123,13 +140,7 @@ export function desktop(
       return
     }
     clearTimeout(leavePreview)
-    const panel = help()
-    if (
-      e instanceof MouseEvent &&
-      panel &&
-      panel.scrollHeight > panel.clientHeight &&
-      inside(e, panel)
-    ) {
+    if (e instanceof MouseEvent && scrollPanel(e)) {
       return
     }
     const el = (e.target as HTMLElement).closest<HTMLElement>(PIECE)
@@ -323,14 +334,8 @@ export function desktop(
   game.addEventListener(
     'wheel',
     (e) => {
-      const panel = help()
-      if (
-        !previous ||
-        !panel ||
-        !inside(e, panel) ||
-        panel.scrollHeight <= panel.clientHeight ||
-        e.ctrlKey
-      ) {
+      const panel = scrollPanel(e)
+      if (!previous || !panel || e.ctrlKey) {
         return
       }
       clearTimeout(leavePreview)

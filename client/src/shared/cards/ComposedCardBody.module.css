@@ -356,6 +356,26 @@
   line-height: 1.18;
 }
 
+[data-card-inspection] [data-layout='ordinary'] .rulesBox {
+  font: 400 14px/1.3 var(--public-body, sans-serif);
+  letter-spacing: -0.01em;
+  padding-top: 8px;
+  color-scheme: light;
+}
+
+[data-card-inspection] [data-layout='ordinary'] .rulesText > span {
+  display: block;
+  white-space: normal;
+}
+
+[data-card-inspection] [data-layout='ordinary'] .rulesText > span + span {
+  margin-top: 4px;
+}
+
+[data-card-inspection] [data-layout='ordinary'] .rulesText > [data-keywords] {
+  font-weight: 600;
+}
+
 .valueBadge {
   position: absolute;
   right: clamp(3px, 2.3cqi, 7px);
@@ -769,6 +789,14 @@
   vertical-align: -0.08em;
 }
 
-.removed { color: #706e69; }
-.granted { display: block; color: #005987; font-weight: 700; }
-.addedType { color: #85deff; }
+.removed {
+  color: #706e69;
+}
+.granted {
+  display: block;
+  color: #005987;
+  font-weight: 700;
+}
+.addedType {
+  color: #85deff;
+}

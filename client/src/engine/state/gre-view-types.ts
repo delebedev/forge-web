@@ -4,6 +4,7 @@ import {
   type CastingTimeOptionType,
   type DamageRecipient,
   type ManaColor,
+  type HighlightType,
 } from '../generated/gre'
 
 export type ObjectId = number
@@ -461,6 +462,7 @@ export type AbilityMeta = {
 }
 
 export type TargetCandidate = {
+  highlight?: HighlightType
   targetInstanceId: number
   /** A player target, whose seat id may equal some object's instance id. Set only when true. */
   isPlayer?: boolean

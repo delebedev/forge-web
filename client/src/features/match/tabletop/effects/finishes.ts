@@ -69,45 +69,34 @@ export function counterStone(
   ctx.restore()
 }
 
-// A paper edge and clipped inner corners keep even a single token distinct from a card.
-export function tokenStock(ctx: Pen, h: number) {
-  ctx.save()
-  ctx.strokeStyle = metal(ctx, 0, 0, 100, h, '#e1c48d')
-  ctx.lineWidth = 1.5
-  ctx.beginPath()
-  ctx.roundRect(3.5, 3.5, 93, h - 7, 3)
-  ctx.stroke()
+// Keep identity inside the action rim. Gold facets mark tokens, paired silver ones mark copies.
+export function identityFrame(ctx: Pen, h: number, token: boolean, copy: boolean) {
   for (const side of [0, 1]) {
     ctx.save()
     if (side) {
       ctx.translate(100, 0)
       ctx.scale(-1, 1)
     }
-    ctx.fillStyle = '#d9c9a6'
-    ctx.fill(new Path2D('M3 3 h8 l-8 8z'))
-    ctx.fill(new Path2D('M3 ' + (h - 3) + ' h10 l-10 -10z'))
+    const mid = h / 2
+    const tone = token ? '#edc780' : '#cddafa'
+    ctx.strokeStyle = metal(ctx, 0, 4, 0, h - 4, tone)
+    ctx.lineWidth = 1.6
+    ctx.stroke(new Path2D(`M3.9 11 V${h - 10}`))
+    ctx.translate(4, mid)
+    ctx.fillStyle = '#24212b'
+    ctx.fill(new Path2D('M-1 -16 L7 0 L-1 16Z'))
+    ctx.fillStyle = tone
+    ctx.fill(new Path2D('M0 -12 L5 0 L0 12Z'))
+    if (copy) {
+      ctx.fillStyle = '#e4ebff'
+      ctx.strokeStyle = '#222436'
+      ctx.lineWidth = 1
+      const echo = new Path2D('M4 -11 L10 0 L4 11 L7 0Z')
+      ctx.stroke(echo)
+      ctx.fill(echo)
+    }
     ctx.restore()
   }
-  ctx.restore()
-}
-
-export function tokenCount(ctx: Pen, x: number, y: number, count: number, font: string) {
-  ctx.save()
-  ctx.translate(x, y)
-  for (const i of [2, 1, 0]) {
-    ctx.fillStyle = i ? '#ac9369' : '#30271e'
-    ctx.strokeStyle = i ? '#3b2b21' : '#efdbad'
-    ctx.lineWidth = 1
-    ctx.beginPath()
-    ctx.roundRect(-16 + i * 2, -9 - i * 2, 30, 19, 3)
-    ctx.fill()
-    ctx.stroke()
-  }
-  ctx.textAlign = 'center'
-  ctx.fillStyle = '#fff2d1'
-  ctx.font = 'bold 14px ' + font
-  ctx.fillText('×' + count, -1, 1, 26)
-  ctx.restore()
 }
 
 // Paint under the keyword row, counters and stats. Aiming intensifies the material;

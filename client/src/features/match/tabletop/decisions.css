@@ -160,7 +160,8 @@
 }
 #detail aside > aside h2 { font-size:var(--body-size); letter-spacing:normal; margin:0 0 3px }
 #detail aside > aside p { font-size:14px; line-height:1.28; text-align:left; margin:0 }
-#detail:has(aside > aside) { --preview-face:32dvh }
+#detail { --preview-face:var(--reading-width) }
+#detail [data-card-rules] { pointer-events:auto; touch-action:pan-y }
 #inspect:has(aside > aside) { max-height:calc(100dvh - var(--safe-top) - var(--safe-bottom) - 16px) }
 
 .placement {

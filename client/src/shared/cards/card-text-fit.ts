@@ -43,6 +43,9 @@ function fitText() {
       kind,
       scales: kind === 'rules' ? RULES_FONT_SCALES : SECTION_FONT_SCALES,
       base: parseFloat(getComputedStyle(box).fontSize),
+      minimum: box.closest('[data-card-inspection] [data-layout="ordinary"]')
+        ? 12
+        : MIN_RULES_FONT_SIZE,
     }))
   // Cards in piles share two sizes, so their names line up. Other names shrink until they fit.
   for (const t of tooWide.filter(({ small }) => small)) {
@@ -69,11 +72,11 @@ function fitText() {
     if (!overflowing.length) {
       break
     }
-    for (const { box, kind, scales, base } of overflowing) {
+    for (const { box, kind, scales, base, minimum } of overflowing) {
       if (kind === 'rules') {
         box.dataset['density'] = 'compact'
       }
-      box.style.fontSize = Math.max(MIN_RULES_FONT_SIZE, base * scales[step]!) + 'px'
+      box.style.fontSize = Math.max(minimum, base * scales[step]!) + 'px'
     }
   }
 }

@@ -13,6 +13,8 @@
   --commit:#f0a88a;
   --fight:#c2432f;
   --available:#79c7e6;
+  --card-offer:#66d6ce;
+  --card-picked:#ffcf72;
   --chosen:var(--ink);
   --damage:#ff977f;
   --disabled:.44;
@@ -20,6 +22,7 @@
   --public-body:'DM Sans',system-ui,-apple-system,sans-serif;
   --face-title:"Libre Baskerville",Georgia,serif;
   --face-rules:"Roboto Condensed","Arial Narrow",sans-serif;
+  --reading-width:min(272px,48dvh);
   --body-size:15px;
   --caption-size:13px;
   --action-size:16px;
@@ -306,7 +309,8 @@ dialog p { font-size:var(--body-size); line-height:1.32; margin:12px 0 15px; whi
       &.tapped[data-piece=support]::before { rotate:46deg }
     }
     &:is(.attacking,[data-blocking])::before { box-shadow:0 0 0 2px var(--warm) }
-    &:is(.selected,.possible)::before { box-shadow:0 0 0 2px var(--available) }
+    &.possible::before { box-shadow:0 0 0 2px var(--card-offer) }
+    &.selected::before { box-shadow:0 0 0 3px var(--card-picked) }
   }
   &[data-card-art=off] #game button[data-id] {
     &::before { background:var(--card-stock) }
@@ -491,7 +495,7 @@ dialog p { font-size:var(--body-size); line-height:1.32; margin:12px 0 15px; whi
   #crossing { transform:none }
   #preview {
     display:flex; flex-direction:column; justify-content:center; grid-area:2 / 1;
-    width:94%; height:80%; container-type:size; z-index:6; pointer-events:none
+    width:var(--reading-width); height:100%; container-type:size; z-index:6; pointer-events:none
   }
   /* Keep the card at one size and give the side panel its own scroll area. */
   #preview { position:relative; --face:min(100cqw,71cqh); --face-top:calc(50cqh - var(--face) * .7) }

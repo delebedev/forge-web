@@ -22,6 +22,7 @@ interface CardBodyBase {
   printedTypeLine?: string
   abilitiesRemoved?: boolean
   blockedLines?: Set<number>
+  keywords?: string[]
   grantedKeywords?: string[]
   modifiedCost?: boolean
   modifiedStats?: CardView['modifiedStats']
@@ -544,6 +545,16 @@ function LiveRules({ card }: { card: CardBodyBase & { rulesText: string } }) {
       {card.rulesText.split('\n').map((line, index) => (
         <span
           key={index}
+          data-keywords={
+            card.keywords?.length &&
+            line
+              .split(', ')
+              .every((word) =>
+                card.keywords?.some((keyword) => keyword.toLowerCase() === word.toLowerCase()),
+              )
+              ? ''
+              : undefined
+          }
           className={
             card.abilitiesRemoved || card.blockedLines?.has(index) ? styles.removed : undefined
           }
@@ -579,7 +590,11 @@ function RulesBox({
   }, [text, granted])
 
   return (
-    <div ref={ref} className={cx(styles.rulesBox, expanded && styles.expandedRules)}>
+    <div
+      ref={ref}
+      data-card-rules=""
+      className={cx(styles.rulesBox, expanded && styles.expandedRules)}
+    >
       {chosen?.length ? (
         <div className={styles.chosenValues}>
           {chosen.map(({ kind, label }) => (
@@ -707,6 +722,7 @@ export function cardBodyFromView(
     printedTypeLine: card.printedTypeLine,
     abilitiesRemoved: card.abilityLoss !== undefined,
     blockedLines: blockedRules(card, rulesText),
+    keywords: card.keywords,
     grantedKeywords: card.grantedKeywords,
     modifiedStats: card.modifiedStats,
     chosenValues: card.chosenValues,

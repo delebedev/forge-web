@@ -51,7 +51,7 @@ export function CardPreview({
   )
 
   return (
-    <aside className={styles.inspection} aria-label={`${name} inspection`}>
+    <aside data-card-inspection="" className={styles.inspection} aria-label={`${name} inspection`}>
       <div className={styles.face}>
         <CardPreviewFace body={body} hideCardArt={hideCardArt} />
         {!card.faceDown && !!counters?.length && (
