@@ -231,8 +231,9 @@ test('rewinding the Ring restores its bearer and only the abilities earned so fa
     const { battlefield, emblems } = store.snapshot()
     expect(battlefield.filter((card) => card.ringBearer).map((card) => card.name)).toEqual(bearers)
     expect(emblems).toMatchObject([{ name: 'The Ring', ringAbilities: level }])
-    expect(emblems[0]!.rulesText).toContain('greater power')
-    expect(emblems[0]!.rulesText?.includes('sacrifices')).toBe(level === 3)
+    const rules = emblems?.[0]?.rulesText
+    expect(rules).toContain('greater power')
+    expect(rules?.includes('sacrifices')).toBe(level === 3)
   }
   check(priority.at(-2)!, 3, ['Llanowar Elves'])
   check(priority[1]!, 1, ['Grizzly Bears'])
