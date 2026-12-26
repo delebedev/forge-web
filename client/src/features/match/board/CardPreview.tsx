@@ -2,16 +2,22 @@ import type { CardView } from '@engine/state/gre-view-types'
 import { counterIcon } from '@shared/cards/mana'
 import { CardMechanicHelp } from './CardMechanicHelp'
 import { cardPicture } from '@shared/cards/card-picture'
-import { ComposedCardBody, type ComposedCardBodyModel } from '@shared/cards/ComposedCardBody'
+import {
+  ComposedCardBody,
+  type CardReadingSize,
+  type ComposedCardBodyModel,
+} from '@shared/cards/ComposedCardBody'
 import { inspectionModel } from './inspection'
 import styles from './CardPreview.module.css'
 
 /** The printed face used for both inspection and a fully exposed card in hand. */
 export function CardPreviewFace({
   body,
+  readingSize,
   hideCardArt = false,
 }: {
   body: ComposedCardBodyModel
+  readingSize?: CardReadingSize
   hideCardArt?: boolean
 }) {
   return (
@@ -19,7 +25,7 @@ export function CardPreviewFace({
       {/\bDungeon\b/i.test(body.typeLine) && body.imageUrl && !hideCardArt ? (
         <img className={styles.dungeonPreview} src={cardPicture(body.imageUrl)} alt={body.name} />
       ) : (
-        <ComposedCardBody card={body} showFaceRules />
+        <ComposedCardBody card={body} readingSize={readingSize} showFaceRules />
       )}
     </div>
   )
@@ -51,9 +57,9 @@ export function CardPreview({
   )
 
   return (
-    <aside className={styles.inspection} aria-label={`${name} inspection`}>
+    <aside data-card-inspection="" className={styles.inspection} aria-label={`${name} inspection`}>
       <div className={styles.face}>
-        <CardPreviewFace body={body} hideCardArt={hideCardArt} />
+        <CardPreviewFace body={body} readingSize="readable" hideCardArt={hideCardArt} />
         {!card.faceDown && !!counters?.length && (
           <div className={styles.counters}>
             {counters.map((c) => {

@@ -14,9 +14,9 @@
 .seat-info img {width:30px; height:24px; object-fit:cover; border-radius:2px }
 .seat-info button:hover { color:var(--available); border-color:currentColor }
 .seat-info [data-mana-pool] button {font-size:13px}
-.seat-info [data-marker] {font-size:12px}
+.seat-info [data-marker] {font-size:var(--caption-size)}
 @media (max-width: 600px) {
-  .seat-info [data-marker] {padding-inline:3px; gap:2px}
+  .seat-info [data-marker] {font-size:12px; padding-inline:3px; gap:2px}
 }
 .seat-info [data-mana-pool] > span {display:none}
 .seat-info [data-mana-pool] > div {flex-wrap:nowrap}
@@ -99,7 +99,7 @@
   }
 
   .opponent-heading .seat b {
-    font-size: clamp(17px, 1.8vw, 22px);
+    font-size: 20px;
   }
 
   .opponent-heading .seat .life-change {
@@ -119,7 +119,7 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    font: 600 clamp(14px, 1.3vw, 19px)/1.2 var(--public-body);
+    font: 600 var(--action-size)/1.2 var(--public-body);
   }
 
   &:not([data-card-art=off]) .opponent-heading .seat b {
@@ -130,6 +130,7 @@
   }
 
   .opponent-heading small {
+    font-size:var(--caption-size);
     color: var(--secondary);
     margin-top: 4px;
   }
@@ -141,7 +142,7 @@
   .opponent-heading .zones {
     height: 36px;
     padding: 0 2px;
-    font-size: 12px;
+    font-size: var(--caption-size);
   }
 
   .opponent-markers.seat-info {
@@ -172,30 +173,8 @@
         margin-bottom: 4%;
       }
 
-      /* Keep the viewer's life and zones clear of a card being read. */
-      #pod-seat {
-        grid-area: 3 / 1;
-        position: relative;
-        width: 160px;
-      }
-      #pod-seat #player {
-        left: 0;
-        top: 30px;
-      }
-      #pod-seat #own-zones {
-        left: 58px;
-        top: 30px;
-      }
-      #pod-seat #look {
-        left: 128px;
-        top: auto;
-        bottom: -4px;
-      }
-      #keys { display: none }
-
       #plays {
         max-height: 35%;
-        overflow: hidden;
       }
     }
   }

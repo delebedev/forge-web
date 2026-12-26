@@ -327,7 +327,7 @@ export function project(
     manaSources: offers.filter(isMana).map((a) => a.instanceId),
     targetPrompt: target,
     choice: phase === 'choice' ? prompt : null,
-    history: board.gameLog?.slice(-16),
+    history: board.gameLog,
     outside,
     ownCommand: (board.commandZone ?? []).map(card),
     enemyCommand: (board.opponentCommandZone ?? []).map(card),

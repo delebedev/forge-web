@@ -146,14 +146,12 @@ for (const viewport of viewports) {
           await expectApart(zones, cards.nth(i), 'opponent hand clears ' + lane)
         }
       }
-      if (!viewport.phone) {
-        await expectControlReachable(button(page, 'Full control'), 'Full control')
-      }
       await button(page, 'Board options').click()
       const options = page.getByRole('group', { name: 'Board options' })
       const leave = options.getByRole('button', { name: /Leave Match|End Match/ })
       await expectControlReachable(leave, 'Exit match')
-      await expectControlReachable(button(page, 'Game log'), 'Game log')
+      await expectControlReachable(options.getByRole('button', { name: 'Game log' }), 'Game log')
+      await expectControlReachable(button(page, 'Full control'), 'Full control')
       const details = options.getByRole('button', { name: 'Connection details' })
       await details.scrollIntoViewIfNeeded()
       await expectControlReachable(details, 'Connection details')

@@ -427,12 +427,23 @@ export async function authenticateShell(page: Page, username = 'denis'): Promise
   return (await signIn(page, username)).email
 }
 
+export async function toggleFullControl(page: Page, enable: boolean) {
+  const options = page.getByRole('button', { name: 'Board options', exact: true })
+  await options.click()
+  const setting = (on: boolean) =>
+    page.getByRole('button', { name: on ? 'Full control · On' : 'Full control', exact: true })
+  await expect(setting(!enable)).toHaveAttribute('aria-pressed', String(!enable))
+  await setting(!enable).click()
+  await expect(setting(enable)).toHaveAttribute('aria-pressed', String(enable))
+  await options.click()
+}
+
 export async function openGameLog(page: Page) {
-  const button = page.getByRole('button', { name: 'Game log', exact: true })
-  if (!(await button.isVisible())) {
-    await page.getByRole('button', { name: 'Board options', exact: true }).click()
-  }
-  await button.click()
+  await page.getByRole('button', { name: 'Board options', exact: true }).click()
+  await page
+    .getByRole('group', { name: 'Board options' })
+    .getByRole('button', { name: 'Game log', exact: true })
+    .click()
   return page.getByRole('dialog', { name: 'Game log', exact: true })
 }
 

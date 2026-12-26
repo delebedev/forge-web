@@ -7,6 +7,7 @@ import {
   openGameLog,
   promptZone,
   startPuzzleGame,
+  toggleFullControl,
 } from '../support/gre-test'
 import { test, recordDemos, readyForVideo } from '../support/demo-test'
 import { startScenario } from '../support/gre-scenario'
@@ -163,7 +164,7 @@ test.describe('priority flow demos', () => {
 
   /** Wait for the match controls and, when recording, start the demo video. */
   async function readyFlow(page: Page) {
-    await expect(page.getByRole('button', { name: 'Full control', exact: true })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Board options', exact: true })).toBeVisible()
     if (recordDemos) {
       await expect
         .poll(() =>
@@ -206,11 +207,7 @@ test.describe('priority flow demos', () => {
     page,
   }, info) => {
     await openFlow(page, 'priority-flow-self-response')
-    await page.getByRole('button', { name: 'Full control', exact: true }).click()
-    await expect(page.getByRole('button', { name: 'Full control · On' })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    )
+    await toggleFullControl(page, true)
     await castBear(page)
     await expect
       .poll(async () => (await page.evaluate(() => window.__greState()!)).stack.length)
@@ -240,15 +237,7 @@ test.describe('priority flow demos', () => {
         { timeout: 20_000 },
       )
       .toBe(true)
-    await expect(page.getByRole('button', { name: 'Full control · On' })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    )
-    await page.getByRole('button', { name: 'Full control · On' }).click()
-    await expect(page.getByRole('button', { name: 'Full control', exact: true })).toHaveAttribute(
-      'aria-pressed',
-      'false',
-    )
+    await toggleFullControl(page, false)
     await finishFrame(page, info)
   })
 
@@ -315,11 +304,7 @@ test.describe('priority flow demos', () => {
 
   test('full control survives an interrupted turn yield', async ({ page }, info) => {
     await openFlow(page, 'priority-flow-opponent-response')
-    await page.getByRole('button', { name: 'Full control', exact: true }).click()
-    await expect(page.getByRole('button', { name: 'Full control · On' })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    )
+    await toggleFullControl(page, true)
     await page.getByRole('button', { name: 'Pass turn', exact: true }).click()
     await expect
       .poll(
@@ -333,15 +318,7 @@ test.describe('priority flow demos', () => {
         { timeout: 20_000 },
       )
       .toBe(true)
-    await expect(page.getByRole('button', { name: 'Full control · On' })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    )
-    await page.getByRole('button', { name: 'Full control · On' }).click()
-    await expect(page.getByRole('button', { name: 'Full control', exact: true })).toHaveAttribute(
-      'aria-pressed',
-      'false',
-    )
+    await toggleFullControl(page, false)
     await finishFrame(page, info)
   })
 })
@@ -541,7 +518,7 @@ test(`game log explains a visible burn spell`, async ({ page }, info) => {
   }
   await page.keyboard.press('Escape')
   await expect(log).toHaveCount(0)
-  await expect(page.getByRole('button', { name: 'Game log', exact: true })).toBeFocused()
+  await expect(page.getByRole('button', { name: 'Board options', exact: true })).toBeFocused()
 })
 
 test('phyrexian casting offers mixed life and mana payment', async ({ page }, info) => {
@@ -661,7 +638,7 @@ test(`declining cascade's free cast passes once and leaves the spell on the stac
   await authenticateShell(page, 'cascade-decline-proof')
   await page.setViewportSize({ width: 1280, height: 720 })
   await startScenario(page, 'stack-cascade-bloodbraid')
-  await page.getByRole('button', { name: 'Full control', exact: true }).click()
+  await toggleFullControl(page, true)
   await cast(page, { type: 'cast', card: 'Bloodbraid Elf' })
   const entries = page
     .getByRole('complementary', { name: 'Stack', exact: true })
@@ -700,7 +677,7 @@ test(`mixed stack shows and resolves the first entry`, async ({ page }, info) =>
   await page.keyboard.press('Escape')
   await expect(page.locator('[data-board]')).toHaveAttribute('data-card-art', 'off')
   readyForVideo.add(page)
-  await page.getByRole('button', { name: 'Full control', exact: true }).click()
+  await toggleFullControl(page, true)
   await cast(page, { type: 'cast', card: 'Bloodbraid Elf' })
   const entries = page
     .getByRole('complementary', { name: 'Stack', exact: true })

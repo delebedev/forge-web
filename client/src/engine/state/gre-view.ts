@@ -293,6 +293,7 @@ export function targetCandidateView(
     targetInstanceId,
     ...(player ? { isPlayer: true } : {}),
     targetIdx,
+    ...(value.highlight != null ? { highlight: value.highlight } : {}),
     legalAction: value.legalAction ?? 0,
     grpId,
     name: player
