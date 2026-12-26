@@ -67,8 +67,8 @@ class ProofBreadthTest(unittest.TestCase):
     def test_product_changes_and_engine_pins_keep_representative_pr_proof(self):
         for paths in [['leyline'], ['client/src/engine/runtime/gre-store.ts'],
                       ['client/src/features/match/board/Board.tsx', 'e2e/match/gre-priority.spec.ts'],
-                      ['e2e/match/gre-cost-choice.spec.ts'], ['e2e/match/gre-mana-payment.spec.ts'],
-                      ['e2e/match/gre-ring.spec.ts'],
+                      ['e2e/match/gre-cost-choice.spec.ts'], ['e2e/match/gre-repeatable-cost.spec.ts'],
+                      ['e2e/match/gre-known-opponent-hand.spec.ts'],
                       ['e2e/match/gre-hand-reach.spec.ts'], ['e2e/product/limited-course.spec.ts'],
                       ['client/src/features/match/board/audio.test.ts'],
                       ['client/src/features/match/MatchRoute.tsx', 'e2e/match/match-route.spec.ts'],
