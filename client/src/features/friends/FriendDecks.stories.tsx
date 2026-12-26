@@ -1,5 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
-import { expect, userEvent, waitFor, within } from 'storybook/test'
+import { expect, screen, userEvent, waitFor, within } from 'storybook/test'
+import { installCardIndexForTest } from '@shared/cards/card-index'
+import { testCardIndex } from '@shared/cards/card-index-test-fixtures'
 import { RouterProvider } from '@shared/router'
 import { FriendDecks } from './FriendDecks'
 import styles from './Friends.module.css'
@@ -35,6 +37,10 @@ type Story = StoryObj<typeof TableSetup>
 
 export const LendADeck: Story = {
   args: { host: true },
+  beforeEach: () => {
+    installCardIndexForTest(testCardIndex([]))
+    return () => installCardIndexForTest(null)
+  },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     const press = (name: string | RegExp) => userEvent.click(canvas.getByRole('button', { name }))
@@ -47,8 +53,9 @@ export const LendADeck: Story = {
     await press('Lend a deck')
     // The deck to lend opens in the page, and Back finds both decks as they were.
     await press('View deck: Deck to lend')
-    await expect(document.activeElement).toHaveTextContent('Vivi - Spellslinger')
-    await press('Your decks')
+    const deck = await screen.findByRole('region', { name: 'Vivi - Spellslinger' })
+    await waitFor(() => expect(deck).toHaveFocus())
+    await userEvent.click(screen.getByRole('button', { name: /Your decks$/ }))
     await waitFor(() =>
       expect(canvas.getByRole('button', { name: 'View deck: Deck to lend' })).toHaveFocus(),
     )

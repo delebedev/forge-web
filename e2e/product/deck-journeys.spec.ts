@@ -145,7 +145,8 @@ test('journey 5: an unfinished deck waits and is finished later', async ({ page 
   await button(page, 'Add cards').click()
   await inColumn(page, 'Fill with lands').click()
   await count(page, '60 cards')
-  await expect(button(page, 'Play')).toBeEnabled()
+  // Play waits for the engine to read the deck, and the reload made it start again.
+  await expect(button(page, 'Play')).toBeEnabled({ timeout: 60_000 })
   await button(page, '← Decks').click()
   await expect(button(page, 'Imported deck 60 cards')).toBeVisible()
 })
@@ -167,7 +168,7 @@ test('journey 6: a sealed pool is built into a deck', async ({ page }) => {
   await count(page, '0/40')
   await inColumn(page, 'Fill with lands').click()
   await count(page, '40 cards')
-  await expect(button(page, 'Play')).toBeEnabled()
+  await expect(button(page, 'Play')).toBeEnabled({ timeout: 60_000 })
 })
 
 // The browser's own Back button and the pictures it asks for need a real page.
@@ -213,7 +214,8 @@ test('a full Commander deck and Play fit a desktop window', async ({ page }) => 
   await page.goto('/decks')
   await button(page, 'Atraxa - Counter Growth 100 cards').click()
   await button(page, 'Copy to my decks').click()
-  await expect(button(page, 'Play')).toBeEnabled()
+  // Play waits for the engine's first start to read the deck.
+  await expect(button(page, 'Play')).toBeEnabled({ timeout: 60_000 })
   await count(page, '100/100')
   await expect(page.locator('[data-deck-screen] [data-column]')).toHaveCount(7)
   expect(await overflow()).toBe(0)

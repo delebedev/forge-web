@@ -131,9 +131,17 @@ export const SavedDeckRefused: Story = {
         ? Response.json(url.includes('/api/decks/') ? saved : [saved])
         : real.call(window, input, init)
     })
+    installCardIndexForTest(
+      testCardIndex([
+        { grpId: 1, name: 'Plains', types: 'Basic Land — Plains' },
+        { grpId: 2, name: 'Sol Ring', types: 'Artifact' },
+        { grpId: 3, name: 'Akroma, Angel of Fury', types: 'Legendary Creature — Angel' },
+      ]),
+    )
     await waitFor(() => expect(authStore.ready).toBe(true))
     authStore.setAuthenticated({ id: 'player-1', name: 'Player' })
     return () => {
+      installCardIndexForTest(null)
       request.mockRestore()
       authStore.clear()
     }
@@ -168,6 +176,7 @@ export const PastedDeck: Story = {
       await userEvent.type(box, '99 Plains')
       await press('Open')
       await screen.findByText(/For this table only/)
+      await waitFor(() => expect(button('Play')).toBeEnabled())
       return button('Play')
     }
     await press('Choose: Your deck')
@@ -178,8 +187,9 @@ export const PastedDeck: Story = {
     await expect(session.pickDeck).not.toHaveBeenCalled()
     session.show({ link: 'open' })
     await userEvent.click(await paste())
-    await expect(await seat(1).findByText('Imported deck')).toBeVisible()
-    await expect(button('Copy invite link')).toBeVisible()
+    // The only card of the list that can lead it gives the deck its name.
+    await expect(await seat(1).findByText('Akroma, Angel of Fury')).toBeVisible()
+    await expect(await screen.findByRole('button', { name: 'Copy invite link' })).toBeVisible()
   },
 }
 

@@ -1,4 +1,4 @@
-import { useRef, useState, type CSSProperties } from 'react'
+import { useRef, useState, type CSSProperties, useLayoutEffect } from 'react'
 import { Card } from '@shared/cards/Card'
 import { CardHoverPreview } from '@shared/cards/CardHoverPreview'
 import { catalogCardView } from '@shared/cards/catalog-card-view'
@@ -103,8 +103,20 @@ export function CardRow({
 }) {
   const view = catalogCardView(card)
   const quantity = card.quantity ?? 1
+  const item = useRef<HTMLLIElement>(null)
+  useLayoutEffect(() => {
+    const row = item.current!
+    return () => {
+      // The last copy taken out by keyboard hands the focus to the card beside it.
+      if (row.contains(document.activeElement)) {
+        const next = (row.nextElementSibling ?? row.previousElementSibling)?.querySelector('button')
+        // After the commit, when React listens again and the card's preview can follow.
+        queueMicrotask(() => next?.focus())
+      }
+    }
+  }, [])
   return (
-    <li className={styles.item}>
+    <li ref={item} className={styles.item}>
       <button
         type="button"
         className={styles.row}
