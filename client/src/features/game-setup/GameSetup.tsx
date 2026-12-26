@@ -15,6 +15,8 @@ import { COMMANDER_DECKS, startersFor } from './preconstructed'
 import { playablePicks, podLineup } from './pod-lineup'
 import { pickedDeckPlayable } from './setup-game-start'
 import { canWarmEngine } from './warm-engine'
+import { useFriendAvailability } from '@features/friends/use-friend-availability'
+import { useGreSessionSnapshot, useBoardSnapshot } from '@engine/runtime/hooks'
 import { Button } from '@shared/ui/Button'
 import { Segmented } from '@shared/ui/Segmented'
 import { trackSetupDeckSelected, type SetupDeckSource } from '@shared/observability/analytics'
@@ -101,7 +103,12 @@ export function GameSetup({
 }) {
   const [gameType, setGameType] = useState<GameTypeId>(initialGameType)
   const [picked, setPicked] = useState<DuelOpponent>(rememberedOpponent ?? 'random')
-  const [pickedHere, setPickedHere] = useState(false)
+  const [checkingBrackets, checkBrackets] = useState(false)
+  const session = useGreSessionSnapshot()
+  const board = useBoardSnapshot()
+  const friends = useFriendAvailability(
+    !(session.config?.matchId && board.connected && !board.gameOver),
+  )
   const [fourPlayer, setFourPlayer] = useState(false)
   const library = useDecksSnapshot()
   const accountScope = useAccountScope(library.accountId)
@@ -141,22 +148,34 @@ export function GameSetup({
   const opponents: SeatDeck[] = fourPlayer
     ? podDecks.map((deck, seat) => ({
         seat: `opponent-${seat + 1}`,
-        owner: `Opponent ${seat + 1}’s deck`,
+        owner: `Opponent ${seat + 1}`,
         deck,
         change: 'tiles',
       }))
     : [
         {
           seat: 'opponent',
-          owner: 'Opponent’s deck',
+          owner: 'Opponent',
           deck: typeof duel === 'string' ? null : duel,
           change: 'tiles',
         },
       ]
   const open = useOpenDeck([mine, ...opponents])
   // Visiting Play alone must not start the engine; opening a deck checks its bracket.
-  const compare =
-    (fourPlayer || pickedHere) && opponents.some(({ deck }) => deck) && canWarmEngine()
+  useEffect(() => {
+    if (open?.view === 'deck') checkBrackets(true)
+  }, [open?.view])
+  const compare = checkingBrackets || (fourPlayer && canWarmEngine())
+  function bracket(deck: DeckDetail | null) {
+    if (!commander || !deck) return null
+    return compare ? (
+      <DeckBracket deck={deck} />
+    ) : (
+      <button type="button" className={styles.check} onClick={() => checkBrackets(true)}>
+        Check bracket
+      </button>
+    )
+  }
   const formatSelections = useRef<Partial<Record<GameTypeId, DeckDetail>>>({})
   useCurrentList(playerDeck, onShowDeck)
   useCurrentList(typeof picked === 'string' ? null : picked, rememberDuel)
@@ -190,6 +209,7 @@ export function GameSetup({
   }
 
   function choose(deck: DeckDetail, source: SetupDeckSource) {
+    checkBrackets(true)
     formatSelections.current[gameType] = deck
     trackSetupDeckSelected({ source, format: gameType, deckId: deck.id })
     onChooseDeck(deck)
@@ -202,7 +222,7 @@ export function GameSetup({
 
   function setDuel(opponent: DuelOpponent) {
     rememberDuel(opponent)
-    setPickedHere(true)
+    checkBrackets(true)
   }
 
   /** Gives the open opponent's seat this deck. */
@@ -231,18 +251,6 @@ export function GameSetup({
 
   return (
     <div className={styles.lobby}>
-      <header className={styles.heading} hidden={open !== null}>
-        <div>
-          <h1>What are you playing?</h1>
-          <p>Choose a deck or bring your own.</p>
-        </div>
-        <Segmented
-          label="Game format"
-          value={format}
-          options={{ commander: 'Commander', constructed: 'Constructed' }}
-          onChange={changeGameType}
-        />
-      </header>
       <SeatsLayout
         onPlay={(deck) => choose(deck, 'saved')}
         open={open}
@@ -289,83 +297,105 @@ export function GameSetup({
         }
         main={
           <section aria-label="Choose your deck">
-            <DeckTiles key={format} format={format} chosen={playerDeck} onChoose={choose} />
+            <DeckTiles
+              controls={
+                <Segmented
+                  label="Game format"
+                  value={format}
+                  options={{ commander: 'Commander', constructed: 'Constructed' }}
+                  onChange={changeGameType}
+                />
+              }
+              key={format}
+              format={format}
+              chosen={playerDeck}
+              onChoose={choose}
+            />
           </section>
         }
       >
         <SeatsPanel label="Next game">
-          <h2>Your next game</h2>
-          <DeckSeat {...mine} empty="Choose your deck">
-            {compare && mine.deck && <DeckBracket deck={mine.deck} quiet />}
-          </DeckSeat>
-          {commander && (
-            <label className={styles.table}>
-              Commander table
-              <select
+          <div className={styles.matchup}>
+            {commander && (
+              <Segmented
+                label="Computer opponents"
                 value={fourPlayer ? 'pod' : 'duel'}
-                onChange={(event) => setFourPlayer(event.target.value === 'pod')}
-              >
-                <option value="duel">Duel · one computer opponent</option>
-                <option value="pod">Four players · three computer opponents</option>
-              </select>
-            </label>
-          )}
-          {opponents.map((opponent) => (
-            <DeckSeat key={opponent.seat} {...opponent} empty={duel === 'mirror' ? MIRROR : RANDOM}>
-              {compare && opponent.deck && <DeckBracket deck={opponent.deck} quiet />}
+                options={{ duel: 'Duel', pod: 'Four players' }}
+                onChange={(value) => setFourPlayer(value === 'pod')}
+              />
+            )}
+            <DeckSeat {...mine} empty="Choose your deck">
+              {bracket(mine.deck)}
             </DeckSeat>
-          ))}
-          <p className={styles.rules}>
-            {fourPlayer
-              ? 'Commander · 40 life · Four players'
-              : commander
-                ? 'Commander · 40 life · Head-to-head'
-                : 'Constructed · 20 life · 60+ cards'}
-          </p>
-          {deckError && (
-            <p role="alert" className={styles.error}>
-              {deckError}
+            {opponents.map((opponent) => (
+              <DeckSeat
+                key={opponent.seat}
+                {...opponent}
+                empty={duel === 'mirror' ? MIRROR : RANDOM}
+              >
+                {bracket(opponent.deck)}
+              </DeckSeat>
+            ))}
+          </div>
+          <div className={styles.launch}>
+            <p className={styles.rules}>
+              {commander ? '40 life' : '20 life'} ·{' '}
+              {fourPlayer ? '3 computer opponents' : '1 computer opponent'}
             </p>
-          )}
-          {fourPlayer && (
-            <div className={styles.phonePod}>
-              <p role="status">Open Forge Web on a desktop to play four-player Commander.</p>
-              <button type="button" className="public-primary" onClick={() => setFourPlayer(false)}>
-                Set up a duel
-              </button>
-            </div>
-          )}
-          <button
-            type="button"
-            className="public-primary"
-            disabled={
-              browserAvailability.status === 'unavailable' ||
-              !usable ||
-              (fourPlayer && podDecks.length !== 3) ||
-              starting ||
-              library.loadingDetail
-            }
-            aria-describedby={
-              browserAvailability.status === 'unavailable' ? 'browser-availability' : undefined
-            }
-            onClick={() => onStartDefault(startConfig())}
-          >
-            {starting
-              ? 'Preparing game…'
-              : browserAvailability.status === 'unavailable'
-                ? 'Browser unavailable'
-                : 'Start game'}
-          </button>
-          {browserAvailability.status === 'unavailable' && (
-            <p id="browser-availability" className={styles.browserAvailability} role="status">
-              {browserAvailability.message}
-              {onRetryBrowser && (
-                <button type="button" onClick={onRetryBrowser}>
-                  Check browser again
+            {deckError && (
+              <p role="alert" className={styles.error}>
+                {deckError}
+              </p>
+            )}
+            {fourPlayer && (
+              <div className={styles.phonePod}>
+                <p role="status">Open Forge Web on a desktop to play four-player Commander.</p>
+                <button
+                  type="button"
+                  className="public-primary"
+                  onClick={() => setFourPlayer(false)}
+                >
+                  Set up a duel
                 </button>
-              )}
-            </p>
-          )}
+              </div>
+            )}
+            <button
+              type="button"
+              className="public-primary"
+              disabled={
+                browserAvailability.status === 'unavailable' ||
+                !usable ||
+                (fourPlayer && podDecks.length !== 3) ||
+                starting ||
+                library.loadingDetail
+              }
+              aria-describedby={
+                browserAvailability.status === 'unavailable' ? 'browser-availability' : undefined
+              }
+              onClick={() => onStartDefault(startConfig())}
+            >
+              {starting
+                ? 'Preparing game…'
+                : browserAvailability.status === 'unavailable'
+                  ? 'Browser unavailable'
+                  : 'Start game'}
+            </button>
+            {browserAvailability.status === 'unavailable' && (
+              <p id="browser-availability" className={styles.browserAvailability} role="status">
+                {browserAvailability.message}
+                {onRetryBrowser && (
+                  <button type="button" onClick={onRetryBrowser}>
+                    Check browser again
+                  </button>
+                )}
+              </p>
+            )}
+            {friends && (
+              <a className={styles.friends} href={'/play/friends?format=' + format}>
+                Play with a friend
+              </a>
+            )}
+          </div>
         </SeatsPanel>
       </SeatsLayout>
     </div>

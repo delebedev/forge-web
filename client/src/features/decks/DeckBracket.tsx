@@ -33,6 +33,10 @@ export function DeckBracket({
   quiet?: boolean
 }) {
   const text = deck.hasCommander ? deckDetailToGreDeck(deck) : null
+  return text ? <ListBracket text={text} quiet={quiet} /> : null
+}
+
+export function ListBracket({ text, quiet = false }: { text: string; quiet?: boolean }) {
   const [, setChecked] = useState<string | null>(null)
   useEffect(() => {
     let active = true

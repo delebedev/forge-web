@@ -30,6 +30,8 @@ import {
   takeOut,
 } from './deck-changes'
 import { cardCount, columnsFor, deckPiles, GAP, pileColumns, type Pile } from './deck-piles'
+import { ListBracket } from './DeckBracket'
+import { checkedDeck } from './deck-editing'
 import { useDeckProblems } from './deck-problems'
 import type { DeckContent, LibraryCard } from './deck-value'
 import { useCardIndex } from './use-card-index'
@@ -58,13 +60,23 @@ function FullScreen({
 }) {
   const screen = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
-    const page = document.getElementById('app')
+    const app = document.getElementById('app')
+    const nav = app?.querySelector('nav[aria-label="Main navigation"]')
+    const page = nav ? app?.querySelector('main') : app
+    const align = () => {
+      if (nav && page && screen.current)
+        screen.current.style.top = page.getBoundingClientRect().top + 'px'
+    }
+    align()
+    const resize = new ResizeObserver(align)
+    if (nav && page) resize.observe(page)
     const before = document.activeElement as HTMLElement | null
     page?.setAttribute('inert', '')
     screen.current?.focus()
     return () => {
+      resize.disconnect()
       page?.removeAttribute('inert')
-      before?.focus?.()
+      before?.focus?.({ preventScroll: true })
     }
   }, [])
   useEffect(() => {
@@ -78,13 +90,34 @@ function FullScreen({
         onBack()
       }
     }
+    function follow(event: MouseEvent) {
+      const link =
+        event.target instanceof Element && event.target.closest('nav a[aria-current=page]')
+      if (
+        link &&
+        !event.button &&
+        !event.ctrlKey &&
+        !event.metaKey &&
+        !event.shiftKey &&
+        !event.altKey
+      ) {
+        event.preventDefault()
+        event.stopPropagation()
+        onBack()
+      }
+    }
+    document.addEventListener('click', follow, true)
     window.addEventListener('keydown', escape)
-    return () => window.removeEventListener('keydown', escape)
+    return () => {
+      document.removeEventListener('click', follow, true)
+      window.removeEventListener('keydown', escape)
+    }
   }, [onBack])
   return createPortal(
     <div
       ref={screen}
       className={cx('public-theme', styles.screen)}
+      data-deck-screen=""
       role="region"
       aria-label={label}
       tabIndex={-1}
@@ -335,7 +368,17 @@ export function DeckScreen({
           <h2 className={styles.name}>{deck.name}</h2>
         )
       }
-      about={about}
+      about={
+        <>
+          {about}
+          {kind === 'commander' && fits && !problems.pending && !problems.count && !checker && (
+            <>
+              {' · '}
+              <ListBracket text={checkedDeck(deck).text} />
+            </>
+          )}
+        </>
+      }
       controls={
         <>
           <Segmented

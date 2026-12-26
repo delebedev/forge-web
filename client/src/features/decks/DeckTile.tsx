@@ -28,10 +28,14 @@ export function DeckTile({
   onChoose: () => void
 }) {
   const colorsId = useId()
+  const split = name.indexOf(' - ')
+  const title = split < 0 ? name : name.slice(0, split)
+  const subtitle = split < 0 ? null : name.slice(split + 3)
   return (
     <button
       type="button"
       className={cx(styles.deckTile, unfinished && styles.unfinished)}
+      title={name}
       disabled={disabled}
       aria-label={`${name} ${cardCount} cards`}
       aria-describedby={colors?.length ? colorsId : undefined}
@@ -40,14 +44,19 @@ export function DeckTile({
     >
       <img src={artCropUrl(cover ? scryfallUrl({ name: cover }) : CARD_BACK_URL)} alt="" />
       <div>
-        <span className={styles.deckName}>{name}</span>
-        {(about || colors) && (
-          <span className={styles.about}>
-            {about}
-            {colors && <DeckColors id={colorsId} colors={colors} />}
-          </span>
-        )}
+        <span className={styles.deckName}>{title}</span>
+        <span className={styles.about}>
+          <span>{unfinished ? about : subtitle || about}</span>
+          {!!colors?.length && (
+            <DeckColors id={colorsId} colors={[...'WUBRG'].filter((c) => colors.includes(c))} />
+          )}
+        </span>
       </div>
+      {chosen && (
+        <span aria-hidden="true" className={styles.check}>
+          ✓
+        </span>
+      )}
     </button>
   )
 }

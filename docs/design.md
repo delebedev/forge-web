@@ -51,6 +51,8 @@ Desktop acceptance covers 1280×720, 1440×900, 1440×1080 and 1920×1080 or lar
 
 ## Screens outside the game
 
+When navigation already names the page, use the first row for actions and choices.
+
 Give one job one surface. Before adding another screen, dialog or variant, say what the existing one cannot do. A deck looks and works the same wherever it is opened.
 
 Keep the page still and let its content scroll, in one direction. Space is earned all the time: what is read now and then floats or opens on demand. Opening a tool leaves the content in view and at its height.

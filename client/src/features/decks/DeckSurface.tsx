@@ -87,6 +87,7 @@ export function SeatsLayout({
   return (
     <div
       className={cx((open || main !== undefined) && styles.split)}
+      data-setup={onPlay ? '' : undefined}
       data-viewing={open ? '' : undefined}
     >
       {main && <div hidden={open !== null}>{main}</div>}

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { deckDetailToGreDeck } from '@engine/runtime/gre-match'
 import { commanderFormat, deckSizeError, partitionByDeckSize } from '@features/game-setup/deck-size'
 import { startersFor } from '@features/game-setup/preconstructed'
@@ -6,9 +6,11 @@ import { deckFitsGameType } from '@features/game-setup/setup-game-start'
 import type { DeckDetail } from '@shared/api/contracts'
 import { ImportDeck, useImport } from './ImportDeck'
 import { validateDecklist, type DecklistChecker } from '@shared/cards/parse-decklist'
-import { artCropUrl, CARD_BACK_URL, scryfallUrl } from '@shared/cards/scryfall'
+import { Button } from '@shared/ui/Button'
+import { DeckTile } from './DeckTile'
+import { useReadyMadeDecks } from './ready-made-decks'
 import { trackDeckImportOpened, type SetupDeckSource } from '@shared/observability/analytics'
-import { cx } from '@shared/react/cx'
+
 import { useRouter } from '@shared/router'
 import { useAccountScope } from './account-scope'
 import { useDecksSnapshot } from './decks-hooks'
@@ -24,11 +26,13 @@ const starterName = (name: string) => name.replace(/^Pauper /, '')
 export function DeckTiles({
   format,
   chosen,
+  controls,
   others = [],
   checkDeck,
   onChecking,
   onChoose,
 }: {
+  controls?: ReactNode
   format: 'commander' | 'constructed'
   chosen: DeckDetail | null
   /** Choices that are not decks, such as a random one. */
@@ -67,6 +71,7 @@ export function DeckTiles({
     void decksStore.fetchDecks()
   }, [library.accountId])
   const commander = format === 'commander'
+  const bundled = useReadyMadeDecks(undefined).decks
   const starters = startersFor(format)
   const isStarter = (name: string) => starters.some((deck) => deck.name === starterName(name))
   const { playable, unplayable } = partitionByDeckSize(
@@ -149,115 +154,99 @@ export function DeckTiles({
           {notice}
         </p>
       )}
-      <div className={styles.deckGrid}>
-        {others.map((other) => (
-          <button
-            key={other.label}
-            type="button"
-            className={styles.plainTile}
-            aria-pressed={other.chosen}
-            onClick={() => {
-              newPick()
-              other.onChoose()
-            }}
-          >
-            {other.label}
-          </button>
-        ))}
-        <button
-          type="button"
-          className={styles.plainTile}
+      <div className={styles.tools}>
+        {controls}
+        <Button
+          variant="secondary"
+          size="compact"
           onClick={() => {
             setError(null)
             showImport()
             trackDeckImportOpened('setup')
           }}
-          aria-label="Import a deck"
         >
-          <span aria-hidden="true">+</span>Import deck
-        </button>
-        {saved.map((deck) => (
-          <button
-            type="button"
-            key={deck.id}
-            className={styles.deckTile}
-            disabled={library.loadingDetail}
-            aria-label={`${deck.name} ${deck.cardCount} cards`}
-            aria-pressed={
-              chosen?.id === deck.id ||
-              (chosen?.userOwned === false && chosen.name === starterName(deck.name))
-            }
-            onClick={() => void chooseSaved(deck.id)}
-          >
-            <img
-              src={artCropUrl(
-                deck.coverName ? scryfallUrl({ name: deck.coverName }) : CARD_BACK_URL,
-              )}
-              alt=""
-            />
-            <div>
-              <span className={styles.deckName}>{deck.name}</span>
-              {!commander && <span>{deck.cardCount} cards</span>}
-            </div>
-          </button>
-        ))}
-        {unplayable.map(({ deck, problem }) => (
-          <div
-            key={deck.id}
-            className={cx(styles.deckTile, styles.unplayable)}
-            role="group"
-            aria-label={`${deck.name} can't be played yet: ${problem}`}
-          >
-            <img
-              src={artCropUrl(
-                deck.coverName ? scryfallUrl({ name: deck.coverName }) : CARD_BACK_URL,
-              )}
-              alt=""
-            />
-            <div>
-              <span className={styles.deckName}>{deck.name}</span>
-              <span>Can’t play yet · {problem}</span>
-              <a
-                href={`/decks/${encodeURIComponent(deck.id)}`}
-                target={checkDeck && '_blank'}
-                aria-label={`Open ${deck.name} in Decks`}
-                onClick={(event) => {
-                  if (
-                    checkDeck ||
-                    event.button ||
-                    event.metaKey ||
-                    event.ctrlKey ||
-                    event.shiftKey ||
-                    event.altKey
-                  ) {
-                    return
-                  }
-                  event.preventDefault()
-                  router.navigate(event.currentTarget.getAttribute('href')!)
-                }}
-              >
-                Open in Decks
-              </a>
-            </div>
-          </div>
-        ))}
-        {readyMade.map((deck) => (
-          <button
-            type="button"
-            key={deck.id}
-            className={styles.deckTile}
-            aria-label={`${deck.name} ${deck.stats.totalCards} cards`}
-            aria-pressed={chosen?.id === deck.id}
-            onClick={() => choose(deck, 'starter')}
-          >
-            <img src={artCropUrl(scryfallUrl(deck.commandZone?.[0] ?? deck.cards[0]!))} alt="" />
-            <div>
-              <span className={styles.deckName}>{deck.name}</span>
-              {!commander && <span>{deck.stats.totalCards} cards</span>}
-            </div>
-          </button>
-        ))}
+          Import deck
+        </Button>
       </div>
+      {others.length > 0 && (
+        <div className={styles.choices}>
+          {others.map((other) => (
+            <button
+              key={other.label}
+              type="button"
+              className={styles.plainTile}
+              aria-pressed={other.chosen}
+              onClick={() => {
+                newPick()
+                other.onChoose()
+              }}
+            >
+              {other.label}
+            </button>
+          ))}
+        </div>
+      )}
+      {(saved.length > 0 || unplayable.length > 0) && (
+        <>
+          <h2 className={styles.group}>Your decks</h2>
+          <div className={styles.deckGrid}>
+            {saved.map((deck) => (
+              <DeckTile
+                key={deck.id}
+                name={deck.name}
+                cover={deck.coverName}
+                colors={deck.colors}
+                cardCount={deck.cardCount}
+                about={commander ? 'Commander' : `${deck.cardCount} cards`}
+                disabled={library.loadingDetail}
+                chosen={
+                  chosen?.id === deck.id ||
+                  (chosen?.userOwned === false && chosen.name === starterName(deck.name))
+                }
+                onChoose={() => void chooseSaved(deck.id)}
+              />
+            ))}
+            {unplayable.map(({ deck, problem }) => (
+              <DeckTile
+                key={deck.id}
+                name={deck.name}
+                cover={deck.coverName}
+                colors={deck.colors}
+                cardCount={deck.cardCount}
+                unfinished
+                about={problem}
+                onChoose={() => {
+                  const url = '/decks/' + encodeURIComponent(deck.id)
+                  if (checkDeck) window.open(url, '_blank', 'noopener')
+                  else router.navigate(url)
+                }}
+              />
+            ))}
+          </div>
+        </>
+      )}
+      {readyMade.length > 0 && (
+        <>
+          <h2 className={styles.group}>Ready-made decks</h2>
+          <div className={styles.deckGrid}>
+            {readyMade.map((deck) => {
+              const full = bundled.find((d) => d.id === deck.id)
+              return (
+                <DeckTile
+                  key={deck.id}
+                  name={deck.name}
+                  cardCount={deck.stats.totalCards}
+                  colors={full?.colors ?? deck.colors}
+                  cover={(deck.commandZone?.[0] ?? full?.cards[0] ?? deck.cards[0])?.name}
+                  about={commander ? 'Commander' : `${deck.stats.totalCards} cards`}
+                  chosen={chosen?.id === deck.id}
+                  onChoose={() => choose(deck, 'starter')}
+                />
+              )
+            })}
+          </div>
+        </>
+      )}
       {paste !== null && (
         <ImportDeck
           initial={paste}

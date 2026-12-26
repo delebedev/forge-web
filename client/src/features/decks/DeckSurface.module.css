@@ -230,3 +230,30 @@
     flex: 0 0 132px;
   }
 }
+
+/* Keep the table and its actions in reach while browsing either seat's decks. */
+@media (min-width:701px) {
+  .split[data-setup] {
+    flex: 1;
+    min-height: 0;
+    grid-template-rows: minmax(0,1fr);
+    gap: clamp(18px,2.4vw,36px);
+  }
+  .split[data-setup] > :first-child:not([hidden]),
+  .split[data-setup] > .surface {
+    overflow: hidden auto;
+    scrollbar-width: thin;
+    padding: 4px 9px 16px 4px;
+  }
+  .split[data-setup] .panel {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    box-sizing: border-box;
+    position: static;
+    border-radius: 10px;
+    padding: 18px;
+    gap: 12px;
+  }
+  .split[data-setup] .back[data-phone] {display:block}
+}

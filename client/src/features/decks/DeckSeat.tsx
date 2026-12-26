@@ -25,12 +25,33 @@ export function DeckSeat({
       {cover ? (
         <img src={cardPicture(scryfallUrl(cover))} alt="" />
       ) : (
-        <div className={styles.back} aria-hidden="true" />
+        <div className={styles.back} aria-hidden="true">
+          {seat.change === 'tiles' && (
+            <svg
+              viewBox="0 0 24 24"
+              width="22"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.6"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              {empty === 'A random deck' ? (
+                <path d="M3 6h2c6 0 7 12 13 12h3m-3-3 3 3-3 3M3 18h2c2 0 3-1 5-4m4-5c2-3 3-3 5-3h2m-3-3 3 3-3 3" />
+              ) : (
+                <path d="M12 5v14M5 12h14" />
+              )}
+            </svg>
+          )}
+        </div>
       )}
       <div>
-        <span>{owner}</span>
+        <div className={styles.label}>
+          <span>{owner}</span>
+          {children}
+        </div>
         <h3>{deck?.name ?? empty}</h3>
-        <SeatLinks {...seat}>{children}</SeatLinks>
+        <SeatLinks {...seat} />
       </div>
     </div>
   )

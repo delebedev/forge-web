@@ -30,7 +30,11 @@ export function OpenTable({
   onCreated: (code: string) => void
   canUseSavedDecks: boolean
 }) {
-  const [format, setFormat] = useState<TableFormat>('commander')
+  const [format, setFormat] = useState<TableFormat>(() =>
+    new URLSearchParams(window.location.search).get('format') === 'constructed'
+      ? 'constructed'
+      : 'commander',
+  )
   const [name, setName] = useState('')
   const [opening, setOpening] = useState(false)
   const [failure, setFailure] = useState<Extract<CreateTableResult, { problem: unknown }>>()

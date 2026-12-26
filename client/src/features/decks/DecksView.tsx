@@ -109,7 +109,7 @@ export function DecksView({ initialDeckId: openId }: { initialDeckId?: string })
             cardCount={deck.cardCount}
             cover={deck.coverName}
             colors={deck.colors}
-            about={problem ?? `${deck.cardCount} cards`}
+            about={problem ?? (deck.hasCommander ? 'Commander' : `${deck.cardCount} cards`)}
             unfinished={problem !== null}
             onChoose={() => open(deck.id)}
           />
@@ -122,7 +122,26 @@ export function DecksView({ initialDeckId: openId }: { initialDeckId?: string })
   return (
     <div className={styles.page}>
       <header className={styles.header}>
-        <h1>Decks</h1>
+        <div className={styles.filters}>
+          <TextField
+            placeholder="Search decks"
+            aria-label="Search decks"
+            value={decks.searchQuery}
+            onChange={(event) => decksStore.setSearchQuery(event.currentTarget.value)}
+          />
+          {[...'WUBRG'].map((color) => (
+            <button
+              key={color}
+              type="button"
+              aria-label={COLOR_NAMES[color]}
+              aria-pressed={decks.colorFilter.has(color)}
+              onClick={() => decksStore.toggleColor(color)}
+            >
+              <i className={`ms ms-cost ms-${color.toLowerCase()}`} aria-hidden="true" />
+            </button>
+          ))}
+        </div>
+
         <Menu label="New deck">
           {Object.entries(NEW_DECKS).map(([label, format]) => (
             <button
@@ -143,6 +162,7 @@ export function DecksView({ initialDeckId: openId }: { initialDeckId?: string })
           ))}
         </Menu>
         <Button
+          variant="secondary"
           size="compact"
           onClick={() => {
             showImport()
@@ -180,25 +200,6 @@ export function DecksView({ initialDeckId: openId }: { initialDeckId?: string })
           </Button>
         </p>
       )}
-      <div className={styles.filters}>
-        <TextField
-          placeholder="Search decks"
-          aria-label="Search decks"
-          value={decks.searchQuery}
-          onChange={(event) => decksStore.setSearchQuery(event.currentTarget.value)}
-        />
-        {[...'WUBRG'].map((color) => (
-          <button
-            key={color}
-            type="button"
-            aria-label={COLOR_NAMES[color]}
-            aria-pressed={decks.colorFilter.has(color)}
-            onClick={() => decksStore.toggleColor(color)}
-          >
-            <i className={`ms ms-cost ms-${color.toLowerCase()}`} aria-hidden="true" />
-          </button>
-        ))}
-      </div>
       {own.length > 0 && (
         <section>
           <h2>Your decks</h2>

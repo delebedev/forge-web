@@ -108,7 +108,7 @@ export function useImport(enabled = true, container?: RefObject<HTMLElement | nu
         container?.current?.closest('[hidden]') ||
         paste !== null ||
         e.defaultPrevented ||
-        document.getElementById('app')?.inert ||
+        document.querySelector('[data-deck-screen]') ||
         !(e.target instanceof HTMLElement) ||
         e.target.closest('input,textarea,[contenteditable],[hidden]')
       )
