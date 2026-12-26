@@ -1,6 +1,6 @@
 import { expect } from '../support/gre-test'
 import { test } from '../support/demo-test'
-import { stubCardArt } from '../support/card-art'
+import { cardArtRequests, hideCardArt, stubCardArt } from '../support/card-art'
 import { signIn, uniqueEmail } from '../support/sign-in'
 import { chooseDeck } from '../support/choose-deck'
 
@@ -395,4 +395,33 @@ test('a pasted list survives the session resolving after the box opens', async (
   answer()
   await library
   await expect(list).toHaveValue('60 Forest')
+})
+
+test('hidden card art leaves blank pictures on the landing page, Decks and Game setup', async ({
+  page,
+}) => {
+  await hideCardArt(page)
+  const asked = cardArtRequests(page)
+  const desktop = page.viewportSize()!
+  // Only a narrow landing page shows the board as a still.
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/')
+  await expect(page.getByAltText('A Commander game in Forge Web')).toHaveAttribute(
+    'src',
+    /^data:image\/svg/,
+  )
+  await page.setViewportSize(desktop)
+  await signIn(page, 'hidden-art')
+  const blank = page.locator('img[src^="data:image/svg+xml"]')
+
+  await page.goto('/decks')
+  await expect(blank).toHaveCount(14)
+  await page.getByRole('button', { name: 'Atraxa - Counter Growth 100 cards' }).click()
+  await expect(
+    page.locator('[data-deck-screen] img[src^="data:image/svg+xml"]').first(),
+  ).toBeAttached()
+
+  await page.goto('/play/game')
+  await expect(blank.first()).toBeVisible()
+  expect(asked).toEqual([])
 })
