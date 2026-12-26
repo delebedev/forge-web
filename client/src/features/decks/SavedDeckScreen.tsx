@@ -93,6 +93,7 @@ export function useCopyAsText(deck: DeckContent): { copy: () => void; note: Reac
 /** The player’s own deck: every change is kept as it is made. */
 export function SavedDeckScreen({
   session,
+  checker,
   actions,
   back,
   fixed,
@@ -104,6 +105,7 @@ export function SavedDeckScreen({
   onKept,
 }: {
   session: DeckSession
+  checker?: ComponentProps<typeof DeckScreen>['checker']
   actions?: ReactNode
   back: string
   fixed?: SpellingFix[]
@@ -152,6 +154,7 @@ export function SavedDeckScreen({
   return (
     <DeckScreen
       deck={deck}
+      checker={checker}
       back={back}
       onBack={leave}
       actions={actions}

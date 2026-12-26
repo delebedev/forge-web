@@ -8,7 +8,7 @@ import xml.etree.ElementTree as ET
 
 
 # JUnit labels of the Playwright suites; anything else is a unit or server test.
-BROWSER_SUITES = ['product', 'gre', 'forge-catalog', 'transport', 'engine']
+BROWSER_SUITES = ['product', 'gre', 'forge-catalog', 'transport', 'engine', 'storybook']
 
 def cell(value):
     return str(value).replace('|', '\\|').replace('\n', ' ')

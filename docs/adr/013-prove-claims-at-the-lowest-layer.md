@@ -21,7 +21,10 @@ games and failed them at the same point.
 
 ## Decision
 
-Start at the top of this table and stop at the first layer that can show the fault.
+First name the failure a player would notice. If another check already catches
+it, remove the duplicate. One check can cover several acceptance criteria.
+Otherwise start at the top of this table and stop at the first layer that can
+show the fault.
 
 | The claim is about                                            | Prove it with                           |
 | ------------------------------------------------------------- | --------------------------------------- |
@@ -33,6 +36,24 @@ Start at the top of this table and stop at the first layer that can show the fau
 | The compiled engine playing as the JVM does                   | Wasm parity games                       |
 | Layout, focus, touch, graphics, navigation, the built page    | Browser test without an engine          |
 | The page, worker, engine and storage working together         | Browser test on the real engine         |
+
+### Make screens independently usable
+
+Give each substantial screen a way to open directly in the state under review.
+Use the production component and supply inputs at the boundary that normally
+loads them. A story can hold a validation reply while the real editor saves a
+deck. Keep those choices independent: supplying validation must not silently
+disable the storage path under test. Keep example data out of player storage.
+
+Use a story's `play` function for interaction within the screen. When the
+failure spans a reload or a browser resize, drive the story with a
+[focused browser check](../storybook.md#run-a-focused-check-against-a-running-preview).
+For example, the guest deck check renames a short deck before reloading:
+restoring the initial fixture would give the right card count but lose the name.
+It then checks that Play waits for a fresh answer after an edit. A separate
+product journey proves that a pasted deck can start a real game.
+
+### Browser checks
 
 1. **A real-engine browser test is the last resort.** It earns its cost when a
    real start, a real game or a real recovery is the claim. Seeing real cards on

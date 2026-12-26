@@ -1,0 +1,88 @@
+import { expect, test } from '@playwright/test'
+import { observeStory, render } from './render'
+
+test.beforeEach(observeStory)
+test.use({ actionTimeout: 10_000 })
+
+// Only a fresh page proves the guest editor kept the changes outside its live session.
+test('an unfinished guest deck survives reload and waits for fresh validation', async ({
+  page,
+}) => {
+  const startup: string[] = []
+  page.on('worker', (worker) => startup.push(worker.url()))
+  page.on('request', (request) => {
+    if (/\.wasm|\/release\.json/.test(request.url())) {
+      startup.push(request.url())
+    }
+  })
+  // Advance past the save and legality debounces without resolving the pending check.
+  await page.clock.install()
+  const advanceDebounces = () => page.clock.fastForward(1_000)
+  await render(page, 'decks-saved-deck--unfinished')
+  // Storybook needs animation frames to report the initial render.
+  await page.clock.pauseAt(Date.now() + 60_000)
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  const play = button('Play')
+  const accept = button('Accept validation')
+  const saved = page.getByText('Constructed · saved')
+  const deck = page.getByRole('region', { name: 'Later', exact: true })
+  async function validate(count: string) {
+    await expect(deck).toContainText(count)
+    // An edit must block Play immediately, even before the validator starts.
+    await expect(accept).toHaveCount(0)
+    await expect(play).toBeDisabled()
+    await advanceDebounces()
+    await expect(accept).toBeVisible()
+    await expect(saved).toBeVisible()
+    await expect(play).toBeDisabled()
+    await accept.click()
+  }
+
+  await expect(page.getByText('42/60', { exact: true })).toBeVisible()
+  await expect(saved).toBeVisible()
+  // A fresh copy of the fixture would have the same count, but not this name.
+  await button('Woodland: deck actions').click()
+  await page.getByText('Rename', { exact: true }).click()
+  await page.getByRole('textbox', { name: 'Deck name' }).fill('Later')
+  await button('Save name').click()
+  await advanceDebounces()
+  await expect(saved).toBeVisible()
+
+  await page.reload()
+  await validate('42/60')
+  await button('Add cards').click()
+  await expect(play).toBeDisabled()
+  await page.getByRole('button', { name: /^Fill with lands/ }).click()
+  await validate('60 cards')
+  await expect(play).toBeEnabled()
+
+  await page.reload()
+  await validate('60 cards')
+  await expect(play).toBeEnabled()
+  expect(startup).toEqual([])
+})
+
+test('a chosen mode draft survives both sides of a tabletop resize', async ({ page }) => {
+  const wide = { width: 1280, height: 720 }
+  await render(page, 'decisions--resize-draft', { viewport: wide })
+  const dialog = page.getByRole('dialog', { name: /Choose 1–2 modes/ })
+  await expect(dialog).toHaveAttribute('data-beside', 'true')
+  const artifact = dialog.getByRole('button', { name: /Destroy target artifact/ })
+  const counter = dialog.getByRole('button', { name: /Put a \+1\/\+1 counter/ })
+  await artifact.click()
+  await counter.click()
+  const submit = dialog.getByRole('button', { name: 'Submit modes (2)' })
+
+  await page.setViewportSize({ width: 390, height: 844 })
+  await expect(page.locator('dialog.casting:modal')).toBeVisible()
+  await expect(artifact).toHaveAttribute('aria-pressed', 'true')
+  await expect(counter).toHaveAttribute('aria-pressed', 'true')
+  await expect(submit).toBeEnabled()
+
+  await page.setViewportSize(wide)
+  await expect(dialog).toHaveAttribute('data-beside', 'true')
+  await expect(artifact).toHaveAttribute('aria-pressed', 'true')
+  await expect(counter).toHaveAttribute('aria-pressed', 'true')
+  await submit.click()
+  await expect(page.getByLabel('Submitted modes')).toHaveText('0,1')
+})

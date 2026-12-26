@@ -53,11 +53,15 @@ test('invalid email code stays on login', async ({ page }) => {
   await expect(page).toHaveURL(/\/login/)
 })
 
-test('the landing page does not require auth', async ({ page }) => {
-  await page.goto('/')
-
-  await expect(page).not.toHaveURL(/\/login/)
-  await expect(page.getByRole('link', { name: 'Play a game', exact: true })).toBeVisible()
+test('account routes ask for sign-in and return the player there', async ({ page }) => {
+  await page.goto('/decks/saved-deck')
+  await expect(page.getByRole('heading', { name: 'Sign in to save decks.' })).toBeVisible()
+  await page.getByTestId('auth-email').fill(uniqueEmail('decks'))
+  await page.getByTestId('auth-start').click()
+  await page.getByTestId('auth-code').fill(LOGIN_CODE)
+  await page.getByTestId('auth-verify').click()
+  await expect(page).toHaveURL(/\/decks\/saved-deck$/)
+  await expect(page.getByRole('button', { name: 'Import deck' })).toBeVisible()
 })
 
 test('a visitor can sign in from the decks page', async ({ page }, testInfo) => {

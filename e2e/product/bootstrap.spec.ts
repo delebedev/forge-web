@@ -83,6 +83,8 @@ test('first paint with JavaScript shows neither the static introduction nor a sk
   }
 })
 
+// A missing chunk or stylesheet must not trap players in a reload loop. Only the
+// built page exercises Vite's preload failures and the browser's real navigations.
 for (const extension of ['js', 'css']) {
   test(`built application recovers from failed ${extension} preload on explicit refresh`, async ({
     page,
@@ -100,14 +102,20 @@ for (const extension of ['js', 'css']) {
       return route.abort('failed')
     })
     await page.goto('/about')
+    const failure = page.getByRole('heading', { name: 'Forge Web could not load' })
+    const refresh = page.getByRole('button', { name: 'Refresh page' })
+    await expect(failure).toBeVisible()
     await expect(page.getByRole('alert')).toContainText('Forge Web could not load')
-    await expect(page.getByRole('button', { name: 'Refresh page' })).toBeEnabled()
+    await expect(refresh).toBeEnabled()
     expect(failedRequests).toBeGreaterThan(0)
     await page.waitForTimeout(1000)
+    await expect(failure).toBeVisible()
     expect(navigations).toBe(1)
     await page.screenshot({ path: testInfo.outputPath(`bootstrap-${extension}-recovery.png`) })
     await page.unroute(asset)
-    await page.getByRole('button', { name: 'Refresh page' }).click()
+    await refresh.click()
+    await expect(page.getByRole('link', { name: 'Forge Web home', exact: true })).toBeVisible()
+    await expect(failure).toHaveCount(0)
     await expect(page.getByRole('alert')).toHaveCount(0)
     await expect(page.getByRole('heading', { name: 'About Forge Web' })).toBeVisible()
     expect(navigations).toBe(2)

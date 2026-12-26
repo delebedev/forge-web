@@ -10,10 +10,12 @@ import convokePaid from '@engine/testing/saved-messages/convoke-nothing-left-to-
 import fabricate from '@engine/testing/saved-messages/fabricate-counter-or-servo.json'
 import graveyardTargets from '@engine/testing/saved-messages/graveyard-targets.json'
 import lifeCost from '@engine/testing/saved-messages/life-or-discard-cost.json'
+import lostKeywords from '@engine/testing/saved-messages/lost-keywords.json'
 import menaceOneBlocker from '@engine/testing/saved-messages/menace-one-blocker.json'
 import menaceTwoBlockers from '@engine/testing/saved-messages/menace-two-blockers.json'
 import order from '@engine/testing/saved-messages/order-library-cards.json'
 import counters from '@engine/testing/saved-messages/remove-counters.json'
+import ring from '@engine/testing/saved-messages/ring-bearer-leaves.json'
 import search from '@engine/testing/saved-messages/search-may-fail.json'
 import fromArtifacts from '@engine/testing/saved-messages/protection-from-artifacts.json'
 import fromRed from '@engine/testing/saved-messages/protection-from-red.json'
@@ -22,6 +24,7 @@ import qualityChoice from '@engine/testing/saved-messages/protection-quality-cho
 import opponentSearch from '@engine/testing/saved-messages/search-opponent-library.json'
 import split from '@engine/testing/saved-messages/split-damage.json'
 import trample from '@engine/testing/saved-messages/trample-damage.json'
+import orchard from '@engine/testing/saved-messages/unpayable-orchard-cast.json'
 import waterbendLands from '@engine/testing/saved-messages/waterbend-only-lands-left.json'
 import { openSavedMatch, SavedMatchBoard } from './SavedMessagesStory'
 
@@ -97,6 +100,90 @@ async function castFromHand(
     return sheet
   })
   return { ...match, sheet: within(element), element }
+}
+
+export const UnavailableCast: Story = {
+  play: async ({ mount, canvasElement }) => {
+    const match = openSavedMatch(orchard as SavedMessages)
+    await mount(<SavedMatchBoard match={match} />)
+    const canvas = within(canvasElement)
+    const lions = await canvas.findByRole('button', { name: /Savannah Lions/ })
+    await expect(lions).not.toHaveAttribute('data-action-types')
+    // The press must reach the card: an unavailable spell opens inspection instead of casting.
+    lions.click()
+    await waitFor(() => expect(canvas.getByRole('dialog')).toHaveTextContent('Savannah Lions'))
+    await expect(await match.answers()).toEqual([])
+  },
+}
+
+export const LostKeywords: Story = {
+  play: async ({ mount, canvasElement }) => {
+    const match = openSavedMatch(lostKeywords as SavedMessages, {
+      beforeReply: (message) => !!message.declareAttackersReq,
+    })
+    await mount(<SavedMatchBoard match={match} />)
+    const canvas = within(canvasElement)
+    await waitFor(
+      () => expect(canvasElement.querySelector('[data-prompt="attackers"]')).toBeVisible(),
+      { timeout: 10_000 },
+    )
+    const sentry = await canvas.findByRole('button', { name: /Steadfast Sentry.*Vigilance/ })
+    sentry.focus()
+    await waitFor(() => expect(canvas.getByRole('heading', { name: 'Vigilance' })).toBeVisible())
+    const angel = canvas.getByRole('button', { name: /Serra Angel/ })
+    const angelId = angel.dataset['id']
+    await expect(angel).not.toHaveAccessibleName(/Flying|Vigilance/)
+    await expect(angel).not.toHaveAttribute('data-flying')
+    angel.focus()
+    await canvas.findByRole('complementary', { name: 'Serra Angel inspection' })
+    await expect(canvas.queryByRole('heading', { name: /^(Flying|Vigilance)$/ })).toBeNull()
+    await userEvent.keyboard('{Enter}')
+    await waitFor(async () =>
+      expect(
+        (await match.answers()).map((answer) => answer.declareAttackersResp?.selectedAttackers),
+      ).toMatchObject([[{ attackerInstanceId: Number(angelId) }]]),
+    )
+    match.reply()
+    const returned = await canvas.findByRole(
+      'button',
+      { name: /Serra Angel.*Flying/ },
+      { timeout: 10_000 },
+    )
+    await expect(returned).toHaveAttribute('data-id', angelId!)
+    await expect(returned).toHaveAccessibleName(/Vigilance/)
+    await expect(returned).toHaveAttribute('data-flying')
+    await expect(returned).toHaveAttribute('data-tapped', 'true')
+    const restoredHand = within(canvas.getByRole('region', { name: /^Your hand:/ }))
+    await expect(restoredHand.getByRole('button', { name: /Sludge Monster/ })).toBeVisible()
+    returned.focus()
+    await waitFor(async () => {
+      const inspection = within(
+        canvas.getByRole('complementary', { name: 'Serra Angel inspection' }),
+      )
+      await expect(inspection.getByRole('heading', { name: 'Flying' })).toBeVisible()
+      await expect(inspection.getByRole('heading', { name: 'Vigilance' })).toBeVisible()
+    })
+  },
+}
+
+export const RingBearerLeaves: Story = {
+  play: async ({ mount, canvasElement }) => {
+    const match = openSavedMatch(ring as SavedMessages, { beforeReply: true })
+    await mount(<SavedMatchBoard match={match} />)
+    const canvas = within(canvasElement)
+    const emblem = { name: /emblem: The Ring 3\/4/ }
+    const bearer = { name: /Ring-bearer/ }
+    await expect(await canvas.findByRole('button', bearer)).toHaveAccessibleName(/Llanowar Elves/)
+    const pin = await canvas.findByRole('button', emblem)
+    const id = pin.getAttribute('data-card-id')
+    await userEvent.hover(pin)
+    const inspection = await canvas.findByRole('complementary', { name: 'The Ring inspection' })
+    await expect(inspection).toHaveTextContent('sacrifices')
+    await expect(inspection).not.toHaveTextContent('loses 3 life')
+    match.reply()
+    await waitFor(() => expect(canvas.queryByRole('button', bearer)).toBeNull())
+    await expect(canvas.getByRole('button', emblem)).toHaveAttribute('data-card-id', id!)
+  },
 }
 
 export const YesOrNo: Story = {

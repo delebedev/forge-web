@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test'
+import ring from '@engine/testing/saved-messages/ring-bearer-leaves.json'
 import {
   TranscriptFrameSource,
   attachTranscript,
@@ -216,6 +217,27 @@ test('seeking backwards re-folds from empty rather than inverting a diff', async
   // which is what makes scrubbing repeatable.
   source.seek(3)
   expect(store.hand.length).toBe(3)
+})
+
+test('rewinding the Ring restores its bearer and only the abilities earned so far', async () => {
+  const bundle = { ...bundleOf([{ messages: ring.messages }]), cards: ring.cards }
+  const { store, source } = await storeWithSource(bundle)
+  store.seedCardMeta(transcriptCardMeta(bundle))
+  const priority = ring.messages.flatMap((message, i) =>
+    message.actionsAvailableReq ? [i + 1] : [],
+  )
+  function check(frame: number, level: number, bearers: string[]) {
+    source.seek(frame)
+    const { battlefield, emblems } = store.snapshot()
+    expect(battlefield.filter((card) => card.ringBearer).map((card) => card.name)).toEqual(bearers)
+    expect(emblems).toMatchObject([{ name: 'The Ring', ringAbilities: level }])
+    const rules = emblems?.[0]?.rulesText
+    expect(rules).toContain('greater power')
+    expect(rules?.includes('sacrifices')).toBe(level === 3)
+  }
+  check(priority.at(-2)!, 3, ['Llanowar Elves'])
+  check(priority[1]!, 1, ['Grizzly Bears'])
+  check(source.position.total, 3, [])
 })
 
 test('seek clamps instead of throwing at either end', async () => {

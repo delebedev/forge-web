@@ -34,6 +34,42 @@ async function protect(player: Player, color: ManaColor): Promise<void> {
 
 /** By saved file name. */
 export const scenarios: Record<string, Scenario> = {
+  'unpayable-orchard-cast': {
+    puzzle: 'e2e/fixtures/unpayable-orchard-cast.pzl',
+    prompt: 'priority',
+    play: async () => {},
+  },
+  'lost-keywords': {
+    puzzle: 'e2e/fixtures/sludge-monster-lost-keywords.pzl',
+    prompt: 'priority',
+    play: async (player) => {
+      await player.cast('Sludge Monster')
+      await player.passUntil('targets')
+      await player.target('Serra Angel')
+      await player.attack('Serra Angel')
+      await player.fullControl()
+      await player.cast('Unsummon')
+      await player.target('Sludge Monster')
+      await player.pass()
+    },
+  },
+  'ring-bearer-leaves': {
+    puzzle: 'leyline/data/puzzles/ring-bearer-lifecycle.pzl',
+    prompt: 'priority',
+    play: async (player) => {
+      await player.cast('Claim the Precious')
+      await player.target('Centaur Courser')
+      await player.passUntil('selectN')
+      await player.choose('Grizzly Bears')
+      for (const bearer of ['Grizzly Bears', 'Llanowar Elves']) {
+        await player.cast('Birthday Escape')
+        await player.passUntil('selectN')
+        await player.choose(bearer)
+      }
+      await player.cast('Shock')
+      await player.target('Llanowar Elves')
+    },
+  },
   'fabricate-counter-or-servo': {
     puzzle: 'e2e/fixtures/fabricate-granted.pzl',
     prompt: 'optionalAction',
