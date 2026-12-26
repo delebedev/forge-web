@@ -103,6 +103,24 @@ only the board and rearranges the stack.
   same terminal to keep the auth secret and database settings.
 - The [browser suites](../e2e/suites.json) start their own services.
 
+## Check an edit
+
+Run `bun run focus` from the root while editing `client/src` or `server`.
+It follows TypeScript imports backwards from staged, unstaged and untracked files,
+runs related Bun tests, and lists stories to inspect. Pass individual paths to
+focus on just those edits, including files you already committed:
+
+```sh
+bun run focus client/src/features/decks/deck-editing.ts
+STORYBOOK_URL=http://localhost:6006 bun run focus --list client/src/features/decks/SavedDeckScreen.stories.tsx
+```
+
+`--list` skips execution. With [Storybook running](#storybook-only),
+`STORYBOOK_URL` adds direct preview links. Stories are for manual inspection here.
+Shared imports can select many tests; dynamic lookups, deleted files, CSS imports
+inside stylesheets and configuration changes can escape selection. Use
+`bun run ci:local` for the full plan after committing.
+
 ## Storybook only
 
 Use Node.js 24 and Bun 1.3.11 or later.
