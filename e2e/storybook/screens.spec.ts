@@ -16,11 +16,11 @@ test('an unfinished guest deck survives reload and waits for fresh validation', 
     }
   })
   // Advance past the save and legality debounces without resolving the pending check.
-  const now = Date.now()
-  await page.clock.install({ time: now })
-  await page.clock.pauseAt(now + 60_000)
+  await page.clock.install()
   const advanceDebounces = () => page.clock.fastForward(1_000)
   await render(page, 'decks-saved-deck--unfinished')
+  // Storybook needs animation frames to report the initial render.
+  await page.clock.pauseAt(Date.now() + 60_000)
   const button = (name: string) => page.getByRole('button', { name, exact: true })
   const play = button('Play')
   const accept = button('Accept validation')
