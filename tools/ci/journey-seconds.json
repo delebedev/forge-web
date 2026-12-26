@@ -33,11 +33,11 @@
     "e2e/product/bootstrap.spec.ts": 6,
     "e2e/product/curated-replays.config.ts": 26,
     "e2e/product/deck-journeys.spec.ts": 70,
-    "e2e/product/decks.spec.ts": 58,
+    "e2e/product/decks.spec.ts": 56,
     "e2e/product/draft.spec.ts": 94,
     "e2e/product/error-reporting.spec.ts": 1,
     "e2e/product/limited-course.spec.ts": 35,
-    "e2e/product/product-smoke.spec.ts": 253,
+    "e2e/product/product-smoke.spec.ts": 120,
     "e2e/product/react-challenge.spec.ts": 36,
     "e2e/product/whats-new.spec.ts": 12
   },
@@ -46,7 +46,8 @@
     "e2e/match/gre-cost-choice.spec.ts": 20,
     "e2e/match/gre-play.spec.ts": 13,
     "e2e/product/auth-passwordless.spec.ts": 2,
-    "e2e/product/decks.spec.ts": 36,
-    "e2e/product/product-smoke.spec.ts": 39
+    "e2e/product/deck-journeys.spec.ts": 8,
+    "e2e/product/decks.spec.ts": 14,
+    "e2e/product/product-smoke.spec.ts": 10
   }
 }
