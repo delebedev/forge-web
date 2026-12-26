@@ -2,12 +2,15 @@
   "product": [
     "e2e/product/auth-passwordless.spec.ts",
     "e2e/product/bootstrap.spec.ts",
+    "e2e/product/challenge-routes.spec.ts",
     "e2e/product/deck-journeys.spec.ts",
     "e2e/product/decks.spec.ts",
     "e2e/product/draft.spec.ts",
     "e2e/product/error-reporting.spec.ts",
     "e2e/product/feedback.spec.ts",
+    "e2e/product/game-starts.spec.ts",
     "e2e/product/limited-course.spec.ts",
+    "e2e/product/play-setup.spec.ts",
     "e2e/product/product-smoke.spec.ts",
     "e2e/product/react-challenge.spec.ts",
     "e2e/product/whats-new.spec.ts"
