@@ -94,7 +94,7 @@ export function OpenTable({
         </p>
         {!canUseSavedDecks && (
           <p>
-            To play one of your saved decks, <a href="/login">sign in</a> before you open the table.
+            For decks saved in your account, <a href="/login">sign in</a> before you open the table.
           </p>
         )}
         {failure && (

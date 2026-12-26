@@ -29,7 +29,7 @@ import {
   recentDeckToDetail,
 } from './recent-decks'
 import { createGameSetupStarter } from './setup-game-start'
-import { deckSizeProblem } from './deck-size'
+import { commanderFormat, deckSizeProblem } from './deck-size'
 import {
   currentBrowserPreflight,
   reportUnsupportedBrowser,
@@ -67,7 +67,7 @@ export function GameSetupRoute() {
   )
   const [playerDeck, setPlayerDeck] = useState<DeckDetail | null>(() => {
     const stored = rememberedDeck(STORAGE_KEY_GAME_PLAYER)
-    return stored && Boolean(stored.hasCommander) === (format === 'commander')
+    return stored && commanderFormat(stored) === (format === 'commander')
       ? stored
       : startersFor(format)[0]!
   })

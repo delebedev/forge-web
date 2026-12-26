@@ -180,6 +180,7 @@ export function AddCards({
     setQuery(card.name.split(/[\s,]/)[0]!)
     setColors(new Set())
     search.current?.focus()
+    requestAnimationFrame(() => search.current?.select())
   }
   function toggleColor(color: string) {
     const next = new Set(colors)
@@ -189,7 +190,7 @@ export function AddCards({
     setColors(next)
   }
   function turn(heading: CardKind) {
-    const next = new Set(turned)
+    const next = new Set(!pool && untouched && !turned.has(heading) ? [] : turned)
     if (!next.delete(heading)) {
       next.add(heading)
     }
@@ -379,15 +380,19 @@ export function AddCards({
             )
           )
         })}
-        {!found.length && !untouched && (
-          <p role="status" className={styles.none}>
-            {!all.length
-              ? 'The cards did not load.'
-              : identity && !colors.size
-                ? 'No cards match in your commander’s colors.'
-                : 'No cards match.'}
-          </p>
-        )}
+        {!found.length &&
+          !matches(lands).length &&
+          !matches(out).length &&
+          !matches(sideboard).length &&
+          !untouched && (
+            <p role="status" className={styles.none}>
+              {!all.length
+                ? 'The cards did not load.'
+                : identity && !colors.size
+                  ? 'No cards match in your commander’s colors.'
+                  : 'No cards match.'}
+            </p>
+          )}
       </div>
     </aside>
   )

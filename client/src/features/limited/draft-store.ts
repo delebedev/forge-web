@@ -7,7 +7,7 @@ import {
   saveCourse,
   type Course,
 } from '@shared/api/course-records'
-import { authStore } from '@shared/auth/auth'
+
 import { webDraftCards } from '@shared/cards/catalog'
 import {
   draftEventName,
@@ -115,7 +115,7 @@ export class DraftStore {
 
   /** Course records are newest first. Finished courses can suggest a set but never show Resume. */
   async draftHistory() {
-    const courses = authStore.player?.id ? await listCourses().catch(() => []) : []
+    const courses = await listCourses().catch(() => [])
     const drafts = courses.map(({ document }) => document).filter(({ kind }) => kind === 'draft')
     return {
       unfinished: drafts
@@ -135,12 +135,6 @@ export class DraftStore {
     this.pool = []
     this.pack = []
     this.notify()
-    if (!authStore.player?.id) {
-      this.error = 'auth_required'
-      this.phase = 'idle'
-      this.notify()
-      return false
-    }
     const eventName = draftEventName(setCode)
     try {
       const existing = await loadCourse(eventName)

@@ -1,3 +1,4 @@
+import type { DecklistChecker } from '@shared/cards/parse-decklist'
 import {
   useEffect,
   useLayoutEffect,
@@ -151,6 +152,7 @@ export function DeckScreen({
   back,
   onBack,
   fixed: spellings = [],
+  checker,
   startsOpen = false,
   note,
   menu,
@@ -166,6 +168,7 @@ export function DeckScreen({
   onBack: () => void
   fixed?: SpellingFix[]
   /** Opens Add cards at once, for a pool or a list with something left to settle. */
+  checker?: DecklistChecker
   startsOpen?: boolean
   note?: ReactNode
   /** What the press on the name offers. */
@@ -191,7 +194,15 @@ export function DeckScreen({
 
   const kind = deckKind(deck)
   const building = adding && onChange !== undefined
-  const problems = useDeckProblems(deck, index, onChange !== undefined && (adding || changed))
+  const problems = useDeckProblems(
+    deck,
+    index,
+    onChange !== undefined && kind !== 'limited',
+    checker,
+  )
+  useEffect(() => {
+    if (!changed && problems.count && onChange) setAdding(true)
+  }, [changed, problems.count, !!onChange])
   const size = DECK_SIZES[kind]
   const count = mainCount(deck)
   const missing = size - count
@@ -256,6 +267,7 @@ export function DeckScreen({
   function toggleAdding() {
     preview.unpin()
     setFlash(null)
+    setChanged(true)
     setFixed([])
     setAdding(!building)
   }
@@ -350,7 +362,11 @@ export function DeckScreen({
             </Button>
           )}
           {onPlay && (
-            <Button size="compact" disabled={!fits || problems.count > 0} onClick={onPlay}>
+            <Button
+              size="compact"
+              disabled={!fits || problems.count > 0 || problems.pending}
+              onClick={onPlay}
+            >
               Play
             </Button>
           )}
@@ -406,7 +422,13 @@ export function DeckScreen({
             preview={preview}
             onAdd={add}
             onTakeOut={remove}
-            onDrop={(name) => change((now) => drop(now, name))}
+            onDrop={(name) =>
+              change((now) =>
+                now.sideboard.some((card) => card.name === name)
+                  ? { ...now, sideboard: now.sideboard.filter((card) => card.name !== name) }
+                  : drop(now, name),
+              )
+            }
             onLead={choose}
             onOneCommander={() => setOneCommander(true)}
             onChangeCommander={() => change((now) => now.commandZone.reduce(stepDown, now))}

@@ -1,18 +1,16 @@
 import { useEffect, useRef, useState } from 'react'
 import { deckDetailToGreDeck } from '@engine/runtime/gre-match'
-import { deckSizeError, partitionByDeckSize } from '@features/game-setup/deck-size'
-import { pastedDeck } from '@features/game-setup/pasted-deck'
+import { commanderFormat, deckSizeError, partitionByDeckSize } from '@features/game-setup/deck-size'
 import { startersFor } from '@features/game-setup/preconstructed'
 import { deckFitsGameType } from '@features/game-setup/setup-game-start'
 import type { DeckDetail } from '@shared/api/contracts'
-import { DeckImportDialog, type ImportedDeck } from '@shared/cards/DeckImportDialog'
+import { ImportDeck, useImport } from './ImportDeck'
 import { validateDecklist, type DecklistChecker } from '@shared/cards/parse-decklist'
 import { artCropUrl, CARD_BACK_URL, scryfallUrl } from '@shared/cards/scryfall'
 import { trackDeckImportOpened, type SetupDeckSource } from '@shared/observability/analytics'
 import { cx } from '@shared/react/cx'
 import { useRouter } from '@shared/router'
 import { useAccountScope } from './account-scope'
-import { importedContent } from './deck-value'
 import { useDecksSnapshot } from './decks-hooks'
 import { decksStore } from './decks-store'
 import styles from './DeckTiles.module.css'
@@ -45,7 +43,8 @@ export function DeckTiles({
   /** Takes the deck, or says why it cannot. */
   onChoose: (deck: DeckDetail, source: SetupDeckSource) => string | void
 }) {
-  const [importOpen, setImportOpen] = useState(false)
+  const container = useRef<HTMLDivElement>(null)
+  const { paste, open: showImport } = useImport(!checkDeck, container)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const [checking, setChecking] = useState(false)
@@ -71,7 +70,7 @@ export function DeckTiles({
   const starters = startersFor(format)
   const isStarter = (name: string) => starters.some((deck) => deck.name === starterName(name))
   const { playable, unplayable } = partitionByDeckSize(
-    library.decks.filter((deck) => Boolean(deck.hasCommander) === commander),
+    library.decks.filter((deck) => commanderFormat(deck) === commander),
   )
   const saved = playable.sort((a, b) => Number(isStarter(a.name)) - Number(isStarter(b.name)))
   const readyMade = starters.filter(
@@ -79,7 +78,7 @@ export function DeckTiles({
   )
 
   function problem(deck: DeckDetail): string | null {
-    if (Boolean(deck.hasCommander) !== commander) {
+    if (commanderFormat(deck) !== commander) {
       return commander ? 'Choose a deck with a commander.' : 'Choose a deck without a commander.'
     }
     if (!deckFitsGameType(deck, format)) {
@@ -128,33 +127,8 @@ export function DeckTiles({
     choose(deck, 'saved')
   }
 
-  async function importDeck({ name, deck }: ImportedDeck): Promise<void> {
-    if (checkDeck || !library.accountId) {
-      setImportOpen(false)
-      choose(
-        pastedDeck(name, deck),
-        'imported',
-        checkDeck
-          ? 'This deck is for this game only.'
-          : 'Ready for this game. Sign in to save decks to your library.',
-      )
-      return
-    }
-    const mine = ++pick.current
-    const imported = await decksStore.saveDeck(
-      decksStore.draft(importedContent(name, deck, commander ? 'Commander' : 'Timeless')),
-    )
-    if (!imported) {
-      throw new Error('Your account changed. Import this deck again.')
-    }
-    setImportOpen(false)
-    if (mine === pick.current) {
-      choose(imported, 'imported', 'Imported and saved to your library.')
-    }
-  }
-
   return (
-    <div className={styles.library}>
+    <div ref={container} className={styles.library}>
       {library.loading && <p role="status">Loading your decks…</p>}
       {checking && <p role="status">Checking this deck…</p>}
       {library.error && (
@@ -165,7 +139,7 @@ export function DeckTiles({
           </button>
         </p>
       )}
-      {!importOpen && error && (
+      {paste === null && error && (
         <p className={styles.error} role="alert">
           {error}
         </p>
@@ -195,7 +169,7 @@ export function DeckTiles({
           className={styles.plainTile}
           onClick={() => {
             setError(null)
-            setImportOpen(true)
+            showImport()
             trackDeckImportOpened('setup')
           }}
           aria-label="Import a deck"
@@ -284,15 +258,14 @@ export function DeckTiles({
           </button>
         ))}
       </div>
-      {importOpen && (
-        <DeckImportDialog
+      {paste !== null && (
+        <ImportDeck
+          initial={paste}
           key={importScope}
-          source="setup"
+          back={checkDeck ? 'Table' : 'Play'}
           checker={checkDeck}
           format={commander ? 'Commander' : 'Timeless'}
-          destination="play"
-          onClose={() => setImportOpen(false)}
-          onImport={importDeck}
+          onPlay={(deck) => choose(deck, 'imported')}
         />
       )}
     </div>

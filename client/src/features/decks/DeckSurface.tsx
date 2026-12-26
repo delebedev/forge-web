@@ -1,3 +1,7 @@
+import { OwnDeck, OtherDeckScreen } from './SavedDeckScreen'
+import { decksStore } from './decks-store'
+import type { DeckSession } from './deck-session'
+import { useDecksSnapshot } from './decks-hooks'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { deckDetailToGreDeck } from '@engine/runtime/gre-match'
 import { deckDetailSizeProblem } from '@features/game-setup/deck-size'
@@ -23,7 +27,12 @@ const COLUMNS = 7
 function deckCards(deck: DeckDetail, index: CardIndex): SavedDeck | null {
   try {
     const { id, name } = deck
-    const view = { id, name, format: '', ...deckSections(deckDetailToGreDeck(deck) ?? '') }
+    const view = {
+      id,
+      name,
+      format: deck.format || (deck.hasCommander ? 'Commander' : 'Timeless'),
+      ...deckSections(deckDetailToGreDeck(deck) ?? ''),
+    }
     return savedDeck(view, cardMetadata([view], index))
   } catch {
     return null
@@ -57,18 +66,16 @@ export function SeatsLayout({
   open,
   back,
   main,
-  bracket,
+  onPlay,
   tiles,
   actions,
-  note,
   children,
 }: {
   open: OpenSeat | null
   /** Where Back leads. */
   back: string
   main?: ReactNode
-  /** Shows a Commander deck's bracket, which starts the engine of a solo game. */
-  bracket?: boolean
+  onPlay?: (deck: SavedDeck) => void
   /** The decks to choose from for the open seat. */
   tiles?: ReactNode
   /** What else the open deck offers. */
@@ -94,9 +101,7 @@ export function SeatsLayout({
         </section>
       ) : (
         open?.deck && (
-          <OpenDeck deck={open.deck} owner={open.owner} back={back} bracket={bracket} note={note}>
-            {actions}
-          </OpenDeck>
+          <SeatScreen onPlay={onPlay} key={open.seat} open={open} back={back} actions={actions} />
         )
       )}
       <div className={styles.seats}>{children}</div>
@@ -349,5 +354,61 @@ export function OpenDeck({
     >
       {children}
     </DeckSurface>
+  )
+}
+
+function SeatScreen({
+  onPlay,
+  open,
+  back,
+  actions,
+}: {
+  onPlay?: (deck: SavedDeck) => void
+  open: OpenSeat
+  back: string
+  actions?: ReactNode
+}) {
+  const { index, failed, retry } = useCardIndex()
+  const [copy, setCopy] = useState<DeckSession | null>(null)
+  const library = useDecksSnapshot()
+  const detail = open.deck!
+  const cards = useMemo(() => index && deckCards(detail, index), [detail, index])
+  const mine = onPlay && open.seat === 'mine' && library.decks.some((d) => d.id === detail.id)
+  if (copy || mine)
+    return (
+      <OwnDeck
+        made={copy}
+        id={copy?.snapshot().id ?? detail.id}
+        back={back}
+        onBack={closeSeat}
+        onPlay={(deck) => {
+          onPlay?.(deck)
+          closeSeat()
+        }}
+        actions={actions}
+        onDelete={(session) =>
+          void decksStore.remove(session).then((ok) => {
+            if (ok) closeSeat()
+          })
+        }
+        onDuplicate={(deck) => setCopy(decksStore.create(deck))}
+      />
+    )
+  if (failed || (index && !cards))
+    return (
+      <p role="alert">
+        Could not load cards. <Button onClick={retry}>Try again</Button>
+        <Button onClick={closeSeat}>Back</Button>
+      </p>
+    )
+  return (
+    <OtherDeckScreen
+      deck={cards}
+      back={back}
+      about={open.owner}
+      onBack={closeSeat}
+      onCopy={(deck) => setCopy(decksStore.create(deck))}
+      extra={actions}
+    />
   )
 }

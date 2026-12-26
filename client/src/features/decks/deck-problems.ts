@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { canPair, colorIdentity } from '@shared/cards/commander'
 import type { CardIndex } from '@shared/cards/card-index'
 import { decklistRejectionCause } from '@shared/cards/decklist-rejection'
-import { validateDecklist } from '@shared/cards/parse-decklist'
+import { validateDecklist, type DecklistChecker } from '@shared/cards/parse-decklist'
 import { cardProblems, checkedDeck, legalityErrors } from './deck-editing'
 import { deckKind, isUnknown } from './deck-changes'
 import type { DeckContent, LibraryCard } from './deck-value'
@@ -14,8 +14,8 @@ const CHECK_AFTER_MS = 600
 const WRONG_COLOR_ROWS = 3
 
 /** Why the engine would refuse the deck. It keeps the last answer while a new one is on its way. */
-export function useLegality(deck: DeckContent, wanted: boolean): string[] {
-  const [errors, setErrors] = useState<string[]>([])
+export function useLegality(deck: DeckContent, wanted: boolean, checker?: DecklistChecker) {
+  const [answer, setAnswer] = useState<{ text: string; gameType?: string; errors: string[] }>()
   const known = { ...deck, cards: deck.cards.filter((card) => !isUnknown(card)) }
   const { text, gameType } = checkedDeck(known)
   const asks = wanted && known.cards.length > 0
@@ -25,9 +25,9 @@ export function useLegality(deck: DeckContent, wanted: boolean): string[] {
     }
     let active = true
     const wait = setTimeout(() => {
-      void validateDecklist(text, gameType).then((result) => {
+      void validateDecklist(text, gameType, checker).then((result) => {
         if (active) {
-          setErrors(result.ok ? [] : legalityErrors(result.errors))
+          setAnswer({ text, gameType, errors: result.ok ? [] : legalityErrors(result.errors) })
         }
       })
     }, CHECK_AFTER_MS)
@@ -35,8 +35,11 @@ export function useLegality(deck: DeckContent, wanted: boolean): string[] {
       active = false
       clearTimeout(wait)
     }
-  }, [text, gameType, asks])
-  return asks ? errors : []
+  }, [text, gameType, asks, checker])
+  return {
+    errors: asks ? (answer?.errors ?? []) : [],
+    pending: asks && (answer?.text !== text || answer?.gameType !== gameType),
+  }
 }
 
 export interface DeckProblems {
@@ -114,7 +117,9 @@ export function useDeckProblems(
   deck: DeckContent,
   index: CardIndex | null,
   checked: boolean,
-): DeckProblems {
-  const errors = useLegality(deck, checked)
-  return useMemo(() => deckProblems(deck, errors, index), [deck, errors, index])
+  checker?: DecklistChecker,
+) {
+  const { errors, pending } = useLegality(deck, checked, checker)
+  const problems = useMemo(() => deckProblems(deck, errors, index), [deck, errors, index])
+  return { ...problems, pending }
 }

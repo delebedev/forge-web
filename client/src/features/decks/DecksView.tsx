@@ -15,11 +15,11 @@ import {
 import { Button } from '@shared/ui/Button'
 import { TextField } from '@shared/ui/Field'
 import { Menu } from '@shared/ui/Menu'
-import { DeckImportDialog } from '@shared/cards/DeckImportDialog'
+import { ImportDeck, useImport } from './ImportDeck'
 import { COLOR_NAMES } from './DeckColors'
 import type { DeckSession } from './deck-session'
 import { DeckTile } from './DeckTile'
-import { deckSummary, importedContent, matchesFilters, type DeckContent } from './deck-value'
+import { deckSummary, matchesFilters, type DeckContent } from './deck-value'
 import { useDecksSnapshot } from './decks-hooks'
 import { decksStore } from './decks-store'
 import { NEW_DECKS, OwnDeck, OtherDeckScreen } from './SavedDeckScreen'
@@ -34,7 +34,7 @@ export function DecksView({ initialDeckId: openId }: { initialDeckId?: string })
   const { navigate } = router
   const decks = useDecksSnapshot()
   const readyMade = useReadyMadeDecks(openId)
-  const [importOpen, setImportOpen] = useState(false)
+  const { paste, open: showImport } = useImport(!openId)
   /** A deck made here, which the address knows once it is saved. */
   const [made, setMade] = useState<DeckSession | null>(null)
   /** What the deck just deleted held. */
@@ -145,7 +145,7 @@ export function DecksView({ initialDeckId: openId }: { initialDeckId?: string })
         <Button
           size="compact"
           onClick={() => {
-            setImportOpen(true)
+            showImport()
             trackDeckImportOpened('decks')
           }}
         >
@@ -225,7 +225,6 @@ export function DecksView({ initialDeckId: openId }: { initialDeckId?: string })
             back="Decks"
             onBack={back}
             onCopy={make}
-            onPlay={play}
           />
         ) : (
           <OwnDeck
@@ -239,17 +238,7 @@ export function DecksView({ initialDeckId: openId }: { initialDeckId?: string })
             onKept={(id) => navigate(deckPath(id), true)}
           />
         ))}
-      {importOpen && (
-        <DeckImportDialog
-          source="decks"
-          destination="editor"
-          onClose={() => setImportOpen(false)}
-          onImport={({ name, deck }) => {
-            setImportOpen(false)
-            make(importedContent(name, deck, deck.commandZone.length ? 'Commander' : 'Timeless'))
-          }}
-        />
-      )}
+      {paste !== null && <ImportDeck initial={paste} back="Decks" onPlay={play} />}
     </div>
   )
 }

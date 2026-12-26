@@ -63,6 +63,7 @@ export function recentDeckToDetail(deck: RecentUserDeck): DeckDetail {
     id: deck.id,
     name: deck.name,
     description: deck.format,
+    format: deck.format,
     set: null,
     colors: deck.colors,
     cards,

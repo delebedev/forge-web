@@ -3,7 +3,7 @@ import type { GreStartConfig } from '@engine/runtime/start'
 import type { DeckDetail } from '@shared/api/contracts'
 import type { GameStartConfig } from './GameSetup'
 import { isUnavailableDeck } from './recent-decks'
-import { deckDetailSizeProblem, deckSizeError, deckSizeProblem } from './deck-size'
+import { commanderFormat, deckDetailSizeProblem, deckSizeError, deckSizeProblem } from './deck-size'
 
 const SELECTED_DECK_ERROR =
   'The selected deck has cards unavailable in the local card database. Choose another deck or paste a decklist.'
@@ -15,14 +15,14 @@ const SELECTED_DECK_ERROR =
 export function deckFitsGameType(deck: DeckDetail | null, gameType: string): deck is DeckDetail {
   return (
     deck != null &&
-    Boolean(deck.hasCommander) === (gameType === 'commander') &&
+    commanderFormat(deck) === (gameType === 'commander') &&
     !deckDetailSizeProblem(deck)
   )
 }
 
 /** Where setup opens with this deck's format. On its own it opens on Commander. */
 export function setupPath(deck: DeckDetail): string {
-  return deck.hasCommander ? '/play/game' : '/play/game?format=constructed'
+  return commanderFormat(deck) ? '/play/game' : '/play/game?format=constructed'
 }
 
 /**

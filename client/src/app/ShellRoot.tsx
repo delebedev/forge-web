@@ -3,8 +3,7 @@
  * views get the shell chrome around them.
  *
  * `game`, `replay`, `match`, `decks`, `limited` and `challenges` render inside
- * `AppShell`. Only `limited` and a deck saved in an account need one; without
- * one they show the sign-in prompt in place and return there after sign-in.
+ * `AppShell`. An account deck opens after sign-in. Guests keep decks and pools locally.
  * `/decks` itself and the ready-made decks are open to everyone.
  *
  * `dev`, `landing`, `about`, `privacy`, `login`, `changelog`, and `not-found` render standalone.
@@ -172,9 +171,7 @@ function ShellRoute() {
     }
     const deckId = router.params['deckId']
     const needsSignIn =
-      router.route === 'limited'
-        ? !auth.isAuthenticated
-        : deckId && !opensWithoutAccount(deckId) && (!auth.isAuthenticated || auth.guest)
+      deckId && !opensWithoutAccount(deckId) && (!auth.isAuthenticated || auth.guest)
     if (needsSignIn) {
       return <LandingPage screen="login" login={<LoginPage />} about={<AboutPage />} />
     }

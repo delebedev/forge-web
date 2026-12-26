@@ -93,6 +93,8 @@ export type SealedSet = z.output<typeof SealedSetSchema>
 
 // Deck browser values are presentation models, not product HTTP DTOs.
 export const DeckSummarySchema = z.object({
+  metadataComplete: z.boolean().optional(),
+  format: z.string().optional(),
   id: z.string(),
   name: z.string(),
   coverName: z.string().optional(),
@@ -133,6 +135,7 @@ export const DeckStatsSchema = z.object({
 })
 
 export const DeckDetailSchema = z.object({
+  format: z.string().optional(),
   id: z.string(),
   name: z.string(),
   description: z.string().nullable().optional(),

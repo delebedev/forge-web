@@ -34,7 +34,7 @@ export function deckFormat(deck: DeckContent): string {
 export const NEW_DECKS = { Commander: 'Commander', Constructed: 'Timeless' }
 
 /** The deck as a game takes it. */
-function playedDeck(deck: DeckContent, id: string): SavedDeck {
+export function playedDeck(deck: DeckContent, id: string): SavedDeck {
   const known = new Map(
     [...deck.cards, ...deck.sideboard, ...deck.commandZone].map((card) => [card.name, card]),
   )
@@ -89,8 +89,9 @@ export function useCopyAsText(deck: DeckContent): { copy: () => void; note: Reac
 }
 
 /** The player’s own deck: every change is kept as it is made. */
-function SavedDeckScreen({
+export function SavedDeckScreen({
   session,
+  actions,
   back,
   fixed,
   startsOpen,
@@ -101,6 +102,7 @@ function SavedDeckScreen({
   onKept,
 }: {
   session: DeckSession
+  actions?: ReactNode
   back: string
   fixed?: SpellingFix[]
   startsOpen?: boolean
@@ -150,6 +152,7 @@ function SavedDeckScreen({
       deck={deck}
       back={back}
       onBack={leave}
+      actions={actions}
       fixed={fixed}
       startsOpen={startsOpen}
       about={`${deckFormat(deck)} · ${id ? SAVED[save] : 'new'}`}
@@ -297,9 +300,11 @@ function LoadedDeckScreen({
   back,
   onBack,
   onCopy,
+  extra,
   onPlay,
 }: {
   deck: SavedDeck
+  extra?: ReactNode
   /** Whose deck it is. */
   about: string
   back: string
@@ -322,11 +327,14 @@ function LoadedDeckScreen({
         </button>
       }
       actions={
-        onCopy && (
-          <Button variant="secondary" size="compact" onClick={() => onCopy(deck)}>
-            Copy to my decks
-          </Button>
-        )
+        <>
+          {extra}
+          {onCopy && (
+            <Button variant="secondary" size="compact" onClick={() => onCopy(deck)}>
+              Copy to my decks
+            </Button>
+          )}
+        </>
       }
       onPlay={onPlay && (() => onPlay(deck))}
     />
