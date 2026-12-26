@@ -48,6 +48,38 @@ class BrowserLimitedTest {
     }
 
     @Test
+    fun `mixed sets open in order and picks reset for shorter rounds`() {
+        val sets = listOf("2ED", "ARN", "ATQ")
+        val sizes = listOf(15, 8, 8)
+        val seed = 37L
+        val picks = mutableListOf<String>()
+        for ((round, code) in sets.withIndex()) {
+            val state = BrowserLimited.draft(sets.first(), seed, picks, sets)
+            val edition = FModel.getMagicDb().editions.get(code)
+            val names = edition.allCardsInSet.map { it.name() }.toSet()
+            assertEquals(round, state.packNumber)
+            assertEquals(0, state.pickNumber)
+            assertEquals(sizes[round], state.pack.size)
+            assertTrue(state.pack.all { it in names }, "Pack ${round + 1} uses $code")
+            for (pick in 0 until sizes[round]) {
+                val current = BrowserLimited.draft(sets.first(), seed, picks, sets)
+                assertEquals(round, current.packNumber)
+                assertEquals(pick, current.pickNumber)
+                picks.add(current.pack.first())
+            }
+        }
+        val end = BrowserLimited.draft(sets.first(), seed, picks, sets)
+        assertTrue(end.complete)
+        assertEquals(31, end.pool.size)
+        assertEquals(2 to 7, end.packNumber to end.pickNumber)
+        val result = BrowserLimited.complete(sets.first(), seed, picks, sets)
+        assertEquals(picks.sorted(), result.pool.sorted())
+        assertEquals(7, result.botDecks.size)
+        assertTrue(result.botDecks.all { it.size == 40 })
+        assertEquals(40, result.suggestedDeck.size)
+    }
+
+    @Test
     fun `restores the thread's generator`() {
         MyRandom.setRandom(Random(1))
         val previous = MyRandom.getRandom()

@@ -1,5 +1,7 @@
 import type { SealedSet } from '@shared/api/contracts'
 
+import { draftPackSets } from './course'
+
 // Vite emits content-hashed URLs. The browser only fetches the URL used by the active set.
 let urls: Record<string, string> | undefined
 function images() {
@@ -26,7 +28,9 @@ export function defaultDraftSet(
   illustrated = hasSetArt,
 ): string {
   const known = new Set(sets.map(({ code }) => code))
-  const saved = [...unfinished, ...recent].find((code) => known.has(code))
+  const saved = [...unfinished, ...recent].find((key) =>
+    draftPackSets(key).every((code) => known.has(code)),
+  )
   if (saved) {
     return saved
   }

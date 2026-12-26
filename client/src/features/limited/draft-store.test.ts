@@ -78,7 +78,7 @@ it('saves the course after every pick and resumes the same picks in another brow
     editable: [],
     recent: ['FDN'],
   })
-  expect(await resumed.startDraft('FDN')).toBe(true)
+  expect(await resumed.startDraft(['FDN', 'FDN', 'FDN'])).toBe(true)
   expect(other.draftCalls).toEqual([
     { set: 'FDN', seed: saved.seed, picks: saved.picks, catalogVersion: 'catalog-1' },
   ])
@@ -86,6 +86,31 @@ it('saves the course after every pick and resumes the same picks in another brow
   expect(resumed.snapshot().pack.map((card) => card.name)).toEqual(
     first.snapshot().pack.map((card) => card.name),
   )
+})
+
+it('resumes mixed packs in their saved order and keeps reordered packs separate', async () => {
+  const packs = ['2ED', 'ARN', 'ATQ'] as const
+  const first = new DraftStore(fakeEngine().engine)
+  expect(await first.startDraft([...packs])).toBe(true)
+  await first.pickCard(first.snapshot().pack[0]!.name)
+  const saved = server.document(draftEventName([...packs]))
+  const other = fakeEngine()
+  const resumed = new DraftStore(other.engine)
+  expect((await resumed.draftHistory()).unfinished).toEqual(['2ED_ARN_ATQ'])
+  expect(await resumed.startDraft([...packs])).toBe(true)
+  expect(other.draftCalls).toEqual([
+    {
+      set: '2ED',
+      packSets: [...packs],
+      seed: saved.seed,
+      picks: saved.picks,
+      catalogVersion: 'catalog-1',
+    },
+  ])
+  expect(resumed.snapshot().packSets).toEqual([...packs])
+  expect(await resumed.startDraft(['2ED', 'ATQ', 'ARN'])).toBe(true)
+  expect(other.draftCalls.at(-1)).toMatchObject({ packSets: ['2ED', 'ATQ', 'ARN'], picks: [] })
+  expect(server.document(draftEventName([...packs])).picks).toEqual(saved.picks)
 })
 
 it('a completed draft saves its pool and bot decks, and the deck launches against the pod', async () => {

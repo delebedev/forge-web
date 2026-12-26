@@ -18,7 +18,13 @@ import java.io.File
 import java.util.Random
 
 @Serializable
-data class DraftRequest(val set: String, val seed: Long, val picks: List<String> = emptyList(), val catalogVersion: String)
+data class DraftRequest(
+    val set: String,
+    val seed: Long,
+    val picks: List<String> = emptyList(),
+    val catalogVersion: String,
+    val packSets: List<String>? = null,
+)
 
 @Serializable
 data class DraftState(
@@ -45,7 +51,7 @@ data class SealedPool(val pool: List<String>)
 
 /**
  * Draft and sealed pools exchanged as card names. A draft holds no session: it is
- * rebuilt from its set, seed and picks, so a recycled or reloaded worker resumes it.
+ * rebuilt from its sets, seed and picks, so a recycled or reloaded worker resumes it.
  */
 internal object BrowserLimited {
     private const val SEALED_PACKS = 6
@@ -55,16 +61,17 @@ internal object BrowserLimited {
         set: String,
         seed: Long,
         picks: List<String>,
+        packSets: List<String>? = null,
     ): DraftState =
-        replay(set, seed, picks) { draft ->
+        replay(draftSets(set, packSets), seed, picks) { draft, lastPickRound, picksInRound ->
             val pack = draft.currentPackPaperCards()
             val complete = pack.isEmpty()
-            // Every pack starts at the same size, so the picks so far plus the cards left fill `round` packs.
-            val round = if (complete) HeadlessBoosterDraft.PACK_COUNT else draft.round
-            val packSize = (picks.size + pack.size) / round
+            val round = if (complete) lastPickRound else draft.round
+            // A new round can open a different number of cards. Count picks in the actual round.
+            val pick = if (round == lastPickRound) picksInRound else 0
             DraftState(
                 packNumber = round - 1,
-                pickNumber = picks.size - (round - 1) * packSize - if (complete) 1 else 0,
+                pickNumber = pick - if (complete) 1 else 0,
                 pack = pack.map { it.name },
                 recommendation = recommend(pack, draft.localPlayerPool()),
                 pool = picks,
@@ -101,12 +108,14 @@ internal object BrowserLimited {
         set: String,
         seed: Long,
         picks: List<String>,
-    ): DraftResult =
-        replay(set, seed, picks) { draft ->
+        packSets: List<String>? = null,
+    ): DraftResult {
+        val sets = draftSets(set, packSets)
+        return replay(sets, seed, picks) { draft, _, _ ->
             require(!draft.hasNextChoice()) { "Draft is not complete" }
             // Small expansions often have no basic lands. Pick a fixed printing for reproducible replays.
-            val edition = FModel.getMagicDb().editions.get(set.uppercase())
-            val basics = if (edition.hasBasicLands()) edition.code else "FDN"
+            val editions = FModel.getMagicDb().editions
+            val basics = sets.firstOrNull { editions.get(it).hasBasicLands() } ?: "FDN"
             val pool = draft.localPlayerPool()
             DraftResult(
                 pool = pool.map { it.name },
@@ -114,6 +123,7 @@ internal object BrowserLimited {
                 suggestedDeck = suggestedDeck(pool, basics),
             )
         }
+    }
 
     internal fun botDeck(
         player: LimitedPlayerAI,
@@ -143,21 +153,40 @@ internal object BrowserLimited {
             SealedPool(List(SEALED_PACKS) { product.get() }.flatten().map { it.name })
         }
 
-    private fun <T> replay(
+    private fun draftSets(
         set: String,
+        packSets: List<String>?,
+    ): List<String> {
+        val sets = packSets ?: List(HeadlessBoosterDraft.PACK_COUNT) { set }
+        require(sets.size == HeadlessBoosterDraft.PACK_COUNT && sets.first().equals(set, ignoreCase = true)) {
+            "Choose one set for each of the three booster rounds"
+        }
+        return sets.map { it.uppercase() }
+    }
+
+    private fun <T> replay(
+        sets: List<String>,
         seed: Long,
         picks: List<String>,
-        result: (HeadlessBoosterDraft) -> T,
+        result: (HeadlessBoosterDraft, Int, Int) -> T,
     ): T =
         seeded(seed) {
-            val draft = HeadlessBoosterDraft(supported(set))
+            sets.distinct().forEach { supported(it) }
+            val draft = HeadlessBoosterDraft(sets)
+            var lastPickRound = draft.round
+            var picksInRound = 0
             picks.forEachIndexed { index, name ->
                 val card =
                     draft.currentPackPaperCards().firstOrNull { it.name == name }
                         ?: throw IllegalArgumentException("Pick ${index + 1} ($name) is not in the current pack")
+                if (draft.round != lastPickRound) {
+                    lastPickRound = draft.round
+                    picksInRound = 0
+                }
                 check(draft.chooseLocally(card)) { "Draft rejected pick ${index + 1} ($name)" }
+                picksInRound++
             }
-            result(draft)
+            result(draft, lastPickRound, picksInRound)
         }
 
     // Catalog generation and command validation use the same Forge resources.
