@@ -116,8 +116,6 @@ test('a draft pick survives a reload and resumes the same pool and pack', async 
 test('a complete draft course plays its three games and saves the result', async ({
   page,
 }, testInfo) => {
-  // Pull requests prove the pick and resume above; the full course runs on main.
-  test.skip(process.env['GITHUB_EVENT_NAME'] === 'pull_request', 'The full course runs on main.')
   const journalUploads: { status: number; format?: string; complete: boolean }[] = []
   page.on('response', (response) => {
     if (!/\/api\/browser-replays\/[^/]+\/chunks$/.test(new URL(response.url()).pathname)) {
