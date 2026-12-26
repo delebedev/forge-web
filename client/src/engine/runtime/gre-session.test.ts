@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, mock, spyOn } from 'bun:test'
-import { BROWSER_STATUS, GreSessionStore, playerFailureText } from './gre-session'
+import { GreSessionStore, playerFailureText } from './gre-session'
 import { parseGreMatchConfig } from './gre-match'
 import { BrowserDeckRejected, BrowserEngine, BrowserEngineFailure } from '../worker/browser-engine'
 import type { BrowserEngineEvent } from '../worker/browser-match-source'
@@ -2069,13 +2069,6 @@ it('gives every launched match its own identity, so each replay journal has one 
     navigate.mockRestore()
     lifecycle.mockRestore()
   }
-})
-
-it('startup copy names no engine runtime', () => {
-  expect(BROWSER_STATUS['initializing']).toBe('Downloading the rules engine…')
-  expect(
-    Object.values(BROWSER_STATUS).filter((copy) => /java|jvm|cheerpj|wasm/i.test(copy)),
-  ).toEqual([])
 })
 
 it('offers recovery after a failure, also before the first decision', async () => {

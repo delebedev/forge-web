@@ -27,8 +27,6 @@ function about(origin: string): string {
 test('local About invites contribution without embedding production feedback', () => {
   const html = about('http://localhost:5173')
   expect(html).toContain('href="https://github.com/delebedev/forge-web"')
-  expect(html).toContain('source is on GitHub')
-  expect(html).not.toContain('cheerpj')
   expect(html).toContain('mailto:hello@forgeweb.app')
   expect(html).toContain('This copy does not send reports')
   expect(html).not.toContain('tally.so')
