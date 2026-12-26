@@ -27,7 +27,6 @@
 .bracketHelp {
   box-sizing: border-box;
   width: min(336px, var(--available-width));
-  max-height: min(470px, var(--available-height));
   overflow-y: auto;
   overscroll-behavior: contain;
   padding: 16px;

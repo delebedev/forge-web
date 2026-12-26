@@ -257,7 +257,6 @@
     padding: 18px;
     gap: 12px;
   }
-  .split[data-setup] .back[data-phone] {display:block}
 }
 [data-setup] .view[data-action=view] {color:var(--public-muted)}
 [data-setup] .view[data-action=view]:hover {color:var(--public-text)}

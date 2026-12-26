@@ -4,7 +4,7 @@ import { indexDraftCard } from '@shared/cards/catalog'
 import { trackSetupAction } from '@shared/observability/analytics'
 import { useCardIndex } from './use-card-index'
 import { Popover } from '@base-ui/react/popover'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { deckDetailToGreDeck } from '@engine/runtime/gre-match'
 import type { DeckDetail } from '@shared/api/contracts'
 import { commanderBracket, type CommanderBracket } from '@shared/cards/parse-decklist'
@@ -87,6 +87,8 @@ function findings(bracket: CommanderBracket) {
 
 function BracketHelp({ bracket }: { bracket: CommanderBracket }) {
   const groups = findings(bracket)
+  const trigger = useRef<HTMLButtonElement>(null)
+  const [room, setRoom] = useState(470)
   const { index } = useCardIndex()
   const [preview, setPreview] = useState<{ name: string; beside: DOMRect } | null>(null)
   const card = preview && index?.card(preview.name)
@@ -119,10 +121,15 @@ function BracketHelp({ bracket }: { bracket: CommanderBracket }) {
     <Popover.Root
       onOpenChange={(open) => {
         if (!open) setPreview(null)
-        else if (location.pathname === '/play/game') trackSetupAction('bracket-details')
+        else {
+          // Keep the title beside the trigger as sections expand. Low seats need a little headroom.
+          const top = trigger.current?.getBoundingClientRect().top ?? 0
+          setRoom(Math.floor(window.innerHeight - top - 12))
+          if (location.pathname === '/play/game') trackSetupAction('bracket-details')
+        }
       }}
     >
-      <Popover.Trigger openOnHover delay={250} className={styles.minimum}>
+      <Popover.Trigger ref={trigger} openOnHover delay={250} className={styles.minimum}>
         Minimum bracket {bracket.minimum}
         <span aria-hidden="true">?</span>
       </Popover.Trigger>
@@ -130,12 +137,16 @@ function BracketHelp({ bracket }: { bracket: CommanderBracket }) {
         <Popover.Positioner
           className={styles.positioner}
           side="left"
-          align="center"
+          align="start"
+          alignOffset={Math.min(0, room - 240)}
           sideOffset={8}
           collisionPadding={10}
         >
           <Popover.Popup
             className={`public-theme ${styles.bracketHelp}`}
+            style={{
+              maxHeight: `min(${Math.max(240, Math.min(room, 470))}px, var(--available-height))`,
+            }}
             onScroll={() => setPreview(null)}
           >
             <Popover.Title>Minimum bracket {bracket.minimum}</Popover.Title>

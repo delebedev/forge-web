@@ -122,6 +122,7 @@ export function SeatsPanel({ label, children }: { label: string; children: React
 /** Names what is open and leads back to the page. */
 export function SurfaceHeader({
   back,
+  phoneBack,
   onBack,
   title,
   about,
@@ -129,6 +130,7 @@ export function SurfaceHeader({
 }: {
   /** Where Back leads. A deck being built has its own ways out. */
   back?: string
+  phoneBack?: boolean
   /** For a deck the page shows beside its list, which only a phone needs to leave. */
   onBack?: () => void
   /** A name, or the heading itself. */
@@ -172,7 +174,7 @@ export function SurfaceHeader({
         <button
           type="button"
           className={styles.back}
-          data-phone={inPlace ? undefined : ''}
+          data-phone={inPlace && !phoneBack ? undefined : ''}
           onClick={onBack ?? closeSeat}
         >
           <span aria-hidden="true">←</span> {back}

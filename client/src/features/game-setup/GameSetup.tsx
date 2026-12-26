@@ -288,7 +288,12 @@ export function GameSetup({
           open?.view === 'choice' && (
             <DeckTiles
               controls={
-                <SurfaceHeader back="Play" title={`Choose for ${open.owner}`} about={null} />
+                <SurfaceHeader
+                  back="Play"
+                  phoneBack
+                  title={`Choose for ${open.owner}`}
+                  about={null}
+                />
               }
               format={format}
               chosen={open.deck}
