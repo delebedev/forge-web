@@ -116,18 +116,23 @@ export type ComposedCardBodyModel =
   | SupplementalCardBody
   | FaceDownCardBody
 
+export type CardReadingSize = 'miniature' | 'readable'
+type StackContent = { effect: string; ability: boolean; details: ReactNode }
+
 export function ComposedCardBody({
   card,
   decorativeArt = false,
   showFaceRules = false,
   stack,
+  readingSize = stack ? 'readable' : 'miniature',
 }: {
+  readingSize?: CardReadingSize
   card: ComposedCardBodyModel
   decorativeArt?: boolean
   /** Shows the other face's rules text; meant for inspection-sized cards. */
   showFaceRules?: boolean
   /** Display just the spell or ability currently resolving inside the printed frame. */
-  stack?: { effect: string; ability: boolean; details: ReactNode }
+  stack?: StackContent
 }) {
   const cost = stack?.ability ? '' : card.manaCost
   const faceDown = card.layout === 'face-down'
@@ -141,6 +146,7 @@ export function ComposedCardBody({
         faceDown && styles.back,
       )}
       data-layout={card.layout}
+      data-reading-size={readingSize}
       data-stack-face={stack && (stack.ability ? 'ability' : 'spell')}
       aria-label={card.name}
     >
@@ -148,14 +154,7 @@ export function ComposedCardBody({
         <CardTitle name={card.name} cost={cost} modified={card.modifiedCost} />
 
         {stack ? (
-          <>
-            <CardArt card={card} decorative />
-            <TypeLine card={stack.ability ? { ...card, typeLine: 'Ability' } : card} />
-            <div className={styles.stackText}>
-              <div>{renderRulesText(stack.effect)}</div>
-              {stack.details}
-            </div>
-          </>
+          <StackBody card={card} stack={stack} />
         ) : (
           <CardBody card={card} decorativeArt={decorativeArt} showFaceRules={showFaceRules} />
         )}
@@ -173,6 +172,19 @@ export function ComposedCardBody({
         </div>
       </div>
     </div>
+  )
+}
+
+function StackBody({ card, stack }: { card: ComposedCardBodyModel; stack: StackContent }) {
+  return (
+    <>
+      <CardArt card={card} decorative />
+      <TypeLine card={stack.ability ? { ...card, typeLine: 'Ability' } : card} />
+      <div className={styles.stackText}>
+        <div>{renderRulesText(stack.effect)}</div>
+        {stack.details}
+      </div>
+    </>
   )
 }
 
@@ -627,7 +639,7 @@ function SectionBox({
   }, [text])
 
   return (
-    <div ref={ref} className={cx(styles.sectionBox, className)}>
+    <div ref={ref} data-card-rules="" className={cx(styles.sectionBox, className)}>
       {children}
     </div>
   )

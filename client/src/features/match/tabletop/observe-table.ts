@@ -46,9 +46,23 @@ export function observeTable(
       const covered = Math.max(0, stack.childElementCount - 1)
       // Allow for the controller caption and each exposed title in stack.css.
       const height = room - 32 - covered * 42
-      stack.toggleAttribute('data-room', height >= 120)
+      // A deep fan needs enough of the front card left to read its effect.
+      stack.toggleAttribute('data-room', height >= (covered >= 3 ? 180 : 120))
       stack.toggleAttribute('data-short', height < 222)
       stack.style.setProperty('--stack-height', Math.max(0, height) + 'px')
+      // Stop the scroll window at a whole row. Text can wrap differently for
+      // each owner and target, so measure the rendered buttons.
+      let rows = 0
+      if (covered && getComputedStyle(stack).flexDirection === 'column') {
+        for (const row of stack.children) {
+          const next = (row as HTMLElement).offsetTop + row.getBoundingClientRect().height + 4
+          if (next > room) {
+            break
+          }
+          rows = next
+        }
+      }
+      stack.style.setProperty('--rows-height', rows ? rows + 'px' : 'auto')
       view.drawLinks()
     }
   }

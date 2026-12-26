@@ -1,4 +1,7 @@
 .board {
+  --board-caption:13px;
+  --board-body:15px;
+  --board-action:16px;
   --safe-top:env(safe-area-inset-top,0px);
   --safe-bottom:env(safe-area-inset-bottom,0px);
   --dynamic-height:100dvh;
@@ -24,34 +27,37 @@
     --status-clearance:min(24px,var(--safe-top));
   }
 }
-.report,.log { font:500 14px var(--public-body); color:var(--muted); padding:12px 6px; text-decoration:none }
-:is(.report,.log,.inspect) { border:none; background:none; cursor:pointer }
-.log[aria-expanded=true],.inspect { color:var(--accent) }
+.report { font:500 var(--board-body) var(--public-body); color:var(--muted); padding:12px 6px; text-decoration:none }
+:is(.report,.inspect) { border:none; background:none; cursor:pointer }
+.inspect { color:var(--accent) }
 .inspect { display:block; margin:12px auto 0; padding:10px; font:500 15px var(--public-body) }
 .result { position:absolute; bottom:max(16px,var(--safe-bottom,0px)); right:20px; z-index:27; background:var(--accent); color:var(--public-bg); padding:12px 18px; font:500 15px var(--public-body); cursor:pointer; border:0; border-radius:4px }
-:is(.report,.log,.inspect):is(:hover,:focus-visible) { color:var(--ink); text-decoration:underline }
-.mobileLog { display:none }
-@container (max-width: 1179px) {
-  .options [data-recap] { display:none }
-}
+:is(.report,.inspect):is(:hover,:focus-visible) { color:var(--ink); text-decoration:underline }
 .mobileReport { display:none; border:0; background:none; cursor:pointer; text-align:left; color:var(--accent); font:500 14px var(--public-body); padding:12px 0 }
 .options {
   display:flex;
   align-items:center;
-  gap:12px;
+  gap:4px;
   position:absolute;
   z-index:26;
   top:calc(max(var(--safe-top) + var(--status-clearance),6px) + 9px);
   right:max(12px,env(safe-area-inset-right,0px));
 }
-.control,.phases { position:absolute; z-index:10 }
-.control { bottom:78px; left:clamp(18px,2vw,40px) }
-.control button { font:500 14px var(--public-body); padding:8px 12px; border:1px solid var(--public-line); border-radius:4px; color:var(--muted); cursor:pointer; background:none }
-.control button[aria-pressed=true] { color:var(--accent); border-color:currentColor }
-.mobileControl, .stops {display:none}
-.phases { top:23px; left:50%; transform:translateX(-50%) }
-.board:has(:global(.tabletop-surface[data-deal=front])) :is(.phases,.control) {visibility:hidden}
-.phases nav { position:static; max-width:none; transform:none; font-size:clamp(12px,1vw,15px) }
+@media(min-width:920px) and (min-height:590px) {
+  .options { top:max(18px,var(--safe-top)); right:max(clamp(18px,2vw,40px),env(safe-area-inset-right,0px)) }
+  .report { min-height:44px; padding-inline:12px }
+}
+.stops {display:none}
+.phases { position:absolute; z-index:10; top:23px; left:50%; transform:translateX(-50%) }
+.board:has(:global(.tabletop-surface[data-deal=front])) .phases {visibility:hidden}
+.phases nav { position:static; max-width:none; transform:none; font-size:var(--board-body) }
+@media (max-width: 1119px) {
+  .phases nav { font-size:var(--board-caption) }
+}
+@media (min-width: 920px) and (min-height: 590px) {
+  .phases nav summary { font-weight:500 }
+  .phases nav summary[aria-current] { font-weight:600 }
+}
 .phases nav::before {display:none}
 .phases nav details>div { top:calc(100% + 8px); bottom:auto }
 .actions { display:grid; gap:4px; grid-template-columns:repeat(2,minmax(0,1fr)) }
@@ -69,14 +75,12 @@
 .matchState { position:absolute; overflow:hidden; width:1px; height:1px; clip-path:inset(50%); white-space:nowrap }
 .matchContext {
   position:absolute; z-index:7; top:86px; right:20px; max-width:calc(18% - 20px); display:grid; gap:5px;
-  font:400 14px/1.35 var(--public-body); text-align:right; color:var(--muted);
+  font:400 var(--board-caption)/1.4 var(--public-body); text-align:right; color:var(--muted);
 }
 .matchContext strong { font-size:16px; color:var(--ink) }
 .turnsLeft { color:var(--accent) }
 @media(max-width:919px),(max-height:589px) {
- .phases,.control,.report,.log { display:none }
- .mobileLog { display:block }
- .mobileControl {display:contents}
+ .phases,.report { display:none }
  .stops {display:block}
  .mobileReport { display:block }
  .matchContext { position:static; max-width:none; display:flex; flex-wrap:wrap; justify-content:center; padding:6px 12px; font-size:13px; align-items:baseline; text-align:center }
@@ -112,11 +116,9 @@
   .board[data-has-stack=true]:not([data-player-count="4"]) .matchContext { display:none }
   /* The waiting text goes between the phase track and the opponents' plates. */
   .board:is([data-player-count="3"], [data-player-count="4"]) .phases { top:4px }
-  .board[data-player-count="4"] .control { bottom:24px }
-  .board[data-player-count="4"] .control button { padding-inline:8px }
   .board[data-player-count="4"]:not(:has(.matchContext,:global(.tabletop-surface[data-deal=front]))) .matchState {
     clip-path:none; width:auto; height:auto; left:clamp(18px,2vw,40px); top:30px;
-    display:flex; gap:10px; color:var(--muted); font:500 14px/1.3 var(--public-body);
+    display:flex; gap:10px; color:var(--muted); font:500 var(--board-caption)/1.3 var(--public-body);
   }
   .matchState strong { color:var(--ink) }
   .matchState span:last-child { position:absolute; clip-path:inset(50%) }

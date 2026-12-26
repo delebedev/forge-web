@@ -84,6 +84,7 @@ export function drawControls(
   byId: ById,
   { scene, selected, team, looking, viewingBoard, layout, front, find }: Context,
 ) {
+  const desktop = layout === 'table'
   const confirmButton = byId('confirm')
   const secondary = byId('decline')
   if (scene.optional) {
@@ -99,6 +100,10 @@ export function drawControls(
   endTurn.disabled = !stopping && (scene.busy || !scene.canPass)
   // Where the fight stands. The heading says it to screen readers.
   const strip = byId('fight')
+  const stripHost = desktop ? byId('decision') : endTurn.parentElement
+  if (stripHost && strip.parentElement !== stripHost) {
+    stripHost.prepend(strip)
+  }
   const choosing = scene.phase === 'attack' || scene.phase === 'block'
   strip.hidden =
     selected != null || scene.phase === 'done' || !(choosing || scene.phaseName === 'Combat')
@@ -145,6 +150,11 @@ export function drawControls(
       scene.notice || (!scene.canSubmit && scene.phase === 'block' && scene.instruction) || hint
     byId('hint').toggleAttribute('data-notice', !!scene.notice || shown === scene.refusal)
     byId('hint').textContent = shown
+    confirmButton.toggleAttribute('data-cancel', label === 'Cancel')
+    if (desktop && label === 'Next' && caption) {
+      label = caption
+      caption = ''
+    }
     confirmButton.innerHTML =
       (symbol && icon(symbol)) +
       '<span>' +
@@ -275,9 +285,9 @@ export function drawControls(
       }
       const n = scene.attacking.length
       if (n) {
-        alternative('Cancel attacks')
+        alternative(desktop ? 'Clear attacks' : 'Cancel attacks')
       } else if (scene.canAttackAll) {
-        alternative('All attack')
+        alternative(desktop ? 'Attack all' : 'All attack')
       }
       display(
         'Declare attackers',
@@ -337,7 +347,7 @@ export function drawControls(
     display(find(selected!).name, blockHint(scene, selected, reach), 'Cancel', 'x', true, 'plain')
   } else {
     if (n) {
-      alternative('Cancel blocks')
+      alternative(desktop ? 'Clear blocks' : 'Cancel blocks')
     }
     display(
       'Declare blockers',
@@ -456,8 +466,8 @@ export function arrangeFooter(byId: ById, body: HTMLElement, scene: Scene, wide:
   const player = byId('player')
   const zones = byId('own-zones')
   const look = byId('look')
-  const pod = wide && scene.seats.length && body.dataset['deal'] !== 'front'
-  const host = byId(compact ? 'decision' : pod ? 'pod-seat' : 'near')
+  const inRail = wide && body.dataset['deal'] !== 'front'
+  const host = byId(compact ? 'decision' : inRail ? 'pod-seat' : 'near')
   if (player.parentElement !== host) {
     host.prepend(player)
     host.append(zones, look)

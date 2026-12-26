@@ -259,7 +259,7 @@
   min-height: max(25px, 11cqi);
 }
 .card[data-stack-face] .cardName {
-  font-size: clamp(12px, 6cqi, 17px);
+  font-size: clamp(13px, 6.5cqi, 16px);
 }
 .card[data-stack-face] .mana {
   font-size: clamp(10px, 5cqi, 14px);
@@ -291,7 +291,6 @@
   max-height: 55%;
   padding: 4cqi;
   background: #dedbd2;
-  font: 500 clamp(13px, 6.4cqi, 17px)/1.24 var(--card-rules);
   white-space: pre-line;
   overflow-wrap: anywhere;
 }
@@ -314,7 +313,7 @@
     }
     .stackText > div {
       -webkit-line-clamp: 3;
-      min-height: 1.24em;
+      min-height: 1lh;
     }
     .stackText > span {
       overflow: hidden;
@@ -332,6 +331,57 @@
 @container stack-face (max-height: 150px) {
   .card[data-stack-face] .typeLine {
     display: none;
+  }
+}
+
+.card[data-reading-size='readable'] {
+  .sectionBox {
+    overflow: hidden auto;
+    scrollbar-width: thin;
+    color-scheme: light;
+  }
+
+  .abilityBox,
+  .progressionBox:has(~ .valueBadge) {
+    padding-bottom: 0;
+    border-bottom: 10cqi solid #dedbd2;
+  }
+
+  .sectionList li,
+  .progressionIntro,
+  .faceCue .faceCueRules {
+    font: inherit;
+  }
+
+  .sectionList li {
+    padding: 4px 6px;
+    gap: 6px;
+  }
+
+  .sagaBody {
+    grid-template-columns: 55% 45%;
+    grid-template-rows: minmax(0, 1fr);
+  }
+
+  .reminder {
+    font: italic 11px/1.25 var(--public-body, sans-serif);
+    padding: 6px 8px;
+  }
+
+  .chapterRail li {
+    display: block;
+    padding: 8px;
+  }
+
+  .chapterMark {
+    display: block;
+    width: fit-content;
+    aspect-ratio: auto;
+    clip-path: none;
+    padding: 2px 6px;
+    margin-bottom: 4px;
+    font: 700 12px/1.2 var(--card-title);
+    border-radius: 4px;
   }
 }
 
@@ -356,23 +406,26 @@
   line-height: 1.18;
 }
 
-[data-card-inspection] [data-layout='ordinary'] .rulesBox {
+.card[data-reading-size='readable'] :is(.stackText, .rulesBox, .sectionBox) {
   font: 400 14px/1.3 var(--public-body, sans-serif);
   letter-spacing: -0.01em;
+}
+
+.card[data-reading-size='readable'] .rulesBox {
   padding-top: 8px;
   color-scheme: light;
 }
 
-[data-card-inspection] [data-layout='ordinary'] .rulesText > span {
+.card[data-reading-size='readable'] .rulesText > span {
   display: block;
   white-space: normal;
 }
 
-[data-card-inspection] [data-layout='ordinary'] .rulesText > span + span {
+.card[data-reading-size='readable'] .rulesText > span + span {
   margin-top: 4px;
 }
 
-[data-card-inspection] [data-layout='ordinary'] .rulesText > [data-keywords] {
+.card[data-reading-size='readable'] .rulesText > [data-keywords] {
   font-weight: 600;
 }
 

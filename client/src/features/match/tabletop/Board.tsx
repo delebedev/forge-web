@@ -319,23 +319,7 @@ export function Board({
       />
       {visitor}
       <div className={styles.phases}>{phases}</div>
-      {control && <div className={styles.control}>{control}</div>}
       <div className={styles.options}>
-        {interactive && recap && recap.label !== 'Replay last action' && (
-          <button className={styles.log} type="button" data-recap onClick={recap.play}>
-            {recap.label}
-          </button>
-        )}
-        {!watchOnly && (
-          <button
-            className={styles.log}
-            type="button"
-            aria-expanded={gameLogOpen}
-            onClick={() => setGameLogOpen(!gameLogOpen)}
-          >
-            Game log
-          </button>
-        )}
         {interactive && onReportBug && (
           <button
             className={styles.report}
@@ -386,7 +370,6 @@ export function Board({
                     </button>
                   )}
                   <button
-                    className={styles.mobileLog}
                     data-close-options
                     type="button"
                     aria-expanded={gameLogOpen}
@@ -394,7 +377,7 @@ export function Board({
                   >
                     Game log
                   </button>
-                  {control && <div className={styles.mobileControl}>{control}</div>}
+                  {control}
                 </div>
                 {interactive && stops && onToggleStop && (
                   <details className={styles.stops}>

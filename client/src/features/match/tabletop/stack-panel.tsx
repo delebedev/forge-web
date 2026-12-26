@@ -123,8 +123,14 @@ export function mountStackPanel(
       info.className = 'stack-info'
       const position = document.createElement('small')
       const kind = entry.copy ? 'Copy' : entry.emblem ? 'Emblem' : ability ? 'Ability' : ''
-      const order = i ? '#' + (i + 1) : entries.length > 1 ? 'Next of ' + entries.length : 'Next'
-      position.textContent = [order, entry.seat ?? owner, kind].filter(Boolean).join(' · ')
+      const order = document.createElement('span')
+      order.className = 'stack-position'
+      order.textContent = i
+        ? String(i + 1)
+        : entries.length > 1
+          ? 'Next of ' + entries.length
+          : 'Next'
+      position.append(order, [entry.seat ?? owner, kind].filter(Boolean).join(' · '))
       const name = document.createElement('span')
       name.className = 'stack-name'
       name.textContent = source.name
@@ -167,7 +173,7 @@ export function mountStackPanel(
 function canFan(entries: Entries) {
   return (
     entries.length > 0 &&
-    entries.length <= 3 &&
+    entries.length <= 7 &&
     entries.every((e) => e.hasFace && e.source.face.layout !== 'face-down')
   )
 }

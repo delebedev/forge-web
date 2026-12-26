@@ -1,5 +1,6 @@
-const RULES_FONT_SCALES = [1, 13 / 14, 12 / 14, 11 / 14]
-/** Listed abilities stop at the size their CSS keeps as a floor, so every one of them fits. */
+const READABLE_FONT_SCALES = [1, 13 / 14, 12 / 14]
+const RULES_FONT_SCALES = [...READABLE_FONT_SCALES, 11 / 14]
+/** Miniature ability lists can shrink further than ordinary rules. */
 const SECTION_FONT_SCALES = [...RULES_FONT_SCALES, 10 / 14, 9 / 14, 8 / 14, 7 / 14]
 const MIN_RULES_FONT_SIZE = 4
 const MIN_CARD_NAME_SIZE = 6
@@ -38,15 +39,20 @@ function fitText() {
     .filter((t) => t.width > t.available && t.available > 0)
   let overflowing = boxes
     .filter(([box]) => box.clientHeight > 0)
-    .map(([box, kind]) => ({
-      box,
-      kind,
-      scales: kind === 'rules' ? RULES_FONT_SCALES : SECTION_FONT_SCALES,
-      base: parseFloat(getComputedStyle(box).fontSize),
-      minimum: box.closest('[data-card-inspection] [data-layout="ordinary"]')
-        ? 12
-        : MIN_RULES_FONT_SIZE,
-    }))
+    .map(([box, kind]) => {
+      const readable = box.closest('[data-reading-size="readable"]')
+      return {
+        box,
+        kind,
+        scales: readable
+          ? READABLE_FONT_SCALES
+          : kind === 'rules'
+            ? RULES_FONT_SCALES
+            : SECTION_FONT_SCALES,
+        base: parseFloat(getComputedStyle(box).fontSize),
+        minimum: readable ? 12 : MIN_RULES_FONT_SIZE,
+      }
+    })
   // Cards in piles share two sizes, so their names line up. Other names shrink until they fit.
   for (const t of tooWide.filter(({ small }) => small)) {
     t.title.style.fontSize = t.small

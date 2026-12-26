@@ -168,16 +168,18 @@ export function paint(
   }
 
   // The pile already has visible card edges. Keep the multiplier on the front card.
-  function quantity(y: number) {
+  function quantity(y?: number) {
     const land = kind === 'land'
     const label = '×' + count
-    const size = land ? 22 : 14
+    // Land textures turn sideways when tapped. Size the badge from the short edge.
+    const size = land ? Math.round(Math.min(100, h) * 0.24) : 14
+    const center = y ?? size / 2 + 6
     const font = '700 ' + size + 'px ' + sans
     ctx.font = font
     const width = Math.min(land ? 64 : 44, Math.ceil(ctx.measureText(label).width) + 8)
     const x = land ? 97 - width : 3
-    panel(x, y - size / 2 - 3, width, size + 6, 3, graphite)
-    text(label, x + width / 2, y + 0.5, width - 6, font)
+    panel(x, center - size / 2 - 3, width, size + 6, 3, graphite)
+    text(label, x + width / 2, center + 0.5, width - 6, font)
   }
 
   function art(x: number, y: number, w: number, height: number, radius: number) {
@@ -227,7 +229,7 @@ export function paint(
       panel(3, 3, 94, h - 6, 3, 'rgba(18,17,16,.24)')
     }
     if (count > 1) {
-      quantity(17)
+      quantity()
     }
     if (paying && count > 1) {
       panel(4, h - 33, 53, 29, 6, graphite)

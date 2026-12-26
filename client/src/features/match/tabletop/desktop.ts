@@ -1,6 +1,6 @@
 import type { Card } from './cards'
 import type { Scene } from './projection'
-import { playLine, sourceNotes } from './reader'
+import { sourceNotes } from './reader'
 import { combatSummary } from './combat-summary'
 import type { ById } from './dom'
 import { ActionType, GameObjectType } from '@engine/generated/gre'
@@ -32,6 +32,64 @@ export function desktop(
 ) {
   const game = byId('game')
   const plays = byId('plays')
+  const lines = byId('play-lines')
+  const historyButton = byId('play-history')
+  function expandHistory(expanded: boolean) {
+    historyButton.setAttribute('aria-expanded', String(expanded))
+    plays.toggleAttribute('data-expanded', expanded)
+    renderPlays(view)
+  }
+  historyButton.onclick = () => expandHistory(!plays.hasAttribute('data-expanded'))
+  plays.onkeydown = (event) => {
+    if (event.key === 'Escape' && plays.hasAttribute('data-expanded')) {
+      event.stopPropagation()
+      expandHistory(false)
+      historyButton.focus()
+    }
+  }
+  function renderPlays(scene: Scene) {
+    const combat = combatSummary(scene)
+    const expanded = plays.hasAttribute('data-expanded')
+    const events = scene.history ?? []
+    const history = expanded ? events : events.slice(-2)
+    const key = combat.length
+      ? combat.join('/')
+      : expanded + '/' + history.map((h) => h.id + ' ' + h.text).join('/')
+    if (plays.dataset['entries'] === key) {
+      return
+    }
+    plays.dataset['entries'] = key
+    plays.toggleAttribute('data-combat', combat.length > 0)
+    plays.setAttribute('aria-label', combat.length ? 'Combat assignments' : 'Recent plays')
+    const offset = lines.scrollTop
+    const height = lines.scrollHeight
+    lines.replaceChildren()
+    for (const text of combat) {
+      const row = document.createElement('p')
+      row.textContent = text
+      lines.append(row)
+    }
+    if (combat.length) {
+      return
+    }
+    const group = document.createElement('div')
+    let turn: number | undefined
+    for (const entry of history) {
+      if (entry.turn !== turn) {
+        turn = entry.turn
+        const label = document.createElement('div')
+        label.textContent = turn ? 'Turn ' + turn : 'Opening hand'
+        group.append(label)
+      }
+      const line = document.createElement('p')
+      line.textContent = entry.text
+      group.append(line)
+    }
+    if (history.length) {
+      lines.append(group)
+    }
+    lines.scrollTop = expanded && offset < 0 ? offset + height - lines.scrollHeight : 0
+  }
   const lens = byId('lens')
   const effects = byId('lens-effects')
   const beside = () => game.querySelector<HTMLDialogElement>('.casting[data-beside][open]')
@@ -390,28 +448,11 @@ export function desktop(
     update(s: Scene) {
       view = s
       if (!wide.matches || s.phase === 'mulligan' || s.phase === 'bottom') {
-        plays.replaceChildren()
+        lines.replaceChildren()
         delete plays.dataset['entries']
         return clear()
       }
-      const history = s.history?.slice(-4) ?? []
-      const combat = combatSummary(s)
-      const key = combat.length
-        ? combat.join('/')
-        : history.map((h) => h.id + ' ' + h.text).join('/')
-      if (plays.dataset['entries'] !== key) {
-        plays.dataset['entries'] = key
-        plays.setAttribute('aria-label', combat.length ? 'Combat assignments' : 'Recent plays')
-        plays.replaceChildren(
-          ...(combat.length
-            ? combat.map((line) => {
-                const row = document.createElement('div')
-                row.textContent = line
-                return row
-              })
-            : history.map(playLine)),
-        )
-      }
+      renderPlays(s)
       if (inspectedPile) {
         // Follow the pile rather than a card that moved or became private.
         return show(s.piles.find((p) => p.key === inspectedPile)?.top, false, inspectedPile)

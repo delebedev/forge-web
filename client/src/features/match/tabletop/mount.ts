@@ -495,7 +495,13 @@ export function mountSurface(
       }
     },
   })
-  const playback = createPlayback(game, timeline, feedback, receive, reduced, onRecap)
+  const recap = byId('play-recap')
+  const playback = createPlayback(game, timeline, feedback, receive, reduced, (label) => {
+    recap.hidden = silent || !label || label === 'Replay last action'
+    recap.textContent = label
+    onRecap(label)
+  })
+  recap.onclick = playback.replay
   document.addEventListener(
     'keydown',
     (event) => {

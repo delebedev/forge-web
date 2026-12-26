@@ -85,14 +85,6 @@ export function modifierNote(m: Card['modifiers'][number] | EffectSource, names?
   return note
 }
 
-export function playLine(entry: NonNullable<Scene['history']>[number]) {
-  const line = document.createElement('p')
-  const turn = document.createElement('small')
-  turn.textContent = 'T' + entry.turn
-  line.append(turn, entry.text)
-  return line
-}
-
 // Inspection belongs to the current decision.
 // A metadata refresh can leave it open. The zones drawer can follow live play.
 export function createReader(

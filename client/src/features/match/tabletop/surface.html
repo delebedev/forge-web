@@ -63,9 +63,17 @@
     <div id="lens"></div>
     <div id="lens-effects"></div>
   </div>
-  <aside id="plays" aria-label="Recent plays"></aside>
+  <aside id="plays" aria-label="Recent plays">
+    <div id="play-tools">
+      <button id="play-history" type="button" aria-controls="play-lines" aria-expanded="false">
+        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 11a9 9 0 1 1 2.1 6M3 5v6h6M12 7v5l3 2"/></svg>
+        Game log
+      </button>
+      <button id="play-recap" type="button" hidden></button>
+    </div>
+    <div id="play-lines"></div>
+  </aside>
   <div id="pod-seat"></div>
-  <div id="keys"><kbd>← →</kbd> Cards · <kbd>I</kbd> Inspect<br><kbd>Z</kbd> Zones · <kbd>R</kbd> Replay</div>
   <div id="prompt">
     <div id="decision" aria-live="polite">
       <h1 id="headline"></h1>
