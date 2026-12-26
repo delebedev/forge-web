@@ -237,10 +237,6 @@ export function handZone(page: Page) {
   return page.locator('[data-zone="hand"][data-owner="self"] [data-card]')
 }
 
-export function promptZone(page: Page) {
-  return page.locator('[data-prompt]')
-}
-
 /**
  * Readies a loaded app for the next match as a player leaving one would: back on the
  * setup route, so the match screen mounts fresh, with session and preferences re-read.
@@ -425,15 +421,6 @@ export async function checkDeck(page: Page): Promise<void> {
  */
 export async function authenticateShell(page: Page, username = 'denis'): Promise<string> {
   return (await signIn(page, username)).email
-}
-
-export async function openGameLog(page: Page) {
-  const button = page.getByRole('button', { name: 'Game log', exact: true })
-  if (!(await button.isVisible())) {
-    await page.getByRole('button', { name: 'Board options', exact: true }).click()
-  }
-  await button.click()
-  return page.getByRole('dialog', { name: 'Game log', exact: true })
 }
 
 export { expect }

@@ -1,11 +1,10 @@
 /**
- * Cast and activate through real controls to a declared changing result.
+ * Play through real controls to a declared changing result.
  * Keep payment, target and choice steps explicit when they are the claim.
  * resolveTo owns the input callback and captures its pre-action request.
  */
 import type { Page } from '@playwright/test'
 import {
-  activate,
   cast,
   target,
   conditions,
@@ -45,18 +44,6 @@ export async function castSpell(
 ): Promise<void> {
   await resolveTo(page, spec.until, async () => {
     await cast(page, { ...spec, type: 'cast' })
-    if (spec.target != null) {
-      await target(page, spec.target)
-    }
-  })
-}
-
-export async function activateAbility(
-  page: Page,
-  spec: Parameters<typeof activate>[1] & { target?: unknown; until: Condition },
-): Promise<void> {
-  await resolveTo(page, spec.until, async () => {
-    await activate(page, spec)
     if (spec.target != null) {
       await target(page, spec.target)
     }
