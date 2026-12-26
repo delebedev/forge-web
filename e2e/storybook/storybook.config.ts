@@ -8,7 +8,7 @@ const baseURL = liveURL || `http://127.0.0.1:${port}`
 // Renders every story of the built catalogue (`bun run build-storybook`) in each of its modes.
 export default defineConfig({
   testDir: '.',
-  testMatch: 'stories.spec.ts',
+  testMatch: '*.spec.ts',
   timeout: 30_000,
   retries: 0,
   workers: 1,
