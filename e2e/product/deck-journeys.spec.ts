@@ -57,11 +57,12 @@ test('an imported deck survives a fresh sign-in and starts a match', async ({
     ).toHaveText(DECK_NAME)
     await reopened.getByRole('button', { name: 'Start game', exact: true }).click()
     await expect(reopened).toHaveURL(/\/match\/commander$/)
-    await expect(reopened.getByRole('button', { name: 'Keep hand', exact: true })).toBeVisible({
-      timeout: 120_000,
-    })
+    await reopened
+      .getByRole('button', { name: 'Keep hand', exact: true })
+      .click({ timeout: 120_000 })
+    await reopened.getByRole('button', { name: /^Your zones/ }).click()
     await expect(
-      reopened.locator('[data-zone="hand"][data-owner="self"] [data-card="Forest"]').first(),
+      reopened.locator(`[data-zone="command"][data-owner="self"] [data-card="${DECK_NAME}"]`),
     ).toBeVisible()
     expect(
       await reopened.evaluate(

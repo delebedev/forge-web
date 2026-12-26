@@ -27,7 +27,10 @@ test('recover after the engine worker dies (puzzle growth-curve-v1)', async ({ p
   await hideCardArt(page)
   await signIn(page, 'browser-recovery')
   await startGame(page, { puzzle: 'growth-curve-v1' })
+  const opening = await state(page)
+  await playOne(page)
   const before = await state(page)
+  expect(before.positionKey).not.toBe(opening.positionKey)
   expect(before.horizon).not.toBeNull()
 
   await failWorkerOnNextAnswer(page)

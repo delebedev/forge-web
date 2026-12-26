@@ -35,4 +35,5 @@ test('a guest starts with a starter deck, plays a land, and returns to Play', as
   await result.getByRole('button', { name: 'Back to Play', exact: true }).click()
   await expect(page).toHaveURL(/\/play\/game$/)
   await expect(decks).toBeVisible()
+  expect(await (await page.request.get('/api/auth/me')).json()).toMatchObject({ playerId: null })
 })
