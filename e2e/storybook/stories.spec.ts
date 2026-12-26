@@ -1,18 +1,13 @@
-import { readFileSync } from 'node:fs'
 import { expect, test, type Page } from '@playwright/test'
 import { cardArtRequests } from '../support/card-art'
+import { stories } from './catalogue'
 
-type Entry = { id: string; type: 'story' | 'docs' }
 type Mode = {
   viewport?: { width: number; height: number }
   prefersReducedMotion?: 'reduce'
 } & Record<string, unknown>
 type Outcome = { event: string; detail: unknown }
 
-const index = JSON.parse(readFileSync('storybook-static/index.json', 'utf8')) as {
-  entries: Record<string, Entry>
-}
-const stories = Object.values(index.entries).filter((entry) => entry.type === 'story')
 // Card art loads from a remote image host; the catalogue's other images are bundled.
 const baseGlobals = { cardArt: 'off' }
 // Events that end a story render: the outcome of its render and play function, or an error.
@@ -75,7 +70,7 @@ async function render(page: Page, id: string, mode: Mode = {}) {
   expect(cardArt).toEqual([])
 }
 
-for (const { id } of stories) {
+for (const { id } of await stories()) {
   test(id, async ({ page }) => {
     await render(page, id)
     // A story may declare modes: the viewports, globals and reduced motion it must also render in.

@@ -49,6 +49,24 @@ typed, deterministic, and local to the catalogue. Update the relevant story in
 the same change as its component. Consolidate superseded variants and leave
 test-only cases in focused tests when they add no useful visual example.
 
+## Run a focused check against a running preview
+
+Start `bun run storybook`, then use the URL it prints. The runner reads the live
+index and reuses that server, so edits need no static build.
+
+```sh
+STORYBOOK_URL=http://127.0.0.1:6006 bun x playwright test -c e2e/storybook/storybook.config.ts -g 'unfinished guest'
+```
+
+To try it by hand, open **Decks → Saved deck → Unfinished** in a fresh tab.
+Click **Accept validation** at 42 cards. Play stays disabled. Choose **Add cards**
+then **Fill with lands**. Wait for **saved**: Play still waits for the next
+**Accept validation**. Reload the tab to reopen the saved 60 cards with a fresh
+check pending. The story uses its own tab storage, not the player's decks.
+
+Set `STORYBOOK_URL` for this command only, not in your shell profile. Leave it
+unset for local CI lanes and the built checks below. GitHub CI always uses the build.
+
 ## Storybook in CI
 
 The `Storybook` job of Web CI runs beside the UI job on every revision that runs tests, and the CI

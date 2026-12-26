@@ -6,6 +6,7 @@ import { installCardIndexForTest, loadedCardIndex } from '@shared/cards/card-ind
 import { testCardIndex } from '@shared/cards/card-index-test-fixtures'
 import { basicLand, LAND_COLORS } from '@shared/cards/deck-builder'
 import type { DecklistChecker } from '@shared/cards/parse-decklist'
+import { Button } from '@shared/ui/Button'
 import { BrowserDecks } from './browser-decks'
 import type { DeckSession } from './deck-session'
 import { libraryCard } from './deck-value'
@@ -48,7 +49,13 @@ function Editor({ session }: { session: DeckSession }) {
     <SavedDeckScreen
       session={session}
       checker={check}
-      actions={reply && <button onClick={reply}>Accept validation</button>}
+      actions={
+        reply && (
+          <Button variant="secondary" size="compact" onClick={reply}>
+            Accept validation
+          </Button>
+        )
+      }
       back="Decks"
       onBack={fn()}
       onDuplicate={fn()}
