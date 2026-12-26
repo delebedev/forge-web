@@ -37,11 +37,9 @@ export function DecksView({ initialDeckId: openId }: { initialDeckId?: string })
   const { paste, anchor, open: showImport } = useImport(!openId)
   /** A deck made here, which the address knows once it is saved. */
   const [made, setMade] = useState<DeckSession | null>(null)
-  /** What the deck just deleted held. */
-  const [deleted, setDeleted] = useState<DeckContent | null>(null)
   const [removing, setRemoving] = useState(false)
   const [removeError, setRemoveError] = useState(false)
-  const undo = useRef<HTMLButtonElement>(null)
+  const [deleted, setDeleted] = useState<string | null>(null)
   /** The list is the page before the open deck. */
   const fromList = useRef(false)
 
@@ -49,11 +47,12 @@ export function DecksView({ initialDeckId: openId }: { initialDeckId?: string })
     void decksStore.fetchDecks()
   }, [decks.accountId])
   useEffect(() => {
-    // The deck went away with the focus.
-    if (deleted && !openId) {
-      undo.current?.focus()
+    if (!deleted) {
+      return
     }
-  }, [deleted, openId])
+    const timer = setTimeout(() => setDeleted(null), 3000)
+    return () => clearTimeout(timer)
+  }, [deleted])
 
   const back = useCallback(() => {
     setMade(null)
@@ -88,7 +87,9 @@ export function DecksView({ initialDeckId: openId }: { initialDeckId?: string })
     setRemoveError(false)
     try {
       const session = await decksStore.open(id)
-      if (decksStore.snapshot().accountId === decks.accountId) await remove(session, false)
+      if (decksStore.snapshot().accountId === decks.accountId) {
+        await remove(session, false)
+      }
     } catch {
       setRemoveError(true)
     } finally {
@@ -102,9 +103,11 @@ export function DecksView({ initialDeckId: openId }: { initialDeckId?: string })
     if (deck) {
       if (id) {
         trackDeckDeleted(id)
-        setDeleted(deck)
+        setDeleted(deck.name)
       }
-      if (leaveDeck) back()
+      if (leaveDeck) {
+        back()
+      }
     }
   }
 
@@ -129,7 +132,9 @@ export function DecksView({ initialDeckId: openId }: { initialDeckId?: string })
             onChoose={() => open(deck.id)}
           />
         )
-        if (!editable) return poster
+        if (!editable) {
+          return poster
+        }
         return (
           <div key={deck.id} className={styles.saved}>
             {poster}
@@ -233,11 +238,8 @@ export function DecksView({ initialDeckId: openId }: { initialDeckId?: string })
       )}
       {removeError && <p role="alert">Could not delete the deck. Try again.</p>}
       {deleted && (
-        <p role="status">
-          {deleted.name} is deleted.{' '}
-          <Button ref={undo} variant="secondary" size="compact" onClick={() => make(deleted)}>
-            Undo
-          </Button>
+        <p role="status" className={styles.deleted}>
+          {deleted} is deleted.
         </p>
       )}
       {!openId && unsaved?.id && (

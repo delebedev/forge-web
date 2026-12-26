@@ -21,14 +21,14 @@ game survives. For other routes navigation is client-side.
 | `/play/friends`            | `TableRoute` → `OpenTable`     | no          | On an enabled origin, Play with a friend on Home and in the app menu. Choose a format and a name and open a table.                                                     |
 | `/play/table#<code>`       | `TableRoute` → `TablePage`     | no          | The table: lobby, game and result, for its host and its guests. The code is the invite and stays in the fragment. `?as=2` seats a second person from the same browser. |
 | `/play/friend#<code>`      | `Friends`                      | no          | Two-player invites from a page opened before tables had a lobby. Without a code it hosts such a room in development; production returns 404.                           |
-| `/play/game`               | `GameSetupRoute` → `GameSetup` | no          | Setup: format, deck, opponent. Opens on Commander, or Constructed with `?format=constructed`; saved decks need an account                                                                                                 |
-| `/play/limited`            | `LimitedRoute` → `LimitedView` | account     | Draft/sealed mode picker, `?mode=draft\|sealed`                                                                                                                        |
+| `/play/game`               | `GameSetupRoute` → `GameSetup` | no          | Setup: format, deck, opponent. Opens on Commander, or Constructed with `?format=constructed`; guests keep decks in this browser                                                                                                 |
+| `/play/limited`            | `LimitedRoute` → `LimitedView` | no          | Draft/sealed mode picker, `?mode=draft\|sealed`                                                                                                                        |
 | `/challenges`              | `ChallengesView`               | dev         | Curated puzzle browser; production returns 404                                                                                                                         |
 | `/challenges/:challengeId` | `ChallengesView` → `GrePlay`   | dev         | Launch a curated puzzle on the standard match route                                                                                                                    |
 | `/challenge/:challengeId`  | `BrowserChallenge` → `GrePlay` | no          | Daily bundled puzzle rotation and the sixteen bundled puzzles, easy to hard by `Order:`                                                                                |
 | `/play/replay`             | `ReplayView`                   | dev         | Local operator transcript viewer with completeness and submitted-choice inspection; production returns 404                                                             |
-| `/decks`                   | `DecksView`                    | no          | Deck list with filters; the open deck shows as card piles. Ready-made decks are open; saved decks, New and Import need an account                                                     |
-| `/decks/:deckId`           | `DecksView`                    | saved decks | Auto-select a deck by its stable ID. A ready-made deck opens without an account                                                                                        |
+| `/decks`                   | `DecksView`                    | no          | Browse, create and import decks. Guests keep their decks in this browser.                                                     |
+| `/decks/:deckId`           | `DecksView`                    | account decks | Open a ready-made, browser or account deck by ID.                                                                                        |
 | `/match/:matchId`          | `MatchRoute` → `GrePlay`       | no          | Active GRE match route with stored launch config                                                                                                                       |
 | `/dev/board`               | `BoardReview`                  | review      | Seeded interactions and read-only moments in the [opt-in preview](local-iteration.md#review-a-decision-on-another-screen)                                              |
 | `/dev/puzzle/:puzzleId`    | `DevLoader`                    | dev, review | Auto-boot puzzle                                                                                                                                                       |
@@ -49,7 +49,7 @@ to the 404 case like any other unmatched path.
 ```
 ShellRoot
 ├─ landing, about, privacy, login, not-found, dev, board-review — standalone
-└─ AppShell (game, replay, match, decks, limited, challenges; only limited and a saved deck's page need an account)
+└─ AppShell (game, replay, match, decks, limited, challenges; only account decks require sign-in here)
    ├─ TopBar or LobbyHeader (navigation, account, and match controls)
    └─ Content
       ├─ /play/* routes: padded glass panel
@@ -86,16 +86,16 @@ Single-writer pattern — one store owns each signal.
 | `greSession`      | `client/src/engine/runtime/gre-session.ts`           | Active match config, resume/leave lifecycle                                    | `MatchRoute`, `DevLoader`, cross-route launch |
 | `draftStore`      | `client/src/features/limited/draft-store.ts`         | Pack, pool, round/pick, draft phase                                            | `DraftPicking`, `LimitedDeckBuilder`          |
 | `sealedStore`     | `client/src/features/limited/sealed-store.ts`        | Pool, sealed phase                                                             | `LimitedDeckBuilder`                          |
-| `decksStore`      | `client/src/features/decks/decks-store.ts`           | Account-scoped library, complete selected deck, filters, save/delete aftermath | `DecksView`, `DeckEditor`                     |
+| `decksStore`      | `client/src/features/decks/decks-store.ts`           | Account-scoped library, complete selected deck, filters, save/delete aftermath | `DecksView`, `SavedDeckScreen`                     |
 | `challengesStore` | `client/src/features/challenges/challenges-store.ts` | Curated challenge list and selection                                           | `ChallengesView`                              |
 
 ## Navigation flows
 
 ### Commander setup
 
-On `/play/game`, your deck, a chosen duel opponent and every four-player
-opponent have View deck. It shows the list used at launch as card piles beside
-the seats (`DeckSurface`). Each opponent seat accepts any deck in the tiles. Your own
+On `/play/game`, select a deck’s title or art to inspect it on the deck screen.
+Change opens the collection for one opponent. Cancel leaves that seat as it was.
+Each opponent seat accepts any deck in the tiles. Your own
 deck and a deck chosen for the duel opponent are remembered. A remembered opponent
 deck that was deleted, or no longer fits, gives way to a random one.
 The worker's decklist check returns Forge's suggested minimum bracket and
@@ -170,35 +170,18 @@ Refresh mid-draft or mid-build: {draft,sealed}Store.tryResume() → GET /api/cou
   → GameSetup in that format with the deck chosen
 ```
 
-### Constructed deck builder
+### Opening and changing decks
 
-```
-/decks → "New" button → DeckEditor (card search beside the deck in piles)
-  → search the card index → click a card to add it, click it in the deck to take it out
-  → drag, right click or the card's button moves it to the sideboard and back
-  → a card the deck may not have is marked, the reason by the count → name deck → Save
-  → library save → POST /api/decks → committed list and selected deck → browse
+Play and Decks use the same posters and paste control. A pasted list opens on
+the deck screen with the cards it recognised. Players can resolve unknown
+names and choose commanders there. A link leaves the paste field open.
 
-/decks → "Import" button → DeckImportDialog (modal)
-  → paste decklist → Check deck (browser engine `decklist` command, card fields from the card index)
-  → see structured preview → name deck → "Open in Editor"
-  → DeckEditor pre-populated → edit → Save
-
-/decks → select user-owned deck → Edit button
-  → complete selected value → DeckEditor draft → library save (PUT /api/decks/{id})
-
-/play/game → View deck → Edit → DeckEditor → Save or Cancel → the same seat, with the saved deck
-```
-
-**Key components:**
-
-- `DeckSurface.tsx` — `DeckSurface`, a deck's cards in piles; `OpenDeck`, a finished deck shown on it; `DeckLayout`, a side column and the deck, shared by the library and the editor
-- `DeckEditor.tsx` — the editor on the same surface, with `CardSearch.tsx` and basic lands at its side
-- `deck-editing.ts` — the draft's card moves and the legality marks
-- `shared/cards/decklist-check.ts` — the shared pasted-deck check: parse, unresolved-name recovery, commander selection, format rules and validation
-- `shared/cards/DeckImportDialog.tsx` — the import dialog, a view over that check
-- `decks-store.ts` — account and selection correlation, card index hydration, committed mutation results
-- `deck-value.ts` — complete deck values and presentation projections
+- `DeckScreen.tsx` shows the piles, preview, deck count and optional editing controls.
+- `SavedDeckScreen.tsx` connects owned decks to a session. Read-only decks offer a copy where allowed.
+- `DeckSurface.tsx` keeps the seats and current choice together while switching views.
+- `ImportDeck.tsx` handles paste, parsing and opening the result.
+- `deck-session.ts` coordinates edits and saves. `decks-store.ts` owns the library and selection.
+- `browser-decks.ts` keeps local decks available in this browser. Account decks use the server.
 
 ## Gameplay boundary
 
@@ -240,19 +223,15 @@ Draft/sealed refresh-resume reads course state from
 1. `authStore` probes `/api/auth/me` with credentials on startup, except for the
    public browser challenge route.
 2. Dev mode can bootstrap a session through fake email-code endpoints.
-3. `limited` and a saved deck's page need an account. Without a session,
-   `ShellRoot` renders the sign-in prompt in place at the requested URL once
-   `authStore` is ready, and nothing before then. `/decks` and the ready-made
-   decks also wait for `authStore`, then render without an account; New and
-   Import lead to sign-in. Every other route renders without an account.
+3. Decks and Limited wait for the account check. A player can open ready-made
+   and local decks, import, build and keep pools without signing in. Opening
+   an account deck while signed out shows the sign-in prompt at the requested URL.
 4. The sign-in heading names what the account is for at that destination, and
    the description lists what an account keeps: decks, draft and sealed runs.
 5. `LoginPage` navigates to the allowlisted destination after sign-in:
    `returnTo`, else the current path. `loginReturnPath` allows `/decks`,
    `/decks/:deckId` and `/play/limited` with its mode; anything else returns to `/play/game`. `authStore.logout()`
    navigates to `/login`.
-6. Without an account, game setup offers starter decks and pasted decklists for
-   one game; saving an import needs an account.
 
 ## Storybook
 
@@ -264,16 +243,9 @@ surface.
 
 ### Commander import and persistence
 
-The shared check in `client/src/shared/cards/decklist-check.ts` owns parsing, commander
-selection, validation, errors, and pending requests; `DeckImportDialog.tsx` renders
-it for lobby and library imports.
-The library opens the editor with the resolved deck. The lobby requires a playable
-deck for its selected format, then saves and selects it. Unmarked imports can
-select an optional second commander. The browser engine checks Commander
-legality on import and while a deck is edited: commander eligibility, pairing, and the combined
-color identity of both commanders across the mainboard and sideboard. The server
-checks only a save's shape, including at most two commanders and a commander
-for Commander decks (see `docs/architecture.md`). The parser returns
+The browser engine checks commander eligibility, pairing and color identity.
+An unfinished Commander deck can be saved without a commander. It cannot start
+a game until it meets the deck requirements. The parser returns
 mainboard, sideboard and commandZone independently; companions remain rejected.
 A 100-card list without a commander section whose one or two sideboard cards can
 be commanders reads them as its commanders (`commandersFromSideboard` in
@@ -284,10 +256,9 @@ while editing the mainboard. Copy as text includes every persisted section.
 
 The library owns list/detail loading and save/delete aftermath; callers do not invalidate or refetch after mutations. Authentication changes clear account-owned values immediately. Editors retain exact card identities and all sections, and drafts cannot cross account identities. See [ADR-007](adr/007-own-complete-decks-in-the-library.md).
 
-The lobby filters library decks by presence of commandZone and sends that zone
-in the Commander launch list. Browser storage remembers a selection; the account
-database owns saved decks. A new library is empty: ready-made decks come with the
-client, and Duplicate saves an editable version of one.
+Game setup groups decks by format and remembers the selected deck in the
+browser. Ready-made decks ship with the client. Copy to my decks creates
+an editable deck.
 [Commander deck sources and plans](../content/decks/commander/README.md) records their origins.
 
 ## Landing game

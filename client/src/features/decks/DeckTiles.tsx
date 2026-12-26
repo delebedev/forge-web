@@ -54,7 +54,9 @@ export function DeckTiles({
   const tile = useRef<HTMLButtonElement>(null)
   const [tileVisible, setTileVisible] = useState(false)
   useEffect(() => {
-    if (!tile.current || paste !== null) return
+    if (!tile.current || paste !== null) {
+      return
+    }
     const observer = new IntersectionObserver(
       ([entry]) => setTileVisible(entry!.intersectionRatio >= 0.6),
       { threshold: 0.6 },
@@ -102,7 +104,9 @@ export function DeckTiles({
       return
     }
     showImport()
-    if (!checkDeck) trackDeckImportOpened('setup', method)
+    if (!checkDeck) {
+      trackDeckImportOpened('setup', method)
+    }
   }
 
   function problem(deck: DeckDetail): string | null {
@@ -246,8 +250,11 @@ export function DeckTiles({
                   about={problem}
                   onChoose={() => {
                     const url = '/decks/' + encodeURIComponent(deck.id)
-                    if (checkDeck) window.open(url, '_blank', 'noopener')
-                    else router.navigate(url)
+                    if (checkDeck) {
+                      window.open(url, '_blank', 'noopener')
+                    } else {
+                      router.navigate(url)
+                    }
                   }}
                 />
               ))}

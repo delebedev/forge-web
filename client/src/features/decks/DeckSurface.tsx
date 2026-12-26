@@ -7,7 +7,7 @@ import { deckDetailToGreDeck } from '@engine/runtime/gre-match'
 import { deckDetailSizeProblem } from '@features/game-setup/deck-size'
 import type { DeckDetail } from '@shared/api/contracts'
 import { CardPiles } from '@shared/cards/CardPiles'
-import { loadCardIndex, loadedCardIndex, type CardIndex } from '@shared/cards/card-index'
+import type { CardIndex } from '@shared/cards/card-index'
 import { manaValuePiles, SIDEBOARD, typePiles, type PileCard } from '@shared/cards/deck-builder'
 import { ManaCurve } from '@shared/cards/ManaCurve'
 import { cx } from '@shared/react/cx'
@@ -18,6 +18,7 @@ import { DeckBracket } from './DeckBracket'
 import { DeckColors } from './DeckColors'
 import { cardMetadata, savedDeck, type SavedDeck } from './deck-value'
 import { closeSeat, type OpenSeat } from './open-seat'
+import { useCardIndex } from './use-card-index'
 import styles from './DeckSurface.module.css'
 
 /** The columns that fit beside the seats on a desktop. */
@@ -37,25 +38,6 @@ function deckCards(deck: DeckDetail, index: CardIndex): SavedDeck | null {
   } catch {
     return null
   }
-}
-
-function useCardIndex() {
-  const [index, setIndex] = useState(loadedCardIndex)
-  const [failed, setFailed] = useState(false)
-  useEffect(() => {
-    if (index || failed) {
-      return
-    }
-    let active = true
-    loadCardIndex().then(
-      (loaded) => active && setIndex(loaded),
-      () => active && setFailed(true),
-    )
-    return () => {
-      active = false
-    }
-  }, [index, failed])
-  return { index, failed, retry: () => setFailed(false) }
 }
 
 /**
@@ -80,8 +62,6 @@ export function SeatsLayout({
   tiles?: ReactNode
   /** What else the open deck offers. */
   actions?: ReactNode
-  /** Shown above the open deck's cards. */
-  note?: ReactNode
   children: ReactNode
 }) {
   return (
@@ -195,29 +175,6 @@ export function SurfaceHeader({
   )
 }
 
-/** The library's list, a search or a pool beside the deck it leads to. Each part scrolls alone. */
-export function DeckLayout({
-  side,
-  open = false,
-  busy = false,
-  children,
-}: {
-  side: ReactNode
-  /** Whether a deck is there to see. On a phone it takes the place of the side. */
-  open?: boolean
-  /** Holds every control still. */
-  busy?: boolean
-  children: ReactNode
-}) {
-  return (
-    <fieldset className={styles.beside} data-open={open ? '' : undefined} disabled={busy}>
-      <div className={styles.side}>{side}</div>
-      <div className={styles.deck}>{children}</div>
-    </fieldset>
-  )
-}
-
-/** The parts of a deck. */
 export interface DeckCards<T extends PileCard = PileCard> {
   commandZone: T[]
   cards: T[]
@@ -377,7 +334,7 @@ function SeatScreen({
   const detail = open.deck!
   const cards = useMemo(() => index && deckCards(detail, index), [detail, index])
   const mine = onPlay && open.seat === 'mine' && library.decks.some((d) => d.id === detail.id)
-  if (copy || mine)
+  if (copy || mine) {
     return (
       <OwnDeck
         made={copy}
@@ -391,19 +348,23 @@ function SeatScreen({
         actions={actions}
         onDelete={(session) =>
           void decksStore.remove(session).then((ok) => {
-            if (ok) closeSeat()
+            if (ok) {
+              closeSeat()
+            }
           })
         }
         onDuplicate={(deck) => setCopy(decksStore.create(deck))}
       />
     )
-  if (failed || (index && !cards))
+  }
+  if (failed || (index && !cards)) {
     return (
       <p role="alert">
         Could not load cards. <Button onClick={retry}>Try again</Button>
         <Button onClick={closeSeat}>Back</Button>
       </p>
     )
+  }
   return (
     <OtherDeckScreen
       deck={cards}

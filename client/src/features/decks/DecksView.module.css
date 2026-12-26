@@ -58,3 +58,16 @@
   letter-spacing:1px;
 }
 .more:is(:hover,:focus-visible,[data-popup-open]) {background:var(--public-bg);color:var(--public-accent)}
+.deleted {
+  position: fixed;
+  bottom: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 2;
+  margin: 0;
+  padding: 10px 16px;
+  border-radius: var(--public-radius);
+  background: var(--public-surface);
+  border: 1px solid var(--public-line);
+  pointer-events: none;
+}

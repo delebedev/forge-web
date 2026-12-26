@@ -18,9 +18,13 @@ export function commanderFormat(deck: { format?: string; hasCommander?: boolean 
  */
 export function deckSizeProblem(deck: SizedDeck): string | null {
   const { cardCount, hasCommander } = deck
-  if (deck.metadataComplete === false) return 'Card not found'
+  if (deck.metadataComplete === false) {
+    return 'Card not found'
+  }
   if (commanderFormat(deck)) {
-    if (!hasCommander) return 'Choose a commander'
+    if (!hasCommander) {
+      return 'Choose a commander'
+    }
     if (cardCount === 100) {
       return null
     }

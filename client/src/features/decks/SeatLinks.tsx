@@ -62,8 +62,9 @@ export function SeatLinks({
           openLabel="Viewing"
           open={open === 'deck'}
           onOpen={() => {
-            if (location.pathname === '/play/game')
+            if (location.pathname === '/play/game') {
               trackSetupAction('view-deck', { seat: seat === 'mine' ? 'player' : 'opponent' })
+            }
             openSeat(seat)
           }}
         />
@@ -75,8 +76,12 @@ export function SeatLinks({
           openLabel="Cancel"
           open={open === 'choice'}
           onOpen={() => {
-            if (change === 'page') return closeSeat()
-            if (location.pathname === '/play/game') trackSetupAction('choose-opponent')
+            if (change === 'page') {
+              return closeSeat()
+            }
+            if (location.pathname === '/play/game') {
+              trackSetupAction('choose-opponent')
+            }
             openSeat(seat, 'choice')
           }}
         />

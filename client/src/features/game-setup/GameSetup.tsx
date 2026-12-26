@@ -168,11 +168,15 @@ export function GameSetup({
   const open = useOpenDeck([mine, ...opponents])
   // Visiting Play alone must not start the engine; opening a deck checks its bracket.
   useEffect(() => {
-    if (open?.view === 'deck') checkBrackets(true)
+    if (open?.view === 'deck') {
+      checkBrackets(true)
+    }
   }, [open?.view])
   const compare = checkingBrackets || (fourPlayer && canWarmEngine())
   function bracket(deck: DeckDetail | null) {
-    if (!commander || !deck) return null
+    if (!commander || !deck) {
+      return null
+    }
     return compare ? (
       <DeckBracket deck={deck} />
     ) : (

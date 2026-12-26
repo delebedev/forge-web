@@ -70,8 +70,9 @@ function findings(bracket: CommanderBracket) {
     .split('\n\n')
     .flatMap((section) => {
       const [heading, ...rows] = section.split('\n').map((line) => line.trim())
-      if (!heading || heading.startsWith('Minimum Commander Bracket:') || rows[0] === 'None')
+      if (!heading || heading.startsWith('Minimum Commander Bracket:') || rows[0] === 'None') {
         return []
+      }
       const reasons = rows.filter((row) =>
         /at least Bracket \d|do not raise|does not raise/i.test(row),
       )
@@ -95,7 +96,9 @@ function BracketHelp({ bracket }: { bracket: CommanderBracket }) {
   function line(text: string) {
     const parts = index?.card(text) ? [text] : text.split(/( \+ |: )/)
     return parts.map((name, i) => {
-      if (!index?.card(name)) return name
+      if (!index?.card(name)) {
+        return name
+      }
       function inspect(element: HTMLElement) {
         const bounds = element.closest('details')!.getBoundingClientRect()
         const row = element.getBoundingClientRect()
@@ -120,12 +123,15 @@ function BracketHelp({ bracket }: { bracket: CommanderBracket }) {
   return (
     <Popover.Root
       onOpenChange={(open) => {
-        if (!open) setPreview(null)
-        else {
+        if (!open) {
+          setPreview(null)
+        } else {
           // Keep the title beside the trigger as sections expand. Low seats need a little headroom.
           const top = trigger.current?.getBoundingClientRect().top ?? 0
           setRoom(Math.floor(window.innerHeight - top - 12))
-          if (location.pathname === '/play/game') trackSetupAction('bracket-details')
+          if (location.pathname === '/play/game') {
+            trackSetupAction('bracket-details')
+          }
         }
       }}
     >

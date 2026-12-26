@@ -65,6 +65,18 @@ Name where Back goes. It takes one step and returns to the same place with choic
 
 Design with real, untidy content and try it at tablet landscape before anything wider.
 
+### Choosing from a collection
+
+Give the same item the same face wherever it appears. A deck keeps its name and artwork from the collection to its seat at the table. Crop around the subject. At thumbnail size, show the art and set the name beside it so nobody has to read a tiny card.
+
+Keep the decision in view while the choices scroll. In Play, the matchup and Start game stay put. A loading message should never move a target under the pointer. When details expand, hold the heading still and grow down into the space available.
+
+Let the object open its details. Give that target visible hover and keyboard focus, and use the accent for the action that changes the choice. When Change becomes Cancel in place, show Back only where the active seat is out of view.
+
+Put an action where its result belongs. Import occupies the next spot in Your decks, including the first spot in an empty collection. Offer a toolbar shortcut when that spot scrolls away.
+
+Lead with the answer a player needs to compare options. A bracket shows a minimum at a glance. Open it for the reasons, then inspect the cards behind each reason.
+
 ## Elevation & Depth
 
 Open space, tonal contrast and thin lines define the resting table. Card shadows and slight tap rotation distinguish physical objects. Previews, zone drawers and dialogs use soft shadows to rise above the table. Desktop stack entries use card faces or filled rows. Docked prompts stay transparent. A tray rises over a dimmed table, and dialogs remain appropriate for outcomes and ambiguous action choices. Component styles define shadows. The [presentation policy](../client/src/engine/state/presentation-policy.ts) sets card travel times.

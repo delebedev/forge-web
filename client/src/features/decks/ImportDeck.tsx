@@ -1,7 +1,7 @@
 import { Popover } from '@base-ui/react/popover'
 import { track, EVENTS, trackDeckImportOpened } from '@shared/observability/analytics'
 import styles from './DeckTiles.module.css'
-import { type RefObject, useEffect, useRef, useState } from 'react'
+import { type RefObject, useEffect, useEffectEvent, useRef, useState } from 'react'
 import { loadCardIndex } from '@shared/cards/card-index'
 import { pastedLinkHost } from '@shared/cards/decklist-dialect'
 import { parseDecklist, type DecklistChecker } from '@shared/cards/parse-decklist'
@@ -27,9 +27,12 @@ import type { DeckSession } from './deck-session'
 const invalid = 'That does not look like a deck list.'
 async function readList(input: string, format?: string, checker?: DecklistChecker) {
   let text = input.trim()
-  if (pastedLinkHost(text))
+  if (pastedLinkHost(text)) {
     throw Error('That is a link. On that site, copy the deck as text and paste it here.')
-  if (!text) throw Error(invalid)
+  }
+  if (!text) {
+    throw Error(invalid)
+  }
   const index = await loadCardIndex()
   const fixed: SpellingFix[] = []
   const missing: DeckContent['cards'] = []
@@ -52,7 +55,9 @@ async function readList(input: string, format?: string, checker?: DecklistChecke
     const names = unresolvedCardNames(result.errors)
     for (const was of new Set(names)) {
       const quantity = namedCopies(text, [was])
-      if (!quantity) continue
+      if (!quantity) {
+        continue
+      }
       const name = describeUnresolvedName(index, was).suggestion
       if (name) {
         text = replaceCardName(text, was, name)
@@ -62,12 +67,17 @@ async function readList(input: string, format?: string, checker?: DecklistChecke
         text = removeCardLines(text, [was])
       }
     }
-    if (!text.trim() || text === previous) break
+    if (!text.trim() || text === previous) {
+      break
+    }
     result = await parseDecklist(text, checker)
   }
-  if (!result.ok && result.errors[0]?.startsWith('Could not')) throw Error(result.errors[0])
-  if (!result.ok || !(result.deck.mainboard.length || result.deck.commandZone.length))
+  if (!result.ok && result.errors[0]?.startsWith('Could not')) {
+    throw Error(result.errors[0])
+  }
+  if (!result.ok || !(result.deck.mainboard.length || result.deck.commandZone.length)) {
     throw Error(invalid)
+  }
   let deck = importedContent('Imported deck', result.deck, 'Timeless')
   deck.cards.push(...missing)
   const count = deck.cards.reduce((n, c) => n + c.quantity, 0)
@@ -82,7 +92,9 @@ async function readList(input: string, format?: string, checker?: DecklistChecke
   ) {
     deck.format = 'Commander'
     const candidate = leader ?? (legends.length === 1 ? legends[0] : undefined)
-    if (!deck.commandZone.length && candidate) deck = lead(deck, candidate)
+    if (!deck.commandZone.length && candidate) {
+      deck = lead(deck, candidate)
+    }
     deck.name = deck.commandZone[0]?.name ?? 'Imported Commander deck'
   }
   const problems = deckProblems(deck, [], index)
@@ -115,8 +127,9 @@ export function useImport(enabled = true, container?: RefObject<HTMLElement | nu
         document.querySelector('[data-deck-screen]') ||
         !(e.target instanceof HTMLElement) ||
         e.target.closest('input,textarea,[contenteditable],[hidden]')
-      )
+      ) {
         return
+      }
       const text = e.clipboardData?.getData('text/plain')
       if (text) {
         e.preventDefault()
@@ -165,19 +178,23 @@ export function ImportDeck({
     setBusy(true)
     try {
       const list = await readList(value, format, checker)
-      if (!active.current) return
-      if (!checker)
+      if (!active.current) {
+        return
+      }
+      if (!checker) {
         track(EVENTS.DECK_IMPORT_RESULT, {
           source,
           result: list.startsOpen ? 'needs_review' : 'ready',
         })
+      }
       setOpened({ ...list, session: checker ? undefined : decksStore.create(list.deck) })
     } catch (error) {
-      if (!checker)
+      if (!checker) {
         track(EVENTS.DECK_IMPORT_RESULT, {
           source,
           result: pastedLinkHost(value) ? 'link' : 'rejected',
         })
+      }
       field.current?.focus()
       field.current?.select()
       setMessage(error instanceof Error ? error.message : invalid)
@@ -185,20 +202,35 @@ export function ImportDeck({
       setBusy(false)
     }
   }
+  const submitInitial = useEffectEvent(() => void submit(initial))
   useEffect(() => {
     active.current = true
     field.current?.focus()
-    if (initial)
+    if (initial) {
       void Promise.resolve().then(() => {
         if (active.current && !started.current) {
           started.current = true
-          void submit(initial)
+          submitInitial()
         }
       })
+    }
     return () => {
       active.current = false
     }
-  }, [])
+  }, [initial])
+  async function pasteOrOpen() {
+    if (text.trim()) {
+      return submit(text)
+    }
+    try {
+      const value = await navigator.clipboard.readText()
+      setText(value)
+      await submit(value)
+    } catch {
+      setMessage('Clipboard blocked. Paste the list into the box.')
+      field.current?.focus()
+    }
+  }
   function play(deck: SavedDeck) {
     window.addEventListener('popstate', () => onPlay(deck), { once: true })
     close()
@@ -215,7 +247,9 @@ export function ImportDeck({
         onDuplicate={(copy) => setOpened({ ...opened, session: decksStore.create(copy) })}
         onDelete={() =>
           void decksStore.remove(session).then((ok) => {
-            if (ok) close()
+            if (ok) {
+              close()
+            }
           })
         }
       />
@@ -234,7 +268,9 @@ export function ImportDeck({
     <Popover.Root
       open
       onOpenChange={(open) => {
-        if (!open) close()
+        if (!open) {
+          close()
+        }
       }}
     >
       <Popover.Portal>
@@ -270,7 +306,9 @@ export function ImportDeck({
               }}
               onPaste={(e) => {
                 e.preventDefault()
-                if (busy) return
+                if (busy) {
+                  return
+                }
                 const value = e.clipboardData.getData('text/plain')
                 setText(value)
                 void submit(value)
@@ -286,21 +324,7 @@ export function ImportDeck({
               <Button size="compact" variant="secondary" onClick={close}>
                 Cancel
               </Button>
-              <Button
-                size="compact"
-                disabled={busy}
-                onClick={async () => {
-                  if (text.trim()) return submit(text)
-                  try {
-                    const value = await navigator.clipboard.readText()
-                    setText(value)
-                    await submit(value)
-                  } catch {
-                    setMessage('Clipboard blocked. Paste the list into the box.')
-                    field.current?.focus()
-                  }
-                }}
-              >
+              <Button size="compact" disabled={busy} onClick={() => void pasteOrOpen()}>
                 {busy ? 'Opening…' : text.trim() ? 'Open' : 'Paste'}
               </Button>
             </div>

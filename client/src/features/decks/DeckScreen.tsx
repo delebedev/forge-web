@@ -64,12 +64,15 @@ function FullScreen({
     const nav = app?.querySelector('nav[aria-label="Main navigation"]')
     const page = nav ? app?.querySelector('main') : app
     const align = () => {
-      if (nav && page && screen.current)
+      if (nav && page && screen.current) {
         screen.current.style.top = page.getBoundingClientRect().top + 'px'
+      }
     }
     align()
     const resize = new ResizeObserver(align)
-    if (nav && page) resize.observe(page)
+    if (nav && page) {
+      resize.observe(page)
+    }
     const before = document.activeElement as HTMLElement | null
     page?.setAttribute('inert', '')
     screen.current?.focus()
@@ -233,9 +236,12 @@ export function DeckScreen({
     onChange !== undefined && kind !== 'limited',
     checker,
   )
+  const editable = Boolean(onChange)
   useEffect(() => {
-    if (!changed && problems.count && onChange) setAdding(true)
-  }, [changed, problems.count, !!onChange])
+    if (!changed && problems.count && editable) {
+      setAdding(true)
+    }
+  }, [changed, problems.count, editable])
   const size = DECK_SIZES[kind]
   const count = mainCount(deck)
   const missing = size - count
