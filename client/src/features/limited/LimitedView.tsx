@@ -17,6 +17,7 @@ import { DraftPicking } from './draft/DraftPicking'
 import { LimitedDeckBuilder } from './LimitedDeckBuilder'
 import { SetGuide, GuideButton } from './SetGuide'
 import { COURSE_MAX_WINS, COURSE_MAX_LOSSES } from '@shared/api/course-records'
+import { friendDraftAvailable } from './friend-draft-room'
 import { SetPicker } from './SetPicker'
 import { defaultDraftSet } from './draft-art'
 import { SavedPools } from './SavedPools'
@@ -84,6 +85,18 @@ export function LimitedView({
   const unfinished = history?.unfinished ?? []
   const selectedSetCode =
     choice ?? (mode === 'draft' ? (history ? defaultDraftSet(sets, history, day) : '') : 'NEO')
+  const [friendsDraft, setFriendsDraft] = useState(false)
+  useEffect(() => {
+    if (mode !== 'draft') {
+      return
+    }
+    const abort = new AbortController()
+    void friendDraftAvailable(abort.signal)
+      .then(setFriendsDraft)
+      .catch(() => {})
+    return () => abort.abort()
+  }, [mode])
+
   const [loadingSets, setLoadingSets] = useState(true)
   const [confirmDiscard, setConfirmDiscard] = useState(false)
   const [starting, setStarting] = useState(false)
@@ -280,6 +293,14 @@ export function LimitedView({
               {starting ? cfg.startingLabel : startLabel}
             </Button>
           </SetPicker>
+          {mode === 'draft' && friendsDraft && (
+            <Button
+              variant="secondary"
+              onClick={() => router.navigate('/play/limited?mode=draft&friends=1')}
+            >
+              Draft with friends
+            </Button>
+          )}
         </section>
         {!loadingSets && !sets.length && (
           <p role="alert">Couldn’t load the set catalog. Reload to try again.</p>

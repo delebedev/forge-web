@@ -12,6 +12,7 @@ import { usePreviousGameNotice } from '@engine/runtime/hooks'
 import { useRouter } from '@shared/router'
 import { courseMatch, type LimitedMatchLaunch } from './course'
 import { LimitedView } from './LimitedView'
+import { FriendDraftRoute } from './FriendDraftRoute'
 
 async function savedCourse(eventName: string) {
   const course = await loadCourse(eventName)
@@ -38,6 +39,9 @@ export function LimitedRoute() {
   const router = useRouter()
   const previousGameNotice = usePreviousGameNotice()
   const mode = router.query.get('mode') === 'sealed' ? 'sealed' : 'draft'
+  if (mode === 'draft' && router.query.get('friends') === '1') {
+    return <FriendDraftRoute code={router.query.get('table') ?? undefined} />
+  }
 
   async function handlePlaySaved(eventName: string): Promise<void> {
     const course = await savedCourse(eventName)

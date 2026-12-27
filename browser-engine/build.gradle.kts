@@ -433,3 +433,22 @@ tasks.register<JavaExec>("wasmParityControl") {
         wasmParityRoot.get().file("control-verdicts.tsv").asFile.absolutePath,
     )
 }
+
+val friendDraftInstall by tasks.registering(Sync::class) {
+    description = "Packages the internal Forge friend draft JVM service."
+    dependsOn(tasks.jar, browserCatalog)
+    into(layout.buildDirectory.dir("friend-draft"))
+    into("lib") {
+        from(tasks.jar)
+        from(configurations.runtimeClasspath)
+    }
+    from(repository.file("client/public/browser-engine/catalog/catalog.zip"))
+}
+
+tasks.register<JavaExec>("friendDraftService") {
+    description = "Runs the Forge friend draft JVM service on loopback."
+    dependsOn(friendDraftInstall)
+    classpath = sourceSets.main.get().runtimeClasspath
+    mainClass.set("forge.web.browser.limited.FriendDraftServer")
+    args(layout.buildDirectory.file("friend-draft/catalog.zip").get().asFile.absolutePath)
+}

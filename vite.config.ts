@@ -42,6 +42,7 @@ function releaseVersion(): Plugin {
 }
 
 const webUrl = process.env['LEYLINE_WEBDOOR_URL'] ?? 'http://127.0.0.1:8080'
+const friendDraftUrl = process.env['FORGE_FRIEND_DRAFT_URL'] ?? 'http://127.0.0.1:8092'
 const allowedHosts =
   process.env['VITE_ALLOWED_HOSTS']
     ?.split(',')
@@ -155,6 +156,7 @@ export default defineConfig({
   server: {
     allowedHosts,
     proxy: {
+      '/api/friend-drafts': { target: friendDraftUrl },
       '/api': {
         target: webUrl,
         ws: true,

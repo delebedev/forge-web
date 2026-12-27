@@ -1,0 +1,60 @@
+.page {
+  width: min(1100px, 100%);
+  box-sizing: border-box;
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 16px;
+  margin: 0 auto;
+  padding: 24px 4% 48px;
+}
+.page h1,
+.page p,
+.page ol {
+  margin: 0;
+}
+.page form {
+  width: 100%;
+  display: grid;
+  gap: 16px;
+}
+.fields {
+  display: flex;
+  align-items: end;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.page label {
+  display: grid;
+  gap: 4px;
+}
+.page label:has(input[type='checkbox']) {
+  display: flex;
+  align-items: center;
+}
+.page select,
+.invite input {
+  padding: 10px;
+  border: 1px solid var(--public-line);
+  border-radius: var(--public-radius);
+  color: inherit;
+  background: var(--public-field);
+  font: inherit;
+}
+.invite {
+  width: min(540px, 100%);
+}
+.board {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+}
+.boardStatus {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px 20px;
+  background: var(--public-bg);
+}

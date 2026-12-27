@@ -165,7 +165,11 @@ function ShellRoute() {
 
   // Routes that depend on the account wait for the session to resolve. Limited reads the
   // player id on mount and does not retry, and Decks would first show a player the guest page.
-  if (router.route === 'decks' || router.route === 'limited') {
+  const friendDraft =
+    router.route === 'limited' &&
+    router.query.get('friends') === '1' &&
+    router.query.get('mode') !== 'sealed'
+  if (router.route === 'decks' || (router.route === 'limited' && !friendDraft)) {
     if (!auth.ready && !auth.isAuthenticated) {
       return null
     }

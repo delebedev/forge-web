@@ -21,6 +21,7 @@ export function LimitedDeckBuilder({
   onBack,
   actions,
   menu,
+  exportList = false,
 }: {
   pool: DraftCard[]
   initialSide?: 'mainboard' | 'sideboard'
@@ -29,10 +30,11 @@ export function LimitedDeckBuilder({
   sidePicks?: string[]
   error: string | null
   submitting?: boolean
-  onSubmit: (mainboard: string[], sideboard: string[]) => void
+  onSubmit?: (mainboard: string[], sideboard: string[]) => void
   onBack?: () => void
   actions?: ReactNode
   menu?: ReactNode
+  exportList?: boolean
 }) {
   const draft = initialSide === 'mainboard'
   function build({ indices, lands }: ReturnType<typeof startingDeck>): DeckContent {
@@ -57,6 +59,32 @@ export function LimitedDeckBuilder({
     }
   }
   const [deck, setDeck] = useState(() => build(startingDeck(pool, draft, savedDeck, sidePicks)))
+  const [exportNotice, setExportNotice] = useState('')
+  async function exportDeck(download: boolean) {
+    const rows = (cards: LibraryCard[]) => cards.map(({ quantity, name }) => `${quantity} ${name}`)
+    const text =
+      ['Deck', ...rows(deck.cards), '', 'Sideboard', ...rows(deck.sideboard)].join('\n') + '\n'
+    try {
+      if (download) {
+        const url = URL.createObjectURL(new Blob([text], { type: 'text/plain;charset=utf-8' }))
+        try {
+          const link = document.createElement('a')
+          link.href = url
+          link.download = 'draft-deck.txt'
+          link.click()
+        } finally {
+          setTimeout(() => URL.revokeObjectURL(url), 0)
+        }
+      } else {
+        await navigator.clipboard.writeText(text)
+      }
+      setExportNotice(download ? 'Decklist downloaded.' : 'Decklist copied.')
+    } catch {
+      setExportNotice(
+        download ? 'Could not download the decklist.' : 'Could not copy the decklist.',
+      )
+    }
+  }
   const suggestion = suggestedDeck && deckSelection(pool, suggestedDeck)
   return (
     <DeckScreen
@@ -68,6 +96,17 @@ export function LimitedDeckBuilder({
       actions={
         <>
           {actions}
+          {exportList && (
+            <>
+              <Button variant="secondary" size="compact" onClick={() => void exportDeck(false)}>
+                Copy decklist
+              </Button>
+              <Button variant="secondary" size="compact" onClick={() => void exportDeck(true)}>
+                Download .txt
+              </Button>
+              <span role="status">{exportNotice}</span>
+            </>
+          )}
           {suggestion && (
             <Button variant="secondary" size="compact" onClick={() => setDeck(build(suggestion))}>
               Auto-build
@@ -78,11 +117,14 @@ export function LimitedDeckBuilder({
       about={submitting ? 'Starting game…' : undefined}
       note={error && <p role="alert">{error}</p>}
       onChange={setDeck}
-      onPlay={() => {
-        if (!submitting) {
-          onSubmit(names(deck.cards), names(deck.sideboard))
-        }
-      }}
+      onPlay={
+        onSubmit &&
+        (() => {
+          if (!submitting) {
+            onSubmit(names(deck.cards), names(deck.sideboard))
+          }
+        })
+      }
     />
   )
 }
