@@ -29,15 +29,24 @@
   .actions { gap: 12px; }
   .actions :global(.public-primary) { padding: 0 12px; }
 }
+@media (max-width: 700px), (max-height: 500px) {
+  .home :global(.site-header), .home .notice { padding-inline: 4%; }
+  .home :global(.site-brand) { gap: 7px; font-size: 18px; }
+  .home :global(.site-brand) span { display: inline; }
+  .home :global(.site-header-links) { margin-left: auto; }
+  .actions { margin-left: 0; }
+  .actions a[href="/play/friends"] { display: none; }
+}
 @media (max-width: 700px) {
-  .home .notice { flex-direction: column; align-items: start; padding: 12px 4%; gap: 8px; }
-  .home :global(.site-header) { padding-inline: 3%; }
+  .home .notice { flex-direction: column; align-items: start; padding-block: 12px; gap: 8px; }
   .words h1 { font-size: 18px; }
+  .words p { text-wrap: balance; }
+  .words a { white-space: nowrap; }
 }
 @media (max-width: 370px) {
-  .home :global(.site-header), .actions { gap: 8px; }
-  .actions :global(.public-primary), .secondary { font-size: 13px; }
-  .actions :global(.public-primary) { padding: 0 8px; }
+  .home :global(.site-header) { gap: 8px; }
+  .home :global(.site-brand) { font-size: 16px; }
+  .actions :global(.public-primary) { padding: 0 8px; font-size: 14px; }
 }
 .match { flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 

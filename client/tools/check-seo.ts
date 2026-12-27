@@ -241,7 +241,10 @@ try {
   )
   await app.setViewportSize({ width: 320, height: 568 })
   await expect(app.getByRole('img', { name: 'A Commander game in Forge Web' })).toBeVisible()
-  for (const link of [friend, play]) {
+  await expect(friend).toBeHidden()
+  const brand = app.getByRole('link', { name: 'Forge Web home' })
+  await expect(brand.getByText('Web', { exact: true })).toBeVisible()
+  for (const link of [brand, play]) {
     await expect(link).toBeInViewport({ ratio: 1 })
     await link.click({ trial: true })
   }
