@@ -16,7 +16,9 @@
   --public-body: 'DM Sans', sans-serif;
   --public-radius: 4px;
   --public-gap: 24px;
-  --public-header-height: 64px;
+  /* The status bar can overlay the page. Keep the full navigation row below it. */
+  --public-safe-top: env(safe-area-inset-top, 0px);
+  --public-header-height: calc(64px + var(--public-safe-top));
   --ink: var(--public-text);
   --muted: var(--public-muted);
   --faint: #9b9790;
@@ -51,7 +53,7 @@
 }
 .public-theme .public-primary:hover:not(:disabled) { background: var(--public-accent-hover); }
 .public-theme .public-primary:disabled { opacity: .55; cursor: not-allowed; }
-.site-header { box-sizing: border-box; height: var(--public-header-height); flex-shrink: 0; display: flex; align-items: center; gap: 55px; padding: 0 4%; border-bottom: 1px solid var(--public-line); }
+.site-header { box-sizing: border-box; height: var(--public-header-height); flex-shrink: 0; display: flex; align-items: center; gap: 55px; padding: var(--public-safe-top) 4% 0; border-bottom: 1px solid var(--public-line); }
 .site-brand { display: inline-flex; flex-shrink: 0; align-items: center; gap: 12px; color: var(--public-text); font-size: 22px; font-weight: 600; text-decoration: none; letter-spacing: -.025em; }
 .site-brand svg { width: 24px; height: 28px; color: var(--public-accent); }
 .site-brand-web { font-weight: 400; color: var(--public-muted); }
@@ -61,4 +63,4 @@
 .site-header-links .site-contact { color: var(--public-accent); }
 .site-header .nav-link-with-badge { display: inline-flex; align-items: center; gap: 8px; }
 .nav-badge { padding: 2px 5px; border: 1px solid var(--public-line); border-radius: 3px; color: var(--public-muted); font-size: 10px; font-weight: 700; line-height: 1; letter-spacing: .08em; text-transform: uppercase; }
-@media (max-width: 700px) { .site-header { height: auto; min-height: var(--public-header-height); flex-wrap: wrap; gap: 0 20px; padding-block: 8px; } .site-brand span { display: none; } .site-header-links { flex: 1 1 0; min-width: 0; flex-wrap: wrap; justify-content: flex-end; gap: 0 16px; } .site-header-links > * { white-space: nowrap; } }
+@media (max-width: 700px) { .site-header { height: auto; min-height: var(--public-header-height); flex-wrap: wrap; gap: 0 20px; padding-block: calc(8px + var(--public-safe-top)) 8px; } .site-brand span { display: none; } .site-header-links { flex: 1 1 0; min-width: 0; flex-wrap: wrap; justify-content: flex-end; gap: 0 16px; } .site-header-links > * { white-space: nowrap; } }
