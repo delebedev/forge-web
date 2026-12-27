@@ -223,7 +223,9 @@ try {
   await expect(
     app.getByRole('heading', { name: 'Play Magic in your browser', exact: true }),
   ).toBeVisible()
-  await app.getByRole('link', { name: 'About', exact: true }).click()
+  await app.getByRole('link', { name: 'four-player Commander', exact: true }).click()
+  await expect(app).toHaveURL(/\/about#commander$/)
+  await expect(app.locator('#commander')).toBeInViewport()
   await expect(app.locator('link[rel="canonical"]')).toHaveAttribute(
     'href',
     'https://forgeweb.app/about',

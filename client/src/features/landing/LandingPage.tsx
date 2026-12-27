@@ -5,6 +5,7 @@ import { loginReturnPath, signInBackPath, signInHeading } from '@features/auth/l
 import { CuratedReplays } from '@features/replay/CuratedReplays'
 import '@shell/public-theme.css'
 import { cx } from '@shared/react/cx'
+import { LandingIntro } from './LandingIntro'
 import styles from './LandingPage.module.css'
 import { productionFeedbackEnabled } from '@shared/feedback'
 import { trackFriendClick, trackPlayWithoutAccount } from '@shared/observability/analytics'
@@ -34,6 +35,13 @@ export function LandingPage({
   const main = useRef<HTMLElement>(null)
   // Every screen scrolls in the same element, which must stay mounted for the replay.
   useLayoutEffect(() => {
+    if (screen === 'about' && location.hash) {
+      const section = document.getElementById(location.hash.slice(1))
+      if (section) {
+        section.scrollIntoView({ block: 'nearest' })
+        return
+      }
+    }
     main.current?.scrollTo(0, 0)
   }, [screen])
   function follow(event: MouseEvent<HTMLAnchorElement>): void {
@@ -107,9 +115,7 @@ export function LandingPage({
             <>
               <div className={styles.words}>
                 <h1 id="entry-title">Play Magic in your browser</h1>
-                <p>
-                  Commander and 60-card games on the Forge rules engine. Free, no account needed.
-                </p>
+                <LandingIntro follow={follow} />
               </div>
               <div className={styles.actions}>
                 <a className="public-primary" href="/play/game" onClick={follow}>
