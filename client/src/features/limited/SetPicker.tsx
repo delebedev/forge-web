@@ -68,7 +68,7 @@ export function SetPicker({
               <SetSymbol code={selected.code} /> {selected.code}
               <span>{selected.date?.slice(0, 4)}</span>
               {selected.cardCount && <span>{selected.cardCount} cards</span>}
-              {selected.packSize && <span>{selected.packSize} per pack</span>}
+              {!showPacks && selected.packSize && <span>{selected.packSize} per pack</span>}
             </div>
             <h1>{selected.name}</h1>
             {selected.description && <p>{selected.description}</p>}
@@ -101,12 +101,18 @@ export function SetPicker({
       </div>
       {showPacks && (
         <div className={styles.packChoices} role="group" aria-label="Draft boosters">
-          {draftPacks.map((code, index) => (
-            <Button key={index} variant="secondary" onClick={() => openPicker(index)}>
-              <span>{PACK_LABELS[index]}</span>
-              <strong>{sets.find((set) => set.code === code)?.name ?? code}</strong>
-            </Button>
-          ))}
+          {draftPacks.map((code, index) => {
+            const set = sets.find((option) => option.code === code)
+            return (
+              <Button key={index} variant="secondary" onClick={() => openPicker(index)}>
+                <span>
+                  {PACK_LABELS[index]}
+                  {!!set?.packSize && ` · ${set.packSize} cards`}
+                </span>
+                <strong>{set?.name ?? code}</strong>
+              </Button>
+            )
+          })}
         </div>
       )}
       <Modal
