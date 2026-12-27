@@ -130,7 +130,7 @@ export function fakeSession(start: TableView) {
       })),
     ),
     setReady: fn((ready: boolean) => mine({ ready })),
-    checkDeck: fn(async () => ({
+    checkDeck: fn<TableSession['checkDeck']>(async () => ({
       mainboard: [{ name: 'Plains', quantity: 99 }],
       sideboard: [],
       commandZone: [{ name: 'Akroma, Angel of Fury', quantity: 1 }],
