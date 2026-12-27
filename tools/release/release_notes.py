@@ -398,7 +398,7 @@ def announcements(manifest, candidate, carried):
         for carried_id in item.get('announced_in', []):
             inherited.setdefault(carried_id, []).append(item['id'])
     result = {}
-    for bullet in candidate['bullets']:
+    for bullet, sources in bullet_sources(candidate['bullets'], manifest['changes']):
         line = (bullet.get('group'), bullet['text'].strip())
         if line in carried:
             targets = [f'carried:{carried.index(line)}']
@@ -407,7 +407,7 @@ def announcements(manifest, candidate, carried):
             targets = [f'carried:{index}' for index in range(len(carried))]
         else:
             continue
-        for source in bullet['sources']:
+        for source in sources:
             for change in inherited.get(source, []) if source.startswith('carried:') else [source]:
                 known = result.setdefault(change, [])
                 known += [target for target in targets if target not in known]
@@ -446,17 +446,16 @@ def validate_candidate(candidate, manifest):
             raise ValueError('Invalid audience')
         text(row['fact'], f"coverage {row['id']} fact"); text(row['reason'], f"coverage {row['id']} reason")
         audiences[row['id']] = row['audience']
-    covered = set()
     for number, bullet in enumerate(candidate['bullets'], 1):
         text(bullet['text'], f'bullet {number} text')
         if bullet.get('group') not in GROUPS:
             raise ValueError(f'bullet {number} "{bullet["text"]}" has no group; use {" or ".join(GROUPS)}')
-        if not bullet['sources'] or any(audiences.get(source) != 'player' for source in bullet['sources']):
+    covered = set()
+    for bullet, sources in bullet_sources(candidate['bullets'], manifest['changes']):
+        if not bullet['sources'] or any(audiences.get(source) != 'player' for source in sources):
             raise ValueError(f'Bullet cites an internal, uncertain or absent source: {bullet}')
-        covered.update(bullet['sources'])
+        covered.update(sources)
     carried = {i for i in ids if i.startswith('carried:')}
-    texts = {bullet['text'].strip() for bullet in candidate['bullets']}
-    covered.update(item['id'] for item in manifest['changes'] if item['id'] in carried and item['title'].strip() in texts)
     if not carried <= covered:
         raise ValueError(f'Public bullets must retain earlier published changes and cite these missing carried IDs: {sorted(carried - covered)}')
     # A player change is announced by a bullet that cites it, or by the carried
@@ -705,15 +704,14 @@ def model_candidate(model, manifest):
 
 
 def bullet_sources(bullets, changes):
-    # Implicit retention is for unchanged lines in the same section; explicit carried IDs win.
+    # A line can cite earlier changes and also retain the exact wording of another line.
     carried = {}
     for item in changes:
-        if item['id'].startswith('carried:') and 'title' in item:
-            carried.setdefault((item.get('group'), item['title']), []).append(item['id'])
+        if item['id'].startswith('carried:') and item.get('group') and 'title' in item:
+            carried.setdefault((item['group'], item['title'].strip()), []).append(item['id'])
     for bullet in bullets:
-        sources = bullet['sources']
-        implicit = carried.get((bullet['group'], bullet['text']), [])
-        yield bullet, sources if any(source.startswith('carried:') for source in sources) else [*sources, *implicit]
+        implicit = carried.get((bullet.get('group'), bullet['text'].strip()), [])
+        yield bullet, list(dict.fromkeys([*bullet['sources'], *implicit]))
 
 
 def entry(day, candidate, changes=()):

@@ -305,6 +305,30 @@ class ReleaseNotesTest(unittest.TestCase):
                 later = self.collect_second(body, draft['candidate'], public, manifest['changes'][:2])
                 self.assertEqual([item['announced_in'] for item in later['changes'][:2]], [['carried:0'], ['carried:1']])
 
+    def test_consolidated_line_keeps_explicit_and_implicit_carried_credits(self):
+        text = 'Deck cards stay under the pointer'
+        manifest = {'day': '2026-12-12', 'run_id': NEWER, 'changes': [
+            {'id': 'web:a', 'revision': 'a', 'removed': False, 'announced_in': ['carried:0']},
+            {'id': 'web:b', 'revision': 'b', 'removed': False, 'announced_in': ['carried:1']},
+            {'id': 'web:c'},
+            {'id': 'carried:0', 'title': 'Deck cards stay visible', 'group': 'Fixed', 'contributors': ['Author-A']},
+            {'id': 'carried:1', 'title': text, 'group': 'Fixed', 'contributors': ['Author-B']},
+        ]}
+        candidate = {'headline': '', 'bullets': [{'group': 'Fixed', 'text': text, 'sources': ['carried:0', 'web:c']}],
+                     'coverage': [{'id': item['id'], 'audience': 'player', 'fact': 'Fact.', 'reason': 'Visible.'}
+                                  for item in manifest['changes']]}
+        notes.validate_candidate(candidate, manifest)
+        notes.validate_style(candidate, manifest)
+        public, draft = notes.publication_snapshot(manifest, candidate)
+        body = notes.entry(manifest['day'], draft['candidate'], public['changes'])
+        self.assertEqual(notes.parse_entry(body)[2], [('Fixed', f'{text} by [@Author-A](https://github.com/Author-A), '
+                                                                '[@Author-B](https://github.com/Author-B)')])
+        later = self.collect_second(body, draft['candidate'], public, manifest['changes'][:2])
+        self.assertEqual([item['announced_in'] for item in later['changes'][:2]], [['carried:0'], ['carried:0']])
+        candidate['bullets'][0]['group'] = 'New'
+        with self.assertRaisesRegex(ValueError, 'missing carried IDs'):
+            notes.validate_candidate(candidate, manifest)
+
     def test_feed_backfills_the_archived_draft_builder_fix_for_both_surfaces(self):
         old = {'day': '2026-12-25', 'run_id': NEWER}
         body = '## 2026-12-25\n\n#### Fixed\n\n- Draft deck builder: overlapping cards moved under the pointer\n- Unrelated fix\n'
