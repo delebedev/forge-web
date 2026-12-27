@@ -6,7 +6,7 @@ import { deckFitsGameType } from '@features/game-setup/setup-game-start'
 import { DECK_SIZES } from './deck-changes'
 import type { DeckDetail } from '@shared/api/contracts'
 import { ImportDeck, useImport } from './ImportDeck'
-import { validateDecklist, type DecklistChecker } from '@shared/cards/parse-decklist'
+import { parseDecklist, validateDecklist, type DecklistChecker } from '@shared/cards/parse-decklist'
 import { Button } from '@shared/ui/Button'
 import { DeckTile } from './DeckTile'
 import { useReadyMadeDecks } from './ready-made-decks'
@@ -160,7 +160,12 @@ export function DeckTiles({
       setError(null)
       setNotice(null)
       showChecking(true)
-      const checked = await validateDecklist(deckDetailToGreDeck(deck)!, format, checkDeck)
+      // Resolve a Limited list like a paste. The ordinary saved-deck check infers
+      // Constructed copy limits for lists without a commander.
+      const text = deckDetailToGreDeck(deck)!
+      const checked = draft
+        ? await parseDecklist(text, checkDeck, 'Limited')
+        : await validateDecklist(text, format, checkDeck)
       if (mine !== pick.current) {
         return
       }
