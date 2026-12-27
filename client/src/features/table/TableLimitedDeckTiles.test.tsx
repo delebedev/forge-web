@@ -36,9 +36,8 @@ afterEach(() => {
 
 test('a guest can bring their saved draft with both sections to the table', async () => {
   authStore.clear()
-  globalThis.fetch = (async () => {
-    throw new Error('Guest drafts are read from this browser.')
-  }) as typeof fetch
+  const server = courseRecordServer()
+  globalThis.fetch = server.fetch
   await saveCourse({
     eventName: 'QuickDraft_FDN_20260223',
     revision: 0,
@@ -53,6 +52,7 @@ test('a guest can bring their saved draft with both sections to the table', asyn
     list: '[Deck]\n2 Shock\n38 Mountain\n[Sideboard]\n1 Forest',
   })
   expect(localStore.getItem(COURSES_KEY)).toBe(before)
+  expect(server.requests).toEqual([])
 })
 
 test('a signed-in player can bring a finished Sealed deck and only sees courses with decks', async () => {
