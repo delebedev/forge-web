@@ -26,8 +26,7 @@ The board starts on the Celestial playmat, a dark blue picture. Settings also of
 | --- | --- |
 | Interface, card state and metadata | DM Sans with a sans-serif fallback |
 | Card names, type lines, statistics and life totals | Libre Baskerville Bold |
-| Inspection and stack rules | DM Sans Regular |
-| Miniature card rules | Roboto Condensed Medium |
+| Card rules in the hand, inspection and stack | DM Sans Regular |
 
 Use scale, weight and spacing to set the hierarchy.
 
