@@ -33,6 +33,13 @@ window.forgeWebAnalyticsPath = function (pathname) {
   return route ? '/' + route.join('/') : '/not-found'
 }
 
+// Remember how the document opened, even if a match later enters fullscreen.
+const forgeWebDisplayMode =
+  window.navigator?.standalone === true ||
+  window.matchMedia?.('(display-mode: standalone), (display-mode: window-controls-overlay)').matches
+    ? 'pwa'
+    : 'browser'
+
 // Runs before the external tracker so the first pageview follows the same policy.
 window.forgeWebBeforeAnalytics = function (_type, payload) {
   if (window.location.hostname !== 'forgeweb.app') {
@@ -75,7 +82,10 @@ window.forgeWebBeforeAnalytics = function (_type, payload) {
       title: 'Forge Web ' + path,
       referrer,
       tag: smoke ? 'smoke' : 'production',
-      data: Object.assign({}, payload.data, { traffic: smoke ? 'smoke' : 'production' }),
+      data: Object.assign({}, payload.data, {
+        traffic: smoke ? 'smoke' : 'production',
+        display_mode: forgeWebDisplayMode,
+      }),
     })
   } catch {
     return false

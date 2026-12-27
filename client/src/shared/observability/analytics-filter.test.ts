@@ -12,9 +12,12 @@ function filter(
   smoke = false,
   deniedStorage = false,
   forgeWebSkippedLanding = false,
+  launch = { mode: 'browser', appleStandalone: false },
 ) {
   const window = {
     forgeWebSkippedLanding,
+    navigator: { standalone: launch.appleStandalone },
+    matchMedia: (query: string) => ({ matches: query.includes(`(display-mode: ${launch.mode})`) }),
     location: { hostname, origin: `https://${hostname}` },
     sessionStorage: {
       getItem: () => {
@@ -36,10 +39,27 @@ function filter(
 
 describe('production analytics filter', () => {
   it('opts the existing tracker into performance without eagerly loading replay', () => {
-    expect(document).toContain('src="/analytics-filter.js?v=10"')
+    expect(document).toContain('src="/analytics-filter.js?v=11"')
     expect(document).toContain('src="https://a.forgeweb.app/script.js?v=3.3.1"')
     expect(document).toContain('data-performance="true"')
     expect(document).not.toContain('src="https://a.forgeweb.app/recorder.js?v=3.3.1"')
+  })
+
+  it('reports the launch mode even when a game enters fullscreen', () => {
+    for (const [mode, appleStandalone, expected] of [
+      ['browser', false, 'browser'],
+      ['fullscreen', false, 'browser'],
+      ['standalone', false, 'pwa'],
+      ['window-controls-overlay', false, 'pwa'],
+      ['browser', true, 'pwa'],
+    ] as const) {
+      const launch = { mode: String(mode), appleStandalone }
+      const track = filter('forgeweb.app', false, false, false, launch)
+      launch.mode = 'fullscreen'
+      expect(track({ url: '/play/game', name: 'game-start' })).toMatchObject({
+        data: { display_mode: expected, traffic: 'production' },
+      })
+    }
   })
 
   it('excludes local previews and development routes', () => {
