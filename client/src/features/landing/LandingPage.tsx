@@ -53,7 +53,7 @@ export function LandingPage({
   }
 
   return (
-    <div className={`public-theme ${styles.page}`}>
+    <div className={cx('public-theme', styles.page, screen === 'landing' && styles.home)}>
       <SiteHeader onNavigate={follow}>
         <nav className="site-header-links" aria-label="Main navigation">
           {showingAbout && (
@@ -72,6 +72,27 @@ export function LandingPage({
             {showingAbout ? 'Play' : 'About'}
           </a>
         </nav>
+        {screen === 'landing' && (
+          <div className={styles.actions}>
+            {friendsAvailable && (
+              <a
+                className={styles.secondary}
+                href="/play/friends"
+                onClick={() => trackFriendClick('landing')}
+              >
+                Play with a friend
+              </a>
+            )}
+            {import.meta.env.MODE === 'board-review' && (
+              <a className={styles.secondary} href="/dev/board">
+                Board review
+              </a>
+            )}
+            <a className="public-primary" href="/play/game" onClick={follow}>
+              Play a game
+            </a>
+          </div>
+        )}
       </SiteHeader>
       <main
         ref={main}
@@ -82,63 +103,31 @@ export function LandingPage({
           screen === 'privacy' && styles.privacy,
         )}
       >
-        <section
-          className={signingIn ? styles.form : styles.invitation}
-          hidden={reading}
-          aria-labelledby="entry-title"
-        >
-          {signingIn ? (
-            <>
-              <a className={styles.back} href={signInBackPath(returnPath)} onClick={follow}>
-                Back
+        {signingIn && (
+          <section className={styles.form} aria-labelledby="entry-title">
+            <a className={styles.back} href={signInBackPath(returnPath)} onClick={follow}>
+              Back
+            </a>
+            <h1 id="entry-title">{signInHeading(returnPath)}</h1>
+            <p className={styles.description}>
+              An account saves your decks and keeps your draft and sealed runs. Enter your email and
+              we’ll send you a sign-in code.
+            </p>
+            {login}
+            <div className={styles.guest}>
+              <p>No account needed to play.</p>
+              <a
+                href="/play/game"
+                onClick={(event) => {
+                  trackPlayWithoutAccount()
+                  follow(event)
+                }}
+              >
+                Play without an account
               </a>
-              <h1 id="entry-title">{signInHeading(returnPath)}</h1>
-              <p className={styles.description}>
-                An account saves your decks and keeps your draft and sealed runs. Enter your email
-                and we’ll send you a sign-in code.
-              </p>
-              {login}
-              <div className={styles.guest}>
-                <p>No account needed to play.</p>
-                <a
-                  href="/play/game"
-                  onClick={(event) => {
-                    trackPlayWithoutAccount()
-                    follow(event)
-                  }}
-                >
-                  Play without an account
-                </a>
-              </div>
-            </>
-          ) : (
-            <>
-              <div className={styles.words}>
-                <h1 id="entry-title">Play Magic in your browser</h1>
-                <LandingIntro follow={follow} />
-              </div>
-              <div className={styles.actions}>
-                <a className="public-primary" href="/play/game" onClick={follow}>
-                  Play a game
-                </a>
-                {friendsAvailable && (
-                  <a
-                    className={styles.secondary}
-                    href="/play/friends"
-                    onClick={() => trackFriendClick('landing')}
-                  >
-                    Play with a friend
-                  </a>
-                )}
-                {import.meta.env.MODE === 'board-review' && (
-                  <a className={styles.secondary} href="/dev/board">
-                    Board review
-                  </a>
-                )}
-              </div>
-            </>
-          )}
-        </section>
+            </div>
+          </section>
+        )}
         {reading && about}
         <div className={styles.match} hidden={reading}>
           <CuratedReplays active={!reading} />
@@ -147,6 +136,12 @@ export function LandingPage({
       {/* About ends with the full notice. */}
       {!showingAbout && (
         <footer className={styles.notice}>
+          {screen === 'landing' && (
+            <div className={styles.words}>
+              <h1>Play Magic in your browser</h1>
+              <LandingIntro follow={follow} />
+            </div>
+          )}
           Not affiliated with or endorsed by Wizards of the Coast.
         </footer>
       )}

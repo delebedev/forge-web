@@ -211,6 +211,9 @@ try {
         body: '',
       })
     }
+    if (url.pathname === '/api/friends/availability') {
+      return route.fulfill({ json: { enabled: true } })
+    }
     if (url.pathname.startsWith('/api/')) {
       return route.fulfill({ status: 503, contentType: 'application/json', body: '{}' })
     }
@@ -223,6 +226,26 @@ try {
   await expect(
     app.getByRole('heading', { name: 'Play Magic in your browser', exact: true }),
   ).toBeVisible()
+  // The narrowest replay must leave room for both actions beside the phase track.
+  await app.setViewportSize({ width: 920, height: 590 })
+  const phases = app.getByRole('navigation', { name: 'Turn phases' })
+  const friend = app.getByRole('link', { name: 'Play with a friend' })
+  const play = app.getByRole('link', { name: 'Play a game', exact: true })
+  await expect(phases).toBeVisible()
+  await expect(friend).toBeVisible()
+  await app.evaluate(() => document.fonts.ready)
+  const track = await phases.boundingBox()
+  const action = await friend.boundingBox()
+  assert.ok(
+    track && action && track.x + track.width < action.x && action.y < track.y + track.height,
+  )
+  await app.setViewportSize({ width: 320, height: 568 })
+  await expect(app.getByRole('img', { name: 'A Commander game in Forge Web' })).toBeVisible()
+  for (const link of [friend, play]) {
+    await expect(link).toBeInViewport({ ratio: 1 })
+    await link.click({ trial: true })
+  }
+  await expect(app.getByRole('link', { name: 'four-player Commander' })).toBeInViewport()
   await app.getByRole('link', { name: 'four-player Commander', exact: true }).click()
   await expect(app).toHaveURL(/\/about#commander$/)
   await expect(app.locator('#commander')).toBeInViewport()
@@ -238,6 +261,7 @@ try {
     'href',
     '/play/game',
   )
+  await app.setViewportSize({ width: 1280, height: 720 })
   await app.goto(new URL('/login', base).href)
   await expect(app.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/)
   await expect(app.locator('link[rel="canonical"]')).toHaveCount(0)
