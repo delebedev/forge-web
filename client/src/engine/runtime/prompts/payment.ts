@@ -44,6 +44,13 @@ export function paymentPrompt(message: GREToClientMessage): PromptFamily | null 
     actions.length > 0 &&
     (req.manaCost ?? []).some((entry) => (entry.count ?? 0) > 0)
   const cost = manaRequirementsText(req.manaCost)
+  // An attack tax names the paying seat, rather than a spell/ability instance.
+  const paysForAttack = (seatId: number) =>
+    !gather &&
+    message.allowCancel === AllowCancel.Abort &&
+    seatId > 0 &&
+    (req.manaCost ?? []).some((entry) => entry.objectId === seatId)
+  const canPayAttack = !cost || (req.autoTapActionsReq?.autoTapSolutions?.length ?? 0) > 0
   const costObject = req.manaCost?.find((entry) => (entry.objectId ?? 0) > 0)?.objectId ?? 0
   const sources = (gather?.sources ?? []).flatMap((source) => {
     const id = source.sourceId ?? 0
@@ -66,6 +73,7 @@ export function paymentPrompt(message: GREToClientMessage): PromptFamily | null 
     kind: 'payCosts',
     project(context, interactionKey) {
       const { tables, cardMeta, waitingFor } = context
+      const attack = paysForAttack(context.viewerSeatId)
 
       if (gather) {
         const view: PaymentPromptView = {
@@ -111,30 +119,34 @@ export function paymentPrompt(message: GREToClientMessage): PromptFamily | null 
             : 'Confirming payment…'
           : optional
             ? `Pay ${cost || 'this cost'}${sourceName ? ` for ${sourceName}` : ''}?`
-            : 'Pay costs',
+            : attack
+              ? 'Pay attack cost'
+              : 'Pay costs',
         ...(optional && sourceName ? { source: { instanceId: sourceId, name: sourceName } } : {}),
         ...(optional ? { optional: { cost, declineLabel: 'Don’t pay' } } : {}),
-        canSubmit: true,
-        canCancel: canTakeBack,
-        payCostCandidates: optional
-          ? manaCandidates(cost ? actions : [], interactionKey, tables, cardMeta)
-          : actions.flatMap((action, actionIndex) => {
-              if (action.actionType !== ActionType.MakePayment) {
-                return []
-              }
-              const instanceId = action.instanceId ?? 0
-              return [
-                {
-                  interactionKey,
-                  actionIndex,
-                  instanceId,
-                  actionType: ActionType.MakePayment,
-                  grpId: action.grpId ?? 0,
-                  abilityGrpId: action.abilityGrpId ?? 0,
-                  name: objectLabel(instanceId, tables, cardMeta, 'Payment source'),
-                },
-              ]
-            }),
+        ...(attack ? { attackCost: { remaining: cost } } : {}),
+        canSubmit: !attack || canPayAttack,
+        canCancel: attack || canTakeBack,
+        payCostCandidates:
+          optional || attack
+            ? manaCandidates(cost ? actions : [], interactionKey, tables, cardMeta)
+            : actions.flatMap((action, actionIndex) => {
+                if (action.actionType !== ActionType.MakePayment) {
+                  return []
+                }
+                const instanceId = action.instanceId ?? 0
+                return [
+                  {
+                    interactionKey,
+                    actionIndex,
+                    instanceId,
+                    actionType: ActionType.MakePayment,
+                    grpId: action.grpId ?? 0,
+                    abilityGrpId: action.abilityGrpId ?? 0,
+                    name: objectLabel(instanceId, tables, cardMeta, 'Payment source'),
+                  },
+                ]
+              }),
       }
       const effect = optional ? resolvingText(payingFor, ability, tables, cardMeta) : ''
       return {
@@ -146,6 +158,7 @@ export function paymentPrompt(message: GREToClientMessage): PromptFamily | null 
       if (view.kind !== 'payCosts') {
         return null
       }
+      const useMana = optional || !!view.attackCost
       return {
         kind: 'payCosts',
         view,
@@ -158,7 +171,7 @@ export function paymentPrompt(message: GREToClientMessage): PromptFamily | null 
                 candidate.interactionKey !== view.interactionKey ||
                 !action ||
                 action.actionType !==
-                  (optional ? ActionType.ActivateMana : ActionType.MakePayment) ||
+                  (useMana ? ActionType.ActivateMana : ActionType.MakePayment) ||
                 candidate.actionType !== action.actionType ||
                 (action.instanceId ?? 0) !== candidate.instanceId ||
                 (action.grpId ?? 0) !== candidate.grpId ||
@@ -166,12 +179,15 @@ export function paymentPrompt(message: GREToClientMessage): PromptFamily | null 
               ) {
                 return null
               }
-              const chosen = optional ? selectManaAction(action, candidate.manaColor) : action
+              const chosen = useMana ? selectManaAction(action, candidate.manaColor) : action
               return chosen && actionResponse(chosen)
             }, 'state'),
           finish: () =>
             scope.continue(
-              () => (gather ? null : actionResponse({ actionType: ActionType.Pass })),
+              () =>
+                gather || (view.attackCost && !canPayAttack)
+                  ? null
+                  : actionResponse({ actionType: ActionType.Pass }),
               'state',
             ),
           adjust: (candidate, delta) =>
@@ -221,7 +237,7 @@ export function paymentPrompt(message: GREToClientMessage): PromptFamily | null 
           cancel: () =>
             gather
               ? scope.continue(() => ({ type: 'CancelActionReq_097b', payload: {} }), 'state')
-              : scope.cancel(() => canTakeBack),
+              : scope.cancel(() => canTakeBack || paysForAttack(scope.context().viewerSeatId)),
           decline: () => scope.cancel(() => optional),
         },
       }
@@ -322,6 +338,18 @@ export function paymentInstruction(prompt: PaymentPromptView): string {
   }
   if (prompt.optional) {
     return 'Choose whether to pay this cost.'
+  }
+  if (prompt.attackCost) {
+    const { remaining } = prompt.attackCost
+    if (!remaining) {
+      return 'The mana in your pool covers this attack.'
+    }
+    if (!prompt.canSubmit && !prompt.payCostCandidates?.length) {
+      return `${remaining} left to pay. No mana sources are offered here. Go back to change the attack.`
+    }
+    return prompt.canSubmit
+      ? `${remaining} left to pay.`
+      : `${remaining} left to pay. Tap mana sources or go back to attackers.`
   }
   return 'Choose one payment source, or finish paying.'
 }

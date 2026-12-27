@@ -52,6 +52,7 @@ export type DamagePromptView = PromptPresentation & {
 export type AttackersPromptView = PromptPresentation & {
   kind: 'attackers'
   attackers: AttackCandidate[]
+  attackCost?: string
   /** Creatures that must attack. */
   required?: RequiredAttack[]
 }
@@ -71,6 +72,7 @@ export type PaymentPromptView = PromptPresentation & {
   gatherCounterCandidates?: GatherCounterCandidate[]
   amountToGather?: number
   canCancel?: boolean
+  attackCost?: { remaining: string }
   /** An optional payment: what paying costs, and the label of the control that declines it. */
   optional?: { cost: string; declineLabel: string }
 }

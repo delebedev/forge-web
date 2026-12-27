@@ -2,8 +2,32 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { createFixture } from '../catalogue/fixture-builder'
 import { expect, test } from 'bun:test'
 import { bindingFor, promptHarness } from '@engine/testing/prompt-test-harness'
+import { ManaColor } from '@engine/generated/gre'
 import { AttackersPrompt } from './AttackersPrompt'
 import { buttons, describedMarkers } from './prompt-renderer-test-helpers'
+
+test('the declaration quote totals generic taxes and keeps non-generic symbols', () => {
+  const h = promptHarness()
+  h.owner.applyFamilyRequest({
+    type: 26,
+    declareAttackersReq: {
+      canSubmitAttackers: true,
+      attackers: [
+        {
+          attackerInstanceId: 101,
+          selectedDamageRecipient: { type: 1, playerSystemSeatId: 2 },
+          legalDamageRecipients: [{ type: 1, playerSystemSeatId: 2 }],
+        },
+      ],
+      manaCost: [
+        { color: [ManaColor.Generic], count: 2, objectId: 201 },
+        { color: [ManaColor.White], count: 1, objectId: 202 },
+        { color: [ManaColor.Generic], count: 1, objectId: 203 },
+      ],
+    },
+  })
+  expect(bindingFor(h.owner, 'attackers').view.instruction).toContain('Attack cost: {3}{W}')
+})
 
 test('attacker renderer passes exact offered destinations and gates submit, waiting and read-only input', async () => {
   const h = promptHarness()

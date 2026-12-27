@@ -11,6 +11,7 @@ test('each browser spec has one owner, including manual tools', () => {
     'e2e/product/curated-replays.spec.ts',
     'e2e/product/mobile-challenge-video.spec.ts',
     'e2e/product/screenshots.spec.ts',
+    'e2e/engine/attack-tax.spec.ts',
     'e2e/engine/telemetry.spec.ts',
     'e2e/production/production-smoke.spec.ts',
     'e2e/storybook/screens.spec.ts',

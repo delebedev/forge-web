@@ -288,7 +288,9 @@ export function drawControls(
       }
       display(
         'Declare attackers',
-        scene.refusal ?? '',
+        [scene.refusal, scene.attackCost && `Attack cost: ${scene.attackCost}`]
+          .filter(Boolean)
+          .join(' · '),
         n ? 'Attack with ' + n : 'No attacks',
         '',
         scene.canSubmit,

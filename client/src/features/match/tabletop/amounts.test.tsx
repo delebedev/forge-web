@@ -35,6 +35,26 @@ test('an optional payment on the tabletop offers to pay its cost or decline', ()
   expect(calls).toEqual(['finish', 'decline'])
 })
 
+test('an unfunded attack still offers its only mana source and a way back', () => {
+  const binding = {
+    kind: 'payCosts',
+    view: {
+      kind: 'payCosts',
+      interactionKey: 18,
+      message: 'Pay attack cost',
+      canCancel: true,
+      canSubmit: false,
+      attackCost: { remaining: '{2}' },
+      payCostCandidates: [{ instanceId: 100, name: 'Tap Forest' }],
+    },
+    controls: { cancel: () => Promise.resolve(true) },
+  } as unknown as Extract<PromptBinding, { kind: 'payCosts' }>
+  const html = renderToStaticMarkup(<Amounts binding={binding} cards={[]} inspect={() => {}} />)
+  expect(html).toContain('>Back to attackers</button>')
+  expect(html).toContain('aria-label="Tap Forest"')
+  expect(html).toContain('data-attack-payment="pay" aria-label="Pay {2}" disabled')
+})
+
 test('the tabletop count dialog names its controls by what the ability divides', () => {
   const binding = {
     kind: 'numericInput',

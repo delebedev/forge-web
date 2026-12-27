@@ -166,6 +166,7 @@ export function turnFacts(board: BoardSnapshot, choices = sharedAttackChoices(bo
   const free = attackable.filter((id) => !required.has(id))
   const offers = (id: number) => attackers.filter((a) => a.attackerInstanceId === id).length
   return {
+    attackCost: prompt?.attackCost,
     canAttackAll:
       attackable.length > 0 &&
       choices.size === attackable.length &&
