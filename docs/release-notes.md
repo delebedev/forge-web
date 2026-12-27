@@ -46,6 +46,16 @@ rewritten. Card names are checked with Scryfall: a name it does not know, or eve
 it does not answer, is published as plain text. What's new and the changelog page show the names in
 bold, with our card preview for the ones our card index has.
 
+Both surfaces show an inline `by @username` credit linked to GitHub. The publisher takes the
+authors of the cited Forge Web and Leyline pull requests from GitHub, never the model. It excludes
+the maintainer and bots, lists each contributor once per line, and carries the credit when the day
+is regenerated. Credits do not count toward the 12 words.
+
+If a maintainer pull request carries an outside contribution instead of merging the original,
+add `Contributor-PR: delebedev/forge-web#123` on its own line in the body (or use `delebedev/leyline#123`).
+Use one line for each original pull request whose work is included; ordinary references are not credits.
+The first credited fix, Forge Web #680, is backfilled when the feed and changelog are republished.
+
 ## What was never live
 
 Players know only the release before. Before the model sees the changes, `mark_unreleased` settles
@@ -71,7 +81,8 @@ and rule (for example `bullet 3 text contains a newline`), and a failed draft
 reports the error of each attempt in the action log, followed by the rejected
 draft: each attempt's error and the last candidate the model returned. Descriptions
 and diff excerpts are bounded and truncation is marked. Public release attachments
-contain only deployment/checkpoint metadata, source IDs and their `announced_in` and `same_release` links, carried public text, and the validated public candidate. Source descriptions,
+contain only deployment/checkpoint metadata, source IDs and their `announced_in` and `same_release` links,
+contributor usernames, carried public text, and the validated public candidate. Source descriptions,
 diffs, internal explanations, model responses, usage and retries remain temporary
 runner files and are not uploaded; only a failed draft's errors and candidate reach the log.
 
@@ -177,7 +188,7 @@ n.check_card_marks(candidate, full)
 manifest, draft = n.publication_snapshot(full, candidate)
 n.write_json(n.Path("notes/manifest.json"), manifest)
 n.write_json(n.Path("notes/draft.json"), draft)
-print(n.entry(full["day"], candidate))'
+print(n.entry(full["day"], candidate, manifest["changes"]))'
 ```
 
 Tag the deployed frontend commit `deploy-<run id>`, create a draft release on that tag, titled with the

@@ -66,6 +66,16 @@
   color: var(--public-accent);
 }
 
+.credit,
+.credit a {
+  color: var(--public-muted);
+}
+
+.credit a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
 .empty {
   margin: 8px 0;
   color: var(--public-muted);

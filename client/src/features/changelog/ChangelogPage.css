@@ -20,6 +20,8 @@
 .changelog-day li { padding-left: 4px; font-size: 15px; line-height: 1.55; }
 .changelog-day li::marker { color: var(--public-muted); }
 .changelog-card { font-weight: 600; }
+.changelog-credit, .changelog-main .changelog-credit a { color: var(--public-muted); }
+.changelog-main .changelog-credit a { text-decoration: underline; text-underline-offset: 3px; }
 
 @media (max-width: 760px) {
   .changelog-main { padding: 36px 6% 70px; }

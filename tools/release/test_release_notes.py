@@ -245,6 +245,62 @@ class ReleaseNotesTest(unittest.TestCase):
                 patch.object(notes, 'pin', return_value='0'*40), patch.object(notes, 'present'), patch.object(notes, 'contains', return_value=False):
             return notes.collect(deployment, base={'day': '2026-12-11', 'frontend': 'a'*40, 'backend': 'a'*40})
 
+    def test_credit_is_added_after_drafting_and_survives_a_same_day_rewrite(self):
+        text = 'one two three four five six seven eight nine ten eleven twelve'
+        web = {'id': 'web:a', 'contributors': ['Outside-One'], 'removed': False, 'revision': 'a'}
+        leyline = {'id': 'leyline:b', 'contributors': ['outside-one', 'Outside-Two']}
+        manifest = {'day': '2026-12-12', 'run_id': NEWER, 'changes': [web, leyline]}
+        candidate = {'headline': '', 'bullets': [{'group': 'New', 'text': text, 'sources': ['web:a', 'leyline:b']}],
+                     'coverage': [{'id': i['id'], 'audience': 'player', 'fact': 'Fact.', 'reason': 'Visible.'}
+                                  for i in manifest['changes']]}
+        notes.validate_style(candidate, manifest)
+        made_up = copy.deepcopy(candidate)
+        made_up['bullets'][0]['text'] = 'Thanks to @made-up'
+        with self.assertRaisesRegex(ValueError, 'credits are supplied by the publisher'):
+            notes.validate_style(made_up, manifest)
+        self.assertNotIn('Outside-One', str(notes.model_evidence(manifest)))
+        public, draft = notes.publication_snapshot(manifest, candidate)
+        body = notes.entry(manifest['day'], draft['candidate'], public['changes'])
+        self.assertIn(f'- {text} by [@Outside-One](https://github.com/Outside-One), [@Outside-Two](https://github.com/Outside-Two)', body)
+
+        second = self.collect_second(body, draft['candidate'], public, [web])
+        self.assertEqual(second['changes'][0]['announced_in'], ['carried:0'])
+        self.assertEqual(second['changes'][1]['title'], text)
+        next_change = {'id': 'leyline:c', 'contributors': ['Outside-Three']}
+        second['changes'].append(next_change)
+        revised = {'headline': '', 'bullets': [{'group': 'New', 'text': 'Updated outcome', 'sources': ['carried:0', 'leyline:c']}],
+                   'coverage': [{'id': i['id'], 'audience': 'player', 'fact': 'Fact.', 'reason': 'Visible.'}
+                                for i in second['changes']]}
+        notes.validate_candidate(revised, second)
+        notes.validate_style(revised, second)
+        second_public, second_draft = notes.publication_snapshot(second, revised)
+        second_body = notes.entry(second['day'], second_draft['candidate'], second_public['changes'])
+        self.assertIn('Updated outcome by [@Outside-One]', second_body)
+        self.assertIn('[@Outside-Two]', second_body)
+        self.assertIn('[@Outside-Three]', second_body)
+
+    def test_feed_backfills_the_archived_draft_builder_fix_for_both_surfaces(self):
+        old = {'day': '2026-12-25', 'run_id': NEWER}
+        body = '## 2026-12-25\n\n#### Fixed\n\n- Draft deck builder: overlapping cards moved under the pointer\n- Unrelated fix\n'
+        latest = {'day': '2026-12-26', 'run_id': NEWER + 1, 'changes': [{'id': 'web:a'}]}
+        candidate = {'headline': '', 'bullets': [{'group': 'New', 'text': 'New update', 'sources': ['web:a']}],
+                     'coverage': [{'id': 'web:a', 'audience': 'player', 'fact': 'Fact.', 'reason': 'Visible.'}]}
+        release = {'tag_name': 'deploy-1', 'draft': False, 'body': body}
+        author = {'user': {'login': 'frshbeetz', 'type': 'User'}}
+        with tempfile.TemporaryDirectory() as directory, patch.object(notes, 'releases', return_value=[release]), \
+                patch.object(notes, 'asset', side_effect=[latest, {'candidate': candidate}, old]), \
+                patch.object(notes, 'api', return_value=author) as api:
+            output = Path(directory)
+            notes.feed('deploy-2', output)
+            for name in ('whats-new.md', 'changelog.md'):
+                published = (output / name).read_text()
+                self.assertIn('under the pointer by [@frshbeetz](https://github.com/frshbeetz)', published)
+                self.assertEqual(published.count('[@frshbeetz]'), 1)
+            html = notes.changelog_html(published)
+            self.assertIn('<span class="changelog-credit"> by <a href="https://github.com/frshbeetz"', html)
+            self.assertNotIn('<a href="javascript:', notes.line_html('Unsafe by [@foo](javascript:alert(1))'))
+            api.assert_called_once_with('repos/delebedev/forge-web/pulls/680')
+
     def test_a_line_taken_back_stays_away_from_the_days_later_entries(self):
         manifest = {'day': '2026-12-12', 'run_id': NEWER, 'changes': [
             {'id': 'web:a'}, {'id': 'web:b'}, {'id': 'web:c', 'announced_in': ['carried:0']}, {'id': 'web:d'},
@@ -552,9 +608,23 @@ class ReleaseNotesTest(unittest.TestCase):
             git('checkout', '-q', 'main')
             file.write_text('base\nland fix\n'); git('commit', '-qam', 'Land fix (#7)')
             git('merge', '-q', '--no-ff', 'docs', '-m', 'Merge pull request #8 from owner/docs')
-            pulls = {'7': {'html_url': 'pull/7', 'body': 'Fix.'}, '8': {'html_url': 'pull/8', 'title': 'Explain docs', 'body': 'Docs.'}}
-            with patch.object(notes, 'api', side_effect=lambda path: pulls[path.rsplit('/', 1)[1]]):
-                items = notes.changes(repo, base, git('rev-parse', 'HEAD'), 'leyline')
+            pulls = {
+                '7': {'html_url': 'pull/7', 'body': 'Fix.\r\nContributor-PR: delebedev/forge-web#736\r\n',
+                      'user': {'login': 'delebedev', 'type': 'User'}},
+                '8': {'html_url': 'pull/8', 'title': 'Explain docs', 'body': 'Docs.',
+                      'user': {'login': 'dependabot[bot]', 'type': 'Bot'}},
+                '736': {'user': {'login': 'frshbeetz', 'type': 'User'}},
+            }
+            for label, owner in [('leyline', 'delebedev/leyline'), ('web', notes.REPO)]:
+                with patch.object(notes, 'api', side_effect=lambda path: pulls[path.rsplit('/', 1)[1]]) as api:
+                    items = notes.changes(repo, base, git('rev-parse', 'HEAD'), label)
+                    self.assertEqual([call.args[0] for call in api.call_args_list],
+                                     [f'repos/{owner}/pulls/7', 'repos/delebedev/forge-web/pulls/736', f'repos/{owner}/pulls/8'])
+                self.assertEqual(items[0]['contributors'], ['frshbeetz'])
+                self.assertEqual(items[0]['description'].strip(), 'Fix.')
+                self.assertNotIn('contributors', items[1])
+            self.assertEqual(notes.contributors(pulls['736']), ['frshbeetz'])
+            self.assertEqual(notes.contributors({'user': pulls['7']['user'], 'body': 'Refs #736'}), [])
         self.assertEqual([item['title'] for item in items], ['Land fix (#7)', 'Explain docs (#8)'])
         self.assertEqual(items[1]['files'], ['doc0.md', 'doc1.md', 'doc2.md'])
         self.assertIn('+2', items[1]['diff'])
