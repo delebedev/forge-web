@@ -157,7 +157,7 @@ function HostControls({ seat, table, session, onAsk }: Omit<SeatProps, 'viewing'
   }
   return (
     <>
-      {seat.kind !== 'computer' && (
+      {table.format !== 'draft' && seat.kind !== 'computer' && (
         <Button
           variant="secondary"
           size="compact"

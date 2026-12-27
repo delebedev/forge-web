@@ -35,7 +35,7 @@ export function DeckTiles({
 }: {
   controls?: ReactNode
   importTile?: boolean
-  format: 'commander' | 'constructed'
+  format: 'commander' | 'constructed' | 'draft'
   chosen: DeckDetail | null
   /** Choices that are not decks, such as a random one. */
   others?: { label: string; chosen: boolean; onChoose: () => void }[]
@@ -86,11 +86,12 @@ export function DeckTiles({
     void decksStore.fetchDecks()
   }, [library.accountId])
   const commander = format === 'commander'
+  const draft = format === 'draft'
   const bundled = useReadyMadeDecks(undefined).decks
   const starters = startersFor(format)
   const isStarter = (name: string) => starters.some((deck) => deck.name === starterName(name))
   const { playable, unplayable } = partitionByDeckSize(
-    library.decks.filter((deck) => commanderFormat(deck) === commander),
+    draft ? [] : library.decks.filter((deck) => commanderFormat(deck) === commander),
   )
   const saved = playable.sort((a, b) => Number(isStarter(a.name)) - Number(isStarter(b.name)))
   const readyMade = starters.filter(
@@ -113,7 +114,11 @@ export function DeckTiles({
     if (commanderFormat(deck) !== commander) {
       return commander ? 'Choose a deck with a commander.' : 'Choose a deck without a commander.'
     }
-    if (!deckFitsGameType(deck, format)) {
+    if (draft) {
+      if (deck.stats.totalCards < 40) {
+        return 'Draft decks need at least 40 main-deck cards.'
+      }
+    } else if (!deckFitsGameType(deck, format)) {
       return deckSizeError(deck)
     }
     const list = deckDetailToGreDeck(deck)
@@ -311,7 +316,7 @@ export function DeckTiles({
           key={importScope}
           back={checkDeck ? 'Table' : 'Play'}
           checker={checkDeck}
-          format={commander ? 'Commander' : 'Timeless'}
+          format={commander ? 'Commander' : draft ? 'Limited' : 'Timeless'}
           onPlay={(deck) => choose(deck, 'imported')}
         />
       )}

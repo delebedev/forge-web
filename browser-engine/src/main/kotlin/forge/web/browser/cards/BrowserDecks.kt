@@ -92,11 +92,12 @@ internal object BrowserDecks {
     fun rejection(
         decks: List<String>,
         commander: Boolean,
+        draft: Boolean = false,
     ): Rejection? =
         decks.withIndex().firstNotNullOfOrNull { (index, text) ->
             val detail =
                 try {
-                    validate(text, commander)
+                    validate(text, commander, draft)
                     null
                 } catch (error: IllegalArgumentException) {
                     error.message.orEmpty()
@@ -113,6 +114,7 @@ internal object BrowserDecks {
     fun validate(
         text: String,
         commander: Boolean = false,
+        draft: Boolean = false,
     ): Deck {
         require(text.isNotBlank()) { "Decklist is blank" }
         require(text.length <= MAX_TEXT_LENGTH) { "Decklist exceeds $MAX_TEXT_LENGTH characters" }
@@ -138,6 +140,7 @@ internal object BrowserDecks {
             }
         }
         require(mainCards > 0) { "Deck main section is empty" }
+        if (draft) require(mainCards >= 40) { "Draft decks need at least 40 main-deck cards" }
         if (commander) {
             require(commanderCards > 0) { NO_COMMANDER }
             require(deck.get(DeckSection.Commander).all { it.value == 1 }) {
