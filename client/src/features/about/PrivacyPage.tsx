@@ -28,10 +28,10 @@ export function PrivacyPage() {
         <section>
           <h2>Your visits</h2>
           <p>
-            We log visits, what gets used and errors, along with your browser and rough location.
-            We also record whether you opened Forge in a browser or as an installed app. A random
-            ID in your browser, and your account if you sign in, tell us which visits and games
-            belong together. A bug report you send carries the same IDs.
+            We log visits, what gets used and errors, along with your browser and rough location. We
+            also record whether you opened Forge in a browser or as an installed app. A random ID in
+            your browser, and your account if you sign in, tell us which visits and games belong
+            together. A bug report you send carries the same IDs.
           </p>
           <p>
             For some visits, including your first, we also record what the page shows, such as deck
