@@ -4,7 +4,7 @@ import { legalActionKey, type LegalAction } from '@engine/state/gre-view-types'
 import type { CastingPromptView } from '@engine/state/gre-prompt-types'
 import type { CastingControls } from '@engine/runtime/prompts/family'
 import { isMana } from '@features/match/board/board-derive'
-import { actionCostSuffix } from '@features/match/board/action-label'
+import { actionCostSuffix, actionLabelWithFace } from '@features/match/board/action-label'
 import { CastingPrompt } from '@features/match/prompts/CastingPrompt'
 import {
   ComposedCardBody,
@@ -177,11 +177,10 @@ export function offeredVersions({ card, offers, close }: OfferMenu): Version[] {
       }
       const other =
         type === Action.CastAdventure || type === Action.CastOmen || type === Action.CastRight
-      // A split spell can expose two ordinary Cast actions. The group
-      // identifies the offered half even when the action type is identical.
-      // A Cast that names no half is the whole card, such as a fused cast.
+      // Split casts use the group; CastAdventure selects its face by type.
       const faces = face.layout === 'split' ? face.faces : face.layout === 'room' ? face.doors : []
-      const offered = offer.action.grpId && faces.find((f) => f.grpId === offer.action.grpId)
+      const group = type === Action.CastAdventure ? undefined : offer.action.grpId
+      const offered = group && faces.find((f) => f.grpId === group)
       const part =
         offered ||
         (face.layout === 'split' && (other || type === Action.CastLeft)
@@ -195,6 +194,7 @@ export function offeredVersions({ card, offers, close }: OfferMenu): Version[] {
       if (part) {
         return {
           title: part.name,
+          label: [actionLabelWithFace(offer.action, part.name), cost].filter(Boolean).join(' · '),
           cost,
           choose,
           face: {
