@@ -1,6 +1,6 @@
 {
-  "name": "Forge Web",
-  "short_name": "Forge Web",
+  "name": "Forge",
+  "short_name": "Forge",
   "description": "Pick a deck and play Magic: The Gathering against AI in your browser.",
   "start_url": "/",
   "display": "standalone",
