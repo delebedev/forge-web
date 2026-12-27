@@ -140,7 +140,7 @@ internal object BrowserDecks {
             }
         }
         require(mainCards > 0) { "Deck main section is empty" }
-        if (draft) require(mainCards >= 40) { "Draft decks need at least 40 main-deck cards" }
+        if (draft) require(mainCards >= 40) { "Limited decks need at least 40 main-deck cards" }
         if (commander) {
             require(commanderCards > 0) { NO_COMMANDER }
             require(deck.get(DeckSection.Commander).all { it.value == 1 }) {

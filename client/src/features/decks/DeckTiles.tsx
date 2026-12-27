@@ -3,6 +3,7 @@ import { deckDetailToGreDeck } from '@engine/runtime/gre-match'
 import { commanderFormat, deckSizeError, partitionByDeckSize } from '@features/game-setup/deck-size'
 import { startersFor } from '@features/game-setup/preconstructed'
 import { deckFitsGameType } from '@features/game-setup/setup-game-start'
+import { DECK_SIZES } from './deck-changes'
 import type { DeckDetail } from '@shared/api/contracts'
 import { ImportDeck, useImport } from './ImportDeck'
 import { validateDecklist, type DecklistChecker } from '@shared/cards/parse-decklist'
@@ -114,9 +115,9 @@ export function DeckTiles({
     if (commanderFormat(deck) !== commander) {
       return commander ? 'Choose a deck with a commander.' : 'Choose a deck without a commander.'
     }
-    if (draft) {
-      if (deck.stats.totalCards < 40) {
-        return 'Draft decks need at least 40 main-deck cards.'
+    if (format === 'draft') {
+      if (deck.stats.totalCards < DECK_SIZES.limited) {
+        return `Limited decks need at least ${DECK_SIZES.limited} main-deck cards.`
       }
     } else if (!deckFitsGameType(deck, format)) {
       return deckSizeError(deck)

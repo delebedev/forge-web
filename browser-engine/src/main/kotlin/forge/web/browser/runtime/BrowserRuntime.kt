@@ -215,17 +215,19 @@ object BrowserRuntime {
                 "Unsupported browser game type: $gameType"
             }
             val commander = variant == "commander"
+            val draft = variant == "draft"
             val additionalDecks = json.decodeFromString<List<String>>(additionalDecksJson)
             require(additionalDecks.isEmpty() || commander) { "Tables of three or four play Commander" }
             val seats = people.split(',').filter { it.isNotBlank() }.map { it.trim().toInt() }.toSet()
             val guests = seats - 1
             require(guests.isEmpty() || variant != "puzzle") { "Puzzles cannot have guests" }
+            if (draft) require(seats == setOf(1, 2)) { "Limited tables need two people" }
             if (variant == "puzzle") {
                 require(puzzleId.matches(Regex("[a-z0-9]+(?:-[a-z0-9]+)*")) && puzzleText.isNotBlank()) { "Puzzle definition is required" }
             } else {
                 require(puzzleId.isEmpty() && puzzleText.isEmpty()) { "Deck matches cannot include a puzzle" }
                 // An unplayable deck is a launch result, not an engine failure: no match is created.
-                BrowserDecks.rejection(listOf(deck1, deck2) + additionalDecks, commander, variant == "draft")?.let { rejected ->
+                BrowserDecks.rejection(listOf(deck1, deck2) + additionalDecks, commander, draft)?.let { rejected ->
                     return@guarded json.encodeToString(StartRejected(rejected))
                 }
             }

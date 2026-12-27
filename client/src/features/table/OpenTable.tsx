@@ -9,7 +9,7 @@ import styles from './Table.module.css'
 const FORMATS: { value: TableFormat; name: string; people: string }[] = [
   { value: 'commander', name: 'Commander', people: 'Two to four players' },
   { value: 'constructed', name: 'Constructed', people: 'Two players' },
-  { value: 'draft', name: 'Draft', people: 'Two players, 40-card minimum' },
+  { value: 'draft', name: 'Limited', people: 'Two players, 40-card minimum' },
 ]
 
 export const CREATE_PROBLEMS: Record<CreateProblem, string> = {
@@ -97,7 +97,7 @@ export function OpenTable({
           <strong>The game runs in your browser. Closing this tab ends the table.</strong> Your
           browser can see every hand and deck.
         </p>
-        {!canUseSavedDecks && (
+        {format !== 'draft' && !canUseSavedDecks && (
           <p>
             For decks saved in your account, <a href="/login">sign in</a> before you open the table.
           </p>

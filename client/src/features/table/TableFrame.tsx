@@ -3,13 +3,13 @@ import { seatsFor, type TableFormat, type TableSeat, type TableState } from '@co
 import '@shell/public-theme.css'
 import styles from './Table.module.css'
 
-/** The page around everything but the board. */
 const FORMAT_NAMES: Record<TableFormat, string> = {
   commander: 'Commander',
   constructed: 'Constructed',
-  draft: 'Draft',
+  draft: 'Limited',
 }
 
+/** The page around everything but the board. */
 export function TableFrame({
   format,
   action,

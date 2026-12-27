@@ -135,6 +135,7 @@ a page cannot read the status of a refused upgrade. Anything else that ends it i
   removed during a game is refused with `started` until it ends.
 - A computer is named after its deck, up to the first `-`. Computers and people share one set of names, so
   no two players at a table are called the same.
+- The `draft` format opens a two-person Limited table. A `computer` command cannot fill either seat.
 - A table has no idle limit. It closes when its host has been away for 60 seconds, counted from its
   creation until the host first connects.
 

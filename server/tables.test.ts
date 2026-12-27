@@ -110,6 +110,37 @@ test('a constructed table has two seats, and the other two stay closed', async (
   expect(await connect(code, cookies[2]!).ended()).toBe('full')
 })
 
+test('a Limited table deals to two people and cannot seat a computer', async () => {
+  start()
+  const cookies = await Promise.all([browser(), browser(), browser()])
+  const code = await create(cookies[0]!, 'draft')
+  const host = connect(code, cookies[0]!)
+  const waiting = await host.say(
+    { type: 'computer', seat: 2, deck: deck('Robots') },
+    { type: 'seat', seat: 3, to: 'open' },
+    { type: 'deck', deck: deck('Host') },
+    { type: 'start' },
+  )
+  expect(waiting.format).toBe('draft')
+  expect(waiting.stage).toBe('lobby')
+  expect(kinds(waiting)).toEqual(['person', 'open', 'closed', 'closed'])
+
+  const guest = connect(code, cookies[1]!)
+  expect((await guest.sync()).you).toBe(2)
+  expect(await connect(code, cookies[2]!).ended()).toBe('full')
+  await guest.say({ type: 'deck', deck: deck('Guest') }, { type: 'ready', ready: true })
+  expect((await host.say({ type: 'start' })).stage).toBe('starting')
+  expect(host.events.find(({ type }) => type === 'deal')).toEqual({
+    type: 'deal',
+    game: 1,
+    format: 'draft',
+    players: [
+      { seat: 1, person: true, deck: deck('Host') },
+      { seat: 2, person: true, deck: deck('Guest') },
+    ],
+  })
+})
+
 test('a start waits for everyone, numbers the players and gives lists to the host alone', async () => {
   start()
   const { host, guests } = await seated(2)
