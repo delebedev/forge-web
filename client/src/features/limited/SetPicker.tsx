@@ -147,7 +147,11 @@ export function SetPicker({
                     type="button"
                     aria-pressed={set.code === pickerCode}
                     onClick={() => {
-                      onSelect(set.code, slot)
+                      if (slot === undefined) {
+                        onSelect(set.code)
+                      } else {
+                        onSelect(set.code, slot)
+                      }
                       setOpen(false)
                     }}
                   >
