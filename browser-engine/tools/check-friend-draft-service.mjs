@@ -61,7 +61,9 @@ async function apiPod(humans, seats, fillWithBots) {
     assert.ok(advanced.every(({ draft }) => draft.pack.length === 14))
     console.log(`${humans} humans, ${started.bots} bots — all seats passed the first booster.`)
   } finally {
-    if (code) await host.delete(`${path}/${code}`)
+    if (code) {
+      await host.delete(`${path}/${code}`)
+    }
     await Promise.all(contexts.map((context) => context.dispose()))
   }
 }
@@ -84,7 +86,9 @@ async function browserPod() {
     const pages = await Promise.all(
       contexts.map(async (context) => {
         await context.route('**/*', (route) => {
-          if (new URL(route.request().url()).origin === baseURL) return route.continue()
+          if (new URL(route.request().url()).origin === baseURL) {
+            return route.continue()
+          }
           return route.abort()
         })
         return context.newPage()
@@ -156,11 +160,15 @@ async function browserPod() {
       'Eight human-only pools finished with 31 cards each. The Forge Web builder exported printer-ready text.',
     )
   } finally {
-    if (code) await host.request.delete(`${path}/${code}`)
+    if (code) {
+      await host.request.delete(`${path}/${code}`)
+    }
     await browser.close()
   }
 }
 
-for (let count = 2; count <= 8; count++) await apiPod(count, 8, false)
+for (let count = 2; count <= 8; count++) {
+  await apiPod(count, 8, false)
+}
 await apiPod(2, 8, true)
 await browserPod()
