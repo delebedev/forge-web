@@ -3,10 +3,13 @@ import { useBoardSnapshot } from '@engine/runtime/hooks'
 import { GrePlay } from '@features/match/GrePlay'
 import { TablePeopleContext } from '@features/match/people'
 import { Button } from '@shared/ui/Button'
+import { closeSeat, useOpenSeat } from '@features/decks/open-seat'
+import { TableLimitedPreparation } from '@features/limited/TableLimitedPreparation'
+import { chooseDeck } from './TableSeat'
 import { Lobby } from './Lobby'
 import { askHolds, askNow, TableDialog, type Ask, type AskFor } from './TableDialog'
 import { ending, TableEnd } from './TableEnd'
-import { awayPlayers, hostName, isHost, TableFrame, TableMessage } from './TableFrame'
+import { awayPlayers, hostName, isHost, seatAt, TableFrame, TableMessage } from './TableFrame'
 import type { TableSession, TableView } from './session'
 import styles from './Table.module.css'
 
@@ -51,6 +54,11 @@ function leaveLabel(view: TableView): string {
 
 function Gathering({ view, session, onAsk }: ScreenProps) {
   const { link, table, screen } = view
+  const [preparing, setPreparing] = useState<'draft' | 'sealed'>()
+  const open = useOpenSeat()
+  if (!open && preparing) {
+    setPreparing(undefined)
+  }
   if (link === 'over') {
     return (
       <TableFrame format={table?.format}>
@@ -67,6 +75,25 @@ function Gathering({ view, session, onAsk }: ScreenProps) {
       </TableFrame>
     )
   }
+  const mine = seatAt(table, table.you)
+  if (preparing && open && mine && table.stage === 'lobby') {
+    return (
+      <main className={'public-theme ' + styles.page}>
+        <TableLimitedPreparation
+          mode={preparing}
+          onBack={closeSeat}
+          onChoose={(deck) => {
+            if (link !== 'open') {
+              return 'Reconnecting to the table. Try again in a moment.'
+            }
+            chooseDeck(mine, table, session, deck)
+            closeSeat()
+            return undefined
+          }}
+        />
+      </main>
+    )
+  }
   return (
     <TableFrame
       format={table.format}
@@ -79,7 +106,18 @@ function Gathering({ view, session, onAsk }: ScreenProps) {
       {screen === 'dealing' ? (
         <Dealing view={view} />
       ) : (
-        <Lobby table={table} connected={link === 'open'} session={session} onAsk={onAsk} />
+        <Lobby
+          onPrepare={(mode) => {
+            if (mine?.ready && !mine.host) {
+              session.setReady(false)
+            }
+            setPreparing(mode)
+          }}
+          table={table}
+          connected={link === 'open'}
+          session={session}
+          onAsk={onAsk}
+        />
       )}
     </TableFrame>
   )

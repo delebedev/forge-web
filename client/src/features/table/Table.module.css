@@ -50,6 +50,7 @@
 .open p a { color: var(--public-text); }
 .open p strong { color: var(--public-text); font-weight: 500; }
 .open > button { justify-self: start; min-width: 180px; }
+.prepare { display: grid; gap: 10px; }
 .formats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin: 0; padding: 0; border: 0; }
 .formats legend, .field { font-size: 14px; font-weight: 500; }
 .formats legend { padding: 0 0 8px; }
