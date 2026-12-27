@@ -239,6 +239,16 @@ try {
   assert.ok(
     track && action && track.x + track.width < action.x && action.y < track.y + track.height,
   )
+  const topInset = 24
+  const setTopInset = (pixels: number) =>
+    app.getByRole('banner').evaluate((header, inset) => {
+      header.parentElement!.style.setProperty('--public-safe-top', `${inset}px`)
+    }, pixels)
+  await setTopInset(topInset)
+  assert.equal((await friend.boundingBox())!.y, action.y + topInset)
+  assert.equal((await phases.boundingBox())!.y, track.y + topInset)
+  await setTopInset(0)
+
   await app.setViewportSize({ width: 320, height: 568 })
   await expect(app.getByRole('img', { name: 'A Commander game in Forge Web' })).toBeVisible()
   await expect(friend).toBeHidden()
@@ -248,6 +258,15 @@ try {
     await expect(link).toBeInViewport({ ratio: 1 })
     await link.click({ trial: true })
   }
+  const still = app.getByRole('img', { name: 'A Commander game in Forge Web' })
+  const playTop = (await play.boundingBox())!.y
+  const stillTop = (await still.boundingBox())!.y
+  await setTopInset(topInset)
+  assert.equal((await play.boundingBox())!.y, playTop + topInset)
+  assert.equal((await still.boundingBox())!.y, stillTop + topInset)
+  assert.equal((await play.boundingBox())!.height, 44)
+  await play.click({ trial: true })
+  await setTopInset(0)
   await expect(app.getByRole('link', { name: 'four-player Commander' })).toBeInViewport()
   await app.getByRole('link', { name: 'four-player Commander', exact: true }).click()
   await expect(app).toHaveURL(/\/about#commander$/)

@@ -4,7 +4,7 @@
 
 .home { display: flex; flex-direction: column; height: 100svh; }
 .home .main { flex: 1; height: auto; min-height: 220px; }
-.home :global(.site-header) { padding: 0 2%; gap: 24px; height: 56px; min-height: 0; flex-wrap: nowrap; }
+.home :global(.site-header) { padding: var(--public-safe-top) 2% 0; gap: 24px; height: calc(56px + var(--public-safe-top)); min-height: 0; flex-wrap: nowrap; }
 .home :global(.site-header-links) { flex: none; margin-left: 0; }
 .actions { margin-left: auto; display: flex; align-items: center; gap: 20px; }
 .actions :global(.public-primary) { display: flex; align-items: center; justify-content: center; box-sizing: border-box; min-height: 44px; padding: 0 18px; font-size: 15px; }
@@ -18,7 +18,8 @@
 
 /* The desktop replay leaves both ends of the phase track open. */
 @media (min-width: 920px) and (min-height: 590px) {
-  .home :global(.site-header):not(:has(a[href="/dev/board"])) { position: absolute; inset: 0 0 auto; z-index: 1; height: 46px; border: 0; pointer-events: none; }
+  .home :global(.site-header):not(:has(a[href="/dev/board"])) { position: absolute; inset: 0 0 auto; z-index: 1; height: calc(46px + var(--public-safe-top)); border: 0; pointer-events: none; }
+  .home :global(.site-header):not(:has(a[href="/dev/board"])) + .main { margin-top: var(--public-safe-top); }
   .home :global(.site-header) a { pointer-events: auto; }
   .home .main { isolation: isolate; }
   .actions :global(.public-primary) { min-height: 36px; }
