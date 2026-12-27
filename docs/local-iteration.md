@@ -168,3 +168,18 @@ Playwright browser, set `FORGE_WEB_ENGINE_BROWSER` to `chromium`, `firefox`, or
 Use [challenge tools](challenges.md) for puzzle playthroughs and
 `bun run e2e telemetry` to check live telemetry delivery. Both are manual;
 the telemetry check sends events to external sinks.
+
+### Installed app safe areas
+
+A tablet viewport alone can leave all insets at zero. In a touch-enabled
+Playwright Chromium page, try a landscape viewport and a nonzero top inset.
+
+```js
+await page.setViewportSize({ width: 1194, height: 834 })
+const session = await page.context().newCDPSession(page)
+await session.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 24 } })
+```
+
+On Play, check that the Decks link starts at or below 24 CSS pixels, then tap
+Decks and Play. Repeat upright and with zero inset. The value is a test input.
+Use a Home Screen launch on the device to verify the actual status bar and touch handling.

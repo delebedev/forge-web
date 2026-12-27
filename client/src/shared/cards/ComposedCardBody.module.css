@@ -1,7 +1,7 @@
 .card {
   --affinity: #aaa59b;
   --card-title: 'Libre Baskerville', Georgia, serif;
-  --card-rules: 'Roboto Condensed', 'Arial Narrow', sans-serif;
+  --card-rules: var(--public-body, sans-serif);
   position: relative;
   width: 100%;
   height: 100%;
@@ -107,7 +107,7 @@
   min-width: 0;
   margin: 0;
   overflow: hidden;
-  font-family: var(--card-name-font, var(--card-title));
+  font-family: var(--card-title);
   font-size: var(--card-name-size, clamp(6px, 5.4cqi, 17px));
   font-weight: 700;
   letter-spacing: -0.025em;
@@ -238,7 +238,7 @@
   scrollbar-width: thin;
   background: #dedbd2;
   font-family: var(--card-rules);
-  font-weight: 500;
+  font-weight: 400;
   font-size: clamp(4px, 4.93cqi, 14px);
   line-height: 1.3;
   overflow-wrap: anywhere;
@@ -364,7 +364,7 @@
   }
 
   .reminder {
-    font: italic 11px/1.25 var(--public-body, sans-serif);
+    font: italic 11px/1.25 var(--card-rules);
     padding: 6px 8px;
   }
 
@@ -407,7 +407,7 @@
 }
 
 .card[data-reading-size='readable'] :is(.stackText, .rulesBox, .sectionBox) {
-  font: 400 14px/1.3 var(--public-body, sans-serif);
+  font: 400 14px/1.3 var(--card-rules);
   letter-spacing: -0.01em;
 }
 
@@ -425,7 +425,7 @@
   margin-top: 4px;
 }
 
-.card[data-reading-size='readable'] .rulesText > [data-keywords] {
+.rulesText > [data-keywords] {
   font-weight: 600;
 }
 
@@ -516,7 +516,7 @@
   padding: clamp(4px, 2.64cqi, 8px) clamp(4px, 2.64cqi, 8px) clamp(3px, 2.3cqi, 7px);
   color: #625f58;
   font-family: var(--card-rules);
-  font-weight: 500;
+  font-weight: 400;
   font-size: clamp(4px, 2.64cqi, 8px);
   font-style: italic;
   font-synthesis: style;
@@ -541,7 +541,7 @@
   padding: clamp(2px, 1.64cqi, 5px) clamp(2px, 1.64cqi, 5px) clamp(2px, 1.64cqi, 5px)
     clamp(2px, 1.32cqi, 4px);
   font-family: var(--card-rules);
-  font-weight: 500;
+  font-weight: 400;
   font-size: max(clamp(4px, 2.7cqi, 8.2px), 1em);
   line-height: 1.2;
   overflow-wrap: anywhere;
@@ -610,7 +610,7 @@
   border-bottom: 1px solid rgb(46 40 29 / 24%);
   padding: clamp(3px, 2.3cqi, 7px);
   font-family: var(--card-rules);
-  font-weight: 500;
+  font-weight: 400;
   font-size: max(clamp(4px, 2.64cqi, 8px), 1em);
   line-height: 1.25;
   white-space: pre-line;
@@ -703,7 +703,7 @@
   flex: 1 1 40%;
   overflow: auto;
   font-family: var(--card-rules);
-  font-weight: 500;
+  font-weight: 400;
   font-size: clamp(4px, 2.64cqi, 8px);
   line-height: 1.2;
   white-space: pre-line;

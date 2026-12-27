@@ -1,17 +1,17 @@
 {
-  "name": "Forge Web",
-  "short_name": "Forge Web",
+  "name": "Forge",
+  "short_name": "Forge",
   "description": "Pick a deck and play Magic: The Gathering against AI in your browser.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#0a0c10",
-  "theme_color": "#0a0c10",
+  "background_color": "#1b1a19",
+  "theme_color": "#1b1a19",
   "orientation": "any",
   "lang": "en",
   "dir": "ltr",
   "icons": [
     {
-      "src": "/icon-512.png?v=cardroom",
+      "src": "/icon-512.png?v=clay",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any maskable"
