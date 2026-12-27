@@ -152,10 +152,27 @@ async function browserPod() {
     assert.ok(
       views.every(({ bots, draft }) => bots === 0 && draft.finished && draft.pool.length === 31),
     )
+    const reopened = await ok(
+      await host.request.post(path, { data: { name: 'Host', seats: 2, packSets: packs } }),
+    )
+    try {
+      assert.notEqual(reopened.code, code, 'A completed draft must not take over a new draft')
+      assert.equal(reopened.started, false)
+      const original = await ok(await host.request.get(`${path}/${code}`))
+      assert.equal(original.draft.finished, true)
+      assert.equal(original.draft.pool.length, 31)
+    } finally {
+      if (reopened.code !== code) {
+        await host.request.delete(`${path}/${reopened.code}`)
+      }
+    }
     const downloaded = owner.waitForEvent('download')
     await button(owner, 'Download .txt').click()
     const text = readFileSync(await (await downloaded).path(), 'utf8')
     assert.match(text, /^Deck\n(?:[1-9]\d* .+\n)+\nSideboard\n/)
+    await button(owner, 'New Draft with Friends').click()
+    await owner.waitForURL(/friends=1$/)
+    await button(owner, 'Open draft lobby').waitFor()
     console.log(
       'Eight human-only pools finished with 31 cards each. The Forge Web builder exported printer-ready text.',
     )

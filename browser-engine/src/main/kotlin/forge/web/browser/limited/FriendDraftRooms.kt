@@ -73,7 +73,7 @@ internal class FriendDraftRooms(
         if (request.packSets.size != 3 || request.packSets.any { !BrowserLimited.isSupported(it) }) {
             fail(400, "Choose a supported set for each of the three boosters.")
         }
-        rooms.values.firstOrNull { it.owner == browser }?.let { return it.view(browser) }
+        rooms.values.firstOrNull { it.owner == browser && it.pod?.finished != true }?.let { return it.view(browser) }
         if (rooms.size >= MAX_ROOMS) fail(503, "There are too many open drafts.")
         val code = UUID.randomUUID().toString().replace("-", "")
         val room = Room(code, browser, request.seats, request.packSets, name, now())

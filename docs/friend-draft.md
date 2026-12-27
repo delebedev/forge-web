@@ -7,7 +7,7 @@ people who joined, or let bots fill the empty seats.
 
 After all players have chosen a card, Forge passes the packs. Reloading in the
 same browser keeps your seat. When the draft finishes, build a deck and save
-the main deck and sideboard with **Copy decklist** or **Download .txt**.
+the main deck and sideboard with **Copy decklist** or **Download .txt**. From the finished deck editor, **New Draft with Friends** opens a fresh setup. The previous invite still opens its drafted pool while the room is available.
 
 ## Enable the companion service
 

@@ -47,7 +47,8 @@ internal class FriendDraftPod(
     private val sidePicks = List(humanCount) { mutableListOf<String>() }
     private var turn = 0
     private var roundPick = 0
-    private var finished = false
+    var finished = false
+        private set
 
     fun view(seat: Int): FriendDraftSeatView {
         val pack = if (finished || seat in pending) null else players[seat].nextChoice()

@@ -291,6 +291,11 @@ function SharedDraftBoard({
           sidePicks={draft.sidePicks}
           error={error}
           exportList
+          actions={
+            <Button variant="secondary" onClick={() => reactNavigate(INVITE)}>
+              New Draft with Friends
+            </Button>
+          }
           onBack={() => reactNavigate(HOME)}
         />
       </main>
