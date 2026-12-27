@@ -20,7 +20,9 @@ export function AboutArticle({
       </p>
       <div className={styles.columns}>
         <section>
-          <h2 id="commander">Four-player Commander</h2>
+          <h2 id="commander" tabIndex={-1}>
+            Four-player Commander
+          </h2>
           <p>
             On desktop, you can play Commander against three computer opponents. In{' '}
             <a href="/play/game" onClick={follow}>

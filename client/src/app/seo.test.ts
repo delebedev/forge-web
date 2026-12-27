@@ -9,7 +9,7 @@ test('public HTML and sitemap agree on canonical URLs without stale metadata', (
   const home = renderHtml(template, pageMeta('landing'))
   const about = renderHtml(home, pageMeta('about'))
   expect(home).toContain('href="/about#commander"')
-  expect(about).toContain('<h2 id="commander">Four-player Commander</h2>')
+  expect(about).toContain('<h2 id="commander" tabindex="-1">Four-player Commander</h2>')
   expect(about).toContain('href="/play/game"')
   expect(about).toContain('href="https://moxfield.com/"')
   expect(about).toContain('href="https://archidekt.com/"')

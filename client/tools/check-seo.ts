@@ -267,10 +267,15 @@ try {
   assert.equal((await play.boundingBox())!.height, 44)
   await play.click({ trial: true })
   await setTopInset(0)
-  await expect(app.getByRole('link', { name: 'four-player Commander' })).toBeInViewport()
-  await app.getByRole('link', { name: 'four-player Commander', exact: true }).click()
+  const commanderLink = app.getByRole('link', { name: 'four-player Commander', exact: true })
+  await expect(commanderLink).toBeInViewport()
+  await commanderLink.press('Enter')
   await expect(app).toHaveURL(/\/about#commander$/)
-  await expect(app.locator('#commander')).toBeInViewport()
+  const commanderHeading = app.getByRole('heading', { name: 'Four-player Commander', exact: true })
+  await expect(commanderHeading).toBeInViewport()
+  await expect(commanderHeading).toBeFocused()
+  await app.keyboard.press('Tab')
+  await expect(app.getByRole('link', { name: 'game setup', exact: true })).toBeFocused()
   await expect(app.locator('link[rel="canonical"]')).toHaveAttribute(
     'href',
     'https://forgeweb.app/about',

@@ -39,6 +39,7 @@ export function LandingPage({
       const section = document.getElementById(location.hash.slice(1))
       if (section) {
         section.scrollIntoView({ block: 'nearest' })
+        section.focus({ preventScroll: true })
         return
       }
     }
