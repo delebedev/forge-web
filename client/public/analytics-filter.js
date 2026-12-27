@@ -41,7 +41,7 @@ const forgeWebDisplayMode =
     : 'browser'
 
 // Runs before the external tracker so the first pageview follows the same policy.
-window.forgeWebBeforeAnalytics = function (_type, payload) {
+window.forgeWebBeforeAnalytics = function (type, payload) {
   if (window.location.hostname !== 'forgeweb.app') {
     return false
   }
@@ -66,7 +66,7 @@ window.forgeWebBeforeAnalytics = function (_type, payload) {
     } catch {
       // Session storage may be unavailable.
     }
-    if (_type === 'performance' && smoke) {
+    if (type === 'performance' && smoke) {
       return false
     }
     let referrer = ''
@@ -84,7 +84,7 @@ window.forgeWebBeforeAnalytics = function (_type, payload) {
       tag: smoke ? 'smoke' : 'production',
       data: Object.assign({}, payload.data, {
         traffic: smoke ? 'smoke' : 'production',
-        display_mode: forgeWebDisplayMode,
+        ...(type === 'event' ? { display_mode: forgeWebDisplayMode } : {}),
       }),
     })
   } catch {
