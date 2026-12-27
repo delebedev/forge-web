@@ -21,7 +21,6 @@
 
   --public-body:'DM Sans',system-ui,-apple-system,sans-serif;
   --face-title:"Libre Baskerville",Georgia,serif;
-  --face-rules:"Roboto Condensed","Arial Narrow",sans-serif;
   --reading-width:min(272px,48dvh);
   --body-size:var(--board-body,15px);
   --caption-size:var(--board-caption,13px);
@@ -49,7 +48,7 @@
   -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
   -webkit-text-size-adjust: 100%; touch-action: manipulation;
 }
-[data-layout] { --card-title:var(--face-title); --card-rules:var(--face-rules) }
+[data-layout] { --card-title:var(--face-title) }
 * { box-sizing: border-box }
 &,h1,p { margin: 0 }
 & { --pickup:var(--speed) cubic-bezier(.2,.82,.2,1.17) }

@@ -14,6 +14,8 @@ in a game as well as in any [Storybook examples](storybook.md) that cover it.
 
 ## Colors
 
+Use the transparent [Forge mark](../client/public/forge.svg) in the product. Browser and installed app icons put the same mark on charcoal. After changing the mark, run `sh client/tools/generate-icons.sh` with ImageMagick to refresh the checked-in icons.
+
 Primary clay marks an available commitment, active priority and combat links. Its lighter hover state adds feedback without changing the surface. Playable cards in hand use a 2px soft yellow ring (`--hand-playable-border`) to distinguish availability from clay actions and red card frames. Neutral charcoal is the canvas; the lighter neutral surface supports forms, dialogs and previews. Off-white carries essential text; muted warm gray carries secondary labels. Translucent text-colored lines and fields define boundaries without enclosing every region. Error coral remains distinct from normal muted status text.
 
 **The Action Accent Rule.** Clay marks commitments, priority and combat. On the battlefield, turquoise edges show available actions, with a thinner edge for mana. A heavier amber edge marks the player’s selection. Reserve off-white outlines for keyboard focus and soft yellow rings for playable cards in hand.
@@ -26,12 +28,11 @@ The board starts on the Celestial playmat, a dark blue picture. Settings also of
 | --- | --- |
 | Interface, card state and metadata | DM Sans with a sans-serif fallback |
 | Card names, type lines, statistics and life totals | Libre Baskerville Bold |
-| Inspection and stack rules | DM Sans Regular |
-| Miniature card rules | Roboto Condensed Medium |
+| Card rules in the hand, inspection and stack | DM Sans Regular |
 
 Use scale, weight and spacing to set the hierarchy.
 
-- **Card titles.** Scale with card width. Shrink to 6px before using an ellipsis, leaving room for the mana cost. In piles, use 11px or 9px Roboto Condensed on covered cards and 10px or 8px in the usual font on exposed cards.
+- **Card titles.** Scale with card width. Shrink to 6px before using an ellipsis, leaving room for the mana cost. Deck piles and Add Cards use the same title face at up to 11px, including on covered cards.
 - **Rules.** Hover, inspection and the stack share a 14px reading size. Keep artwork steady. In inspection, tighten dense rules to 13px or 12px, then scroll the text. Keep chapter numbers and loyalty costs beside their effects and clear of the card’s stats.
 
 Use tabular numerals for life totals so the digits stay aligned as life changes. Desktop actions use 16px, body text 15px and captions 13px. Outcome headings expand with available space (32–48px). These compact game labels are contextual, not a default body size for new pages.
@@ -42,8 +43,9 @@ Use tabular numerals for life totals so the digits stay aligned as life changes.
 
 Desktop acceptance covers 1280×720, 1440×900, 1440×1080 and 1920×1080 or larger. Container dimensions drive card sizing. Phone portrait (390×844), a phone on its side (844×390) and an upright tablet (820×1180) have layouts of their own and are checked by screenshot (`bun run shots ... --viewports phone,landscape,tablet`, see `docs/storybook.md`); they have not had full acceptance.
 
+- Backgrounds can reach the screen edges. Keep the entire tap target inside the safe area. Apply each inset once at the surface edge, adding it to the usual control height so the row keeps its size.
 - The two battlefields face each other across the center. Lands group from the left. Creatures, planeswalkers and other permanents use the same frame language. Attachments sit behind the affected permanent and retain their own hit targets.
-- The desktop table reserves side space for inspection on the left and the stack on the right. On smaller screens use a compact stack, tap or hold for inspection and keep the current action within thumb reach. Preserve the browser and installed app safe areas.
+- The desktop table reserves side space for inspection on the left and the stack on the right. On smaller screens use a compact stack, tap or hold for inspection and keep the current action within thumb reach.
 - Keep emblems, pending abilities and marked temporary permanents beside their controller’s piles as compact markers. Hover or focus to read the effect, and click for detail. Its trigger goes on the stack separately. A waiting ability follows its public object's lifetime. It can outlast its source or a turn boundary.
 - On desktop, show recent plays in the stack column while it is free. Expand them in place to read by turn. Keep the full game log, replay and Full control in Board options, reachable even when the stack occupies that column. Keep Stop replay outside the inactive board.
 - A hand fans from the center. Playable cards get an edge highlight without moving out of the arc. On desktop, hovering raises the printed card upright over its original slot. The adjacent slots stay put. Keyboard focus keeps the inspection column and its scrollable help available. Available cards from other zones keep a gap to the right of the hand, at hand scale. Mark their origin. A hand card or commander shows the engine’s single price for it, highlighted when it differs from the printed cost. While the engine gives no single price, a commander keeps its printed cost and a “+2” tax mark. The accessible description and inspection always name the tax.

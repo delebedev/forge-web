@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { ActionType } from '@engine/generated/gre'
-import type { CardView, LegalAction } from '@engine/state/gre-view-types'
+import { legalActionKey, type CardView, type LegalAction } from '@engine/state/gre-view-types'
 import { midgameBoard } from '../catalogue/fixtures'
 import { card, type Card } from './cards'
 import { requiresMenu } from './pieces'
@@ -122,6 +122,57 @@ test('each face in the casting menu is drawn in its own colour', () => {
     linkedFaces: [quest],
   }
   expect(frames(familiar, [Cast])).toEqual([['Bramble Familiar', 'black', 'ordinary']])
+})
+
+test('an Adventure with a parent group id shows the spell and sends the original offer', () => {
+  const source = card({
+    ...midgameBoard().battlefield[0]!,
+    grpId: 1,
+    name: 'Bonecrusher Giant',
+    typeLine: 'Creature — Giant',
+    manaCost: '{2}{R}',
+    faceLayout: 'Adventure',
+    linkedFaces: [
+      {
+        grpId: 2,
+        name: 'Stomp',
+        typeLine: 'Instant — Adventure',
+        manaCost: '{1}{R}',
+        powerToughness: '',
+        rulesText: '',
+        imageUrl: '',
+      },
+    ],
+  })
+  const actionOf = (actionType: ActionType, label: string, manaCost: string) =>
+    ({
+      actionType,
+      instanceId: source.id,
+      grpId: source.view.grpId,
+      cardName: source.name,
+      label,
+      manaCost,
+    }) as LegalAction
+  const creature = actionOf(ActionType.Cast, 'Cast Bonecrusher Giant', '{2}{R}')
+  const adventure = actionOf(
+    ActionType.CastAdventure,
+    'Cast Bonecrusher Giant (Adventure)',
+    '{1}{R}',
+  )
+  const sent: (string | undefined)[] = []
+  const menu = {
+    card: source,
+    offers: [offerOf(creature), offerOf(adventure)],
+    close: (key?: string) => sent.push(key),
+  }
+  const versions = offeredVersions(menu)
+  expect(versions.map(({ face }) => face.name)).toEqual(['Stomp', 'Bonecrusher Giant'])
+  versions.forEach(({ choose }) => choose())
+  expect(sent).toEqual([legalActionKey(adventure), legalActionKey(creature)])
+  const html = renderToStaticMarkup(<CastSheet source={source} menu={menu} />)
+  expect(
+    [...html.matchAll(/class="cast-version" aria-label="([^"]+)"/g)].map(([, name]) => name),
+  ).toEqual(['Cast Stomp (Adventure) · {1}{R}', 'Cast Bonecrusher Giant · {2}{R}'])
 })
 
 const JACE = card({

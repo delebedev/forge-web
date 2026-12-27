@@ -19,6 +19,12 @@ same production-host filter and URL normalization as pageviews and custom
 events. Operator smoke sessions do not emit performance payloads because Umami
 3.3.1 does not persist their `tag` or `data` fields.
 
+The Umami filter adds `display_mode` to pageviews and custom events. It records
+`pwa` for standalone launches (including Apple's Home Screen mode and desktop
+window controls overlay) and `browser` otherwise. Entering fullscreen during a
+match keeps the launch value. Use `visit-start` to compare document loads by
+mode. A load can be a reload and does not count an installation.
+
 Private games at `/play/friends`, `/play/friend` and `/play/table` are excluded from tracking,
 session recording and browser error reporting. Crossing that boundary loads a
 separate document. Private game sources have no replay upload or saved solo
