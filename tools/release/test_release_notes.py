@@ -279,6 +279,32 @@ class ReleaseNotesTest(unittest.TestCase):
         self.assertIn('[@Outside-Two]', second_body)
         self.assertIn('[@Outside-Three]', second_body)
 
+    def test_identical_carried_copy_in_new_and_fixed_keeps_separate_credits(self):
+        text = 'The deck is easier to read'
+        groups = ['New', 'Fixed']
+        manifest = {'day': '2026-12-12', 'run_id': NEWER, 'changes': [
+            {'id': 'web:a', 'revision': 'a', 'removed': False},
+            {'id': 'leyline:b', 'revision': 'b', 'removed': False},
+            {'id': 'carried:0', 'group': 'New', 'title': text, 'contributors': ['New-Author']},
+            {'id': 'carried:1', 'group': 'Fixed', 'title': text, 'contributors': ['Fix-Author']},
+        ]}
+        expected = [(group, f'{text} by [@{author}](https://github.com/{author})')
+                    for group, author in zip(groups, ['New-Author', 'Fix-Author'])]
+        for explicit in (True, False):
+            with self.subTest(explicit=explicit):
+                candidate = {'headline': '', 'bullets': [
+                    {'group': group, 'text': text, 'sources': [source, f'carried:{i}'] if explicit else [source]}
+                    for i, (group, source) in enumerate(zip(groups, ['web:a', 'leyline:b']))],
+                    'coverage': [{'id': item['id'], 'audience': 'player', 'fact': 'Fact.', 'reason': 'Visible.'}
+                                 for item in manifest['changes']]}
+                notes.validate_candidate(candidate, manifest)
+                notes.validate_style(candidate, manifest)
+                public, draft = notes.publication_snapshot(manifest, candidate)
+                body = notes.entry(manifest['day'], draft['candidate'], public['changes'])
+                self.assertEqual(notes.parse_entry(body)[2], expected)
+                later = self.collect_second(body, draft['candidate'], public, manifest['changes'][:2])
+                self.assertEqual([item['announced_in'] for item in later['changes'][:2]], [['carried:0'], ['carried:1']])
+
     def test_feed_backfills_the_archived_draft_builder_fix_for_both_surfaces(self):
         old = {'day': '2026-12-25', 'run_id': NEWER}
         body = '## 2026-12-25\n\n#### Fixed\n\n- Draft deck builder: overlapping cards moved under the pointer\n- Unrelated fix\n'
@@ -732,7 +758,8 @@ class ReleaseNotesTest(unittest.TestCase):
                                   'diff': 'Private diff', 'contributors': ['Private-Internal']},
                                  {'id': 'leyline:abcd', 'contributors': ['Private-Uncertain']},
                                  {'id': 'web:shipped', 'contributors': ['Shipped-Author']},
-                                 {'id': 'carried:0', 'title': 'Already public outcome', 'contributors': ['Carried-Author']}],
+                                 {'id': 'carried:0', 'group': 'New', 'title': 'Already public outcome',
+                                  'contributors': ['Carried-Author']}],
                      'private': 'Private reference'}
         candidate = {'headline': 'Clearer gameplay', 'bullets': [{'group': 'New', 'text': 'Already public outcome',
                                                                  'sources': ['web:shipped'], 'internal_explanation': 'Private bullet sentinel'}],
@@ -745,7 +772,8 @@ class ReleaseNotesTest(unittest.TestCase):
         notes.validate_candidate(draft['candidate'], public)
         self.assertEqual(public['changes'], [{'id': 'web:abcd1234'}, {'id': 'leyline:abcd'},
                                              {'id': 'web:shipped', 'contributors': ['Shipped-Author']},
-                                             {'id': 'carried:0', 'title': 'Already public outcome', 'contributors': ['Carried-Author']}])
+                                             {'id': 'carried:0', 'group': 'New', 'title': 'Already public outcome',
+                                              'contributors': ['Carried-Author']}])
         self.assertIn('by [@Shipped-Author](https://github.com/Shipped-Author), [@Carried-Author]',
                       notes.entry(manifest['day'], draft['candidate'], public['changes']))
         self.assertNotIn('Private', str((public, draft)))

@@ -357,7 +357,7 @@ def collect(deployment, base=None):
     known, settled = set(), set()
     if latest:
         candidate = asset(latest[2], 'draft.json')['candidate']
-        announced = announcements(latest[3], candidate, [text for _, text, _ in carried])
+        announced = announcements(latest[3], candidate, [(group, text) for group, text, _ in carried])
         for item in items:
             if item['id'] in announced:
                 item['announced_in'] = announced[item['id']]
@@ -399,9 +399,9 @@ def announcements(manifest, candidate, carried):
             inherited.setdefault(carried_id, []).append(item['id'])
     result = {}
     for bullet in candidate['bullets']:
-        text = bullet['text'].strip()
-        if text in carried:
-            targets = [f'carried:{carried.index(text)}']
+        line = (bullet.get('group'), bullet['text'].strip())
+        if line in carried:
+            targets = [f'carried:{carried.index(line)}']
         elif manifest['run_id'] <= REWRITTEN_THROUGH:
             # history.md reworded this entry, so any of its lines may be the one.
             targets = [f'carried:{index}' for index in range(len(carried))]
@@ -705,13 +705,15 @@ def model_candidate(model, manifest):
 
 
 def bullet_sources(bullets, changes):
-    # Validation also accepts a carried line by its unchanged text, without an explicit citation.
+    # Implicit retention is for unchanged lines in the same section; explicit carried IDs win.
     carried = {}
     for item in changes:
         if item['id'].startswith('carried:') and 'title' in item:
-            carried.setdefault(item['title'], []).append(item['id'])
+            carried.setdefault((item.get('group'), item['title']), []).append(item['id'])
     for bullet in bullets:
-        yield bullet, [*bullet['sources'], *carried.get(bullet['text'], [])]
+        sources = bullet['sources']
+        implicit = carried.get((bullet['group'], bullet['text']), [])
+        yield bullet, sources if any(source.startswith('carried:') for source in sources) else [*sources, *implicit]
 
 
 def entry(day, candidate, changes=()):
