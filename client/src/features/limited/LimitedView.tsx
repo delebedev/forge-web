@@ -11,12 +11,12 @@ import { loadCardIndex } from '@shared/cards/card-index'
 import { draftStore } from '@features/limited/draft-store'
 import { sealedStore } from '@features/limited/sealed-store'
 import { useRouter } from '@shared/router'
-import type { LimitedMatchLaunch } from './course'
+import { draftPackSets, draftSelectionKey, type LimitedMatchLaunch } from './course'
 import { useDraftSnapshot, useSealedSnapshot } from './limited-stores'
 import { DraftPicking } from './draft/DraftPicking'
 import { LimitedDeckBuilder } from './LimitedDeckBuilder'
 import { SetGuide, GuideButton } from './SetGuide'
-import { COURSE_MAX_WINS, COURSE_MAX_LOSSES } from '@shared/api/course-records'
+import { COURSE_MAX_WINS, COURSE_MAX_LOSSES, type DraftPackSets } from '@shared/api/course-records'
 import { SetPicker } from './SetPicker'
 import { defaultDraftSet } from './draft-art'
 import { SavedPools } from './SavedPools'
@@ -77,13 +77,17 @@ export function LimitedView({
   const { phase, pool, error } = active
 
   const [sets, setSets] = useState<SealedSet[]>([])
-  const [choice, setChoice] = useState<string>()
+  const [sealedChoice, setSealedChoice] = useState('NEO')
+  const [draftChoice, setDraftChoice] = useState<[string, string?, string?]>()
   const [day] = useState(() => Math.floor(Date.now() / 86400000))
   const [history, setHistory] = useState<Awaited<ReturnType<typeof draftStore.draftHistory>>>()
   const [historyVersion, setHistoryVersion] = useState(0)
   const unfinished = history?.unfinished ?? []
-  const selectedSetCode =
-    choice ?? (mode === 'draft' ? (history ? defaultDraftSet(sets, history, day) : '') : 'NEO')
+  const defaultPacks = draftPackSets(history ? defaultDraftSet(sets, history, day) : '')
+  const [packA, packB = packA, packC = packA] = draftChoice ?? defaultPacks
+  const packSets: DraftPackSets = [packA, packB, packC]
+  const selectedSetCode = mode === 'draft' ? packSets[0] : sealedChoice
+  const draftKey = draftSelectionKey(packSets)
   const [loadingSets, setLoadingSets] = useState(true)
   const [confirmDiscard, setConfirmDiscard] = useState(false)
   const [starting, setStarting] = useState(false)
@@ -152,14 +156,29 @@ export function LimitedView({
     if (starting) {
       return
     }
-    setChoice(selectedSetCode)
     setStarting(true)
     if (mode === 'draft') {
-      await draftStore.startDraft(selectedSetCode)
+      await draftStore.startDraft(packSets)
     } else {
       await sealedStore.startSealed(selectedSetCode)
     }
     setStarting(false)
+  }
+
+  function chooseSet(code: string, slot?: number): void {
+    if (mode === 'sealed') {
+      setSealedChoice(code)
+      return
+    }
+    if (slot === undefined) {
+      setDraftChoice([code])
+      return
+    }
+    // Until B or C is chosen, that slot follows A in a single-set setup.
+    const previous = draftChoice ?? (draftKey === packA ? [packA] : packSets)
+    const next: [string, string?, string?] = [...previous]
+    next[slot] = code
+    setDraftChoice(next)
   }
 
   async function handleRestartDraft(): Promise<void> {
@@ -225,12 +244,17 @@ export function LimitedView({
   }
 
   const selected = sets.find((set) => set.code === selectedSetCode)
-  const draftSet = sets.find((set) => set.code === draft.set)
+  const currentPackCode = draft.packSets?.[draft.round] ?? draft.set
+  const draftSet = sets.find((set) => set.code === currentPackCode)
+  const canStart =
+    mode === 'draft'
+      ? packSets.every((code) => sets.some((set) => set.code === code))
+      : Boolean(selected)
   let startLabel: string = cfg.startLabel
   if (mode === 'draft') {
-    if (unfinished.includes(selectedSetCode)) {
+    if (unfinished.includes(draftKey)) {
       startLabel = 'Resume draft'
-    } else if (history?.editable.includes(selectedSetCode)) {
+    } else if (history?.editable.includes(draftKey)) {
       startLabel = 'Edit deck'
     }
   }
@@ -274,9 +298,10 @@ export function LimitedView({
             selectedCode={selectedSetCode}
             unfinished={mode === 'draft' ? unfinished : undefined}
             loading={loadingSets || (mode === 'draft' && !history)}
-            onSelect={setChoice}
+            draftPacks={mode === 'draft' ? packSets : undefined}
+            onSelect={chooseSet}
           >
-            <Button onClick={() => void handleStart()} disabled={starting || !selected}>
+            <Button onClick={() => void handleStart()} disabled={starting || !canStart}>
               {starting ? cfg.startingLabel : startLabel}
             </Button>
           </SetPicker>
@@ -344,7 +369,10 @@ export function LimitedView({
           onClose={() => setConfirmDiscard(false)}
         >
           <div className={styles.discard}>
-            <p>You’ll lose the pool and game record for {draftSet?.name ?? draft.set}.</p>
+            <p>
+              You’ll lose the pool and game record for{' '}
+              {draft.packSets?.join(' / ') ?? draftSet?.name ?? draft.set}.
+            </p>
             <Button variant="secondary" onClick={() => setConfirmDiscard(false)}>
               Keep draft
             </Button>
@@ -362,7 +390,9 @@ export function LimitedView({
         <div className={styles.builderContainer}>
           <LimitedDeckBuilder
             onBack={handleBack}
-            actions={mode === 'draft' && <GuideButton set={draftSet} pool={pool} />}
+            actions={
+              mode === 'draft' && !draft.packSets && <GuideButton set={draftSet} pool={pool} />
+            }
             menu={
               <button
                 type="button"

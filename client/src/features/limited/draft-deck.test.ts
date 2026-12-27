@@ -42,6 +42,7 @@ test('draft defaults favor unfinished, then recent, then rotate illustrated guid
   expect(choose(1)).toBe('B')
   expect(choose(2)).toBe('A')
   expect(choose(1, ['GONE', 'NOART'], ['A'])).toBe('NOART')
+  expect(choose(1, ['A_GONE_B', 'A_B_NOART'])).toBe('A_B_NOART')
   expect(choose(1, [], ['GONE', 'NOGUIDE'])).toBe('NOGUIDE')
   expect(defaultDraftSet([], { unfinished: [], recent: [] }, 0)).toBe('')
 })

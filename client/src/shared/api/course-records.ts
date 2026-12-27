@@ -5,6 +5,8 @@ import { apiFetch } from './client'
 import { readJson } from './decoding'
 import { CourseRecordSchema } from '@contract/wire-schemas'
 
+export type DraftPackSets = [string, string, string]
+
 const DeckRowSchema = z.object({ cardName: z.string(), quantity: z.number().int().positive() })
 
 /**
@@ -14,6 +16,7 @@ const DeckRowSchema = z.object({ cardName: z.string(), quantity: z.number().int(
 export const CourseDocumentSchema = z.object({
   kind: z.enum(['draft', 'sealed']),
   set: z.string(),
+  packSets: z.tuple([z.string(), z.string(), z.string()]).optional(),
   seed: z.number().int().nullable(),
   picks: z.array(z.string()),
   sidePicks: z.array(z.string()).optional(),

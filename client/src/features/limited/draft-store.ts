@@ -6,11 +6,14 @@ import {
   loadCourse,
   saveCourse,
   type Course,
+  type DraftPackSets,
 } from '@shared/api/course-records'
 
 import { webDraftCards } from '@shared/cards/catalog'
 import {
   draftEventName,
+  draftPackSets,
+  draftSelectionKey,
   emptyCourse,
   newSeed,
   requireEditable,
@@ -27,6 +30,7 @@ const DEFAULT_SET = 'FDN'
 /** React reads this store through `snapshot()`/`subscribe()`. */
 export interface DraftSnapshot {
   set: string | null
+  packSets?: DraftPackSets
   recommendation: string | null
   suggestedDeck?: string[]
   savedDeck?: string[]
@@ -77,6 +81,7 @@ export class DraftStore {
     return {
       phase: this.phase,
       set: this.course?.document.set ?? null,
+      packSets: this.course?.document.packSets,
       recommendation: this.recommendation,
       suggestedDeck: this.course?.document.suggestedDeck,
       savedDeck: this.course?.document.deck?.mainDeck.flatMap(({ cardName, quantity }) =>
@@ -117,25 +122,28 @@ export class DraftStore {
   async draftHistory() {
     const courses = await listCourses().catch(() => [])
     const drafts = courses.map(({ document }) => document).filter(({ kind }) => kind === 'draft')
+    const key = ({ set, packSets }: Course['document']) => draftSelectionKey(packSets ?? set)
     return {
       unfinished: drafts
         .filter(({ phase, deck }) => phase === 'drafting' || (phase === 'deck_build' && !deck))
-        .map(({ set }) => set),
+        .map(key),
       editable: drafts
         .filter(({ phase, deck }) => phase === 'games' || (phase === 'deck_build' && deck))
-        .map(({ set }) => set),
-      recent: drafts.map(({ set }) => set),
+        .map(key),
+      recent: drafts.map(key),
     }
   }
 
-  /** Start a new draft for a set, or reopen the unfinished one. */
-  async startDraft(setCode = DEFAULT_SET): Promise<boolean> {
+  /** Start or reopen a draft with the given booster rounds in order. */
+  async startDraft(selection: string | DraftPackSets = DEFAULT_SET): Promise<boolean> {
     this.phase = 'connecting'
     this.error = null
     this.pool = []
     this.pack = []
     this.notify()
-    const eventName = draftEventName(setCode)
+    const key = draftSelectionKey(selection)
+    const packSets = draftPackSets(key)
+    const eventName = draftEventName(key)
     try {
       const existing = await loadCourse(eventName)
       if (existing && existing.document.phase !== 'finished') {
@@ -143,7 +151,10 @@ export class DraftStore {
         return true
       }
       const catalogVersion = await this.engine.catalogVersion()
-      const document = emptyCourse('draft', setCode, newSeed(), catalogVersion)
+      const document = emptyCourse('draft', packSets[0], newSeed(), catalogVersion)
+      if (key !== packSets[0]) {
+        document.packSets = packSets
+      }
       const state = await this.engine.draft({ ...this.draftRequest(document), picks: [] })
       this.course = await saveCourse({ eventName, revision: existing?.revision ?? 0, document })
       this.sessionId = eventName
@@ -272,13 +283,13 @@ export class DraftStore {
   }
 
   async restartInterruptedDraft(): Promise<void> {
-    const set = this.course?.document.set
-    if (this.phase !== 'interrupted' || !set) {
+    const document = this.course?.document
+    if (this.phase !== 'interrupted' || !document) {
       return
     }
     await this.discardDraft()
     if (this.snapshot().phase === 'idle') {
-      await this.startDraft(set)
+      await this.startDraft(document.packSets ?? document.set)
     }
   }
 
@@ -307,6 +318,7 @@ export class DraftStore {
     }
     return {
       set: document.set,
+      ...(document.packSets ? { packSets: document.packSets } : {}),
       seed: document.seed,
       picks: document.picks,
       catalogVersion: document.catalogVersion,
