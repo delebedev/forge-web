@@ -363,12 +363,12 @@ object BrowserRuntime {
             json.encodeToString(leyline.game.generator.PuzzleValidation(checkNotNull(cards)).validate(PuzzleDefinition("candidate", text)))
         }
 
-    /** Replays `{set, seed, picks, catalogVersion}` and returns the next pack, or `complete`. */
+    /** Replays `{set, seed, picks, catalogVersion, packSets?}` and returns the next pack, or `complete`. */
     @JvmStatic
     fun draft(request: String): String =
         guarded {
             val draft = json.decodeFromString<DraftRequest>(request).also { requireCatalog(it.catalogVersion) }
-            json.encodeToString(BrowserLimited.draft(draft.set, draft.seed, draft.picks))
+            json.encodeToString(BrowserLimited.draft(draft.set, draft.seed, draft.picks, draft.packSets))
         }
 
     /** Replays a finished draft and returns the player's pool and the seven bot decks. */
@@ -376,7 +376,7 @@ object BrowserRuntime {
     fun draftComplete(request: String): String =
         guarded {
             val draft = json.decodeFromString<DraftRequest>(request).also { requireCatalog(it.catalogVersion) }
-            json.encodeToString(BrowserLimited.complete(draft.set, draft.seed, draft.picks))
+            json.encodeToString(BrowserLimited.complete(draft.set, draft.seed, draft.picks, draft.packSets))
         }
 
     @JvmStatic

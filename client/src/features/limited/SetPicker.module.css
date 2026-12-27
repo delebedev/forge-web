@@ -76,12 +76,12 @@
 .actions button:first-child {
   min-width: 160px;
 }
-.actions button:last-child {
+.actions button:not(:first-child) {
   background: #111317b5;
   color: #fff;
   border-color: #ffffff61;
 }
-.actions button:last-child:hover {
+.actions button:not(:first-child):hover {
   border-color: white;
 }
 .popupContent {
@@ -172,4 +172,25 @@
     gap: 8px;
     padding-inline: 4px;
   }
+}
+
+.packChoices {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 8px;
+}
+.packChoices button {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  align-items: flex-start;
+  min-width: 0;
+  padding: 8px 12px;
+  white-space: normal;
+  text-align: left;
+}
+.packChoices span {
+  color: var(--public-muted);
+  font-size: 13px;
 }

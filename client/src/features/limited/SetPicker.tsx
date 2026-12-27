@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react'
+import type { DraftPackSets } from '@shared/api/course-records'
 import type { SealedSet } from '@shared/api/contracts'
 import { Button } from '@shared/ui/Button'
 import { TextField } from '@shared/ui/Field'
@@ -16,6 +17,8 @@ export function matchingSets(sets: SealedSet[], search: string) {
   )
 }
 
+const PACK_LABELS = ['Pack A', 'Pack B', 'Pack C']
+
 function SetSymbol({ code }: { code: string }) {
   return <i aria-hidden="true" className={'ss ss-' + code.toLowerCase()} />
 }
@@ -25,6 +28,7 @@ export function SetPicker({
   selectedCode,
   unfinished = [],
   loading = false,
+  draftPacks,
   onSelect,
   children,
 }: {
@@ -32,11 +36,21 @@ export function SetPicker({
   selectedCode: string
   unfinished?: string[]
   loading?: boolean
-  onSelect: (code: string) => void
+  draftPacks?: DraftPackSets
+  onSelect: (code: string, slot?: number) => void
   children?: ReactNode
 }) {
   const [search, setSearch] = useState('')
+  const [slot, setSlot] = useState<number>()
   const [open, setOpen] = useState(false)
+  const [customizing, setCustomizing] = useState(false)
+  const showPacks = draftPacks && (customizing || draftPacks.some((code) => code !== selectedCode))
+  const pickerCode = slot === undefined ? selectedCode : (draftPacks?.[slot] ?? selectedCode)
+  function openPicker(index?: number) {
+    setSearch('')
+    setSlot(index)
+    setOpen(true)
+  }
   const selected = sets.find((set) => set.code === selectedCode)
   const matches = matchingSets(sets, search)
   const resume = matches.filter((set) => unfinished.includes(set.code))
@@ -54,7 +68,7 @@ export function SetPicker({
               <SetSymbol code={selected.code} /> {selected.code}
               <span>{selected.date?.slice(0, 4)}</span>
               {selected.cardCount && <span>{selected.cardCount} cards</span>}
-              {selected.packSize && <span>{selected.packSize} per pack</span>}
+              {!showPacks && selected.packSize && <span>{selected.packSize} per pack</span>}
             </div>
             <h1>{selected.name}</h1>
             {selected.description && <p>{selected.description}</p>}
@@ -65,18 +79,48 @@ export function SetPicker({
         )}
         <div className={styles.actions}>
           {children}
-          <Button
-            variant="secondary"
-            onClick={() => {
-              setSearch('')
-              setOpen(true)
-            }}
-          >
-            Change set
-          </Button>
+          {!showPacks && (
+            <Button variant="secondary" onClick={() => openPicker()}>
+              Change set
+            </Button>
+          )}
+          {draftPacks && (
+            <Button
+              variant="secondary"
+              onClick={() => {
+                if (showPacks) {
+                  onSelect(selectedCode)
+                }
+                setCustomizing(!showPacks)
+              }}
+            >
+              {showPacks ? 'Use one set' : 'Customize packs'}
+            </Button>
+          )}
         </div>
       </div>
-      <Modal open={open} onClose={() => setOpen(false)} title="Choose a set" maxWidth="760px">
+      {showPacks && (
+        <div className={styles.packChoices} role="group" aria-label="Draft boosters">
+          {draftPacks.map((code, index) => {
+            const set = sets.find((option) => option.code === code)
+            return (
+              <Button key={index} variant="secondary" onClick={() => openPicker(index)}>
+                <span>
+                  {PACK_LABELS[index]}
+                  {!!set?.packSize && ` · ${set.packSize} cards`}
+                </span>
+                <strong>{set?.name ?? code}</strong>
+              </Button>
+            )
+          })}
+        </div>
+      )}
+      <Modal
+        open={open}
+        onClose={() => setOpen(false)}
+        title={slot === undefined ? 'Choose a set' : `Choose a set for ${PACK_LABELS[slot]}`}
+        maxWidth="760px"
+      >
         <div className={styles.popupContent}>
           <TextField
             aria-label="Search sets"
@@ -101,9 +145,13 @@ export function SetPicker({
                   <button
                     className={styles.setRow}
                     type="button"
-                    aria-pressed={set.code === selectedCode}
+                    aria-pressed={set.code === pickerCode}
                     onClick={() => {
-                      onSelect(set.code)
+                      if (slot === undefined) {
+                        onSelect(set.code)
+                      } else {
+                        onSelect(set.code, slot)
+                      }
                       setOpen(false)
                     }}
                   >

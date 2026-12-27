@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import type { DraftPackSets } from '@shared/api/course-records'
 import { BrowserEngine } from '@engine/worker/browser-engine'
 
 const DraftStateSchema = z.object({
@@ -18,14 +19,15 @@ const SealedPoolSchema = z.object({ pool: z.array(z.string()) })
 
 export type DraftState = z.output<typeof DraftStateSchema>
 export type DraftResult = z.output<typeof DraftResultSchema>
-export type DraftRequest = { set: string; seed: number; picks: string[]; catalogVersion: string }
+type LimitedRequest = { set: string; seed: number; catalogVersion: string }
+export type DraftRequest = LimitedRequest & { picks: string[]; packSets?: DraftPackSets }
 
 /** The worker commands the limited stores use; tests supply their own. */
 export type LimitedEngine = {
   catalogVersion(): Promise<string>
   draft(request: DraftRequest): Promise<DraftState>
   completeDraft(request: DraftRequest): Promise<DraftResult>
-  sealed(request: Omit<DraftRequest, 'picks'>): Promise<string[]>
+  sealed(request: LimitedRequest): Promise<string[]>
   release(): void
 }
 

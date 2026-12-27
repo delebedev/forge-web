@@ -137,7 +137,9 @@ export function SavedPools({
           >
             <div className={styles.savedInfo}>
               <span className={styles.savedEvent}>
-                {sets?.find((set) => set.code === course.document.set)?.name ?? course.document.set}
+                {(course.document.packSets ?? [course.document.set])
+                  .map((code) => sets?.find((set) => set.code === code)?.name ?? code)
+                  .join(' / ')}
               </span>
               <span className={styles.savedRecord}>
                 {course.document.wins}-{course.document.losses}
