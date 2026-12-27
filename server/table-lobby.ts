@@ -276,7 +276,12 @@ function applyHost(
     case 'seat':
     case 'computer': {
       const seat = table.seats[command.seat - 1]!
-      if (!lobby || seat.kind === 'person' || seat.number > seatsFor(table.format)) {
+      if (
+        !lobby ||
+        seat.kind === 'person' ||
+        seat.number > seatsFor(table.format) ||
+        (table.format === 'draft' && command.type === 'computer')
+      ) {
         return false
       }
       if (command.type === 'seat') {

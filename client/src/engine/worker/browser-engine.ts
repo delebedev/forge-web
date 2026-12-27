@@ -275,7 +275,7 @@ export class BrowserEngine implements BrowserMatchHost {
     decks: string[],
     people: number[],
     seed: number,
-    gameType: 'constructed' | 'commander',
+    gameType: 'constructed' | 'commander' | 'draft',
     onGuestFrame: (seat: number, frame: Uint8Array) => void,
     matchId?: string,
   ): Promise<BrowserFriendMatch> {
@@ -453,7 +453,7 @@ export class BrowserEngine implements BrowserMatchHost {
     deck1: string,
     deck2: string,
     seed: number,
-    gameType: 'constructed' | 'commander' | 'puzzle',
+    gameType: 'constructed' | 'commander' | 'draft' | 'puzzle',
     matchId?: string,
     puzzle?: { id: string; text: string },
     friend?: FriendMatchState,

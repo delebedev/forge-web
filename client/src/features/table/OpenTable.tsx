@@ -9,6 +9,7 @@ import styles from './Table.module.css'
 const FORMATS: { value: TableFormat; name: string; people: string }[] = [
   { value: 'commander', name: 'Commander', people: 'Two to four players' },
   { value: 'constructed', name: 'Constructed', people: 'Two players' },
+  { value: 'draft', name: 'Draft', people: 'Two players, 40-card minimum' },
 ]
 
 export const CREATE_PROBLEMS: Record<CreateProblem, string> = {

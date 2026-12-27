@@ -1,21 +1,45 @@
 /** `TableSession` over the relay: the table as the relay says it is, and this page's side of the game. */
 import {
   TableCodeSchema,
+  TableDeckSchema,
+  TableNameSchema,
   type TableCommand,
   type TableDeck,
   type TableEvent,
   type TableSeat,
   type TableState,
 } from '@contract/table-wire'
+import { z } from 'zod'
+import { FriendStatusSchema } from '@contract/wire-schemas'
 import { greStore } from '@engine/runtime/gre-store'
 import type { TablePeople } from '@features/match/people'
 import { readJson } from '@shared/api/decoding'
-import { localStore } from '@shared/browser-storage'
+import { localStore, sessionStore } from '@shared/browser-storage'
 import type { CreateTableFn, TableEnd, TableSession, TableView } from './session'
 import { markPlayed } from '@shared/home'
 import { TableGuest } from './table-guest'
 import { TableHost, type Deal } from './table-host'
 import { TableLink, type TablePacket } from './table-link'
+
+function draftDeckKey(tableCode: string): string {
+  return `forge:draft-table:${tableCode}`
+}
+
+const DraftDeckHandoffSchema = z.object({ player: TableNameSchema, deck: TableDeckSchema })
+type DraftDeckHandoff = z.infer<typeof DraftDeckHandoffSchema>
+
+export function handOffDraftDeck(tableCode: string, handoff: DraftDeckHandoff): boolean {
+  return sessionStore.setItem(draftDeckKey(tableCode), JSON.stringify(handoff))
+}
+
+function pendingDraftDeck(tableCode: string): DraftDeckHandoff | undefined {
+  try {
+    const deck: unknown = JSON.parse(sessionStore.getItem(draftDeckKey(tableCode)) ?? 'null')
+    return DraftDeckHandoffSchema.safeParse(deck).data
+  } catch {
+    return undefined
+  }
+}
 
 const NAME_KEY = 'forge-table-name'
 /** A guest who missed the last frames of a game stops waiting for them after this. */
@@ -28,6 +52,13 @@ export function savedTableName(): string {
 export const createTable: CreateTableFn = async (format, name) => {
   localStore.setItem(NAME_KEY, name)
   try {
+    if (format === 'draft') {
+      // A draft can open the table directly, before the table page has acquired its relay cookie.
+      const status = await fetch('/api/friends/status', { cache: 'no-store' })
+      if (!status.ok || !(await readJson(status, FriendStatusSchema)).enabled) {
+        return { problem: 'unavailable' }
+      }
+    }
     const response = await fetch('/api/friends/tables', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -64,9 +95,11 @@ export class TableRoom implements TableSession {
     people: nobody,
   }
   private listeners = new Set<() => void>()
+  private readonly code: string
   private readonly link: TableLink
   private readonly host: TableHost
   private readonly guest: TableGuest
+  private draftDeckLink?: number
   private joins = 0
   private named = false
   private reported = 0
@@ -78,6 +111,7 @@ export class TableRoom implements TableSession {
   private finalBoard?: ReturnType<typeof setTimeout>
 
   constructor(code: string, as = 1, makeHost?: ConstructorParameters<typeof TableHost>[2]) {
+    this.code = code
     const send = (seat: number, packet: TablePacket) => this.link.send(seat, packet)
     this.host = new TableHost(send, () => this.crash(), makeHost)
     this.guest = new TableGuest(send)
@@ -163,6 +197,18 @@ export class TableRoom implements TableSession {
       const name = savedTableName()
       if (name && name !== mine?.name) {
         this.command({ type: 'name', name })
+      }
+    }
+    if (mine && table.format === 'draft' && table.stage === 'lobby' && mine.connected) {
+      const handoff = pendingDraftDeck(this.code)
+      if (handoff && this.draftDeckLink === mine.link && mine.deck === handoff.deck.name) {
+        sessionStore.removeItem(draftDeckKey(this.code))
+      } else if (handoff && this.draftDeckLink !== mine.link) {
+        this.draftDeckLink = mine.link
+        if (handoff.player !== mine.name) {
+          this.rename(handoff.player)
+        }
+        this.pickDeck(handoff.deck)
       }
     }
     if (mine?.host) {

@@ -22,6 +22,8 @@ export function LimitedDeckBuilder({
   actions,
   menu,
   exportList = false,
+  submitLabel,
+  submittingLabel = 'Starting game…',
 }: {
   pool: DraftCard[]
   initialSide?: 'mainboard' | 'sideboard'
@@ -35,6 +37,8 @@ export function LimitedDeckBuilder({
   actions?: ReactNode
   menu?: ReactNode
   exportList?: boolean
+  submitLabel?: string
+  submittingLabel?: string
 }) {
   const draft = initialSide === 'mainboard'
   function build({ indices, lands }: ReturnType<typeof startingDeck>): DeckContent {
@@ -114,7 +118,8 @@ export function LimitedDeckBuilder({
           )}
         </>
       }
-      about={submitting ? 'Starting game…' : undefined}
+      about={submitting ? submittingLabel : undefined}
+      playLabel={submitLabel}
       note={error && <p role="alert">{error}</p>}
       onChange={setDeck}
       onPlay={

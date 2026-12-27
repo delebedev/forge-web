@@ -43,6 +43,22 @@ class BrowserDecksTest {
     }
 
     @Test
+    fun `draft validates forty main cards independently of the sideboard and allows drafted duplicates`() {
+        val legal = "[Deck]\n35 Mountain\n5 Lightning Bolt\n[Sideboard]\n2 Paralyze"
+        val short = legal.replace("35 Mountain", "34 Mountain")
+        val deck = BrowserDecks.validate(legal, draft = true)
+        assertEquals(40, deck.get(DeckSection.Main).countAll())
+        assertEquals(2, deck.get(DeckSection.Sideboard).countAll())
+        assertEquals(2, BrowserDecks.rejection(listOf(legal, short), commander = false, draft = true)?.seat)
+        assertEquals(5, deck.get(DeckSection.Main).toFlatList().count { it.name == "Lightning Bolt" })
+        assertContains(
+            assertFailsWith<IllegalArgumentException> { BrowserDecks.validate(short, draft = true) }.message.orEmpty(),
+            "40 main-deck cards",
+        )
+        assertEquals("draft", BrowserRuntime.runtimeConfig("draft-game", legal, legal, "draft").gameVariant)
+    }
+
+    @Test
     fun `rejects blank and all-sideboard decks`() {
         assertContains(assertFailsWith<IllegalArgumentException> { BrowserDecks.validate("  \n") }.message.orEmpty(), "blank")
         assertContains(

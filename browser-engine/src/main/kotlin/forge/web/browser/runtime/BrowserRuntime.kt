@@ -211,7 +211,7 @@ object BrowserRuntime {
                 )
             }
             val variant = gameType.trim().lowercase()
-            require(variant == "constructed" || variant == "commander" || variant == "puzzle") {
+            require(variant == "constructed" || variant == "commander" || variant == "draft" || variant == "puzzle") {
                 "Unsupported browser game type: $gameType"
             }
             val commander = variant == "commander"
@@ -219,13 +219,13 @@ object BrowserRuntime {
             require(additionalDecks.isEmpty() || commander) { "Tables of three or four play Commander" }
             val seats = people.split(',').filter { it.isNotBlank() }.map { it.trim().toInt() }.toSet()
             val guests = seats - 1
-            require(guests.isEmpty() || variant == "constructed" || commander) { "Friends matches require Constructed or Commander" }
+            require(guests.isEmpty() || variant != "puzzle") { "Puzzles cannot have guests" }
             if (variant == "puzzle") {
                 require(puzzleId.matches(Regex("[a-z0-9]+(?:-[a-z0-9]+)*")) && puzzleText.isNotBlank()) { "Puzzle definition is required" }
             } else {
                 require(puzzleId.isEmpty() && puzzleText.isEmpty()) { "Deck matches cannot include a puzzle" }
                 // An unplayable deck is a launch result, not an engine failure: no match is created.
-                BrowserDecks.rejection(listOf(deck1, deck2) + additionalDecks, commander)?.let { rejected ->
+                BrowserDecks.rejection(listOf(deck1, deck2) + additionalDecks, commander, variant == "draft")?.let { rejected ->
                     return@guarded json.encodeToString(StartRejected(rejected))
                 }
             }
@@ -299,7 +299,7 @@ object BrowserRuntime {
         seat1 = deck1.takeIf { gameType != "puzzle" }?.let(DeckSource::ForgeText),
         seat2 = deck2.takeIf { gameType != "puzzle" }?.let(DeckSource::ForgeText),
         additionalAiDecks = additionalDecks.map(DeckSource::ForgeText),
-        gameVariant = gameType.takeIf { it == "commander" },
+        gameVariant = gameType.takeIf { it == "commander" || it == "draft" },
         puzzleDefinition = puzzleId.takeIf { gameType == "puzzle" }?.let { PuzzleDefinition(it, puzzleText) },
         people = people,
     )

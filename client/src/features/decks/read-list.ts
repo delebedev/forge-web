@@ -79,7 +79,11 @@ export async function readList(input: string, format?: string, checker?: Decklis
   if (!result.ok || !(result.deck.mainboard.length || result.deck.commandZone.length)) {
     throw new ListRefused(NOT_A_LIST, result.ok ? [] : result.errors)
   }
-  let deck = importedContent('Imported deck', result.deck, 'Timeless')
+  let deck = importedContent(
+    'Imported deck',
+    result.deck,
+    format === 'Limited' ? 'Limited' : 'Timeless',
+  )
   deck.cards.push(...missing)
   const count = deck.cards.reduce((n, c) => n + c.quantity, 0)
   const legends = deck.cards.filter((c) => index.card(c.name)?.canBeCommander)

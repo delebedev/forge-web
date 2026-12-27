@@ -196,6 +196,7 @@ export function DeckScreen({
   onChange,
   onRename,
   onPlay,
+  playLabel = 'Play',
 }: {
   deck: DeckContent
   /** What to say under the name besides the format. */
@@ -214,6 +215,7 @@ export function DeckScreen({
   onChange?: (update: (deck: DeckContent) => DeckContent) => void
   onRename?: (name: string) => void
   onPlay?: () => void
+  playLabel?: string
 }) {
   const { index, failed, retry } = useCardIndex()
   const [sort, setSort] = useState<Sort>('mana')
@@ -416,7 +418,7 @@ export function DeckScreen({
               disabled={!fits || problems.count > 0 || problems.pending}
               onClick={onPlay}
             >
-              Play
+              {playLabel}
             </Button>
           )}
         </>

@@ -1,8 +1,10 @@
 import { useEffect, useState, type FormEvent } from 'react'
+import { TableCodeSchema } from '@contract/table-wire'
+import { sessionStore } from '@shared/browser-storage'
 import type { FriendDraftRoom } from '@contract/friend-draft-wire'
 import type { DraftCard, SealedSet } from '@shared/api/contracts'
 import { loadCardIndex } from '@shared/cards/card-index'
-import { webDraftCards } from '@shared/cards/catalog'
+import { toWebDeckCards, webDraftCards } from '@shared/cards/catalog'
 import { reactNavigate, useRouter } from '@shared/router'
 import { Button } from '@shared/ui/Button'
 import { TextField } from '@shared/ui/Field'
@@ -250,6 +252,129 @@ function JoinedDraft({ code }: { code: string }) {
   )
 }
 
+function draftTableCode(invite: string): string | undefined {
+  try {
+    const url = new URL(invite.trim(), location.origin)
+    if (url.origin === location.origin && url.pathname === '/play/table') {
+      return TableCodeSchema.shape.code.safeParse(url.hash.slice(1)).data
+    }
+  } catch {
+    return undefined
+  }
+  return undefined
+}
+
+function FinishedDraft({
+  room,
+  pool,
+  sidePicks,
+  draftError,
+}: {
+  room: FriendDraftRoom
+  pool: DraftCard[]
+  sidePicks: string[]
+  draftError: string | null
+}) {
+  const [invite, setInvite] = useState('')
+  const [joining, setJoining] = useState(false)
+  const [opening, setOpening] = useState(false)
+  const [error, setError] = useState<string>()
+  const savedKey = `forge:friend-draft-deck:${room.code}`
+  const [savedDeck] = useState<string[] | undefined>(() => {
+    try {
+      const saved: unknown = JSON.parse(sessionStore.getItem(savedKey) ?? 'null')
+      return Array.isArray(saved) && saved.every((name) => typeof name === 'string')
+        ? saved
+        : undefined
+    } catch {
+      return undefined
+    }
+  })
+
+  async function play(mainboard: string[], sideboard: string[]) {
+    const inviteCode = joining ? draftTableCode(invite) : undefined
+    if (joining && !inviteCode) {
+      setError('Paste the private table invite from your opponent.')
+      return
+    }
+    const name = room.people[(room.seat ?? 1) - 1] ?? 'Drafter'
+    setError(undefined)
+    setOpening(true)
+    try {
+      const { createTable, handOffDraftDeck } = await import('@features/table/table-room')
+      const result = inviteCode ? { code: inviteCode } : await createTable('draft', name)
+      if ('problem' in result) {
+        setError(
+          result.problem === 'busy'
+            ? 'Close your other private table before opening a draft match.'
+            : 'Could not open a draft match. Try again.',
+        )
+        return
+      }
+      const rows = (cards: string[]) =>
+        toWebDeckCards(cards).map(({ quantity, cardName }) => `${quantity} ${cardName}`)
+      const list = ['[Deck]', ...rows(mainboard), '[Sideboard]', ...rows(sideboard)].join('\n')
+      sessionStore.setItem(savedKey, JSON.stringify(mainboard))
+      const stored = handOffDraftDeck(result.code, {
+        player: name,
+        deck: { name: `${name}’s draft deck`, list },
+      })
+      if (!stored) {
+        setError(
+          'This browser could not transfer your deck. Download it and paste it at the table.',
+        )
+        return
+      }
+      location.assign(`/play/table#${result.code}`)
+    } catch {
+      setError('Could not open the draft match. Try again.')
+    } finally {
+      setOpening(false)
+    }
+  }
+
+  return (
+    <main className={styles.page}>
+      <h1>Build your draft deck</h1>
+      <a href={HOME}>Back to Booster Draft</a>
+
+      <LimitedDeckBuilder
+        pool={pool}
+        initialSide="mainboard"
+        sidePicks={sidePicks}
+        savedDeck={savedDeck}
+        error={error ?? draftError}
+        exportList
+        onBack={() => reactNavigate(HOME)}
+        actions={
+          <div className={styles.fields}>
+            <Button
+              variant="secondary"
+              disabled={opening}
+              onClick={() => {
+                setError(undefined)
+                setJoining(!joining)
+              }}
+            >
+              {joining ? 'Open my own match' : 'Join with a match invite'}
+            </Button>
+            {joining && (
+              <label className={styles.invite}>
+                Private table invite
+                <TextField value={invite} onChange={(event) => setInvite(event.target.value)} />
+              </label>
+            )}
+          </div>
+        }
+        onSubmit={(main, side) => void play(main, side)}
+        submitLabel={joining ? 'Join Draft Match' : 'Play Draft Match'}
+        submittingLabel={joining ? 'Joining match…' : 'Opening match…'}
+        submitting={opening}
+      />
+    </main>
+  )
+}
+
 function SharedDraftBoard({
   room,
   sets,
@@ -282,18 +407,7 @@ function SharedDraftBoard({
 
   if (draft.finished && cards?.key === key) {
     return (
-      <main className={styles.page}>
-        <h1>Build your draft deck</h1>
-        <a href={HOME}>Back to Booster Draft</a>
-        <LimitedDeckBuilder
-          pool={cards.pool}
-          initialSide="mainboard"
-          sidePicks={draft.sidePicks}
-          error={error}
-          exportList
-          onBack={() => reactNavigate(HOME)}
-        />
-      </main>
+      <FinishedDraft room={room} pool={cards.pool} sidePicks={draft.sidePicks} draftError={error} />
     )
   }
   return (

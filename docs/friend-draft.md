@@ -47,3 +47,14 @@ Run `node browser-engine/tools/check-friend-draft-service.mjs` against a
 development instance with the draft service enabled. Set
 `FRIEND_DRAFT_TEST_URL` to its URL and configure the non-production login
 fixture to use the fixed code `123456`.
+
+## Play a draft match
+
+After a draft, build a deck with at least 40 main-deck cards. Choose
+**Play Draft Match** to open a private two-player Draft table and share its
+invite. The other player can use **Join with a match invite** from their
+deck builder. Both actions transfer the player's main deck and sideboard.
+
+You can also open a **Draft** table from **Play with a friend** and import
+an exported list. Both players keep their drafted sideboards. Between
+games, return to the table to choose your deck again after sideboarding.

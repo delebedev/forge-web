@@ -14,7 +14,7 @@ export const TABLE_SEATS = 4
 /** How long a table waits for its host's browser, which runs the game, before it closes. */
 export const HOST_GRACE_MS = 60_000
 
-export const TableFormatSchema = z.enum(['commander', 'constructed'])
+export const TableFormatSchema = z.enum(['commander', 'constructed', 'draft'])
 export type TableFormat = z.infer<typeof TableFormatSchema>
 
 export function seatsFor(format: TableFormat): number {
