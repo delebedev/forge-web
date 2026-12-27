@@ -1,6 +1,7 @@
 import { fn } from 'storybook/test'
 import {
   computerName,
+  seatsFor,
   TABLE_SEATS,
   type TableFormat,
   type TableSeat,
@@ -58,7 +59,7 @@ export function tableOf(
       { length: TABLE_SEATS },
       (_, index) =>
         seats.find(({ seat }) => seat === index + 1) ??
-        empty(index + 1, format === 'constructed' && index > 1 ? 'closed' : 'open'),
+        empty(index + 1, index >= seatsFor(format) ? 'closed' : 'open'),
     ),
     last: null,
     ...more,

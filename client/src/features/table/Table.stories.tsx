@@ -3,6 +3,7 @@ import { expect, fn, screen, spyOn, userEvent, waitFor, within } from 'storybook
 import { TABLE_CLOSE, type LastGame, type TableCloseReason } from '@contract/table-wire'
 import { greStore } from '@engine/runtime/gre-store'
 import { outcomeBoard } from '@features/match/catalogue/fixtures'
+import { courseRecordServer } from '@shared/api/course-records-test-server'
 import { authStore } from '@shared/auth/auth'
 import { installCardIndexForTest } from '@shared/cards/card-index'
 import { testCardIndex } from '@shared/cards/card-index-test-fixtures'
@@ -107,6 +108,72 @@ export const GuestLobby: Story = {
     await expect(screen.getByRole('heading', { name: 'Benno' })).toBeVisible()
     await expect(button('Change name in seat 2')).toHaveFocus()
     await expect(screen.queryByRole('button', { name: /computer|Close seat|Start/ })).toBeNull()
+  },
+}
+
+/** Leaving setup returns to the seat. A saved Limited list keeps duplicate spells and its sideboard. */
+export const LimitedTable: Story = {
+  args: { view: viewOf(tableOf([ana({ deck: null, ready: false }), ben()], { format: 'draft' })) },
+  beforeEach: async () => {
+    const server = courseRecordServer()
+    const mainDeck = [
+      { cardName: 'Mountain', quantity: 35 },
+      { cardName: 'Shock', quantity: 5 },
+    ]
+    server.put('QuickDraft_FDN_20260223', {
+      kind: 'draft',
+      set: 'FDN',
+      seed: 1,
+      picks: [],
+      catalogVersion: 'test',
+      pool: [],
+      deck: { mainDeck, sideboard: [{ cardName: 'Forest', quantity: 2 }] },
+      botDecks: [],
+      wins: 0,
+      losses: 0,
+      phase: 'games',
+    })
+    const real = window.fetch
+    const request = spyOn(window, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input instanceof Request ? input.url : input)
+      return url.includes('/api/course-records')
+        ? server.fetch(url, init)
+        : real.call(window, input, init)
+    })
+    installCardIndexForTest(
+      testCardIndex(['Mountain', 'Shock', 'Forest'].map((name, i) => ({ grpId: i + 1, name }))),
+    )
+    await waitFor(() => expect(authStore.ready).toBe(true))
+    authStore.setAuthenticated({ id: 'player-1', name: 'Player' })
+    return () => {
+      installCardIndexForTest(null)
+      request.mockRestore()
+      authStore.clear()
+    }
+  },
+  play: async () => {
+    await press('Choose: Your deck')
+    await expect(screen.getByText(/draft separately against seven bots/)).toBeVisible()
+    await press('Booster Draft')
+    await press('Back to table')
+    await screen.findByRole('button', { name: 'Choose: Your deck' })
+    await expect(session.pickDeck).not.toHaveBeenCalled()
+    session.checkDeck.mockResolvedValue({
+      mainboard: [
+        { name: 'Mountain', quantity: 35 },
+        { name: 'Shock', quantity: 5 },
+      ],
+      sideboard: [{ name: 'Forest', quantity: 2 }],
+      commandZone: [],
+      errors: [],
+    })
+    await press('Choose: Your deck')
+    await userEvent.click(await screen.findByRole('button', { name: /Draft · FDN/ }))
+    const list = '[Deck]\n35 Mountain\n5 Shock\n[Sideboard]\n2 Forest'
+    await waitFor(() =>
+      expect(session.pickDeck).toHaveBeenCalledWith({ name: 'Draft · FDN', list }),
+    )
+    await expect(session.checkDeck).toHaveBeenCalledWith(list, undefined, true)
   },
 }
 
