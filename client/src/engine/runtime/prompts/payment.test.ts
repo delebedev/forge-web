@@ -667,6 +667,60 @@ test('an attack tax without offered mana does not claim the player can pay', asy
   expect(await bindingFor(dispatch, 'payCosts').controls.cancel()).toBe(true)
 })
 
+test('a funded attack enables Pay and finishes the request carrying the offered plan', async () => {
+  const sent: Array<{ type: string; payload: ClientToGREMessage }> = []
+  const dispatch = new GreDispatch(
+    dispatchHost({
+      sendGreResponse: async (type, payload) => {
+        sent.push({ type, payload })
+        return true
+      },
+    }),
+  )
+  const option = { mana: [{ manaId: 17, color: ManaColor.Green, count: 1 }] }
+  dispatch.applyFamilyRequest({
+    type: 36,
+    msgId: 92,
+    gameStateId: 93,
+    allowCancel: AllowCancel.Abort,
+    payCostsReq: {
+      manaCost: [{ objectId: 1, color: [ManaColor.Generic], count: 1 }],
+      paymentActions: {
+        actions: [
+          {
+            actionType: ActionType.ActivateMana,
+            instanceId: 101,
+            abilityGrpId: 300,
+            manaPaymentOptions: [option],
+          },
+        ],
+      },
+      autoTapActionsReq: {
+        autoTapSolutions: [
+          {
+            autoTapActions: [
+              { instanceId: 101, abilityGrpId: 300, manaId: 17, manaPaymentOption: option },
+            ],
+          },
+        ],
+      },
+    },
+  })
+  const payment = bindingFor(dispatch, 'payCosts')
+  expect(payment.view).toMatchObject({ canSubmit: true, attackCost: { remaining: '{1}' } })
+  expect(await payment.controls.finish()).toBe(true)
+  expect(sent).toEqual([
+    {
+      type: 'PerformActionResp_097b',
+      payload: {
+        gameStateId: 93,
+        respId: 92,
+        performActionResp: { actions: [{ actionType: ActionType.Pass }] },
+      },
+    },
+  ])
+})
+
 test('a declined optional payment says it is declining while the game confirms', async () => {
   const { dispatch } = optionalPaymentDispatch(AllowCancel.Continue)
   await bindingFor(dispatch, 'payCosts').controls.decline()

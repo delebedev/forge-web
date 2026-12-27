@@ -6,7 +6,7 @@ import { ManaColor } from '@engine/generated/gre'
 import { AttackersPrompt } from './AttackersPrompt'
 import { buttons, describedMarkers } from './prompt-renderer-test-helpers'
 
-test('the declaration instruction shows the cost of the selected attack', () => {
+test('the declaration quote totals generic taxes and keeps non-generic symbols', () => {
   const h = promptHarness()
   h.owner.applyFamilyRequest({
     type: 26,
@@ -19,10 +19,14 @@ test('the declaration instruction shows the cost of the selected attack', () => 
           legalDamageRecipients: [{ type: 1, playerSystemSeatId: 2 }],
         },
       ],
-      manaCost: [{ color: [ManaColor.Generic], count: 2, objectId: 201 }],
+      manaCost: [
+        { color: [ManaColor.Generic], count: 2, objectId: 201 },
+        { color: [ManaColor.White], count: 1, objectId: 202 },
+        { color: [ManaColor.Generic], count: 1, objectId: 203 },
+      ],
     },
   })
-  expect(bindingFor(h.owner, 'attackers').view.instruction).toContain('Attack cost: {2}')
+  expect(bindingFor(h.owner, 'attackers').view.instruction).toContain('Attack cost: {3}{W}')
 })
 
 test('attacker renderer passes exact offered destinations and gates submit, waiting and read-only input', async () => {
