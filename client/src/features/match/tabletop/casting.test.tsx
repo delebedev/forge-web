@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { ActionType } from '@engine/generated/gre'
-import type { CardView, LegalAction } from '@engine/state/gre-view-types'
+import { legalActionKey, type CardView, type LegalAction } from '@engine/state/gre-view-types'
 import { midgameBoard } from '../catalogue/fixtures'
 import { card, type Card } from './cards'
 import { requiresMenu } from './pieces'
@@ -122,6 +122,47 @@ test('each face in the casting menu is drawn in its own colour', () => {
     linkedFaces: [quest],
   }
   expect(frames(familiar, [Cast])).toEqual([['Bramble Familiar', 'black', 'ordinary']])
+})
+
+test('an Adventure with a parent group id shows the spell and sends the original offer', () => {
+  const source = card({
+    ...midgameBoard().battlefield[0]!,
+    grpId: 1,
+    name: 'Bonecrusher Giant',
+    typeLine: 'Creature — Giant',
+    manaCost: '{2}{R}',
+    faceLayout: 'Adventure',
+    linkedFaces: [
+      {
+        grpId: 2,
+        name: 'Stomp',
+        typeLine: 'Instant — Adventure',
+        manaCost: '{1}{R}',
+        powerToughness: '',
+        rulesText: '',
+        imageUrl: '',
+      },
+    ],
+  })
+  const actionOf = (actionType: ActionType) =>
+    ({
+      actionType,
+      instanceId: source.id,
+      grpId: source.view.grpId,
+      cardName: source.name,
+      label: `Cast ${source.name}`,
+    }) as LegalAction
+  const creature = actionOf(ActionType.Cast)
+  const adventure = actionOf(ActionType.CastAdventure)
+  const sent: (string | undefined)[] = []
+  const versions = offeredVersions({
+    card: source,
+    offers: [offerOf(creature), offerOf(adventure)],
+    close: (key) => sent.push(key),
+  })
+  expect(versions.map(({ face }) => face.name)).toEqual(['Stomp', 'Bonecrusher Giant'])
+  versions.forEach(({ choose }) => choose())
+  expect(sent).toEqual([legalActionKey(adventure), legalActionKey(creature)])
 })
 
 const JACE = card({
