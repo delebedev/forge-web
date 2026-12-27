@@ -112,7 +112,12 @@ export function PaymentPrompt({
         <button
           className={cx(styles.target, styles.done)}
           data-optional-response={view.optional ? 'yes' : undefined}
-          disabled={!controls || view.waiting || (view.gatherCounterCandidates && !view.canSubmit)}
+          data-attack-payment={view.attackCost ? 'pay' : undefined}
+          disabled={
+            !controls ||
+            view.waiting ||
+            (!!(view.gatherCounterCandidates || view.attackCost) && !view.canSubmit)
+          }
           onClick={() =>
             void (view.gatherCounterCandidates ? controls?.submit() : controls?.finish())
           }
@@ -121,7 +126,9 @@ export function PaymentPrompt({
             ? 'Remove counters'
             : view.optional
               ? `Pay ${view.optional.cost}`.trim()
-              : 'Done paying'}
+              : view.attackCost
+                ? `Pay ${view.attackCost.remaining}`.trim()
+                : 'Done paying'}
         </button>
         {view.optional && (
           <button
@@ -139,7 +146,7 @@ export function PaymentPrompt({
             disabled={!controls || view.waiting}
             onClick={() => void controls?.cancel()}
           >
-            Cancel
+            {view.attackCost ? 'Back to attackers' : 'Cancel'}
           </button>
         )}
       </div>

@@ -17,6 +17,7 @@ export function Decision({
   notice,
   disabled,
   cancel,
+  cancelLabel = 'Cancel',
   children,
   actions,
 }: {
@@ -32,6 +33,7 @@ export function Decision({
   notice?: string
   disabled: boolean
   cancel?: () => void
+  cancelLabel?: string
   children: ReactNode
   actions?: ReactNode
 }) {
@@ -126,7 +128,7 @@ export function Decision({
             {children}
           </fieldset>
           <fieldset className="cast-tools" disabled={disabled}>
-            {cancel && <button onClick={cancel}>Cancel</button>}
+            {cancel && <button onClick={cancel}>{cancelLabel}</button>}
             {actions}
             {!compare && viewBoard}
           </fieldset>

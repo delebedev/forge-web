@@ -27,6 +27,7 @@ export function Amounts({
   const total = rows?.reduce((sum, c) => sum + c.amount, 0) ?? 0
   const limit = b.kind === 'distribution' ? b.view.maxSelect : (costs?.amountToGather ?? 0)
   const optional = costs?.optional
+  const attack = costs?.attackCost
   const candidates = costs?.payCostCandidates ?? []
   const payable = optional ? manaChoices(candidates, cards) : candidates
   const submitLabel = numeric
@@ -36,7 +37,9 @@ export function Amounts({
         ? 'Remove counters'
         : optional
           ? `Pay ${optional.cost}`.trim()
-          : 'Done paying'
+          : attack
+            ? `Pay ${attack.remaining}`.trim()
+            : 'Done paying'
       : 'Confirm split'
   const hint = rows
     ? [view.source?.name, total + ' / ' + limit + (costs ? ' counters' : distributed(b))]
@@ -55,6 +58,7 @@ export function Amounts({
       cancel={
         b.kind === 'payCosts' && b.view.canCancel ? () => void b.controls?.cancel() : undefined
       }
+      cancelLabel={attack ? 'Back to attackers' : undefined}
       actions={
         <>
           {b.kind === 'payCosts' && optional && (
@@ -65,13 +69,14 @@ export function Amounts({
           <button
             className="cast-submit"
             data-optional-response={optional ? 'yes' : undefined}
-            aria-label={optional ? submitLabel : undefined}
-            disabled={!view.canSubmit && !(costs && !rows)}
+            data-attack-payment={attack ? 'pay' : undefined}
+            aria-label={optional || attack ? submitLabel : undefined}
+            disabled={!view.canSubmit && (!costs || !!rows || !!attack)}
             onClick={() =>
               void (b.kind === 'payCosts' && !rows ? b.controls?.finish() : b.controls?.submit())
             }
           >
-            {optional ? <Cost text={submitLabel} /> : submitLabel}
+            {optional || attack ? <Cost text={submitLabel} /> : submitLabel}
           </button>
         </>
       }
@@ -120,6 +125,7 @@ export function Amounts({
           <button
             key={[c.actionIndex, c.instanceId, c.abilityGrpId, c.manaColor].join('/')}
             className="cast-action"
+            aria-label={attack ? c.name : undefined}
             onClick={() => void b.controls?.pay(c)}
           >
             <Cost text={c.name} />

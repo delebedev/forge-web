@@ -2,8 +2,28 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { createFixture } from '../catalogue/fixture-builder'
 import { expect, test } from 'bun:test'
 import { bindingFor, promptHarness } from '@engine/testing/prompt-test-harness'
+import { ManaColor } from '@engine/generated/gre'
 import { AttackersPrompt } from './AttackersPrompt'
 import { buttons, describedMarkers } from './prompt-renderer-test-helpers'
+
+test('the declaration instruction shows the cost of the selected attack', () => {
+  const h = promptHarness()
+  h.owner.applyFamilyRequest({
+    type: 26,
+    declareAttackersReq: {
+      canSubmitAttackers: true,
+      attackers: [
+        {
+          attackerInstanceId: 101,
+          selectedDamageRecipient: { type: 1, playerSystemSeatId: 2 },
+          legalDamageRecipients: [{ type: 1, playerSystemSeatId: 2 }],
+        },
+      ],
+      manaCost: [{ color: [ManaColor.Generic], count: 2, objectId: 201 }],
+    },
+  })
+  expect(bindingFor(h.owner, 'attackers').view.instruction).toContain('Attack cost: {2}')
+})
 
 test('attacker renderer passes exact offered destinations and gates submit, waiting and read-only input', async () => {
   const h = promptHarness()

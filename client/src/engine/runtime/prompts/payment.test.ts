@@ -11,6 +11,7 @@ import {
   decodeGre,
 } from '@engine/testing/prompt-test-harness'
 import {
+  ActionType,
   AllowCancel,
   ManaColor,
   type Action,
@@ -603,6 +604,67 @@ test('an optional payment without its ability on the stack falls back to a gener
     message: 'Pay {2} for Smothering Tithe?',
     instruction: 'Choose whether to pay this cost.',
   })
+})
+
+test('an attack tax offers exact mana abilities and always permits returning to attackers', async () => {
+  const sent: Array<{ type: string; payload: ClientToGREMessage }> = []
+  const dispatch = new GreDispatch(
+    dispatchHost({
+      sendGreResponse: async (type, payload) => {
+        sent.push({ type, payload })
+        return true
+      },
+    }),
+  )
+  const ability = { actionType: ActionType.ActivateMana, instanceId: 101, abilityGrpId: 300 }
+  dispatch.applyFamilyRequest({
+    type: 36,
+    msgId: 90,
+    gameStateId: 91,
+    allowCancel: AllowCancel.Abort,
+    payCostsReq: {
+      manaCost: [{ objectId: 1, color: [ManaColor.Generic], count: 4 }],
+      paymentActions: { actions: [ability] },
+    },
+  })
+  const prompt = viewFor(dispatch, 'payCosts')
+  expect(prompt).toMatchObject({
+    canCancel: true,
+    canSubmit: false,
+    attackCost: { remaining: '{4}' },
+  })
+  const payment = bindingFor(dispatch, 'payCosts').controls
+  expect(await payment.finish()).toBe(false)
+  expect(await payment.pay(prompt.payCostCandidates![0]!)).toBe(true)
+  expect(sent[0]?.payload.performActionResp?.actions).toEqual([ability])
+  dispatch.applyFamilyRequest({
+    type: 36,
+    msgId: 92,
+    gameStateId: 93,
+    allowCancel: AllowCancel.Abort,
+    payCostsReq: { manaCost: [{ objectId: 1 }], paymentActions: {} },
+  })
+  expect(viewFor(dispatch, 'payCosts')).toMatchObject({ canCancel: true, canSubmit: true })
+  expect(await bindingFor(dispatch, 'payCosts').controls.cancel()).toBe(true)
+  expect(sent[1]).toEqual({ type: 'CancelActionReq_097b', payload: { gameStateId: 93 } })
+})
+
+test('an attack tax without offered mana does not claim the player can pay', async () => {
+  const dispatch = new GreDispatch(dispatchHost())
+  dispatch.applyFamilyRequest({
+    type: 36,
+    msgId: 90,
+    gameStateId: 91,
+    allowCancel: AllowCancel.Abort,
+    payCostsReq: {
+      manaCost: [{ objectId: 1, color: [ManaColor.Generic], count: 4 }],
+      paymentActions: {},
+    },
+  })
+  const view = viewFor(dispatch, 'payCosts')
+  expect(view).toMatchObject({ canCancel: true, canSubmit: false })
+  expect(view.instruction).toContain('No mana sources are offered here')
+  expect(await bindingFor(dispatch, 'payCosts').controls.cancel()).toBe(true)
 })
 
 test('a declined optional payment says it is declining while the game confirms', async () => {

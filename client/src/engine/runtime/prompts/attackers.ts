@@ -7,6 +7,7 @@ import {
 } from '@engine/state/gre-candidates'
 import type { RequiredAttack } from '@engine/state/gre-view-types'
 import type { GREToClientMessage } from '@engine/generated/gre'
+import { manaRequirementsText } from '@engine/state/gre-labels'
 import { objectIsPhasedOut, objectLabel } from '@engine/state/gre-tables'
 import type { PromptContext, PromptFamily, PromptResponse } from './family'
 import { requirementReasons } from './requirement-text'
@@ -115,6 +116,7 @@ export function attackersPrompt(message: GREToClientMessage): PromptFamily | nul
         ),
         required: required(context),
         canSubmit: legal(context),
+        attackCost: manaRequirementsText(req.manaCost) || undefined,
       }
       return { ...view, instruction: attackersInstruction({ ...view, waiting: context.waiting }) }
     },
@@ -202,6 +204,9 @@ export function attackersInstruction(prompt: AttackersPromptView): string {
     return refusal
   }
   const selected = (prompt.attackers ?? []).filter((attacker) => attacker.selected).length
+  if (prompt.attackCost) {
+    return `${selected} ${selected === 1 ? 'attacker' : 'attackers'} selected. Attack cost: ${prompt.attackCost}.`
+  }
   return `${selected} ${selected === 1 ? 'attacker' : 'attackers'} selected. Choose attackers, then submit.`
 }
 

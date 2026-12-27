@@ -1669,6 +1669,18 @@ async function satisfyVisibleIncidentalPrompt(
   ) {
     return true
   }
+  const payAttack = page.locator('[data-prompt="payCosts"] button[data-attack-payment="pay"]')
+  if (
+    !awaitedPrompts.has('PayCostsReq') &&
+    (await payAttack.isVisible({ timeout: 100 }).catch(() => false))
+  ) {
+    if (!(await payAttack.isEnabled())) {
+      throw new Error(
+        'Attack cost is not payable automatically; script the payment or return to declaration',
+      )
+    }
+    return dispatch(payAttack).catch(() => false)
+  }
   const submitAttackers = page
     .locator('[data-prompt="attackers"]')
     .getByRole('button', { name: /^(?:Attack with \d+|No attacks|Submit attackers)$/ })
