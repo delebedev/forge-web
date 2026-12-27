@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test'
+import { REPLAY_PREFIX_MISSING, REPLAY_RESTART } from '../../server/contract/replay-delivery'
 import { PARITY_OPERATOR_TOKEN } from './server'
 import {
   expectEmpty,
@@ -52,6 +53,7 @@ describe('product server', () => {
     test('rejects gaps, conflicts, other owners and malformed requests', async () => {
       const rejected = async (response: Response, message: string) => {
         expect(response.headers.get('Cache-Control')).toBe('no-store')
+        expect(response.headers.get(REPLAY_PREFIX_MISSING)).toBeNull()
         await expectText(response, 400, message)
       }
       await rejected(
@@ -199,6 +201,48 @@ describe('product server', () => {
         404,
       )
     })
+  })
+})
+
+describe('product server with no replay prefix', () => {
+  const { api } = useServer()
+
+  test('only a valid gap reports a missing prefix, and it writes nothing', async () => {
+    const absent = `browser-${crypto.randomUUID()}`
+    const device = deviceId()
+    const chunk = replayChunk(absent, crypto.randomUUID(), 2, 1)
+    const send = (
+      afterSeq: number,
+      status: typeof chunk.status & { reportId?: string } = chunk.status,
+      restart?: string,
+    ) =>
+      api(`/api/browser-replays/${absent}/chunks`, {
+        method: 'POST',
+        headers: {
+          'X-Device-Id': device,
+          'X-Replay-After-Seq': String(afterSeq),
+          ...(restart && { [REPLAY_RESTART]: restart }),
+        },
+        json: { ...chunk, status },
+      })
+    const reject = async (response: Response, message: string) => {
+      expect(response.headers.get(REPLAY_PREFIX_MISSING)).toBeNull()
+      await expectText(response, 400, message)
+    }
+    await reject(await send(1), 'Replay chunk sequence is not contiguous')
+    await reject(
+      await send(2, { ...chunk.status, reportId: '-bad' }),
+      'reportId must be 1-100 URL-safe characters',
+    )
+    await reject(
+      await send(2, { ...chunk.status, complete: true }, `${crypto.randomUUID()}:more`),
+      'Replay restart is not yet complete',
+    )
+    const gap = await send(2)
+    expect(gap.headers.get(REPLAY_PREFIX_MISSING)).toBe('1')
+    await expectText(gap, 400, 'Replay chunk has a gap')
+    const health = HealthSchema.parse(await (await api('/api/health')).json())
+    expect(health.replay.bytesUsed).toBe(0)
   })
 })
 

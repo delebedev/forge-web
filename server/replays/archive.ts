@@ -83,12 +83,13 @@ async function withTimeout<T>(request: Promise<T>, timeoutMs: number): Promise<T
 }
 
 /**
- * `<date>/<match>.<device>.<account>.jsonl.zst`. Every part is fixed by the game's first chunk, so a
- * resumed game replaces its earlier copy, and one player's games are found from the names alone.
+ * A continuation replaces its earlier copy. A new prefix after eviction gets its own copy,
+ * with the same match, device and account fields for lookup and deletion.
  */
 export function archiveKey(game: ArchivableReplay): string {
   const day = new Date(game.createdAtMs).toISOString().slice(0, 10).replaceAll('-', '/')
-  return `${day}/${game.matchId}.${game.deviceId ?? ''}.${game.accountId ?? ''}${SUFFIX}`
+  const restart = game.journal.restart
+  return `${day}/${game.matchId}.${game.deviceId ?? ''}.${game.accountId ?? ''}${restart ? `.${restart.archiveId}` : ''}${SUFFIX}`
 }
 
 function belongsTo(key: string, { deviceId, accountId }: ReplayPlayer): boolean {

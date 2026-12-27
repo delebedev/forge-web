@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { deviceId, isOperator, sessionPlayer } from '../auth/routes.ts'
 import { type WebAuth } from '../auth/web-auth.ts'
+import { REPLAY_PREFIX_MISSING, REPLAY_RESTART } from '../contract/replay-delivery.ts'
 import {
   BadRequest,
   ResponseError,
@@ -15,8 +16,9 @@ import {
 import { Logger } from '../platform/log.ts'
 import { ReplayAdmission } from './admission.ts'
 import type { ReplayArchive } from './archive.ts'
-import { BROWSER_MATCH_ID, InvalidReplay } from './journal.ts'
+import { BROWSER_MATCH_ID, InvalidReplay, UUID_PATTERN } from './journal.ts'
 import { ReplayStorageCapacityExceeded } from './quota.ts'
+import { ReplayPrefixMissing, ReplayRestartConflict } from './restart.ts'
 import { ReplayJournalRetired, ReplayStorageBusy, type MatchReplayStore } from './store.ts'
 
 export const MAX_BROWSER_REPLAY_CHUNK_BYTES = 4 * 1024 * 1024
@@ -38,7 +40,7 @@ async function storage<T>(action: () => Promise<T>): Promise<T> {
         cause.message,
       )
     }
-    if (cause instanceof ReplayJournalRetired) {
+    if (cause instanceof ReplayJournalRetired || cause instanceof ReplayRestartConflict) {
       throw new ResponseError(() => text(409, cause.message), cause.message)
     }
     if (cause instanceof InvalidReplay) {
@@ -100,17 +102,37 @@ export function replayRoutes(
             rejected('Invalid X-Replay-After-Seq')
             return empty(400)
           }
+          const restartHeader = ctx.req.headers.get(REPLAY_RESTART)
+          const [id, phase, extra] = restartHeader?.split(':', 3) ?? []
+          if (
+            restartHeader !== null &&
+            (!id ||
+              !UUID_PATTERN.test(id) ||
+              (phase !== 'more' && phase !== 'final') ||
+              extra !== undefined)
+          ) {
+            throw new BadRequest('Invalid replay restart')
+          }
           const body = await readBounded(ctx.req, MAX_BROWSER_REPLAY_CHUNK_BYTES)
           if (body === null) {
             return empty(413)
           }
           bytes = body.length
           const seq = await storage(() =>
-            store.ingestBrowserChunk(owner, matchId, Number(afterSeq), body),
+            store.ingestBrowserChunk(
+              owner,
+              matchId,
+              Number(afterSeq),
+              body,
+              id ? { id, more: phase === 'more' } : undefined,
+            ),
           )
           return text(200, String(seq))
         } catch (cause) {
           if (cause instanceof BadRequest) {
+            if (cause.cause instanceof ReplayPrefixMissing) {
+              ctx.headers.set(REPLAY_PREFIX_MISSING, '1')
+            }
             rejected(cause.message)
           }
           throw cause

@@ -2,6 +2,7 @@ import { expect, spyOn, test } from 'bun:test'
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import type { ReplayRestart } from '../contract/replay-delivery.ts'
 import { Logger } from '../platform/log.ts'
 import { OPERATOR_TOKEN, testServer } from '../test/test-support.ts'
 import { ReplayArchive, s3Bucket, unpackReplay, type ArchiveBucket } from './archive.ts'
@@ -47,7 +48,13 @@ function send(
   store: MatchReplayStore,
   game: number,
   seq: number,
-  { complete = false, deviceId = DEVICE, accountId = null as string | null, padding = 0 } = {},
+  {
+    complete = false,
+    deviceId = DEVICE,
+    accountId = null as string | null,
+    padding = 0,
+    restart = undefined as ReplayRestart | undefined,
+  } = {},
 ) {
   const chunk = {
     version: 2,
@@ -66,7 +73,7 @@ function send(
     context: { execution: 'browser', attemptId: DEVICE, matchId: id(game), gameType: 'commander' },
   }
   const body = new TextEncoder().encode(JSON.stringify(chunk))
-  return store.ingestBrowserChunk({ deviceId, accountId }, id(game), seq - 1, body)
+  return store.ingestBrowserChunk({ deviceId, accountId }, id(game), seq - 1, body, restart)
 }
 
 const key = (game: number, device = DEVICE, account = '') =>
@@ -103,6 +110,70 @@ test('a silent game is archived, and going on the next day replaces its copy', a
   await archive.run()
   expect([...bucket.files.keys()]).toEqual([key(1)])
   expect((await unpackReplay(bucket.files.get(key(1))!)).events).toHaveLength(2)
+})
+
+test('an evicted game refills under a stable archive key without replacing its earlier copy', async () => {
+  const { bucket, clock, store, archive, open } = fixture({
+    maxBytes: 100_000,
+    maxMatchBytes: 100_000,
+  })
+  clock.now -= 60 * MINUTE
+  await send(store, 1, 1, { padding: 20_000, accountId: ACCOUNT })
+  await send(store, 1, 2, { complete: true, accountId: ACCOUNT })
+  await archive.run()
+  const originalKey = key(1, DEVICE, ACCOUNT)
+  const original = bucket.files.get(originalKey)!
+
+  clock.now += 20 * MINUTE
+  await send(store, 2, 1, { padding: 40_000 })
+  await send(store, 3, 1, { padding: 40_000 })
+  expect(await store.export(id(1))).toBeNull()
+  expect(store.health().evictions).toBe(1)
+
+  const restart = { id: crypto.randomUUID(), more: true }
+  const opts = { accountId: ACCOUNT, restart }
+  await send(store, 1, 1, opts)
+  await expect(send(store, 1, 2, { complete: true })).rejects.toThrow('conflicts')
+  await expect(
+    send(store, 1, 1, { restart: { id: crypto.randomUUID(), more: false } }),
+  ).rejects.toThrow('conflicts')
+  clock.now += 30 * MINUTE
+  await archive.run()
+  const copies = () => [...bucket.files.keys()].filter((name) => name.includes(id(1)))
+  const [earlier, recovered] = copies()
+  expect(earlier).toBe(originalKey)
+  expect(recovered).toStartWith(originalKey.replace(/jsonl\.zst$/, ''))
+  expect((await unpackReplay(bucket.files.get(recovered!)!)).status.complete).toBe(false)
+
+  store.close()
+  const reopened = open()
+  await reopened.store.cleanup()
+  expect(await send(reopened.store, 1, 1, opts)).toBe(1) // Lost acknowledgement.
+  const refill = (await reopened.store.export(id(1)))!
+  const finished = {
+    ...refill,
+    batches: [],
+    cards: {},
+    events: [],
+    status: { ...refill.status, complete: true, reason: 'completed' },
+  }
+  await reopened.store.ingestBrowserChunk(
+    { deviceId: DEVICE, accountId: ACCOUNT },
+    id(1),
+    1,
+    new TextEncoder().encode(JSON.stringify(finished)),
+    { ...restart, more: false },
+  )
+  await reopened.archive.run()
+  expect(copies()).toEqual([originalKey, recovered!])
+  expect(bucket.files.get(originalKey)).toBe(original)
+  expect((await unpackReplay(original)).events).toHaveLength(2)
+  const recoveredReplay = await unpackReplay(bucket.files.get(recovered!)!)
+  expect(recoveredReplay.events).toHaveLength(1)
+  expect(recoveredReplay.status.complete).toBe(true)
+  expect(await reopened.archive.deletePlayer({ accountId: ACCOUNT })).toBe(2)
+  expect(copies()).toEqual([])
+  reopened.store.close()
 })
 
 test('a game that goes on during its upload is archived again', async () => {

@@ -8,6 +8,7 @@
     "../browser-engine/tools/saved-engine-messages.ts",
     "../browser-engine/tools/record-game.ts",
     "../browser-engine/tools/replay-recording.test.ts",
-    "../client/src/env.d.ts"
+    "../client/src/env.d.ts",
+    "../server/assets.d.ts"
   ]
 }

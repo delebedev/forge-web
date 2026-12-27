@@ -30,9 +30,13 @@ export const HealthSchema = z.strictObject({
 export const ExportSchema = z.object({
   matchId: z.string(),
   source: z.literal('forge-web-browser'),
-  events: z.array(z.object({ seq: z.number() })),
+  events: z.array(z.object({ seq: z.number(), batchIndex: z.number() })),
+  batches: z.array(z.unknown()),
+  responses: z.array(z.unknown()),
   status: z.object({
     complete: z.boolean(),
+    reason: z.string(),
+    truncated: z.boolean(),
     reportId: z.string().nullable(),
     pinnedUntilMs: z.number().nullable(),
   }),

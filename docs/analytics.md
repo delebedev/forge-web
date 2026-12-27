@@ -101,7 +101,9 @@ that reaches only that bucket.
   minutes. The first pass takes everything on disk, pinned journals included.
 - **What:** `<yyyy>/<mm>/<dd>/<match>.<device>.<account>.jsonl.zst`, dated by the
   game's first upload. The first line is the header and status, the later lines
-  are the uploaded chunks. A resumed game replaces its file.
+  are the uploaded chunks. Continuing a retained journal replaces its file.
+  Refilling an evicted journal adds a stable suffix after the account field so
+  it cannot replace the earlier archive; both files keep the same match ID.
   `bun tools/dev/open-archived-replay.ts <file>` writes the `.greplay.json` the operator
   export would give.
 - **Failures:** the journal's commit record says which state the archive holds, so a failed
@@ -163,9 +165,12 @@ A match that resumes after a reload, or recovers in the same tab, rebuilds by
 replaying from its start, so its own numbering restarts. Its upload continues the
 stored journal instead: the tab keeps where the server's journal ends (the
 acknowledged prefix and any request in flight) in `localStorage`, and the rebuilt
-match sends its resync and later play as the events after it. The stored prefix is
-never resent or rewritten. Play between the last acknowledged chunk and the reload
-is not in the journal; the resync's full game state follows it.
+match sends its resync and later play as the events after it. A retained prefix is
+never rewritten. Play between the last acknowledged chunk and the reload is not
+in that continuation; the resync's full game state follows it. When the server
+confirms the prefix is missing, the streamer can refill it once from the local
+history, without bypassing quota or changing pins. An interrupted refill remains
+incomplete.
 Uploads never gate game actions. A blocked upload, abruptly closed tab, or
 truncated prefix leaves an incomplete replay; client-supplied events are not
 proof that the engine accepted a submitted action. Public browser challenges

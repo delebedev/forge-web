@@ -2,6 +2,7 @@ import { mkdirSync } from 'node:fs'
 import { open, readFile, readdir, stat } from 'node:fs/promises'
 import { join } from 'node:path'
 import { gunzipSync, gzipSync } from 'node:zlib'
+import type { ReplayRestart } from '../contract/replay-delivery.ts'
 import { Logger } from '../platform/log.ts'
 import {
   APPENDED_JOURNAL,
@@ -17,7 +18,6 @@ import {
   BROWSER_REPLAY_FORMATS,
   InvalidReplay,
   MATCH_ID,
-  REPORT_ID,
   UUID_PATTERN,
   bundle,
   decodeBundle,
@@ -29,6 +29,7 @@ import {
   isEmptyDelta,
   metadataSchema,
   requireReplay,
+  requireReportId,
   utf8,
   type AppendedJournal,
   type JournalMetadata,
@@ -41,6 +42,7 @@ import {
 } from './journal.ts'
 import { ReplayQuota, ReplayStorageCapacityExceeded } from './quota.ts'
 import { RetentionIndex, type RetainedReplay } from './retention-index.ts'
+import { checkReplayRestart, restartForAppend } from './restart.ts'
 
 const log = new Logger('forge.web.server.match.MatchReplayStore')
 
@@ -225,8 +227,9 @@ export class MatchReplayStore {
     matchId: string,
     afterSeq: number,
     body: Uint8Array,
+    restart?: ReplayRestart,
   ): Promise<number> {
-    return this.submit(() => this.ingestChunk(owner, matchId, afterSeq, body))
+    return this.submit(() => this.ingestChunk(owner, matchId, afterSeq, body, restart))
   }
 
   export(matchId: string): Promise<ReplayBundle | null> {
@@ -349,6 +352,7 @@ export class MatchReplayStore {
     matchId: string,
     afterSeq: number,
     body: Uint8Array,
+    restart?: ReplayRestart,
   ): Promise<number> {
     requireReplay(BROWSER_MATCH_ID.test(matchId), 'Invalid browser match identity')
     requireReplay(afterSeq >= 0, 'Invalid replay sequence')
@@ -374,6 +378,7 @@ export class MatchReplayStore {
       chunk.events.every((event, index) => event.seq === afterSeq + index + 1),
       'Replay chunk sequence is not contiguous',
     )
+    requireReportId(chunk.status.reportId)
     const metadata = await this.readMetadata(matchId)
     // A match uploaded before appended journals keeps its snapshot; its next chunk is refused rather than converted.
     if (metadata?.journal == null && (await this.legacyBrowserFile(matchId)) !== null) {
@@ -386,6 +391,7 @@ export class MatchReplayStore {
       'Replay attempt identity mismatch',
     )
     const committedSeq = prior?.seq ?? 0
+    checkReplayRestart(prior, afterSeq, chunk, restart)
     if (afterSeq < committedSeq) {
       const retained = await this.readAppended(matchId, prior!)
       const written = retained.events.filter(
@@ -399,7 +405,6 @@ export class MatchReplayStore {
       await this.restorePin(matchId, chunk.status.reportId)
       return committedSeq
     }
-    requireReplay(afterSeq === committedSeq, 'Replay chunk has a gap')
     let status = chunk.status
     if (prior !== null) {
       requireReplay(
@@ -437,6 +442,7 @@ export class MatchReplayStore {
       events,
       batches,
       decodedBytes,
+      restart: restartForAppend(prior, restart),
     }
     const base = metadata ?? {
       deviceId,
@@ -612,7 +618,7 @@ export class MatchReplayStore {
   private async pinJournal(matchId: string, reportId: string): Promise<boolean> {
     this.quota.requireReady()
     requireReplay(MATCH_ID.test(matchId), 'Invalid matchId')
-    requireReplay(REPORT_ID.test(reportId), 'reportId must be 1-100 URL-safe characters')
+    requireReportId(reportId)
     if ((await this.journalFile(matchId)) === null) {
       return false
     }
@@ -633,7 +639,6 @@ export class MatchReplayStore {
   }
 
   private pinBytes(reportId: string, pinnedUntilMs: number) {
-    requireReplay(REPORT_ID.test(reportId), 'reportId must be 1-100 URL-safe characters')
     return utf8(JSON.stringify({ reportId, pinnedUntilMs }))
   }
 
