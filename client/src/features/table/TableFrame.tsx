@@ -3,6 +3,12 @@ import { seatsFor, type TableFormat, type TableSeat, type TableState } from '@co
 import '@shell/public-theme.css'
 import styles from './Table.module.css'
 
+const FORMAT_NAMES: Record<TableFormat, string> = {
+  commander: 'Commander',
+  constructed: 'Constructed',
+  draft: 'Limited',
+}
+
 /** The page around everything but the board. */
 export function TableFrame({
   format,
@@ -22,7 +28,7 @@ export function TableFrame({
         </span>
         <span>
           Private table
-          {format && ` · ${format === 'commander' ? 'Commander' : 'Constructed'}`}
+          {format && ` · ${FORMAT_NAMES[format]}`}
         </span>
         {action ?? <a href="/play/game">Play solo</a>}
       </header>

@@ -37,7 +37,7 @@ export async function readList(input: string, format?: string, checker?: Decklis
   const index = await loadCardIndex()
   const fixed: SpellingFix[] = []
   const missing: DeckContent['cards'] = []
-  let result = await parseDecklist(text, checker)
+  let result = await parseDecklist(text, checker, format)
   for (let pass = 0; !result.ok && pass < 4; pass++) {
     const previous = text
     for (const error of result.errors) {
@@ -71,7 +71,7 @@ export async function readList(input: string, format?: string, checker?: Decklis
     if (!text.trim() || text === previous) {
       break
     }
-    result = await parseDecklist(text, checker)
+    result = await parseDecklist(text, checker, format)
   }
   if (!result.ok && result.errors[0]?.startsWith('Could not')) {
     throw new ListRefused(result.errors[0], result.errors)
@@ -79,7 +79,11 @@ export async function readList(input: string, format?: string, checker?: Decklis
   if (!result.ok || !(result.deck.mainboard.length || result.deck.commandZone.length)) {
     throw new ListRefused(NOT_A_LIST, result.ok ? [] : result.errors)
   }
-  let deck = importedContent('Imported deck', result.deck, 'Timeless')
+  let deck = importedContent(
+    'Imported deck',
+    result.deck,
+    format === 'Limited' ? 'Limited' : 'Timeless',
+  )
   deck.cards.push(...missing)
   const count = deck.cards.reduce((n, c) => n + c.quantity, 0)
   const legends = deck.cards.filter((c) => index.card(c.name)?.canBeCommander)

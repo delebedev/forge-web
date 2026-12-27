@@ -34,7 +34,9 @@ export function waitingFor(table: TableState): string {
   if (problem.why === 'few') {
     return `Waiting for a second player. ${
       host?.seat === table.you
-        ? 'Open a seat or add a computer.'
+        ? table.format === 'draft'
+          ? 'Open a seat for your opponent.'
+          : 'Open a seat or add a computer.'
         : `${hostName(table)} can open a seat.`
     }`
   }
