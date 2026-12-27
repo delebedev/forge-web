@@ -282,7 +282,7 @@ function Table({ invite }: { invite?: string }) {
     <main className={'public-theme ' + styles.page}>
       <header className={styles.bar}>
         <span>
-          <img src="/icon-512.svg" alt="" width="32" height="32" />
+          <img src="/forge.svg" alt="" width="24" height="28" />
           Forge Web
         </span>
         <span>Private game · 1v1</span>

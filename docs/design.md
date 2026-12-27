@@ -14,6 +14,8 @@ in a game as well as in any [Storybook examples](storybook.md) that cover it.
 
 ## Colors
 
+Use the transparent [Forge mark](../client/public/forge.svg) in the product. Browser and installed app icons put the same mark on charcoal. After changing the mark, run `sh client/tools/generate-icons.sh` with ImageMagick to refresh the checked-in icons.
+
 Primary clay marks an available commitment, active priority and combat links. Its lighter hover state adds feedback without changing the surface. Playable cards in hand use a 2px soft yellow ring (`--hand-playable-border`) to distinguish availability from clay actions and red card frames. Neutral charcoal is the canvas; the lighter neutral surface supports forms, dialogs and previews. Off-white carries essential text; muted warm gray carries secondary labels. Translucent text-colored lines and fields define boundaries without enclosing every region. Error coral remains distinct from normal muted status text.
 
 **The Action Accent Rule.** Clay marks commitments, priority and combat. On the battlefield, turquoise edges show available actions, with a thinner edge for mana. A heavier amber edge marks the player’s selection. Reserve off-white outlines for keyboard focus and soft yellow rings for playable cards in hand.

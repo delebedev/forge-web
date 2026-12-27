@@ -55,7 +55,6 @@
 .public-theme .public-primary:disabled { opacity: .55; cursor: not-allowed; }
 .site-header { box-sizing: border-box; height: var(--public-header-height); flex-shrink: 0; display: flex; align-items: center; gap: 55px; padding: var(--public-safe-top) 4% 0; border-bottom: 1px solid var(--public-line); }
 .site-brand { display: inline-flex; flex-shrink: 0; align-items: center; gap: 12px; color: var(--public-text); font-size: 22px; font-weight: 600; text-decoration: none; letter-spacing: -.025em; }
-.site-brand svg { width: 24px; height: 28px; color: var(--public-accent); }
 .site-brand-web { font-weight: 400; color: var(--public-muted); }
 .site-header-links { margin-left: auto; display: flex; align-items: center; gap: 30px; }
 .site-header-links a, .site-header-links button { padding: 10px 0; border: 0; background: none; color: var(--public-text); font: 14px var(--public-body); text-decoration: none; cursor: pointer; }
