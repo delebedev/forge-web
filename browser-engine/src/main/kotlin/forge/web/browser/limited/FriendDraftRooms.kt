@@ -19,6 +19,9 @@ internal data class FriendDraftJoin(val name: String)
 internal data class FriendDraftStart(val fillWithBots: Boolean)
 
 @Serializable
+internal data class FriendDraftMatchTable(val code: String)
+
+@Serializable
 internal data class FriendDraftRoomView(
     val code: String,
     val host: Boolean,
@@ -29,6 +32,7 @@ internal data class FriendDraftRoomView(
     val packSets: List<String>,
     val started: Boolean,
     val draft: FriendDraftSeatView?,
+    val matchTable: String?,
 )
 
 internal class FriendDraftProblem(val status: Int, message: String) : RuntimeException(message)
@@ -45,12 +49,13 @@ private class Room(
     var touched = now
     var bots = 0
     var pod: FriendDraftPod? = null
+    var matchTable: String? = null
 
     fun view(browser: String?): FriendDraftRoomView {
         val seat = people.keys.indexOf(browser).takeIf { it >= 0 }
         return FriendDraftRoomView(
             code, browser == owner, seat?.plus(1), people.values.toList(), limit, bots, packSets,
-            pod != null, seat?.let { pod?.view(it) },
+            pod != null, seat?.let { pod?.view(it) }, seat?.let { matchTable },
         )
     }
 }
@@ -73,7 +78,7 @@ internal class FriendDraftRooms(
         if (request.packSets.size != 3 || request.packSets.any { !BrowserLimited.isSupported(it) }) {
             fail(400, "Choose a supported set for each of the three boosters.")
         }
-        rooms.values.firstOrNull { it.owner == browser }?.let { return it.view(browser) }
+        rooms.values.firstOrNull { it.owner == browser && it.pod?.finished != true }?.let { return it.view(browser) }
         if (rooms.size >= MAX_ROOMS) fail(503, "There are too many open drafts.")
         val code = UUID.randomUUID().toString().replace("-", "")
         val room = Room(code, browser, request.seats, request.packSets, name, now())
@@ -132,6 +137,22 @@ internal class FriendDraftRooms(
         if (seat < 0) fail(403, "Join the draft before picking.")
         val pod = room.pod ?: fail(409, "The draft has not started.")
         if (!pod.pick(seat, request)) fail(409, "That pick no longer belongs to your current booster.")
+        return room.view(browser)
+    }
+
+    @Synchronized
+    fun linkMatchTable(
+        code: String,
+        browser: String?,
+        request: FriendDraftMatchTable,
+    ): FriendDraftRoomView {
+        val room = room(code, browser)
+        if (browser != room.owner) fail(403, "Only the draft host can open its match table.")
+        if (room.pod?.finished != true || room.people.size != 2) {
+            fail(409, "A shared match table needs a completed draft with two people.")
+        }
+        if (!request.code.matches(Regex("[a-f0-9]{32}"))) fail(400, "Invalid private table link.")
+        room.matchTable = request.code
         return room.view(browser)
     }
 

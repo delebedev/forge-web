@@ -90,7 +90,22 @@ try {
       }
     })
   })
-  await button(hostPage, 'Play Draft Match').click()
+  assert.equal(await button(guestPage, 'Play Draft Match').count(), 0)
+  await guestPage.getByRole('status').filter({ hasText: 'to open the draft match.' }).waitFor()
+  const spectator = await browser.newContext({ baseURL, ignoreHTTPSErrors: localTls })
+  try {
+    const foreign = await guest.request.post(roomPath + '/match-table', {
+      data: { code: '1234567890abcdef1234567890abcdef' },
+    })
+    assert.equal(foreign.status(), 403)
+    await button(hostPage, 'Play Draft Match').click()
+    await button(guestPage, 'Join Draft Match').waitFor()
+    const publicRoom = await json(await spectator.request.get(roomPath))
+    assert.equal(publicRoom.matchTable ?? null, null)
+  } finally {
+    await spectator.close()
+  }
+
   try {
     await hostPage.waitForURL(/\/play\/table#/, { timeout: 10_000 })
   } catch (error) {
@@ -105,8 +120,6 @@ try {
     .getByText('Draft match test host’s draft deck')
     .waitFor()
   console.log('Draft builder opened the private table and handed it the host deck.')
-  await button(guestPage, 'Join with a match invite').click()
-  await guestPage.getByLabel('Private table invite').fill(hostPage.url())
   await button(guestPage, 'Join Draft Match').click()
   await guestPage.waitForURL(/\/play\/table#/)
   await guestPage

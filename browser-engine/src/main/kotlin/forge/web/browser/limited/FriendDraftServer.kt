@@ -80,6 +80,8 @@ object FriendDraftServer {
             }
             action == "start" && method == "POST" ->
                 exchange.send(200, rooms.start(code, browser, exchange.jsonBody<FriendDraftStart>()))
+            action == "match-table" && method == "POST" ->
+                exchange.send(200, rooms.linkMatchTable(code, browser, exchange.jsonBody<FriendDraftMatchTable>()))
             action == "pick" && method == "POST" ->
                 exchange.send(200, rooms.pick(code, browser, exchange.jsonBody<FriendDraftPick>()))
             action == null && method == "DELETE" -> {

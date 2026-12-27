@@ -7,7 +7,7 @@ people who joined, or let bots fill the empty seats.
 
 After all players have chosen a card, Forge passes the packs. Reloading in the
 same browser keeps your seat. When the draft finishes, build a deck and save
-the main deck and sideboard with **Copy decklist** or **Download .txt**.
+the main deck and sideboard with **Copy decklist** or **Download .txt**. From the finished deck editor, **New Draft with Friends** opens a fresh setup. The previous invite still opens its drafted pool while the room is available.
 
 ## Enable the companion service
 
@@ -50,10 +50,12 @@ fixture to use the fixed code `123456`.
 
 ## Play a draft match
 
-After a draft, build a deck with at least 40 main-deck cards. Choose
-**Play Draft Match** to open a private two-player Draft table and share its
-invite. The other player can use **Join with a match invite** from their
-deck builder. Both actions transfer the player's main deck and sideboard.
+After a draft, build a deck with at least 40 main-deck cards. With two
+human drafters, the draft host chooses **Play Draft Match** and the guest
+chooses **Join Draft Match** in their own deck editor once the table is
+ready. For larger pods, one player opens a match and shares its invite.
+The other uses **Join with a match invite**. The deck editor transfers
+each player's main deck and sideboard.
 
 You can also open a **Draft** table from **Play with a friend** and import
 an exported list. Both players keep their drafted sideboards. Between

@@ -11,7 +11,7 @@ import { TextField } from '@shared/ui/Field'
 import { DraftWorkspace } from './draft/DraftWorkspace'
 import { SetPicker } from './SetPicker'
 import { LimitedDeckBuilder } from './LimitedDeckBuilder'
-import { createFriendDraft, useFriendDraftRoom } from './friend-draft-room'
+import { createFriendDraft, linkFriendDraftMatch, useFriendDraftRoom } from './friend-draft-room'
 import styles from './FriendDraftRoute.module.css'
 
 const HOME = '/play/limited?mode=draft'
@@ -279,6 +279,9 @@ function FinishedDraft({
   const [joining, setJoining] = useState(false)
   const [opening, setOpening] = useState(false)
   const [error, setError] = useState<string>()
+  const [existingTable, setExistingTable] = useState<string>()
+  const paired = room.people.length === 2
+  const guest = paired && !room.host
   const savedKey = `forge:friend-draft-deck:${room.code}`
   const [savedDeck] = useState<string[] | undefined>(() => {
     try {
@@ -292,30 +295,44 @@ function FinishedDraft({
   })
 
   async function play(mainboard: string[], sideboard: string[]) {
-    const inviteCode = joining ? draftTableCode(invite) : undefined
+    if (opening || (guest && !room.matchTable)) {
+      return
+    }
+    const inviteCode = guest ? room.matchTable : joining ? draftTableCode(invite) : undefined
     if (joining && !inviteCode) {
       setError('Paste the private table invite from your opponent.')
       return
     }
     const name = room.people[(room.seat ?? 1) - 1] ?? 'Drafter'
     setError(undefined)
+    setExistingTable(undefined)
     setOpening(true)
     try {
       const { createTable, handOffDraftDeck } = await import('@features/table/table-room')
+      const pendingTableKey = savedKey + ':match-table'
       const result = inviteCode ? { code: inviteCode } : await createTable('draft', name)
-      if ('problem' in result) {
-        setError(
-          result.problem === 'busy'
-            ? 'Close your other private table before opening a draft match.'
-            : 'Could not open a draft match. Try again.',
-        )
+      const resuming =
+        'problem' in result &&
+        result.problem === 'busy' &&
+        (result.code === room.matchTable || result.code === sessionStore.getItem(pendingTableKey))
+      const tableCode = result.code
+      if (!tableCode || ('problem' in result && !resuming)) {
+        if ('problem' in result && result.problem === 'busy' && tableCode) {
+          setExistingTable(tableCode)
+          setError('Close your existing private table before opening a draft match.')
+        } else {
+          setError('Could not open a draft match. Check your connection and try again.')
+        }
         return
+      }
+      if (paired && room.host) {
+        sessionStore.setItem(pendingTableKey, tableCode)
       }
       const rows = (cards: string[]) =>
         toWebDeckCards(cards).map(({ quantity, cardName }) => `${quantity} ${cardName}`)
       const list = ['[Deck]', ...rows(mainboard), '[Sideboard]', ...rows(sideboard)].join('\n')
       sessionStore.setItem(savedKey, JSON.stringify(mainboard))
-      const stored = handOffDraftDeck(result.code, {
+      const stored = handOffDraftDeck(tableCode, {
         player: name,
         deck: { name: `${name}’s draft deck`, list },
       })
@@ -325,7 +342,10 @@ function FinishedDraft({
         )
         return
       }
-      location.assign(`/play/table#${result.code}`)
+      if (paired && room.host) {
+        await linkFriendDraftMatch(room.code, tableCode)
+      }
+      location.assign(`/play/table#${tableCode}`)
     } catch {
       setError('Could not open the draft match. Try again.')
     } finally {
@@ -347,28 +367,39 @@ function FinishedDraft({
         exportList
         onBack={() => reactNavigate(HOME)}
         actions={
-          <div className={styles.fields}>
-            <Button
-              variant="secondary"
-              disabled={opening}
-              onClick={() => {
-                setError(undefined)
-                setJoining(!joining)
-              }}
-            >
-              {joining ? 'Open my own match' : 'Join with a match invite'}
+          <>
+            <Button variant="secondary" onClick={() => reactNavigate(INVITE)}>
+              New Draft with Friends
             </Button>
-            {joining && (
-              <label className={styles.invite}>
-                Private table invite
-                <TextField value={invite} onChange={(event) => setInvite(event.target.value)} />
-              </label>
+            {guest && !room.matchTable && (
+              <p role="status">Waiting for {room.people[0]} to open the draft match.</p>
             )}
-          </div>
+            {existingTable && <a href={`/play/table#${existingTable}`}>Open existing table</a>}
+            {!paired && (
+              <div className={styles.fields}>
+                <Button
+                  variant="secondary"
+                  disabled={opening}
+                  onClick={() => {
+                    setError(undefined)
+                    setJoining(!joining)
+                  }}
+                >
+                  {joining ? 'Open my own match' : 'Join with a match invite'}
+                </Button>
+                {joining && (
+                  <label className={styles.invite}>
+                    Private table invite
+                    <TextField value={invite} onChange={(event) => setInvite(event.target.value)} />
+                  </label>
+                )}
+              </div>
+            )}
+          </>
         }
-        onSubmit={(main, side) => void play(main, side)}
-        submitLabel={joining ? 'Join Draft Match' : 'Play Draft Match'}
-        submittingLabel={joining ? 'Joining match…' : 'Opening match…'}
+        onSubmit={guest && !room.matchTable ? undefined : (main, side) => void play(main, side)}
+        submitLabel={guest || joining ? 'Join Draft Match' : 'Play Draft Match'}
+        submittingLabel={guest || joining ? 'Joining match…' : 'Opening match…'}
         submitting={opening}
       />
     </main>

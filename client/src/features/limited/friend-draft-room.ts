@@ -46,6 +46,10 @@ export function createFriendDraft(
   return readRoom('', post({ name, seats, packSets }))
 }
 
+export function linkFriendDraftMatch(roomCode: string, tableCode: string) {
+  return readRoom('/' + encodeURIComponent(roomCode) + '/match-table', post({ code: tableCode }))
+}
+
 export async function friendDraftAvailable(signal: AbortSignal): Promise<boolean> {
   const response = await fetch(FRIEND_DRAFT_PATH + '/status', { cache: 'no-store', signal })
   return response.ok && (await response.json()).enabled === true

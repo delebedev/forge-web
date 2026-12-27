@@ -11,6 +11,10 @@ export const FriendDraftRoomSchema = z.object({
   bots: z.number().int().min(0).max(7),
   packSets: z.tuple([z.string(), z.string(), z.string()]),
   started: z.boolean(),
+  matchTable: z
+    .string()
+    .regex(/^[a-f0-9]{32}$/)
+    .nullish(),
   draft: z
     .object({
       round: z.number().int().min(0).max(2),
