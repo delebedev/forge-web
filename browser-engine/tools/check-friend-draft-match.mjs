@@ -65,7 +65,8 @@ try {
       )
       const page = await context.newPage()
       await page.goto('/play/limited?mode=draft&friends=1&table=' + code)
-      await button(page, 'Fill with lands').click()
+      page.setDefaultTimeout(20_000)
+      await page.getByRole('button', { name: /^Fill with lands/ }).click()
       return page
     }),
   )
