@@ -62,6 +62,7 @@ export function DraftPackArea({
   hasScores,
   onPick,
   onLeave,
+  leaveLabel = 'Save & exit',
   onToggleAutoPick,
   onToggleSort,
 }: {
@@ -77,6 +78,7 @@ export function DraftPackArea({
   sortMode: 'ranked' | 'natural'
   hasScores: boolean
   onLeave?: () => void
+  leaveLabel?: string
   onPick: (card: DraftCard) => void
   onToggleAutoPick?: () => void
   onToggleSort: () => void
@@ -137,7 +139,7 @@ export function DraftPackArea({
           </button>
           {onLeave && (
             <Button size="compact" variant="secondary" disabled={picking} onClick={onLeave}>
-              Save & exit
+              {leaveLabel}
             </Button>
           )}
         </div>

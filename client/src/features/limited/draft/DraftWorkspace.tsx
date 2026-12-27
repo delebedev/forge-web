@@ -70,6 +70,7 @@ export interface DraftWorkspaceProps {
   error?: string | null
   autoPicking?: boolean
   onLeave?: () => void
+  leaveLabel?: string
   onPick: (card: DraftCard) => void
   onAutoPick?: () => void
 }
@@ -90,6 +91,7 @@ export function DraftWorkspace({
   autoPicking = false,
   onPick,
   onLeave,
+  leaveLabel,
   onAutoPick,
 }: DraftWorkspaceProps) {
   const [sortMode, setSortMode] = useState<'ranked' | 'natural'>('natural')
@@ -115,6 +117,7 @@ export function DraftWorkspace({
         hasScores={hasScores}
         onPick={onPick}
         onLeave={onLeave}
+        leaveLabel={leaveLabel}
         onToggleAutoPick={onAutoPick}
         onToggleSort={() => setSortMode((mode) => (mode === 'ranked' ? 'natural' : 'ranked'))}
       />

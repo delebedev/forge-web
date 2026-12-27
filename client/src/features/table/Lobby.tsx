@@ -110,11 +110,13 @@ export function Lobby({
   connected,
   session,
   onAsk,
+  onPrepare,
 }: {
   table: TableState
   connected: boolean
   session: TableSession
   onAsk: (what: AskFor) => void
+  onPrepare: (mode: 'draft' | 'sealed') => void
 }) {
   const host = isHost(table)
   const { loadingDetail } = useDecksSnapshot()
@@ -135,6 +137,25 @@ export function Lobby({
           <DeckTiles
             format={table.format}
             chosen={open.deck}
+            controls={
+              table.format === 'draft' && (
+                <div className={styles.prepare}>
+                  <div className={styles.actions}>
+                    <Button disabled={!connected || checking} onClick={() => onPrepare('draft')}>
+                      Booster Draft
+                    </Button>
+                    <Button
+                      variant="secondary"
+                      disabled={!connected || checking}
+                      onClick={() => onPrepare('sealed')}
+                    >
+                      Sealed
+                    </Button>
+                  </div>
+                  <p>You each draft separately against seven bots.</p>
+                </div>
+              )
+            }
             importTile={table.format === 'draft'}
             savedTiles={
               table.format === 'draft'

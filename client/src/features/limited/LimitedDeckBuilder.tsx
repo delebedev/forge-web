@@ -19,6 +19,8 @@ export function LimitedDeckBuilder({
   submitting,
   onSubmit,
   onBack,
+  backLabel = 'Saved pools',
+  submitLabel,
   actions,
   menu,
 }: {
@@ -31,6 +33,8 @@ export function LimitedDeckBuilder({
   submitting?: boolean
   onSubmit: (mainboard: string[], sideboard: string[]) => void
   onBack?: () => void
+  backLabel?: string
+  submitLabel?: string
   actions?: ReactNode
   menu?: ReactNode
 }) {
@@ -62,7 +66,7 @@ export function LimitedDeckBuilder({
     <DeckScreen
       deck={deck}
       startsOpen
-      back="Saved pools"
+      back={backLabel}
       onBack={onBack ?? (() => {})}
       menu={menu}
       actions={
@@ -78,6 +82,7 @@ export function LimitedDeckBuilder({
       about={submitting ? 'Starting game…' : undefined}
       note={error && <p role="alert">{error}</p>}
       onChange={setDeck}
+      playLabel={submitLabel}
       onPlay={() => {
         if (!submitting) {
           onSubmit(names(deck.cards), names(deck.sideboard))
