@@ -2,7 +2,7 @@ import { Fragment, useEffect, useState } from 'react'
 import { Modal } from '@shared/ui/Modal'
 import { discordLinkProps } from '@shared/community'
 import { LazyCardPreviews } from '@features/changelog/LazyCardPreviews'
-import { formatWhatsNewDate, type WhatsNewDay } from './feed'
+import { formatWhatsNewDate, splitContributorCredit, type WhatsNewDay } from './feed'
 import styles from './WhatsNewModal.module.css'
 
 export function WhatsNewModal({
@@ -47,7 +47,7 @@ export function WhatsNewModal({
                     {group.name && <h4>{group.name}</h4>}
                     <ul>
                       {group.bullets.map((bullet, index) => (
-                        <li key={index}>{withCardNames(bullet)}</li>
+                        <li key={index}>{renderBullet(bullet)}</li>
                       ))}
                     </ul>
                   </Fragment>
@@ -66,15 +66,32 @@ export function WhatsNewModal({
   )
 }
 
-/** Shows the card names a line marks as `**Name**` in bold, for `LazyCardPreviews` to find. */
-function withCardNames(line: string) {
-  return line.split(/\*\*(.+?)\*\*/).map((part, index) =>
-    index % 2 ? (
-      <strong className="changelog-card" key={index}>
-        {part}
-      </strong>
-    ) : (
-      part
-    ),
+function renderBullet(line: string) {
+  const { text, authors } = splitContributorCredit(line)
+  return (
+    <>
+      {text.split(/\*\*(.+?)\*\*/).map((part, index) =>
+        index % 2 ? (
+          <strong className="changelog-card" key={index}>
+            {part}
+          </strong>
+        ) : (
+          part
+        ),
+      )}
+      {authors.length > 0 && (
+        <span className={styles.credit}>
+          {' by '}
+          {authors.map((author, index) => (
+            <Fragment key={author}>
+              {index > 0 && ', '}
+              <a href={`https://github.com/${author}`} target="_blank" rel="noopener noreferrer">
+                @{author}
+              </a>
+            </Fragment>
+          ))}
+        </span>
+      )}
+    </>
   )
 }

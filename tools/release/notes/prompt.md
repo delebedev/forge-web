@@ -47,6 +47,7 @@ the outdated claim.
 Write each bullet as one line to skim, not a paragraph:
 
 - At most 12 words, not counting marked card names. The headline has the same limit.
+- Do not name or thank contributors in the copy. The publisher adds credits from the cited pull requests.
 - One result per line. Several changes behind one result share a line that cites them all.
 - A fix names the card or place first, then what went wrong: "**Ponder**: froze after
   shuffling". Never say how it was fixed or that it now works.

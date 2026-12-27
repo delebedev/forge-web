@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { formatWhatsNewDate, loadWhatsNew, parseWhatsNew } from './feed'
+import { formatWhatsNewDate, loadWhatsNew, parseWhatsNew, splitContributorCredit } from './feed'
 
 describe("What's new feed", () => {
   it('loads the production publication without browser caching', async () => {
@@ -61,5 +61,22 @@ describe("What's new feed", () => {
 
   it('rejects unsupported markdown instead of treating it as player copy', () => {
     expect(() => parseWhatsNew('## 2026-09-06\n\nA paragraph')).toThrow('Unsupported')
+  })
+
+  it('recognizes only the publisher’s trailing GitHub profile links', () => {
+    const text = '**Ponder**: drawing by itself worked'
+    expect(
+      splitContributorCredit(
+        `${text} by [@frshbeetz](https://github.com/frshbeetz), [@outside-two](https://github.com/outside-two)`,
+      ),
+    ).toEqual({ text, authors: ['frshbeetz', 'outside-two'] })
+    for (const line of [
+      text,
+      `${text} by [@alice](https://github.com/bob)`,
+      `${text} by [@alice](javascript:alert(1))`,
+      `${text} by [@alice](https://github.com/alice) then another change`,
+    ]) {
+      expect(splitContributorCredit(line)).toEqual({ text: line, authors: [] })
+    }
   })
 })

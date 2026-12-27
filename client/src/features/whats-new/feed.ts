@@ -16,6 +16,22 @@ const DAY_HEADING = /^## (\d{4}-\d{2}-\d{2})$/
 const HEADLINE_HEADING = /^### (.+)$/
 const GROUP_HEADING = /^#### (.+)$/
 const BULLET = /^[-*] (.+)$/
+const PROFILE_LINK = /^\[@([A-Za-z0-9-]{1,39})\]\(https:\/\/github\.com\/\1\)$/
+
+/** The publisher adds these profile links. Other markup remains ordinary text. */
+export function splitContributorCredit(bullet: string) {
+  const start = bullet.lastIndexOf(' by ')
+  if (start !== -1) {
+    const authors = bullet
+      .slice(start + 4)
+      .split(', ')
+      .map((link) => PROFILE_LINK.exec(link)?.[1])
+    if (authors.every((author) => author !== undefined)) {
+      return { text: bullet.slice(0, start), authors }
+    }
+  }
+  return { text: bullet, authors: [] }
+}
 
 /**
  * Parse the small authored feed format. Dates are calendar dates, authored as

@@ -245,10 +245,117 @@ class ReleaseNotesTest(unittest.TestCase):
                 patch.object(notes, 'pin', return_value='0'*40), patch.object(notes, 'present'), patch.object(notes, 'contains', return_value=False):
             return notes.collect(deployment, base={'day': '2026-12-11', 'frontend': 'a'*40, 'backend': 'a'*40})
 
+    def test_credit_is_added_after_drafting_and_survives_a_same_day_rewrite(self):
+        text = 'one two three four five six seven eight nine ten eleven twelve'
+        web = {'id': 'web:a', 'contributors': ['Outside-One'], 'removed': False, 'revision': 'a'}
+        leyline = {'id': 'leyline:b', 'contributors': ['outside-one', 'Outside-Two']}
+        manifest = {'day': '2026-12-12', 'run_id': NEWER, 'changes': [web, leyline]}
+        candidate = {'headline': '', 'bullets': [{'group': 'New', 'text': text, 'sources': ['web:a', 'leyline:b']}],
+                     'coverage': [{'id': i['id'], 'audience': 'player', 'fact': 'Fact.', 'reason': 'Visible.'}
+                                  for i in manifest['changes']]}
+        notes.validate_style(candidate, manifest)
+        made_up = copy.deepcopy(candidate)
+        made_up['bullets'][0]['text'] = 'Thanks to @made-up'
+        with self.assertRaisesRegex(ValueError, 'credits are supplied by the publisher'):
+            notes.validate_style(made_up, manifest)
+        self.assertNotIn('Outside-One', str(notes.model_evidence(manifest)))
+        public, draft = notes.publication_snapshot(manifest, candidate)
+        body = notes.entry(manifest['day'], draft['candidate'], public['changes'])
+        self.assertIn(f'- {text} by [@Outside-One](https://github.com/Outside-One), [@Outside-Two](https://github.com/Outside-Two)', body)
+
+        second = self.collect_second(body, draft['candidate'], public, [web])
+        self.assertEqual(second['changes'][0]['announced_in'], ['carried:0'])
+        self.assertEqual(second['changes'][1]['title'], text)
+        next_change = {'id': 'leyline:c', 'contributors': ['Outside-Three']}
+        second['changes'].append(next_change)
+        revised = {'headline': '', 'bullets': [{'group': 'New', 'text': 'Updated outcome', 'sources': ['carried:0', 'leyline:c']}],
+                   'coverage': [{'id': i['id'], 'audience': 'player', 'fact': 'Fact.', 'reason': 'Visible.'}
+                                for i in second['changes']]}
+        notes.validate_candidate(revised, second)
+        notes.validate_style(revised, second)
+        second_public, second_draft = notes.publication_snapshot(second, revised)
+        second_body = notes.entry(second['day'], second_draft['candidate'], second_public['changes'])
+        self.assertIn('Updated outcome by [@Outside-One]', second_body)
+        self.assertIn('[@Outside-Two]', second_body)
+        self.assertIn('[@Outside-Three]', second_body)
+
+    def test_identical_carried_copy_in_new_and_fixed_keeps_separate_credits(self):
+        text = 'The deck is easier to read'
+        groups = ['New', 'Fixed']
+        manifest = {'day': '2026-12-12', 'run_id': NEWER, 'changes': [
+            {'id': 'web:a', 'revision': 'a', 'removed': False},
+            {'id': 'leyline:b', 'revision': 'b', 'removed': False},
+            {'id': 'carried:0', 'group': 'New', 'title': text, 'contributors': ['New-Author']},
+            {'id': 'carried:1', 'group': 'Fixed', 'title': text, 'contributors': ['Fix-Author']},
+        ]}
+        expected = [(group, f'{text} by [@{author}](https://github.com/{author})')
+                    for group, author in zip(groups, ['New-Author', 'Fix-Author'])]
+        for explicit in (True, False):
+            with self.subTest(explicit=explicit):
+                candidate = {'headline': '', 'bullets': [
+                    {'group': group, 'text': text, 'sources': [source, f'carried:{i}'] if explicit else [source]}
+                    for i, (group, source) in enumerate(zip(groups, ['web:a', 'leyline:b']))],
+                    'coverage': [{'id': item['id'], 'audience': 'player', 'fact': 'Fact.', 'reason': 'Visible.'}
+                                 for item in manifest['changes']]}
+                notes.validate_candidate(candidate, manifest)
+                notes.validate_style(candidate, manifest)
+                public, draft = notes.publication_snapshot(manifest, candidate)
+                body = notes.entry(manifest['day'], draft['candidate'], public['changes'])
+                self.assertEqual(notes.parse_entry(body)[2], expected)
+                later = self.collect_second(body, draft['candidate'], public, manifest['changes'][:2])
+                self.assertEqual([item['announced_in'] for item in later['changes'][:2]], [['carried:0'], ['carried:1']])
+
+    def test_consolidated_line_keeps_explicit_and_implicit_carried_credits(self):
+        text = 'Deck cards stay under the pointer'
+        manifest = {'day': '2026-12-12', 'run_id': NEWER, 'changes': [
+            {'id': 'web:a', 'revision': 'a', 'removed': False, 'announced_in': ['carried:0']},
+            {'id': 'web:b', 'revision': 'b', 'removed': False, 'announced_in': ['carried:1']},
+            {'id': 'web:c'},
+            {'id': 'carried:0', 'title': 'Deck cards stay visible', 'group': 'Fixed', 'contributors': ['Author-A']},
+            {'id': 'carried:1', 'title': text, 'group': 'Fixed', 'contributors': ['Author-B']},
+        ]}
+        candidate = {'headline': '', 'bullets': [{'group': 'Fixed', 'text': text, 'sources': ['carried:0', 'web:c']}],
+                     'coverage': [{'id': item['id'], 'audience': 'player', 'fact': 'Fact.', 'reason': 'Visible.'}
+                                  for item in manifest['changes']]}
+        notes.validate_candidate(candidate, manifest)
+        notes.validate_style(candidate, manifest)
+        public, draft = notes.publication_snapshot(manifest, candidate)
+        body = notes.entry(manifest['day'], draft['candidate'], public['changes'])
+        self.assertEqual(notes.parse_entry(body)[2], [('Fixed', f'{text} by [@Author-A](https://github.com/Author-A), '
+                                                                '[@Author-B](https://github.com/Author-B)')])
+        later = self.collect_second(body, draft['candidate'], public, manifest['changes'][:2])
+        self.assertEqual([item['announced_in'] for item in later['changes'][:2]], [['carried:0'], ['carried:0']])
+        candidate['bullets'][0]['group'] = 'New'
+        with self.assertRaisesRegex(ValueError, 'missing carried IDs'):
+            notes.validate_candidate(candidate, manifest)
+
+    def test_feed_backfills_the_archived_draft_builder_fix_for_both_surfaces(self):
+        old = {'day': '2026-12-25', 'run_id': NEWER}
+        body = '## 2026-12-25\n\n#### Fixed\n\n- Draft deck builder: overlapping cards moved under the pointer\n- Unrelated fix\n'
+        latest = {'day': '2026-12-26', 'run_id': NEWER + 1, 'changes': [{'id': 'web:a'}]}
+        candidate = {'headline': '', 'bullets': [{'group': 'New', 'text': 'New update', 'sources': ['web:a']}],
+                     'coverage': [{'id': 'web:a', 'audience': 'player', 'fact': 'Fact.', 'reason': 'Visible.'}]}
+        release = {'tag_name': 'deploy-1', 'draft': False, 'body': body}
+        author = {'user': {'login': 'frshbeetz', 'type': 'User'}}
+        with tempfile.TemporaryDirectory() as directory, patch.object(notes, 'releases', return_value=[release]), \
+                patch.object(notes, 'asset', side_effect=[latest, {'candidate': candidate}, old]), \
+                patch.object(notes, 'api', return_value=author) as api:
+            output = Path(directory)
+            notes.feed('deploy-2', output)
+            for name in ('whats-new.md', 'changelog.md'):
+                published = (output / name).read_text()
+                self.assertIn('under the pointer by [@frshbeetz](https://github.com/frshbeetz)', published)
+                self.assertEqual(published.count('[@frshbeetz]'), 1)
+            html = notes.changelog_html(published)
+            self.assertIn('<span class="changelog-credit"> by <a href="https://github.com/frshbeetz"', html)
+            self.assertNotIn('<a href="javascript:', notes.line_html('Unsafe by [@foo](javascript:alert(1))'))
+            api.assert_called_once_with('repos/delebedev/forge-web/pulls/680')
+
     def test_a_line_taken_back_stays_away_from_the_days_later_entries(self):
         manifest = {'day': '2026-12-12', 'run_id': NEWER, 'changes': [
-            {'id': 'web:a'}, {'id': 'web:b'}, {'id': 'web:c', 'announced_in': ['carried:0']}, {'id': 'web:d'},
-            {'id': 'carried:0', 'title': 'Gone', 'group': 'Fixed'}]}
+            {'id': 'web:a', 'contributors': ['Stays-Author']}, {'id': 'web:b'},
+            {'id': 'web:c', 'announced_in': ['carried:0']}, {'id': 'web:d'},
+            {'id': 'carried:0', 'title': 'Gone', 'group': 'Fixed', 'contributors': ['Gone-Author']}]}
         candidate = {'headline': '', 'bullets': [
             {'group': 'New', 'text': 'Stays', 'sources': ['web:a', 'web:b']}, {'group': 'Fixed', 'text': 'Untrue', 'sources': ['web:b']},
             {'group': 'Fixed', 'text': 'Gone', 'sources': ['carried:0']}],
@@ -257,6 +364,8 @@ class ReleaseNotesTest(unittest.TestCase):
         notes.validate_candidate(candidate, manifest)
         public, corrected = notes.without_lines(manifest, candidate, ['Untrue', 'Gone'])
         self.assertEqual([bullet['text'] for bullet in corrected['bullets']], ['Stays'])
+        self.assertIn('[@Stays-Author]', notes.entry(manifest['day'], corrected, public['changes']))
+        self.assertNotIn('Gone-Author', str(public))
         self.assertEqual({row['id']: row['audience'] for row in corrected['coverage']},
                          {'web:a': 'player', 'web:b': 'player', 'web:c': 'internal', 'web:d': 'uncertain'})
         with self.assertRaisesRegex(ValueError, "Not a line of this entry: .'Typo'"):
@@ -552,12 +661,47 @@ class ReleaseNotesTest(unittest.TestCase):
             git('checkout', '-q', 'main')
             file.write_text('base\nland fix\n'); git('commit', '-qam', 'Land fix (#7)')
             git('merge', '-q', '--no-ff', 'docs', '-m', 'Merge pull request #8 from owner/docs')
-            pulls = {'7': {'html_url': 'pull/7', 'body': 'Fix.'}, '8': {'html_url': 'pull/8', 'title': 'Explain docs', 'body': 'Docs.'}}
-            with patch.object(notes, 'api', side_effect=lambda path: pulls[path.rsplit('/', 1)[1]]):
-                items = notes.changes(repo, base, git('rev-parse', 'HEAD'), 'leyline')
+            pulls = {
+                '7': {'html_url': 'pull/7', 'body': 'Fix.\r\n\r\nContributor-PR: delebedev/forge-web#999999\r\n'
+                                                 'Contributor-PR: delebedev/forge-web#736\r\n',
+                      'user': {'login': 'delebedev', 'type': 'User'}},
+                '8': {'html_url': 'pull/8', 'title': 'Explain docs', 'body': 'Docs.',
+                      'user': {'login': 'dependabot[bot]', 'type': 'Bot'}},
+                '736': {'user': {'login': 'frshbeetz', 'type': 'User'}},
+            }
+            def fetch_pull(url):
+                number = url.rsplit('/', 1)[1]
+                if number == '999999':
+                    raise notes.subprocess.CalledProcessError(1, 'gh api', stderr='HTTP 404')
+                return pulls[number]
+            for label, owner in [('leyline', 'delebedev/leyline'), ('web', notes.REPO)]:
+                with patch.object(notes, 'api', side_effect=fetch_pull) as api, patch('sys.stderr', new_callable=io.StringIO) as log:
+                    items = notes.changes(repo, base, git('rev-parse', 'HEAD'), label)
+                    self.assertEqual([call.args[0] for call in api.call_args_list],
+                                     [f'repos/{owner}/pulls/7', 'repos/delebedev/forge-web/pulls/999999',
+                                      'repos/delebedev/forge-web/pulls/736', f'repos/{owner}/pulls/8'])
+                    self.assertIn('could not read contributor credit from delebedev/forge-web#999999; skipping it', log.getvalue())
+                self.assertEqual(items[0]['contributors'], ['frshbeetz'])
+                self.assertEqual(items[0]['description'].strip(), 'Fix.')
+                self.assertNotIn('contributors', items[1])
+            self.assertEqual(notes.pull_metadata(pulls['736'])[1], ['frshbeetz'])
         self.assertEqual([item['title'] for item in items], ['Land fix (#7)', 'Explain docs (#8)'])
         self.assertEqual(items[1]['files'], ['doc0.md', 'doc1.md', 'doc2.md'])
         self.assertIn('+2', items[1]['diff'])
+
+    def test_only_final_unfenced_contributor_trailers_are_read(self):
+        line = 'Contributor-PR: delebedev/forge-web#736'
+        pr = {'user': {'login': 'delebedev', 'type': 'User'}}
+        with patch.object(notes, 'api') as api:
+            for body in (f'```md\n{line}\n```', f'~~~~\n\n{line}', f'````\n```\n\n{line}',
+                         f'{line}\n\nMore prose', f'Prose\n{line}', f'    {line}', f'> {line}', 'Refs #736'):
+                with self.subTest(body=body):
+                    self.assertEqual(notes.pull_metadata({**pr, 'body': body}), (body, []))
+            api.assert_not_called()
+            api.return_value = {'user': {'login': 'frshbeetz', 'type': 'User'}}
+            example = '```md\nContributor-PR: delebedev/forge-web#999999\n```'
+            self.assertEqual(notes.pull_metadata({**pr, 'body': f'{example}\n\n{line}'}), (example, ['frshbeetz']))
+            api.assert_called_once_with('repos/delebedev/forge-web/pulls/736')
 
     def test_oversized_backlog_drafts_every_change_with_shorter_excerpts(self):
         manifest = {'day': '2026-11-26', 'changes': [
@@ -634,16 +778,28 @@ class ReleaseNotesTest(unittest.TestCase):
         manifest = {'schema': 1, 'day': '2026-10-16', 'frontend': 'a'*40, 'backend': 'b'*40,
                     'run_id': 20, 'kind': 'web', 'deployed_at': '2026-10-16T12:00:00Z',
                     'baseline': {'frontend': 'c'*40, 'private': 'private reference'},
-                    'changes': [{'id': 'web:abcd1234', 'title': 'Private title', 'description': 'Private reference', 'diff': 'Private diff'},
-                                {'id': 'carried:0', 'title': 'Already public outcome'}],
-                    'private': 'Private reference'}
-        candidate = {'headline': 'Clearer gameplay', 'bullets': [{'group': 'New', 'text': 'Already public outcome', 'sources': ['carried:0'], 'internal_explanation': 'Private bullet sentinel'}],
+                     'changes': [{'id': 'web:abcd1234', 'title': 'Private title', 'description': 'Private reference',
+                                  'diff': 'Private diff', 'contributors': ['Private-Internal']},
+                                 {'id': 'leyline:abcd', 'contributors': ['Private-Uncertain']},
+                                 {'id': 'web:shipped', 'contributors': ['Shipped-Author']},
+                                 {'id': 'carried:0', 'group': 'New', 'title': 'Already public outcome',
+                                  'contributors': ['Carried-Author']}],
+                     'private': 'Private reference'}
+        candidate = {'headline': 'Clearer gameplay', 'bullets': [{'group': 'New', 'text': 'Already public outcome',
+                                                                 'sources': ['web:shipped'], 'internal_explanation': 'Private bullet sentinel'}],
                      'coverage': [{'id': 'web:abcd1234', 'audience': 'internal', 'fact': 'Private fact', 'reason': 'Private reason'},
+                                  {'id': 'leyline:abcd', 'audience': 'uncertain', 'fact': 'Private fact', 'reason': 'Private reason'},
+                                  {'id': 'web:shipped', 'audience': 'player', 'fact': 'Public outcome', 'reason': 'Visible'},
                                   {'id': 'carried:0', 'audience': 'player', 'fact': 'Public outcome', 'reason': 'Retained'}]}
         notes.validate_candidate(candidate, manifest)
         public, draft = notes.publication_snapshot(manifest, candidate)
         notes.validate_candidate(draft['candidate'], public)
-        self.assertEqual(public['changes'], [{'id': 'web:abcd1234'}, {'id': 'carried:0', 'title': 'Already public outcome'}])
+        self.assertEqual(public['changes'], [{'id': 'web:abcd1234'}, {'id': 'leyline:abcd'},
+                                             {'id': 'web:shipped', 'contributors': ['Shipped-Author']},
+                                             {'id': 'carried:0', 'group': 'New', 'title': 'Already public outcome',
+                                              'contributors': ['Carried-Author']}])
+        self.assertIn('by [@Shipped-Author](https://github.com/Shipped-Author), [@Carried-Author]',
+                      notes.entry(manifest['day'], draft['candidate'], public['changes']))
         self.assertNotIn('Private', str((public, draft)))
         self.assertNotIn('private', str((public, draft)))
         self.assertEqual(set(draft), {'candidate'})
