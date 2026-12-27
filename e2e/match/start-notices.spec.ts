@@ -229,7 +229,7 @@ test('home and Play lead to a private table when friends can play', async ({ pag
   const setup = page.getByRole('heading', { name: 'Open a private table' })
   await page.goto('/')
   await page
-    .getByRole('main')
+    .getByRole('banner')
     .getByRole('link', { name: 'Play with a friend', exact: true })
     .click()
   await expect(setup).toBeVisible()

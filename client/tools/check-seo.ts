@@ -211,6 +211,9 @@ try {
         body: '',
       })
     }
+    if (url.pathname === '/api/friends/availability') {
+      return route.fulfill({ json: { enabled: true } })
+    }
     if (url.pathname.startsWith('/api/')) {
       return route.fulfill({ status: 503, contentType: 'application/json', body: '{}' })
     }
@@ -223,7 +226,56 @@ try {
   await expect(
     app.getByRole('heading', { name: 'Play Magic in your browser', exact: true }),
   ).toBeVisible()
-  await app.getByRole('link', { name: 'About', exact: true }).click()
+  // The narrowest replay must leave room for both actions beside the phase track.
+  await app.setViewportSize({ width: 920, height: 590 })
+  const phases = app.getByRole('navigation', { name: 'Turn phases' })
+  const friend = app.getByRole('link', { name: 'Play with a friend' })
+  const play = app.getByRole('link', { name: 'Play a game', exact: true })
+  await expect(phases).toBeVisible()
+  await expect(friend).toBeVisible()
+  await app.evaluate(() => document.fonts.ready)
+  const track = await phases.boundingBox()
+  const action = await friend.boundingBox()
+  assert.ok(
+    track && action && track.x + track.width < action.x && action.y < track.y + track.height,
+  )
+  const topInset = 24
+  const setTopInset = (pixels: number) =>
+    app.getByRole('banner').evaluate((header, inset) => {
+      header.parentElement!.style.setProperty('--public-safe-top', `${inset}px`)
+    }, pixels)
+  await setTopInset(topInset)
+  assert.equal((await friend.boundingBox())!.y, action.y + topInset)
+  assert.equal((await phases.boundingBox())!.y, track.y + topInset)
+  await setTopInset(0)
+
+  await app.setViewportSize({ width: 320, height: 568 })
+  await expect(app.getByRole('img', { name: 'A Commander game in Forge Web' })).toBeVisible()
+  await expect(friend).toBeHidden()
+  const brand = app.getByRole('link', { name: 'Forge Web home' })
+  await expect(brand.getByText('Web', { exact: true })).toBeVisible()
+  for (const link of [brand, play]) {
+    await expect(link).toBeInViewport({ ratio: 1 })
+    await link.click({ trial: true })
+  }
+  const still = app.getByRole('img', { name: 'A Commander game in Forge Web' })
+  const playTop = (await play.boundingBox())!.y
+  const stillTop = (await still.boundingBox())!.y
+  await setTopInset(topInset)
+  assert.equal((await play.boundingBox())!.y, playTop + topInset)
+  assert.equal((await still.boundingBox())!.y, stillTop + topInset)
+  assert.equal((await play.boundingBox())!.height, 44)
+  await play.click({ trial: true })
+  await setTopInset(0)
+  const commanderLink = app.getByRole('link', { name: 'four-player Commander', exact: true })
+  await expect(commanderLink).toBeInViewport()
+  await commanderLink.press('Enter')
+  await expect(app).toHaveURL(/\/about#commander$/)
+  const commanderHeading = app.getByRole('heading', { name: 'Four-player Commander', exact: true })
+  await expect(commanderHeading).toBeInViewport()
+  await expect(commanderHeading).toBeFocused()
+  await app.keyboard.press('Tab')
+  await expect(app.getByRole('link', { name: 'game setup', exact: true })).toBeFocused()
   await expect(app.locator('link[rel="canonical"]')).toHaveAttribute(
     'href',
     'https://forgeweb.app/about',
@@ -236,6 +288,7 @@ try {
     'href',
     '/play/game',
   )
+  await app.setViewportSize({ width: 1280, height: 720 })
   await app.goto(new URL('/login', base).href)
   await expect(app.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/)
   await expect(app.locator('link[rel="canonical"]')).toHaveCount(0)

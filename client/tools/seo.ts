@@ -3,8 +3,10 @@ import { resolve } from 'node:path'
 import type { Plugin } from 'vite'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
+import { AboutArticle } from '../src/features/about/AboutArticle'
 import { ChangelogPage } from '../src/features/changelog/ChangelogPage'
 import { CHANGELOG_ENTRIES_PATH, CHANGELOG_INCLUDE } from '../src/features/changelog/entries'
+import { LandingIntro } from '../src/features/landing/LandingIntro'
 import { NotFoundPage } from '../src/features/not-found/NotFoundPage'
 import {
   BROWSER_CHALLENGES,
@@ -81,8 +83,17 @@ export function renderHtml(template: string, meta: PageMeta): string {
     ...(meta.canonical ? [`<link rel="canonical" href="${escapeHtml(meta.canonical)}" />`] : []),
   ].join('\n    ')
   const path = meta.canonical ? new URL(meta.canonical).pathname : ''
-  const heading =
-    path === '/' ? 'Play Magic in your browser' : meta.title.replace(` | ${SITE_NAME}`, '')
+  function introduction() {
+    if (path === '/about') {
+      return renderToStaticMarkup(createElement(AboutArticle))
+    }
+    if (path === '/') {
+      return `<h1>Play Magic in your browser</h1>${renderToStaticMarkup(createElement(LandingIntro))}
+        <p><a href="/play/game">Play a game</a></p>`
+    }
+    return `<h1>${escapeHtml(meta.title.replace(` | ${SITE_NAME}`, ''))}</h1>
+      <p>${escapeHtml(meta.description)}</p>`
+  }
   // Hidden when JavaScript runs (see index.html); React replaces it when the app mounts.
   const content =
     meta === pageMeta('not-found')
@@ -95,9 +106,7 @@ export function renderHtml(template: string, meta: PageMeta): string {
             }),
           )
         : `<div class="public-theme public-static"><main class="public-static-content">
-    <h1>${escapeHtml(heading)}</h1>
-    <p>${escapeHtml(meta.description)}</p>
-    ${path === '/' || path === '/about' ? `<p>${path === '/' ? '' : 'No account needed to play. '}Sign in with your email to save decks and draft.</p>` : ''}
+    ${introduction()}
     <nav aria-label="Site navigation"><a href="/">Home</a> · <a href="/changelog">Changelog</a> · <a href="/about">About</a> · <a href="/privacy">Privacy</a> · <a href="/login">Sign in</a></nav>
     <noscript><p>Forge Web needs JavaScript to play.</p></noscript>
   </main></div>`

@@ -5,6 +5,7 @@ import { loginReturnPath, signInBackPath, signInHeading } from '@features/auth/l
 import { CuratedReplays } from '@features/replay/CuratedReplays'
 import '@shell/public-theme.css'
 import { cx } from '@shared/react/cx'
+import { LandingIntro } from './LandingIntro'
 import styles from './LandingPage.module.css'
 import { productionFeedbackEnabled } from '@shared/feedback'
 import { trackFriendClick, trackPlayWithoutAccount } from '@shared/observability/analytics'
@@ -34,6 +35,14 @@ export function LandingPage({
   const main = useRef<HTMLElement>(null)
   // Every screen scrolls in the same element, which must stay mounted for the replay.
   useLayoutEffect(() => {
+    if (screen === 'about' && location.hash) {
+      const section = document.getElementById(location.hash.slice(1))
+      if (section) {
+        section.scrollIntoView({ block: 'nearest' })
+        section.focus({ preventScroll: true })
+        return
+      }
+    }
     main.current?.scrollTo(0, 0)
   }, [screen])
   function follow(event: MouseEvent<HTMLAnchorElement>): void {
@@ -45,7 +54,7 @@ export function LandingPage({
   }
 
   return (
-    <div className={`public-theme ${styles.page}`}>
+    <div className={cx('public-theme', styles.page, screen === 'landing' && styles.home)}>
       <SiteHeader onNavigate={follow}>
         <nav className="site-header-links" aria-label="Main navigation">
           {showingAbout && (
@@ -64,6 +73,27 @@ export function LandingPage({
             {showingAbout ? 'Play' : 'About'}
           </a>
         </nav>
+        {screen === 'landing' && (
+          <div className={styles.actions}>
+            {friendsAvailable && (
+              <a
+                className={styles.secondary}
+                href="/play/friends"
+                onClick={() => trackFriendClick('landing')}
+              >
+                Play with a friend
+              </a>
+            )}
+            {import.meta.env.MODE === 'board-review' && (
+              <a className={styles.secondary} href="/dev/board">
+                Board review
+              </a>
+            )}
+            <a className="public-primary" href="/play/game" onClick={follow}>
+              Play a game
+            </a>
+          </div>
+        )}
       </SiteHeader>
       <main
         ref={main}
@@ -74,65 +104,31 @@ export function LandingPage({
           screen === 'privacy' && styles.privacy,
         )}
       >
-        <section
-          className={signingIn ? styles.form : styles.invitation}
-          hidden={reading}
-          aria-labelledby="entry-title"
-        >
-          {signingIn ? (
-            <>
-              <a className={styles.back} href={signInBackPath(returnPath)} onClick={follow}>
-                Back
+        {signingIn && (
+          <section className={styles.form} aria-labelledby="entry-title">
+            <a className={styles.back} href={signInBackPath(returnPath)} onClick={follow}>
+              Back
+            </a>
+            <h1 id="entry-title">{signInHeading(returnPath)}</h1>
+            <p className={styles.description}>
+              An account saves your decks and keeps your draft and sealed runs. Enter your email and
+              we’ll send you a sign-in code.
+            </p>
+            {login}
+            <div className={styles.guest}>
+              <p>No account needed to play.</p>
+              <a
+                href="/play/game"
+                onClick={(event) => {
+                  trackPlayWithoutAccount()
+                  follow(event)
+                }}
+              >
+                Play without an account
               </a>
-              <h1 id="entry-title">{signInHeading(returnPath)}</h1>
-              <p className={styles.description}>
-                An account saves your decks and keeps your draft and sealed runs. Enter your email
-                and we’ll send you a sign-in code.
-              </p>
-              {login}
-              <div className={styles.guest}>
-                <p>No account needed to play.</p>
-                <a
-                  href="/play/game"
-                  onClick={(event) => {
-                    trackPlayWithoutAccount()
-                    follow(event)
-                  }}
-                >
-                  Play without an account
-                </a>
-              </div>
-            </>
-          ) : (
-            <>
-              <div className={styles.words}>
-                <h1 id="entry-title">Play Magic in your browser</h1>
-                <p>
-                  Commander and 60-card games on the Forge rules engine. Free, no account needed.
-                </p>
-              </div>
-              <div className={styles.actions}>
-                <a className="public-primary" href="/play/game" onClick={follow}>
-                  Play a game
-                </a>
-                {friendsAvailable && (
-                  <a
-                    className={styles.secondary}
-                    href="/play/friends"
-                    onClick={() => trackFriendClick('landing')}
-                  >
-                    Play with a friend
-                  </a>
-                )}
-                {import.meta.env.MODE === 'board-review' && (
-                  <a className={styles.secondary} href="/dev/board">
-                    Board review
-                  </a>
-                )}
-              </div>
-            </>
-          )}
-        </section>
+            </div>
+          </section>
+        )}
         {reading && about}
         <div className={styles.match} hidden={reading}>
           <CuratedReplays active={!reading} />
@@ -141,6 +137,12 @@ export function LandingPage({
       {/* About ends with the full notice. */}
       {!showingAbout && (
         <footer className={styles.notice}>
+          {screen === 'landing' && (
+            <div className={styles.words}>
+              <h1>Play Magic in your browser</h1>
+              <LandingIntro follow={follow} />
+            </div>
+          )}
           Not affiliated with or endorsed by Wizards of the Coast.
         </footer>
       )}

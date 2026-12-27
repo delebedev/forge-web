@@ -1,0 +1,120 @@
+import type { MouseEventHandler, ReactNode } from 'react'
+import type articleStyles from './AboutPage.module.css'
+
+/** The build renders the same article without the host-specific contact form. */
+export function AboutArticle({
+  styles = {},
+  follow,
+  children,
+}: {
+  styles?: Partial<typeof articleStyles>
+  follow?: MouseEventHandler<HTMLAnchorElement>
+  children?: ReactNode
+}) {
+  return (
+    <article className={styles.article}>
+      <h1>About Forge Web</h1>
+      <p className={styles.lede}>
+        Forge Web is a free way to play Magic: The Gathering in your browser. No account or download
+        required.
+      </p>
+      <div className={styles.columns}>
+        <section>
+          <h2 id="commander" tabIndex={-1}>
+            Four-player Commander
+          </h2>
+          <p>
+            On desktop, you can play Commander against three computer opponents. In{' '}
+            <a href="/play/game" onClick={follow}>
+              game setup
+            </a>
+            , choose Commander and pick a starter deck or bring your own. Select{' '}
+            <strong>Four players</strong>, then <strong>Start game</strong>.
+          </p>
+          <p>
+            Choose <strong>Duel</strong> to play one-on-one. Commander and 60-card duels also work
+            on your phone.
+          </p>
+        </section>
+        <section>
+          <h2 id="playtest">Playtest your own deck</h2>
+          <p>
+            If you use <a href="https://moxfield.com/">Moxfield</a> or{' '}
+            <a href="https://archidekt.com/">Archidekt</a>, export your deck as text. Copy the card
+            names and quantities. Deck links won’t work.
+          </p>
+          <p>
+            In game setup, choose <strong>Import deck</strong> and paste the list. If you’re playing
+            Commander, check the command zone before selecting <strong>Play</strong>.
+          </p>
+        </section>
+      </div>
+      <section>
+        <h2>Built on Forge</h2>
+        <p>
+          Games run on{' '}
+          <a href="https://github.com/Card-Forge/forge" target="_blank" rel="noopener noreferrer">
+            Card-Forge
+          </a>
+          , the community’s open-source rules engine, right in your browser.
+        </p>
+        <p>
+          Forge Web’s{' '}
+          <a
+            href="https://github.com/delebedev/forge-web"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            source is on GitHub
+          </a>
+          . Code, puzzles and fixes to the docs are welcome.
+        </p>
+        <p>
+          The{' '}
+          <a href="/changelog" target="_blank" rel="noopener noreferrer">
+            changelog
+          </a>{' '}
+          lists every update by date.
+        </p>
+        <p className={styles.affiliation}>
+          An independent project, not affiliated with the Card-Forge team.
+        </p>
+      </section>
+      {children}
+      <section className={styles.faq} aria-label="Common questions">
+        <h2>Questions</h2>
+        <details>
+          <summary>Is it free?</summary>
+          <p>Yes.</p>
+        </details>
+        <details>
+          <summary>Do I need an account?</summary>
+          <p>
+            No. You can play without one. Sign in with your email to save decks and keep your draft
+            and sealed runs. There’s no password: we email you a code.
+          </p>
+        </details>
+        <details>
+          <summary>Can I use my phone?</summary>
+          <p>
+            You can play a duel on your phone. For four-player Commander, open Forge Web on a
+            desktop.
+          </p>
+        </details>
+      </section>
+      <div className={styles.actions}>
+        <a className="public-primary" href="/play/game" onClick={follow}>
+          Play a game
+        </a>
+        <a href="/privacy" onClick={follow}>
+          Privacy
+        </a>
+      </div>
+      <footer className={styles.disclaimer}>
+        Not affiliated with, endorsed, sponsored, or approved by Wizards of the Coast LLC. Magic:
+        The Gathering and MTG are trademarks of Wizards of the Coast LLC. Card images and mana
+        symbols are copyright Wizards of the Coast.
+      </footer>
+    </article>
+  )
+}
