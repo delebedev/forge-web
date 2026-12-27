@@ -97,7 +97,7 @@ export function OpenTable({
           <strong>The game runs in your browser. Closing this tab ends the table.</strong> Your
           browser can see every hand and deck.
         </p>
-        {format !== 'draft' && !canUseSavedDecks && (
+        {!canUseSavedDecks && (
           <p>
             For decks saved in your account, <a href="/login">sign in</a> before you open the table.
           </p>

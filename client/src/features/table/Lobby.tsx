@@ -10,6 +10,7 @@ import { chooseDeck, seatDeck, TableSeat } from './TableSeat'
 import { awayPlayers, hostName, isHost, seatAt, seatsShown } from './TableFrame'
 import type { AskFor } from './TableDialog'
 import type { TableSession } from './session'
+import { TableLimitedDeckTiles } from './TableLimitedDeckTiles'
 import styles from './Table.module.css'
 
 function playerIn(table: TableState, number: number): string {
@@ -134,6 +135,12 @@ export function Lobby({
           <DeckTiles
             format={table.format}
             chosen={open.deck}
+            importTile={table.format === 'draft'}
+            savedTiles={
+              table.format === 'draft'
+                ? (choose) => <TableLimitedDeckTiles chosen={open.deck} onChoose={choose} />
+                : undefined
+            }
             checkDeck={session.checkDeck}
             onChecking={setChecking}
             onChoose={(deck) => {

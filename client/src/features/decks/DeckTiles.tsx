@@ -28,6 +28,7 @@ export function DeckTiles({
   format,
   chosen,
   controls,
+  savedTiles,
   importTile = false,
   others = [],
   checkDeck,
@@ -35,6 +36,7 @@ export function DeckTiles({
   onChoose,
 }: {
   controls?: ReactNode
+  savedTiles?: (choose: (deck: DeckDetail) => void) => ReactNode
   importTile?: boolean
   format: 'commander' | 'constructed' | 'draft'
   chosen: DeckDetail | null
@@ -84,8 +86,10 @@ export function DeckTiles({
     take.current = onChoose
   })
   useEffect(() => {
-    void decksStore.fetchDecks()
-  }, [library.accountId])
+    if (format !== 'draft') {
+      void decksStore.fetchDecks()
+    }
+  }, [library.accountId, format])
   const commander = format === 'commander'
   const draft = format === 'draft'
   const bundled = useReadyMadeDecks(undefined).decks
@@ -147,6 +151,10 @@ export function DeckTiles({
     if (!deck || mine !== pick.current) {
       return
     }
+    await checkSaved(deck, mine)
+  }
+
+  async function checkSaved(deck: DeckDetail, mine: number) {
     // Decks save with any card. A solo game checks them as it starts, a table as they are chosen.
     if (checkDeck && !problem(deck)) {
       setError(null)
@@ -183,13 +191,13 @@ export function DeckTiles({
         )}
       </div>
       <div className={styles.collection}>
-        {library.loading && (
+        {!draft && library.loading && (
           <span className={styles.loading} role="status">
             Loading your decks…
           </span>
         )}
         {checking && <p role="status">Checking this deck…</p>}
-        {library.error && (
+        {!draft && library.error && (
           <p role="alert">
             {library.error}{' '}
             <button type="button" onClick={() => void decksStore.fetchDecks(true)}>
@@ -225,10 +233,11 @@ export function DeckTiles({
             ))}
           </div>
         )}
-        {(importTile || saved.length > 0 || unplayable.length > 0) && (
+        {(savedTiles || importTile || saved.length > 0 || unplayable.length > 0) && (
           <>
             <h2 className={styles.group}>Your decks</h2>
             <div className={styles.deckGrid}>
+              {savedTiles?.((deck) => void checkSaved(deck, newPick()))}
               {saved.map((deck) => (
                 <DeckTile
                   key={deck.id}
