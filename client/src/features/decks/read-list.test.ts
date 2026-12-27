@@ -58,8 +58,8 @@ test('the only card that can lead is the commander, and the first line settles t
   expect(none.deck.commandZone).toEqual([])
 })
 
-test.each([39, 40])('a Limited import uses a 40-card main deck with %i cards', async (size) => {
-  const text = `${size - 5} Forest\n5 Llanowar Elves\n\nSideboard\n2 Vorinclex`
+test.each([39, 40, 99])('a Limited import uses a 40-card main deck with %i cards', async (size) => {
+  const text = `${size - 5} Forest\n5 Llanowar Elves\n\nSideboard\n1 Vorinclex`
   const read = await readList(text, 'Limited', async (list) => {
     const [main, sideboard] = list.split('\n\nSideboard\n') as [string, string]
     const result = await engine(main)
@@ -67,7 +67,7 @@ test.each([39, 40])('a Limited import uses a 40-card main deck with %i cards', a
   })
   expect(read.deck.format).toBe('Limited')
   expect(read.deck.cards.find(({ name }) => name === 'Llanowar Elves')?.quantity).toBe(5)
-  expect(read.deck.sideboard.find(({ name }) => name === 'Vorinclex')?.quantity).toBe(2)
+  expect(read.deck.sideboard.find(({ name }) => name === 'Vorinclex')?.quantity).toBe(1)
   expect(read.deck.commandZone).toEqual([])
   expect(read.startsOpen).toBe(size < 40)
 })

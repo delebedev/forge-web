@@ -37,7 +37,7 @@ export async function readList(input: string, format?: string, checker?: Decklis
   const index = await loadCardIndex()
   const fixed: SpellingFix[] = []
   const missing: DeckContent['cards'] = []
-  let result = await parseDecklist(text, checker)
+  let result = await parseDecklist(text, checker, format)
   for (let pass = 0; !result.ok && pass < 4; pass++) {
     const previous = text
     for (const error of result.errors) {
@@ -71,7 +71,7 @@ export async function readList(input: string, format?: string, checker?: Decklis
     if (!text.trim() || text === previous) {
       break
     }
-    result = await parseDecklist(text, checker)
+    result = await parseDecklist(text, checker, format)
   }
   if (!result.ok && result.errors[0]?.startsWith('Could not')) {
     throw new ListRefused(result.errors[0], result.errors)

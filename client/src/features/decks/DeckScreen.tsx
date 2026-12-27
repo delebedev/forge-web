@@ -259,7 +259,7 @@ export function DeckScreen({
   const at = usePlacement(main, columns, [sort, columns, commanders].join('/'))
   // While cards are added the sideboard is in that column, and a draft pool is only there.
   const side: Pile<LibraryCard> | null =
-    !building && kind !== 'limited' && deck.sideboard.length
+    !building && (!editable || kind !== 'limited') && deck.sideboard.length
       ? { key: 'Sideboard', label: 'Sideboard', cards: deck.sideboard }
       : null
 

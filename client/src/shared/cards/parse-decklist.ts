@@ -110,6 +110,7 @@ export async function commanderBracket(
 export async function parseDecklist(
   text: string,
   checker: DecklistChecker = checkInEngine,
+  format?: string,
 ): Promise<ParseDecklistResult> {
   const [result, index] = await Promise.all([
     check(text, undefined, true, checker),
@@ -146,7 +147,10 @@ export async function parseDecklist(
     ? { ok: false, errors: missing.map((name) => `Card details are unavailable: ${name}`) }
     : {
         ok: true,
-        deck: commandersFromSideboard(deck, (name) => !!index.card(name)?.canBeCommander),
+        deck:
+          format === 'Limited'
+            ? deck
+            : commandersFromSideboard(deck, (name) => !!index.card(name)?.canBeCommander),
       }
 }
 
