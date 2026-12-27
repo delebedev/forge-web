@@ -17,21 +17,11 @@ export type LimitedMatchLaunch = {
   courseGame: number
 }
 
-/** Three copies of one set use the same course as earlier releases. */
-export function draftSelectionKey(selection: string | DraftPackSets): string {
-  if (typeof selection === 'string') {
-    return selection
-  }
-  return selection.every((code) => code === selection[0]) ? selection[0] : selection.join('_')
-}
-
 export function draftPackSets(key: string): DraftPackSets {
   const [a = '', b = a, c = a] = key.split('_')
   return [a, b, c]
 }
 
-export const draftEventName = (selection: string | DraftPackSets) =>
-  `QuickDraft_${draftSelectionKey(selection)}_20260223`
 export const sealedEventName = (set: string) => `Sealed_${set}_20260307`
 
 /** A fresh seed for a new draft or sealed pool. */

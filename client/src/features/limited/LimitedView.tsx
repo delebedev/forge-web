@@ -11,12 +11,17 @@ import { loadCardIndex } from '@shared/cards/card-index'
 import { draftStore } from '@features/limited/draft-store'
 import { sealedStore } from '@features/limited/sealed-store'
 import { useRouter } from '@shared/router'
-import { draftPackSets, draftSelectionKey, type LimitedMatchLaunch } from './course'
+import { draftPackSets, type LimitedMatchLaunch } from './course'
 import { useDraftSnapshot, useSealedSnapshot } from './limited-stores'
 import { DraftPicking } from './draft/DraftPicking'
 import { LimitedDeckBuilder } from './LimitedDeckBuilder'
 import { SetGuide, GuideButton } from './SetGuide'
-import { COURSE_MAX_WINS, COURSE_MAX_LOSSES, type DraftPackSets } from '@shared/api/course-records'
+import {
+  COURSE_MAX_WINS,
+  COURSE_MAX_LOSSES,
+  draftSelectionKey,
+  type DraftPackSets,
+} from '@shared/api/course-records'
 import { SetPicker } from './SetPicker'
 import { defaultDraftSet } from './draft-art'
 import { SavedPools } from './SavedPools'

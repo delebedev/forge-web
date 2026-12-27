@@ -3,12 +3,14 @@ import {
   CourseConflict,
   CourseDocumentSchema,
   deleteCourse,
+  listCourses,
   loadCourse,
   recordCourseResult,
   saveCourse,
 } from './course-records'
 import { courseRecordServer } from './course-records-test-server'
 import { authStore } from '@shared/auth/auth'
+import { localStore } from '@shared/browser-storage'
 
 const EVENT = 'Sealed_FDN_20260307'
 const originalFetch = globalThis.fetch
@@ -74,6 +76,58 @@ it('an unreadable course is reported and never replaced', async () => {
     (error: Error) => error.message,
   )
   expect(refused).toContain('newer version')
+})
+
+it('only recovers a canonical mixed key that agrees with the draft document', async () => {
+  const draft = { ...course(0, 0), kind: 'draft', set: '2ED', phase: 'drafting' }
+  server.put('QuickDraft_2ED_ARN_ARN_20260223', draft, 4)
+  server.put('QuickDraft_2ED_20260223', draft)
+  server.put(EVENT, course(0, 0))
+  const bad = [
+    ['QuickDraft_2ED_ARN_ATQ_20260223', { ...draft, packSets: ['2ED', 'ATQ', 'ARN'] }],
+    ['QuickDraft_ATQ_ARN_2ED_20260223', draft],
+    ['QuickDraft_2ED__ATQ_20260223', draft],
+    ['QuickDraft_2ED_ARN_ATQ_EXTRA_20260223', draft],
+    ['QuickDraft_2ED_ARN_ATQ_20260224', draft],
+    ['QuickDraft_2ED_2ED_2ED_20260223', draft],
+  ] as const
+  for (const [eventName, document] of bad) {
+    server.put(eventName, document)
+    expect(await loadCourse(eventName).catch((error: Error) => error.message)).toContain(
+      'newer version',
+    )
+  }
+  expect((await listCourses()).map((c) => [c.eventName, c.document.packSets])).toEqual([
+    ['QuickDraft_2ED_ARN_ARN_20260223', ['2ED', 'ARN', 'ARN']],
+    ['QuickDraft_2ED_20260223', undefined],
+    [EVENT, undefined],
+  ])
+  expect(await loadCourse('QuickDraft_2ED_ARN_ARN_20260223')).toMatchObject({
+    revision: 4,
+    document: { packSets: ['2ED', 'ARN', 'ARN'] },
+  })
+})
+
+it('keeps a conflicting guest course intact when another course is saved', async () => {
+  authStore.clear()
+  const key = 'forge:courses'
+  const conflicting = {
+    eventName: 'QuickDraft_2ED_ARN_ATQ_20260223',
+    revision: 3,
+    document: { ...course(0, 0), kind: 'draft', set: '2ED', packSets: ['2ED', 'ATQ', 'ARN'] },
+  }
+  localStore.setItem(key, JSON.stringify([conflicting]))
+  try {
+    expect(
+      await loadCourse(conflicting.eventName).catch((error: Error) => error.message),
+    ).toContain('newer version')
+    expect(await listCourses()).toEqual([])
+    const document = CourseDocumentSchema.parse(course(0, 0))
+    await saveCourse({ eventName: EVENT, revision: 0, document })
+    expect(JSON.parse(localStore.getItem(key)!)).toContainEqual(conflicting)
+  } finally {
+    localStore.removeItem(key)
+  }
 })
 
 it('a delete against a changed course conflicts and keeps it', async () => {

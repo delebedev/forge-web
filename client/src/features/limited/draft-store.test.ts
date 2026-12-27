@@ -1,9 +1,12 @@
 import { afterEach, beforeEach, expect, it } from 'bun:test'
 import { authStore } from '@shared/auth/auth'
+import { CourseDocumentSchema, draftEventName, loadCourse } from '@shared/api/course-records'
 import { courseRecordServer } from '@shared/api/course-records-test-server'
+import { localStore } from '@shared/browser-storage'
 import { installCardIndexForTest } from '@shared/cards/card-index'
 import { testCardIndex } from '@shared/cards/card-index-test-fixtures'
-import { draftEventName, emptyCourse } from './course'
+import { z } from 'zod'
+import { emptyCourse } from './course'
 import { DraftStore } from './draft-store'
 import type { DraftRequest, LimitedEngine } from './limited-engine'
 
@@ -11,13 +14,16 @@ const EVENT = 'QuickDraft_FDN_20260223'
 const PICKS_PER_DRAFT = 3
 const originalFetch = globalThis.fetch
 
-/** A draft whose packs depend only on seed and picks, like the worker's replay. */
+/** A draft whose packs depend only on lineup, seed and picks, like the worker's replay. */
 function fakeEngine(catalogVersion = 'catalog-1') {
   const draftCalls: DraftRequest[] = []
-  const pack = (request: DraftRequest) => [
-    `a${request.seed}-${request.picks.length}`,
-    `b${request.seed}-${request.picks.length}`,
-  ]
+  const pack = (request: DraftRequest) => {
+    const roundSet = request.packSets?.[request.picks.length] ?? ''
+    return [
+      `a${request.seed}-${request.picks.length}${roundSet}`,
+      `b${request.seed}-${request.picks.length}${roundSet}`,
+    ]
+  }
   const engine: LimitedEngine = {
     catalogVersion: async () => catalogVersion,
     draft: async (request) => {
@@ -111,6 +117,69 @@ it('resumes mixed packs in their saved order and keeps reordered packs separate'
   expect(await resumed.startDraft(['2ED', 'ATQ', 'ARN'])).toBe(true)
   expect(other.draftCalls.at(-1)).toMatchObject({ packSets: ['2ED', 'ATQ', 'ARN'], picks: [] })
   expect(server.document(draftEventName([...packs])).picks).toEqual(saved.picks)
+})
+
+it('resumes the exact guest pack after an older tab saves an unrelated draft', async () => {
+  authStore.clear()
+  const key = 'forge:courses'
+  localStore.removeItem(key)
+  try {
+    const packs: [string, string, string] = ['2ED', 'ARN', 'ATQ']
+    const mixedEvent = draftEventName(packs)
+    const legacy = new DraftStore(fakeEngine().engine)
+    expect(await legacy.startDraft('FDN')).toBe(true)
+    const mixed = new DraftStore(fakeEngine().engine)
+    expect(await mixed.startDraft(packs)).toBe(true)
+    await mixed.pickCard(mixed.snapshot().pack[0]!.name)
+    const saved = (await loadCourse(mixedEvent))!
+    const position = mixed.snapshot()
+
+    // Old pages parse and rewrite the entire guest course list on each pick.
+    const oldCourse = z.object({
+      eventName: z.string(),
+      revision: z.number(),
+      document: CourseDocumentSchema.omit({ packSets: true }),
+    })
+    const all = oldCourse.array().parse(JSON.parse(localStore.getItem(key)!))
+    const unrelated = all.find(({ eventName }) => eventName === EVENT)!
+    unrelated.revision++
+    unrelated.document.picks.push(legacy.snapshot().pack[0]!.name)
+    localStore.setItem(key, JSON.stringify(all))
+    const rewritten = all.find(({ eventName }) => eventName === mixedEvent)!
+    expect(rewritten.revision).toBe(saved.revision)
+    expect(rewritten.document.picks).toEqual(saved.document.picks)
+    expect(rewritten.document).not.toHaveProperty('packSets')
+
+    const engine = fakeEngine()
+    const reopened = new DraftStore(engine.engine)
+    expect((await reopened.draftHistory()).unfinished).toContain('2ED_ARN_ATQ')
+    expect(await reopened.startDraft(packs)).toBe(true)
+    expect(engine.draftCalls).toEqual([
+      {
+        set: '2ED',
+        packSets: packs,
+        seed: saved.document.seed!,
+        picks: saved.document.picks,
+        catalogVersion: 'catalog-1',
+      },
+    ])
+    expect(reopened.snapshot()).toMatchObject({
+      round: position.round,
+      pick: position.pick,
+      pack: position.pack,
+      pool: position.pool,
+    })
+    expect(await loadCourse(mixedEvent)).toEqual(saved)
+
+    const updated = fakeEngine('catalog-2')
+    const interrupted = new DraftStore(updated.engine)
+    expect(await interrupted.startDraft(packs)).toBe(true)
+    expect(interrupted.snapshot().phase).toBe('interrupted')
+    await interrupted.restartInterruptedDraft()
+    expect(updated.draftCalls[0]).toMatchObject({ set: '2ED', packSets: packs, picks: [] })
+  } finally {
+    localStore.removeItem(key)
+  }
 })
 
 it('a completed draft saves its pool and bot decks, and the deck launches against the pod', async () => {

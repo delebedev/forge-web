@@ -7,11 +7,22 @@ import { CourseRecordSchema } from '@contract/wire-schemas'
 
 export type DraftPackSets = [string, string, string]
 
+/** Three copies of one set use the same course as earlier releases. */
+export function draftSelectionKey(selection: string | DraftPackSets): string {
+  if (typeof selection === 'string') {
+    return selection
+  }
+  return selection.every((code) => code === selection[0]) ? selection[0] : selection.join('_')
+}
+
+export const draftEventName = (selection: string | DraftPackSets) =>
+  `QuickDraft_${draftSelectionKey(selection)}_20260223`
+
 const DeckRowSchema = z.object({ cardName: z.string(), quantity: z.number().int().positive() })
 
 /**
  * The browser's limited course, saved whole on the server. A draft replays from
- * its set, seed and picks; a migrated course has no seed and starts at its deck.
+ * its lineup, seed and picks; a migrated course has no seed and starts at its deck.
  */
 export const CourseDocumentSchema = z.object({
   kind: z.enum(['draft', 'sealed']),
@@ -49,24 +60,63 @@ export class CourseConflict extends Error {
   }
 }
 
-function decode(record: z.output<typeof CourseRecordSchema>): Course | null {
+function restoreDraftLineup(eventName: string, document: CourseDocument): CourseDocument | null {
+  if (document.kind !== 'draft') {
+    return document
+  }
+  const parts = eventName.split('_')
+  if (!document.packSets && !(parts[0] === 'QuickDraft' && parts.length > 3)) {
+    return document
+  }
+  // An older guest tab can rewrite another course without knowing its lineup field.
+  const [, first, second, third] = parts
+  if (!first || !second || !third || first !== document.set) {
+    return null
+  }
+  const packSets: DraftPackSets = [first, second, third]
+  if (
+    !packSets.every((code) => /^[A-Z0-9]+$/.test(code)) ||
+    draftEventName(packSets) !== eventName ||
+    document.packSets?.some((code, index) => code !== packSets[index])
+  ) {
+    return null
+  }
+  return { ...document, packSets }
+}
+
+type StoredCourse = Omit<Course, 'document'> & { document: unknown }
+
+function decode(record: StoredCourse): Course | null {
   try {
-    const document = CourseDocumentSchema.safeParse(JSON.parse(record.document))
-    return document.success
-      ? { eventName: record.eventName, revision: record.revision, document: document.data }
-      : null
+    const raw = typeof record.document === 'string' ? JSON.parse(record.document) : record.document
+    const parsed = CourseDocumentSchema.safeParse(raw)
+    const document = parsed.success && restoreDraftLineup(record.eventName, parsed.data)
+    return document ? { ...record, document } : null
   } catch {
     return null
   }
 }
 
+const readableCourses = (records: StoredCourse[]) =>
+  records.map(decode).filter((course): course is Course => course != null)
+
+function requireReadable(record: StoredCourse): Course {
+  const course = decode(record)
+  if (!course) {
+    throw new Error(
+      'This course was saved by a newer version of Forge Web. Reload the page to update.',
+    )
+  }
+  return course
+}
+
 const local = () => !authStore.player?.id || authStore.guest
 const key = 'forge:courses'
-function courses(): Course[] {
+
+/** Keep unrelated records opaque when writing one guest course. */
+function courses(): StoredCourse[] {
   return z
-    .array(
-      z.object({ eventName: z.string(), revision: z.number(), document: CourseDocumentSchema }),
-    )
+    .array(z.object({ eventName: z.string(), revision: z.number(), document: z.unknown() }))
     .parse(JSON.parse(localStore.getItem(key) ?? '[]'))
 }
 function updateLocal(
@@ -89,21 +139,20 @@ const path = (eventName: string) => `/api/course-records/${encodeURIComponent(ev
 /** The account's readable courses; a document this release cannot read is skipped. */
 export async function listCourses(): Promise<Course[]> {
   if (local()) {
-    return courses()
+    return readableCourses(courses())
   }
   const response = await apiFetch('/api/course-records')
   if (!response.ok) {
     throw new Error(`Saved courses could not be loaded (${response.status}).`)
   }
-  return (await readJson(response, CourseRecordSchema.array()))
-    .map(decode)
-    .filter((course): course is Course => course != null)
+  return readableCourses(await readJson(response, CourseRecordSchema.array()))
 }
 
 /** The saved course, or null when there is none. A course this release cannot read is an error, so it is never replaced. */
 export async function loadCourse(eventName: string): Promise<Course | null> {
   if (local()) {
-    return courses().find((c) => c.eventName === eventName) ?? null
+    const record = courses().find((c) => c.eventName === eventName)
+    return record ? requireReadable(record) : null
   }
   const response = await apiFetch(path(eventName))
   if (response.status === 404) {
@@ -112,13 +161,7 @@ export async function loadCourse(eventName: string): Promise<Course | null> {
   if (!response.ok) {
     throw new Error(`The course could not be loaded (${response.status}).`)
   }
-  const course = decode(await readJson(response, CourseRecordSchema))
-  if (!course) {
-    throw new Error(
-      'This course was saved by a newer version of Forge Web. Reload the page to update.',
-    )
-  }
-  return course
+  return requireReadable(await readJson(response, CourseRecordSchema))
 }
 
 /** Saves against the revision the course was read at; revision 0 creates it. */

@@ -2,6 +2,8 @@ import type { DraftCard } from '@shared/api/contracts'
 import {
   CourseConflict,
   deleteCourse,
+  draftEventName,
+  draftSelectionKey,
   listCourses,
   loadCourse,
   saveCourse,
@@ -11,9 +13,7 @@ import {
 
 import { webDraftCards } from '@shared/cards/catalog'
 import {
-  draftEventName,
   draftPackSets,
-  draftSelectionKey,
   emptyCourse,
   newSeed,
   requireEditable,
