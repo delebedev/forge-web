@@ -76,12 +76,16 @@ try {
 
   let deal
   hostPage.on('websocket', (socket) => {
-    if (!socket.url().includes('/api/friends/socket/table/')) return
+    if (!socket.url().includes('/api/friends/socket/table/')) {
+      return
+    }
     socket.on('socketerror', (error) => console.error('Test relay socket:', error))
     socket.on('framereceived', ({ payload }) => {
       if (typeof payload === 'string') {
         const event = JSON.parse(payload)
-        if (event.type === 'deal') deal = event
+        if (event.type === 'deal') {
+          deal = event
+        }
       }
     })
   })
@@ -140,6 +144,8 @@ try {
     'Two drafted decks started an actual game with 40 main-deck cards and 8 drafted sideboard cards per seat.',
   )
 } finally {
-  if (roomPath) await host.request.delete(roomPath)
+  if (roomPath) {
+    await host.request.delete(roomPath)
+  }
   await browser.close()
 }
