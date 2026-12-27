@@ -1,4 +1,4 @@
-import { DEVICE_ID_HEADER, deviceId } from '@shared/device-id'
+import { REPLAY_PREFIX_MISSING } from '@contract/replay-delivery'
 import { reportDiagnostic } from '@shared/observability/reporting'
 import type { BrowserReplayCollector } from './browser-replay-collector'
 import {
@@ -17,10 +17,10 @@ import {
   type DeliveryRecords,
   type ReplayBase,
 } from './replay-continuation'
+import { retryAfterMs, uploadReplayChunk } from './replay-upload'
 import { retiredReplayDeliveries, type RetiredReplayDeliveries } from './retired-replay-deliveries'
 
 const FLUSH_INTERVAL_MS = 10_000
-const UPLOAD_TIMEOUT_MS = 5_000
 const MAX_RETRY_DELAY_MS = 5 * 60_000
 const FINAL_RETRY_WINDOW_MS = 30 * 60_000
 const MAX_TIMER_MS = 2_147_483_647
@@ -95,6 +95,8 @@ export class BrowserReplayStreamer {
   private alternatives: ReplayBase[] = []
   /** What this tab knows of the stored journal: a guessed end stays pending until acknowledged. */
   private known: DeliveryRecord = {}
+  /** One refill per streamer, with a stable identity across retries. */
+  private restart: { id: string; pending: boolean } | null = null
 
   constructor(
     collector: BrowserReplayCollector,
@@ -129,7 +131,7 @@ export class BrowserReplayStreamer {
   private continueFrom(stored: ReplayBase): void {
     const resume = stored.seq ? this.collector!.resumePoint! : ZERO_BASE
     this.cursor = { ...resume, cards: new Set() }
-    this.shift = offsetBase(stored, resume, -1)
+    this.shift = stored.seq ? offsetBase(stored, resume, -1) : ZERO_BASE
   }
 
   private schedule(delay: number): void {
@@ -349,6 +351,9 @@ export class BrowserReplayStreamer {
               undefined,
               this.shift,
             )
+            if (this.restart?.pending && this.cursor.seq === 0 && chunk.cursor.seq === 0) {
+              return this.end('collection')
+            }
             if (
               chunk.cursor.seq === this.cursor.seq &&
               chunk.cursor.cards.size === this.cursor.cards.size &&
@@ -371,28 +376,19 @@ export class BrowserReplayStreamer {
         // The exact body survives uncertain commits. Expanding a retry with new events
         // would conflict with a server that committed the original request.
         const chunk = this.pending
+        const afterSeq = this.cursor.seq + this.shift.seq
         this.records.write(this.matchId, inFlight(this.known, offsetBase(chunk.cursor, this.shift)))
         let response: Response
         let acknowledgement: string
         this.requestAbort = new AbortController()
         try {
-          response = await this.upload.call(
-            globalThis,
-            `/api/browser-replays/${encodeURIComponent(this.matchId)}/chunks`,
-            {
-              method: 'POST',
-              credentials: 'same-origin',
-              headers: {
-                'Content-Type': 'application/json',
-                [DEVICE_ID_HEADER]: deviceId(),
-                'X-Replay-After-Seq': String(this.cursor.seq + this.shift.seq),
-              },
-              body: chunk.body,
-              signal: AbortSignal.any([
-                this.requestAbort.signal,
-                AbortSignal.timeout(UPLOAD_TIMEOUT_MS),
-              ]),
-            },
+          response = await uploadReplayChunk(
+            this.upload,
+            this.matchId,
+            afterSeq,
+            chunk.body,
+            this.requestAbort.signal,
+            this.restart?.pending ? { id: this.restart.id, more: !chunk.final } : undefined,
           )
           if (this.terminal) {
             return false
@@ -401,6 +397,19 @@ export class BrowserReplayStreamer {
             if (response.status === 429 || response.status >= 500 || response.status === 408) {
               this.retry(response)
               return this.failed('http', response.status)
+            }
+            if (response.status === 400 && response.headers.get(REPLAY_PREFIX_MISSING) === '1') {
+              if (!afterSeq || this.restart) {
+                return this.end('http', response.status)
+              }
+              this.restart = { id: crypto.randomUUID(), pending: true }
+              this.continueFrom(ZERO_BASE)
+              this.known = {}
+              this.alternatives = []
+              this.pending = null
+              this.acknowledged = false
+              this.deliveredRevision = 0
+              continue
             }
             const next = response.status === 400 && this.alternatives.shift()
             if (next) {
@@ -438,6 +447,9 @@ export class BrowserReplayStreamer {
         this.acknowledged = true
         if (chunk.final) {
           this.deliveredRevision = chunk.revision
+          if (this.restart) {
+            this.restart.pending = false
+          }
         }
         // A chunk that held the whole prefix ends the flush: observations that arrived during
         // its round trip wait for the next interval, so a busy game sends one request per
@@ -483,16 +495,4 @@ export class BrowserReplayStreamer {
     }
     void this.flush(reason)
   }
-}
-
-function retryAfterMs(value: string | null | undefined, now: number): number | undefined {
-  if (!value?.trim()) {
-    return undefined
-  }
-  const seconds = Number(value)
-  if (Number.isFinite(seconds) && seconds >= 0) {
-    return seconds * 1000
-  }
-  const date = Date.parse(value)
-  return Number.isFinite(date) ? Math.max(0, date - now) : undefined
 }

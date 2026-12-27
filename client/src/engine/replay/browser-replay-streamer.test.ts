@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, expect, mock, spyOn, test } from 'bun:test'
+import { REPLAY_PREFIX_MISSING, REPLAY_RESTART } from '@contract/replay-delivery'
 import { DEVICE_ID_HEADER, deviceId } from '@shared/device-id'
 import * as reporting from '@shared/observability/reporting'
 import { listCourses } from '@shared/api/course-records'
@@ -149,6 +150,79 @@ test('committed-but-response-lost retries the exact body before later observatio
   streamer.finish('left')
   await Bun.sleep(0)
   expect(time.tasks.size).toBe(0)
+})
+
+const missingPrefix = () =>
+  new Response(null, { status: 400, headers: { [REPLAY_PREFIX_MISSING]: '1' } })
+
+test('a refill retries the same chunk and only completes after the whole prefix', async () => {
+  const journal = collector()
+  const time = new Clock()
+  const sent: { after: string | null; restart: string | null; body: string }[] = []
+  const streamer = createStreamer(
+    journal,
+    'browser-test',
+    (async (_url, options) => {
+      const headers = new Headers(options!.headers)
+      sent.push({
+        after: headers.get('X-Replay-After-Seq'),
+        restart: headers.get(REPLAY_RESTART),
+        body: String(options!.body),
+      })
+      if (sent.length === 2) {
+        return missingPrefix()
+      }
+      if (sent.length === 3) {
+        throw new TypeError('refill acknowledgement lost')
+      }
+      return ack(options!)
+    }) as typeof fetch,
+    undefined,
+    time,
+  )
+  journal.incoming([{ value: 'a'.repeat(1_600_000) }])
+  expect(await streamer.flush()).toBe(true)
+  journal.incoming([{ value: 'b'.repeat(1_600_000) }])
+  journal.incoming([{ value: 'c'.repeat(1_600_000) }])
+  expect(await streamer.flush('completed')).toBe(false)
+  expect(sent.map(({ after }) => after)).toEqual(['0', '1', '0'])
+  expect(await streamer.flush('completed')).toBe(false)
+  expect(sent).toHaveLength(3)
+  await time.advance(10_000)
+
+  const [first, retry, final] = sent.slice(2)
+  expect(retry).toEqual(first!)
+  expect(first!.restart).toEndWith(':more')
+  expect(JSON.parse(first!.body)).toMatchObject({
+    events: [{ seq: 1 }, { seq: 2 }],
+    status: { complete: false, reason: 'streaming' },
+  })
+  expect(final!.after).toBe('2')
+  expect(final!.restart).toBe(first!.restart!.replace(/:more$/, ':final'))
+  expect(JSON.parse(final!.body)).toMatchObject({
+    events: [{ seq: 3 }],
+    status: { complete: true, reason: 'completed' },
+  })
+  expect(streamer.diagnostics().replay_ack_seq).toBe(3)
+  expect(reportFailure).not.toHaveBeenCalled()
+})
+
+test('a second missing prefix ends delivery instead of starting another refill', async () => {
+  const journal = collector()
+  const sent: (string | null)[] = []
+  const streamer = createStreamer(journal, 'browser-test', (async (_url, options) => {
+    sent.push(new Headers(options!.headers).get('X-Replay-After-Seq'))
+    return sent.length === 2 || sent.length === 4 ? missingPrefix() : ack(options!)
+  }) as typeof fetch)
+  journal.incoming([{ turn: 1 }])
+  expect(await streamer.flush()).toBe(true)
+  journal.incoming([{ turn: 2 }])
+  expect(await streamer.flush()).toBe(true)
+  journal.incoming([{ turn: 3 }])
+  expect(await streamer.flush('completed')).toBe(false)
+  expect(await streamer.flush('completed')).toBe(false)
+  expect(sent).toEqual(['0', '1', '0', '2'])
+  expect(reportFailure).toHaveBeenCalledTimes(1)
 })
 
 for (const status of [429, 503]) {
