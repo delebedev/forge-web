@@ -1,5 +1,12 @@
 import type { LegalAction } from '@engine/state/gre-view-types'
 
+export function actionLabelWithFace(
+  { label, cardName }: Pick<LegalAction, 'label' | 'cardName'>,
+  faceName: string,
+): string {
+  return cardName ? label.replace(cardName, () => faceName) : `${faceName} · ${label}`
+}
+
 /**
  * The cost to show after an action's label: none when the label already states that cost, as a
  * keyword ability such as "Equip {3}" does. A cost that is only part of the one in the label (a

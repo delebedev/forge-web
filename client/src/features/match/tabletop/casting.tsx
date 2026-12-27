@@ -4,7 +4,7 @@ import { legalActionKey, type LegalAction } from '@engine/state/gre-view-types'
 import type { CastingPromptView } from '@engine/state/gre-prompt-types'
 import type { CastingControls } from '@engine/runtime/prompts/family'
 import { isMana } from '@features/match/board/board-derive'
-import { actionCostSuffix } from '@features/match/board/action-label'
+import { actionCostSuffix, actionLabelWithFace } from '@features/match/board/action-label'
 import { CastingPrompt } from '@features/match/prompts/CastingPrompt'
 import {
   ComposedCardBody,
@@ -177,8 +177,7 @@ export function offeredVersions({ card, offers, close }: OfferMenu): Version[] {
       }
       const other =
         type === Action.CastAdventure || type === Action.CastOmen || type === Action.CastRight
-      // Ordinary split casts name the offered half or, for Fuse, the whole card.
-      // CastAdventure selects the Adventure even when the group names the parent.
+      // Split casts use the group; CastAdventure selects its face by type.
       const faces = face.layout === 'split' ? face.faces : face.layout === 'room' ? face.doors : []
       const group = type === Action.CastAdventure ? undefined : offer.action.grpId
       const offered = group && faces.find((f) => f.grpId === group)
@@ -195,6 +194,7 @@ export function offeredVersions({ card, offers, close }: OfferMenu): Version[] {
       if (part) {
         return {
           title: part.name,
+          label: [actionLabelWithFace(offer.action, part.name), cost].filter(Boolean).join(' · '),
           cost,
           choose,
           face: {
