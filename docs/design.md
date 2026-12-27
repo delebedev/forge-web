@@ -30,7 +30,7 @@ The board starts on the Celestial playmat, a dark blue picture. Settings also of
 
 Use scale, weight and spacing to set the hierarchy.
 
-- **Card titles.** Scale with card width. Shrink to 6px before using an ellipsis, leaving room for the mana cost. In piles, use 11px or 9px Roboto Condensed on covered cards and 10px or 8px in the usual font on exposed cards.
+- **Card titles.** Scale with card width. Shrink to 6px before using an ellipsis, leaving room for the mana cost. Deck piles and Add Cards use the same title face at up to 11px, including on covered cards.
 - **Rules.** Hover, inspection and the stack share a 14px reading size. Keep artwork steady. In inspection, tighten dense rules to 13px or 12px, then scroll the text. Keep chapter numbers and loyalty costs beside their effects and clear of the card’s stats.
 
 Use tabular numerals for life totals so the digits stay aligned as life changes. Desktop actions use 16px, body text 15px and captions 13px. Outcome headings expand with available space (32–48px). These compact game labels are contextual, not a default body size for new pages.

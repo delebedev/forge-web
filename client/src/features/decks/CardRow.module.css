@@ -4,10 +4,8 @@
 }
 
 .row {
-  /* The strip of a covered card, in the narrow font of the rules text. */
   --card-title-height: 24px;
-  --card-name-font: 'Roboto Condensed', 'Arial Narrow', sans-serif;
-  --card-name-size: 13px;
+  --card-name-size: 11px;
   --card-cost-size: 11px;
   position: relative;
   display: block;
