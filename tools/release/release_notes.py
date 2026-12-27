@@ -36,7 +36,8 @@ CARD_MARK = re.compile(r'\*\*(.+?)\*\*')
 GITHUB_LOGIN = r'[A-Za-z0-9-]{1,39}'
 CREDIT_LINK = re.compile(rf'\[@({GITHUB_LOGIN})\]\(https://github\.com/\1\)')
 MAINTAINER = 'delebedev'
-CONTRIBUTOR_PR = re.compile(r'^Contributor-PR: (delebedev/(?:forge-web|leyline))#([1-9]\d*)[ \t]*\r?$', re.M)
+CONTRIBUTOR_PR = re.compile(r'Contributor-PR: (delebedev/(?:forge-web|leyline))#([1-9][0-9]*)[ \t]*')
+CODE_FENCE = re.compile(r'^ {0,3}(`{3,}|~{3,})(.*)$', re.M)
 # history.md holds the rewritten text of every day up to this deployment run. It replaces
 # those releases' own bodies, so rerunning an old notes job cannot bring the old text back.
 REWRITTEN_THROUGH = 51634030960
@@ -99,15 +100,40 @@ def outside_author(pr):
         return login
 
 
-def contributors(pr):
-    author = outside_author(pr)
-    if author:
-        return [author]
+def credit_trailers(body):
+    """Only a final paragraph of unindented trailers, outside any Markdown fence."""
+    blocks = re.split(r'\n(?:[ \t]*\n)+', body.replace('\r\n', '\n').rstrip())
+    matches = [CONTRIBUTOR_PR.fullmatch(line) for line in blocks[-1].splitlines()]
+    if not matches or not all(matches):
+        return body, ()
+    description = '\n\n'.join(blocks[:-1])
+    fence = ''
+    for marker, suffix in CODE_FENCE.findall(description):
+        if not fence:
+            fence = marker
+        elif marker.startswith(fence) and not suffix.strip():
+            fence = ''
+    if fence:
+        return body, ()
+    return description, dict.fromkeys(m.groups() for m in matches)
+
+
+def lookup_contributor(repo, number):
+    try:
+        return outside_author(api(f'repos/{repo}/pulls/{number}'))
+    except (subprocess.CalledProcessError, json.JSONDecodeError):
+        print(f'Warning: could not read contributor credit from {repo}#{number}; skipping it', file=sys.stderr)
+
+
+def pull_metadata(pr):
+    body = pr.get('body') or ''
+    if author := outside_author(pr):
+        return body, [author]
     if ((pr.get('user') or {}).get('login') or '').lower() == MAINTAINER:
         # A maintainer integration may carry an outside PR without merging it directly.
-        originals = dict.fromkeys(CONTRIBUTOR_PR.findall(pr.get('body', '') or ''))
-        return list(filter(None, (outside_author(api(f'repos/{repo}/pulls/{number}')) for repo, number in originals)))
-    return []
+        body, originals = credit_trailers(body)
+        return body, list(filter(None, (lookup_contributor(repo, number) for repo, number in originals)))
+    return body, []
 
 
 def changes(repo, before, after, label):
@@ -138,15 +164,16 @@ def changes(repo, before, after, label):
             pr = api(f'repos/{owner}/pulls/{match[1]}')
             if title.startswith('Merge pull request') and pr.get('title'):
                 title = f"{pr['title']} (#{match[1]})"
+        description, authors = pull_metadata(pr) if not removed else (pr.get('body') or '', [])
         result.append({'id': f'{label}:{sha[:8]}', 'title': (REMOVED if removed else '') + title,
                        'removed': removed, 'revision': sha,
-                       'pr': pr.get('html_url'), 'description': CONTRIBUTOR_PR.sub('', pr.get('body') or ''),
+                       'pr': pr.get('html_url'), 'description': description,
                        'files': run('git', 'diff-tree', '--no-commit-id', '--name-only', '-r',
                                     '--diff-merges=first-parent', sha, cwd=repo).splitlines(),
                        'diff': diff[:24000], 'diff_truncated': len(diff) > 24000})
         if not removed:
             result[-1].update(patch=patch_id(show('--no-prefix')), undoes=patch_id(show('--no-prefix', '-R')))
-            if authors := contributors(pr):
+            if authors:
                 result[-1]['contributors'] = authors
     return result
 
@@ -279,8 +306,10 @@ def backfill_credit(day, block):
     if day != '2026-12-25':
         return block
     # The published bullet cites web:2d8433aa (Forge Web #680), before snapshots stored credits.
-    line = r'^(- Draft deck builder: overlapping cards moved under the pointer)$'
-    return re.sub(line, lambda m: m[1] + credit_text(contributors(api(f'repos/{REPO}/pulls/680'))), block, flags=re.M)
+    line = re.search(r'^- Draft deck builder: overlapping cards moved under the pointer$', block, re.M)
+    if line and (author := lookup_contributor(REPO, 680)):
+        return block[:line.end()] + credit_text([author]) + block[line.end():]
+    return block
 
 
 def collect(deployment, base=None):
@@ -675,18 +704,24 @@ def model_candidate(model, manifest):
                 'raw_candidate': candidate, 'seconds': round(time.monotonic() - started, 2)}
 
 
+def bullet_sources(bullets, changes):
+    # Validation also accepts a carried line by its unchanged text, without an explicit citation.
+    carried = {}
+    for item in changes:
+        if item['id'].startswith('carried:') and 'title' in item:
+            carried.setdefault(item['title'], []).append(item['id'])
+    for bullet in bullets:
+        yield bullet, [*bullet['sources'], *carried.get(bullet['text'], [])]
+
+
 def entry(day, candidate, changes=()):
     by_source = {item['id']: item.get('contributors', []) for item in changes}
-    carried = {item['title']: item['id'] for item in changes if item['id'].startswith('carried:') and 'title' in item}
     parts = [f'## {day}', *([f"### {candidate['headline']}"] if candidate['headline'] else [])]
-    for group in GROUPS:
-        lines = []
-        for bullet in candidate['bullets']:
-            if bullet['group'] != group:
-                continue
-            text = bullet['text']
-            sources = [*bullet['sources'], carried[text]] if text in carried else bullet['sources']
-            lines.append(f'- {text}' + credit_text(author for source in sources for author in by_source.get(source, [])))
+    grouped = {group: [] for group in GROUPS}
+    for bullet, sources in bullet_sources(candidate['bullets'], changes):
+        suffix = credit_text(author for source in sources for author in by_source.get(source, []))
+        grouped[bullet['group']].append(f"- {bullet['text']}{suffix}")
+    for group, lines in grouped.items():
         if lines:
             parts += [f'#### {group}', '\n'.join(lines)]
     return '\n\n'.join(parts) + '\n'
@@ -727,9 +762,11 @@ def publication_snapshot(manifest, candidate):
     fields = ('schema', 'day', 'frontend', 'backend', 'run_id', 'deployed_at', 'kind')
     public = {key: manifest[key] for key in fields if key in manifest}
     public['baseline'] = {key: value for key, value in manifest.get('baseline', {}).items() if key in fields}
+    cited = {source for _, sources in bullet_sources(candidate['bullets'], manifest['changes']) for source in sources}
     public['changes'] = [{'id': item['id'], **({key: item[key] for key in ('title', 'group', 'rewrite') if key in item}
-                                               if item['id'].startswith('carried:') else {}),
-                          **{key: item[key] for key in ('announced_in', 'same_release', 'contributors') if item.get(key)}}
+                                                if item['id'].startswith('carried:') else {}),
+                          **{key: item[key] for key in ('announced_in', 'same_release') if item.get(key)},
+                          **({'contributors': item['contributors']} if item['id'] in cited and item.get('contributors') else {})}
                          for item in manifest['changes']]
     draft = {'candidate': {'headline': candidate['headline'],
         'bullets': [{'group': bullet['group'], 'text': bullet['text'], 'sources': bullet['sources']} for bullet in candidate['bullets']],
@@ -796,13 +833,15 @@ def without_lines(manifest, candidate, lines):
         raise ValueError(f'Not a line of this entry: {unknown}')
     if not kept:
         raise ValueError('This would take back every line of the day; an empty entry cannot be published')
-    cited = {source for bullet in kept for source in bullet['sources']}
+    cited = {source for _, sources in bullet_sources(kept, manifest['changes']) for source in sources}
     gone = {item['id'] for item in manifest['changes'] if item['id'].startswith('carried:') and item['id'] not in cited}
     changes, internal = [], set()
     for item in manifest['changes']:
         if item['id'] in gone:
             continue
         item = dict(item)
+        if item['id'] not in cited:
+            item.pop('contributors', None)
         announced = [carried for carried in item.pop('announced_in', []) if carried not in gone]
         if announced:
             item['announced_in'] = announced

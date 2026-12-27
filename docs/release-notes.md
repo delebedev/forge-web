@@ -52,9 +52,16 @@ the maintainer and bots, lists each contributor once per line, and carries the c
 is regenerated. Credits do not count toward the 12 words.
 
 If a maintainer pull request carries an outside contribution instead of merging the original,
-add `Contributor-PR: delebedev/forge-web#123` on its own line in the body (or use `delebedev/leyline#123`).
-Use one line for each original pull request whose work is included; ordinary references are not credits.
-The first credited fix, Forge Web #680, is backfilled when the feed and changelog are republished.
+end its body with a blank line followed by `Contributor-PR: delebedev/forge-web#123`
+(or `delebedev/leyline#123`). Use one unindented line per original pull request whose work is
+included, with no other text in that last paragraph. Ordinary references and code examples
+are not credits. An unreadable original logs a warning and does not block publication.
+
+For the Forge Web #680 backfill, deploy the frontend that renders credits before manually publishing
+notes. The first notes run with player changes backfills the December 25 fix automatically; an
+internal-only run does not. If the credit is still absent, run **Daily release notes** on `main` in
+**publish** mode for `51840669411` (the latest published December 25 snapshot). Confirm that
+both What's new and the December 25 changelog line link `@frshbeetz` afterwards.
 
 ## What was never live
 
@@ -81,8 +88,9 @@ and rule (for example `bullet 3 text contains a newline`), and a failed draft
 reports the error of each attempt in the action log, followed by the rejected
 draft: each attempt's error and the last candidate the model returned. Descriptions
 and diff excerpts are bounded and truncation is marked. Public release attachments
-contain only deployment/checkpoint metadata, source IDs and their `announced_in` and `same_release` links,
-contributor usernames, carried public text, and the validated public candidate. Source descriptions,
+contain only deployment/checkpoint metadata, source IDs and their `announced_in` and `same_release`
+links, contributor usernames used in the published lines, carried public text, and the validated
+public candidate. Source descriptions,
 diffs, internal explanations, model responses, usage and retries remain temporary
 runner files and are not uploaded; only a failed draft's errors and candidate reach the log.
 
