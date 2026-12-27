@@ -194,7 +194,10 @@ const engineBenchBase = makeSmokeConfig({
  */
 function engineProject() {
   // Listing the tests needs no engine.
-  if ((suite === 'engine' || suite === 'engine-bench') && !process.argv.includes('--list')) {
+  if (
+    (suite === 'engine' || suite === 'engine-bench' || suite === 'attack-tax') &&
+    !process.argv.includes('--list')
+  ) {
     assertReleaseShipsWasm('client/public/browser-engine/release.json')
   }
   const browser = process.env['FORGE_WEB_ENGINE_BROWSER'] ? requestedEngineBrowser() : 'chrome'
@@ -343,6 +346,13 @@ const managedConfigs: Record<string, PlaywrightTestConfig> = {
   }),
   engine: defineConfig({
     ...engineBase,
+    outputDir: process.env['BROWSER_ENGINE_OUTPUT_DIR'],
+    preserveOutput: 'always',
+    projects: [engineProject()],
+  }),
+  'attack-tax': defineConfig({
+    ...engineBase,
+    testMatch: /engine\/attack-tax\.spec\.ts/,
     outputDir: process.env['BROWSER_ENGINE_OUTPUT_DIR'],
     preserveOutput: 'always',
     projects: [engineProject()],

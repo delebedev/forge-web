@@ -3,6 +3,7 @@ import { hideCardArt } from '../support/card-art'
 import { runGreAcceptanceSteps } from '../support/gre-acceptance'
 import { signIn } from '../support/sign-in'
 
+// Focused desktop check: FORGE_WEB_PLAYWRIGHT_SUITE=attack-tax node node_modules/@playwright/test/cli.js test
 test('an attack tax can be declined after tapping and then paid with different lands', async ({
   page,
 }) => {
