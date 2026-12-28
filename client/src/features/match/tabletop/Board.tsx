@@ -39,6 +39,7 @@ export type BoardProps = {
   board: BoardSnapshot
   commands?: Commands
   interactive: boolean
+  soloReview?: boolean
   replay?: boolean
   /**
    * A recorded game that nobody here plays. It leaves out the hand, the decision, the turn line and every control, and
@@ -143,6 +144,7 @@ export function Board({
   board: snapshot,
   commands,
   interactive,
+  soloReview,
   replay = false,
   watchOnly = false,
   onStopPassing,
@@ -489,7 +491,7 @@ export function Board({
           <strong>
             {board.turnNumber === 0
               ? ''
-              : interactive
+              : interactive || soloReview
                 ? turnText(board, friend, names)
                 : yourTurn
                   ? 'Near side'

@@ -1,5 +1,8 @@
 import type { reviewEvents } from '@shared/observability/analytics-review'
-import { BrowserRecoveryError } from '@engine/worker/browser-match-recovery'
+import {
+  BrowserRecoveryError,
+  BROWSER_RECOVERY_TIMEOUT_MS,
+} from '@engine/worker/browser-match-recovery'
 import { TurnStrip } from './TurnStrip'
 import type { ReactNode, RefObject } from 'react'
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
@@ -52,9 +55,15 @@ function Timeline({
   const title = current.turn ? 'Turn ' + current.turn : 'Opening hand'
   const [all, setAll] = useState(false)
   const list = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    list.current
+      ?.querySelector<HTMLElement>('[aria-current="step"]')
+      ?.focus({ preventScroll: true })
+  }, [])
   const rows = moments.slice(start, start + count).map((m, i) => ({ m, i: start + i }))
   const shown = rows.filter(({ i }) => all || i === index || highlight(moments, i))
-  const info = status || error || (!origin && 'No playable choice has been recorded yet.')
+  const info =
+    status || error || (!origin && (current.reason ?? 'No playable choice has been recorded yet.'))
   useLayoutEffect(() => {
     const box = list.current
     const row = box?.querySelector<HTMLElement>('[aria-current="step"]')
@@ -175,20 +184,18 @@ function ReviewBoard({
   const board = useSyncExternalStore(external.subscribe, external.getSnapshot)
   const priority = practice?.priority
   const settings = priority?.uiSnapshot()
-  const actions = (
-    <div className={styles.retries}>
-      <button type="button" onClick={back}>
-        Back to review
-      </button>
-      <button type="button" className={styles.primary} onClick={retry}>
-        Try again
-      </button>
-    </div>
-  )
   if (practice && !board.gameOver && board.connectionClose) {
     return (
       <div role="alert" className={styles.stopped}>
-        Practice stopped. Your original game is unchanged.{actions}
+        Practice stopped. Your original game is unchanged.{' '}
+        <div className={styles.retries}>
+          <button type="button" onClick={back}>
+            Back to review
+          </button>
+          <button type="button" className={styles.primary} onClick={retry}>
+            Try again
+          </button>
+        </div>
       </div>
     )
   }
@@ -198,6 +205,7 @@ function ReviewBoard({
       timeline={timeline}
       onReportBug={onReportBug}
       interactive={!!practice}
+      soloReview={!practice}
       replay={!practice}
       commands={
         priority && board.connected && !board.gameOver && !board.presentation?.lagging
@@ -333,7 +341,9 @@ export default function GameReview({
         event.ctrlKey ||
         event.target instanceof HTMLSelectElement ||
         event.target instanceof HTMLInputElement ||
-        document.querySelector('dialog[open], :popover-open')
+        document.querySelector(
+          'dialog[open], :popover-open, [aria-label="Board options"][aria-expanded="true"], [role="dialog"][aria-label="Game log"]',
+        )
       ) {
         return
       }
@@ -360,13 +370,14 @@ export default function GameReview({
     const attempt = events?.practice(controller.signal, origin === current, origin.turn)
     branch.current = controller
     setStatus('Opening practice…')
-    const timer = setTimeout(() => {
+    function timeout() {
       if (branch.current === controller) {
         attempt?.finish('timeout')
-        back()
+        discard()
         setError('Opening took too long. Try again.')
       }
-    }, 60000)
+    }
+    let timer = setTimeout(timeout, BROWSER_RECOVERY_TIMEOUT_MS)
     try {
       const game = await openPractice(
         config,
@@ -375,10 +386,12 @@ export default function GameReview({
         controller.signal,
         (done, total) => {
           if (branch.current === controller && !controller.signal.aborted) {
+            clearTimeout(timer)
+            timer = setTimeout(timeout, BROWSER_RECOVERY_TIMEOUT_MS)
             setStatus('Replaying moves · ' + done + ' / ' + total)
           }
         },
-        attempt?.responseSent,
+        attempt,
       )
       if (!controller.signal.aborted) {
         attempt?.finish('ready')
@@ -391,7 +404,7 @@ export default function GameReview({
           'failed',
           error instanceof BrowserRecoveryError ? error.reason : 'replay-threw',
         )
-        back()
+        discard()
         setError('We couldn’t verify this position. Try another choice.')
       }
     } finally {
@@ -401,8 +414,20 @@ export default function GameReview({
   const turns = timelineTurns(moments)
   const target = (turn: number) => turns.find((t) => moments[t.start]?.turn === turn)
   const exitLabel = finished ? 'Back to result' : 'Back to game'
+  const controls = useRef<HTMLElement>(null)
+  useLayoutEffect(() => {
+    if (practice && document.activeElement === document.body) {
+      controls.current?.focus({ preventScroll: true })
+    }
+  }, [practice])
   const practiceControls = (
-    <section className={styles.practice} aria-label="Practice controls" data-practice-controls="">
+    <section
+      ref={controls}
+      tabIndex={-1}
+      className={styles.practice}
+      aria-label="Practice controls"
+      data-practice-controls=""
+    >
       <strong>Practice · {origin?.turn ? 'Turn ' + origin.turn : 'Opening hand'}</strong>
       <button type="button" onClick={back}>
         Back to review

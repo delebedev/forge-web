@@ -240,6 +240,8 @@ export function GrePlay({
     initialConfig?.execution === 'browser' &&
     !initialConfig.privateMatch &&
     (board.connected || board.gameOver)
+  const showStrip =
+    canReview && board.turnNumber > 0 && (board.gameOver || !initialConfig?.puzzleText)
   const timelineScroll = useRef<{ last: number; top: number } | null>(null)
   const available = useRef('')
   const events = reviewEvents(board.currentMatchId, board.gameOver)
@@ -568,11 +570,7 @@ export function GrePlay({
                 {canReview && (
                   <button
                     type="button"
-                    className={
-                      initialConfig?.puzzleText && !board.gameOver
-                        ? styles.reviewMenu
-                        : cx(styles.reviewMenu, styles.compactOnly)
-                    }
+                    className={cx(styles.reviewMenu, showStrip && styles.compactOnly)}
                     data-close-options
                     onClick={() => showReview('menu')}
                   >
@@ -597,9 +595,7 @@ export function GrePlay({
                 : undefined
             }
             timeline={
-              canReview &&
-              board.turnNumber > 0 &&
-              (board.gameOver || !initialConfig?.puzzleText) && (
+              showStrip && (
                 <TurnStrip
                   key={board.currentMatchId}
                   last={board.turnNumber}

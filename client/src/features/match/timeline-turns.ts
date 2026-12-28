@@ -8,7 +8,7 @@ export function timelineTurns(moments: Moment[]) {
     if (!last || moments[last.start]!.turn !== m.turn) {
       turns.push({ start: i, focus: i })
     } else if (
-      (m.cast && !moments[last.focus]!.cast) ||
+      (m.answer && m.kind === 'Cast' && moments[last.focus]!.kind !== 'Cast') ||
       (m.answer && !quiet(m) && (!moments[last.focus]!.answer || quiet(moments[last.focus]!))) ||
       (quiet(moments[last.focus]!) && !quiet(m))
     ) {
@@ -19,13 +19,7 @@ export function timelineTurns(moments: Moment[]) {
 }
 
 export function quiet(m: Moment) {
-  return (
-    !!m.answer &&
-    (m.action === 'Passed priority' ||
-      m.action === 'Paid mana' ||
-      m.action === 'Paid a cost' ||
-      m.action.startsWith('Tapped '))
-  )
+  return m.kind === 'quiet'
 }
 
 /** Hide repeated steps only in highlights. The original positions remain addressable. */
@@ -38,21 +32,22 @@ export function highlight(moments: Moment[], index: number) {
   if (!prev || prev.turn !== m.turn) {
     return true
   }
-  if (m.answer && prev.answer && prev.action === m.action && m.action.startsWith('Chose ')) {
+  if (
+    prev.kind === 'choice' &&
+    m.kind === 'choice' &&
+    prev.responseType !== undefined &&
+    prev.responseType === m.responseType
+  ) {
     return false
   }
-  if (prev.answer && m.eventId !== undefined) {
-    if (prev.cast && m.action === 'You cast ' + prev.action.slice(5) + '.') {
-      return false
-    }
-    if (
-      prev.action.startsWith('Played ') &&
-      m.action === 'You play ' + prev.action.slice(7) + '.'
-    ) {
-      return false
-    }
-  }
-  return true
+  return !(
+    prev.answer &&
+    m.eventId !== undefined &&
+    prev.grpId !== undefined &&
+    prev.grpId === m.grpId &&
+    (prev.kind === 'Cast' || prev.kind === 'Play') &&
+    prev.kind === m.kind
+  )
 }
 
 export function turnPreview(moments: Moment[], focus: number) {

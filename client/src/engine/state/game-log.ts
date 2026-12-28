@@ -14,9 +14,16 @@ export type GameLogEntry = {
   text: string
   stateId?: number
   grpId?: number
+  ownAction?: 'Cast' | 'Play' | 'Activate'
 }
 type LogPart = string | CardReference
-type StoredEntry = { id: number; stateId: number; turn: number; parts: LogPart[] }
+type StoredEntry = {
+  id: number
+  stateId: number
+  turn: number
+  parts: LogPart[]
+  ownAction?: GameLogEntry['ownAction']
+}
 
 const TRANSFER_TEXT: Readonly<Record<string, string>> = {
   Resolve: ' resolves.',
@@ -191,6 +198,8 @@ export class GameLog {
           id: this.nextId++,
           stateId: state.gameStateId,
           turn: state.turn.turnNumber,
+          ownAction:
+            event.kind === 'action' && event.seatId === state.viewerSeatId ? event.verb : undefined,
           parts,
         })
       }
@@ -209,7 +218,8 @@ export class GameLog {
         : this.entries.filter((entry) => entry.stateId <= throughStateId)
     return visible
       .filter((entry) => entry.id > afterId)
-      .map(({ id, turn, parts, stateId }) => ({
+      .map(({ id, turn, parts, stateId, ownAction }) => ({
+        ownAction,
         stateId,
         grpId: parts.find((part) => typeof part !== 'string')?.grpId,
         id,

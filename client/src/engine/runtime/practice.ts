@@ -9,7 +9,6 @@ import { PriorityController } from '@engine/priority/priority'
 import type { TranscriptBundle } from '@engine/replay/gre-transcript'
 import { GameLog } from '@engine/state/game-log'
 import { applyGsm, EMPTY_GAME_STATE, isFullFrame } from '@engine/state/gre-accumulator'
-import { phaseLabel, stepLabel } from '@engine/state/gre-labels'
 import { designatedCommanders } from '@engine/state/seat-state'
 import { viewerAnnotations } from '@engine/state/game-events'
 import { BrowserEngine } from '@engine/worker/browser-engine'
@@ -29,104 +28,99 @@ export type Moment = {
   owner: string
   frame: number
   turn: number
-  seat: number
-  phase: string
   action: string
   image?: string | null
-  cast?: boolean
+  kind: 'Cast' | 'Play' | 'Activate' | 'quiet' | 'choice' | 'event' | 'result' | 'action' | 'view'
+  grpId?: number
+  responseType?: number
   eventId?: number
   stateId?: number
   answer?: number
   reason?: string
 }
 
-const PHASE_NAMES: Record<string, string> = {
-  Main1: 'First main',
-  Main2: 'Second main',
-  BeginCombat: 'Beginning of combat',
-  DeclareAttack: 'Attackers',
-  DeclareBlock: 'Blockers',
-  CombatDamage: 'Combat damage',
-  EndCombat: 'End of combat',
-  FirstStrikeDamage: 'First strike',
-  '-': 'Opening hand',
-}
-
-function describe(input: ClientToGREMessage, journal: TranscriptBundle) {
+function describe(
+  input: ClientToGREMessage,
+  journal: TranscriptBundle,
+): Pick<Moment, 'kind' | 'action'> {
   const action = input.performActionResp?.actions?.[0]
   if (action) {
     const name = journal.cards[String(action.grpId)]?.name
     switch (action.actionType) {
       case ActionType.Pass:
-        return 'Passed priority'
+        return { kind: 'quiet', action: 'Passed priority' }
       case ActionType.Play:
-        return name ? 'Played ' + name : 'Played a land'
+        return { kind: 'Play', action: name ? 'Played ' + name : 'Played a land' }
       case ActionType.ActivateMana:
-        return name ? 'Tapped ' + name : 'Made mana'
+        return { kind: 'quiet', action: name ? 'Tapped ' + name : 'Made mana' }
       case ActionType.Activate:
-        return name ? 'Activated ' + name : 'Activated an ability'
+        return { kind: 'Activate', action: name ? 'Activated ' + name : 'Activated an ability' }
       case ActionType.Cast:
-        return name ? 'Cast ' + name : 'Cast a spell'
+        return { kind: 'Cast', action: name ? 'Cast ' + name : 'Cast a spell' }
       case ActionType.MakePayment:
-        return 'Paid a cost'
+        return { kind: 'quiet', action: 'Paid a cost' }
       default:
-        return name ?? 'Used an action'
+        return { kind: 'action', action: name ?? 'Used an action' }
     }
   }
   if (input.type === ClientMessageType.SubmitAttackersReq) {
-    return 'Confirmed attacks'
+    return { kind: 'action', action: 'Confirmed attacks' }
   }
   if (input.type === ClientMessageType.SubmitBlockersReq) {
-    return 'Confirmed blocks'
+    return { kind: 'action', action: 'Confirmed blocks' }
   }
   if (input.type === ClientMessageType.SubmitTargetsReq) {
-    return 'Confirmed targets'
+    return { kind: 'action', action: 'Confirmed targets' }
   }
   if (input.searchResp || input.searchFromGroupsResp) {
-    return 'Searched the library'
+    return { kind: 'action', action: 'Searched the library' }
   }
   if (input.castingTimeOptionsResp) {
-    return 'Chose casting options'
+    return { kind: 'choice', action: 'Chose casting options' }
   }
   if (input.effectCostResp) {
-    return 'Chose a cost'
+    return { kind: 'choice', action: 'Chose a cost' }
   }
   if (input.selectReplacementResp) {
-    return 'Chose a replacement effect'
+    return { kind: 'choice', action: 'Chose a replacement effect' }
   }
   if (input.numericInputResp) {
-    return 'Chose a number'
+    return { kind: 'choice', action: 'Chose a number' }
   }
   if (input.optionalResp) {
-    return 'Answered a question'
+    return { kind: 'action', action: 'Answered a question' }
   }
   if (input.performAutoTapActionsResp) {
-    return 'Paid mana'
+    return { kind: 'quiet', action: 'Paid mana' }
   }
   if (input.mulliganResp) {
-    return input.mulliganResp.decision === MulliganOption.Mulligan
-      ? 'Took a mulligan'
-      : 'Kept the hand'
+    return {
+      kind: 'action',
+      action:
+        input.mulliganResp.decision === MulliganOption.Mulligan
+          ? 'Took a mulligan'
+          : 'Kept the hand',
+    }
   }
   if (input.declareAttackersResp) {
-    return 'Chose attackers'
+    return { kind: 'choice', action: 'Chose attackers' }
   }
   if (input.declareBlockersResp) {
-    return 'Chose blockers'
+    return { kind: 'choice', action: 'Chose blockers' }
   }
   if (input.selectTargetsResp) {
-    return 'Chose targets'
+    return { kind: 'choice', action: 'Chose targets' }
   }
   if (input.assignDamageResp) {
-    return 'Assigned damage'
+    return { kind: 'action', action: 'Assigned damage' }
   }
   if (input.orderResp) {
-    return 'Chose an order'
+    return { kind: 'choice', action: 'Chose an order' }
   }
   if (input.selectNResp) {
-    return 'Selected cards'
+    return { kind: 'action', action: 'Selected cards' }
   }
-  return 'Made a choice'
+  return { kind: 'action', action: 'Made a choice' }
 }
 
 /** An answer occurrence identifies a stop even when several choices share the same turn and phase. */
@@ -142,8 +136,6 @@ export async function reviewMoments(journal: TranscriptBundle): Promise<Moment[]
   let owner = 'You'
   let frame = 0,
     turn = 0,
-    seat = 0,
-    phase = 'Opening hand',
     request = 0,
     index = 0
   for (const [batchIndex, batch] of journal.batches.entries()) {
@@ -167,13 +159,11 @@ export async function reviewMoments(journal: TranscriptBundle): Promise<Moment[]
       }
       if (message.gameStateMessage?.turnInfo) {
         turn = state.turn.turnNumber
-        seat = state.turn.activeSeatId
+        const seat = state.turn.activeSeatId
         owner =
           seat === journal.viewerSeatId
             ? 'You'
             : (names.get(seat) ?? (state.tables.players.size > 2 ? 'Seat ' + seat : 'Opponent'))
-        const label = state.turn.step ? stepLabel(state.turn.step) : phaseLabel(state.turn.phase)
-        phase = PHASE_NAMES[label] ?? label
       }
       if (message.gameStateMessage) {
         for (const row of log.snapshot(meta, state.gameStateId, events.at(-1)?.eventId)) {
@@ -181,8 +171,8 @@ export async function reviewMoments(journal: TranscriptBundle): Promise<Moment[]
             frame,
             owner,
             turn: row.turn,
-            seat,
-            phase,
+            kind: row.ownAction ?? 'event',
+            grpId: row.grpId,
             eventId: row.id,
             stateId: row.stateId,
             action: row.text,
@@ -203,10 +193,11 @@ export async function reviewMoments(journal: TranscriptBundle): Promise<Moment[]
         frame,
         owner,
         turn,
-        seat,
-        phase,
+        kind: 'view',
         action: 'View board',
-        reason: 'No recorded choice on this turn.',
+        reason: turn
+          ? 'No recorded choice on this turn.'
+          : 'Make your first choice to start practicing.',
       }
     }
     while (index < sent.length && sent[index]!.event.batchIndex <= batchIndex) {
@@ -229,10 +220,9 @@ export async function reviewMoments(journal: TranscriptBundle): Promise<Moment[]
         frame,
         owner,
         turn,
-        seat,
-        phase,
-        action: describe(input, journal),
-        cast: input.performActionResp?.actions?.[0]?.actionType === ActionType.Cast,
+        ...describe(input, journal),
+        responseType: input.type,
+        grpId: input.performActionResp?.actions?.[0]?.grpId,
         image: journal.cards[String(input.performActionResp?.actions?.[0]?.grpId)]?.imageUrl,
         answer: seq,
         reason,
@@ -247,17 +237,19 @@ export async function reviewMoments(journal: TranscriptBundle): Promise<Moment[]
     stops.push({
       frame,
       turn,
-      seat,
       owner,
-      phase: 'Result',
+      kind: 'result',
       action: state.outcome?.title ?? 'Game over',
       reason: 'Final position. Select an earlier move to practice.',
     })
   }
+  if (!turn && turns.size === 1) {
+    return turns.get(0) ?? []
+  }
   const covered = new Set(events.map((e) => e.turn))
   const choices = [...turns.values()]
     .flat()
-    .filter((m) => m.answer || (m.turn && (m.phase === 'Result' || !covered.has(m.turn))))
+    .filter((m) => m.answer || (m.turn && (m.kind === 'result' || !covered.has(m.turn))))
   return [...events.filter((e) => e.turn), ...choices].sort((a, b) => a.frame - b.frame)
 }
 
@@ -268,7 +260,7 @@ export async function openPractice(
   answer: number,
   signal: AbortSignal,
   progress: (done: number, total: number) => void,
-  responseSent?: () => void,
+  observer?: { responseSent: () => void; stopped: () => void },
 ) {
   if (config.privateMatch || config.execution !== 'browser' || !Number.isSafeInteger(config.seed)) {
     throw Error('Unavailable game')
@@ -278,8 +270,13 @@ export async function openPractice(
   if (!plan.aiCuts || plan.target?.random == null) {
     throw Error('Incomplete recording')
   }
-  const engine = new BrowserEngine(() => {})
-  const store = GreStore.practice(responseSent)
+  const store = GreStore.practice(observer?.responseSent)
+  const engine = new BrowserEngine((event) => {
+    if (event.event === 'error' && store.connected && !signal.aborted) {
+      store.disconnect()
+      observer?.stopped()
+    }
+  })
   const priority = new PriorityController(store)
   const dispose = () => {
     store.clearSession()

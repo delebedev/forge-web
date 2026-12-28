@@ -59,7 +59,8 @@ async function frame(messages: ProtoObject[]) {
 async function fixture(
   diverge = false,
   wrongBoard = false,
-  resync: 'full' | 'diff' | 'no-connect' | 'split' | 'skipped-id' = 'full',
+  resync:
+    'full' | 'diff' | 'no-connect' | 'split' | 'skipped-id' | 'wrong-id' | 'wrong-offers' = 'full',
   trailing = false,
   pending: 'actions' | 'optional' = 'actions',
   // Where the engine's random stream stood as each answer arrived: recorded, and in the replay the
@@ -144,7 +145,7 @@ async function fixture(
         source.receiveFrame(first.payload)
       }
       if (sent.length === 3) {
-        const prompt = decision(9, 11)
+        const prompt = decision(9, resync === 'wrong-id' ? 99 : 11)
         if (diverge) {
           prompt['actionsAvailableReq'] = { actions: [{ actionType: 4 }] }
         }
@@ -163,6 +164,9 @@ async function fixture(
       }
       if (sent.length === (tail ? 6 : 5)) {
         const prompt = tail ? request(next, 14) : decision(next, 14)
+        if (resync === 'wrong-offers') {
+          prompt['actionsAvailableReq'] = { actions: [{ actionType: 4 }] }
+        }
         const currentBoard = board(next, wrongBoard ? 19 : 20)
         if (resync === 'diff') {
           ;(currentBoard['gameStateMessage'] as ProtoObject)['type'] = 2
@@ -668,3 +672,16 @@ it('opens the chosen occurrence before its answer and drops all later inputs', a
     'decision-request-missing',
   )
 })
+
+for (const mismatch of ['wrong-id', 'wrong-offers'] as const) {
+  it('refuses to reopen a practice choice with ' + mismatch, async () => {
+    const f = await fixture(false, false, mismatch, false, 'actions', 'same')
+    const answers = f.journal.events!.filter((event) => event.random != null)
+    const plan = await journalPlan(f.journal, answers[1]!.seq)
+    await expectFailure(
+      replayBrowserMatch(f.engine, f.match, config, plan, AbortSignal.timeout(1000)),
+      'differs',
+      'decision-differs',
+    )
+  })
+}

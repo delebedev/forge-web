@@ -482,7 +482,8 @@ error text is attached. Practice creates no second game in match analytics.
   `duration_ms`. Failures include a bounded recovery `reason`. Closing the
   tab or losing telemetry can leave unmatched starts.
 - `practice-played` counts the first sent decision response after restore,
-  including passing. It does not imply a different move. `practice-back`
+  including passing. It does not imply a different move. `practice-stopped`
+  reports an engine failure after a successful restore. `practice-back`
   returns to the recorded choice. `practice-close` exits directly to the
   original. Hovering and subsequent decisions emit no review events.
 

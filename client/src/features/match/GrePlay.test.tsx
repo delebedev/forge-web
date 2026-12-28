@@ -1,3 +1,4 @@
+import { tableTargetBoard } from './catalogue/table-fixtures'
 import { Board } from './tabletop/Board'
 import { outcomeBoard } from './catalogue/fixtures'
 import { afterAll, beforeAll, expect, test } from 'bun:test'
@@ -41,4 +42,14 @@ test('the result has a single battlefield action and keeps the fallback without 
   const ordinary = renderToStaticMarkup(<Board board={board} interactive />)
   expect(ordinary).toContain('View battlefield')
   expect(ordinary).not.toContain('Review game')
+})
+
+test('solo review names the active seat and preserves the viewer perspective', () => {
+  const board = tableTargetBoard()
+  const status = (activeSeatId: number) =>
+    renderToStaticMarkup(
+      <Board board={{ ...board, activeSeatId }} interactive={false} replay soloReview />,
+    )
+  expect(status(3)).toContain('Seat 3’s turn')
+  expect(status(board.viewerSeatId)).toContain('Your turn')
 })

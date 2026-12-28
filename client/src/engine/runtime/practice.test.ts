@@ -53,7 +53,7 @@ it('keeps two choices on the same turn and shows turns without an answer as watc
   expect(stops[0]?.reason).toBeTruthy()
   expect(stops[0]?.owner).toBe('Opponent')
   expect(stops[1]?.owner).toBe('You')
-  expect(stops[1]?.action).toBe('Played Mountain')
+  expect(stops[1]).toMatchObject({ action: 'Played Mountain', kind: 'Play', grpId: 7 })
   expect(stops[1]?.reason).toBeUndefined()
   expect(stops[2]?.reason).toBeTruthy()
 })

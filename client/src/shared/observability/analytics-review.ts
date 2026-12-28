@@ -51,6 +51,11 @@ export function reviewEvents(
       signal.addEventListener('abort', () => finish('cancelled'), { once: true })
       return {
         finish,
+        stopped() {
+          if (outcome === 'ready' && !signal.aborted) {
+            track(EVENTS.GAME_REVIEW, { ...props, stage: 'practice-stopped' })
+          }
+        },
         responseSent() {
           if (outcome === 'ready' && !signal.aborted && !played) {
             played = true
