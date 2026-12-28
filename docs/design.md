@@ -128,7 +128,7 @@ Shared primary actions use clay with dark text, at least 48px high. Keep the cur
 
 `client/src/shared/ui/Button.tsx` owns primary, secondary and danger button styles for public forms and deck management. Regular buttons have a 48px minimum height; compact deck controls have a 36px minimum. Gameplay actions and prompt choices keep their own components because their state and sizing come from the match interface.
 
-`client/src/shared/ui/Field.tsx` owns native text, multiline and select controls for login, deck management and deck-import dialogs. Labels and context-specific sizing stay with each form. `client/src/shared/ui/Modal.tsx` owns shared dialog focus, dismissal and focus return; dialog contents keep their feature-local layout.
+`client/src/shared/ui/Field.tsx` owns native text, multiline and select controls for login, deck management and deck-import dialogs. Labels and context-specific sizing stay with each form. `client/src/shared/ui/Modal.tsx` owns shared dialog focus, dismissal and focus return. Use `ConfirmDialog` for a question with a short explanation, a cancel button and one action. The caller supplies the wording and decides when the action is available.
 
 **The Engine Authority Rule.** Bind gestures and buttons to the exact supplied legal action or prompt candidate. Never infer legality from artwork, card names, visual state or a mana estimate.
 

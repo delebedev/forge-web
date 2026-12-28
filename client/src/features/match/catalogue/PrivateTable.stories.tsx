@@ -133,6 +133,15 @@ export const SomebodyElseWon: Story = {
   },
 }
 
+export const ResultWithoutControls: Story = {
+  args: { board: tableResultBoard(), privateTable: { controls: null } },
+  play: async ({ canvasElement }) => {
+    const dialog = await within(canvasElement).findByRole('dialog')
+    await expect(dialog).toHaveTextContent('Ada won the game.')
+    await expect(within(dialog).queryByRole('button', { name: 'View battlefield' })).toBeNull()
+  },
+}
+
 export const Log: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
