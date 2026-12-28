@@ -44,7 +44,7 @@
   right: 0;
   bottom: 0;
   top: 80px;
-  width: clamp(182px, 16vw, 285px);
+  width: clamp(212px, 19vw, 320px);
   z-index: 2;
   pointer-events: none;
   --warm: var(--public-accent);
@@ -69,88 +69,48 @@
   font-size: 14px;
   font-weight: 600;
 }
-.controls button {
-  font: 400 26px/1 var(--public-body);
-  width: 38px;
-  height: 36px;
-  color: var(--ink);
-  border-radius: 50%;
-  background: #ffffff09;
-  border: 1px solid var(--public-line);
-  cursor: pointer;
+
+.controls button,.steps,.events button {
+  color:var(--ink);
+  border:0;
+  background:none;
+  cursor:pointer;
+  font:inherit;
 }
-.controls button:disabled {
-  opacity: 0.36;
-  cursor: default;
+.controls button{width:30px;height:32px;font-size:24px;border-radius:6px}
+.controls button:last-child{color:var(--warm);font-size:15px}
+.controls button:disabled{opacity:.3;cursor:default}
+.events {
+  position:relative;
+  overflow:auto;
+  overscroll-behavior:contain;
+  max-height:clamp(112px,22vh,240px);
+  scrollbar-width:thin;
+  scrollbar-color:#ffffff30 transparent;
+  padding-right:3px;
 }
-.move {
-  position: relative;
-  display: grid;
-  align-content: end;
-  isolation: isolate;
-  overflow: hidden;
-  border-radius: 9px;
-  min-height: 90px;
-  padding: 11px;
-  background: linear-gradient(0deg, #10131bec, #1e222b50);
+.events button {
+  display:grid;
+  align-items:center;
+  grid-template-columns:30px 1fr;
+  gap:8px;
+  text-align:left;
+  width:100%;
+  padding:6px;
+  border-left:2px solid #ffffff22;
+  font:14px/1.3 var(--public-body);
+  color:var(--muted);
 }
-.move img {
-  position: absolute;
-  object-fit: cover;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  z-index: -2;
-  object-position: 50% 34%;
-}
-.move:after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(0deg, #090b11fa, #090b1190 54%, transparent 97%);
-  z-index: -1;
-}
-.move small {
-  font-size: 13px;
-  color: #efcdbc;
-  font-weight: 500;
-}
-.move strong {
-  font-weight: 600;
-  font-size: 16px;
-  line-height: 1.2;
-  overflow-wrap: anywhere;
-}
-.dots {
-  display: flex;
-  height: 20px;
-  gap: 3px;
-  justify-content: center;
-}
-.dots button {
-  display: grid;
-  align-items: center;
-  flex: 1;
-  max-width: 28px;
-  min-width: 1px;
-  padding: 0;
-  background: none;
-  border: 0;
-  cursor: pointer;
-}
-.dots button::after {
-  content: '';
-  height: 3px;
-  background: #ffffff4f;
-  border-radius: 2px;
-}
-.dots button[aria-current]::after {
-  background: var(--warm);
-  box-shadow: 0 0 7px #eb947c55;
-}
-.dots button:hover::after {
-  background: var(--ink);
-}
+.events img {width:30px;height:30px;border-radius:5px;object-fit:cover}
+.events button>span:first-child{text-align:center;color:var(--warm)}
+.events button[data-choice=true]{color:var(--ink)}
+.events button[aria-current]{background:linear-gradient(90deg,#eb947c32,#eb947c0a);border-color:var(--warm);color:var(--ink)}
+.events button:hover{background:#ffffff14}
+.events small{display:block;color:var(--warm);font-size:12px}
+.steps{color:var(--muted);font-size:13px;min-height:24px}
+.steps:hover{color:var(--ink)}
+.focus {background:linear-gradient(90deg,transparent,#11131c66);text-shadow:0 1px 4px #000}
+.room:has([data-has-stack=true]) .events{max-height:92px}
 .focus .primary,
 .retries .primary {
   border: 0;
@@ -182,33 +142,6 @@
   margin: auto;
   text-align: center;
 }
-@media (max-height: 760px) {
-  .move {
-    min-height: 56px;
-    padding: 6px;
-  }
- }
-@media (max-width: 919px), (max-height: 589px) {
-  .timeline {width:155px;--margin:10px}
-  .focus {
-    gap: 3px;
-  }
-  .move {
-    min-height: 0;
-    padding: 4px;
-  }
-  .move img {
-    display: none;
-  }
-  .move strong,
-  .move small {
-    font-size: 12px;
-  }
-  .focus .primary {
-    min-height: 34px;
-    font-size: 14px;
-  }
-}
 .room[data-reviewing] :global(#prompt:not([role='dialog']) #decision),
 .room[data-reviewing] :global(#prompt:not([role='dialog']) footer) {
   visibility: hidden;
@@ -226,3 +159,21 @@
 @media(max-width:1199px){
   .header button{padding:0 7px}
 }
+.events button[data-related]{padding-left:14px}
+.events button[data-related]:not([aria-current]){border-left-color:#ffffff0c}
+.events button[data-choice=false]:not([aria-current]) {font-size:13px;color:#c9c8cb}
+.exit {
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:8px;
+  min-height:42px;
+  border-radius:6px;
+  border:1px solid #ffffff35;
+  background:#151921be;
+  color:var(--ink);
+  font:600 15px var(--public-body);
+  cursor:pointer;
+}
+.exit span {font-size:20px}
+.exit:hover {background:#ffffff17;border-color:#ffffff77}

@@ -1,5 +1,5 @@
 import { TurnStrip } from './TurnStrip'
-import { timelineTurns } from './timeline-turns'
+import { timelineTurns, turnPreview } from './timeline-turns'
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
 import { priority } from '@engine/priority/priority'
 import { recordCourseResult } from '@shared/api/course-records'
@@ -244,11 +244,13 @@ export function GrePlay({
     const { reviewMoments } = await import('@engine/runtime/practice')
     const stops = await reviewMoments(journal)
     const target = timelineTurns(stops).find((t) => stops[t.start]?.turn === turn)
-    return target ? stops[target.focus] : undefined
+    return target ? turnPreview(stops, target.focus) : undefined
   }
-  const showReview = (turn?: number) => {
+  const [historyEvent, setHistoryEvent] = useState<{ id: number; stateId: number }>()
+  const showReview = (turn?: number, event?: { id: number; stateId: number }) => {
     const snapshot = greStore.browserReplaySnapshot()
     if (snapshot) {
+      setHistoryEvent(event)
       setReviewTurn(turn)
       setReview(structuredClone(snapshot))
     }
@@ -259,6 +261,7 @@ export function GrePlay({
         <GameReview
           journal={review}
           initialTurn={reviewTurn}
+          historyEvent={historyEvent}
           timelineScroll={timelineScroll}
           onReportBug={reportBug}
           config={initialConfig}
@@ -563,6 +566,9 @@ export function GrePlay({
               </>
             }
             tableControls={tableControls}
+            onHistory={
+              canReview ? (turn, id, stateId) => showReview(turn, { id, stateId }) : undefined
+            }
             timeline={
               canReview &&
               board.turnNumber > 0 &&

@@ -15,19 +15,11 @@ import { NO_DWELL } from '@engine/state/presentation-policy'
 import type { GreStartConfig } from '@engine/runtime/start'
 import { createExternalStore } from '@shared/react/create-external-store'
 import { Board } from './tabletop/Board'
-import { timelineTurns } from './timeline-turns'
+import { timelineTurns, quiet, highlight, turnPreview } from './timeline-turns'
 import styles from './GameReview.module.css'
 
 type Practice = Awaited<ReturnType<typeof openPractice>>
 
-function beforeMove(m: Moment) {
-  if (!m.answer || m.action === 'Made a choice') {
-    return m.answer ? 'Before your choice' : m.action
-  }
-  return 'Before you ' + m.action.charAt(0).toLowerCase() + m.action.slice(1)
-}
-
-/** A turn has one stop on the rail, even if it contains a long stack of choices. */
 function Timeline({
   moments,
   index,
@@ -36,7 +28,11 @@ function Timeline({
   status,
   error,
   cancel,
+  watching,
+  watch,
+  exit,
 }: {
+  exit: ReactNode
   moments: Moment[]
   index: number
   choose: (index: number) => void
@@ -44,6 +40,8 @@ function Timeline({
   status: string
   error: string
   cancel: () => void
+  watching: boolean
+  watch: (i?: number) => void
 }) {
   const { hideCardArt } = useBoardView()
   const current = moments[index]!
@@ -52,60 +50,113 @@ function Timeline({
   const start = turns[position]!.start
   const count = (turns[position + 1]?.start ?? moments.length) - start
   const title = current.turn ? 'Turn ' + current.turn : 'Opening hand'
-  const step = (by: number) => choose(Math.max(0, Math.min(moments.length - 1, index + by)))
+  const [all, setAll] = useState(false)
+  const list = useRef<HTMLDivElement>(null)
+  const rows = moments.slice(start, start + count).map((m, i) => ({ m, i: start + i }))
+  const shown = rows.filter(({ i }) => all || i === index || highlight(moments, i))
+  const prior = moments
+    .slice(0, index)
+    .map((m) => !!m.answer && !m.reason && !quiet(m))
+    .lastIndexOf(true)
   const info = status || error || current.reason
+  useLayoutEffect(() => {
+    const box = list.current
+    const row = box?.querySelector<HTMLElement>('[aria-current="step"]')
+    if (box && row) {
+      const center = () => {
+        box.scrollTop = row.offsetTop - (box.clientHeight - row.offsetHeight) / 2
+      }
+      center()
+      const observer = new ResizeObserver(center)
+      observer.observe(box)
+      return () => observer.disconnect()
+    }
+  }, [index, all])
   return (
     <div className={styles.timeline}>
       <div className={styles.focus}>
         <div className={styles.controls}>
           <button
             type="button"
-            aria-label="Previous choice"
-            title="Previous choice (←)"
-            disabled={!index}
-            onClick={() => step(-1)}
+            aria-label="Previous turn"
+            disabled={!position}
+            onClick={() => choose(turns[position - 1]!.focus)}
           >
             ‹
           </button>
-          <span>{count > 1 ? 'Move ' + (index - start + 1) + ' of ' + count : 'Move 1 of 1'}</span>
+          <span>
+            {title}
+            {current.turn ? ' · ' + current.owner : ''}
+          </span>
           <button
             type="button"
-            aria-label="Next choice"
-            title="Next choice (→)"
-            disabled={index === moments.length - 1}
-            onClick={() => step(1)}
+            aria-label="Next turn"
+            disabled={position === turns.length - 1}
+            onClick={() => choose(turns[position + 1]!.focus)}
           >
             ›
           </button>
+          <button
+            type="button"
+            disabled={!!status}
+            aria-label={watching ? 'Pause turn' : 'Watch turn'}
+            title={watching ? 'Pause' : 'Watch turn'}
+            onClick={() => watch(watching ? undefined : start)}
+          >
+            {watching ? 'Ⅱ' : '▶'}
+          </button>
         </div>
-        <div className={styles.move} aria-live="polite">
-          {current.image && !hideCardArt && <img alt="" src={artCropUrl(current.image)} />}
-          <small>{current.turn ? title + ' · ' + current.owner : 'Before the game'}</small>
-          <strong>{beforeMove(current)}</strong>
+        <div className={styles.events} ref={list} aria-label="Turn history" role="group">
+          {shown.map(({ m, i }) => (
+            <button
+              type="button"
+              key={i}
+              aria-current={i === index ? 'step' : undefined}
+              data-choice={!!m.answer}
+              data-related={moments[i - 1]?.frame === m.frame || undefined}
+              onClick={() => choose(i)}
+            >
+              {m.image && !hideCardArt ? (
+                <img src={artCropUrl(m.image)} alt="" />
+              ) : (
+                <span aria-hidden="true">{m.answer ? '◇' : '•'}</span>
+              )}
+              <span>
+                {i === index && m.answer && <small>Your choice</small>}
+                {m.action}
+              </span>
+            </button>
+          ))}
         </div>
-        {count > 1 && (
-          <div className={styles.dots} aria-label="Moves this turn">
-            {moments.slice(start, start + count).map((m, i) => (
-              <button
-                type="button"
-                key={i}
-                aria-current={index === start + i ? 'step' : undefined}
-                aria-label={'Move ' + (i + 1) + ': ' + m.action}
-                title={m.action}
-                onClick={() => choose(start + i)}
-              />
-            ))}
-          </div>
+        {rows.some(({ i }) => !highlight(moments, i)) && (
+          <button
+            className={styles.steps}
+            type="button"
+            aria-pressed={all}
+            onClick={() => setAll(!all)}
+          >
+            {all ? 'Highlights' : 'All steps · ' + count}
+          </button>
         )}
         {info && (
           <span role="status" className={styles.detail}>
             {info}
           </span>
         )}
-        {status ? (
+        {watching ? (
+          <button className={styles.cancel} type="button" onClick={() => watch()}>
+            Pause
+          </button>
+        ) : status ? (
           <button className={styles.cancel} type="button" onClick={cancel}>
             Cancel
           </button>
+        ) : current.eventId !== undefined ? (
+          prior >= 0 && (
+            <button type="button" className={styles.cancel} onClick={() => choose(prior)}>
+              ← Previous choice
+            </button>
+          )
         ) : (
           !current.reason && (
             <button type="button" className={styles.primary} onClick={play}>
@@ -113,6 +164,7 @@ function Timeline({
             </button>
           )
         )}
+        {exit}
       </div>
     </div>
   )
@@ -186,6 +238,7 @@ export default function GameReview({
   close,
   finished,
   initialTurn,
+  historyEvent,
   timelineScroll,
   onReportBug,
 }: {
@@ -195,6 +248,7 @@ export default function GameReview({
   close: () => void
   finished: boolean
   initialTurn?: number
+  historyEvent?: { id: number; stateId: number }
   timelineScroll?: RefObject<{ last: number; top: number } | null>
 }) {
   const [store] = useState(() => GreStore.practice())
@@ -219,7 +273,18 @@ export default function GameReview({
         const landing = timelineTurns(stops).find(
           (t) => stops[t.start]!.turn === (initialTurn ?? last?.turn),
         )
-        setIndex(landing?.focus ?? 0)
+        const exact = historyEvent
+          ? stops.findIndex(
+              (m) =>
+                m.turn === initialTurn &&
+                m.eventId === historyEvent.id &&
+                m.stateId === historyEvent.stateId,
+            )
+          : -1
+        if (historyEvent && exact < 0) {
+          setError('This event is unavailable. Showing the turn instead.')
+        }
+        setIndex(exact >= 0 ? exact : (landing?.focus ?? 0))
         setMoments(stops)
         setStatus(stops.length ? '' : 'No choices recorded yet.')
       })
@@ -230,13 +295,32 @@ export default function GameReview({
       source.stop()
       store.clearSession()
     }
-  }, [journal, store, source, initialTurn])
+  }, [journal, store, source, initialTurn, historyEvent])
   useLayoutEffect(() => {
     if (current && !practice) {
       source.seek(current.frame)
     }
   }, [current, practice, source])
+  const [watching, setWatching] = useState(false)
+  useEffect(() => {
+    if (!watching || !current) {
+      return
+    }
+    const next = moments.findIndex(
+      (m, i) =>
+        i > index && m.turn === current.turn && highlight(moments, i) && m.frame !== current.frame,
+    )
+    const timer = window.setTimeout(() => {
+      if (next < 0) {
+        setWatching(false)
+      } else {
+        setIndex(next)
+      }
+    }, 1150)
+    return () => window.clearTimeout(timer)
+  }, [watching, current, index, moments])
   function back() {
+    setWatching(false)
     branch.current?.abort()
     branch.current = null
     setPractice(undefined)
@@ -357,7 +441,7 @@ export default function GameReview({
             key="review"
             store={store}
             back={back}
-            corner={corner}
+            corner={null}
             onReportBug={onReportBug}
             timeline={
               <TurnStrip
@@ -374,7 +458,7 @@ export default function GameReview({
                 }}
                 preview={async (turn) => {
                   const t = target(turn)
-                  return t ? moments[t.focus] : undefined
+                  return t ? turnPreview(moments, t.focus) : undefined
                 }}
               />
             }
@@ -386,6 +470,19 @@ export default function GameReview({
             play={() => void play()}
             status={status}
             error={error}
+            watching={watching}
+            watch={(i) => {
+              if (i !== undefined) {
+                choose(i)
+              }
+              setWatching(i !== undefined)
+            }}
+            exit={
+              <button className={styles.exit} type="button" onClick={close}>
+                <span aria-hidden="true">←</span>
+                {finished ? 'Back to result' : 'Back to game'}
+              </button>
+            }
             cancel={back}
           />
         </>

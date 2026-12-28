@@ -8,7 +8,13 @@ export { actionVerb } from './game-events'
 
 export const GAME_LOG_LIMIT = 100
 
-export type GameLogEntry = { id: number; turn: number; text: string }
+export type GameLogEntry = {
+  id: number
+  turn: number
+  text: string
+  stateId?: number
+  grpId?: number
+}
 type LogPart = string | CardReference
 type StoredEntry = { id: number; stateId: number; turn: number; parts: LogPart[] }
 
@@ -193,19 +199,26 @@ export class GameLog {
   }
 
   snapshot(
-    meta: ReadonlyMap<number, CardMeta>,
+    meta: ReadonlyMap<number, Partial<CardMeta>>,
     throughStateId = this.latestStateId,
+    afterId = -1,
   ): GameLogEntry[] {
     const visible =
       throughStateId >= this.latestStateId
         ? this.entries
         : this.entries.filter((entry) => entry.stateId <= throughStateId)
-    return visible.map(({ id, turn, parts }) => ({
-      id,
-      turn,
-      text: parts
-        .map((part) => (typeof part === 'string' ? part : (meta.get(part.grpId)?.name ?? 'a card')))
-        .join(''),
-    }))
+    return visible
+      .filter((entry) => entry.id > afterId)
+      .map(({ id, turn, parts, stateId }) => ({
+        stateId,
+        grpId: parts.find((part) => typeof part !== 'string')?.grpId,
+        id,
+        turn,
+        text: parts
+          .map((part) =>
+            typeof part === 'string' ? part : (meta.get(part.grpId)?.name ?? 'a card'),
+          )
+          .join(''),
+      }))
   }
 }

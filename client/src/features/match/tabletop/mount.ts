@@ -426,6 +426,7 @@ export function mountSurface(
       }
     },
   )
+  let inspectHistory: TableFrame['onHistory']
   const desktopView = desktop(
     byId,
     wide,
@@ -437,6 +438,7 @@ export function mountSurface(
     () => playback.replay(),
     (card, lift) => world?.preview(card, lift),
     () => !!world,
+    () => inspectHistory,
   )
   const gestures = bindGestures(
     byId,
@@ -498,7 +500,9 @@ export function mountSurface(
   const recap = byId('play-recap')
   const playback = createPlayback(game, timeline, feedback, receive, reduced, (label) => {
     recap.hidden = silent || !(label === 'Replay combat' || label === 'Replay resolution')
-    recap.textContent = label
+    recap.textContent = inspectHistory ? '▶' : label
+    recap.setAttribute('aria-label', label ?? '')
+    recap.title = label ?? ''
     onRecap(label)
   })
   recap.onclick = playback.replay
@@ -534,6 +538,7 @@ export function mountSurface(
       if (signal.aborted) {
         return
       }
+      inspectHistory = frame.onHistory
       view = frame.view
       replayView = !!frame.spectator
       body.dataset['cardArt'] = view.hideCardArt ? 'off' : 'on'

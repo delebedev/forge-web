@@ -7,7 +7,8 @@ import {
 } from '@engine/generated/gre'
 import { PriorityController } from '@engine/priority/priority'
 import type { TranscriptBundle } from '@engine/replay/gre-transcript'
-import { applyGsm, EMPTY_GAME_STATE } from '@engine/state/gre-accumulator'
+import { GameLog } from '@engine/state/game-log'
+import { applyGsm, EMPTY_GAME_STATE, isFullFrame } from '@engine/state/gre-accumulator'
 import { phaseLabel, stepLabel } from '@engine/state/gre-labels'
 import { designatedCommanders } from '@engine/state/seat-state'
 import { viewerAnnotations } from '@engine/state/game-events'
@@ -33,6 +34,8 @@ export type Moment = {
   action: string
   image?: string | null
   cast?: boolean
+  eventId?: number
+  stateId?: number
   answer?: number
   reason?: string
 }
@@ -130,6 +133,9 @@ function describe(input: ClientToGREMessage, journal: TranscriptBundle) {
 export async function reviewMoments(journal: TranscriptBundle): Promise<Moment[]> {
   const sent = sentEvents(journal)
   const inputs = await replayInputs(sent.map((s) => s.bytes))
+  const events: Moment[] = []
+  const log = new GameLog()
+  const meta = new Map(Object.entries(journal.cards).map(([id, card]) => [Number(id), card]))
   const turns = new Map<number, Moment[]>()
   let state = EMPTY_GAME_STATE
   const names = new Map<number, string>()
@@ -145,7 +151,9 @@ export async function reviewMoments(journal: TranscriptBundle): Promise<Moment[]
       frame++
       const message = raw as GREToClientMessage
       if (message.gameStateMessage) {
+        const previous = state
         state = applyGsm(state, message.gameStateMessage)
+        log.append(previous, state, isFullFrame(previous, message.gameStateMessage))
         const seats = [...state.tables.players.keys()]
         if (journal.context?.gameType === 'commander' && names.size < seats.length) {
           const rows = viewerAnnotations(state, [...state.persistentAnnotations.values()])
@@ -166,6 +174,21 @@ export async function reviewMoments(journal: TranscriptBundle): Promise<Moment[]
             : (names.get(seat) ?? (state.tables.players.size > 2 ? 'Seat ' + seat : 'Opponent'))
         const label = state.turn.step ? stepLabel(state.turn.step) : phaseLabel(state.turn.phase)
         phase = PHASE_NAMES[label] ?? label
+      }
+      if (message.gameStateMessage) {
+        for (const row of log.snapshot(meta, state.gameStateId, events.at(-1)?.eventId)) {
+          events.push({
+            frame,
+            owner,
+            turn: row.turn,
+            seat,
+            phase,
+            eventId: row.id,
+            stateId: row.stateId,
+            action: row.text,
+            image: row.grpId ? journal.cards[String(row.grpId)]?.imageUrl : undefined,
+          })
+        }
       }
       if (message.msgId && DECISION_REQUEST_TYPES.has(message.type ?? 0)) {
         request = message.msgId
@@ -231,7 +254,11 @@ export async function reviewMoments(journal: TranscriptBundle): Promise<Moment[]
       reason: 'Final position. Select an earlier move to practice.',
     })
   }
-  return [...turns.values()].flat().filter((m) => m.turn || m.answer)
+  const covered = new Set(events.map((e) => e.turn))
+  const choices = [...turns.values()]
+    .flat()
+    .filter((m) => m.answer || (m.turn && (m.phase === 'Result' || !covered.has(m.turn))))
+  return [...events.filter((e) => e.turn), ...choices].sort((a, b) => a.frame - b.frame)
 }
 
 /** Only the practice worker sees the replay prefix. The live session stays mounted and owns its save. */

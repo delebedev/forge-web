@@ -8,7 +8,7 @@
   gap:7px;
 }
 .turns {
-  max-height:min(44vh, calc(100vh - 424px));
+  max-height:min(44vh, calc(78vh - 340px));
   overflow-y:auto;
   scrollbar-width:none;
 }
@@ -62,3 +62,6 @@
 .tip strong {display:block;font-size:13px;color:var(--public-accent)}
 .tip img {width:54px;height:48px;object-fit:cover;border-radius:5px}
 @media(max-width:1119px),(max-height:589px) { .strip {display:none} }
+.tip span {display:block; margin-top:5px; font-size:14px}
+.tip small {display:block; margin-top:6px; color:var(--muted)}
+.tip img {align-self:flex-start}

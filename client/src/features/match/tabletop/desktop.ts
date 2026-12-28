@@ -29,6 +29,7 @@ export function desktop(
   replay: () => void,
   preview: (card?: Card, lift?: boolean) => void,
   canLift: () => boolean,
+  historyAction: () => ((turn: number, id: number, stateId: number) => void) | undefined,
 ) {
   const game = byId('game')
   const plays = byId('plays')
@@ -52,10 +53,14 @@ export function desktop(
     const combat = combatSummary(scene)
     const expanded = plays.hasAttribute('data-expanded')
     const events = scene.history ?? []
-    const history = expanded ? events : events.slice(-2)
+    const interactive = !!historyAction()
+    const history = expanded ? events : events.slice(interactive ? -3 : -2)
     const key = combat.length
       ? combat.join('/')
-      : expanded + '/' + history.map((h) => h.turn + ' ' + h.id + ' ' + h.text).join('/')
+      : String(interactive) +
+        expanded +
+        '/' +
+        history.map((h) => h.turn + ' ' + h.id + ' ' + h.text).join('/')
     if (renderedEntries === key) {
       return
     }
@@ -74,6 +79,9 @@ export function desktop(
       return
     }
     const group = document.createElement('div')
+    if (interactive) {
+      historyButton.lastChild!.textContent = ' History'
+    }
     let turn: number | undefined
     for (const entry of history) {
       if (entry.turn !== turn) {
@@ -83,7 +91,17 @@ export function desktop(
         group.append(label)
       }
       const line = document.createElement('p')
-      line.textContent = entry.text
+      const stateId = entry.stateId
+      if (interactive && entry.turn && stateId !== undefined) {
+        const jump = document.createElement('button')
+        jump.type = 'button'
+        jump.textContent = entry.text
+        jump.title = 'Inspect this moment'
+        jump.onclick = () => historyAction()?.(entry.turn, entry.id, stateId)
+        line.append(jump)
+      } else {
+        line.textContent = entry.text
+      }
       group.append(line)
     }
     if (history.length) {

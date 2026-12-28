@@ -1,6 +1,6 @@
 import { expect, it } from 'bun:test'
 import type { Moment } from '@engine/runtime/practice'
-import { timelineTurns } from './timeline-turns'
+import { timelineTurns, highlight, turnPreview } from './timeline-turns'
 
 it('lands on the first spell without dropping setup choices or watch-only turns', () => {
   const move: Moment = {
@@ -25,4 +25,24 @@ it('lands on the first spell without dropping setup choices or watch-only turns'
     { start: 3, focus: 3 },
     { start: 4, focus: 4 },
   ])
+})
+
+it('keeps the cast as a choice and consolidates its matching log event in highlights', () => {
+  const cast: Moment = {
+    frame: 3,
+    turn: 2,
+    owner: 'You',
+    seat: 1,
+    phase: 'Main',
+    answer: 1,
+    cast: true,
+    action: 'Cast Shock',
+  }
+  const moments = [
+    cast,
+    { ...cast, frame: 4, answer: undefined, cast: false, eventId: 0, action: 'You cast Shock.' },
+    { ...cast, frame: 5, answer: undefined, cast: false, eventId: 1, action: 'Shock resolves.' },
+  ]
+  expect(moments.map((_, i) => highlight(moments, i))).toEqual([true, false, true])
+  expect(turnPreview(moments, 0).summary).toEqual(['You cast Shock.', 'Shock resolves.'])
 })

@@ -1,5 +1,6 @@
 import { type RefObject, useLayoutEffect, useRef, useState } from 'react'
-import type { Moment } from '@engine/runtime/practice'
+import type { turnPreview } from './timeline-turns'
+type Moment = ReturnType<typeof turnPreview>
 import { artCropUrl } from '@shared/cards/scryfall'
 import { useBoardView } from './board/BoardSettings'
 import { TimelineHelp } from './TimelineHelp'
@@ -88,14 +89,25 @@ export function TurnStrip({
         })}
       </div>
       {hint && (
-        <div className={styles.tip} style={{ top: hint.y }} role="tooltip">
+        <div className={styles.tip} style={{ top: Math.max(128, hint.y) }} role="tooltip">
           {!returning && move?.image && !hideCardArt && <img alt="" src={artCropUrl(move.image)} />}
           <div>
             <strong>
               Turn {hint.turn}
               {move ? ' · ' + (move.owner === 'You' ? 'Your turn' : move.owner) : ''}
             </strong>
-            {returning ? 'Back to game' : move?.answer ? move.action : 'View board'}
+            {returning ? (
+              'Back to game'
+            ) : move?.total ? (
+              <>
+                {move.summary.map((text, i) => (
+                  <span key={i}>{text}</span>
+                ))}
+                {move.total > 3 && <small>{move.total} events</small>}
+              </>
+            ) : (
+              (move?.action ?? 'View board')
+            )}
           </div>
         </div>
       )}

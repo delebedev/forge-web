@@ -78,3 +78,30 @@ it('does not collect a second replay for a practice game', () => {
   expect(store.browserReplaySnapshot()).toBeNull()
   store.clearSession()
 })
+
+it('links a logged life change to the exact board without inventing an answer', async () => {
+  const journal = new BrowserReplayCollector({ matchId: 'life', execution: 'browser' })
+  journal.incoming([
+    {
+      gameStateMessage: {
+        type: 1,
+        gameStateId: 1,
+        players: [
+          { systemSeatNumber: 1, lifeTotal: 20 },
+          { systemSeatNumber: 2, lifeTotal: 20 },
+        ],
+        turnInfo: { turnNumber: 1, activePlayer: 1 },
+      },
+    },
+  ])
+  journal.incoming([
+    { gameStateMessage: { gameStateId: 2, players: [{ systemSeatNumber: 2, lifeTotal: 18 }] } },
+    { gameStateMessage: { gameStateId: 3, players: [{ systemSeatNumber: 2, lifeTotal: 15 }] } },
+  ])
+  const events = await reviewMoments(journal.snapshot('review'))
+  expect(events.map((m) => [m.eventId, m.frame, m.stateId, m.answer])).toEqual([
+    [0, 2, 2, undefined],
+    [1, 3, 3, undefined],
+  ])
+  expect(events[0]?.action).toContain('20 → 18')
+})

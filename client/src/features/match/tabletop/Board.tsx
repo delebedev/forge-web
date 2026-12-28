@@ -63,6 +63,7 @@ export type BoardProps = {
   winHoldMs?: number
   extraSettings?: ReactNode
   tableControls?: ReactNode
+  onHistory?: TableFrame['onHistory']
   timeline?: ReactNode
   corner?: ReactNode
   onReportBug?: () => void
@@ -160,6 +161,7 @@ export function Board({
   winHoldMs = 0,
   extraSettings,
   tableControls,
+  onHistory,
   timeline,
   corner,
   onReportBug,
@@ -267,6 +269,7 @@ export function Board({
   const answer = awaitsPeople ? binding : (commands?.binding ?? null)
   const namedAnswer = useMemo(() => nameBinding(answer, snapshot, board), [answer, snapshot, board])
   const frame = {
+    onHistory,
     board,
     commands: outcome
       ? undefined
