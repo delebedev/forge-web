@@ -1,7 +1,7 @@
 import { type AnnotationInfo, AnnotationType, GameObjectType, ZoneType } from '../generated/gre'
 import type { GameState } from './gre-accumulator'
 import { annotationDetail, annotationDetailInt, annotationHasType } from './gre-records'
-import { objectZoneType } from './gre-tables'
+import { objectZoneType, presentationGrpId } from './gre-tables'
 import type { CardMeta, CardView, ExileLink } from './gre-view-types'
 import { objectVisibleToViewer, preparedCopies } from './gre-zone-queries'
 
@@ -39,7 +39,10 @@ export function ongoingRelationships(
   }
   function named(id: number) {
     const obj = visible(id)
-    return obj?.grpId ? meta.get(obj.grpId)?.name || undefined : undefined
+    const grpId = presentationGrpId(obj, tables)
+    return grpId && grpId === presentationGrpId(current.tables.objects.get(id), current.tables)
+      ? meta.get(grpId)?.name || undefined
+      : undefined
   }
   for (const row of active) {
     const source = row.affectorId ?? 0

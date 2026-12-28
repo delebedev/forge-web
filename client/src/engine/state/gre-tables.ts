@@ -76,7 +76,6 @@ export function objectLabel(
 export function abilitySourceGrpId(
   ability: GameObject | undefined,
   tables: GreTables,
-  printed = false,
 ): number | undefined {
   if (ability?.type !== GameObjectType.Ability) {
     return undefined
@@ -88,7 +87,7 @@ export function abilitySourceGrpId(
   if (source.type === GameObjectType.Emblem) {
     return source.objectSourceGrpId
   }
-  return (printed ? undefined : tables.copyDefinitions?.get(source.instanceId)) ?? source.grpId
+  return tables.copyDefinitions?.get(source.instanceId) ?? source.grpId
 }
 
 export function objectZoneType(instanceId: number, tables: GreTables): number {

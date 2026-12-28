@@ -14,6 +14,7 @@ import {
 import { bindingFor, promptHarness } from '../testing/prompt-test-harness'
 import { FakeSource } from '../testing/fake-source'
 import { fullGameState } from '../testing/gre-test-frames'
+import { GameLog } from './game-log'
 import { applyGsm, EMPTY_GAME_STATE } from './gre-accumulator'
 import { buildBoardProjection } from './gre-projection'
 import { legalActionIdentity } from './gre-legal-actions'
@@ -225,4 +226,45 @@ test('only a matching visible copy layer can override the legacy grpId', () => {
     })
     expect(buildBoardProjection(frame, cards, false).battlefield[0]?.name).toBe(expected)
   }
+})
+
+test('stack and damage labels credit the copied definition at the event', () => {
+  const before = startingBoard()
+  const live = applyGsm(before, {
+    gameStateId: 2,
+    players: [{ systemSeatNumber: 1 }, { systemSeatNumber: 2 }],
+    zones: [{ zoneId: 27, type: ZoneType.Stack, objectInstanceIds: [301] }],
+    gameObjects: [
+      { ...mirror, overlayGrpId: copiedGrpId },
+      { instanceId: 301, grpId: 302, type: GameObjectType.Ability, zoneId: 27 },
+    ],
+    persistentAnnotations: [
+      row,
+      { id: 12, type: [AnnotationType.TriggeringObject], affectorId: 301, affectedIds: [101] },
+    ],
+    annotations: [
+      {
+        type: [AnnotationType.DamageDealt],
+        affectorId: 101,
+        affectedIds: [2],
+        details: [{ key: 'damage', valueInt32: [1] }],
+      },
+    ],
+  })
+  const log = new GameLog()
+  log.append(before, live, false)
+  expect({
+    triggeredBy: buildBoardProjection(live, cards, false).stack[0]?.triggeredBy,
+    damage: log.snapshot(cards)[0]?.text,
+  }).toEqual({
+    triggeredBy: [{ instanceId: 101, name: 'Prodigal Pyromancer' }],
+    damage: 'Prodigal Pyromancer deals 1 damage to opponent.',
+  })
+  const ended = applyGsm(live, { gameStateId: 3, diffDeletedPersistentAnnotationIds: [row.id!] })
+  log.append(live, ended, false)
+  expect(buildBoardProjection(live, cards, false, ended).stack[0]?.triggeredBy).toBeUndefined()
+  expect(buildBoardProjection(ended, cards, false).stack[0]?.triggeredBy).toEqual([
+    { instanceId: 101, name: 'Mirage Mirror' },
+  ])
+  expect(log.snapshot(cards)[0]?.text).toBe('Prodigal Pyromancer deals 1 damage to opponent.')
 })

@@ -12,7 +12,7 @@ import { EMPTY_ID_CHAIN, processIdChanges, resolveId, type IdChain } from './gre
 import { annotationDetail, annotationDetailInt, annotationHasType } from './gre-records'
 import { DESIGNATION_TYPE_MONARCH } from './gre-constants'
 import { staticChoiceLabel } from './gre-candidates'
-import { abilitySourceGrpId, type Zone } from './gre-tables'
+import { abilitySourceGrpId, presentationGrpId, type Zone } from './gre-tables'
 import { objectVisibleToViewer } from './gre-zone-queries'
 
 export type CardReference = { grpId: number }
@@ -148,7 +148,7 @@ function cardReference(grpId: number | undefined): CardReference | null {
   return grpId && grpId > 0 ? { grpId } : null
 }
 
-/** Gate the printed identity before any event can retain it for later metadata lookup. */
+/** Gate the visible definition before any event can retain it for later metadata lookup. */
 function visibleCard(state: GameState, id: number, other?: GameState): CardReference | null {
   const object = state.tables.objects.get(id)
   if (!object || object.isFacedown || !objectVisibleToViewer(object, state.viewerSeatId)) {
@@ -168,9 +168,9 @@ function visibleCard(state: GameState, id: number, other?: GameState): CardRefer
     ) {
       return null
     }
-    return cardReference(object.objectSourceGrpId || abilitySourceGrpId(object, parentTables, true))
+    return cardReference(object.objectSourceGrpId || abilitySourceGrpId(object, parentTables))
   }
-  return cardReference(object.grpId)
+  return cardReference(presentationGrpId(object, state.tables))
 }
 
 const PUBLIC_ZONES: ReadonlySet<ZoneType> = new Set([
