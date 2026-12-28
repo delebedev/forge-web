@@ -289,6 +289,6 @@ stays away for a minute. A phone or tablet is told to use a computer. Tables hav
 spectator, replay, course or coaching controls.
 
 Under Limited, two people can bring separate decks or two to eight can
-[draft together](adr/015-shared-draft.md). The pod keeps its connection while a pair
+[draft together](adr/016-shared-draft.md). The pod keeps its connection while a pair
 plays. The link always rejoins the pod. Only the two players in a duel get its table
 code. Each returns to the opponent list with the same deck after the game.

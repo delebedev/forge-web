@@ -1,4 +1,4 @@
-# 015. One draft pod can play at several tables
+# 016. One draft pod can play at several tables
 
 Status: Accepted. Extends [private Limited](014-private-limited.md).
 
