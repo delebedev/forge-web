@@ -7,6 +7,7 @@ import { isDesktop, NeedsDesktop } from './NeedsDesktop'
 import { OpenTable } from './OpenTable'
 import { TablePage } from './TablePage'
 import { createTable, TableRoom } from './table-room'
+import { useTableConnection } from './use-table-connection'
 
 interface Props {
   /** The invite's code; undefined on the page that opens a table. */
@@ -61,28 +62,6 @@ function useTablesEnabled(): boolean | undefined {
 
 function Seated({ code, as }: { code: string; as: number }) {
   const [room] = useState(() => new TableRoom(code, as))
-  useEffect(() => {
-    // The browser kept this page after it gave its connection up; start afresh.
-    const restored = (event: PageTransitionEvent) => {
-      if (event.persisted) {
-        location.reload()
-      }
-    }
-    const warn = (event: BeforeUnloadEvent) => {
-      if (room.runsGame) {
-        event.preventDefault()
-      }
-    }
-    room.open()
-    window.addEventListener('pageshow', restored)
-    window.addEventListener('beforeunload', warn)
-    window.addEventListener('pagehide', room.dispose)
-    return () => {
-      window.removeEventListener('pageshow', restored)
-      window.removeEventListener('beforeunload', warn)
-      window.removeEventListener('pagehide', room.dispose)
-      room.dispose()
-    }
-  }, [room])
+  useTableConnection(room)
   return <TablePage session={room} />
 }
