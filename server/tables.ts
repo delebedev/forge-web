@@ -65,7 +65,7 @@ export interface ReservedDuel {
   code: string
   played: () => boolean
   playing: () => boolean
-  hostPage: () => string | null
+  hostPage: (podConnected: boolean) => string | null
   close: () => void
   releasePod: () => void
 }
@@ -316,7 +316,10 @@ export class TableRelay {
       code: table.code,
       played: () => reservation.played,
       playing: () => table.stage === 'playing',
-      hostPage: () => (hostSeat.socket === null ? null : hostSeat.page),
+      hostPage: (podConnected) =>
+        table.stage !== 'lobby' && (podConnected || hostSeat.socket !== null)
+          ? hostSeat.page
+          : null,
       close,
       releasePod: () => {
         if (reservation.played) {

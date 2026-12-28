@@ -8,7 +8,13 @@ import {
 } from './contract/table-wire.ts'
 import { FriendRelay } from './friends.ts'
 import { relayClock } from './test/relay-clock.ts'
-import { connect as connectTable, deck, newPage, until } from './test/table-pages.ts'
+import {
+  connect as connectTable,
+  deck,
+  drop as dropTable,
+  newPage,
+  until,
+} from './test/table-pages.ts'
 import { testServer } from './test/test-support.ts'
 
 const ORIGIN = 'http://127.0.0.1:5173'
@@ -519,14 +525,20 @@ test('mutual challenges reserve private, ready draft tables and support two simu
   expect((await backInPod.sync()).duel).toEqual(againstCam.duel)
 })
 
-test.each(['starting', 'playing'] as const)(
-  'the same host page gets its pod socket back while its table is %s',
-  async (stage) => {
+test.each([
+  ['starting', 'pod'],
+  ['starting', 'table'],
+  ['playing', 'pod'],
+  ['playing', 'table'],
+  ['playing', 'both'],
+] as const)(
+  'a %s duel keeps its host page on %s socket loss unless both links are gone',
+  async (stage, lost) => {
     const { pages, cookies, code } = await finishedDraft(2)
     const [host, guest] = pages
     await host!.say({ type: 'challenge', seat: 1 })
     const duel = (await guest!.say({ type: 'challenge', seat: 0 })).duel!.code
-    const tableHost = connectTable(duel, cookies[0]!, { page: host!.pageId }, server.base)
+    let tableHost = connectTable(duel, cookies[0]!, { page: host!.pageId }, server.base)
     const tableGuest = connectTable(duel, cookies[1]!, { page: guest!.pageId }, server.base)
     await tableGuest.sync()
     await tableHost.say({ type: 'start' })
@@ -542,12 +554,32 @@ test.each(['starting', 'playing'] as const)(
     await refuseDuplicate()
     expect((await host!.sync()).duel?.code).toBe(duel)
 
-    host!.ws.close()
-    await host!.closed
-    await until(async () => !(await guest!.sync()).people[0]?.connected)
+    if (lost !== 'table') {
+      host!.ws.close()
+      await host!.closed
+      await until(async () => !(await guest!.sync()).people[0]?.connected)
+    }
+    if (lost !== 'pod') {
+      await dropTable(tableHost, 1, tableGuest)
+    }
+    if (lost === 'both') {
+      const refreshed = connect(code, cookies[0]!)
+      expect((await refreshed.sync()).duel?.code).toBe(duel)
+      const freshTable = connectTable(duel, cookies[0]!, { page: refreshed.pageId }, server.base)
+      expect(await freshTable.sync()).toMatchObject({
+        stage: 'lobby',
+        last: { how: 'host-reloaded' },
+      })
+      expect((await refreshed.say({ type: 'return', code: duel })).duel).toBeNull()
+      return
+    }
     await refuseDuplicate()
-    const back = connect(code, cookies[0]!, 'v=1', host!.pageId)
+    const back = lost === 'pod' ? connect(code, cookies[0]!, 'v=1', host!.pageId) : host!
     expect((await back.sync()).duel?.code).toBe(duel)
+    if (lost === 'table') {
+      tableHost = connectTable(duel, cookies[0]!, { page: host!.pageId, game: 1 }, server.base)
+      expect(await tableHost.sync()).toMatchObject({ stage, game: 1 })
+    }
     expect(await tableGuest.sync()).toMatchObject({ stage, game: 1 })
 
     if (stage === 'starting') {
