@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import type { DraftCard, SealedSet } from '@shared/api/contracts'
-import { CardHoverPreview } from '@shared/cards/CardHoverPreview'
+import { CatalogCardReading } from '@shared/cards/CardReading'
+import { catalogCardView } from '@shared/cards/catalog-card-view'
+import { useCatalogReading } from '@shared/cards/useCatalogReading'
 import { DraftPackArea } from './DraftPackArea'
 import { DraftPoolSidebar } from './DraftPoolSidebar'
 import { setArt } from '../draft-art'
@@ -95,11 +97,18 @@ export function DraftWorkspace({
   onAutoPick,
 }: DraftWorkspaceProps) {
   const [sortMode, setSortMode] = useState<'ranked' | 'natural'>('natural')
-  const [hoveredPoolCard, setHoveredPoolCard] = useState<DraftCard | null>(null)
-  const [poolTooltipY, setPoolTooltipY] = useState(0)
+  const reading = useCatalogReading()
+  const anchor = reading.pointed
+  const shown =
+    anchor?.row.isConnected &&
+    (pool.some((card) => card === anchor.card) ||
+      (!picking && !autoPicking && pack.some((card) => card === anchor.card)))
+      ? anchor
+      : null
 
   const hasScores = pack.some((card) => cardScore(card) > -Infinity)
   const sortedPack = sortPack(pack, sortMode, hasScores)
+  const { regionRef, ...readerEvents } = shown ? reading.previewEvents(shown.row) : {}
 
   return (
     <div className={styles.draftLayout} style={{ backgroundImage: set && setArt(set.code) }}>
@@ -111,6 +120,7 @@ export function DraftWorkspace({
         round={round}
         pick={pick}
         picking={picking || autoPicking}
+        reading={reading}
         error={error}
         autoPicking={autoPicking}
         sortMode={sortMode}
@@ -122,21 +132,26 @@ export function DraftWorkspace({
         onToggleSort={() => setSortMode((mode) => (mode === 'ranked' ? 'natural' : 'ranked'))}
       />
 
-      <DraftPoolSidebar
-        set={set}
-        sidePicks={sidePicks}
-        sideboard={sideboard}
-        onToggleSideboard={onToggleSideboard}
-        autoPicking={autoPicking}
-        pool={pool}
-        onCardHover={(card, y) => {
-          setHoveredPoolCard(card)
-          setPoolTooltipY(y)
-        }}
-        onCardLeave={() => setHoveredPoolCard(null)}
-      />
-
-      <CardHoverPreview card={hoveredPoolCard} y={poolTooltipY} />
+      <div className={styles.draftSidebar}>
+        <DraftPoolSidebar
+          set={set}
+          sidePicks={sidePicks}
+          sideboard={sideboard}
+          onToggleSideboard={onToggleSideboard}
+          autoPicking={autoPicking}
+          pool={pool}
+          reading={reading}
+        />
+        <div className={styles.draftReader} {...readerEvents}>
+          {shown && (
+            <CatalogCardReading
+              key={shown.card.name}
+              card={catalogCardView(shown.card)}
+              regionRef={regionRef}
+            />
+          )}
+        </div>
+      </div>
     </div>
   )
 }

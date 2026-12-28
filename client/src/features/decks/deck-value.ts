@@ -80,6 +80,7 @@ export function hydratedCard(row: WebDeckCard, meta?: CardMetadata): LibraryCard
     rarity: meta?.rarity ?? null,
     collectorNumber: meta?.collectorNumber ?? null,
     rulesText: meta?.rulesText ?? null,
+    mechanicHelp: meta?.mechanicHelp,
     loyalty: meta?.loyalty ?? null,
     defense: meta?.defense ?? null,
     faceLayout: meta?.faceLayout ?? null,

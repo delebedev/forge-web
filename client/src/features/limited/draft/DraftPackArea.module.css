@@ -216,29 +216,12 @@
     0 0 0 3px #efe7cb,
     0 0 18px #f4e6be44;
 }
-.inspection {
-  position: absolute;
-  z-index: 9;
-  pointer-events: none;
-  right: 2%;
-  top: 18px;
-  width: clamp(260px, 21vw, 360px);
-}
-.inspection > [data-card] {
-  width: 100%;
-  height: auto;
-  min-height: 0;
-  aspect-ratio: 63/88;
-}
 @media (max-width: 1100px) {
   .packGrid {
     grid-template-columns: repeat(auto-fill, minmax(108px, 1fr));
   }
 }
 @media (max-width: 900px) {
-  .inspection {
-    display: none;
-  }
   .packHeader {
     padding-bottom: 6px;
   }

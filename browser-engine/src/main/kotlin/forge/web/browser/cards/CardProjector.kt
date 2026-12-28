@@ -4,7 +4,6 @@ import forge.StaticData
 import forge.game.keyword.Keyword
 import forge.game.keyword.KeywordWithCostInterface
 import forge.util.lang.LangEnglish
-import leyline.game.codes.SlotKind
 import leyline.game.data.CardData
 import leyline.game.data.CardRepository
 import leyline.game.data.EvergreenKeywords
@@ -39,7 +38,9 @@ fun CardRepository.cardPresentation(
         } else {
             null
         }
-    val face = rules?.allFaces?.firstOrNull { it.name == name } ?: rules?.mainPart
+    val namedFace = if (tokenScript != null) rules?.mainPart else rules?.allFaces?.firstOrNull { it.name == name }
+    val face = namedFace ?: rules?.mainPart
+    val rulesText = face?.oracleText?.replace("\\n", "\n")?.replace("\r\n", "\n")?.replace('\r', '\n')?.trim()?.takeIf { it.isNotBlank() }
     return GreCardMetaDto(
         grpId = grpId,
         name = name,
@@ -54,28 +55,14 @@ fun CardRepository.cardPresentation(
         faceLayout = rules?.splitType?.name?.takeUnless { it == "None" },
         types = data?.typeLine(),
         subtypes = data?.subtypeNames?.joinToString(" ")?.takeIf { it.isNotBlank() } ?: data?.subtypeLine(),
-        rulesText = face?.oracleText?.replace("\\n", "\n")?.trim()?.takeIf { it.isNotBlank() },
+        rulesText = rulesText,
         tokenScript = tokenScript,
         keywords = data?.keywordNames?.takeIf { it.isNotEmpty() } ?: data?.let(EvergreenKeywords::of).orEmpty(),
-        mechanicHelp =
-            if (this is ForgeCardRepository) {
-                face?.keywords?.let(::forgeMechanicHelp).orEmpty().ifEmpty { forgeMechanicHelp(forgeKeywordDefinitions(data)) }
-            } else {
-                emptyList()
-            },
+        mechanicHelp = if (namedFace != null && rulesText != null) printedFaceHelp(namedFace, rulesText) else emptyList(),
         linkedFaceGrpIds = data?.linkedFaceGrpIds.orEmpty(),
         abilities = if (includeAbilities) abilityMetadata(grpId, data, name) else emptyMap(),
     )
 }
-
-private fun CardRepository.forgeKeywordDefinitions(data: CardData?): List<String> =
-    data
-        ?.abilityIds
-        .orEmpty()
-        .zip(data?.abilityKinds.orEmpty())
-        .mapNotNull { (ability, kind) ->
-            findAbilityLocalization(ability.first)?.declaration.takeIf { kind == SlotKind.Keyword }
-        }.ifEmpty { data?.keywordNames.orEmpty() }
 
 fun forgeMechanicHelp(keywords: Iterable<String>): List<GreMechanicHelpDto> =
     keywords.mapNotNull { raw ->

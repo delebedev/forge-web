@@ -50,7 +50,15 @@ class CardProjectorTest {
         assertEquals("1", card.toughness)
         assertEquals("Menace (This creature can't be blocked except by two or more creatures.)", card.rulesText)
         assertEquals(
-            listOf(GreMechanicHelpDto("Menace", "Menace", "This creature can't be blocked except by two or more creatures.")),
+            listOf(
+                GreMechanicHelpDto(
+                    "Menace",
+                    "Menace",
+                    "This creature can't be blocked except by two or more creatures.",
+                    version = 1,
+                    reminderAt = "Menace".length,
+                ),
+            ),
             card.mechanicHelp,
         )
         assertNull(card.tokenScript)
@@ -179,13 +187,10 @@ class CardProjectorTest {
     }
 
     @Test
-    fun `parameterized mechanics retain reminder and cost`() {
-        val dash =
-            cards.cardPresentation(assertNotNull(cards.findGrpIdByName("Zurgo Bellstriker")))
-                .mechanicHelp.single { it.keyword == "Dash" }
-        assertEquals("Dash", dash.title)
-        assertEquals("{1}{R}", dash.cost)
-        assertTrue(dash.description.startsWith("You may cast this spell for its dash cost"))
+    fun `unsupported parameterized mechanics retain their full reminder and cost`() {
+        val dash = cards.cardPresentation(assertNotNull(cards.findGrpIdByName("Zurgo Bellstriker")))
+        assertTrue(assertNotNull(dash.rulesText).contains("Dash {1}{R} (You may cast this spell for its dash cost."))
+        assertTrue(dash.mechanicHelp.none { it.keyword == "Dash" })
         assertEquals("{2}{B}", forgeMechanicHelp(listOf("Ninjutsu:2 B")).single().cost)
     }
 

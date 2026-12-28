@@ -41,6 +41,9 @@ class BrowserCardIndexTest {
 
         val delver = byName.getValue("Delver of Secrets").jsonObject
         assertEquals(listOf("Insectile Aberration"), delver.strings("linkedFaces", "name"))
+        val reverse = delver.getValue("linkedFaces").jsonArray.single().jsonObject
+        assertEquals(listOf("Flying"), reverse.strings("mechanicHelp", "keyword"))
+        assertFalse("abilities" in reverse || "keywords" in reverse)
         assertEquals(
             listOf("Insectile Aberration", "Delver of Secrets // Insectile Aberration"),
             delver.getValue("searchNames").jsonArray.map { it.jsonPrimitive.content },

@@ -1,0 +1,36 @@
+.region {
+  max-height: var(--reading-max-height, calc(100dvh - 32px));
+  overflow: auto;
+  scrollbar-width: thin;
+  overscroll-behavior: contain;
+}
+
+.region[data-reading-outer-scroll] {
+  max-height: none;
+  overflow: visible;
+}
+
+.contents {
+  display: grid;
+  grid-template-columns: minmax(0, var(--reading-face, 100%));
+  justify-content: start;
+  align-items: start;
+  gap: 10px;
+}
+
+@media (min-width: 920px) {
+  .region:not([data-reading-outer-scroll]) .contents:has(> :global([data-mechanic-help])) {
+    grid-template-columns: var(
+      --reading-columns,
+      minmax(0, var(--reading-face, 100%)) minmax(0, 1fr)
+    );
+  }
+}
+
+.face {
+  min-width: 0;
+}
+
+.unavailable {
+  margin: 8px 0;
+}

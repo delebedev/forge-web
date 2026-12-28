@@ -12,6 +12,8 @@
 import { greNormalizer, type EnumMiss, type GreNormalizer } from './gre-enum-names'
 import type { GreStore } from '@engine/runtime/gre-store'
 import type { GreFrameBatch, GreFrameSink, GreFrameSource } from '@engine/runtime/gre-frame-source'
+import { parseMechanicHelp } from '@engine/runtime/gre-card-meta'
+import { isRecord } from '@engine/state/gre-records'
 import type { CardMeta } from '@engine/state/gre-view-types'
 import { normalizeCardImageUrl } from '@shared/cards/scryfall'
 
@@ -146,7 +148,7 @@ export function transcriptCardMeta(bundle: TranscriptBundle): Map<number, CardMe
   const cards = new Map<number, CardMeta>()
   for (const [key, value] of Object.entries(bundle.cards)) {
     const grpId = Number(key)
-    if (!Number.isFinite(grpId) || grpId <= 0) {
+    if (!Number.isSafeInteger(grpId) || grpId <= 0 || !isRecord(value)) {
       continue
     }
     cards.set(grpId, {
@@ -160,6 +162,10 @@ export function transcriptCardMeta(bundle: TranscriptBundle): Map<number, CardMe
       subtypes: value.subtypes ?? null,
       imageUrl: normalizeCardImageUrl(value.name ?? null, value.imageUrl ?? null),
       keywords: value.keywords ?? [],
+      rulesText: typeof value.rulesText === 'string' ? value.rulesText : null,
+      ...(value.rulesText !== null &&
+        typeof value.rulesText !== 'string' && { rulesUnavailable: true }),
+      mechanicHelp: parseMechanicHelp(value.mechanicHelp),
     })
   }
   return cards

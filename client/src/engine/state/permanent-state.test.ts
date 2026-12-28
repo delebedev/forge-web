@@ -157,6 +157,7 @@ test('projects active packed keyword grants and retires them without duplicating
       keyword: 'Flanking',
       title: 'Flanking',
       description: 'A blocker without flanking gets -1/-1 until end of turn.',
+      granted: true,
     },
   ])
 

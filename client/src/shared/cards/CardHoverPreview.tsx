@@ -1,36 +1,45 @@
 import type { CSSProperties } from 'react'
-import { Card } from './Card'
+import { CatalogCardReading } from './CardReading'
 import { catalogCardView, type CatalogCard } from './catalog-card-view'
+import type { useCatalogReading } from './useCatalogReading'
 import styles from './CardHoverPreview.module.css'
 
-const HALF_HEIGHT = 'var(--card-face-width-inspection) * 88 / 126'
 const GAP = 16
 const WIDTH = 220
+const HELP_WIDTH = 210
 /** What a preview needs next to the word, with a gap on both sides. */
 const sideRoom = (width: number) => width + 40
 
 /** The preview is centred on `top`; keep all of it in the window. */
 function withinWindow(top: string): string {
-  return `clamp(calc(${HALF_HEIGHT} + ${GAP}px), ${top}, calc(100dvh - ${HALF_HEIGHT} - ${GAP}px))`
+  return `clamp(${GAP}px, ${top}, calc(100dvh - var(--reading-max-height) - ${GAP}px))`
 }
 
 /** To the right of the word or card, to its left, or below or above it where the window is too narrow. */
 function besideStyle(word: DOMRect, width: number, right = window.innerWidth): CSSProperties {
   const room = sideRoom(width)
+  const top = withinWindow(`${Math.max(GAP, word.top - 90)}px`)
   if (Math.min(right, window.innerWidth) - word.right >= room) {
-    return { top: withinWindow(`${(word.top + word.bottom) / 2}px`), left: word.right + GAP }
+    return { top, left: word.right + GAP }
   }
   if (word.left >= room) {
     return {
-      top: withinWindow(`${(word.top + word.bottom) / 2}px`),
+      top,
       right: window.innerWidth - word.left + GAP,
     }
   }
-  const top =
-    word.top < window.innerHeight / 2
-      ? `calc(${word.bottom + GAP}px + ${HALF_HEIGHT})`
-      : `calc(${word.top - GAP}px - ${HALF_HEIGHT})`
-  return { top: withinWindow(top), left: '50%', translate: '-50% 0' }
+  const below = window.innerHeight - word.bottom
+  const above = word.top
+  return {
+    ...({
+      '--reading-max-height': `${Math.max(0, Math.max(above, below) - 2 * GAP)}px`,
+    } as CSSProperties),
+    ...(below >= above
+      ? { top: word.bottom + GAP }
+      : { bottom: window.innerHeight - word.top + GAP }),
+    left: '50%',
+    translate: '-50% 0',
+  }
 }
 
 export function CardHoverPreview({
@@ -39,6 +48,7 @@ export function CardHoverPreview({
   beside,
   within,
   width = WIDTH,
+  interaction,
 }: {
   card?: CatalogCard | null
   /** The height to centre the preview on, beside a panel at the right. */
@@ -49,22 +59,36 @@ export function CardHoverPreview({
   within?: DOMRect
   /** How wide the card is, in pixels. */
   width?: number
+  interaction?: ReturnType<ReturnType<typeof useCatalogReading>['previewEvents']>
 }) {
   if (!card) {
     return null
   }
 
+  const view = catalogCardView(card)
+  const wide = window.innerWidth >= 920
+  const hasHelp = Boolean(
+    view.mechanicHelp?.length || view.linkedFaces?.some((face) => face.mechanicHelp?.length),
+  )
+  const shellWidth = wide && hasHelp ? width + HELP_WIDTH : width
   const positionStyle: CSSProperties = beside
-    ? besideStyle(beside, width, within?.right)
-    : { top: withinWindow(`${y}px`), right: 290 }
+    ? besideStyle(beside, shellWidth, within?.right)
+    : { top: withinWindow(`${y - 80}px`), right: 290 }
+  const { regionRef, ...events } = interaction ?? {}
+  const style = {
+    ...positionStyle,
+    '--reading-face': `${width}px`,
+    width: `min(${shellWidth}px, calc(100vw - 32px))`,
+  } as CSSProperties
 
   return (
-    <aside
+    <div
       className={`${styles.hoverPreview} ${beside ? styles.beside : ''}`.trim()}
-      style={{ ...positionStyle, '--card-face-width-inspection': `${width}px` } as CSSProperties}
-      aria-label={`${card.name} inspection`}
+      style={style}
+      data-interactive={interaction ? '' : undefined}
+      {...events}
     >
-      <Card card={catalogCardView(card)} variant="preview" actionChrome={false} />
-    </aside>
+      <CatalogCardReading key={card.name} card={view} regionRef={regionRef} />
+    </div>
   )
 }

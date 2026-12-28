@@ -63,16 +63,19 @@ export function midgameBoard(): BoardSnapshot {
         keyword: 'Vigilance',
         title: 'Vigilance',
         description: "Attacking doesn't cause this creature to tap.",
+        version: 1,
       },
       {
         keyword: 'Deathtouch',
         title: 'Deathtouch',
         description: 'Any amount of damage this deals to a creature is enough to destroy it.',
+        version: 1,
       },
       {
         keyword: 'Haste',
         title: 'Haste',
-        description: 'This creature can attack and tap as soon as it comes under your control.',
+        description: 'This creature can attack and {T} as soon as it comes under your control.',
+        version: 1,
       },
     ],
     rules:

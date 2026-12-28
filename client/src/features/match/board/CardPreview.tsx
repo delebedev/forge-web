@@ -1,6 +1,6 @@
 import type { CardView } from '@engine/state/gre-view-types'
 import { counterIcon } from '@shared/cards/mana'
-import { CardMechanicHelp } from './CardMechanicHelp'
+import { CardReading } from '@shared/cards/CardReading'
 import { cardPicture } from '@shared/cards/card-picture'
 import {
   ComposedCardBody,
@@ -49,7 +49,7 @@ export function CardPreview({
   if (!card) {
     return null
   }
-  const { name, body, mechanicHelp } = inspectionModel(card, replay, offers)
+  const { shown, name, body, mechanicHelp } = inspectionModel(card, replay, offers)
   const counters = card.counters?.filter(
     (c) =>
       !(body.layout === 'planeswalker' && c.name === 'Loyalty') &&
@@ -57,7 +57,13 @@ export function CardPreview({
   )
 
   return (
-    <aside data-card-inspection="" className={styles.inspection} aria-label={`${name} inspection`}>
+    <CardReading
+      key={shown.grpId}
+      name={name}
+      help={mechanicHelp}
+      detailsPending={!shown.faceDown && (shown.detailsPending || shown.rulesUnavailable)}
+      outerScroll={!inline}
+    >
       <div className={styles.face}>
         <CardPreviewFace body={body} readingSize="readable" hideCardArt={hideCardArt} />
         {!card.faceDown && !!counters?.length && (
@@ -77,7 +83,6 @@ export function CardPreview({
           </div>
         )}
       </div>
-      <CardMechanicHelp items={mechanicHelp} inline={inline} />
-    </aside>
+    </CardReading>
   )
 }

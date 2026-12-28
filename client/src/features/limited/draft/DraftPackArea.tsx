@@ -5,6 +5,7 @@
 import { Card } from '@shared/cards/Card'
 import type { DraftCard, SealedSet } from '@shared/api/contracts'
 import { catalogCardView } from '@shared/cards/catalog-card-view'
+import type { useCatalogReading } from '@shared/cards/useCatalogReading'
 import { cx } from '@shared/react/cx'
 import { useState } from 'react'
 import { GuideButton } from '../SetGuide'
@@ -65,6 +66,7 @@ export function DraftPackArea({
   leaveLabel = 'Save & exit',
   onToggleAutoPick,
   onToggleSort,
+  reading,
 }: {
   set?: SealedSet
   pool: DraftCard[]
@@ -82,8 +84,8 @@ export function DraftPackArea({
   onPick: (card: DraftCard) => void
   onToggleAutoPick?: () => void
   onToggleSort: () => void
+  reading: ReturnType<typeof useCatalogReading>
 }) {
-  const [inspect, setInspect] = useState<DraftCard | null>(null)
   const [hint, setHint] = useState(false)
   const passDirection = round % 2 === 0 ? 'left' : 'right'
 
@@ -158,6 +160,7 @@ export function DraftPackArea({
                 rarityClass(card.rarity),
                 recommended && styles.recommended,
               )}
+              {...(!picking ? reading.sourceEvents(card) : {})}
             >
               {badge && <span className={styles.signpost}>{badge}</span>}
               {card.score != null && scoreLabel(card.score) && (
@@ -170,9 +173,8 @@ export function DraftPackArea({
                 variant="preview"
                 actionChrome={false}
                 disabled={picking}
-                onHover={(value) => setInspect(value && !picking ? card : null)}
                 onClick={() => {
-                  setInspect(null)
+                  reading.hide()
                   onPick(card)
                 }}
                 ariaLabel={[scoreLabel(card.score), card.name, badge].filter(Boolean).join(' ')}
@@ -181,12 +183,6 @@ export function DraftPackArea({
           )
         })}
       </div>
-      {inspect && !picking && pack.includes(inspect) && (
-        <aside className={styles.inspection} aria-label={inspect.name + ' inspection'}>
-          <Card card={catalogCardView(inspect)} variant="preview" actionChrome={false} />
-        </aside>
-      )}
-
       {error && <div className={styles.draftError}>{error}</div>}
     </div>
   )

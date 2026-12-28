@@ -10,7 +10,9 @@ export const GreMechanicHelpSchema = z.object({
   keyword: z.string(),
   title: z.string(),
   description: z.string(),
-  cost: z.string().nullable(),
+  cost: z.string().nullable().optional(),
+  version: z.number().optional(),
+  reminderAt: z.number().int().positive().optional(),
 })
 export const GreAbilityMetaSchema = z.object({
   text: z.string(),
@@ -63,7 +65,10 @@ type WireDraftCard = z.output<typeof DraftCardSchema>
 export type DraftCard = Omit<WireDraftCard, 'grpId' | 'score'> &
   Partial<Pick<WireDraftCard, 'grpId' | 'score'>> &
   Partial<
-    Pick<GreCardMetaDto, 'rulesText' | 'power' | 'toughness' | 'loyalty' | 'defense' | 'faceLayout'>
+    Pick<
+      GreCardMetaDto,
+      'rulesText' | 'power' | 'toughness' | 'loyalty' | 'defense' | 'faceLayout' | 'mechanicHelp'
+    >
   > & { linkedFaces?: GreCardMetaDto[] }
 export type DecklistCard = z.output<typeof DecklistCardSchema>
 export type ParseDecklistResponse = z.output<typeof ParseDecklistResponseSchema>

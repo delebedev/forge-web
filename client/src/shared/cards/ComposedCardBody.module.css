@@ -425,6 +425,43 @@
   margin-top: 4px;
 }
 
+/* An inspection scrolls the whole reading region, never the rules inside a clipped frame. */
+:global([data-card-inspection]) .card:not(.back) {
+  height: auto;
+  min-height: 0;
+  aspect-ratio: auto;
+
+  .innerFrame {
+    height: auto;
+  }
+
+  .titleBar,
+  .typeLine {
+    flex: none;
+  }
+
+  :is(.artBox, .faceArt) {
+    flex: none;
+    width: 100%;
+    height: 40cqi;
+    min-height: 0;
+  }
+
+  :is(.rulesBox, .sectionBox, .facePanel p) {
+    flex: none;
+    overflow: visible;
+    font: 400 14px/1.3 var(--card-rules);
+  }
+
+  :is(.splitBody, .roomBody) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .sagaBody {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 .rulesText > [data-keywords] {
   font-weight: 600;
 }

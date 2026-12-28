@@ -3,60 +3,47 @@ import { Card } from '@shared/cards/Card'
 import { CardHoverPreview } from '@shared/cards/CardHoverPreview'
 import { catalogCardView } from '@shared/cards/catalog-card-view'
 import type { PileCard } from '@shared/cards/deck-builder'
+import { useCatalogReading, type ReadingAnchor } from '@shared/cards/useCatalogReading'
 import { PREVIEW_WIDTH } from './deck-piles'
 import styles from './CardRow.module.css'
 
 const HOLD_MS = 350
 
-type Shown = { card: PileCard; row: Element }
-
 /** Shows one card at a size to read: the one pointed at or held, else the one pressed. */
 export function useCardPreview() {
-  const [pointed, setPointed] = useState<Shown | null>(null)
-  const [pinned, setPinned] = useState<Shown | null>(null)
+  const reading = useCatalogReading()
+  const [pinned, setPinned] = useState<ReadingAnchor | null>(null)
   const hold = useRef<ReturnType<typeof setTimeout>>(undefined)
   const held = useRef(false)
   // A row that went away with a change has nothing to stand beside.
-  const shown = [pointed, pinned].find((value) => value?.row.isConnected)
-  const hide = () => setPointed(null)
+  const shown = [reading.pointed, pinned].find((value) => value?.row.isConnected)
   return {
     pinned: pinned?.card.name ?? null,
-    pin: (card: PileCard, row: Element) =>
+    pin: (card: PileCard, row: HTMLElement) =>
       setPinned((now) => (now?.card.name === card.name ? null : { card, row })),
     unpin: () => setPinned(null),
-    hide,
+    hide: reading.hide,
     /** Handlers for a card's row. A held card only shows itself, so its press does nothing. */
     row: (card: PileCard, press: (row: HTMLElement) => void) => ({
-      onPointerEnter: (event: React.PointerEvent) => {
-        if (event.pointerType === 'mouse') {
-          setPointed({ card, row: event.currentTarget })
-        }
-      },
-      onPointerLeave: hide,
+      ...reading.sourceEvents(card),
       onPointerDown: (event: React.PointerEvent) => {
         held.current = false
         if (event.pointerType !== 'mouse') {
-          const row = event.currentTarget
+          const row = event.currentTarget as HTMLElement
           hold.current = setTimeout(() => {
             held.current = true
-            setPointed({ card, row })
+            reading.show(card, row)
           }, HOLD_MS)
         }
       },
       onPointerUp: () => clearTimeout(hold.current),
       onPointerCancel: () => clearTimeout(hold.current),
       onContextMenu: (event: React.MouseEvent) => event.preventDefault(),
-      onFocus: (event: React.FocusEvent) => {
-        if (event.target.matches(':focus-visible')) {
-          setPointed({ card, row: event.currentTarget })
-        }
-      },
-      onBlur: hide,
       onClick: (event: React.MouseEvent<HTMLElement>) => {
         event.stopPropagation()
         if (held.current) {
           held.current = false
-          hide()
+          reading.hide()
         } else {
           press(event.currentTarget)
         }
@@ -67,6 +54,7 @@ export function useCardPreview() {
         card={shown.card}
         beside={shown.row.getBoundingClientRect()}
         width={PREVIEW_WIDTH}
+        interaction={reading.previewEvents(shown.row, () => setPinned(null))}
       />
     ),
   }

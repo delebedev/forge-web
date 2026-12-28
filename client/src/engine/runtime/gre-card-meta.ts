@@ -47,7 +47,7 @@ export function parseGreCardMeta(data: unknown): Map<number, CardMeta> {
   return cards
 }
 
-function parseMechanicHelp(value: unknown): NonNullable<CardMeta['mechanicHelp']> {
+export function parseMechanicHelp(value: unknown): NonNullable<CardMeta['mechanicHelp']> {
   if (!Array.isArray(value)) {
     return []
   }
@@ -56,7 +56,13 @@ function parseMechanicHelp(value: unknown): NonNullable<CardMeta['mechanicHelp']
       !isRecord(candidate) ||
       typeof candidate['keyword'] !== 'string' ||
       typeof candidate['title'] !== 'string' ||
-      typeof candidate['description'] !== 'string'
+      typeof candidate['description'] !== 'string' ||
+      (candidate['cost'] != null && typeof candidate['cost'] !== 'string') ||
+      candidate['version'] !== 1 ||
+      (candidate['reminderAt'] !== undefined &&
+        (typeof candidate['reminderAt'] !== 'number' ||
+          !Number.isSafeInteger(candidate['reminderAt']) ||
+          candidate['reminderAt'] <= 0))
     ) {
       return []
     }
@@ -66,6 +72,8 @@ function parseMechanicHelp(value: unknown): NonNullable<CardMeta['mechanicHelp']
         title: candidate['title'],
         description: candidate['description'],
         cost: typeof candidate['cost'] === 'string' ? candidate['cost'] : null,
+        version: 1,
+        ...(typeof candidate['reminderAt'] === 'number' && { reminderAt: candidate['reminderAt'] }),
       },
     ]
   })
