@@ -445,7 +445,8 @@
   :is(.artBox, .faceArt) {
     flex: none;
     width: 100%;
-    height: 40cqi;
+    height: auto;
+    aspect-ratio: 626 / 457;
     min-height: 0;
   }
 
