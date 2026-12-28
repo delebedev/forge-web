@@ -405,7 +405,10 @@ async function finishedDraft(count: number) {
       complete: true,
     })),
   })
-  const decks = pages.map((_, seat) => deck(`Draft seat ${seat}`))
+  const decks = pages.map((_, seat) => ({
+    name: `Draft seat ${seat}`,
+    list: `[Deck]\n39 Plains\n1 Private card ${seat}.0`,
+  }))
   for (const [seat, page] of pages.entries()) {
     const state = await page.say({ type: 'deck', deck: decks[seat]! })
     expect(state.deck).toEqual(decks[seat]!)
@@ -413,6 +416,23 @@ async function finishedDraft(count: number) {
   }
   return { code, pages, cookies, decks }
 }
+
+test('a submitted deck can spend each pick only once across both sections', async () => {
+  const { pages, decks } = await finishedDraft(2)
+  const guest = pages[1]!
+  for (const list of [
+    '[Deck]\n39 Island\n[Sideboard]\n1 Plains',
+    '[Deck]\n39 Island\n1 Private card 0.0',
+    '[Deck]\n39 Island\n1 Private card 1.0\n[Sideboard]\n1 Private card 1.0',
+    '[Deck]\n40 Island\n[Sideboard]\n1 Unknown',
+  ]) {
+    expect((await guest.say({ type: 'deck', deck: { name: 'Draft', list } })).deck).toEqual(
+      decks[1]!,
+    )
+  }
+  const valid = { name: 'Draft', list: '[Deck]\n40 Forest\n[Sideboard]\n1 Private card 1.0' }
+  expect((await guest.say({ type: 'deck', deck: valid })).deck).toEqual(valid)
+})
 
 test('mutual challenges reserve private, ready draft tables and support two simultaneous games', async () => {
   const { pages, cookies, decks, code } = await finishedDraft(4)
@@ -443,6 +463,10 @@ test('mutual challenges reserve private, ready draft tables and support two simu
   const playingGuest = table(first, 1)
   expect(await playingGuest.sync()).toMatchObject({ format: 'draft', you: 2 })
   expect(startProblem((await playingHost.sync()).seats)).toBeNull()
+  // Ordinary lobby commands cannot replace either agreed list on the way to the deal.
+  expect((await playingGuest.say({ type: 'deck', deck: deck('Replaced') })).seats[1]?.ready).toBe(
+    true,
+  )
   expect(await playingHost.say({ type: 'start' }, { type: 'started', game: 1 })).toMatchObject({
     stage: 'playing',
     game: 1,
@@ -452,6 +476,7 @@ test('mutual challenges reserve private, ready draft tables and support two simu
   })
   expect(playingGuest.texts.join()).not.toContain(decks[0]!.list)
   expect(playingGuest.texts.join()).not.toContain(decks[1]!.list)
+  expect((await ann!.say({ type: 'return', code: first })).duel?.code).toBe(first)
   await playingHost.say({ type: 'finished', game: 1, winner: 2 })
 
   const back = await ann!.say({ type: 'return', code: first })

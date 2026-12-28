@@ -1,4 +1,5 @@
 /** What a press does to a deck. Every change gives a new deck and leaves the old one as it was. */
+import { LIMITED_MINIMUM } from '@contract/limited-deck'
 import { LAND_COLORS, landSplit, basicLand } from '@shared/cards/deck-builder'
 import { changeCardQuantity } from './deck-editing'
 import { cardCount } from './deck-piles'
@@ -18,7 +19,11 @@ export function deckKind({
       : 'constructed'
 }
 
-export const DECK_SIZES: Record<DeckKind, number> = { commander: 100, constructed: 60, limited: 40 }
+export const DECK_SIZES: Record<DeckKind, number> = {
+  commander: 100,
+  constructed: 60,
+  limited: LIMITED_MINIMUM,
+}
 
 /** Rows without card details are names that no card has. They wait for the player and do not count. */
 export const isUnknown = (card: LibraryCard) => !card.metadataAvailable
