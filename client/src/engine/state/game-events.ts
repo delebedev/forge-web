@@ -390,12 +390,17 @@ function publicReveals(previous: GameState, state: GameState) {
     const seen = new Set<number>()
     for (const row of viewerAnnotations(state, fresh)) {
       const id = row.affectedIds?.[0] ?? 0
-      if (seen.has(id) || previous.tables.objects.has(id)) continue
-      const view = state.tables.objects.get(id)
-      if (view?.type !== GameObjectType.RevealedCard || view.visibility !== Visibility.Public)
+      if (seen.has(id) || previous.tables.objects.has(id)) {
         continue
+      }
+      const view = state.tables.objects.get(id)
+      if (view?.type !== GameObjectType.RevealedCard || view.visibility !== Visibility.Public) {
+        continue
+      }
       const card = visibleCard(state, id)
-      if (!card) continue
+      if (!card) {
+        continue
+      }
       seen.add(id)
       const source = row.affectorId ?? 0
       const key = source + ':' + view.ownerSeatId
