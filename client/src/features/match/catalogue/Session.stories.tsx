@@ -79,6 +79,9 @@ export const MatchOutcome: Story = {
     await waitFor(() => expect(dialog.getByRole('button', { name: 'Back to Play' })).toHaveFocus())
     await userEvent.tab()
     await waitFor(() => expect(dialog.getByRole('button', { name: 'Play Again' })).toHaveFocus())
+    await userEvent.keyboard('{Escape}')
+    await userEvent.click(await canvas.findByRole('button', { name: 'Return to result' }))
+    await expect(await canvas.findByRole('dialog')).toBeVisible()
   },
   name: 'Match outcome',
   args: { board: outcomeBoard() },
@@ -89,6 +92,18 @@ export const MatchOutcome: Story = {
           'Does the terminal result take focus, stay readable over the board, and keep both next actions inside the modal focus loop?',
       },
     },
+  },
+}
+
+export const FriendResult: Story = {
+  args: { board: outcomeBoard(), privateTable: {} },
+  play: async ({ canvasElement }) => {
+    const dialog = await within(canvasElement).findByRole('dialog')
+    await expect(dialog).toHaveTextContent('Victory')
+    await expect(dialog).not.toHaveTextContent('You won the game.')
+    await expect(within(dialog).queryByRole('button', { name: 'View battlefield' })).toBeNull()
+    await userEvent.keyboard('{Escape}')
+    await expect(dialog).toBeVisible()
   },
 }
 
@@ -222,7 +237,7 @@ function FriendOpeningFixture({ friend }: { friend: boolean }) {
         board={board}
         promptBinding={binding}
         onLegalAction={() => {}}
-        privateTable={friend ? { controls: <button type="button">Leave table</button> } : undefined}
+        privateTable={friend ? {} : undefined}
       />
       <FixtureControls>
         <button type="button" onClick={() => setStage('your hand')}>
