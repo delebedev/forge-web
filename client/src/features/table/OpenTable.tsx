@@ -9,7 +9,7 @@ import styles from './Table.module.css'
 const FORMATS: { value: TableFormat; name: string; people: string }[] = [
   { value: 'commander', name: 'Commander', people: 'Two to four players' },
   { value: 'constructed', name: 'Constructed', people: 'Two players' },
-  { value: 'draft', name: 'Limited', people: 'Two players, 40-card minimum' },
+  { value: 'draft', name: 'Limited', people: 'Two to eight players' },
 ]
 
 export const CREATE_PROBLEMS: Record<CreateProblem, string> = {
@@ -26,16 +26,21 @@ export function OpenTable({
   create,
   onCreated,
   canUseSavedDecks,
+  pod,
 }: {
   create: CreateTableFn
   onCreated: (code: string) => void
   canUseSavedDecks: boolean
+  pod?: { create: (name: string) => Promise<CreateTableResult>; onCreated: (code: string) => void }
 }) {
   const [format, setFormat] = useState<TableFormat>(() =>
     new URLSearchParams(window.location.search).get('format') === 'constructed'
       ? 'constructed'
       : 'commander',
   )
+  const [together, setTogether] = useState(true)
+  const shared = format === 'draft' && together && pod
+  const opened = shared ? shared.onCreated : onCreated
   const [name, setName] = useState('')
   const [opening, setOpening] = useState(false)
   const [failure, setFailure] = useState<Extract<CreateTableResult, { problem: unknown }>>()
@@ -48,14 +53,14 @@ export function OpenTable({
     }
     setOpening(true)
     setFailure(undefined)
-    const result = await create(format, parsedName.data).catch(
-      () => ({ problem: 'unavailable' }) as const,
-    )
+    const result = await (
+      shared ? shared.create(parsedName.data) : create(format, parsedName.data)
+    ).catch(() => ({ problem: 'unavailable' }) as const)
     setOpening(false)
     if ('problem' in result) {
       setFailure(result)
     } else {
-      onCreated(result.code)
+      opened(result.code)
     }
   }
 
@@ -73,7 +78,10 @@ export function OpenTable({
                 name="format"
                 value={value}
                 checked={value === format}
-                onChange={() => setFormat(value)}
+                onChange={() => {
+                  setFailure(undefined)
+                  setFormat(value)
+                }}
               />
               <span>
                 <strong>{name}</strong>
@@ -82,6 +90,32 @@ export function OpenTable({
             </label>
           ))}
         </fieldset>
+        {pod && format === 'draft' && (
+          <fieldset className={styles.formats} disabled={opening}>
+            <legend>Limited</legend>
+            {[true, false].map((sharedPacks) => (
+              <label key={String(sharedPacks)}>
+                <input
+                  type="radio"
+                  name="limited"
+                  checked={together === sharedPacks}
+                  onChange={() => {
+                    setFailure(undefined)
+                    setTogether(sharedPacks)
+                  }}
+                />
+                <span>
+                  <strong>{sharedPacks ? 'Draft together' : 'Bring separate decks'}</strong>
+                  <small>
+                    {sharedPacks
+                      ? 'Pass packs with friends. Bots fill empty seats.'
+                      : 'Two players. Draft separately, play Sealed or bring a list.'}
+                  </small>
+                </span>
+              </label>
+            ))}
+          </fieldset>
+        )}
         <label className={styles.field}>
           Your name
           <TextField
@@ -93,11 +127,18 @@ export function OpenTable({
             onChange={(event) => setName(event.currentTarget.value)}
           />
         </label>
-        <p>
-          <strong>The game runs in your browser. Closing this tab ends the table.</strong> Your
-          browser can see every hand and deck.
-        </p>
-        {!canUseSavedDecks && (
+        {shared ? (
+          <p>
+            Your browser runs the draft and can see all packs and picks. Keep this tab open for your
+            friends.
+          </p>
+        ) : (
+          <p>
+            <strong>The game runs in your browser. Closing this tab ends the table.</strong> Your
+            browser can see every hand and deck.
+          </p>
+        )}
+        {!shared && !canUseSavedDecks && (
           <p>
             For decks saved in your account, <a href="/login">sign in</a> before you open the table.
           </p>
@@ -106,14 +147,14 @@ export function OpenTable({
           <div className={styles.problem} role="alert">
             <p>{CREATE_PROBLEMS[failure.problem]}</p>
             {running && (
-              <Button variant="secondary" size="compact" onClick={() => onCreated(running)}>
+              <Button variant="secondary" size="compact" onClick={() => opened(running)}>
                 Go to your table
               </Button>
             )}
           </div>
         )}
         <Button type="submit" disabled={opening || !parsedName.success}>
-          {opening ? 'Opening the table…' : 'Open table'}
+          {opening ? 'Opening…' : shared ? 'Open draft pod' : 'Open table'}
         </Button>
       </form>
     </TableFrame>
