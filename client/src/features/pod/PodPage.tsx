@@ -43,11 +43,17 @@ export function PodPage({ code }: { code: string }) {
   const host = state?.you === state?.host
   // A started table has its own host. Closing the pod must not unmount another pair's game.
   const [returned, setReturned] = useState(false)
-  const detached = state?.duel && end === 'hostLeft' && !returned
+  const detached =
+    state?.duel && (end === 'hostLeft' || end === 'gone' || end === 'lost') && !returned
   if (!state || (end && !detached)) {
     return (
       <TableFrame format="draft">
-        {end === 'started' ? (
+        {end === 'protocol' ? (
+          <TableMessage title="This draft needs a different version of Forge Web">
+            <p>Reload Forge Web and start a new draft with your friends.</p>
+            <Button onClick={() => location.assign('/play/friends')}>Play with a friend</Button>
+          </TableMessage>
+        ) : end === 'started' ? (
           <TableMessage title="This draft has started">
             Only the original players can return. Open the invite in the browser you joined with.
           </TableMessage>

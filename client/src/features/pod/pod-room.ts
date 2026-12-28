@@ -9,7 +9,7 @@ import {
 import { TableCodeSchema, tableCloseReason, type TableCloseReason } from '@contract/table-wire'
 import { readJson } from '@shared/api/decoding'
 import type { CreateTableResult } from '@features/table/session'
-import { PodHost } from './pod-host'
+import { DraftEngineChanged, PodHost } from './pod-host'
 
 export async function createPod(name: string): Promise<CreateTableResult> {
   try {
@@ -160,13 +160,11 @@ export class PodRoom {
           return
         }
         this.host.dispose()
-        this.update({
-          busy: false,
-          error:
-            error instanceof Error && error.message.startsWith('The engine changed')
-              ? error.message
-              : 'Could not prepare the packs. Try again.',
-        })
+        if (error instanceof DraftEngineChanged) {
+          this.send({ type: 'close', incompatible: true })
+          return
+        }
+        this.update({ busy: false, error: 'Could not prepare the packs. Try again.' })
       },
     )
   }

@@ -89,7 +89,7 @@ export const PodCommandSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('swap'), from: seat, to: seat }),
   z.object({ type: z.literal('remove'), seat }),
   z.object({ type: z.literal('leave') }),
-  z.object({ type: z.literal('close') }),
+  z.object({ type: z.literal('close'), incompatible: z.literal(true).optional() }),
   z.object({ type: z.literal('pick'), pick: PodPickSchema }),
   z.object({
     type: z.literal('commit'),

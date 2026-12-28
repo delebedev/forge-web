@@ -161,6 +161,9 @@ export class PodRelay {
       person = personAt(browserId, nameFor(pod, browserId, `Player ${seat + 1}`), seat)
       pod.people.set(browserId, person)
     }
+    if (person.socket && person.duel?.host === person && person.duel.table.playing()) {
+      return refuse(socket, 'hosting')
+    }
     if (person === pod.host) {
       clearTimeout(pod.grace)
     }
@@ -321,8 +324,12 @@ export class PodRelay {
         if (person !== pod.host) {
           return false
         }
-        hangUp(person, 'left')
-        this.end(pod, 'hostLeft')
+        if (command.incompatible) {
+          this.end(pod, 'protocol')
+        } else {
+          hangUp(person, 'left')
+          this.end(pod, 'hostLeft')
+        }
         return true
     }
     pod.revision++
