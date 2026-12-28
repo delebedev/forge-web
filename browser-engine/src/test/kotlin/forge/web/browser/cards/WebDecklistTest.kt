@@ -32,7 +32,9 @@ class WebDecklistTest {
     @Test
     fun `import resolves known cards and reports unknown cards`() {
         assertEquals(listOf(2 to 2), cards.import("2 Lightning Bolt").mainDeck.map { it.grpId to it.quantity })
-        assertContains(rejection { cards.import("1 Missing Card") }, "Missing Card")
+        val (row, name) = assertFailsWith<PartialWebDeck> { cards.import("1 Missing Card") }.rows.single()
+        assertEquals("Missing Card", row.name)
+        assertEquals(null, name)
     }
 
     /** One list as each site named under the paste box copies it: 60 in the deck, 2 beside it. */
@@ -95,7 +97,7 @@ class WebDecklistTest {
         for (name in aliases) {
             assertEquals(2, aliased.import("1 ${name.lowercase()}").mainDeck.single().grpId)
         }
-        assertFailsWith<DecklistException> { aliased.import("1 Lightning Bolt // Missing Face") }
+        assertFailsWith<PartialWebDeck> { aliased.import("1 Lightning Bolt // Missing Face") }
     }
 
     @Test

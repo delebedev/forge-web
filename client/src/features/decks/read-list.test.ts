@@ -49,6 +49,74 @@ test('a mistyped name is corrected and said', async () => {
   expect(read.leftOut).toBe(0)
 })
 
+test.each([
+  'Set,Name,Quantity\nABC,Forest,60\nABC,Unlisted Example,2',
+  'Name,Quantity\nForest,60\nUnlisted Example,2',
+  'Quantity,Name\n60,Forest\n2,Unlisted Example',
+])('a partial CSV import preserves exact quantities: %s', async (input) => {
+  const known = { mainboard: [{ name: 'Forest', quantity: 60 }], sideboard: [], commandZone: [] }
+  const read = await readList(input, undefined, async (list) =>
+    list === input
+      ? {
+          mainboard: [],
+          sideboard: [],
+          commandZone: [],
+          errors: ['Card not found: Unlisted Example'],
+          partial: [
+            { name: 'Forest', quantity: 60, section: 'main', resolved: true },
+            { name: 'Unlisted Example', quantity: 2, section: 'main', resolved: false },
+          ],
+        }
+      : { ...known, errors: [] },
+  )
+  expect(read.deck.cards.map(({ name, quantity }) => ({ name, quantity }))).toEqual([
+    { name: 'Forest', quantity: 60 },
+    { name: 'Unlisted Example', quantity: 2 },
+  ])
+  expect(read.leftOut).toBe(1)
+  expect(read.startsOpen).toBe(true)
+})
+
+test('parsed rows preserve sideboard repairs and combine unresolved duplicates', async () => {
+  const forest = { name: 'Forest', quantity: 60 }
+  const text =
+    'Name,Quantity\nForest,60\n"Unlisted, Example",2\n[Sideboard]\n"Unlisted, Example",3\nLlanowar Elfs,4\nVorinclex,1'
+  const read = await readList(text, undefined, async (list) => {
+    if (list === text) {
+      return {
+        mainboard: [],
+        sideboard: [],
+        commandZone: [],
+        errors: ['Card not found: Unlisted, Example', 'Card not found: Llanowar Elfs'],
+        partial: [
+          { ...forest, section: 'main', resolved: true },
+          { name: 'Unlisted, Example', quantity: 2, section: 'main', resolved: false },
+          { name: 'Unlisted, Example', quantity: 3, section: 'sideboard', resolved: false },
+          { name: 'Llanowar Elfs', quantity: 4, section: 'sideboard', resolved: false },
+          { name: 'Vorinclex', quantity: 1, section: 'sideboard', resolved: true },
+        ],
+      }
+    }
+    expect(list).toBe('[Deck]\n60 Forest\n[Sideboard]\n4 Llanowar Elves\n1 Vorinclex')
+    return {
+      mainboard: [forest],
+      sideboard: [
+        { name: 'Llanowar Elves', quantity: 4 },
+        { name: 'Vorinclex', quantity: 1 },
+      ],
+      commandZone: [],
+      errors: [],
+    }
+  })
+  expect(read.deck.cards).toMatchObject([forest, { name: 'Unlisted, Example', quantity: 5 }])
+  expect(read.deck.sideboard).toMatchObject([
+    { name: 'Llanowar Elves', quantity: 4 },
+    { name: 'Vorinclex', quantity: 1 },
+  ])
+  expect(read.fixed).toEqual([{ was: 'Llanowar Elfs', name: 'Llanowar Elves' }])
+  expect(read.leftOut).toBe(1)
+})
+
 test('the only card that can lead is the commander, and the first line settles two', async () => {
   const one = await readList('98 Forest\n1 Vorinclex', undefined, engine)
   expect(one.deck.commandZone.map((card) => card.name)).toEqual(['Vorinclex'])

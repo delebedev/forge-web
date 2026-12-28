@@ -1,7 +1,12 @@
 /** Turns a pasted deck list into a deck, fixing what it can and leaving the rest to the player. */
-import { loadCardIndex } from '@shared/cards/card-index'
+import { loadCardIndex, type CardIndex } from '@shared/cards/card-index'
 import { pastedLinkHost } from '@shared/cards/decklist-dialect'
-import { parseDecklist, type DecklistChecker } from '@shared/cards/parse-decklist'
+import {
+  formatDecklist,
+  parseDecklist,
+  type DecklistChecker,
+  type ParsedImportRow,
+} from '@shared/cards/parse-decklist'
 import {
   listedName,
   namedCopies,
@@ -26,6 +31,35 @@ export class ListRefused extends Error {
   }
 }
 
+function repairParsedRows(rows: ParsedImportRow[], index: CardIndex) {
+  const sections: Record<
+    ParsedImportRow['section'],
+    { card: { name: string }; quantity: number }[]
+  > = { main: [], sideboard: [], commander: [] }
+  const fixed = new Map<string, string>()
+  const missing = new Map<string, number>()
+  for (const { name: was, quantity, section, resolved } of rows) {
+    const name = resolved ? was : suggestedName(index, was)
+    if (name) {
+      if (!resolved) {
+        fixed.set(was, name)
+      }
+      sections[section].push({ card: { name }, quantity })
+    } else {
+      missing.set(was, (missing.get(was) ?? 0) + quantity)
+    }
+  }
+  return {
+    text: formatDecklist({
+      mainboard: sections.main,
+      sideboard: sections.sideboard,
+      commandZone: sections.commander,
+    }),
+    fixed: [...fixed].map(([was, name]) => ({ was, name })),
+    missing: [...missing].map(([cardName, quantity]) => hydratedCard({ cardName, quantity })),
+  }
+}
+
 export async function readList(input: string, format?: string, checker?: DecklistChecker) {
   let text = input.trim()
   if (pastedLinkHost(text)) {
@@ -39,6 +73,18 @@ export async function readList(input: string, format?: string, checker?: Decklis
   const missing: DeckContent['cards'] = []
   let result = await parseDecklist(text, checker, format)
   for (let pass = 0; !result.ok && pass < 4; pass++) {
+    if (result.partial) {
+      // Keep the parser's row order and sections, regardless of the original export layout.
+      const repaired = repairParsedRows(result.partial, index)
+      if (text === repaired.text) {
+        break
+      }
+      text = repaired.text
+      fixed.push(...repaired.fixed)
+      missing.push(...repaired.missing)
+      result = await parseDecklist(text, checker, format)
+      continue
+    }
     const previous = text
     for (const error of result.errors) {
       const line =
@@ -53,6 +99,7 @@ export async function readList(input: string, format?: string, checker?: Decklis
           .join('\n')
       }
     }
+    // Older workers report unknown names only as error strings.
     const names = unresolvedCardNames(result.errors)
     for (const was of new Set(names)) {
       const quantity = namedCopies(text, [was])

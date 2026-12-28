@@ -22,6 +22,9 @@ internal object BrowserDecks {
     data class Row(val name: String, val quantity: Int)
 
     @Serializable
+    data class ParsedRow(val name: String, val quantity: Int, val section: String, val resolved: Boolean)
+
+    @Serializable
     data class Bracket(val minimum: Int, val explanation: String)
 
     @Serializable
@@ -31,6 +34,7 @@ internal object BrowserDecks {
         val commandZone: List<Row> = emptyList(),
         val errors: List<String> = emptyList(),
         val bracket: Bracket? = null,
+        val partial: List<ParsedRow> = emptyList(),
     )
 
     // Forge treats absent lists as empty, which could make any deck look like bracket 1.
@@ -61,12 +65,7 @@ internal object BrowserDecks {
         import: Boolean,
     ): Checked =
         try {
-            val deck =
-                if (import) {
-                    cards.importWebDecklist(text)
-                } else {
-                    cards.validateWebDecklist(text, gameType)
-                }
+            val deck = if (import) cards.importWebDecklist(text) else cards.validateWebDecklist(text, gameType)
             val minimum =
                 if (!import && gameType == "commander") {
                     bracket(DeckLoader.load(DeckSource.Cards(deck), cards::findNameByGrpId))
@@ -76,6 +75,14 @@ internal object BrowserDecks {
 
             fun rows(entries: List<DeckCard>) = entries.map { Row(checkNotNull(cards.findNameByGrpId(it.grpId)), it.quantity) }
             Checked(rows(deck.mainDeck), rows(deck.sideboard), rows(deck.commandZone), bracket = minimum)
+        } catch (partial: PartialWebDeck) {
+            Checked(
+                errors = partial.rows.mapNotNull { (entry, name) -> if (name == null) "Card not found: ${entry.name}" else null },
+                partial =
+                    partial.rows.map { (entry, name) ->
+                        ParsedRow(name ?: entry.name, entry.quantity, entry.section.name.lowercase(), resolved = name != null)
+                    },
+            )
         } catch (error: DecklistException) {
             Checked(errors = error.errors)
         } catch (error: IllegalArgumentException) {

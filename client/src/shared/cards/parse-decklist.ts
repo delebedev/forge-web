@@ -3,8 +3,7 @@ import type { DecklistCard, ParseDecklistResponse } from '@shared/api/contracts'
 import { indexDraftCard } from './catalog'
 import { loadCardIndex } from './card-index'
 
-export type ParseDecklistResult =
-  { ok: true; deck: ParseDecklistResponse } | { ok: false; errors: string[] }
+export type ParseDecklistResult = { ok: true; deck: ParseDecklistResponse } | CheckFailure
 
 export type DecklistValidationResult = { ok: true } | { ok: false; errors: string[] }
 
@@ -50,6 +49,10 @@ export function formatDecklist(deck: {
 }
 
 const CheckedRowSchema = z.object({ name: z.string(), quantity: z.number().int().positive() })
+const ParsedRowSchema = CheckedRowSchema.extend({
+  section: z.enum(['main', 'sideboard', 'commander']),
+  resolved: z.boolean(),
+})
 const BracketSchema = z.object({
   minimum: z.number().int().min(1).max(4),
   explanation: z.string().trim().min(1),
@@ -62,8 +65,11 @@ export const CheckedDecklistSchema = z.object({
   commandZone: z.array(CheckedRowSchema),
   errors: z.array(z.string()),
   bracket: BracketSchema.nullish(),
+  partial: z.array(ParsedRowSchema).optional(),
 })
 type CheckedDecklist = z.output<typeof CheckedDecklistSchema>
+export type ParsedImportRow = z.output<typeof ParsedRowSchema>
+type CheckFailure = { ok: false; errors: string[]; partial?: ParsedImportRow[] }
 export type DecklistChecker = (
   text: string,
   gameType: string | undefined,
@@ -88,10 +94,18 @@ async function check(
   gameType: string | undefined,
   isImport: boolean,
   checker: DecklistChecker,
-): Promise<{ ok: true; deck: CheckedDecklist } | { ok: false; errors: string[] }> {
+): Promise<{ ok: true; deck: CheckedDecklist } | CheckFailure> {
   try {
     const deck = CheckedDecklistSchema.parse(await checker(text, gameType, isImport))
-    return deck.errors.length ? { ok: false, errors: deck.errors } : { ok: true, deck }
+    if (!deck.errors.length) {
+      return { ok: true, deck }
+    }
+    const { errors, partial } = deck
+    return {
+      ok: false,
+      errors,
+      ...(isImport && partial?.length && { partial }),
+    }
   } catch {
     return { ok: false, errors: ['Could not check this decklist. Try again.'] }
   }
