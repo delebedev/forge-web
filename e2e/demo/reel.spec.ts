@@ -331,6 +331,75 @@ const readingScenes: SceneDef[] = [
   },
 ]
 
+const castEffectScenes: SceneDef[] = ['kicker', 'bargain'].flatMap((mechanic) =>
+  [false, true].map((paid): SceneDef => ({
+    id: `${mechanic}-${paid ? 'paid' : 'plain'}`,
+    title: `${paid ? 'Pay' : 'Decline'} ${mechanic}`,
+    async run(scene) {
+      const { page } = scene
+      const kicker = mechanic === 'kicker'
+      const spell = kicker ? 'Burst Lightning' : 'Torch the Tower'
+      await startPuzzle(page, `compare-fixed-${mechanic}`)
+      await enableFullControl(scene)
+      await press(scene, handNamed(scene, spell))
+      const prompt = page.locator('[data-prompt="castingOptions"]')
+      const choose = (id: number) => prompt.locator(`button[data-cto-id="${id}"]`)
+      const effects = prompt.locator('[data-cast-effect]')
+      await expect(effects).toHaveText([kicker ? '4 damage' : '3 damage · Scry 1', '2 damage'])
+      const shared = kicker ? 'to any target' : 'would die this turn, exile it instead.'
+      await expect(choose(0)).toContainText(shared)
+      await expect(choose(1)).toContainText(shared)
+      await begin(scene, `${spell}: compare each offered effect with its added cost`)
+      await beat(scene, PACE.read)
+      await press(scene, choose(paid ? 1 : 0))
+
+      const targetPrompt = page.locator('[data-prompt="targets"]')
+      const payPrompt = page.locator('[data-prompt="selectN"]').filter({
+        has: page.getByRole('button', { name: 'Pay cost', exact: true }),
+      })
+      const artifact = onBattlefield(scene, 'Ornithopter', 'self')
+      const victim = onBattlefield(scene, 'Centaur Courser', 'opponent')
+      const target = kicker ? page.locator('[data-player="opponent"]') : victim
+      async function payArtifact() {
+        await setCaption(scene, 'Bargain pays with the offered artifact')
+        await press(scene, artifact)
+        await press(scene, payPrompt.getByRole('button', { name: 'Pay cost', exact: true }))
+      }
+      await expect(targetPrompt.or(payPrompt).first()).toBeVisible()
+      if (!kicker && paid && (await payPrompt.isVisible())) {
+        await payArtifact()
+      }
+      await expect(targetPrompt).toBeVisible()
+      await press(scene, target)
+      await submitTargetsIfPending(scene)
+      if (!kicker && paid && (await artifact.isVisible())) {
+        await payPrompt.waitFor({ state: 'visible', timeout: 8_000 })
+        await payArtifact()
+      }
+      const resolve = button(scene, 'Resolve')
+      await expect(resolve).toBeVisible()
+      await setCaption(scene, `Resolve ${spell}`)
+      await press(scene, resolve)
+      if (kicker) {
+        await expect(lifeOf(scene, 'opponent', paid ? 16 : 18)).toBeVisible()
+      } else if (paid) {
+        const scry = page.locator('[data-prompt="group"]')
+        await expect(scry).toBeVisible()
+        await press(scene, scry.getByRole('button', { name: 'Done', exact: true }))
+        await expect(artifact).toBeHidden()
+        await expect(victim).toBeHidden()
+        await expect(page.getByRole('button', { name: /^Opponent exile, 1\b/ })).toBeVisible()
+      } else {
+        await expect(victim).toBeVisible()
+        await expect(artifact).toBeVisible()
+        await expect(page.locator('[data-prompt="group"]')).toBeHidden()
+      }
+      await setCaption(scene, paid ? 'The modified cast resolved' : 'The ordinary cast resolved')
+      await beat(scene, PACE.read)
+    },
+  })),
+)
+
 const scenes: SceneDef[] = [
   {
     id: 'opening-hand',
@@ -653,7 +722,7 @@ const scenes: SceneDef[] = [
 
 for (const [index, def] of [
   ...scenes,
-  ...(profile.name === 'desktop' ? readingScenes : []),
+  ...(profile.name === 'desktop' ? [...readingScenes, ...castEffectScenes] : []),
 ].entries()) {
   if (ONLY && !ONLY.includes(def.id)) {
     continue

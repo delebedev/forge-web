@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import { basicLand, LAND_COLORS, LAND_PIPS } from '@shared/cards/deck-builder'
 import { identityHint } from '@shared/cards/commander'
 import type { CardIndex } from '@shared/cards/card-index'
@@ -62,6 +62,38 @@ export interface SpellingFix {
   name: string
   /** What the pasted list said. */
   was: string
+}
+
+function NotFoundRow({
+  card,
+  onFind,
+  onDrop,
+}: {
+  card: LibraryCard
+  onFind: () => void
+  onDrop: () => void
+}) {
+  const leaveOutId = useId()
+  return (
+    <div className={`${styles.unknown} rr-block`}>
+      <button type="button" className={styles.choice} onClick={onFind}>
+        {card.name}
+        {card.quantity > 1 && ` ×${card.quantity}`}
+        <span>Press to find it</span>
+      </button>
+      <button
+        type="button"
+        className={styles.leaveOut}
+        aria-labelledby={leaveOutId}
+        onClick={onDrop}
+      >
+        <span hidden id={leaveOutId}>
+          Leave out {card.name}
+        </span>
+        ✕
+      </button>
+    </div>
+  )
 }
 
 /** The column beside a deck: what is left to settle, then every card the deck can take. */
@@ -269,21 +301,12 @@ export function AddCards({
             {problems.unknown.length > 0 && (
               <Problem title="Not found">
                 {problems.unknown.map((card) => (
-                  <div key={card.name} className={styles.unknown}>
-                    <button type="button" className={styles.choice} onClick={() => find(card)}>
-                      {card.name}
-                      {card.quantity > 1 && ` ×${card.quantity}`}
-                      <span>Press to find it</span>
-                    </button>
-                    <button
-                      type="button"
-                      className={styles.leaveOut}
-                      aria-label={`Leave out ${card.name}`}
-                      onClick={() => onDrop(card.name)}
-                    >
-                      ✕
-                    </button>
-                  </div>
+                  <NotFoundRow
+                    key={card.name}
+                    card={card}
+                    onFind={() => find(card)}
+                    onDrop={() => onDrop(card.name)}
+                  />
                 ))}
               </Problem>
             )}
@@ -321,7 +344,7 @@ export function AddCards({
                     ? [
                         <ul key={was} className={styles.rows}>
                           {row(onTakeOut, 'Take out')(card)}
-                          <li className={styles.reason}>You had “{was}”</li>
+                          <li className={`${styles.reason} rr-block`}>You had “{was}”</li>
                         </ul>,
                       ]
                     : []

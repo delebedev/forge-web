@@ -179,7 +179,7 @@ export function deckSummary(deck: SavedDeck): DeckSummary {
     metadataComplete: deck.metadataComplete,
     description: deck.description,
     format: deck.format,
-    coverName: (deck.commandZone[0] ?? deck.cards[0])?.name,
+    coverName: [...deck.commandZone, ...deck.cards].find((card) => card.metadataAvailable)?.name,
     set: null,
     colors: deck.colors,
     cardCount: [...deck.cards, ...deck.commandZone].reduce(

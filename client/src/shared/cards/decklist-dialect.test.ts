@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { decklistDialect, pastedLinkHost } from './decklist-dialect'
+import { decklistDialect, pastedDeckLink } from './decklist-dialect'
 
 describe('decklist dialect', () => {
   it.each([
@@ -40,15 +40,26 @@ describe('pasted link host', () => {
     ['https://example.com/my-deck', 'other'],
     ['https://moxfield.com/decks/a\nhttps://archidekt.com/decks/1', 'moxfield'],
   ] as const)('%s is %s', (text, host) => {
-    expect(pastedLinkHost(text)).toBe(host)
+    expect(pastedDeckLink(text)?.host).toBe(host)
+  })
+
+  it.each([
+    ['https://demo:code@www.list.example:8443/private?secret=no#hidden', 'other', 'list.example'],
+    ['lists.example/deck', 'other', 'lists.example'],
+    ['https://moxfield.com.fake.example/a', 'other', 'moxfield.com.fake.example'],
+    ['https://moxfield.com@fake.example/a', 'other', 'fake.example'],
+    ['https://WWW.ARCHIDEKT.COM.:443/decks/a', 'archidekt', 'archidekt.com'],
+    ['http://127.0.0.1:4100/private', 'other', null],
+  ] as const)('keeps only a display hostname for %s', (text, host, hostname) => {
+    expect(pastedDeckLink(text)).toEqual({ host, hostname })
   })
 
   it('is null for a deck list, even one that mentions a link', () => {
-    expect(pastedLinkHost('4 Lightning Bolt\n20 Mountain')).toBeNull()
-    expect(pastedLinkHost('https://moxfield.com/decks/abc\n4 Lightning Bolt')).toBeNull()
-    expect(pastedLinkHost('https://moxfield.com/decks/abc\nSol Ring\nArcane Signet')).toBeNull()
-    expect(pastedLinkHost('https://moxfield.com/decks/abc\n1,Sol Ring')).toBeNull()
-    expect(pastedLinkHost('example.com')).toBeNull()
-    expect(pastedLinkHost('')).toBeNull()
+    expect(pastedDeckLink('4 Lightning Bolt\n20 Mountain')).toBeNull()
+    expect(pastedDeckLink('https://moxfield.com/decks/abc\n4 Lightning Bolt')).toBeNull()
+    expect(pastedDeckLink('https://moxfield.com/decks/abc\nSol Ring\nArcane Signet')).toBeNull()
+    expect(pastedDeckLink('https://moxfield.com/decks/abc\n1,Sol Ring')).toBeNull()
+    expect(pastedDeckLink('example.com')).toBeNull()
+    expect(pastedDeckLink('')).toBeNull()
   })
 })

@@ -78,6 +78,12 @@
   line-height: 16px;
 }
 
+.unavailable {
+  padding: 0 8px;
+  color: var(--public-text);
+  font-size: 11px;
+}
+
 .drop {
   width: 24px;
   height: 29px;

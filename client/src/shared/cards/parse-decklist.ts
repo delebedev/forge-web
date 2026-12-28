@@ -2,6 +2,7 @@ import { z } from 'zod'
 import type { DecklistCard, ParseDecklistResponse } from '@shared/api/contracts'
 import { indexDraftCard } from './catalog'
 import { loadCardIndex } from './card-index'
+import { DECKLIST_RETRY, type DecklistUnavailable } from './decklist-rejection'
 
 export type ParseDecklistResult = { ok: true; deck: ParseDecklistResponse } | CheckFailure
 
@@ -70,7 +71,12 @@ export const CheckedDecklistSchema = z.object({
 })
 type CheckedDecklist = z.output<typeof CheckedDecklistSchema>
 export type ParsedImportRow = z.output<typeof ParsedRowSchema>
-type CheckFailure = { ok: false; errors: string[]; partial?: ParsedImportRow[] }
+type CheckFailure = {
+  ok: false
+  errors: string[]
+  partial?: ParsedImportRow[]
+  unavailable?: DecklistUnavailable
+}
 export type DecklistChecker = (
   text: string,
   gameType: string | undefined,
@@ -96,19 +102,25 @@ async function check(
   isImport: boolean,
   checker: DecklistChecker,
 ): Promise<{ ok: true; deck: CheckedDecklist } | CheckFailure> {
+  let reply: unknown
   try {
-    const deck = CheckedDecklistSchema.parse(await checker(text, gameType, isImport))
-    if (!deck.errors.length) {
-      return { ok: true, deck }
-    }
-    const { errors, partial } = deck
-    return {
-      ok: false,
-      errors,
-      ...(isImport && partial?.length && { partial }),
-    }
+    reply = await checker(text, gameType, isImport)
   } catch {
-    return { ok: false, errors: ['Could not check this decklist. Try again.'] }
+    return { ok: false, errors: [DECKLIST_RETRY.checker], unavailable: 'checker_failed' }
+  }
+  const parsed = CheckedDecklistSchema.safeParse(reply)
+  if (!parsed.success) {
+    return { ok: false, errors: [DECKLIST_RETRY.checker], unavailable: 'checker_invalid_reply' }
+  }
+  const deck = parsed.data
+  if (!deck.errors.length) {
+    return { ok: true, deck }
+  }
+  const { errors, partial } = deck
+  return {
+    ok: false,
+    errors,
+    ...(isImport && partial?.length && { partial }),
   }
 }
 
@@ -135,7 +147,7 @@ export async function parseDecklist(
     return result
   }
   if (!index) {
-    return { ok: false, errors: ['Could not load card details. Try again.'] }
+    return { ok: false, errors: [DECKLIST_RETRY.catalog], unavailable: 'catalog_load_failed' }
   }
   const missing: string[] = []
   const rows = (entries: CheckedDecklist['mainboard']) =>
@@ -176,5 +188,5 @@ export async function validateDecklist(
   checker: DecklistChecker = checkInEngine,
 ): Promise<DecklistValidationResult> {
   const result = await check(text, gameType, false, checker)
-  return result.ok ? { ok: true } : result
+  return result.ok ? { ok: true } : { ok: false, errors: result.errors }
 }

@@ -3,14 +3,15 @@ import { trackDeckImportOpened } from '@shared/observability/analytics'
 import {
   trackDeckImportRejected,
   trackDeckPaste,
+  type DeckListSource,
 } from '@shared/observability/analytics-deck-import'
 import styles from './DeckTiles.module.css'
-import { type RefObject, useEffect, useEffectEvent, useRef, useState } from 'react'
-import { decklistDialect, pastedLinkHost } from '@shared/cards/decklist-dialect'
+import { type RefObject, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
+import { decklistDialect } from '@shared/cards/decklist-dialect'
 import { decklistRejectionCauses } from '@shared/cards/decklist-rejection'
 import type { DecklistChecker } from '@shared/cards/parse-decklist'
 import { cardCount } from './deck-piles'
-import { ListRefused, NOT_A_LIST, readList } from './read-list'
+import { ListRefused, readList } from './read-list'
 import { TextArea } from '@shared/ui/Field'
 import { Button } from '@shared/ui/Button'
 import { DeckScreen } from './DeckScreen'
@@ -24,7 +25,11 @@ const size = (text: string) => ({
   lineCount: text.split('\n').filter((line) => line.trim()).length,
 })
 
-export function useImport(enabled = true, container?: RefObject<HTMLElement | null>) {
+export function useImport(
+  source: DeckListSource | null,
+  enabled = true,
+  container?: RefObject<HTMLElement | null>,
+) {
   const anchor = useRef<HTMLButtonElement>(null)
   const [paste, setPaste] = useState<string | null>(null)
   function open(text = '') {
@@ -38,6 +43,7 @@ export function useImport(enabled = true, container?: RefObject<HTMLElement | nu
     function pasted(e: ClipboardEvent) {
       if (
         !enabled ||
+        !source ||
         container?.current?.closest('[hidden]') ||
         paste !== null ||
         e.defaultPrevented ||
@@ -50,7 +56,7 @@ export function useImport(enabled = true, container?: RefObject<HTMLElement | nu
       const text = e.clipboardData?.getData('text/plain')
       if (text) {
         e.preventDefault()
-        trackDeckImportOpened(container ? 'setup' : 'decks', 'shortcut')
+        trackDeckImportOpened(source, 'shortcut')
         open(text)
       }
     }
@@ -60,7 +66,7 @@ export function useImport(enabled = true, container?: RefObject<HTMLElement | nu
       window.removeEventListener('popstate', back)
       window.removeEventListener('paste', pasted)
     }
-  }, [enabled, paste, container])
+  }, [enabled, paste, container, source])
   return { paste, anchor, open }
 }
 
@@ -68,6 +74,7 @@ export function ImportDeck({
   anchor,
   initial,
   back,
+  source,
   onPlay,
   format,
   checker,
@@ -75,12 +82,13 @@ export function ImportDeck({
   anchor: RefObject<HTMLButtonElement | null>
   initial: string
   back: string
+  source: DeckListSource | null
   onPlay: (deck: SavedDeck) => void
   format?: string
   checker?: DecklistChecker
 }) {
   const [text, setText] = useState(initial)
-  const [message, setMessage] = useState('')
+  const [message, setMessage] = useState<{ text: string; select?: boolean } | null>(null)
   const [busy, setBusy] = useState(false)
   const [opened, setOpened] = useState<
     Awaited<ReturnType<typeof readList>> & { session?: DeckSession }
@@ -89,15 +97,25 @@ export function ImportDeck({
   const active = useRef(false)
   const started = useRef(false)
   const submitting = useRef(false)
-  const close = () => history.back()
-  const source = back === 'Decks' ? 'decks' : 'setup'
+  function close() {
+    active.current = false
+    history.back()
+  }
+  useLayoutEffect(() => {
+    if (message) {
+      field.current?.focus()
+      if (message.select) {
+        field.current?.select()
+      }
+    }
+  }, [message])
   async function submit(value?: string) {
     // More than one input event can arrive before React renders the busy state.
-    if (submitting.current) {
+    if (!active.current || submitting.current) {
       return
     }
     submitting.current = true
-    setMessage('')
+    setMessage(null)
     setBusy(true)
     try {
       value ??= await navigator.clipboard.readText()
@@ -110,42 +128,59 @@ export function ImportDeck({
         return
       }
       const { commandZone, cards, sideboard } = list.deck
-      trackDeckPaste({
-        source,
-        format: decklistDialect(value),
-        cardCount: cardCount([...commandZone, ...cards, ...sideboard]),
-        ...size(value),
-        suggestionsAccepted: list.fixed.length,
-        namesLeftOut: list.leftOut,
-      })
-      setOpened({ ...list, session: checker ? undefined : decksStore.create(list.deck) })
+      const session = checker ? undefined : decksStore.create(list.deck)
+      if (source) {
+        trackDeckPaste({
+          source,
+          format: decklistDialect(value),
+          cardCount: cardCount([...commandZone, ...cards, ...sideboard]),
+          ...size(value),
+          suggestionsAccepted: list.fixed.length,
+          namesLeftOut: list.leftOut,
+        })
+      }
+      setOpened({ ...list, session })
     } catch (error) {
-      if (value === undefined) {
-        setMessage('Clipboard blocked. Paste the list into the box.')
-        field.current?.focus()
+      if (!active.current) {
         return
       }
-      const errors = error instanceof ListRefused ? error.errors : []
-      const linkHost = pastedLinkHost(value)
-      trackDeckImportRejected({
-        source,
-        stage: 'parse',
-        causes: linkHost ? { link: 1 } : decklistRejectionCauses(errors),
-        errorCount: Math.max(1, errors.length),
-        ...size(value),
-        ...(linkHost && { linkHost }),
-      })
-      field.current?.focus()
-      field.current?.select()
-      setMessage(error instanceof Error ? error.message : NOT_A_LIST)
+      if (value === undefined) {
+        setMessage({ text: 'Clipboard blocked. Paste the list into the box.' })
+        return
+      }
+      const refused = error instanceof ListRefused ? error : new ListRefused()
+      const { linkHost, rowResolution, unavailable } = refused.details
+      if (source) {
+        trackDeckImportRejected({
+          source,
+          stage: 'parse',
+          causes: linkHost
+            ? { link: 1 }
+            : unavailable
+              ? { unavailable: 1 }
+              : decklistRejectionCauses(refused.errors),
+          errorCount: Math.max(1, refused.errors.length),
+          ...size(value),
+          ...(linkHost
+            ? { linkHost }
+            : { format: decklistDialect(value), rowResolution, unavailable }),
+        })
+      }
+      setMessage({ text: refused.message, select: true })
     } finally {
       submitting.current = false
-      setBusy(false)
+      if (active.current) {
+        setBusy(false)
+      }
     }
   }
   const submitInitial = useEffectEvent(() => void submit(initial))
-  useEffect(() => {
+  useLayoutEffect(() => {
+    const cancelSubmission = () => {
+      active.current = false
+    }
     active.current = true
+    window.addEventListener('popstate', cancelSubmission)
     field.current?.focus()
     if (initial) {
       void Promise.resolve().then(() => {
@@ -156,7 +191,8 @@ export function ImportDeck({
       })
     }
     return () => {
-      active.current = false
+      cancelSubmission()
+      window.removeEventListener('popstate', cancelSubmission)
     }
   }, [initial])
   function play(deck: SavedDeck) {
@@ -223,7 +259,7 @@ export function ImportDeck({
               readOnly={busy}
               onChange={(e) => {
                 setText(e.target.value)
-                setMessage('')
+                setMessage(null)
               }}
               onKeyDown={(e) => {
                 if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
@@ -237,10 +273,15 @@ export function ImportDeck({
               }}
             />
             <span
+              className="rr-mask"
               role={message ? 'alert' : 'status'}
-              style={{ fontSize: 14, color: 'var(--public-muted)' }}
+              style={{
+                fontSize: 14,
+                overflowWrap: 'anywhere',
+                color: message ? 'var(--public-error)' : 'var(--public-muted)',
+              }}
             >
-              {message || 'Copy it as text from Moxfield, Archidekt, Arena or MTGO.'}
+              {message?.text ?? 'Copy it as text from Moxfield, Archidekt, Arena or MTGO.'}
             </span>
             <div className={styles.pasteActions}>
               <Button size="compact" variant="secondary" onClick={close}>

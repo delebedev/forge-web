@@ -25,6 +25,16 @@ export const DECKLIST_REJECTION_CAUSES = [
 
 export type DecklistRejectionCause = (typeof DECKLIST_REJECTION_CAUSES)[number]
 
+export type DecklistUnavailable = 'catalog_load_failed' | 'checker_failed' | 'checker_invalid_reply'
+
+/** How many of the rows the checker actually reported resolved to a card. */
+export type DecklistRowResolution = 'none_resolved' | 'some_resolved' | 'all_resolved'
+
+export const DECKLIST_RETRY = {
+  catalog: 'Could not load card details. Try again.',
+  checker: 'Could not check this decklist. Try again.',
+} as const
+
 const PATTERNS: [RegExp, DecklistRejectionCause][] = [
   [/^Card not found:/, 'card_not_found'],
   [/^Card details are unavailable:/, 'card_details_missing'],

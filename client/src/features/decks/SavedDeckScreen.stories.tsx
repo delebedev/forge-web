@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react'
 import type { Meta, StoryObj } from '@storybook/react-vite'
-import { fn } from 'storybook/test'
+import { expect, fn, within } from 'storybook/test'
 import { sessionStore } from '@shared/browser-storage'
 import { installCardIndexForTest, loadedCardIndex } from '@shared/cards/card-index'
 import { testCardIndex } from '@shared/cards/card-index-test-fixtures'
@@ -9,7 +9,8 @@ import type { DecklistChecker } from '@shared/cards/parse-decklist'
 import { Button } from '@shared/ui/Button'
 import { BrowserDecks } from './browser-decks'
 import type { DeckSession } from './deck-session'
-import { libraryCard } from './deck-value'
+import { DeckScreen } from './DeckScreen'
+import { libraryCard, savedDeck } from './deck-value'
 import { DecksStore } from './decks-store'
 import { SavedDeckScreen } from './SavedDeckScreen'
 
@@ -95,4 +96,38 @@ export const Unfinished: StoryObj = {
     },
   ],
   render: (_, { loaded }) => <Editor session={loaded['session']} />,
+}
+
+export const UnavailableCatalog: StoryObj = {
+  beforeEach: () => {
+    const previous = loadedCardIndex()
+    installCardIndexForTest(null)
+    return () => installCardIndexForTest(previous)
+  },
+  render: () => (
+    <DeckScreen
+      deck={savedDeck(
+        {
+          id: 'offline-deck',
+          name: 'Saved deck',
+          format: 'Timeless',
+          mainDeck: [{ cardName: 'ReopenedRowMarker example', quantity: 2 }],
+          sideboard: [],
+          commandZone: [],
+        },
+        null,
+      )}
+      about="Saved"
+      back="Decks"
+      onBack={fn()}
+    />
+  ),
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement.ownerDocument.body)
+    const row = await page.findByRole('button', { name: 'ReopenedRowMarker example, 2 copies' })
+    await expect(row).toBeVisible()
+    await expect(row).not.toHaveAttribute('aria-label')
+    await expect(row.closest('.rr-block')).not.toBeNull()
+    await expect(within(row).queryByRole('img')).toBeNull()
+  },
 }
