@@ -51,6 +51,7 @@ export type EngineExports = {
   decklist(text: string, gameType: string, importing: boolean): Promise<string>
   validatePuzzle(text: string): Promise<string>
   draft(request: string): Promise<string>
+  draftPod(request: string): Promise<string>
   draftComplete(request: string): Promise<string>
   sealed(request: string): Promise<string>
   advice(seat: number): Promise<string>

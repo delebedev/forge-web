@@ -22,7 +22,7 @@ it('keeps a start refused as from an older page through sanitization', () => {
 })
 
 it('keeps limited command names through sanitization', () => {
-  for (const operation of ['draft', 'draft-complete', 'sealed']) {
+  for (const operation of ['draft', 'draft-pod', 'draft-complete', 'sealed']) {
     const snapshot = sanitizeBrowserFailureSnapshot({
       runtime: 'wasm',
       failureOperation: operation,

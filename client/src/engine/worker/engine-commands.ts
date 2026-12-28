@@ -47,6 +47,7 @@ export type EngineCommandMessages = {
   'validate-puzzle': { text: string }
   advice: { seat?: number }
   draft: { request: Record<string, unknown> }
+  'draft-pod': { request: Record<string, unknown> }
   'draft-complete': { request: Record<string, unknown> }
   sealed: { request: Record<string, unknown> }
   memory: Record<string, never>
@@ -131,6 +132,11 @@ export const ENGINE_COMMANDS: {
     call: (m) => ['draft', JSON.stringify(m.request)],
     answer: 'json',
     failure: 'Limited request failed; see engine error',
+  },
+  'draft-pod': {
+    call: (m) => ['draftPod', JSON.stringify(m.request)],
+    answer: 'json',
+    failure: 'Shared draft request failed',
   },
   'draft-complete': {
     call: (m) => ['draftComplete', JSON.stringify(m.request)],

@@ -5,7 +5,9 @@ import forge.util.AITimeoutTracker
 import forge.util.MyRandom
 import forge.web.browser.cards.BrowserDecks
 import forge.web.browser.limited.BrowserLimited
+import forge.web.browser.limited.DraftPod
 import forge.web.browser.limited.DraftRequest
+import forge.web.browser.limited.PodRequest
 import forge.web.browser.limited.SealedRequest
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
@@ -372,6 +374,14 @@ object BrowserRuntime {
         guarded {
             val draft = json.decodeFromString<DraftRequest>(request).also { requireCatalog(it.catalogVersion) }
             json.encodeToString(BrowserLimited.draft(draft.set, draft.seed, draft.picks, draft.packSets))
+        }
+
+    /** Host only. Each person receives just their own view from this result. */
+    @JvmStatic
+    fun draftPod(request: String): String =
+        guarded {
+            val pod = json.decodeFromString<PodRequest>(request).also { requireCatalog(it.catalogVersion) }
+            json.encodeToString(DraftPod.replay(pod))
         }
 
     /** Replays a finished draft and returns the player's pool and the seven bot decks. */
