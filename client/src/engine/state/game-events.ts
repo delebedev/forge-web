@@ -12,7 +12,7 @@ import { EMPTY_ID_CHAIN, processIdChanges, resolveId, type IdChain } from './gre
 import { annotationDetail, annotationDetailInt, annotationHasType } from './gre-records'
 import { DESIGNATION_TYPE_MONARCH } from './gre-constants'
 import { staticChoiceLabel } from './gre-candidates'
-import { abilitySourceGrpId, presentationGrpId, type Zone } from './gre-tables'
+import { abilitySourceGrpId, objectZoneType, presentationGrpId, type Zone } from './gre-tables'
 import { objectVisibleToViewer } from './gre-zone-queries'
 
 export type CardReference = { grpId: number }
@@ -267,7 +267,13 @@ export function projectGameEvents(previous: GameState, state: GameState): GameEv
     visibleCard(state, id, previous) ??
     visibleCard(previous, id, state) ??
     visibleCard(state, resolveId(frameIds, id), previous)
-  const sourceCard = (id: number) => eventCard(id) ?? eventCard(abilitySources.get(id) ?? 0)
+  // A hit names the old battlefield instance, which can be retained in Limbo after a lethal hit.
+  const damageCard = (id: number) =>
+    (previous.tables.copyDefinitions?.has(id) &&
+    objectZoneType(id, state.tables) !== ZoneType.Battlefield
+      ? visibleCard(previous, id)
+      : null) ?? eventCard(id)
+  const sourceCard = (id: number, card = eventCard) => card(id) ?? card(abilitySources.get(id) ?? 0)
   const choices = new Map<string, ChoiceEvent>()
   for (const annotation of annotations) {
     const affector = annotation.affectorId ?? 0
@@ -331,9 +337,9 @@ export function projectGameEvents(previous: GameState, state: GameState): GameEv
       events.push({
         kind: 'damage',
         ...damage,
-        source: sourceCard(damage.sourceId),
+        source: sourceCard(damage.sourceId, damageCard),
         recipients: damage.affectedIds.map((id) =>
-          state.tables.players.has(id) ? { seatId: id } : { card: eventCard(id) },
+          state.tables.players.has(id) ? { seatId: id } : { card: damageCard(id) },
         ),
       })
     } else if (annotationHasType(annotation, AnnotationType.ZoneTransfer)) {

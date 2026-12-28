@@ -268,3 +268,84 @@ test('stack and damage labels credit the copied definition at the event', () => 
   ])
   expect(log.snapshot(cards)[0]?.text).toBe('Prodigal Pyromancer deals 1 damage to opponent.')
 })
+
+test('a lethal trade names the copy in both hits and the original in the death line', () => {
+  const bear = { ...mirror, instanceId: 102, grpId: 204, ownerSeatId: 2, controllerSeatId: 2 }
+  const live = applyGsm(startingBoard(), {
+    gameStateId: 2,
+    zones: [{ zoneId: mirror.zoneId, type: ZoneType.Battlefield, objectInstanceIds: [101, 102] }],
+    gameObjects: [{ ...mirror, overlayGrpId: copiedGrpId }, bear],
+    persistentAnnotations: [row],
+  })
+  const hit = (from: number, to: number): AnnotationInfo => ({
+    type: [AnnotationType.DamageDealt],
+    affectorId: from,
+    affectedIds: [to],
+    details: [{ key: 'damage', valueInt32: [2] }],
+  })
+  const trade = applyGsm(live, {
+    gameStateId: 3,
+    zones: [
+      { zoneId: mirror.zoneId, type: ZoneType.Battlefield },
+      { zoneId: 29, type: ZoneType.Graveyard, ownerSeatId: 1, objectInstanceIds: [103] },
+      { zoneId: 30, type: ZoneType.Graveyard, ownerSeatId: 2, objectInstanceIds: [104] },
+      { zoneId: 31, type: ZoneType.Limbo, objectInstanceIds: [101, 102] },
+    ],
+    gameObjects: [
+      { ...mirror, zoneId: 31 },
+      { ...bear, zoneId: 31 },
+      { ...mirror, instanceId: 103, zoneId: 29 },
+      { ...bear, instanceId: 104, zoneId: 30 },
+    ],
+    diffDeletedPersistentAnnotationIds: [row.id!],
+    annotations: [
+      hit(101, 102),
+      hit(102, 101),
+      ...([103, 104] as const).flatMap((id, i) => [
+        {
+          type: [AnnotationType.ObjectIdChanged],
+          details: [
+            { key: 'orig_id', valueInt32: [101 + i] },
+            { key: 'new_id', valueInt32: [id] },
+          ],
+        },
+        {
+          type: [AnnotationType.ZoneTransfer],
+          affectedIds: [id],
+          details: [
+            { key: 'zone_src', valueInt32: [mirror.zoneId] },
+            { key: 'zone_dest', valueInt32: [29 + i] },
+            { key: 'category', valueString: ['SBA_Damage'] },
+          ],
+        },
+      ]),
+      { type: [AnnotationType.LayeredEffectDestroyed], affectedIds: [7001] },
+    ],
+  })
+  const damageLog = (state: ReturnType<typeof applyGsm>) => {
+    const log = new GameLog()
+    log.append(live, state, false)
+    return log
+      .snapshot(
+        new Map([
+          ...cards,
+          [copiedGrpId, { grpId: copiedGrpId, name: 'Grizzly Bears' }],
+          [bear.grpId, { grpId: bear.grpId, name: 'Runeclaw Bear' }],
+        ]),
+      )
+      .map((entry) => entry.text)
+  }
+  expect(damageLog(trade)).toEqual([
+    'Grizzly Bears deals 2 damage to Runeclaw Bear.',
+    'Runeclaw Bear deals 2 damage to Grizzly Bears.',
+    'Mirage Mirror dies after damage.',
+    'Runeclaw Bear dies after damage.',
+  ])
+  const expired = applyGsm(live, {
+    gameStateId: 3,
+    gameObjects: [mirror],
+    diffDeletedPersistentAnnotationIds: [row.id!],
+    annotations: [hit(102, 101)],
+  })
+  expect(damageLog(expired)).toEqual(['Runeclaw Bear deals 2 damage to Mirage Mirror.'])
+})
