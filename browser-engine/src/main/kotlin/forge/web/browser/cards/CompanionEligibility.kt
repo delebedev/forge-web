@@ -21,18 +21,11 @@ internal fun DeckCards.checkDesignation() {
 }
 
 internal fun companionProblem(deck: Deck): String? {
-    val name = deck.designatedCompanion
-    val options = deck.get(DeckSection.Sideboard)?.toFlatList().orEmpty().filter { it.rules.hasStartOfKeyword("Companion:") }
-    if (name == null && options.isEmpty()) return null
-    // Forge selects from the sideboard. Give every controller exactly the named option.
-    val choice = options.singleOrNull()
-    if (choice == null || choice.name != name) {
-        return if (options.isEmpty()) {
-            "cannot use $name as a companion. Choose a card with Companion"
-        } else {
-            "needs one explicit Companion section. Remove companion candidates from the sideboard"
-        }
-    }
+    val name = deck.designatedCompanion ?: return null
+    val choice =
+        deck.get(DeckSection.Sideboard)?.toFlatList().orEmpty()
+            .firstOrNull { it.name == name && it.rules.hasStartOfKeyword("Companion:") }
+            ?: return "cannot use $name as a companion. Choose a card with Companion"
     // Forge's Commander.txt BannedAsCompanion is separate from the main deck ban list.
     if (name == "Lutri, the Spellchaser") return "cannot use $name as a companion in Commander"
     val starting = deck.main.toFlatList() + deck.commanders

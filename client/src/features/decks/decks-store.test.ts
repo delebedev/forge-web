@@ -172,7 +172,8 @@ test('open, change and reopen preserves exact card identities, metadata and all 
     ],
     sideboard: fixture().sideboard,
     commandZone: fixture().commandZone,
-    replaces: { name: 'A' },
+    companions: [],
+    replaces: { name: 'A', companions: [] },
   })
   expect(store.snapshot().decks.find((deck) => deck.id === 'A')).toMatchObject({
     name: 'Renamed',
