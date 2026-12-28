@@ -49,6 +49,7 @@ test('bad or legacy replay help cannot remove the historical text or add a panel
     [{ ...help, description: 'Malformed %s.' }],
     [{ ...help, reminderAt: help.reminderAt + 1 }],
     [{ ...help, version: 2 }],
+    [{ ...help, title: 'Bargain', keyword: 'Bargain' }],
   ]) {
     const replay = cardView(object, [], transcriptCardMeta(bundle({ ...face, mechanicHelp })))!
     expect(cardRulesPresentation(replay, true)).toEqual({ rulesText, faces: [], mechanicHelp: [] })

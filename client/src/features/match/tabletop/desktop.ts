@@ -196,6 +196,9 @@ export function desktop(
     if (e instanceof PointerEvent && (e.pointerType === 'touch' || e.buttons)) {
       return
     }
+    if (e instanceof PointerEvent && lens.contains(document.activeElement)) {
+      return
+    }
     clearTimeout(leavePreview)
     if (e instanceof MouseEvent && scrollPanel(e)) {
       return
@@ -383,7 +386,7 @@ export function desktop(
   game.addEventListener('pointermove', inspect)
   game.addEventListener('pointerleave', (e) => {
     // Touch leaves on release. Keep a tapped card beside the pending choice.
-    if (e.pointerType !== 'touch' || !beside()) {
+    if (!lens.contains(document.activeElement) && (e.pointerType !== 'touch' || !beside())) {
       show()
     }
   })

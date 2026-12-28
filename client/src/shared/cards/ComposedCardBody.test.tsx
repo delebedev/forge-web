@@ -503,7 +503,7 @@ test('does not substitute an approximate reminder from historical help', () => {
 })
 
 test('moves reminders on Room, Split, Adventure and Omen faces into shared inspection help', () => {
-  const reminder = 'This creature can only be blocked by creatures with flying or reach.'
+  const reminder = "This creature can't be blocked except by creatures with flying or reach."
   const linked = {
     grpId: 7,
     name: 'Second face',

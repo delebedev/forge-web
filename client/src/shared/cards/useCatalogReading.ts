@@ -35,7 +35,7 @@ export function useCatalogReading() {
   function sourceEvents(card: CatalogCard) {
     return {
       onPointerEnter(event: React.PointerEvent<HTMLElement>) {
-        if (event.pointerType === 'mouse') {
+        if (event.pointerType === 'mouse' && !region.current?.contains(document.activeElement)) {
           show(card, event.currentTarget)
         }
       },
@@ -59,6 +59,9 @@ export function useCatalogReading() {
         if (
           pointed?.card === card &&
           region.current &&
+          !event.altKey &&
+          !event.ctrlKey &&
+          !event.metaKey &&
           (event.key.toLowerCase() === 'i' ||
             (event.key === 'Tab' &&
               !event.shiftKey &&

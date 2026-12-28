@@ -12,7 +12,7 @@ test('face-down inspection exposes neither identity nor mechanic help', () => {
     typeLine: 'Creature — Ninja',
     manaCost: '{2}{U}',
     powerToughness: '3/2',
-    rulesText: 'Ninjutsu {1}{U}',
+    rulesText: 'Ninjutsu {1}{U}\nFlying',
     imageUrl: 'https://cards.scryfall.io/normal/front/secret.jpg',
     faceDown: true,
     controllerSeatId: 2,
@@ -22,7 +22,12 @@ test('face-down inspection exposes neither identity nor mechanic help', () => {
     playableSpell: false,
     playableActivation: false,
     mechanicHelp: [
-      { keyword: 'Ninjutsu', title: 'Ninjutsu', description: 'Secret help.', version: 1 },
+      {
+        keyword: 'Flying',
+        title: 'Flying',
+        description: "This creature can't be blocked except by creatures with flying or reach.",
+        version: 1,
+      },
     ],
   }
 
@@ -42,7 +47,7 @@ test('an owned face-down card is inspected by its printed face, marked as hidden
     typeLine: 'Creature — Ninja',
     manaCost: '{2}{U}',
     powerToughness: '3/2',
-    rulesText: 'Ninjutsu {1}{U}',
+    rulesText: 'Ninjutsu {1}{U}\nFlying',
     imageUrl: '',
     faceDown: false,
     controllerSeatId: 1,
@@ -52,7 +57,12 @@ test('an owned face-down card is inspected by its printed face, marked as hidden
     playableSpell: false,
     playableActivation: false,
     mechanicHelp: [
-      { keyword: 'Ninjutsu', title: 'Ninjutsu', description: 'Secret help.', version: 1 },
+      {
+        keyword: 'Flying',
+        title: 'Flying',
+        description: "This creature can't be blocked except by creatures with flying or reach.",
+        version: 1,
+      },
     ],
   }
   const card: CardView = {
@@ -70,7 +80,7 @@ test('an owned face-down card is inspected by its printed face, marked as hidden
   expect(html).toContain('aria-label="Secret creature (face down) inspection"')
   expect(html).toContain('Creature — Ninja')
   expect(html).toContain('3/2')
-  expect(html).toContain('Secret help.')
+  expect(html).toContain('creatures with flying or reach.')
   expect(html).toContain(HIDDEN_FACE_LABEL)
   expect(html).toContain(OWN_HIDDEN_FACE_NOTE)
 
@@ -175,7 +185,14 @@ test('attributes help to the reverse face only when inspection shows its rules',
     imageUrl: '',
     powerToughness: '2/4',
     rulesText: 'Flying',
-    mechanicHelp: [{ keyword: 'Flying', title: 'Flying', description: 'Evasion.', version: 1 }],
+    mechanicHelp: [
+      {
+        keyword: 'Flying',
+        title: 'Flying',
+        description: "This creature can't be blocked except by creatures with flying or reach.",
+        version: 1,
+      },
+    ],
   }
   const card: CardView = {
     instanceId: 1,
@@ -196,17 +213,17 @@ test('attributes help to the reverse face only when inspection shows its rules',
   }
   const inspection = renderToStaticMarkup(<CardPreview card={card} />)
   expect(inspection).toContain('Imperial Moth</small>')
-  expect(inspection).toContain('Evasion.')
+  expect(inspection).toContain('creatures with flying or reach.')
   const saga = renderToStaticMarkup(
     <CardPreview
       card={{ ...card, typeLine: 'Enchantment — Saga', rulesText: 'I — Draw a card.' }}
     />,
   )
-  expect(saga).not.toContain('Evasion.')
+  expect(saga).not.toContain('creatures with flying or reach.')
   const walker = renderToStaticMarkup(
     <CardPreview card={{ ...card, typeLine: 'Legendary Planeswalker' }} />,
   )
-  expect(walker).not.toContain('Evasion.')
+  expect(walker).not.toContain('creatures with flying or reach.')
   const specialize = renderToStaticMarkup(
     <CardPreview
       card={{
@@ -216,5 +233,45 @@ test('attributes help to the reverse face only when inspection shows its rules',
       }}
     />,
   )
-  expect(specialize).not.toContain('Evasion.')
+  expect(specialize).not.toContain('creatures with flying or reach.')
+})
+
+test('Adventure and Omen keep the main-face reminder in its passive panel', () => {
+  const description = "This creature can't be blocked except by two or more creatures."
+  const other = {
+    grpId: 3,
+    name: 'Other',
+    typeLine: 'Sorcery',
+    manaCost: '',
+    imageUrl: '',
+    powerToughness: '',
+    rulesText: 'Draw a card.',
+  }
+  for (const faceLayout of ['Adventure', 'Omen']) {
+    const card: CardView = {
+      instanceId: 1,
+      grpId: 2,
+      name: 'Main face',
+      typeLine: 'Creature',
+      manaCost: '',
+      powerToughness: '',
+      imageUrl: '',
+      tapped: false,
+      attacking: false,
+      playableLand: false,
+      playableSpell: false,
+      playableActivation: false,
+      controllerSeatId: 1,
+      faceLayout,
+      rulesText: `Menace (${description})`,
+      linkedFaces: [other],
+      mechanicHelp: [
+        { keyword: 'Menace', title: 'Menace', version: 1, reminderAt: 6, description },
+      ],
+    }
+    const html = renderToStaticMarkup(<CardPreview card={card} />)
+    expect(html.split('creatures.</p>')).toHaveLength(2)
+    expect(html).toContain('Main face</small>')
+    expect(html).toContain('Draw a card.')
+  }
 })

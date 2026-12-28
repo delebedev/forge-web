@@ -106,10 +106,13 @@ const readingScenes: SceneDef[] = [
       const deck = page.getByRole('button', { name: 'Parting Gust', exact: true })
       await deck.waitFor({ timeout: 60_000 })
       await deck.focus()
+      await deck.hover()
       const reading = page.getByRole('complementary', { name: 'Parting Gust inspection' })
       await expect(reading).toContainText('before its other effects.')
       await begin(scene, 'Read Parting Gust before making a deck change')
       await deck.press('i')
+      await expect(reading).toBeFocused()
+      await page.getByRole('button', { name: 'Octomancer', exact: true }).hover()
       await expect(reading).toBeFocused()
       await reading.press('Escape')
       await expect(deck).toBeFocused()
@@ -207,7 +210,15 @@ const readingScenes: SceneDef[] = [
       await expect(reader).toBeFocused()
       await setCaption(scene, 'Scroll one reading region from the first instruction to the last')
       await reader.press('End')
-      await expect.poll(() => reader.evaluate((node) => node.scrollTop)).toBe(range.max)
+      await expect
+        .poll(() =>
+          reader.evaluate((node) =>
+            Math.abs(node.scrollHeight - node.clientHeight - node.scrollTop),
+          ),
+        )
+        .toBeLessThan(1)
+      await quasit.hover()
+      await expect(reader).toBeFocused()
       await beat(scene, PACE.read)
       await reader.press('Escape')
       await expect(dense).toBeFocused()

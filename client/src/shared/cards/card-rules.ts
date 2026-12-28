@@ -1,10 +1,11 @@
 import type { CardFaceView, CardView, MechanicHelp } from '@engine/state/gre-view-types'
+import { hasReadingDeclaration, readingDeclaration } from './reading-help-contract'
 
 export function normalizeRulesText(text: string): string {
   return text.replace(/\\n/g, '\n').replace(/\r\n?/g, '\n').trim()
 }
 
-function presentFace(text: string, help: readonly MechanicHelp[] = []) {
+function presentFace(text: string, typeLine: string, help: readonly MechanicHelp[] = []) {
   const original = normalizeRulesText(text)
   const items = new Map<string, MechanicHelp>()
   const removals = new Map<number, string>()
@@ -19,6 +20,10 @@ function presentFace(text: string, help: readonly MechanicHelp[] = []) {
       continue
     }
     const offset = item.reminderAt
+    const declaration = item.granted ? undefined : readingDeclaration(item, typeLine)
+    if (!item.granted && !declaration) {
+      continue
+    }
     if (offset != null) {
       const span = ` (${item.description})`
       const end = offset + span.length
@@ -28,11 +33,22 @@ function presentFace(text: string, help: readonly MechanicHelp[] = []) {
         offset <= 0 ||
         /[()\n]/.test(item.description) ||
         !original.startsWith(span, offset) ||
-        (end !== original.length && original[end] !== '\n')
+        (end !== original.length && original[end] !== '\n') ||
+        !declaration ||
+        !hasReadingDeclaration(
+          item,
+          declaration,
+          original.slice(original.lastIndexOf('\n', offset - 1) + 1, offset),
+        )
       ) {
         continue
       }
       removals.set(offset, span)
+    } else if (
+      declaration &&
+      !original.split('\n').some((line) => hasReadingDeclaration(item, declaration, line))
+    ) {
+      continue
     }
     const identity = JSON.stringify([
       item.keyword,
@@ -60,9 +76,13 @@ export function cardRulesPresentation(card: CardView, panel = false) {
     panel && visible
       ? card.mechanicHelp?.filter((item) => (useHelp && !card.rulesUnavailable) || item.granted)
       : undefined
-  const front = presentFace(rulesText, frontHelp)
+  const front = presentFace(rulesText, card.typeLine, frontHelp)
   const faces = (visible ? (card.linkedFaces ?? []) : []).map((face): CardFaceView => {
-    const shown = presentFace(face.rulesText, useHelp ? face.mechanicHelp : undefined)
+    const shown = presentFace(
+      face.rulesText,
+      face.typeLine,
+      useHelp ? face.mechanicHelp : undefined,
+    )
     return { ...face, rulesText: shown.rulesText, mechanicHelp: shown.items }
   })
   return { rulesText: front.rulesText, faces, mechanicHelp: front.items }
