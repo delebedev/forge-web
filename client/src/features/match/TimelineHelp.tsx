@@ -14,8 +14,10 @@ export function TimelineHelp() {
         ?
       </button>
       <div id={id} popover="auto" className={styles.hint}>
-        Pick a turn. <strong>Play from here</strong> lets you try another move without changing your
-        game.
+        <strong>Game timeline</strong>
+        <br />
+        Pick a turn to look back. <strong>Play from here</strong> lets you try another move without
+        changing your game.
       </div>
     </>
   )

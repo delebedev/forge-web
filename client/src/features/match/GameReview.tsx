@@ -1,4 +1,5 @@
-import { TimelineHelp } from './TimelineHelp'
+import { TurnStrip } from './TurnStrip'
+import type { ReactNode, RefObject } from 'react'
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import {
   attachTranscript,
@@ -50,119 +51,11 @@ function Timeline({
   const position = turns.findIndex((t) => moments[t.start]!.turn === current.turn)
   const start = turns[position]!.start
   const count = (turns[position + 1]?.start ?? moments.length) - start
-  const [hover, setHover] = useState<number>()
-  const hovered = hover != null ? moments[turns[hover]!.focus] : undefined
   const title = current.turn ? 'Turn ' + current.turn : 'Opening hand'
-  const last = turns.length - 1
   const step = (by: number) => choose(Math.max(0, Math.min(moments.length - 1, index + by)))
-  const wheel = useRef(0)
-  function locate(element: HTMLElement, y: number) {
-    const box = element.getBoundingClientRect()
-    return Math.min(last, Math.max(0, Math.round(((y - box.top) / box.height) * last)))
-  }
-  const stride = Math.max(1, Math.ceil(turns.length / 14))
   const info = status || error || current.reason
   return (
-    <nav
-      aria-label="Game timeline"
-      className={styles.timeline}
-      onWheel={(event) => {
-        if (event.ctrlKey || Math.abs(event.deltaY) < 2) {
-          return
-        }
-        const time = performance.now()
-        if (time - wheel.current > 135) {
-          wheel.current = time
-          step(Math.sign(event.deltaY))
-        }
-      }}
-    >
-      {last > 0 && (
-        <div
-          className={styles.rail}
-          role="slider"
-          tabIndex={0}
-          aria-orientation="vertical"
-          aria-label="Jump to turn"
-          aria-valuemin={0}
-          aria-valuemax={last}
-          aria-valuenow={position}
-          aria-valuetext={title}
-          onKeyDown={(event) => {
-            const target: Record<string, number> = {
-              ArrowUp: position - 1,
-              ArrowDown: position + 1,
-              Home: 0,
-              End: last,
-            }
-            const next = target[event.key]
-            if (next !== undefined) {
-              event.preventDefault()
-              choose(turns[Math.max(0, Math.min(last, next))]!.focus)
-            }
-          }}
-          onPointerDown={(event) => {
-            if (event.button !== 0) {
-              return
-            }
-            event.currentTarget.setPointerCapture(event.pointerId)
-            setHover(undefined)
-            choose(turns[locate(event.currentTarget, event.clientY)]!.focus)
-          }}
-          onPointerMove={(event) => {
-            const next = locate(event.currentTarget, event.clientY)
-            if (event.currentTarget.hasPointerCapture(event.pointerId)) {
-              if (next !== position) {
-                choose(turns[next]!.focus)
-              }
-            } else {
-              setHover(next)
-            }
-          }}
-          onPointerLeave={() => setHover(undefined)}
-          onBlur={() => setHover(undefined)}
-        >
-          <span className={styles.track}>
-            <i style={{ height: (position / last) * 100 + '%' }} />
-          </span>
-          {turns.map(({ focus }, t) => {
-            const stop = moments[focus]!
-            const portrait =
-              stop.cast &&
-              stop.image &&
-              !hideCardArt &&
-              stride <= 2 &&
-              (t === 0 || !moments[turns[t - 1]!.focus]?.cast)
-            const show =
-              t === position ||
-              t === hover ||
-              portrait ||
-              (t % stride === 0 && (stride === 1 || Math.abs(t - position) >= stride))
-            return (
-              <span
-                key={stop.turn}
-                style={{ top: (100 * t) / last + '%' }}
-                className={styles.tick}
-                data-active={position === t || undefined}
-                data-hover={hover === t || undefined}
-                data-playable={!!stop.answer}
-                data-past={t < position}
-              >
-                {portrait && <img alt="" src={artCropUrl(stop.image!)} />}
-                {show && <span>{stop.turn || '◆'}</span>}
-              </span>
-            )
-          })}
-          {hovered && hover !== position && (
-            <span className={styles.tip} style={{ top: (100 * hover!) / last + '%' }}>
-              <strong>
-                {hovered.turn ? 'Turn ' + hovered.turn + ' · ' + hovered.owner : 'Opening hand'}
-              </strong>
-              {hovered.action}
-            </span>
-          )}
-        </div>
-      )}
+    <div className={styles.timeline}>
       <div className={styles.focus}>
         <div className={styles.controls}>
           <button
@@ -174,7 +67,7 @@ function Timeline({
           >
             ‹
           </button>
-          <span>{count > 1 ? 'Move ' + (index - start + 1) + ' of ' + count : 'Timeline'}</span>
+          <span>{count > 1 ? 'Move ' + (index - start + 1) + ' of ' + count : 'Move 1 of 1'}</span>
           <button
             type="button"
             aria-label="Next choice"
@@ -221,7 +114,7 @@ function Timeline({
           )
         )}
       </div>
-    </nav>
+    </div>
   )
 }
 
@@ -230,7 +123,13 @@ function ReviewBoard({
   practice,
   back,
   retry,
+  corner,
+  timeline,
+  onReportBug,
 }: {
+  corner: ReactNode
+  timeline?: ReactNode
+  onReportBug: () => void
   store: GreStore
   practice?: Practice
   back: () => void
@@ -261,6 +160,9 @@ function ReviewBoard({
   return (
     <Board
       board={board}
+      corner={corner}
+      timeline={timeline}
+      onReportBug={onReportBug}
       interactive={!!practice}
       replay={!practice}
       commands={
@@ -284,12 +186,16 @@ export default function GameReview({
   close,
   finished,
   initialTurn,
+  timelineScroll,
+  onReportBug,
 }: {
+  onReportBug: () => void
   journal: TranscriptBundle
   config: GreStartConfig
   close: () => void
   finished: boolean
   initialTurn?: number
+  timelineScroll?: RefObject<{ last: number; top: number } | null>
 }) {
   const [store] = useState(() => GreStore.practice())
   const [source] = useState(() => new TranscriptFrameSource(journal))
@@ -409,33 +315,37 @@ export default function GameReview({
       clearTimeout(timer)
     }
   }
+  const turns = timelineTurns(moments)
+  const target = (turn: number) => turns.find((t) => moments[t.start]?.turn === turn)
+  const corner = (
+    <div className={styles.header}>
+      {practice && (
+        <>
+          <button className={styles.origin} type="button" onClick={back}>
+            <strong>Practice · {current?.turn ? 'Turn ' + current.turn : 'Opening hand'}</strong>{' '}
+            Back to review
+          </button>
+          <button type="button" onClick={() => void play()}>
+            Retry
+          </button>
+        </>
+      )}
+      <button type="button" onClick={close}>
+        {finished ? 'Back to result' : 'Back to game'}
+      </button>
+    </div>
+  )
   return (
     <section
       className={styles.room}
       aria-label="Game review"
       data-reviewing={!practice || undefined}
     >
-      <header className={styles.header}>
-        <button type="button" onClick={practice ? back : close}>
-          ← {practice ? 'Back to review' : finished ? 'Result' : 'Back to game'}
-        </button>
-        {practice ? (
-          <>
-            <span>Practice · {current?.turn ? 'Turn ' + current.turn : 'Opening hand'}</span>
-            <button type="button" onClick={() => void play()}>
-              Try again
-            </button>
-          </>
-        ) : (
-          <>
-            <span>Game review</span>
-            <TimelineHelp />
-          </>
-        )}
-      </header>
       {practice ? (
         <ReviewBoard
           key="practice"
+          corner={corner}
+          onReportBug={onReportBug}
           store={practice.store}
           practice={practice}
           back={back}
@@ -443,7 +353,32 @@ export default function GameReview({
         />
       ) : current ? (
         <>
-          <ReviewBoard key="review" store={store} back={back} />
+          <ReviewBoard
+            key="review"
+            store={store}
+            back={back}
+            corner={corner}
+            onReportBug={onReportBug}
+            timeline={
+              <TurnStrip
+                last={moments.at(-1)!.turn}
+                scroll={timelineScroll}
+                selected={current.turn}
+                live={!finished}
+                returnLive={finished ? undefined : close}
+                choose={(turn) => {
+                  const t = target(turn)
+                  if (t) {
+                    choose(t.focus)
+                  }
+                }}
+                preview={async (turn) => {
+                  const t = target(turn)
+                  return t ? moments[t.focus] : undefined
+                }}
+              />
+            }
+          />
           <Timeline
             moments={moments}
             index={index}
@@ -457,6 +392,7 @@ export default function GameReview({
       ) : (
         <div role="status" className={styles.stopped}>
           {status}
+          {corner}
         </div>
       )}
     </section>

@@ -1,3 +1,5 @@
+import { TurnStrip } from './TurnStrip'
+import { timelineTurns } from './timeline-turns'
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
 import { priority } from '@engine/priority/priority'
 import { recordCourseResult } from '@shared/api/course-records'
@@ -232,7 +234,18 @@ export function GrePlay({
     initialConfig?.execution === 'browser' &&
     !initialConfig.privateMatch &&
     (board.connected || board.gameOver)
+  const timelineScroll = useRef<{ last: number; top: number } | null>(null)
   const [reviewTurn, setReviewTurn] = useState<number>()
+  async function previewTurn(turn: number) {
+    const journal = greStore.browserReplaySnapshot()
+    if (!journal) {
+      return
+    }
+    const { reviewMoments } = await import('@engine/runtime/practice')
+    const stops = await reviewMoments(journal)
+    const target = timelineTurns(stops).find((t) => stops[t.start]?.turn === turn)
+    return target ? stops[target.focus] : undefined
+  }
   const showReview = (turn?: number) => {
     const snapshot = greStore.browserReplaySnapshot()
     if (snapshot) {
@@ -246,6 +259,8 @@ export function GrePlay({
         <GameReview
           journal={review}
           initialTurn={reviewTurn}
+          timelineScroll={timelineScroll}
+          onReportBug={reportBug}
           config={initialConfig}
           finished={board.gameOver}
           close={() => setReview(null)}
@@ -548,7 +563,22 @@ export function GrePlay({
               </>
             }
             tableControls={tableControls}
-            onReview={canReview && board.turnNumber > 0 ? showReview : undefined}
+            timeline={
+              canReview &&
+              board.turnNumber > 0 &&
+              !board.stack.length &&
+              !initialConfig?.puzzleText && (
+                <TurnStrip
+                  key={board.currentMatchId}
+                  last={board.turnNumber}
+                  scroll={timelineScroll}
+                  selected={board.turnNumber}
+                  live
+                  choose={showReview}
+                  preview={previewTurn}
+                />
+              )
+            }
             onReportBug={tableControls !== undefined ? undefined : reportBug}
             visitor={interactive && <BoardFamiliar board={board} />}
           />
