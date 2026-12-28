@@ -8,6 +8,7 @@ import {
   COMBAT_MS,
   CONTACT_MS,
   HUMAN_DWELL,
+  humanDwellPolicy,
   NO_DWELL,
   presentationZoneDuration,
   STACK_ABILITY_DWELL_MS,
@@ -838,3 +839,123 @@ test('an in-progress stack ability stays on screen before the next turn', async 
   jest.advanceTimersByTime(STACK_ABILITY_DWELL_MS)
   expect(store.snapshot().turnNumber).toBe(2)
 })
+
+for (const reduced of [false, true]) {
+  test(`pending triggers get separate reading time in stack order (reduced=${reduced})`, async () => {
+    const { store, source } = await boardWith(humanDwellPolicy(reduced), true)
+    const stack = { zoneId: 27, type: ZoneType.Stack, ownerSeatId: 0 }
+    const pending = { zoneId: 29, type: ZoneType.Pending, ownerSeatId: 0 }
+    const ids = [107, 111]
+    source.sink!.onBatch({
+      byteLength: 0,
+      messages: [
+        fullGameState(1, { zones: [{ ...stack, objectInstanceIds: [] }] }),
+        diffGameState(2, {
+          zones: [{ ...pending, objectInstanceIds: ids }],
+          gameObjects: ids.map((instanceId) => ({
+            instanceId,
+            grpId: instanceId,
+            type: GameObjectType.Ability,
+            zoneId: 29,
+            ownerSeatId: 1,
+            controllerSeatId: 1,
+          })),
+          annotations: [{ id: 1, type: [AnnotationType.AbilityInstanceCreated], affectedIds: ids }],
+        }),
+        diffGameState(3, {
+          zones: [
+            { ...pending, objectInstanceIds: [] },
+            { ...stack, objectInstanceIds: ids },
+          ],
+        }),
+        diffGameState(4, {}),
+        diffGameState(5, {
+          zones: [{ ...stack, objectInstanceIds: [111] }],
+          diffDeletedInstanceIds: [107],
+        }),
+        diffGameState(6, {
+          zones: [{ ...stack, objectInstanceIds: [] }],
+          diffDeletedInstanceIds: [111],
+        }),
+        availableActions(6, 7, [{ actionType: ActionType.Pass }]),
+      ],
+    })
+    const visible = () => store.snapshot().stack.map((card) => card.instanceId)
+    expect(visible()).toEqual(ids)
+    expect(store.authoritativeSnapshot().stack).toEqual([])
+    jest.advanceTimersByTime(STACK_ABILITY_DWELL_MS)
+    expect(visible()).toEqual([111])
+    expect(store.snapshot().presentation?.newStackAbility).toBe(false)
+    jest.advanceTimersByTime(STACK_ABILITY_DWELL_MS)
+    expect(visible()).toEqual([])
+    expect(store.snapshot().canPass).toBe(true)
+  })
+}
+
+test('pass-only priority on a live stack interrupts an ability hold', async () => {
+  const { store, source } = await boardWith(HUMAN_DWELL, true)
+  source.sink!.onBatch({
+    byteLength: 0,
+    messages: [
+      fullGameState(1, {
+        zones: [{ zoneId: 27, type: ZoneType.Stack, ownerSeatId: 0, objectInstanceIds: [] }],
+      }),
+      diffGameState(2, {
+        gameObjects: [
+          {
+            instanceId: 107,
+            type: GameObjectType.Ability,
+            zoneId: 27,
+            grpId: 123,
+            ownerSeatId: 1,
+            controllerSeatId: 1,
+          },
+        ],
+      }),
+      availableActions(2, 3, [{ actionType: ActionType.Pass }]),
+    ],
+  })
+  expect(store.snapshot().stack.map((card) => card.instanceId)).toEqual([107])
+  expect(store.snapshot().canPass).toBe(true)
+  expect(store.snapshot().presentation?.lagging).toBe(false)
+})
+
+for (const live of [false, true]) {
+  for (const tail of [7, 8]) {
+    test(`a ${tail + 2}-update burst keeps the ability until its result (live=${live})`, async () => {
+      const { store, source } = await boardWith(HUMAN_DWELL, live)
+      const stack = { zoneId: 27, type: ZoneType.Stack, ownerSeatId: 0 }
+      source.sink!.onBatch({
+        byteLength: 0,
+        messages: [fullGameState(1, { zones: [{ ...stack, objectInstanceIds: [] }] })],
+      })
+      source.sink!.onBatch({
+        byteLength: 0,
+        messages: [
+          diffGameState(2, {
+            zones: [{ ...stack, objectInstanceIds: [107] }],
+            annotations: [{ type: [AnnotationType.AbilityInstanceCreated], affectedIds: [107] }],
+            gameObjects: [
+              {
+                instanceId: 107,
+                type: GameObjectType.Ability,
+                zoneId: 27,
+                grpId: 123,
+                ownerSeatId: 1,
+                controllerSeatId: 1,
+              },
+            ],
+          }),
+          diffGameState(3, {
+            diffDeletedInstanceIds: [107],
+            zones: [{ ...stack, objectInstanceIds: [] }],
+          }),
+          ...Array.from({ length: tail }, (_, i) => diffGameState(4 + i, {})),
+        ],
+      })
+      expect(store.snapshot().stack.map((card) => card.instanceId)).toEqual([107])
+      jest.advanceTimersByTime(STACK_ABILITY_DWELL_MS)
+      expect(store.snapshot().stack).toEqual([])
+    })
+  }
+}

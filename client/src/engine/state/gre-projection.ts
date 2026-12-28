@@ -143,9 +143,31 @@ export function buildBoardProjection(
   actionsInFlight: boolean,
   current: GameState = state,
   commanderDamage: GameState['commanderDamage'] = [],
+  inspection: GameState = current,
 ): BoardProjection {
   const { tables, turn, viewerSeatId } = state
+  // An earlier board cannot retain access to a card that has since
+  // become private. Newly revealed cards wait for their own step.
+  function revealedHand(seat: number) {
+    const shown = visibleHandCards(current.tables, seat, viewerSeatId, cardMeta)
+    if (current === inspection || !shown.length) {
+      return shown
+    }
+    const allowed = visibleHandCards(inspection.tables, seat, viewerSeatId, cardMeta)
+    return shown.filter((card) =>
+      allowed.some((other) => other.instanceId === card.instanceId && other.grpId === card.grpId),
+    )
+  }
   const actions: Action[] = actionsInFlight ? [] : current.actions
+  function libraryTop(seat: number) {
+    const shown = visibleLibraryTop(tables, seat, viewerSeatId, actions, cardMeta)
+    if (!shown || seat === viewerSeatId || state === inspection) {
+      return shown
+    }
+    // Keep the displayed top only if it is still the inspectable top now.
+    const allowed = visibleLibraryTop(inspection.tables, seat, viewerSeatId, [], cardMeta)
+    return allowed?.instanceId === shown.instanceId && allowed.grpId === shown.grpId ? shown : null
+  }
 
   const visibleRows = viewerAnnotations(state, [...state.persistentAnnotations.values()])
   const currentRows =
@@ -325,7 +347,7 @@ export function buildBoardProjection(
             .map((c) => cardMeta.get(c.grpId))
           return {
             player,
-            libraryTop: visibleLibraryTop(tables, id, viewerSeatId, actions, cardMeta),
+            libraryTop: libraryTop(id),
             emblems: emblemsBySeat.get(id) ?? [],
             dungeon: dungeons.get(id) ?? null,
             dungeonCard: dungeonCardView(dungeons.get(id) ?? null, id),
@@ -339,9 +361,7 @@ export function buildBoardProjection(
               cardMeta,
               currentRows,
             ),
-            hand: player.isViewer
-              ? hand
-              : visibleHandCards(current.tables, id, viewerSeatId, cardMeta),
+            hand: player.isViewer ? hand : revealedHand(id),
             graveyard: cardsInZone(tables, ZoneType.Graveyard, id, actions, cardMeta, viewerSeatId),
             exile: exiles.get(id) ?? [],
           }
@@ -375,11 +395,8 @@ export function buildBoardProjection(
     ),
     exile: exiles.get(viewerSeatId) ?? [],
     sideboard: cardsInZone(tables, ZoneType.Sideboard, viewerSeatId, actions, cardMeta),
-    libraryTop: visibleLibraryTop(tables, viewerSeatId, viewerSeatId, actions, cardMeta),
-    opponentLibraryTop:
-      opponentSeatId > 0
-        ? visibleLibraryTop(tables, opponentSeatId, viewerSeatId, actions, cardMeta)
-        : null,
+    libraryTop: libraryTop(viewerSeatId),
+    opponentLibraryTop: opponentSeatId > 0 ? libraryTop(opponentSeatId) : null,
     stack: stack.map((card) => {
       const view = withRelationships(card)
       const targets = stackTargets.get(card.instanceId)
@@ -397,10 +414,7 @@ export function buildBoardProjection(
     viewer,
     opponent,
     opponentSeatId,
-    opponentHand:
-      opponentSeatId > 0
-        ? visibleHandCards(current.tables, opponentSeatId, viewerSeatId, cardMeta)
-        : [],
+    opponentHand: opponentSeatId > 0 ? revealedHand(opponentSeatId) : [],
     opponentBattlefield,
     opponentGraveyard:
       opponentSeatId > 0

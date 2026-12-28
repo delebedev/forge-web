@@ -23,11 +23,15 @@ export type GreFrameBatch = {
   messages: GREToClientMessage[]
   /** True when the batch was an authenticate response rather than game traffic. */
   authenticated?: boolean
+  /** Navigation lands immediately. During Play report the shown message
+   * count within this arrival, then undefined when it has drained. */
+  delivery?: 'navigate' | { show(offset?: number): void }
 }
 
 export type GreFailurePhase = 'decode' | 'apply' | 'transport'
 
 export interface GreFrameSink {
+  pausePresentation?(paused: boolean): void
   onOpen(): void
   onBatch(batch: GreFrameBatch): void
   /** Discard folded state and fold again from empty. */

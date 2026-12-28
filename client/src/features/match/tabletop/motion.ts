@@ -281,6 +281,12 @@ export function createPresentation(
       if (document.hidden || !live.connected) {
         return reset()
       }
+      if (live.silentNavigation) {
+        reset()
+        previous = live
+        audio.observe(live)
+        return
+      }
       if (previous && previous.motionGeneration !== live.motionGeneration) {
         reset()
       }
