@@ -3,7 +3,7 @@ import { cardPicture } from '@shared/cards/card-picture'
 import { creatureValues, modificationLabel } from '@shared/cards/creature-values'
 import { changedCost, handFace, type Card } from './cards'
 import type { Scene } from './projection'
-import { type ById, icon, picture, escape } from './dom'
+import { type ById, icon, picture, escape, rulesMarkup } from './dom'
 import { heldWidth } from './layout'
 
 export const stats = (c: Card) => (c.power == null ? '' : c.power + '/' + c.toughness)
@@ -105,7 +105,7 @@ const framedOrigins = ['Command zone', 'Graveyard', 'Exile']
 export function originCaption(dom: boolean, card: Pick<Card, 'zone' | 'outsideOffer' | 'view'>) {
   const offer = card.outsideOffer
   if (card.zone === 'Companion' && offer) {
-    return '<span class="origin">To hand · ' + escape(offer.cost) + '</span>'
+    return '<span class="origin">To hand · ' + rulesMarkup(offer.cost) + '</span>'
   }
   if (!card.view.faceDown || !offer) {
     return card.zone && (dom || !framedOrigins.includes(card.zone))
@@ -115,7 +115,7 @@ export function originCaption(dom: boolean, card: Pick<Card, 'zone' | 'outsideOf
   // A concealed face has no visible name or mana row.
   return (
     '<span class="origin">' +
-    escape(offer.cost ?? '') +
+    rulesMarkup(offer.cost) +
     '<strong>' +
     escape(offer.name) +
     '</strong></span>'

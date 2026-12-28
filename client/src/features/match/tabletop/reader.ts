@@ -2,7 +2,7 @@ import { artCropUrl } from '@shared/cards/scryfall'
 import type { EffectSource } from '@engine/state/gre-view-types'
 import { type Card, exileLabel } from './cards'
 import { opponentName, seatName, type Scene, type ZonePile } from './projection'
-import { type ById, escape } from './dom'
+import { type ById, rulesMarkup } from './dom'
 import { stats, counterLabels } from './pieces'
 import { mayAttack } from './attack-hint'
 
@@ -183,7 +183,7 @@ export function createReader(
     ].filter(Boolean)
     clearInspection?.()
     byId('detail').innerHTML =
-      '<div class="reading"></div><p>' + escape(details.join(' · ')) + '</p>'
+      '<div class="reading"></div><p>' + rulesMarkup(details.join(' · ')) + '</p>'
     const host = byId('detail').firstElementChild as HTMLElement
     clearInspection = render(host, card)
     byId('detail').append(...sourceNotes(card))
