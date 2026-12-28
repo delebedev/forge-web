@@ -2742,17 +2742,10 @@ describe('resuming a saved browser match', () => {
     session.clear()
   })
 
-  it('preserves a rejected cross-build save and does not replay it again after reload', async () => {
-    const navigate = spyOn(router, 'reactNavigate').mockImplementation(() => {})
-    const resume = spyOn(analytics, 'trackGameResume')
-    const replay = spyOn(recovery, 'replayBrowserMatch').mockRejectedValue(
-      new recovery.BrowserRecoveryError('Different board', 'state-differs'),
-    )
-    spies.push(navigate, resume, replay)
-    const saved = new MemorySavedMatches()
+  async function trialSave() {
     const request = { type: GREMessageType.ActionsAvailableReq, gameStateId: 9, msgId: 11 }
     const bootstrap = await buildBootstrapMessages(config.matchId, 1)
-    saved.saved = savedMatch({
+    return savedMatch({
       aiCuts: [],
       checkpoint: {
         inputCount: bootstrap.length,
@@ -2763,6 +2756,173 @@ describe('resuming a saved browser match', () => {
       },
       inputs: [...bootstrap, await buildGreWrapper({ type: 15, gameStateId: 9, respId: 11 })],
     })
+  }
+
+  it.each(['removed', 'replaced'] as const)(
+    'does not publish a replay after another page has %s the source save',
+    async (conflict) => {
+      tab({})
+      const saved = new MemorySavedMatches()
+      const original = await trialSave()
+      saved.saved = original
+      greStore = offlineGreStore({ savedMatches: saved })
+      const resume = spyOn(analytics, 'trackGameResume')
+      const connect = spyOn(greStore, 'connectSource').mockImplementation(() => {})
+      const navigate = spyOn(router, 'reactNavigate').mockImplementation(() => {})
+      const newer = savedMatch({
+        attemptId: 'new-owner',
+        config: { ...config, attemptId: 'new-owner' },
+      })
+      const replay = spyOn(recovery, 'replayBrowserMatch').mockImplementation(async () => {
+        const collector = new BrowserReplayCollector(config)
+        if (conflict === 'removed') {
+          await saved.remove(original.attemptId)
+        } else {
+          await saved.begin(newer, newer.inputs)
+        }
+        return { collector, history: [], batches: [], request: null }
+      })
+      spies.push(resume, connect, navigate, replay)
+      const dispose = mock(() => {})
+      const engine = {
+        releaseId: 'engine-b',
+        createMatch: async () => ({ matchId: config.matchId, source: { isOpen: true } }),
+        dispose,
+      } as unknown as BrowserEngine
+      const session = new GreSessionStore(null, () => engine, {
+        store: greStore,
+        reportFailure,
+        markers: new LiveMatchMarkers(fakeOrigin().page().marker),
+        saved,
+        crossBuildPair: 'engine-a:engine-b',
+        browserReleaseId: async () => 'engine-b',
+      })
+      expect(await session.resumeSaved(original, 'offer')).toBe(false)
+      expect(session.snapshot().browserPhase).toBe('idle')
+      expect(connect).not.toHaveBeenCalled()
+      expect(dispose).toHaveBeenCalledTimes(1)
+      expect(resume.mock.calls.map(([outcome]) => outcome)).toEqual(['started', 'failed'])
+      expect(resume).toHaveBeenLastCalledWith(
+        'failed',
+        expect.anything(),
+        expect.objectContaining({ reason: 'cross-build-save-changed' }),
+      )
+      if (conflict === 'removed') {
+        expect(saved.saved).toBeNull()
+      } else {
+        expect(saved.saved).toEqual(newer)
+      }
+    },
+  )
+
+  it.each(['commit', 'cancel before commit', 'cancel after commit'] as const)(
+    'keeps publication behind the save boundary (%s)',
+    async (outcome) => {
+      tab({})
+      const saved = new MemorySavedMatches()
+      const original = await trialSave()
+      saved.saved = original
+      greStore = offlineGreStore({ savedMatches: saved })
+      const resume = spyOn(analytics, 'trackGameResume')
+      const connect = spyOn(greStore, 'connectSource')
+      const navigate = spyOn(router, 'reactNavigate').mockImplementation(() => {})
+      const replay = spyOn(recovery, 'replayBrowserMatch').mockImplementation(
+        async (_engine, _match, active) => {
+          const collector = new BrowserReplayCollector(active)
+          original.inputs.forEach((bytes) => collector.outgoing(bytes))
+          return { collector, history: [], batches: [], request: null }
+        },
+      )
+      spies.push(resume, connect, navigate, replay)
+      const promote = saved.promote.bind(saved)
+      let entered!: () => void
+      let release!: () => void
+      const queued = new Promise<void>((resolve) => {
+        entered = resolve
+      })
+      const permit = new Promise<void>((resolve) => {
+        release = resolve
+      })
+      saved.promote = async (...args) => {
+        if (outcome === 'cancel after commit') {
+          await promote(...args)
+        }
+        entered()
+        await permit
+        if (outcome !== 'cancel after commit') {
+          await promote(...args)
+        }
+      }
+      const source = {
+        isOpen: true,
+        canSend: true,
+        start: (sink: GreFrameSink) => sink.onOpen(),
+        stop: () => {},
+        send: () => {},
+      }
+      const engine = {
+        releaseId: 'engine-b',
+        createMatch: async () => ({ matchId: config.matchId, source }),
+        dispose: () => {},
+        failureCause: () => null,
+      } as unknown as BrowserEngine
+      const session = new GreSessionStore(null, () => engine, {
+        store: greStore,
+        reportFailure,
+        markers: new LiveMatchMarkers(fakeOrigin().page().marker),
+        saved,
+        crossBuildPair: 'engine-a:engine-b',
+        browserReleaseId: async () => 'engine-b',
+      })
+      const resuming = session.resumeSaved(original, 'offer')
+      await queued
+      expect(session.snapshot().browserPhase).toBe('recovering')
+      expect(connect).not.toHaveBeenCalled()
+      expect(resume.mock.calls.map(([event]) => event)).toEqual(['started'])
+      if (outcome !== 'commit') {
+        await session.leave()
+        release()
+        expect(await resuming).toBe(false)
+        expect(session.snapshot().browserPhase).toBe('idle')
+        expect(connect).not.toHaveBeenCalled()
+        if (outcome === 'cancel before commit') {
+          expect(saved.saved).toEqual(original)
+        } else {
+          expect(saved.saved?.config).toMatchObject({
+            matchId: config.matchId,
+            engineBuild: 'engine-b',
+          })
+          expect(saved.saved?.attemptId).not.toBe(original.attemptId)
+        }
+        return
+      }
+      release()
+      expect(await resuming).toBe(true)
+      expect(session.snapshot().browserPhase).toBe('active')
+      expect(connect).toHaveBeenCalledTimes(1)
+      expect(saved.saved?.attemptId).not.toBe(original.attemptId)
+      expect(saved.saved?.config).toMatchObject({
+        matchId: config.matchId,
+        engineBuild: 'engine-b',
+      })
+      expect(session.config?.attemptId).toBe(saved.saved?.attemptId)
+      const input = await buildGreWrapper({ type: 15, gameStateId: 12 })
+      greStore.saver.framesSent(input)
+      await greStore.saver.settled()
+      expect(saved.saved?.inputs.at(-1)).toEqual(input)
+      session.clear()
+    },
+  )
+
+  it('preserves a rejected cross-build save and does not replay it again after reload', async () => {
+    const navigate = spyOn(router, 'reactNavigate').mockImplementation(() => {})
+    const resume = spyOn(analytics, 'trackGameResume')
+    const replay = spyOn(recovery, 'replayBrowserMatch').mockRejectedValue(
+      new recovery.BrowserRecoveryError('Different board', 'state-differs'),
+    )
+    spies.push(navigate, resume, replay)
+    const saved = new MemorySavedMatches()
+    saved.saved = await trialSave()
     const before = structuredClone(saved.saved)
     const dispose = mock(() => {})
     const engine = {

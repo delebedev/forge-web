@@ -42,26 +42,25 @@ export class ResumeTrial {
     boundDeadline: () => void,
     runningElsewhere: () => Promise<boolean>,
   ): Promise<ReplayPlan | undefined> {
-    // Resolve the release under the trial cap too, without changing the same-build worker's budget.
-    const preflight = AbortSignal.any([signal, AbortSignal.timeout(CROSS_BUILD_RESUME_MS)])
-    const whenAborted = (until: AbortSignal) =>
-      new Promise<never>((_, reject) => {
-        until.addEventListener('abort', () => reject(until.reason), { once: true })
-      })
-    this.selected = (await Promise.race([releaseId(), whenAborted(preflight)])) === this.to
+    signal.throwIfAborted()
+    const stopped = new Promise<never>((_, reject) => {
+      signal.addEventListener('abort', () => reject(signal.reason), { once: true })
+    })
+    // Keep the ordinary budget until the manifest actually identifies the destination.
+    this.selected = (await Promise.race([releaseId(), stopped])) === this.to
     if (!this.selected) {
       return
     }
+    signal.throwIfAborted()
     boundDeadline()
     signal.throwIfAborted()
-    const stopped = whenAborted(signal)
     if (await Promise.race([runningElsewhere(), stopped])) {
       throw new BrowserRecoveryError(
         'This game is running in another tab.',
         'cross-build-unverified',
       )
     }
-    return Promise.race([crossBuildPlan(this.saved, this.to, storage), stopped])
+    return Promise.race([crossBuildPlan(this.saved, this.to, storage, signal), stopped])
   }
 }
 
@@ -69,7 +68,9 @@ export async function crossBuildPlan(
   saved: SavedMatch,
   to: string,
   storage: SavedMatchStorage | null,
+  signal: AbortSignal,
 ) {
+  signal.throwIfAborted()
   const { config, checkpoint, aiCuts } = saved
   const unverified = () =>
     new BrowserRecoveryError(
@@ -97,12 +98,14 @@ export async function crossBuildPlan(
   ) {
     throw unverified()
   }
-  const plan = await savedPlan(saved)
+  const plan = await savedPlan(saved, signal)
+  signal.throwIfAborted()
   const answer = await greInput(saved.inputs[checkpoint.inputCount]!)
+  signal.throwIfAborted()
   if (!answer?.respId || answer.respId !== checkpoint.request.msgId || plan.tail.length !== 1) {
     throw unverified()
   }
-  if (!(await storage?.claimCrossBuild(saved))) {
+  if (!(await storage?.claimCrossBuild(saved, signal))) {
     throw new BrowserRecoveryError(
       'This save cannot start another cross-build replay.',
       'cross-build-already-tried',

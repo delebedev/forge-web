@@ -319,6 +319,10 @@ On a build explicitly configured for the cross-build solo resume trial,
 from ordinary resume. `cross-build-unverified` means the save lacked the
 required evidence or the replay did not verify the next decision;
 `cross-build-already-tried` means this save did not get a new trial claim.
+`cross-build-save-changed` means the original save changed or disappeared
+before the destination could commit it. A successful trial keeps the match ID
+but starts a new write attempt so pending writes for the old attempt cannot
+overwrite the promoted save.
 The trial does not send any checkpoint or input payload in analytics.
 A failure also carries `exception`, the thrown class name only (the innermost Java
 exception, or the JavaScript error name of a worker failure).

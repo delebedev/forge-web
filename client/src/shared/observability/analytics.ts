@@ -157,6 +157,7 @@ export type BrowserRecoveryReason =
   | 'engine-changed'
   | 'cross-build-unverified'
   | 'cross-build-already-tried'
+  | 'cross-build-save-changed'
   | 'match-start-failed'
   | 'replay-threw'
 

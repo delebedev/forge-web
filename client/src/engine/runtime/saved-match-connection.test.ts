@@ -13,6 +13,8 @@ class FakeIndexedDb {
   readonly connections: { closed: boolean }[] = []
   /** Transactions to fail with this error name before the next one works. */
   failures: string[] = []
+  holdNextRead: ((release: () => void) => void) | null = null
+  aborted = 0
 
   open() {
     const connection = {
@@ -29,8 +31,15 @@ class FakeIndexedDb {
         if (failure) {
           throw new DOMException('Internal error.', failure)
         }
-        const tx = { objectStore: (name: string) => this.store(name) } as Record<string, unknown>
-        setTimeout(() => (tx['oncomplete'] as (() => void) | undefined)?.(), 5)
+        const tx = {
+          objectStore: (name: string) => this.store(name),
+          abort: () => {
+            this.aborted++
+            clearTimeout(completes)
+            ;(tx['onabort'] as (() => void) | undefined)?.()
+          },
+        } as Record<string, unknown>
+        const completes = setTimeout(() => (tx['oncomplete'] as (() => void) | undefined)?.(), 5)
         return tx
       },
     }
@@ -55,7 +64,16 @@ class FakeIndexedDb {
   private store(name: string) {
     const rows = this.stores.get(name)!
     return {
-      get: (key: unknown) => this.request(rows.get(JSON.stringify(key))),
+      get: (key: unknown) => {
+        const hold = this.holdNextRead
+        this.holdNextRead = null
+        if (!hold) {
+          return this.request(rows.get(JSON.stringify(key)))
+        }
+        const req: Record<string, unknown> = { result: rows.get(JSON.stringify(key)) }
+        queueMicrotask(() => hold(() => (req['onsuccess'] as (() => void) | undefined)?.()))
+        return req
+      },
       getAll: () => this.request([...rows.values()]),
       put: (value: unknown, key: unknown) => rows.set(JSON.stringify(key), structuredClone(value)),
       delete: (key: unknown) => rows.delete(JSON.stringify(key)),
@@ -157,4 +175,54 @@ it('a match an older release saved loses the deck name in its pasted deck id', a
   old.config = { ...old.config, deckId: 'pasted:My secret brew', seat1Deck: '60 Forest' }
   await saved.begin(old, [])
   expect((await saved.load())!.config.deckId).toBe(pastedDeckId('60 Forest'))
+})
+
+it('an aborted cross-build claim queued in IndexedDB leaves the next trial available', async () => {
+  await saved.begin(meta('a'), [bytes(1)])
+  const original = (await saved.load())!
+  const controller = new AbortController()
+  const queued = new Promise<() => void>((resolve) => {
+    db.holdNextRead = resolve
+  })
+  const first = saved.claimCrossBuild(original, controller.signal).catch((error: unknown) => error)
+  const release = await queued
+  controller.abort()
+  release()
+  expect(await first).toBe(controller.signal.reason)
+  expect(db.aborted).toBe(1)
+  expect(await saved.claimCrossBuild(original, new AbortController().signal)).toBe(true)
+  expect(await saved.load()).toEqual(original)
+})
+
+it('compares input bytes, not just metadata and length, before promoting', async () => {
+  await saved.begin(meta('a'), [bytes(1)])
+  const original = (await saved.load())!
+  await saved.append('a', 0, bytes(2))
+  const destination = { ...meta('b'), inputs: [bytes(3)] }
+  const error = await saved
+    .promote(original, destination, new AbortController().signal)
+    .catch((failure: unknown) => failure)
+  expect(error).toBeInstanceOf(SavedMatchReplaced)
+  expect(await saved.load()).toEqual({ ...original, inputs: [bytes(2)] })
+})
+
+it('the existing attempt-id-only writer cannot touch the promoted save', async () => {
+  await saved.begin(meta('a'), [bytes(1)])
+  const original = (await saved.load())!
+  const destination = {
+    ...meta('b'),
+    config: { ...original.config, attemptId: 'b', engineBuild: 'next' },
+    inputs: [bytes(2), bytes(3)],
+  }
+  await saved.promote(original, destination, new AbortController().signal)
+  expect(await saved.append('a', 1, bytes(4)).catch((error: unknown) => error)).toBeInstanceOf(
+    SavedMatchReplaced,
+  )
+  expect(
+    await saved
+      .update({ ...original, savedAt: original.savedAt + 1 })
+      .catch((error: unknown) => error),
+  ).toBeInstanceOf(SavedMatchReplaced)
+  await saved.remove('a')
+  expect(await saved.load()).toEqual(destination)
 })

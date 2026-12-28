@@ -182,10 +182,12 @@ use the trial.
 The trial requires a saved decision, visible board, RNG position and one
 bound answer at the end of the save. An absent AI-cut record or a nonempty
 schedule is out of scope. Replay must reach the next decision and reoffer it
-after reconnect before the new build can take over. A trial has 60 seconds
-from rebuild start and can replay the save only once. Failure or cancellation
-keeps the original save; Let it go discards it. Matching these observations
-does not establish hidden-state equivalence.
+after reconnect. The new build takes over only after it commits a replacement
+of the exact original save. Once the destination build is confirmed, the
+trial's deadline is 60 seconds from rebuild start. It can replay the save only
+once. Cancellation before the trial claim commits does not spend it. Failure
+does not delete the saved match; Let it go discards it. Matching these
+observations does not establish hidden-state equivalence.
 
 ### Installed app safe areas
 

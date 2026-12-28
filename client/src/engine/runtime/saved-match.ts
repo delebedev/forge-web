@@ -60,9 +60,11 @@ export class SavedMatchReplaced extends Error {
 export interface SavedMatchStorage {
   load(): Promise<SavedMatch | null>
   /** Replaces whatever was saved with a new match and its inputs so far. */
-  begin(meta: SavedMatchMeta, inputs: Uint8Array[], replacing?: SavedMatch): Promise<void>
+  begin(meta: SavedMatchMeta, inputs: Uint8Array[]): Promise<void>
+  /** Atomically replaces this exact save, retiring its writer identity even on older pages. */
+  promote(original: SavedMatch, destination: SavedMatch, signal: AbortSignal): Promise<void>
   /** Claims the only trial for this saved attempt without modifying the save. */
-  claimCrossBuild(saved: SavedMatch): Promise<boolean>
+  claimCrossBuild(saved: SavedMatch, signal: AbortSignal): Promise<boolean>
   /** Throws `SavedMatchReplaced` when the saved match is no longer `attemptId`'s; so does `update`. */
   append(attemptId: string, index: number, bytes: Uint8Array): Promise<void>
   update(meta: SavedMatchMeta): Promise<void>
@@ -75,10 +77,10 @@ export interface SavedMatchStorage {
  * board that answer was given on to check, and the answer and later inputs sent once it checks
  * out. The replay makes its own handshakes, at the first and wherever the client resynced.
  */
-export async function savedPlan(saved: SavedMatch): Promise<ReplayPlan> {
+export async function savedPlan(saved: SavedMatch, signal?: AbortSignal): Promise<ReplayPlan> {
   const checkpoint = saved.checkpoint
   const split = checkpoint ? Math.min(checkpoint.inputCount, saved.inputs.length) : 0
-  const inputs = await replayInputs(saved.inputs)
+  const inputs = await replayInputs(saved.inputs, signal)
   return {
     engineBuild: saved.config.engineBuild,
     aiCuts: saved.aiCuts ?? null,
@@ -102,14 +104,37 @@ const INPUTS = 'inputs'
 const CURRENT = 'current'
 const CROSS_BUILD = 'cross-build'
 
-function sameSave(current: SavedMatchMeta | undefined, saved: SavedMatch): boolean {
+function normalizeMeta(meta: SavedMatchMeta): SavedMatchMeta {
+  const { deckId, seat1Deck } = meta.config
+  return deckId
+    ? { ...meta, config: { ...meta.config, deckId: withoutPastedName(deckId, seat1Deck ?? '') } }
+    : meta
+}
+
+function sameMeta(current: SavedMatchMeta, expected: SavedMatchMeta): boolean {
+  return JSON.stringify(normalizeMeta(current)) === JSON.stringify(expected)
+}
+
+function sameInputs(current: Uint8Array[], expected: Uint8Array[]): boolean {
   return (
-    current?.attemptId === saved.attemptId &&
-    current.savedAt === saved.savedAt &&
-    current.config.engineBuild === saved.config.engineBuild &&
-    current.checkpoint?.random === saved.checkpoint?.random &&
-    current.aiCuts?.length === saved.aiCuts?.length
+    current.length === expected.length &&
+    current.every((bytes, i) => {
+      const other = expected[i]!
+      return bytes.length === other.length && bytes.every((byte, j) => byte === other[j])
+    })
   )
+}
+
+function inputRange(attemptId: string): IDBKeyRange {
+  return IDBKeyRange.bound([attemptId, 0], [attemptId, Infinity])
+}
+
+function waitForOpen(opening: Promise<IDBDatabase>, signal: AbortSignal): Promise<IDBDatabase> {
+  return new Promise((resolve, reject) => {
+    const abort = () => reject(signal.reason)
+    signal.addEventListener('abort', abort, { once: true })
+    void opening.then(resolve, reject).then(() => signal.removeEventListener('abort', abort))
+  })
 }
 
 function request<T>(req: IDBRequest<T>): Promise<T> {
@@ -159,18 +184,34 @@ export class IndexedDbSavedMatches implements SavedMatchStorage {
   private async transact<T>(
     mode: IDBTransactionMode,
     work: (tx: IDBTransaction) => Promise<T>,
+    signal?: AbortSignal,
   ): Promise<T> {
     const attempt = async () => {
+      signal?.throwIfAborted()
       const opening = this.open()
-      const db = await opening
+      const db = signal ? await waitForOpen(opening, signal) : await opening
+      signal?.throwIfAborted()
+      let tx: IDBTransaction | undefined
+      const abort = () => {
+        try {
+          tx?.abort()
+        } catch {
+          // An already finished transaction cannot be aborted.
+        }
+      }
       try {
-        return await work(db.transaction([META, INPUTS], mode))
+        tx = db.transaction([META, INPUTS], mode)
+        signal?.addEventListener('abort', abort, { once: true })
+        return await work(tx)
       } catch (error) {
+        signal?.throwIfAborted()
         if (!(error instanceof SavedMatchReplaced) && this.db === opening) {
           this.db = null
           db.close()
         }
         throw error
+      } finally {
+        signal?.removeEventListener('abort', abort)
       }
     }
     try {
@@ -192,50 +233,71 @@ export class IndexedDbSavedMatches implements SavedMatchStorage {
       if (!meta) {
         return null
       }
-      const range = IDBKeyRange.bound([meta.attemptId, 0], [meta.attemptId, Infinity])
-      const stored = (await request(tx.objectStore(INPUTS).getAll(range))) as Uint8Array[]
-      const { deckId, seat1Deck } = meta.config
-      if (deckId) {
-        meta.config.deckId = withoutPastedName(deckId, seat1Deck ?? '')
-      }
+      const stored = await this.readInputs(tx, meta.attemptId)
       // Inputs are written in order, so a lost write can only shorten the tail.
-      return { ...meta, inputs: stored }
+      return { ...normalizeMeta(meta), inputs: stored }
     })
   }
 
-  begin(meta: SavedMatchMeta, inputs: Uint8Array[], replacing?: SavedMatch): Promise<void> {
-    return this.transact('readwrite', async (tx) => {
-      if (replacing && !(await this.currentIs(tx, replacing))) {
-        throw new SavedMatchReplaced()
-      }
-      const inputStore = tx.objectStore(INPUTS)
-      tx.objectStore(META).put(meta, CURRENT)
-      inputStore.clear()
-      inputs.forEach((bytes, index) => inputStore.put(bytes, [meta.attemptId, index]))
-      await done(tx)
-    })
+  begin(meta: SavedMatchMeta, inputs: Uint8Array[]): Promise<void> {
+    return this.transact('readwrite', (tx) => this.writeSave(tx, meta, inputs))
   }
 
-  claimCrossBuild(saved: SavedMatch): Promise<boolean> {
-    return this.transact('readwrite', async (tx) => {
-      const meta = tx.objectStore(META)
-      if (
-        !(await this.currentIs(tx, saved)) ||
-        (await request(meta.get(CROSS_BUILD))) === saved.attemptId
-      ) {
-        return false
-      }
-      meta.put(saved.attemptId, CROSS_BUILD)
-      await done(tx)
-      return true
-    })
+  promote(original: SavedMatch, destination: SavedMatch, signal: AbortSignal): Promise<void> {
+    const { inputs, ...meta } = destination
+    return this.transact(
+      'readwrite',
+      async (tx) => {
+        if (original.attemptId === meta.attemptId || !(await this.currentIs(tx, original))) {
+          throw new SavedMatchReplaced()
+        }
+        signal.throwIfAborted()
+        await this.writeSave(tx, meta, inputs)
+      },
+      signal,
+    )
+  }
+
+  claimCrossBuild(saved: SavedMatch, signal: AbortSignal): Promise<boolean> {
+    return this.transact(
+      'readwrite',
+      async (tx) => {
+        const meta = tx.objectStore(META)
+        if (
+          !(await this.currentIs(tx, saved)) ||
+          (await request(meta.get(CROSS_BUILD))) === saved.attemptId
+        ) {
+          signal.throwIfAborted()
+          return false
+        }
+        signal.throwIfAborted()
+        meta.put(saved.attemptId, CROSS_BUILD)
+        await done(tx)
+        return true
+      },
+      signal,
+    )
+  }
+
+  private writeSave(tx: IDBTransaction, meta: SavedMatchMeta, inputs: Uint8Array[]): Promise<void> {
+    const inputStore = tx.objectStore(INPUTS)
+    tx.objectStore(META).put(meta, CURRENT)
+    inputStore.clear()
+    inputs.forEach((bytes, index) => inputStore.put(bytes, [meta.attemptId, index]))
+    return done(tx)
+  }
+
+  private async readInputs(tx: IDBTransaction, attemptId: string): Promise<Uint8Array[]> {
+    return (await request(tx.objectStore(INPUTS).getAll(inputRange(attemptId)))) as Uint8Array[]
   }
 
   private async currentIs(tx: IDBTransaction, saved: SavedMatch): Promise<boolean> {
     const current = (await request(tx.objectStore(META).get(CURRENT))) as SavedMatchMeta | undefined
+    const { inputs, ...expected } = saved
     return (
-      sameSave(current, saved) &&
-      (await request(tx.objectStore(INPUTS).count())) === saved.inputs.length
+      !!current &&
+      sameMeta(current, expected) &&
+      sameInputs(await this.readInputs(tx, saved.attemptId), inputs)
     )
   }
 
@@ -293,14 +355,20 @@ export class MemorySavedMatches implements SavedMatchStorage {
     return this.saved && { ...this.saved, inputs: [...this.saved.inputs] }
   }
 
-  async begin(meta: SavedMatchMeta, inputs: Uint8Array[], replacing?: SavedMatch): Promise<void> {
-    if (replacing && !this.currentIs(replacing)) {
-      throw new SavedMatchReplaced()
-    }
+  async begin(meta: SavedMatchMeta, inputs: Uint8Array[]): Promise<void> {
     this.saved = { ...meta, inputs: [...inputs] }
   }
 
-  async claimCrossBuild(saved: SavedMatch): Promise<boolean> {
+  async promote(original: SavedMatch, destination: SavedMatch, signal: AbortSignal): Promise<void> {
+    signal.throwIfAborted()
+    if (original.attemptId === destination.attemptId || !this.currentIs(original)) {
+      throw new SavedMatchReplaced()
+    }
+    this.saved = structuredClone(destination)
+  }
+
+  async claimCrossBuild(saved: SavedMatch, signal: AbortSignal): Promise<boolean> {
+    signal.throwIfAborted()
     if (this.trial === saved.attemptId || !this.currentIs(saved)) {
       return false
     }
@@ -309,9 +377,12 @@ export class MemorySavedMatches implements SavedMatchStorage {
   }
 
   private currentIs(saved: SavedMatch): boolean {
-    return (
-      sameSave(this.saved ?? undefined, saved) && this.saved?.inputs.length === saved.inputs.length
-    )
+    if (!this.saved) {
+      return false
+    }
+    const { inputs, ...current } = this.saved
+    const { inputs: expectedInputs, ...expected } = saved
+    return sameMeta(current, expected) && sameInputs(inputs, expectedInputs)
   }
 
   async append(attemptId: string, index: number, bytes: Uint8Array): Promise<void> {

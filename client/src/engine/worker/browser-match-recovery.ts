@@ -61,10 +61,14 @@ async function sentInput(bytes: Uint8Array): Promise<ClientToGREMessage | typeof
  * What a replay sends for each message the client sent, in order: its GRE messages, a resync for
  * each handshake after the first (the replay makes its own first), null for the rest.
  */
-export async function replayInputs(sent: Uint8Array[]): Promise<(SentInput | null)[]> {
+export async function replayInputs(
+  sent: Uint8Array[],
+  signal?: AbortSignal,
+): Promise<(SentInput | null)[]> {
   const inputs: (SentInput | null)[] = []
   let handshakes = 0
   for (const bytes of sent) {
+    signal?.throwIfAborted()
     const input = await sentInput(bytes)
     if (input === RESYNC) {
       inputs.push(handshakes++ > 0 ? { input, gre: null } : null)

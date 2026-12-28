@@ -22,6 +22,7 @@ import {
 } from '../worker/browser-match-recovery'
 import {
   SAVED_MATCH_TTL_MS,
+  SavedMatchReplaced,
   savedMatches,
   savedPlan,
   type SavedMatch,
@@ -852,12 +853,17 @@ export class GreSessionStore {
     }
     if (outcome === 'rebuilt') {
       if (context) {
-        trackGameResume('resumed', (trial?.selected && this.browserContext()) || context, {
-          ...detail,
-          ...(trial?.selected ? { crossBuild: true } : {}),
-          durationMs: performance.now() - this.browserStartedAt,
-          replayMs: this.browserReplayMs,
-        })
+        const destination = trial?.selected && this.browserContext()
+        trackGameResume(
+          'resumed',
+          destination ? { ...destination, attemptId: context.attemptId } : context,
+          {
+            ...detail,
+            ...(trial?.selected ? { crossBuild: true } : {}),
+            durationMs: performance.now() - this.browserStartedAt,
+            replayMs: this.browserReplayMs,
+          },
+        )
       }
       this.notify()
       return true
@@ -1017,6 +1023,7 @@ export class GreSessionStore {
     const controller = new AbortController()
     this.browserRecoveryController = controller
     let timeout: ReturnType<typeof setTimeout> | undefined
+    const trialDeadlineAt = this.browserStartedAt + CROSS_BUILD_RESUME_MS
     const clock = {
       deadlineAt: performance.now() + BROWSER_RECOVERY_TIMEOUT_MS,
       compileFrom: null as number | null,
@@ -1044,8 +1051,10 @@ export class GreSessionStore {
             this.saved,
             controller.signal,
             () => {
-              this.browserRecoveryClock = null
-              clock.deadlineAt = this.browserStartedAt + CROSS_BUILD_RESUME_MS
+              if (this.browserRecoveryClock === clock) {
+                this.browserRecoveryClock = null
+              }
+              clock.deadlineAt = trialDeadlineAt
               if (clock.deadlineAt > performance.now()) {
                 clock.arm()
               } else {
@@ -1061,9 +1070,18 @@ export class GreSessionStore {
       controller.signal.throwIfAborted()
       const match = await engine.createMatch(...browserLaunch(config, plan.aiCuts))
       controller.signal.throwIfAborted()
-      const active = trialPlan
-        ? { ...config, engineBuild: engine.releaseId, frontendBuild: ANALYTICS_RELEASE }
-        : config
+      // Older pages guard writes by attempt id alone. Retire that id, not the match.
+      const destination =
+        trialPlan && trial
+          ? {
+              ...trial.saved.config,
+              matchId: match.matchId,
+              attemptId: crypto.randomUUID(),
+              engineBuild: engine.releaseId,
+              frontendBuild: ANALYTICS_RELEASE,
+            }
+          : undefined
+      const active = destination ?? config
       replaying = true
       const replayFrom = performance.now()
       const recovered = await replayBrowserMatch(
@@ -1085,6 +1103,31 @@ export class GreSessionStore {
         return 'superseded'
       }
       this.browserReplayMs = performance.now() - replayFrom
+      const committed =
+        destination && trial
+          ? await this.store.saver.commitResume(
+              destination,
+              recovered.collector,
+              trial.saved,
+              controller.signal,
+            )
+          : undefined
+      if (committed) {
+        if (performance.now() >= clock.deadlineAt) {
+          clock.abort()
+        }
+        controller.signal.throwIfAborted()
+        if (generation !== this.browserLaunchGeneration || this.config !== config) {
+          return 'superseded'
+        }
+        const failure = engine.failureCause()
+        if (failure) {
+          throw failure
+        }
+        if (!match.source.isOpen) {
+          throw new BrowserRecoveryError('The replayed match closed.', 'replayed-match-closed')
+        }
+      }
       this.browserLastStage = 'match-started'
       const context = this.browserContext(active)
       if (context) {
@@ -1100,13 +1143,13 @@ export class GreSessionStore {
           matchId: match.matchId,
           fetchCardMeta: (ids) => engine.fetchCardMeta(ids),
         },
-        trialPlan ? { ...recovered, replacing: trial?.saved } : recovered,
+        committed ? { ...recovered, committed } : recovered,
       )
-      if (trialPlan) {
+      if (committed) {
         this.config = active
         saveGreMatchConfig(active)
       }
-      this.streamedAttemptId = config.attemptId!
+      this.streamedAttemptId = active.attemptId!
       this.watchBrowserProgress()
       this.browserPhase = 'active'
       this.browserStatus = ''
@@ -1140,9 +1183,11 @@ export class GreSessionStore {
                 recoveryReason:
                   error instanceof BrowserRecoveryError
                     ? error.reason
-                    : replaying
-                      ? 'replay-threw'
-                      : 'match-start-failed',
+                    : error instanceof SavedMatchReplaced
+                      ? 'cross-build-save-changed'
+                      : replaying
+                        ? 'replay-threw'
+                        : 'match-start-failed',
               },
       }
     } finally {

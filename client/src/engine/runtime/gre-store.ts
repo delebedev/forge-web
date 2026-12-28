@@ -72,7 +72,7 @@ import { GameAnalytics } from './gre-game-analytics'
 import { boardWeight, type BoardWeight } from '@engine/state/board-weight'
 import { GreReplayRecorder } from './gre-replay-recorder'
 import { GreMatchSaver } from './gre-match-saver'
-import { savedMatches, type SavedMatch, type SavedMatchStorage } from './saved-match'
+import { savedMatches, type SavedMatchMeta, type SavedMatchStorage } from './saved-match'
 import { GreStoreEvents } from './gre-store-events'
 import { GreDispatch, type GreDecisionHorizon } from './gre-dispatch'
 import { greMessageTypeLabel } from '@engine/state/gre-labels'
@@ -738,7 +738,7 @@ export class GreStore {
       request: GREToClientMessage | null
       /** Every GRE message the rebuilt match sent before its resync, oldest first; alone holds its commander damage. */
       history?: readonly GREToClientMessage[]
-      replacing?: SavedMatch
+      committed?: SavedMatchMeta
     },
   ): void {
     this.clearSession()
@@ -767,7 +767,7 @@ export class GreStore {
         this.applyBatch({ byteLength: 0, messages: [recovered.request] })
       }
     }
-    this.events.emit('sourceAttached', config, recovered?.collector, recovered?.replacing)
+    this.events.emit('sourceAttached', config, recovered?.collector, recovered?.committed)
     this.attachSource(source, false, !recovered)
   }
 
