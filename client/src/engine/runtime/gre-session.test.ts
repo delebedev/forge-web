@@ -1032,6 +1032,13 @@ it('shows Wasm module progress and reports AI expiries only on their own match',
       at: 0,
     })
     expect(session.snapshot().browserStatus).toBe('Loading game rules · 2 of 15 MB')
+    expect(session.snapshot().browserProgress).toEqual({
+      kind: 'rules',
+      done: 2_097_152,
+      total: 15_728_640,
+    })
+    internal.onBrowserEvent({ event: 'module-verified', at: 1 })
+    expect(session.snapshot().browserProgress).toBeUndefined()
 
     // An earlier attempt's expiry does not belong to the next one.
     const earlier = session.config!.matchId!

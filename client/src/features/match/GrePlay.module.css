@@ -110,10 +110,60 @@
 @media (max-width: 1199px) {
   :global(body):has([aria-label='Board options'][aria-expanded='true']) .launchError { z-index: -1; }
 }
-/* A warm engine starts the next game in a few hundred milliseconds: only a slower start shows this. */
-.preparing { animation: preparing-in 180ms ease 400ms both; }
-@keyframes preparing-in { from { opacity: 0; } to { opacity: 1; } }
-@media (prefers-reduced-motion: reduce) { .preparing { animation: none; } }
+/* Keep the label, track and Cancel still as the optional detail changes. */
+.preparing {
+  position: absolute;
+  z-index: 400;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: min(340px, calc(100% - 32px));
+  color: var(--public-text);
+  text-align: center;
+  font: 400 14px/20px var(--public-body);
+  text-shadow: 0 1px 8px #000;
+  animation: preparing-in 180ms ease 400ms both;
+}
+.preparing strong { display: block; font: 500 22px/30px var(--public-body); }
+.preparing [role='progressbar'] {
+  width: min(248px, 100%);
+  margin: 18px auto 0;
+  height: 4px;
+  border-radius: 4px;
+  overflow: hidden;
+  background: #ffffff30;
+}
+.preparing span {
+  display: block;
+  height: 100%;
+  background: var(--public-accent);
+  border-radius: inherit;
+  transition: width 240ms ease;
+}
+.preparing [role='progressbar']:not([aria-valuenow]) span {
+  width: 35%;
+  animation: loading-sweep 1.5s ease-in-out infinite alternate;
+}
+.preparing p { margin: 10px 0 0; height: 40px; font-variant-numeric: tabular-nums; color: #d3d6df; transition: opacity 180ms; }
+.preparing p:empty { opacity: 0; }
+.preparing button {
+  min-height: 44px;
+  padding: 0 16px;
+  font: 500 14px var(--public-body);
+  color: #d3d6df;
+  background: transparent;
+  border: none;
+  text-shadow: inherit;
+  cursor: pointer;
+}
+.preparing button:hover { color: var(--public-text); text-decoration: underline; }
+.preparing:focus-within { animation: none; }
+@keyframes preparing-in { from { opacity: 0; visibility: hidden; } to { opacity: 1; visibility: visible; } }
+@keyframes loading-sweep { from { transform: translateX(0); } to { transform: translateX(185%); } }
+@media (prefers-reduced-motion: reduce) {
+  .preparing { animation-duration: 0s; }
+  .preparing span, .preparing [role='progressbar']:not([aria-valuenow]) span { animation: none; transition: none; }
+}
 .launchError strong { font: 400 32px/1.2 var(--public-display); }
 .launchError p { color: var(--public-muted); line-height: 1.6; }
 .launchError div { display: flex; justify-content: center; flex-wrap: wrap; gap: 10px; }

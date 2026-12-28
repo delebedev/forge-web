@@ -69,6 +69,7 @@ export interface GreSessionSnapshot {
   launchKey: number
   browserPhase: 'idle' | 'preparing' | 'active' | 'recovering' | 'failed' | 'lost'
   browserStatus: string
+  browserProgress?: { kind: 'rules' | 'moves'; done: number; total: number } | undefined
   browserError: string
   browserRecoveryAvailable: boolean
   browserRecovered: boolean
@@ -191,6 +192,7 @@ export class GreSessionStore {
   private readonly containedFaults = new ContainedFaultReporter()
   private browserLaunchGeneration = 0
   private browserPhase: GreSessionSnapshot['browserPhase'] = 'idle'
+  private browserProgress: GreSessionSnapshot['browserProgress']
   private browserStatus = ''
   private browserError = ''
   /** A start reloads the tab onto the live release; its launch ends without failing. */
@@ -303,6 +305,7 @@ export class GreSessionStore {
         if (this.onMatchPage(this.config)) {
           // A reloaded match page resumes its saved match straight in. It says so once the save
           // is found.
+          this.browserProgress = undefined
           this.browserPhase = 'recovering'
           void this.resumeReloaded(this.config)
         } else {
@@ -321,6 +324,7 @@ export class GreSessionStore {
       launchKey: this.launchKey,
       browserPhase: this.browserPhase,
       browserStatus: this.browserStatus,
+      browserProgress: this.browserProgress,
       browserError: this.browserError,
       browserRecoveryAvailable: this.browserRecovery != null,
       browserRecovered: this.browserRecovered,
@@ -352,6 +356,7 @@ export class GreSessionStore {
     this.browserRecovery = null
     this.browserRecoveryAttempted = false
     this.browserRecovered = false
+    this.browserProgress = undefined
     this.browserPhase = 'idle'
     this.browserStatus = ''
     this.browserError = ''
@@ -483,6 +488,7 @@ export class GreSessionStore {
         this.armBrowserExit(context)
       }
     }
+    this.browserProgress = undefined
     this.browserPhase = 'preparing'
     this.browserStartedAt = performance.now()
     this.browserStatus = config.autoRetry
@@ -573,6 +579,7 @@ export class GreSessionStore {
       })
       this.streamedAttemptId = activeConfig.attemptId!
       this.watchBrowserProgress()
+      this.browserProgress = undefined
       this.browserPhase = 'active'
       this.browserLastStage = 'match-started'
       this.browserStatus = 'Local game started'
@@ -693,7 +700,10 @@ export class GreSessionStore {
       })
       return
     } else if (this.browserPhase === 'preparing' || this.browserPhase === 'recovering') {
-      this.browserStatus = BROWSER_STATUS[event.event] ?? this.browserStatus
+      if (BROWSER_STATUS[event.event]) {
+        this.browserProgress = undefined
+        this.browserStatus = BROWSER_STATUS[event.event]!
+      }
       if (
         event.event === 'module-progress' &&
         typeof event.data === 'object' &&
@@ -703,6 +713,11 @@ export class GreSessionStore {
         typeof event.data.loadedBytes === 'number' &&
         typeof event.data.totalBytes === 'number'
       ) {
+        this.browserProgress = {
+          kind: 'rules',
+          done: event.data.loadedBytes,
+          total: event.data.totalBytes,
+        }
         this.browserStatus = `Loading game rules · ${Math.round(event.data.loadedBytes / 1_048_576)} of ${Math.round(event.data.totalBytes / 1_048_576)} MB`
       }
       if (
@@ -826,6 +841,7 @@ export class GreSessionStore {
     saveGreMatchConfig(config)
     this.browserStatus = 'Resuming your game…'
     // The match view waits for a match being rebuilt; an idle one would start it anew.
+    this.browserProgress = undefined
     this.browserPhase = 'recovering'
     this.browserStartedAt = performance.now()
     this.notify()
@@ -1022,6 +1038,7 @@ export class GreSessionStore {
     makePlan: () => Promise<ReplayPlan>,
     trial?: ResumeTrial,
   ): Promise<'rebuilt' | 'superseded' | { error: unknown; diagnostic: BrowserFailureDiagnostic }> {
+    this.browserProgress = undefined
     this.browserPhase = 'recovering'
     this.browserError = ''
     this.browserStartedAt = performance.now()
@@ -1115,6 +1132,7 @@ export class GreSessionStore {
         plan,
         controller.signal,
         (done, total) => {
+          this.browserProgress = { kind: 'moves', done, total }
           this.browserStatus = `Replaying your moves · ${done} of ${total}`
           this.notify()
         },
@@ -1188,6 +1206,7 @@ export class GreSessionStore {
       }
       this.streamedAttemptId = active.attemptId!
       this.watchBrowserProgress()
+      this.browserProgress = undefined
       this.browserPhase = 'active'
       this.browserStatus = ''
       return 'rebuilt'
@@ -1323,6 +1342,7 @@ export class GreSessionStore {
       this.dropRecoveryEngine()
       this.browserRecoveryAttempted = false
       this.browserRecovered = false
+      this.browserProgress = undefined
       this.browserPhase = 'idle'
       this.browserStatus = ''
       this.browserError = ''
@@ -1363,6 +1383,7 @@ export class GreSessionStore {
     this.config = null
     this.browserRecovery = null
     this.browserRecovered = false
+    this.browserProgress = undefined
     this.browserPhase = 'idle'
     this.browserStatus = ''
     this.browserError = ''
@@ -1440,6 +1461,7 @@ export class GreSessionStore {
    */
   private rejectBrowserStart(): void {
     this.trackStartRefused('deck-rejected')
+    this.browserProgress = undefined
     this.browserPhase = 'idle'
     this.browserStatus = ''
     this.notify()

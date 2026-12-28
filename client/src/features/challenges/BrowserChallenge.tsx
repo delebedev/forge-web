@@ -209,6 +209,7 @@ export function BrowserChallenge({ challengeId }: { challengeId: string }) {
         showHeaderActions={false}
         browserPhase={session.browserPhase}
         browserStatus={session.browserStatus}
+        browserProgress={session.browserProgress}
         browserError={session.browserError}
         browserRecovered={session.browserRecovered}
         browserRecoveryFailed={session.browserRecoveryFailed}

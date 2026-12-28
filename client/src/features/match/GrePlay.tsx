@@ -7,7 +7,7 @@ import {
   UPDATE_BROWSER,
   UPDATE_BROWSER_STEPS,
 } from '@engine/worker/browser-support'
-import { greSession } from '@engine/runtime/gre-session'
+import { greSession, type GreSessionSnapshot } from '@engine/runtime/gre-session'
 import { launchFailure, type LaunchError } from './launch-failure'
 import { greStore } from '@engine/runtime/gre-store'
 import { StaleActionError } from '@engine/runtime/action-notice'
@@ -59,6 +59,7 @@ export function GrePlay({
   browserRecoveryFailed = false,
   browserPhase = 'idle',
   browserStatus = '',
+  browserProgress,
   browserError = '',
   playAgainLabel,
   outcomeExtra,
@@ -86,6 +87,7 @@ export function GrePlay({
   browserRecoveryFailed?: boolean
   browserPhase?: 'idle' | 'preparing' | 'active' | 'recovering' | 'failed' | 'lost'
   browserStatus?: string
+  browserProgress?: GreSessionSnapshot['browserProgress']
   browserError?: string
   playAgainLabel?: string
   outcomeExtra?: ReactNode
@@ -345,39 +347,12 @@ export function GrePlay({
         )}
 
         {(preparingBrowser || browserPhase === 'recovering') && browserStatus && !unsupported && (
-          <section
-            // A warm challenge start is ready in well under 400 ms; its status fades in only after that.
-            className={cx(styles.launchError, initialConfig?.challengeId && styles.preparing)}
-            role="status"
-          >
-            <strong>
-              {browserPhase === 'recovering'
-                ? 'Recovering browser game'
-                : initialConfig?.autoRetry
-                  ? 'Starting again'
-                  : initialConfig?.challengeId
-                    ? 'Preparing challenge'
-                    : 'Preparing browser game'}
-            </strong>
-            <p>
-              {waitingForBrowserState
-                ? initialConfig?.gameType === 'puzzle'
-                  ? 'Preparing the position…'
-                  : 'Preparing your opening hand…'
-                : browserStatus}
-            </p>
-            {initialConfig?.challengeId && (
-              <p>
-                First load can take longer on a phone. Keep this tab open; later challenges reuse
-                the engine.
-              </p>
-            )}
-            {onBackToPlay && (
-              <button type="button" onClick={leaveGame}>
-                Cancel
-              </button>
-            )}
-          </section>
+          <GameLoading
+            recovering={browserPhase === 'recovering'}
+            puzzle={initialConfig?.gameType === 'puzzle'}
+            progress={waitingForBrowserState ? undefined : browserProgress}
+            onCancel={onBackToPlay ? leaveGame : undefined}
+          />
         )}
 
         {browserPhase === 'failed' && browserError && !launchError && (
@@ -537,5 +512,57 @@ export function GrePlay({
         )}
       </section>
     </Container>
+  )
+}
+
+function GameLoading({
+  recovering,
+  puzzle,
+  progress,
+  onCancel,
+}: {
+  recovering: boolean
+  puzzle: boolean
+  progress: GreSessionSnapshot['browserProgress']
+  onCancel: (() => void) | undefined
+}) {
+  const [slow, setSlow] = useState(false)
+  useEffect(() => {
+    const timer = window.setTimeout(() => setSlow(true), 8000)
+    return () => window.clearTimeout(timer)
+  }, [])
+  const title = recovering ? 'Resuming game' : puzzle ? 'Opening puzzle' : 'Starting game'
+  const measured = progress && progress.total > 0 ? progress : null
+  const percent = measured
+    ? Math.min(100, Math.max(0, Math.floor((measured.done * 100) / measured.total)))
+    : undefined
+  return (
+    <section className={styles.preparing}>
+      <strong role="status">{title}</strong>
+      <div
+        role="progressbar"
+        aria-label={
+          measured?.kind === 'rules' ? 'Loading rules' : measured ? 'Replaying moves' : title
+        }
+        aria-valuenow={percent}
+      >
+        <span style={percent == null ? undefined : { width: `${percent}%` }} />
+      </div>
+      <p>
+        {measured
+          ? measured.kind === 'rules'
+            ? `Loading rules · ${percent}%`
+            : `Replaying moves · ${measured.done} of ${measured.total}`
+          : slow &&
+            (recovering
+              ? 'Restoring your position can take a little longer.'
+              : 'The first game can take a little longer.')}
+      </p>
+      {onCancel && (
+        <button type="button" onClick={onCancel}>
+          Cancel
+        </button>
+      )}
+    </section>
   )
 }

@@ -25,7 +25,9 @@ test('the engine is ready before its first board: the start still says what it w
   const html = renderToStaticMarkup(
     <GrePlay browserPhase="active" browserStatus="Starting the match…" onBackToPlay={() => {}} />,
   )
-  expect(html).toContain('Preparing your opening hand…')
+  expect(html).toContain('Starting game')
+  expect(html).not.toContain('Starting the match…')
+  expect(html).not.toContain('aria-valuenow')
   expect(html).toContain('Cancel')
 })
 
@@ -59,7 +61,7 @@ test('puzzles and recovery also start on a bare playmat', () => {
     )
     expect(html).toContain('data-playmat=')
     expect(html).not.toContain('Battlefield')
-    expect(html).not.toContain('opening hand')
+    expect(html).toContain(browserPhase === 'recovering' ? 'Resuming game' : 'Opening puzzle')
   }
 })
 
@@ -70,4 +72,23 @@ test('a private table keeps its options available before the deal', () => {
   expect(html).toContain('data-playmat=')
   expect(html).toContain('Board options')
   expect(html).not.toContain('Battlefield')
+})
+
+test('only the detail and bar change when the rules finish loading', () => {
+  for (const progress of [{ kind: 'rules' as const, done: 58, total: 100 }, undefined]) {
+    const html = renderToStaticMarkup(
+      <GrePlay
+        browserPhase="preparing"
+        browserStatus="Release files verified"
+        browserProgress={progress}
+        onBackToPlay={() => {}}
+      />,
+    )
+    expect(html).toContain('Starting game')
+    expect(html).toContain('role="progressbar"')
+    expect(html).toContain('Cancel')
+    expect(html).not.toContain('Release files verified')
+    expect(html.includes('aria-valuenow="58"')).toBe(!!progress)
+    expect(html.includes('Loading rules · 58%')).toBe(!!progress)
+  }
 })
