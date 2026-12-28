@@ -52,6 +52,20 @@ async function pick(page: Page, number: number) {
   await draft.locator('[data-card]').first().click()
 }
 
+test('separate Limited decks still open an ordinary table with preparation in place', async ({
+  page,
+}) => {
+  await page.goto('/play/friends')
+  await page.getByRole('radio', { name: /Limited/ }).click()
+  await page.getByRole('radio', { name: /Bring separate decks/ }).click()
+  await page.getByLabel('Your name').fill('Anne')
+  await button(page, 'Open table').click()
+  await expect(page).toHaveURL(/\/play\/table#/)
+  await button(page, 'Choose: Your deck').click()
+  await expect(button(page, 'Booster Draft')).toBeEnabled()
+  await expect(button(page, 'Sealed')).toBeEnabled()
+})
+
 test('friends recover their own packs and play the decks they built', async ({
   page,
   browser,
