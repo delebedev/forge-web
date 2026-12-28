@@ -96,6 +96,26 @@ const readingScenes: SceneDef[] = [
     title: 'Read before picking or editing',
     async run(scene) {
       const { page } = scene
+      await page.goto('/play/replay')
+      const cold = await page.evaluate(async () => {
+        const path = '/src/shared/cards/card-index.ts'
+        const { loadCardIndex } = await import(path)
+        const start = performance.now()
+        const index = await loadCardIndex()
+        const entry = performance
+          .getEntriesByType('resource')
+          .find((resource) => resource.name.endsWith('card-index.json.br')) as
+          PerformanceResourceTiming | undefined
+        return {
+          readyMs: performance.now() - start,
+          present: !!index.card('Parting Gust')?.mechanicHelp?.length,
+          indexDownloadMs: entry?.duration,
+          transferBytes: entry?.transferSize,
+          decodedBytes: entry?.decodedBodySize,
+        }
+      })
+      console.log('Cold catalog readiness:', JSON.stringify(cold))
+      expect(cold.present).toBe(true)
       await authenticateShell(page, 'reading')
       await page.goto('/decks')
       await page.getByRole('button', { name: 'Import deck', exact: true }).click()
@@ -233,6 +253,13 @@ const readingScenes: SceneDef[] = [
       )
       await setCaption(scene, 'A promised Fish arrives before the spell’s other effects')
       await beat(scene, PACE.read)
+      await handNamed(scene, 'Octomancer').focus()
+      await expect(
+        inspect('Octomancer').getByRole('heading', { name: 'Gift an Octopus' }),
+      ).toBeVisible()
+      await expect(inspect('Octomancer')).toContainText('when it enters')
+      await setCaption(scene, 'A permanent gives its gift when it enters')
+      await beat(scene, PACE.read)
 
       const replay = await page.evaluate(async () => {
         const path = '/src/engine/runtime/gre-store.ts'
@@ -252,6 +279,11 @@ const readingScenes: SceneDef[] = [
           mimeType: 'application/json',
           buffer: Buffer.from(transfer),
         })
+      await page.getByRole('button', { name: 'Start replay', exact: true }).click()
+      const resume = page.getByRole('button', { name: 'Let it go', exact: true })
+      if (await resume.isVisible()) {
+        await resume.click()
+      }
       await page.getByRole('slider', { name: 'Scrub' }).press('End')
       await handNamed(scene, 'Parting Gust').focus()
       await expect(

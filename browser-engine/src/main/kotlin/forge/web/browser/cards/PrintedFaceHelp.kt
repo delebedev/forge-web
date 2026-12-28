@@ -25,12 +25,19 @@ private val fixedGiftTokens =
  * Oracle locates an already understood explanation. It never decides whether an ability
  * exists or what a parenthetical means. Only a complete exact reminder can be lifted.
  */
-internal fun printedFaceHelp(face: ICardFace, text: String): List<GreMechanicHelpDto> {
+internal fun printedFaceHelp(
+    face: ICardFace,
+    text: String,
+): List<GreMechanicHelpDto> {
     val lines = text.lines()
     val offsets = lines.runningFold(0) { start, line -> start + line.length + 1 }
     val candidates = mutableListOf<Pair<Int, GreMechanicHelpDto>>()
 
-    fun add(row: GreMechanicHelpDto, inlineOnly: Boolean = false, isDeclaration: (String) -> Boolean) {
+    fun add(
+        row: GreMechanicHelpDto,
+        inlineOnly: Boolean = false,
+        isDeclaration: (String) -> Boolean,
+    ) {
         val suffix = " (${row.description})"
         for ((lineIndex, line) in lines.withIndex()) {
             val start = offsets[lineIndex]
@@ -49,12 +56,16 @@ internal fun printedFaceHelp(face: ICardFace, text: String): List<GreMechanicHel
         if ('%' in row.description || '<' in row.description) continue
         if ((key == "Kicker" || key == "Ward") &&
             (raw.count { it == ':' } != 1 || row.cost?.matches(manaSymbols) != true)
-        ) continue
+        ) {
+            continue
+        }
         val declaration = listOfNotNull(row.title, row.cost).joinToString(" ")
         val explanation =
             when {
                 key == "Kicker" -> "You may pay an additional ${row.cost} as you cast this spell."
-                key == "Ward" -> "Whenever this permanent becomes the target of a spell or ability an opponent controls, counter it unless that player pays ${row.cost}."
+                key == "Ward" ->
+                    "Whenever this permanent becomes the target of a spell or ability an opponent controls, " +
+                        "counter it unless that player pays ${row.cost}."
                 key.startsWith("Protection from ") -> {
                     val color = key.removePrefix("Protection from ")
                     if (color !in protectionColors) continue
@@ -65,9 +76,12 @@ internal fun printedFaceHelp(face: ICardFace, text: String): List<GreMechanicHel
         // Comma-separated evergreen declarations appear without reminders on older printings.
         add(row.copy(description = explanation)) { line ->
             line.equals(declaration, ignoreCase = true) ||
-                (row.cost == null && line.split(", ").all { word ->
-                    supportedKeywords.any { it.equals(word, ignoreCase = true) }
-                } && line.split(", ").any { it.equals(declaration, ignoreCase = true) })
+                (
+                    row.cost == null &&
+                        line.split(", ").all { word ->
+                            supportedKeywords.any { it.equals(word, ignoreCase = true) }
+                        } && line.split(", ").any { it.equals(declaration, ignoreCase = true) }
+                )
         }
         if (key == "Ward" && face.type.isCreature) {
             add(row.copy(description = explanation.replace("this permanent", "this creature")), inlineOnly = true) { it == declaration }
@@ -98,8 +112,9 @@ internal fun printedFaceHelp(face: ICardFace, text: String): List<GreMechanicHel
                 val (label, creature) = token
                 val spell = face.type.isInstant || face.type.isSorcery
                 val declaration = "Gift $label"
-                val explanation = giftStart +
-                    if (spell) "they create $creature before its other effects." else "when it enters, they create $creature."
+                val explanation =
+                    giftStart +
+                        if (spell) "they create $creature before its other effects." else "when it enters, they create $creature."
                 add(GreMechanicHelpDto("Gift", declaration, explanation)) { it == declaration }
             }
         }

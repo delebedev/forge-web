@@ -52,8 +52,13 @@ class CardMechanicHelpTest {
     @Test
     fun `anchors action and contextual gift explanations to their exact face`() {
         val cards = ForgeCardRepository.open()
+
         fun inspect(name: String) = cards.cardPresentation(assertNotNull(cards.findGrpIdByNameAnyFace(name)))
-        fun lifted(card: GreCardMetaDto, keyword: String): GreMechanicHelpDto {
+
+        fun lifted(
+            card: GreCardMetaDto,
+            keyword: String,
+        ): GreMechanicHelpDto {
             val row = card.mechanicHelp.single { it.keyword == keyword }
             val start = assertNotNull(row.reminderAt)
             assertTrue(assertNotNull(card.rulesText).startsWith(" (${row.description})", start))
@@ -77,6 +82,7 @@ class CardMechanicHelpTest {
         assertEquals("Bargain", lifted(inspect("Torch the Tower"), "Bargain").title)
         assertEquals("Protection from blue", lifted(inspect("Goblin Piledriver"), "Protection").title)
     }
+
     @Test
     fun `projects printed rules text for the inspected face`() {
         val cards = ForgeCardRepository.open()
