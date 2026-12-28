@@ -51,10 +51,14 @@ export function rememberResumeFailure(
   )
 }
 
-function previousFailure(attemptId: string): Failure | undefined {
+function previousFailure(attemptId?: string): Failure | undefined {
   try {
     const failure = JSON.parse(localStore.getItem(LAST_FAILURE) ?? 'null') as Failure | null
-    if (failure?.attemptId === attemptId && failure.page === ANALYTICS_RELEASE) {
+    if (
+      failure &&
+      (!attemptId || failure.attemptId === attemptId) &&
+      failure.page === ANALYTICS_RELEASE
+    ) {
       return failure
     }
   } catch {
@@ -72,11 +76,14 @@ export async function loadSavedResumeOffer(
   if (!storage) {
     return null
   }
+  const saved = await readSavedMatch(storage).catch(() => undefined)
+  if (saved === undefined) {
+    return previousFailure() ? { saved: null, status: 'storage-unavailable' } : null
+  }
+  if (!saved || saved.attemptId === activeAttempt) {
+    return null
+  }
   try {
-    const saved = await readSavedMatch(storage)
-    if (!saved || saved.attemptId === activeAttempt) {
-      return null
-    }
     if (Date.now() - saved.savedAt > SAVED_MATCH_TTL_MS) {
       await storage.remove(saved.attemptId)
       return null
@@ -86,7 +93,7 @@ export async function loadSavedResumeOffer(
     }
     return { saved, status: await savedResumeStatus(saved, storage, releaseId) }
   } catch {
-    return { saved: null, status: 'storage-unavailable' }
+    return { saved, status: 'check' }
   }
 }
 

@@ -61,6 +61,14 @@ export function BrowserChallenge({ challengeId }: { challengeId: string }) {
   const notice = usePreviousGameNotice()
   const [stoppedId, setStoppedId] = useState(notice ? challengeId : null)
   useEffect(() => {
+    if (session.browserPhase === 'active' && session.config?.challengeId === challengeId) {
+      const { resumePuzzle, ...entry } = history.state ?? {}
+      if (resumePuzzle) {
+        history.replaceState(entry, '')
+      }
+    }
+  }, [challengeId, session.browserPhase, session.config?.challengeId])
+  useEffect(() => {
     document.body.classList.add('match-route')
     return () => {
       document.body.classList.remove('match-route')

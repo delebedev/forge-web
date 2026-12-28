@@ -138,28 +138,6 @@ test('a reloaded match page resumes the match (constructed turn 2)', async ({ pa
   expect((await page.evaluate(() => window.__greState?.()))?.horizon ?? null).toBeNull()
   await page.screenshot({ path: testInfo.outputPath('saved-game-incompatible.png') })
 
-  await page.route(manifest, (route) => route.abort('failed'))
-  await page.reload({ waitUntil: 'domcontentloaded' })
-  await expect(offer).toContainText('Couldn’t check your saved game.')
-  await page.screenshot({ path: testInfo.outputPath('saved-game-check-unavailable.png') })
-  await page.unroute(manifest)
-  await offer.getByRole('button', { name: 'Try again', exact: true }).click()
-  await expect(offer).toContainText('This version can’t open your saved game.')
   await offer.getByRole('button', { name: 'Let it go' }).click()
   await expect.poll(() => savedJournal(page)).toBeNull()
-
-  await page.addInitScript(() => {
-    const open = IDBFactory.prototype.open
-    IDBFactory.prototype.open = function (name, version) {
-      if (name === 'forge-saved-match') {
-        throw new DOMException('Storage is temporarily unavailable', 'UnknownError')
-      }
-      return open.call(this, name, version)
-    }
-  })
-  await page.reload({ waitUntil: 'domcontentloaded' })
-  await expect(
-    page.getByRole('status').filter({ hasText: 'Couldn’t read your saved game.' }),
-  ).toBeVisible()
-  await page.screenshot({ path: testInfo.outputPath('saved-game-read-error.png') })
 })

@@ -49,6 +49,10 @@ export class BrowserReplayCollector {
     this.responseReserveBytes = responseReserveBytes
   }
 
+  get inputsComplete(): boolean {
+    return !this.responsesFull
+  }
+
   incoming(messages: ProtoObject[]): void {
     if (!this.reserve(messages)) {
       return

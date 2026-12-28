@@ -4,7 +4,8 @@ import * as analytics from '@shared/observability/analytics'
 import { buildBootstrapMessages } from '@engine/wire/gre-bootstrap'
 import { buildGreWrapper } from '@engine/wire/gre-proto'
 import type { GREToClientMessage } from '@engine/generated/gre'
-import { GreMatchSaver } from './gre-match-saver'
+import { commitRebuiltSave, GreMatchSaver } from './gre-match-saver'
+import { BrowserReplayCollector } from '@engine/replay/browser-replay-collector'
 import { RESYNC } from '@engine/worker/browser-match-recovery'
 import { MemorySavedMatches } from './saved-match'
 import { savedPlan } from './saved-match-plan'
@@ -23,6 +24,35 @@ const request = { type: 30, msgId: 5, gameStateId: 4, systemSeatIds: [1] } as GR
 
 const spies: { mockRestore(): void }[] = []
 afterEach(() => spies.splice(0).forEach((spy) => spy.mockRestore()))
+
+it('commits the full input stream after the replay collector runs out of room for board frames', async () => {
+  const storage = new MemorySavedMatches()
+  const saver = new GreMatchSaver(storage)
+  saver.sourceAttached(config)
+  await saver.settled()
+  const original = (await storage.load())!
+  const collector = new BrowserReplayCollector(config, 16)
+  collector.incoming([request])
+  const input = Uint8Array.from(await buildGreWrapper({ type: 15, gameStateId: 4, respId: 5 }))
+  collector.outgoing(input)
+  expect(collector.snapshot('saved').status?.truncated).toBe(true)
+  const destination = { ...config, attemptId: 'new-writer' }
+  const rebuilt = await commitRebuiltSave(
+    storage,
+    destination,
+    { collector, checkpoint: null, history: [request], batches: [] },
+    original,
+    new AbortController().signal,
+  )
+  expect(await storage.load()).toMatchObject({ attemptId: destination.attemptId, inputs: [input] })
+  saver.sourceAttached(destination, collector, rebuilt)
+  saver.framesSent(await buildGreWrapper({ type: 15, gameStateId: 4, respId: 5 }))
+  await saver.settled()
+  const extended = (await storage.load())!
+  expect(extended.inputs).toHaveLength(2)
+  expect(extended.checkpoint).toMatchObject({ inputCount: 1, request, stateId: 4 })
+  expect((await savedPlan(extended)).target?.stateId).toBe(4)
+})
 
 it('saves each input as it is sent and checkpoints each answer', async () => {
   const storage = new MemorySavedMatches()

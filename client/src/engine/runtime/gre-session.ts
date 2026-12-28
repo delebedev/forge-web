@@ -62,6 +62,7 @@ import { commitRebuiltSave } from './gre-match-saver'
 import { untilAborted } from './saved-match-idb'
 import { savedPlan } from './saved-match-plan'
 import { readSavedMatch, retireSavedMatch } from './saved-match-retirement'
+import type { RebuiltSave } from './gre-store-events'
 import {
   loadSavedResumeOffer,
   rememberResumeFailure,
@@ -182,7 +183,7 @@ export function startAutoRetryable(diagnostic: BrowserFailureDiagnostic): boolea
 
 /** Moves a start in a tab on an older release onto the live release, before it asks for engine files. */
 type ReleaseGate = {
-  reloadBeforeStart(onto?: string): Promise<boolean> | boolean
+  reloadBeforeStart(): Promise<boolean> | boolean
   reload(asked?: boolean): boolean
 }
 
@@ -996,8 +997,8 @@ export class GreSessionStore {
       })
       this.markBrowserTerminal(context)
     }
-    if (reason === 'expired') {
-      await this.saved?.remove(config.attemptId).catch(() => {})
+    if (reason === 'expired' && attemptId) {
+      await this.saved?.remove(attemptId).catch(() => {})
     }
     if (this.config === config) {
       rememberResumeFailure(attemptId, reason, engine)
@@ -1106,7 +1107,10 @@ export class GreSessionStore {
       const prior =
         recoveringAttempt && this.saved
           ? await untilAborted(
-              this.store.saver.settled().then(() => this.saved!.load()),
+              this.store.saver
+                .settled()
+                .then(() => readSavedMatch(this.saved!))
+                .catch(() => null),
               signal,
             )
           : null
@@ -1140,7 +1144,9 @@ export class GreSessionStore {
         return 'superseded'
       }
       this.browserReplayMs = performance.now() - replayFrom
-      let committed
+      let rebuiltSave: RebuiltSave | undefined = recoveringAttempt
+        ? { priorAttempt: recoveringAttempt }
+        : undefined
       if (original && this.saved) {
         step = 'save'
         const workerStopped = () =>
@@ -1152,7 +1158,7 @@ export class GreSessionStore {
         promotionSignal = AbortSignal.any([controller.signal, match.source.interrupted])
         promoting = true
         try {
-          committed = await commitRebuiltSave(
+          rebuiltSave = await commitRebuiltSave(
             this.saved,
             active,
             recovered,
@@ -1163,12 +1169,16 @@ export class GreSessionStore {
           if (match.source.interrupted.aborted && error === match.source.interrupted.reason) {
             throw workerStopped()
           }
-          throw error
+          if (!recoveringAttempt || promotionSignal.aborted) {
+            throw error
+          }
         } finally {
           promoting = false
         }
         // A delayed completion callback does not change a committed transaction into a timeout.
-        committedConfig = active
+        if (rebuiltSave && 'meta' in rebuiltSave) {
+          committedConfig = active
+        }
         clearTimeout(timeout)
         if (generation !== this.browserLaunchGeneration || this.config !== config) {
           return 'superseded'
@@ -1190,7 +1200,7 @@ export class GreSessionStore {
           ...active,
           fetchCardMeta: (ids) => engine.fetchCardMeta(ids),
         },
-        committed ? { ...recovered, committed } : recovered,
+        rebuiltSave ? { ...recovered, saved: rebuiltSave } : recovered,
       )
       this.config = active
       if (this.store.gameOver) {

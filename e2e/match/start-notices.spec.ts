@@ -152,10 +152,7 @@ test('a page the live engine keeps refusing offers a reload, not a retry', async
   await expect(reload).toBeVisible()
 })
 
-test('a saved match the player lets go is not offered again', async ({ page }) => {
-  await page.route('**/browser-engine/release.json', (route) => route.fulfill({ status: 404 }))
-  await page.goto('/play/game')
-  await expect(button(page, 'Start game')).toBeVisible()
+async function installSavedMatch(page: Page) {
   await page.evaluate(async () => {
     const db = await new Promise<IDBDatabase>((resolve, reject) => {
       const open = indexedDB.open('forge-saved-match', 1)
@@ -187,6 +184,13 @@ test('a saved match the player lets go is not offered again', async ({ page }) =
     await new Promise((resolve) => (write.oncomplete = resolve))
     db.close()
   })
+}
+
+test('a saved match the player lets go is not offered again', async ({ page }) => {
+  await page.route('**/browser-engine/release.json', (route) => route.fulfill({ status: 404 }))
+  await page.goto('/play/game')
+  await expect(button(page, 'Start game')).toBeVisible()
+  await installSavedMatch(page)
   // Home opens Play for a returning player, and Play still offers the game.
   await page.evaluate(() => localStorage.setItem('forge:played', 'true'))
   await page.goto('/')
@@ -223,6 +227,94 @@ test('a saved match the player lets go is not offered again', async ({ page }) =
   await page.reload()
   await expect(button(page, 'Start game')).toBeVisible()
   await expect(offer).toBeHidden()
+})
+
+test('a saved game can be checked again after a storage read failure', async ({
+  page,
+}, testInfo) => {
+  await page.goto('/play/game')
+  await installSavedMatch(page)
+  await page.addInitScript(() => {
+    const open = IDBFactory.prototype.open
+    IDBFactory.prototype.open = function (name, version) {
+      if (name === 'forge-saved-match' && sessionStorage.getItem('reject-saved-game-read')) {
+        throw new DOMException('Storage is temporarily unavailable', 'UnknownError')
+      }
+      return open.call(this, name, version)
+    }
+  })
+  await page.evaluate(() => sessionStorage.setItem('reject-saved-game-read', 'yes'))
+  await page.reload({ waitUntil: 'domcontentloaded' })
+  await expect(button(page, 'Start game')).toBeVisible()
+  await expect(page.getByText('Couldn’t read your saved game.')).toHaveCount(0)
+  const { revision } = (await (await page.request.get('/version.json')).json()) as {
+    revision: string
+  }
+  await page.evaluate((pageRelease) => {
+    localStorage.setItem(
+      'forge:gre:lastResumeFailure',
+      JSON.stringify({
+        attemptId: 'saved-fixture',
+        page: pageRelease,
+        status: 'retry',
+      }),
+    )
+  }, revision)
+  await page.reload({ waitUntil: 'domcontentloaded' })
+  const notice = page.getByRole('status').filter({ hasText: 'Couldn’t read your saved game.' })
+  await expect(notice).toBeVisible()
+  await page.screenshot({ path: testInfo.outputPath('saved-game-read-error.png') })
+  await page.evaluate(() => sessionStorage.removeItem('reject-saved-game-read'))
+  await notice.getByRole('button', { name: 'Try again' }).click()
+  await expect(page.getByRole('dialog', { name: 'Game in progress' })).toContainText(
+    'Your save is still here.',
+  )
+})
+
+test('a saved game with an unavailable engine check can recheck without entering a match', async ({
+  page,
+}, testInfo) => {
+  const manifest = '**/browser-engine/release.json'
+  await page.route(manifest, (route) => route.fulfill({ status: 503 }))
+  await page.goto('/play/game')
+  await installSavedMatch(page)
+  await page.evaluate(async () => {
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const open = indexedDB.open('forge-saved-match')
+      open.onsuccess = () => resolve(open.result)
+      open.onerror = () => reject(open.error)
+    })
+    const tx = db.transaction('meta', 'readwrite')
+    tx.objectStore('meta').put('saved-fixture', 'cross-build')
+    await new Promise((resolve) => (tx.oncomplete = resolve))
+    db.close()
+  })
+  await page.reload({ waitUntil: 'domcontentloaded' })
+  const offer = page.getByRole('dialog', { name: 'Game in progress' })
+  await expect(offer).toContainText('Couldn’t check your saved game.')
+  await page.screenshot({ path: testInfo.outputPath('saved-game-check-unavailable.png') })
+  await page.unroute(manifest)
+  await page.route(manifest, (route) =>
+    route.fulfill({
+      json: { schemaVersion: 2, releaseId: 'b'.repeat(64), startupAssets: [], assets: [] },
+    }),
+  )
+  await offer.getByRole('button', { name: 'Try again' }).click()
+  await expect(offer).toContainText('This version can’t open your saved game.')
+  await expect(page).toHaveURL(/\/play\/game$/)
+})
+
+test('returning to a puzzle resume entry does not start a fresh puzzle', async ({ page }) => {
+  const manifest = '**/browser-engine/release.json'
+  await page.route(manifest, () => {})
+  await page.goto('/play/game')
+  await page.evaluate(() => {
+    history.pushState({ resumePuzzle: true }, '', '/challenge/growth-curve-v1')
+    window.dispatchEvent(new PopStateEvent('popstate'))
+  })
+  await expect(page).toHaveURL(/\/play\/game$/)
+  await page.goto('/challenge/growth-curve-v1', { waitUntil: 'domcontentloaded' })
+  await expect(page.getByText('Preparing challenge', { exact: true })).toBeVisible()
 })
 
 test('home and Play lead to a private table when friends can play', async ({ page }) => {

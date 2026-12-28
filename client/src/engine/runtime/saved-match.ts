@@ -69,8 +69,8 @@ export interface SavedMatchStorage {
   /** Throws `SavedMatchReplaced` when the saved match is no longer `attemptId`'s; so does `update`. */
   append(attemptId: string, index: number, bytes: Uint8Array): Promise<void>
   update(meta: SavedMatchMeta): Promise<void>
-  /** Removes the saved match, or only the one `attemptId` names. */
-  remove(attemptId?: string): Promise<void>
+  /** Removes only the save that belongs to this attempt. */
+  remove(attemptId: string): Promise<void>
 }
 
 const DB_NAME = 'forge-saved-match'
@@ -111,7 +111,7 @@ function inputRange(attemptId: string): IDBKeyRange {
   return IDBKeyRange.bound([attemptId, 0], [attemptId, Infinity])
 }
 
-/** A promoted match uses reserved keys in `meta` so an old page's `begin` cannot clear it. */
+/** New saves use reserved keys in `meta`; legacy rows can still be read and retired. */
 export class IndexedDbSavedMatches implements SavedMatchStorage {
   private db: Promise<IDBDatabase> | null = null
 
@@ -277,14 +277,8 @@ export class IndexedDbSavedMatches implements SavedMatchStorage {
     )
   }
 
-  private putMeta(tx: IDBTransaction, slot: Slot): void {
-    const store = tx.objectStore(META)
-    const { save } = slot
-    if (slot.protected) {
-      store.put({ matchId: save.config.matchId, save } satisfies Promotion, PROMOTED)
-    } else {
-      store.put(save, CURRENT)
-    }
+  private putMeta(tx: IDBTransaction, save: SavedMatchMeta): void {
+    tx.objectStore(META).put({ matchId: save.config.matchId, save } satisfies Promotion, PROMOTED)
   }
 
   private async promotion(tx: IDBTransaction): Promise<Promotion | undefined> {
@@ -333,7 +327,7 @@ export class IndexedDbSavedMatches implements SavedMatchStorage {
 
   private writeSave(tx: IDBTransaction, save: SavedMatchMeta, inputs: Uint8Array[]): Promise<void> {
     const store = tx.objectStore(META)
-    this.putMeta(tx, { save, protected: true })
+    this.putMeta(tx, save)
     store.delete(inputRange(save.attemptId))
     inputs.forEach((bytes, index) => store.put(bytes, [save.attemptId, index]))
     return done(tx)
@@ -355,42 +349,35 @@ export class IndexedDbSavedMatches implements SavedMatchStorage {
   }
 
   append(attemptId: string, index: number, bytes: Uint8Array): Promise<void> {
-    return this.writeOwn(attemptId, (tx, slot) =>
-      tx.objectStore(slot.protected ? META : INPUTS).put(bytes, [attemptId, index]),
-    )
+    return this.writeOwn(attemptId, (tx) => tx.objectStore(META).put(bytes, [attemptId, index]))
   }
 
   update(meta: SavedMatchMeta): Promise<void> {
-    return this.writeOwn(meta.attemptId, (tx, slot) => this.putMeta(tx, { ...slot, save: meta }))
+    return this.writeOwn(meta.attemptId, (tx) => this.putMeta(tx, meta))
   }
 
   /** Writes in the transaction that checks the saved match is still `attemptId`'s. */
-  private writeOwn(
-    attemptId: string,
-    run: (tx: IDBTransaction, slot: Slot) => void,
-  ): Promise<void> {
+  private writeOwn(attemptId: string, run: (tx: IDBTransaction) => void): Promise<void> {
     return this.transact('readwrite', async (tx) => {
       const current = await this.current(tx)
-      if (current?.save.attemptId !== attemptId) {
+      if (!current?.protected || current.save.attemptId !== attemptId) {
         throw new SavedMatchReplaced(current?.save.attemptId)
       }
-      run(tx, current)
+      run(tx)
       await done(tx)
     })
   }
 
-  remove(attemptId?: string): Promise<void> {
+  remove(attemptId: string): Promise<void> {
     return this.transact('readwrite', async (tx) => {
       const meta = tx.objectStore(META)
       const promoted = await this.promotion(tx)
       const current = (await request(meta.get(CURRENT))) as SavedMatchMeta | undefined
-      const removesPromotion =
-        promoted?.save && (!attemptId || promoted.save.attemptId === attemptId)
+      const removesPromotion = promoted?.save?.attemptId === attemptId
       if (removesPromotion) {
         this.retirePromotion(tx, promoted)
       }
       if (
-        !attemptId ||
         current?.attemptId === attemptId ||
         (removesPromotion && current?.config.matchId === promoted?.matchId)
       ) {
@@ -398,10 +385,13 @@ export class IndexedDbSavedMatches implements SavedMatchStorage {
           meta.put(true, retiredKey(current.config.matchId))
         }
         meta.delete(CURRENT)
-        if (!attemptId || (await request(meta.get(CROSS_BUILD))) === attemptId) {
-          meta.delete(CROSS_BUILD)
-        }
         tx.objectStore(INPUTS).clear()
+      }
+      if (
+        (removesPromotion || current?.attemptId === attemptId) &&
+        (await request(meta.get(CROSS_BUILD))) === attemptId
+      ) {
+        meta.delete(CROSS_BUILD)
       }
       await done(tx)
     })
@@ -474,8 +464,8 @@ export class MemorySavedMatches implements SavedMatchStorage {
     this.saved = { ...meta, inputs: this.own(meta.attemptId).inputs }
   }
 
-  async remove(attemptId?: string): Promise<void> {
-    if (!attemptId || this.saved?.attemptId === attemptId) {
+  async remove(attemptId: string): Promise<void> {
+    if (this.saved?.attemptId === attemptId) {
       this.saved = null
       this.trial = undefined
     }

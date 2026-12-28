@@ -2788,13 +2788,32 @@ describe('resuming a saved browser match', () => {
     })
   })
 
+  it('only offers to recheck failed storage after a known save could not load', async () => {
+    tab({})
+    const saved = new MemorySavedMatches()
+    const load = spyOn(saved, 'load').mockRejectedValue(new DOMException('busy', 'UnknownError'))
+    spies.push(
+      load,
+      spyOn(router, 'reactNavigate').mockImplementation(() => {}),
+    )
+    expect(await reloaded(saved).resumeOffer()).toBeNull()
+    tab(config)
+    const reloading = reloaded(saved)
+    await settle(reloading)
+    expect(await reloading.resumeOffer()).toMatchObject({ status: 'storage-unavailable' })
+  })
+
   it('never offers a completed game even if storage could not delete it at completion', async () => {
     tab({})
     const saved = new MemorySavedMatches()
     const original = savedMatch()
     saved.saved = original
     greStore = offlineGreStore({ savedMatches: saved })
-    greStore.saver.sourceAttached(config, undefined, original)
+    greStore.saver.sourceAttached(config, undefined, {
+      meta: original,
+      inputCount: 0,
+      messages: [],
+    })
     spies.push(
       spyOn(saved, 'remove').mockRejectedValueOnce(new DOMException('busy', 'UnknownError')),
     )
@@ -2835,7 +2854,11 @@ describe('resuming a saved browser match', () => {
       const original = savedMatch()
       saved.saved = original
       greStore = offlineGreStore({ savedMatches: saved })
-      greStore.saver.sourceAttached(config, undefined, original)
+      greStore.saver.sourceAttached(config, undefined, {
+        meta: original,
+        inputCount: 0,
+        messages: [],
+      })
       const closed = new AbortController()
       const engine = {
         createMatch: () =>
@@ -3092,6 +3115,66 @@ describe('resuming a saved browser match', () => {
     expect(connect).toHaveBeenCalledTimes(1)
     session.clear()
   })
+
+  it.each(['stored', 'read fails', 'commit fails'] as const)(
+    'recovers a failed live game when storage is %s',
+    async (storage) => {
+      tab(config)
+      const saved = new MemorySavedMatches()
+      const original = savedMatch()
+      saved.saved = original
+      greStore = offlineGreStore({ savedMatches: saved })
+      const source = new BrowserMatchSource({ send() {} }, 'browser-recovered')
+      source.start({ onOpen() {}, onReset() {}, onBatch() {}, onError() {}, onClose() {} })
+      const session = new GreSessionStore(
+        config,
+        () =>
+          ({
+            releaseId: config.engineBuild,
+            createMatch: async () => ({ matchId: source.matchId, source }),
+            dispose() {},
+            failureCause: () => null,
+          }) as unknown as BrowserEngine,
+        { store: greStore, saved, reportFailure },
+      )
+      const internal = session as unknown as {
+        browserPhase: string
+        browserRecovery: ReturnType<BrowserReplayCollector['snapshot']>
+      }
+      internal.browserPhase = 'failed'
+      internal.browserRecovery = new BrowserReplayCollector(config).snapshot('failure')
+      spies.push(spyOn(recovery, 'replayBrowserMatch').mockResolvedValue(replayed()))
+      if (storage === 'read fails') {
+        spies.push(
+          spyOn(saved, 'load').mockRejectedValueOnce(new DOMException('busy', 'UnknownError')),
+        )
+      }
+      if (storage === 'commit fails') {
+        spies.push(
+          spyOn(saved, 'promote').mockRejectedValueOnce(
+            new DOMException('full', 'QuotaExceededError'),
+          ),
+        )
+      }
+      expect(await session.recoverBrowser()).toBe(true)
+      expect(session.snapshot().browserPhase).toBe('active')
+      const input = await buildGreWrapper({ type: 15, gameStateId: 12 })
+      greStore.saver.framesSent(input)
+      await greStore.saver.settled()
+      if (storage === 'stored') {
+        expect(await saved.load()).toMatchObject({
+          attemptId: session.config?.attemptId,
+          inputs: [input],
+        })
+      } else {
+        expect(await saved.load()).toEqual(original)
+      }
+      greStore.saver.sessionFinished('completed')
+      await greStore.saver.settled()
+      expect(await saved.load()).toBeNull()
+      session.clear()
+    },
+  )
 
   it.each([
     'commit',

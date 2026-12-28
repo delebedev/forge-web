@@ -15,6 +15,7 @@ export function ResumeOffer() {
   const { browserPhase } = useGreSessionSnapshot()
   const [offer, setOffer] = useState<SavedResumeOffer | null>(null)
   const [read, setRead] = useState(0)
+  const [readErrorDismissed, dismissReadError] = useState(false)
   const offered = useRef('')
   const idle = browserPhase === 'idle'
 
@@ -45,11 +46,17 @@ export function ResumeOffer() {
   }
   const { saved, status } = offer
   if (!saved) {
+    if (readErrorDismissed) {
+      return null
+    }
     return (
       <div className={styles.notice} role="status">
         <p>Couldn’t read your saved game.</p>
         <Button size="compact" onClick={() => setRead((value) => value + 1)}>
           Try again
+        </Button>
+        <Button size="compact" variant="secondary" onClick={() => dismissReadError(true)}>
+          Dismiss
         </Button>
       </div>
     )
