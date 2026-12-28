@@ -3,6 +3,8 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { TableCodeSchema } from '@contract/table-wire'
 import { FriendStatusSchema } from '@contract/wire-schemas'
 import { readJson } from '@shared/api/decoding'
+import { createPod } from '@features/pod/pod-room'
+import { PodPage } from '@features/pod/PodPage'
 import { isDesktop, NeedsDesktop } from './NeedsDesktop'
 import { OpenTable } from './OpenTable'
 import { TablePage } from './TablePage'
@@ -30,9 +32,16 @@ export default function TableRoute({ code, as, canUseSavedDecks, unavailable }: 
   if (!isDesktop()) {
     return <NeedsDesktop />
   }
+  if (code && new URLSearchParams(location.search).has('pod')) {
+    return <PodPage code={code} />
+  }
   return code === undefined ? (
     <OpenTable
       create={createTable}
+      pod={{
+        create: createPod,
+        onCreated: (created) => location.assign(`/play/table?pod#${created}`),
+      }}
       onCreated={(created) => location.assign(`/play/table#${created}`)}
       canUseSavedDecks={canUseSavedDecks}
     />

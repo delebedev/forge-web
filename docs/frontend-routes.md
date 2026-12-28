@@ -20,6 +20,7 @@ game survives. For other routes navigation is client-side.
 | `/login`                   | `LoginPage`                    | no          | Login/signup forms, replay backdrop                                                                                                                                    |
 | `/play/friends`            | `TableRoute` → `OpenTable`     | no          | On an enabled origin, Play with a friend on Home and in the app menu. Choose a format and a name and open a table.                                                     |
 | `/play/table#<code>`       | `TableRoute` → `TablePage`     | no          | The table: lobby, game and result, for its host and its guests. The code is the invite and stays in the fragment. `?as=2` seats a second person from the same browser. |
+| `/play/table?pod#<code>`   | `TableRoute` → `PodPage`       | no          | One invite for a shared eight-seat draft, deck building and private duels. Each browser holds one seat. |
 | `/play/friend#<code>`      | `Friends`                      | no          | Two-player invites from a page opened before tables had a lobby. Without a code it hosts such a room in development; production returns 404.                           |
 | `/play/game`               | `GameSetupRoute` → `GameSetup` | no          | Setup: format, deck, opponent. Opens on Commander, or Constructed with `?format=constructed`; guests keep decks in this browser                                                                                                 |
 | `/play/limited`            | `LimitedRoute` → `LimitedView` | no          | Draft/sealed mode picker, `?mode=draft\|sealed`                                                                                                                        |
@@ -276,7 +277,7 @@ controls exist only in development, at `/play/replay`. How the game was recorded
 
 ## Private tables
 
-A [table](adr/010-invite-only-tables.md) seats two people for Constructed and up to four players for
+A [table](adr/010-invite-only-tables.md) seats two people for Constructed or Limited and up to four players for
 Commander, people or computers. It opens as a lobby: everybody picks a name and a deck and says they are
 ready, and the host fills or closes empty seats and starts. The game uses the regular desktop `GrePlay`
 board, and each person answers only their own decisions. Anyone can concede and keep watching, or leave.
@@ -285,4 +286,9 @@ After a game everybody is back in the lobby with their seats and decks.
 A person who reloads or loses the connection gets their seat back, in the lobby and in a game. A host who
 reloads loses the running game, and the table goes back to the lobby. It closes when the host closes it or
 stays away for a minute. A phone or tablet is told to use a computer. Tables have no public listing,
-spectator, replay, course, draft or coaching controls.
+spectator, replay, course or coaching controls.
+
+Under Limited, two people can bring separate decks or two to eight can
+[draft together](adr/015-shared-draft.md). The pod keeps its connection while a pair
+plays. The link always rejoins the pod. Only the two players in a duel get its table
+code. Each returns to the opponent list with the same deck after the game.
