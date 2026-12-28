@@ -4,3 +4,4 @@ User-agent: *
 Allow: /
 
 Sitemap: https://forgeweb.app/sitemap.xml
+Sitemap: https://forgeweb.app/blog/sitemap-index.xml
