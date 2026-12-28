@@ -3,7 +3,6 @@ package forge.web.browser.limited
 import forge.gamemodes.limited.BoosterDraft
 import forge.gamemodes.limited.LimitedPlayerAI
 import forge.gamemodes.limited.LimitedPoolType
-import forge.item.PaperCard
 import forge.item.generation.UnOpenedProduct
 import forge.model.FModel
 import kotlinx.serialization.Serializable
@@ -48,7 +47,7 @@ internal class DraftPod private constructor(
     sets: List<String>,
     private val humans: Set<Int>,
 ) : BoosterDraft(LimitedPoolType.Full, SEATS) {
-    private val pending = mutableMapOf<Int, PaperCard>()
+    private val pendingSlots = mutableMapOf<Int, Int>()
     private val pools = List(SEATS) { mutableListOf<String>() }
     private val sides = List(SEATS) { mutableListOf<String>() }
     private var turn = 0
@@ -67,7 +66,7 @@ internal class DraftPod private constructor(
     }
 
     private fun view(seat: Int): PodView {
-        val pack = if (complete || seat in pending) null else allPlayers[seat].nextChoice()
+        val pack = if (complete || seat in pendingSlots) null else allPlayers[seat].nextChoice()
         return PodView(
             seat,
             minOf(round, numRounds) - 1,
@@ -83,22 +82,33 @@ internal class DraftPod private constructor(
 
     private fun accept(choice: PodPick) {
         val seat = choice.seat
-        require(!complete && seat in humans && seat !in pending && choice.turn == turn) { "Expired draft choice" }
+        require(!complete && seat in humans && seat !in pendingSlots && choice.turn == turn) { "Expired draft choice" }
         val pack = requireNotNull(allPlayers[seat].nextChoice())
         require(pack.id == choice.packId && pack.getOrNull(choice.slot)?.name == choice.card) { "Card outside the offer" }
-        pending[seat] = pack[choice.slot]
+        pendingSlots[seat] = choice.slot
         pools[seat].add(choice.card)
         if (choice.sideboard) sides[seat].add(choice.card)
 
         // Resolve in seating order regardless of network arrival order. Short packs
         // can leave only bots with a choice at the end of a round.
-        while (!complete && humans.all { it in pending || allPlayers[it].nextChoice() == null }) {
+        while (!complete && humans.all { it in pendingSlots || allPlayers[it].nextChoice() == null }) {
             for ((index, player) in allPlayers.withIndex()) {
-                if (player.nextChoice() == null) continue
-                val card = pending[index] ?: requireNotNull((player as LimitedPlayerAI).chooseCard())
+                val pack = player.nextChoice() ?: continue
+                val slot = pendingSlots[index]
+                val card =
+                    if (slot == null) {
+                        requireNotNull((player as LimitedPlayerAI).chooseCard())
+                    } else {
+                        pack[slot].also { selected ->
+                            // Forge removes the first equal card. Put the selected occurrence there
+                            // so removing it leaves the other slots in their original order.
+                            val first = pack.indexOf(selected)
+                            if (first != slot) pack.add(first, pack.removeAt(slot))
+                        }
+                    }
                 check(player.draftCard(card) == true) { "Unsupported in-draft action" }
             }
-            pending.clear()
+            pendingSlots.clear()
             passPacks()
             turn++
             pick++

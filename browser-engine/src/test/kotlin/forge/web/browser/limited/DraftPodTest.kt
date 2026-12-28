@@ -70,6 +70,25 @@ class DraftPodTest {
     }
 
     @Test
+    fun `a late duplicate pick leaves every other slot in order`() {
+        val request = start.copy(seed = 1, humans = (0..7).toList())
+        val offered = DraftPod.replay(request)
+        val view = offered[1]
+        val slot = 6
+        val card = view.pack[slot]
+        assertEquals("Felidar Savior", card)
+        assertEquals(card, view.pack[3])
+        assertTrue(view.pack[4] != card)
+        val chosen = view.first().copy(slot = slot, card = card)
+        val picks = offered.map { if (it.seat == view.seat) chosen else it.first() }
+        val next = DraftPod.replay(request.copy(picks = picks))
+        assertEquals(listOf(card), next[1].pool)
+        val recipient = next[2]
+        assertEquals(view.packId, recipient.packId)
+        assertEquals(view.pack.toMutableList().apply { removeAt(slot) }, recipient.pack)
+    }
+
+    @Test
     fun `three mixed rounds pass the exact remainder and reverse direction twice`() {
         var request = start.copy(packSets = listOf("2ED", "ARN", "ATQ"), humans = (0..7).toList())
         var views = DraftPod.replay(request)
