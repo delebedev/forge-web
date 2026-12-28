@@ -183,3 +183,48 @@ test('live Ward grants share a passive explanation at the same cost without chan
   })
   expect(cardRulesPresentation(show([]), true).mechanicHelp).toEqual([ward])
 })
+
+test('Warp and artifact gifts move only their exact reminders into inspection help', () => {
+  for (const [types, declaration, description] of [
+    [
+      'Creature — Angel',
+      'Warp {1}{W}',
+      'You may cast this card from your hand for its warp cost. Exile this creature at the beginning of the next end step, then you may cast it from exile on a later turn.',
+    ],
+    [
+      'Enchantment',
+      'Warp {1}{W}',
+      'You may cast this card from your hand for its warp cost. Exile this enchantment at the beginning of the next end step, then you may cast it from exile on a later turn.',
+    ],
+    [
+      'Instant',
+      'Gift a Treasure',
+      `You may promise an opponent a gift as you cast this spell. If you do, they create a Treasure token before its other effects. It's an artifact with "{T}, Sacrifice this token: Add one mana of any color."`,
+    ],
+    [
+      'Instant',
+      'Gift a Food',
+      `You may promise an opponent a gift as you cast this spell. If you do, they create a Food token before its other effects. It's an artifact with "{2}, {T}, Sacrifice this token: You gain 3 life."`,
+    ],
+  ] as const) {
+    const warp = declaration.startsWith('Warp')
+    const row = {
+      ...help,
+      keyword: warp ? 'Warp' : 'Gift',
+      title: warp ? 'Warp' : declaration,
+      cost: warp ? '{1}{W}' : null,
+      description,
+      reminderAt: declaration.length,
+    }
+    const rulesText = `${declaration} (${description})\n${instruction}`
+    const meta = { ...face, types, rulesText, mechanicHelp: [row] }
+    const card = cardView(object, [], parseGreCardMeta({ 77: meta }))!
+    expect(cardRulesPresentation(card, true)).toEqual({
+      rulesText: `${declaration}\n${instruction}`,
+      faces: [],
+      mechanicHelp: [row],
+    })
+    expect(cardRulesPresentation(card).rulesText).toBe(rulesText)
+    expect(cardRulesPresentation({ ...card, typeLine: 'Land' }, true).rulesText).toBe(rulesText)
+  }
+})

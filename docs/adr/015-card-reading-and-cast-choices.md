@@ -39,7 +39,10 @@ in draft, deck, match and replay. Keep the original printed rules and their
 order, including costs, conditions, modes and linked-face boundaries. Put one
 passive mechanic panel beside the card where space permits, or below it in
 the same reading region. Use one reachable vertical scroll region at a
-readable size. The panel has no mechanic buttons or separate disclosure.
+readable size. On the desktop board, keep the hover frame at printed size.
+Shrink dense rules to 12px, then scroll them inside the frame. Wheel and
+keyboard input reach both the rules and any overflow in the surrounding
+inspection through one named focus target. The panel has no mechanic buttons or separate disclosure.
 Make inspection stable for keyboard and pointer, with focus return; opening
 or reading it must not pick a draft card or edit a deck. Existing pick and
 edit actions stay available.

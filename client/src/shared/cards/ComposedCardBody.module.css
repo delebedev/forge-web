@@ -425,7 +425,7 @@
   margin-top: 4px;
 }
 
-/* An inspection scrolls the whole reading region, never the rules inside a clipped frame. */
+/* Inspections grow with the text. The desktop board fixes the hover frame and scrolls dense rules inside it. */
 :global([data-card-inspection]) .card:not(.back) {
   /* Keep the printed ratio for short cards and grow for longer rules. */
   display: grid;

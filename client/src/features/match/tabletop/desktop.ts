@@ -95,6 +95,29 @@ export function desktop(
   const effects = byId('lens-effects')
   const beside = () => game.querySelector<HTMLDialogElement>('.casting[data-beside][open]')
   const reading = () => lens.querySelector<HTMLElement>('[data-card-inspection]')
+  function scrollAreas(panel: HTMLElement, event?: WheelEvent) {
+    const rules = panel.querySelector<HTMLElement>('[data-card-rules]')
+    const help = panel.querySelector<HTMLElement>('[data-mechanic-help]')
+    const areas = event && help && inside(event, help) ? [panel, rules] : [rules, panel]
+    return areas.filter(
+      (area): area is HTMLElement => !!area && area.scrollHeight > area.clientHeight,
+    )
+  }
+
+  // Keep one named focus target. Pass any movement left at an edge to the next area.
+  function scrollReading(panel: HTMLElement, delta: number, event?: WheelEvent) {
+    const areas = scrollAreas(panel, event)
+    for (const area of areas) {
+      const before = area.scrollTop
+      area.scrollTop += delta
+      delta -= area.scrollTop - before
+      if (Math.abs(delta) < 1) {
+        break
+      }
+    }
+    return areas.length > 0
+  }
+
   function scrollPanel(event: MouseEvent) {
     const panel = reading()
     if (!panel || panel.clientWidth === 0) {
@@ -103,7 +126,7 @@ export function desktop(
     if (inside(event, panel)) {
       return panel
     }
-    if (!(event instanceof WheelEvent) || panel.scrollHeight <= panel.clientHeight) {
+    if (!(event instanceof WheelEvent)) {
       return
     }
     // A hovered card may be far from its preview. Keep the pointer on the source.
@@ -255,6 +278,19 @@ export function desktop(
       }
       const focus = e.target as HTMLElement
       if (lens.contains(focus)) {
+        const steps: Record<string, number> = {
+          ArrowDown: 40,
+          ArrowUp: -40,
+          PageDown: focus.clientHeight,
+          PageUp: -focus.clientHeight,
+          Home: -Number.MAX_SAFE_INTEGER,
+          End: Number.MAX_SAFE_INTEGER,
+          ' ': (e.shiftKey ? -1 : 1) * focus.clientHeight,
+        }
+        const step = steps[e.key]
+        if (step && scrollReading(focus, step)) {
+          e.preventDefault()
+        }
         if ((e.key === 'Escape' || e.key === 'Tab') && helpSource?.isConnected) {
           if (e.key === 'Escape' || e.shiftKey) {
             e.preventDefault()
@@ -295,12 +331,7 @@ export function desktop(
       if (e.key === 'Tab' && !e.shiftKey && view.phase !== 'target' && previous) {
         const piece = focus.closest<HTMLElement>(PIECE)
         const panel = reading()
-        if (
-          piece &&
-          cardAt(piece)?.id === previous.id &&
-          panel &&
-          panel.scrollHeight > panel.clientHeight
-        ) {
+        if (piece && cardAt(piece)?.id === previous.id && panel && scrollAreas(panel).length) {
           e.preventDefault()
           helpSource = focus
           panel.focus({ preventScroll: true })
@@ -405,8 +436,9 @@ export function desktop(
           : e.deltaMode === WheelEvent.DOM_DELTA_LINE
             ? 16
             : 1
-      e.preventDefault()
-      panel.scrollTop += e.deltaY * step
+      if (scrollReading(panel, e.deltaY * step, e)) {
+        e.preventDefault()
+      }
     },
     { passive: false, signal },
   )
