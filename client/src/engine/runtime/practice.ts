@@ -76,10 +76,18 @@ function describe(input: ClientToGREMessage, journal: TranscriptBundle) {
   if (input.type === ClientMessageType.SubmitTargetsReq) {
     return 'Confirmed targets'
   }
-  if (input.castingTimeOptionsResp) {return 'Chose casting options'}
-  if (input.effectCostResp) {return 'Chose a cost'}
-  if (input.selectReplacementResp) {return 'Chose a replacement effect'}
-  if (input.numericInputResp) {return 'Chose a number'}
+  if (input.castingTimeOptionsResp) {
+    return 'Chose casting options'
+  }
+  if (input.effectCostResp) {
+    return 'Chose a cost'
+  }
+  if (input.selectReplacementResp) {
+    return 'Chose a replacement effect'
+  }
+  if (input.numericInputResp) {
+    return 'Chose a number'
+  }
   if (input.optionalResp) {
     return 'Answered a question'
   }
