@@ -160,6 +160,7 @@ export function transcriptCardMeta(bundle: TranscriptBundle): Map<number, CardMe
       toughness: value.toughness ?? null,
       types: value.types ?? null,
       subtypes: value.subtypes ?? null,
+      artist: typeof value.artist === 'string' ? value.artist : undefined,
       imageUrl: normalizeCardImageUrl(value.name ?? null, value.imageUrl ?? null),
       keywords: value.keywords ?? [],
       rulesText: typeof value.rulesText === 'string' ? value.rulesText : null,

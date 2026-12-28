@@ -185,6 +185,7 @@ export function offeredVersions({ card, offers, close }: OfferMenu): Version[] {
             ...face,
             ...part,
             ...cardFrame(part),
+            artist: part.imageUrl ? part.artist : face.artist,
             imageUrl: part.imageUrl || face.imageUrl,
             layout: 'ordinary',
           },

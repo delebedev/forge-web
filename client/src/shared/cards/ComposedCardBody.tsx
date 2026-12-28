@@ -166,10 +166,7 @@ export function ComposedCardBody({
             ))}
           </div>
         )}
-        <div className={styles.footer}>
-          <span>Forge Web</span>
-          {card.artist && <span>Illus. {card.artist}</span>}
-        </div>
+        <div className={styles.footer}>{card.artist && <span>Illus. {card.artist}</span>}</div>
       </div>
     </div>
   )
@@ -726,6 +723,7 @@ export function cardBodyFromView(
     name: card.name,
     manaCost: card.manaCost,
     typeLine: card.typeLine,
+    artist: card.artist,
     imageUrl: card.imageUrl,
     setCode: card.setCode,
     rarity: card.rarity,
@@ -837,6 +835,7 @@ function cardFaceFromView(card: CardView, rulesText: string): CardFaceView {
     colors: card.colors,
     powerToughness: card.powerToughness,
     rulesText,
+    artist: card.artist,
     imageUrl: card.imageUrl,
     loyalty: card.loyalty,
     defense: card.defense,

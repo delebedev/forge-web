@@ -53,7 +53,7 @@ export class CardImageIndex {
     const version = db.query("SELECT value FROM metadata WHERE key = 'schema_version'").get() as {
       value: string
     } | null
-    if (version?.value !== '1') {
+    if (version?.value !== '2') {
       throw new Error('Unsupported card image index schema')
     }
     const images = new Map<string, ImageUrls>()

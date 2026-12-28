@@ -19,7 +19,7 @@ import {
   type EngineCommandType,
 } from '../engine-commands'
 import { ENGINE_RUNTIME } from '../browser-runtime'
-import { cardImage } from '../card-image'
+import { cardImage, type CardImages } from '../card-image'
 import { assetMatches } from '../release-asset'
 import { instantiateEngine, type EngineFrame, type EngineModule } from './engine-module'
 
@@ -90,7 +90,7 @@ let activeMatchId: string | null = null
 let startingMatchId: string | null = null
 let commandError: string | null = null
 let release: BrowserRelease
-let cardImages: Record<string, string[]>
+let cardImages: CardImages
 let initializationObservation: InitializationObservation | undefined
 
 /** A download that stayed silent through every retry; its reply says `stalled`. */
@@ -580,7 +580,7 @@ async function execute(data: CommandMessage): Promise<unknown> {
         data as unknown as EngineCommandMessages['metadata'],
       )) as Record<string, { name: string; tokenScript?: string | null; imageUrl?: string | null }>
       for (const card of Object.values(result)) {
-        card.imageUrl = cardImage(cardImages, card)
+        Object.assign(card, cardImage(cardImages, card))
         delete card.tokenScript
       }
       return result

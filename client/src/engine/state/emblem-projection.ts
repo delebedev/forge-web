@@ -41,6 +41,7 @@ export function effectView(
     manaCost: '',
     powerToughness: '',
     rulesText,
+    artist: source?.artist,
     imageUrl: source?.imageUrl ?? '',
     tapped: false,
     attacking: false,

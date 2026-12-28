@@ -38,6 +38,8 @@ test('renders a Saga as art crop with a chapter rail', () => {
   const html = renderToStaticMarkup(<ComposedCardBody card={card} />)
 
   expect(html).toContain('data-layout="saga"')
+  expect(html).toContain('Illus. An Artist')
+  expect(html).not.toContain('Forge Web')
   expect(html).toContain('/art_crop/front/a/b/card.jpg')
   expect(html).toContain('First chapter.')
   expect(html).toContain('>III<')
@@ -610,4 +612,18 @@ test('granted keywords precede printed keywords and abilities', () => {
 
   const html = renderToStaticMarkup(<ComposedCardBody card={card} readingSize="readable" />)
   expect(html).toMatch(/Indestructible, Haste.*Flying.*When this creature enters/s)
+})
+
+test('a composed card credits its illustration only when the view supplies an artist', () => {
+  const render = (artist?: string) =>
+    renderToStaticMarkup(
+      <ComposedCardBody
+        card={cardBodyFromView(
+          view({ name: 'Sample', typeLine: 'Instant', imageUrl: 'sample.jpg', artist }),
+        )}
+      />,
+    )
+  expect(render('Painter')).toContain('Illus. Painter')
+  expect(render()).not.toContain('Illus.')
+  expect(render()).not.toContain('Forge Web')
 })

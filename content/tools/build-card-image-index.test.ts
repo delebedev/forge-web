@@ -104,8 +104,16 @@ test('builds normal token and face lookups', async () => {
       layout: 'transform',
       released_at: '2025-02-01',
       card_faces: [
-        { name: 'Front', image_uris: { normal: 'https://cards.scryfall.io/normal/front.jpg' } },
-        { name: 'Back', image_uris: { normal: 'https://cards.scryfall.io/normal/back.jpg' } },
+        {
+          name: 'Front',
+          artist: 'One',
+          image_uris: { normal: 'https://cards.scryfall.io/normal/front.jpg' },
+        },
+        {
+          name: 'Back',
+          artist: 'Two',
+          image_uris: { normal: 'https://cards.scryfall.io/normal/back.jpg' },
+        },
       ],
     },
     {
@@ -138,6 +146,14 @@ test('builds normal token and face lookups', async () => {
     expect((await buildIndex(cards, output, 'fixture', '2025-02-01')).count).toBe(11)
     const { rows, metadata } = readIndex(output)
 
+    const db = new Database(output, { readonly: true })
+    try {
+      expect(
+        db.query("SELECT artist, back_artist FROM card_images WHERE lookup_name = 'front'").get(),
+      ).toEqual({ artist: 'One', back_artist: 'Two' })
+    } finally {
+      db.close()
+    }
     expect(rows.get('treasure:0')).toEqual(['https://cards.scryfall.io/normal/spell.jpg', null])
     expect(rows.get('treasure:1')).toEqual(['https://cards.scryfall.io/normal/token.jpg', null])
     expect(rows.get('front:0')).toEqual([
@@ -158,7 +174,7 @@ test('builds normal token and face lookups', async () => {
       'https://cards.scryfall.io/normal/incubator.jpg',
       'https://cards.scryfall.io/normal/phyrexian.jpg',
     ])
-    expect(metadata.get('schema_version')).toBe('1')
+    expect(metadata.get('schema_version')).toBe('2')
     expect(metadata.get('source_uri')).toBe('fixture')
     expect(metadata.get('source_updated_at')).toBe('2025-02-01')
     expect(metadata.get('generated_at')).toMatch(/\+00:00$/)
@@ -189,5 +205,44 @@ test('newest printing wins for a name', async () => {
       'https://cards.scryfall.io/normal/new.jpg',
       null,
     ])
+  })
+})
+
+test('each token script credits the artist of its chosen printing', async () => {
+  const zombie = (id: string, artist: string, color: string, size: string) => ({
+    id,
+    artist,
+    name: 'Zombie',
+    layout: 'token',
+    type_line: 'Token Creature — Zombie',
+    released_at: '2026-01-01',
+    image_uris: { normal: id },
+    colors: [color],
+    power: size,
+    toughness: size,
+  })
+  const scripts = new Map([
+    ['small', 'Name:Zombie Token\nManaCost:no cost\nTypes:Creature Zombie\nColors:black\nPT:2/2'],
+    ['large', 'Name:Zombie Token\nManaCost:no cost\nTypes:Creature Zombie\nColors:blue\nPT:3/3'],
+  ])
+  await withOutput(async (output) => {
+    await buildIndex(
+      [zombie('black.jpg', 'One', 'B', '2'), zombie('blue.jpg', 'Two', 'U', '3')],
+      output,
+      'fixture',
+      '2026-01-01',
+      scripts,
+    )
+    const db = new Database(output, { readonly: true })
+    try {
+      expect(
+        db.query('SELECT script, normal_url, artist FROM token_images ORDER BY script').all(),
+      ).toEqual([
+        { script: 'large', normal_url: 'blue.jpg', artist: 'Two' },
+        { script: 'small', normal_url: 'black.jpg', artist: 'One' },
+      ])
+    } finally {
+      db.close()
+    }
   })
 })

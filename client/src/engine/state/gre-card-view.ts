@@ -97,6 +97,7 @@ export function cardView(
         ? stackAbilityRules(ability?.text ?? '', abilityModes, sourceMeta?.rulesText)
         : (meta?.rulesText ?? ''),
     ...(abilityModes?.length ? { abilityModes } : {}),
+    artist: meta?.imageUrl != null ? meta.artist : sourceMeta?.artist,
     imageUrl: meta?.imageUrl ?? sourceMeta?.imageUrl ?? '',
     // A face-down card is a placeholder by design: its identity never loads.
     ...(object.type !== GameObjectType.Ability && grpId > 0 && !meta && !object.isFacedown
@@ -167,6 +168,7 @@ function linkedFaceViews(
       manaCost: face.manaCost ?? '',
       powerToughness: powerToughness({ instanceId: 0 }, face),
       rulesText: face.rulesText ?? '',
+      artist: face.artist,
       imageUrl: face.imageUrl ?? '',
       loyalty: face.loyalty ?? undefined,
       defense: face.defense ?? undefined,
