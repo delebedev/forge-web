@@ -77,7 +77,12 @@ export function deckProblems(
       ? deck.cards.filter((card) => canLead(card) && canPair(first, card))
       : []
 
-  const written = [...commandZone, ...deck.cards, ...deck.sideboard].map((card) => card.name)
+  const written = [
+    ...commandZone,
+    ...deck.cards,
+    ...deck.sideboard,
+    ...(deck.companions ?? []),
+  ].map((card) => card.name)
   const ruled = errors.filter(
     (error) => !['commander_missing', 'card_not_found'].includes(decklistRejectionCause(error)),
   )

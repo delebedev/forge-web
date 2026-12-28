@@ -28,6 +28,7 @@ export function checkedDeck(deck: DeckContent): { text: string; gameType?: strin
       mainboard: rows(deck.cards),
       sideboard: rows(deck.sideboard),
       commandZone: rows(deck.commandZone),
+      ...(deck.companions && { companions: rows(deck.companions) }),
     }),
     gameType: GAME_TYPES[deck.format],
   }

@@ -26,7 +26,8 @@ import {
 
 export type DeckCard = WebDeckCard
 /** A deck save with the contract's defaults applied. */
-export type DeckRequest = Required<CreateDeckRequest>
+export type DeckRequest = Required<Omit<CreateDeckRequest, 'companions'>> &
+  Pick<CreateDeckRequest, 'companions'>
 
 function withDefaults(request: CreateDeckRequest): DeckRequest {
   return {
@@ -80,6 +81,7 @@ export function validateDeck(request: DeckRequest): void {
     ['Main deck', request.mainDeck, MAX_SECTION_CARDS],
     ['Sideboard', request.sideboard, MAX_SECTION_CARDS],
     ['Command zone', request.commandZone, MAX_COMMANDERS],
+    ['Companion', request.companions ?? [], 1],
   ] as const) {
     const invalid = cards.some(
       (card) =>
@@ -149,16 +151,20 @@ function toView(row: DeckRow): DeckView {
     mainDeck: blob.MainDeck ?? [],
     sideboard: blob.Sideboard ?? [],
     commandZone: blob.CommandZone ?? [],
+    ...(blob.Companions && { companions: blob.Companions }),
   }
 }
 
-type DeckContents = Pick<DeckView, 'name' | 'format' | 'mainDeck' | 'sideboard' | 'commandZone'>
+type DeckContents = Pick<
+  DeckView,
+  'name' | 'format' | 'mainDeck' | 'sideboard' | 'commandZone' | 'companions'
+>
 
 const sameContents = (a: DeckContents, b: DeckContents) =>
   a.name === b.name &&
   a.format === b.format &&
-  encodeCards(a.mainDeck, a.sideboard, a.commandZone, []) ===
-    encodeCards(b.mainDeck, b.sideboard, b.commandZone, [])
+  encodeCards(a.mainDeck, a.sideboard, a.commandZone, a.companions ?? []) ===
+    encodeCards(b.mainDeck, b.sideboard, b.commandZone, b.companions ?? [])
 
 const tileName = (request: DeckRequest) =>
   (request.commandZone[0] ?? request.mainDeck[0])?.cardName ?? ''
@@ -209,7 +215,12 @@ export class DeckStore {
           request.name,
           tileName(request),
           request.format,
-          encodeCards(request.mainDeck, request.sideboard, request.commandZone, []),
+          encodeCards(
+            request.mainDeck,
+            request.sideboard,
+            request.commandZone,
+            request.companions ?? [],
+          ),
           new Date().toISOString(),
         )
     })
@@ -217,7 +228,7 @@ export class DeckStore {
   }
 
   /**
-   * Replaces a deck's contents, keeping companions the editor does not show. A deck that is no
+   * Replaces a deck's contents, keeping the choice for older clients that omit it. A deck that is no
    * longer the one it `replaces` stays as it is and comes back as `newer`.
    */
   update(
@@ -235,10 +246,19 @@ export class DeckStore {
         return null
       }
       const current = toView(row)
-      if (replaces && !sameContents(current, replaces) && !sameContents(current, request)) {
+      const companions = request.companions ?? current.companions ?? []
+      // A legacy page cannot compare a field it never read or write it back.
+      const previous =
+        replaces && replaces.companions === undefined && request.companions === undefined
+          ? { ...replaces, companions }
+          : replaces
+      if (
+        previous &&
+        !sameContents(current, previous) &&
+        !sameContents(current, { ...request, companions })
+      ) {
         return { newer: current }
       }
-      const companions = (JSON.parse(row.cards) as CardsBlob).Companions ?? []
       this.db
         .query(
           'UPDATE decks SET name = ?, tile_name = ?, format = ?, cards = ?, updated_at = ? WHERE deck_id = ?',

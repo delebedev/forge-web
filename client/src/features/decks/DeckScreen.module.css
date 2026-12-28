@@ -188,3 +188,24 @@ button.name::after {
   margin: 40px auto;
   color: var(--public-muted);
 }
+
+.companion {
+  margin: -6px 0 18px;
+}
+
+.companion select {
+  width: 100%;
+  padding: 6px;
+  border: 1px solid var(--public-line);
+  border-radius: 6px;
+  color: var(--public-text);
+  background: var(--public-field);
+  font: 14px var(--public-body);
+  cursor: pointer;
+}
+
+.companion p {
+  margin: 6px 0;
+  color: var(--public-warning);
+  font: 14px/1.4 var(--public-body);
+}

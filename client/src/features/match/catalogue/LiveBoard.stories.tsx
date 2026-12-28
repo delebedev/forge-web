@@ -403,7 +403,11 @@ export const OwnFaceDownCard: Story = {
 export const OpenZonesFollowPlay: Story = {
   name: 'Open zones follow play',
   play: async ({ mount }) => {
-    const match = openSavedMatch(graveyardExiled as unknown as SavedMessages, { beforeReply: true })
+    const match = openSavedMatch(graveyardExiled as unknown as SavedMessages, {
+      // Later priority requests already include the exile. Hold the actual move
+      // until reply(), regardless of how quickly the board presents the frames.
+      beforeReply: (message) => !!message.actionsAvailableReq && message.gameStateId === 2,
+    })
     await mount(<SavedMatchBoard match={match} />)
     const body = within(document.body)
     await userEvent.click(
