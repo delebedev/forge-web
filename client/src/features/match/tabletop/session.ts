@@ -21,6 +21,7 @@ export type Commands = {
 export type TableFrame = {
   board: BoardSnapshot
   commands?: Commands
+  onHistory?: (turn: number, id: number, stateId: number) => void
   // Cancelling a yield changes a session setting even while the stack is playing back.
   onStopPassing?: () => void
   replay?: boolean

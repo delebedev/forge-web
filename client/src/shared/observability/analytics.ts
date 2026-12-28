@@ -20,6 +20,7 @@ export const EVENTS = {
   BROWSER_LIFECYCLE: 'browser-lifecycle',
   ENGINE_UNSUPPORTED: 'engine-unsupported',
   BOARD_GRAPHICS: 'board-graphics',
+  GAME_REVIEW: 'game-review',
   GAME_RECOVERY: 'game-recovery',
   GAME_RESUME: 'game-resume',
   LOGIN: 'login',

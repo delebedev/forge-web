@@ -1,0 +1,74 @@
+.strip {
+  position:absolute;
+  z-index:2;
+  top:78px;
+  right:calc(clamp(18px,2vw,40px) - 6px);
+  display:grid;
+  justify-items:end;
+  gap:7px;
+}
+.turns {
+  max-height:min(44vh, calc(78vh - 340px));
+  overflow-y:auto;
+  scrollbar-width:none;
+  opacity:.78;
+}
+:global([data-final-board]) .turns,
+.strip:hover .turns,
+.strip:has(:focus-visible) .turns {opacity:1}
+@media (prefers-reduced-motion:no-preference) {
+  .turns {transition:opacity 140ms ease}
+}
+.turns button {
+  flex:none;
+  display:flex;
+  align-items:center;
+  justify-content:flex-end;
+  gap:10px;
+  width:56px;
+  height:30px;
+  border:0;
+  padding:0 8px 0 0;
+  background:linear-gradient(#eb947c60,#eb947c60) right 12px center / 1px 100% no-repeat;
+  color:var(--muted);
+  font: 14px var(--public-body);
+  font-variant-numeric:tabular-nums;
+  text-shadow:0 1px 4px black;
+  cursor:pointer;
+}
+.turns button:first-child { background-position:right 12px bottom; background-size:1px 50% }
+.turns button:last-child { background-position:right 12px top; background-size:1px 50% }
+.turns button:only-child {background:none}
+.turns button::after {content:'';width:9px;height:9px;background:#cb9382;border-radius:50%}
+.turns button:is(:hover,:focus-visible,[aria-current]) {color:var(--public-accent); font-weight:700}
+.turns button:is(:hover,:focus-visible,[aria-current])::after {background:var(--public-accent);box-shadow:0 0 0 3px #191924,0 0 0 5px var(--public-accent)}
+
+.turns button[data-live]:not([aria-current])::after {
+  border-radius:1px;
+  transform:rotate(45deg);
+  background: #191924;
+  box-shadow:0 0 0 2px var(--public-accent);
+}
+.tip {
+  position:fixed;
+  transform:translateY(-50%);
+  right:calc(2vw + 58px);
+  pointer-events:none;
+  display:flex;
+  align-items:center;
+  gap:12px;
+  padding:10px 14px;
+  border:1px solid var(--public-line);
+  background:#161921f5;
+  box-shadow:0 6px 18px #0005;
+  color:var(--ink);
+  border-radius:9px;
+  font: 15px/1.4 var(--public-body);
+  max-width:310px;
+}
+.tip strong {display:block;font-size:13px;color:var(--public-accent)}
+.tip img {width:54px;height:48px;object-fit:cover;border-radius:5px}
+@media(max-width:1119px),(max-height:589px) { .strip {display:none} }
+.tip span {display:block; margin-top:5px; font-size:14px}
+.tip small {display:block; margin-top:6px; color:var(--muted)}
+.tip img {align-self:flex-start}
