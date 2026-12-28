@@ -56,6 +56,8 @@ class FrontendScopeTest(unittest.TestCase):
             scope.check_scope(directory, base)
             (root / '.github/workflows').mkdir(parents=True)
             (root / '.github/workflows/web-ci.yml').write_text('frontend routing')
+            (root / '.github/actions/engine-cache').mkdir(parents=True)
+            (root / '.github/actions/engine-cache/action.yml').write_text('engine cache')
             (root / '.storybook').mkdir()
             (root / '.storybook/preview.css').write_text('card art mode')
             git('add', '.')

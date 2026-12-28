@@ -8,6 +8,8 @@ import YAML from 'yaml'
 import { CACHED_PATHS, GAMES_VERDICT, MANIFEST, VERDICT } from './engine-cache.mjs'
 
 const workflow = YAML.parse(readFileSync('.github/workflows/web-ci.yml', 'utf8'))
+const engineCache = YAML.parse(readFileSync('.github/actions/engine-cache/action.yml', 'utf8')).runs
+  .steps
 
 test('the Server job fails on a GRE descriptor that differs from the pinned Leyline proto', () => {
   const server = workflow.jobs.server
@@ -216,7 +218,7 @@ test('runtime lanes start from the built artifact while JVM checks run beside th
   const build = workflow.jobs['browser-runtime'].steps.find(
     (step) => step.name === 'Build browser runtime',
   ).run
-  // CI builds what the published release ships (publish-web.yml runs `release:build`) with one command.
+  // CI builds the engine with the command a release compiles it with (publish-web.yml, `ENGINE_BUILD`).
   assert.match(build, / -c "\$ENGINE_BUILD"$/)
   assert.equal(
     workflow.env.ENGINE_BUILD,
@@ -224,15 +226,6 @@ test('runtime lanes start from the built artifact while JVM checks run beside th
   )
   const { scripts } = JSON.parse(readFileSync('package.json', 'utf8'))
   assert.equal(scripts['browser:assets'], './leyline/gradlew -p browser-engine browserAssets')
-  assert.equal(scripts['release:build'], 'bun run browser:assets && bun run build')
-  const publish = YAML.parse(readFileSync('.github/workflows/publish-web.yml', 'utf8'))
-  assert.ok(
-    publish.jobs.publish.steps.some((step) =>
-      /^\s*bun run release:build\n\s*node tools\/release\/check-release-assets\.mjs dist$/m.test(
-        step.run ?? '',
-      ),
-    ),
-  )
   const checks = workflow.jobs['browser-runtime-test']
   const run = checks.steps.find((step) => step.name === 'Check browser runtime').run
   assert.match(run, /gradlew -p browser-engine check /)
@@ -252,7 +245,7 @@ test('runtime lanes start from the built artifact while JVM checks run beside th
   const release = YAML.parse(readFileSync('.github/workflows/publish-web.yml', 'utf8')).jobs.publish
   const setup = release.steps.findIndex((step) => step.uses === './.github/actions/gradle')
   assert.equal(release.steps[setup].with['cache-read-only'], true)
-  assert.ok(setup < release.steps.findIndex((step) => step.name === 'Build production web'))
+  assert.ok(setup < release.steps.findIndex((step) => step.name === 'Build engine'))
 })
 
 test('the Wasm parity gate runs beside the runtime lanes and gates the run', () => {
@@ -450,20 +443,10 @@ test('a verified engine cache entry replaces the Gradle build, never the release
   // A dispatch builds fresh by default; the pin's dispatch passes no inputs.
   const fresh = workflow.on.workflow_dispatch.inputs['fresh-engine']
   assert.equal(fresh.default, true)
+  assert.equal(named('Restore built engine').uses, './.github/actions/engine-cache')
   assert.equal(
-    named('Compute engine cache key').if,
+    named('Restore built engine').if,
     "github.event_name != 'workflow_dispatch' || !inputs.fresh-engine",
-  )
-  // A key that cannot be computed means no restore, so a fresh build.
-  assert.equal(named('Compute engine cache key')['continue-on-error'], true)
-  assert.equal(named('Restore built engine').if, 'steps.engine-key.outputs.key')
-  assert.equal(
-    named('Verify restored engine').if,
-    "steps.engine-restore.outputs.cache-hit == 'true'",
-  )
-  assert.match(
-    named('Verify restored engine').run,
-    /^if node tools\/ci\/engine-cache\.mjs verify "\$KEY"; then\n {2}echo hit=true/,
   )
   for (const name of ['Prepare pinned Forge dependencies', 'Build browser runtime']) {
     assert.equal(named(name).if, hit)
@@ -478,14 +461,17 @@ test('a verified engine cache entry replaces the Gradle build, never the release
     /node browser-engine\/tools\/build-browser-release\.mjs/,
   )
   // Saved only from a fresh build, with the manifest that the restore verifies.
-  assert.equal(named('Save built engine').if, `${hit} && steps.engine-key.outputs.key`)
+  assert.equal(named('Save built engine').if, `${hit} && steps.engine-cache.outputs.key`)
   assert.ok(at('Record built engine for the cache') > at('Build browser runtime'))
   assert.ok(at('Save built engine') > at('Record built engine for the cache'))
   // The entry is exactly what the manifest verifies.
-  for (const step of ['Restore built engine', 'Save built engine']) {
-    assert.deepEqual(named(step).with.path.split('\n').sort(), [...CACHED_PATHS, MANIFEST].sort())
+  const restore = engineCache.find((step) => step.id === 'restore')
+  for (const step of [restore, named('Save built engine')]) {
+    assert.deepEqual(step.with.path.split('\n').sort(), [...CACHED_PATHS, MANIFEST].sort())
   }
-  assert.ok(at('Compute engine cache key') < at('Install build dependencies'))
+  // One path list everywhere: it is part of the cache's identity.
+  assert.equal(named('Save built engine').with.path, restore.with.path)
+  assert.ok(at('Restore built engine') < at('Install build dependencies'))
   assert.ok(at('Seal browser runtime') > at('Assemble browser runtime from the cached engine'))
   // The publishers' asset check runs on the release both build paths produce, before it is sealed.
   assert.equal(named('Check release assets').if, undefined)
@@ -495,6 +481,94 @@ test('a verified engine cache entry replaces the Gradle build, never the release
   )
   assert.ok(at('Check release assets') > at('Assemble browser runtime from the cached engine'))
   assert.ok(at('Seal browser runtime') > at('Check release assets'))
+})
+
+test('the engine cache action reports a hit only for a verified entry and leaves nothing behind otherwise', () => {
+  const [key, restore, verify] = engineCache
+  // A key that cannot be computed means no restore, so a fresh build.
+  assert.equal(key['continue-on-error'], true)
+  assert.equal(restore.if, 'steps.key.outputs.key')
+  assert.equal(restore.uses, 'actions/cache/restore@v4')
+  assert.equal(restore.with['restore-keys'], undefined)
+  assert.equal(verify.if, 'steps.key.outputs.key')
+  assert.equal(verify.env.RESTORED, '${{ steps.restore.outputs.cache-hit }}')
+  assert.equal(engineCache.length, 3)
+  const dir = mkdtempSync(join(tmpdir(), 'ci-engine-cache-'))
+  try {
+    writeFileSync(
+      join(dir, 'node'),
+      '#!/bin/sh\necho "$2" >> "$CALLS"\n[ "$2" != verify ] || exit "$VERIFY"\n',
+    )
+    chmodSync(join(dir, 'node'), 0o755)
+    const invoke = (restored, status) => {
+      const [calls, output] = [join(dir, 'calls'), join(dir, 'output')]
+      writeFileSync(calls, '')
+      writeFileSync(output, '')
+      const result = spawnSync('bash', ['-eo', 'pipefail', '-c', verify.run], {
+        encoding: 'utf8',
+        env: {
+          PATH: `${dir}:${process.env.PATH}`,
+          KEY: 'k',
+          RESTORED: restored,
+          VERIFY: status,
+          CALLS: calls,
+          GITHUB_OUTPUT: output,
+          GITHUB_STEP_SUMMARY: join(dir, 'summary'),
+        },
+      })
+      assert.equal(result.status, 0, result.stderr)
+      return [readFileSync(calls, 'utf8').trim(), readFileSync(output, 'utf8').trim()]
+    }
+    assert.deepEqual(invoke('true', '0'), ['verify', 'hit=true'])
+    // `verify` itself discards an entry it rejects.
+    assert.deepEqual(invoke('true', '1'), ['verify', ''])
+    for (const miss of ['', 'false']) {
+      assert.deepEqual(invoke(miss, '0'), ['discard', ''])
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('publication ships the engine main built, compiles it otherwise and never saves one', () => {
+  const publish = YAML.parse(readFileSync('.github/workflows/publish-web.yml', 'utf8'))
+  const { steps } = publish.jobs.publish
+  const at = (name) => steps.findIndex((step) => step.name === name)
+  const uses = (action) => steps.find((step) => step.uses === action)
+  // The key main stores its entry under: the same command, Java and Node.
+  const main = YAML.parse(readFileSync('.github/workflows/engine-cache.yml', 'utf8'))
+  const stored = main.jobs.engine
+  assert.equal(publish.env.ENGINE_BUILD, main.env.ENGINE_BUILD)
+  assert.equal(publish.jobs.publish['runs-on'], stored['runs-on'])
+  for (const setup of ['actions/setup-java@v4', 'actions/setup-node@v4', 'oven-sh/setup-bun@v2']) {
+    assert.deepEqual(uses(setup).with, stored.steps.find((step) => step.uses === setup).with)
+  }
+  const restore = steps[at('Restore built engine')]
+  assert.equal(restore.uses, './.github/actions/engine-cache')
+  assert.equal(restore.if, undefined)
+  assert.ok(steps.indexOf(uses('actions/setup-java@v4')) < at('Restore built engine'))
+  assert.ok(at('Restore built engine') < at('Install dependencies'))
+  assert.ok(steps.every((step) => !/^actions\/cache(\/save)?@/.test(step.uses ?? '')))
+
+  const miss = "steps.engine-cache.outputs.hit != 'true'"
+  for (const step of [
+    uses('extractions/setup-just@v2'),
+    uses('./.github/actions/gradle'),
+    uses('./.github/actions/forge-maven'),
+    steps[at('Prepare pinned Forge dependencies')],
+    steps[at('Build engine')],
+  ]) {
+    assert.equal(step.if, miss)
+  }
+  assert.match(steps[at('Build engine')].run, /^bash -eo pipefail -c "\$ENGINE_BUILD"\n/)
+  const assemble = steps[at('Assemble engine release from the cached engine')]
+  assert.equal(assemble.if, "steps.engine-cache.outputs.hit == 'true'")
+  assert.equal(assemble.run, 'node browser-engine/tools/build-browser-release.mjs')
+  const page = steps[at('Build production web')]
+  assert.equal(page.if, undefined)
+  assert.match(page.run, /\nbun run build\nnode tools\/release\/check-release-assets\.mjs dist\n$/)
+  assert.ok(at('Build engine') < at('Build production web'))
+  assert.ok(steps.indexOf(assemble) < at('Build production web'))
 })
 
 test('the parity gate reuses only stored passes and stores only fresh passes', () => {
@@ -574,7 +648,7 @@ test('main fills its own engine cache under the keys Web CI reads', () => {
     for (const uses of ['actions/setup-node@v4', 'actions/setup-java@v4']) {
       assert.deepEqual(setup(job, uses), setup(web, uses))
     }
-    const { path } = setup(web, 'actions/cache/restore@v4')
+    const { path } = setup(web, 'actions/cache/save@v4')
     assert.equal(setup(job, 'actions/cache/restore@v4').path, path)
     assert.equal(setup(job, 'actions/cache/restore@v4')['lookup-only'], true)
     assert.equal(setup(job, 'actions/cache/save@v4').path, path)

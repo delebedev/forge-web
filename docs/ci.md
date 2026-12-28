@@ -19,7 +19,9 @@ when proof is reused. SHA-bearing release builds are still produced from main.
 
 Publish Forge Web waits up to 45 minutes for successful main Web CI at its exact
 commit, including the CI gate. Failed or cancelled CI blocks publication.
-Publication builds with production configuration, uploads private source maps,
+Publication restores the browser engine `main` already built for the same inputs, or
+compiles it when there is no verified entry ([Engine cache](#engine-cache)); the job summary
+says which. It then builds with production configuration, uploads private source maps,
 validates the new server distribution and packages the release.
 
 After publishing and recording a release, Publish Forge Web plays the production smoke
@@ -105,8 +107,9 @@ fails the key step, and the job builds fresh.
 The entry holds `browser-engine/build/wasm/engine-wasm.wasm.gz`, its loader,
 `client/public/browser-engine/catalog/` and the release step's brotli encodings of them
 (`browser-engine/build/release-brotli/`, kept by content), with a manifest of each file's size and SHA-256 and the key.
-`Verify restored engine` rejects an entry whose key, files or hashes differ from the manifest,
-deletes what it restored and lets the full build run. On a verified hit the `Browser runtime`
+`.github/actions/engine-cache` computes the key, restores the entry and verifies it. It rejects an
+entry whose key, files or hashes differ from the manifest. Without a verified entry it
+deletes whatever was restored and the full build runs. On a verified hit the `Browser runtime`
 job skips Gradle, the Forge preparation and the build, and runs only the release step
 (`browser-engine/tools/build-browser-release.mjs`): the worker from this tree's sources and
 `release.json` with this commit. A fresh build saves its entry after the upload.
@@ -143,8 +146,13 @@ and so saves none. The `Engine cache` workflow (`.github/workflows/engine-cache.
 every Web CI run of a main push, computes both keys for current main and, for each one main has
 no entry for, builds the engine or runs the gate on that engine and saves the result. It checks out main and
 builds there: it never reads the triggering run's artifacts or a pull request's entries, so a
-pull request cannot seed what main or a release uses. A release waits for Web CI, not for this
-workflow.
+pull request cannot seed what main or a release uses.
+
+**Publication** uses the same action and the same steps: on a verified hit it skips Gradle and the
+Forge preparation and runs only the release step, otherwise it compiles with `ENGINE_BUILD`. It saves no
+engine entry. It runs on `main`, and GitHub lets a run restore entries of its own branch and
+the default branch only, so an entry a pull request saved is never a hit. A release waits for
+Web CI, not for the `Engine cache` workflow: it compiles when that one has not finished yet.
 
 An entry is immutable: to drop a bad one, `gh cache delete <key>`.
 
@@ -260,9 +268,8 @@ The server builder validates and packages the compiled Bun server and
 cross-compiles the linux-arm64 release binary. It needs neither Java nor Forge,
 so it checks out Leyline without its nested submodules.
 The browser runtime builder prepares pinned Forge dependencies, then runs
-`bun run browser:assets`, the command `release:build` runs for a published
-release; what it builds, the Wasm module and its license check included, is in
-`browser-engine/README.md`. A separate
+`bun run browser:assets`, the command publication compiles the engine with; what it
+builds, the Wasm module and its license check included, is in `browser-engine/README.md`. A separate
 `Browser runtime checks` job runs the browser-engine Gradle checks at the same
 time, so runtime lanes start as soon as the artifact is sealed. The `Wasm parity` job runs the
 parity gate (`wasmParity`, see `browser-engine/README.md`) on Node 26 beside those lanes, on the sealed

@@ -300,6 +300,8 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       console.log(`::warning::${error.message.split('\n')[0]}; building the engine`)
       process.exit(1)
     }
+  } else if (action === 'discard') {
+    discard(root)
   } else if (action === 'accept' && third) {
     console.log(`module=${accept(join(root, arg), join(root, second), third)}`)
   } else if (action === 'parity-plan') {
@@ -318,7 +320,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     }
   } else {
     throw new Error(
-      'usage: engine-cache.mjs key engine|parity | seal|verify KEY | accept RELEASE MANIFEST KEY | parity-plan [KEY GAMES] | verdict-write KEY [GAMES]',
+      'usage: engine-cache.mjs key engine|parity | seal|verify KEY | discard | accept RELEASE MANIFEST KEY | parity-plan [KEY GAMES] | verdict-write KEY [GAMES]',
     )
   }
 }

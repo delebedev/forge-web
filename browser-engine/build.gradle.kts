@@ -304,8 +304,8 @@ val wasmModule by tasks.registering(JavaExec::class) {
     finalizedBy(wasmLicenses)
 }
 
-// Everything the browser loads, in client/public/browser-engine: `bun run browser:assets`, which `release:build` and
-// Web CI run. The release script adds the worker and writes release.json over the catalog, the indexes and
+// Everything the browser loads, in client/public/browser-engine: `bun run browser:assets`, which Web CI and
+// publication run. The release script adds the worker and writes release.json over the catalog, the indexes and
 // the module this build compiled.
 tasks.register<Exec>("browserAssets") {
     description = "Builds the catalog, its indexes, the Wasm module, the worker and release.json."
