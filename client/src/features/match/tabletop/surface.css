@@ -553,7 +553,11 @@ dialog p { font-size:var(--body-size); line-height:1.32; margin:12px 0 15px; whi
   #play-lines > div > div:not(:first-child) { margin-top:12px }
   #play-lines > div > div::after { content:""; flex:1; border-top:1px solid var(--line) }
   /* Share the board stacking context with the turn strip while history is open. */
-  &:has(#plays[data-expanded]:not([data-combat])) { isolation:auto }
+  &:has(#plays[data-expanded]:not([data-combat])) {
+    isolation:auto;
+    /* The playmat now paints behind this surface, inside the isolated board. */
+    [data-board][data-playmat]:not([data-playmat="Classic"]) > & { background:none }
+  }
   #plays[data-expanded]:not([data-combat]) { position:relative; z-index:12 }
   #plays[data-expanded]:not([data-combat])::before {
     content:""; position:absolute; inset:-4px -12px -12px -16px; z-index:-1;
