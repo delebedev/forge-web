@@ -6,7 +6,7 @@ import { greStore } from '@engine/runtime/gre-store'
 import { GrePlay } from '@features/match/GrePlay'
 import { readJson } from '@shared/api/decoding'
 import { Button } from '@shared/ui/Button'
-import { Modal } from '@shared/ui/Modal'
+import { ConfirmDialog } from '@shared/ui/ConfirmDialog'
 import { FriendDecks } from './FriendDecks'
 import { FriendRoom, type RoomState, type CloseReason } from './friend-room'
 import styles from './Friends.module.css'
@@ -160,36 +160,25 @@ function Game({ room, state }: TableProps) {
         outcomeExtra={<NextGame state={state} room={room} />}
       />
       {state.phase === 'playing' && confirm && (
-        <Modal
-          open
+        <ConfirmDialog
           title={confirm === 'leave' ? 'Leave the table?' : 'Concede this game?'}
-          onClose={() => setConfirm(undefined)}
-          maxWidth="430px"
-          zIndex={500}
-        >
-          <p>
-            {confirm === 'leave'
+          text={
+            confirm === 'leave'
               ? 'This ends the game for both of you. To play again, you’ll need a new invite.'
-              : 'Your friend wins. You can still play another game together.'}
-          </p>
-          <div className={styles.actions}>
-            <Button variant="secondary" onClick={() => setConfirm(undefined)}>
-              Cancel
-            </Button>
-            <Button
-              onClick={() => {
-                setConfirm(undefined)
-                if (confirm === 'leave') {
-                  room.leave()
-                } else {
-                  void greStore.concede()
-                }
-              }}
-            >
-              {confirm === 'leave' ? 'Close table' : 'Concede game'}
-            </Button>
-          </div>
-        </Modal>
+              : 'Your friend wins. You can still play another game together.'
+          }
+          cancel="Cancel"
+          confirm={confirm === 'leave' ? 'Close table' : 'Concede game'}
+          onClose={() => setConfirm(undefined)}
+          onConfirm={() => {
+            setConfirm(undefined)
+            if (confirm === 'leave') {
+              room.leave()
+            } else {
+              void greStore.concede()
+            }
+          }}
+        />
       )}
     </div>
   )

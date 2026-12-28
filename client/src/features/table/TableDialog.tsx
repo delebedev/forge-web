@@ -1,10 +1,8 @@
 import type { TableState } from '@contract/table-wire'
 import { useBoardSnapshot } from '@engine/runtime/hooks'
-import { Button } from '@shared/ui/Button'
-import { Modal } from '@shared/ui/Modal'
+import { ConfirmDialog } from '@shared/ui/ConfirmDialog'
 import { isHost, seatAt } from './TableFrame'
 import type { TableSession } from './session'
-import styles from './Table.module.css'
 
 /** What a person is about to do, and the moment they asked: a later game must not inherit it. */
 export type Ask = { game: number; running: boolean } & (
@@ -119,7 +117,6 @@ export function TableDialog({
   const { seatBoards, viewer, opponent } = useBoardSnapshot()
   const players = seatBoards?.map(({ player }) => player) ?? [viewer, opponent]
   const out = players.flatMap((player) => (player?.eliminated ? [player.seatId] : []))
-  const { title, text, confirm, cancel } = question(ask, table, out)
   function act() {
     onClose()
     if (ask.act === 'remove') {
@@ -133,18 +130,11 @@ export function TableDialog({
     }
   }
   return (
-    <Modal open title={title} onClose={onClose} maxWidth="460px" zIndex={500}>
-      <div className={styles.dialog}>
-        <p>{text}</p>
-        <div className={styles.actions}>
-          <Button variant="secondary" onClick={onClose}>
-            {cancel}
-          </Button>
-          <Button disabled={!connected && ask.act !== 'leave'} onClick={act}>
-            {confirm}
-          </Button>
-        </div>
-      </div>
-    </Modal>
+    <ConfirmDialog
+      {...question(ask, table, out)}
+      onClose={onClose}
+      disabled={!connected && ask.act !== 'leave'}
+      onConfirm={act}
+    />
   )
 }

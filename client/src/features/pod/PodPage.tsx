@@ -1,7 +1,7 @@
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { LoadingStatus } from '@shared/ui/LoadingStatus'
 import { Button } from '@shared/ui/Button'
-import { Modal } from '@shared/ui/Modal'
+import { ConfirmDialog } from '@shared/ui/ConfirmDialog'
 import { TableEnd } from '@features/table/TableEnd'
 import { TableFrame, TableMessage } from '@features/table/TableFrame'
 import styles from '@features/table/Table.module.css'
@@ -134,39 +134,27 @@ export function PodPage({ code }: { code: string }) {
         </div>
       )}
       {leaving && (
-        <Modal
-          open
+        <ConfirmDialog
           title={host ? 'Close this pod?' : 'Leave this pod?'}
+          text={
+            host
+              ? 'Everyone will lose their seat and draft pool. The invite will stop working.'
+              : drafting
+                ? 'Everyone will wait for you. Use this invite in the same browser to return.'
+                : 'You will leave this draft pod.'
+          }
+          cancel="Stay"
+          confirm={host ? 'Close pod' : 'Leave pod'}
           onClose={dismiss}
-          maxWidth="460px"
-        >
-          <div className={styles.dialog}>
-            <p>
-              {host
-                ? 'Everyone will lose their seat and draft pool. The invite will stop working.'
-                : drafting
-                  ? 'Everyone will wait for you. Use this invite in the same browser to return.'
-                  : 'You will leave this draft pod.'}
-            </p>
-            <div className={styles.actions}>
-              <Button variant="secondary" onClick={dismiss}>
-                Stay
-              </Button>
-              <Button
-                disabled={!connected}
-                onClick={() => {
-                  if (host || !view) {
-                    room.send({ type: host ? 'close' : 'leave' })
-                  } else {
-                    location.assign('/play/friends')
-                  }
-                }}
-              >
-                {host ? 'Close pod' : 'Leave pod'}
-              </Button>
-            </div>
-          </div>
-        </Modal>
+          disabled={!connected}
+          onConfirm={() => {
+            if (host || !view) {
+              room.send({ type: host ? 'close' : 'leave' })
+            } else {
+              location.assign('/play/friends')
+            }
+          }}
+        />
       )}
     </div>
   )
