@@ -179,3 +179,6 @@
 @media(max-width:1119px),(max-height:589px) {
   .finalReview span {display:none}
 }
+@media (min-width:920px) and (min-height:590px) {
+  .board[data-has-stack=false]:has(:global(#plays:not([data-combat]) #play-lines:not(:empty))) .logFallback { display:none }
+}

@@ -405,6 +405,7 @@ export function Board({
                   <button
                     data-close-options
                     type="button"
+                    className={onHistory ? styles.logFallback : undefined}
                     aria-expanded={gameLogOpen}
                     onClick={() => setGameLogOpen(true)}
                   >
