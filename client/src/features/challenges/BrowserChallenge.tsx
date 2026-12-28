@@ -162,9 +162,7 @@ export function BrowserChallenge({ challengeId }: { challengeId: string }) {
   }, [gameOutcome, next])
 
   /** After a solve, the puzzle's authored line naming the play; after a miss, its objective. */
-  function howItEnded(): string {
-    return outcome === 'win' ? (position?.solution ?? '') : (position?.objective ?? '')
-  }
+  const detail = outcome === 'win' ? (position?.solution ?? '') : (position?.objective ?? '')
 
   function retry() {
     recordPuzzleStart(challengeId)
@@ -220,27 +218,31 @@ export function BrowserChallenge({ challengeId }: { challengeId: string }) {
         onPlayAgain={retry}
         playAgainLabel="Retry"
         winHoldMs={WIN_HOLD_MS}
-        outcomeContent={
-          gameOutcome &&
-          next && (
-            <PuzzleResult
-              challengeId={challengeId}
-              solved={outcome === 'win'}
-              how={howItEnded()}
-              solve={solve?.outcome === gameOutcome ? solve.value : null}
-              daily={isDailyChallenge}
-              progress={puzzleProgress()}
-              next={next}
-              onNext={nextChallenge}
-              onRetry={() => void retry()}
-              onOpen={(id) => navigate(browserChallengePath(id))}
-              links={[
-                { href: '/play/game', label: 'Play a full game' },
-                { href: HOME, label: 'Home' },
-              ]}
-              onNavigate={navigate}
-            />
-          )
+        puzzleResult={
+          gameOutcome && next
+            ? {
+                detail,
+                content: (
+                  <PuzzleResult
+                    challengeId={challengeId}
+                    solved={outcome === 'win'}
+                    how={detail}
+                    solve={solve?.outcome === gameOutcome ? solve.value : null}
+                    daily={isDailyChallenge}
+                    progress={puzzleProgress()}
+                    next={next}
+                    onNext={nextChallenge}
+                    onRetry={() => void retry()}
+                    onOpen={(id) => navigate(browserChallengePath(id))}
+                    links={[
+                      { href: '/play/game', label: 'Play a full game' },
+                      { href: HOME, label: 'Home' },
+                    ]}
+                    onNavigate={navigate}
+                  />
+                ),
+              }
+            : undefined
         }
       />
     </div>

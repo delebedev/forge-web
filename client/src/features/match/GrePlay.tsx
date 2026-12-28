@@ -63,7 +63,7 @@ export function GrePlay({
   browserError = '',
   playAgainLabel,
   outcomeExtra,
-  outcomeContent,
+  puzzleResult,
   winHoldMs,
   privateTable,
   backLabel,
@@ -90,7 +90,7 @@ export function GrePlay({
   browserError?: string
   playAgainLabel?: string
   outcomeExtra?: ReactNode
-  outcomeContent?: ReactNode
+  puzzleResult?: BoardProps['puzzleResult']
   winHoldMs?: number
   privateTable?: BoardProps['privateTable']
   backLabel?: string
@@ -464,7 +464,7 @@ export function GrePlay({
             playAgainLabel={
               playAgainLabel ?? (initialConfig?.gameType === 'puzzle' ? 'Restart' : undefined)
             }
-            outcomeContent={outcomeContent}
+            puzzleResult={puzzleResult}
             winHoldMs={winHoldMs}
             outcomeExtra={
               <>
