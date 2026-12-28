@@ -10,6 +10,7 @@ import {
 import type { CommanderDamage } from './commander-damage'
 import {
   DESIGNATION_TYPE_COMMANDER,
+  DESIGNATION_TYPE_COMPANION,
   DESIGNATION_TYPE_MONARCH,
   playerSeatIds,
 } from './gre-constants'
@@ -77,7 +78,7 @@ const DESIGNATIONS: ReadonlyMap<number, MarkerStyle & { countWord?: string }> = 
     },
   ],
   [
-    7,
+    DESIGNATION_TYPE_COMPANION,
     {
       name: 'Companion',
       label: 'Companion',
@@ -302,10 +303,10 @@ function shortName(name: string): string {
 }
 
 /** At the deal the engine exposes the chosen companion publicly in its owner's private sideboard. */
-export function openingCompanion(
+export function publicCompanion(
   tables: GreTables,
   seat: number,
-  cards: ReadonlyMap<number, CardMeta>,
+  designations?: readonly AnnotationInfo[],
 ) {
   for (const zone of tables.zones.values()) {
     if (zone.type !== ZoneType.Sideboard || zone.ownerSeatId !== seat) {
@@ -314,7 +315,18 @@ export function openingCompanion(
     for (const id of zone.objectInstanceIds) {
       const card = tables.objects.get(id)
       if (card?.visibility === Visibility.Public && card.grpId) {
-        return cards.get(card.grpId)?.name ?? undefined
+        // Only the opening reveal may use a public card without a designation.
+        if (
+          !designations ||
+          designations.some(
+            (row) =>
+              annotationHasType(row, AnnotationType.Designation) &&
+              row.affectedIds?.includes(id) &&
+              annotationDetailInt(row, 'DesignationType') === DESIGNATION_TYPE_COMPANION,
+          )
+        ) {
+          return card
+        }
       }
     }
   }

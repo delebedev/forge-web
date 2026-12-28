@@ -70,3 +70,9 @@ test('the companion action shows its offered price in mana glyphs', () => {
   expect(caption).toContain('ms-cost ms-3')
   expect(caption).not.toContain('{3}')
 })
+
+test('the companion keeps its price glyph without an offer', () => {
+  const caption = originCaption(false, { zone: 'Companion', view: {} as Card['view'] })
+  expect(caption).toContain('ms-cost ms-3')
+  expect(caption).not.toContain('{3}')
+})
