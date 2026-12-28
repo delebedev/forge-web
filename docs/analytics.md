@@ -314,6 +314,12 @@ goes away again before a match exists, the next load sends `retry-stopped` with 
 the attempt that did not start, starts nothing and tells the player the game could not start.
 `retry-stopped` does not end an attempt: one the player reloaded has already sent `cancelled`, and
 one whose page was killed has no other end.
+On a build explicitly configured for the cross-build solo resume trial,
+`resumed` and `failed` can carry `cross_build=true`. Count these separately
+from ordinary resume. `cross-build-unverified` means the save lacked the
+required evidence or the replay did not verify the next decision;
+`cross-build-already-tried` means this save did not get a new trial claim.
+The trial does not send any checkpoint or input payload in analytics.
 A failure also carries `exception`, the thrown class name only (the innermost Java
 exception, or the JavaScript error name of a worker failure).
 An engine crash (a Java exception, or a `RuntimeError`, `RangeError` or

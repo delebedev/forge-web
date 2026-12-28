@@ -12,7 +12,7 @@ import { attemptVisibility } from './page-visibility'
 import { fakeOrigin } from '../testing/live-match-origin'
 import type { GreFrameSink, GreFrameSource } from './gre-frame-source'
 import { fullGameState } from '../testing/gre-test-frames'
-import { GameObjectType, ZoneType } from '@engine/generated/gre'
+import { GameObjectType, GREMessageType, ZoneType } from '@engine/generated/gre'
 import { applyGsmToTables, type GreTables } from '@engine/state/gre-tables'
 import { parseGreCardMeta } from './gre-card-meta'
 import * as router from '@shared/router'
@@ -2740,6 +2740,75 @@ describe('resuming a saved browser match', () => {
     expect(engines[0]!.disposed).toBe(true)
     expect(engines[1]!.disposed).toBe(false)
     session.clear()
+  })
+
+  it('preserves a rejected cross-build save and does not replay it again after reload', async () => {
+    const navigate = spyOn(router, 'reactNavigate').mockImplementation(() => {})
+    const resume = spyOn(analytics, 'trackGameResume')
+    const replay = spyOn(recovery, 'replayBrowserMatch').mockRejectedValue(
+      new recovery.BrowserRecoveryError('Different board', 'state-differs'),
+    )
+    spies.push(navigate, resume, replay)
+    const saved = new MemorySavedMatches()
+    const request = { type: GREMessageType.ActionsAvailableReq, gameStateId: 9, msgId: 11 }
+    const bootstrap = await buildBootstrapMessages(config.matchId, 1)
+    saved.saved = savedMatch({
+      aiCuts: [],
+      checkpoint: {
+        inputCount: bootstrap.length,
+        request,
+        stateId: 9,
+        fingerprint: '{}',
+        random: 40,
+      },
+      inputs: [...bootstrap, await buildGreWrapper({ type: 15, gameStateId: 9, respId: 11 })],
+    })
+    const before = structuredClone(saved.saved)
+    const dispose = mock(() => {})
+    const engine = {
+      releaseId: 'engine-b',
+      createMatch: async () => ({ matchId: config.matchId, source: {} }),
+      dispose,
+    } as unknown as BrowserEngine
+    const open = (releaseId = 'engine-b') =>
+      new GreSessionStore(undefined, () => Object.assign(engine, { releaseId }), {
+        store: greStore,
+        reportFailure,
+        markers: new LiveMatchMarkers(fakeOrigin().page().marker),
+        saved,
+        crossBuildPair: 'engine-a:engine-b',
+        browserReleaseId: async () => releaseId,
+      })
+    await settle(open())
+    expect(saved.saved).toEqual(before)
+    expect(dispose).toHaveBeenCalledTimes(1)
+    expect(resume).toHaveBeenLastCalledWith(
+      'failed',
+      expect.anything(),
+      expect.objectContaining({ reason: 'state-differs', crossBuild: true }),
+    )
+    await settle(open())
+    expect(replay).toHaveBeenCalledTimes(1)
+    expect(saved.saved).toEqual(before)
+    expect(resume).toHaveBeenLastCalledWith(
+      'failed',
+      expect.anything(),
+      expect.objectContaining({ reason: 'cross-build-already-tried', crossBuild: true }),
+    )
+    replay.mockResolvedValueOnce({
+      collector: undefined,
+      history: [],
+      batches: [],
+      request: null,
+    } as never)
+    const connect = spyOn(greStore, 'connectSource').mockImplementation(() => {})
+    spies.push(connect)
+    const compatible = open('engine-a')
+    await settle(compatible)
+    expect(replay).toHaveBeenCalledTimes(2)
+    expect(replay.mock.calls.at(-1)?.[3].crossBuildTo).toBeUndefined()
+    expect(compatible.snapshot().browserPhase).toBe('active')
+    compatible.clear()
   })
 
   it('letting a saved match go leaves it and forgets it', async () => {

@@ -59,6 +59,7 @@ import { buildBoardProjection, type BoardProjection } from '@engine/state/gre-pr
 import { chosenCardIds } from '@engine/state/permanent-state'
 import { dungeonCardIds } from '@engine/state/dungeon-view'
 import { buildBootstrapMessages } from '@engine/wire/gre-bootstrap'
+import { DECISION_REQUEST_TYPES } from '@engine/wire/gre-decisions'
 import { GameLog } from '@engine/state/game-log'
 import {
   type ActionNotice,
@@ -71,7 +72,7 @@ import { GameAnalytics } from './gre-game-analytics'
 import { boardWeight, type BoardWeight } from '@engine/state/board-weight'
 import { GreReplayRecorder } from './gre-replay-recorder'
 import { GreMatchSaver } from './gre-match-saver'
-import { savedMatches, type SavedMatchStorage } from './saved-match'
+import { savedMatches, type SavedMatch, type SavedMatchStorage } from './saved-match'
 import { GreStoreEvents } from './gre-store-events'
 import { GreDispatch, type GreDecisionHorizon } from './gre-dispatch'
 import { greMessageTypeLabel } from '@engine/state/gre-labels'
@@ -96,8 +97,6 @@ import {
 } from '@engine/replay/retired-replay-deliveries'
 
 const META_FETCH_DELAY_MS = 50
-/** GRE message types that request a player decision. */
-const DECISION_REQUEST_TYPES = new Set([2, 11, 15, 17, 22, 26, 28, 30, 34, 36, 42, 44, 45, 46])
 
 export type { GameOutcome } from '@engine/state/gre-outcome'
 export type { GreGameType, GreStartConfig } from './start'
@@ -739,6 +738,7 @@ export class GreStore {
       request: GREToClientMessage | null
       /** Every GRE message the rebuilt match sent before its resync, oldest first; alone holds its commander damage. */
       history?: readonly GREToClientMessage[]
+      replacing?: SavedMatch
     },
   ): void {
     this.clearSession()
@@ -767,7 +767,7 @@ export class GreStore {
         this.applyBatch({ byteLength: 0, messages: [recovered.request] })
       }
     }
-    this.events.emit('sourceAttached', config, recovered?.collector)
+    this.events.emit('sourceAttached', config, recovered?.collector, recovered?.replacing)
     this.attachSource(source, false, !recovered)
   }
 

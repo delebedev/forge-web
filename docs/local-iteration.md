@@ -169,6 +169,24 @@ Use [challenge tools](challenges.md) for puzzle playthroughs and
 `bun run e2e telemetry` to check live telemetry delivery. Both are manual;
 the telemetry check sends events to external sinks.
 
+### Cross-build solo resume trial
+
+Off by default. For local validation, start Vite with
+`VITE_CROSS_BUILD_SOLO_RESUME=<source-engine-id>:<destination-engine-id>`.
+Use the full `releaseId` from each build's `/browser-engine/release.json`, not a
+Web or Leyline commit. Save a Constructed or Commander match on the source
+build, then serve the destination assets and reopen it on the same origin.
+Only that directed pair is eligible; same-build resume and Recover game do not
+use the trial.
+
+The trial requires a saved decision, visible board, RNG position and one
+bound answer at the end of the save. An absent AI-cut record or a nonempty
+schedule is out of scope. Replay must reach the next decision and reoffer it
+after reconnect before the new build can take over. A trial has 60 seconds
+from rebuild start and can replay the save only once. Failure or cancellation
+keeps the original save; Let it go discards it. Matching these observations
+does not establish hidden-state equivalence.
+
 ### Installed app safe areas
 
 A tablet viewport alone can leave all insets at zero. In a touch-enabled

@@ -4,6 +4,7 @@ import type { GameOutcome } from '@engine/state/gre-outcome'
 import type { BrowserFailureSnapshot } from '@shared/observability/browser-failure-snapshot'
 import type { CardMeta } from '@engine/state/gre-view-types'
 import type { GreStartConfig } from './start'
+import type { SavedMatch } from './saved-match'
 
 /**
  * What `GreStore` tells the modules that watch it: game analytics, diagnostics and
@@ -19,6 +20,7 @@ export interface GreStoreObserver {
   sourceAttached?(
     config: GreStartConfig & { matchId: string },
     recovered?: BrowserReplayCollector,
+    replacing?: SavedMatch,
   ): void
   /** One arrival event was folded. `ready` is true when the board became playable. */
   framesFolded?(messages: GREToClientMessage[], ready: boolean): void

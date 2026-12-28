@@ -4,11 +4,13 @@ import { applyGsm, EMPTY_GAME_STATE, type GameState } from '@engine/state/gre-ac
 import { isRecord } from '@engine/state/gre-records'
 import {
   ClientToMatchServiceMessageType,
+  GameStage,
   GameStateType,
   GREMessageType,
 } from '@engine/generated/gre'
 import { decodeMessage } from '@engine/wire/gre-proto'
 import { buildBootstrapMessages } from '@engine/wire/gre-bootstrap'
+import { DECISION_REQUEST_TYPES } from '@engine/wire/gre-decisions'
 import { BrowserReplayCollector } from '@engine/replay/browser-replay-collector'
 import type { TranscriptBundle } from '@engine/replay/gre-transcript'
 import type { BrowserEngine, BrowserMatch } from './browser-engine'
@@ -103,6 +105,8 @@ export function journalPayloads(journal: TranscriptBundle): Uint8Array[] {
  */
 export type ReplayPlan = {
   engineBuild: string | undefined
+  /** Set only by an admitted saved-solo trial for this exact destination. */
+  crossBuildTo?: string
   /**
    * Where the AI's time limit cut the recorded match off; the replay cuts the same decisions
    * whatever the device's speed. Null for a journal without them: the replay then runs on the
@@ -203,7 +207,8 @@ export async function replayBrowserMatch(
   signal: AbortSignal,
   onProgress: (done: number, total: number) => void = () => {},
 ) {
-  if (!plan.engineBuild || engine.releaseId !== plan.engineBuild) {
+  const crossBuild = plan.crossBuildTo != null && plan.crossBuildTo !== plan.engineBuild
+  if (!plan.engineBuild || engine.releaseId !== (plan.crossBuildTo ?? plan.engineBuild)) {
     throw new BrowserRecoveryError(
       'The saved match uses a different engine version.',
       'engine-changed',
@@ -211,7 +216,17 @@ export async function replayBrowserMatch(
   }
   const target = plan.target
   const connectType = GREMessageType.ConnectResp
-  const collector = new BrowserReplayCollector(config)
+  const differs = (reason: BrowserRecoveryReason) =>
+    new BrowserRecoveryError('The recovered decision differs from the saved match.', reason)
+  if (
+    crossBuild &&
+    (target?.random == null || plan.aiCuts?.length !== 0 || plan.tail.length !== 1)
+  ) {
+    throw differs('cross-build-unverified')
+  }
+  const collector = new BrowserReplayCollector(
+    crossBuild ? { ...config, engineBuild: engine.releaseId } : config,
+  )
   let hydrating = false
   const history: GREToClientMessage[] = []
   const batches: GreFrameBatch[] = []
@@ -232,6 +247,12 @@ export async function replayBrowserMatch(
       if (batch.authenticated) {
         return
       }
+      if (
+        crossBuild &&
+        batch.messages.some((message) => message.type === GREMessageType.IllegalRequest)
+      ) {
+        failure = differs('decision-differs')
+      }
       collector.incoming(batch.messages)
       if (hydrating) {
         batches.push(batch)
@@ -248,16 +269,43 @@ export async function replayBrowserMatch(
   const send = async (bytes: Uint8Array) => {
     signal.throwIfAborted()
     collector.outgoing(bytes)
-    collector.inputArrived(bytes, await engine.sendAndWait(match.source, bytes))
+    const random = await engine.sendAndWait(match.source, bytes)
+    collector.inputArrived(bytes, random)
     assertHealthy()
+    return random
   }
   const bootstrap = await buildBootstrapMessages(match.matchId, plan.viewerSeatId)
   const total = 1 + plan.prefix.length + plan.tail.length
   let done = 0
-  const replay = async (inputs: ReplayInput[]) => {
+  const latestDecision = (messages: GREToClientMessage[]) => {
+    for (let i = messages.length - 1; i >= 0; i--) {
+      const { type, msgId, actionsAvailableReq } = messages[i]!
+      if (
+        msgId &&
+        DECISION_REQUEST_TYPES.has(type ?? 0) &&
+        (type !== GREMessageType.ActionsAvailableReq || actionsAvailableReq?.actions?.length)
+      ) {
+        return messages[i]
+      }
+    }
+    return undefined
+  }
+  const replay = async (inputs: ReplayInput[], answerRandom?: number) => {
     for (const input of inputs) {
+      if (crossBuild && input !== RESYNC) {
+        const answer = await greInput(input)
+        if (answer?.respId) {
+          await match.source.flush()
+          if (latestDecision(history)?.msgId !== answer.respId) {
+            throw differs('decision-differs')
+          }
+        }
+      }
       for (const bytes of input === RESYNC ? bootstrap : [input]) {
-        await send(bytes)
+        const random = await send(bytes)
+        if (answerRandom != null && random !== answerRandom) {
+          throw differs('random-differs')
+        }
       }
       onProgress(++done, total)
     }
@@ -268,9 +316,6 @@ export async function replayBrowserMatch(
     Object.fromEntries(
       Object.entries(message).filter(([field]) => field !== 'gameStateId' && field !== 'msgId'),
     )
-  // ponytail: the final decision verifies continuity; hidden state needs an engine checksum.
-  const differs = (reason: BrowserRecoveryReason) =>
-    new BrowserRecoveryError('The recovered decision differs from the saved match.', reason)
   await replay([RESYNC, ...plan.prefix])
   // The replayed match must stand where the saved one did when the player answered: the same
   // request, state id and board. The answer and later inputs follow before any resync, so they
@@ -279,6 +324,9 @@ export async function replayBrowserMatch(
     const request = [...history].reverse().find((message) => message.type === target.request.type)
     if (
       !request ||
+      (crossBuild &&
+        (request.msgId !== target.request.msgId ||
+          request.gameStateId !== target.request.gameStateId)) ||
       JSON.stringify(decision(request)) !== JSON.stringify(decision(target.request))
     ) {
       throw differs('decision-differs')
@@ -300,7 +348,8 @@ export async function replayBrowserMatch(
       throw differs('random-differs')
     }
   }
-  await replay(plan.tail)
+  const checkpointEnd = history.length
+  await replay(plan.tail, crossBuild ? (target?.random ?? undefined) : undefined)
   // The replayed cuts sit where the replay ends: it emits none of its own.
   collector.continueAiCuts(plan.aiCuts)
   if (plan.aiCuts) {
@@ -329,6 +378,22 @@ export async function replayBrowserMatch(
   )
   if (!full || full.gameStateId !== lastStateId + 1) {
     throw differs('resync-differs')
+  }
+  if (crossBuild) {
+    const next = latestDecision(history.slice(checkpointEnd))
+    const reopened = latestDecision(resync)
+    if (
+      !next ||
+      !reopened ||
+      full.gameStateMessage?.gameInfo?.stage === GameStage.GameOver ||
+      (next.msgId ?? 0) <= (target?.request.msgId ?? 0) ||
+      JSON.stringify(decision(next)) !== JSON.stringify(decision(reopened))
+    ) {
+      throw differs('cross-build-unverified')
+    }
+    if (collector.snapshot('saved').status?.truncated) {
+      throw differs('journal-truncated')
+    }
   }
   // The request open after the replay, as the resync sent it again.
   const request =

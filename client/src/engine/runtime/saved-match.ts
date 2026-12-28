@@ -60,7 +60,9 @@ export class SavedMatchReplaced extends Error {
 export interface SavedMatchStorage {
   load(): Promise<SavedMatch | null>
   /** Replaces whatever was saved with a new match and its inputs so far. */
-  begin(meta: SavedMatchMeta, inputs: Uint8Array[]): Promise<void>
+  begin(meta: SavedMatchMeta, inputs: Uint8Array[], replacing?: SavedMatch): Promise<void>
+  /** Claims the only trial for this saved attempt without modifying the save. */
+  claimCrossBuild(saved: SavedMatch): Promise<boolean>
   /** Throws `SavedMatchReplaced` when the saved match is no longer `attemptId`'s; so does `update`. */
   append(attemptId: string, index: number, bytes: Uint8Array): Promise<void>
   update(meta: SavedMatchMeta): Promise<void>
@@ -98,6 +100,17 @@ const DB_NAME = 'forge-saved-match'
 const META = 'meta'
 const INPUTS = 'inputs'
 const CURRENT = 'current'
+const CROSS_BUILD = 'cross-build'
+
+function sameSave(current: SavedMatchMeta | undefined, saved: SavedMatch): boolean {
+  return (
+    current?.attemptId === saved.attemptId &&
+    current.savedAt === saved.savedAt &&
+    current.config.engineBuild === saved.config.engineBuild &&
+    current.checkpoint?.random === saved.checkpoint?.random &&
+    current.aiCuts?.length === saved.aiCuts?.length
+  )
+}
 
 function request<T>(req: IDBRequest<T>): Promise<T> {
   return new Promise((resolve, reject) => {
@@ -190,14 +203,40 @@ export class IndexedDbSavedMatches implements SavedMatchStorage {
     })
   }
 
-  begin(meta: SavedMatchMeta, inputs: Uint8Array[]): Promise<void> {
+  begin(meta: SavedMatchMeta, inputs: Uint8Array[], replacing?: SavedMatch): Promise<void> {
     return this.transact('readwrite', async (tx) => {
+      if (replacing && !(await this.currentIs(tx, replacing))) {
+        throw new SavedMatchReplaced()
+      }
       const inputStore = tx.objectStore(INPUTS)
       tx.objectStore(META).put(meta, CURRENT)
       inputStore.clear()
       inputs.forEach((bytes, index) => inputStore.put(bytes, [meta.attemptId, index]))
       await done(tx)
     })
+  }
+
+  claimCrossBuild(saved: SavedMatch): Promise<boolean> {
+    return this.transact('readwrite', async (tx) => {
+      const meta = tx.objectStore(META)
+      if (
+        !(await this.currentIs(tx, saved)) ||
+        (await request(meta.get(CROSS_BUILD))) === saved.attemptId
+      ) {
+        return false
+      }
+      meta.put(saved.attemptId, CROSS_BUILD)
+      await done(tx)
+      return true
+    })
+  }
+
+  private async currentIs(tx: IDBTransaction, saved: SavedMatch): Promise<boolean> {
+    const current = (await request(tx.objectStore(META).get(CURRENT))) as SavedMatchMeta | undefined
+    return (
+      sameSave(current, saved) &&
+      (await request(tx.objectStore(INPUTS).count())) === saved.inputs.length
+    )
   }
 
   append(attemptId: string, index: number, bytes: Uint8Array): Promise<void> {
@@ -230,6 +269,7 @@ export class IndexedDbSavedMatches implements SavedMatchStorage {
       const current = (await request(meta.get(CURRENT))) as SavedMatchMeta | undefined
       if (current && (!attemptId || current.attemptId === attemptId)) {
         meta.delete(CURRENT)
+        meta.delete(CROSS_BUILD)
         tx.objectStore(INPUTS).clear()
       }
       await done(tx)
@@ -240,6 +280,7 @@ export class IndexedDbSavedMatches implements SavedMatchStorage {
 /** In-memory storage for tests. */
 export class MemorySavedMatches implements SavedMatchStorage {
   saved: SavedMatch | null = null
+  private trial: string | undefined
 
   private own(attemptId: string): SavedMatch {
     if (this.saved?.attemptId !== attemptId) {
@@ -252,8 +293,25 @@ export class MemorySavedMatches implements SavedMatchStorage {
     return this.saved && { ...this.saved, inputs: [...this.saved.inputs] }
   }
 
-  async begin(meta: SavedMatchMeta, inputs: Uint8Array[]): Promise<void> {
+  async begin(meta: SavedMatchMeta, inputs: Uint8Array[], replacing?: SavedMatch): Promise<void> {
+    if (replacing && !this.currentIs(replacing)) {
+      throw new SavedMatchReplaced()
+    }
     this.saved = { ...meta, inputs: [...inputs] }
+  }
+
+  async claimCrossBuild(saved: SavedMatch): Promise<boolean> {
+    if (this.trial === saved.attemptId || !this.currentIs(saved)) {
+      return false
+    }
+    this.trial = saved.attemptId
+    return true
+  }
+
+  private currentIs(saved: SavedMatch): boolean {
+    return (
+      sameSave(this.saved ?? undefined, saved) && this.saved?.inputs.length === saved.inputs.length
+    )
   }
 
   async append(attemptId: string, index: number, bytes: Uint8Array): Promise<void> {
@@ -270,6 +328,7 @@ export class MemorySavedMatches implements SavedMatchStorage {
   async remove(attemptId?: string): Promise<void> {
     if (!attemptId || this.saved?.attemptId === attemptId) {
       this.saved = null
+      this.trial = undefined
     }
   }
 }

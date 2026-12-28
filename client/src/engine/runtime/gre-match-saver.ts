@@ -9,6 +9,7 @@ import type { GreStoreObserver } from './gre-store-events'
 import {
   SavedMatchReplaced,
   type SavedCheckpoint,
+  type SavedMatch,
   type SavedMatchMeta,
   type SavedMatchStorage,
 } from './saved-match'
@@ -49,6 +50,7 @@ export class GreMatchSaver implements Required<
   sourceAttached(
     config: GreStartConfig & { matchId: string },
     recovered?: BrowserReplayCollector,
+    replacing?: SavedMatch,
   ): void {
     this.meta = null
     this.attemptId = ''
@@ -96,7 +98,7 @@ export class GreMatchSaver implements Required<
         : { aiCuts: [] }),
     }
     this.meta = meta
-    this.enqueue(meta, () => this.storage!.begin(meta, inputs))
+    this.enqueue(meta, () => this.storage!.begin(meta, inputs, replacing), !!replacing)
   }
 
   framesFolded(messages: GREToClientMessage[]): void {
@@ -198,7 +200,7 @@ export class GreMatchSaver implements Required<
     }
   }
 
-  private enqueue(meta: SavedMatchMeta, write: () => Promise<void>): void {
+  private enqueue(meta: SavedMatchMeta, write: () => Promise<void>, preserve = false): void {
     this.writes = this.writes.then(async () => {
       if (this.meta !== meta) {
         return
@@ -222,7 +224,9 @@ export class GreMatchSaver implements Required<
             inputs: this.inputCount,
           })
         }
-        await this.storage!.remove(meta.attemptId).catch(() => {})
+        if (!preserve) {
+          await this.storage!.remove(meta.attemptId).catch(() => {})
+        }
       }
     })
   }
