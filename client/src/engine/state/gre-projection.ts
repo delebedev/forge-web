@@ -32,7 +32,7 @@ import {
   visibleHandCards,
 } from './gre-zone-queries'
 import { ActionType, GameObjectType, ZoneType, type Action } from '../generated/gre'
-import { objectZoneType } from './gre-tables'
+import { objectZoneType, presentationGrpId, presentationObject } from './gre-tables'
 import { withAttackTargets } from './combat-view'
 import { permanentState } from './permanent-state'
 import { targetSpecAbilityIds, targetSpecArrows } from './target-spec'
@@ -266,7 +266,7 @@ export function buildBoardProjection(
     if (zone !== ZoneType.Battlefield && zone !== ZoneType.Stack && zone !== ZoneType.Graveyard) {
       return
     }
-    const meta = cardMeta.get(source.grpId)
+    const meta = cardMeta.get(presentationGrpId(source, tables))
     if (!meta?.name) {
       return
     }
@@ -297,7 +297,7 @@ export function buildBoardProjection(
       }
       const causes = restrictions.get(action.instanceId) ?? []
       const abilityGrpId = action.abilityGrpId
-      const meta = cardMeta.get(tables.objects.get(action.instanceId)?.grpId ?? 0)
+      const meta = cardMeta.get(presentationGrpId(tables.objects.get(action.instanceId), tables))
       const effect = abilityGrpId ? meta?.abilities?.[abilityGrpId]?.text : undefined
       causes.push({ source, abilityGrpId, effect })
       restrictions.set(action.instanceId, causes)
@@ -447,7 +447,7 @@ function inspectableCards(
       ) {
         return []
       }
-      const view = cardView(object, [], cardMeta, undefined, zone.type)
+      const view = cardView(presentationObject(object, tables), [], cardMeta, undefined, zone.type)
       return view ? [view] : []
     })
 }

@@ -7,7 +7,7 @@ import {
 } from '@engine/generated/gre'
 import { abilityLead, distributedUnit } from '@engine/state/ability-text'
 import { abilityCard } from '@engine/state/gre-view-types'
-import { objectLabel, objectIsPhasedOut } from '@engine/state/gre-tables'
+import { objectLabel, objectIsPhasedOut, presentationGrpId } from '@engine/state/gre-tables'
 import { targetCandidateView } from '@engine/state/gre-view'
 import type { PromptContext, PromptFamily, PromptResponse } from './family'
 
@@ -170,7 +170,7 @@ export function promptAbilityText(
 ): string {
   const source = tables.objects.get(sourceId)
   const card = source?.parentId ? tables.objects.get(source.parentId) : source
-  const meta = cardMeta.get(card?.grpId ?? 0)
+  const meta = cardMeta.get(presentationGrpId(card, tables))
   const ids = [...grpIds, source?.type === GameObjectType.Ability ? (source.grpId ?? 0) : 0]
   const text = ids.map((id) => abilityCard(id, meta, cardMeta)?.abilities?.[id]?.text).find(Boolean)
   return text ? abilityLead(text) : ''

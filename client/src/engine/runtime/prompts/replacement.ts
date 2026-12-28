@@ -9,7 +9,7 @@ import {
   type GREToClientMessage,
   type ReplacementEffect,
 } from '@engine/generated/gre'
-import { objectLabel } from '@engine/state/gre-tables'
+import { objectLabel, presentationGrpId } from '@engine/state/gre-tables'
 import type { FamilyRequest } from './family'
 
 export function replacementPrompt(message: GREToClientMessage): FamilyRequest {
@@ -56,8 +56,8 @@ export function replacementPrompt(message: GREToClientMessage): FamilyRequest {
             sourceInstanceId,
             name,
             detail:
-              cardMeta.get(source?.grpId ?? 0)?.abilities?.[row.abilityGrpId ?? 0]?.text ??
-              `Apply ${name}'s replacement effect first.`,
+              cardMeta.get(presentationGrpId(source, tables))?.abilities?.[row.abilityGrpId ?? 0]
+                ?.text ?? `Apply ${name}'s replacement effect first.`,
           }
         }),
       }

@@ -12,6 +12,7 @@ import { manaActionColors, selectManaAction } from '@engine/state/gre-legal-acti
 import {
   abilitySourceGrpId,
   objectLabel,
+  presentationGrpId,
   type GameObject,
   type GreTables,
 } from '@engine/state/gre-tables'
@@ -272,7 +273,7 @@ function manaCandidates(
     const named =
       color && offers.some((other) => other.cardName === cardName && other.color !== color)
     const abilityGrpId = action.abilityGrpId ?? 0
-    const source = cardMeta.get(tables.objects.get(instanceId)?.grpId ?? 0)
+    const source = cardMeta.get(presentationGrpId(tables.objects.get(instanceId), tables))
     const text = abilityCard(abilityGrpId, source, cardMeta)?.abilities?.[abilityGrpId]?.text ?? ''
     // The game pays the ability's own mana, such as a Signet's {1}, from other sources.
     const price = /^(?:\{(?![TQ]\})[^}]+\})+/.exec(text)?.[0]
