@@ -232,9 +232,11 @@ export function GrePlay({
     initialConfig?.execution === 'browser' &&
     !initialConfig.privateMatch &&
     (board.connected || board.gameOver)
-  const showReview = () => {
+  const [reviewTurn, setReviewTurn] = useState<number>()
+  const showReview = (turn?: number) => {
     const snapshot = greStore.browserReplaySnapshot()
     if (snapshot) {
+      setReviewTurn(turn)
       setReview(structuredClone(snapshot))
     }
   }
@@ -243,6 +245,7 @@ export function GrePlay({
       <Suspense fallback={<p>Opening review…</p>}>
         <GameReview
           journal={review}
+          initialTurn={reviewTurn}
           config={initialConfig}
           finished={board.gameOver}
           close={() => setReview(null)}
@@ -515,7 +518,7 @@ export function GrePlay({
                   </section>
                 )}
                 {canReview && (
-                  <button type="button" className={styles.review} onClick={showReview}>
+                  <button type="button" className={styles.review} onClick={() => showReview()}>
                     Review game
                   </button>
                 )}
@@ -529,7 +532,7 @@ export function GrePlay({
                     type="button"
                     className={styles.reviewMenu}
                     data-close-options
-                    onClick={showReview}
+                    onClick={() => showReview()}
                   >
                     Review game
                   </button>

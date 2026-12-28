@@ -147,3 +147,39 @@
 .reviewTrigger {display:flex; align-items:center; gap:7px; padding:0 12px; height:44px; color:var(--ink); border:1px solid var(--public-line); border-radius:6px; background:var(--public-field); font:500 14px var(--public-body);cursor:pointer}
 .reviewTrigger:hover {color:var(--public-accent)}
 @media(max-width:1119px) { .reviewTrigger {display:none} }
+.timelineHelp {display:flex; margin:0 6px}
+.liveTurns {
+  position:absolute;
+  z-index: 2;
+  top:96px;
+  right:calc(2vw - 6px);
+  max-height:min(44vh, calc(100vh - 430px));
+  display:flex;
+  flex-direction:column;
+  overflow-y:auto;
+  scrollbar-width:none;
+}
+.liveTurns button {
+  flex:none;
+  display:flex;
+  align-items:center;
+  justify-content:flex-end;
+  gap:10px;
+  width:56px;
+  height:30px;
+  border:0;
+  padding:0 8px 0 0;
+  background:linear-gradient(#eb947c60,#eb947c60) right 12px center / 1px 100% no-repeat;
+  color:var(--muted);
+  font: 14px var(--public-body);
+  font-variant-numeric:tabular-nums;
+  text-shadow:0 1px 4px black;
+  cursor:pointer;
+}
+.liveTurns button:first-child { background-position:right 12px bottom; background-size:1px 50% }
+.liveTurns button:last-child { background-position:right 12px top; background-size:1px 50% }
+.liveTurns button:only-child {background:none}
+.liveTurns button::after {content:'';width:9px;height:9px;background:#cb9382;border-radius:50%}
+.liveTurns button:is(:hover,:focus-visible,[aria-current]) {color:var(--public-accent); font-weight:700}
+.liveTurns button:is(:hover,:focus-visible,[aria-current])::after {background:var(--public-accent);box-shadow:0 0 0 3px #191924,0 0 0 5px var(--public-accent)}
+@media(max-width:1119px),(max-height:589px) { .liveTurns,.timelineHelp {display:none} }

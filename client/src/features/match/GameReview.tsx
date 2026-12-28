@@ -1,3 +1,4 @@
+import { TimelineHelp } from './TimelineHelp'
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import {
   attachTranscript,
@@ -352,7 +353,7 @@ export default function GameReview({
         event.ctrlKey ||
         event.target instanceof HTMLSelectElement ||
         event.target instanceof HTMLInputElement ||
-        document.querySelector('dialog[open]')
+        document.querySelector('dialog[open], :popover-open')
       ) {
         return
       }
@@ -426,7 +427,10 @@ export default function GameReview({
             </button>
           </>
         ) : (
-          <span>Game review</span>
+          <>
+            <span>Game review</span>
+            <TimelineHelp />
+          </>
         )}
       </header>
       {practice ? (

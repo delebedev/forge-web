@@ -1,3 +1,4 @@
+import { TimelineHelp } from '../TimelineHelp'
 import type { RecapLabel } from './playback'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { BoardSnapshot } from '@engine/runtime/snapshot'
@@ -63,7 +64,7 @@ export type BoardProps = {
   winHoldMs?: number
   extraSettings?: ReactNode
   tableControls?: ReactNode
-  onReview?: () => void
+  onReview?: (turn?: number) => void
   onReportBug?: () => void
   /** Stands on the table above everything the game draws, and under its dialogs. */
   visitor?: ReactNode
@@ -163,6 +164,13 @@ export function Board({
   onReportBug,
   visitor,
 }: BoardProps) {
+  const liveTurns = useRef<HTMLElement>(null)
+  useLayoutEffect(() => {
+    const rail = liveTurns.current
+    if (rail) {
+      rail.scrollTop = rail.scrollHeight
+    }
+  }, [snapshot.turnNumber, snapshot.stack.length])
   const people = useTablePeople()
   const names = useMemo(
     () => (watchOnly ? commanderNames(snapshot) : playerNames(snapshot, people)),
@@ -320,6 +328,22 @@ export function Board({
         onRecap={setRecap}
       />
       {visitor}
+      {onReview && !outcome && !board.stack.length && !context?.turns && (
+        <nav ref={liveTurns} className={styles.liveTurns} aria-label="Game timeline">
+          {Array.from({ length: board.turnNumber }, (_, i) => i + 1).map((turn) => (
+            <button
+              key={turn}
+              type="button"
+              aria-label={'Review turn ' + turn}
+              title={'Review turn ' + turn}
+              aria-current={turn === board.turnNumber ? 'step' : undefined}
+              onClick={() => onReview(turn)}
+            >
+              {turn}
+            </button>
+          ))}
+        </nav>
+      )}
       <div className={styles.phases}>{phases}</div>
       <div className={styles.options}>
         {onReview && !outcome && (
@@ -328,7 +352,7 @@ export function Board({
             className={styles.reviewTrigger}
             aria-label="Open timeline"
             title="Review game"
-            onClick={onReview}
+            onClick={() => onReview()}
           >
             <svg
               width="21"
@@ -345,6 +369,11 @@ export function Board({
             </svg>
             Review
           </button>
+        )}
+        {onReview && !outcome && (
+          <div className={styles.timelineHelp}>
+            <TimelineHelp />
+          </div>
         )}
         {interactive && recap?.label === 'Stop replay' && (
           <button className={styles.stopReplay} type="button" onClick={recap.play}>

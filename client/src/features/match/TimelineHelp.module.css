@@ -1,0 +1,28 @@
+button.help.help {
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid #eb947c80;
+  background: #17181acc;
+  color: var(--public-accent);
+  font: 600 16px/1 var(--public-body);
+  cursor: pointer;
+}
+button.help:is(:hover,:focus-visible) {
+  border-color: var(--public-accent);
+}
+.hint {
+  position: fixed;
+  inset: 72px max(2vw,18px) auto auto;
+  margin: 0;
+  width: min(265px,80vw);
+  background: #191b22;
+  padding: 15px 17px;
+  color: var(--ink);
+  border: 1px solid var(--public-line);
+  border-radius: 10px;
+  font: 15px/1.5 var(--public-body);
+  box-shadow: 0 6px 32px #0008;
+}
+.hint strong { color:var(--public-accent) }
