@@ -65,6 +65,7 @@ async function fixture(
   // Where the engine's random stream stood as each answer arrived: recorded, and in the replay the
   // same or moved on.
   stream?: 'same' | 'moved',
+  tail?: 'accepted' | 'rejected' | 'missing-next' | 'wrong-random',
 ) {
   const recordedRandom = (position: number) => (stream ? position : undefined)
   // The pending decision: another actions request, or a prompt of another kind such as a land's
@@ -100,7 +101,7 @@ async function fixture(
   ])
   const answered = trailing ? 10 : 9
   // The resync's state id follows the saved match's, unless the fixture skips one.
-  const next = answered + (resync === 'skipped-id' ? 2 : 1)
+  const next = answered + (resync === 'skipped-id' ? 2 : 1) + (tail ? 1 : 0)
   const response = await buildGreWrapper({
     type: 15,
     gameStateId: 3,
@@ -152,8 +153,16 @@ async function fixture(
           source.receiveFrame(update.payload)
         }
       }
-      if (sent.length === 5) {
-        const prompt = decision(next, 14)
+      if (tail && sent.length === 4) {
+        const after =
+          tail === 'rejected'
+            ? [{ type: 12, msgId: 12 }]
+            : [board(answered + 1), ...(tail === 'missing-next' ? [] : [request(answered + 1, 12)])]
+        source.receiveFrame((await frame(after)).payload)
+        return tail === 'wrong-random' ? 41 : 40
+      }
+      if (sent.length === (tail ? 6 : 5)) {
+        const prompt = tail ? request(next, 14) : decision(next, 14)
         const currentBoard = board(next, wrongBoard ? 19 : 20)
         if (resync === 'diff') {
           ;(currentBoard['gameStateMessage'] as ProtoObject)['type'] = 2
@@ -173,6 +182,10 @@ async function fixture(
           ).payload,
         )
       }
+      if (tail && sent.length === 7) {
+        source.receiveFrame((await frame([board(next + 1), request(next + 1, 15)])).payload)
+      }
+      return undefined
     },
   } as unknown as BrowserEngine
   return {
@@ -183,6 +196,47 @@ async function fixture(
     final,
   }
 }
+
+it('reopens the next decision after a verified cross-build replay and accepts its answer', async () => {
+  const f = await fixture(false, false, 'full', false, 'actions', 'same', 'accepted')
+  const plan = { ...(await journalPlan(f.journal)), tail: [f.final], crossBuildTo: 'new-engine' }
+  f.engine.releaseId = 'new-engine'
+  const signal = AbortSignal.timeout(1000)
+  const recovered = await replayBrowserMatch(f.engine, f.match, config, plan, signal)
+  expect(f.sent[3]).toEqual(f.final)
+  expect(recovered.collector.snapshot('saved').context?.engineBuild).toBe('new-engine')
+  const pending = recovered.batches.at(-1)!.messages.at(-1)!
+  expect(pending).toMatchObject({ gameStateId: 11, msgId: 14 })
+  await f.engine.sendAndWait(
+    f.match.source,
+    await buildGreWrapper({
+      type: 15,
+      gameStateId: pending.gameStateId,
+      respId: pending.msgId,
+      performActionResp: { actions: [{ actionType: 5 }] },
+    }),
+  )
+  await f.match.source.flush()
+  expect(recovered.batches.at(-1)!.messages.at(-1)).toMatchObject({ gameStateId: 12, msgId: 15 })
+})
+
+it.each([
+  ['rejected', 'decision-differs'],
+  ['missing-next', 'cross-build-unverified'],
+  ['wrong-random', 'random-differs'],
+] as const)(
+  'does not publish a cross-build replay with a %s saved answer',
+  async (tail, reason) => {
+    const f = await fixture(false, false, 'full', false, 'actions', 'same', tail)
+    const plan = { ...(await journalPlan(f.journal)), tail: [f.final], crossBuildTo: 'new-engine' }
+    f.engine.releaseId = 'new-engine'
+    await expectFailure(
+      replayBrowserMatch(f.engine, f.match, config, plan, AbortSignal.timeout(1000)),
+      'differs',
+      reason,
+    )
+  },
+)
 
 it('recovers a match that failed before the first decision as the same game from its first request', async () => {
   // A match that failed at its start holds only the handshake.
@@ -321,6 +375,18 @@ it('refuses an incomplete prefix and an engine version change before sending', a
   f.journal.context!.engineBuild = 'other-engine'
   await expectFailure(
     replayJournal(f.engine, f.match, config, f.journal, AbortSignal.timeout(1000)),
+    'different engine',
+    'engine-changed',
+  )
+  expect(f.sent).toHaveLength(0)
+})
+
+it('does not replay on a worker different from the selected destination', async () => {
+  const f = await fixture()
+  const plan = { ...(await journalPlan(f.journal)), crossBuildTo: 'selected-destination' }
+  f.engine.releaseId = 'different-worker'
+  await expectFailure(
+    replayBrowserMatch(f.engine, f.match, config, plan, AbortSignal.timeout(1000)),
     'different engine',
     'engine-changed',
   )

@@ -169,6 +169,33 @@ Use [challenge tools](challenges.md) for puzzle playthroughs and
 `bun run e2e telemetry` to check live telemetry delivery. Both are manual;
 the telemetry check sends events to external sinks.
 
+### Cross-build solo resume
+
+Enabled in production without release-specific configuration. Set
+`VITE_CROSS_BUILD_SOLO_RESUME=off` at build time to disable it, or `=on` to
+enable it locally. Save a Constructed or Commander match on one engine,
+then serve another engine and reopen it on the same origin. A different
+engine must pass replay validation before it can take over; same-build
+resume and Recover game are unchanged.
+
+The trial requires a saved decision, visible board, RNG position and one
+bound answer at the end of the save. An absent AI-cut record or a nonempty
+schedule is out of scope. Replay must reach the next decision and reoffer it
+after reconnect. The new build takes over only after it commits a replacement
+of the exact original save. That save uses keys old tabs never write or
+clear. Use the updated page to replace or discard it; a new match on that
+page replaces it as usual. Retiring a promoted match leaves a per-match
+marker with no expiry so an older tab cannot bring it back after another
+promotion.
+
+Once the destination build is confirmed, the trial's deadline is 60 seconds
+from rebuild start. Each saved attempt can try cross-build resume only once,
+even after another release. Cancellation before the trial claim commits does
+not spend it. A timeout or worker close before promotion commits leaves the
+original in place. If the worker closes after
+commit, the destination save remains available to reopen. Matching these
+observations does not establish hidden-state equivalence.
+
 ### Installed app safe areas
 
 A tablet viewport alone can leave all insets at zero. In a touch-enabled

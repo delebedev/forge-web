@@ -14,6 +14,23 @@ afterEach(() => {
   globalThis.fetch = originalFetch
 })
 
+it('does not select a destination with an unsupported manifest version', async () => {
+  resetBrowserReleaseForTest()
+  globalThis.fetch = Object.assign(
+    async () =>
+      Response.json({
+        schemaVersion: 3,
+        releaseId: 'b'.repeat(64),
+        startupAssets: [],
+        assets: [],
+      }),
+    { preconnect: originalFetch.preconnect },
+  )
+  expect(await getBrowserRelease().catch((error: unknown) => error)).toMatchObject({
+    message: 'Release manifest is incompatible. Refresh and retry.',
+  })
+})
+
 it('retries a failed manifest before sharing a verified startup warmup', async () => {
   const content = new TextEncoder().encode('runtime')
   const sha256 = createHash('sha256').update(content).digest('hex')

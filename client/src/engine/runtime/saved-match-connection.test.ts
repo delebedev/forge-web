@@ -7,12 +7,16 @@ import {
   type SavedMatchMeta,
 } from './saved-match'
 
+type FakeRange = { attemptId: string }
+
 /** The part of IndexedDB the saved match uses, with connections the test can close as a browser does. */
 class FakeIndexedDb {
   readonly stores = new Map<string, Map<string, unknown>>()
   readonly connections: { closed: boolean }[] = []
   /** Transactions to fail with this error name before the next one works. */
   failures: string[] = []
+  holdNextRead: ((release: () => void) => void) | null = null
+  aborted = 0
 
   open() {
     const connection = {
@@ -29,8 +33,20 @@ class FakeIndexedDb {
         if (failure) {
           throw new DOMException('Internal error.', failure)
         }
-        const tx = { objectStore: (name: string) => this.store(name) } as Record<string, unknown>
-        setTimeout(() => (tx['oncomplete'] as (() => void) | undefined)?.(), 5)
+        let completes: ReturnType<typeof setTimeout> | undefined
+        const tx = {
+          objectStore: (name: string) => this.store(name),
+          abort: () => {
+            this.aborted++
+            clearTimeout(completes)
+            ;(tx['onabort'] as (() => void) | undefined)?.()
+          },
+        } as Record<string, unknown>
+        Object.defineProperty(tx, 'oncomplete', {
+          set: (listener: () => void) => {
+            completes = setTimeout(listener, 0)
+          },
+        })
         return tx
       },
     }
@@ -46,6 +62,25 @@ class FakeIndexedDb {
     this.connections.forEach((connection) => (connection.closed = true))
   }
 
+  /** The deployed v1 writer: overwrite `current`, clear `inputs`; do not touch other `meta` keys. */
+  legacyBegin(meta: SavedMatchMeta, inputs: Uint8Array[]) {
+    this.stores.get('meta')!.set(JSON.stringify('current'), structuredClone(meta))
+    const oldInputs = this.stores.get('inputs')!
+    oldInputs.clear()
+    inputs.forEach((bytes, index) =>
+      oldInputs.set(JSON.stringify([meta.attemptId, index]), structuredClone(bytes)),
+    )
+  }
+
+  legacyRemove(attemptId: string) {
+    const rows = this.stores.get('meta')!
+    const key = JSON.stringify('current')
+    if ((rows.get(key) as SavedMatchMeta | undefined)?.attemptId === attemptId) {
+      rows.delete(key)
+      this.stores.get('inputs')!.clear()
+    }
+  }
+
   private request(result: unknown): Record<string, unknown> {
     const req: Record<string, unknown> = { result }
     setTimeout(() => (req['onsuccess'] as (() => void) | undefined)?.(), 0)
@@ -55,10 +90,35 @@ class FakeIndexedDb {
   private store(name: string) {
     const rows = this.stores.get(name)!
     return {
-      get: (key: unknown) => this.request(rows.get(JSON.stringify(key))),
-      getAll: () => this.request([...rows.values()]),
+      get: (key: unknown) => {
+        const hold = this.holdNextRead
+        this.holdNextRead = null
+        if (!hold) {
+          return this.request(rows.get(JSON.stringify(key)))
+        }
+        const req: Record<string, unknown> = { result: rows.get(JSON.stringify(key)) }
+        queueMicrotask(() => hold(() => (req['onsuccess'] as (() => void) | undefined)?.()))
+        return req
+      },
+      getAll: (range: FakeRange) =>
+        this.request(
+          [...rows.entries()]
+            .filter(([key]) => key.startsWith(`[${JSON.stringify(range.attemptId)},`))
+            .map(([, value]) => value),
+        ),
       put: (value: unknown, key: unknown) => rows.set(JSON.stringify(key), structuredClone(value)),
-      delete: (key: unknown) => rows.delete(JSON.stringify(key)),
+      delete: (key: unknown) => {
+        if (key && typeof key === 'object' && 'attemptId' in key) {
+          const prefix = `[${JSON.stringify(key.attemptId)},`
+          for (const candidate of rows.keys()) {
+            if (candidate.startsWith(prefix)) {
+              rows.delete(candidate)
+            }
+          }
+        } else {
+          rows.delete(JSON.stringify(key))
+        }
+      },
       clear: () => rows.clear(),
     }
   }
@@ -82,7 +142,7 @@ let saved: IndexedDbSavedMatches
 beforeEach(() => {
   db = new FakeIndexedDb()
   globals.indexedDB = db
-  globals.IDBKeyRange = { bound: () => null }
+  globals.IDBKeyRange = { bound: ([attemptId]: [string]): FakeRange => ({ attemptId }) }
   saved = new IndexedDbSavedMatches()
 })
 afterEach(() => {
@@ -157,4 +217,162 @@ it('a match an older release saved loses the deck name in its pasted deck id', a
   old.config = { ...old.config, deckId: 'pasted:My secret brew', seat1Deck: '60 Forest' }
   await saved.begin(old, [])
   expect((await saved.load())!.config.deckId).toBe(pastedDeckId('60 Forest'))
+})
+
+it('an aborted cross-build claim queued in IndexedDB leaves the next trial available', async () => {
+  await saved.begin(meta('a'), [bytes(1)])
+  const original = (await saved.load())!
+  const controller = new AbortController()
+  const queued = new Promise<() => void>((resolve) => {
+    db.holdNextRead = resolve
+  })
+  const first = saved.claimCrossBuild(original, controller.signal).catch((error: unknown) => error)
+  const release = await queued
+  controller.abort()
+  release()
+  expect(await first).toBe(controller.signal.reason)
+  expect(db.aborted).toBe(1)
+  expect(await saved.claimCrossBuild(original, new AbortController().signal)).toBe(true)
+  expect(await saved.load()).toEqual(original)
+})
+
+it('compares input bytes, not just metadata and length, before promoting', async () => {
+  await saved.begin(meta('a'), [bytes(1)])
+  const original = (await saved.load())!
+  await saved.append('a', 0, bytes(2))
+  const destination = { ...meta('b'), inputs: [bytes(3)] }
+  const error = await saved
+    .promote(original, destination, new AbortController().signal)
+    .catch((failure: unknown) => failure)
+  expect(error).toBeInstanceOf(SavedMatchReplaced)
+  expect(await saved.load()).toEqual({ ...original, inputs: [bytes(2)] })
+})
+
+it('the existing attempt-id-only writer cannot touch the promoted save', async () => {
+  await saved.begin(meta('a'), [bytes(1)])
+  const original = (await saved.load())!
+  const destination = {
+    ...meta('b'),
+    config: { ...original.config, attemptId: 'b', engineBuild: 'next' },
+    inputs: [bytes(2), bytes(3)],
+  }
+  await saved.promote(original, destination, new AbortController().signal)
+  expect(await saved.append('a', 1, bytes(4)).catch((error: unknown) => error)).toBeInstanceOf(
+    SavedMatchReplaced,
+  )
+  expect(
+    await saved
+      .update({ ...original, savedAt: original.savedAt + 1 })
+      .catch((error: unknown) => error),
+  ).toBeInstanceOf(SavedMatchReplaced)
+  await saved.remove('a')
+  expect(await saved.load()).toEqual(destination)
+})
+
+it('a late unconditional legacy rebuild cannot overwrite or resurrect the promoted match', async () => {
+  await saved.begin(meta('a'), [bytes(1)])
+  const original = (await saved.load())!
+  const destination = {
+    ...meta('b'),
+    config: { ...original.config, attemptId: 'b', engineBuild: 'next' },
+    inputs: [bytes(2), bytes(3)],
+  }
+  await saved.promote(original, destination, new AbortController().signal)
+  const { inputs: _, ...oldMeta } = original
+  db.legacyBegin(oldMeta, [bytes(4)])
+  expect(await new IndexedDbSavedMatches().load()).toEqual(destination)
+
+  // A same-build rebuild of the destination stays on the protected keys.
+  const { inputs, ...promotedMeta } = destination
+  await saved.begin(promotedMeta, inputs)
+  await saved.append('b', 2, bytes(5))
+  db.legacyBegin(oldMeta, [bytes(6)])
+  expect(await saved.load()).toEqual({ ...destination, inputs: [...inputs, bytes(5)] })
+
+  await saved.remove('b')
+  db.legacyBegin(oldMeta, [bytes(6)])
+  expect(await saved.load()).toBeNull()
+  await saved.begin(meta('new-game'), [bytes(7)])
+  expect(await saved.load()).toEqual({ ...meta('new-game'), inputs: [bytes(7)] })
+})
+
+it.each(['discarded', 'replaced'] as const)(
+  'a later promotion cannot revive a %s match even if an old page saves it again',
+  async (endA) => {
+    const signal = new AbortController().signal
+    const a = meta('a')
+    const b = meta('b')
+    const promote = async (source: SavedMatchMeta, id: string, payload: number) => {
+      const from = (await saved.load())!
+      expect(from.attemptId).toBe(source.attemptId)
+      const destination = {
+        ...source,
+        attemptId: id,
+        config: { ...source.config, attemptId: id, engineBuild: 'next' },
+        inputs: [bytes(payload)],
+      }
+      expect(await saved.claimCrossBuild(from, signal)).toBe(true)
+      expect(await saved.claimCrossBuild(from, signal)).toBe(false)
+      await saved.promote(from, destination, signal)
+      return destination
+    }
+
+    await saved.begin(a, [bytes(1)])
+    const advancedA = await promote(a, 'a-next', 2)
+    if (endA === 'discarded') {
+      await saved.remove(advancedA.attemptId)
+    }
+    await saved.begin(b, [bytes(3)])
+    const advancedB = await promote(b, 'b-next', 4)
+    db.closeConnections()
+
+    const reopened = new IndexedDbSavedMatches()
+    db.legacyBegin(a, [bytes(5)])
+    db.legacyRemove(a.attemptId)
+    const { inputs, ...bMeta } = advancedB
+    await reopened.begin(bMeta, inputs) // Same-build rebuild of B.
+    expect(await reopened.load()).toEqual(advancedB)
+    expect(await reopened.claimCrossBuild(advancedB, signal)).toBe(true)
+    db.legacyBegin(a, [bytes(6)])
+    await reopened.remove(a.attemptId)
+    const duplicateClaim = await reopened.claimCrossBuild(advancedB, signal)
+    expect(await reopened.load()).toEqual(advancedB)
+
+    await reopened.remove(advancedB.attemptId)
+    db.legacyBegin(a, [bytes(7)])
+    db.closeConnections()
+    const reloaded = new IndexedDbSavedMatches()
+    expect(await reloaded.load()).toBeNull()
+    expect(duplicateClaim).toBe(false)
+    expect(await reloaded.claimCrossBuild({ ...a, inputs: [bytes(7)] }, signal)).toBe(false)
+    db.legacyRemove(a.attemptId)
+    db.legacyBegin(b, [bytes(8)])
+    expect(await reloaded.load()).toBeNull()
+    expect(await reloaded.begin(a, [bytes(9)]).catch((error: unknown) => error)).toBeInstanceOf(
+      SavedMatchReplaced,
+    )
+    await reloaded.begin(meta('fresh'), [bytes(10)])
+    expect(await new IndexedDbSavedMatches().load()).toEqual({
+      ...meta('fresh'),
+      inputs: [bytes(10)],
+    })
+  },
+)
+
+it('preserves a pre-existing singleton tombstone when the next new match starts', async () => {
+  const a = meta('a')
+  await saved.begin(a, [bytes(1)])
+  db.stores.get('meta')!.set(JSON.stringify('promoted'), { matchId: a.config.matchId, save: null })
+  expect(await saved.load()).toBeNull()
+  const b = meta('b')
+  await saved.begin(b, [bytes(2)])
+  const from = (await saved.load())!
+  await saved.promote(
+    from,
+    { ...from, attemptId: 'b-next', config: { ...from.config, attemptId: 'b-next' } },
+    new AbortController().signal,
+  )
+  await saved.remove('b-next')
+  db.legacyBegin(a, [bytes(3)])
+  expect(await new IndexedDbSavedMatches().load()).toBeNull()
 })

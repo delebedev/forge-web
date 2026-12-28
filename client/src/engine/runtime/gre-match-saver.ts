@@ -9,6 +9,7 @@ import type { GreStoreObserver } from './gre-store-events'
 import {
   SavedMatchReplaced,
   type SavedCheckpoint,
+  type SavedMatch,
   type SavedMatchMeta,
   type SavedMatchStorage,
 } from './saved-match'
@@ -16,6 +17,29 @@ import type { GreStartConfig } from './start'
 
 /** Requests kept by message id for the next answer's checkpoint; answers name a recent one. */
 const KEPT_REQUESTS = 64
+
+function initialMeta(
+  config: SavedMatchMeta['config'],
+  turn: number,
+  aiCuts: number[] | undefined,
+): SavedMatchMeta {
+  const {
+    fetchCardMeta: _fetch,
+    viewerSeat: _seat,
+    ...start
+  } = config as SavedMatchMeta['config'] & { fetchCardMeta?: unknown; viewerSeat?: unknown }
+  const now = Date.now()
+  return {
+    attemptId: start.attemptId,
+    config: start,
+    savedBy: ANALYTICS_RELEASE,
+    startedAt: now,
+    savedAt: now,
+    turn,
+    checkpoint: null,
+    ...(aiCuts ? { aiCuts } : {}),
+  }
+}
 
 /**
  * Saves the browser match as it is played: every input as it is sent, and with each answer the
@@ -46,9 +70,32 @@ export class GreMatchSaver implements Required<
     this.storage = storage
   }
 
+  /** A trial attaches only after IndexedDB has committed the destination save. */
+  async commitResume(
+    config: SavedMatchMeta['config'],
+    recovered: BrowserReplayCollector,
+    original: SavedMatch,
+    signal: AbortSignal,
+  ): Promise<SavedMatchMeta> {
+    if (!this.storage) {
+      throw new Error('Cannot save the rebuilt match.')
+    }
+    const history = recovered.snapshot('saved')
+    let turn = original.turn
+    for (const batch of history.batches) {
+      for (const message of batch.messages as GREToClientMessage[]) {
+        turn = message.gameStateMessage?.turnInfo?.turnNumber ?? turn
+      }
+    }
+    const meta = initialMeta(config, turn, history.context?.aiCuts)
+    await this.storage.promote(original, { ...meta, inputs: journalPayloads(history) }, signal)
+    return meta
+  }
+
   sourceAttached(
     config: GreStartConfig & { matchId: string },
     recovered?: BrowserReplayCollector,
+    committed?: SavedMatchMeta,
   ): void {
     this.meta = null
     this.attemptId = ''
@@ -63,15 +110,6 @@ export class GreMatchSaver implements Required<
     if (!this.storage) {
       return
     }
-    const {
-      fetchCardMeta: _fetch,
-      viewerSeat: _seat,
-      ...start
-    } = config as GreStartConfig & {
-      matchId: string
-      fetchCardMeta?: unknown
-      viewerSeat?: unknown
-    }
     // A recovered or resumed match carries the inputs and board it was rebuilt from.
     const history = recovered?.snapshot('saved')
     for (const batch of history?.batches ?? []) {
@@ -79,24 +117,17 @@ export class GreMatchSaver implements Required<
     }
     const inputs = history ? journalPayloads(history) : []
     this.inputCount = inputs.length
-    const now = Date.now()
-    const meta: SavedMatchMeta = {
-      attemptId: config.attemptId,
-      config: { ...start, attemptId: config.attemptId },
-      savedBy: ANALYTICS_RELEASE,
-      startedAt: now,
-      savedAt: now,
-      turn: this.state.turn?.turnNumber ?? 0,
-      checkpoint: null,
-      // A rebuilt match carries the cuts it was rebuilt with, unless they are unknown.
-      ...(history
-        ? history.context?.aiCuts
-          ? { aiCuts: history.context.aiCuts }
-          : {}
-        : { aiCuts: [] }),
-    }
+    const meta =
+      committed ??
+      initialMeta(
+        { ...config, attemptId: config.attemptId },
+        this.state.turn?.turnNumber ?? 0,
+        history ? history.context?.aiCuts : [],
+      )
     this.meta = meta
-    this.enqueue(meta, () => this.storage!.begin(meta, inputs))
+    if (!committed) {
+      this.enqueue(meta, () => this.storage!.begin(meta, inputs))
+    }
   }
 
   framesFolded(messages: GREToClientMessage[]): void {

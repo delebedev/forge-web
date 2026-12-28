@@ -156,6 +156,9 @@ export type BrowserRecoveryReason =
   | 'replayed-match-failed'
   | 'journal-truncated'
   | 'engine-changed'
+  | 'cross-build-unverified'
+  | 'cross-build-already-tried'
+  | 'cross-build-save-changed'
   | 'match-start-failed'
   | 'replay-threw'
 
@@ -263,6 +266,7 @@ export function trackGameResume(
     inputs?: number
     turn?: number
     ageMs?: number
+    crossBuild?: true
   } = {},
 ): void {
   track(EVENTS.GAME_RESUME, {
@@ -278,6 +282,7 @@ export function trackGameResume(
     ...(detail.inputs != null ? { inputs: detail.inputs } : {}),
     ...(detail.turn != null ? { turn: detail.turn } : {}),
     ...(detail.ageMs != null ? { age_ms: Math.max(0, Math.round(detail.ageMs)) } : {}),
+    ...(detail.crossBuild ? { cross_build: true } : {}),
   })
 }
 
