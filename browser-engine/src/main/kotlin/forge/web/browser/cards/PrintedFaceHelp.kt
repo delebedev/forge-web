@@ -12,13 +12,24 @@ private val supportedKeywords =
     setOf(
         "Bargain", "Deathtouch", "Defender", "Double Strike", "First Strike", "Flash", "Flying",
         "Haste", "Hexproof", "Indestructible", "Kicker", "Lifelink", "Menace", "Reach",
-        "Trample", "Vigilance", "Ward",
+        "Trample", "Vigilance", "Ward", "Warp",
     )
 private val giftStart = "You may promise an opponent a gift as you cast this spell. If you do, "
+
+private data class GiftToken(
+    val label: String,
+    val description: String,
+    val artifactAbility: String? = null,
+    val tapped: Boolean = false,
+    val locked: Boolean = false,
+)
+
 private val fixedGiftTokens =
     mapOf(
-        "u_1_1_fish" to ("a tapped Fish" to "a tapped 1/1 blue Fish creature token"),
-        "u_8_8_octopus" to ("an Octopus" to "an 8/8 blue Octopus creature token"),
+        "u_1_1_fish" to GiftToken("a tapped Fish", "a tapped 1/1 blue Fish creature token", tapped = true, locked = true),
+        "u_8_8_octopus" to GiftToken("an Octopus", "an 8/8 blue Octopus creature token", locked = true),
+        "c_a_treasure_sac" to GiftToken("a Treasure", "a Treasure token", "{T}, Sacrifice this token: Add one mana of any color."),
+        "c_a_food_sac" to GiftToken("a Food", "a Food token", "{2}, {T}, Sacrifice this token: You gain 3 life."),
     )
 
 /**
@@ -54,7 +65,7 @@ internal fun printedFaceHelp(
         if (key !in supportedKeywords && !key.startsWith("Protection from ")) continue
         val row = forgeMechanicHelp(listOf(raw)).singleOrNull() ?: continue
         if ('%' in row.description || '<' in row.description) continue
-        if ((key == "Kicker" || key == "Ward") &&
+        if ((key == "Kicker" || key == "Ward" || key == "Warp") &&
             (raw.count { it == ':' } != 1 || row.cost?.matches(manaSymbols) != true)
         ) {
             continue
@@ -63,6 +74,12 @@ internal fun printedFaceHelp(
         val explanation =
             when {
                 key == "Kicker" -> "You may pay an additional ${row.cost} as you cast this spell."
+                key == "Warp" ->
+                    when {
+                        face.type.isCreature -> row.description
+                        face.type.isEnchantment -> row.description.replace("this creature", "this enchantment")
+                        else -> continue
+                    }
                 key == "Ward" ->
                     "Whenever this permanent becomes the target of a spell or ability an opponent controls, " +
                         "counter it unless that player pays ${row.cost}."
@@ -101,20 +118,25 @@ internal fun printedFaceHelp(
         }
         if ("Gift" in face.keywords) {
             val gift = variables["GiftAbility"]?.let(AbilityFactory::getMapParams)
+            val spell = face.type.isInstant || face.type.isSorcery
             val token = fixedGiftTokens[gift?.get("TokenScript")]
             if (gift != null && token != null &&
+                (token.artifactAbility == null || spell) &&
                 gift["DB"] == "Token" && gift["TokenOwner"] == "Promised" &&
-                gift["TokenTapped"] == (if (token.first == "a tapped Fish") "True" else null) &&
+                gift["TokenTapped"] == (if (token.tapped) "True" else null) &&
                 gift.keys.all { it in giftParams } &&
-                gift["LockTokenScript"] == "True" &&
-                gift["GiftDescription"] == token.first
+                gift["LockTokenScript"] == (if (token.locked) "True" else null) &&
+                gift["GiftDescription"] == token.label
             ) {
-                val (label, creature) = token
-                val spell = face.type.isInstant || face.type.isSorcery
-                val declaration = "Gift $label"
-                val explanation =
-                    giftStart +
-                        if (spell) "they create $creature before its other effects." else "when it enters, they create $creature."
+                val declaration = "Gift ${token.label}"
+                val effect =
+                    if (spell) {
+                        "they create ${token.description} before its other effects."
+                    } else {
+                        "when it enters, they create ${token.description}."
+                    }
+                val ability = token.artifactAbility?.let { " It's an artifact with \"$it\"" }.orEmpty()
+                val explanation = giftStart + effect + ability
                 add(GreMechanicHelpDto("Gift", declaration, explanation)) { it == declaration }
             }
         }
