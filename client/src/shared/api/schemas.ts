@@ -1,7 +1,6 @@
 import { z } from 'zod'
 
 export { ParseDecklistErrorResponseSchema } from '@contract/wire-schemas'
-export type { ParseDecklistErrorResponse } from '@contract/wire-schemas'
 
 // Card shapes come from the browser card index and browser engine, not the product server.
 const int32 = z.number().int().min(-2147483648).max(2147483647)
@@ -158,5 +157,4 @@ export const DeckDetailSchema = z.object({
 
 export type DeckSummary = z.infer<typeof DeckSummarySchema>
 export type DeckCard = z.infer<typeof DeckCardSchema>
-export type DeckStats = z.infer<typeof DeckStatsSchema>
 export type DeckDetail = z.infer<typeof DeckDetailSchema>

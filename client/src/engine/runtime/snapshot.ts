@@ -81,8 +81,3 @@ export type BoardSnapshot = Omit<BoardProjection, 'players' | OptionalBoardField
     silentNavigation?: boolean
     presentation?: BoardPresentation
   }
-
-export interface SnapshotSource {
-  snapshot(): BoardSnapshot
-  subscribe(listener: () => void): () => void
-}

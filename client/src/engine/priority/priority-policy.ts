@@ -7,7 +7,6 @@ import {
 } from '@engine/generated/gre'
 
 export type StepKey = string
-export type StopScope = 'self' | 'opponent'
 
 export const STOP_TYPES: Record<string, StopType> = {
   upkeep: StopType.UpkeepStep,

@@ -12,13 +12,6 @@ type ScryfallCard = {
 
 export const CARD_BACK_URL = 'https://cards.scryfall.io/back.png'
 
-export function handleImageError(e: Event) {
-  const img = e.currentTarget as HTMLImageElement
-  if (img.src !== CARD_BACK_URL) {
-    img.src = CARD_BACK_URL
-  }
-}
-
 /**
  * The landscape art crop of a card image — the illustration alone, without the
  * frame, name, or rules text. Battlefield cards use it so a permanent reads as
