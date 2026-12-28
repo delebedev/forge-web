@@ -1,6 +1,10 @@
 /** Turns a pasted deck list into a deck, fixing what it can and leaving the rest to the player. */
 import { loadCardIndex, type CardIndex } from '@shared/cards/card-index'
-import { pastedLinkHost, type DeckLinkHost } from '@shared/cards/decklist-dialect'
+import {
+  pastedDeckLink,
+  type DeckLinkHost,
+  type PastedDeckLink,
+} from '@shared/cards/decklist-dialect'
 import {
   DECKLIST_RETRY,
   type DecklistRowResolution,
@@ -27,26 +31,17 @@ import type { SpellingFix } from './AddCards'
 
 const NOT_A_LIST = 'That does not look like a deck list.'
 
-const linkSiteNames: Record<Exclude<DeckLinkHost, 'other'>, string> = {
-  archidekt: 'Archidekt',
-  moxfield: 'Moxfield',
-  mtggoldfish: 'MTGGoldfish',
-  tappedout: 'TappedOut',
-  scryfall: 'Scryfall',
-  deckstats: 'Deckstats',
-  aetherhub: 'AetherHub',
-  mtgtop8: 'MTGTop8',
-  manabox: 'ManaBox',
-}
-
-function refusedLink(site: DeckLinkHost): string {
-  if (site === 'other') {
-    return 'Paste the deck list itself, not the link.'
+function refusedLink({ host, hostname }: PastedDeckLink): string {
+  switch (host) {
+    case 'moxfield':
+      return 'Moxfield’s terms don’t allow link imports. Paste the list as text.'
+    case 'archidekt':
+      return 'Archidekt’s terms don’t allow link imports. Paste the list as text.'
+    default:
+      return hostname
+        ? `${hostname} links aren’t supported. Paste the list as text.`
+        : 'Paste the deck list itself, not the link.'
   }
-  const name = linkSiteNames[site]
-  return site === 'moxfield' || site === 'archidekt'
-    ? `${name}’s terms don’t allow link imports. Paste the list as text.`
-    : `${name} links aren’t supported. Paste the list as text.`
 }
 
 type RefusalDetails = {
@@ -124,9 +119,9 @@ function repairParsedRows(text: string, rows: ParsedImportRow[], index: CardInde
 
 export async function readList(input: string, format?: string, checker?: DecklistChecker) {
   let text = input.trim()
-  const linkHost = pastedLinkHost(text)
-  if (linkHost) {
-    throw new ListRefused(refusedLink(linkHost), [], { linkHost })
+  const link = pastedDeckLink(text)
+  if (link) {
+    throw new ListRefused(refusedLink(link), [], { linkHost: link.host })
   }
   if (!text) {
     throw new ListRefused(NOT_A_LIST, ['Decklist is blank'])

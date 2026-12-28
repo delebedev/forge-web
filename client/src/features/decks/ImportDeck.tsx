@@ -97,7 +97,10 @@ export function ImportDeck({
   const active = useRef(false)
   const started = useRef(false)
   const submitting = useRef(false)
-  const close = () => history.back()
+  function close() {
+    active.current = false
+    history.back()
+  }
   useLayoutEffect(() => {
     if (message) {
       field.current?.focus()
@@ -108,7 +111,7 @@ export function ImportDeck({
   }, [message])
   async function submit(value?: string) {
     // More than one input event can arrive before React renders the busy state.
-    if (submitting.current) {
+    if (!active.current || submitting.current) {
       return
     }
     submitting.current = true
@@ -166,12 +169,18 @@ export function ImportDeck({
       setMessage({ text: refused.message, select: true })
     } finally {
       submitting.current = false
-      setBusy(false)
+      if (active.current) {
+        setBusy(false)
+      }
     }
   }
   const submitInitial = useEffectEvent(() => void submit(initial))
-  useEffect(() => {
+  useLayoutEffect(() => {
+    const cancelSubmission = () => {
+      active.current = false
+    }
     active.current = true
+    window.addEventListener('popstate', cancelSubmission)
     field.current?.focus()
     if (initial) {
       void Promise.resolve().then(() => {
@@ -182,7 +191,8 @@ export function ImportDeck({
       })
     }
     return () => {
-      active.current = false
+      cancelSubmission()
+      window.removeEventListener('popstate', cancelSubmission)
     }
   }, [initial])
   function play(deck: SavedDeck) {
@@ -263,9 +273,11 @@ export function ImportDeck({
               }}
             />
             <span
+              className="rr-mask"
               role={message ? 'alert' : 'status'}
               style={{
                 fontSize: 14,
+                overflowWrap: 'anywhere',
                 color: message ? 'var(--public-error)' : 'var(--public-muted)',
               }}
             >

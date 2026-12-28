@@ -26,23 +26,8 @@ export function decklistDialect(text: string): DecklistDialect {
   return DIALECT_PATTERNS.find(([pattern]) => pattern.test(text))?.[1] ?? 'other'
 }
 
-/** Deck sites a pasted link is reported by; any other host is `other`. */
-export const DECK_LINK_HOSTS = [
-  'archidekt',
-  'moxfield',
-  'mtggoldfish',
-  'tappedout',
-  'scryfall',
-  'deckstats',
-  'aetherhub',
-  'mtgtop8',
-  'manabox',
-  'other',
-] as const
-
-export type DeckLinkHost = (typeof DECK_LINK_HOSTS)[number]
-
-const KNOWN_HOSTS: Record<string, Exclude<DeckLinkHost, 'other'>> = {
+/** Closed labels for analytics, not an allowlist for what the popup can name. */
+const KNOWN_HOSTS = {
   'archidekt.com': 'archidekt',
   'moxfield.com': 'moxfield',
   'mtggoldfish.com': 'mtggoldfish',
@@ -52,29 +37,46 @@ const KNOWN_HOSTS: Record<string, Exclude<DeckLinkHost, 'other'>> = {
   'aetherhub.com': 'aetherhub',
   'mtgtop8.com': 'mtgtop8',
   'manabox.app': 'manabox',
+} as const
+
+export type DeckLinkHost = (typeof KNOWN_HOSTS)[keyof typeof KNOWN_HOSTS] | 'other'
+
+export type PastedDeckLink = {
+  host: DeckLinkHost
+  /** For local display only; never sent with the analytics label. */
+  hostname: string | null
 }
 
-const URL_START = /^https?:\/\/([^/\s?#]+)/i
-const BARE_HOST = /^(?:www\.)?([a-z0-9-]+(?:\.[a-z0-9-]+)+)(?:[/?#]|$)/i
-/** The deck site one line links to, or null when the line is not a link. */
-function lineLinkHost(line: string): DeckLinkHost | null {
-  const url = URL_START.exec(line)?.[1]
-  const host = (url ?? BARE_HOST.exec(line)?.[1] ?? '').toLowerCase().replace(/^www\./, '')
-  const known = Object.entries(KNOWN_HOSTS).find(
-    ([domain]) => host === domain || host.endsWith(`.${domain}`),
-  )?.[1]
-  return known ?? (url ? 'other' : null)
+const SCHEME = /^https?:\/\//i
+const BARE_LINK = /^[a-z0-9-]+(?:\.[a-z0-9-]+)+(?::\d+)?(?:[/?#]\S*)?$/i
+const DOMAIN = /^(?:[a-z0-9-]+\.)+[a-z][a-z0-9-]*$/
+
+function lineLink(line: string): PastedDeckLink | null {
+  const hasScheme = SCHEME.test(line)
+  if (!hasScheme && !BARE_LINK.test(line)) {
+    return null
+  }
+  try {
+    const url = new URL(hasScheme ? line : `https://${line}`)
+    const hostname = url.hostname.replace(/^www\./, '').replace(/\.$/, '')
+    const host =
+      Object.entries(KNOWN_HOSTS).find(
+        ([domain]) => hostname === domain || hostname.endsWith(`.${domain}`),
+      )?.[1] ?? 'other'
+    if (!hasScheme && host === 'other' && !/[/?#]/.test(line)) {
+      return null
+    }
+    return { host, hostname: DOMAIN.test(hostname) ? hostname : null }
+  } catch {
+    return hasScheme ? { host: 'other', hostname: null } : null
+  }
 }
 
-/**
- * The deck site a pasted link points to, or null when the text is not only links:
- * every non-blank line must be a URL or start with a known deck host. The first
- * line names the site.
- */
-export function pastedLinkHost(text: string): DeckLinkHost | null {
-  const hosts = text
+/** A paste only counts as links if every non-blank line is a link; the first names the site. */
+export function pastedDeckLink(text: string): PastedDeckLink | null {
+  const links = text
     .split('\n')
     .filter((line) => line.trim())
-    .map((line) => lineLinkHost(line.trim()))
-  return hosts.length && hosts.every((host) => host != null) ? hosts[0]! : null
+    .map((line) => lineLink(line.trim()))
+  return links.length && links.every((link) => link != null) ? links[0]! : null
 }

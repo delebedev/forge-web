@@ -1,5 +1,12 @@
 import { expect, test } from 'bun:test'
-import { cardMetadata, deckSummary, importedContent, savedDeck, type DeckView } from './deck-value'
+import {
+  cardMetadata,
+  deckSummary,
+  importedContent,
+  libraryCard,
+  savedDeck,
+  type DeckView,
+} from './deck-value'
 import type { DecklistCard } from '@shared/api/contracts'
 
 const entry = (grpId: number, quantity: number): DecklistCard => ({
@@ -75,4 +82,22 @@ test('the saved deck summary counts cards even before the index loads', () => {
   expect(deck.metadataComplete).toBeUndefined()
   expect(summary.metadataComplete).toBeUndefined()
   expect(summary.cardCount).toBe(60)
+  expect(summary.coverName).toBeUndefined()
+})
+
+test('a raw recovered row cannot become a deck-cover image lookup', () => {
+  const deck = savedDeck(
+    {
+      id: 'saved',
+      name: 'Recovered deck',
+      format: 'Timeless',
+      mainDeck: [{ cardName: 'RejectedRowMarker example', quantity: 1 }],
+      sideboard: [],
+      commandZone: [],
+    },
+    new Map(),
+  )
+  expect(deckSummary(deck).coverName).toBeUndefined()
+  deck.cards.push(libraryCard(entry(7, 1).card, 1))
+  expect(deckSummary(deck).coverName).toBe('Card 7')
 })

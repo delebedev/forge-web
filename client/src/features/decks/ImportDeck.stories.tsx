@@ -111,8 +111,83 @@ export const LinkRefusal: StoryObj = {
     await expect(field.value.slice(field.selectionStart, field.selectionEnd)).toBe(
       'https://moxfield.com/decks/example',
     )
+    paste('https://www.lists.example/decks/example?view=private')
+    const alert = page.getByRole('alert')
+    await waitFor(() =>
+      expect(alert).toHaveTextContent(
+        'lists.example links aren’t supported. Paste the list as text.',
+      ),
+    )
+    await expect(alert).toHaveClass('rr-mask')
     await expect(loaded['checker']).not.toHaveBeenCalled()
     paste('60 Forest')
     await expect(await page.findByRole('region', { name: /^Imported deck$/ })).toBeVisible()
+  },
+}
+
+export const CancelPending: StoryObj = {
+  beforeEach: Retry.beforeEach,
+  loaders: [
+    async () => {
+      const reply = Promise.withResolvers<unknown>()
+      return { reply, checker: fn<DecklistChecker>().mockReturnValue(reply.promise) }
+    },
+  ],
+  render: (_, { loaded }) => <Import checker={loaded['checker']} />,
+  play: async ({ canvasElement, loaded }) => {
+    const page = within(canvasElement.ownerDocument.body)
+    const { reply, checker } = loaded
+    const back = history.back
+    const umami = window.umami
+    const track = fn()
+    const navigate = fn(() => reply.reject(new Error('Check interrupted before navigation')))
+    history.back = navigate
+    window.umami = { track, identify: fn() }
+    try {
+      const field = await page.findByRole('textbox', { name: 'Paste your deck list' })
+      await userEvent.type(field, '60 Forest')
+      await userEvent.click(page.getByRole('button', { name: 'Open' }))
+      await waitFor(() => expect(checker).toHaveBeenCalledTimes(1))
+      // The check settles in the gap between the Cancel click and the future popstate.
+      await userEvent.click(page.getByRole('button', { name: 'Cancel' }))
+      await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))
+      await expect(navigate).toHaveBeenCalledTimes(1)
+      await expect(track).not.toHaveBeenCalled()
+      await expect(page.queryByRole('alert')).not.toBeInTheDocument()
+    } finally {
+      history.back = back
+      window.umami = umami
+    }
+  },
+}
+
+export const PartialRecovery: StoryObj = {
+  beforeEach: Retry.beforeEach,
+  loaders: [
+    async () => ({
+      checker: fn<DecklistChecker>()
+        .mockResolvedValueOnce({
+          ...checked,
+          errors: ['Card not found: Forestt', 'Unrecognized line: RejectedRowMarker example'],
+        })
+        .mockResolvedValue(checked),
+    }),
+  ],
+  render: (_, { loaded }) => <Import checker={loaded['checker']} />,
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement.ownerDocument.body)
+    const field = await page.findByRole('textbox', { name: 'Paste your deck list' })
+    const clipboardData = new DataTransfer()
+    clipboardData.setData('text/plain', '60 Forestt\nRejectedRowMarker example')
+    field.dispatchEvent(new ClipboardEvent('paste', { bubbles: true, clipboardData }))
+    const drop = await page.findByRole('button', { name: 'Leave out RejectedRowMarker example' })
+    await expect(drop).not.toHaveAttribute('aria-label')
+    await expect(drop.closest('.rr-block')).not.toBeNull()
+    const original = await page.findByText('You had “Forestt”')
+    await expect(original).toBeVisible()
+    await expect(original).toHaveClass('rr-block')
+    await expect(
+      page.getByRole('button', { name: /RejectedRowMarker example Press to find it/ }),
+    ).toBeVisible()
   },
 }

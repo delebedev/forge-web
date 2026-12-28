@@ -50,16 +50,23 @@ test.each([
   [
     'https://mtggoldfish.com/deck/example',
     'mtggoldfish',
-    'MTGGoldfish links aren’t supported. Paste the list as text.',
+    'mtggoldfish.com links aren’t supported. Paste the list as text.',
   ],
-  ['https://unknown.example/private?order=1', 'other', 'Paste the deck list itself, not the link.'],
+  [
+    'https://unknown.example/private?order=1',
+    'other',
+    'unknown.example links aren’t supported. Paste the list as text.',
+  ],
+  ['http://127.0.0.1:4100/private', 'other', 'Paste the deck list itself, not the link.'],
+  ['https://lists.example:bad/decks/example', 'other', 'Paste the deck list itself, not the link.'],
 ])('refuses %s before touching the checker', async (input, linkHost, message) => {
   let checks = 0
   const result = await readList(input, undefined, async () => {
     checks++
     return {}
   }).catch((error: unknown) => error)
-  expect(result).toMatchObject({ message, details: { linkHost } })
+  expect(result).toHaveProperty('message', message)
+  expect(result).toHaveProperty('details', { linkHost })
   expect(checks).toBe(0)
 })
 

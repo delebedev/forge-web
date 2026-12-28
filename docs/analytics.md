@@ -223,7 +223,11 @@ the misspelled names fixed and `namesLeftOut` the names no card matched, which w
 deck screen. The names are never sent. A pasted link is refused before the engine sees it,
 with cause `link` and `link_host`, the deck site from the same file's closed set
 (`archidekt`, `moxfield`, `mtggoldfish`, `tappedout`, `scryfall`, `deckstats`,
-`aetherhub`, `mtgtop8`, `manabox` or `other`); the URL is never sent or fetched.
+`aetherhub`, `mtgtop8`, `manabox` or `other`); the URL is never sent or fetched. The
+popup can display the hostname for an unsupported site, but keeps it out of analytics
+and masks the popup status text in the session recorder. Deck recovery excludes raw
+unresolved rows and original spellings from recording. Resolved catalog card names
+still appear in the recorded deck screen.
 For a non-link rejection, `format` uses the same dialect labels as `deck-paste`.
 `row_resolution` (`none_resolved`, `some_resolved`, `all_resolved`) refers only to the
 rows the checker explicitly reported on its first pass; an absent field means the checker
