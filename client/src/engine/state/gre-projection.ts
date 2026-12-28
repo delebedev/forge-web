@@ -159,6 +159,15 @@ export function buildBoardProjection(
     )
   }
   const actions: Action[] = actionsInFlight ? [] : current.actions
+  function libraryTop(seat: number) {
+    const shown = visibleLibraryTop(tables, seat, viewerSeatId, actions, cardMeta)
+    if (!shown || seat === viewerSeatId || state === inspection) {
+      return shown
+    }
+    // Keep the displayed top only if it is still the inspectable top now.
+    const allowed = visibleLibraryTop(inspection.tables, seat, viewerSeatId, [], cardMeta)
+    return allowed?.instanceId === shown.instanceId && allowed.grpId === shown.grpId ? shown : null
+  }
 
   const visibleRows = viewerAnnotations(state, [...state.persistentAnnotations.values()])
   const currentRows =
@@ -338,7 +347,7 @@ export function buildBoardProjection(
             .map((c) => cardMeta.get(c.grpId))
           return {
             player,
-            libraryTop: visibleLibraryTop(tables, id, viewerSeatId, actions, cardMeta),
+            libraryTop: libraryTop(id),
             emblems: emblemsBySeat.get(id) ?? [],
             dungeon: dungeons.get(id) ?? null,
             dungeonCard: dungeonCardView(dungeons.get(id) ?? null, id),
@@ -386,11 +395,8 @@ export function buildBoardProjection(
     ),
     exile: exiles.get(viewerSeatId) ?? [],
     sideboard: cardsInZone(tables, ZoneType.Sideboard, viewerSeatId, actions, cardMeta),
-    libraryTop: visibleLibraryTop(tables, viewerSeatId, viewerSeatId, actions, cardMeta),
-    opponentLibraryTop:
-      opponentSeatId > 0
-        ? visibleLibraryTop(tables, opponentSeatId, viewerSeatId, actions, cardMeta)
-        : null,
+    libraryTop: libraryTop(viewerSeatId),
+    opponentLibraryTop: opponentSeatId > 0 ? libraryTop(opponentSeatId) : null,
     stack: stack.map((card) => {
       const view = withRelationships(card)
       const targets = stackTargets.get(card.instanceId)
