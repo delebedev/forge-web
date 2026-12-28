@@ -291,6 +291,7 @@ class BrowserDecksTest {
         assertContains(check(text.replace(name, "Zirda, the Dawnwaker")).errors.single(), "color identity")
         assertContains(check(text.replace("1 $name", "2 $name")).errors.single(), "exactly one")
     }
+
     @Test
     fun `Constructed checks a designated companion outside the main deck and counts it in the sideboard once`() {
         val cards = ForgeCardRepository.open()
