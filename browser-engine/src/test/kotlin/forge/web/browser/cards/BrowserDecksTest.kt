@@ -220,4 +220,51 @@ class BrowserDecksTest {
         assertEquals(listOf("Unsupported game format."), BrowserDecks.check(cards, "60 Mountain", "vintage", import = false).errors)
         assertEquals(emptyList(), BrowserDecks.check(cards, "60 Mountain", "constructed", import = false).errors)
     }
+
+    @Test
+    fun `CSV import returns parsed quantities and sections for repair without matching other fields`() {
+        val cards = ForgeCardRepository.open()
+        val text =
+            """
+            [Deck]
+            "Card Name","Set","Count"
+            "Forest","Unlisted Example, ""Other"" Name","40"
+            "Forest","ABC","20"
+            "Unlisted Example, ""Other"" Name","ABC","2"
+            "Unlisted Example, ""Other"" Name","ABC","3"
+            [Sideboard]
+            "Negate","ABC","1"
+            "Unlisted Example, ""Other"" Name","ABC","4"
+            """.trimIndent()
+        val expectedName = """Unlisted Example, "Other" Name"""
+        val imported = BrowserDecks.check(cards, text, null, import = true)
+        assertEquals(
+            listOf(
+                BrowserDecks.ParsedRow("Forest", 40, "main", true),
+                BrowserDecks.ParsedRow("Forest", 20, "main", true),
+                BrowserDecks.ParsedRow(expectedName, 2, "main", false),
+                BrowserDecks.ParsedRow(expectedName, 3, "main", false),
+                BrowserDecks.ParsedRow("Negate", 1, "sideboard", true),
+                BrowserDecks.ParsedRow(expectedName, 4, "sideboard", false),
+            ),
+            imported.partial,
+        )
+        assertEquals(List(3) { "Card not found: $expectedName" }, imported.errors)
+        val strict = BrowserDecks.check(cards, text, "constructed", import = false)
+        assertEquals(imported.errors, strict.errors)
+        assertEquals(emptyList(), strict.mainboard)
+        assertEquals(emptyList(), strict.partial)
+    }
+
+    @Test
+    fun `partial headerless import identifies source rows before sideboard inference`() {
+        val cards = ForgeCardRepository.open()
+        val known = "60 Forest\n\n15 Naturalize"
+        val partial = BrowserDecks.check(cards, "$known\n1 Unlisted Example", null, import = true)
+        assertEquals(listOf(0, 2, 3), partial.partial.map { it.sourceLine })
+        assertEquals(listOf("main", "main", "main"), partial.partial.map { it.section })
+        val repaired = BrowserDecks.check(cards, known, null, import = true)
+        assertEquals(listOf(BrowserDecks.Row("Forest", 60)), repaired.mainboard)
+        assertEquals(listOf(BrowserDecks.Row("Naturalize", 15)), repaired.sideboard)
+    }
 }

@@ -4,6 +4,7 @@ import forge.StaticData
 import forge.deck.DeckFormat
 import leyline.domain.deck.DeckCards
 import leyline.domain.deck.Decklist
+import leyline.domain.deck.DecklistEntry
 import leyline.domain.deck.DecklistException
 import leyline.domain.deck.DecklistSection
 import leyline.domain.deck.parseDecklist
@@ -15,12 +16,18 @@ private const val MAX_DECKLIST_CHARS = 20_000
 
 fun forgeCanBeCommander(name: String): Boolean = StaticData.instance().commonCards.getCard(name)?.rules?.canBeCommander() == true
 
+/** Parsed rows in order, paired with the engine's canonical name when resolved. */
+internal class PartialWebDeck(
+    val rows: List<Pair<DecklistEntry, String?>>,
+    val sourceLines: List<Int>?,
+) : Exception()
+
 /**
- * Parse and fully resolve a Web-import decklist. All-or-nothing: any malformed line or
- * unresolved card name throws [DecklistException] with every failure.
- * Companion sections are rejected until the Web deck editor can persist them.
+ * Parse a Web import once. When a card name cannot be resolved, report the parser's rows
+ * for repair; the repaired list must be checked again. Malformed lists and companions
+ * (which the editor cannot persist) still reject the import.
  */
-fun CardRepository.importWebDecklist(
+internal fun CardRepository.importWebDecklist(
     text: String,
     canBeCommander: (String) -> Boolean = ::forgeCanBeCommander,
     commanderProblem: (DeckCards) -> String? = { commanderDeckProblem(this, it) },
@@ -30,9 +37,47 @@ fun CardRepository.importWebDecklist(
     if (unsupported.isNotEmpty()) {
         throw DecklistException(unsupported.map { "${it.section} section is not supported for Web import: ${it.name}" })
     }
-    val resolved = resolveWebDecklist(decklist)
+    val ids =
+        decklist.entries
+            .map { it.name to it.setCode }
+            .distinct()
+            .associateWith { (name, setCode) -> webDeckGrpId(name, setCode) }
+    if (ids.values.any { it == null }) {
+        throw PartialWebDeck(
+            decklist.entries.map { entry ->
+                entry to ids[entry.name to entry.setCode]?.let { checkNotNull(findNameByGrpId(it)) }
+            },
+            decklist.independentSourceLines(text),
+        )
+    }
+    val resolved = decklist.resolveCards { name, setCode -> ids[name to setCode] }
     validateCommanderCards(this, resolved, canBeCommander, commanderProblem = commanderProblem)
     return resolved
+}
+
+/**
+ * A source line is safe to edit when reading each line on its own yields the same ordered
+ * entries as reading the whole list, ignoring sections set by context. In particular, this
+ * lets the retry keep MTGO's blank line without deciding what section it means here.
+ */
+private fun Decklist.independentSourceLines(text: String): List<Int>? {
+    val lines = mutableListOf<Int>()
+    val rows = entries.iterator()
+    text.lineSequence().forEachIndexed { index, line ->
+        if (line.isBlank()) return@forEachIndexed
+        val entry =
+            try {
+                parseDecklist(line).entries.single()
+            } catch (_: DecklistException) {
+                return@forEachIndexed
+            }
+        // Compare exact card identity and printing without treating the initial section as final.
+        if (!rows.hasNext() || entry.copy(section = DecklistSection.Main) != rows.next().copy(section = DecklistSection.Main)) {
+            return null
+        }
+        lines += index
+    }
+    return lines.takeUnless { rows.hasNext() }
 }
 
 /**
@@ -71,7 +116,9 @@ private fun parseWebDecklist(text: String): Decklist {
     return parseDecklist(text)
 }
 
-private fun CardRepository.resolveWebDecklist(decklist: Decklist): DeckCards =
-    decklist.resolveCards { name, setCode ->
-        setCode?.let { findDeckGrpIdByNameAndSet(name, it) } ?: findDeckGrpIdByName(name)
-    }
+private fun CardRepository.resolveWebDecklist(decklist: Decklist): DeckCards = decklist.resolveCards(::webDeckGrpId)
+
+private fun CardRepository.webDeckGrpId(
+    name: String,
+    setCode: String?,
+): Int? = setCode?.let { findDeckGrpIdByNameAndSet(name, it) } ?: findDeckGrpIdByName(name)

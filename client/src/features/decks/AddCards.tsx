@@ -272,6 +272,7 @@ export function AddCards({
                   <div key={card.name} className={styles.unknown}>
                     <button type="button" className={styles.choice} onClick={() => find(card)}>
                       {card.name}
+                      {card.quantity > 1 && ` ×${card.quantity}`}
                       <span>Press to find it</span>
                     </button>
                     <button
