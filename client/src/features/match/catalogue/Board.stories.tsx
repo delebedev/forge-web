@@ -80,9 +80,11 @@ export const DesktopPiles: Story = {
       name: /^Your graveyard, 2, top card: Giant Growth/,
     })
     graveyard.focus()
-    await expect(
-      await canvas.findByRole('complementary', { name: 'Giant Growth inspection' }),
-    ).toBeVisible()
+    const inspection = await canvas.findByRole('complementary', { name: 'Giant Growth inspection' })
+    await expect(inspection).toBeVisible()
+    const face = inspection.querySelector('[data-reading-size="readable"]')!
+    const { width, height } = face.getBoundingClientRect()
+    await expect(height).toBeGreaterThanOrEqual((width * 88) / 63 - 1)
     await userEvent.keyboard('{Enter}')
     const keyboardGallery = await canvas.findByRole('dialog', { name: 'Your graveyard' })
     within(keyboardGallery).getByRole('button', { name: 'Return to table' }).focus()
