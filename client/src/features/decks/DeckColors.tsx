@@ -27,3 +27,29 @@ export function DeckColors({ id, colors }: { id?: string; colors: string[] }) {
     </span>
   )
 }
+
+export function ColorFilter({
+  choices,
+  selected,
+  onToggle,
+}: {
+  choices: readonly string[]
+  selected: ReadonlySet<string>
+  onToggle: (color: string) => void
+}) {
+  return (
+    <div className={styles.filter} role="group" aria-label="Colors">
+      {choices.map((color) => (
+        <button
+          key={color}
+          type="button"
+          aria-label={COLOR_NAMES[color] ?? 'Colorless'}
+          aria-pressed={selected.has(color)}
+          onClick={() => onToggle(color)}
+        >
+          <i className={`ms ms-cost ms-${color.toLowerCase()}`} aria-hidden="true" />
+        </button>
+      ))}
+    </div>
+  )
+}

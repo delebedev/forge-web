@@ -15,26 +15,6 @@
   padding: 6px 10px;
 }
 
-.colors {
-  display: flex;
-  gap: 2px;
-}
-
-.colors button {
-  flex: 1;
-  max-width: 36px;
-  height: 32px;
-  padding: 0;
-  border: 0;
-  border-radius: 5px;
-  background: none;
-  cursor: pointer;
-}
-
-.colors button:is(:hover, [aria-pressed='true']) {
-  background: var(--selected-bg);
-}
-
 /* The rings around a pressed or flagged card need the padding. */
 .list {
   flex: 1;
