@@ -50,6 +50,7 @@
 }
 .cast-label { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px; font:600 var(--action-size)/1.16 var(--public-body); margin-top:auto }
 .cast-mana { display:inline-flex; align-items:center; gap:3px; font-size:21px; font-weight:500 }
+.cast-delta { display:block; font:600 var(--body-size)/1.3 var(--public-body); color:var(--ink); padding:0 4px 5px }
 :is(.casting,#stack) .ms-cost { font-size:.93em; text-shadow:none; border-radius:50%; box-shadow:0 2px 1px #000b }
 .cast-version[aria-pressed=true] .cast-face,.cast-version:focus-visible .cast-face,.cast-version:active:not(:disabled) .cast-face {
   box-shadow:0 0 0 2px var(--chosen),0 0 26px color-mix(in srgb,var(--available) 45%,transparent)
@@ -67,6 +68,7 @@
 #answers .cast-tools button:first-child:not(.view-board) { min-width:110px }
 #answers .cast-return { margin-bottom:20px; color:var(--available) }
 #answers .cast-action { margin:6px auto; width:min(92%,420px) }
+.cast-payment-rules { display:block; white-space:pre-line; margin-top:6px }
 #answers .cast-submit { background:var(--commit); color:var(--mat) }
 .pay-symbols { flex-wrap:wrap; margin:auto }
 .mana-abilities { margin:0 auto; width:min(94%,440px); display:grid; gap:16px }

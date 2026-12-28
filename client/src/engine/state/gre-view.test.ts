@@ -315,6 +315,7 @@ test('modal projection exposes additional costs, exclusions, and payable subsets
       index: 0,
       grpId: 801,
       label: 'Return target creature to its owner’s hand — {2}{U}',
+      rulesText: 'Return target creature to its owner’s hand — {2}{U}',
       additionalCost: '{2}{U}',
       available: true,
       selectable: true,

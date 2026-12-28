@@ -23,6 +23,7 @@ import {
   modeSelectionSpend,
 } from '@engine/state/gre-view'
 import type { PromptFamily, PromptResponse } from './family'
+import { optionalCastEffects } from './optional-cast-effects'
 
 export function castingPrompt(message: GREToClientMessage): PromptFamily | null {
   const req = message.castingTimeOptionsReq
@@ -49,19 +50,22 @@ export function castingPrompt(message: GREToClientMessage): PromptFamily | null 
     kind: 'castingOptions',
     project(context, interactionKey) {
       const { tables, cardMeta } = context
+      const effects = isVote
+        ? undefined
+        : optionalCastEffects(options, tables, cardMeta, context.viewerSeatId)
 
-      const castingOptions = options
-        .map((raw) =>
-          castingOptionCandidateView(
-            raw,
-            tables,
-            cardMeta,
-            selectedModes,
-            selectedMana,
-            interactionKey,
-          )!,
+      const castingOptions = options.flatMap((raw) => {
+        const candidate = castingOptionCandidateView(
+          raw,
+          tables,
+          cardMeta,
+          selectedModes,
+          selectedMana,
+          interactionKey,
         )
-        .filter(Boolean)
+        const effect = effects?.get(raw)
+        return candidate ? [{ ...candidate, ...(effect && { effect }) }] : []
+      })
       const spell = isVote ? undefined : spellOffTable(options, tables, cardMeta)
       const modeSourceId = options.find((option) => option.modalReq)?.affectedId
       const view: CastingPromptView = {

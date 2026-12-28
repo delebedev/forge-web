@@ -1,0 +1,18 @@
+[metadata]
+Name:Compare a bargain
+Goal:Survive
+Turns:2
+Difficulty:Easy
+Description:Compare Torch the Tower before deciding whether to sacrifice an artifact.
+
+[state]
+ActivePlayer=Human
+ActivePhase=Main1
+HumanLife=20
+AILife=20
+
+humanhand=Torch the Tower
+humanbattlefield=Mountain;Ornithopter
+aibattlefield=Centaur Courser
+humanlibrary=Mountain;Mountain
+ailibrary=Forest;Forest

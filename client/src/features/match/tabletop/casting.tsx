@@ -6,11 +6,13 @@ import type { CastingControls } from '@engine/runtime/prompts/family'
 import { isMana } from '@features/match/board/board-derive'
 import { actionCostSuffix, actionLabelWithFace } from '@features/match/board/action-label'
 import { CastingPrompt } from '@features/match/prompts/CastingPrompt'
+import { castEffectLabel } from '@features/match/prompts/cast-effect'
 import {
   ComposedCardBody,
   cardFrame,
   parsePlaneswalkerRulesText,
 } from '@shared/cards/ComposedCardBody'
+import { cardRulesPresentation } from '@shared/cards/card-rules'
 import { Cost, Payments, ManaAbilities, offerAttributes } from './mana'
 import type { Card } from './cards'
 
@@ -44,7 +46,6 @@ export type OfferMenu = { card: Card; offers: Offer[]; close: (key?: string) => 
 export type CastProps = {
   view: CastingPromptView
   controls: CastingControls | null
-  base?: string
   note: (text: string) => void
 }
 type Face = Card['face']
@@ -56,34 +57,17 @@ type Version = {
   face: Face
   title: string
   cost?: string
+  effect?: string
+  delta?: string
   /** Shown on what can't be chosen; true for a plain "Unavailable". */
   unavailable?: boolean | string
   selected?: boolean
   choose: () => void
 }
 
-// Presentation only. Use supplied mode text or linked faces first. For a
-// shared printed face keep the common text and isolate known keyword clauses.
+// Presentation only. Use supplied ability text or linked faces first.
 function withRules(face: Face, rulesText: string): Face {
   return rulesText.trim() ? { ...face, layout: 'ordinary', rulesText: rulesText.trim() } : face
-}
-function optionalFace(face: Face, paid: boolean, detail?: string): Face {
-  if (face.layout !== 'ordinary') {
-    return face
-  }
-  const lines = face.rulesText.split('\n')
-  const keyword = lines.find((line) => /^(Kicker|Bargain)\b/i.test(line))
-  if (!keyword) {
-    return face
-  }
-  const common = lines.filter((line) => line !== keyword).join('\n')
-  if (paid) {
-    const cost = keyword.split(' (')[0]
-    const line = detail && /^(Kicker|Bargain)$/i.test(cost) ? cost + ' — ' + detail : cost
-    return withRules(face, line + '\n' + common)
-  }
-  const basic = common.replace(/(^|\. )If [^.,\n]+ was (?:kicked|bargained), [^.\n]+\./gim, '$1')
-  return withRules(face, basic.replace(/\n+/g, '\n'))
 }
 function optionAttributes(option: NonNullable<Version['option']>, group = option.grpId) {
   return {
@@ -206,31 +190,13 @@ export function offeredVersions({ card, offers, close }: OfferMenu): Version[] {
           },
         }
       }
-      let version = face
-      if (face.layout === 'ordinary') {
-        const text = face.rulesText
-        if (offers.some((o) => o.keyword === 'overload') && /^Overload\b/m.test(text)) {
-          const body = text.replace(/^Overload\b.*$/m, '')
-          version = withRules(
-            face,
-            offer.keyword === 'overload' ? body.replace(/\btarget\b/g, 'each') : body,
-          )
-        } else if (offers.some((o) => o.keyword === 'cleave') && /^Cleave\b/m.test(text)) {
-          const body = text.replace(/^Cleave\b.*$/m, '')
-          version = withRules(
-            face,
-            offer.keyword === 'cleave'
-              ? body.replace(/ ?\[[^\]]+\]/g, '')
-              : body.replace(/[[\]]/g, ''),
-          )
-        }
-      }
-      return { title, cost, choose, face: version }
+      return { title, cost, choose, face }
     })
     .map((v, i) => ({ ...v, offer: ordered[i] }))
 }
 
-function spellVersions(face: Face, { view, controls, base, note }: CastProps): Version[] {
+function spellVersions(source: Card, { view, controls, note }: CastProps): Version[] {
+  const face = source.face
   const options = view.castingOptions
   const [first] = options
   if (options.length === 1 && first.modalOptions.length) {
@@ -246,10 +212,14 @@ function spellVersions(face: Face, { view, controls, base, note }: CastProps): V
         title: mode.weight
           ? mode.weight + ' paws'
           : (named?.[1] ?? (mode.additionalCost ? '' : 'Mode ' + (i + 1))),
-        face: withRules(face, named && !mode.weight ? named[2] : mode.label),
-        cost: [base, mode.additionalCost === '{0}' && base ? '' : mode.additionalCost]
-          .filter(Boolean)
-          .join(' + '),
+        face: mode.rulesText
+          ? withRules(face, named && !mode.weight ? named[2]! : mode.rulesText)
+          : face,
+        effect: mode.rulesText ? (named && !mode.weight ? named[2] : mode.rulesText) : undefined,
+        cost:
+          mode.additionalCost && mode.additionalCost !== '{0}'
+            ? '+ ' + mode.additionalCost
+            : undefined,
         unavailable: !mode.selectable && !mode.selected && !mode.selectedCount,
         selected: first.maxSelect > 1 ? !!(mode.selectedCount || mode.selected) : undefined,
         choose: () =>
@@ -266,25 +236,19 @@ function spellVersions(face: Face, { view, controls, base, note }: CastProps): V
   ) {
     return []
   }
-  // Done is an offered answer. Never invent a way to skip a payment.
-  const optional =
-    options.length === 2 &&
-    options.some((o) => /^(Kicker|Bargain)\b/i.test(o.label)) &&
-    options.some((o) => o.optionType === Option.Done)
-  const ordered = [...options].sort(
-    (a, b) => Number(b.optionType === Option.Done) - Number(a.optionType === Option.Done),
-  )
-  return ordered.map((option) => {
+  return options.map((option) => {
     const plain = option.optionType === Option.Done
     const [name, detail] = option.label.split(/\s+[–—-]\s+(.+)/)
     const mana = detail && /^(\{[^}]+\}\s*)+$/.test(detail)
-    const cost = mana ? (base ? base + ' + ' + detail : '+ ' + detail) : base
-    const title = plain ? 'Cast' : optional || mana ? name : option.label
+    const effect = castEffectLabel(option.effect, source.view.faceDown ? undefined : source.id)
+    const cost = plain ? (effect ? 'No added cost' : undefined) : mana ? '+ ' + detail : detail
+    const title = plain ? 'Cast' : (name ?? option.label)
     return {
       title,
       cost,
       option,
-      face: optional ? optionalFace(face, !plain, detail) : face,
+      delta: effect,
+      face,
       choose: () => {
         if (detail && !mana) {
           note(detail)
@@ -317,8 +281,7 @@ export function CastSheet({
   const actions = menu && menu.offers.every(isMana)
   const loyalty = menu && !source.zone ? loyaltyVersions(menu) : null
   const versions =
-    loyalty ??
-    (menu && !actions ? offeredVersions(menu) : cast ? spellVersions(source.face, cast) : [])
+    loyalty ?? (menu && !actions ? offeredVersions(menu) : cast ? spellVersions(source, cast) : [])
   const draft = versions.some((v) => v.selected !== undefined) ? options?.[0] : undefined
   const count =
     draft?.modalOptions.reduce((n, m) => n + (m.selectedCount ?? Number(m.selected)), 0) ?? 0
@@ -364,6 +327,7 @@ export function CastSheet({
     return 'Choose one'
   }
   const heading = instruction()
+  const paymentRules = either ? cardRulesPresentation(source.view).rulesText : ''
   const effects =
     !loyalty &&
     versions.length > 0 &&
@@ -378,7 +342,18 @@ export function CastSheet({
       compare={compare}
       payment={!!either}
       disabled={!!cast && (!cast.controls || !!cast.view.waiting)}
-      hint={effects || !versions.length ? source.name : undefined}
+      hint={
+        paymentRules ? (
+          <>
+            {source.name}
+            <span className="cast-payment-rules" data-card-rules="">
+              <Cost text={paymentRules} />
+            </span>
+          </>
+        ) : effects || !versions.length ? (
+          source.name
+        ) : undefined
+      }
       notice={notice}
       cancel={complex ? undefined : cancel}
       actions={
@@ -414,7 +389,20 @@ export function CastSheet({
         <div className="cast-versions" data-count={versions.length}>
           {versions.map(
             (
-              { title, cost, face, choose, unavailable, selected, offer, option, group, label },
+              {
+                title,
+                cost,
+                effect,
+                delta,
+                face,
+                choose,
+                unavailable,
+                selected,
+                offer,
+                option,
+                group,
+                label,
+              },
               i,
             ) => (
               <div className="cast-column" key={i}>
@@ -423,7 +411,7 @@ export function CastSheet({
                   className="cast-version"
                   aria-label={
                     label ??
-                    option?.label ??
+                    (option ? [option.label, delta].filter(Boolean).join(' · ') : undefined) ??
                     [offer?.action.label, cost].filter(Boolean).join(' · ')
                   }
                   {...(offer && offerAttributes(offer))}
@@ -444,9 +432,14 @@ export function CastSheet({
                       </span>
                     )}
                   </span>
-                  {effects && face.layout === 'ordinary' && (
+                  {delta && (
+                    <span className="cast-delta" data-cast-effect="">
+                      {delta}
+                    </span>
+                  )}
+                  {(effect || (effects && offer?.ability && face.layout === 'ordinary')) && (
                     <span className="cast-effect">
-                      <Cost text={face.rulesText} />
+                      <Cost text={effect ?? (face.layout === 'ordinary' ? face.rulesText : '')} />
                     </span>
                   )}
                   <div className="cast-face">
