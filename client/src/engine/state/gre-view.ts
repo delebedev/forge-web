@@ -2,7 +2,13 @@ import { playerLabel } from './gre-constants'
 import { abilityLead } from './ability-text'
 import { castingOptionLabel, costChoiceLabel, zoneTypeLabel } from './gre-labels'
 import { manaRequirementText } from './gre-labels'
-import { objectGrpId, objectLabel, objectZoneType, type GreTables } from './gre-tables'
+import {
+  objectGrpId,
+  objectLabel,
+  objectZoneType,
+  presentationGrpId,
+  type GreTables,
+} from './gre-tables'
 import {
   abilityCard,
   type AbilityMeta,
@@ -52,7 +58,7 @@ export function optionalActionPresentation(
   const request = message.optionalActionMessage ?? {}
   const source = tables.objects.get(request.sourceId ?? 0)
   const card = source?.parentId ? tables.objects.get(source.parentId) : source
-  const meta = cardMeta.get(card?.grpId ?? 0)
+  const meta = cardMeta.get(presentationGrpId(card, tables))
   const sourceName = meta?.name ?? ''
   // A granted ability is described by the card that grants it, not by the card it is on.
   const abilityGrpId = source?.grpId ?? 0
@@ -542,7 +548,7 @@ function castingOptionAbility(
 } {
   const object = tables.objects.get(value.affectedId ?? 0)
   const cardObject = object?.parentId ? tables.objects.get(object.parentId) : object
-  const card = cardMeta.get(cardObject?.grpId ?? 0)
+  const card = cardMeta.get(presentationGrpId(cardObject, tables))
   const own = (grpId: number) => card?.abilities?.[grpId]
   if (!value.modalReq) {
     return { own, describe: own }
