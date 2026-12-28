@@ -14,6 +14,7 @@ export function LimitedDeckBuilder({
   initialSide,
   suggestedDeck,
   savedDeck,
+  savedBuild,
   sidePicks,
   error,
   submitting,
@@ -28,6 +29,7 @@ export function LimitedDeckBuilder({
   initialSide?: 'mainboard' | 'sideboard'
   suggestedDeck?: string[]
   savedDeck?: string[]
+  savedBuild?: DeckContent
   sidePicks?: string[]
   error: string | null
   submitting?: boolean
@@ -60,7 +62,9 @@ export function LimitedDeckBuilder({
       sideboard: rows(false),
     }
   }
-  const [deck, setDeck] = useState(() => build(startingDeck(pool, draft, savedDeck, sidePicks)))
+  const [deck, setDeck] = useState(
+    () => savedBuild ?? build(startingDeck(pool, draft, savedDeck, sidePicks)),
+  )
   const suggestion = suggestedDeck && deckSelection(pool, suggestedDeck)
   return (
     <DeckScreen
