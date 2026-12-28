@@ -463,6 +463,7 @@ function modalOptionCandidate(
     index,
     grpId,
     label: ability?.text ?? (available ? fallbackModalLabel(index) : 'Unavailable choice'),
+    ...(ability?.text && { rulesText: ability.text }),
     additionalCost: modalAdditionalCost(value),
     available,
     selectable: available,

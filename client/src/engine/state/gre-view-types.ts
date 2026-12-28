@@ -184,7 +184,11 @@ export type CastingOptionCandidate = {
   selectedManaColor: number | null
   modalOptions: ModalOptionCandidate[]
   selectNOptions: CastingOptionSelectCandidate[]
+  effect?: CastOptionEffect
 }
+
+/** Literal instructions tied to this offered row, not a resolution prediction. */
+export type CastOptionEffect = { sourceId: number; damage: number; scry: number }
 
 export type CastingOptionSelectCandidate = {
   id: number
@@ -195,6 +199,7 @@ export type ModalOptionCandidate = {
   index: number
   grpId: number
   label: string
+  rulesText?: string
   additionalCost: string | null
   available: boolean
   selectable: boolean

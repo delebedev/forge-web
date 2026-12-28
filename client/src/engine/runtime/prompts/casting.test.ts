@@ -14,11 +14,14 @@ import {
 import {
   CastingTimeOptionType,
   GameObjectType,
+  ParameterType,
+  Visibility,
   ZoneType,
   type ClientToGREMessage,
   type GREToClientMessage,
 } from '@engine/generated/gre'
 import type { GreTables } from '@engine/state/gre-tables'
+import { decodeMessage } from '@engine/wire/gre-proto'
 test('modal casting response preserves request identities before the next prompt', async () => {
   const sent: { type: string; payload: ClientToGREMessage }[] = []
   const tables: GreTables = {
@@ -604,6 +607,133 @@ const plainRequest = (msgId = 17): GREToClientMessage => ({
   castingTimeOptionsReq: {
     castingTimeOptionReq: [{ ctoId: 9, castingTimeOptionType: 1, grpId: 42 }],
   },
+})
+
+function castEffectFixture({
+  source = 100,
+  msgId = 60,
+  variant = 'kicker',
+  facts = true,
+  publishedSource = source,
+}: {
+  source?: number
+  msgId?: number
+  variant?: 'kicker' | 'bargain'
+  facts?: boolean
+  publishedSource?: number
+} = {}) {
+  const param = (name: string, value: string) => ({
+    parameterName: name,
+    stringValue: value,
+    type: ParameterType.NonLocalizedString,
+  })
+  const kicker = variant === 'kicker'
+  return {
+    ...plainRequest(msgId),
+    castingTimeOptionsReq: {
+      castingTimeOptionReq: [
+        {
+          ctoId: 1,
+          castingTimeOptionType: kicker
+            ? CastingTimeOptionType.Kicker
+            : CastingTimeOptionType.AdditionalCost,
+          affectedId: source,
+          affectorId: source,
+          playerIdToPrompt: 1,
+          grpId: 888,
+          prompt: {
+            parameters: [
+              param(
+                'Cost',
+                kicker ? 'Kicker – {4}' : 'Bargain – Sacrifice an artifact, enchantment, or token',
+              ),
+              ...(facts
+                ? [param('CastEffectV1', `${publishedSource}:${kicker ? '4:0' : '3:1'}`)]
+                : []),
+            ],
+          },
+        },
+        {
+          castingTimeOptionType: CastingTimeOptionType.Done,
+          playerIdToPrompt: 1,
+          isRequired: true,
+          ...(facts && {
+            prompt: { parameters: [param('CastEffectV1', `${publishedSource}:0:0`)] },
+          }),
+        },
+      ],
+    },
+  } satisfies GREToClientMessage
+}
+
+function castEffectHarness(hidden = false) {
+  return encodedPromptHarness({
+    tables: () => ({
+      objects: new Map([
+        [
+          100,
+          {
+            instanceId: 100,
+            grpId: 42,
+            type: GameObjectType.Card,
+            visibility: hidden ? Visibility.Hidden : Visibility.Public,
+          },
+        ],
+      ]),
+      zones: new Map(),
+      players: new Map(),
+    }),
+    cardMeta: () =>
+      new Map([[42, { grpId: 42, name: 'Spell', rulesText: 'Printed instructions.' }]]),
+  })
+}
+
+test('literal effects describe only the exact offered row, including a zero damage Done', async () => {
+  for (const variant of ['kicker', 'bargain'] as const) {
+    for (const optionIndex of [0, 1]) {
+      const replies = []
+      for (const facts of [false, true]) {
+        const { owner, sent } = castEffectHarness()
+        owner.applyFamilyRequest(castEffectFixture({ facts, variant }))
+        const bound = bindingFor(owner, 'castingOptions')
+        const options = bound.view.castingOptions
+        expect(options.map((option) => option.ctoId)).toEqual([1, 0])
+        expect(options.map((option) => option.effect)).toEqual(
+          facts
+            ? [
+                {
+                  sourceId: 100,
+                  damage: variant === 'kicker' ? 4 : 3,
+                  scry: variant === 'kicker' ? 0 : 1,
+                },
+                { sourceId: 100, damage: 0, scry: 0 },
+              ]
+            : [undefined, undefined],
+        )
+        expect(await bound.controls.chooseCastingOption(options[optionIndex]!)).toBe(true)
+        const envelope = await decodeMessage('ClientToMatchServiceMessage', sent[0]!)
+        replies.push(Array.from(envelope.payload ?? []))
+      }
+      expect(replies[0]).toEqual(replies[1])
+    }
+  }
+})
+
+test('a replacement with the same row ids cannot inherit facts or admit a stale answer', async () => {
+  const { owner } = castEffectHarness()
+  owner.applyFamilyRequest(castEffectFixture())
+  const before = bindingFor(owner, 'castingOptions')
+  owner.applyFamilyRequest(castEffectFixture({ msgId: 61, publishedSource: 999 }))
+  expect(viewFor(owner, 'castingOptions').castingOptions.map((option) => option.effect)).toEqual([
+    undefined,
+    undefined,
+  ])
+  expect(await before.controls.chooseCastingOption(before.view.castingOptions[0]!)).toBe(false)
+  const hidden = castEffectHarness(true)
+  hidden.owner.applyFamilyRequest(castEffectFixture())
+  expect(
+    viewFor(hidden.owner, 'castingOptions').castingOptions.map((option) => option.effect),
+  ).toEqual([undefined, undefined])
 })
 
 test('flat and nested responses encode exact offered identities without changing envelopes', async () => {
