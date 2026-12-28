@@ -188,3 +188,184 @@ test('a disconnected host can rejoin before the pod closes and a lost host expir
     clock.restore()
   }
 })
+
+const offer = (seat: number, turn = 0) => ({
+  seat,
+  round: 0,
+  pick: turn,
+  turn,
+  packId: seat + turn * 8,
+  pack: [`Private card ${seat}.${turn}`],
+  pool: [],
+  sidePicks: [],
+  complete: false,
+})
+
+function firstCommit(state: PodState): Extract<PodCommand, { type: 'commit' }> {
+  const humans = state.people.map(({ seat }) => seat)
+  return {
+    type: 'commit',
+    revision: state.revision,
+    checkpoint: {
+      seed: 100,
+      catalogVersion: 'draft-catalog',
+      releaseId: 'draft-release',
+      packSets: ['TST', 'TST', 'TST'],
+      humans,
+      picks: [],
+    },
+    views: humans.map((seat) => offer(seat)),
+  }
+}
+
+test('only the host can freeze an online roster and each browser receives only its own offer', async () => {
+  const [owner, visitor] = await Promise.all([browser(), browser()])
+  const code = await create(owner)
+  const host = connect(code, owner)
+  const guest = connect(code, visitor)
+  await guest.sync()
+  await host.say({ type: 'swap', from: 0, to: 6 })
+  const start = firstCommit(await host.sync())
+  expect((await guest.say(start)).view).toBeNull()
+  expect(
+    (await host.say({ ...start, checkpoint: { ...start.checkpoint, humans: [1, 7] } })).view,
+  ).toBeNull()
+  expect((await host.say({ ...start, views: [offer(6), offer(6)] })).view).toBeNull()
+  expect(
+    (
+      await host.say({
+        ...start,
+        checkpoint: {
+          ...start.checkpoint,
+          picks: [
+            { seat: 1, turn: 0, packId: 1, slot: 0, card: 'Private card 1.0', sideboard: false },
+          ],
+        },
+      })
+    ).view,
+  ).toBeNull()
+  guest.ws.close()
+  await guest.closed
+  await until(async () => !(await host.sync()).people[0]?.connected)
+  const away = await host.say(start)
+  expect(away.revision).toBeGreaterThan(start.revision)
+  expect(away.view).toBeNull()
+  expect((await host.say(firstCommit(away))).view).toBeNull()
+  const back = connect(code, visitor)
+  expect((await back.sync()).you).toBe(1)
+  expect((await host.say(start)).view).toBeNull()
+  const ready = firstCommit(await host.sync())
+  const opened = await host.say(ready)
+  expect(opened.revision).toBe(ready.revision + 1)
+  expect(opened.view).toEqual(offer(6))
+  expect(opened.recovery).toEqual({ checkpoint: ready.checkpoint, pending: [] })
+  expect(host.texts.join()).not.toContain('Private card 1.0')
+  expect(await back.sync()).toMatchObject({
+    packSets: ready.checkpoint.packSets,
+    recovery: null,
+    view: offer(1),
+  })
+  expect(back.texts.join()).not.toContain('Private card 6.0')
+  expect(back.texts.join()).not.toContain('draft-catalog')
+  expect(await connect(code, await browser()).ended()).toBe('started')
+  expect(
+    (await host.say({ type: 'swap', from: 6, to: 2 }, { type: 'remove', seat: 1 })).people.map(
+      ({ seat }) => seat,
+    ),
+  ).toEqual([1, 6])
+  expect((await back.say({ type: 'leave' })).view).toEqual(offer(1))
+})
+
+test('committing a pending prefix preserves a pick received in flight through a host reload', async () => {
+  const [owner, visitor] = await Promise.all([browser(), browser()])
+  const code = await create(owner)
+  const host = connect(code, owner)
+  const guest = connect(code, visitor)
+  await guest.sync()
+  const start = firstCommit(await host.sync())
+  const opened = await host.say(start)
+  const hostPick = { turn: 0, packId: 0, slot: 0, card: 'Private card 0.0', sideboard: true }
+  const guestPick = { turn: 0, packId: 1, slot: 0, card: 'Private card 1.0', sideboard: false }
+  const queued = await host.say({ type: 'pick', pick: hostPick })
+  expect(queued.submitted).toBe(true)
+  expect(queued.revision).toBe(opened.revision)
+  expect(queued.recovery?.pending).toEqual([{ seat: 0, ...hostPick }])
+  for (const field of [{ turn: 1 }, { packId: 0 }, { slot: 1 }, { card: 'Private card 0.0' }]) {
+    expect((await guest.say({ type: 'pick', pick: { ...guestPick, ...field } })).submitted).toBe(
+      false,
+    )
+  }
+  const picking = await guest.say(
+    { type: 'pick', pick: guestPick },
+    { type: 'pick', pick: guestPick },
+  )
+  expect(picking.submitted).toBe(true)
+  expect(picking.recovery).toBeNull()
+  expect((await host.sync()).recovery?.pending).toEqual([
+    { seat: 0, ...hostPick },
+    { seat: 1, ...guestPick },
+  ])
+
+  const waiting = {
+    ...offer(0),
+    pack: [],
+    packId: null,
+    pool: [hostPick.card],
+    sidePicks: [hostPick.card],
+  }
+  const commit = {
+    ...start,
+    revision: queued.revision,
+    checkpoint: { ...start.checkpoint, picks: queued.recovery!.pending },
+    views: [waiting, offer(1)],
+  }
+  for (const rejected of [
+    { ...commit, revision: start.revision },
+    { ...commit, checkpoint: { ...commit.checkpoint, seed: commit.checkpoint.seed + 1 } },
+    { ...commit, checkpoint: { ...commit.checkpoint, picks: [{ seat: 1, ...guestPick }] } },
+    { ...commit, checkpoint: { ...commit.checkpoint, picks: [] } },
+  ]) {
+    expect((await host.say(rejected)).revision).toBe(queued.revision)
+  }
+  const partial = await host.say(commit)
+  expect(partial.revision).toBe(queued.revision + 1)
+  expect(partial.view).toEqual(waiting)
+  expect(partial.submitted).toBe(false)
+  expect(partial.people[0]?.waiting).toBe(true)
+  expect(partial.recovery).toEqual({
+    checkpoint: commit.checkpoint,
+    pending: [{ seat: 1, ...guestPick }],
+  })
+  expect((await guest.sync()).submitted).toBe(true)
+
+  const back = connect(code, owner)
+  expect(await host.ended()).toBe('elsewhere')
+  expect((await back.sync()).recovery).toEqual(partial.recovery)
+  const next = {
+    ...commit,
+    revision: partial.revision,
+    checkpoint: {
+      ...commit.checkpoint,
+      picks: [...commit.checkpoint.picks, { seat: 1, ...guestPick }],
+    },
+    views: [
+      { ...offer(0, 1), pool: waiting.pool, sidePicks: waiting.sidePicks },
+      { ...offer(1, 1), pool: [guestPick.card] },
+    ],
+  }
+  expect(
+    (
+      await back.say({
+        ...next,
+        checkpoint: {
+          ...next.checkpoint,
+          picks: [{ ...next.checkpoint.picks[0]!, sideboard: false }, next.checkpoint.picks[1]!],
+        },
+      })
+    ).revision,
+  ).toBe(partial.revision)
+  expect((await back.say(next)).recovery).toEqual({ checkpoint: next.checkpoint, pending: [] })
+  expect((await guest.say({ type: 'pick', pick: guestPick })).submitted).toBe(false)
+  expect(await guest.sync()).toMatchObject({ view: next.views[1], recovery: null })
+  expect(guest.texts.join()).not.toContain(hostPick.card)
+})
