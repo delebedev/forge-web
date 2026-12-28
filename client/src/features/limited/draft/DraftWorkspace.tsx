@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { DraftCard, SealedSet } from '@shared/api/contracts'
-import { CardHoverPreview } from '@shared/cards/CardHoverPreview'
+import { CatalogCardReading } from '@shared/cards/CardReading'
+import { catalogCardView } from '@shared/cards/catalog-card-view'
 import { useCatalogReading } from '@shared/cards/useCatalogReading'
 import { DraftPackArea } from './DraftPackArea'
 import { DraftPoolSidebar } from './DraftPoolSidebar'
@@ -107,6 +108,7 @@ export function DraftWorkspace({
 
   const hasScores = pack.some((card) => cardScore(card) > -Infinity)
   const sortedPack = sortPack(pack, sortMode, hasScores)
+  const { regionRef, ...readerEvents } = shown ? reading.previewEvents(shown.row) : {}
 
   return (
     <div className={styles.draftLayout} style={{ backgroundImage: set && setArt(set.code) }}>
@@ -130,23 +132,26 @@ export function DraftWorkspace({
         onToggleSort={() => setSortMode((mode) => (mode === 'ranked' ? 'natural' : 'ranked'))}
       />
 
-      <DraftPoolSidebar
-        set={set}
-        sidePicks={sidePicks}
-        sideboard={sideboard}
-        onToggleSideboard={onToggleSideboard}
-        autoPicking={autoPicking}
-        pool={pool}
-        reading={reading}
-      />
-
-      {shown && (
-        <CardHoverPreview
-          card={shown.card}
-          beside={shown.row.getBoundingClientRect()}
-          interaction={reading.previewEvents(shown.row)}
+      <div className={styles.draftSidebar}>
+        <DraftPoolSidebar
+          set={set}
+          sidePicks={sidePicks}
+          sideboard={sideboard}
+          onToggleSideboard={onToggleSideboard}
+          autoPicking={autoPicking}
+          pool={pool}
+          reading={reading}
         />
-      )}
+        <div className={styles.draftReader} {...readerEvents}>
+          {shown && (
+            <CatalogCardReading
+              key={shown.card.name}
+              card={catalogCardView(shown.card)}
+              regionRef={regionRef}
+            />
+          )}
+        </div>
+      </div>
     </div>
   )
 }

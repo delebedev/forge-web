@@ -50,13 +50,8 @@ function presentFace(text: string, typeLine: string, help: readonly MechanicHelp
     ) {
       continue
     }
-    const identity = JSON.stringify([
-      item.keyword,
-      item.title,
-      item.cost ?? null,
-      item.granted ? item.description : null,
-    ])
-    if (!items.has(identity)) {
+    const identity = JSON.stringify([item.keyword, item.title, item.cost ?? null, item.description])
+    if (!items.has(identity) || (items.get(identity)?.granted && !item.granted)) {
       items.set(identity, item)
     }
   }

@@ -114,7 +114,7 @@ const readingScenes: SceneDef[] = [
           decodedBytes: entry?.decodedBodySize,
         }
       })
-      console.log('Cold catalog readiness:', JSON.stringify(cold))
+      console.log('Cold card index load:', JSON.stringify(cold))
       expect(cold.present).toBe(true)
       await authenticateShell(page, 'reading')
       await page.goto('/decks')
@@ -158,7 +158,7 @@ const readingScenes: SceneDef[] = [
             }),
         }
       })
-      console.log('Catalog readiness:', JSON.stringify(library))
+      console.log('Warm card index load:', JSON.stringify(library))
       expect(library.metadataPresent).toBe(true)
       await page.getByRole('button', { name: 'Add cards', exact: true }).click()
       const takeOut = page.getByRole('button', { name: /^Take out Parting Gust/ })
@@ -170,24 +170,58 @@ const readingScenes: SceneDef[] = [
       await page.getByRole('button', { name: 'Change set', exact: true }).click()
       await page.getByRole('textbox', { name: 'Search sets' }).fill('BLB')
       await page.getByRole('button', { name: /BLB.*Bloomburrow/ }).click()
+      // Use a reproducible pack with Star Charter next to Emberheart Challenger.
+      await page.evaluate(() => {
+        Math.random = () => 42 / 2 ** 31
+      })
       await page.getByRole('button', { name: 'Start Draft', exact: true }).click()
       const pack = page.locator('button[data-card]')
       await expect(pack.first()).toBeVisible({ timeout: 90_000 })
       const pool = page.getByRole('complementary', { name: 'Draft pool', exact: true })
       await expect(pool).toContainText('0 cards')
-      const chosen = pack.first()
-      const name = await chosen.getAttribute('data-card')
-      await chosen.hover()
-      const packReading = page.getByRole('complementary', { name: `${name} inspection` })
-      await expect(packReading).toBeVisible()
+      const inspect = (name: string) =>
+        page.getByRole('complementary', { name: `${name} inspection`, exact: true })
+      const neighbor = pack.first()
+      await expect(neighbor).toHaveAttribute('data-card', 'Emberheart Challenger')
+      const chosen = pack.nth(1)
+      const name = 'Star Charter'
+      await expect(chosen).toHaveAttribute('data-card', name)
+      await neighbor.hover()
+      await expect(inspect('Emberheart Challenger')).toBeVisible()
       await expect(pool).toContainText('0 cards')
       await setCaption(scene, 'Inspection does not pick the card')
       await beat(scene, PACE.read)
-      await press(scene, chosen)
+      const box = (await chosen.boundingBox())!
+      const x = box.x + box.width / 2
+      const y = box.y + box.height / 2
+      expect(
+        await chosen.evaluate((card, { x, y }) => card.contains(document.elementFromPoint(x, y)), {
+          x,
+          y,
+        }),
+        'the open reader must leave the neighboring pick center clickable',
+      ).toBe(true)
+      const content = async () => {
+        const reader = inspect(name)
+        await expect(reader).toBeVisible()
+        return {
+          rules: await reader.locator('[data-card-rules]').allTextContents(),
+          help: await reader.locator('[data-mechanic-help]').allTextContents(),
+        }
+      }
+      await page.mouse.move(x, y)
+      const before = await content()
+      expect(before.rules.join('')).toContain('look at the top four cards')
+      expect(before.help.join('')).toContain(
+        "can't be blocked except by creatures with flying or reach",
+      )
+      await setCaption(scene, 'Move straight to the next pick without the reader blocking it')
+      await beat(scene, PACE.read)
+      await page.mouse.click(x, y)
       await expect(pool).toContainText('1 card')
-      await pool.getByText(name!, { exact: true }).hover()
-      await expect(packReading).toBeVisible()
-      await setCaption(scene, 'The chosen card still has the same preview in the draft pool')
+      await pool.getByText(name, { exact: true }).hover()
+      expect(await content()).toEqual(before)
+      await setCaption(scene, 'The chosen card has the same rules and help in the draft pool')
       await beat(scene, PACE.read)
     },
   },

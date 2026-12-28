@@ -76,3 +76,36 @@ test('explicit loss, grants and copies do not move the original reminder', () =>
   })
   expect(cardRulesPresentation(changed, true).mechanicHelp).toEqual([help, granted])
 })
+
+test('only equivalent validated printed and granted help is merged', () => {
+  const ward = {
+    keyword: 'Ward',
+    title: 'Ward',
+    cost: '{2}',
+    description:
+      'Whenever this permanent becomes the target of a spell or ability an opponent controls, counter it unless that player pays {2}.',
+    version: 1,
+    reminderAt: 'Ward {2}'.length,
+  }
+  const rulesText = `Ward {2} (${ward.description})`
+  const card = cardView(
+    object,
+    [],
+    parseGreCardMeta({ 77: { ...face, types: 'Creature', rulesText } }),
+  )!
+  const { reminderAt: _, ...printed } = ward
+  const same = { ...printed, granted: true }
+  const distinct = { ...same, cost: '{3}', description: same.description.replace('{2}', '{3}') }
+  expect(
+    cardRulesPresentation({ ...card, mechanicHelp: [ward, same, distinct] }, true),
+  ).toMatchObject({
+    rulesText: 'Ward {2}',
+    mechanicHelp: [ward, distinct],
+  })
+  expect(
+    cardRulesPresentation({ ...card, mechanicHelp: [{ ...ward, version: 2 }, same] }, true),
+  ).toMatchObject({
+    rulesText,
+    mechanicHelp: [same],
+  })
+})

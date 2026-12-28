@@ -20,7 +20,10 @@
 
 @media (min-width: 920px) {
   .region:not([data-reading-outer-scroll]) .contents:has(> :global([data-mechanic-help])) {
-    grid-template-columns: minmax(0, var(--reading-face, 100%)) minmax(0, 1fr);
+    grid-template-columns: var(
+      --reading-columns,
+      minmax(0, var(--reading-face, 100%)) minmax(0, 1fr)
+    );
   }
 }
 
