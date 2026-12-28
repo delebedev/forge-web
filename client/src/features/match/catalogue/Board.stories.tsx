@@ -154,9 +154,12 @@ export const Midgame: Story = {
     const beast = root.querySelector<HTMLButtonElement>('[data-piece][data-card="Questing Beast"]')!
     beast.focus()
     if (desktop()) {
-      await expect(
-        await canvas.findByRole('complementary', { name: 'Questing Beast inspection' }),
-      ).toBeVisible()
+      const inspection = await canvas.findByRole('complementary', {
+        name: 'Questing Beast inspection',
+      })
+      await expect(inspection).toBeVisible()
+      const face = inspection.querySelector<HTMLElement>('[data-reading-size="readable"]')!
+      await expect(face.scrollHeight).toBeLessThanOrEqual(face.clientHeight + 1)
     }
     await userEvent.keyboard('{Enter}')
     const dialog = await canvas.findByRole('dialog')

@@ -430,11 +430,11 @@
   /* Keep the printed ratio for short cards and grow for longer rules. */
   display: grid;
   height: auto;
-  min-height: min-content;
+  aspect-ratio: auto;
+  min-height: calc(100cqi * 88 / 63);
 
   .innerFrame {
     height: auto;
-    min-height: min-content;
   }
 
   .titleBar,
