@@ -78,7 +78,13 @@
   font:inherit;
 }
 .controls button{width:30px;height:32px;font-size:24px;border-radius:6px}
-.controls button:last-child{color:var(--warm);font-size:15px}
+.controls button:last-child{color:var(--warm);font-size:14px;width:auto;min-width:94px;white-space:nowrap}
+.controls button:last-child span {font-size:11px}
+.controls > span {min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.focus .primary small{display:block;font-size:13px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.5}
+.focus .primary{min-width:0;padding:6px 10px}
+.focus .primary:disabled{opacity:.5;cursor:default}
+.focus{grid-template-columns:minmax(0,1fr)}
 .controls button:disabled{opacity:.3;cursor:default}
 .events {
   position:relative;

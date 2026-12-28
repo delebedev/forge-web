@@ -64,3 +64,19 @@ export function turnPreview(moments: Moment[], focus: number) {
       : [events[0]!, events[Math.floor(events.length / 2)]!, events.at(-1)!]
   return { ...move, summary: summary.map((m) => m.action), total: events.length }
 }
+
+/** Explicit selections include passes. For events, prefer the last playable highlight. */
+export function practiceStart(moments: Moment[], index: number) {
+  let fallback: Moment | undefined
+  for (let i = index; i >= 0; i--) {
+    const move = moments[i]!
+    if (!move.answer || move.reason) {
+      continue
+    }
+    if (i === index || !quiet(move)) {
+      return move
+    }
+    fallback ??= move
+  }
+  return fallback
+}

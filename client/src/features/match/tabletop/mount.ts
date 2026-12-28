@@ -500,8 +500,8 @@ export function mountSurface(
   const recap = byId('play-recap')
   const playback = createPlayback(game, timeline, feedback, receive, reduced, (label) => {
     recap.hidden = silent || !(label === 'Replay combat' || label === 'Replay resolution')
-    recap.textContent = inspectHistory ? '▶' : label
-    recap.setAttribute('aria-label', label ?? '')
+    recap.textContent = inspectHistory ? '▶ Replay last action' : label
+    recap.setAttribute('aria-label', inspectHistory ? 'Replay last action' : (label ?? ''))
     recap.title = label ?? ''
     onRecap(label)
   })

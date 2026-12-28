@@ -15,7 +15,7 @@ import { NO_DWELL } from '@engine/state/presentation-policy'
 import type { GreStartConfig } from '@engine/runtime/start'
 import { createExternalStore } from '@shared/react/create-external-store'
 import { Board } from './tabletop/Board'
-import { timelineTurns, quiet, highlight, turnPreview } from './timeline-turns'
+import { timelineTurns, practiceStart, highlight, turnPreview } from './timeline-turns'
 import styles from './GameReview.module.css'
 
 type Practice = Awaited<ReturnType<typeof openPractice>>
@@ -25,6 +25,7 @@ function Timeline({
   index,
   choose,
   play,
+  origin,
   status,
   error,
   cancel,
@@ -36,6 +37,7 @@ function Timeline({
   moments: Moment[]
   index: number
   choose: (index: number) => void
+  origin?: Moment
   play: () => void
   status: string
   error: string
@@ -54,11 +56,7 @@ function Timeline({
   const list = useRef<HTMLDivElement>(null)
   const rows = moments.slice(start, start + count).map((m, i) => ({ m, i: start + i }))
   const shown = rows.filter(({ i }) => all || i === index || highlight(moments, i))
-  const prior = moments
-    .slice(0, index)
-    .map((m) => !!m.answer && !m.reason && !quiet(m))
-    .lastIndexOf(true)
-  const info = status || error || current.reason
+  const info = status || error || (!origin && 'No playable choice has been recorded yet.')
   useLayoutEffect(() => {
     const box = list.current
     const row = box?.querySelector<HTMLElement>('[aria-current="step"]')
@@ -100,11 +98,12 @@ function Timeline({
           <button
             type="button"
             disabled={!!status}
-            aria-label={watching ? 'Pause turn' : 'Watch turn'}
+            aria-label={watching ? 'Pause' : 'Watch turn'}
             title={watching ? 'Pause' : 'Watch turn'}
             onClick={() => watch(watching ? undefined : start)}
           >
-            {watching ? 'Ⅱ' : '▶'}
+            <span aria-hidden="true">{watching ? 'Ⅱ' : '▶'}</span>{' '}
+            {watching ? 'Pause' : 'Watch turn'}
           </button>
         </div>
         <div className={styles.events} ref={list} aria-label="Turn history" role="group">
@@ -144,26 +143,23 @@ function Timeline({
             {info}
           </span>
         )}
-        {watching ? (
-          <button className={styles.cancel} type="button" onClick={() => watch()}>
-            Pause
-          </button>
-        ) : status ? (
+        {status ? (
           <button className={styles.cancel} type="button" onClick={cancel}>
             Cancel
           </button>
-        ) : current.eventId !== undefined ? (
-          prior >= 0 && (
-            <button type="button" className={styles.cancel} onClick={() => choose(prior)}>
-              ← Previous choice
-            </button>
-          )
         ) : (
-          !current.reason && (
-            <button type="button" className={styles.primary} onClick={play}>
-              Play from here
-            </button>
-          )
+          <button type="button" className={styles.primary} onClick={play} disabled={!origin}>
+            {!origin || origin === current ? (
+              'Play from here'
+            ) : (
+              <>
+                Play from last choice
+                <small>
+                  {origin.turn ? 'Turn ' + origin.turn : 'Opening hand'} · {origin.action}
+                </small>
+              </>
+            )}
+          </button>
         )}
         {exit}
       </div>
@@ -361,8 +357,9 @@ export default function GameReview({
     window.addEventListener('keydown', navigate)
     return () => window.removeEventListener('keydown', navigate)
   })
+  const origin = current && practiceStart(moments, index)
   async function play() {
-    if (!current?.answer || current.reason) {
+    if (!origin?.answer) {
       return
     }
     back()
@@ -379,7 +376,7 @@ export default function GameReview({
       const game = await openPractice(
         config,
         journal,
-        current.answer,
+        origin.answer,
         controller.signal,
         (done, total) => {
           if (branch.current === controller && !controller.signal.aborted) {
@@ -407,8 +404,8 @@ export default function GameReview({
       {practice && (
         <>
           <button className={styles.origin} type="button" onClick={back}>
-            <strong>Practice · {current?.turn ? 'Turn ' + current.turn : 'Opening hand'}</strong>{' '}
-            Back to review
+            <strong>Practice · {origin?.turn ? 'Turn ' + origin.turn : 'Opening hand'}</strong> Back
+            to review
           </button>
           <button type="button" onClick={() => void play()}>
             Retry
@@ -468,6 +465,7 @@ export default function GameReview({
             moments={moments}
             index={index}
             choose={choose}
+            origin={origin}
             play={() => void play()}
             status={status}
             error={error}
