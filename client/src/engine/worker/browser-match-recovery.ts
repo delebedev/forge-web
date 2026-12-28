@@ -18,9 +18,9 @@ import type { GreFrameBatch } from '../runtime/gre-frame-source'
 import type { GreStartConfig } from '../runtime/start'
 import type { BrowserRecoveryReason } from '@shared/observability/analytics'
 
-/** A recovery replay that cannot continue the saved match, with why. */
 export const BROWSER_RECOVERY_TIMEOUT_MS = 240_000
 
+/** A recovery replay that cannot continue the saved match, with why. */
 export class BrowserRecoveryError extends Error {
   readonly reason: BrowserRecoveryReason
 
