@@ -57,6 +57,7 @@ export const ParseDecklistResponseSchema = z.object({
   mainboard: z.array(DecklistCardSchema),
   sideboard: z.array(DecklistCardSchema),
   commandZone: z.array(DecklistCardSchema),
+  companions: z.array(DecklistCardSchema).optional(),
 })
 
 // Placeholder cards are view values. Fields follow the DTO; metadata may be unresolved.

@@ -20,7 +20,6 @@ import leyline.config.CostChoicePresentation
 import leyline.config.EngineSettings
 import leyline.config.PuzzleDefinition
 import leyline.config.RuntimeMatchConfig
-import leyline.domain.deck.DeckSource
 import leyline.domain.service.MatchCoordinator
 import leyline.game.data.ForgeCardRepository
 import leyline.match.InProcessMatchRuntime
@@ -229,7 +228,7 @@ object BrowserRuntime {
             } else {
                 require(puzzleId.isEmpty() && puzzleText.isEmpty()) { "Deck matches cannot include a puzzle" }
                 // An unplayable deck is a launch result, not an engine failure: no match is created.
-                BrowserDecks.rejection(listOf(deck1, deck2) + additionalDecks, commander, draft)?.let { rejected ->
+                BrowserDecks.rejection(listOf(deck1, deck2) + additionalDecks, commander, draft, cards)?.let { rejected ->
                     return@guarded json.encodeToString(StartRejected(rejected))
                 }
             }
@@ -301,9 +300,9 @@ object BrowserRuntime {
         additionalDecks: List<String> = emptyList(),
     ) = RuntimeMatchConfig(
         matchId = matchId,
-        seat1 = deck1.takeIf { gameType != "puzzle" }?.let(DeckSource::ForgeText),
-        seat2 = deck2.takeIf { gameType != "puzzle" }?.let(DeckSource::ForgeText),
-        additionalAiDecks = additionalDecks.map(DeckSource::ForgeText),
+        seat1 = deck1.takeIf { gameType != "puzzle" }?.let { BrowserDecks.source(it, gameType == "commander", cards) },
+        seat2 = deck2.takeIf { gameType != "puzzle" }?.let { BrowserDecks.source(it, gameType == "commander", cards) },
+        additionalAiDecks = additionalDecks.map { BrowserDecks.source(it, true, cards) },
         gameVariant = gameType.takeIf { it == "commander" || it == "draft" },
         puzzleDefinition = puzzleId.takeIf { gameType == "puzzle" }?.let { PuzzleDefinition(it, puzzleText) },
         people = people,

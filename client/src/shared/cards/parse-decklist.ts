@@ -38,12 +38,14 @@ type DecklistRow = { card: { name: string }; quantity: number }
 export function formatDecklist(deck: {
   mainboard: DecklistRow[]
   sideboard: DecklistRow[]
+  companions?: DecklistRow[]
   commandZone: DecklistRow[]
 }): string {
   const rows = (cards: DecklistRow[]) =>
     cards.map(({ card, quantity }) => `${quantity} ${card.name}`).join('\n')
   return [
     ...(deck.commandZone.length ? [`[Commander]\n${rows(deck.commandZone)}`] : []),
+    ...(deck.companions?.length ? [`[Companion]\n${rows(deck.companions)}`] : []),
     `[Deck]\n${rows(deck.mainboard)}`,
     ...(deck.sideboard.length ? [`[Sideboard]\n${rows(deck.sideboard)}`] : []),
   ].join('\n')
@@ -51,7 +53,7 @@ export function formatDecklist(deck: {
 
 const CheckedRowSchema = z.object({ name: z.string(), quantity: z.number().int().positive() })
 const ParsedRowSchema = CheckedRowSchema.extend({
-  section: z.enum(['main', 'sideboard', 'commander']),
+  section: z.enum(['main', 'sideboard', 'commander', 'companion']),
   resolved: z.boolean(),
   sourceLine: z.number().int().nonnegative().nullish(),
 })
@@ -65,6 +67,7 @@ export const CheckedDecklistSchema = z.object({
   mainboard: z.array(CheckedRowSchema),
   sideboard: z.array(CheckedRowSchema),
   commandZone: z.array(CheckedRowSchema),
+  companions: z.array(CheckedRowSchema).optional(),
   errors: z.array(z.string()),
   bracket: BracketSchema.nullish(),
   partial: z.array(ParsedRowSchema).optional(),
@@ -169,6 +172,7 @@ export async function parseDecklist(
     mainboard: rows(result.deck.mainboard),
     sideboard: rows(result.deck.sideboard),
     commandZone: rows(result.deck.commandZone),
+    ...(result.deck.companions?.length && { companions: rows(result.deck.companions) }),
   }
   return missing.length
     ? { ok: false, errors: missing.map((name) => `Card details are unavailable: ${name}`) }

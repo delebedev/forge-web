@@ -5,6 +5,7 @@ import forge.model.FModel
 import forge.web.browser.cards.GreCardMetaDto
 import forge.web.browser.cards.cardPresentation
 import forge.web.browser.cards.forgeCanBeCommander
+import forge.web.browser.cards.forgeHasCompanion
 import forge.web.browser.limited.BrowserLimited
 import forge.web.browser.runtime.BrowserRuntime
 import kotlinx.serialization.Serializable
@@ -111,6 +112,7 @@ object BrowserCardIndex {
                                 val aliases = cards.findNamesByGrpId(grpId) - name
                                 if (aliases.isNotEmpty()) put("searchNames", json.encodeToJsonElement(aliases))
                                 if (forgeCanBeCommander(name)) put("canBeCommander", JsonPrimitive(true))
+                                if (forgeHasCompanion(name)) put("hasCompanion", JsonPrimitive(true))
                             },
                         )
                     }

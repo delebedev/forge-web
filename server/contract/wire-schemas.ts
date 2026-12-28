@@ -75,6 +75,7 @@ export const DeckViewSchema = z.object({
   mainDeck: z.array(WebDeckCardSchema),
   sideboard: z.array(WebDeckCardSchema),
   commandZone: z.array(WebDeckCardSchema),
+  companions: z.array(WebDeckCardSchema).optional(),
 })
 export type DeckView = z.infer<typeof DeckViewSchema>
 
@@ -88,6 +89,7 @@ export const CreateDeckRequestInputSchema = z.object({
   mainDeck: z.array(WebDeckCardSchema),
   sideboard: z.array(WebDeckCardSchema).optional(),
   commandZone: z.array(WebDeckCardSchema).optional(),
+  companions: z.array(WebDeckCardSchema).optional(),
 })
 export type CreateDeckRequest = z.infer<typeof CreateDeckRequestInputSchema>
 

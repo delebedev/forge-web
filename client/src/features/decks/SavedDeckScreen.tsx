@@ -13,7 +13,8 @@ import { Button } from '@shared/ui/Button'
 import { TextArea } from '@shared/ui/Field'
 import type { SpellingFix } from './AddCards'
 import { deckKind } from './deck-changes'
-import { DeckScreen, DeckScreenFrame } from './DeckScreen'
+import { DeckScreenFrame } from './DeckScreenFrame'
+import { DeckScreen } from './DeckScreen'
 import { storedDeck, type DeckSession, type DeckSessionState } from './deck-session'
 import { loadedCardIndex } from '@shared/cards/card-index'
 import { savedDeck, type DeckContent, type SavedDeck } from './deck-value'
@@ -37,7 +38,9 @@ export const NEW_DECKS = { Commander: 'Commander', Constructed: 'Timeless' }
 /** The deck as a game takes it. */
 export function playedDeck(deck: DeckContent, id: string): SavedDeck {
   const known = new Map(
-    [...deck.cards, ...deck.sideboard, ...deck.commandZone].map((card) => [card.name, card]),
+    [...deck.cards, ...deck.sideboard, ...deck.commandZone, ...(deck.companions ?? [])].map(
+      (card) => [card.name, card],
+    ),
   )
   const played = savedDeck({ id, ...storedDeck(deck) }, known)
   return loadedCardIndex() ? played : { ...played, metadataComplete: undefined }
@@ -53,6 +56,7 @@ export function useCopyAsText(deck: DeckContent): { copy: () => void; note: Reac
     mainboard: rows(deck.cards),
     sideboard: rows(deck.sideboard),
     commandZone: rows(deck.commandZone),
+    ...(deck.companions && { companions: rows(deck.companions) }),
   })
   useEffect(() => {
     if (copied) {

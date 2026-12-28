@@ -14,6 +14,7 @@ type GreCardMeta = GreCardMetaDto
 export type IndexedCard = GreCardMeta & {
   name: string
   linkedFaces: GreCardMeta[]
+  hasCompanion?: boolean
   canBeCommander: boolean
 }
 type CardImages = Record<string, [string | null, string | null]>
@@ -53,6 +54,7 @@ const CardSchema = z
     ...printedFields,
     linkedFaces: z.array(FaceSchema).default([]),
     searchNames: z.array(z.string()).default([]),
+    hasCompanion: z.boolean().optional(),
     canBeCommander: z.boolean().default(false),
   })
   .transform(({ searchNames, ...card }) => ({

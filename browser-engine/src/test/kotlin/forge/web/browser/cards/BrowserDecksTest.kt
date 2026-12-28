@@ -267,4 +267,23 @@ class BrowserDecksTest {
         assertEquals(listOf(BrowserDecks.Row("Forest", 60)), repaired.mainboard)
         assertEquals(listOf(BrowserDecks.Row("Naturalize", 15)), repaired.sideboard)
     }
+
+    @Test
+    fun `Commander checks the companion against the full starting deck and carries the designation`() {
+        val cards = ForgeCardRepository.open()
+        val name = "Lurrus of the Dream-Den"
+        val text = "[Commander]\n1 Elas il-Kor, Sadistic Pilgrim\n[Deck]\n99 Plains\n[Companion]\n1 $name"
+
+        fun check(list: String) = BrowserDecks.check(cards, list, "commander", import = true)
+        val imported = check(text)
+        assertEquals(emptyList(), imported.errors)
+        assertEquals(listOf(BrowserDecks.Row(name, 1)), imported.companions)
+        assertNull(BrowserDecks.rejection(listOf(text), true, cards = cards))
+        assertContains(check(text.replace("Elas il-Kor, Sadistic Pilgrim", "Teysa Karlov")).errors.single(), "condition")
+        assertContains(check(text.replace("99 Plains", "98 Plains\n1 Serra Angel")).errors.single(), "condition")
+        assertContains(check(text.replace("99 Plains", "98 Plains\n1 $name")).errors.single(), "already includes")
+        assertContains(check(text.replace(name, "Sol Ring")).errors.single(), "Companion")
+        assertContains(check(text.replace(name, "Zirda, the Dawnwaker")).errors.single(), "color identity")
+        assertContains(check(text.replace("1 $name", "2 $name")).errors.single(), "exactly one")
+    }
 }

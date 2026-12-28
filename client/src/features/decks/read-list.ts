@@ -81,7 +81,7 @@ function repairParsedRows(text: string, rows: ParsedImportRow[], index: CardInde
   const sections: Record<
     ParsedImportRow['section'],
     { card: { name: string }; quantity: number }[]
-  > = { main: [], sideboard: [], commander: [] }
+  > = { main: [], sideboard: [], commander: [], companion: [] }
   const fixed = new Map<string, string>()
   const missing = new Map<string, number>()
   for (const { name: was, quantity, section, resolved, sourceLine } of rows) {
@@ -111,6 +111,7 @@ function repairParsedRows(text: string, rows: ParsedImportRow[], index: CardInde
         mainboard: sections.main,
         sideboard: sections.sideboard,
         commandZone: sections.commander,
+        companions: sections.companion,
       }),
     fixed: [...fixed].map(([was, name]) => ({ was, name })),
     missing: [...missing].map(([cardName, quantity]) => hydratedCard({ cardName, quantity })),
@@ -137,6 +138,15 @@ export async function readList(input: string, format?: string, checker?: Decklis
   const resolution = result.ok ? undefined : rowResolution(result.partial)
   for (let pass = 0; !result.ok && pass < 4; pass++) {
     if (result.partial) {
+      const unknownChoice = result.partial.find(
+        (row) => row.section === 'companion' && !row.resolved,
+      )
+      if (unknownChoice) {
+        throw new ListRefused(
+          `Unknown companion “${unknownChoice.name}”. Check its name or remove the Companion section.`,
+          result.errors,
+        )
+      }
       const repaired = repairParsedRows(text, result.partial, index)
       if (text === repaired.text) {
         break
@@ -189,9 +199,13 @@ export async function readList(input: string, format?: string, checker?: Decklis
     })
   }
   if (!result.ok || !(result.deck.mainboard.length || result.deck.commandZone.length)) {
-    throw new ListRefused(NOT_A_LIST, result.ok ? [] : result.errors, {
-      rowResolution: resolution,
-    })
+    throw new ListRefused(
+      !result.ok && /companion/i.test(input) ? result.errors[0] : NOT_A_LIST,
+      result.ok ? [] : result.errors,
+      {
+        rowResolution: resolution,
+      },
+    )
   }
   let deck = importedContent(
     'Imported deck',

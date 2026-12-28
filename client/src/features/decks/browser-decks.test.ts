@@ -74,3 +74,18 @@ test('full storage says the deck is not kept, and an unreadable deck hides no ot
   storage.items.set(BROWSER_DECKS_KEY, 'not json')
   expect(decks.list()).toEqual([])
 })
+
+test('a companion survives reload and clearing it changes the saved version', async () => {
+  const storage = memory()
+  const decks = new BrowserDecks(storage)
+  const choice = {
+    ...deck('Companion'),
+    format: 'Commander',
+    companions: [{ cardName: 'Lurrus of the Dream-Den', quantity: 1 }],
+  }
+  const { saved: first } = await saved(decks, null, choice, null)
+  expect(new BrowserDecks(storage).find(first.id)?.companions).toEqual(choice.companions)
+  await saved(decks, first.id, { ...choice, companions: [] }, choice)
+  expect(decks.find(first.id)?.companions ?? []).toEqual([])
+  expect(await decks.write(first.id, choice, choice)).toHaveProperty('newer')
+})

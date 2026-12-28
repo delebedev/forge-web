@@ -14,11 +14,11 @@ export const NOT_KEPT =
 export const isBrowserDeck = (id: string | null | undefined): boolean =>
   Boolean(id?.startsWith('pasted:'))
 
-const contents = ({ name, format, mainDeck, sideboard, commandZone }: StoredDeck) =>
+const contents = ({ name, format, mainDeck, sideboard, commandZone, companions }: StoredDeck) =>
   JSON.stringify([
     name,
     format,
-    ...[mainDeck, sideboard, commandZone].map((rows) =>
+    ...[mainDeck, sideboard, commandZone, companions ?? []].map((rows) =>
       rows.map(({ cardName, quantity }) => [cardName, quantity]),
     ),
   ])
@@ -30,6 +30,7 @@ function listOf(deck: StoredDeck): string {
     mainboard: rows(deck.mainDeck),
     sideboard: rows(deck.sideboard),
     commandZone: rows(deck.commandZone),
+    ...(deck.companions && { companions: rows(deck.companions) }),
   })
 }
 
@@ -91,7 +92,7 @@ export class BrowserDecks implements DeckKeeper {
     ) {
       return Promise.resolve({ newer: current })
     }
-    const { name, format, mainDeck, sideboard, commandZone } = deck
+    const { name, format, mainDeck, sideboard, commandZone, companions } = deck
     const saved = {
       id: current?.id ?? id ?? this.freeId(decks, deck),
       playerId: '',
@@ -100,6 +101,7 @@ export class BrowserDecks implements DeckKeeper {
       mainDeck,
       sideboard,
       commandZone,
+      ...(companions?.length && { companions }),
     }
     if (current) {
       decks[at] = saved
