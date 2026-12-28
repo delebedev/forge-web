@@ -66,7 +66,7 @@ export const TABLE_CLOSE = {
   hostLeft: 4001,
   /** No table has this code: it closed, or never existed. */
   gone: 4002,
-  /** The server is restarting. Tables do not survive it. */
+  /** The server is restarting and does not keep this table. A table it keeps closes with 1012. */
   restart: 4003,
   /** Every seat is taken, closed or played by the computer. */
   full: 4004,

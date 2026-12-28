@@ -66,8 +66,13 @@ Play with trusted friends. The host browser holds the full simulation, including
 lists. A guest receives its own projection, public metadata and the names of decks. Checking a
 pasted list sends it to the host. The relay can read traffic and does not persist it. Its log names
 browsers by a hash of their relay cookie and a signed-in player by account id, and never a code, a
-name or a list. No ranked results are recorded. The host leaving for good or a server restart ends
-the table.
+name or a list. No ranked results are recorded. The host leaving for good ends the table.
+
+A planned server restart only pauses a table, because the game itself is in the host's page. The
+stopping server writes who sits where, with their decks, to `tables.json` in its state directory, and
+the next one reads and deletes it. It is a file and not a table in the database, so that going back to
+the previous release stays possible. Tables end when the server crashes or stays away for over two
+minutes. Two-player rooms, draft pods and the duels of a pod end with every restart.
 
 Two-player rooms (`/api/friends/rooms`, `/play/friend#<code>`) stay for pages and links from before
 tables had a lobby. They can go a release later.

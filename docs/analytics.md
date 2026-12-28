@@ -62,8 +62,10 @@ starting or playing), `games`, `guests`, `rejoins`, `durationS`, `messages`,
 follows only a rate limit or full capacity. `Table game started` and
 `Table game ended` give the `game` number, for an ended one `how` (`won`, `draw`,
 `computers`, `stopped`, `failed`, `host-reloaded` or the table's `reason`), and
-what a restart of the server would cut off at that moment: `open` tables, those
-`inGame`, and `connected` people. The same things are never logged.
+what a restart of the server would interrupt at that moment: `open` tables, those
+`inGame`, and `connected` people. A table that a planned restart pauses writes no line
+of its own: `Tables saved` and `Tables restored` count them, and `Saved tables ignored`
+says why a saved file was not used. The same things are never logged.
 
 Session replay and heatmaps use Umami's recorder for every new browser's first
 session in full, and for a stable 10% sample of all other browser sessions. A

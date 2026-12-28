@@ -25,6 +25,7 @@ import {
   socketUse,
   type FriendAccess,
 } from './friend-access.ts'
+import { saveTables, takeTables } from './table-file.ts'
 import {
   apply,
   blank,
@@ -45,6 +46,10 @@ import { empty, json, readBounded, type Routes } from './platform/http.ts'
 import { Logger } from './platform/log.ts'
 
 const MAX_TABLES = 64
+/** After a restart the host's page may still be waiting for its next try, or be asleep. */
+const RESTART_GRACE_MS = 2 * HOST_GRACE_MS
+/** Service restart: not a `TABLE_CLOSE` code, so the page connects again. */
+const RESTARTING = 1012
 const MAX_CREATE_BYTES = 4096
 
 type EndReason = 'host-closed' | 'host-gone' | 'shutdown' | 'reservation-ended'
@@ -80,10 +85,21 @@ export class TableRelay {
   private readonly tables = new Map<string, Table>()
   private readonly reservations = new Map<string, Reservation>()
   private readonly access: FriendAccess
+  private readonly file: string | null
   private timer: ReturnType<typeof setInterval> | undefined
+  private stopping = false
 
-  constructor(access: FriendAccess) {
+  /** Takes over the tables that a planned stop left in `file`. */
+  constructor(access: FriendAccess, file: string | null = null) {
     this.access = access
+    this.file = file
+    const saved = file === null ? [] : takeTables(file)
+    for (const table of saved) {
+      this.add(table, RESTART_GRACE_MS)
+    }
+    if (saved.length > 0) {
+      log.info('Tables restored', { open: saved.length })
+    }
   }
 
   routes(playerOf: (req: Request) => string | null): Routes {
@@ -100,6 +116,9 @@ export class TableRelay {
           const wanted = await readCreate(req)
           if (wanted === null) {
             return empty(400, NO_STORE)
+          }
+          if (this.stopping) {
+            return this.decline(503, 'restart')
           }
           for (const { code, hostBrowserId } of this.tables.values()) {
             if (hostBrowserId === browserId && !this.reservations.has(code)) {
@@ -127,6 +146,10 @@ export class TableRelay {
     server: Server<TableSocketData>,
     ip: string,
   ): Response | undefined {
+    if (this.stopping) {
+      // Answering `gone` would end a table that is only paused.
+      return empty(503, NO_STORE)
+    }
     const browserId = this.access.connector(req, ip)
     if (browserId === null) {
       return empty(404, NO_STORE)
@@ -283,8 +306,16 @@ export class TableRelay {
     publish(table)
   }
 
-  /** Ends every table before the server stops. */
+  /** Saves the tables for the next start and lets their pages wait for it. The rest end here. */
   stop() {
+    this.stopping = true
+    const kept = [...this.tables.values()].filter(({ code }) => !this.reservations.has(code))
+    if (this.file !== null && kept.length > 0 && saveTables(this.file, kept)) {
+      for (const table of kept) {
+        this.pause(table)
+      }
+      log.info('Tables saved', { saved: kept.length })
+    }
     for (const table of [...this.tables.values()]) {
       this.end(table, 'shutdown', 'restart')
     }
@@ -333,10 +364,26 @@ export class TableRelay {
 
   private create(wanted: CreateTable, browserId: string, account: string | null): Table {
     const table = newTable(wanted, browserId, account)
-    this.tables.set(table.code, table)
-    this.awaitHost(table)
-    this.timer ??= setInterval(() => this.pingAll(), PING_MS).unref()
+    this.add(table)
     return table
+  }
+
+  private add(table: Table, grace?: number) {
+    this.tables.set(table.code, table)
+    this.awaitHost(table, grace)
+    this.timer ??= setInterval(() => this.pingAll(), PING_MS).unref()
+  }
+
+  /** Forgets the table here without ending it for anyone. */
+  private pause(table: Table) {
+    this.tables.delete(table.code)
+    clearTimeout(table.grace)
+    for (const { socket } of table.seats) {
+      if (socket !== null) {
+        socket.data.place = null
+        socket.close(RESTARTING, 'Server restarting')
+      }
+    }
   }
 
   private unreadable(socket: TableSocket) {
@@ -344,9 +391,9 @@ export class TableRelay {
     refuse(socket, 'protocol')
   }
 
-  private awaitHost(table: Table) {
+  private awaitHost(table: Table, grace = HOST_GRACE_MS) {
     clearTimeout(table.grace)
-    table.grace = setTimeout(() => this.end(table, 'host-gone', 'hostLeft'), HOST_GRACE_MS)
+    table.grace = setTimeout(() => this.end(table, 'host-gone', 'hostLeft'), grace)
     table.grace.unref()
   }
 
@@ -366,7 +413,7 @@ export class TableRelay {
     return empty(status, NO_STORE)
   }
 
-  /** The counts say what a restart of the relay would cut off at that moment. */
+  /** The counts say what a restart of the relay would interrupt at that moment. */
   private logGame(
     message: 'Table game started' | 'Table game ended',
     table: Table,
