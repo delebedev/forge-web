@@ -70,6 +70,7 @@ export function BrowserChallenge({ challengeId }: { challengeId: string }) {
 
   useEffect(() => {
     const controller = new AbortController()
+    const resumeEntry = history.state?.resumePuzzle === true
     setFailure('')
     setPosition(null)
     async function openPosition(): Promise<void> {
@@ -88,6 +89,10 @@ export function BrowserChallenge({ challengeId }: { challengeId: string }) {
       if (!fixed) {
         throw new Error('This puzzle is no longer available.')
       }
+      if (resumeEntry && greSession.config?.challengeId !== fixed.id) {
+        navigate('/play/game', true)
+        return
+      }
       if (stoppedId === challengeId) {
         setPosition(fixed)
         setFailure(notice ?? '')
@@ -102,10 +107,7 @@ export function BrowserChallenge({ challengeId }: { challengeId: string }) {
       }
       setPosition(fixed)
       const session = greSession.snapshot()
-      if (
-        session.config?.challengeId === fixed.id &&
-        (session.browserPhase === 'recovering' || session.browserPhase === 'active')
-      ) {
+      if (session.config?.challengeId === fixed.id) {
         // A reloaded or resumed puzzle is coming back; starting it again would replace it.
         return
       }

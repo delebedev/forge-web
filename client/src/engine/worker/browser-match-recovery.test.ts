@@ -459,7 +459,7 @@ it('indexes the verified checkpoint into the rebuilt inputs for another reload',
     plan,
     AbortSignal.timeout(1000),
   )
-  expect(result.checkpoint).toEqual({ ...plan.target!, inputCount: 3 })
+  expect(result.checkpoint).toEqual({ ...plan.target!, inputCount: 3, random: 40 })
   expect(journalPayloads(result.collector.snapshot('saved'))).toEqual(f.sent)
 })
 

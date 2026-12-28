@@ -2788,6 +2788,43 @@ describe('resuming a saved browser match', () => {
     })
   })
 
+  it('never offers a completed game even if storage could not delete it at completion', async () => {
+    tab({})
+    const saved = new MemorySavedMatches()
+    const original = savedMatch()
+    saved.saved = original
+    greStore = offlineGreStore({ savedMatches: saved })
+    greStore.saver.sourceAttached(config, undefined, original)
+    spies.push(
+      spyOn(saved, 'remove').mockRejectedValueOnce(new DOMException('busy', 'UnknownError')),
+    )
+    greStore.saver.sessionFinished('completed')
+    await greStore.saver.settled()
+    expect(await saved.load()).toEqual(original)
+
+    const next = reloaded(saved)
+    expect(await next.resumeOffer()).toBeNull()
+    expect(await saved.load()).toBeNull()
+  })
+
+  it('opens a resumed challenge under a history entry that cannot auto-start', async () => {
+    tab({})
+    const navigate = spyOn(router, 'reactNavigate').mockImplementation(() => {})
+    spies.push(navigate)
+    const saved = new MemorySavedMatches()
+    const original = savedMatch({
+      config: { ...config, gameType: 'puzzle', challengeId: 'puzzle-1', puzzleText: '[x]' },
+    })
+    saved.saved = original
+    const session = reloaded(saved, 'another-engine')
+    expect(await session.resumeSaved(original, 'offer')).toBe(false)
+    expect(navigate).toHaveBeenNthCalledWith(1, '/challenge/puzzle-1', false, {
+      resumePuzzle: true,
+    })
+    expect(navigate).toHaveBeenLastCalledWith('/play/game', true)
+    expect(await saved.load()).toEqual(original)
+  })
+
   it.each(['cancel', 'timeout'] as const)(
     'keeps the last live save on rebuild %s',
     async (stop) => {

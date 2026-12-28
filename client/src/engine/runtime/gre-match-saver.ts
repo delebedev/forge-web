@@ -19,6 +19,7 @@ import {
   type SavedMatchStorage,
 } from './saved-match'
 import type { GreStartConfig } from './start'
+import { retireSavedMatch } from './saved-match-retirement'
 
 /** Requests kept by message id for the next answer's checkpoint; answers name a recent one. */
 const KEPT_REQUESTS = 64
@@ -214,7 +215,8 @@ export class GreMatchSaver implements Required<
       clearGreMatchConfig()
     }
     if (attemptId && this.storage) {
-      this.writes = this.writes.then(() => this.storage!.remove(attemptId).catch(() => {}))
+      // Fence the offer now, even if the page goes away behind a pending write.
+      this.writes = retireSavedMatch(this.storage, attemptId, this.writes)
     }
   }
 

@@ -210,7 +210,7 @@ test('a saved match the player lets go is not offered again', async ({ page }) =
           new Promise((resolve) => {
             const open = indexedDB.open('forge-saved-match', 1)
             open.onsuccess = () => {
-              const read = open.result.transaction('meta').objectStore('meta').count()
+              const read = open.result.transaction('meta').objectStore('meta').get('current')
               read.onsuccess = () => {
                 open.result.close()
                 resolve(read.result)
@@ -219,7 +219,7 @@ test('a saved match the player lets go is not offered again', async ({ page }) =
           }),
       ),
     )
-    .toBe(0)
+    .toBeUndefined()
   await page.reload()
   await expect(button(page, 'Start game')).toBeVisible()
   await expect(offer).toBeHidden()

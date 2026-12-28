@@ -61,6 +61,7 @@ import { browserLaunch, checkSavedDecks, rebuildFailure } from './browser-launch
 import { commitRebuiltSave } from './gre-match-saver'
 import { untilAborted } from './saved-match-idb'
 import { savedPlan } from './saved-match-plan'
+import { readSavedMatch, retireSavedMatch } from './saved-match-retirement'
 import {
   loadSavedResumeOffer,
   rememberResumeFailure,
@@ -836,11 +837,11 @@ export class GreSessionStore {
     this.browserStartedAt = performance.now()
     this.notify()
     if (via === 'offer') {
-      reactNavigate(
-        config.challengeId && config.returnPath !== '/challenges'
-          ? `/challenge/${config.challengeId}`
-          : this.matchPath(this.configGameType(config) ?? 'constructed'),
-      )
+      if (config.challengeId && config.returnPath !== '/challenges') {
+        reactNavigate(`/challenge/${config.challengeId}`, false, { resumePuzzle: true })
+      } else {
+        reactNavigate(this.matchPath(this.configGameType(config) ?? 'constructed'))
+      }
     }
     if (
       (await this.release.reloadBeforeStart()) &&
@@ -925,7 +926,9 @@ export class GreSessionStore {
       trackBrowserLifecycle('left', context, {})
     }
     this.markers.clear(saved.attemptId)
-    await this.saved?.remove(saved.attemptId).catch(() => {})
+    if (this.saved) {
+      await retireSavedMatch(this.saved, saved.attemptId)
+    }
   }
 
   /** The player sees the offer of `saved`. */
@@ -954,7 +957,7 @@ export class GreSessionStore {
     let saved: SavedMatch | null = null
     let reason: GameResumeReason = 'not-saved'
     try {
-      saved = (await this.saved?.load()) ?? null
+      saved = this.saved && (await readSavedMatch(this.saved))
     } catch {
       reason = 'load-failed'
     }

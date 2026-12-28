@@ -3,6 +3,7 @@ import { ANALYTICS_RELEASE, type GameResumeReason } from '@shared/observability/
 import { SAVED_MATCH_TTL_MS, type SavedMatch, type SavedMatchStorage } from './saved-match'
 import type { LiveMatchMarkers } from './browser-match-marker'
 import { untilAborted } from './saved-match-idb'
+import { readSavedMatch } from './saved-match-retirement'
 
 const LAST_FAILURE = 'forge:gre:lastResumeFailure'
 const RELEASE_PROBE_MS = 3000
@@ -72,7 +73,7 @@ export async function loadSavedResumeOffer(
     return null
   }
   try {
-    const saved = await storage.load()
+    const saved = await readSavedMatch(storage)
     if (!saved || saved.attemptId === activeAttempt) {
       return null
     }
