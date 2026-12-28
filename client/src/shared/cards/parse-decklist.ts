@@ -52,6 +52,7 @@ const CheckedRowSchema = z.object({ name: z.string(), quantity: z.number().int()
 const ParsedRowSchema = CheckedRowSchema.extend({
   section: z.enum(['main', 'sideboard', 'commander']),
   resolved: z.boolean(),
+  sourceLine: z.number().int().nonnegative().nullish(),
 })
 const BracketSchema = z.object({
   minimum: z.number().int().min(1).max(4),

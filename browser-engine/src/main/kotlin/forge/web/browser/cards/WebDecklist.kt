@@ -17,7 +17,10 @@ private const val MAX_DECKLIST_CHARS = 20_000
 fun forgeCanBeCommander(name: String): Boolean = StaticData.instance().commonCards.getCard(name)?.rules?.canBeCommander() == true
 
 /** Parsed rows in order, paired with the engine's canonical name when resolved. */
-internal class PartialWebDeck(val rows: List<Pair<DecklistEntry, String?>>) : Exception()
+internal class PartialWebDeck(
+    val rows: List<Pair<DecklistEntry, String?>>,
+    val sourceLines: List<Int>?,
+) : Exception()
 
 /**
  * Parse a Web import once. When a card name cannot be resolved, report the parser's rows
@@ -44,11 +47,37 @@ internal fun CardRepository.importWebDecklist(
             decklist.entries.map { entry ->
                 entry to ids[entry.name to entry.setCode]?.let { checkNotNull(findNameByGrpId(it)) }
             },
+            decklist.independentSourceLines(text),
         )
     }
     val resolved = decklist.resolveCards { name, setCode -> ids[name to setCode] }
     validateCommanderCards(this, resolved, canBeCommander, commanderProblem = commanderProblem)
     return resolved
+}
+
+/**
+ * A source line is safe to edit when reading each line on its own yields the same ordered
+ * entries as reading the whole list, ignoring sections set by context. In particular, this
+ * lets the retry keep MTGO's blank line without deciding what section it means here.
+ */
+private fun Decklist.independentSourceLines(text: String): List<Int>? {
+    val lines = mutableListOf<Int>()
+    val rows = entries.iterator()
+    text.lineSequence().forEachIndexed { index, line ->
+        if (line.isBlank()) return@forEachIndexed
+        val entry =
+            try {
+                parseDecklist(line).entries.single()
+            } catch (_: DecklistException) {
+                return@forEachIndexed
+            }
+        // Compare exact card identity and printing without treating the initial section as final.
+        if (!rows.hasNext() || entry.copy(section = DecklistSection.Main) != rows.next().copy(section = DecklistSection.Main)) {
+            return null
+        }
+        lines += index
+    }
+    return lines.takeUnless { rows.hasNext() }
 }
 
 /**

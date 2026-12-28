@@ -255,4 +255,16 @@ class BrowserDecksTest {
         assertEquals(emptyList(), strict.mainboard)
         assertEquals(emptyList(), strict.partial)
     }
+
+    @Test
+    fun `partial headerless import identifies source rows before sideboard inference`() {
+        val cards = ForgeCardRepository.open()
+        val known = "60 Forest\n\n15 Naturalize"
+        val partial = BrowserDecks.check(cards, "$known\n1 Unlisted Example", null, import = true)
+        assertEquals(listOf(0, 2, 3), partial.partial.map { it.sourceLine })
+        assertEquals(listOf("main", "main", "main"), partial.partial.map { it.section })
+        val repaired = BrowserDecks.check(cards, known, null, import = true)
+        assertEquals(listOf(BrowserDecks.Row("Forest", 60)), repaired.mainboard)
+        assertEquals(listOf(BrowserDecks.Row("Naturalize", 15)), repaired.sideboard)
+    }
 }

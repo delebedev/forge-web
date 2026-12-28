@@ -22,7 +22,13 @@ internal object BrowserDecks {
     data class Row(val name: String, val quantity: Int)
 
     @Serializable
-    data class ParsedRow(val name: String, val quantity: Int, val section: String, val resolved: Boolean)
+    data class ParsedRow(
+        val name: String,
+        val quantity: Int,
+        val section: String,
+        val resolved: Boolean,
+        val sourceLine: Int? = null,
+    )
 
     @Serializable
     data class Bracket(val minimum: Int, val explanation: String)
@@ -79,8 +85,14 @@ internal object BrowserDecks {
             Checked(
                 errors = partial.rows.mapNotNull { (entry, name) -> if (name == null) "Card not found: ${entry.name}" else null },
                 partial =
-                    partial.rows.map { (entry, name) ->
-                        ParsedRow(name ?: entry.name, entry.quantity, entry.section.name.lowercase(), resolved = name != null)
+                    partial.rows.mapIndexed { index, (entry, name) ->
+                        ParsedRow(
+                            name ?: entry.name,
+                            entry.quantity,
+                            entry.section.name.lowercase(),
+                            name != null,
+                            partial.sourceLines?.get(index),
+                        )
                     },
             )
         } catch (error: DecklistException) {

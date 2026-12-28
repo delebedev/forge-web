@@ -117,6 +117,42 @@ test('parsed rows preserve sideboard repairs and combine unresolved duplicates',
   expect(read.leftOut).toBe(1)
 })
 
+test('the checker can infer a headerless sideboard after removing an unresolved row', async () => {
+  const main = { name: 'Forest', quantity: 60 }
+  const side = { name: 'Llanowar Elves', quantity: 15 }
+  const known = '60 Forest\n\n15 Llanowar Elves'
+  const input = `${known}\n1 Unlisted Example`
+  const read = await readList(input, undefined, async (list) =>
+    list === input
+      ? {
+          mainboard: [],
+          sideboard: [],
+          commandZone: [],
+          errors: ['Card not found: Unlisted Example'],
+          partial: [
+            { ...main, section: 'main', resolved: true, sourceLine: 0 },
+            { ...side, section: 'main', resolved: true, sourceLine: 2 },
+            {
+              name: 'Unlisted Example',
+              quantity: 1,
+              section: 'main',
+              resolved: false,
+              sourceLine: 3,
+            },
+          ],
+        }
+      : {
+          mainboard: list === known ? [main] : [main, side],
+          sideboard: list === known ? [side] : [],
+          commandZone: [],
+          errors: [],
+        },
+  )
+  expect(read.deck.cards).toMatchObject([main, { name: 'Unlisted Example', quantity: 1 }])
+  expect(read.deck.sideboard).toMatchObject([side])
+  expect(read.leftOut).toBe(1)
+})
+
 test('the only card that can lead is the commander, and the first line settles two', async () => {
   const one = await readList('98 Forest\n1 Vorinclex', undefined, engine)
   expect(one.deck.commandZone.map((card) => card.name)).toEqual(['Vorinclex'])
