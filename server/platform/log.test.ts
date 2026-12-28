@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test'
+import { randomBytes } from 'node:crypto'
 import {
   existsSync,
   mkdirSync,
@@ -6,6 +7,7 @@ import {
   readFileSync,
   readdirSync,
   rmdirSync,
+  statSync,
   utimesSync,
   writeFileSync,
 } from 'node:fs'
@@ -120,6 +122,32 @@ describe('RollingLogFile', () => {
       gunzipSync(readFileSync(join(directory, 'forge-web.2026-11-25.0.log.gz'))).toString(),
     ).toBe('first line\n')
     expect(readFileSync(join(directory, 'forge-web.log'), 'utf8')).toBe('third\n')
+  })
+
+  test('a rollover keeps what another server appends during the compression', async () => {
+    const directory = mkdtempSync(join(tmpdir(), 'forge-web-log-'))
+    const file = join(directory, 'forge-web.log')
+    const size = 8 * 1024 * 1024
+    writeFileSync(file, randomBytes(size))
+    Bun.spawn(
+      ['sh', '-c', 'for i in $(seq 12); do echo "other $i" >> "$0"; sleep 0.01; done', file],
+      { stdout: 'ignore' },
+    )
+    while (statSync(file).size === size) {
+      await Bun.sleep(1)
+    }
+    const log = new RollingLogFile(directory, Date.now, 1024)
+    log.write('own\n')
+    log.close()
+    const [archive] = readdirSync(directory).filter((name) => name.endsWith('.gz'))
+    const archived = gunzipSync(readFileSync(join(directory, archive!))).toString('latin1')
+    let lines: string
+    do {
+      await Bun.sleep(20)
+      lines = archived + readFileSync(file, 'utf8')
+    } while (!lines.includes('other 12\n'))
+    expect(lines.match(/other \d+\n/g)).toHaveLength(12)
+    expect(lines).toContain('own\n')
   })
 
   test('startup removes archives older than seven days', () => {

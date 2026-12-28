@@ -25,7 +25,7 @@ import {
   socketUse,
   type FriendAccess,
 } from './friend-access.ts'
-import { saveTables, takeTables } from './table-file.ts'
+import { Handover } from './handover.ts'
 import {
   apply,
   blank,
@@ -85,21 +85,19 @@ export class TableRelay {
   private readonly tables = new Map<string, Table>()
   private readonly reservations = new Map<string, Reservation>()
   private readonly access: FriendAccess
-  private readonly file: string | null
+  readonly handover: Handover
   private timer: ReturnType<typeof setInterval> | undefined
   private stopping = false
 
-  /** Takes over the tables that a planned stop left in `file`. */
+  /** Takes over the tables that a planned stop leaves in `file`, now or while this server already runs. */
   constructor(access: FriendAccess, file: string | null = null) {
     this.access = access
-    this.file = file
-    const saved = file === null ? [] : takeTables(file)
-    for (const table of saved) {
-      this.add(table, RESTART_GRACE_MS)
-    }
-    if (saved.length > 0) {
-      log.info('Tables restored', { open: saved.length })
-    }
+    this.handover = new Handover(file, (saved) => {
+      for (const table of saved) {
+        this.add(table, RESTART_GRACE_MS)
+      }
+      log.info('Tables restored', { restored: saved.length, open: this.tables.size })
+    })
   }
 
   routes(playerOf: (req: Request) => string | null): Routes {
@@ -146,7 +144,8 @@ export class TableRelay {
     server: Server<TableSocketData>,
     ip: string,
   ): Response | undefined {
-    if (this.stopping) {
+    const code = url.pathname.slice(TABLE_SOCKET.length)
+    if (this.stopping || (this.handover.waiting && !this.tables.has(code))) {
       // Answering `gone` would end a table that is only paused.
       return empty(503, NO_STORE)
     }
@@ -157,7 +156,7 @@ export class TableRelay {
     const query = TableSocketQuerySchema.safeParse(Object.fromEntries(url.searchParams))
     const data: TableSocketData = {
       place: null,
-      code: url.pathname.slice(TABLE_SOCKET.length),
+      code,
       browserId,
       query: query.success && query.data.v === TABLE_VERSION ? query.data : null,
       ...socketUse(Date.now()),
@@ -308,13 +307,17 @@ export class TableRelay {
 
   /** Saves the tables for the next start and lets their pages wait for it. The rest end here. */
   stop() {
+    if (this.stopping) {
+      return
+    }
     this.stopping = true
-    const kept = [...this.tables.values()].filter(({ code }) => !this.reservations.has(code))
-    if (this.file !== null && kept.length > 0 && saveTables(this.file, kept)) {
-      for (const table of kept) {
+    const kept = () => [...this.tables.values()].filter(({ code }) => !this.reservations.has(code))
+    if (this.handover.save(kept)) {
+      const paused = kept()
+      for (const table of paused) {
         this.pause(table)
       }
-      log.info('Tables saved', { saved: kept.length })
+      log.info('Tables saved', { saved: paused.length })
     }
     for (const table of [...this.tables.values()]) {
       this.end(table, 'shutdown', 'restart')

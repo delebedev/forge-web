@@ -1,4 +1,5 @@
 import {
+  appendFileSync,
   closeSync,
   existsSync,
   fstatSync,
@@ -196,7 +197,13 @@ export class RollingLogFile {
         }
         const target = this.archive(this.period, index)
         const temporary = `${target}.tmp`
-        writeFileSync(temporary, gzipSync(readFileSync(this.path)))
+        writeFileSync(temporary, '')
+        // A server about to stop may still append to this file, also during the compression.
+        for (let read = 0; read < statSync(this.path).size;) {
+          const content = readFileSync(this.path).subarray(read)
+          appendFileSync(temporary, gzipSync(content))
+          read += content.length
+        }
         renameSync(temporary, target)
         archived = true
       }

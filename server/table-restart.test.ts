@@ -2,7 +2,8 @@ import { afterEach, expect, spyOn, test } from 'bun:test'
 import { existsSync, mkdtempSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { HOST_GRACE_MS, TABLE_CLOSE, TABLE_FRAME } from './contract/table-wire.ts'
+import { HOST_GRACE_MS, TABLE_CLOSE, TABLE_FRAME, TABLE_SOCKET } from './contract/table-wire.ts'
+import { HANDOVER_MS } from './handover.ts'
 import { Logger } from './platform/log.ts'
 import { TABLE_FILE_MAX_AGE_MS } from './table-file.ts'
 import { relayClock, type RelayClock } from './test/relay-clock.ts'
@@ -84,6 +85,88 @@ test('a stopping server opens no table and calls none gone', async () => {
   expect(readFileSync(file, 'utf8')).toBe(saved)
 })
 
+/** What a page is told about an unknown code: 503 is `try again`. */
+const unknown = async (code = '0'.repeat(32)) =>
+  (await server.request(`${TABLE_SOCKET}${code}`)).status
+
+/** A server that has run for a while. */
+function startLongAgo(file: string) {
+  clock = relayClock()
+  start(file)
+  clock.advance(HANDOVER_MS)
+}
+
+/** Starts a server beside the running one, and returns how to stop that one. */
+function startBeside(file: string) {
+  const [old, oldServer] = [relay, server]
+  start(file)
+  return () => {
+    old.stop()
+    void oldServer.stop()
+  }
+}
+
+test('a new server takes the tables over from a running one, beside its own', async () => {
+  const file = newFile()
+  startLongAgo(file)
+  const { code, cookies, host, hostPage } = await playing(2)
+  const stopOld = startBeside(file)
+  // The table is still on the old server, so its page has to try again.
+  expect(await unknown(code)).toBe(503)
+  const meanwhile = await seated(1)
+  expect(await host.sync()).toMatchObject({ stage: 'playing' })
+
+  stopOld()
+  expect(await host.ended()).toBe(1012)
+  await relay.tables.handover.over
+  expect(existsSync(file)).toBe(false)
+  const back = connect(code, cookies[0]!, { page: hostPage, game: 1 })
+  expect(await back.sync()).toMatchObject({ you: 1, stage: 'playing', game: 1, last: null })
+  expect(await meanwhile.host.sync()).toMatchObject({ stage: 'lobby' })
+  expect(await connect('0'.repeat(32), cookies[0]!).ended()).toBe('gone')
+})
+
+test('a server without tables also says that it is done', async () => {
+  const file = newFile()
+  startLongAgo(file)
+  const cookie = await browser()
+  const stopOld = startBeside(file)
+  expect(await unknown()).toBe(503)
+  stopOld()
+  await relay.tables.handover.over
+  expect(await connect('0'.repeat(32), cookie).ended()).toBe('gone')
+})
+
+test('a server waits one minute for another one to stop', async () => {
+  clock = relayClock()
+  start(newFile())
+  const cookie = await browser()
+  clock.advance(HANDOVER_MS - 1)
+  expect(await unknown()).toBe(503)
+  clock.advance(1)
+  expect(await connect('0'.repeat(32), cookie).ended()).toBe('gone')
+})
+
+test('a new server that stops first leaves its tables without ending those of the old one', async () => {
+  const file = newFile()
+  startLongAgo(file)
+  const old = await seated(1)
+  const stopOld = startBeside(file)
+  const early = await seated(1)
+  save()
+
+  start(file)
+  expect(await connect(early.code, early.cookies[1]!).sync()).toMatchObject({ stage: 'lobby' })
+  expect(await unknown(old.code)).toBe(503)
+  // Stops before the next server looks again: both sets of tables go into its file.
+  stopOld()
+  save()
+  start(file)
+  for (const { code, cookies } of [old, early]) {
+    expect(await connect(code, cookies[1]!).sync()).toMatchObject({ stage: 'lobby' })
+  }
+})
+
 test('after a restart the next game deals the saved decks', async () => {
   const file = newFile()
   start(file)
@@ -133,7 +216,12 @@ test('a file that is too old, damaged or from a newer server is dropped', async 
     writeFileSync(file, text)
     start(file)
     expect(existsSync(file)).toBe(false)
-    expect(await connect(code, cookies[0]!).ended()).toBe('gone')
+    // An old file says nothing about a server that may still run.
+    if (reason === 'too-old') {
+      expect(await unknown(code)).toBe(503)
+    } else {
+      expect(await connect(code, cookies[0]!).ended()).toBe('gone')
+    }
     stop()
     expect(warn.mock.calls).toEqual([['Saved tables ignored', { reason }]])
     warn.mockClear()

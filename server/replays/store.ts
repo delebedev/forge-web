@@ -191,10 +191,13 @@ export class MatchReplayStore {
     return this.quota.maxBytes
   }
 
-  /** Runs maintenance now and hourly after that. */
+  /** Runs maintenance now and hourly after that; another call starts the hour again. */
   startMaintenance(): void {
-    if (this.maintenance !== null || this.closed) {
+    if (this.closed) {
       return
+    }
+    if (this.maintenance !== null) {
+      clearInterval(this.maintenance)
     }
     const run = () => {
       void this.enqueue(() => this.cleanupFiles()).catch((cause) =>
@@ -205,11 +208,13 @@ export class MatchReplayStore {
     this.maintenance = setInterval(run, 60 * 60 * 1000)
   }
 
-  close(): void {
+  /** Accepts nothing more and resolves when everything accepted is on disk. */
+  async close(): Promise<void> {
     this.closed = true
     if (this.maintenance !== null) {
       clearInterval(this.maintenance)
     }
+    await this.queue
   }
 
   health(): ReplayStorageHealth {
@@ -283,6 +288,10 @@ export class MatchReplayStore {
   /** Records that the archive holds `replay`; a match that went on meanwhile stays due. */
   markArchived({ matchId, journal }: ArchivableReplay): Promise<void> {
     return this.enqueue(async () => {
+      if (this.closed) {
+        // The next server may be writing this journal. It archives the match again under the same key.
+        return
+      }
       const metadata = await this.readMetadata(matchId)
       if (!metadata || JSON.stringify(metadata.journal) !== JSON.stringify(journal)) {
         return
@@ -669,7 +678,7 @@ export class MatchReplayStore {
     const now = this.now()
     const retained = new Map<string, RetainedReplay>()
     try {
-      await this.cleanupTemporaryFiles()
+      await this.cleanupTemporaryFiles(now)
       const groups = new Map<string, string[]>()
       for (const name of await this.replayFileNames()) {
         const matchId = matchIdOf(name)
@@ -765,7 +774,8 @@ export class MatchReplayStore {
       .map((entry) => entry.name)
   }
 
-  private async cleanupTemporaryFiles() {
+  /** A recent file may be one that another server, about to stop, is still writing. */
+  private async cleanupTemporaryFiles(now: number) {
     for (const entry of await readdir(this.root, { withFileTypes: true })) {
       const temporary =
         entry.name.endsWith('.replay-gzip.tmp') ||
@@ -773,8 +783,13 @@ export class MatchReplayStore {
       if (!entry.isFile() || !temporary) {
         continue
       }
+      const file = join(this.root, entry.name)
+      const written = (await stat(file).catch(() => null))?.mtimeMs
+      if (written === undefined || now - written < this.activeWindowMs) {
+        continue
+      }
       await this.quota
-        .delete(join(this.root, entry.name))
+        .delete(file)
         .catch((cause) =>
           log.error(`Replay temporary cleanup failed (file=${entry.name})`, {}, cause),
         )

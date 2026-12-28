@@ -288,10 +288,46 @@ describe('pins and retention', () => {
     writeFileSync(join(root, `${matchId(2)}.browser-0.chunks.gz`), 'uncommitted')
     writeFileSync(join(root, `.${matchId(1)}.pin.json.1.tmp`), 'partial')
     await store.cleanup()
-    expect(readdirSync(root)).toEqual([`${matchId(2)}.browser-0.chunks.gz`])
+    expect(readdirSync(root)).toHaveLength(2)
     clock.now += HOUR
     await store.cleanup()
     expect(readdirSync(root)).toEqual([])
+  })
+})
+
+describe('two servers on one folder', () => {
+  test('a match goes on where the other server left it, and maintenance finds what that one wrote', async () => {
+    const { root, open, store: old } = fixture()
+    const next = open()
+    next.startMaintenance()
+    await next.ingestBrowserChunk(DEVICE, matchId(1), 0, chunk(1))
+    expect(await old.ingestBrowserChunk(DEVICE, matchId(1), 1, chunk(2))).toBe(2)
+    expect(await next.ingestBrowserChunk(DEVICE, matchId(1), 2, chunk(3))).toBe(3)
+    // An answer lost with the old server: the page sends the chunk again.
+    expect(await next.ingestBrowserChunk(DEVICE, matchId(1), 1, chunk(2))).toBe(3)
+    await old.ingestBrowserChunk(DEVICE, matchId(2), 0, chunk(1, { index: 2, complete: true }))
+    await old.close()
+    expect(next.unarchived().pending).toBe(1)
+
+    next.startMaintenance()
+    expect((await next.export(matchId(1)))!.events.map(({ seq }) => seq)).toEqual([1, 2, 3])
+    expect(next.unarchived().pending).toBe(2)
+    expect(next.dueForArchive()).toEqual([matchId(2)])
+    expect(next.health().bytesUsed).toBe(stored(root))
+    await next.close()
+  })
+
+  test('closing waits for accepted chunks and leaves commit records to the next server', async () => {
+    const { store, open } = fixture()
+    await store.ingestBrowserChunk(DEVICE, matchId(1), 0, chunk(1, { complete: true }))
+    const archiving = (await store.readForArchive(matchId(1)))!
+    void store.ingestBrowserChunk(DEVICE, matchId(2), 0, chunk(1, { index: 2 }))
+    await store.close()
+    await store.markArchived(archiving)
+    const next = open()
+    expect((await next.export(matchId(2)))!.events).toHaveLength(1)
+    await next.cleanup()
+    expect(next.unarchived().pending).toBe(2)
   })
 })
 

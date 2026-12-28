@@ -149,6 +149,9 @@ export class ReplayArchive {
   }
 
   start(): void {
+    if (this.closed) {
+      return
+    }
     this.timer ??= setInterval(() => void this.run(), TICK_MS)
   }
 
