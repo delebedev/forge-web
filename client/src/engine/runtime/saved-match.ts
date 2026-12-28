@@ -106,6 +106,8 @@ const CROSS_BUILD = 'cross-build'
 const PROMOTED = 'promoted'
 
 /** Old pages write `current` and clear `inputs`, but never clear `meta`. */
+const retiredKey = (matchId: string) => ['retired', matchId]
+// `save: null` is the earlier singleton tombstone; carry it forward on the next write.
 type Promotion = { matchId: string; save: SavedMatchMeta | null }
 type Slot = { save: SavedMatchMeta; protected: boolean }
 
@@ -253,6 +255,9 @@ export class IndexedDbSavedMatches implements SavedMatchStorage {
         }
         await this.writeSave(tx, { save: meta, protected: true }, inputs)
       } else {
+        if (await this.retired(tx, meta.config.matchId)) {
+          throw new SavedMatchReplaced(promoted?.save?.attemptId)
+        }
         this.retirePromotion(tx, promoted)
         await this.writeSave(tx, { save: meta, protected: false }, inputs)
       }
@@ -320,18 +325,28 @@ export class IndexedDbSavedMatches implements SavedMatchStorage {
       return { save: promoted.save, protected: true }
     }
     const legacy = (await request(tx.objectStore(META).get(CURRENT))) as SavedMatchMeta | undefined
-    return legacy && legacy.config.matchId !== promoted?.matchId
+    return legacy &&
+      legacy.config.matchId !== promoted?.matchId &&
+      !(await this.retired(tx, legacy.config.matchId))
       ? { save: legacy, protected: false }
       : null
   }
 
+  private async retired(tx: IDBTransaction, matchId: string): Promise<boolean> {
+    return (await request(tx.objectStore(META).get(retiredKey(matchId)))) === true
+  }
+
   private retirePromotion(tx: IDBTransaction, promoted?: Promotion): void {
-    if (promoted?.save) {
-      const store = tx.objectStore(META)
-      store.delete(inputRange(promoted.save.attemptId))
-      // A late old-page rebuild must not make a completed or discarded match reappear.
-      store.put({ matchId: promoted.matchId, save: null } satisfies Promotion, PROMOTED)
+    if (!promoted) {
+      return
     }
+    const store = tx.objectStore(META)
+    if (promoted.save) {
+      store.delete(inputRange(promoted.save.attemptId))
+    }
+    // Keep this match fenced even after another match is promoted.
+    store.put(true, retiredKey(promoted.matchId))
+    store.delete(PROMOTED)
   }
 
   private writeSave(tx: IDBTransaction, slot: Slot, inputs: Uint8Array[]): Promise<void> {
@@ -403,7 +418,9 @@ export class IndexedDbSavedMatches implements SavedMatchStorage {
         (removesPromotion && current?.config.matchId === promoted?.matchId)
       ) {
         meta.delete(CURRENT)
-        meta.delete(CROSS_BUILD)
+        if (!attemptId || (await request(meta.get(CROSS_BUILD))) === attemptId) {
+          meta.delete(CROSS_BUILD)
+        }
         tx.objectStore(INPUTS).clear()
       }
       await done(tx)

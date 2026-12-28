@@ -72,6 +72,15 @@ class FakeIndexedDb {
     )
   }
 
+  legacyRemove(attemptId: string) {
+    const rows = this.stores.get('meta')!
+    const key = JSON.stringify('current')
+    if ((rows.get(key) as SavedMatchMeta | undefined)?.attemptId === attemptId) {
+      rows.delete(key)
+      this.stores.get('inputs')!.clear()
+    }
+  }
+
   private request(result: unknown): Record<string, unknown> {
     const req: Record<string, unknown> = { result }
     setTimeout(() => (req['onsuccess'] as (() => void) | undefined)?.(), 0)
@@ -285,4 +294,85 @@ it('a late unconditional legacy rebuild cannot overwrite or resurrect the promot
   expect(await saved.load()).toBeNull()
   await saved.begin(meta('new-game'), [bytes(7)])
   expect(await saved.load()).toEqual({ ...meta('new-game'), inputs: [bytes(7)] })
+})
+
+it.each(['discarded', 'replaced'] as const)(
+  'a later promotion cannot revive a %s match even if an old page saves it again',
+  async (endA) => {
+    const signal = new AbortController().signal
+    const a = meta('a')
+    const b = meta('b')
+    const promote = async (source: SavedMatchMeta, id: string, payload: number) => {
+      const from = (await saved.load())!
+      expect(from.attemptId).toBe(source.attemptId)
+      const destination = {
+        ...source,
+        attemptId: id,
+        config: { ...source.config, attemptId: id, engineBuild: 'next' },
+        inputs: [bytes(payload)],
+      }
+      expect(await saved.claimCrossBuild(from, signal)).toBe(true)
+      expect(await saved.claimCrossBuild(from, signal)).toBe(false)
+      await saved.promote(from, destination, signal)
+      return destination
+    }
+
+    await saved.begin(a, [bytes(1)])
+    const advancedA = await promote(a, 'a-next', 2)
+    if (endA === 'discarded') {
+      await saved.remove(advancedA.attemptId)
+    }
+    await saved.begin(b, [bytes(3)])
+    const advancedB = await promote(b, 'b-next', 4)
+    db.closeConnections()
+
+    const reopened = new IndexedDbSavedMatches()
+    db.legacyBegin(a, [bytes(5)])
+    db.legacyRemove(a.attemptId)
+    const { inputs, ...bMeta } = advancedB
+    await reopened.begin(bMeta, inputs) // Same-build rebuild of B.
+    expect(await reopened.load()).toEqual(advancedB)
+    expect(await reopened.claimCrossBuild(advancedB, signal)).toBe(true)
+    db.legacyBegin(a, [bytes(6)])
+    await reopened.remove(a.attemptId)
+    const duplicateClaim = await reopened.claimCrossBuild(advancedB, signal)
+    expect(await reopened.load()).toEqual(advancedB)
+
+    await reopened.remove(advancedB.attemptId)
+    db.legacyBegin(a, [bytes(7)])
+    db.closeConnections()
+    const reloaded = new IndexedDbSavedMatches()
+    expect(await reloaded.load()).toBeNull()
+    expect(duplicateClaim).toBe(false)
+    expect(await reloaded.claimCrossBuild({ ...a, inputs: [bytes(7)] }, signal)).toBe(false)
+    db.legacyRemove(a.attemptId)
+    db.legacyBegin(b, [bytes(8)])
+    expect(await reloaded.load()).toBeNull()
+    expect(await reloaded.begin(a, [bytes(9)]).catch((error: unknown) => error)).toBeInstanceOf(
+      SavedMatchReplaced,
+    )
+    await reloaded.begin(meta('fresh'), [bytes(10)])
+    expect(await new IndexedDbSavedMatches().load()).toEqual({
+      ...meta('fresh'),
+      inputs: [bytes(10)],
+    })
+  },
+)
+
+it('preserves a pre-existing singleton tombstone when the next new match starts', async () => {
+  const a = meta('a')
+  await saved.begin(a, [bytes(1)])
+  db.stores.get('meta')!.set(JSON.stringify('promoted'), { matchId: a.config.matchId, save: null })
+  expect(await saved.load()).toBeNull()
+  const b = meta('b')
+  await saved.begin(b, [bytes(2)])
+  const from = (await saved.load())!
+  await saved.promote(
+    from,
+    { ...from, attemptId: 'b-next', config: { ...from.config, attemptId: 'b-next' } },
+    new AbortController().signal,
+  )
+  await saved.remove('b-next')
+  db.legacyBegin(a, [bytes(3)])
+  expect(await new IndexedDbSavedMatches().load()).toBeNull()
 })
