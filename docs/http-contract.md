@@ -151,7 +151,9 @@ responses and access checks as creating a table, with its own limit of 64 pods.
 The same browser can host a pod and play at a table. The invite keeps the code
 in its fragment.
 
-`/api/friends/socket/pod/<code>?v=1` binds one seat per browser cookie. The
+`/api/friends/socket/pod/<code>?v=1&page=<id>` binds one seat per browser cookie.
+The page uses the same ID for its pod and table connections. Either live
+connection keeps the game host's page during a deal or game. The
 [wire contract](../server/contract/pod-wire.ts) describes the text commands
 and the whole state each person receives. Seats are zero-based. Unoccupied
 positions become bots when the first host commit freezes the lineup.

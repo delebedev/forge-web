@@ -163,8 +163,9 @@ export class PodRelay {
       person = personAt(browserId, nameFor(pod, browserId, `Player ${seat + 1}`), seat)
       pod.people.set(browserId, person)
     }
-    // The table connection owns the running worker, even if this pod socket dropped.
-    const hostPage = person.duel?.host === person ? person.duel.table.hostPage() : null
+    // Both links belong to the page running the worker. Losing either is not a reload.
+    const hostPage =
+      person.duel?.host === person ? person.duel.table.hostPage(person.socket !== null) : null
     if (hostPage !== null && hostPage !== page) {
       return refuse(socket, 'hosting')
     }
