@@ -245,6 +245,7 @@ export function buildBoardProjection(
     cardMeta,
     visibleRows,
     currentRows,
+    inspection,
   )
   // The creature's controller may cast the copy, whoever the copy belongs to.
   const preparedSpells = [...preparedCopies(currentRows)].flatMap(([sourceId, copyId]) => {

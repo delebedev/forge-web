@@ -539,7 +539,12 @@ export class GreStore {
       hints: presentationHints(step),
       openingBatch: this.openingBatch,
       lastingSteps: this.lastingSteps.filter((entry) => entry.seq <= step.seq),
-      moves: presentationMoves(step, previous, this.cardMeta, previous?.idChain ?? EMPTY_ID_CHAIN),
+      moves: presentationMoves(
+        step,
+        previous,
+        this.cardMeta,
+        previous?.state.idChain ?? EMPTY_ID_CHAIN,
+      ),
     }
   }
 
