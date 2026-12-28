@@ -2,7 +2,7 @@ import type { PromptBinding } from '@engine/runtime/prompts/family'
 import { useEffect, useState, type ReactNode } from 'react'
 import type { BoardSnapshot } from '@engine/runtime/snapshot'
 import type { LegalAction } from '@engine/state/gre-view-types'
-import { Board } from '@features/match/tabletop/Board'
+import { Board, type BoardProps } from '@features/match/tabletop/Board'
 import { boardView, BOARD_VIEW_DEFAULTS } from '@features/match/board/board-view'
 import styles from './BoardStory.module.css'
 
@@ -13,7 +13,7 @@ export type BoardStoryProps = {
   onLegalAction: (action: LegalAction) => void
   promptBinding?: PromptBinding | null
   fullControl?: boolean
-  tableControls?: ReactNode
+  privateTable?: BoardProps['privateTable']
   /** The two ways to pass more than once, for a story that checks which the board uses. */
   onResolveAll?: () => void
   onEndTurn?: () => void
@@ -30,7 +30,7 @@ export function BoardStory({
   onLegalAction,
   promptBinding,
   fullControl,
-  tableControls,
+  privateTable,
   onResolveAll = () => {},
   onEndTurn = () => {},
   onPass = () => {},
@@ -73,7 +73,7 @@ export function BoardStory({
           onBackToPlay={() => {}}
           onReportBug={() => {}}
           onPlayAgain={() => {}}
-          tableControls={tableControls}
+          privateTable={privateTable}
           visitor={visitor}
         />
       </div>

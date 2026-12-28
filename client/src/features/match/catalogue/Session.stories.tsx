@@ -222,7 +222,7 @@ function FriendOpeningFixture({ friend }: { friend: boolean }) {
         board={board}
         promptBinding={binding}
         onLegalAction={() => {}}
-        tableControls={friend ? <button type="button">Leave table</button> : undefined}
+        privateTable={friend ? { controls: <button type="button">Leave table</button> } : undefined}
       />
       <FixtureControls>
         <button type="button" onClick={() => setStage('your hand')}>

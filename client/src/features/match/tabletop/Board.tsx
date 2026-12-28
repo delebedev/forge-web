@@ -62,7 +62,7 @@ export type BoardProps = {
   /** How long a win stays on the board before the result opens, once its motion has played. */
   winHoldMs?: number
   extraSettings?: ReactNode
-  tableControls?: ReactNode
+  privateTable?: { controls?: ReactNode } | undefined
   onReportBug?: () => void
   /** Stands on the table above everything the game draws, and under its dialogs. */
   visitor?: ReactNode
@@ -136,7 +136,7 @@ function Surface({
   return <div className="tabletop-surface" inert={watchOnly} ref={element} />
 }
 
-export function EmptyPlaymat({ tableControls }: Pick<BoardProps, 'tableControls'>) {
+export function EmptyPlaymat({ tableControls }: { tableControls?: ReactNode }) {
   const view = useBoardView()
   return (
     <div className={styles.board} data-playmat={view.playmat}>
@@ -171,7 +171,7 @@ export function Board({
   outcomeContent,
   winHoldMs = 0,
   extraSettings,
-  tableControls,
+  privateTable,
   onReportBug,
   visitor,
 }: BoardProps) {
@@ -192,7 +192,7 @@ export function Board({
   const outcomeDialogRef = useRef<HTMLDialogElement>(null)
   const [inspectedResult, inspectResult] = useState<typeof outcome>(null)
   const writingFeedback = useFeedbackOpen()
-  const canInspect = !outcomeContent && tableControls === undefined
+  const canInspect = !outcomeContent && !privateTable
   const inspecting = !!outcome && canInspect && inspectedResult === outcome
   // A win is first seen on the board: the result waits for the last motion, then a short hold, or a tap.
   const [revealedOutcome, setRevealedOutcome] = useState<typeof outcome>(null)
@@ -242,7 +242,7 @@ export function Board({
     (!board.connectionClose || board.connectionClose.category === 'transient')
 
   // A table's names replace every "Your friend"; computer players answer their opening hands at once.
-  const friend = tableControls !== undefined && !people
+  const friend = !!privateTable && !people
   const others = people ? otherPeople(board, people) : undefined
   const awaitsPeople = friend || !!others?.length
   const friendOpening = awaitsPeople && interactive && !replay && waitingForFriendOpening(board)
@@ -297,7 +297,7 @@ export function Board({
       : undefined
   const resultDetail =
     result?.detail ??
-    (!outcome || tableControls !== undefined
+    (!outcome || privateTable
       ? undefined
       : context?.turns && outcome.viewerResult === 'loss'
         ? 'You did not find the win. Try again.'
@@ -365,7 +365,7 @@ export function Board({
                     Report a bug
                   </button>
                 )}
-                {tableControls}
+                {privateTable?.controls}
                 <div className={styles.actions}>
                   {!replay && onBackToPlay && (
                     <button data-close-options type="button" onClick={onBackToPlay}>

@@ -17,7 +17,7 @@ import { useBoardSnapshot } from '@engine/runtime/hooks'
 import type { GreStartConfig } from '@engine/runtime/start'
 import { useBoardReport } from './useBoardReport'
 import { cx } from '@shared/react/cx'
-import { Board, EmptyPlaymat } from './tabletop/Board'
+import { Board, type BoardProps, EmptyPlaymat } from './tabletop/Board'
 import { BoardFamiliar } from './familiar/BoardFamiliar'
 import { usePrioritySnapshot } from './priority-runtime'
 import styles from './GrePlay.module.css'
@@ -65,7 +65,7 @@ export function GrePlay({
   outcomeExtra,
   outcomeContent,
   winHoldMs,
-  tableControls,
+  privateTable,
   backLabel,
 }: {
   initialConfig?: GreStartConfig | null
@@ -92,7 +92,7 @@ export function GrePlay({
   outcomeExtra?: ReactNode
   outcomeContent?: ReactNode
   winHoldMs?: number
-  tableControls?: ReactNode
+  privateTable?: BoardProps['privateTable']
   backLabel?: string
 }) {
   const board = useBoardSnapshot()
@@ -346,18 +346,14 @@ export function GrePlay({
           </section>
         )}
 
-        {showEmptyPlaymat &&
-          tableControls === undefined &&
-          !unsupported &&
-          !launchError &&
-          !leaveError && (
-            <GameLoading
-              recovering={browserPhase === 'recovering'}
-              puzzle={browserPhase === 'opening-puzzle' || initialConfig?.gameType === 'puzzle'}
-              progress={waitingForBrowserState ? undefined : browserProgress}
-              onCancel={onBackToPlay ? leaveGame : undefined}
-            />
-          )}
+        {showEmptyPlaymat && !privateTable && !unsupported && !launchError && !leaveError && (
+          <GameLoading
+            recovering={browserPhase === 'recovering'}
+            puzzle={browserPhase === 'opening-puzzle' || initialConfig?.gameType === 'puzzle'}
+            progress={waitingForBrowserState ? undefined : browserProgress}
+            onCancel={onBackToPlay ? leaveGame : undefined}
+          />
+        )}
 
         {browserPhase === 'failed' && browserError && !launchError && (
           <BrowserStoppedPanel
@@ -433,7 +429,7 @@ export function GrePlay({
             </button>
           </section>
         )}
-        {showEmptyPlaymat && <EmptyPlaymat tableControls={tableControls} />}
+        {showEmptyPlaymat && <EmptyPlaymat tableControls={privateTable?.controls} />}
         {!showEmptyPlaymat && (
           <Board
             board={board}
@@ -502,15 +498,15 @@ export function GrePlay({
             extraSettings={
               SaveMoment &&
               interactive &&
-              tableControls === undefined &&
+              !privateTable &&
               !initialConfig?.privateMatch && (
                 <Suspense fallback={null}>
                   <SaveMoment board={board} puzzle={initialConfig?.challengeId} />
                 </Suspense>
               )
             }
-            tableControls={tableControls}
-            onReportBug={tableControls !== undefined ? undefined : reportBug}
+            privateTable={privateTable}
+            onReportBug={privateTable ? undefined : reportBug}
             visitor={interactive && <BoardFamiliar board={board} />}
           />
         )}

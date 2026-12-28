@@ -33,7 +33,7 @@ const meta = {
     board: tableBoard(),
     people: tablePeople(),
     onLegalAction: fn(),
-    tableControls: <button type="button">Leave table</button>,
+    privateTable: { controls: <button type="button">Leave table</button> },
   },
   render: ({ people, ...props }) => (
     <TablePeopleContext.Provider value={people}>
@@ -191,7 +191,7 @@ export const WaitingInCombat: Story = {
 /** A table of four with the computer only: the same board as before private tables. */
 export const WithoutPeople: Story = {
   name: 'Without people',
-  args: { people: null, tableControls: undefined },
+  args: { people: null, privateTable: undefined },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     await waitFor(() => expect(plate(canvasElement, 2)).toHaveTextContent("Kraum, Ludevic's Opus"))

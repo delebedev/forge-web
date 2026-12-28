@@ -152,8 +152,8 @@ function Game({ room, state }: TableProps) {
         showHeader={false}
         showDeckConfig={false}
         browserPhase="active"
-        tableControls={
-          state.phase === 'playing' && (
+        privateTable={{
+          controls: state.phase === 'playing' && (
             <>
               <button
                 className={styles.control}
@@ -172,8 +172,8 @@ function Game({ room, state }: TableProps) {
                 Leave table
               </button>
             </>
-          )
-        }
+          ),
+        }}
         outcomeExtra={<NextGame state={state} room={room} />}
       />
       {state.phase === 'playing' && confirm && (

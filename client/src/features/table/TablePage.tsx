@@ -181,23 +181,25 @@ function Game({ view, session, onAsk, returnToPod }: ScreenProps & { returnToPod
           showHeader={false}
           showDeckConfig={false}
           browserPhase="active"
-          tableControls={
-            <>
-              {running &&
-                !viewer?.eliminated &&
-                control('Concede', () => onAsk({ act: 'concede' }))}
-              {running &&
-                host &&
-                awayPlayers(table).map(({ seat, name }) =>
-                  control(`Remove ${name} from seat ${seat}`, () =>
-                    onAsk({ act: 'remove', seat, name: name ?? 'this player' }),
-                  ),
-                )}
-              {running && host && control('Stop game', () => onAsk({ act: 'stop' }))}
-              {!running && control(returnLabel, goBack)}
-              {!over && control(leaveLabel(view), () => onAsk({ act: 'leave' }))}
-            </>
-          }
+          privateTable={{
+            controls: (
+              <>
+                {running &&
+                  !viewer?.eliminated &&
+                  control('Concede', () => onAsk({ act: 'concede' }))}
+                {running &&
+                  host &&
+                  awayPlayers(table).map(({ seat, name }) =>
+                    control(`Remove ${name} from seat ${seat}`, () =>
+                      onAsk({ act: 'remove', seat, name: name ?? 'this player' }),
+                    ),
+                  )}
+                {running && host && control('Stop game', () => onAsk({ act: 'stop' }))}
+                {!running && control(returnLabel, goBack)}
+                {!over && control(leaveLabel(view), () => onAsk({ act: 'leave' }))}
+              </>
+            ),
+          }}
           outcomeExtra={
             <div className={styles.after}>
               {over && <p>{over.title}.</p>}
