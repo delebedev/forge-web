@@ -246,10 +246,19 @@ export class DeckStore {
         return null
       }
       const current = toView(row)
-      if (replaces && !sameContents(current, replaces) && !sameContents(current, request)) {
+      const companions = request.companions ?? current.companions ?? []
+      // A legacy page cannot compare a field it never read or write it back.
+      const previous =
+        replaces && replaces.companions === undefined && request.companions === undefined
+          ? { ...replaces, companions }
+          : replaces
+      if (
+        previous &&
+        !sameContents(current, previous) &&
+        !sameContents(current, { ...request, companions })
+      ) {
         return { newer: current }
       }
-      const companions = request.companions ?? current.companions ?? []
       this.db
         .query(
           'UPDATE decks SET name = ?, tile_name = ?, format = ?, cards = ?, updated_at = ? WHERE deck_id = ?',

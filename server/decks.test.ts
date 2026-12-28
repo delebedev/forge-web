@@ -228,3 +228,24 @@ test('companion changes participate in account conflicts and can be explicitly c
   ).toHaveProperty('newer')
   expect(() => validateDeck(deck('p1', { companions: [...companions, ...companions] }))).toThrow()
 })
+
+test('legacy saves preserve an unknown companion without suppressing current-client conflicts', () => {
+  const store = new DeckStore(testDatabase())
+  const before = deck('p1')
+  const companions = [{ cardName: 'Lurrus of the Dream-Den', quantity: 1 }]
+  const start = store.create('p1', { ...before, companions })
+  const rename = { ...before, name: 'Renamed' }
+  expect(store.update('p1', start.id, rename, before)).toMatchObject({
+    name: 'Renamed',
+    companions,
+  })
+  expect(
+    store.update(
+      'p1',
+      start.id,
+      { ...rename, name: 'Stale rename', companions: [] },
+      { ...rename, companions: [] },
+    ),
+  ).toHaveProperty('newer')
+  expect(store.find('p1', start.id)).toMatchObject({ name: 'Renamed', companions })
+})
