@@ -1,6 +1,15 @@
 /** Turns a pasted deck list into a deck, fixing what it can and leaving the rest to the player. */
 import { loadCardIndex, type CardIndex } from '@shared/cards/card-index'
-import { pastedLinkHost } from '@shared/cards/decklist-dialect'
+import {
+  pastedDeckLink,
+  type DeckLinkHost,
+  type PastedDeckLink,
+} from '@shared/cards/decklist-dialect'
+import {
+  DECKLIST_RETRY,
+  type DecklistRowResolution,
+  type DecklistUnavailable,
+} from '@shared/cards/decklist-rejection'
 import {
   formatDecklist,
   parseDecklist,
@@ -20,15 +29,48 @@ import { lead, mainCount, DECK_SIZES, deckKind } from './deck-changes'
 import { deckProblems } from './deck-problems'
 import type { SpellingFix } from './AddCards'
 
-export const NOT_A_LIST = 'That does not look like a deck list.'
+const NOT_A_LIST = 'That does not look like a deck list.'
+
+function refusedLink({ host, hostname }: PastedDeckLink): string {
+  switch (host) {
+    case 'moxfield':
+      return 'Moxfield’s terms don’t allow link imports. Paste the list as text.'
+    case 'archidekt':
+      return 'Archidekt’s terms don’t allow link imports. Paste the list as text.'
+    default:
+      return hostname
+        ? `${hostname} links aren’t supported. Paste the list as text.`
+        : 'Paste the deck list itself, not the link.'
+  }
+}
+
+type RefusalDetails = {
+  linkHost?: DeckLinkHost
+  unavailable?: DecklistUnavailable
+  rowResolution?: DecklistRowResolution
+}
 
 /** Why a paste did not open, in player copy, with what the engine said about it. */
 export class ListRefused extends Error {
   readonly errors: string[]
-  constructor(message = NOT_A_LIST, errors: string[] = []) {
+  readonly details: RefusalDetails
+  constructor(message = NOT_A_LIST, errors: string[] = [], details: RefusalDetails = {}) {
     super(message)
     this.errors = errors
+    this.details = details
   }
+}
+
+function rowResolution(rows: ParsedImportRow[] | undefined): DecklistRowResolution | undefined {
+  if (!rows?.length) {
+    return undefined
+  }
+  const resolved = rows.filter(({ resolved }) => resolved).length
+  return resolved === 0
+    ? 'none_resolved'
+    : resolved === rows.length
+      ? 'all_resolved'
+      : 'some_resolved'
 }
 
 function repairParsedRows(text: string, rows: ParsedImportRow[], index: CardIndex) {
@@ -77,16 +119,22 @@ function repairParsedRows(text: string, rows: ParsedImportRow[], index: CardInde
 
 export async function readList(input: string, format?: string, checker?: DecklistChecker) {
   let text = input.trim()
-  if (pastedLinkHost(text)) {
-    throw new ListRefused('That is a link. On that site, copy the deck as text and paste it here.')
+  const link = pastedDeckLink(text)
+  if (link) {
+    throw new ListRefused(refusedLink(link), [], { linkHost: link.host })
   }
   if (!text) {
-    throw new ListRefused(NOT_A_LIST)
+    throw new ListRefused(NOT_A_LIST, ['Decklist is blank'])
   }
-  const index = await loadCardIndex()
+  const index = await loadCardIndex().catch(() => {
+    throw new ListRefused(DECKLIST_RETRY.catalog, [DECKLIST_RETRY.catalog], {
+      unavailable: 'catalog_load_failed',
+    })
+  })
   const fixed: SpellingFix[] = []
   const missing: DeckContent['cards'] = []
   let result = await parseDecklist(text, checker, format)
+  const resolution = result.ok ? undefined : rowResolution(result.partial)
   for (let pass = 0; !result.ok && pass < 4; pass++) {
     if (result.partial) {
       const repaired = repairParsedRows(text, result.partial, index)
@@ -134,11 +182,16 @@ export async function readList(input: string, format?: string, checker?: Decklis
     }
     result = await parseDecklist(text, checker, format)
   }
-  if (!result.ok && result.errors[0]?.startsWith('Could not')) {
-    throw new ListRefused(result.errors[0], result.errors)
+  if (!result.ok && result.unavailable) {
+    throw new ListRefused(result.errors[0], result.errors, {
+      unavailable: result.unavailable,
+      rowResolution: resolution,
+    })
   }
   if (!result.ok || !(result.deck.mainboard.length || result.deck.commandZone.length)) {
-    throw new ListRefused(NOT_A_LIST, result.ok ? [] : result.errors)
+    throw new ListRefused(NOT_A_LIST, result.ok ? [] : result.errors, {
+      rowResolution: resolution,
+    })
   }
   let deck = importedContent(
     'Imported deck',

@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { CardMechanicHelp, keyedMechanicHelp } from './CardMechanicHelp'
+import { CardMechanicHelp, keyedMechanicHelp } from '@shared/cards/CardMechanicHelp'
 
 const commander = {
   keyword: 'Equip',

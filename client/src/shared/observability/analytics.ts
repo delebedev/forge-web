@@ -99,6 +99,7 @@ export type BrowserFailureOperation =
   | 'validate-puzzle'
   | 'decklist'
   | 'draft'
+  | 'draft-pod'
   | 'draft-complete'
   | 'sealed'
   | 'memory'

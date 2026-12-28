@@ -18,11 +18,48 @@
   z-index: -1;
   background: linear-gradient(180deg, #171618f5, #171618c4 55%, #171618eb);
 }
+
+/* A reserved slot keeps pack and pool targets stationary while reading. */
+.draftSidebar {
+  display: grid;
+  grid-template-rows: minmax(0, 2fr) minmax(0, 3fr);
+  gap: 12px;
+  min-height: 0;
+}
+
+.draftReader {
+  min-height: 0;
+  container-type: size;
+  --reading-max-height: 100cqh;
+  --reading-columns: minmax(0, 1fr);
+}
+
 @media (max-width: 900px) {
   .draftLayout {
     grid-template-columns: 1fr;
     grid-template-rows: minmax(320px, 1fr) auto;
     gap: 10px;
     overflow: auto;
+  }
+
+  .draftSidebar {
+    display: block;
+  }
+
+  /* On a narrow board, explicit keyboard inspection can take the reader's focus.
+     A passive preview must still leave the buttons beneath it clickable. */
+  .draftReader {
+    position: fixed;
+    inset: auto 16px 16px auto;
+    width: min(260px, calc(100vw - 32px));
+    height: min(55dvh, 500px);
+    display: grid;
+    align-items: end;
+    pointer-events: none;
+    z-index: 4;
+  }
+
+  .draftReader:focus-within {
+    pointer-events: auto;
   }
 }

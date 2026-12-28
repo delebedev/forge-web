@@ -26,6 +26,12 @@ puzzles, says in the app that the puzzle is no longer available. The older plura
 `/challenges` launcher and detail URLs remain
 development-only and return 404 in production.
 
+## Blog
+
+About links to [the blog](https://forgeweb.app/blog/) in the initial HTML. The blog serves
+its own pages and sitemap under `/blog/`. The app's `robots.txt` lists both sitemaps so
+publishing a post does not require rebuilding the app.
+
 ## Changelog
 
 `/changelog` is built like the other public pages, except that its entries change after each

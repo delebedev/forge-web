@@ -49,9 +49,10 @@ export type TableCode = z.infer<typeof TableCodeSchema>
  * by a host only.
  */
 export const TABLE_SOCKET = '/api/friends/socket/table/'
+export const RelayPageSchema = z.string().regex(/^[0-9a-f]{16}$/)
 export const TableSocketQuerySchema = z.object({
   v: z.coerce.number().int(),
-  page: z.string().regex(/^[0-9a-f]{16}$/),
+  page: RelayPageSchema,
   as: z.coerce.number().int().min(1).max(9).default(1),
   game: z.coerce.number().int().min(0).default(0),
 })

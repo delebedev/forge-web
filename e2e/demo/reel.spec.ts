@@ -8,6 +8,7 @@
 import { mkdirSync, renameSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test, type Locator } from '@playwright/test'
+import { authenticateShell } from '../support/gre-test'
 import {
   PACE,
   PROFILES,
@@ -88,6 +89,316 @@ async function submitTargetsIfPending(scene: Scene) {
     await press(scene, submit)
   }
 }
+
+const readingScenes: SceneDef[] = [
+  {
+    id: 'catalog-reading',
+    title: 'Read before picking or editing',
+    async run(scene) {
+      const { page } = scene
+      await page.goto('/play/replay')
+      const cold = await page.evaluate(async () => {
+        const path = '/src/shared/cards/card-index.ts'
+        const { loadCardIndex } = await import(path)
+        const start = performance.now()
+        const index = await loadCardIndex()
+        const entry = performance
+          .getEntriesByType('resource')
+          .find((resource) => resource.name.endsWith('card-index.json.br')) as
+          PerformanceResourceTiming | undefined
+        return {
+          readyMs: performance.now() - start,
+          present: !!index.card('Parting Gust')?.mechanicHelp?.length,
+          indexDownloadMs: entry?.duration,
+          transferBytes: entry?.transferSize,
+          decodedBytes: entry?.decodedBodySize,
+        }
+      })
+      console.log('Cold card index load:', JSON.stringify(cold))
+      expect(cold.present).toBe(true)
+      await authenticateShell(page, 'reading')
+      await page.goto('/decks')
+      await page.getByRole('button', { name: 'Import deck', exact: true }).click()
+      await page
+        .getByRole('textbox', { name: 'Paste your deck list' })
+        .fill('Deck\n1 Parting Gust\n1 Octomancer\n58 Plains')
+      await page.getByRole('button', { name: 'Open', exact: true }).click()
+      const deck = page.getByRole('button', { name: 'Parting Gust', exact: true })
+      await deck.waitFor({ timeout: 60_000 })
+      await deck.focus()
+      await deck.hover()
+      const reading = page.getByRole('complementary', { name: 'Parting Gust inspection' })
+      await expect(reading).toContainText('before its other effects.')
+      await begin(scene, 'Read Parting Gust before making a deck change')
+      await deck.press('i')
+      await expect(reading).toBeFocused()
+      await page.getByRole('button', { name: 'Octomancer', exact: true }).hover()
+      await expect(reading).toBeFocused()
+      await reading.press('Escape')
+      await expect(deck).toBeFocused()
+      await expect(reading).toBeHidden()
+      const library = await page.evaluate(async () => {
+        const indexPath = '/src/shared/cards/card-index.ts'
+        const { loadCardIndex } = await import(indexPath)
+        const begin = performance.now()
+        const index = await loadCardIndex()
+        return {
+          warmLookupMs: performance.now() - begin,
+          metadataPresent: Boolean(index.card('Parting Gust')?.mechanicHelp?.length),
+          indexDownload: performance
+            .getEntriesByType('resource')
+            .filter((entry) => entry.name.includes('card-index.json.br'))
+            .map((entry) => {
+              const resource = entry as PerformanceResourceTiming
+              return {
+                duration: resource.duration,
+                transferBytes: resource.transferSize,
+                decodedBytes: resource.decodedBodySize,
+              }
+            }),
+        }
+      })
+      console.log('Warm card index load:', JSON.stringify(library))
+      expect(library.metadataPresent).toBe(true)
+      await page.getByRole('button', { name: 'Add cards', exact: true }).click()
+      const takeOut = page.getByRole('button', { name: /^Take out Parting Gust/ })
+      await expect(takeOut).toBeVisible()
+      await press(scene, takeOut)
+      await expect(takeOut).toBeHidden()
+
+      await page.goto('/play/limited?mode=draft')
+      await page.getByRole('button', { name: 'Change set', exact: true }).click()
+      await page.getByRole('textbox', { name: 'Search sets' }).fill('BLB')
+      await page.getByRole('button', { name: /BLB.*Bloomburrow/ }).click()
+      // Use a reproducible pack with Star Charter next to Emberheart Challenger.
+      await page.evaluate(() => {
+        Math.random = () => 42 / 2 ** 31
+      })
+      await page.getByRole('button', { name: 'Start Draft', exact: true }).click()
+      const pack = page.locator('button[data-card]')
+      await expect(pack.first()).toBeVisible({ timeout: 90_000 })
+      const pool = page.getByRole('complementary', { name: 'Draft pool', exact: true })
+      await expect(pool).toContainText('0 cards')
+      const inspect = (name: string) =>
+        page.getByRole('complementary', { name: `${name} inspection`, exact: true })
+      const neighbor = pack.first()
+      await expect(neighbor).toHaveAttribute('data-card', 'Emberheart Challenger')
+      const chosen = pack.nth(1)
+      const name = 'Star Charter'
+      await expect(chosen).toHaveAttribute('data-card', name)
+      await neighbor.hover()
+      await expect(inspect('Emberheart Challenger')).toBeVisible()
+      await expect(pool).toContainText('0 cards')
+      await setCaption(scene, 'Inspection does not pick the card')
+      await beat(scene, PACE.read)
+      const box = (await chosen.boundingBox())!
+      const x = box.x + box.width / 2
+      const y = box.y + box.height / 2
+      expect(
+        await chosen.evaluate((card, { x, y }) => card.contains(document.elementFromPoint(x, y)), {
+          x,
+          y,
+        }),
+        'the open reader must leave the neighboring pick center clickable',
+      ).toBe(true)
+      const content = async () => {
+        const reader = inspect(name)
+        await expect(reader).toBeVisible()
+        return {
+          rules: await reader.locator('[data-card-rules]').allTextContents(),
+          help: await reader.locator('[data-mechanic-help]').allTextContents(),
+        }
+      }
+      await page.mouse.move(x, y)
+      const before = await content()
+      expect(before.rules.join('')).toContain('look at the top four cards')
+      expect(before.help.join('')).toContain(
+        "can't be blocked except by creatures with flying or reach",
+      )
+      await setCaption(scene, 'Move straight to the next pick without the reader blocking it')
+      await beat(scene, PACE.read)
+      await page.mouse.click(x, y)
+      await expect(pool).toContainText('1 card')
+      await pool.getByText(name, { exact: true }).hover()
+      expect(await content()).toEqual(before)
+      await setCaption(scene, 'The chosen card has the same rules and help in the draft pool')
+      await beat(scene, PACE.read)
+    },
+  },
+  {
+    id: 'card-reading',
+    title: 'Read a card without playing it',
+    async run(scene) {
+      const { page } = scene
+      await startPuzzle(page, 'card-reading')
+      const inspect = (name: string) =>
+        page.locator('#lens').getByRole('complementary', { name: `${name} inspection` })
+      const quasit = onBattlefield(scene, 'Bothersome Quasit', 'self')
+      await quasit.hover()
+      await expect(
+        inspect('Bothersome Quasit').getByRole('heading', { name: 'Goad' }),
+      ).toBeVisible()
+      await expect(
+        inspect('Bothersome Quasit').getByRole('heading', { name: 'Menace' }),
+      ).toBeVisible()
+      await expect(inspect('Bothersome Quasit')).toContainText(
+        "Goaded creatures your opponents control can't block.",
+      )
+      await begin(scene, 'Read the Goad action and keep the separate blocking rule')
+      await beat(scene, PACE.read)
+
+      const dense = onBattlefield(scene, 'Ice Cauldron', 'self')
+      await dense.focus()
+      const reader = inspect('Ice Cauldron')
+      const rules = reader.locator('[data-card-rules]')
+      await expect(rules).toContainText('You may exile a nonland card from your hand.')
+      await expect(rules).toContainText('Spend this mana only to cast the last card exiled')
+      const range = await reader.evaluate((node) => {
+        const top = node.scrollTop
+        const max = node.scrollHeight - node.clientHeight
+        return { top, max }
+      })
+      expect(range.top).toBe(0)
+      expect(range.max).toBeGreaterThan(0)
+      await dense.press('Tab')
+      await expect(reader).toBeFocused()
+      await setCaption(scene, 'Scroll one reading region from the first instruction to the last')
+      await reader.press('End')
+      await expect
+        .poll(() =>
+          reader.evaluate((node) =>
+            Math.abs(node.scrollHeight - node.clientHeight - node.scrollTop),
+          ),
+        )
+        .toBeLessThan(1)
+      await quasit.hover()
+      await expect(reader).toBeFocused()
+      await beat(scene, PACE.read)
+      await reader.press('Escape')
+      await expect(dense).toBeFocused()
+
+      const gift = handNamed(scene, 'Parting Gust')
+      await gift.focus()
+      const gust = inspect('Parting Gust')
+      await expect(gust.getByRole('heading', { name: 'Gift a tapped Fish' })).toBeVisible()
+      await expect(gust).toContainText('before its other effects.')
+      await expect(gust.locator('[data-card-rules]')).toContainText(
+        'at the beginning of the next end step.',
+      )
+      await setCaption(scene, 'A promised Fish arrives before the spell’s other effects')
+      await beat(scene, PACE.read)
+      await handNamed(scene, 'Octomancer').focus()
+      await expect(
+        inspect('Octomancer').getByRole('heading', { name: 'Gift an Octopus' }),
+      ).toBeVisible()
+      await expect(inspect('Octomancer')).toContainText('when it enters')
+      await setCaption(scene, 'A permanent gives its gift when it enters')
+      await beat(scene, PACE.read)
+
+      const replay = await page.evaluate(async () => {
+        const path = '/src/engine/runtime/gre-store.ts'
+        const { greStore } = await import(path)
+        return greStore.browserReplaySnapshot()
+      })
+      if (!replay?.batches?.length) {
+        throw new Error('No replay frames were retained')
+      }
+      const transfer = JSON.stringify(replay)
+      await page.goto('/play/replay')
+      await page
+        .locator('input[type=file]')
+        .first()
+        .setInputFiles({
+          name: 'card-reading.greplay.json',
+          mimeType: 'application/json',
+          buffer: Buffer.from(transfer),
+        })
+      await page.getByRole('button', { name: 'Start replay', exact: true }).click()
+      const resume = page.getByRole('button', { name: 'Let it go', exact: true })
+      if (await resume.isVisible()) {
+        await resume.click()
+      }
+      await page.getByRole('slider', { name: 'Scrub' }).press('End')
+      await handNamed(scene, 'Parting Gust').focus()
+      await expect(
+        inspect('Parting Gust').getByRole('heading', { name: 'Gift a tapped Fish' }),
+      ).toBeVisible()
+      await expect(page.locator('[data-board] [data-action-confirm]:enabled')).toHaveCount(0)
+      await setCaption(scene, 'The same card and help read from the replay without live controls')
+      console.log('Reading replay bytes:', Buffer.byteLength(transfer))
+      await beat(scene, PACE.read)
+    },
+  },
+]
+
+const castEffectScenes: SceneDef[] = ['kicker', 'bargain'].flatMap((mechanic) =>
+  [false, true].map((paid): SceneDef => ({
+    id: `${mechanic}-${paid ? 'paid' : 'plain'}`,
+    title: `${paid ? 'Pay' : 'Decline'} ${mechanic}`,
+    async run(scene) {
+      const { page } = scene
+      const kicker = mechanic === 'kicker'
+      const spell = kicker ? 'Burst Lightning' : 'Torch the Tower'
+      await startPuzzle(page, `compare-fixed-${mechanic}`)
+      await enableFullControl(scene)
+      await press(scene, handNamed(scene, spell))
+      const prompt = page.locator('[data-prompt="castingOptions"]')
+      const choose = (id: number) => prompt.locator(`button[data-cto-id="${id}"]`)
+      const effects = prompt.locator('[data-cast-effect]')
+      await expect(effects).toHaveText([kicker ? '4 damage' : '3 damage · Scry 1', '2 damage'])
+      const shared = kicker ? 'to any target' : 'would die this turn, exile it instead.'
+      await expect(choose(0)).toContainText(shared)
+      await expect(choose(1)).toContainText(shared)
+      await begin(scene, `${spell}: compare each offered effect with its added cost`)
+      await beat(scene, PACE.read)
+      await press(scene, choose(paid ? 1 : 0))
+
+      const targetPrompt = page.locator('[data-prompt="targets"]')
+      const payPrompt = page.locator('[data-prompt="selectN"]').filter({
+        has: page.getByRole('button', { name: 'Pay cost', exact: true }),
+      })
+      const artifact = onBattlefield(scene, 'Ornithopter', 'self')
+      const victim = onBattlefield(scene, 'Centaur Courser', 'opponent')
+      const target = kicker ? page.locator('[data-player="opponent"]') : victim
+      async function payArtifact() {
+        await setCaption(scene, 'Bargain pays with the offered artifact')
+        await press(scene, artifact)
+        await press(scene, payPrompt.getByRole('button', { name: 'Pay cost', exact: true }))
+      }
+      await expect(targetPrompt.or(payPrompt).first()).toBeVisible()
+      if (!kicker && paid && (await payPrompt.isVisible())) {
+        await payArtifact()
+      }
+      await expect(targetPrompt).toBeVisible()
+      await press(scene, target)
+      await submitTargetsIfPending(scene)
+      if (!kicker && paid && (await artifact.isVisible())) {
+        await payPrompt.waitFor({ state: 'visible', timeout: 8_000 })
+        await payArtifact()
+      }
+      const resolve = button(scene, 'Resolve')
+      await expect(resolve).toBeVisible()
+      await setCaption(scene, `Resolve ${spell}`)
+      await press(scene, resolve)
+      if (kicker) {
+        await expect(lifeOf(scene, 'opponent', paid ? 16 : 18)).toBeVisible()
+      } else if (paid) {
+        const scry = page.locator('[data-prompt="group"]')
+        await expect(scry).toBeVisible()
+        await press(scene, scry.getByRole('button', { name: 'Done', exact: true }))
+        await expect(artifact).toBeHidden()
+        await expect(victim).toBeHidden()
+        await expect(page.getByRole('button', { name: /^Opponent exile, 1\b/ })).toBeVisible()
+      } else {
+        await expect(victim).toBeVisible()
+        await expect(artifact).toBeVisible()
+        await expect(page.locator('[data-prompt="group"]')).toBeHidden()
+      }
+      await setCaption(scene, paid ? 'The modified cast resolved' : 'The ordinary cast resolved')
+      await beat(scene, PACE.read)
+    },
+  })),
+)
 
 const scenes: SceneDef[] = [
   {
@@ -409,14 +720,21 @@ const scenes: SceneDef[] = [
   },
 ]
 
-for (const [index, def] of scenes.entries()) {
+for (const [index, def] of [
+  ...scenes,
+  ...(profile.name === 'desktop' ? [...readingScenes, ...castEffectScenes] : []),
+].entries()) {
   if (ONLY && !ONLY.includes(def.id)) {
     continue
   }
   test(`${String(index + 1).padStart(2, '0')} ${def.id}`, async ({ browser }) => {
     const dir = join(OUT, profile.name)
     mkdirSync(dir, { recursive: true })
-    const scene = await openScene(browser, profile, join(dir, '.video'))
+    const scene = await openScene(
+      browser,
+      def.id === 'card-reading' ? { ...profile, viewport: { width: 1280, height: 640 } } : profile,
+      join(dir, '.video'),
+    )
     let failure: unknown
     try {
       await def.run(scene)

@@ -210,3 +210,11 @@ await session.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 24 } 
 On Play, check that the Decks link starts at or below 24 CSS pixels, then tap
 Decks and Play. Repeat upright and with zero inset. The value is a test input.
 Use a Home Screen launch on the device to verify the actual status bar and touch handling.
+
+### Shared draft
+
+After building the browser assets, run `node browser-engine/tools/wasm-draft-pod.ts`
+to compare a fresh module against uninterrupted picking. The desktop check
+`bun run e2e draft-pod --workers=1` takes two browsers through a shared draft,
+a reload for each person, deck building, a duel and a return to the same pod.
+It runs separately from the regular engine journeys.

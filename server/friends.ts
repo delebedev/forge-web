@@ -21,6 +21,7 @@ import {
 } from './friend-access.ts'
 import { empty, json, type Routes } from './platform/http.ts'
 import { Logger } from './platform/log.ts'
+import { PodRelay } from './pods.ts'
 import { TableRelay } from './tables.ts'
 
 const INVITE_MS = 30 * 60_000
@@ -96,11 +97,13 @@ export class FriendRelay {
 
   /** Tables for up to four people, beside the two-player rooms. */
   readonly tables: TableRelay
+  readonly pods: PodRelay
   private readonly access: FriendAccess
 
   constructor(origin: string) {
     this.access = new FriendAccess(origin)
     this.tables = new TableRelay(this.access)
+    this.pods = new PodRelay(this.access, this.tables)
   }
 
   available(req: Request, url: URL): boolean {
@@ -178,6 +181,7 @@ export class FriendRelay {
         },
       },
       ...this.tables.routes(playerOf),
+      ...this.pods.routes(),
     }
   }
 
@@ -352,6 +356,7 @@ export class FriendRelay {
 
   /** Ends every open table before the server stops, so each is counted with its traffic. */
   stop() {
+    this.pods.stop()
     this.tables.stop()
     for (const room of [...this.rooms.values()]) {
       this.end(room, 'shutdown', 4003, 'Server restarting')

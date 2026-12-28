@@ -14,6 +14,7 @@ import type { ReplayArchive } from './replays/archive.ts'
 import type { ReplayAdmission } from './replays/admission.ts'
 import type { MatchReplayStore } from './replays/store.ts'
 import { LetterStore, letterRoutes } from './letters.ts'
+import type { PodSocketData } from './pod-state.ts'
 import type { TableSocketData } from './table-lobby.ts'
 
 export interface WebServices {
@@ -56,7 +57,8 @@ export function productRoutes(services: WebServices): Routes {
   }
 }
 
-type RelaySocket = ServerWebSocket<FriendSocketData | TableSocketData>
+type RelaySocketData = FriendSocketData | TableSocketData | PodSocketData
+type RelaySocket = ServerWebSocket<RelaySocketData>
 
 export function startHttpServer(
   services: WebServices,
@@ -75,7 +77,7 @@ export function startHttpServer(
       return null
     }
   }
-  const { routes, fetch } = serveRoutes<FriendSocketData | TableSocketData>(
+  const { routes, fetch } = serveRoutes<RelaySocketData>(
     {
       ...productRoutes(services),
       '/api/friends/availability': {
@@ -89,19 +91,24 @@ export function startHttpServer(
     { ...options, playerOf },
   )
   if (friends === null) {
-    return Bun.serve<FriendSocketData | TableSocketData>({ hostname, port, routes, fetch })
+    return Bun.serve<RelaySocketData>({ hostname, port, routes, fetch })
   }
-  const { tables, websocket: rooms } = friends
+  const { pods, tables, websocket: rooms } = friends
   const atTable = (socket: RelaySocket): socket is ServerWebSocket<TableSocketData> =>
     'place' in socket.data
+  const atPod = (socket: RelaySocket): socket is ServerWebSocket<PodSocketData> =>
+    'pod' in socket.data
   const inRoom = (socket: RelaySocket) => socket as ServerWebSocket<FriendSocketData>
-  return Bun.serve<FriendSocketData | TableSocketData>({
+  return Bun.serve<RelaySocketData>({
     hostname,
     port,
     routes,
     fetch: (req, server) => {
       const url = new URL(req.url)
       const ip = () => clientIp(req, server, options.trustProxyHeaders)
+      if (pods.matches(url)) {
+        return pods.upgrade(req, url, server, ip())
+      }
       if (tables.matches(url)) {
         return tables.upgrade(req, url, server, ip())
       }
@@ -112,14 +119,36 @@ export function startHttpServer(
     },
     websocket: {
       ...SOCKET_LIMITS,
-      open: (socket) => (atTable(socket) ? tables.open(socket) : rooms.open?.(inRoom(socket))),
-      message: (socket, data) =>
-        atTable(socket) ? tables.message(socket, data) : rooms.message(inRoom(socket), data),
+      open: (socket) => {
+        if (atPod(socket)) {
+          return pods.open(socket)
+        }
+        if (atTable(socket)) {
+          return tables.open(socket)
+        }
+        rooms.open?.(inRoom(socket))
+      },
+      message: (socket, data) => {
+        if (atPod(socket)) {
+          return pods.message(socket, data)
+        }
+        if (atTable(socket)) {
+          return tables.message(socket, data)
+        }
+        rooms.message(inRoom(socket), data)
+      },
       pong: (socket) => {
         socket.data.lastPong = Date.now()
       },
-      close: (socket, code, reason) =>
-        atTable(socket) ? tables.close(socket) : rooms.close?.(inRoom(socket), code, reason),
+      close: (socket, code, reason) => {
+        if (atPod(socket)) {
+          return pods.close(socket)
+        }
+        if (atTable(socket)) {
+          return tables.close(socket)
+        }
+        rooms.close?.(inRoom(socket), code, reason)
+      },
     },
   })
 }

@@ -1,5 +1,4 @@
 import type { Server } from 'bun'
-import type { z } from 'zod'
 import {
   CreateTableSchema,
   HOST_GRACE_MS,
@@ -12,12 +11,13 @@ import {
   type LastGame,
   type TableCloseReason,
   type TableCode,
-  type TableCommand,
+  type TableDeck,
 } from './contract/table-wire.ts'
 import {
   acceptFrame,
   browserLogId,
   NO_STORE,
+  parseRelayJson,
   ping,
   PING_MS,
   secondsSince,
@@ -47,7 +47,28 @@ import { Logger } from './platform/log.ts'
 const MAX_TABLES = 64
 const MAX_CREATE_BYTES = 4096
 
-type EndReason = 'host-closed' | 'host-gone' | 'shutdown'
+type EndReason = 'host-closed' | 'host-gone' | 'shutdown' | 'reservation-ended'
+
+interface DraftPlayer {
+  browserId: string
+  name: string
+  deck: TableDeck
+}
+
+interface Reservation {
+  played: boolean
+  deadline: ReturnType<typeof setTimeout>
+  ended: (() => void) | null
+}
+
+export interface ReservedDuel {
+  code: string
+  played: () => boolean
+  playing: () => boolean
+  hostPage: (podConnected: boolean) => string | null
+  close: () => void
+  releasePod: () => void
+}
 
 /**
  * One line per table when it ends, and one when each of its games starts and ends. `table` is a random id made for the log and `host` a one-way
@@ -57,6 +78,7 @@ const log = new Logger('forge.web.server.friends.TableRelay')
 
 export class TableRelay {
   private readonly tables = new Map<string, Table>()
+  private readonly reservations = new Map<string, Reservation>()
   private readonly access: FriendAccess
   private timer: ReturnType<typeof setInterval> | undefined
 
@@ -80,7 +102,7 @@ export class TableRelay {
             return empty(400, NO_STORE)
           }
           for (const { code, hostBrowserId } of this.tables.values()) {
-            if (hostBrowserId === browserId) {
+            if (hostBrowserId === browserId && !this.reservations.has(code)) {
               return json({ code } satisfies TableCode, 409, NO_STORE)
             }
           }
@@ -134,6 +156,9 @@ export class TableRelay {
       ({ owner }) => owner !== null && owner.browserId === browserId && owner.as === as,
     )
     if (seat === undefined) {
+      if (this.reservations.has(code)) {
+        return refuse(socket, 'full')
+      }
       if (table.stage !== 'lobby') {
         return refuse(socket, 'started')
       }
@@ -189,13 +214,34 @@ export class TableRelay {
     table.messages++
     table.bytes += size
     if (typeof data === 'string') {
-      const command = readCommand(data)
+      const command = parseRelayJson(TableCommandSchema, data)
       if (command === null) {
         this.unreadable(socket)
       } else if (command.type === 'close' && seat.number === HOST_SEAT) {
         hangUp(seat, 'left')
         this.end(table, 'host-closed', 'hostLeft')
+      } else if (
+        this.reservations.has(table.code) &&
+        (command.type === 'deck' ||
+          command.type === 'ready' ||
+          (command.type === 'start' && table.game > 0))
+      ) {
+        // A pod reserves one game with two agreed builds. Changes belong back in the pod.
+        sendTable(table, seat)
       } else if (command.type !== 'close' && apply(table, seat, command)) {
+        const reservation = this.reservations.get(table.code)
+        if (reservation !== undefined) {
+          if (command.type === 'started') {
+            reservation.played = true
+            clearTimeout(reservation.deadline)
+          } else if (
+            !reservation.played &&
+            (command.type === 'leave' || command.type === 'remove')
+          ) {
+            this.end(table, 'reservation-ended', 'gone')
+            return
+          }
+        }
         publish(table)
         if (command.type === 'start') {
           deal(table)
@@ -241,6 +287,47 @@ export class TableRelay {
   stop() {
     for (const table of [...this.tables.values()]) {
       this.end(table, 'shutdown', 'restart')
+    }
+  }
+
+  /** The seats and decks are ready before either browser is told its table code. */
+  reserveDraftDuel(host: DraftPlayer, guest: DraftPlayer, ended: () => void): ReservedDuel | null {
+    if (this.tables.size >= MAX_TABLES) {
+      return null
+    }
+    const table = this.create({ format: 'draft', name: host.name }, host.browserId, null)
+    table.seats[0]!.deck = host.deck
+    Object.assign(table.seats[1]!, blank('person'), {
+      owner: { browserId: guest.browserId, as: 1 },
+      name: guest.name,
+      deck: guest.deck,
+      ready: true,
+    })
+    table.guests = 1
+    const close = () => this.end(table, 'reservation-ended', 'gone')
+    const reservation: Reservation = {
+      played: false,
+      deadline: setTimeout(close, HOST_GRACE_MS).unref(),
+      ended,
+    }
+    this.reservations.set(table.code, reservation)
+    const hostSeat = table.seats[0]!
+    return {
+      code: table.code,
+      played: () => reservation.played,
+      playing: () => table.stage === 'playing',
+      hostPage: (podConnected) =>
+        table.stage !== 'lobby' && (podConnected || hostSeat.socket !== null)
+          ? hostSeat.page
+          : null,
+      close,
+      releasePod: () => {
+        if (reservation.played) {
+          reservation.ended = null
+        } else {
+          close()
+        }
+      },
     }
   }
 
@@ -302,6 +389,11 @@ export class TableRelay {
       return
     }
     clearTimeout(table.grace)
+    const reservation = this.reservations.get(table.code)
+    if (reservation !== undefined) {
+      clearTimeout(reservation.deadline)
+      this.reservations.delete(table.code)
+    }
     for (const seat of table.seats) {
       hangUp(seat, reason)
     }
@@ -327,22 +419,11 @@ export class TableRelay {
       clearInterval(this.timer)
       this.timer = undefined
     }
+    reservation?.ended?.()
   }
 }
 
 async function readCreate(req: Request): Promise<CreateTable | null> {
   const body = await readBounded(req, MAX_CREATE_BYTES)
-  return body === null ? null : parseJson(CreateTableSchema, new TextDecoder().decode(body))
-}
-
-function readCommand(text: string): TableCommand | null {
-  return parseJson(TableCommandSchema, text)
-}
-
-function parseJson<T>(schema: z.ZodType<T>, text: string): T | null {
-  try {
-    return schema.safeParse(JSON.parse(text)).data ?? null
-  } catch {
-    return null
-  }
+  return body === null ? null : parseRelayJson(CreateTableSchema, new TextDecoder().decode(body))
 }

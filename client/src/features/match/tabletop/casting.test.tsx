@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { ActionType } from '@engine/generated/gre'
+import { ActionType, CastingTimeOptionType as Option } from '@engine/generated/gre'
+import type { CastingPromptView } from '@engine/state/gre-prompt-types'
 import { legalActionKey, type CardView, type LegalAction } from '@engine/state/gre-view-types'
 import { midgameBoard } from '../catalogue/fixtures'
 import { card, type Card } from './cards'
@@ -8,6 +9,122 @@ import { requiresMenu } from './pieces'
 import type { Scene } from './projection'
 import { CastSheet, loyaltyVersions, offeredVersions, offerOf } from './casting'
 import { Cost } from './mana'
+import { CastingPrompt } from '../prompts/CastingPrompt'
+
+test('supported cast comparison keeps full rules beside exact surcharge and read-only deltas', () => {
+  const text =
+    'Kicker {4}\nDeal 2 damage to any target. If this spell was kicked, deal 4 damage instead.'
+  const source = card({ ...midgameBoard().battlefield[0]!, typeLine: 'Instant', rulesText: text })
+  const option = {
+    interactionKey: 5,
+    grpId: 7,
+    abilityGrpId: 0,
+    minSelect: 0,
+    maxSelect: 0,
+    selectionPayable: true,
+    manaColors: [],
+    selectedManaColor: null,
+    modalOptions: [],
+    selectNOptions: [],
+  }
+  const offered: CastingPromptView = {
+    kind: 'castingOptions',
+    interactionKey: 5,
+    message: 'Choose a cast',
+    canCancel: true,
+    castingOptions: [
+      {
+        ...option,
+        ctoId: 1,
+        optionType: Option.Kicker,
+        label: 'Kicker – {4}',
+        effect: { sourceId: source.id, damage: 4, scry: 0 },
+      },
+      {
+        ...option,
+        ctoId: 0,
+        optionType: Option.Done,
+        label: 'Done',
+        effect: { sourceId: source.id, damage: 2, scry: 0 },
+      },
+    ],
+  }
+  const live = renderToStaticMarkup(
+    <CastSheet source={source} cast={{ view: offered, controls: null, note: () => {} }} />,
+  )
+  expect(live).toContain('No added cost')
+  expect(live).toContain('data-cast-effect="">4 damage')
+  expect(live).toContain('data-cast-effect="">2 damage')
+  expect(live.split('If this spell was kicked, deal 4 damage instead.')).toHaveLength(3)
+  const replay = renderToStaticMarkup(
+    <CastingPrompt view={offered} controls={null} cards={[source.view]} />,
+  )
+  expect(replay).toContain('data-cast-effect="">4 damage')
+  expect(replay).toContain('data-cto-id="1"')
+  expect(replay).toContain('disabled=""')
+  const fallback = renderToStaticMarkup(
+    <CastSheet
+      source={source}
+      cast={{
+        view: {
+          ...offered,
+          castingOptions: offered.castingOptions.map((candidate) => ({
+            ...candidate,
+            effect: undefined,
+          })),
+        },
+        controls: null,
+        note: () => {},
+      }}
+    />,
+  )
+  expect(fallback).not.toContain('data-cast-effect')
+  expect(fallback.split('If this spell was kicked, deal 4 damage instead.')).toHaveLength(3)
+})
+
+test('a pure payment choice keeps the source rules once and preserves both offered ids', () => {
+  const rules =
+    'As an additional cost to cast this spell, sacrifice an artifact or discard a card.\nDraw two cards.'
+  const source = card({
+    ...midgameBoard().battlefield[0]!,
+    name: 'Demand Answers',
+    typeLine: 'Instant',
+    rulesText: rules,
+  })
+  const view: CastingPromptView = {
+    kind: 'castingOptions',
+    interactionKey: 5,
+    message: 'Choose an additional cost',
+    canCancel: true,
+    castingOptions: [
+      {
+        interactionKey: 5,
+        ctoId: 2,
+        optionType: Option.ChooseOrCost,
+        grpId: 7,
+        abilityGrpId: 0,
+        label: 'Choose an additional cost',
+        minSelect: 1,
+        maxSelect: 1,
+        selectionPayable: true,
+        manaColors: [],
+        selectedManaColor: null,
+        modalOptions: [],
+        selectNOptions: [
+          { id: 1, label: 'Draw two cards. (Additional cost: Sacrifice an artifact)' },
+          { id: 2, label: 'Draw two cards. (Additional cost: Discard a card)' },
+        ],
+      },
+    ],
+  }
+  const live = renderToStaticMarkup(
+    <CastSheet source={source} cast={{ view, controls: null, note: () => {} }} />,
+  )
+  expect(live.split('Draw two cards.')).toHaveLength(2)
+  expect(live).toContain(`data-card-rules="">${rules}`)
+  expect(live).toMatch(/data-cto-id="2"[^>]+data-choice-id="1">Sacrifice an artifact/)
+  expect(live).toMatch(/data-cto-id="2"[^>]+data-choice-id="2">Discard a card/)
+})
 
 test('two ways to turn a card face up show their costs as mana symbols', () => {
   const source = card(midgameBoard().battlefield[0]!)

@@ -328,7 +328,7 @@ export class BrowserEngine implements BrowserMatchHost {
   }
   /** Runs a draft or sealed command; the worker replays it from the request alone. */
   async limited(
-    type: 'draft' | 'draft-complete' | 'sealed',
+    type: 'draft' | 'draft-pod' | 'draft-complete' | 'sealed',
     request: Record<string, unknown>,
   ): Promise<unknown> {
     await this.ready()

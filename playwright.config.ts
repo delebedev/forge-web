@@ -195,7 +195,10 @@ const engineBenchBase = makeSmokeConfig({
 function engineProject() {
   // Listing the tests needs no engine.
   if (
-    (suite === 'engine' || suite === 'engine-bench' || suite === 'attack-tax') &&
+    (suite === 'engine' ||
+      suite === 'engine-bench' ||
+      suite === 'attack-tax' ||
+      suite === 'draft-pod') &&
     !process.argv.includes('--list')
   ) {
     assertReleaseShipsWasm('client/public/browser-engine/release.json')
@@ -348,6 +351,11 @@ const managedConfigs: Record<string, PlaywrightTestConfig> = {
     ...engineBase,
     outputDir: process.env['BROWSER_ENGINE_OUTPUT_DIR'],
     preserveOutput: 'always',
+    projects: [engineProject()],
+  }),
+  'draft-pod': defineConfig({
+    ...engineBase,
+    testMatch: /engine\/draft-pod\.spec\.ts/,
     projects: [engineProject()],
   }),
   'attack-tax': defineConfig({

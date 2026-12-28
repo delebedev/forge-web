@@ -1,8 +1,5 @@
 .panel {
-  width: min(196px, calc(100vw - 32px));
-  max-height: calc(100cqh - 32px);
-  overflow-x: hidden;
-  overflow-y: auto;
+  min-width: 0;
   border: 1px solid var(--panel-border);
   border-radius: var(--public-radius);
   background: var(--panel);
@@ -36,7 +33,7 @@
   align-items: center;
   gap: 6px;
   margin: 0 0 5px;
-  font-size: var(--mechanic-title-size, 11px);
+  font-size: var(--mechanic-title-size, 13px);
   font-weight: 650;
   line-height: 1.15;
 }
@@ -51,7 +48,7 @@
 .mechanic p {
   margin: 0;
   color: var(--muted);
-  font-size: var(--mechanic-body-size, 10px);
+  font-size: var(--mechanic-body-size, 13px);
   line-height: 1.35;
 }
 

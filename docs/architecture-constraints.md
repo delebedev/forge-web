@@ -32,7 +32,7 @@ Serializable board snapshots contain no executable controls. Controls must bind
 to the displayed prompt and revalidate current interaction identity and offered
 choices before acting. React submits exact `LegalAction` values rather than
 reconstructing legality from card fields or identifiers. Draft and sealed run as
-`draft`, `draft-complete` and `sealed` worker commands; only the course document
+`draft`, `draft-pod`, `draft-complete` and `sealed` worker commands; only the course document
 travels over HTTP (`/api/course-records`).
 
 ### C5. Derived State Stays Compact
@@ -52,8 +52,8 @@ them; a few hand-written enum numbers remain in `presentation-policy.ts`,
 `target-spec.ts`, `game-log.ts`, `seat-state.ts` and the prompt families
 pending migration, and gain no new ones. REST/DTO types are `z.infer` types of the
 Zod schemas in `server/contract/wire-schemas.ts` (`@contract/wire-schemas`), the single product HTTP contract,
-except tables for up to four people (`/api/friends/tables`), whose HTTP and socket messages share
-`server/contract/table-wire.ts`.
+except private tables and draft pods, which keep their HTTP and socket messages together in
+`server/contract/table-wire.ts` and `server/contract/pod-wire.ts`.
 [HTTP contract authoring](http-contract.md) owns field presence, numbers and the
 server parity suite. Bootstrap, Vite and type checks generate ignored
 `*.module.css.d.ts` files beside their stylesheets. Run `bun run css:types` to

@@ -8,9 +8,9 @@ schemas and type their responses with the contract types, so a schema change
 fails to compile against a route that disagrees. The parity suite checks the
 running server over HTTP.
 
-`server/contract/table-wire.ts` is the one exception: it holds everything the tables
-for up to four people (`/api/friends/tables`) exchange, HTTP bodies included, beside the
-socket messages they share their types with. The two-player rooms (`/api/friends/rooms`)
+Private tables and pods keep their HTTP bodies alongside their socket messages
+in `server/contract/table-wire.ts` and `server/contract/pod-wire.ts` respectively.
+The two-player rooms (`/api/friends/rooms`)
 stay in `wire-schemas.ts`.
 
 `responseSchemas` maps each `METHOD /path` and status to its JSON body schema.
@@ -143,3 +143,27 @@ When a table closes the server logs one line: a random id, the reason, the forma
 games, guests, reconnects, messages and bytes, the duration, a hash of the host's cookie and the host's
 account id if signed in. A creation refused with 429 or 503 logs its status and reason. No line carries a code, name,
 list, cookie or address.
+
+## Shared draft pods
+
+`POST /api/friends/pods` takes `{ name }` and returns `{ code }`. It has the same
+responses and access checks as creating a table, with its own limit of 64 pods.
+The same browser can host a pod and play at a table. The invite keeps the code
+in its fragment.
+
+`/api/friends/socket/pod/<code>?v=1&page=<id>` binds one seat per browser cookie.
+The page uses the same ID for its pod and table connections. Either live
+connection keeps the game host's page during a deal or game. The
+[wire contract](../server/contract/pod-wire.ts) describes the text commands
+and the whole state each person receives. Seats are zero-based. Unoccupied
+positions become bots when the first host commit freezes the lineup.
+
+Each connection can submit one choice for its current offer. The host sees the
+pending choices and the last accepted checkpoint. A commit replaces that
+checkpoint at the expected revision and consumes a prefix of pending choices.
+Later arrivals remain pending. Each player receives only their own offer, pool
+and build alongside the public roster. The host receives the recovery data too.
+
+After the draft, mutual challenges reserve a private Limited table and send its
+code to the pair. Their seats and decks are ready before either browser joins.
+A return names the table so a late message cannot end a later game.

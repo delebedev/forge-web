@@ -721,7 +721,7 @@ export function cardBodyFromView(
     }
   }
 
-  const { rulesText, faces } = rules ?? cardRulesPresentation(card)
+  const { rulesText, faces, mechanicHelp } = rules ?? cardRulesPresentation(card)
   const base: CardBodyBase = {
     name: card.name,
     manaCost: card.manaCost,
@@ -793,7 +793,7 @@ export function cardBodyFromView(
       layout: 'split',
       mode: card.faceLayout!,
       faces: [
-        cardFaceFromView(card, rulesText),
+        { ...cardFaceFromView(card, rulesText), mechanicHelp },
         ...faces.filter((face) => face.grpId !== card.grpId),
       ],
     }
@@ -963,7 +963,7 @@ function isProgressionCard(card: CardView): boolean {
   return /\b(Class|Case)\b/i.test(card.typeLine) || /(?:^|\n)LEVEL\s+\d/i.test(card.rulesText ?? '')
 }
 
-function renderRulesText(text: string): ReactNode[] {
+export function renderRulesText(text: string): ReactNode[] {
   return text.split(/(\{[^}]+\})/g).map((part, index) => {
     const symbol = parseManaSymbols(part)[0]
     return symbol ? (

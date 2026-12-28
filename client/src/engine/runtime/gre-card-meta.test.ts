@@ -19,6 +19,7 @@ test('card metadata parses localized ability presentation', () => {
           title: 'Ninjutsu',
           description: 'Return an unblocked attacker you control to hand.',
           cost: '{2}{B}',
+          version: 1,
         },
       ],
       abilities: {
@@ -47,6 +48,7 @@ test('card metadata parses localized ability presentation', () => {
       title: 'Ninjutsu',
       description: 'Return an unblocked attacker you control to hand.',
       cost: '{2}{B}',
+      version: 1,
     },
   ])
 })
@@ -59,6 +61,9 @@ test('presentation normalization omits malformed ability entries', () => {
       mechanicHelp: [
         { keyword: 'Menace', title: 'Menace' },
         { keyword: 4, title: 'Bad', description: 'Bad' },
+        { keyword: 'Gift', title: 'Gift', description: 'They %s.' },
+        { keyword: 'Gift', title: 'Gift', description: 'Unknown version.', version: 2 },
+        { keyword: 'Gift', title: 'Gift', description: 'Bad anchor.', version: 1, reminderAt: '5' },
       ],
       abilities: {
         bad: { text: 'Bad id' },

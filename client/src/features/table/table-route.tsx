@@ -3,10 +3,13 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { TableCodeSchema } from '@contract/table-wire'
 import { FriendStatusSchema } from '@contract/wire-schemas'
 import { readJson } from '@shared/api/decoding'
+import { createPod } from '@features/pod/pod-room'
+import { PodPage } from '@features/pod/PodPage'
 import { isDesktop, NeedsDesktop } from './NeedsDesktop'
 import { OpenTable } from './OpenTable'
 import { TablePage } from './TablePage'
 import { createTable, TableRoom } from './table-room'
+import { useTableConnection } from './use-table-connection'
 
 interface Props {
   /** The invite's code; undefined on the page that opens a table. */
@@ -29,9 +32,16 @@ export default function TableRoute({ code, as, canUseSavedDecks, unavailable }: 
   if (!isDesktop()) {
     return <NeedsDesktop />
   }
+  if (code && new URLSearchParams(location.search).has('pod')) {
+    return <PodPage code={code} />
+  }
   return code === undefined ? (
     <OpenTable
       create={createTable}
+      pod={{
+        create: createPod,
+        onCreated: (created) => location.assign(`/play/table?pod#${created}`),
+      }}
       onCreated={(created) => location.assign(`/play/table#${created}`)}
       canUseSavedDecks={canUseSavedDecks}
     />
@@ -61,28 +71,6 @@ function useTablesEnabled(): boolean | undefined {
 
 function Seated({ code, as }: { code: string; as: number }) {
   const [room] = useState(() => new TableRoom(code, as))
-  useEffect(() => {
-    // The browser kept this page after it gave its connection up; start afresh.
-    const restored = (event: PageTransitionEvent) => {
-      if (event.persisted) {
-        location.reload()
-      }
-    }
-    const warn = (event: BeforeUnloadEvent) => {
-      if (room.runsGame) {
-        event.preventDefault()
-      }
-    }
-    room.open()
-    window.addEventListener('pageshow', restored)
-    window.addEventListener('beforeunload', warn)
-    window.addEventListener('pagehide', room.dispose)
-    return () => {
-      window.removeEventListener('pageshow', restored)
-      window.removeEventListener('beforeunload', warn)
-      window.removeEventListener('pagehide', room.dispose)
-      room.dispose()
-    }
-  }, [room])
+  useTableConnection(room)
   return <TablePage session={room} />
 }

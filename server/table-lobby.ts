@@ -8,7 +8,6 @@ import {
   startProblem,
   TABLE_CLOSE,
   TABLE_SEATS,
-  TableNameSchema,
   type CreateTable,
   type LastGame,
   type TableCloseReason,
@@ -20,9 +19,8 @@ import {
   type TableSocketQuerySchema,
   type TableState,
 } from './contract/table-wire.ts'
-import { sendOrClose, type SocketUse } from './friend-access.ts'
+import { sendOrClose, uniquePlayerName, type SocketUse } from './friend-access.ts'
 
-const MAX_NAME = TableNameSchema.maxLength!
 export const HOST_SEAT = 1
 
 export type TableSocket = ServerWebSocket<TableSocketData>
@@ -119,12 +117,7 @@ export function uniqueName(table: Table, seat: Seat, wanted: string): string {
       number !== seat.number && name !== null ? [name.toLowerCase()] : [],
     ),
   )
-  let name = wanted
-  for (let number = 2; taken.has(name.toLowerCase()); number++) {
-    const suffix = ` ${number}`
-    name = wanted.slice(0, MAX_NAME - suffix.length).trimEnd() + suffix
-  }
-  return name
+  return uniquePlayerName(taken, wanted)
 }
 
 function send(seat: Seat, event: TableEvent) {

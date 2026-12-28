@@ -94,23 +94,21 @@ export function desktop(
   const lens = byId('lens')
   const effects = byId('lens-effects')
   const beside = () => game.querySelector<HTMLDialogElement>('.casting[data-beside][open]')
-  const help = () => lens.querySelector<HTMLElement>('[data-mechanic-help]')
+  const reading = () => lens.querySelector<HTMLElement>('[data-card-inspection]')
   function scrollPanel(event: MouseEvent) {
-    const rules = lens.querySelector<HTMLElement>('[data-card-rules]')
-    const panel = [rules, help()].find(
-      (item) => item && item.scrollHeight > item.clientHeight && inside(event, item),
-    )
-    if (
-      panel ||
-      !(event instanceof WheelEvent) ||
-      !rules ||
-      rules.scrollHeight <= rules.clientHeight
-    ) {
+    const panel = reading()
+    if (!panel || panel.clientWidth === 0) {
+      return
+    }
+    if (inside(event, panel)) {
       return panel
+    }
+    if (!(event instanceof WheelEvent) || panel.scrollHeight <= panel.clientHeight) {
+      return
     }
     // A hovered card may be far from its preview. Keep the pointer on the source.
     const source = (event.target as Element).closest<HTMLElement>(PIECE)
-    return source && cardAt(source)?.id === previous?.id ? rules : undefined
+    return source && cardAt(source)?.id === previous?.id ? panel : undefined
   }
   let view: Scene, previous: Card | undefined
   let inspection: ReturnType<typeof mountInspection> | undefined
@@ -198,6 +196,9 @@ export function desktop(
     if (e instanceof PointerEvent && (e.pointerType === 'touch' || e.buttons)) {
       return
     }
+    if (e instanceof PointerEvent && lens.contains(document.activeElement)) {
+      return
+    }
     clearTimeout(leavePreview)
     if (e instanceof MouseEvent && scrollPanel(e)) {
       return
@@ -253,7 +254,7 @@ export function desktop(
         return
       }
       const focus = e.target as HTMLElement
-      if (focus.closest('[data-mechanic-help]')) {
+      if (lens.contains(focus)) {
         if ((e.key === 'Escape' || e.key === 'Tab') && helpSource?.isConnected) {
           if (e.key === 'Escape' || e.shiftKey) {
             e.preventDefault()
@@ -293,7 +294,7 @@ export function desktop(
       }
       if (e.key === 'Tab' && !e.shiftKey && view.phase !== 'target' && previous) {
         const piece = focus.closest<HTMLElement>(PIECE)
-        const panel = help()
+        const panel = reading()
         if (
           piece &&
           cardAt(piece)?.id === previous.id &&
@@ -385,7 +386,7 @@ export function desktop(
   game.addEventListener('pointermove', inspect)
   game.addEventListener('pointerleave', (e) => {
     // Touch leaves on release. Keep a tapped card beside the pending choice.
-    if (e.pointerType !== 'touch' || !beside()) {
+    if (!lens.contains(document.activeElement) && (e.pointerType !== 'touch' || !beside())) {
       show()
     }
   })

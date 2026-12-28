@@ -99,6 +99,12 @@ try {
     )
     await expect(page.locator('meta[name="robots"]')).not.toHaveAttribute('content', /noindex/)
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+    if (path === '/about') {
+      await expect(page.getByRole('link', { name: 'blog', exact: true })).toHaveAttribute(
+        'href',
+        'https://forgeweb.app/blog/',
+      )
+    }
   }
   await page.goto(new URL('/changelog', base).href)
   await expect(page.getByText(CHANGELOG_FOCUS, { exact: true })).toBeVisible()
@@ -194,6 +200,7 @@ try {
   assert.ok(!xml.includes('/roadmap'), 'sitemap has no roadmap URL')
   const robots = await (await fetch(new URL('/robots.txt', base))).text()
   assert.ok(robots.includes('Sitemap: https://forgeweb.app/sitemap.xml'))
+  assert.ok(robots.includes('Sitemap: https://forgeweb.app/blog/sitemap-index.xml'))
   assert.ok(!robots.includes('Disallow:'))
   for (const asset of ['/og-image.png', '/icon-512.png', '/favicon.ico', '/manifest.webmanifest']) {
     const response = await fetch(new URL(asset, base))

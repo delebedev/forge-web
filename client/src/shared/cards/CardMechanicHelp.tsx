@@ -1,6 +1,6 @@
 import type { MechanicHelp } from '@engine/state/gre-view-types'
-import { keywordIcons, parseManaSymbols } from '@shared/cards/mana'
-import { Cost } from '@features/match/tabletop/mana'
+import { keywordIcons, parseManaSymbols } from './mana'
+import { renderRulesText } from './ComposedCardBody'
 import styles from './CardMechanicHelp.module.css'
 
 export function keyedMechanicHelp(items: MechanicHelp[]) {
@@ -20,24 +20,13 @@ export function keyedMechanicHelp(items: MechanicHelp[]) {
   })
 }
 
-export function CardMechanicHelp({
-  items,
-  inline = false,
-}: {
-  items: MechanicHelp[]
-  inline?: boolean
-}) {
+export function CardMechanicHelp({ items }: { items: MechanicHelp[] }) {
   if (items.length === 0) {
     return null
   }
 
   return (
-    <aside
-      className={styles.panel}
-      aria-label="Card mechanics"
-      data-mechanic-help
-      tabIndex={inline ? -1 : 0}
-    >
+    <aside className={styles.panel} aria-label="Card mechanics" data-mechanic-help>
       {keyedMechanicHelp(items).map(({ item, key }) => {
         const icon = keywordIcons([{ keyword: item.keyword, text: item.title }])[0]
         const cost = parseManaSymbols(item.cost ?? '')
@@ -48,9 +37,7 @@ export function CardMechanicHelp({
               <span className={styles.icon} aria-hidden="true">
                 <i className={icon?.classes ?? 'ms ms-ability-static'} />
               </span>
-              <span>
-                <Cost text={item.title} />
-              </span>
+              <span>{renderRulesText(item.title)}</span>
               {cost.length > 0 && (
                 <span
                   className={styles.cost}
@@ -67,7 +54,7 @@ export function CardMechanicHelp({
               )}
             </h2>
             {item.faceName && <small className={styles.face}>{item.faceName}</small>}
-            {item.description && <p>{item.description}</p>}
+            {item.description && <p>{renderRulesText(item.description)}</p>}
           </section>
         )
       })}

@@ -80,6 +80,7 @@ export function hydratedCard(row: WebDeckCard, meta?: CardMetadata): LibraryCard
     rarity: meta?.rarity ?? null,
     collectorNumber: meta?.collectorNumber ?? null,
     rulesText: meta?.rulesText ?? null,
+    mechanicHelp: meta?.mechanicHelp,
     loyalty: meta?.loyalty ?? null,
     defense: meta?.defense ?? null,
     faceLayout: meta?.faceLayout ?? null,
@@ -178,7 +179,7 @@ export function deckSummary(deck: SavedDeck): DeckSummary {
     metadataComplete: deck.metadataComplete,
     description: deck.description,
     format: deck.format,
-    coverName: (deck.commandZone[0] ?? deck.cards[0])?.name,
+    coverName: [...deck.commandZone, ...deck.cards].find((card) => card.metadataAvailable)?.name,
     set: null,
     colors: deck.colors,
     cardCount: [...deck.cards, ...deck.commandZone].reduce(

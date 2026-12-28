@@ -3,6 +3,7 @@ import type { CastingControls } from '@engine/runtime/prompts/family'
 import { manaColorLabel } from '@engine/state/gre-labels'
 import type { CardView } from '@engine/state/gre-view-types'
 import { ChoiceFace, ChoiceLabel } from './ChoiceLabel'
+import { castEffectLabel } from './cast-effect'
 import { cx } from '@shared/react/cx'
 import styles from './PromptDock.module.css'
 
@@ -17,8 +18,9 @@ export function CastingPrompt({
   controls: CastingControls | null
   cards?: CardView[]
 }) {
-  // Set only for a spell the table does not show, such as a card cascade exiled.
-  const spell = view.source && cards.find((card) => card.instanceId === view.source?.instanceId)
+  const sourceId =
+    view.source?.instanceId ?? view.castingOptions.find((option) => option.effect)?.effect?.sourceId
+  const spell = cards.find((card) => card.instanceId === sourceId && !card.faceDown)
   return (
     <>
       <div className={styles.promptBody}>
@@ -188,6 +190,7 @@ export function CastingPrompt({
                 </div>
               )
             }
+            const effect = castEffectLabel(option.effect, spell?.instanceId)
             return (
               <button
                 key={option.ctoId}
@@ -200,6 +203,7 @@ export function CastingPrompt({
                 onClick={() => void controls?.chooseCastingOption(option)}
               >
                 <span>{option.label}</span>
+                {effect && <small data-cast-effect="">{effect}</small>}
               </button>
             )
           })}

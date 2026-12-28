@@ -23,7 +23,7 @@ export function controls(frame: () => TableFrame, current: () => Scene) {
   // stack. Keep the order in which the player picked its new targets.
   let retarget:
     { id: number; generation?: number; name: string; targets: Map<number, string> } | undefined
-  let cast: { id: number; cost?: string; payment?: string; generation?: number } | undefined
+  let cast: { id: number; payment?: string; generation?: number } | undefined
   return {
     binding,
     dispose() {
@@ -157,7 +157,6 @@ export function controls(frame: () => TableFrame, current: () => Scene) {
               cast: {
                 view: bound?.view ?? prompt,
                 controls: bound?.controls ?? null,
-                base: pending?.id === source.id ? pending.cost : undefined,
                 note: (text: string) => {
                   if (pending && cast === pending) {
                     pending.payment = text
@@ -262,9 +261,7 @@ export function controls(frame: () => TableFrame, current: () => Scene) {
         return
       }
       const source = [...scene.hand, ...scene.outside].find((c) => c.id === id)
-      cast = source
-        ? { id, cost: offers[0]!.manaCost, generation: frame().board.motionGeneration }
-        : undefined
+      cast = source ? { id, generation: frame().board.motionGeneration } : undefined
       return frame().commands?.play(offers[0]!)
     },
     target(id: number | Seat, player = typeof id === 'string') {

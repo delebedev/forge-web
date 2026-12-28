@@ -1,3 +1,4 @@
+import { BASIC_LANDS } from '@contract/limited-deck'
 import type { DraftCard } from '@shared/api/contracts'
 
 // --- Types ---
@@ -7,10 +8,10 @@ export type IndexedCard = DraftCard & { poolIndex: number }
 export type PileCard = DraftCard & { quantity?: number }
 // --- Constants ---
 
-export const BASIC_LAND_NAMES = new Set(['Plains', 'Island', 'Swamp', 'Mountain', 'Forest'])
+export const BASIC_LAND_NAMES = new Set<string>(BASIC_LANDS)
 export const MANA_VALUES = ['0', '1', '2', '3', '4', '5', '6+'] as const
-export type LandName = 'Plains' | 'Island' | 'Swamp' | 'Mountain' | 'Forest'
-export const LAND_COLORS: LandName[] = ['Plains', 'Island', 'Swamp', 'Mountain', 'Forest']
+export type LandName = (typeof BASIC_LANDS)[number]
+export const LAND_COLORS: LandName[] = [...BASIC_LANDS]
 
 export const LAND_PIPS: Record<string, string> = {
   Plains: 'W',

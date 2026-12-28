@@ -23,6 +23,7 @@ export function indexDraftCard(card: IndexedCard): DraftCard {
     manaCost: card.manaCost,
     typeLine: [card.types, card.subtypes].filter(Boolean).join(' — ') || null,
     rulesText: card.rulesText,
+    mechanicHelp: card.mechanicHelp,
     power: card.power,
     toughness: card.toughness,
     loyalty: card.loyalty,

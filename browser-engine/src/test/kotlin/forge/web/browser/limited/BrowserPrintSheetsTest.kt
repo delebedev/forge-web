@@ -29,7 +29,7 @@ class BrowserPrintSheetsTest {
     fun `on-demand sheets open the same packs as Forge's full build`() {
         GameBootstrap.initializeCardDatabase(quiet = true, lazyCards = true)
         val data = StaticData.instance()
-        val previous = printSheets.get(data)
+        val before = BrowserLimited.draft("2ED", 37, emptyList())
         try {
             printSheets.set(data, null)
             clearBoosterCaches()
@@ -43,9 +43,12 @@ class BrowserPrintSheetsTest {
             assertTrue(data.commonCards.uniqueCards.size > loadedOnDemand * 5)
             assertEquals(onDemand, limitedRun())
         } finally {
-            printSheets.set(data, previous)
+            // A sheet remembers which editions it primed. Those cards are about
+            // to be unloaded too, so the next draft must prime its editions anew.
+            printSheets.set(data, null)
             clearBoosterCaches()
             data.resetLazyLoadedCards()
         }
+        assertEquals(before, BrowserLimited.draft("2ED", 37, emptyList()))
     }
 }

@@ -61,6 +61,7 @@ export type CardView = {
    * is pending while its source is. Never set on a face-down card. Set only when true.
    */
   detailsPending?: boolean
+  rulesUnavailable?: boolean
   setCode?: string
   rarity?: string
   typeLine: string
@@ -159,6 +160,9 @@ export type MechanicHelp = {
   description: string
   cost?: string | null
   faceName?: string
+  version?: number
+  reminderAt?: number
+  granted?: boolean
 }
 
 export type CastingOptionCandidate = {
@@ -180,7 +184,11 @@ export type CastingOptionCandidate = {
   selectedManaColor: number | null
   modalOptions: ModalOptionCandidate[]
   selectNOptions: CastingOptionSelectCandidate[]
+  effect?: CastOptionEffect
 }
+
+/** Literal instructions tied to this offered row, not a resolution prediction. */
+export type CastOptionEffect = { sourceId: number; damage: number; scry: number }
 
 export type CastingOptionSelectCandidate = {
   id: number
@@ -191,6 +199,7 @@ export type ModalOptionCandidate = {
   index: number
   grpId: number
   label: string
+  rulesText?: string
   additionalCost: string | null
   available: boolean
   selectable: boolean
@@ -422,6 +431,7 @@ export type CardMeta = {
   types?: string | null
   subtypes?: string | null
   rulesText?: string | null
+  rulesUnavailable?: boolean
   imageUrl?: string | null
   /** Evergreen keywords the card is printed with. */
   keywords?: string[]

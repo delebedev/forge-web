@@ -1,10 +1,11 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { expect, userEvent, within } from 'storybook/test'
-import { useState } from 'react'
+import { useState, type CSSProperties } from 'react'
 import type { CardView, MechanicHelp } from '@engine/state/gre-view-types'
 import { Card } from '../../../shared/cards/Card'
 import { CardPreview } from './CardPreview'
-import { CardMechanicHelp } from './CardMechanicHelp'
+import { CardMechanicHelp } from '@shared/cards/CardMechanicHelp'
+import { CardReading } from '@shared/cards/CardReading'
 
 const bitingPalmNinja: CardView = {
   instanceId: 1,
@@ -144,42 +145,55 @@ const meta = {
         padding: 32,
       }}
     >
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'flex-start',
-          gap: 12,
-          ...((globals['mechanicHelpDensity'] ?? density) === 'dense'
-            ? { width: 420, height: 320, containerType: 'size' }
-            : {}),
-        }}
-      >
-        <Card
-          card={
-            (globals['mechanicHelpDensity'] ?? density) === 'repeated'
-              ? {
-                  ...bitingPalmNinja,
-                  name: "Commander's Plate",
-                  typeLine: 'Legendary Artifact — Equipment',
-                  manaCost: '{1}',
-                  powerToughness: '',
-                  keywords: ['Equip'],
-                }
-              : bitingPalmNinja
+      {(globals['mechanicHelpDensity'] ?? density) === 'dense' ? (
+        <div
+          style={
+            {
+              width: 440,
+              '--reading-face': '220px',
+              '--reading-max-height': '320px',
+            } as CSSProperties
           }
-          variant="preview"
-          actionChrome={false}
-        />
-        {(globals['mechanicHelpDensity'] ?? density) === 'repeated' ? (
-          <RepeatedHelp />
-        ) : (
-          <CardMechanicHelp
-            items={
-              itemsByDensity[(globals['mechanicHelpDensity'] as Density | undefined) ?? density]
+        >
+          <CardReading name={bitingPalmNinja.name} help={itemsByDensity.dense}>
+            <Card card={bitingPalmNinja} variant="preview" actionChrome={false} />
+          </CardReading>
+        </div>
+      ) : (
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'flex-start',
+            gap: 12,
+          }}
+        >
+          <Card
+            card={
+              (globals['mechanicHelpDensity'] ?? density) === 'repeated'
+                ? {
+                    ...bitingPalmNinja,
+                    name: "Commander's Plate",
+                    typeLine: 'Legendary Artifact — Equipment',
+                    manaCost: '{1}',
+                    powerToughness: '',
+                    keywords: ['Equip'],
+                  }
+                : bitingPalmNinja
             }
+            variant="preview"
+            actionChrome={false}
           />
-        )}
-      </div>
+          {(globals['mechanicHelpDensity'] ?? density) === 'repeated' ? (
+            <RepeatedHelp />
+          ) : (
+            <CardMechanicHelp
+              items={
+                itemsByDensity[(globals['mechanicHelpDensity'] as Density | undefined) ?? density]
+              }
+            />
+          )}
+        </div>
+      )}
     </div>
   ),
 } satisfies Meta<{ density: Density }>
@@ -216,12 +230,16 @@ export const Panel: Story = {
     if ((globals['mechanicHelpDensity'] ?? args.density) !== 'dense') {
       return
     }
-    const help = within(canvasElement).getByRole('complementary', { name: 'Card mechanics' })
-    await expect(help.scrollHeight).toBeGreaterThan(help.clientHeight)
-    help.scrollTop = help.scrollHeight
+    const reading = within(canvasElement).getByRole('complementary', {
+      name: 'Biting-Palm Ninja inspection',
+    })
+    const help = within(reading).getByRole('complementary', { name: 'Card mechanics' })
+    await expect(reading.scrollHeight).toBeGreaterThan(reading.clientHeight)
+    await expect(help.scrollHeight).toBe(help.clientHeight)
+    reading.scrollTop = reading.scrollHeight
     const last = within(help).getByRole('heading', { name: 'Lifelink' }).getBoundingClientRect()
-    await expect(last.bottom).toBeLessThanOrEqual(help.getBoundingClientRect().bottom)
-    help.scrollTop = 0
+    await expect(last.bottom).toBeLessThanOrEqual(reading.getBoundingClientRect().bottom)
+    reading.scrollTop = 0
   },
   parameters: {
     modes: {

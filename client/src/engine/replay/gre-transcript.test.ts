@@ -305,6 +305,9 @@ test('bundle card metadata fills the store cache shape', () => {
     subtypes: null,
     imageUrl: null,
     keywords: [],
+    rulesText: null,
+    rulesUnavailable: true,
+    mechanicHelp: [],
   })
 })
 
