@@ -28,6 +28,7 @@ import {
   type SocketUse,
 } from './friend-access.ts'
 import { empty, json, readBounded, type Routes } from './platform/http.ts'
+import { acceptCheckpoint, recordPick, type Draft } from './pod-draft.ts'
 
 const MAX_PODS = 64
 const MAX_CREATE_BYTES = 4096
@@ -46,6 +47,7 @@ interface Pod {
   host: Person
   people: Map<string, Person>
   revision: number
+  draft: Draft | null
   grace?: ReturnType<typeof setTimeout>
 }
 
@@ -83,28 +85,41 @@ function send(pod: Pod, person: Person) {
   if (person.socket === null) {
     return
   }
+  const { draft } = pod
+  const pending = new Set(draft?.pending.map(({ seat }) => seat))
   const people = [...pod.people.values()]
     .sort((a, b) => a.seat - b.seat)
-    .map(({ seat, name, socket }) => ({
-      seat,
-      name,
-      connected: socket !== null,
-      waiting: false,
-      ready: false,
-      challenging: null,
-      playing: false,
-    }))
+    .map(({ seat, name, socket }) => {
+      const view = draft?.views.get(seat)
+      return {
+        seat,
+        name,
+        connected: socket !== null,
+        waiting:
+          pending.has(seat) ||
+          (draft !== null &&
+            view !== undefined &&
+            !view.complete &&
+            draft.checkpoint.picks.some((pick) => pick.seat === seat && pick.turn === view.turn)),
+        ready: false,
+        challenging: null,
+        playing: false,
+      }
+    })
   const state: PodState = {
     revision: pod.revision,
     you: person.seat,
     host: pod.host.seat,
     people,
-    packSets: null,
-    view: null,
-    submitted: false,
+    packSets: draft?.checkpoint.packSets ?? null,
+    view: draft?.views.get(person.seat) ?? null,
+    submitted: pending.has(person.seat),
     deck: null,
     duel: null,
-    recovery: null,
+    recovery:
+      draft !== null && person === pod.host
+        ? { checkpoint: draft.checkpoint, pending: draft.pending }
+        : null,
   }
   sendOrClose(person.socket, JSON.stringify(state))
 }
@@ -148,7 +163,13 @@ export class PodRelay {
           }
           const code = randomBytes(16).toString('hex')
           const host: Person = { browserId, name: wanted.name, seat: 0, socket: null }
-          const pod = { code, host, people: new Map([[browserId, host]]), revision: 0 }
+          const pod: Pod = {
+            code,
+            host,
+            people: new Map([[browserId, host]]),
+            revision: 0,
+            draft: null,
+          }
           this.pods.set(code, pod)
           this.awaitHost(pod)
           this.timer ??= setInterval(() => this.pingAll(), PING_MS).unref()
@@ -189,6 +210,9 @@ export class PodRelay {
     }
     let person = pod.people.get(browserId)
     if (person === undefined) {
+      if (pod.draft !== null) {
+        return refuse(socket, 'started')
+      }
       const taken = new Set([...pod.people.values()].map(({ seat }) => seat))
       let seat = 0
       while (taken.has(seat)) {
@@ -208,7 +232,7 @@ export class PodRelay {
     if (person === pod.host) {
       clearTimeout(pod.grace)
     }
-    if (person.socket === null) {
+    if (person.socket === null && pod.draft === null) {
       pod.revision++
     }
     hangUp(person, 'elsewhere')
@@ -248,7 +272,9 @@ export class PodRelay {
     socket.data.place = null
     const { pod, person } = place
     person.socket = null
-    pod.revision++
+    if (pod.draft === null) {
+      pod.revision++
+    }
     if (person === pod.host) {
       this.awaitHost(pod)
     }
@@ -263,7 +289,28 @@ export class PodRelay {
 
   private apply(pod: Pod, person: Person, command: PodCommand): boolean {
     switch (command.type) {
+      case 'pick':
+        return pod.draft !== null && recordPick(pod.draft, person.seat, command.pick)
+      case 'commit': {
+        if (person !== pod.host || command.revision !== pod.revision) {
+          return false
+        }
+        const people = [...pod.people.values()]
+        if (pod.draft === null && people.some(({ socket }) => socket === null)) {
+          return false
+        }
+        const seats = people.map(({ seat }) => seat).sort((a, b) => a - b)
+        const draft = acceptCheckpoint(command, seats, pod.draft)
+        if (draft === null) {
+          return false
+        }
+        pod.draft = draft
+        break
+      }
       case 'name': {
+        if (pod.draft !== null) {
+          return false
+        }
         const name = nameFor(pod, person.browserId, command.name)
         if (person.name === name) {
           return false
@@ -272,7 +319,7 @@ export class PodRelay {
         break
       }
       case 'swap': {
-        if (person !== pod.host || command.from === command.to) {
+        if (pod.draft !== null || person !== pod.host || command.from === command.to) {
           return false
         }
         const people = [...pod.people.values()]
@@ -291,14 +338,19 @@ export class PodRelay {
       }
       case 'remove': {
         const removed = [...pod.people.values()].find(({ seat }) => seat === command.seat)
-        if (person !== pod.host || removed === undefined || removed === pod.host) {
+        if (
+          pod.draft !== null ||
+          person !== pod.host ||
+          removed === undefined ||
+          removed === pod.host
+        ) {
           return false
         }
         this.vacate(pod, removed, 'removed')
         break
       }
       case 'leave':
-        if (person === pod.host) {
+        if (pod.draft !== null || person === pod.host) {
           return false
         }
         this.vacate(pod, person, 'left')
