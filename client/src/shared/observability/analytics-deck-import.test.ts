@@ -45,12 +45,17 @@ describe('deck import rejection analytics', () => {
       errorCount: 3,
       inputLength: 120,
       lineCount: 9,
+      format: 'tagged',
+      rowResolution: 'some_resolved',
     })
 
     expect(events).toHaveLength(1)
     expect(events[0]?.name).toBe('deck-import-rejected')
     expect(events[0]?.data).toMatchObject({
       stage: 'parse',
+      source: 'setup',
+      format: 'tagged',
+      row_resolution: 'some_resolved',
       errorCount: 3,
       inputLength: 120,
       lineCount: 9,
@@ -62,6 +67,35 @@ describe('deck import rejection analytics', () => {
       'cause_card_not_found',
       'cause_unrecognized_line',
     ])
+  })
+
+  it('reports only the allowed link label or the text checker reason', () => {
+    const events = capture()
+    const basics = {
+      source: 'decks',
+      stage: 'parse',
+      errorCount: 1,
+      lineCount: 1,
+      inputLength: 30,
+    } as const
+    trackDeckImportRejected({ ...basics, causes: { link: 1 }, linkHost: 'moxfield' })
+    trackDeckImportRejected({
+      ...basics,
+      causes: { unavailable: 1 },
+      format: 'mtgo',
+      unavailable: 'catalog_load_failed',
+    })
+    expect(events).toHaveLength(2)
+    expect(events[0]?.data).toMatchObject({ source: 'decks', cause: 'link', link_host: 'moxfield' })
+    expect(events[0]?.data).not.toHaveProperty('format')
+    expect(events[1]?.data).toMatchObject({
+      source: 'decks',
+      cause: 'unavailable',
+      format: 'mtgo',
+      unavailable_reason: 'catalog_load_failed',
+    })
+    expect(events[1]?.data).not.toHaveProperty('link_host')
+    expect(events[1]?.data).not.toHaveProperty('row_resolution')
   })
 
   it('reports an opened paste by its dialect and size alone', () => {
