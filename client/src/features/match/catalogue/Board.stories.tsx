@@ -162,11 +162,18 @@ export const Midgame: Story = {
       const { width, height } = face.getBoundingClientRect()
       await expect(Math.abs(height - (width * 88) / 63)).toBeLessThan(1)
       const rules = face.querySelector<HTMLElement>('[data-card-rules]')!
-      if (rules.scrollHeight > rules.clientHeight) {
-        await waitFor(() => expect(getComputedStyle(rules).fontSize).toBe('12px'))
-        beast.dispatchEvent(new WheelEvent('wheel', { bubbles: true, deltaY: 100 }))
-        await expect(rules.scrollTop).toBeGreaterThan(0)
-      }
+      await waitFor(() => expect(getComputedStyle(rules).fontSize).toBe('12px'))
+      await expect(rules.scrollHeight).toBeGreaterThan(rules.clientHeight)
+      beast.dispatchEvent(new WheelEvent('wheel', { bubbles: true, deltaY: 40 }))
+      await expect(rules.scrollTop).toBeGreaterThan(0)
+      await userEvent.keyboard('{Tab}')
+      await expect(inspection).toHaveFocus()
+      await userEvent.keyboard('{End}')
+      await expect(rules.scrollTop).toBeGreaterThanOrEqual(
+        rules.scrollHeight - rules.clientHeight - 1,
+      )
+      await userEvent.keyboard('{Escape}')
+      await expect(beast).toHaveFocus()
     }
     await userEvent.keyboard('{Enter}')
     const dialog = await canvas.findByRole('dialog')

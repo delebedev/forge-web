@@ -253,7 +253,7 @@ const readingScenes: SceneDef[] = [
       const rules = reader.locator('[data-card-rules]')
       await expect(rules).toContainText('You may exile a nonland card from your hand.')
       await expect(rules).toContainText('Spend this mana only to cast the last card exiled')
-      const range = await reader.evaluate((node) => {
+      const range = await rules.evaluate((node) => {
         const top = node.scrollTop
         const max = node.scrollHeight - node.clientHeight
         return { top, max }
@@ -262,11 +262,11 @@ const readingScenes: SceneDef[] = [
       expect(range.max).toBeGreaterThan(0)
       await dense.press('Tab')
       await expect(reader).toBeFocused()
-      await setCaption(scene, 'Scroll one reading region from the first instruction to the last')
+      await setCaption(scene, 'Scroll the rules from the first instruction to the last')
       await reader.press('End')
       await expect
         .poll(() =>
-          reader.evaluate((node) =>
+          rules.evaluate((node) =>
             Math.abs(node.scrollHeight - node.clientHeight - node.scrollTop),
           ),
         )
