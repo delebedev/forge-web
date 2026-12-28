@@ -1,3 +1,4 @@
+import { LoadingStatus } from '@shared/ui/LoadingStatus'
 import { useState } from 'react'
 import { readPodDeck } from '@contract/limited-deck'
 import type { TableDeck } from '@contract/table-wire'
@@ -27,15 +28,16 @@ export function PodBuilder({
 
   const savedBuild = deck ? restorePodDeck(deck, pool) : undefined
   const invalid = Boolean(deck && !savedBuild)
-  if (!view?.complete || (!index && !failed) || invalid) {
+  if (view?.complete && !index && !failed) {
+    return <LoadingStatus title="Loading your pool" action={{ label: backLabel, onClick: back }} />
+  }
+  if (!view?.complete || invalid) {
     return (
       <section aria-label="Draft deck">
         {invalid ? (
           <p role="alert">Couldn’t open your draft deck.</p>
         ) : (
-          <p role="status">
-            {view?.complete ? 'Loading your pool…' : 'Waiting for the draft to finish…'}
-          </p>
+          <p role="status">Waiting for the draft to finish…</p>
         )}
         <Button variant="secondary" onClick={back}>
           {backLabel}

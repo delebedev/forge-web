@@ -1,3 +1,4 @@
+import { LoadingStatus } from '@shared/ui/LoadingStatus'
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { FriendRoomSchema, FriendStatusSchema } from '@contract/wire-schemas'
 import { greStore } from '@engine/runtime/gre-store'
@@ -317,20 +318,15 @@ function Table({ invite }: { invite?: string }) {
             <h1>{finalTitle}</h1>
             <NextGame room={room} state={state} />
           </div>
-        ) : (
+        ) : phase === 'waiting' ? (
           <div className={styles.wait} role="status">
-            <span className={styles.kicker}>
-              {phase === 'loading' ? state.format : 'Private game'}
-            </span>
-            <h1>
-              {phase === 'waiting'
-                ? 'Your friend is choosing a deck'
-                : phase === 'loading'
-                  ? 'Dealing opening hands…'
-                  : 'Connecting…'}
-            </h1>
-            {phase === 'loading' && <p>The first game may take a minute to load.</p>}
+            <span className={styles.kicker}>Private game</span>
+            <h1>Your friend is choosing a deck</h1>
           </div>
+        ) : phase === 'loading' ? (
+          <LoadingStatus title="Dealing opening hands" detail={state.format} />
+        ) : (
+          <LoadingStatus title="Connecting to the table" />
         )}
       </div>
     </main>

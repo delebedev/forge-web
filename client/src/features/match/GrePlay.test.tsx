@@ -22,11 +22,8 @@ afterAll(() => {
 })
 
 test('the engine is ready before its first board: the start still says what it waits for', () => {
-  const html = renderToStaticMarkup(
-    <GrePlay browserPhase="active" browserStatus="Starting the match…" onBackToPlay={() => {}} />,
-  )
+  const html = renderToStaticMarkup(<GrePlay browserPhase="active" onBackToPlay={() => {}} />)
   expect(html).toContain('Starting game')
-  expect(html).not.toContain('Starting the match…')
   expect(html).not.toContain('aria-valuenow')
   expect(html).toContain('Cancel')
 })
@@ -37,7 +34,6 @@ test('a solo start shows the selected playmat without the battlefield or its con
       <GrePlay
         initialConfig={{ execution: 'browser', gameType: 'commander', attemptId: 'start' }}
         browserPhase={browserPhase}
-        browserStatus="Starting the match…"
         onBackToPlay={() => {}}
       />,
     )
@@ -56,7 +52,6 @@ test('puzzles and recovery also start on a bare playmat', () => {
       <GrePlay
         initialConfig={{ execution: 'browser', gameType: 'puzzle', challengeId: 'puzzle' }}
         browserPhase={browserPhase}
-        browserStatus="Preparing the position…"
       />,
     )
     expect(html).toContain('data-playmat=')
@@ -77,18 +72,28 @@ test('a private table keeps its options available before the deal', () => {
 test('only the detail and bar change when the rules finish loading', () => {
   for (const progress of [{ kind: 'rules' as const, done: 58, total: 100 }, undefined]) {
     const html = renderToStaticMarkup(
-      <GrePlay
-        browserPhase="preparing"
-        browserStatus="Release files verified"
-        browserProgress={progress}
-        onBackToPlay={() => {}}
-      />,
+      <GrePlay browserPhase="preparing" browserProgress={progress} onBackToPlay={() => {}} />,
     )
     expect(html).toContain('Starting game')
     expect(html).toContain('role="progressbar"')
     expect(html).toContain('Cancel')
-    expect(html).not.toContain('Release files verified')
     expect(html.includes('aria-valuenow="58"')).toBe(!!progress)
     expect(html.includes('Loading rules · 58%')).toBe(!!progress)
   }
+})
+
+test('fetching the puzzle and starting the engine share the same loading screen', () => {
+  const render = (opening: boolean) =>
+    renderToStaticMarkup(
+      <GrePlay
+        browserPhase={opening ? 'opening-puzzle' : 'preparing'}
+        initialConfig={opening ? null : { gameType: 'puzzle' }}
+        showHeader={false}
+        showDeckConfig={false}
+        onBackToPlay={() => {}}
+      />,
+    )
+  expect(render(true)).toContain('Opening puzzle')
+  expect(render(true)).toContain('Cancel')
+  expect(render(true)).toBe(render(false))
 })

@@ -321,7 +321,10 @@ export const FullTableReady: Story = {
   play: async () => {
     await opensOwnAndComputerDecks()
     await press('Start game')
-    await expect(screen.getByRole('heading', { name: 'Dealing opening hands…' })).toBeVisible()
+    await expect(
+      await screen.findByRole('progressbar', { name: 'Dealing opening hands' }),
+    ).toBeVisible()
+    await expect(button('Close table')).toBeEnabled()
   },
 }
 

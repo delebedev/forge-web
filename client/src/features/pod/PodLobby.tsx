@@ -1,3 +1,4 @@
+import { LoadingStatus } from '@shared/ui/LoadingStatus'
 import { useState } from 'react'
 import { POD_SIZE } from '@contract/pod-wire'
 import { TableNameSchema } from '@contract/table-wire'
@@ -65,6 +66,10 @@ function BoosterLineup({
     })
   }
 
+  if (busy) {
+    return <LoadingStatus title="Opening boosters" />
+  }
+
   return (
     <section aria-label="Booster lineup">
       {failed ? (
@@ -85,7 +90,7 @@ function BoosterLineup({
           onSelect={chooseSet}
         >
           <Button disabled={!canStart || !a} onClick={() => start([a, b, c])}>
-            {busy ? 'Starting draft…' : 'Start draft'}
+            Start draft
           </Button>
         </SetPicker>
       )}
@@ -128,7 +133,7 @@ export function PodLobby({ state, send, invite, connected, busy, start, onLeave 
         </div>
       </header>
       {!self ? (
-        <p role="status">Connecting to the draft pod…</p>
+        <LoadingStatus title="Connecting to the draft pod" />
       ) : (
         <div className={styles.layout}>
           <div className={styles.roster}>
@@ -221,18 +226,16 @@ export function PodLobby({ state, send, invite, connected, busy, start, onLeave 
           </div>
           <div className={styles.setup}>
             {isHost && <BoosterLineup canStart={canStart} busy={busy} start={start} />}
-            <p role="status">
+            <p role="status" hidden={busy}>
               {!connected
                 ? 'Reconnecting to the draft pod…'
-                : busy
-                  ? 'Opening boosters…'
-                  : people.length < 2
-                    ? 'Waiting for another player to join.'
-                    : away
-                      ? `Waiting for ${away.name} to reconnect.`
-                      : isHost
-                        ? 'Everyone is online.'
-                        : `Waiting for ${hostName} to start the draft.`}
+                : people.length < 2
+                  ? 'Waiting for another player to join.'
+                  : away
+                    ? `Waiting for ${away.name} to reconnect.`
+                    : isHost
+                      ? 'Everyone is online.'
+                      : `Waiting for ${hostName} to start the draft.`}
             </p>
             <p>
               {isHost

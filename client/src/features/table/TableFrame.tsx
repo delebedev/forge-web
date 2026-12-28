@@ -37,18 +37,10 @@ export function TableFrame({
   )
 }
 
-/** One thing in the middle of the page: a wait, an ending, a requirement. */
-export function TableMessage({
-  title,
-  children,
-  waiting = false,
-}: {
-  title: string
-  children?: ReactNode
-  waiting?: boolean
-}) {
+/** One thing in the middle of the page: an ending or a requirement. */
+export function TableMessage({ title, children }: { title: string; children?: ReactNode }) {
   return (
-    <div className={styles.message} role={waiting ? 'status' : undefined}>
+    <div className={styles.message}>
       <h1>{title}</h1>
       {children}
     </div>

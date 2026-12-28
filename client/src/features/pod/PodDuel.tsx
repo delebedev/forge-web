@@ -5,6 +5,7 @@ import { TableFrame, TableMessage, isHost } from '@features/table/TableFrame'
 import { TablePage } from '@features/table/TablePage'
 import { TableRoom } from '@features/table/table-room'
 import { useTableConnection } from '@features/table/use-table-connection'
+import { LoadingStatus } from '@shared/ui/LoadingStatus'
 import { Button } from '@shared/ui/Button'
 
 /** One pair has already agreed to play and has seats and decks reserved by the relay. */
@@ -44,16 +45,18 @@ export function PodDuel({
   const waiting = !result && link !== 'over'
   return (
     <TableFrame format="draft">
-      <TableMessage
-        waiting={waiting}
-        title={
-          result ? lastGame(result) : waiting ? 'Joining your opponent…' : 'This game has ended'
-        }
-      >
-        <Button onClick={onReturn} disabled={!connected}>
-          Back to draft pod
-        </Button>
-      </TableMessage>
+      {waiting ? (
+        <LoadingStatus
+          title="Joining your opponent"
+          action={{ label: 'Back to draft pod', onClick: onReturn, disabled: !connected }}
+        />
+      ) : (
+        <TableMessage title={result ? lastGame(result) : 'This game has ended'}>
+          <Button onClick={onReturn} disabled={!connected}>
+            Back to draft pod
+          </Button>
+        </TableMessage>
+      )}
     </TableFrame>
   )
 }

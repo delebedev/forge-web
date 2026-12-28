@@ -1,3 +1,4 @@
+import { LoadingStatus } from '@shared/ui/LoadingStatus'
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
 import { priority } from '@engine/priority/priority'
 import { recordCourseResult } from '@shared/api/course-records'
@@ -58,7 +59,6 @@ export function GrePlay({
   browserRecovered = false,
   browserRecoveryFailed = false,
   browserPhase = 'idle',
-  browserStatus = '',
   browserProgress,
   browserError = '',
   playAgainLabel,
@@ -85,8 +85,7 @@ export function GrePlay({
   onReloadPage?: () => void
   browserRecovered?: boolean
   browserRecoveryFailed?: boolean
-  browserPhase?: 'idle' | 'preparing' | 'active' | 'recovering' | 'failed' | 'lost'
-  browserStatus?: string
+  browserPhase?: GreSessionSnapshot['browserPhase'] | 'opening-puzzle'
   browserProgress?: GreSessionSnapshot['browserProgress']
   browserError?: string
   playAgainLabel?: string
@@ -99,7 +98,8 @@ export function GrePlay({
   const board = useBoardSnapshot()
   const waitingForBrowserState =
     browserPhase === 'active' && !board.boardReady && !board.gameOver && !board.connectionClose
-  const preparingBrowser = browserPhase === 'preparing' || waitingForBrowserState
+  const preparingBrowser =
+    browserPhase === 'preparing' || browserPhase === 'opening-puzzle' || waitingForBrowserState
   const showEmptyPlaymat =
     preparingBrowser ||
     browserPhase === 'recovering' ||
@@ -346,14 +346,18 @@ export function GrePlay({
           </section>
         )}
 
-        {(preparingBrowser || browserPhase === 'recovering') && browserStatus && !unsupported && (
-          <GameLoading
-            recovering={browserPhase === 'recovering'}
-            puzzle={initialConfig?.gameType === 'puzzle'}
-            progress={waitingForBrowserState ? undefined : browserProgress}
-            onCancel={onBackToPlay ? leaveGame : undefined}
-          />
-        )}
+        {showEmptyPlaymat &&
+          tableControls === undefined &&
+          !unsupported &&
+          !launchError &&
+          !leaveError && (
+            <GameLoading
+              recovering={browserPhase === 'recovering'}
+              puzzle={browserPhase === 'opening-puzzle' || initialConfig?.gameType === 'puzzle'}
+              progress={waitingForBrowserState ? undefined : browserProgress}
+              onCancel={onBackToPlay ? leaveGame : undefined}
+            />
+          )}
 
         {browserPhase === 'failed' && browserError && !launchError && (
           <BrowserStoppedPanel
@@ -526,43 +530,28 @@ function GameLoading({
   progress: GreSessionSnapshot['browserProgress']
   onCancel: (() => void) | undefined
 }) {
-  const [slow, setSlow] = useState(false)
-  useEffect(() => {
-    const timer = window.setTimeout(() => setSlow(true), 8000)
-    return () => window.clearTimeout(timer)
-  }, [])
   const title = recovering ? 'Resuming game' : puzzle ? 'Opening puzzle' : 'Starting game'
   const measured = progress && progress.total > 0 ? progress : null
   const percent = measured
     ? Math.min(100, Math.max(0, Math.floor((measured.done * 100) / measured.total)))
-    : undefined
+    : 0
+  const label = measured?.kind === 'rules' ? 'Loading rules' : 'Replaying moves'
   return (
-    <section className={styles.preparing}>
-      <strong role="status">{title}</strong>
-      <div
-        role="progressbar"
-        aria-label={
-          measured?.kind === 'rules' ? 'Loading rules' : measured ? 'Replaying moves' : title
-        }
-        aria-valuenow={percent}
-      >
-        <span style={percent == null ? undefined : { width: `${percent}%` }} />
-      </div>
-      <p>
-        {measured
-          ? measured.kind === 'rules'
-            ? `Loading rules · ${percent}%`
-            : `Replaying moves · ${measured.done} of ${measured.total}`
-          : slow &&
-            (recovering
-              ? 'Restoring your position can take a little longer.'
-              : 'The first game can take a little longer.')}
-      </p>
-      {onCancel && (
-        <button type="button" onClick={onCancel}>
-          Cancel
-        </button>
-      )}
-    </section>
+    <LoadingStatus
+      overlay
+      title={title}
+      progress={measured ? { label, percent } : undefined}
+      detail={
+        measured
+          ? `${label} · ${measured.kind === 'rules' ? `${percent}%` : `${measured.done} of ${measured.total}`}`
+          : undefined
+      }
+      slowDetail={
+        recovering
+          ? 'Restoring your position can take a little longer.'
+          : 'The first game can take a little longer.'
+      }
+      action={onCancel ? { label: 'Cancel', onClick: onCancel } : undefined}
+    />
   )
 }

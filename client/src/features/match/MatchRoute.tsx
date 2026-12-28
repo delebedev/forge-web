@@ -52,7 +52,6 @@ export function MatchRoute() {
         showHeader={false}
         showHeaderActions={false}
         browserPhase={session.browserPhase}
-        browserStatus={session.browserStatus}
         browserProgress={session.browserProgress}
         browserError={session.browserError}
         browserRecovered={session.browserRecovered}

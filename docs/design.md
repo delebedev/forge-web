@@ -69,6 +69,10 @@ Desktop acceptance covers 1280×720, 1440×900, 1440×1080 and 1920×1080 or lar
 
 ## Waiting and transitions
 
+Use [LoadingStatus](../client/src/shared/ui/LoadingStatus.tsx) when the whole task is waiting.
+Keep it inside the area being prepared, so a replay can load while the player signs in.
+For a local change like checking a deck, show the status beside the affected control.
+
 - Take the player straight to the destination. After Start game, show the selected playmat. Reveal the table when there is a hand, decision or position to see. Leave unknown life totals and turn labels off the screen.
 - Let short waits pass quietly. For longer waits, center the task label and a thin progress bar directly on the playmat. Use “Starting game”, “Opening puzzle” or “Resuming game”. Reserve room below the bar for changing details so the label and Cancel, when offered, stay put.
 - Show a percentage only for work with a known total. “Loading rules · 58%” describes just that step. When the total is unknown, use the same bar to indicate activity. Keep it still with reduced motion.

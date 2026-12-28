@@ -1,3 +1,4 @@
+import { LoadingStatus } from '@shared/ui/LoadingStatus'
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { useBoardSnapshot } from '@engine/runtime/hooks'
 import { GrePlay } from '@features/match/GrePlay'
@@ -9,7 +10,7 @@ import { chooseDeck } from './TableSeat'
 import { Lobby } from './Lobby'
 import { askHolds, askNow, TableDialog, type Ask, type AskFor } from './TableDialog'
 import { ending, TableEnd } from './TableEnd'
-import { awayPlayers, hostName, isHost, seatAt, TableFrame, TableMessage } from './TableFrame'
+import { awayPlayers, hostName, isHost, seatAt, TableFrame } from './TableFrame'
 import type { TableSession, TableView } from './session'
 import styles from './Table.module.css'
 
@@ -75,9 +76,10 @@ function Gathering({ view, session, onAsk }: ScreenProps) {
   if (!table) {
     return (
       <TableFrame>
-        <TableMessage waiting title="Connecting to the table…">
-          {link === 'retrying' && <p>The table does not answer yet. Trying again.</p>}
-        </TableMessage>
+        <LoadingStatus
+          title="Connecting to the table"
+          detail={link === 'retrying' ? 'The table does not answer yet. Trying again.' : undefined}
+        />
       </TableFrame>
     )
   }
@@ -131,15 +133,17 @@ function Gathering({ view, session, onAsk }: ScreenProps) {
 
 function Dealing({ view: { table, link } }: { view: TableView }) {
   return (
-    <TableMessage waiting title="Dealing opening hands…">
-      <p>
-        {link !== 'open'
+    <LoadingStatus
+      title="Dealing opening hands"
+      detail={
+        link !== 'open'
           ? 'You lost the connection to the table. Getting it back…'
           : isHost(table)
-            ? 'Your browser is getting the game ready. The first game may take a minute, so keep this tab open.'
-            : `Waiting for ${hostName(table)}’s browser to get the game ready. The first game may take a minute.`}
-      </p>
-    </TableMessage>
+            ? undefined
+            : `Waiting for ${hostName(table)}’s browser to get the game ready.`
+      }
+      slowDetail="The first game may take a minute. Keep this tab open."
+    />
   )
 }
 
