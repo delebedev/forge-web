@@ -197,7 +197,7 @@ internal object BrowserLimited {
             FModel.getMagicDb().editions.get(code)?.draftType == CardEdition.DraftType.Normal &&
             File(ForgeConstants.DRAFT_RANKINGS_FOLDER, "${code.lowercase()}.rnk").isFile
 
-    private fun supported(set: String): String {
+    internal fun supported(set: String): String {
         val code = set.uppercase()
         require(isSupported(code)) { "Unsupported limited set: $set" }
         BrowserPrintSheets.install()
@@ -208,7 +208,7 @@ internal object BrowserLimited {
     }
 
     /** Packs, bot land editions and bot deck building draw from Forge's per-thread generator. */
-    private fun <T> seeded(
+    internal fun <T> seeded(
         seed: Long,
         block: () -> T,
     ): T {
