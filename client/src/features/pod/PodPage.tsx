@@ -19,7 +19,11 @@ export function PodPage({ code }: { code: string }) {
     room.snapshot,
   )
   const [leaving, setLeaving] = useState(false)
-  const [editing, setEditing] = useState(false)
+  // Keep the builder mounted until the relay echoes the changed list, even across a disconnect.
+  const [editing, setEditing] = useState<string>()
+  if (editing && state?.deck?.list !== editing) {
+    setEditing(undefined)
+  }
   useEffect(() => {
     const restored = (event: PageTransitionEvent) => {
       if (event.persisted) {
@@ -81,10 +85,13 @@ export function PodPage({ code }: { code: string }) {
       return (
         <PodBuilder
           {...props}
-          onCancel={editing ? () => setEditing(false) : undefined}
+          onCancel={editing ? () => setEditing(undefined) : undefined}
           onSubmit={(next) => {
-            room.send({ type: 'deck', deck: next })
-            setEditing(false)
+            if (next.list === deck?.list) {
+              setEditing(undefined)
+            } else {
+              room.send({ type: 'deck', deck: next })
+            }
           }}
         />
       )
@@ -94,7 +101,7 @@ export function PodPage({ code }: { code: string }) {
         {...props}
         onEdit={() => {
           room.send({ type: 'challenge', seat: null })
-          setEditing(true)
+          setEditing(deck.list)
         }}
       />
     )

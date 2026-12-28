@@ -1,5 +1,6 @@
 import type { Server } from 'bun'
 import { randomBytes } from 'node:crypto'
+import { readPodDeck } from './contract/limited-deck.ts'
 import {
   CreatePodSchema,
   POD_SIZE,
@@ -221,8 +222,13 @@ export class PodRelay {
 
   private apply(pod: Pod, person: Person, command: PodCommand): boolean {
     switch (command.type) {
-      case 'deck':
-        if (!pod.draft?.views.get(person.seat)?.complete || person.duel !== null) {
+      case 'deck': {
+        const view = pod.draft?.views.get(person.seat)
+        if (
+          !view?.complete ||
+          person.duel !== null ||
+          (command.deck && !readPodDeck(command.deck.list, view.pool))
+        ) {
           return false
         }
         if (person.deck?.name === command.deck?.name && person.deck?.list === command.deck?.list) {
@@ -231,11 +237,12 @@ export class PodRelay {
         person.deck = command.deck
         this.clearChallenges(pod, person)
         return true
+      }
       case 'challenge':
         return this.challenge(pod, person, command.seat)
       case 'return': {
         const duel = person.duel
-        if (duel === null || duel.table.code !== command.code) {
+        if (duel === null || duel.table.code !== command.code || duel.table.playing()) {
           return false
         }
         person.duel = null

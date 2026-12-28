@@ -64,6 +64,7 @@ interface Reservation {
 export interface ReservedDuel {
   code: string
   played: () => boolean
+  playing: () => boolean
   close: () => void
   releasePod: () => void
 }
@@ -218,6 +219,14 @@ export class TableRelay {
       } else if (command.type === 'close' && seat.number === HOST_SEAT) {
         hangUp(seat, 'left')
         this.end(table, 'host-closed', 'hostLeft')
+      } else if (
+        this.reservations.has(table.code) &&
+        (command.type === 'deck' ||
+          command.type === 'ready' ||
+          (command.type === 'start' && table.game > 0))
+      ) {
+        // A pod reserves one game with two agreed builds. Changes belong back in the pod.
+        sendTable(table, seat)
       } else if (command.type !== 'close' && apply(table, seat, command)) {
         const reservation = this.reservations.get(table.code)
         if (reservation !== undefined) {
@@ -304,6 +313,7 @@ export class TableRelay {
     return {
       code: table.code,
       played: () => reservation.played,
+      playing: () => table.stage === 'playing',
       close,
       releasePod: () => {
         if (reservation.played) {

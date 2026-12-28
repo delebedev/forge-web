@@ -1,3 +1,5 @@
+import { useState } from 'react'
+import { readPodDeck } from '@contract/limited-deck'
 import type { TableDeck } from '@contract/table-wire'
 import { useCardIndex } from '@features/decks/use-card-index'
 import { LimitedDeckBuilder } from '@features/limited/LimitedDeckBuilder'
@@ -18,6 +20,7 @@ export function PodBuilder({
 }) {
   const { index, failed } = useCardIndex()
   const { view, deck } = state
+  const [problem, setProblem] = useState<string | null>(null)
   const pool = usePodCards(view?.pool, index)
   const back = onCancel ?? onLeave
   const backLabel = onCancel ? 'Cancel editing' : 'Leave draft'
@@ -47,13 +50,18 @@ export function PodBuilder({
       initialSide="mainboard"
       sidePicks={view.sidePicks}
       savedBuild={savedBuild}
-      error={connected ? null : 'Reconnecting to the draft…'}
+      error={connected ? problem : 'Reconnecting to the draft…'}
       onBack={back}
       backLabel={backLabel}
       submitLabel="Use this deck"
       onSubmit={(mainboard, sideboard) => {
         const next = podTableDeck(deck?.name ?? POD_DECK_NAME, mainboard, sideboard)
-        if (connected && next) {
+        if (!next || !readPodDeck(next.list, view.pool)) {
+          setProblem(
+            'Use at least 40 cards from your picks and basic lands. Check your sideboard for extra copies.',
+          )
+        } else if (connected) {
+          setProblem(null)
           onSubmit(next)
         }
       }}
