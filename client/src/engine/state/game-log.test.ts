@@ -752,3 +752,66 @@ test('logs who becomes the monarch', () => {
     'Opponent becomes the monarch.',
   ])
 })
+
+test('a public reveal remains readable after the temporary views retire for either seat', () => {
+  for (const viewerSeatId of [1, 2]) {
+    const log = new GameLog()
+    const before = { ...initial, viewerSeatId }
+    log.append(EMPTY_GAME_STATE, before, true)
+    const shown = applyGsm(before, {
+      gameStateId: 2,
+      gameObjects: [201, 202].map((instanceId) => ({
+        instanceId,
+        type: GameObjectType.RevealedCard,
+        visibility: Visibility.Public,
+        grpId: 904,
+      })),
+      persistentAnnotations: [201, 202].map((id) => ({
+        id,
+        type: [AnnotationType.CardRevealed],
+        affectedIds: [id],
+        affectorId: 300,
+      })),
+    })
+    log.append(before, shown, false)
+    const held = applyGsm(shown, {
+      gameStateId: 3,
+      persistentAnnotations: [
+        { id: 203, type: [AnnotationType.CardRevealed], affectedIds: [201], affectorId: 300 },
+      ],
+    })
+    log.append(shown, held, false)
+    const retired = applyGsm(held, {
+      gameStateId: 4,
+      diffDeletedInstanceIds: [201, 202],
+      diffDeletedPersistentAnnotationIds: [201, 202, 203],
+    })
+    log.append(held, retired, false)
+    expect(log.snapshot(meta).map((entry) => entry.text)).toEqual([
+      'Island and Island are revealed.',
+    ])
+  }
+})
+
+test('a private look, an excluded row and ordinary hand identities never become public reveals', () => {
+  const log = new GameLog()
+  log.append(EMPTY_GAME_STATE, initial, true)
+  const state = applyGsm(initial, {
+    gameStateId: 2,
+    gameObjects: [201, 202, 203, 204].map((instanceId) => ({
+      instanceId,
+      grpId: 901,
+      type: instanceId === 203 ? GameObjectType.Card : GameObjectType.RevealedCard,
+      visibility: instanceId === 201 ? Visibility.Private : Visibility.Public,
+      viewers: [1],
+    })),
+    persistentAnnotations: [201, 202, 203, 205].map((id) => ({
+      id,
+      type: [AnnotationType.CardRevealed],
+      affectedIds: [id],
+      excludedSeatIds: id === 202 ? [1] : [],
+    })),
+  })
+  log.append(initial, state, false)
+  expect(log.snapshot(meta)).toEqual([])
+})

@@ -11,6 +11,7 @@
     "e2e/engine/friends.spec.ts"
   ],
   "transport": [
+    "e2e/match/reveal-transport.spec.ts",
     "e2e/match/gre-prompt-transport.spec.ts",
     "e2e/match/gre-static-choice-transport.spec.ts",
     "e2e/match/match-route.spec.ts",

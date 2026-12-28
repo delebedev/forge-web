@@ -162,6 +162,14 @@ Resolve links in the viewer's displayed snapshot. Respect visibility, zone chang
 
 When Forge knows a fact that the client cannot express, extend the shared Leyline projection. A card name or a sentence of rules text cannot establish a restriction, identify its source or decide legality. Check the whole transition with a real position, including an unaffected ability or second copy and the moment the effect ends.
 
+### Remembering a public reveal
+
+In Recent plays and the game log, Lay of the Land can reveal Forest even when the next update has already removed the view. [Game events](../client/src/engine/state/game-events.ts) pair a fresh, viewer-allowed [CardRevealed](../leyline/docs/protocol/annotations/CardRevealed.md) row with its new face-up, public `RevealedCard` in the same update. Each effect groups the cards of one owner. Two views of the same printing count twice. The source is named only when visible.
+
+History keeps the visible card definitions for later name lookup. It grants no access to the destination object. A private search such as Demonic Tutor, a private look, a transfer alone or a full resync supplies no reveal event. The board adds no wait or input. During combat or stack activity the full log remains available from Board options.
+
+[Game log tests](../client/src/engine/state/game-log.test.ts) cover repeated views, retirement and visibility. The [desktop transport test](../e2e/match/reveal-transport.spec.ts) supplies both seat projections and retires the public view within one batch.
+
 ## Limited-to-GRE Flow
 
 1. Draft or sealed starts in the browser engine (`draft`, `sealed` worker commands). Each command replays the course from `{set, seed, picks, catalogVersion}` alone, so no engine state outlives a command.

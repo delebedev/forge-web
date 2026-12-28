@@ -50,6 +50,7 @@ export type GameEvent =
       to: TransferZone | undefined
       card: CardReference | null
     }
+  | { kind: 'reveal'; source: CardReference | null; cards: CardReference[] }
   | LifeEvent
   | ChoiceEvent
   | { kind: 'chance'; chance: Chance; source: CardReference | null }
@@ -371,7 +372,39 @@ export function projectGameEvents(previous: GameState, state: GameState): GameEv
     }
   }
   events.push(...lifeChanges(previous, state, lifeFacts, events))
+  for (const { source, cards } of publicReveals(previous, state)) {
+    events.push({ kind: 'reveal', source: sourceCard(source), cards })
+  }
   return events
+}
+
+/** CardRevealed names a temporary view. Never follow the card into a private zone. */
+function publicReveals(previous: GameState, state: GameState) {
+  const groups = new Map<string, { source: number; cards: CardReference[] }>()
+  if (previous.persistentAnnotations !== state.persistentAnnotations) {
+    const fresh = Array.from(state.persistentAnnotations.values()).filter(
+      (row) =>
+        annotationHasType(row, AnnotationType.CardRevealed) &&
+        !previous.persistentAnnotations.has(row.id ?? 0),
+    )
+    const seen = new Set<number>()
+    for (const row of viewerAnnotations(state, fresh)) {
+      const id = row.affectedIds?.[0] ?? 0
+      if (seen.has(id) || previous.tables.objects.has(id)) continue
+      const view = state.tables.objects.get(id)
+      if (view?.type !== GameObjectType.RevealedCard || view.visibility !== Visibility.Public)
+        continue
+      const card = visibleCard(state, id)
+      if (!card) continue
+      seen.add(id)
+      const source = row.affectorId ?? 0
+      const key = source + ':' + view.ownerSeatId
+      const group = groups.get(key) ?? { source, cards: [] }
+      group.cards.push(card)
+      groups.set(key, group)
+    }
+  }
+  return groups.values()
 }
 
 function lifeChanges(
