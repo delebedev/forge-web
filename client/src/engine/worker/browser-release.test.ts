@@ -16,13 +16,16 @@ afterEach(() => {
 
 it('does not select a destination with an unsupported manifest version', async () => {
   resetBrowserReleaseForTest()
-  globalThis.fetch = (async () =>
-    Response.json({
-      schemaVersion: 3,
-      releaseId: 'b'.repeat(64),
-      startupAssets: [],
-      assets: [],
-    })) as typeof fetch
+  globalThis.fetch = Object.assign(
+    async () =>
+      Response.json({
+        schemaVersion: 3,
+        releaseId: 'b'.repeat(64),
+        startupAssets: [],
+        assets: [],
+      }),
+    { preconnect: originalFetch.preconnect },
+  )
   expect(await getBrowserRelease().catch((error: unknown) => error)).toMatchObject({
     message: 'Release manifest is incompatible. Refresh and retry.',
   })
