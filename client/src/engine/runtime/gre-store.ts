@@ -745,6 +745,9 @@ export class GreStore {
     }
     this.events.emit('sourceAttached', config, recovered?.collector, recovered?.committed)
     this.attachSource(source, false, !recovered)
+    if (recovered && this.state.gameOver) {
+      this.events.emit('sessionFinished', 'completed')
+    }
   }
 
   /** Restore the log and commander damage in one pass. Only the resync sets the board. */
@@ -792,9 +795,9 @@ export class GreStore {
     }
   }
 
-  disconnect(): void {
+  disconnect(reason: 'left' | 'interrupted' = 'left'): void {
     this.cursor.snapPresentationToLive()
-    this.events.emit('sessionFinished', this.state.gameOver ? 'completed' : 'left')
+    this.events.emit('sessionFinished', this.state.gameOver ? 'completed' : reason)
     this.sourceGeneration++
     this.source?.stop()
     this.source = null
@@ -809,8 +812,8 @@ export class GreStore {
     this.publish()
   }
 
-  clearSession(): void {
-    this.disconnect()
+  clearSession(reason?: 'interrupted'): void {
+    this.disconnect(reason)
     this.privateMatch = false
     this.fetchCardMeta = noCardMeta
     this.cardMeta = new Map()

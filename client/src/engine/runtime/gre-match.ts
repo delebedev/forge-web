@@ -104,6 +104,9 @@ export function parseGreMatchConfig(raw: string): GreStartConfig | null {
     if (typeof parsed['attemptId'] === 'string') {
       config.attemptId = parsed['attemptId']
     }
+    if (typeof parsed['replayAttemptId'] === 'string') {
+      config.replayAttemptId = parsed['replayAttemptId']
+    }
     if (parsed['reloadStarted'] === true) {
       config.reloadStarted = true
     }

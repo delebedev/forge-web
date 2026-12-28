@@ -2,7 +2,12 @@ import type { GREToClientMessage } from '@engine/generated/gre'
 import { applyGsm, EMPTY_GAME_STATE, type GameState } from '@engine/state/gre-accumulator'
 import type { BrowserReplayCollector } from '@engine/replay/browser-replay-collector'
 import { ANALYTICS_RELEASE, trackGameResume } from '@shared/observability/analytics'
-import { fingerprintState, greInput, journalPayloads } from '@engine/worker/browser-match-recovery'
+import {
+  BrowserRecoveryError,
+  fingerprintState,
+  greInput,
+  journalPayloads,
+} from '@engine/worker/browser-match-recovery'
 import { browserContext } from './browser-context'
 import { clearGreMatchConfig, loadGreMatchConfig } from './gre-match'
 import type { GreStoreObserver } from './gre-store-events'
@@ -41,11 +46,34 @@ function initialMeta(
   }
 }
 
+/** A saved game attaches only after IndexedDB has committed the verified destination. */
+export async function commitRebuiltSave(
+  storage: SavedMatchStorage,
+  config: SavedMatchMeta['config'],
+  recovered: { collector: BrowserReplayCollector; checkpoint: SavedCheckpoint | null },
+  original: SavedMatch,
+  signal: AbortSignal,
+): Promise<SavedMatchMeta> {
+  const history = recovered.collector.snapshot('saved')
+  if (history.status?.truncated) {
+    throw new BrowserRecoveryError('The rebuilt game is incomplete.', 'journal-truncated')
+  }
+  let turn = original.turn
+  for (const batch of history.batches) {
+    for (const message of batch.messages as GREToClientMessage[]) {
+      turn = message.gameStateMessage?.turnInfo?.turnNumber ?? turn
+    }
+  }
+  const meta = initialMeta(config, turn, history.context?.aiCuts)
+  meta.checkpoint = recovered.checkpoint
+  await storage.promote(original, { ...meta, inputs: journalPayloads(history) }, signal)
+  return meta
+}
+
 /**
  * Saves the browser match as it is played: every input as it is sent, and with each answer the
  * request it answered and the board it was given on. Nothing waits for `pagehide`, which a phone
- * often never sends. A write that fails stops saving the match and drops what was saved, so a
- * resume never starts from a journal with a gap. A save another page replaced stops saving too.
+ * often never sends. If a write fails, stop writing so the committed prefix has no gaps.
  */
 export class GreMatchSaver implements Required<
   Pick<
@@ -70,28 +98,6 @@ export class GreMatchSaver implements Required<
     this.storage = storage
   }
 
-  /** A trial attaches only after IndexedDB has committed the destination save. */
-  async commitResume(
-    config: SavedMatchMeta['config'],
-    recovered: BrowserReplayCollector,
-    original: SavedMatch,
-    signal: AbortSignal,
-  ): Promise<SavedMatchMeta> {
-    if (!this.storage) {
-      throw new Error('Cannot save the rebuilt match.')
-    }
-    const history = recovered.snapshot('saved')
-    let turn = original.turn
-    for (const batch of history.batches) {
-      for (const message of batch.messages as GREToClientMessage[]) {
-        turn = message.gameStateMessage?.turnInfo?.turnNumber ?? turn
-      }
-    }
-    const meta = initialMeta(config, turn, history.context?.aiCuts)
-    await this.storage.promote(original, { ...meta, inputs: journalPayloads(history) }, signal)
-    return meta
-  }
-
   sourceAttached(
     config: GreStartConfig & { matchId: string },
     recovered?: BrowserReplayCollector,
@@ -107,7 +113,7 @@ export class GreMatchSaver implements Required<
       return
     }
     this.attemptId = config.attemptId
-    if (!this.storage) {
+    if (!this.storage || (recovered && !committed)) {
       return
     }
     // A recovered or resumed match carries the inputs and board it was rebuilt from.
@@ -195,17 +201,20 @@ export class GreMatchSaver implements Required<
     this.enqueue(meta, () => this.storage!.update(meta))
   }
 
-  sessionFinished(): void {
+  sessionFinished(reason: 'completed' | 'left' | 'interrupted'): void {
     // Completed or left: a reload of the page has nothing to come back to. The tab's config may
     // already name the next match.
-    if (this.attemptId && loadGreMatchConfig()?.attemptId === this.attemptId) {
+    const attemptId = this.attemptId
+    this.attemptId = ''
+    this.meta = null
+    if (reason === 'interrupted') {
+      return
+    }
+    if (attemptId && loadGreMatchConfig()?.attemptId === attemptId) {
       clearGreMatchConfig()
     }
-    this.attemptId = ''
-    const meta = this.meta
-    this.meta = null
-    if (meta) {
-      this.writes = this.writes.then(() => this.storage!.remove(meta.attemptId).catch(() => {}))
+    if (attemptId && this.storage) {
+      this.writes = this.writes.then(() => this.storage!.remove(attemptId).catch(() => {}))
     }
   }
 
@@ -253,7 +262,6 @@ export class GreMatchSaver implements Required<
             inputs: this.inputCount,
           })
         }
-        await this.storage!.remove(meta.attemptId).catch(() => {})
       }
     })
   }

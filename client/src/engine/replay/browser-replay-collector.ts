@@ -167,7 +167,7 @@ export class BrowserReplayCollector {
       },
       context: {
         execution: 'browser',
-        attemptId: this.config.attemptId,
+        attemptId: this.config.replayAttemptId ?? this.config.attemptId,
         matchId: this.config.matchId,
         gameType: this.config.gameType,
         seed: this.config.seed,

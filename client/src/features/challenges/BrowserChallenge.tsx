@@ -217,7 +217,11 @@ export function BrowserChallenge({ challengeId }: { challengeId: string }) {
         }
         onReloadPage={() => greSession.reloadOutdatedPage()}
         onMatchStarted={(id) => greSession.recordMatchId(id)}
-        onBackToPlay={() => navigate(HOME)}
+        onBackToPlay={() =>
+          session.browserPhase === 'recovering' || session.browserPhase === 'failed'
+            ? greSession.leave()
+            : navigate(HOME)
+        }
         backLabel="Home"
         onPlayAgain={retry}
         playAgainLabel="Retry"

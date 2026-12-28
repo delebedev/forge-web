@@ -16,18 +16,21 @@ import type { TranscriptBundle } from '@engine/replay/gre-transcript'
 import type { BrowserEngine, BrowserMatch } from './browser-engine'
 import type { GreFrameBatch } from '../runtime/gre-frame-source'
 import type { GreStartConfig } from '../runtime/start'
-import type { BrowserRecoveryReason } from '@shared/observability/analytics'
+import type { SavedCheckpoint } from '../runtime/saved-match'
+import type { BrowserRecoveryReason, RecoveryStateSequence } from '@shared/observability/analytics'
 
 export const BROWSER_RECOVERY_TIMEOUT_MS = 240_000
 
 /** A recovery replay that cannot continue the saved match, with why. */
 export class BrowserRecoveryError extends Error {
   readonly reason: BrowserRecoveryReason
+  readonly sequence?: RecoveryStateSequence
 
-  constructor(message: string, reason: BrowserRecoveryReason) {
+  constructor(message: string, reason: BrowserRecoveryReason, sequence?: RecoveryStateSequence) {
     super(message)
     this.name = 'BrowserRecoveryError'
     this.reason = reason
+    this.sequence = sequence
   }
 }
 
@@ -231,8 +234,12 @@ export async function replayBrowserMatch(
   }
   const target = plan.target
   const connectType = GREMessageType.ConnectResp
-  const differs = (reason: BrowserRecoveryReason) =>
-    new BrowserRecoveryError('The recovered decision differs from the saved match.', reason)
+  const differs = (reason: BrowserRecoveryReason, sequence?: RecoveryStateSequence) =>
+    new BrowserRecoveryError(
+      'The recovered decision differs from the saved match.',
+      reason,
+      sequence,
+    )
   if (
     crossBuild &&
     (target?.random == null || plan.aiCuts?.length !== 0 || plan.tail.length !== 1)
@@ -243,6 +250,7 @@ export async function replayBrowserMatch(
     crossBuild ? { ...config, engineBuild: engine.releaseId } : config,
   )
   let hydrating = false
+  let sentCount = 0
   const history: GREToClientMessage[] = []
   const batches: GreFrameBatch[] = []
   let failure: Error | null = null
@@ -277,12 +285,14 @@ export async function replayBrowserMatch(
     },
   })
   function assertHealthy() {
+    signal.throwIfAborted()
     if (failure) {
       throw failure
     }
   }
   const send = async (bytes: Uint8Array) => {
     signal.throwIfAborted()
+    sentCount++
     collector.outgoing(bytes)
     const random = await engine.sendAndWait(match.source, bytes)
     collector.inputArrived(bytes, random)
@@ -335,6 +345,7 @@ export async function replayBrowserMatch(
   // The replayed match must stand where the saved one did when the player answered: the same
   // request, state id and board. The answer and later inputs follow before any resync, so they
   // answer the requests they were given.
+  let checkpoint: SavedCheckpoint | null = null
   if (target) {
     const request = plan.verifyReopened
       ? latestDecision(history)
@@ -353,7 +364,11 @@ export async function replayBrowserMatch(
       0,
     )
     if (stateId !== target.stateId) {
-      throw differs('resync-differs')
+      throw differs('checkpoint-state-id-differs', {
+        phase: 'checkpoint',
+        expected: target.stateId,
+        actual: stateId,
+      })
     }
     if (target.fingerprint !== stateFingerprint(history)) {
       throw differs('state-differs')
@@ -363,6 +378,11 @@ export async function replayBrowserMatch(
     // here, so its stream stands where it stood when the answer arrived.
     if (target.random != null && (await engine.randomPosition()) !== target.random) {
       throw differs('random-differs')
+    }
+    checkpoint = {
+      ...target,
+      random: target.random ?? undefined,
+      inputCount: sentCount,
     }
   }
   const checkpointEnd = history.length
@@ -394,7 +414,11 @@ export async function replayBrowserMatch(
     0,
   )
   if (!full || full.gameStateId !== lastStateId + 1) {
-    throw differs('resync-differs')
+    throw differs(full ? 'reconnect-state-id-differs' : 'reconnect-state-missing', {
+      phase: 'reconnect',
+      expected: lastStateId + 1,
+      actual: full?.gameStateId,
+    })
   }
   if (crossBuild) {
     const next = latestDecision(history.slice(checkpointEnd))
@@ -426,7 +450,7 @@ export async function replayBrowserMatch(
   ) {
     throw differs('decision-differs')
   }
-  return { collector, history, batches, request }
+  return { collector, history, batches, request, checkpoint }
 }
 
 /** Journal messages are stored decoded GRE messages; the journal itself is untyped JSON. */

@@ -45,8 +45,8 @@ export interface GreStoreObserver {
   cardMetadata?(cards: Iterable<CardMeta>): void
   /** A browser failure snapshot to keep with the replay. */
   failureRetained?(snapshot: BrowserFailureSnapshot): void
-  /** The match is over or left; replay delivery ends with `reason`. */
-  sessionFinished?(reason: 'completed' | 'left'): void
+  /** The source is finished, including interruptions that keep the saved match. */
+  sessionFinished?(reason: 'completed' | 'left' | 'interrupted'): void
   /** The session was torn down; per-session handles are dropped. */
   sessionCleared?(): void
   /** The game state was reset, by a new session or a source restart. */

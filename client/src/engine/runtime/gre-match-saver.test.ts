@@ -6,7 +6,8 @@ import { buildGreWrapper } from '@engine/wire/gre-proto'
 import type { GREToClientMessage } from '@engine/generated/gre'
 import { GreMatchSaver } from './gre-match-saver'
 import { RESYNC } from '@engine/worker/browser-match-recovery'
-import { MemorySavedMatches, savedPlan } from './saved-match'
+import { MemorySavedMatches } from './saved-match'
+import { savedPlan } from './saved-match-plan'
 
 const config = {
   execution: 'browser' as const,
@@ -88,18 +89,20 @@ it('saves each input as it is sent and checkpoints each answer', async () => {
   expect(saved.aiCuts).toEqual([4, 9])
   expect(plan.aiCuts).toEqual([4, 9])
 
-  saver.sessionFinished()
+  saver.sessionFinished('completed')
   await saver.settled()
   expect(await storage.load()).toBeNull()
 })
 
-it('a failed write stops saving the match and forgets it', async () => {
+it('a full store stops saving the match and keeps the committed prefix', async () => {
   const resume = spyOn(analytics, 'trackGameResume').mockImplementation(() => {})
   spies.push(resume)
   const storage = new MemorySavedMatches()
   const saver = new GreMatchSaver(storage)
   saver.sourceAttached(config)
   await saver.settled()
+  const before = await storage.load()
+  expect(before).not.toBeNull()
   // A full disk rejects the write; deleting still works.
   spyOn(storage, 'append').mockRejectedValueOnce(new DOMException('full', 'QuotaExceededError'))
   saver.framesSent(
@@ -124,6 +127,9 @@ it('a failed write stops saving the match and forgets it', async () => {
     expect.objectContaining({ attemptId: 'attempt-1' }),
     expect.objectContaining({ reason: 'save-failed', error: 'QuotaExceededError' }),
   )
+  expect(await storage.load()).toEqual(before)
+  saver.sessionFinished('completed')
+  await saver.settled()
   expect(await storage.load()).toBeNull()
 })
 
@@ -183,7 +189,7 @@ describe('the tab config a reload reads', () => {
     saver.sourceAttached(config)
     await saver.settled()
     expect(storage.getItem(KEY)).not.toBeNull()
-    saver.sessionFinished()
+    saver.sessionFinished('completed')
     expect(storage.getItem(KEY)).toBeNull()
   })
 
@@ -191,7 +197,7 @@ describe('the tab config a reload reads', () => {
     const saver = new GreMatchSaver(new MemorySavedMatches())
     saver.sourceAttached(config)
     storage.setItem(KEY, JSON.stringify({ ...config, attemptId: 'attempt-2' }))
-    saver.sessionFinished()
+    saver.sessionFinished('left')
     expect(storage.getItem(KEY)).not.toBeNull()
   })
 })
