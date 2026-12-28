@@ -46,6 +46,7 @@ export function connect(
   code: string,
   cookie: string | null,
   query: Record<string, string | number> = {},
+  base = server.base,
 ) {
   const asked = new URLSearchParams({ v: '1', page: newPage() })
   for (const [name, value] of Object.entries(query)) {
@@ -54,12 +55,9 @@ export function connect(
   const ClientWebSocket = WebSocket as unknown as {
     new (url: string, options: Bun.WebSocketOptions): WebSocket & { ping: () => void }
   }
-  const ws = new ClientWebSocket(
-    `${server.base.replace('http:', 'ws:')}${TABLE_SOCKET}${code}?${asked}`,
-    {
-      headers: { Origin: ORIGIN, ...(cookie && { Cookie: cookie }) },
-    },
-  )
+  const ws = new ClientWebSocket(`${base.replace('http:', 'ws:')}${TABLE_SOCKET}${code}?${asked}`, {
+    headers: { Origin: ORIGIN, ...(cookie && { Cookie: cookie }) },
+  })
   ws.binaryType = 'arraybuffer'
   /** Every text message as it came, before the schema drops what it does not know. */
   const texts: string[] = []
