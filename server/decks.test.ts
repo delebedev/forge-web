@@ -213,3 +213,39 @@ test('the dev seeder backfills missing decks without replacing existing ones', a
   await seed()
   expect(store.list(playerId)).toEqual(saved)
 })
+
+test('companion changes participate in account conflicts and can be explicitly cleared', () => {
+  const store = new DeckStore(testDatabase())
+  const companions = [{ cardName: 'Lurrus of the Dream-Den', quantity: 1 }]
+  const start = store.create('p1', deck('p1', { companions }))
+  expect(store.find('p1', start.id)?.companions).toEqual(companions)
+  expect(store.update('p1', start.id, deck('p1', { companions: [] }), start)).toEqual({
+    ...start,
+    companions: undefined,
+  })
+  expect(
+    store.update('p1', start.id, deck('p1', { name: 'old', companions }), start),
+  ).toHaveProperty('newer')
+  expect(() => validateDeck(deck('p1', { companions: [...companions, ...companions] }))).toThrow()
+})
+
+test('legacy saves preserve an unknown companion without suppressing current-client conflicts', () => {
+  const store = new DeckStore(testDatabase())
+  const before = deck('p1')
+  const companions = [{ cardName: 'Lurrus of the Dream-Den', quantity: 1 }]
+  const start = store.create('p1', { ...before, companions })
+  const rename = { ...before, name: 'Renamed' }
+  expect(store.update('p1', start.id, rename, before)).toMatchObject({
+    name: 'Renamed',
+    companions,
+  })
+  expect(
+    store.update(
+      'p1',
+      start.id,
+      { ...rename, name: 'Stale rename', companions: [] },
+      { ...rename, companions: [] },
+    ),
+  ).toHaveProperty('newer')
+  expect(store.find('p1', start.id)).toMatchObject({ name: 'Renamed', companions })
+})

@@ -10,6 +10,7 @@ import { viewerAnnotations } from './game-events'
 import type { GameState } from './gre-accumulator'
 import type { BoardArrow } from './arrow-view'
 import { cardView, cardViewForAction } from './gre-card-view'
+import { companionOffer } from './gre-labels'
 import { deriveLegalActions, freeCastOfferKeys, passAction } from './gre-legal-actions'
 import {
   singleCastPrice,
@@ -41,7 +42,7 @@ import { MONARCH_SOURCE } from './emblem-projection'
 import { DESIGNATION_TYPE_MONARCH } from './gre-constants'
 import { emptyPlayer } from './gre-view'
 import { dungeonCardView, dungeonViews, type DungeonView } from './dungeon-view'
-import { designatedCommanders, seatMarkers } from './seat-state'
+import { designatedCommanders, publicCompanion, seatMarkers } from './seat-state'
 
 export type SeatBoard = {
   player: PlayerView
@@ -93,6 +94,8 @@ export type BoardProjection = {
   nonHandActionCards: Array<{ action: LegalAction; card: CardView }>
   /** The viewer's prepared spells in exile, castable now or not. */
   preparedSpells: CardView[]
+  /** The viewer’s revealed companion while it remains in the sideboard. */
+  companion?: CardView
   /** Cards a permanent holds in exile that the viewer may play, a pending submit included. */
   playableHeldCards: CardView[]
   players: PlayerView[]
@@ -187,6 +190,10 @@ export function buildBoardProjection(
   )
   const players = displayedPlayers.map((player) => ({
     ...player,
+    openingCompanion:
+      turn.turnNumber === 0
+        ? (cardMeta.get(publicCompanion(tables, player.seatId)?.grpId ?? 0)?.name ?? undefined)
+        : undefined,
     markers: (markers.get(player.seatId) ?? []).filter(
       (marker) =>
         marker.key !== `designation:${DESIGNATION_TYPE_MONARCH}` ||
@@ -216,6 +223,7 @@ export function buildBoardProjection(
   const hand = cardsInZone(tables, ZoneType.Hand, viewerSeatId, actions, cardMeta).map(withPrice)
   const nonHandActionCards = legalActions.flatMap((action) => {
     if (
+      !(action.zoneType === ZoneType.Sideboard && companionOffer(action)) &&
       action.zoneType !== ZoneType.Graveyard &&
       action.zoneType !== ZoneType.Exile &&
       action.zoneType !== ZoneType.Library &&
@@ -237,6 +245,7 @@ export function buildBoardProjection(
     cardMeta,
     visibleRows,
     currentRows,
+    inspection,
   )
   // The creature's controller may cast the copy, whoever the copy belongs to.
   const preparedSpells = [...preparedCopies(currentRows)].flatMap(([sourceId, copyId]) => {
@@ -408,6 +417,14 @@ export function buildBoardProjection(
     targetArrows: targetSpecArrows(visibleRows, tables, viewerSeatId, opponentSeatId),
     legalActions,
     nonHandActionCards,
+    companion:
+      cardView(
+        publicCompanion(current.tables, viewerSeatId, currentRows),
+        actions,
+        cardMeta,
+        undefined,
+        ZoneType.Sideboard,
+      ) ?? undefined,
     preparedSpells,
     playableHeldCards,
     players,

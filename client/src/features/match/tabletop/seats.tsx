@@ -2,7 +2,7 @@ import { createRoot } from 'react-dom/client'
 import { createPortal } from 'react-dom'
 import { ManaPool } from '@features/match/board/ManaPool'
 import { SeatMarkers } from '@features/match/board/SeatMarkers'
-import { offerAttributes } from './mana'
+import { Cost, offerAttributes } from './mana'
 import { type ById } from './dom'
 import { PileButton, PileView } from './zone-piles'
 import { opponentName, seatName, type Scene, type ZonePile } from './projection'
@@ -107,7 +107,7 @@ export function SeatInfo({ scene, seat, inspect, hideArt, open, play }: SeatProp
             onClick={() => play(scene, offer.id, offer.key)}
           >
             {offer.action.label}
-            {offer.cost ? ' · ' + offer.cost : ''}
+            {offer.cost && <Cost text={' · ' + offer.cost} />}
           </button>
         ))}
       <ManaPool owner={owner} pool={info.pool} />

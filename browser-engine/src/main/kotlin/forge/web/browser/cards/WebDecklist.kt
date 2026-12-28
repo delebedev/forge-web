@@ -24,8 +24,7 @@ internal class PartialWebDeck(
 
 /**
  * Parse a Web import once. When a card name cannot be resolved, report the parser's rows
- * for repair; the repaired list must be checked again. Malformed lists and companions
- * (which the editor cannot persist) still reject the import.
+ * for repair; the repaired list must be checked again. Malformed lists reject the import.
  */
 internal fun CardRepository.importWebDecklist(
     text: String,
@@ -33,10 +32,6 @@ internal fun CardRepository.importWebDecklist(
     commanderProblem: (DeckCards) -> String? = { commanderDeckProblem(this, it) },
 ): DeckCards {
     val decklist = parseWebDecklist(text)
-    val unsupported = decklist.entries.filter { it.section == DecklistSection.Companion }
-    if (unsupported.isNotEmpty()) {
-        throw DecklistException(unsupported.map { "${it.section} section is not supported for Web import: ${it.name}" })
-    }
     val ids =
         decklist.entries
             .map { it.name to it.setCode }
@@ -51,6 +46,7 @@ internal fun CardRepository.importWebDecklist(
         )
     }
     val resolved = decklist.resolveCards { name, setCode -> ids[name to setCode] }
+    resolved.checkDesignation(this)
     validateCommanderCards(this, resolved, canBeCommander, commanderProblem = commanderProblem)
     return resolved
 }
@@ -92,6 +88,11 @@ fun CardRepository.validateWebDecklist(
     validateCopies: (DeckCards, DeckFormat) -> Unit = { deck, format -> validateDeckCopies(this, deck, format) },
 ): DeckCards {
     val cards = resolveWebDecklist(parseWebDecklist(text))
+    if (cards.companions.isNotEmpty() && gameType == "brawl") {
+        throw DecklistException(
+            listOf("Companions are supported in Constructed and Commander."),
+        )
+    }
     val commanderRequired =
         when (gameType) {
             null -> false
@@ -105,6 +106,7 @@ fun CardRepository.validateWebDecklist(
             "brawl" -> false
             else -> throw DecklistException(listOf("Unsupported game format."))
         }
+    cards.checkDesignation(this)
     validateCommanderCards(this, cards, canBeCommander, commanderRequired, commanderProblem)
     validateCopies(cards, deckCopyFormat(gameType ?: if (cards.commandZone.isNotEmpty()) "commander" else null))
     return cards
@@ -116,9 +118,12 @@ private fun parseWebDecklist(text: String): Decklist {
     return parseDecklist(text)
 }
 
-private fun CardRepository.resolveWebDecklist(decklist: Decklist): DeckCards = decklist.resolveCards(::webDeckGrpId)
+internal fun CardRepository.resolveWebDecklist(decklist: Decklist): DeckCards = decklist.resolveCards(::webDeckGrpId)
 
 private fun CardRepository.webDeckGrpId(
     name: String,
     setCode: String?,
 ): Int? = setCode?.let { findDeckGrpIdByNameAndSet(name, it) } ?: findDeckGrpIdByName(name)
+
+fun forgeHasCompanion(name: String): Boolean =
+    StaticData.instance().commonCards.getCard(name)?.rules?.hasStartOfKeyword("Companion:") == true

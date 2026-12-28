@@ -1,8 +1,16 @@
 import { annotationDetail, annotationDetailInt, annotationHasType } from './gre-records'
-import { AnnotationType, type AnnotationInfo, type PlayerInfo } from '../generated/gre'
+import type { GreTables } from './gre-tables'
+import {
+  Visibility,
+  ZoneType,
+  AnnotationType,
+  type AnnotationInfo,
+  type PlayerInfo,
+} from '../generated/gre'
 import type { CommanderDamage } from './commander-damage'
 import {
   DESIGNATION_TYPE_COMMANDER,
+  DESIGNATION_TYPE_COMPANION,
   DESIGNATION_TYPE_MONARCH,
   playerSeatIds,
 } from './gre-constants'
@@ -70,7 +78,7 @@ const DESIGNATIONS: ReadonlyMap<number, MarkerStyle & { countWord?: string }> = 
     },
   ],
   [
-    7,
+    DESIGNATION_TYPE_COMPANION,
     {
       name: 'Companion',
       label: 'Companion',
@@ -292,4 +300,35 @@ function unknownCommanderDamage(rows: readonly AnnotationInfo[], seats: readonly
 function shortName(name: string): string {
   const words = name.split(',')[0]!.split(' ')
   return words.find((word) => !['A', 'An', 'The'].includes(word)) ?? words[0]!
+}
+
+/** At the deal the engine exposes the chosen companion publicly in its owner's private sideboard. */
+export function publicCompanion(
+  tables: GreTables,
+  seat: number,
+  designations?: readonly AnnotationInfo[],
+) {
+  for (const zone of tables.zones.values()) {
+    if (zone.type !== ZoneType.Sideboard || zone.ownerSeatId !== seat) {
+      continue
+    }
+    for (const id of zone.objectInstanceIds) {
+      const card = tables.objects.get(id)
+      if (card?.visibility === Visibility.Public && card.grpId) {
+        // Only the opening reveal may use a public card without a designation.
+        if (
+          !designations ||
+          designations.some(
+            (row) =>
+              annotationHasType(row, AnnotationType.Designation) &&
+              row.affectedIds?.includes(id) &&
+              annotationDetailInt(row, 'DesignationType') === DESIGNATION_TYPE_COMPANION,
+          )
+        ) {
+          return card
+        }
+      }
+    }
+  }
+  return undefined
 }

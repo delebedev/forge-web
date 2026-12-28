@@ -77,7 +77,12 @@ export function deckProblems(
       ? deck.cards.filter((card) => canLead(card) && canPair(first, card))
       : []
 
-  const written = [...commandZone, ...deck.cards, ...deck.sideboard].map((card) => card.name)
+  const written = [
+    ...commandZone,
+    ...deck.cards,
+    ...deck.sideboard,
+    ...(deck.companions ?? []),
+  ].map((card) => card.name)
   const ruled = errors.filter(
     (error) => !['commander_missing', 'card_not_found'].includes(decklistRejectionCause(error)),
   )
@@ -91,6 +96,11 @@ export function deckProblems(
   const leaders = commandZone.map((card) => shortName(card.name)).join(' and ')
   for (const name of outside.keys()) {
     cards.set(name, `Not in ${leaders}’s colors`)
+  }
+  for (const choice of deck.companions ?? []) {
+    if (index && !index.card(choice.name)) {
+      cards.set(choice.name, 'Companion unavailable. Choose another or remove it.')
+    }
   }
   const wrongColors = outside.size > WRONG_COLOR_ROWS ? outside.size : 0
   return {

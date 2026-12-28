@@ -16,7 +16,7 @@ import java.io.File
 
 internal object BrowserDecks {
     private const val MAX_TEXT_LENGTH = 32_768
-    private const val MAX_CARDS = 500L
+    const val MAX_CARDS = 500L
 
     @Serializable
     data class Row(val name: String, val quantity: Int)
@@ -38,6 +38,7 @@ internal object BrowserDecks {
         val mainboard: List<Row> = emptyList(),
         val sideboard: List<Row> = emptyList(),
         val commandZone: List<Row> = emptyList(),
+        val companions: List<Row> = emptyList(),
         val errors: List<String> = emptyList(),
         val bracket: Bracket? = null,
         val partial: List<ParsedRow> = emptyList(),
@@ -80,7 +81,7 @@ internal object BrowserDecks {
                 }
 
             fun rows(entries: List<DeckCard>) = entries.map { Row(checkNotNull(cards.findNameByGrpId(it.grpId)), it.quantity) }
-            Checked(rows(deck.mainDeck), rows(deck.sideboard), rows(deck.commandZone), bracket = minimum)
+            Checked(rows(deck.mainDeck), rows(deck.sideboard), rows(deck.commandZone), rows(deck.companions), bracket = minimum)
         } catch (partial: PartialWebDeck) {
             Checked(
                 errors = partial.rows.mapNotNull { (entry, name) -> if (name == null) "Card not found: ${entry.name}" else null },
@@ -112,13 +113,30 @@ internal object BrowserDecks {
         decks: List<String>,
         commander: Boolean,
         draft: Boolean = false,
+        cards: CardRepository? = null,
     ): Rejection? =
         decks.withIndex().firstNotNullOfOrNull { (index, text) ->
             val detail =
                 try {
-                    validate(text, commander, draft)
+                    if (hasCompanion(text)) {
+                        require(!draft) { "Companions are unavailable in Limited." }
+                        val deck = checkNotNull(cards).validateWebDecklist(text, if (commander) "commander" else "constructed")
+                        val main = deck.mainDeck.sumOf { it.quantity.toLong() }
+                        if (commander) {
+                            require(main + deck.commandZone.size == 100L) {
+                                "Commander needs 100 cards including commanders, plus the companion."
+                            }
+                        } else {
+                            val minimum = DeckFormat.Constructed.mainRange.minimum
+                            require(main >= minimum) { "Constructed needs at least $minimum main-deck cards." }
+                        }
+                    } else {
+                        validate(text, commander, draft)
+                    }
                     null
                 } catch (error: IllegalArgumentException) {
+                    error.message.orEmpty()
+                } catch (error: DecklistException) {
                     error.message.orEmpty()
                 } catch (error: DeckRealizationException) {
                     error.message.orEmpty()
@@ -126,6 +144,18 @@ internal object BrowserDecks {
             detail?.let {
                 Rejection(index + 1, if (it == NO_COMMANDER) "no-commander" else "invalid", it)
             }
+        }
+
+    private fun hasCompanion(text: String) = text.lineSequence().any { it.trim().equals("[Companion]", ignoreCase = true) }
+
+    fun source(
+        text: String,
+        cards: CardRepository?,
+    ): DeckSource =
+        if (hasCompanion(text)) {
+            DeckSource.Cards(checkNotNull(cards).resolveWebDecklist(leyline.domain.deck.parseDecklist(text)))
+        } else {
+            DeckSource.ForgeText(text)
         }
 
     private const val NO_COMMANDER = "Commander section is empty"
@@ -165,7 +195,7 @@ internal object BrowserDecks {
             require(deck.get(DeckSection.Commander).all { it.value == 1 }) {
                 "Commanders must each have exactly one copy"
             }
-            DeckFormat.Commander.getCommanderConformanceProblem(deck)?.let { problem ->
+            commanderDeckProblem(deck)?.let { problem ->
                 throw IllegalArgumentException("Commander deck $problem.")
             }
         }

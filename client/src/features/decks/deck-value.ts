@@ -25,6 +25,7 @@ export type DeckContent = {
   format: string
   cards: LibraryCard[]
   sideboard: LibraryCard[]
+  companions?: LibraryCard[]
   commandZone: LibraryCard[]
 }
 export type SavedDeck = DeckDetail & DeckContent
@@ -53,6 +54,17 @@ function mergeCardQuantities(cards: LibraryCard[]): LibraryCard[] {
   return [...merged.values()]
 }
 
+/** A Companion header can name a card already listed in the sideboard. Show that copy once. */
+export function companionSections(sideboard: LibraryCard[], companions?: LibraryCard[]) {
+  const choice = companions?.[0]
+  return {
+    sideboard: choice
+      ? sideboard.filter((card) => card.name !== choice.name || card.quantity !== 1)
+      : sideboard,
+    ...(companions && { companions }),
+  }
+}
+
 export function importedContent(
   name: string,
   deck: ParseDecklistResponse,
@@ -64,7 +76,7 @@ export function importedContent(
     name,
     format,
     cards: rows(deck.mainboard),
-    sideboard: rows(deck.sideboard),
+    ...companionSections(rows(deck.sideboard), deck.companions && rows(deck.companions)),
     commandZone: rows(deck.commandZone),
   }
 }
@@ -104,7 +116,12 @@ export function cardMetadata(
   }
   const metadata = new Map<string, LibraryCard>()
   for (const deck of decks) {
-    for (const row of [...deck.mainDeck, ...deck.sideboard, ...deck.commandZone]) {
+    for (const row of [
+      ...deck.mainDeck,
+      ...deck.sideboard,
+      ...deck.commandZone,
+      ...(deck.companions ?? []),
+    ]) {
       const card = index.card(row.cardName)
       if (card && !metadata.has(row.cardName)) {
         metadata.set(row.cardName, hydratedCard({ cardName: row.cardName, quantity: 1 }, card))
@@ -129,6 +146,7 @@ export function savedDeck(
   const cards = hydrate(deck.mainDeck)
   const sideboard = hydrate(deck.sideboard)
   const commandZone = hydrate(deck.commandZone ?? [])
+  const companions = hydrate(deck.companions ?? [])
   const counted = [...cards, ...commandZone]
   const nonlands = counted.filter((card) => !card.typeLine?.includes('Land'))
   const count = (rows: LibraryCard[]) => rows.reduce((sum, card) => sum + card.quantity, 0)
@@ -148,11 +166,12 @@ export function savedDeck(
     cards,
     sideboard,
     commandZone,
+    ...(companions.length && { companions }),
     colors: [...new Set(counted.flatMap((card) => card.colors))],
     hasCommander: commandZone.length > 0,
     userOwned: true,
     metadataComplete: metadata
-      ? [...counted, ...sideboard].every((card) => card.metadataAvailable)
+      ? [...counted, ...sideboard, ...companions].every((card) => card.metadataAvailable)
       : undefined,
     stats: {
       totalCards: count(counted),
@@ -168,6 +187,7 @@ export function savedDeck(
       mainboard: rows(cards),
       sideboard: rows(sideboard),
       commandZone: rows(commandZone),
+      companions: rows(companions),
     }),
   }
 }

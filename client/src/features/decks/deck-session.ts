@@ -41,6 +41,7 @@ export function storedDeck(deck: DeckContent): StoredDeck {
     mainDeck: rows(deck.cards),
     sideboard: rows(deck.sideboard),
     commandZone: rows(deck.commandZone),
+    ...(deck.companions && { companions: rows(deck.companions) }),
   }
 }
 

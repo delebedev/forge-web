@@ -815,3 +815,54 @@ test('a private look, an excluded row and ordinary hand identities never become 
   log.append(initial, state, false)
   expect(log.snapshot(meta)).toEqual([])
 })
+
+const revealedView = (instanceId: number, grpId: number, ownerSeatId: number): GameObjectInfo => ({
+  instanceId,
+  grpId,
+  ownerSeatId,
+  type: GameObjectType.RevealedCard,
+  visibility: Visibility.Public,
+})
+const revealRow = (view: number, affectorId: number): AnnotationInfo => ({
+  id: view,
+  type: [AnnotationType.CardRevealed],
+  affectedIds: [view],
+  affectorId,
+})
+
+test('reveals by two effects, or of two players, stay on separate lines', () => {
+  const log = new GameLog()
+  log.append(EMPTY_GAME_STATE, initial, true)
+  const shown = applyGsm(initial, {
+    gameStateId: 2,
+    gameObjects: [
+      { instanceId: 300, grpId: 902, visibility: Visibility.Public },
+      { instanceId: 301, grpId: 903, visibility: Visibility.Public },
+      revealedView(201, 904, 1),
+      revealedView(202, 900, 2),
+      revealedView(203, 904, 1),
+    ],
+    persistentAnnotations: [revealRow(201, 300), revealRow(202, 300), revealRow(203, 301)],
+  })
+  log.append(initial, shown, false)
+  expect(log.snapshot(meta).map((entry) => entry.text)).toEqual([
+    'Soul Warden reveals Island.',
+    'Soul Warden reveals Shock.',
+    'Impassioned Orator reveals Island.',
+  ])
+})
+
+test('a reveal of the whole hand names a companion whose view was already standing', () => {
+  const log = new GameLog()
+  const before = applyGsm(initial, { gameStateId: 2, gameObjects: [revealedView(201, 902, 2)] })
+  log.append(EMPTY_GAME_STATE, before, true)
+  const shown = applyGsm(before, {
+    gameStateId: 3,
+    gameObjects: [revealedView(202, 904, 2)],
+    persistentAnnotations: [revealRow(201, 100), revealRow(202, 100)],
+  })
+  log.append(before, shown, false)
+  expect(log.snapshot(meta).map((entry) => entry.text)).toEqual([
+    'Shock reveals Soul Warden and Island.',
+  ])
+})

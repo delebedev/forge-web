@@ -9,7 +9,12 @@ import {
 } from '../generated/gre'
 import type { GameState } from './gre-accumulator'
 import { EMPTY_ID_CHAIN, processIdChanges, resolveId, type IdChain } from './gre-id-chain'
-import { annotationDetail, annotationDetailInt, annotationHasType } from './gre-records'
+import {
+  annotationDetail,
+  annotationDetailInt,
+  annotationHasType,
+  annotationVisibleToViewer,
+} from './gre-records'
 import { DESIGNATION_TYPE_MONARCH } from './gre-constants'
 import { staticChoiceLabel } from './gre-candidates'
 import { abilitySourceGrpId, objectZoneType, presentationGrpId, type Zone } from './gre-tables'
@@ -201,10 +206,7 @@ export function isPublicPutIntoLibrary(
 export function viewerAnnotations(state: GameState, rows = state.annotations): AnnotationInfo[] {
   const seen = new Set<number | string>()
   return rows.filter((annotation) => {
-    if (
-      annotation.excludedSeatIds?.includes(state.viewerSeatId) ||
-      annotation.temporarilyExcludedSeatIds?.includes(state.viewerSeatId)
-    ) {
+    if (!annotationVisibleToViewer(annotation, state.viewerSeatId)) {
       return false
     }
     const key = annotation.id || JSON.stringify(annotation)
@@ -387,10 +389,16 @@ function publicReveals(previous: GameState, state: GameState) {
         annotationHasType(row, AnnotationType.CardRevealed) &&
         !previous.persistentAnnotations.has(row.id ?? 0),
     )
+    // A companion in hand has a standing view, so the view alone does not show an earlier reveal.
+    const known = new Set(
+      Array.from(previous.persistentAnnotations.values())
+        .filter((row) => annotationHasType(row, AnnotationType.CardRevealed))
+        .map((row) => (row.affectedIds?.[0] ?? 0) + ':' + (row.affectorId ?? 0)),
+    )
     const seen = new Set<number>()
     for (const row of viewerAnnotations(state, fresh)) {
       const id = row.affectedIds?.[0] ?? 0
-      if (seen.has(id) || previous.tables.objects.has(id)) {
+      if (seen.has(id) || known.has(id + ':' + (row.affectorId ?? 0))) {
         continue
       }
       const view = state.tables.objects.get(id)

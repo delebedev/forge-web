@@ -60,3 +60,19 @@ test('a name without a picture wraps by word into at most two lines', () => {
   expect(lines('Spawn of Azar')).toEqual(['Spawn of', 'Azar'])
   expect(lines('Goblin Scout of the Hills')).toEqual(['Goblin', 'Scout of the Hills'])
 })
+
+test('the companion action shows its offered price in mana glyphs', () => {
+  const caption = originCaption(false, {
+    zone: 'Companion',
+    view: {} as Card['view'],
+    outsideOffer: { cast: false, name: 'Lurrus', label: 'Put into hand', cost: '{3}' },
+  })
+  expect(caption).toContain('ms-cost ms-3')
+  expect(caption).not.toContain('{3}')
+})
+
+test('the companion keeps its price glyph without an offer', () => {
+  const caption = originCaption(false, { zone: 'Companion', view: {} as Card['view'] })
+  expect(caption).toContain('ms-cost ms-3')
+  expect(caption).not.toContain('{3}')
+})

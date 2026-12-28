@@ -2,9 +2,14 @@ package forge.web.browser.cards
 
 import forge.deck.DeckSection
 import forge.web.browser.runtime.BrowserRuntime
+import leyline.bridge.CompanionAction
+import leyline.bridge.bootstrap.DeckLoader
 import leyline.bridge.bootstrap.DeckRealizationException
 import leyline.bridge.bootstrap.GameBootstrap
+import leyline.bridge.bootstrap.designatedCompanion
 import leyline.game.data.ForgeCardRepository
+import leyline.game.state.GameBridge
+import leyline.match.Match
 import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.test.BeforeTest
@@ -266,5 +271,72 @@ class BrowserDecksTest {
         val repaired = BrowserDecks.check(cards, known, null, import = true)
         assertEquals(listOf(BrowserDecks.Row("Forest", 60)), repaired.mainboard)
         assertEquals(listOf(BrowserDecks.Row("Naturalize", 15)), repaired.sideboard)
+    }
+
+    @Test
+    fun `Commander checks the companion against the full starting deck and carries the designation`() {
+        val cards = ForgeCardRepository.open()
+        val name = "Lurrus of the Dream-Den"
+        val text = "[Commander]\n1 Elas il-Kor, Sadistic Pilgrim\n[Deck]\n99 Plains\n[Companion]\n1 $name"
+
+        fun check(list: String) = BrowserDecks.check(cards, list, "commander", import = true)
+        val imported = check(text)
+        assertEquals(emptyList(), imported.errors)
+        assertEquals(listOf(BrowserDecks.Row(name, 1)), imported.companions)
+        assertNull(BrowserDecks.rejection(listOf(text), true, cards = cards))
+        assertContains(check(text.replace("Elas il-Kor, Sadistic Pilgrim", "Teysa Karlov")).errors.single(), "condition")
+        assertContains(check(text.replace("99 Plains", "98 Plains\n1 Serra Angel")).errors.single(), "condition")
+        assertContains(check(text.replace("99 Plains", "98 Plains\n1 $name")).errors.single(), "already includes")
+        assertContains(check(text.replace(name, "Sol Ring")).errors.single(), "Companion")
+        assertContains(check(text.replace(name, "Zirda, the Dawnwaker")).errors.single(), "color identity")
+        assertContains(check(text.replace("1 $name", "2 $name")).errors.single(), "exactly one")
+    }
+
+    @Test
+    fun `Constructed checks a designated companion outside the main deck and counts it in the sideboard once`() {
+        val cards = ForgeCardRepository.open()
+        val name = "Lurrus of the Dream-Den"
+        val text = "[Companion]\n1 $name\n[Deck]\n60 Plains\n[Sideboard]\n14 Swamp"
+
+        fun rejection(list: String) = BrowserDecks.rejection(listOf(list), false, cards = cards)?.detail
+        val imported = BrowserDecks.check(cards, text, "constructed", import = true)
+        assertEquals(listOf(BrowserDecks.Row(name, 1)), imported.companions)
+        assertNull(rejection(text))
+        val source = BrowserDecks.source(text, cards)
+        val deck = DeckLoader.load(source, cards::findNameByGrpId)
+        assertEquals(name, deck.designatedCompanion)
+        assertEquals(15, deck.get(DeckSection.Sideboard).countAll())
+        assertNull(rejection("$text\n1 $name"))
+        assertContains(rejection(text.replace("14 Swamp", "15 Swamp"))!!, "sideboard")
+        assertContains(rejection(text.replace("60 Plains", "59 Plains"))!!, "60")
+        assertContains(rejection(text.replace("60 Plains", "59 Plains\n1 Serra Angel"))!!, "condition")
+        assertNull(rejection(text.replace(name, "Lutri, the Spellchaser")))
+        assertContains(rejection(text.replace(name, "Yorion, Sky Nomad"))!!, "condition")
+        assertNull(rejection(text.replace(name, "Yorion, Sky Nomad").replace("60 Plains", "80 Plains")))
+    }
+
+    @Test
+    fun `Commander launches an unnamed companion or the named one among eligible sideboard cards`() {
+        val cards = ForgeCardRepository.open()
+        val lurrus = "Lurrus of the Dream-Den"
+        val jegantha = "Jegantha, the Wellspring"
+        val deck = "[Commander]\n1 Jenson Carthalion, Druid Exile\n[Deck]\n99 Plains\n[Sideboard]\n1 $lurrus"
+        val named = "$deck\n1 $jegantha\n[Companion]\n1 $jegantha"
+        assertNull(BrowserDecks.rejection(listOf(deck), true, cards = cards))
+        assertNull(BrowserDecks.rejection(listOf(named), true, cards = cards))
+
+        val match = Match("commander-companions", GameBridge(cardRepository = cards))
+        try {
+            match.start(
+                seed = 1,
+                deck1 = BrowserDecks.source(deck, cards),
+                deck2 = BrowserDecks.source(named, cards),
+                variant = "commander",
+            )
+            val players = checkNotNull(match.bridge.getGame()).players
+            assertEquals(listOf(lurrus, jegantha), players.map { CompanionAction.chosenCard(it)?.name })
+        } finally {
+            match.close()
+        }
     }
 }

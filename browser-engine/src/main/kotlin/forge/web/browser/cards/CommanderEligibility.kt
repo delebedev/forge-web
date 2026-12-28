@@ -48,6 +48,7 @@ fun commanderDeckProblem(deck: Deck): String? {
         return "must have exactly one copy of each commander"
     }
     return DeckFormat.Commander.getCommanderConformanceProblem(deck)?.let(::namedColorIdentityProblem)
+        ?: companionProblem(deck, DeckFormat.Commander)
 }
 
 private const val FORGE_COLOR_IDENTITY_PROBLEM = "contains one or more cards that do not match the commanders color identity:"
