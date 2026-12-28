@@ -77,22 +77,33 @@ export class TableRoom implements TableSession {
   private stopWatching?: () => void
   private finalBoard?: ReturnType<typeof setTimeout>
 
-  constructor(code: string, as = 1, makeHost?: ConstructorParameters<typeof TableHost>[2]) {
+  constructor(
+    code: string,
+    as = 1,
+    makeHost?: ConstructorParameters<typeof TableHost>[2],
+    page?: string,
+  ) {
     const send = (seat: number, packet: TablePacket) => this.link.send(seat, packet)
     this.host = new TableHost(send, () => this.crash(), makeHost)
     this.guest = new TableGuest(send)
     // A result the relay has not heard still belongs to the game it ended.
-    this.link = new TableLink(code, as, () => this.host.game || (this.news?.game ?? 0), {
-      event: (event) => this.hear(event),
-      packet: (seat, packet) => this.receive(seat, packet),
-      retrying: () => this.retrying(),
-      over: (reason) => this.end(reason),
-    })
+    this.link = new TableLink(
+      code,
+      as,
+      () => this.host.game || (this.news?.game ?? 0),
+      {
+        event: (event) => this.hear(event),
+        packet: (seat, packet) => this.receive(seat, packet),
+        retrying: () => this.retrying(),
+        over: (reason) => this.end(reason),
+      },
+      page,
+    )
   }
 
   /** Both names came from the pod. A saved table name must not overwrite either one. */
-  static forPod(code: string): TableRoom {
-    const room = new TableRoom(code)
+  static forPod(code: string, page: string): TableRoom {
+    const room = new TableRoom(code, 1, undefined, page)
     room.named = true
     return room
   }

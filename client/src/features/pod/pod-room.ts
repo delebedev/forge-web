@@ -9,6 +9,7 @@ import {
 import { TableCodeSchema, tableCloseReason, type TableCloseReason } from '@contract/table-wire'
 import { readJson } from '@shared/api/decoding'
 import type { CreateTableResult } from '@features/table/session'
+import { newRelayPageId } from '@features/table/table-link'
 import { DraftEngineChanged, PodHost } from './pod-host'
 
 export async function createPod(name: string): Promise<CreateTableResult> {
@@ -50,15 +51,16 @@ type Snapshot = {
 const RETRY_MS = 1500
 const MAX_RETRIES = 80
 
-function connectPod(code: string) {
+function connectPod(code: string, page: string) {
   const url = new URL(POD_SOCKET + code, location.origin)
   url.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:'
-  url.searchParams.set('v', String(POD_VERSION))
+  url.search = new URLSearchParams({ v: String(POD_VERSION), page }).toString()
   return new WebSocket(url)
 }
 
 /** One connection for the lifetime of the pod, including while its owner plays a duel. */
 export class PodRoom {
+  readonly page = newRelayPageId()
   private view: Snapshot = { state: null, connected: false, busy: false, error: null, end: null }
   private readonly listeners = new Set<() => void>()
   private socket?: WebSocket
@@ -91,7 +93,7 @@ export class PodRoom {
   }
 
   open = () => {
-    const socket = this.connect(this.code)
+    const socket = this.connect(this.code, this.page)
     this.socket = socket
     socket.onmessage = ({ data }: MessageEvent<string>) => {
       if (socket !== this.socket) {

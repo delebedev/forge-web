@@ -41,7 +41,7 @@ export interface PodSocketData extends SocketUse {
   pod: true
   code: string
   browserId: string
-  compatible: boolean
+  page: string | null
   place: { pod: Pod; person: Person } | null
 }
 

@@ -11,6 +11,7 @@ import {
 } from './contract/pod-wire.ts'
 import {
   HOST_GRACE_MS,
+  RelayPageSchema,
   TABLE_CLOSE,
   type TableCloseReason,
   type TableCode,
@@ -125,11 +126,12 @@ export class PodRelay {
     if (browserId === null) {
       return empty(404, NO_STORE)
     }
+    const page = RelayPageSchema.safeParse(url.searchParams.get('page'))
     const data: PodSocketData = {
       pod: true,
       code: url.pathname.slice(POD_SOCKET.length),
       browserId,
-      compatible: url.searchParams.get('v') === String(POD_VERSION),
+      page: page.success && url.searchParams.get('v') === String(POD_VERSION) ? page.data : null,
       place: null,
       ...socketUse(Date.now()),
     }
@@ -137,8 +139,8 @@ export class PodRelay {
   }
 
   open(socket: PodSocket) {
-    const { code, browserId, compatible } = socket.data
-    if (!compatible) {
+    const { code, browserId, page } = socket.data
+    if (page === null) {
       return refuse(socket, 'protocol')
     }
     const pod = this.pods.get(code)
@@ -161,7 +163,9 @@ export class PodRelay {
       person = personAt(browserId, nameFor(pod, browserId, `Player ${seat + 1}`), seat)
       pod.people.set(browserId, person)
     }
-    if (person.socket && person.duel?.host === person && person.duel.table.playing()) {
+    // The table connection owns the running worker, even if this pod socket dropped.
+    const hostPage = person.duel?.host === person ? person.duel.table.hostPage() : null
+    if (hostPage !== null && hostPage !== page) {
       return refuse(socket, 'hosting')
     }
     if (person === pod.host) {
