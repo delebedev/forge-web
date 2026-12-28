@@ -3,6 +3,7 @@ import type { CardView } from '@engine/state/gre-view-types'
 import type { AttackerControls } from '@engine/runtime/prompts/family'
 import { ChoiceLabel, choiceCard, choiceIdentityId, objectIdentityProps } from './ChoiceLabel'
 import { cx } from '@shared/react/cx'
+import { PromptActions } from './PromptActions'
 import styles from './PromptDock.module.css'
 
 export function AttackersPrompt({
@@ -59,15 +60,7 @@ export function AttackersPrompt({
           })}
         </div>
       </div>
-      <div className={styles.promptFooter}>
-        <button
-          className={cx(styles.target, styles.done)}
-          disabled={!controls || !view.canSubmit || view.waiting}
-          onClick={() => void controls?.submit()}
-        >
-          Submit attackers
-        </button>
-      </div>
+      <PromptActions view={view} controls={controls} label="Submit attackers" />
     </>
   )
 }

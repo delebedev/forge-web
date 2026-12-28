@@ -1,6 +1,6 @@
 import type { NumericPromptView } from '@engine/state/gre-prompt-types'
 import type { NumericControls } from '@engine/runtime/prompts/family'
-import { cx } from '@shared/react/cx'
+import { PromptActions } from './PromptActions'
 import styles from './PromptDock.module.css'
 
 export function NumericPrompt({
@@ -39,17 +39,15 @@ export function NumericPrompt({
           </button>
         </div>
       </div>
-      <div className={styles.promptFooter}>
-        <button
-          className={cx(styles.target, styles.done)}
-          onClick={() => void controls?.submit()}
-          disabled={!controls || !view.canSubmit || view.waiting}
-        >
-          {view.numericAmount || view.unit
+      <PromptActions
+        view={view}
+        controls={controls}
+        label={
+          view.numericAmount || view.unit
             ? `Choose ${view.numericValue}`
-            : `Choose X = ${view.numericValue}`}
-        </button>
-      </div>
+            : `Choose X = ${view.numericValue}`
+        }
+      />
     </>
   )
 }

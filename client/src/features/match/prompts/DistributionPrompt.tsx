@@ -3,7 +3,8 @@ import type { DistributionPromptView } from '@engine/state/gre-prompt-types'
 import type { CardView } from '@engine/state/gre-view-types'
 import { ObjectIdentity, choiceCard, choiceIdentityId, objectIdentityProps } from './ChoiceLabel'
 import type { DistributionControls } from '@engine/runtime/prompts/family'
-import { cx } from '@shared/react/cx'
+import { PromptActions } from './PromptActions'
+import { QuantityStepper } from './QuantityStepper'
 import styles from './PromptDock.module.css'
 
 export function DistributionPrompt({
@@ -37,41 +38,26 @@ export function DistributionPrompt({
                   {candidate.name}
                   <ObjectIdentity card={card} id={identityId} />
                 </span>
-                <div className={styles.damageControls}>
-                  <button
-                    className={styles.target}
-                    aria-label={`Remove 1 from ${candidate.name}`}
-                    {...objectIdentityProps(card, identityId)}
-                    onClick={() => controls?.adjust(candidate.instanceId, -1)}
-                    disabled={!controls || view.waiting || candidate.amount <= candidate.minAmount}
-                  >
-                    −
-                  </button>
-                  <strong aria-label={`${candidate.amount} assigned`}>{candidate.amount}</strong>
-                  <button
-                    className={styles.target}
-                    aria-label={`Assign 1 to ${candidate.name}`}
-                    {...objectIdentityProps(card, identityId)}
-                    onClick={() => controls?.adjust(candidate.instanceId, 1)}
-                    disabled={!controls || view.waiting || total >= view.maxSelect}
-                  >
-                    +
-                  </button>
-                </div>
+                <QuantityStepper
+                  value={candidate.amount}
+                  valueLabel={`${candidate.amount} assigned`}
+                  {...objectIdentityProps(card, identityId)}
+                  decrease={{
+                    label: `Remove 1 from ${candidate.name}`,
+                    disabled: !controls || view.waiting || candidate.amount <= candidate.minAmount,
+                  }}
+                  increase={{
+                    label: `Assign 1 to ${candidate.name}`,
+                    disabled: !controls || view.waiting || total >= view.maxSelect,
+                  }}
+                  onAdjust={(delta) => controls?.adjust(candidate.instanceId, delta)}
+                />
               </div>
             )
           })}
         </div>
       </div>
-      <div className={styles.promptFooter}>
-        <button
-          className={cx(styles.target, styles.done)}
-          onClick={() => void controls?.submit()}
-          disabled={!controls || !view.canSubmit || view.waiting}
-        >
-          Submit distribution
-        </button>
-      </div>
+      <PromptActions view={view} controls={controls} label="Submit distribution" />
     </>
   )
 }

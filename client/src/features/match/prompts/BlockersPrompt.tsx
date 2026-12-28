@@ -10,6 +10,7 @@ import {
   objectIdentityProps,
 } from './ChoiceLabel'
 import { cx } from '@shared/react/cx'
+import { PromptActions } from './PromptActions'
 import styles from './PromptDock.module.css'
 
 export function BlockersPrompt({
@@ -77,15 +78,7 @@ export function BlockersPrompt({
           })}
         </div>
       </div>
-      <div className={styles.promptFooter}>
-        <button
-          className={cx(styles.target, styles.done)}
-          disabled={!controls || !view.canSubmit || view.waiting}
-          onClick={() => void controls?.submit()}
-        >
-          Submit blockers
-        </button>
-      </div>
+      <PromptActions view={view} controls={controls} label="Submit blockers" />
     </>
   )
 }

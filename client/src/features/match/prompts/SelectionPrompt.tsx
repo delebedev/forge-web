@@ -6,6 +6,7 @@ import { TextField } from '@shared/ui/Field'
 import { matchesCardName } from '@shared/cards/card-search'
 import { ChoiceLabel, choiceCard, choiceIdentityId, objectIdentityProps } from './ChoiceLabel'
 import { cx } from '@shared/react/cx'
+import { PromptActions } from './PromptActions'
 import styles from './PromptDock.module.css'
 
 const FILTER_FROM = 8
@@ -116,17 +117,15 @@ function SelectionContents({
           })}
         </div>
       </div>
-      <div className={styles.promptFooter}>
-        <button
-          className={cx(styles.target, styles.done)}
-          disabled={!controls || !view.canSubmit || view.waiting}
-          onClick={() => void controls?.submit()}
-        >
-          {/* An optional choice answered empty declines it; say so on the button (fw #179). */}
-          {view.minSelect === 0 && view.canSubmit && nothingChosen
+      <PromptActions
+        view={view}
+        controls={controls}
+        label={
+          view.minSelect === 0 && view.canSubmit && nothingChosen
             ? (view.declineLabel ?? 'Choose none')
-            : 'Submit selection'}
-        </button>
+            : 'Submit selection'
+        }
+      >
         {view.automaticAction && (
           <button
             className={styles.target}
@@ -145,7 +144,7 @@ function SelectionContents({
             Cancel
           </button>
         )}
-      </div>
+      </PromptActions>
     </>
   )
 }
