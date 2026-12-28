@@ -1,4 +1,4 @@
-import { expect, test } from 'bun:test'
+import { expect, jest, test } from 'bun:test'
 import ring from '@engine/testing/saved-messages/ring-bearer-leaves.json'
 import {
   TranscriptFrameSource,
@@ -483,4 +483,107 @@ test('a replacement transcript with the same opening state id cannot inherit the
   next.stepForward()
   expect(store.snapshot().gameLog?.map((entry) => entry.text)).toEqual(['Opponent plays Forest.'])
   next.stop()
+})
+
+function abilityArrival(tail: number) {
+  const ability = gsm(2, [])
+  Object.assign(ability.gameStateMessage, {
+    pendingMessageCount: 1,
+    zones: [{ zoneId: 27, type: 'ZoneType_Stack', ownerSeatId: 0, objectInstanceIds: [107] }],
+    gameObjects: [
+      {
+        instanceId: 107,
+        grpId: 123,
+        type: 'GameObjectType_Ability',
+        zoneId: 27,
+        ownerSeatId: 1,
+        controllerSeatId: 1,
+      },
+    ],
+  })
+  const resolved = gsm(3, [202])
+  Object.assign(resolved.gameStateMessage, {
+    diffDeletedInstanceIds: [107],
+    zones: [
+      ...resolved.gameStateMessage.zones,
+      { zoneId: 27, type: 'ZoneType_Stack', ownerSeatId: 0, objectInstanceIds: [] },
+    ],
+  })
+  return [
+    gsm(1, []),
+    ability,
+    {
+      type: 'GREMessageType_ActionsAvailableReq',
+      gameStateId: 2,
+      msgId: 3,
+      actionsAvailableReq: { actions: [{ actionType: 'ActionType_Pass' }] },
+    },
+    resolved,
+    ...Array.from({ length: tail }, (_, i) => gsm(i + 4, [202])),
+  ]
+}
+
+for (const tail of [7, 8, 40]) {
+  test(`play retains an ability before ${tail} trailing updates and pauses at the shown offset`, async () => {
+    const { humanDwellPolicy, STACK_ABILITY_DWELL_MS } =
+      await import('../state/presentation-policy')
+    const messages = abilityArrival(tail)
+    const { store, source } = await storeWithSource(
+      bundleOf([{ messages }, { messages: [gsm(44, [])] }]),
+      { playback: 'batch', stepMs: 100 },
+    )
+    store.setDwellPolicy(humanDwellPolicy(true))
+    jest.useFakeTimers()
+    try {
+      source.play()
+      jest.advanceTimersByTime(300)
+      expect(store.gameStateId).toBe(3 + tail)
+      expect(store.snapshot().stack.map((c) => c.instanceId)).toEqual([107])
+      expect(source.position.index).toBe(2)
+      source.pause()
+      jest.advanceTimersByTime(2000)
+      expect(source.position.index).toBe(2)
+      source.stepForward()
+      expect(source.position.index).toBe(3)
+      expect(store.gameStateId).toBe(2)
+      source.stepForward()
+      expect(store.snapshot().stack).toEqual([])
+      expect(store.snapshot().silentNavigation).toBe(true)
+      source.seek(1)
+      source.play()
+      jest.advanceTimersByTime(100)
+      source.pause()
+      source.play()
+      jest.advanceTimersByTime(STACK_ABILITY_DWELL_MS + 1)
+      expect(source.position.index).toBe(messages.length)
+      expect(store.snapshot().stack).toEqual([])
+      source.seek(2)
+      jest.advanceTimersByTime(2000)
+      expect(source.position.index).toBe(2)
+    } finally {
+      source.stop()
+      jest.useRealTimers()
+    }
+  })
+}
+
+test('a full replacement discards earlier holds without stalling the next arrival', async () => {
+  const { humanDwellPolicy } = await import('../state/presentation-policy')
+  const messages = [...abilityArrival(0), gsm(1, [])]
+  const { store, source } = await storeWithSource(
+    bundleOf([{ messages }, { messages: [gsm(2, [])] }]),
+    { playback: 'batch', stepMs: 100 },
+  )
+  store.setDwellPolicy(humanDwellPolicy(false))
+  jest.useFakeTimers()
+  try {
+    source.play()
+    jest.advanceTimersByTime(350)
+    expect(source.position.index).toBe(messages.length + 1)
+    expect(store.snapshot().stack).toEqual([])
+    expect(source.position.playing).toBe(false)
+  } finally {
+    source.stop()
+    jest.useRealTimers()
+  }
 })

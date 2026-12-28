@@ -10,6 +10,8 @@
  *   annotations accumulate across frames, keyed by id.
  * - `outcome` uses `??=` semantics: the first result wins.
  */
+import { stackAbilityChange } from './gre-zone-queries'
+import { EMPTY_ID_CHAIN, processIdChanges, type IdChain } from './gre-id-chain'
 import { foldCommanderDamage, type CommanderDamage } from './commander-damage'
 import { outcomeFromResults, type GameOutcome } from './gre-outcome'
 import { phaseLabel, stepLabel } from './gre-labels'
@@ -249,6 +251,8 @@ function mergePersistentAnnotations(
 // pace, so a fold does not need to know anything about animation timing.
 
 export type Step = {
+  idChain?: IdChain
+  stackAbility?: 'entered' | 'promoted'
   seq: number
   state: GameState
   annotations: AnnotationInfo[]
@@ -303,6 +307,14 @@ export class StepRing {
         previous.state.turn.phase !== state.turn.phase ||
         previous.state.turn.step !== state.turn.step)
     const step: Step = { seq: this.nextSeq++, state, annotations, turnChanged, ...facts }
+    // Later re-keys must never change a held move's endpoints.
+    step.idChain = processIdChanges(
+      step.full ? EMPTY_ID_CHAIN : (previous?.idChain ?? EMPTY_ID_CHAIN),
+      annotations,
+    )
+    if (previous && !step.full) {
+      step.stackAbility = stackAbilityChange(previous.state.tables, state.tables)
+    }
     this.steps.push(step)
     if (this.steps.length > STEP_RING_CAPACITY) {
       this.steps.shift()

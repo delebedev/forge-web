@@ -78,6 +78,7 @@ export type BoardSnapshot = Omit<BoardProjection, 'players' | OptionalBoardField
     errorCount: number
     /** Semantic motion for the step currently drawn by the board. */
     motionGeneration?: number
+    silentNavigation?: boolean
     presentation?: BoardPresentation
   }
 

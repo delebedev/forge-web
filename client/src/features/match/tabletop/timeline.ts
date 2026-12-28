@@ -152,6 +152,13 @@ export function createTimeline(
       }
       const { entry, until } = stackTop
       stackTop = null
+      // The cursor already gave the ability its reading time on the
+      // pre-result board. Never carry its face onto the result.
+      if (entry.ability) {
+        stackPanel.getAnimations().forEach((animation) => animation.cancel())
+        renderStack([])
+        return
+      }
       // Leave a non-interactive trace of an automatic resolution. A decision
       // can already be live beneath it. No input or priority is queued here.
       // Keep an in-progress entrance intact when the engine resolves in one paint.
@@ -198,7 +205,7 @@ export function createTimeline(
       }
       return
     }
-    const entering = next.ability && next.source.id === stackTop?.entry.id
+
     const promoted = stackTop?.entries.some((e) => e.id === next.id)
     const key = stackKey(entries)
     if (next.id === stackTop?.entry.id) {
@@ -212,12 +219,12 @@ export function createTimeline(
     }
     stackPanel.getAnimations().forEach((a) => a.cancel())
     renderStack(entries)
-    const delay = Math.max(entering ? timing.place : 0, impactAt - now)
+    const delay = next.ability ? 0 : Math.max(0, impactAt - now)
     const duration = next.ability ? timing.ability : timing.cast
     stackTop = {
       entries,
       entry: next,
-      until: now + delay + duration + (next.ability ? 200 : 170),
+      until: now + delay + duration + 170,
       key,
     }
     arrival = null
@@ -228,7 +235,7 @@ export function createTimeline(
       if (next.ability && !promoted) {
         stackPanel.firstElementChild!.animate(
           [
-            { transform: 'scale(.94)', opacity: entering ? 0 : 0.45 },
+            { transform: 'scale(.94)', opacity: 0.75 },
             {
               transform: 'scale(1.015)',
               opacity: 1,

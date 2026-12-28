@@ -54,9 +54,9 @@ test('an ability object without a stack zone listing is a stack moment', async (
     controllerSeatId: 1,
     zoneId: 27,
   })
-  const timeline = buildReplayTimeline([stackFrame(1, []), ability], normalizer)
+  const timeline = buildReplayTimeline([stackFrame(1, []), ability, stackFrame(3, [])], normalizer)
 
-  expect(timeline.runs).toEqual([{ start: 2, end: 2 }])
+  expect(timeline.runs).toEqual([{ start: 2, end: 3 }])
 })
 
 test('a run that reaches the last frame is still closed', async () => {

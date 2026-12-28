@@ -118,13 +118,11 @@ export function presentationDuration(step: Step, hints = presentationHints(step)
 }
 
 export function hasNewStackAbility(step: Step): boolean {
-  // Mana abilities can be created and retired within one payment.
-  let stack: Set<number> | undefined
-  return viewerAnnotations(step.state, step.annotations).some(
-    (annotation) =>
-      annotationHasType(annotation, AnnotationType.AbilityInstanceCreated) &&
-      annotation.affectedIds?.some((id) => (stack ??= stackObjectIds(step.state.tables)).has(id)),
-  )
+  return step.stackAbility != null
+}
+
+const REDUCED_DWELL: DwellPolicy = {
+  dwellFor: (step) => (holdable(step) && hasNewStackAbility(step) ? STACK_ABILITY_DWELL_MS : 0),
 }
 
 export type Payment = { source: number; spell: number }
@@ -149,7 +147,7 @@ export function paymentsFor(step: Step): Payment[] {
 
 /** Respect the browser's accessibility preference without making the store browser-only. */
 export function humanDwellPolicy(reducedMotion = prefersReducedMotion()): DwellPolicy {
-  return reducedMotion ? NO_DWELL : HUMAN_DWELL
+  return reducedMotion ? REDUCED_DWELL : HUMAN_DWELL
 }
 
 function holdable(step: Step): boolean {
