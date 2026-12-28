@@ -30,6 +30,16 @@ const object = { grpId: 77, instanceId: 8, type: GameObjectType.Card }
 const bundle = (meta: unknown) =>
   parseTranscriptBundle({ cards: { 77: meta }, batches: [{ messages: [] }] })
 
+test('the illustration keeps its credit in a game and a saved replay', () => {
+  const illustrated = { ...face, imageUrl: 'gust.jpg', artist: 'Painter' }
+  for (const meta of [
+    parseGreCardMeta({ 77: illustrated }),
+    transcriptCardMeta(bundle(illustrated)),
+  ]) {
+    expect(cardView(object, [], meta)).toMatchObject({ imageUrl: 'gust.jpg', artist: 'Painter' })
+  }
+})
+
 test('a validated face reads the same from the card index, live metadata and a saved replay', () => {
   const index = new CardIndex({ catalogVersion: 'test', sets: [], cards: [face] })
   const catalog = catalogCardView(indexDraftCard(index.card(name)!))

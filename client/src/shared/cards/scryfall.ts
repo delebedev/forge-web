@@ -39,15 +39,22 @@ function cropped(imageUrl: string): string {
 
 /** Artwork from the loaded card index; the image route serves surfaces that render before it loads. */
 export function scryfallUrl(card: ScryfallCard): string {
+  return cardArtwork(card).imageUrl
+}
+
+export function cardArtwork(card: ScryfallCard): { imageUrl: string; artist?: string } {
   if (card.isFaceDown) {
-    return CARD_BACK_URL
+    return { imageUrl: CARD_BACK_URL }
   }
   const index = loadedCardIndex()
   if (index) {
-    return index.imageUrl(card.name, card.isTransformed) ?? CARD_BACK_URL
+    const { imageUrl, artist } = index.artwork(card.name, card.isTransformed)
+    return { imageUrl: imageUrl ?? CARD_BACK_URL, artist }
   }
   const face = card.isTransformed ? '&face=back' : ''
-  return `/api/public/cards/image?name=${encodeURIComponent(card.name)}&version=normal${face}`
+  return {
+    imageUrl: `/api/public/cards/image?name=${encodeURIComponent(card.name)}&version=normal${face}`,
+  }
 }
 
 export function normalizeCardImageUrl(name: string | null, imageUrl: string | null): string | null {

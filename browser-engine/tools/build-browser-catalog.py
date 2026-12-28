@@ -131,15 +131,17 @@ def write_image_index(
 ) -> None:
     with sqlite3.connect(source) as database:
         schema = database.execute("SELECT value FROM metadata WHERE key = 'schema_version'").fetchone()
-        if schema != ("1",):
+        if schema != ("2",):
             raise ValueError("Unsupported card image index schema")
         images = {
-            f"{token}:{name}": [normal, back]
-            for name, token, normal, back in database.execute(
-                "SELECT lookup_name, is_token, normal_url, back_url FROM card_images"
+            f"{token}:{name}": [normal, back, artist, back_artist]
+            for name, token, normal, back, artist, back_artist in database.execute(
+                "SELECT lookup_name, is_token, normal_url, back_url, artist, back_artist FROM card_images"
             )
         }
-        tokens = dict(database.execute("SELECT script, normal_url FROM token_images"))
+        tokens = {script: (url, artist) for script, url, artist in database.execute(
+            "SELECT script, normal_url, artist FROM token_images"
+        )}
     # The index also lists the scripts it found no picture for, so an absent script is one Forge added since.
     unlisted = sorted(set(token_scripts) - tokens.keys())
     if unlisted:
@@ -147,7 +149,7 @@ def write_image_index(
             f"The card image index has not looked for a picture of {', '.join(unlisted)}: "
             "run `bun run cards:index` and commit it (docs/card-images.md)"
         )
-    images.update({f"token:{script}": [url, None] for script, url in tokens.items() if url is not None})
+    images.update({f"token:{script}": [url, None, artist, None] for script, (url, artist) in tokens.items() if url is not None})
     # A rebalanced name has no printing of its own. The browser engine composes the
     # face from engine metadata, so the original illustration is safe to borrow;
     # an existing entry under the prefixed name always wins.

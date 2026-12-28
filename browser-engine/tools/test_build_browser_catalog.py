@@ -31,9 +31,9 @@ def write_images(directory, statements):
     with sqlite3.connect(source) as database:
         database.executescript(
             "CREATE TABLE metadata (key TEXT, value TEXT);"
-            "INSERT INTO metadata VALUES ('schema_version', '1');"
-            "CREATE TABLE card_images (lookup_name TEXT, is_token INTEGER, normal_url TEXT, back_url TEXT);"
-            "CREATE TABLE token_images (script TEXT, normal_url TEXT);"
+            "INSERT INTO metadata VALUES ('schema_version', '2');"
+            "CREATE TABLE card_images (lookup_name TEXT, is_token INTEGER, normal_url TEXT, back_url TEXT, artist TEXT, back_artist TEXT);"
+            "CREATE TABLE token_images (script TEXT, normal_url TEXT, artist TEXT);"
             + statements
         )
     return source, output
@@ -78,12 +78,12 @@ class BrowserImageIndexTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             source, output = write_images(
                 directory,
-                "INSERT INTO token_images VALUES ('cadet', 'https://cards.scryfall.io/cadet.jpg');"
-                "INSERT INTO token_images VALUES ('wirefly', NULL);",
+                "INSERT INTO token_images VALUES ('cadet', 'https://cards.scryfall.io/cadet.jpg', 'Painter');"
+                "INSERT INTO token_images VALUES ('wirefly', NULL, NULL);",
             )
             write_image_index(source, output, token_scripts=["cadet", "wirefly"])
             self.assertEqual(
-                {"token:cadet": ["https://cards.scryfall.io/cadet.jpg", None]},
+                {"token:cadet": ["https://cards.scryfall.io/cadet.jpg", None, "Painter", None]},
                 json.loads(gzip.decompress(output.read_bytes())),
             )
             with self.assertRaisesRegex(ValueError, "picture of new_token: run `bun run cards:index`"):
@@ -93,8 +93,8 @@ class BrowserImageIndexTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             source, output = write_images(
                 directory,
-                "INSERT INTO card_images VALUES ('treasure', 0, 'https://cards.scryfall.io/card.jpg', NULL);"
-                "INSERT INTO card_images VALUES ('treasure', 1, 'https://cards.scryfall.io/token.jpg', NULL);",
+                "INSERT INTO card_images VALUES ('treasure', 0, 'https://cards.scryfall.io/card.jpg', NULL, NULL, NULL);"
+                "INSERT INTO card_images VALUES ('treasure', 1, 'https://cards.scryfall.io/token.jpg', NULL, NULL, NULL);",
             )
             write_image_index(source, output)
             first = output.read_bytes()
@@ -102,8 +102,8 @@ class BrowserImageIndexTest(unittest.TestCase):
             self.assertEqual(first, output.read_bytes())
             self.assertEqual(
                 {
-                    "0:treasure": ["https://cards.scryfall.io/card.jpg", None],
-                    "1:treasure": ["https://cards.scryfall.io/token.jpg", None],
+                    "0:treasure": ["https://cards.scryfall.io/card.jpg", None, None, None],
+                    "1:treasure": ["https://cards.scryfall.io/token.jpg", None, None, None],
                 },
                 json.loads(gzip.decompress(first)),
             )
@@ -120,8 +120,8 @@ class BrowserImageIndexTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             source, output = write_images(
                 directory,
-                "INSERT INTO card_images VALUES ('baleful beholder', 0, 'https://cards.scryfall.io/original.jpg', 'https://cards.scryfall.io/original-back.jpg');"
-                "INSERT INTO card_images VALUES ('a-town', 0, 'https://cards.scryfall.io/town.jpg', NULL);",
+                "INSERT INTO card_images VALUES ('baleful beholder', 0, 'https://cards.scryfall.io/original.jpg', 'https://cards.scryfall.io/original-back.jpg', 'One', 'Two');"
+                "INSERT INTO card_images VALUES ('a-town', 0, 'https://cards.scryfall.io/town.jpg', NULL, NULL, NULL);",
             )
             write_image_index(source, output, ["A-Baleful Beholder", "A-Town", "A-Missing Card"])
             self.assertEqual(
@@ -129,12 +129,14 @@ class BrowserImageIndexTest(unittest.TestCase):
                     "0:baleful beholder": [
                         "https://cards.scryfall.io/original.jpg",
                         "https://cards.scryfall.io/original-back.jpg",
+                        "One", "Two",
                     ],
                     "0:a-baleful beholder": [
                         "https://cards.scryfall.io/original.jpg",
                         "https://cards.scryfall.io/original-back.jpg",
+                        "One", "Two",
                     ],
-                    "0:a-town": ["https://cards.scryfall.io/town.jpg", None],
+                    "0:a-town": ["https://cards.scryfall.io/town.jpg", None, None, None],
                 },
                 json.loads(gzip.decompress(output.read_bytes())),
             )

@@ -104,8 +104,16 @@ test('builds normal token and face lookups', async () => {
       layout: 'transform',
       released_at: '2025-02-01',
       card_faces: [
-        { name: 'Front', image_uris: { normal: 'https://cards.scryfall.io/normal/front.jpg' } },
-        { name: 'Back', image_uris: { normal: 'https://cards.scryfall.io/normal/back.jpg' } },
+        {
+          name: 'Front',
+          artist: 'One',
+          image_uris: { normal: 'https://cards.scryfall.io/normal/front.jpg' },
+        },
+        {
+          name: 'Back',
+          artist: 'Two',
+          image_uris: { normal: 'https://cards.scryfall.io/normal/back.jpg' },
+        },
       ],
     },
     {
@@ -138,6 +146,14 @@ test('builds normal token and face lookups', async () => {
     expect((await buildIndex(cards, output, 'fixture', '2025-02-01')).count).toBe(11)
     const { rows, metadata } = readIndex(output)
 
+    const db = new Database(output, { readonly: true })
+    try {
+      expect(
+        db.query("SELECT artist, back_artist FROM card_images WHERE lookup_name = 'front'").get(),
+      ).toEqual({ artist: 'One', back_artist: 'Two' })
+    } finally {
+      db.close()
+    }
     expect(rows.get('treasure:0')).toEqual(['https://cards.scryfall.io/normal/spell.jpg', null])
     expect(rows.get('treasure:1')).toEqual(['https://cards.scryfall.io/normal/token.jpg', null])
     expect(rows.get('front:0')).toEqual([
@@ -158,7 +174,7 @@ test('builds normal token and face lookups', async () => {
       'https://cards.scryfall.io/normal/incubator.jpg',
       'https://cards.scryfall.io/normal/phyrexian.jpg',
     ])
-    expect(metadata.get('schema_version')).toBe('1')
+    expect(metadata.get('schema_version')).toBe('2')
     expect(metadata.get('source_uri')).toBe('fixture')
     expect(metadata.get('source_updated_at')).toBe('2025-02-01')
     expect(metadata.get('generated_at')).toMatch(/\+00:00$/)

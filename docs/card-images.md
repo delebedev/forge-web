@@ -10,11 +10,11 @@ both the product server and the browser engine read it; neither asks
 `content/card-images.sqlite` holds one row per artwork
 identity:
 
-- `card_images(lookup_name, is_token, normal_url, back_url)` — the primary key
+- `card_images(lookup_name, is_token, normal_url, back_url, artist, back_artist)` — the primary key
   is the lower-cased card name plus the token flag, so a card and a token that
   share a name keep separate artwork. `back_url` is set only for the front face
   of a two-faced card.
-- `token_images(script, normal_url)` — the picture of each Forge token script.
+- `token_images(script, normal_url, artist)` — the picture of each Forge token script.
   Many tokens share a name, so the script decides: among the tokens printed
   under its name, the index takes the one closest in types, then colour and
   size, then rules. A token printed only as a card, such as a dungeon, takes
@@ -22,6 +22,10 @@ identity:
   the board then shows its name.
 - `metadata(key, value)` — `schema_version`, the Scryfall bulk file's
   `source_uri` and `source_updated_at`, and `generated_at`.
+
+Credits follow the selected image URL. A face with its own image uses its own
+artist. Faces sharing an image use the printing's credit. A missing credit
+leaves the composed card footer blank.
 
 Scryfall's newest printing of a name wins. Face names are indexed alongside the
 combined `Front // Back` name, and a card whose top-level `image_uris` is absent

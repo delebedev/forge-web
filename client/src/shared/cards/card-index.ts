@@ -4,6 +4,7 @@
  * belongs to the catalog build that produced the index; callers must not persist it.
  */
 
+import { artwork, type CardImages } from '@engine/worker/card-image'
 import { z } from 'zod'
 import { releaseAssetBytes } from '@engine/worker/browser-release'
 import { parseMechanicHelp } from '@engine/runtime/gre-card-meta'
@@ -17,7 +18,6 @@ export type IndexedCard = GreCardMeta & {
   hasCompanion?: boolean
   canBeCommander: boolean
 }
-type CardImages = Record<string, [string | null, string | null]>
 
 const SEARCH_LIMIT = 20
 const REBALANCED_NAME_PREFIX = 'A-'
@@ -68,7 +68,12 @@ const CardIndexSchema = z.object({
 })
 const CardImagesSchema = z.record(
   z.string(),
-  z.tuple([z.string().nullable(), z.string().nullable()]),
+  z.tuple([
+    z.string().nullable(),
+    z.string().nullable(),
+    z.string().nullish(),
+    z.string().nullish(),
+  ]),
 )
 
 function lookupKey(name: string): string {
@@ -186,16 +191,16 @@ export class CardIndex {
    * card row. Rebalanced names have no printing of their own, and an original
    * printing's rules can differ, so they get no full-card image.
    */
-  imageUrl(name: string, back = false): string | null {
+  artwork(name: string, back = false) {
     if (name.startsWith(REBALANCED_NAME_PREFIX)) {
-      return null
+      return artwork(undefined)
     }
     const token = / Token$/.test(name)
     const key = lookupKey(name.replace(/ Token$/, ''))
     const row = token
       ? (this.images[`1:${key}`] ?? this.images[`0:${key}`])
       : (this.images[`0:${key}`] ?? this.images[`1:${key}`])
-    return (back ? (row?.[1] ?? row?.[0]) : row?.[0]) ?? null
+    return artwork(row, back)
   }
 }
 

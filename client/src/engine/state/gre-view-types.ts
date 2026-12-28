@@ -23,6 +23,7 @@ export type CardFaceView = {
   colors?: ColorSymbol[]
   powerToughness: string
   rulesText: string
+  artist?: string
   imageUrl: string
   loyalty?: string
   defense?: string
@@ -125,6 +126,7 @@ export type CardView = {
   playableSpell: boolean
   tapForMana?: boolean
   playableActivation: boolean
+  artist?: string
   imageUrl: string
   controllerSeatId: number
   /** The catalog's modes for this particular stack ability. */
@@ -433,6 +435,7 @@ export type CardMeta = {
   subtypes?: string | null
   rulesText?: string | null
   rulesUnavailable?: boolean
+  artist?: string
   imageUrl?: string | null
   /** Evergreen keywords the card is printed with. */
   keywords?: string[]

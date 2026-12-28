@@ -33,6 +33,7 @@ export function parseGreCardMeta(data: unknown): Map<number, CardMeta> {
       types: typeof value['types'] === 'string' ? value['types'] : null,
       subtypes: typeof value['subtypes'] === 'string' ? value['subtypes'] : null,
       rulesText: typeof value['rulesText'] === 'string' ? value['rulesText'] : null,
+      artist: typeof value['artist'] === 'string' ? value['artist'] : undefined,
       imageUrl: typeof value['imageUrl'] === 'string' ? value['imageUrl'] : null,
       keywords: Array.isArray(value['keywords'])
         ? value['keywords'].filter((k): k is string => typeof k === 'string')

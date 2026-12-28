@@ -38,6 +38,8 @@ test('renders a Saga as art crop with a chapter rail', () => {
   const html = renderToStaticMarkup(<ComposedCardBody card={card} />)
 
   expect(html).toContain('data-layout="saga"')
+  expect(html).toContain('Illus. An Artist')
+  expect(html).not.toContain('Forge Web')
   expect(html).toContain('/art_crop/front/a/b/card.jpg')
   expect(html).toContain('First chapter.')
   expect(html).toContain('>III<')

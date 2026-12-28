@@ -1,6 +1,6 @@
 import type { CardView } from '@engine/state/gre-view-types'
 import type { DraftCard } from '@shared/api/contracts'
-import { scryfallUrl } from './scryfall'
+import { cardArtwork } from './scryfall'
 
 export type CatalogCard = Pick<DraftCard, 'name'> & Partial<DraftCard>
 
@@ -40,7 +40,7 @@ export function catalogCardView(card: CatalogCard, index = 0): CardView {
     playableLand: false,
     playableSpell: false,
     playableActivation: false,
-    imageUrl: scryfallUrl(card),
+    ...cardArtwork(card),
     controllerSeatId: 0,
   }
 }
