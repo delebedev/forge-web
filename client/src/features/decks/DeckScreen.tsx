@@ -32,7 +32,7 @@ import { cardCount, columnsFor, deckPiles, GAP, pileColumns, type Pile } from '.
 import { ListBracket } from './DeckBracket'
 import { checkedDeck } from './deck-editing'
 import { useDeckProblems } from './deck-problems'
-import type { DeckContent, LibraryCard } from './deck-value'
+import { companionSections, type DeckContent, type LibraryCard } from './deck-value'
 import { useCardIndex } from './use-card-index'
 import styles from './DeckScreen.module.css'
 
@@ -325,15 +325,18 @@ export function DeckScreen({
       >
         {Array.from({ length: columns }, (_, place) => (
           <div key={place} className={styles.column} data-column="">
-            {place === 0 && (deck.commandZone.length > 0 || needsCommander) && (
+            {place === 0 && (
               <>
-                {section({ key: 'Commander', label: 'Commander', cards: deck.commandZone }, 'all')}
-                {building && deck.format === 'Commander' && (
+                {(deck.commandZone.length > 0 || needsCommander) &&
+                  section({ key: 'Commander', label: 'Commander', cards: deck.commandZone }, 'all')}
+                {building && (kind === 'constructed' || deck.format === 'Commander') && (
                   <CompanionPicker
                     index={index}
                     choice={deck.companions?.[0]}
                     problem={problems.cards.get(deck.companions?.[0]?.name ?? '')}
-                    onChoose={(companions) => change((now) => ({ ...now, companions }))}
+                    onChoose={(companions) =>
+                      change((now) => ({ ...now, ...companionSections(now.sideboard, companions) }))
+                    }
                   />
                 )}
                 {deck.companions?.length

@@ -2,8 +2,10 @@ package forge.web.browser.cards
 
 import forge.deck.DeckSection
 import forge.web.browser.runtime.BrowserRuntime
+import leyline.bridge.bootstrap.DeckLoader
 import leyline.bridge.bootstrap.DeckRealizationException
 import leyline.bridge.bootstrap.GameBootstrap
+import leyline.bridge.bootstrap.designatedCompanion
 import leyline.game.data.ForgeCardRepository
 import java.nio.file.Files
 import java.nio.file.Path
@@ -285,5 +287,28 @@ class BrowserDecksTest {
         assertContains(check(text.replace(name, "Sol Ring")).errors.single(), "Companion")
         assertContains(check(text.replace(name, "Zirda, the Dawnwaker")).errors.single(), "color identity")
         assertContains(check(text.replace("1 $name", "2 $name")).errors.single(), "exactly one")
+    }
+
+    @Test
+    fun `Constructed checks a designated companion outside the main deck and counts it in the sideboard once`() {
+        val cards = ForgeCardRepository.open()
+        val name = "Lurrus of the Dream-Den"
+        val text = "[Companion]\n1 $name\n[Deck]\n60 Plains\n[Sideboard]\n14 Swamp"
+
+        fun rejection(list: String) = BrowserDecks.rejection(listOf(list), false, cards = cards)?.detail
+        val imported = BrowserDecks.check(cards, text, "constructed", import = true)
+        assertEquals(listOf(BrowserDecks.Row(name, 1)), imported.companions)
+        assertNull(rejection(text))
+        val source = BrowserDecks.source(text, cards)
+        val deck = DeckLoader.load(source, cards::findNameByGrpId)
+        assertEquals(name, deck.designatedCompanion)
+        assertEquals(15, deck.get(DeckSection.Sideboard).countAll())
+        assertNull(rejection("$text\n1 $name"))
+        assertContains(rejection(text.replace("14 Swamp", "15 Swamp"))!!, "sideboard")
+        assertContains(rejection(text.replace("60 Plains", "59 Plains"))!!, "60")
+        assertContains(rejection(text.replace("60 Plains", "59 Plains\n1 Serra Angel"))!!, "condition")
+        assertNull(rejection(text.replace(name, "Lutri, the Spellchaser")))
+        assertContains(rejection(text.replace(name, "Yorion, Sky Nomad"))!!, "condition")
+        assertNull(rejection(text.replace(name, "Yorion, Sky Nomad").replace("60 Plains", "80 Plains")))
     }
 }

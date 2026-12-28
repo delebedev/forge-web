@@ -101,3 +101,19 @@ test('a raw recovered row cannot become a deck-cover image lookup', () => {
   deck.cards.push(libraryCard(entry(7, 1).card, 1))
   expect(deckSummary(deck).coverName).toBe('Card 7')
 })
+
+test('an imported companion takes one sideboard slot and stays outside the starting deck', () => {
+  const deck = importedContent(
+    'Constructed',
+    {
+      mainboard: [entry(1, 60)],
+      sideboard: [entry(2, 1), entry(3, 1)],
+      companions: [entry(2, 1)],
+      commandZone: [],
+    },
+    'Timeless',
+  )
+  expect(deck.cards).toMatchObject([{ name: 'Card 1', quantity: 60 }])
+  expect(deck.companions).toMatchObject([{ name: 'Card 2', quantity: 1 }])
+  expect(deck.sideboard).toMatchObject([{ name: 'Card 3', quantity: 1 }])
+})

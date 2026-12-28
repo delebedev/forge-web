@@ -2,6 +2,7 @@ package forge.web.browser.cards
 
 import forge.deck.CommanderBracketCalculator
 import forge.deck.Deck
+import forge.deck.DeckFormat
 import forge.deck.DeckSection
 import forge.localinstance.properties.ForgeConstants
 import kotlinx.serialization.Serializable
@@ -15,7 +16,7 @@ import java.io.File
 
 internal object BrowserDecks {
     private const val MAX_TEXT_LENGTH = 32_768
-    private const val MAX_CARDS = 500L
+    const val MAX_CARDS = 500L
 
     @Serializable
     data class Row(val name: String, val quantity: Int)
@@ -117,10 +118,17 @@ internal object BrowserDecks {
         decks.withIndex().firstNotNullOfOrNull { (index, text) ->
             val detail =
                 try {
-                    if (commander && hasCompanion(text)) {
-                        val deck = checkNotNull(cards).validateWebDecklist(text, "commander")
-                        require(deck.mainDeck.sumOf { it.quantity.toLong() } + deck.commandZone.size == 100L) {
-                            "Commander needs 100 cards including commanders, plus the companion."
+                    if (hasCompanion(text)) {
+                        require(!draft) { "Companions are unavailable in Limited." }
+                        val deck = checkNotNull(cards).validateWebDecklist(text, if (commander) "commander" else "constructed")
+                        val main = deck.mainDeck.sumOf { it.quantity.toLong() }
+                        if (commander) {
+                            require(main + deck.commandZone.size == 100L) {
+                                "Commander needs 100 cards including commanders, plus the companion."
+                            }
+                        } else {
+                            val minimum = DeckFormat.Constructed.mainRange.minimum
+                            require(main >= minimum) { "Constructed needs at least $minimum main-deck cards." }
                         }
                     } else {
                         validate(text, commander, draft)
@@ -142,10 +150,9 @@ internal object BrowserDecks {
 
     fun source(
         text: String,
-        commander: Boolean,
         cards: CardRepository?,
     ): DeckSource =
-        if (commander && hasCompanion(text)) {
+        if (hasCompanion(text)) {
             DeckSource.Cards(checkNotNull(cards).resolveWebDecklist(leyline.domain.deck.parseDecklist(text)))
         } else {
             DeckSource.ForgeText(text)

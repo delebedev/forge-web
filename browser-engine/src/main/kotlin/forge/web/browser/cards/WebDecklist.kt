@@ -46,7 +46,7 @@ internal fun CardRepository.importWebDecklist(
         )
     }
     val resolved = decklist.resolveCards { name, setCode -> ids[name to setCode] }
-    resolved.checkDesignation()
+    resolved.checkDesignation(this)
     validateCommanderCards(this, resolved, canBeCommander, commanderProblem = commanderProblem)
     return resolved
 }
@@ -88,8 +88,11 @@ fun CardRepository.validateWebDecklist(
     validateCopies: (DeckCards, DeckFormat) -> Unit = { deck, format -> validateDeckCopies(this, deck, format) },
 ): DeckCards {
     val cards = resolveWebDecklist(parseWebDecklist(text))
-    cards.checkDesignation()
-    if (cards.companions.isNotEmpty() && gameType == "brawl") throw DecklistException(listOf("Companions require Commander."))
+    if (cards.companions.isNotEmpty() && gameType == "brawl") {
+        throw DecklistException(
+            listOf("Companions are supported in Constructed and Commander."),
+        )
+    }
     val commanderRequired =
         when (gameType) {
             null -> false
@@ -103,6 +106,7 @@ fun CardRepository.validateWebDecklist(
             "brawl" -> false
             else -> throw DecklistException(listOf("Unsupported game format."))
         }
+    cards.checkDesignation(this)
     validateCommanderCards(this, cards, canBeCommander, commanderRequired, commanderProblem)
     validateCopies(cards, deckCopyFormat(gameType ?: if (cards.commandZone.isNotEmpty()) "commander" else null))
     return cards
