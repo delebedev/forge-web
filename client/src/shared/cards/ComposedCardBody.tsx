@@ -963,7 +963,7 @@ function isProgressionCard(card: CardView): boolean {
   return /\b(Class|Case)\b/i.test(card.typeLine) || /(?:^|\n)LEVEL\s+\d/i.test(card.rulesText ?? '')
 }
 
-function renderRulesText(text: string): ReactNode[] {
+export function renderRulesText(text: string): ReactNode[] {
   return text.split(/(\{[^}]+\})/g).map((part, index) => {
     const symbol = parseManaSymbols(part)[0]
     return symbol ? (

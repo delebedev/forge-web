@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { DraftCard, SealedSet } from '@shared/api/contracts'
 import { CardHoverPreview } from '@shared/cards/CardHoverPreview'
+import { useCatalogReading } from '@shared/cards/useCatalogReading'
 import { DraftPackArea } from './DraftPackArea'
 import { DraftPoolSidebar } from './DraftPoolSidebar'
 import { setArt } from '../draft-art'
@@ -95,8 +96,14 @@ export function DraftWorkspace({
   onAutoPick,
 }: DraftWorkspaceProps) {
   const [sortMode, setSortMode] = useState<'ranked' | 'natural'>('natural')
-  const [hoveredPoolCard, setHoveredPoolCard] = useState<DraftCard | null>(null)
-  const [poolTooltipY, setPoolTooltipY] = useState(0)
+  const reading = useCatalogReading()
+  const anchor = reading.pointed
+  const shown =
+    anchor?.row.isConnected &&
+    (pool.some((card) => card === anchor.card) ||
+      (!picking && !autoPicking && pack.some((card) => card === anchor.card)))
+      ? anchor
+      : null
 
   const hasScores = pack.some((card) => cardScore(card) > -Infinity)
   const sortedPack = sortPack(pack, sortMode, hasScores)
@@ -111,6 +118,7 @@ export function DraftWorkspace({
         round={round}
         pick={pick}
         picking={picking || autoPicking}
+        reading={reading}
         error={error}
         autoPicking={autoPicking}
         sortMode={sortMode}
@@ -129,14 +137,16 @@ export function DraftWorkspace({
         onToggleSideboard={onToggleSideboard}
         autoPicking={autoPicking}
         pool={pool}
-        onCardHover={(card, y) => {
-          setHoveredPoolCard(card)
-          setPoolTooltipY(y)
-        }}
-        onCardLeave={() => setHoveredPoolCard(null)}
+        reading={reading}
       />
 
-      <CardHoverPreview card={hoveredPoolCard} y={poolTooltipY} />
+      {shown && (
+        <CardHoverPreview
+          card={shown.card}
+          beside={shown.row.getBoundingClientRect()}
+          interaction={reading.previewEvents(shown.row)}
+        />
+      )}
     </div>
   )
 }

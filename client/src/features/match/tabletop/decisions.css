@@ -153,16 +153,15 @@
 #detail button:has(.modifier-note) { background:var(--stock); margin-top:8px; border-radius:var(--radius) }
 
 /* Keep help inside the named inspection on both layouts. */
-:is(#detail,#lens) aside > aside {
+:is(#detail,#lens) [data-mechanic-help] {
   width:100%; max-height:none; overflow:visible; text-align:left;
   --panel:var(--stock); --panel-border:var(--line); --muted:var(--ink);
-  --accent-2:var(--available); --public-radius:var(--radius); margin-top:10px
+  --accent-2:var(--available); --public-radius:var(--radius)
 }
-#detail aside > aside h2 { font-size:var(--body-size); letter-spacing:normal; margin:0 0 3px }
-#detail aside > aside p { font-size:14px; line-height:1.28; text-align:left; margin:0 }
-#detail { --preview-face:var(--reading-width) }
-#detail [data-card-rules] { pointer-events:auto; touch-action:pan-y }
-#inspect:has(aside > aside) { max-height:calc(100dvh - var(--safe-top) - var(--safe-bottom) - 16px) }
+#detail [data-mechanic-help] h2 { font-size:var(--body-size); letter-spacing:normal; margin:0 0 3px }
+#detail [data-mechanic-help] p { font-size:14px; line-height:1.28; text-align:left; margin:0 }
+#detail [data-reading-outer-scroll] { --reading-face:100% }
+#inspect:has([data-card-inspection]) { max-height:calc(100dvh - var(--safe-top) - var(--safe-bottom) - 16px) }
 
 .placement {
   --width:min(42vw,32dvh,max(90px,calc((var(--room) - 328px)*.71)),250px);

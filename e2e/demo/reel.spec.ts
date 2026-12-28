@@ -8,6 +8,7 @@
 import { mkdirSync, renameSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test, type Locator } from '@playwright/test'
+import { authenticateShell } from '../support/gre-test'
 import {
   PACE,
   PROFILES,
@@ -88,6 +89,170 @@ async function submitTargetsIfPending(scene: Scene) {
     await press(scene, submit)
   }
 }
+
+const readingScenes: SceneDef[] = [
+  {
+    id: 'catalog-reading',
+    title: 'Read before picking or editing',
+    async run(scene) {
+      const { page } = scene
+      await authenticateShell(page, 'reading')
+      await page.goto('/decks')
+      await page.getByRole('button', { name: 'Import deck', exact: true }).click()
+      await page
+        .getByRole('textbox', { name: 'Paste your deck list' })
+        .fill('Deck\n1 Parting Gust\n1 Octomancer\n58 Plains')
+      await page.getByRole('button', { name: 'Open', exact: true }).click()
+      const deck = page.getByRole('button', { name: 'Parting Gust', exact: true })
+      await deck.waitFor({ timeout: 60_000 })
+      await deck.focus()
+      const reading = page.getByRole('complementary', { name: 'Parting Gust inspection' })
+      await expect(reading).toContainText('before its other effects.')
+      await begin(scene, 'Read Parting Gust before making a deck change')
+      await deck.press('i')
+      await expect(reading).toBeFocused()
+      await reading.press('Escape')
+      await expect(deck).toBeFocused()
+      await expect(reading).toBeHidden()
+      const library = await page.evaluate(async () => {
+        const indexPath = '/src/shared/cards/card-index.ts'
+        const { loadCardIndex } = await import(indexPath)
+        const begin = performance.now()
+        const index = await loadCardIndex()
+        return {
+          warmLookupMs: performance.now() - begin,
+          metadataPresent: Boolean(index.card('Parting Gust')?.mechanicHelp?.length),
+          indexDownload: performance
+            .getEntriesByType('resource')
+            .filter((entry) => entry.name.includes('card-index.json.br'))
+            .map((entry) => {
+              const resource = entry as PerformanceResourceTiming
+              return {
+                duration: resource.duration,
+                transferBytes: resource.transferSize,
+                decodedBytes: resource.decodedBodySize,
+              }
+            }),
+        }
+      })
+      console.log('Catalog readiness:', JSON.stringify(library))
+      expect(library.metadataPresent).toBe(true)
+      await page.getByRole('button', { name: 'Add cards', exact: true }).click()
+      const takeOut = page.getByRole('button', { name: /^Take out Parting Gust/ })
+      await expect(takeOut).toBeVisible()
+      await press(scene, takeOut)
+      await expect(takeOut).toBeHidden()
+
+      await page.goto('/play/limited?mode=draft')
+      await page.getByRole('button', { name: 'Change set', exact: true }).click()
+      await page.getByRole('textbox', { name: 'Search sets' }).fill('BLB')
+      await page.getByRole('button', { name: /BLB.*Bloomburrow/ }).click()
+      await page.getByRole('button', { name: 'Start Draft', exact: true }).click()
+      const pack = page.locator('button[data-card]')
+      await expect(pack.first()).toBeVisible({ timeout: 90_000 })
+      const pool = page.getByRole('complementary', { name: 'Draft pool', exact: true })
+      await expect(pool).toContainText('0 cards')
+      const chosen = pack.first()
+      const name = await chosen.getAttribute('data-card')
+      await chosen.hover()
+      const packReading = page.getByRole('complementary', { name: `${name} inspection` })
+      await expect(packReading).toBeVisible()
+      await expect(pool).toContainText('0 cards')
+      await setCaption(scene, 'Inspection does not pick the card')
+      await beat(scene, PACE.read)
+      await press(scene, chosen)
+      await expect(pool).toContainText('1 card')
+      await pool.getByText(name!, { exact: true }).hover()
+      await expect(packReading).toBeVisible()
+      await setCaption(scene, 'The chosen card still has the same preview in the draft pool')
+      await beat(scene, PACE.read)
+    },
+  },
+  {
+    id: 'card-reading',
+    title: 'Read a card without playing it',
+    async run(scene) {
+      const { page } = scene
+      await startPuzzle(page, 'card-reading')
+      const inspect = (name: string) =>
+        page.locator('#lens').getByRole('complementary', { name: `${name} inspection` })
+      const quasit = onBattlefield(scene, 'Bothersome Quasit', 'self')
+      await quasit.hover()
+      await expect(
+        inspect('Bothersome Quasit').getByRole('heading', { name: 'Goad' }),
+      ).toBeVisible()
+      await expect(
+        inspect('Bothersome Quasit').getByRole('heading', { name: 'Menace' }),
+      ).toBeVisible()
+      await expect(inspect('Bothersome Quasit')).toContainText(
+        "Goaded creatures your opponents control can't block.",
+      )
+      await begin(scene, 'Read the Goad action and keep the separate blocking rule')
+      await beat(scene, PACE.read)
+
+      const dense = onBattlefield(scene, 'Ice Cauldron', 'self')
+      await dense.focus()
+      const reader = inspect('Ice Cauldron')
+      const rules = reader.locator('[data-card-rules]')
+      await expect(rules).toContainText('You may exile a nonland card from your hand.')
+      await expect(rules).toContainText('Spend this mana only to cast the last card exiled')
+      const range = await reader.evaluate((node) => {
+        const top = node.scrollTop
+        const max = node.scrollHeight - node.clientHeight
+        return { top, max }
+      })
+      expect(range.top).toBe(0)
+      expect(range.max).toBeGreaterThan(0)
+      await dense.press('Tab')
+      await expect(reader).toBeFocused()
+      await setCaption(scene, 'Scroll one reading region from the first instruction to the last')
+      await reader.press('End')
+      await expect.poll(() => reader.evaluate((node) => node.scrollTop)).toBe(range.max)
+      await beat(scene, PACE.read)
+      await reader.press('Escape')
+      await expect(dense).toBeFocused()
+
+      const gift = handNamed(scene, 'Parting Gust')
+      await gift.focus()
+      const gust = inspect('Parting Gust')
+      await expect(gust.getByRole('heading', { name: 'Gift a tapped Fish' })).toBeVisible()
+      await expect(gust).toContainText('before its other effects.')
+      await expect(gust.locator('[data-card-rules]')).toContainText(
+        'at the beginning of the next end step.',
+      )
+      await setCaption(scene, 'A promised Fish arrives before the spell’s other effects')
+      await beat(scene, PACE.read)
+
+      const replay = await page.evaluate(async () => {
+        const path = '/src/engine/runtime/gre-store.ts'
+        const { greStore } = await import(path)
+        return greStore.browserReplaySnapshot()
+      })
+      if (!replay?.batches?.length) {
+        throw new Error('No replay frames were retained')
+      }
+      const transfer = JSON.stringify(replay)
+      await page.goto('/play/replay')
+      await page
+        .locator('input[type=file]')
+        .first()
+        .setInputFiles({
+          name: 'card-reading.greplay.json',
+          mimeType: 'application/json',
+          buffer: Buffer.from(transfer),
+        })
+      await page.getByRole('slider', { name: 'Scrub' }).press('End')
+      await handNamed(scene, 'Parting Gust').focus()
+      await expect(
+        inspect('Parting Gust').getByRole('heading', { name: 'Gift a tapped Fish' }),
+      ).toBeVisible()
+      await expect(page.locator('[data-board] [data-action-confirm]:enabled')).toHaveCount(0)
+      await setCaption(scene, 'The same card and help read from the replay without live controls')
+      console.log('Reading replay bytes:', Buffer.byteLength(transfer))
+      await beat(scene, PACE.read)
+    },
+  },
+]
 
 const scenes: SceneDef[] = [
   {
@@ -409,14 +574,21 @@ const scenes: SceneDef[] = [
   },
 ]
 
-for (const [index, def] of scenes.entries()) {
+for (const [index, def] of [
+  ...scenes,
+  ...(profile.name === 'desktop' ? readingScenes : []),
+].entries()) {
   if (ONLY && !ONLY.includes(def.id)) {
     continue
   }
   test(`${String(index + 1).padStart(2, '0')} ${def.id}`, async ({ browser }) => {
     const dir = join(OUT, profile.name)
     mkdirSync(dir, { recursive: true })
-    const scene = await openScene(browser, profile, join(dir, '.video'))
+    const scene = await openScene(
+      browser,
+      def.id === 'card-reading' ? { ...profile, viewport: { width: 1280, height: 640 } } : profile,
+      join(dir, '.video'),
+    )
     let failure: unknown
     try {
       await def.run(scene)

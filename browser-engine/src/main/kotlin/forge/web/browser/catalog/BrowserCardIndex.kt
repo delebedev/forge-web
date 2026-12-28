@@ -167,7 +167,7 @@ object BrowserCardIndex {
         }
     }
 
-    /** Product surfaces outside gameplay read printed card fields only; gameplay keeps the worker's full metadata. */
+    /** Keep printed reading data, but not gameplay fields or ability definitions. */
     private fun GreCardMetaDto.compact() =
-        copy(titleId = null, keywords = emptyList(), mechanicHelp = emptyList(), linkedFaceGrpIds = emptyList(), abilities = emptyMap())
+        copy(titleId = null, keywords = emptyList(), linkedFaceGrpIds = emptyList(), abilities = emptyMap())
 }

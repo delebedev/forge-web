@@ -266,7 +266,7 @@ test('shows the other face rules for transforming, modal, and battle cards on re
   }
 })
 
-test('removes mechanic reminders from the other face rules', () => {
+test('keeps historical reminders inline without validated help for that face', () => {
   const card = cardBodyFromView(
     view({
       name: 'Day Side',
@@ -297,7 +297,11 @@ test('removes mechanic reminders from the other face rules', () => {
     }),
   )
 
-  expect(card).toMatchObject({ layout: 'two-faced', reverseFaceRules: 'Trample\nNightbound' })
+  expect(card).toMatchObject({
+    layout: 'two-faced',
+    reverseFaceRules:
+      'Trample\nNightbound (If a player casts at least two spells during their own turn, it becomes day next turn.)',
+  })
 })
 
 test('keeps only the cue when several other faces are linked', () => {
@@ -419,7 +423,7 @@ function view(values: Partial<CardView> & Pick<CardView, 'name' | 'typeLine'>): 
   }
 }
 
-test('moves only structured keyword reminders out of displayed card bodies', () => {
+test('moves a validated reminder only when a reading panel is present', () => {
   const card = view({
     name: 'Goblin Trailblazer',
     typeLine: 'Creature — Goblin Pirate',
@@ -430,47 +434,27 @@ test('moves only structured keyword reminders out of displayed card bodies', () 
         keyword: 'Menace',
         title: 'Menace',
         description: "This creature can't be blocked except by two or more creatures.",
+        version: 1,
+        reminderAt: 'Menace'.length,
       },
     ],
   })
-  expect(cardBodyFromView(card)).toMatchObject({
+  expect(cardBodyFromView(card, cardRulesPresentation(card, true))).toMatchObject({
     rulesText: 'Menace\nAn ability (choose up to one target).',
   })
-  expect(cardBodyFromView({ ...card, mechanicHelp: [] })).toMatchObject({
+  expect(cardBodyFromView(card)).toMatchObject({
     rulesText: card.rulesText,
   })
   expect(card.rulesText).toContain('(This creature')
-  expect(
-    cardBodyFromView(
-      view({
-        name: 'Zurgo Bellstriker',
-        typeLine: 'Legendary Creature — Orc Warrior',
-        rulesText: 'Dash {1}{R} (You may cast this spell for its dash cost.)',
-        mechanicHelp: [
-          {
-            keyword: 'Dash',
-            title: 'Dash',
-            description: 'You may cast this spell for its dash cost.',
-            cost: '{1}{R}',
-          },
-        ],
-      }),
-    ),
-  ).toMatchObject({ rulesText: 'Dash {1}{R}' })
 })
 
-test('moves numbered keyword actions into help while preserving other parentheses', () => {
+test('keeps action reminders without sourced help, regardless of wording', () => {
   const proliferate =
     'Choose any number of permanents and/or players, then give each another counter of each kind already there.'
   const scry =
     'To scry 2, look at the top two cards of your library, then put any number of them on the bottom and the rest on top in any order.'
   const surveil = 'Look at the top card of your library. You may put that card into your graveyard.'
   const investigate = 'Create a Clue token. It has a draw ability.'
-  const flying = {
-    keyword: 'Flying',
-    title: 'Flying',
-    description: 'This creature can only be blocked by creatures with flying or reach.',
-  }
   const examples = [
     [
       'Thrummingbird',
@@ -482,24 +466,20 @@ test('moves numbered keyword actions into help while preserving other parenthese
     ['Consider', 'Surveil 1.', surveil, 'Surveil 1'],
     ['Deduce', 'Draw a card. Investigate.', investigate, 'Investigate'],
   ] as const
-  for (const [name, ability, description, title] of examples) {
+  for (const [name, ability, description] of examples) {
     const unchanged =
       'Choose a creature (choose up to one target).\nSurveil 1. (Make this choice before paying costs.)'
     const card = view({
       name,
       typeLine: name === 'Thrummingbird' ? 'Creature — Phyrexian Bird' : 'Sorcery',
       rulesText: ability + ' (' + description + ')\n' + unchanged,
-      mechanicHelp: name === 'Thrummingbird' ? [flying] : [],
     })
-    expect(cardBodyFromView(card)).toMatchObject({ rulesText: ability + '\n' + unchanged })
-    expect(cardRulesPresentation(card).mechanicHelp.map((row) => row.title)).toEqual(
-      name === 'Thrummingbird' ? ['Flying', title] : [title],
-    )
-    expect(cardRulesPresentation(card).mechanicHelp.at(-1)?.description).toBe(description)
+    expect(cardRulesPresentation(card, true).rulesText).toBe(card.rulesText!)
+    expect(cardRulesPresentation(card, true).mechanicHelp).toEqual([])
   }
 })
 
-test('uses the printed Protection reminder where it differs from Forge help', () => {
+test('does not substitute an approximate reminder from historical help', () => {
   const reminder =
     "This creature can't be blocked, targeted, dealt damage, or enchanted by anything blue."
   const card = view({
@@ -516,12 +496,10 @@ test('uses the printed Protection reminder where it differs from Forge help', ()
       },
     ],
   })
-  expect(cardBodyFromView(card)).toMatchObject({
-    rulesText: 'Protection from blue\nWhenever Goblin Piledriver attacks, it gets +2/+0.',
+  expect(cardRulesPresentation(card, true)).toMatchObject({
+    rulesText: card.rulesText,
+    mechanicHelp: [],
   })
-  expect(cardRulesPresentation(card).mechanicHelp).toEqual([
-    { keyword: 'Protection', title: 'Protection from blue', description: reminder },
-  ])
 })
 
 test('moves reminders on Room, Split, Adventure and Omen faces into shared inspection help', () => {
@@ -534,7 +512,9 @@ test('moves reminders on Room, Split, Adventure and Omen faces into shared inspe
     imageUrl: '',
     powerToughness: '',
     rulesText: 'Flying (' + reminder + ')\nAn ability (choose up to one target).',
-    mechanicHelp: [{ keyword: 'Flying', title: 'Flying', description: reminder }],
+    mechanicHelp: [
+      { keyword: 'Flying', title: 'Flying', description: reminder, version: 1, reminderAt: 6 },
+    ],
   }
   for (const layout of ['Room', 'Split', 'Adventure', 'Omen']) {
     const card = view({
@@ -544,65 +524,54 @@ test('moves reminders on Room, Split, Adventure and Omen faces into shared inspe
       typeLine: layout === 'Room' ? 'Enchantment — Room' : 'Creature',
       linkedFaces: [linked],
     })
-    const html = renderToStaticMarkup(<ComposedCardBody card={cardBodyFromView(card)} />)
+    const reading = cardRulesPresentation(card, true)
+    const html = renderToStaticMarkup(<ComposedCardBody card={cardBodyFromView(card, reading)} />)
     expect(html).toContain('Flying')
     expect(html).toContain('(choose up to one target)')
     expect(html).not.toContain(reminder)
-    expect(cardRulesPresentation(card).faces[0]?.mechanicHelp).toEqual(linked.mechanicHelp)
+    expect(reading.faces[0]?.mechanicHelp).toEqual(linked.mechanicHelp)
   }
 })
 
-test('recognizes reminder costs and parameters without stripping unrelated parentheses', () => {
-  const cases = [
-    {
-      keyword: 'Cycling',
-      cost: '{3}',
-      parameter: ' {3}',
-      printed: '{3}, Discard this card: Draw a card.',
-      description: 'Discard this card: Draw a card.',
-    },
-    {
-      keyword: 'Ninjutsu',
-      cost: '{2}{B}',
-      parameter: ' {2}{B}',
-      printed:
-        '{2}{B}: Return an unblocked attacker you control to hand: Put this card onto the battlefield from your hand tapped and attacking.',
-      description:
-        'Return an unblocked attacker you control to hand: Put this card onto the battlefield from your hand tapped and attacking.',
-    },
-    {
-      keyword: 'Compleated',
-      parameter: '',
-      printed:
-        '{G/W/P} can be paid with {G}, {W}, or 2 life. If life was paid, this planeswalker enters with two fewer loyalty counters.',
-      description:
-        'This planeswalker enters with two fewer loyalty counters for each Phyrexian mana symbol life was paid for.',
-    },
-    {
-      keyword: 'Prototype',
-      cost: '{2}{U}',
-      parameter: ' {2}{U} — 3/3',
-      printed:
-        'You may cast this spell with different mana cost, color, and size. It keeps its abilities and types.',
-      description:
-        'You may cast this spell with different mana cost, color, and size. It keeps its abilities and types.',
-    },
-  ]
-  for (const { keyword, cost, parameter, printed, description } of cases) {
-    const label = keyword + parameter
-    const preserved = label + ' (choose up to one target)'
-    const card = view({
-      name: keyword,
-      typeLine: 'Creature',
-      rulesText: label + ' (' + printed + ')\n' + preserved,
-      mechanicHelp: [{ keyword, title: keyword, cost, description }],
-    })
-    const projected = cardRulesPresentation(card)
-    expect(projected.rulesText).toBe(label + '\n' + preserved)
-    expect(projected.mechanicHelp).toEqual([
-      { keyword, title: keyword, cost, description: cost ? description : printed },
-    ])
+test('keeps distinct Ward costs on distinct faces; never uses the front face as a fallback', () => {
+  const front = 'Ward {1}'
+  const back = 'Ward {2}'
+  const desc = (n: number) =>
+    `Whenever this permanent becomes the target of a spell or ability an opponent controls, counter it unless that player pays {${n}}.`
+  const help = (n: number) => ({
+    keyword: 'Ward',
+    title: 'Ward',
+    description: desc(n),
+    cost: `{${n}}`,
+    version: 1,
+    reminderAt: front.length,
+  })
+  const other = {
+    grpId: 2,
+    name: 'Back',
+    typeLine: 'Creature',
+    manaCost: '',
+    powerToughness: '',
+    imageUrl: '',
+    rulesText: `${back} (${desc(2)})`,
   }
+  const card = view({
+    name: 'Front',
+    typeLine: 'Creature',
+    rulesText: `${front} (${desc(1)})`,
+    mechanicHelp: [help(1)],
+    linkedFaces: [other],
+  })
+  const result = cardRulesPresentation(card, true)
+  expect(result.rulesText).toBe(front)
+  expect(result.faces[0]?.rulesText).toBe(other.rulesText)
+  expect(result.faces[0]?.mechanicHelp).toEqual([])
+  const withHelp = cardRulesPresentation(
+    { ...card, linkedFaces: [{ ...other, mechanicHelp: [help(2)] }] },
+    true,
+  )
+  expect(withHelp.faces[0]?.rulesText).toBe(back)
+  expect(withHelp.faces[0]?.mechanicHelp?.[0]?.cost).toBe('{2}')
 })
 
 test('an explicit prohibition dims only the uniquely matched activated ability', () => {

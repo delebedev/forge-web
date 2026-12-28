@@ -507,23 +507,18 @@ dialog p { font-size:var(--body-size); line-height:1.32; margin:12px 0 15px; whi
     display:flex; flex-direction:column; justify-content:center; grid-area:2 / 1;
     width:var(--reading-width); height:100%; container-type:size; z-index:6; pointer-events:none
   }
-  /* Keep the card at one size and give the side panel its own scroll area. */
-  #preview { position:relative; --face:min(100cqw,71cqh); --face-top:calc(50cqh - var(--face) * .7) }
-  #lens { --preview-face:var(--face); flex:none }
-  #preview #lens [data-mechanic-help], #preview #lens-effects:not(:empty) {
-    position:absolute; left:calc(50cqw + var(--face) / 2 + var(--note-gap,12px)); width:clamp(196px,15vw,236px); margin:0
+  #preview { position:relative; --face:min(100cqw,71cqh); --help-width:clamp(196px,15vw,236px) }
+  #lens {
+    --reading-face:var(--face); --reading-max-height:100cqh; flex:none;
+    width:var(--face); margin-inline-start:calc((100cqw - var(--face)) / 2);
   }
-  #preview:has([data-tone]) { --note-gap:36px }
-  #preview #lens [data-mechanic-help] {
-    --mechanic-title-size:13px; --mechanic-body-size:12px; --mechanic-icon-size:15px;
-    --mechanic-icon-text:10px; --mechanic-padding:7px 9px;
-    top:var(--face-top); max-height:calc(100cqh - var(--face-top));
-    overflow:auto; scrollbar-width:thin; pointer-events:none
+  #lens:has([data-mechanic-help]) { width:calc(var(--face) + var(--help-width) + 10px) }
+  #preview:has(#lens-effects:not(:empty)) #lens { --reading-max-height:73cqh }
+  #preview [data-card-inspection]:focus-visible { outline:2px solid var(--chosen); outline-offset:2px }
+  #preview #lens-effects:not(:empty) {
+    align-self:start; margin:8px 0 0 calc(50cqw + var(--face) / 2 + 10px);
+    width:var(--help-width); max-height:24cqh; overflow:hidden;
   }
-  #preview:has(#lens-effects:not(:empty)) #lens [data-mechanic-help] { max-height:calc(var(--face) * .71) }
-  #preview #lens [data-mechanic-help]:focus-visible { outline:2px solid var(--chosen); outline-offset:2px }
-  #preview #lens-effects:not(:empty) { bottom:var(--face-top); max-height:calc(var(--face) * .65); overflow:hidden }
-  #preview:not(:has([data-mechanic-help])) #lens-effects:not(:empty) {max-height:calc(var(--face) * 1.35)}
   #lens-effects .modifier-note {
     display:grid; grid-template-columns:auto minmax(0,1fr); column-gap:8px; padding:8px 10px;
     border:1px solid var(--panel-border); border-radius:var(--public-radius);

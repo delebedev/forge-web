@@ -61,6 +61,7 @@ export type CardView = {
    * is pending while its source is. Never set on a face-down card. Set only when true.
    */
   detailsPending?: boolean
+  rulesUnavailable?: boolean
   setCode?: string
   rarity?: string
   typeLine: string
@@ -159,6 +160,9 @@ export type MechanicHelp = {
   description: string
   cost?: string | null
   faceName?: string
+  version?: number
+  reminderAt?: number
+  granted?: boolean
 }
 
 export type CastingOptionCandidate = {
@@ -422,6 +426,7 @@ export type CardMeta = {
   types?: string | null
   subtypes?: string | null
   rulesText?: string | null
+  rulesUnavailable?: boolean
   imageUrl?: string | null
   /** Evergreen keywords the card is printed with. */
   keywords?: string[]

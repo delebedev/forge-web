@@ -1,121 +1,69 @@
 import type { CardFaceView, CardView, MechanicHelp } from '@engine/state/gre-view-types'
 
-// Recognize the action and the opening of its printed reminder. The card supplies the
-// whole explanation. An unrelated instruction in parentheses belongs to the ability.
-const actions = [
-  ['Proliferate', /proliferate/i, /^Choose any number of permanents\b/i],
-  ['Scry', /scry\s+(?:\d+|X)/i, /^Look at the top\b/i],
-  ['Surveil', /surveil\s+(?:\d+|X)/i, /^Look at the top\b/i],
-  ['Investigate', /investigates?(?:\s+\d+\s+times)?/i, /^Create (?:a|two|three) Clue\b/i],
-  ['Amass', /amass\s+\w+\s+(?:\d+|X)/i, /^Put .+ on an Army\b/i],
-  ['Connive', /connives?(?:\s+\d+)?/i, /^Draw .+then discard\b/i],
-  ['Explore', /explores?/i, /^Reveal the top card\b/i],
-  ['Incubate', /incubate\s+(?:\d+|X)/i, /^Create an Incubator\b/i],
-  ['Goad', /goad(?:s|ed)?(?: [\w' ]+)?/i, /^(?:It|They) attack/i],
-  ['Discover', /discovers?\s+(?:\d+|X)/i, /^(?:They )?exile cards from the top\b/i],
-  ['Populate', /populate/i, /^Create a token that's a copy\b/i],
-] as const
-
 export function normalizeRulesText(text: string): string {
   return text.replace(/\\n/g, '\n').replace(/\r\n?/g, '\n').trim()
 }
 
-function sameReminder(printed: string, projected: string): boolean {
-  const normalize = (text: string) =>
-    text.toLowerCase().replace(/[’]/g, "'").replace(/\s+/g, ' ').replace(/\.$/, '')
-  const expected = normalize(projected)
-  const actual = normalize(printed)
-  if (expected === actual) {
-    return true
-  }
-  // Some editions paraphrase the Forge reminder. Match a shared phrase after the keyword
-  // declaration matches, so an unrelated instruction after a keyword stays in the rules.
-  const words = expected.match(/[a-z0-9]+/g) ?? []
-  const printedWords = actual.match(/[a-z0-9]+/g) ?? []
-  if (printedWords.length < 8) {
-    return false
-  }
-  const body = ' ' + printedWords.join(' ') + ' '
-  return words.some(
-    (_, index) =>
-      index + 4 <= words.length &&
-      body.includes(' ' + words.slice(index, index + 4).join(' ') + ' '),
-  )
-}
-
-function withoutCost(description: string, cost?: string | null) {
-  if (cost && description.startsWith(cost) && /^[,:]\s/.test(description.slice(cost.length))) {
-    return description.slice(cost.length + 1).trimStart()
-  }
-  return description
-}
-
-function actionHelp(prefix: string, description: string): MechanicHelp | undefined {
-  for (const [keyword, action, opensReminder] of actions) {
-    const explicit = new RegExp('^To (' + action.source + '),\\s', 'i').exec(description)?.[1]
-    const trailing = new RegExp('\\b(' + action.source + ')[.!?]["”]?$', 'i').exec(prefix)?.[1]
-    const name =
-      explicit && new RegExp('\\b' + action.source + '\\b', 'i').test(prefix)
-        ? explicit
-        : opensReminder.test(description)
-          ? trailing
-          : undefined
-    if (name) {
-      return { keyword, title: name.charAt(0).toUpperCase() + name.slice(1), description }
+function presentFace(text: string, help: readonly MechanicHelp[] = []) {
+  const original = normalizeRulesText(text)
+  const items = new Map<string, MechanicHelp>()
+  const removals = new Map<number, string>()
+  for (const item of help) {
+    if (
+      (item.version !== 1 && !item.granted) ||
+      !item.keyword.trim() ||
+      !item.title.trim() ||
+      !item.description.trim() ||
+      /%[a-z0-9]|\{\d+\s*,|<[/a-z]/i.test(item.title + item.description)
+    ) {
+      continue
+    }
+    const offset = item.reminderAt
+    if (offset != null) {
+      const span = ` (${item.description})`
+      const end = offset + span.length
+      if (
+        item.granted ||
+        !Number.isSafeInteger(offset) ||
+        offset <= 0 ||
+        /[()\n]/.test(item.description) ||
+        !original.startsWith(span, offset) ||
+        (end !== original.length && original[end] !== '\n')
+      ) {
+        continue
+      }
+      removals.set(offset, span)
+    }
+    const identity = JSON.stringify([
+      item.keyword,
+      item.title,
+      item.cost ?? null,
+      item.granted ? item.description : null,
+    ])
+    if (!items.has(identity)) {
+      items.set(identity, item)
     }
   }
-  return undefined
+  let rulesText = original
+  for (const [offset, span] of [...removals].sort(([a], [b]) => b - a)) {
+    rulesText = rulesText.slice(0, offset) + rulesText.slice(offset + span.length)
+  }
+  return { rulesText, items: [...items.values()] }
 }
 
-function presentFace(text: string, help: readonly MechanicHelp[] = []) {
-  const items = [...help]
-  const declarations = help.map((item) => {
-    const title = item.title.replace(/[.*+?^$(){}|[\]\\]/g, '\\$&')
-    return new RegExp(
-      '(?:^|[,—]\\s*)' + title + '(?:\\s*(?:\\{[^{}]+\\}|\\d+(?:/\\d+)?|[—-]))*\\.?$',
-      'i',
-    )
-  })
-  const rulesText = normalizeRulesText(text)
-    .split('\n')
-    .map((line) =>
-      line.replace(
-        /[ \t]+\(((?:[^()]|\([^()]*\))+)\)/g,
-        (match, description: string, offset: number) => {
-          const prefix = line.slice(0, offset).trimEnd()
-          const keywordIndex = help.findIndex(
-            (item, index) =>
-              declarations[index]!.test(prefix) &&
-              sameReminder(withoutCost(description, item.cost), item.description),
-          )
-          if (keywordIndex !== -1) {
-            const item = items[keywordIndex]!
-            items[keywordIndex] = { ...item, description: withoutCost(description, item.cost) }
-            return ''
-          }
-          const action = actionHelp(prefix, description)
-          if (!action) {
-            return match
-          }
-          items.push(action)
-          return ''
-        },
-      ),
-    )
-    .join('\n')
-  return { rulesText, items }
-}
-
-/** The card body and its inspection use the same decision about what belongs in the callout. */
-export function cardRulesPresentation(card: CardView) {
-  const front = presentFace(card.rulesText ?? '', card.mechanicHelp)
-  const faces = (card.linkedFaces ?? []).map((face): CardFaceView => {
-    // Older projections can supply the keyword help on the parent.
-    const shown = presentFace(face.rulesText, face.mechanicHelp ?? card.mechanicHelp)
-    const mechanicHelp = face.mechanicHelp
-      ? shown.items
-      : shown.items.filter((item, index) => item !== card.mechanicHelp?.[index])
-    return { ...face, rulesText: shown.rulesText, mechanicHelp }
+/** The full wording is the default. Only reading previews can move a reminder to the panel. */
+export function cardRulesPresentation(card: CardView, panel = false) {
+  const visible = !card.faceDown && !card.detailsPending
+  const rulesText = visible ? (card.rulesText ?? '') : ''
+  const useHelp = panel && visible && card.abilityLoss === undefined && !card.copy
+  const frontHelp =
+    panel && visible
+      ? card.mechanicHelp?.filter((item) => (useHelp && !card.rulesUnavailable) || item.granted)
+      : undefined
+  const front = presentFace(rulesText, frontHelp)
+  const faces = (visible ? (card.linkedFaces ?? []) : []).map((face): CardFaceView => {
+    const shown = presentFace(face.rulesText, useHelp ? face.mechanicHelp : undefined)
+    return { ...face, rulesText: shown.rulesText, mechanicHelp: shown.items }
   })
   return { rulesText: front.rulesText, faces, mechanicHelp: front.items }
 }

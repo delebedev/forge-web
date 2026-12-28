@@ -89,6 +89,7 @@ export function cardView(
     loyalty: meta?.loyalty ?? undefined,
     defense: meta?.defense ?? undefined,
     faceLayout: meta?.faceLayout ?? undefined,
+    ...(meta?.rulesUnavailable && { rulesUnavailable: true }),
     linkedFaces,
     rulesText:
       object.type === GameObjectType.Ability
@@ -129,7 +130,8 @@ export function cardView(
     ),
     controllerSeatId: object.controllerSeatId ?? object.ownerSeatId ?? 0,
     keywords: object.isFacedown ? [] : (meta?.keywords ?? []),
-    mechanicHelp: meta?.mechanicHelp ?? [],
+    mechanicHelp:
+      object.isFacedown || object.type === GameObjectType.Ability ? [] : (meta?.mechanicHelp ?? []),
     roomDoors: isRoom(meta)
       ? linkedFaces?.slice(0, 2).map((face) => {
           return {

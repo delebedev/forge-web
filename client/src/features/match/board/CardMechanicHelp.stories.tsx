@@ -4,7 +4,7 @@ import { useState } from 'react'
 import type { CardView, MechanicHelp } from '@engine/state/gre-view-types'
 import { Card } from '../../../shared/cards/Card'
 import { CardPreview } from './CardPreview'
-import { CardMechanicHelp } from './CardMechanicHelp'
+import { CardMechanicHelp } from '@shared/cards/CardMechanicHelp'
 
 const bitingPalmNinja: CardView = {
   instanceId: 1,

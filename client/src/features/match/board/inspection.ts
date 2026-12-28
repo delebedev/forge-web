@@ -1,6 +1,6 @@
 import type { CardView, MechanicHelp } from '@engine/state/gre-view-types'
-import { cardBodyFromView, type ComposedCardBodyModel } from '@shared/cards/ComposedCardBody'
-import { cardRulesPresentation } from '@shared/cards/card-rules'
+import type { ComposedCardBodyModel } from '@shared/cards/ComposedCardBody'
+import { cardReadingModel } from '@shared/cards/CardReading'
 
 export const HIDDEN_FACE_LABEL = 'Face down'
 export const OWN_HIDDEN_FACE_NOTE =
@@ -40,32 +40,6 @@ function activationHelp(card: CardView): MechanicHelp[] {
   return rows
 }
 
-function mechanicHelpForBody(body: ComposedCardBodyModel, primary: MechanicHelp[]): MechanicHelp[] {
-  const otherFaces =
-    body.layout === 'room'
-      ? body.doors
-      : body.layout === 'split'
-        ? body.faces
-        : (body.layout === 'battle' || body.layout === 'two-faced') &&
-            body.reverseFace &&
-            body.reverseFaceRules
-          ? [body.reverseFace]
-          : []
-  const content = ({ keyword, title, description, cost }: MechanicHelp) =>
-    JSON.stringify([keyword, title, description, cost])
-  const ownHelp = new Set(primary.map(content))
-  return [
-    ...primary,
-    ...otherFaces.flatMap((face) =>
-      face.name === body.name
-        ? []
-        : (face.mechanicHelp ?? [])
-            .filter((item) => !ownHelp.has(content(item)))
-            .map((item) => ({ ...item, faceName: face.name })),
-    ),
-  ]
-}
-
 /** A face-down card's printed face is inspectable only when the projection supplies it. */
 export function inspectionModel(
   card: CardView,
@@ -75,19 +49,15 @@ export function inspectionModel(
   const hiddenFace = card.faceDown === true ? card.hiddenFace : undefined
   if (!hiddenFace) {
     const concealed = card.faceDown === true
-    const rules = concealed ? undefined : cardRulesPresentation(card)
-    const body = cardBodyFromView(card, rules)
+    const { body, help } = cardReadingModel(card)
     return {
       shown: card,
       name: concealed ? 'Face-down card' : card.name,
       body,
-      mechanicHelp: rules
-        ? [...activationHelp(card), ...mechanicHelpForBody(body, rules.mechanicHelp)]
-        : [],
+      mechanicHelp: concealed ? [] : [...activationHelp(card), ...help],
     }
   }
-  const rules = cardRulesPresentation(hiddenFace)
-  const body = cardBodyFromView(hiddenFace, rules)
+  const { body, help } = cardReadingModel(hiddenFace)
   const note: MechanicHelp = {
     keyword: HIDDEN_FACE_LABEL,
     title: HIDDEN_FACE_LABEL,
@@ -100,7 +70,7 @@ export function inspectionModel(
     mechanicHelp: [
       ...offers.map((title) => ({ keyword: HIDDEN_FACE_LABEL, title, description: '' })),
       note,
-      ...mechanicHelpForBody(body, rules.mechanicHelp),
+      ...help,
     ],
   }
 }

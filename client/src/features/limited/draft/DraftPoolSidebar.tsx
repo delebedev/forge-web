@@ -4,6 +4,7 @@
 
 import type { DraftCard, SealedSet } from '@shared/api/contracts'
 import { parseManaSymbols } from '@shared/cards/mana'
+import type { useCatalogReading } from '@shared/cards/useCatalogReading'
 import { ColorPips, leaningTheme, poolColors } from '../SetGuide'
 import { MANA_VALUES, manaValueKey } from '@shared/cards/deck-builder'
 import { mainPickIndices } from '../draft-deck'
@@ -57,8 +58,7 @@ export function DraftPoolSidebar({
   onToggleSideboard,
   autoPicking,
   pool,
-  onCardHover,
-  onCardLeave,
+  reading,
 }: {
   set?: SealedSet
   sidePicks?: string[]
@@ -66,8 +66,7 @@ export function DraftPoolSidebar({
   onToggleSideboard?: () => void
   autoPicking: boolean
   pool: DraftCard[]
-  onCardHover: (card: DraftCard, y: number) => void
-  onCardLeave: () => void
+  reading: ReturnType<typeof useCatalogReading>
 }) {
   const mainIndices = mainPickIndices(pool, sidePicks)
   const main = pool.filter((_, index) => mainIndices.has(index))
@@ -134,10 +133,8 @@ export function DraftPoolSidebar({
                     key={card.name + i}
                     className={styles.poolCard}
                     role="listitem"
-                    onMouseEnter={(e) =>
-                      onCardHover(card, e.currentTarget.getBoundingClientRect().top)
-                    }
-                    onMouseLeave={onCardLeave}
+                    tabIndex={0}
+                    {...reading.sourceEvents(card)}
                   >
                     <span className={styles.poolCardMana}>
                       {parseManaSymbols(card.manaCost ?? '').map((sym, j) => (

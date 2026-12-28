@@ -34,6 +34,9 @@ data class GreMechanicHelpDto(
     val title: String,
     val description: String,
     val cost: String? = null,
+    val version: Int? = null,
+    /** UTF-16 offset of the exact ` (description)` in this face's normalized rules. */
+    val reminderAt: Int? = null,
 )
 
 @Serializable

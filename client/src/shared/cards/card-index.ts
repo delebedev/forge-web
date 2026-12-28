@@ -6,6 +6,7 @@
 
 import { z } from 'zod'
 import { releaseAssetBytes } from '@engine/worker/browser-release'
+import { parseMechanicHelp } from '@engine/runtime/gre-card-meta'
 import { SealedSetSchema, type GreCardMetaDto, type SealedSet } from '@shared/api/contracts'
 import { boundedEditDistance, cardSearchKey, suggestionLimit } from './card-search'
 
@@ -34,13 +35,13 @@ const printedFields = {
   types: optionalText,
   subtypes: optionalText,
   rulesText: optionalText,
+  mechanicHelp: z.unknown().transform(parseMechanicHelp),
 }
 /** The index omits gameplay-only metadata; the decoded value keeps the full DTO shape. */
 const gameplayDefaults = {
   titleId: null,
   imageUrl: null,
   keywords: [],
-  mechanicHelp: [],
   linkedFaceGrpIds: [],
   abilities: {},
 }

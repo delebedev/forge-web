@@ -1,12 +1,20 @@
 package forge.web.browser.cards
 
 import forge.util.Lang
+import leyline.bridge.bootstrap.GameBootstrap
 import leyline.game.data.ForgeCardRepository
+import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 class CardMechanicHelpTest {
+    @BeforeTest
+    fun initializeCards() {
+        GameBootstrap.initializeCardDatabase(quiet = true, lazyCards = true)
+    }
+
     @Test
     fun `projects protection from a color without an extra preposition`() {
         Lang.createInstance("en-US")
@@ -41,6 +49,34 @@ class CardMechanicHelpTest {
         assertTrue(cards.cardPresentation(grpId, false).mechanicHelp.any { it.keyword == "Flying" })
     }
 
+    @Test
+    fun `anchors action and contextual gift explanations to their exact face`() {
+        val cards = ForgeCardRepository.open()
+        fun inspect(name: String) = cards.cardPresentation(assertNotNull(cards.findGrpIdByNameAnyFace(name)))
+        fun lifted(card: GreCardMetaDto, keyword: String): GreMechanicHelpDto {
+            val row = card.mechanicHelp.single { it.keyword == keyword }
+            val start = assertNotNull(row.reminderAt)
+            assertTrue(assertNotNull(card.rulesText).startsWith(" (${row.description})", start))
+            assertEquals(1, row.version)
+            return row
+        }
+        val quasit = inspect("Bothersome Quasit")
+        assertEquals(listOf("Menace", "Goad"), quasit.mechanicHelp.map { it.keyword })
+        assertEquals("Goad", lifted(quasit, "Goad").title)
+        val instant = lifted(inspect("Parting Gust"), "Gift")
+        assertEquals("Gift a tapped Fish", instant.title)
+        assertTrue(instant.description.endsWith("before its other effects."))
+        val creature = lifted(inspect("Octomancer"), "Gift")
+        assertEquals("Gift an Octopus", creature.title)
+        assertTrue("when it enters" in creature.description)
+        assertTrue(inspect("Cruelclaw's Heist").mechanicHelp.none { it.keyword == "Gift" })
+        assertTrue(inspect("Dragonborn Immolator").mechanicHelp.none { it.keyword == "Gift" })
+        assertTrue(inspect("Watery Grave").mechanicHelp.isEmpty())
+        assertTrue(inspect("Cache Grab").mechanicHelp.isEmpty())
+        assertEquals("{4}", lifted(inspect("Burst Lightning"), "Kicker").cost)
+        assertEquals("Bargain", lifted(inspect("Torch the Tower"), "Bargain").title)
+        assertEquals("Protection from blue", lifted(inspect("Goblin Piledriver"), "Protection").title)
+    }
     @Test
     fun `projects printed rules text for the inspected face`() {
         val cards = ForgeCardRepository.open()

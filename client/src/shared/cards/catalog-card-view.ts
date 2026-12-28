@@ -17,6 +17,8 @@ export function catalogCardView(card: CatalogCard, index = 0): CardView {
     powerToughness:
       card.power != null && card.toughness != null ? `${card.power}/${card.toughness}` : '',
     rulesText: card.rulesText ?? '',
+    detailsPending: card.rulesText == null && !card.typeLine && !card.linkedFaces?.length,
+    mechanicHelp: card.mechanicHelp,
     loyalty: card.loyalty ?? undefined,
     defense: card.defense ?? undefined,
     faceLayout: card.faceLayout ?? undefined,
@@ -26,6 +28,7 @@ export function catalogCardView(card: CatalogCard, index = 0): CardView {
       typeLine: [face.types, face.subtypes].filter(Boolean).join(' — '),
       manaCost: face.manaCost ?? '',
       rulesText: face.rulesText ?? '',
+      mechanicHelp: face.mechanicHelp,
       powerToughness:
         face.power != null && face.toughness != null ? `${face.power}/${face.toughness}` : '',
       loyalty: face.loyalty ?? undefined,

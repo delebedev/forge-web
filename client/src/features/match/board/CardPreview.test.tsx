@@ -21,7 +21,9 @@ test('face-down inspection exposes neither identity nor mechanic help', () => {
     playableLand: false,
     playableSpell: false,
     playableActivation: false,
-    mechanicHelp: [{ keyword: 'Ninjutsu', title: 'Ninjutsu', description: 'Secret help.' }],
+    mechanicHelp: [
+      { keyword: 'Ninjutsu', title: 'Ninjutsu', description: 'Secret help.', version: 1 },
+    ],
   }
 
   const html = renderToStaticMarkup(<CardPreview card={card} />)
@@ -49,7 +51,9 @@ test('an owned face-down card is inspected by its printed face, marked as hidden
     playableLand: false,
     playableSpell: false,
     playableActivation: false,
-    mechanicHelp: [{ keyword: 'Ninjutsu', title: 'Ninjutsu', description: 'Secret help.' }],
+    mechanicHelp: [
+      { keyword: 'Ninjutsu', title: 'Ninjutsu', description: 'Secret help.', version: 1 },
+    ],
   }
   const card: CardView = {
     ...printed,
@@ -171,7 +175,7 @@ test('attributes help to the reverse face only when inspection shows its rules',
     imageUrl: '',
     powerToughness: '2/4',
     rulesText: 'Flying',
-    mechanicHelp: [{ keyword: 'Flying', title: 'Flying', description: 'Evasion.' }],
+    mechanicHelp: [{ keyword: 'Flying', title: 'Flying', description: 'Evasion.', version: 1 }],
   }
   const card: CardView = {
     instanceId: 1,

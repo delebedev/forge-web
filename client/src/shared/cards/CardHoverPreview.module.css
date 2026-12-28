@@ -2,16 +2,14 @@
   position: fixed;
   z-index: 100;
   pointer-events: none;
-  transform: translateY(-50%);
+  --reading-max-height: min(72dvh, 590px);
+}
+.hoverPreview[data-interactive] {
+  pointer-events: auto;
 }
 
 @media (max-width: 900px) {
   .hoverPreview:not(.beside) {
     display: none;
   }
-}
-
-/* Cards shrink on a phone. This one is there to be read. */
-.hoverPreview.beside > * {
-  --card-w: var(--card-face-width-inspection);
 }

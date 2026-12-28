@@ -1,0 +1,18 @@
+[metadata]
+Name:Read a card
+Goal:Win
+Turns:2
+Difficulty:Easy
+Description:Inspect a spell, a creature and a dense artifact before deciding what to cast.
+
+[state]
+ActivePlayer=Human
+ActivePhase=Main1
+HumanLife=20
+AILife=20
+
+humanhand=Parting Gust;Octomancer
+humanbattlefield=Bothersome Quasit;Ice Cauldron;Plains;Plains
+aibattlefield=Grizzly Bears
+humanlibrary=Plains;Plains
+ailibrary=Forest;Forest
