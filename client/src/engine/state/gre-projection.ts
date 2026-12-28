@@ -42,7 +42,7 @@ import { MONARCH_SOURCE } from './emblem-projection'
 import { DESIGNATION_TYPE_MONARCH } from './gre-constants'
 import { emptyPlayer } from './gre-view'
 import { dungeonCardView, dungeonViews, type DungeonView } from './dungeon-view'
-import { designatedCommanders, openingCompanion, seatMarkers } from './seat-state'
+import { designatedCommanders, publicCompanion, seatMarkers } from './seat-state'
 
 export type SeatBoard = {
   player: PlayerView
@@ -94,6 +94,8 @@ export type BoardProjection = {
   nonHandActionCards: Array<{ action: LegalAction; card: CardView }>
   /** The viewer's prepared spells in exile, castable now or not. */
   preparedSpells: CardView[]
+  /** The viewer’s revealed companion while it remains in the sideboard. */
+  companion?: CardView
   /** Cards a permanent holds in exile that the viewer may play, a pending submit included. */
   playableHeldCards: CardView[]
   players: PlayerView[]
@@ -189,7 +191,9 @@ export function buildBoardProjection(
   const players = displayedPlayers.map((player) => ({
     ...player,
     openingCompanion:
-      turn.turnNumber === 0 ? openingCompanion(tables, player.seatId, cardMeta) : undefined,
+      turn.turnNumber === 0
+        ? (cardMeta.get(publicCompanion(tables, player.seatId)?.grpId ?? 0)?.name ?? undefined)
+        : undefined,
     markers: (markers.get(player.seatId) ?? []).filter(
       (marker) =>
         marker.key !== `designation:${DESIGNATION_TYPE_MONARCH}` ||
@@ -413,6 +417,14 @@ export function buildBoardProjection(
     targetArrows: targetSpecArrows(visibleRows, tables, viewerSeatId, opponentSeatId),
     legalActions,
     nonHandActionCards,
+    companion:
+      cardView(
+        publicCompanion(current.tables, viewerSeatId, currentRows),
+        actions,
+        cardMeta,
+        undefined,
+        ZoneType.Sideboard,
+      ) ?? undefined,
     preparedSpells,
     playableHeldCards,
     players,

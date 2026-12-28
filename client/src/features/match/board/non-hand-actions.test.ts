@@ -125,3 +125,14 @@ test('controlled opponent hand actions use the rail with their source zone', () 
     { card: bears, zone: 'Opponent hand', zoneType: ZoneType.Hand, actions: [cast] },
   ])
 })
+
+test('the standing companion gains its action without a second tile', () => {
+  const companion = card(101, 'Lurrus')
+  const offer = { ...action(101, ZoneType.Sideboard, ActionType.Special), abilityGrpId: 202 }
+  expect(nonHandActionEntries({ companion, nonHandActionCards: [] })).toMatchObject([
+    { zone: 'Companion', actions: [] },
+  ])
+  expect(
+    nonHandActionEntries({ companion, nonHandActionCards: [{ card: companion, action: offer }] }),
+  ).toMatchObject([{ zone: 'Companion', actions: [offer] }])
+})

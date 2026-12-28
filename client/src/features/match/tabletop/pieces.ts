@@ -104,8 +104,8 @@ const framedOrigins = ['Command zone', 'Graveyard', 'Exile']
 
 export function originCaption(dom: boolean, card: Pick<Card, 'zone' | 'outsideOffer' | 'view'>) {
   const offer = card.outsideOffer
-  if (card.zone === 'Companion' && offer) {
-    return '<span class="origin">To hand · ' + rulesMarkup(offer.cost) + '</span>'
+  if (card.zone === 'Companion') {
+    return '<span class="origin">To hand · ' + rulesMarkup(offer?.cost || '{3}') + '</span>'
   }
   if (!card.view.faceDown || !offer) {
     return card.zone && (dom || !framedOrigins.includes(card.zone))

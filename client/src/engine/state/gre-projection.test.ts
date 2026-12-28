@@ -1111,8 +1111,25 @@ test('only an active companion offer lets the player move the sideboard card to 
     type: GameStateType.Full,
     gameStateId: 1,
     players: [{ systemSeatNumber: 1 }, { systemSeatNumber: 2 }],
-    zones: [{ zoneId: 80, type: ZoneType.Sideboard, ownerSeatId: 1, objectInstanceIds: [101] }],
+    persistentAnnotations: [1, 101, 102, 103].map((id) => ({
+      id,
+      type: [AnnotationType.Designation],
+      affectedIds: [id],
+      details: [{ key: 'DesignationType', valueInt32: [7] }],
+    })),
+    zones: [
+      { zoneId: 80, type: ZoneType.Sideboard, ownerSeatId: 1, objectInstanceIds: [100, 102, 101] },
+      { zoneId: 81, type: ZoneType.Sideboard, ownerSeatId: 2, objectInstanceIds: [103] },
+    ],
     gameObjects: [
+      {
+        instanceId: 100,
+        grpId: 901,
+        zoneId: 80,
+        visibility: Visibility.Public,
+      },
+      { instanceId: 102, grpId: 902, zoneId: 80, visibility: Visibility.Private },
+      { instanceId: 103, grpId: 903, zoneId: 81, visibility: Visibility.Public },
       {
         instanceId: 101,
         grpId: 900,
@@ -1124,6 +1141,15 @@ test('only an active companion offer lets the player move the sideboard card to 
       },
     ],
   })
+  const cards = new Map([[900, { grpId: 900, name: 'Lurrus' }]])
+  expect(buildBoardProjection(state, cards, false).companion?.instanceId).toBe(101)
+  const moved = applyGsm(state, {
+    gameStateId: 2,
+    zones: [
+      { zoneId: 80, type: ZoneType.Sideboard, ownerSeatId: 1, objectInstanceIds: [100, 102] },
+    ],
+  })
+  expect(buildBoardProjection(moved, cards, false).companion).toBeUndefined()
   const offer = {
     actionType: ActionType.Special,
     instanceId: 101,
@@ -1138,17 +1164,18 @@ test('only an active companion offer lets the player move the sideboard card to 
         msgId: 2,
         actionsAvailableReq: { actions, inactiveActions: actions.length ? [] : [offer] },
       }),
-      new Map([[900, { grpId: 900, name: 'Lurrus' }]]),
+      cards,
       false,
-    ).nonHandActionCards
-  expect(project([offer])).toMatchObject([
+    )
+  expect(project([offer]).nonHandActionCards).toMatchObject([
     {
       card: { name: 'Lurrus' },
       action: { label: 'Put Lurrus into hand', facetId: 101, abilityGrpId: 202, manaCost: '{3}' },
     },
   ])
-  expect(project([])).toEqual([])
-  expect(project([{ ...offer, abilityGrpId: 203 }])).toEqual([])
+  expect(project([]).companion?.name).toBe('Lurrus')
+  expect(project([]).nonHandActionCards).toEqual([])
+  expect(project([{ ...offer, abilityGrpId: 203 }]).nonHandActionCards).toEqual([])
 })
 
 test('the opening hand names each public companion without exposing sideboard cards', () => {
