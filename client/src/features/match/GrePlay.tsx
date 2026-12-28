@@ -95,19 +95,13 @@ export function GrePlay({
   backLabel?: string
 }) {
   const board = useBoardSnapshot()
-  const soloStart =
-    initialConfig?.execution === 'browser' &&
-    !!initialConfig.attemptId &&
-    !initialConfig.privateMatch &&
-    initialConfig.gameType !== 'puzzle'
-  // The opening updates can contain just the seats and empty libraries.
   const waitingForBrowserState =
-    browserPhase === 'active' &&
-    !board.gameOver &&
-    !board.connectionClose &&
-    (soloStart ? !board.browserBoardReady : board.gameStateId === 0)
+    browserPhase === 'active' && !board.boardReady && !board.gameOver && !board.connectionClose
   const preparingBrowser = browserPhase === 'preparing' || waitingForBrowserState
-  const showEmptyPlaymat = soloStart && (browserPhase === 'idle' || preparingBrowser)
+  const showEmptyPlaymat =
+    preparingBrowser ||
+    browserPhase === 'recovering' ||
+    (browserPhase === 'idle' && !!initialConfig)
   const priorityState = usePrioritySnapshot()
   const [acknowledgedRecovery, setAcknowledgedRecovery] = useState('')
   const showRecoveryNotice = browserRecovered && acknowledgedRecovery !== initialConfig?.matchId
@@ -365,7 +359,13 @@ export function GrePlay({
                     ? 'Preparing challenge'
                     : 'Preparing browser game'}
             </strong>
-            <p>{waitingForBrowserState ? 'Preparing your opening hand…' : browserStatus}</p>
+            <p>
+              {waitingForBrowserState
+                ? initialConfig?.gameType === 'puzzle'
+                  ? 'Preparing the position…'
+                  : 'Preparing your opening hand…'
+                : browserStatus}
+            </p>
             {initialConfig?.challengeId && (
               <p>
                 First load can take longer on a phone. Keep this tab open; later challenges reuse
@@ -454,8 +454,8 @@ export function GrePlay({
             </button>
           </section>
         )}
-        {showEmptyPlaymat && <EmptyPlaymat />}
-        {!showEmptyPlaymat && browserPhase !== 'recovering' && (
+        {showEmptyPlaymat && <EmptyPlaymat tableControls={tableControls} />}
+        {!showEmptyPlaymat && (
           <Board
             board={board}
             interactive={interactive}

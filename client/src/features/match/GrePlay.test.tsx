@@ -47,3 +47,27 @@ test('a solo start shows the selected playmat without the battlefield or its con
     }
   }
 })
+
+test('puzzles and recovery also start on a bare playmat', () => {
+  for (const browserPhase of ['preparing', 'active', 'recovering'] as const) {
+    const html = renderToStaticMarkup(
+      <GrePlay
+        initialConfig={{ execution: 'browser', gameType: 'puzzle', challengeId: 'puzzle' }}
+        browserPhase={browserPhase}
+        browserStatus="Preparing the position…"
+      />,
+    )
+    expect(html).toContain('data-playmat=')
+    expect(html).not.toContain('Battlefield')
+    expect(html).not.toContain('opening hand')
+  }
+})
+
+test('a private table keeps its options available before the deal', () => {
+  const html = renderToStaticMarkup(
+    <GrePlay browserPhase="active" tableControls={<button>Leave table</button>} />,
+  )
+  expect(html).toContain('data-playmat=')
+  expect(html).toContain('Board options')
+  expect(html).not.toContain('Battlefield')
+})
