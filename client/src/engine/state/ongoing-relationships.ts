@@ -45,12 +45,12 @@ export function ongoingRelationships(
       ? meta.get(grpId)?.name || undefined
       : undefined
   }
-  function triggeringEndpoint(id: number, explicit: number, fromBattlefield: boolean) {
+  function triggeringEndpoint(id: number, explicit: number, departed: boolean) {
     if (explicit) {
       return explicit
     }
     const zone = objectZoneType(id, tables)
-    if (!fromBattlefield || (zone && zone !== ZoneType.Limbo)) {
+    if (!departed || (zone && zone !== ZoneType.Limbo)) {
       return id
     }
     // A dies row may retain the old battlefield ID. Only follow the direct
@@ -82,16 +82,12 @@ export function ongoingRelationships(
         continue
       }
       const related = causes.get(source) ?? new Map<number, string>()
-      const sourceZone = tables.zones.get(annotationDetailInt(row, 'source_zone'))
-      const fromBattlefield = sourceZone?.type === ZoneType.Battlefield
+      const departed = shown.departedCauseRows.has(row.id ?? 0)
       for (const id of ids) {
         const next = ids.length === 1 ? annotationDetailInt(row, 'NEW_OBJECT_ID') : 0
-        const object = triggeringEndpoint(id, next, fromBattlefield)
+        const object = triggeringEndpoint(id, next, departed)
         const cause = visible(object, inspection)
-        if (
-          !cause ||
-          (fromBattlefield && objectZoneType(object, inspection.tables) === ZoneType.Limbo)
-        ) {
+        if (!cause || (departed && objectZoneType(object, inspection.tables) === ZoneType.Limbo)) {
           continue
         }
         const parent =

@@ -16,15 +16,16 @@ import { foldCommanderDamage, type CommanderDamage } from './commander-damage'
 import { outcomeFromResults, type GameOutcome } from './gre-outcome'
 import { phaseLabel, stepLabel } from './gre-labels'
 import { isLiveTargetSpec } from './target-spec'
-import { annotationHasType, annotationVisibleToViewer } from './gre-records'
+import { annotationDetailInt, annotationHasType, annotationVisibleToViewer } from './gre-records'
 import { visibleCopyDefinitions } from './gre-copy-definitions'
-import { applyGsmToTables, type GreTables } from './gre-tables'
+import { applyGsmToTables, objectZoneType, type GreTables } from './gre-tables'
 import type { TurnView } from './gre-view-types'
 import {
   AnnotationType,
   GameStage,
   GameStateType,
   type AnnotationInfo,
+  ZoneType,
   type GameStateMessage,
   type GREToClientMessage,
   type Action,
@@ -40,6 +41,8 @@ export type GameState = {
   idChain: IdChain
   /** Accumulated across frames; pruned by explicit row or layered-effect retirement. */
   persistentAnnotations: Map<number, AnnotationInfo>
+  /** Trigger rows that arrived after their cause left the battlefield, as a dies trigger does. */
+  departedCauseRows: ReadonlySet<number>
   /**
    * Combat damage each commander has dealt each player, folded from every frame's `DamageDealt`
    * rows. No frame restates it, so a Full frame keeps it and only a new game clears it. Null when
@@ -81,6 +84,7 @@ export const EMPTY_GAME_STATE: GameState = {
   annotations: [],
   idChain: EMPTY_ID_CHAIN,
   persistentAnnotations: new Map(),
+  departedCauseRows: new Set(),
   commanderDamage: NO_FRAME_YET,
   actions: [],
   pendingActionsMsgId: 0,
@@ -154,6 +158,11 @@ export function applyGsm(state: GameState, gsm: GameStateMessage): GameState {
       annotations.filter((annotation) => annotationVisibleToViewer(annotation, state.viewerSeatId)),
     ),
     persistentAnnotations,
+    departedCauseRows: departedCauseRows(
+      isFull ? EMPTY_GAME_STATE : state,
+      persistentAnnotations,
+      tables,
+    ),
     commanderDamage,
     gameOver: state.gameOver || gameOverNow,
     outcome,
@@ -252,6 +261,32 @@ function mergePersistentAnnotations(
     }
   }
   return next
+}
+
+/** Decided when a row arrives. A cause that leaves later does not make its trigger a dies trigger. */
+function departedCauseRows(
+  previous: GameState,
+  rows: Map<number, AnnotationInfo>,
+  tables: GreTables,
+): ReadonlySet<number> {
+  const departed = new Set<number>()
+  for (const [id, row] of rows) {
+    if (!annotationHasType(row, AnnotationType.TriggeringObject)) {
+      continue
+    }
+    const from = tables.zones.get(annotationDetailInt(row, 'source_zone'))
+    const left = previous.persistentAnnotations.has(id)
+      ? previous.departedCauseRows.has(id)
+      : from?.type === ZoneType.Battlefield &&
+        row.affectedIds?.some((cause) => {
+          const zone = objectZoneType(cause, tables)
+          return !zone || zone === ZoneType.Limbo
+        })
+    if (left) {
+      departed.add(id)
+    }
+  }
+  return departed
 }
 
 // --- Step ring ---

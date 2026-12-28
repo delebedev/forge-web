@@ -85,19 +85,28 @@ const project = (shown: ReturnType<typeof initial>, current = shown, inspection 
   buildBoardProjection(shown, meta, false, current, [], inspection)
 
 const death = { ...trigger, details: [detail('source_zone', 28)] }
-const movedCause = (row = death, exclusions: Partial<AnnotationInfo> = {}) => {
+const movedCause = (
+  row = death,
+  exclusions: Partial<AnnotationInfo> = {},
+  before = initial([]),
+  zone = 31,
+) => {
   const successor = 110
-  const before = initial([])
   return applyGsm(before, {
     gameStateId: 2,
     zones: [
       { zoneId: 28, type: ZoneType.Battlefield, objectInstanceIds: [103] },
-      { zoneId: 31, type: ZoneType.Graveyard, objectInstanceIds: [successor] },
+      { zoneId: 31, type: ZoneType.Graveyard, objectInstanceIds: zone === 31 ? [successor] : [] },
+      {
+        zoneId: 29,
+        type: ZoneType.Exile,
+        objectInstanceIds: zone === 29 ? [102, successor] : [102],
+      },
       { zoneId: 32, type: ZoneType.Limbo, objectInstanceIds: [101] },
     ],
     gameObjects: [
       { ...before.tables.objects.get(101)!, zoneId: 32 },
-      { ...before.tables.objects.get(101)!, instanceId: successor, zoneId: 31 },
+      { ...before.tables.objects.get(101)!, instanceId: successor, zoneId: zone },
     ],
     annotations: [
       {
@@ -106,9 +115,18 @@ const movedCause = (row = death, exclusions: Partial<AnnotationInfo> = {}) => {
         details: [detail('orig_id', 101), detail('new_id', successor)],
       },
     ],
-    persistentAnnotations: [row],
+    persistentAnnotations: before.persistentAnnotations.size ? [] : [row],
   })
 }
+
+test('a waiting trigger keeps its cause when that permanent later leaves', () => {
+  for (const zone of [29, 31]) {
+    const shown = movedCause(death, {}, initial([death]), zone)
+    expect(project(shown).stack[0]?.triggeredBy).toEqual([
+      { instanceId: 101, name: 'Banishing Light' },
+    ])
+  }
+})
 
 test('a dies trigger follows its public graveyard cause across later diffs', () => {
   const moved = movedCause()

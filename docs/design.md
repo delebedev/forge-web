@@ -137,7 +137,7 @@ Life is a round medallion (68px, 48px on phones) beside the seat name: its ring 
 
 The next resolution comes first. A desktop stack entry identifies its source and controller. It shows the effect, chosen modes, cause, estimated damage and targets when available. Clamp the effect to the face and keep the full text in inspection. Keep the next action visible while the player reads.
 
-When a dies trigger names a permanent that left the battlefield, its cause can point to the visible graveyard card. Follow the game's explicit successor or the direct identity change. The cause stays separate from the ability's source and disappears if the endpoint leaves view.
+When a dies trigger names a permanent that left the battlefield, its cause can point to the visible graveyard card. Follow the game's explicit successor or the direct identity change. The cause stays separate from the ability's source and disappears if the endpoint leaves view. A trigger that was already waiting keeps naming a permanent that leaves later.
 
 Keep a decision tied to its source. Compare casting costs and modes on equal-size versions of that card. Surface the distinguishing ability or cost. Group legal search results first and allow viewing ineligible cards when supplied. Preserve authoritative ordering when it matters, such as ordering a library or resolving a stack.
 
