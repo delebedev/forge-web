@@ -1,6 +1,8 @@
 /** Who may reach the private relays, and the limits every one of their connections keeps. */
 import type { ServerWebSocket } from 'bun'
 import { createHash, randomBytes } from 'node:crypto'
+import type { z } from 'zod'
+import { TableNameSchema } from './contract/table-wire.ts'
 import { cookie } from './platform/http.ts'
 import { InMemoryRateLimiter } from './platform/rate-limit.ts'
 
@@ -9,6 +11,23 @@ export const NO_STORE = { 'Cache-Control': 'no-store' }
 const MAX_FRAME_BYTES = 1024 * 1024
 const FRIEND_SESSION_COOKIE = 'friend_session'
 const SESSION_TOKEN = /^[0-9a-f]{64}$/
+
+export function parseRelayJson<T>(schema: z.ZodType<T>, text: string): T | null {
+  try {
+    return schema.safeParse(JSON.parse(text)).data ?? null
+  } catch {
+    return null
+  }
+}
+
+export function uniquePlayerName(taken: ReadonlySet<string>, wanted: string): string {
+  let name = wanted
+  for (let number = 2; taken.has(name.toLowerCase()); number++) {
+    const suffix = ` ${number}`
+    name = wanted.slice(0, TableNameSchema.maxLength! - suffix.length).trimEnd() + suffix
+  }
+  return name
+}
 
 export const SOCKET_LIMITS = {
   maxPayloadLength: MAX_FRAME_BYTES,

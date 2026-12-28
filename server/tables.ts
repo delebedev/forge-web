@@ -1,5 +1,4 @@
 import type { Server } from 'bun'
-import type { z } from 'zod'
 import {
   CreateTableSchema,
   HOST_GRACE_MS,
@@ -12,12 +11,12 @@ import {
   type LastGame,
   type TableCloseReason,
   type TableCode,
-  type TableCommand,
 } from './contract/table-wire.ts'
 import {
   acceptFrame,
   browserLogId,
   NO_STORE,
+  parseRelayJson,
   ping,
   PING_MS,
   secondsSince,
@@ -189,7 +188,7 @@ export class TableRelay {
     table.messages++
     table.bytes += size
     if (typeof data === 'string') {
-      const command = readCommand(data)
+      const command = parseRelayJson(TableCommandSchema, data)
       if (command === null) {
         this.unreadable(socket)
       } else if (command.type === 'close' && seat.number === HOST_SEAT) {
@@ -332,17 +331,5 @@ export class TableRelay {
 
 async function readCreate(req: Request): Promise<CreateTable | null> {
   const body = await readBounded(req, MAX_CREATE_BYTES)
-  return body === null ? null : parseJson(CreateTableSchema, new TextDecoder().decode(body))
-}
-
-function readCommand(text: string): TableCommand | null {
-  return parseJson(TableCommandSchema, text)
-}
-
-function parseJson<T>(schema: z.ZodType<T>, text: string): T | null {
-  try {
-    return schema.safeParse(JSON.parse(text)).data ?? null
-  } catch {
-    return null
-  }
+  return body === null ? null : parseRelayJson(CreateTableSchema, new TextDecoder().decode(body))
 }
