@@ -10,6 +10,8 @@ import { newSeed } from '@features/limited/course'
 type Engine = Pick<BrowserEngine, 'catalogVersion' | 'releaseId' | 'limited' | 'dispose'>
 type Commit = Extract<PodCommand, { type: 'commit' }>
 
+export class DraftEngineChanged extends Error {}
+
 /**
  * Produce a candidate revision. Only the relay's echo makes it visible to players.
  * A new page can do the same work if the host leaves before sending the result.
@@ -52,7 +54,7 @@ export class PodHost {
     const engine = (this.engine ??= this.create())
     const catalog = await engine.catalogVersion()
     if (catalog !== checkpoint.catalogVersion || engine.releaseId !== checkpoint.releaseId) {
-      throw new Error('The engine changed. Close this pod and start another draft.')
+      throw new DraftEngineChanged('The engine changed during the draft.')
     }
     return this.run(engine, state.revision, {
       ...checkpoint,

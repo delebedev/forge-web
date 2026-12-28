@@ -281,6 +281,21 @@ test('only the host can freeze an online roster and each browser receives only i
   expect((await back.say({ type: 'leave' })).view).toEqual(offer(1))
 })
 
+test('only a returning host can end an incompatible draft for the whole pod', async () => {
+  const [owner, visitor] = await Promise.all([browser(), browser()])
+  const code = await create(owner)
+  const host = connect(code, owner)
+  const guest = connect(code, visitor)
+  await guest.sync()
+  await host.say(firstCommit(await host.sync()))
+  const close = { type: 'close', incompatible: true } as const
+  expect((await guest.say(close)).view).toEqual(offer(1))
+  host.ws.send(JSON.stringify(close))
+  expect(await host.ended()).toBe('protocol')
+  expect(await guest.ended()).toBe('protocol')
+  expect(await connect(code, owner).ended()).toBe('gone')
+})
+
 test('committing a pending prefix preserves a pick received in flight through a host reload', async () => {
   const [owner, visitor] = await Promise.all([browser(), browser()])
   const code = await create(owner)
@@ -476,6 +491,9 @@ test('mutual challenges reserve private, ready draft tables and support two simu
   })
   expect(playingGuest.texts.join()).not.toContain(decks[0]!.list)
   expect(playingGuest.texts.join()).not.toContain(decks[1]!.list)
+  const duplicate = connect(code, cookies[0]!)
+  // A fresh tab must not take the pod link from the page hosting a game.
+  expect(await duplicate.ended()).toBe('hosting')
   expect((await ann!.say({ type: 'return', code: first })).duel?.code).toBe(first)
   await playingHost.say({ type: 'finished', game: 1, winner: 2 })
 

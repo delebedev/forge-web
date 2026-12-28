@@ -123,3 +123,27 @@ test('a replaced connection cannot commit work after the host drops', async () =
   expect(room.snapshot().connected).toBe(false)
   room.dispose()
 })
+
+test('a host with a different engine ends a pending draft instead of offering a retry', async () => {
+  const wire = relay()
+  const { room } = roomFor(wire)
+  const lobby = opening()
+  wire.say({
+    ...lobby,
+    view: views[0]!,
+    recovery: {
+      checkpoint: {
+        releaseId: 'earlier',
+        catalogVersion: 'catalog',
+        packSets: ['FDN', 'FDN', 'FDN'],
+        seed: 27,
+        humans: seats,
+        picks: [],
+      },
+      pending: [{ seat: 7, turn: 0, packId: 7, slot: 0, card: 'Forest', sideboard: false }],
+    },
+  })
+  await settle()
+  expect(wire.sent).toEqual([{ type: 'close', incompatible: true }])
+  room.dispose()
+})
