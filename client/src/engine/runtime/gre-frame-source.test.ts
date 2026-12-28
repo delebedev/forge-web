@@ -272,13 +272,14 @@ test('a current action horizon routes once while the board cursor trails', async
   source.sink!.onBatch({
     byteLength: 0,
     messages: [
-      fullGameState(58, { zones: [{ ...HAND_ZONE, objectInstanceIds: [] }], gameObjects: [] }),
+      fullGameState(57, {}),
+      diffGameState(58, { zones: [{ ...HAND_ZONE, objectInstanceIds: [] }], gameObjects: [] }),
     ],
   })
   source.sink!.onBatch({
     byteLength: 0,
     messages: [
-      fullGameState(59, {
+      diffGameState(59, {
         zones: [{ ...HAND_ZONE, objectInstanceIds: [100] }],
         gameObjects: [
           {
@@ -422,12 +423,12 @@ test('non-hand action cards use current zones and the offered face while the boa
   store.setDwellPolicy({ dwellFor: (step) => (step.state.gameStateId === 70 ? 100 : 0) })
   source.sink!.onBatch({
     byteLength: 0,
-    messages: [fullGameState(70, { zones: [], gameObjects: [] })],
+    messages: [fullGameState(69, {}), diffGameState(70, { zones: [], gameObjects: [] })],
   })
   source.sink!.onBatch({
     byteLength: 0,
     messages: [
-      fullGameState(71, {
+      diffGameState(71, {
         zones: [
           { ...GRAVEYARD_ZONE, objectInstanceIds: [100] },
           { ...EXILE_ZONE, objectInstanceIds: [101] },

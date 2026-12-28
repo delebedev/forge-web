@@ -227,12 +227,38 @@ export function zoneCount(tables: GreTables, zoneType: number, seatId: number): 
   return objectIdsInZone(tables, zoneType, seatId).size
 }
 
+// Match the tabletop's visible top. A lower ability becoming readable again
+// deserves time, but must not play another creation sound.
+export function stackAbilityChange(before: GreTables, after: GreTables) {
+  const top = (tables: GreTables, ids: Set<number>) => {
+    for (const id of ids) {
+      const object = tables.objects.get(id)
+      if (object && object.type !== GameObjectType.TriggerHolder) {
+        return id
+      }
+    }
+    return undefined
+  }
+  const id = top(after, stackObjectIds(after))
+  if (id == null || after.objects.get(id)?.type !== GameObjectType.Ability) {
+    return
+  }
+  const prior = stackObjectIds(before)
+  if (!prior.has(id) || before.objects.get(id)?.type !== GameObjectType.Ability) {
+    return 'entered'
+  }
+  return top(before, prior) !== id ? 'promoted' : undefined
+}
+
 export function stackEntryCount(tables: GreTables): number {
   return stackObjectIds(tables).size
 }
 
 export function stackObjectIds(tables: GreTables): Set<number> {
   const listed = objectIdsInZone(tables, ZoneType.Stack, 0)
+  if (tables.stackAbilityOrder?.length === 0) {
+    return listed
+  }
   const listedInAnyZone = new Set(
     Array.from(tables.zones.values()).flatMap((zone) => zone.objectInstanceIds),
   )

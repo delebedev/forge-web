@@ -265,7 +265,11 @@ test('a cast finishes before its own entry trigger asks for a target', () => {
   entered.turn = state.turn
   queue.observe(
     cast,
-    step([{ type: [36], affectorId: 200, affectedIds: [202] }], { state: entered, seq: 2 }),
+    step([{ type: [36], affectorId: 200, affectedIds: [202] }], {
+      state: entered,
+      seq: 2,
+      stackAbility: 'entered',
+    }),
   )
   expect(queue.finishCastBeforeTargeting(203)).toBe(false)
   expect(queue.waiting).toBe(true)

@@ -187,6 +187,7 @@ export class TranscriptFrameSource implements GreFrameSource {
   private sink: GreFrameSink | null = null
   private normalizer: GreNormalizer | null = null
   private index = 0
+  private shown?: number
   private timer: ReturnType<typeof setInterval> | null = null
   private readonly playback: 'message' | 'batch'
   private stepMs: number
@@ -216,9 +217,10 @@ export class TranscriptFrameSource implements GreFrameSource {
   }
 
   get position(): TranscriptPosition {
-    const current = this.frames[Math.max(0, this.index - 1)]
+    const index = this.shown ?? this.index
+    const current = this.frames[Math.max(0, index - 1)]
     return {
-      index: this.index,
+      index,
       total: this.frames.length,
       playing: this.timer != null,
       batchIndex: current?.batchIndex ?? 0,
@@ -247,24 +249,37 @@ export class TranscriptFrameSource implements GreFrameSource {
   }
 
   play(): void {
-    if (this.timer != null || this.index >= this.frames.length) {
+    if (this.timer != null || (this.shown == null && this.index >= this.frames.length)) {
       return
     }
+    this.sink?.pausePresentation?.(false)
     this.timer = setInterval(() => {
+      if (this.shown != null) {
+        return
+      }
       if (this.index >= this.frames.length) {
         this.pause()
         return
       }
-      if (this.playback === 'batch') {
-        this.stepBatchForward()
-      } else {
-        this.stepForward()
+      const end =
+        this.playback === 'batch' ? this.batchEnd(this.index, this.frames.length) : this.index + 1
+      const start = this.index
+      this.index = end
+      this.applyFrames(start, end, {
+        show: (offset) => {
+          this.shown = offset == null ? undefined : start + offset
+          this.publishPosition()
+        },
+      })
+      if (this.shown == null) {
+        this.publishPosition()
       }
     }, this.stepMs)
     this.publishPosition()
   }
 
   pause(): void {
+    this.sink?.pausePresentation?.(true)
     if (this.timer != null) {
       clearInterval(this.timer)
     }
@@ -281,22 +296,23 @@ export class TranscriptFrameSource implements GreFrameSource {
   }
 
   stepForward(): void {
-    this.advance(this.index + 1)
+    this.advance(this.position.index + 1)
   }
 
   /** Deliver the unread part of the current arrival in one publish. */
   stepBatchForward(): void {
-    this.advance(this.batchEnd(this.index, this.frames.length))
+    this.advance(this.batchEnd(this.position.index, this.frames.length))
   }
 
   stepBack(): void {
-    this.seek(this.index - 1)
+    this.seek(this.position.index - 1)
   }
 
   /** Re-fold from empty up to `index` frames applied. */
   seek(index: number): void {
     const target = Math.max(0, Math.min(Math.trunc(index) || 0, this.frames.length))
     this.pause()
+    this.shown = undefined
     this.sink?.onReset()
     this.misses.length = 0
     let start = 0
@@ -319,6 +335,13 @@ export class TranscriptFrameSource implements GreFrameSource {
   }
 
   private advance(end: number): void {
+    if (this.shown != null) {
+      this.seek(end)
+      return
+    }
+    if (this.timer != null) {
+      this.pause()
+    }
     if (this.index >= this.frames.length) {
       return
     }
@@ -327,7 +350,11 @@ export class TranscriptFrameSource implements GreFrameSource {
     this.publishPosition()
   }
 
-  private applyFrames(start: number, end: number): void {
+  private applyFrames(
+    start: number,
+    end: number,
+    delivery: GreFrameBatch['delivery'] = 'navigate',
+  ): void {
     const sink = this.sink
     const normalizer = this.normalizer
     if (!sink || !normalizer) {
@@ -339,7 +366,7 @@ export class TranscriptFrameSource implements GreFrameSource {
       this.misses.push(...result.misses)
       messages.push(result.message)
     }
-    sink.onBatch({ byteLength: 0, messages })
+    sink.onBatch({ byteLength: 0, messages, delivery })
   }
 
   private publishPosition(): void {

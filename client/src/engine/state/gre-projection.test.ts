@@ -82,6 +82,12 @@ test('opponent hand requires current viewer permission even while presentation r
     ],
   })
   expect(buildBoardProjection(shown, new Map(), false, withdrawn).opponentHand).toEqual([])
+  expect(buildBoardProjection(shown, new Map(), true, shown, [], withdrawn).opponentHand).toEqual(
+    [],
+  )
+  expect(
+    buildBoardProjection(withdrawn, new Map(), true, withdrawn, [], shown).opponentHand,
+  ).toEqual([])
   const concealed = applyGsm(shown, {
     gameStateId: 5,
     gameObjects: [101, 102].map((instanceId) => ({

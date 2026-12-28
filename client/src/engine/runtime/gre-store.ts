@@ -19,7 +19,6 @@ import type {
 } from '@engine/state/gre-view-types'
 import { stackEntryCount, zoneCount } from '@engine/state/gre-zone-queries'
 import {
-  ActionType,
   ClientMessageType,
   GameObjectType,
   GREMessageType,
@@ -33,7 +32,6 @@ import {
 } from '@engine/generated/gre'
 import {
   EMPTY_GAME_STATE,
-  StepRing,
   applyActions,
   applyGsm,
   isFullFrame,
@@ -43,18 +41,14 @@ import {
   STEP_RING_CAPACITY,
 } from '@engine/state/gre-accumulator'
 import {
-  COLLAPSE_AFTER_STEPS,
-  HUMAN_DWELL,
-  NO_DWELL,
-  hasNewStackAbility,
   humanDwellPolicy,
   paymentsFor,
   presentationHints,
   presentationMoves,
   type DwellPolicy,
 } from '@engine/state/presentation-policy'
-import { PresentationQueue } from '@engine/state/presentation-queue'
-import { EMPTY_ID_CHAIN, processIdChanges, type IdChain } from '@engine/state/gre-id-chain'
+import { PresentationCursor } from './presentation-cursor'
+import { EMPTY_ID_CHAIN } from '@engine/state/gre-id-chain'
 import { buildBoardProjection, type BoardProjection } from '@engine/state/gre-projection'
 import { chosenCardIds } from '@engine/state/permanent-state'
 import { dungeonCardIds } from '@engine/state/dungeon-view'
@@ -151,26 +145,22 @@ export class GreStore {
   /** Everything the server has told us, as one folded value. */
   private state: GameState = EMPTY_GAME_STATE
   /** Bounded history of folded frames, consumed by the presentation cursor. */
-  private steps = new StepRing()
+  private readonly cursor = new PresentationCursor(
+    () => ({
+      state: this.state,
+      prompt: !!this.prompt,
+      live: !!this.source?.canSend,
+      privateMatch: !!this.privateMatch,
+    }),
+    () => this.publish(),
+  )
   private gameLog = new GameLog()
   /** Why the last submitted action came back unchanged; shown until the player acts or the turn ends. */
   private readonly actionNotice = new ActionNotices()
 
-  /**
-   * The step the board is showing, which may trail the newest one.
-   *
-   * Prompts, legal actions and responses always read `state` — the newest — so
-   * a lagging board can never make the client answer for a state the server has
-   * moved past. The cursor only governs what is drawn.
-   */
-  private shownSeq: number | null = null
   private motionGeneration = 0
   private openingBatch = false
   private lastingSteps: { seq: number; hints: ReturnType<typeof presentationHints> }[] = []
-  private holdTimer: ReturnType<typeof setTimeout> | null = null
-  private readonly presentationQueue = new PresentationQueue()
-  private dwell: DwellPolicy = NO_DWELL
-  private idChain: IdChain = EMPTY_ID_CHAIN
 
   /**
    * Set when a PerformActionResp is in flight, cleared by the next
@@ -364,9 +354,9 @@ export class GreStore {
   }
 
   private projection(): BoardProjection {
-    const state = this.shownState()
+    const state = this.cursor.shownState()
     const cached = this.projectionCache
-    const gated = this.submittingActionOwner != null || this.holdingPresentation()
+    const gated = this.submittingActionOwner != null || this.cursor.holdingPresentation()
     if (
       cached &&
       cached.state === state &&
@@ -380,8 +370,9 @@ export class GreStore {
       state,
       this.cardMeta,
       gated,
-      this.presentationQueue.active ? state : this.state,
+      this.cursor.holdingPresentation() ? state : this.state,
       state.commanderDamage,
+      this.state,
     )
     this.projectionCache = { state, current: this.state, cardMeta: this.cardMeta, gated, value }
     return value
@@ -409,30 +400,6 @@ export class GreStore {
     )
   }
 
-  /** The state the board draws: the cursor's step, or the newest if it is level. */
-  private shownState(): GameState {
-    if (this.presentationQueue.active) {
-      return this.presentationQueue.active.step.state
-    }
-    if (this.shownSeq == null) {
-      return this.state
-    }
-    const step = this.steps.all.find((entry) => entry.seq === this.shownSeq)
-    return step?.state ?? this.state
-  }
-
-  private holdingPresentation(): boolean {
-    return !!this.presentationQueue.active || this.presentingStackAbility()
-  }
-
-  private presentingStackAbility(): boolean {
-    if (!this.holdTimer || this.shownSeq == null) {
-      return false
-    }
-    const step = this.steps.all.find((entry) => entry.seq === this.shownSeq)
-    return step != null && hasNewStackAbility(step)
-  }
-
   /**
    * Choose how long steps are held on screen.
    *
@@ -440,10 +407,7 @@ export class GreStore {
    * Priority and response logic still read the authoritative projection.
    */
   setDwellPolicy(policy: DwellPolicy): void {
-    this.dwell = policy
-    if (policy === NO_DWELL) {
-      this.snapPresentationToLive()
-    }
+    this.cursor.setPolicy(policy)
   }
 
   private watchReducedMotion(): void {
@@ -527,12 +491,13 @@ export class GreStore {
     // Reads the cached projection's arrays directly rather than copying them.
     // A projection is immutable for its (state, cardMeta, gate) triple, so the
     // copies only ever produced fresh identities for identical contents.
-    const displayed = presentation ? this.shownState() : this.state
+    const displayed = presentation ? this.cursor.shownState() : this.state
     const displayTurn = displayed.turn
     const { players: _players, ...boardFields } = board
     return {
       ...boardFields,
       motionGeneration: this.motionGeneration,
+      silentNavigation: this.cursor.navigating,
       connected: this.connected,
       gameLog: this.gameLog.snapshot(this.cardMeta, displayed.gameStateId),
       ...this.actionNotice.view(this.state.turn.turnNumber, this.state),
@@ -548,7 +513,7 @@ export class GreStore {
       decisionSeatId: displayTurn.decisionSeatId,
       gameOver: this.gameOver,
       outcome: this.outcome,
-      prompt: presentation && this.holdingPresentation() ? null : this.prompt,
+      prompt: presentation && this.cursor.holdingPresentation() ? null : this.prompt,
       viewerSeatId: this.viewerSeatId,
       currentMatchId: this.currentMatchId,
       currentGameType: this.currentGameType,
@@ -562,27 +527,22 @@ export class GreStore {
   }
 
   private presentationFrame(): BoardSnapshot['presentation'] {
-    if (this.shownSeq == null) {
+    const frame = this.cursor.frame()
+    if (!frame) {
       return undefined
     }
-    const index = this.steps.all.findIndex((entry) => entry.seq === this.shownSeq)
-    const displayed = this.presentationQueue.displayed(this.steps.live)
-    const step = displayed?.step ?? this.steps.all[index]
-    const previous = displayed?.previous ?? this.steps.all[index - 1]
-    if (!step || step.full) {
-      return undefined
-    }
+    const { step, previous } = frame
     return {
-      seq: this.shownSeq,
-      lagging: this.shownSeq !== this.steps.live?.seq || this.holdingPresentation(),
-      turnHandoff: displayed?.newTurn,
-      contact: displayed?.contact,
-      newStackAbility: hasNewStackAbility(step),
+      seq: frame.seq,
+      lagging: frame.lagging,
+      turnHandoff: frame.turnHandoff,
+      contact: frame.contact,
+      newStackAbility: step.stackAbility === 'entered',
       payments: paymentsFor(step),
       hints: presentationHints(step),
       openingBatch: this.openingBatch,
       lastingSteps: this.lastingSteps.filter((entry) => entry.seq <= step.seq),
-      moves: presentationMoves(step, previous, this.cardMeta, this.idChain),
+      moves: presentationMoves(step, previous, this.cardMeta, previous?.idChain ?? EMPTY_ID_CHAIN),
     }
   }
 
@@ -633,11 +593,16 @@ export class GreStore {
     if (bootstrap) {
       this.prioritySettings = {}
     }
-    this.snapPresentationToLive()
+    this.cursor.snapPresentationToLive()
     this.source?.stop()
     let generation = ++this.sourceGeneration
     this.dispatch.attachSource()
     const sink: GreFrameSink = {
+      pausePresentation: (paused) => {
+        if (this.sourceGeneration === generation) {
+          this.cursor.pause(paused)
+        }
+      },
       onOpen: () => {
         if (this.sourceGeneration !== generation) {
           return
@@ -681,7 +646,7 @@ export class GreStore {
         if (this.sourceGeneration !== generation) {
           return
         }
-        this.snapPresentationToLive()
+        this.cursor.snapPresentationToLive()
         const category = this.state.gameOver ? 'completed' : 'terminated'
         this.connectionClose = { category, code: close?.code ?? 0 }
         this.submittingActionOwner = null
@@ -817,7 +782,7 @@ export class GreStore {
   }
 
   disconnect(): void {
-    this.snapPresentationToLive()
+    this.cursor.snapPresentationToLive()
     this.events.emit('sessionFinished', this.state.gameOver ? 'completed' : 'left')
     this.sourceGeneration++
     this.source?.stop()
@@ -971,19 +936,12 @@ export class GreStore {
 
   private resetGameState(viewerSeatId = EMPTY_GAME_STATE.viewerSeatId): void {
     this.state = { ...EMPTY_GAME_STATE, viewerSeatId }
-    this.presentationQueue.reset()
-    this.steps.reset()
+    this.cursor.reset()
     this.motionGeneration++
     this.lastingSteps = []
     this.dependencies.annotationHistory?.reset()
     this.gameLog.reset()
     this.actionNotice.clear()
-    this.shownSeq = null
-    if (this.holdTimer) {
-      clearTimeout(this.holdTimer)
-    }
-    this.holdTimer = null
-    this.idChain = EMPTY_ID_CHAIN
     this.submittingActionOwner = null
     this.projectionCache = null
     this.events.emit('stateReset')
@@ -1082,20 +1040,25 @@ export class GreStore {
         this.log('Authenticated')
         return false
       }
-      for (const message of batch.messages) {
-        this.applyGreMessage(message)
+      for (const [index, message] of batch.messages.entries()) {
+        this.applyGreMessage(message, batch.delivery, index + 1)
         ready = this.isReadyMessage(message.type ?? 0) || ready
       }
       if (batch.messages.length > 0) {
         this.events.emit('framesFolded', batch.messages, ready)
       }
     } finally {
+      this.cursor.finishArrival(batch.delivery)
       this.publish()
     }
     return ready
   }
 
-  private applyGreMessage(message: GREToClientMessage): void {
+  private applyGreMessage(
+    message: GREToClientMessage,
+    delivery: GreFrameBatch['delivery'],
+    offset: number,
+  ): void {
     const type = message.type ?? 0
     const gsId = message.gameStateId ?? 0
     const messageType = greMessageTypeLabel(type)
@@ -1110,7 +1073,7 @@ export class GreStore {
     switch (type) {
       case GREMessageType.GameStateMessage:
       case GREMessageType.QueuedGameStateMessage:
-        this.applyGsmPayload(message)
+        this.applyGsmPayload(message, delivery, offset)
         break
       case GREMessageType.ActionsAvailableReq:
         if (isOpeningHandRequest(message)) {
@@ -1238,9 +1201,11 @@ export class GreStore {
       !this.spectatorMode &&
       passAction(this.state.actions) != null
     const responseWindow =
+      this.source?.canSend &&
+      !this.spectatorMode &&
       type === GREMessageType.ActionsAvailableReq &&
       stackEntryCount(this.state.tables) > 0 &&
-      this.state.actions.some((action) => action.actionType !== ActionType.Pass)
+      this.state.actions.length > 0
     const cleanupDiscard =
       message.selectNReq?.context === SelectionContext.Discard &&
       this.state.turn.step === String(GreStep.Cleanup)
@@ -1248,24 +1213,25 @@ export class GreStore {
       this.prompt &&
       this.prompt !== this.promptRef &&
       !cleanupDiscard &&
-      (this.prompt.kind !== 'gameOver' || !this.presentationQueue.hasCombat)
+      (this.prompt.kind !== 'gameOver' || !this.cursor.hasCombat)
     const enteringSource =
       newChoice && this.prompt?.kind === 'targets' && this.prompt.source?.instanceId
-    const finishCast =
-      enteringSource &&
-      !responseWindow &&
-      this.presentationQueue.finishCastBeforeTargeting(enteringSource)
-    if (
-      this.presentationQueue.active
-        ? responseWindow || (newChoice && !finishCast)
-        : (this.prompt || playerPriority || responseWindow) && !this.presentingStackAbility()
-    ) {
-      this.snapPresentationToLive()
+    if (!delivery) {
+      this.cursor.interrupt({
+        response: !!responseWindow,
+        choice: !!newChoice,
+        priority: !!playerPriority,
+        enteringSource: enteringSource || undefined,
+      })
     }
     this.trackRequestAge()
   }
 
-  private applyGsmPayload(message: GREToClientMessage): void {
+  private applyGsmPayload(
+    message: GREToClientMessage,
+    delivery: GreFrameBatch['delivery'],
+    offset: number,
+  ): void {
     const gsm = message.gameStateMessage
     if (!gsm) {
       return
@@ -1277,22 +1243,14 @@ export class GreStore {
     this.dispatch.retireFamilyStateWait()
     this.expireUnanswerableRequest()
     this.dispatch.refreshPendingPrompts()
-    // The chain resets alongside the tables: a Full frame is a fresh snapshot,
-    // so id mappings learned before it no longer describe anything.
-    this.idChain = processIdChanges(wasFull ? EMPTY_ID_CHAIN : this.idChain, this.state.annotations)
     this.gameLog.append(previousState, this.state, wasFull)
     // Persistent rows describe ongoing state, not a new visual event. Keeping
     // them out of the step prevents a counter/attachment from pulsing again on
     // every later GSM.
-    const previousStep = this.steps.live
-    const step = this.steps.push(this.state, this.state.annotations, stepFacts(gsm, wasFull))
-    const oldest = this.steps.all[0]
+    const step = this.cursor.append(this.state, stepFacts(gsm, wasFull), delivery, offset)
     // A snapshot or seek invalidates both pending motion and the prior board
     // coordinates.
     if (wasFull) {
-      if (this.presentationQueue.active) {
-        this.snapPresentationToLive()
-      }
       this.motionGeneration++
       // The first live arrival can contain hits after its snapshot. A replay
       // seek also starts with a snapshot, but must never play old hits.
@@ -1310,58 +1268,7 @@ export class GreStore {
         )
       }
     }
-    const terminalCombat =
-      this.state.gameOver && presentationHints(step).some((hint) => hint.combatSourceId)
-    const hidden = globalThis.document?.hidden
-    if (
-      this.presentationQueue.active &&
-      (hidden || (this.state.gameOver && !terminalCombat && !this.presentationQueue.hasCombat))
-    ) {
-      this.snapPresentationToLive()
-    } else if (
-      previousStep &&
-      !wasFull &&
-      this.source?.canSend &&
-      !this.privateMatch &&
-      (!this.state.gameOver || terminalCombat) &&
-      !hidden &&
-      this.dwell === HUMAN_DWELL
-    ) {
-      this.presentationQueue.observe(previousStep, step)
-      if (this.presentationQueue.waiting && !this.presentationQueue.active) {
-        const index = this.steps.all.findIndex((entry) => entry.seq === this.shownSeq)
-        const held = this.steps.all[index]
-        if (this.holdTimer && held) {
-          this.presentationQueue.finishCurrent(held, this.steps.all[index - 1])
-        } else {
-          this.playNextBeat()
-        }
-      }
-    }
-    if (
-      !this.presentationQueue.active &&
-      this.shownSeq != null &&
-      oldest &&
-      this.shownSeq < oldest.seq
-    ) {
-      this.shownSeq = oldest.seq
-      this.projectionCache = null
-    }
     this.dependencies.annotationHistory?.record(step, gsm.persistentAnnotations)
-    if (
-      this.source?.canSend &&
-      hasNewStackAbility(step) &&
-      this.dwell.dwellFor(step) > 0 &&
-      !this.holdingPresentation()
-    ) {
-      if (this.holdTimer) {
-        clearTimeout(this.holdTimer)
-      }
-      this.holdTimer = null
-      this.shownSeq = step.seq - 1
-      this.projectionCache = null
-    }
-    this.advancePresentation()
     this.requestMissingMeta()
     this.log(
       `GSM gsId=${this.gameStateId} objects=${this.state.tables.objects.size} zones=${this.state.tables.zones.size}`,
@@ -1548,131 +1455,6 @@ export class GreStore {
     }
     this.promptRef = this.dispatch.prompt
     this.promptGameStateId = this.state.gameStateId
-  }
-
-  /**
-   * Walk the cursor towards the newest step, holding where the policy says to.
-   *
-   * Steps with no dwell are consumed in the same pass, so the default policy
-   * leaves the cursor level with the newest and the board behaves exactly as it
-   * did before any of this existed.
-   *
-   * A deep non-interactive backlog collapses instead of draining. Transcript
-   * seeks re-fold a whole game and only need their destination. Live bursts keep
-   * their semantic steps so opponent turns remain readable.
-   */
-  private advancePresentation(): void {
-    // Checked before any hold is honoured, not after it expires: a transcript
-    // seek arrives synchronously and every intermediate frame is already stale.
-    const arrived = this.steps.live
-    if (
-      arrived &&
-      this.source?.canSend === false &&
-      this.steps.backlogFrom(this.shownSeq) > COLLAPSE_AFTER_STEPS
-    ) {
-      if (this.holdTimer) {
-        clearTimeout(this.holdTimer)
-      }
-      this.holdTimer = null
-      this.shownSeq = arrived.seq
-      this.projectionCache = null
-      return
-    }
-
-    if (this.holdTimer) {
-      return
-    }
-    for (;;) {
-      const live = this.steps.live
-      if (!live || this.shownSeq === live.seq) {
-        return
-      }
-
-      const next = this.steps.after(this.shownSeq)
-      if (!next) {
-        return
-      }
-      this.shownSeq = next.seq
-      this.projectionCache = null
-
-      const hold = this.dwell.dwellFor(next)
-      if (hold <= 0) {
-        continue
-      }
-
-      const stackAbility = hasNewStackAbility(next)
-      this.holdTimer = setTimeout(() => {
-        this.holdTimer = null
-        if (this.presentationQueue.waiting && this.playNextBeat()) {
-          this.publish()
-          return
-        }
-        const nextAbility = stackAbility
-          ? this.steps.all.find((step) => step.seq > next.seq && hasNewStackAbility(step))
-          : undefined
-        if (nextAbility) {
-          this.shownSeq = nextAbility.seq - 1
-          this.advancePresentation()
-        } else if (stackAbility && (this.prompt || this.state.actions.length > 0)) {
-          this.snapPresentationToLive()
-        } else {
-          this.advancePresentation()
-        }
-        this.publish()
-      }, hold)
-      return
-    }
-  }
-
-  private playNextBeat(): boolean {
-    const beat = this.presentationQueue.next()
-    if (!beat) {
-      return false
-    }
-    if (this.holdTimer) {
-      clearTimeout(this.holdTimer)
-    }
-    this.shownSeq = beat.step.seq
-    this.projectionCache = null
-    const live = this.steps.live
-    if (
-      live &&
-      !this.prompt &&
-      passAction(this.state.actions) &&
-      !stackEntryCount(this.state.tables) &&
-      this.presentationQueue.releaseResolution(live)
-    ) {
-      this.shownSeq = live.seq
-      this.holdTimer = null
-      return true
-    }
-    this.holdTimer = setTimeout(() => {
-      this.holdTimer = null
-      if (globalThis.document?.hidden) {
-        this.snapPresentationToLive()
-      } else if (!this.playNextBeat()) {
-        if (this.prompt || this.state.actions.length) {
-          this.snapPresentationToLive()
-        } else {
-          this.advancePresentation()
-        }
-      }
-      this.publish()
-    }, beat.ms)
-    return true
-  }
-
-  private snapPresentationToLive(): void {
-    this.presentationQueue.reset()
-    if (this.holdTimer) {
-      clearTimeout(this.holdTimer)
-    }
-    this.holdTimer = null
-    const live = this.steps.live
-    if (live) {
-      this.shownSeq = live.seq
-    }
-    this.projectionCache = null
   }
 
   private log(message: string): void {
