@@ -9,7 +9,7 @@ import {
 
 export type ObjectId = number
 
-export type CardCounter = { type: number; name: string; count: number }
+export type CardCounter = { type: number | string; name: string; count: number }
 
 /** One of the five colours, as mana costs write it. */
 export type ColorSymbol = 'W' | 'U' | 'B' | 'R' | 'G'

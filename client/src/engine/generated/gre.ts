@@ -2975,6 +2975,7 @@ export type GameMetrics = {
 }
 
 export type GameObjectInfo = {
+  forgeCounters?: ForgeCounterInfo[]
   instanceId?: number
   grpId?: number
   type?: GameObjectType
@@ -3459,6 +3460,7 @@ export type PlayerDieRoll = {
 }
 
 export type PlayerInfo = {
+  forgeCounters?: ForgeCounterInfo[]
   lifeTotal?: number
   systemSeatNumber?: number
   status?: PlayerStatus
@@ -3985,6 +3987,12 @@ export type ZoneInfo = {
   viewers?: number[]
 }
 
+export type ForgeCounterInfo = {
+  key?: string
+  name?: string
+  count?: number
+}
+
 /** Top-level message names to their types, for the typed `decodeMessage` and `encodeMessage`. */
 export interface GreMessageTypes {
   AIConfig: AIConfig
@@ -4235,5 +4243,6 @@ export interface GreMessageTypes {
   UserOption: UserOption
   Version: Version
   ZoneInfo: ZoneInfo
+  ForgeCounterInfo: ForgeCounterInfo
 }
 

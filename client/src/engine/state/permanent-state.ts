@@ -1,4 +1,4 @@
-import { enumName } from '@engine/wire/gre-proto'
+import { counterTotals } from './counter-state'
 import { lostKeywords, reconcileEffectiveKeywords } from './effective-keywords'
 import { staticChoiceLabel } from './gre-candidates'
 import {
@@ -13,7 +13,6 @@ import type { GameObject } from './gre-tables'
 import { preparedCopies } from './gre-zone-queries'
 import {
   abilityCard,
-  type CardCounter,
   type CardMeta,
   type EffectSource,
   type CardView,
@@ -203,7 +202,7 @@ export function permanentState(
         activationRestrictions: blocked,
         statSources: [...(statSources.get(card.instanceId)?.values() ?? [])],
         attachedTo: attachments.get(card.instanceId),
-        counters: counters.get(card.instanceId) ?? [],
+        counters: [...(counters.get(card.instanceId) ?? []), ...(card.counters ?? [])],
         modifiedStats: card.powerToughness ? modified.get(card.instanceId) : undefined,
         keywords: [...new Set([...(removed ? [] : (card.keywords ?? [])), ...grantedNames])],
         grantedKeywords: [...grantedNames],
@@ -289,44 +288,4 @@ function chosenValue(
     return { kind: 'color', label: staticChoiceLabel(ids[0]!, 1, new Map()) }
   }
   return null
-}
-
-export function counterTotals(annotations: Iterable<AnnotationInfo>): Map<number, CardCounter[]> {
-  const counters = new Map<number, Map<number, CardCounter>>()
-  for (const annotation of annotations) {
-    if (!annotationHasType(annotation, AnnotationType.Counter)) {
-      continue
-    }
-    const type = annotationDetail(annotation, 'counter_type')?.valueInt32?.[0] ?? 0
-    const count = annotationDetail(annotation, 'count')?.valueInt32?.[0] ?? 0
-    if (type <= 0) {
-      continue
-    }
-    for (const id of (annotation.affectedIds ?? []).filter((id) => id > 0)) {
-      const rows = counters.get(id) ?? new Map<number, CardCounter>()
-      if (count > 0) {
-        rows.set(type, { type, name: counterName(type), count })
-      } else {
-        rows.delete(type)
-      }
-      counters.set(id, rows)
-    }
-  }
-  return new Map(
-    [...counters].map(([id, rows]) => [id, [...rows.values()].sort((a, b) => a.type - b.type)]),
-  )
-}
-
-function counterName(type: number): string {
-  const name = enumName('CounterType', type)?.replace(/_[a-f0-9]+$/, '')
-  if (!name) {
-    return `Counter ${type}`
-  }
-  if (/^[PM]\d[PM]\d$/.test(name)) {
-    return name
-      .replace(/P/g, '+')
-      .replace(/M/g, '-')
-      .replace(/^([+-]\d)/, '$1/')
-  }
-  return name.replace(/([a-z])([A-Z])/g, '$1 $2')
 }

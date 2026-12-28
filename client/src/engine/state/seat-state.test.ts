@@ -104,6 +104,36 @@ function plates(state: GameState, meta = new Map<number, CardMeta>()) {
 
 const keys = (markers: { key: string }[] | undefined) => markers?.map((marker) => marker.key)
 
+test('public Forge counter totals update and clear on their own seat', () => {
+  const player = { systemSeatNumber: 2, lifeTotal: 20 }
+  const ticket = { key: 'enum:TICKET', name: 'Ticket', count: 1 }
+  const added = applyGsm(
+    EMPTY_GAME_STATE,
+    gsm(10, {
+      players: [
+        { systemSeatNumber: 1, lifeTotal: 20 },
+        { ...player, forgeCounters: [ticket] },
+      ],
+      persistentAnnotations: [counter(6, 2, 3, 1)],
+    }),
+  )
+  expect(plates(added).viewer).toEqual([])
+  expect(plates(added).opponent).toMatchObject([
+    { key: 'counter:3', name: 'Poison', value: 1 },
+    { key: 'counter:enum:TICKET', name: 'Ticket', value: 1 },
+  ])
+
+  const doubled = applyGsm(
+    added,
+    gsm(11, {
+      players: [{ ...player, forgeCounters: [{ ...ticket, count: 2 }] }],
+    }),
+  )
+  expect(plates(doubled).opponent?.at(-1)).toMatchObject({ key: 'counter:enum:TICKET', value: 2 })
+  const cleared = applyGsm(doubled, gsm(12, { players: [player] }))
+  expect(keys(plates(cleared).opponent)).toEqual(['counter:3'])
+})
+
 test('shows the Storied count, then the enduring story it gains, and keeps it after the count row leaves', () => {
   const counting = applyGsm(
     EMPTY_GAME_STATE,

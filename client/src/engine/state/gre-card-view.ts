@@ -1,5 +1,6 @@
 import { enumName } from '@engine/wire/gre-proto'
 import { stackAbilityRules } from './ability-text'
+import { forgeCounterTotals } from './counter-state'
 import { emblemCardView } from './emblem-projection'
 import {
   ActionType,
@@ -101,6 +102,7 @@ export function cardView(
       ? { detailsPending: true }
       : {}),
     faceDown: object.isFacedown === true,
+    ...(object.forgeCounters?.length ? { counters: forgeCounterTotals(object.forgeCounters) } : {}),
     ...(object.isCopy === true ? { copy: true } : {}),
     ...(object.damage ? { damage: object.damage } : {}),
     tapped: object.isTapped === true,

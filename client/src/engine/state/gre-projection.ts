@@ -152,7 +152,13 @@ export function buildBoardProjection(
     current === state
       ? visibleRows
       : viewerAnnotations(current, [...current.persistentAnnotations.values()])
-  const markers = seatMarkers(visibleRows, cardMeta, commanderDamage, [...tables.players.keys()])
+  const markers = seatMarkers(
+    visibleRows,
+    cardMeta,
+    commanderDamage,
+    [...tables.players.keys()],
+    tables.players,
+  )
   const displayedPlayers = playerViews(tables, viewerSeatId, turn, cardMeta, visibleRows)
   const emblemsBySeat = new Map(
     displayedPlayers.map(({ seatId }) => [seatId, shownEmblems(tables, seatId, cardMeta)]),
