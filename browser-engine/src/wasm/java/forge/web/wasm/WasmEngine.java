@@ -177,6 +177,11 @@ public final class WasmEngine {
     }
 
     @JSExport
+    public static JSPromise<JSString> draftPod(String request) {
+        return async(() -> BrowserRuntime.draftPod(request));
+    }
+
+    @JSExport
     public static JSPromise<JSString> draftComplete(String request) {
         return async(() -> BrowserRuntime.draftComplete(request));
     }
