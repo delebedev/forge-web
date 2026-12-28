@@ -207,3 +207,42 @@ test('newest printing wins for a name', async () => {
     ])
   })
 })
+
+test('each token script credits the artist of its chosen printing', async () => {
+  const zombie = (id: string, artist: string, color: string, size: string) => ({
+    id,
+    artist,
+    name: 'Zombie',
+    layout: 'token',
+    type_line: 'Token Creature — Zombie',
+    released_at: '2026-01-01',
+    image_uris: { normal: id },
+    colors: [color],
+    power: size,
+    toughness: size,
+  })
+  const scripts = new Map([
+    ['small', 'Name:Zombie Token\nManaCost:no cost\nTypes:Creature Zombie\nColors:black\nPT:2/2'],
+    ['large', 'Name:Zombie Token\nManaCost:no cost\nTypes:Creature Zombie\nColors:blue\nPT:3/3'],
+  ])
+  await withOutput(async (output) => {
+    await buildIndex(
+      [zombie('black.jpg', 'One', 'B', '2'), zombie('blue.jpg', 'Two', 'U', '3')],
+      output,
+      'fixture',
+      '2026-01-01',
+      scripts,
+    )
+    const db = new Database(output, { readonly: true })
+    try {
+      expect(
+        db.query('SELECT script, normal_url, artist FROM token_images ORDER BY script').all(),
+      ).toEqual([
+        { script: 'large', normal_url: 'blue.jpg', artist: 'Two' },
+        { script: 'small', normal_url: 'black.jpg', artist: 'One' },
+      ])
+    } finally {
+      db.close()
+    }
+  })
+})

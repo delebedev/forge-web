@@ -238,3 +238,12 @@ test('Warp and artifact gifts move only their exact reminders into inspection he
     expect(cardRulesPresentation({ ...card, typeLine: 'Land' }, true).rulesText).toBe(rulesText)
   }
 })
+
+test('an emblem credits the source illustration', () => {
+  const source = { ...face, imageUrl: 'source.jpg', artist: 'Painter' }
+  const emblem = { instanceId: 10, type: GameObjectType.Emblem, objectSourceGrpId: 77 }
+  expect(cardView(emblem, [], parseGreCardMeta({ 77: source }))).toMatchObject({
+    imageUrl: 'source.jpg',
+    artist: 'Painter',
+  })
+})

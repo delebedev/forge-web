@@ -44,7 +44,7 @@ gets a combined-name row pointing at its first face.
 - **Browser engine:** `browser-engine/tools/build-browser-catalog.py` projects the same
   database into `card-images.json.gz` during `bun run browser:assets` (released
   brotli-encoded as `card-images.json.br`), adds the
-  same `A-` aliases, and the browser release manifest hashes the result. The
+  same `A-` aliases and `artist:` entries with matching front/back pairs, and the browser release manifest hashes the result. The
   worker verifies and loads it at initialization, then fills each card's
   `imageUrl` from the local map: a token's by its script, a card's by its name.
   Forge card identity and rules metadata remain authoritative — image lookup

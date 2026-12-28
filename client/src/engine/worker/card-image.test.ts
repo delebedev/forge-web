@@ -5,7 +5,8 @@ test('a token gets the picture of its script, never of a card or another token o
   const images: CardImages = {
     '0:goblin': ['card', null],
     '1:goblin': ['newest token', null],
-    'token:r_1_1_goblin': ['red goblin', null, 'Painter', null],
+    'token:r_1_1_goblin': ['red goblin', null],
+    'artist:token:r_1_1_goblin': ['Painter', null],
   }
   expect(cardImage(images, { name: 'Goblin ' }).imageUrl).toBe('card')
   expect(cardImage(images, { name: 'Goblin', tokenScript: 'r_1_1_goblin' })).toEqual({

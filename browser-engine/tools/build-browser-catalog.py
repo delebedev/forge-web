@@ -165,7 +165,13 @@ def write_image_index(
             original = images.get(f"{token}:{source_name}")
             if original is not None:
                 images.setdefault(f"{token}:{alias}", original)
-    payload = json.dumps(images, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode()
+    # Older tabs validate every entry as a pair, even keys they never look up.
+    rows = {}
+    for key, (normal, back, artist, back_artist) in images.items():
+        rows[key] = [normal, back]
+        if artist or back_artist:
+            rows[f"artist:{key}"] = [artist, back_artist]
+    payload = json.dumps(rows, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode()
     write_atomic(output, gzip.compress(payload, mtime=0))
 
 

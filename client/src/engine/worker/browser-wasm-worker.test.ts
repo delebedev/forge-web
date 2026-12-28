@@ -67,7 +67,9 @@ type Fixture = {
 async function wasmWorker(options: Fixture = {}) {
   // The content of each `.br` asset; `files` holds what is stored.
   const contents: Record<string, Uint8Array> = {
-    'catalog/card-images.json.br': text('{"0:island":["island.jpg",null,"Painter",null]}'),
+    'catalog/card-images.json.br': text(
+      '{"0:island":["island.jpg",null],"artist:0:island":["Painter",null]}',
+    ),
     'wasm/engine-wasm.wasm.br': options.module ?? RAW_MODULE,
   }
   const files: Record<string, Uint8Array> = {

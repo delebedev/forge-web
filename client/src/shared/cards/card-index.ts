@@ -68,12 +68,7 @@ const CardIndexSchema = z.object({
 })
 const CardImagesSchema = z.record(
   z.string(),
-  z.tuple([
-    z.string().nullable(),
-    z.string().nullable(),
-    z.string().nullish(),
-    z.string().nullish(),
-  ]),
+  z.tuple([z.string().nullable(), z.string().nullable()]),
 )
 
 function lookupKey(name: string): string {
@@ -193,14 +188,13 @@ export class CardIndex {
    */
   artwork(name: string, back = false) {
     if (name.startsWith(REBALANCED_NAME_PREFIX)) {
-      return artwork(undefined)
+      return { imageUrl: null, artist: undefined }
     }
     const token = / Token$/.test(name)
     const key = lookupKey(name.replace(/ Token$/, ''))
-    const row = token
-      ? (this.images[`1:${key}`] ?? this.images[`0:${key}`])
-      : (this.images[`0:${key}`] ?? this.images[`1:${key}`])
-    return artwork(row, back)
+    const preferred = `${token ? 1 : 0}:${key}`
+    const fallback = `${token ? 0 : 1}:${key}`
+    return artwork(this.images, this.images[preferred] ? preferred : fallback, back)
   }
 }
 

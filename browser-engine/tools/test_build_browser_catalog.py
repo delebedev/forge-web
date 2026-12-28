@@ -83,7 +83,7 @@ class BrowserImageIndexTest(unittest.TestCase):
             )
             write_image_index(source, output, token_scripts=["cadet", "wirefly"])
             self.assertEqual(
-                {"token:cadet": ["https://cards.scryfall.io/cadet.jpg", None, "Painter", None]},
+                {"token:cadet": ["https://cards.scryfall.io/cadet.jpg", None], "artist:token:cadet": ["Painter", None]},
                 json.loads(gzip.decompress(output.read_bytes())),
             )
             with self.assertRaisesRegex(ValueError, "picture of new_token: run `bun run cards:index`"):
@@ -102,8 +102,8 @@ class BrowserImageIndexTest(unittest.TestCase):
             self.assertEqual(first, output.read_bytes())
             self.assertEqual(
                 {
-                    "0:treasure": ["https://cards.scryfall.io/card.jpg", None, None, None],
-                    "1:treasure": ["https://cards.scryfall.io/token.jpg", None, None, None],
+                    "0:treasure": ["https://cards.scryfall.io/card.jpg", None],
+                    "1:treasure": ["https://cards.scryfall.io/token.jpg", None],
                 },
                 json.loads(gzip.decompress(first)),
             )
@@ -129,14 +129,14 @@ class BrowserImageIndexTest(unittest.TestCase):
                     "0:baleful beholder": [
                         "https://cards.scryfall.io/original.jpg",
                         "https://cards.scryfall.io/original-back.jpg",
-                        "One", "Two",
                     ],
                     "0:a-baleful beholder": [
                         "https://cards.scryfall.io/original.jpg",
                         "https://cards.scryfall.io/original-back.jpg",
-                        "One", "Two",
                     ],
-                    "0:a-town": ["https://cards.scryfall.io/town.jpg", None, None, None],
+                    "artist:0:baleful beholder": ["One", "Two"],
+                    "artist:0:a-baleful beholder": ["One", "Two"],
+                    "0:a-town": ["https://cards.scryfall.io/town.jpg", None],
                 },
                 json.loads(gzip.decompress(output.read_bytes())),
             )

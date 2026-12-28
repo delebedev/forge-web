@@ -27,12 +27,8 @@ const index = testCardIndex(
   ],
   [],
   {
-    '0:delver of secrets': [
-      'https://cards.example/front.jpg',
-      'https://cards.example/back.jpg',
-      'Front artist',
-      'Back artist',
-    ],
+    '0:delver of secrets': ['https://cards.example/front.jpg', 'https://cards.example/back.jpg'],
+    'artist:0:delver of secrets': ['Front artist', 'Back artist'],
     '1:goblin': ['https://cards.example/goblin.jpg', null],
     '0:soldier': ['https://cards.example/soldier-card.jpg', null],
     '1:soldier': ['https://cards.example/soldier-token.jpg', null],
