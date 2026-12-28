@@ -226,7 +226,6 @@ test('runtime lanes start from the built artifact while JVM checks run beside th
   )
   const { scripts } = JSON.parse(readFileSync('package.json', 'utf8'))
   assert.equal(scripts['browser:assets'], './leyline/gradlew -p browser-engine browserAssets')
-  assert.equal(scripts['release:build'], 'bun run browser:assets && bun run build')
   const checks = workflow.jobs['browser-runtime-test']
   const run = checks.steps.find((step) => step.name === 'Check browser runtime').run
   assert.match(run, /gradlew -p browser-engine check /)

@@ -318,7 +318,7 @@ jobs:
         if: steps.engine-cache.outputs.hit != 'true'
         run: python3 tools/ci/ci-measure.py prepare bash -eo pipefail -c 'node tools/dev/bootstrap.mjs --prepare-only'
       # JVM checks run in browser-runtime-test so runtime lanes start as soon as the artifact exists.
-      # The same command as the published release (`release:build`); it fails without the Wasm module.
+      # The command publication compiles the engine with (publish-web.yml); it fails without the Wasm module.
       - name: Build browser runtime
         if: steps.engine-cache.outputs.hit != 'true'
         run: python3 tools/ci/ci-measure.py browser bash -eo pipefail -c "$ENGINE_BUILD"
