@@ -509,11 +509,16 @@ dialog p { font-size:var(--body-size); line-height:1.32; margin:12px 0 15px; whi
   }
   #preview { position:relative; --face:min(100cqw,71cqh); --help-width:clamp(196px,15vw,236px) }
   #lens {
-    --reading-face:var(--face); --reading-max-height:100cqh; flex:none;
+    --reading-face:var(--face); --reading-max-height:calc(var(--face) * 88 / 63); flex:none;
     width:var(--face); margin-inline-start:calc((100cqw - var(--face)) / 2);
   }
+  /* Hold the hover frame steady. Multi-panel layouts scroll as a whole. */
+  #lens [data-layout]:not([data-layout=saga]):has([data-card-rules]) {
+    height:calc(100cqi * 88 / 63); grid-template-rows:minmax(0,1fr);
+    [data-card-rules] { flex:1 1 0; overflow:hidden auto }
+  }
   #lens:has([data-mechanic-help]) { width:calc(var(--face) + var(--help-width) + 10px) }
-  #preview:has(#lens-effects:not(:empty)) #lens { --reading-max-height:73cqh }
+  #preview:has(#lens-effects:not(:empty)) #lens { --reading-max-height:min(73cqh,calc(var(--face) * 88 / 63)) }
   #preview [data-card-inspection]:focus-visible { outline:2px solid var(--chosen); outline-offset:2px }
   #preview #lens-effects:not(:empty) {
     align-self:start; margin:8px 0 0 calc(50cqw + var(--face) / 2 + 10px);

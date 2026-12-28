@@ -84,7 +84,7 @@ export const DesktopPiles: Story = {
     await expect(inspection).toBeVisible()
     const face = inspection.querySelector('[data-reading-size="readable"]')!
     const { width, height } = face.getBoundingClientRect()
-    await expect(height).toBeGreaterThanOrEqual((width * 88) / 63 - 1)
+    await expect(Math.abs(height - (width * 88) / 63)).toBeLessThan(1)
     await userEvent.keyboard('{Enter}')
     const keyboardGallery = await canvas.findByRole('dialog', { name: 'Your graveyard' })
     within(keyboardGallery).getByRole('button', { name: 'Return to table' }).focus()
@@ -159,7 +159,14 @@ export const Midgame: Story = {
       })
       await expect(inspection).toBeVisible()
       const face = inspection.querySelector<HTMLElement>('[data-reading-size="readable"]')!
-      await expect(face.scrollHeight).toBeLessThanOrEqual(face.clientHeight + 1)
+      const { width, height } = face.getBoundingClientRect()
+      await expect(Math.abs(height - (width * 88) / 63)).toBeLessThan(1)
+      const rules = face.querySelector<HTMLElement>('[data-card-rules]')!
+      if (rules.scrollHeight > rules.clientHeight) {
+        await waitFor(() => expect(getComputedStyle(rules).fontSize).toBe('12px'))
+        beast.dispatchEvent(new WheelEvent('wheel', { bubbles: true, deltaY: 100 }))
+        await expect(rules.scrollTop).toBeGreaterThan(0)
+      }
     }
     await userEvent.keyboard('{Enter}')
     const dialog = await canvas.findByRole('dialog')

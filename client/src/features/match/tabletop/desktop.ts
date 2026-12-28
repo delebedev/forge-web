@@ -95,20 +95,27 @@ export function desktop(
   const effects = byId('lens-effects')
   const beside = () => game.querySelector<HTMLDialogElement>('.casting[data-beside][open]')
   const reading = () => lens.querySelector<HTMLElement>('[data-card-inspection]')
+  function scrollTarget(panel: HTMLElement, event?: WheelEvent) {
+    const rules = panel.querySelector<HTMLElement>('[data-card-rules]')
+    if (rules && rules.scrollHeight > rules.clientHeight && (!event || inside(event, rules))) {
+      return rules
+    }
+    return panel.scrollHeight > panel.clientHeight ? panel : undefined
+  }
   function scrollPanel(event: MouseEvent) {
     const panel = reading()
     if (!panel || panel.clientWidth === 0) {
       return
     }
     if (inside(event, panel)) {
-      return panel
+      return event instanceof WheelEvent ? scrollTarget(panel, event) : panel
     }
-    if (!(event instanceof WheelEvent) || panel.scrollHeight <= panel.clientHeight) {
+    if (!(event instanceof WheelEvent)) {
       return
     }
     // A hovered card may be far from its preview. Keep the pointer on the source.
     const source = (event.target as Element).closest<HTMLElement>(PIECE)
-    return source && cardAt(source)?.id === previous?.id ? panel : undefined
+    return source && cardAt(source)?.id === previous?.id ? scrollTarget(panel) : undefined
   }
   let view: Scene, previous: Card | undefined
   let inspection: ReturnType<typeof mountInspection> | undefined
@@ -295,15 +302,12 @@ export function desktop(
       if (e.key === 'Tab' && !e.shiftKey && view.phase !== 'target' && previous) {
         const piece = focus.closest<HTMLElement>(PIECE)
         const panel = reading()
-        if (
-          piece &&
-          cardAt(piece)?.id === previous.id &&
-          panel &&
-          panel.scrollHeight > panel.clientHeight
-        ) {
+        const target = panel && scrollTarget(panel)
+        if (piece && cardAt(piece)?.id === previous.id && target) {
           e.preventDefault()
           helpSource = focus
-          panel.focus({ preventScroll: true })
+          target.tabIndex = -1
+          target.focus({ preventScroll: true })
           return
         }
       }
