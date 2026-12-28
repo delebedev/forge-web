@@ -497,14 +497,20 @@ export function mountSurface(
       }
     },
   })
+  const practice = !!body.parentElement?.querySelector('[data-practice-controls]')
   const recap = byId('play-recap')
   const playback = createPlayback(game, timeline, feedback, receive, reduced, (label) => {
     // Playback makes the entire game inert. Keep its exit outside the game at the same spot.
     const anchor =
-      label === 'Stop replay' && inspectHistory ? recap.getBoundingClientRect() : undefined
+      label === 'Stop replay' && (inspectHistory || practice)
+        ? recap.getBoundingClientRect()
+        : undefined
     recap.hidden = silent || !(label === 'Replay combat' || label === 'Replay resolution')
-    recap.textContent = inspectHistory ? '▶ Replay last action' : label
-    recap.setAttribute('aria-label', inspectHistory ? 'Replay last action' : (label ?? ''))
+    recap.textContent = inspectHistory || practice ? '▶ Replay last action' : label
+    recap.setAttribute(
+      'aria-label',
+      inspectHistory || practice ? 'Replay last action' : (label ?? ''),
+    )
     recap.title = label ?? ''
     onRecap(label, anchor?.width ? anchor : undefined)
   })

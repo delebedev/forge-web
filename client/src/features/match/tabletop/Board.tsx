@@ -65,7 +65,6 @@ export type BoardProps = {
   tableControls?: ReactNode
   onHistory?: TableFrame['onHistory']
   timeline?: ReactNode
-  corner?: ReactNode
   onReportBug?: () => void
   /** Stands on the table above everything the game draws, and under its dialogs. */
   visitor?: ReactNode
@@ -163,7 +162,6 @@ export function Board({
   tableControls,
   onHistory,
   timeline,
-  corner,
   onReportBug,
   visitor,
 }: BoardProps) {
@@ -324,7 +322,7 @@ export function Board({
         watchOnly={watchOnly}
         onRecap={setRecap}
       />
-      {interactive && onHistory && recap?.label === 'Stop replay' && (
+      {interactive && (onHistory || timeline) && recap?.label === 'Stop replay' && (
         <button
           type="button"
           className={styles.returnLive}
@@ -340,15 +338,15 @@ export function Board({
               : undefined
           }
         >
-          <span aria-hidden="true">← </span>Back to game
+          <span aria-hidden="true">← </span>
+          {onHistory ? 'Back to game' : 'Back to practice'}
         </button>
       )}
       {visitor}
       {!outcome && timeline}
       <div className={styles.phases}>{phases}</div>
       <div className={styles.options}>
-        {corner}
-        {interactive && !onHistory && recap?.label === 'Stop replay' && (
+        {interactive && !onHistory && !timeline && recap?.label === 'Stop replay' && (
           <button className={styles.stopReplay} type="button" onClick={recap.play}>
             {recap.label}
           </button>

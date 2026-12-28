@@ -172,11 +172,9 @@ function ReviewBoard({
   practice,
   back,
   retry,
-  corner,
   timeline,
   onReportBug,
 }: {
-  corner: ReactNode
   timeline?: ReactNode
   onReportBug: () => void
   store: GreStore
@@ -209,7 +207,6 @@ function ReviewBoard({
   return (
     <Board
       board={board}
-      corner={corner}
       timeline={timeline}
       onReportBug={onReportBug}
       interactive={!!practice}
@@ -399,23 +396,20 @@ export default function GameReview({
   }
   const turns = timelineTurns(moments)
   const target = (turn: number) => turns.find((t) => moments[t.start]?.turn === turn)
-  const corner = (
-    <div className={styles.header}>
-      {practice && (
-        <>
-          <button className={styles.origin} type="button" onClick={back}>
-            <strong>Practice · {origin?.turn ? 'Turn ' + origin.turn : 'Opening hand'}</strong> Back
-            to review
-          </button>
-          <button type="button" onClick={() => void play()}>
-            Retry
-          </button>
-        </>
-      )}
-      <button type="button" onClick={close}>
-        {finished ? 'Back to result' : 'Back to game'}
+  const exitLabel = finished ? 'Back to result' : 'Back to game'
+  const practiceControls = (
+    <section className={styles.practice} aria-label="Practice controls" data-practice-controls="">
+      <strong>Practice · {origin?.turn ? 'Turn ' + origin.turn : 'Opening hand'}</strong>
+      <button type="button" onClick={() => void play()}>
+        <span aria-hidden="true">↻</span> Retry
       </button>
-    </div>
+      <button type="button" onClick={back}>
+        Back to review
+      </button>
+      <button type="button" onClick={close}>
+        {exitLabel}
+      </button>
+    </section>
   )
   return (
     <section
@@ -426,7 +420,7 @@ export default function GameReview({
       {practice ? (
         <ReviewBoard
           key="practice"
-          corner={corner}
+          timeline={practiceControls}
           onReportBug={onReportBug}
           store={practice.store}
           practice={practice}
@@ -439,7 +433,6 @@ export default function GameReview({
             key="review"
             store={store}
             back={back}
-            corner={null}
             onReportBug={onReportBug}
             timeline={
               <TurnStrip
@@ -479,7 +472,7 @@ export default function GameReview({
             exit={
               <button className={styles.exit} type="button" onClick={close}>
                 <span aria-hidden="true">←</span>
-                {finished ? 'Back to result' : 'Back to game'}
+                {exitLabel}
               </button>
             }
             cancel={back}
@@ -488,7 +481,9 @@ export default function GameReview({
       ) : (
         <div role="status" className={styles.stopped}>
           {status}
-          {corner}
+          <button className={styles.exit} type="button" onClick={close}>
+            {exitLabel}
+          </button>
         </div>
       )}
     </section>

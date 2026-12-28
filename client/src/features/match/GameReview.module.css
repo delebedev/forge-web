@@ -11,12 +11,7 @@
 .room[data-reviewing] :global(#plays) {
   display: none !important;
 }
-.header {
-  display:flex;
-  gap:6px;
-  align-items:center;
-}
-.header button,
+.practice button,
 .cancel,
 .retries button {
   border: 1px solid var(--public-line);
@@ -28,13 +23,13 @@
   color: var(--ink);
   cursor: pointer;
 }
-.header button:hover,
+.practice button:hover,
 .controls button:hover,
 .cancel:hover,
 .retries button:hover {
   background: #ffffff17;
 }
-.header button:focus-visible,
+.practice button:focus-visible,
 .timeline :focus-visible {
   outline: 2px solid var(--ink);
   outline-offset: 2px;
@@ -152,18 +147,27 @@
 .room[data-reviewing] :global(#prompt:not([role='dialog']) footer) {
   visibility: hidden;
 }
-.header .origin {
+.practice {
   position:absolute;
-  top:52px;
-  right:0;
-  display:flex;
+  z-index:3;
+  right:clamp(18px,2vw,40px);
+  bottom:var(--practice-bottom, 190px);
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  width:clamp(192px,20vw,318px);
   align-items:center;
-  gap:12px;
-  background:#131621d9;
+  gap:5px;
+  font:500 14px var(--public-body);
+  text-shadow:0 1px 4px #000;
 }
-.origin strong {color:var(--public-accent);font-weight:600}
-@media(max-width:1199px){
-  .header button{padding:0 7px}
+.practice strong {color:var(--public-accent);white-space:nowrap}
+.practice button {font-size:14px;height:38px;padding:0 5px;background:#161922b8}
+.practice button:first-of-type {justify-self:end; height:32px; padding:0 10px; border:none; background:none}
+.practice button:first-of-type:hover {color:var(--public-accent)}
+.room:has(:global(.casting[data-beside][open])) .practice {display:none}
+@media(max-width:919px),(max-height:589px) {
+  .practice {bottom:132px; width:208px}
+  .practice button,.practice strong{font-size:12px}
 }
 .events button[data-related]{padding-left:14px}
 .events button[data-related]:not([aria-current]){border-left-color:#ffffff0c}
