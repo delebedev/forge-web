@@ -552,7 +552,9 @@ dialog p { font-size:var(--body-size); line-height:1.32; margin:12px 0 15px; whi
   #play-lines > div > div { display:flex; align-items:center; gap:10px; font-size:var(--caption-size) }
   #play-lines > div > div:not(:first-child) { margin-top:12px }
   #play-lines > div > div::after { content:""; flex:1; border-top:1px solid var(--line) }
-  #plays[data-expanded]:not([data-combat]) { position:relative; isolation:isolate }
+  /* Share the board stacking context with the turn strip while history is open. */
+  &:has(#plays[data-expanded]:not([data-combat])) { isolation:auto }
+  #plays[data-expanded]:not([data-combat]) { position:relative; z-index:12 }
   #plays[data-expanded]:not([data-combat])::before {
     content:""; position:absolute; inset:-4px -12px -12px -16px; z-index:-1;
     border-radius:var(--radius); background:var(--stock); border:1px solid var(--line); box-shadow:0 10px 24px #0004;
