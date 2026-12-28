@@ -13,7 +13,13 @@ import {
 import { cardView, typeLine } from './gre-card-view'
 import { DESIGNATION_TYPE_COMMANDER, DESIGNATION_TYPE_PREPARED } from './gre-constants'
 import { annotationDetail, annotationDetailInt, annotationHasType } from './gre-records'
-import { abilitySourceGrpId, objectIsPhasedOut, objectZoneType } from './gre-tables'
+import {
+  abilitySourceGrpId,
+  objectIsPhasedOut,
+  objectZoneType,
+  presentationGrpId,
+  presentationObject,
+} from './gre-tables'
 import type { GameObject, GreTables, Zone } from './gre-tables'
 import type { CardMeta, CardView, FloatingMana, PlayerView, TurnView } from './gre-view-types'
 
@@ -43,7 +49,7 @@ export function cardsInZone(
           : undefined
       const phasedOut = objectIsPhasedOut(id, tables)
       const view = cardView(
-        object,
+        presentationObject(object, tables),
         phasedOut ? [] : actions,
         cardMeta,
         abilitySourceGrpId(object, tables),
@@ -66,8 +72,13 @@ export function cardsInZone(
       }
       if (view && source && object?.type === GameObjectType.Ability) {
         view.sourceCard =
-          cardView(source, [], cardMeta, undefined, objectZoneType(source.instanceId, tables)) ??
-          undefined
+          cardView(
+            presentationObject(source, tables),
+            [],
+            cardMeta,
+            undefined,
+            objectZoneType(source.instanceId, tables),
+          ) ?? undefined
         // An ability is named and shown by its source.
         if (view.sourceCard?.detailsPending) {
           view.detailsPending = true
@@ -372,7 +383,7 @@ function floatingMana(
         !source.isFacedown &&
         objectVisibleToViewer(source, viewerSeatId) &&
         objectZoneType(source.instanceId, tables) > 0
-          ? cardMeta.get(source.grpId ?? 0)?.name
+          ? cardMeta.get(presentationGrpId(source, tables))?.name
           : undefined
       return [
         {

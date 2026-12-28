@@ -1399,6 +1399,7 @@ export class GreStore {
           ? (object.objectSourceGrpId ?? 0)
           : (object.grpId ?? 0),
       ),
+      ...(this.state.tables.copyDefinitions?.values() ?? []),
       ...this.state.actions.map((action) => action.grpId ?? 0),
       ...(this.prompt?.kind === 'selectN' ? this.prompt.selectNCandidates : []).map(
         (candidate) => candidate.grpId,

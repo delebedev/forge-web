@@ -9,6 +9,7 @@ import { playerLabel } from '@engine/state/gre-constants'
 import type { DistributionPromptView } from '@engine/state/gre-prompt-types'
 import type { GREToClientMessage } from '@engine/generated/gre'
 import { distributedUnit } from '@engine/state/ability-text'
+import { presentationGrpId } from '@engine/state/gre-tables'
 import type { PromptContext, PromptFamily } from './family'
 import { promptAbilityText } from './targeting'
 
@@ -61,7 +62,9 @@ export function distributionPrompt(message: GREToClientMessage): PromptFamily | 
           grpId,
           name: isPlayer
             ? playerLabel(instanceId, context.viewerSeatId, context.tables.players.size)
-            : (context.cardMeta.get(grpId)?.name ?? 'Target'),
+            : (context.cardMeta.get(
+                presentationGrpId(context.tables.objects.get(instanceId), context.tables),
+              )?.name ?? 'Target'),
           amount,
           minAmount: minimum,
         }

@@ -24,12 +24,30 @@ export type GreTables = {
   objects: Map<ObjectId, GameObject>
   zones: Map<number, Zone>
   players: Map<number, PlayerInfo>
+  /** Presentation only. Raw game objects and action identities still identify the original card. */
+  copyDefinitions?: ReadonlyMap<ObjectId, number>
   /** Pending unlisted stack abilities in observed top-first batch order. */
   stackAbilityOrder?: number[]
 }
 
 export function objectGrpId(instanceId: number, tables: GreTables): number {
   return tables.objects.get(instanceId)?.grpId ?? 0
+}
+
+export function presentationGrpId(object: GameObject | undefined, tables: GreTables): number {
+  return object ? (tables.copyDefinitions?.get(object.instanceId) ?? object.grpId ?? 0) : 0
+}
+
+/** A view-local projection; callers that bind choices or count cards must keep the original object. */
+export function presentationObject(
+  object: GameObject | undefined,
+  tables: GreTables,
+): GameObject | undefined {
+  if (!object) {
+    return undefined
+  }
+  const copied = tables.copyDefinitions?.get(object.instanceId)
+  return copied ? { ...object, grpId: copied } : object
 }
 
 export function objectLabel(
@@ -44,18 +62,21 @@ export function objectLabel(
     return name ? `${name} emblem` : 'Emblem'
   }
   return (
-    cardMeta.get(object?.grpId ?? 0)?.name ?? fallback ?? (object?.type === 3 ? 'Ability' : 'Card')
+    cardMeta.get(presentationGrpId(object, tables))?.name ??
+    fallback ??
+    (object?.type === 3 ? 'Ability' : 'Card')
   )
 }
 
 /**
- * The grpId naming an ability's source: an emblem parent's creator (the emblem's own grpId has
- * no card metadata), otherwise the parent's grpId, or the ability's own `objectSourceGrpId`
+ * The definition naming an ability's source: an emblem parent's creator (the emblem's own grpId has
+ * no card metadata), otherwise the parent's current definition, or the ability's own `objectSourceGrpId`
  * when it has no parent. Undefined for an object that is not an ability.
  */
 export function abilitySourceGrpId(
   ability: GameObject | undefined,
   tables: GreTables,
+  printed = false,
 ): number | undefined {
   if (ability?.type !== GameObjectType.Ability) {
     return undefined
@@ -64,7 +85,10 @@ export function abilitySourceGrpId(
   if (!source) {
     return ability.objectSourceGrpId
   }
-  return source.type === GameObjectType.Emblem ? source.objectSourceGrpId : source.grpId
+  if (source.type === GameObjectType.Emblem) {
+    return source.objectSourceGrpId
+  }
+  return (printed ? undefined : tables.copyDefinitions?.get(source.instanceId)) ?? source.grpId
 }
 
 export function objectZoneType(instanceId: number, tables: GreTables): number {

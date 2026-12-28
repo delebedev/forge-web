@@ -15,6 +15,7 @@ import { outcomeFromResults, type GameOutcome } from './gre-outcome'
 import { phaseLabel, stepLabel } from './gre-labels'
 import { isLiveTargetSpec } from './target-spec'
 import { annotationHasType } from './gre-records'
+import { visibleCopyDefinitions } from './gre-copy-definitions'
 import { applyGsmToTables, type GreTables } from './gre-tables'
 import type { TurnView } from './gre-view-types'
 import {
@@ -113,6 +114,7 @@ export function applyGsm(state: GameState, gsm: GameStateMessage): GameState {
     isFull,
     tables,
   )
+  const copies = visibleCopyDefinitions(tables, persistentAnnotations.values(), state.viewerSeatId)
   const turn = mergeTurn(state.turn, gsm)
   const annotations = gsm.annotations ?? []
   const joinedLate = state.commanderDamage === NO_FRAME_YET && (gsm.turnInfo?.turnNumber ?? 0) > 1
@@ -139,7 +141,7 @@ export function applyGsm(state: GameState, gsm: GameStateMessage): GameState {
   return {
     ...state,
     gameStateId,
-    tables,
+    tables: copies ? { ...tables, copyDefinitions: copies } : tables,
     turn,
     annotations,
     persistentAnnotations,

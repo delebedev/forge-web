@@ -168,7 +168,7 @@ function visibleCard(state: GameState, id: number, other?: GameState): CardRefer
     ) {
       return null
     }
-    return cardReference(object.objectSourceGrpId || abilitySourceGrpId(object, parentTables))
+    return cardReference(object.objectSourceGrpId || abilitySourceGrpId(object, parentTables, true))
   }
   return cardReference(object.grpId)
 }
