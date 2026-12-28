@@ -10,6 +10,16 @@ export function annotationHasType(annotation: AnnotationInfo, type: AnnotationTy
   return annotation.type?.includes(type) ?? false
 }
 
+export function annotationVisibleToViewer(
+  annotation: AnnotationInfo,
+  viewerSeatId: number,
+): boolean {
+  return (
+    !annotation.excludedSeatIds?.includes(viewerSeatId) &&
+    !annotation.temporarilyExcludedSeatIds?.includes(viewerSeatId)
+  )
+}
+
 /** First int32 (or uint32) detail value stored under `key`, or 0 when absent. */
 export function annotationDetailInt(annotation: AnnotationInfo, key: string): number {
   const detail = annotation.details?.find((value) => value.key === key)
