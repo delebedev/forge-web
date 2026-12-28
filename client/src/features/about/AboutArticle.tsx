@@ -74,7 +74,11 @@ export function AboutArticle({
           <a href="/changelog" target="_blank" rel="noopener noreferrer">
             changelog
           </a>{' '}
-          lists every update by date.
+          lists every update by date. We write about building Forge Web on the{' '}
+          <a href="https://forgeweb.app/blog/" target="_blank" rel="noopener noreferrer">
+            blog
+          </a>
+          .
         </p>
         <p className={styles.affiliation}>
           An independent project, not affiliated with the Card-Forge team.
