@@ -15,7 +15,9 @@ test('practice counts one outcome per attempt and just the first response after 
       }
       attempt.responseSent()
       attempt.responseSent()
+      attempt.stopped()
       controller.abort()
+      attempt.stopped()
       attempt.finish('ready')
       attempt.responseSent()
     }
@@ -23,6 +25,7 @@ test('practice counts one outcome per attempt and just the first response after 
       'practice-start',
       'practice-ready',
       'practice-played',
+      'practice-stopped',
       'practice-start',
       'practice-failed',
       'practice-start',
@@ -30,7 +33,7 @@ test('practice counts one outcome per attempt and just the first response after 
       'practice-start',
       'practice-cancelled',
     ])
-    expect(track.mock.calls[4]).toEqual([
+    expect(track.mock.calls[5]).toEqual([
       'game-review',
       {
         stage: 'practice-failed',

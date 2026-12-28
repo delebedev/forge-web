@@ -1,4 +1,5 @@
-import { expect, it } from 'bun:test'
+import { expect, it, mock, spyOn } from 'bun:test'
+import { openPractice } from '@engine/runtime/practice'
 import {
   buildGreWrapper,
   decodeMessage,
@@ -8,7 +9,7 @@ import {
 import { buildBootstrapMessages } from '@engine/wire/gre-bootstrap'
 import { BrowserReplayCollector } from '@engine/replay/browser-replay-collector'
 import { BrowserMatchSource } from './browser-match-source'
-import { BrowserEngineFailure, type BrowserEngine } from './browser-engine'
+import { BrowserEngineFailure, BrowserEngine } from './browser-engine'
 import type { BrowserRecoveryReason } from '@shared/observability/analytics'
 import {
   BrowserRecoveryError,
@@ -685,3 +686,42 @@ for (const mismatch of ['wrong-id', 'wrong-offers'] as const) {
     )
   })
 }
+
+it('disconnects practice once when its engine fails after the decision reopens', async () => {
+  const f = await fixture(false, false, 'full', false, 'actions', 'same')
+  const answers = f.journal.events!.filter((event) => event.random != null)
+  const controller = new AbortController()
+  const stopped = mock(() => {})
+  let engine!: BrowserEngine
+  // Use the recorded transport but keep the real failure path and practice store.
+  const launch = spyOn(BrowserEngine.prototype, 'createMatch').mockImplementation(async function (
+    this: BrowserEngine,
+  ) {
+    engine = Object.assign(this, f.engine)
+    return f.match
+  })
+  try {
+    const { store } = await openPractice(
+      config,
+      f.journal,
+      answers[1]!.seq,
+      controller.signal,
+      () => {},
+      { stopped, responseSent() {} },
+    )
+    expect(store.connected).toBe(true)
+    await engine.terminateWithFailure('progress stopped', {
+      category: 'progress',
+      operation: 'progress',
+      kind: 'timeout',
+      lastStage: 'match-started',
+    })
+    expect(store.connected).toBe(false)
+    expect(store.connectionClose).toBeTruthy()
+    controller.abort()
+    expect(stopped).toHaveBeenCalledTimes(1)
+  } finally {
+    launch.mockRestore()
+    controller.abort()
+  }
+})
