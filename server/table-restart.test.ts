@@ -72,13 +72,14 @@ test('a planned restart keeps the seats, and the game goes on when everybody is 
   expect(back.packets).toEqual([[3, TABLE_FRAME, 5]])
 })
 
-test('a stopping server opens no table, which it could not save', async () => {
+test('a stopping server opens no table and calls none gone', async () => {
   const file = newFile()
   start(file)
-  await seated(1)
+  const { code, cookies } = await seated(1)
   relay.stop()
   const saved = readFileSync(file, 'utf8')
   expect((await post(await browser(), { format: 'commander', name: 'Dan' })).status).toBe(503)
+  expect(await connect(code, cookies[1]!).ended()).toBeNumber()
   relay.stop()
   expect(readFileSync(file, 'utf8')).toBe(saved)
 })
