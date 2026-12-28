@@ -88,12 +88,23 @@ export function ImportDeck({
   const field = useRef<HTMLTextAreaElement>(null)
   const active = useRef(false)
   const started = useRef(false)
+  const submitting = useRef(false)
   const close = () => history.back()
   const source = back === 'Decks' ? 'decks' : 'setup'
-  async function submit(value: string) {
+  async function submit(value?: string) {
+    // More than one input event can arrive before React renders the busy state.
+    if (submitting.current) {
+      return
+    }
+    submitting.current = true
     setMessage('')
     setBusy(true)
     try {
+      value ??= await navigator.clipboard.readText()
+      if (!active.current) {
+        return
+      }
+      setText(value)
       const list = await readList(value, format, checker)
       if (!active.current) {
         return
@@ -109,6 +120,11 @@ export function ImportDeck({
       })
       setOpened({ ...list, session: checker ? undefined : decksStore.create(list.deck) })
     } catch (error) {
+      if (value === undefined) {
+        setMessage('Clipboard blocked. Paste the list into the box.')
+        field.current?.focus()
+        return
+      }
       const errors = error instanceof ListRefused ? error.errors : []
       const linkHost = pastedLinkHost(value)
       trackDeckImportRejected({
@@ -123,6 +139,7 @@ export function ImportDeck({
       field.current?.select()
       setMessage(error instanceof Error ? error.message : NOT_A_LIST)
     } finally {
+      submitting.current = false
       setBusy(false)
     }
   }
@@ -142,19 +159,6 @@ export function ImportDeck({
       active.current = false
     }
   }, [initial])
-  async function pasteOrOpen() {
-    if (text.trim()) {
-      return submit(text)
-    }
-    try {
-      const value = await navigator.clipboard.readText()
-      setText(value)
-      await submit(value)
-    } catch {
-      setMessage('Clipboard blocked. Paste the list into the box.')
-      field.current?.focus()
-    }
-  }
   function play(deck: SavedDeck) {
     window.addEventListener('popstate', () => onPlay(deck), { once: true })
     close()
@@ -229,12 +233,7 @@ export function ImportDeck({
               }}
               onPaste={(e) => {
                 e.preventDefault()
-                if (busy) {
-                  return
-                }
-                const value = e.clipboardData.getData('text/plain')
-                setText(value)
-                void submit(value)
+                void submit(e.clipboardData.getData('text/plain'))
               }}
             />
             <span
@@ -247,7 +246,11 @@ export function ImportDeck({
               <Button size="compact" variant="secondary" onClick={close}>
                 Cancel
               </Button>
-              <Button size="compact" disabled={busy} onClick={() => void pasteOrOpen()}>
+              <Button
+                size="compact"
+                disabled={busy}
+                onClick={() => void submit(text.trim() ? text : undefined)}
+              >
                 {busy ? 'Opening…' : text.trim() ? 'Open' : 'Paste'}
               </Button>
             </div>
