@@ -1,5 +1,6 @@
 import { Popover } from '@base-ui/react/popover'
 import type { SeatMarker } from '@engine/state/seat-state'
+import { renderRulesText } from '@shared/cards/ComposedCardBody'
 import { artCropUrl } from '@shared/cards/scryfall'
 import styles from './SeatMarkers.module.css'
 
@@ -87,7 +88,7 @@ export function SeatMarkers({
             >
               <Popover.Popup className={styles.markerPopup}>
                 <strong>{markerText(marker)}</strong>
-                <span>{marker.description}</span>
+                <span>{renderRulesText(marker.description)}</span>
               </Popover.Popup>
             </Popover.Positioner>
           </Popover.Portal>
