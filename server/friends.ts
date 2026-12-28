@@ -103,7 +103,7 @@ export class FriendRelay {
   constructor(origin: string) {
     this.access = new FriendAccess(origin)
     this.tables = new TableRelay(this.access)
-    this.pods = new PodRelay(this.access)
+    this.pods = new PodRelay(this.access, this.tables)
   }
 
   available(req: Request, url: URL): boolean {

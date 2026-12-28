@@ -14,7 +14,7 @@ import type { ReplayArchive } from './replays/archive.ts'
 import type { ReplayAdmission } from './replays/admission.ts'
 import type { MatchReplayStore } from './replays/store.ts'
 import { LetterStore, letterRoutes } from './letters.ts'
-import type { PodSocketData } from './pods.ts'
+import type { PodSocketData } from './pod-state.ts'
 import type { TableSocketData } from './table-lobby.ts'
 
 export interface WebServices {

@@ -1,9 +1,14 @@
 import { afterEach, beforeEach, expect, test } from 'bun:test'
 import { POD_SOCKET, PodStateSchema, type PodCommand, type PodState } from './contract/pod-wire.ts'
-import { HOST_GRACE_MS, TableCodeSchema, tableCloseReason } from './contract/table-wire.ts'
+import {
+  HOST_GRACE_MS,
+  startProblem,
+  TableCodeSchema,
+  tableCloseReason,
+} from './contract/table-wire.ts'
 import { FriendRelay } from './friends.ts'
 import { relayClock } from './test/relay-clock.ts'
-import { until } from './test/table-pages.ts'
+import { connect as connectTable, deck, until } from './test/table-pages.ts'
 import { testServer } from './test/test-support.ts'
 
 const ORIGIN = 'http://127.0.0.1:5173'
@@ -368,4 +373,160 @@ test('committing a pending prefix preserves a pick received in flight through a 
   expect((await guest.say({ type: 'pick', pick: guestPick })).submitted).toBe(false)
   expect(await guest.sync()).toMatchObject({ view: next.views[1], recovery: null })
   expect(guest.texts.join()).not.toContain(hostPick.card)
+})
+
+async function finishedDraft(count: number) {
+  const cookies = await Promise.all(Array.from({ length: count }, browser))
+  const code = await create(cookies[0]!)
+  const pages = []
+  for (const cookie of cookies) {
+    const page = connect(code, cookie)
+    await page.sync()
+    pages.push(page)
+  }
+  const host = pages[0]!
+  const first = firstCommit(await host.sync())
+  expect((await host.say({ type: 'deck', deck: deck('Early') })).deck).toBeNull()
+  await host.say(first)
+  await host.say({
+    type: 'pick',
+    pick: { turn: 0, packId: 0, slot: 0, card: 'Private card 0.0', sideboard: false },
+  })
+  const picking = await host.sync()
+  await host.say({
+    ...first,
+    revision: picking.revision,
+    checkpoint: { ...first.checkpoint, picks: picking.recovery!.pending },
+    views: first.views.map((v) => ({
+      ...v,
+      pack: [],
+      packId: null,
+      pool: [v.pack[0]!],
+      complete: true,
+    })),
+  })
+  const decks = pages.map((_, seat) => deck(`Draft seat ${seat}`))
+  for (const [seat, page] of pages.entries()) {
+    const state = await page.say({ type: 'deck', deck: decks[seat]! })
+    expect(state.deck).toEqual(decks[seat]!)
+    expect(state.people[seat]?.ready).toBe(true)
+  }
+  return { code, pages, cookies, decks }
+}
+
+test('mutual challenges reserve private, ready draft tables and support two simultaneous games', async () => {
+  const { pages, cookies, decks, code } = await finishedDraft(4)
+  const [ann, ben, cam, dan] = pages
+  expect((await ann!.say({ type: 'challenge', seat: 3 })).duel).toBeNull()
+  expect((await ann!.say({ type: 'challenge', seat: 1 })).duel).toBeNull()
+  expect((await dan!.sync()).people[0]?.challenging).toBe(1)
+  const benPaired = await ben!.say({ type: 'challenge', seat: 0 })
+  const first = benPaired.duel!.code
+  expect(benPaired.duel?.host).toBe(false)
+  expect((await ann!.sync()).duel).toEqual({ code: first, host: true })
+  expect((await cam!.say({ type: 'challenge', seat: 0 })).people[2]?.challenging).toBeNull()
+  expect(cam!.texts.join()).not.toContain(first)
+  expect(cam!.texts.join()).not.toContain(decks[0]!.list)
+
+  await cam!.say({ type: 'challenge', seat: 3 })
+  const second = (await dan!.say({ type: 'challenge', seat: 2 })).duel!.code
+  expect(second).not.toEqual(first)
+  expect((await cam!.sync()).duel).toEqual({ code: second, host: true })
+  expect((await ann!.sync()).duel).toEqual({ code: first, host: true })
+  expect(ann!.texts.join()).not.toContain(second)
+
+  const table = (invite: string, seat: number, as = 1) =>
+    connectTable(invite, cookies[seat]!, { as }, server.base)
+  expect(await table(first, 2).ended()).toBe('full')
+  expect(await table(first, 1, 2).ended()).toBe('full')
+  const playingHost = table(first, 0)
+  const playingGuest = table(first, 1)
+  expect(await playingGuest.sync()).toMatchObject({ format: 'draft', you: 2 })
+  expect(startProblem((await playingHost.sync()).seats)).toBeNull()
+  expect(await playingHost.say({ type: 'start' }, { type: 'started', game: 1 })).toMatchObject({
+    stage: 'playing',
+    game: 1,
+  })
+  expect(playingHost.events.find(({ type }) => type === 'deal')).toMatchObject({
+    players: [{ deck: decks[0] }, { deck: decks[1] }],
+  })
+  expect(playingGuest.texts.join()).not.toContain(decks[0]!.list)
+  expect(playingGuest.texts.join()).not.toContain(decks[1]!.list)
+  await playingHost.say({ type: 'finished', game: 1, winner: 2 })
+
+  const back = await ann!.say({ type: 'return', code: first })
+  expect(back.duel).toBeNull()
+  expect(back.deck).toEqual(decks[0]!)
+  expect((await ben!.sync()).duel?.code).toBe(first)
+  expect((await ben!.say({ type: 'return', code: second })).duel?.code).toBe(first)
+  expect((await cam!.say({ type: 'return', code: second })).duel).toBeNull()
+  expect((await dan!.sync()).duel).toBeNull()
+  expect(await table(second, 2).ended()).toBe('gone')
+
+  await cam!.say({ type: 'challenge', seat: 0 })
+  const againstCam = await ann!.say({ type: 'challenge', seat: 2 })
+  expect(againstCam.duel?.host).toBe(true)
+  expect(againstCam.duel?.code).not.toEqual(first)
+  await ben!.say({ type: 'return', code: first })
+  expect(await playingGuest.ended()).toBe('gone')
+  expect((await ann!.sync()).duel).toEqual(againstCam.duel)
+  const backInPod = connect(code, cookies[0]!)
+  expect((await backInPod.sync()).duel).toEqual(againstCam.duel)
+})
+
+test('a cancelled or expired reservation releases both players and keeps their decks', async () => {
+  const clock = relayClock()
+  try {
+    const { pages, cookies, decks } = await finishedDraft(2)
+    const [host, guest] = pages
+    await host!.say({ type: 'challenge', seat: 1 })
+    const first = (await guest!.say({ type: 'challenge', seat: 0 })).duel!.code
+    const guestTable = connectTable(first, cookies[1]!, {}, server.base)
+    await guestTable.sync()
+    const cancel = await guest!.say({ type: 'return', code: first })
+    expect(cancel.duel).toBeNull()
+    expect(cancel.deck).toEqual(decks[1]!)
+    expect((await host!.sync()).duel).toBeNull()
+    expect(await guestTable.ended()).toBe('gone')
+
+    await guest!.say({ type: 'challenge', seat: 0 })
+    const second = (await host!.say({ type: 'challenge', seat: 1 })).duel!.code
+    const tableHost = connectTable(second, cookies[0]!, {}, server.base)
+    await tableHost.sync()
+    clock.advance(HOST_GRACE_MS / 2)
+    await Promise.all([host!.sync(), guest!.sync(), tableHost.sync()])
+    clock.advance(HOST_GRACE_MS / 2)
+    expect(await tableHost.ended()).toBe('gone')
+    expect(await host!.sync()).toMatchObject({ duel: null, deck: decks[0] })
+    expect(await guest!.sync()).toMatchObject({ duel: null, deck: decks[1] })
+  } finally {
+    clock.restore()
+  }
+})
+
+test('closing a pod leaves its active game to the ordinary table lifecycle', async () => {
+  const clock = relayClock()
+  try {
+    const { pages, cookies } = await finishedDraft(2)
+    const [host, guest] = pages
+    await host!.say({ type: 'challenge', seat: 1 })
+    const code = (await guest!.say({ type: 'challenge', seat: 0 })).duel!.code
+    const tableHost = connectTable(code, cookies[0]!, {}, server.base)
+    const tableGuest = connectTable(code, cookies[1]!, {}, server.base)
+    await tableGuest.sync()
+    await tableHost.say({ type: 'start' }, { type: 'started', game: 1 })
+
+    host!.ws.send(JSON.stringify({ type: 'close' }))
+    expect(await guest!.ended()).toBe('hostLeft')
+    clock.advance(HOST_GRACE_MS / 2)
+    await Promise.all([tableHost.sync(), tableGuest.sync()])
+    clock.advance(HOST_GRACE_MS / 2)
+    expect(await tableGuest.sync()).toMatchObject({ stage: 'playing', game: 1 })
+    expect(await tableHost.say({ type: 'finished', game: 1, winner: 2 })).toMatchObject({
+      stage: 'lobby',
+      last: { how: 'won' },
+    })
+  } finally {
+    clock.restore()
+  }
 })

@@ -1,4 +1,4 @@
-import type { Server, ServerWebSocket } from 'bun'
+import type { Server } from 'bun'
 import { randomBytes } from 'node:crypto'
 import {
   CreatePodSchema,
@@ -7,7 +7,6 @@ import {
   POD_VERSION,
   PodCommandSchema,
   type PodCommand,
-  type PodState,
 } from './contract/pod-wire.ts'
 import {
   HOST_GRACE_MS,
@@ -21,43 +20,26 @@ import {
   parseRelayJson,
   ping,
   PING_MS,
-  sendOrClose,
   socketUse,
   uniquePlayerName,
   type FriendAccess,
-  type SocketUse,
 } from './friend-access.ts'
 import { empty, json, readBounded, type Routes } from './platform/http.ts'
-import { acceptCheckpoint, recordPick, type Draft } from './pod-draft.ts'
+import { acceptCheckpoint, recordPick } from './pod-draft.ts'
+import {
+  personAt,
+  publish,
+  send,
+  type Duel,
+  type Person,
+  type Pod,
+  type PodSocket,
+  type PodSocketData,
+} from './pod-state.ts'
+import type { ReservedDuel, TableRelay } from './tables.ts'
 
 const MAX_PODS = 64
 const MAX_CREATE_BYTES = 4096
-
-type PodSocket = ServerWebSocket<PodSocketData>
-
-interface Person {
-  browserId: string
-  seat: number
-  name: string
-  socket: PodSocket | null
-}
-
-interface Pod {
-  code: string
-  host: Person
-  people: Map<string, Person>
-  revision: number
-  draft: Draft | null
-  grace?: ReturnType<typeof setTimeout>
-}
-
-export interface PodSocketData extends SocketUse {
-  pod: true
-  code: string
-  browserId: string
-  compatible: boolean
-  place: { pod: Pod; person: Person } | null
-}
 
 function nameFor(pod: Pod, browserId: string, wanted: string): string {
   const taken = new Set(
@@ -81,63 +63,16 @@ function hangUp(person: Person, reason: TableCloseReason) {
   }
 }
 
-function send(pod: Pod, person: Person) {
-  if (person.socket === null) {
-    return
-  }
-  const { draft } = pod
-  const pending = new Set(draft?.pending.map(({ seat }) => seat))
-  const people = [...pod.people.values()]
-    .sort((a, b) => a.seat - b.seat)
-    .map(({ seat, name, socket }) => {
-      const view = draft?.views.get(seat)
-      return {
-        seat,
-        name,
-        connected: socket !== null,
-        waiting:
-          pending.has(seat) ||
-          (draft !== null &&
-            view !== undefined &&
-            !view.complete &&
-            draft.checkpoint.picks.some((pick) => pick.seat === seat && pick.turn === view.turn)),
-        ready: false,
-        challenging: null,
-        playing: false,
-      }
-    })
-  const state: PodState = {
-    revision: pod.revision,
-    you: person.seat,
-    host: pod.host.seat,
-    people,
-    packSets: draft?.checkpoint.packSets ?? null,
-    view: draft?.views.get(person.seat) ?? null,
-    submitted: pending.has(person.seat),
-    deck: null,
-    duel: null,
-    recovery:
-      draft !== null && person === pod.host
-        ? { checkpoint: draft.checkpoint, pending: draft.pending }
-        : null,
-  }
-  sendOrClose(person.socket, JSON.stringify(state))
-}
-
-function publish(pod: Pod) {
-  for (const person of pod.people.values()) {
-    send(pod, person)
-  }
-}
-
 export class PodRelay {
   private readonly pods = new Map<string, Pod>()
   private timer?: ReturnType<typeof setInterval>
 
   private readonly access: FriendAccess
+  private readonly tables: TableRelay
 
-  constructor(access: FriendAccess) {
+  constructor(access: FriendAccess, tables: TableRelay) {
     this.access = access
+    this.tables = tables
   }
 
   routes(): Routes {
@@ -162,13 +97,14 @@ export class PodRelay {
             return empty(503, NO_STORE)
           }
           const code = randomBytes(16).toString('hex')
-          const host: Person = { browserId, name: wanted.name, seat: 0, socket: null }
+          const host = personAt(browserId, wanted.name, 0)
           const pod: Pod = {
             code,
             host,
             people: new Map([[browserId, host]]),
             revision: 0,
             draft: null,
+            duels: new Set(),
           }
           this.pods.set(code, pod)
           this.awaitHost(pod)
@@ -221,12 +157,7 @@ export class PodRelay {
       if (seat === POD_SIZE) {
         return refuse(socket, 'full')
       }
-      person = {
-        browserId,
-        seat,
-        name: nameFor(pod, browserId, `Player ${seat + 1}`),
-        socket: null,
-      }
+      person = personAt(browserId, nameFor(pod, browserId, `Player ${seat + 1}`), seat)
       pod.people.set(browserId, person)
     }
     if (person === pod.host) {
@@ -272,6 +203,7 @@ export class PodRelay {
     socket.data.place = null
     const { pod, person } = place
     person.socket = null
+    this.clearChallenges(pod, person)
     if (pod.draft === null) {
       pod.revision++
     }
@@ -289,6 +221,29 @@ export class PodRelay {
 
   private apply(pod: Pod, person: Person, command: PodCommand): boolean {
     switch (command.type) {
+      case 'deck':
+        if (!pod.draft?.views.get(person.seat)?.complete || person.duel !== null) {
+          return false
+        }
+        if (person.deck?.name === command.deck?.name && person.deck?.list === command.deck?.list) {
+          return false
+        }
+        person.deck = command.deck
+        this.clearChallenges(pod, person)
+        return true
+      case 'challenge':
+        return this.challenge(pod, person, command.seat)
+      case 'return': {
+        const duel = person.duel
+        if (duel === null || duel.table.code !== command.code) {
+          return false
+        }
+        person.duel = null
+        if (!duel.table.played() || (duel.host.duel !== duel && duel.guest.duel !== duel)) {
+          duel.table.close()
+        }
+        return true
+      }
       case 'pick':
         return pod.draft !== null && recordPick(pod.draft, person.seat, command.pick)
       case 'commit': {
@@ -362,11 +317,73 @@ export class PodRelay {
         hangUp(person, 'left')
         this.end(pod, 'hostLeft')
         return true
-      default:
-        return false
     }
     pod.revision++
     return true
+  }
+
+  private clearChallenges(pod: Pod, person: Person) {
+    person.challenging = null
+    for (const other of pod.people.values()) {
+      if (other.challenging === person.seat) {
+        other.challenging = null
+      }
+    }
+  }
+
+  private challenge(pod: Pod, person: Person, seat: number | null): boolean {
+    if (person.deck === null || person.duel !== null) {
+      return false
+    }
+    if (seat === null) {
+      person.challenging = null
+      return true
+    }
+    const other = [...pod.people.values()].find((candidate) => candidate.seat === seat)
+    if (
+      other === undefined ||
+      other === person ||
+      other.deck === null ||
+      other.socket === null ||
+      other.duel !== null
+    ) {
+      return false
+    }
+    if (other.challenging !== person.seat) {
+      person.challenging = seat
+      return true
+    }
+
+    const [host, guest] = person.seat < other.seat ? [person, other] : [other, person]
+    const table: ReservedDuel | null = this.tables.reserveDraftDuel(
+      { browserId: host.browserId, name: host.name, deck: host.deck! },
+      { browserId: guest.browserId, name: guest.name, deck: guest.deck! },
+      () => this.endDuel(pod, duel),
+    )
+    if (table === null) {
+      person.challenging = null
+      return true
+    }
+    const duel: Duel = { table, host, guest }
+    pod.duels.add(duel)
+    host.duel = duel
+    guest.duel = duel
+    this.clearChallenges(pod, host)
+    this.clearChallenges(pod, guest)
+    return true
+  }
+
+  private endDuel(pod: Pod, duel: Duel) {
+    pod.duels.delete(duel)
+    if (duel.host.duel === duel) {
+      duel.host.duel = null
+    }
+    if (duel.guest.duel === duel) {
+      duel.guest.duel = null
+    }
+    if (this.pods.has(pod.code)) {
+      publish(pod)
+    }
   }
 
   private vacate(pod: Pod, person: Person, why: 'left' | 'removed') {
@@ -393,6 +410,9 @@ export class PodRelay {
   private end(pod: Pod, reason: TableCloseReason) {
     this.pods.delete(pod.code)
     clearTimeout(pod.grace)
+    for (const duel of pod.duels) {
+      duel.table.releasePod()
+    }
     for (const person of pod.people.values()) {
       hangUp(person, reason)
     }
