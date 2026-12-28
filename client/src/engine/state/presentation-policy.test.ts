@@ -322,6 +322,15 @@ test('presentation move bridges a reallocated card onto the stack', () => {
       hidden: false,
     },
   ])
+  for (const exclusion of [{ excludedSeatIds: [1] }, { temporarilyExcludedSeatIds: [1] }]) {
+    const protectedStep = {
+      ...current,
+      annotations: current.annotations.map((row, i) => (i === 0 ? { ...row, ...exclusion } : row)),
+    }
+    const moves = presentationMoves(protectedStep, previous, MOVE_META, EMPTY_ID_CHAIN)
+    expect(moves).toHaveLength(1)
+    expect(moves[0]?.previousInstanceId).toBeUndefined()
+  }
 })
 
 test('presentation move follows a permanent out of the battlefield', () => {

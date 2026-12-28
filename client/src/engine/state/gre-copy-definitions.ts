@@ -5,7 +5,12 @@ import {
   ZoneType,
   type AnnotationInfo,
 } from '../generated/gre'
-import { annotationDetail, annotationDetailInt, annotationHasType } from './gre-records'
+import {
+  annotationDetail,
+  annotationDetailInt,
+  annotationHasType,
+  annotationVisibleToViewer,
+} from './gre-records'
 import { objectZoneType, type GreTables } from './gre-tables'
 
 /** Only the published layer, not the overlay by itself, can change a visible permanent's presentation. */
@@ -22,8 +27,7 @@ export function visibleCopyDefinitions(
       annotationDetail(row, 'LayeredEffectType')?.valueString?.[0] !== 'CopyObject' ||
       annotationDetailInt(row, 'effect_id') <= 0 ||
       row.redactAffected ||
-      row.excludedSeatIds?.includes(viewerSeatId) ||
-      row.temporarilyExcludedSeatIds?.includes(viewerSeatId) ||
+      !annotationVisibleToViewer(row, viewerSeatId) ||
       row.affectedIds?.length !== 1
     ) {
       continue
