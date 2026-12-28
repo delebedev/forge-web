@@ -369,6 +369,13 @@ export function project(
     ownDetails: seatDetails(board, true),
     enemyDetails: seatDetails(board, false),
     knownHand: board.opponentHand.map(card),
+    reveals: (seats.length ? seats.map((s) => s.player) : [viewer, opponent]).flatMap((player) => {
+      if (!player?.openingCompanion) {
+        return []
+      }
+      const who = player.isViewer && !spectator ? 'You' : (labels?.get(player.seatId) ?? rival)
+      return [`${who} revealed ${player.openingCompanion}.`]
+    }),
     opening: prompt?.kind === 'mulligan' ? prompt : null,
     // A watched game shows no near hand, only its count.
     ownHandCount: viewerName ? viewer.handCount : board.hand.length,

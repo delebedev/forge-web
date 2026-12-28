@@ -97,6 +97,11 @@ export function deckProblems(
   for (const name of outside.keys()) {
     cards.set(name, `Not in ${leaders}’s colors`)
   }
+  for (const choice of deck.companions ?? []) {
+    if (index && !index.card(choice.name)) {
+      cards.set(choice.name, 'Companion unavailable. Choose another or remove it.')
+    }
+  }
   const wrongColors = outside.size > WRONG_COLOR_ROWS ? outside.size : 0
   return {
     commanders,

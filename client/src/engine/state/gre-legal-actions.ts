@@ -5,7 +5,7 @@ import {
   type Action,
 } from '../generated/gre'
 import { actionLabel, actionTypeUsesAbilityRail, castKeywordName, isRoom } from './gre-card-view'
-import { manaRequirementsText } from './gre-labels'
+import { companionOffer, manaRequirementsText } from './gre-labels'
 import { objectIsPhasedOut, objectLabel, objectZoneType, presentationGrpId } from './gre-tables'
 import type { GreTables } from './gre-tables'
 import { abilityCard, legalActionIdentityKey, legalActionKey } from './gre-view-types'
@@ -66,15 +66,17 @@ export function deriveLegalActions(
       shouldStop: action.shouldStop === true,
       ...(manaCost ? { manaCost } : {}),
       ...(payWith.length > 0 ? { payWith } : {}),
-      label: actionLabel(
-        actionType,
-        cardName,
-        alternativeGrpId,
-        zoneType,
-        abilityCard(abilityGrpId, meta, cardMeta)?.abilities?.[abilityGrpId]?.text,
-        keyword,
-        manaCost,
-      ),
+      label: companionOffer(identity)
+        ? `Put ${cardName} into hand`
+        : actionLabel(
+            actionType,
+            cardName,
+            alternativeGrpId,
+            zoneType,
+            abilityCard(abilityGrpId, meta, cardMeta)?.abilities?.[abilityGrpId]?.text,
+            keyword,
+            manaCost,
+          ),
     }
     const colors = manaActionColors(action)
     return colors.length > 1

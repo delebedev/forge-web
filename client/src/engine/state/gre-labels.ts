@@ -1,4 +1,11 @@
-import { ManaColor, SubZoneType, ZoneType, type ManaRequirement } from '../generated/gre'
+import type { LegalActionIdentity } from './gre-view-types'
+import {
+  ActionType,
+  ManaColor,
+  SubZoneType,
+  ZoneType,
+  type ManaRequirement,
+} from '../generated/gre'
 
 import { CastingTimeOptionType, GREMessageType, ResultReason } from '../generated/gre'
 
@@ -279,4 +286,9 @@ export function manaRequirementText(value: ManaRequirement): string {
     return ''
   }
   return `{${token}}`.repeat(Math.max(1, count))
+}
+
+/** The designation alone never grants the move. Only the engine's Special 202 does. */
+export function companionOffer(action: LegalActionIdentity) {
+  return action.actionType === ActionType.Special && action.abilityGrpId === 202
 }

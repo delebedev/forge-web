@@ -195,7 +195,13 @@ export function drawControls(
             ? 'Put ' + keep + (keep === 1 ? ' card' : ' cards') + ' on the bottom if you keep.'
             : 'Keep all seven or mulligan to six.'
       draw.textContent = 'Mulligan'
-      display('Keep this hand?', summary + (hint ?? ''), 'Keep hand', 'right', scene.canMulligan)
+      display(
+        'Keep this hand?',
+        [...scene.reveals, summary + (hint ?? '')].join(' '),
+        'Keep hand',
+        'right',
+        scene.canMulligan,
+      )
     } else if (scene.phase === 'bottom') {
       const title =
         'Put ' + scene.required + ' ' + (scene.required === 1 ? 'card' : 'cards') + ' on the bottom'

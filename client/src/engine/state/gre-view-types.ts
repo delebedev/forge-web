@@ -400,6 +400,7 @@ export type FloatingMana = {
 }
 
 export type PlayerView = {
+  openingCompanion?: string
   eliminated?: boolean
   seatId: number
   teamId: number
