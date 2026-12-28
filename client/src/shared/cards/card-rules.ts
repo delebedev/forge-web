@@ -50,7 +50,13 @@ function presentFace(text: string, typeLine: string, help: readonly MechanicHelp
     ) {
       continue
     }
-    const identity = JSON.stringify([item.keyword, item.title, item.cost ?? null, item.description])
+    // A creature's printed Ward and the same granted Ward can name different subjects.
+    const ward =
+      item.title === 'Ward' &&
+      (item.keyword === 'Ward' || (item.granted && item.keyword === `Ward ${item.cost}`)) &&
+      readingDeclaration({ ...item, keyword: 'Ward' }, typeLine)
+    const identity =
+      ward || JSON.stringify([item.keyword, item.title, item.cost ?? null, item.description])
     if (!items.has(identity) || (items.get(identity)?.granted && !item.granted)) {
       items.set(identity, item)
     }

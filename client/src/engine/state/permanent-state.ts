@@ -39,9 +39,15 @@ export function permanentState(
         continue
       }
       keywordNames.set(Number(id), ability.keyword)
+      const wardCost =
+        ability.manaCost && ability.keyword === `Ward ${ability.manaCost}`
+          ? ability.manaCost
+          : undefined
       keywordHelp.set(Number(id), {
+        // Keep the full engine keyword for effective-ability reconciliation.
         keyword: ability.keyword,
-        title: ability.keyword,
+        title: wardCost ? 'Ward' : ability.keyword,
+        ...(wardCost && { cost: wardCost }),
         description: ability.text,
         granted: true,
       })

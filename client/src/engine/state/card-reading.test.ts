@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { GameObjectType } from '@engine/generated/gre'
+import { AnnotationType, GameObjectType } from '@engine/generated/gre'
 import { parseTranscriptBundle, transcriptCardMeta } from '@engine/replay/gre-transcript'
 import { parseGreCardMeta } from '@engine/runtime/gre-card-meta'
 import { CardIndex } from '@shared/cards/card-index'
@@ -8,6 +8,7 @@ import { catalogCardView } from '@shared/cards/catalog-card-view'
 import { cardRulesPresentation } from '@shared/cards/card-rules'
 import { cardView } from './gre-card-view'
 import { reconcileEffectiveKeywords } from './effective-keywords'
+import { permanentState } from './permanent-state'
 
 const name = 'Parting Gust'
 const declaration = 'Gift a tapped Fish'
@@ -108,4 +109,77 @@ test('only equivalent validated printed and granted help is merged', () => {
     rulesText,
     mechanicHelp: [same],
   })
+})
+
+test('live Ward grants share a passive explanation at the same cost without changing ability rows', () => {
+  const wardText = (subject: string, cost: string) =>
+    `Whenever this ${subject} becomes the target of a spell or ability an opponent controls, counter it unless that player pays ${cost}.`
+  const ward = {
+    keyword: 'Ward',
+    title: 'Ward',
+    cost: '{2}',
+    version: 1,
+    reminderAt: 15,
+    description: wardText('creature', '{2}'),
+  }
+  const meta = parseGreCardMeta({
+    77: {
+      grpId: 77,
+      name: 'Archive Dragon',
+      types: 'Creature — Dragon',
+      rulesText: `Flying\nWard {2} (${ward.description})\nWhen Archive Dragon enters, scry 2.`,
+      mechanicHelp: [ward],
+    },
+    90: {
+      grpId: 90,
+      name: 'Rith, Liberated Primeval',
+      abilities: {
+        91: { keyword: 'Ward {2}', manaCost: '{2}', text: wardText('permanent', '{2}') },
+      },
+    },
+    92: {
+      grpId: 92,
+      name: 'Another source',
+      abilities: {
+        93: { keyword: 'Ward {3}', manaCost: '{3}', text: wardText('permanent', '{3}') },
+      },
+    },
+  })
+  const live = {
+    ...object,
+    uniqueAbilities: [
+      { id: 1, grpId: 91 },
+      { id: 2, grpId: 93 },
+    ],
+  }
+  const view = cardView(live, [], meta)!
+  const grant = {
+    type: [AnnotationType.AddAbility],
+    affectedIds: [object.instanceId],
+    details: [{ key: 'grpid', valueInt32: [91, 93] }],
+  }
+  const show = (abilities: typeof live.uniqueAbilities) =>
+    permanentState(
+      [grant],
+      meta,
+      new Map([[object.instanceId, { ...live, uniqueAbilities: abilities }]]),
+    )(view)
+  const decorated = show(live.uniqueAbilities)
+  expect(decorated.grantedKeywords).toEqual(['Ward {2}', 'Ward {3}'])
+  expect(decorated.mechanicHelp).toHaveLength(3)
+  expect(cardRulesPresentation(decorated, true)).toEqual({
+    rulesText: 'Flying\nWard {2}\nWhen Archive Dragon enters, scry 2.',
+    faces: [],
+    mechanicHelp: [
+      ward,
+      {
+        keyword: 'Ward {3}',
+        title: 'Ward',
+        cost: '{3}',
+        granted: true,
+        description: wardText('permanent', '{3}'),
+      },
+    ],
+  })
+  expect(cardRulesPresentation(show([]), true).mechanicHelp).toEqual([ward])
 })
