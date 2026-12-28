@@ -2574,7 +2574,11 @@ describe('resuming a saved browser match', () => {
         expect.objectContaining({ attemptId: 'attempt-saved' }),
         expect.objectContaining({ via: 'reload', reason }),
       )
-      expect(saved.saved).toBeNull()
+      if (reason === 'engine-changed') {
+        expect(saved.saved).not.toBeNull()
+      } else {
+        expect(saved.saved).toBeNull()
+      }
     },
   )
 
@@ -2742,10 +2746,14 @@ describe('resuming a saved browser match', () => {
     session.clear()
   })
 
+  const sourceEngine = 'a'.repeat(64)
+  const destinationEngine = 'b'.repeat(64)
+
   async function trialSave() {
     const request = { type: GREMessageType.ActionsAvailableReq, gameStateId: 9, msgId: 11 }
     const bootstrap = await buildBootstrapMessages(config.matchId, 1)
     return savedMatch({
+      config: { ...config, engineBuild: sourceEngine },
       aiCuts: [],
       checkpoint: {
         inputCount: bootstrap.length,
@@ -2785,7 +2793,7 @@ describe('resuming a saved browser match', () => {
       spies.push(resume, connect, navigate, replay)
       const dispose = mock(() => {})
       const engine = {
-        releaseId: 'engine-b',
+        releaseId: destinationEngine,
         createMatch: async () => ({
           matchId: config.matchId,
           source: { isOpen: true, interrupted: new AbortController().signal },
@@ -2797,8 +2805,8 @@ describe('resuming a saved browser match', () => {
         reportFailure,
         markers: new LiveMatchMarkers(fakeOrigin().page().marker),
         saved,
-        crossBuildPair: 'engine-a:engine-b',
-        browserReleaseId: async () => 'engine-b',
+        crossBuildResume: true,
+        browserReleaseId: async () => destinationEngine,
       })
       expect(await session.resumeSaved(original, 'offer')).toBe(false)
       expect(session.snapshot().browserPhase).toBe('idle')
@@ -2887,7 +2895,7 @@ describe('resuming a saved browser match', () => {
     const source = new BrowserMatchSource({ send() {} }, config.matchId)
     const dispose = mock(() => source.stop())
     const engine = {
-      releaseId: 'engine-b',
+      releaseId: destinationEngine,
       createMatch: async () => ({ matchId: config.matchId, source }),
       dispose,
       failureCause: () => null,
@@ -2897,8 +2905,8 @@ describe('resuming a saved browser match', () => {
       reportFailure,
       markers: new LiveMatchMarkers(fakeOrigin().page().marker),
       saved,
-      crossBuildPair: 'engine-a:engine-b',
-      browserReleaseId: async () => 'engine-b',
+      crossBuildResume: true,
+      browserReleaseId: async () => destinationEngine,
     })
     const resuming = session.resumeSaved(original, 'offer')
     await queued
@@ -2925,7 +2933,7 @@ describe('resuming a saved browser match', () => {
       } else {
         expect(saved.saved?.config).toMatchObject({
           matchId: config.matchId,
-          engineBuild: 'engine-b',
+          engineBuild: destinationEngine,
         })
         expect(saved.saved?.attemptId).not.toBe(original.attemptId)
       }
@@ -2952,7 +2960,7 @@ describe('resuming a saved browser match', () => {
     expect(saved.saved?.attemptId).not.toBe(original.attemptId)
     expect(saved.saved?.config).toMatchObject({
       matchId: config.matchId,
-      engineBuild: 'engine-b',
+      engineBuild: destinationEngine,
     })
     expect(session.config?.attemptId).toBe(saved.saved?.attemptId)
     const input = await buildGreWrapper({ type: 15, gameStateId: 12 })
@@ -2994,17 +3002,17 @@ describe('resuming a saved browser match', () => {
     const before = structuredClone(saved.saved)
     const dispose = mock(() => {})
     const engine = {
-      releaseId: 'engine-b',
+      releaseId: destinationEngine,
       createMatch: async () => ({ matchId: config.matchId, source: {} }),
       dispose,
     } as unknown as BrowserEngine
-    const open = (releaseId = 'engine-b') =>
+    const open = (releaseId = destinationEngine) =>
       new GreSessionStore(undefined, () => Object.assign(engine, { releaseId }), {
         store: greStore,
         reportFailure,
         markers: new LiveMatchMarkers(fakeOrigin().page().marker),
         saved,
-        crossBuildPair: 'engine-a:engine-b',
+        crossBuildResume: true,
         browserReleaseId: async () => releaseId,
       })
     await settle(open())
@@ -3031,7 +3039,7 @@ describe('resuming a saved browser match', () => {
     } as never)
     const connect = spyOn(greStore, 'connectSource').mockImplementation(() => {})
     spies.push(connect)
-    const compatible = open('engine-a')
+    const compatible = open(sourceEngine)
     await settle(compatible)
     expect(replay).toHaveBeenCalledTimes(2)
     expect(replay.mock.calls.at(-1)?.[3].crossBuildTo).toBeUndefined()

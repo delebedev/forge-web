@@ -169,15 +169,14 @@ Use [challenge tools](challenges.md) for puzzle playthroughs and
 `bun run e2e telemetry` to check live telemetry delivery. Both are manual;
 the telemetry check sends events to external sinks.
 
-### Cross-build solo resume trial
+### Cross-build solo resume
 
-Off by default. For local validation, start Vite with
-`VITE_CROSS_BUILD_SOLO_RESUME=<source-engine-id>:<destination-engine-id>`.
-Use the full `releaseId` from each build's `/browser-engine/release.json`, not a
-Web or Leyline commit. Save a Constructed or Commander match on the source
-build, then serve the destination assets and reopen it on the same origin.
-Only that directed pair is eligible; same-build resume and Recover game do not
-use the trial.
+Enabled in production without release-specific configuration. Set
+`VITE_CROSS_BUILD_SOLO_RESUME=off` at build time to disable it, or `=on` to
+enable it locally. Save a Constructed or Commander match on one engine,
+then serve another engine and reopen it on the same origin. A different
+engine must pass replay validation before it can take over; same-build
+resume and Recover game are unchanged.
 
 The trial requires a saved decision, visible board, RNG position and one
 bound answer at the end of the save. An absent AI-cut record or a nonempty
@@ -190,9 +189,10 @@ marker with no expiry so an older tab cannot bring it back after another
 promotion.
 
 Once the destination build is confirmed, the trial's deadline is 60 seconds
-from rebuild start. It can replay the save only once. Cancellation before
-the trial claim commits does not spend it. A timeout or worker close before
-promotion commits leaves the original in place. If the worker closes after
+from rebuild start. Each saved attempt can try cross-build resume only once,
+even after another release. Cancellation before the trial claim commits does
+not spend it. A timeout or worker close before promotion commits leaves the
+original in place. If the worker closes after
 commit, the destination save remains available to reopen. Matching these
 observations does not establish hidden-state equivalence.
 

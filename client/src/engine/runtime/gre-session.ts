@@ -52,7 +52,12 @@ import { browserFailureDetails } from '@shared/observability/browser-failure-det
 import { liveRelease } from '@shared/release/live-release'
 import { markPlayed } from '@shared/home'
 import type { GreGameType, GreStartConfig } from './start'
-import { CROSS_BUILD_RESUME_MS, ResumeTrial, crossBuildTarget } from './cross-build-resume'
+import {
+  CROSS_BUILD_RESUME_MS,
+  ResumeTrial,
+  crossBuildResumeEnabled,
+  isCrossBuildSolo,
+} from './cross-build-resume'
 import { browserLaunch, checkSavedDecks } from './browser-launch'
 
 /** At most this many `hidden` page exits per match, so switching tabs cannot flood analytics. */
@@ -221,7 +226,7 @@ export class GreSessionStore {
   private readonly markers: LiveMatchMarkers
   private readonly release: ReleaseGate
   private readonly saved: SavedMatchStorage | null
-  private readonly crossBuildPair: string | undefined
+  private readonly crossBuildResume: boolean
   private readonly browserReleaseId: () => Promise<string>
 
   constructor(
@@ -233,7 +238,10 @@ export class GreSessionStore {
       markers = liveMatchMarkers,
       release = liveRelease,
       saved = typeof indexedDB === 'undefined' ? null : savedMatches,
-      crossBuildPair = import.meta.env['VITE_CROSS_BUILD_SOLO_RESUME'],
+      crossBuildResume = crossBuildResumeEnabled(
+        import.meta.env.PROD,
+        import.meta.env['VITE_CROSS_BUILD_SOLO_RESUME'],
+      ),
       browserReleaseId = async () => (await getBrowserRelease()).releaseId,
     }: {
       store?: GreStore
@@ -242,7 +250,7 @@ export class GreSessionStore {
       release?: ReleaseGate
       /** The match saved for resuming; none when the browser has no IndexedDB. */
       saved?: SavedMatchStorage | null
-      crossBuildPair?: string
+      crossBuildResume?: boolean
       browserReleaseId?: () => Promise<string>
     } = {},
   ) {
@@ -251,7 +259,7 @@ export class GreSessionStore {
     this.markers = markers
     this.release = release
     this.saved = saved
-    this.crossBuildPair = crossBuildPair
+    this.crossBuildResume = crossBuildResume
     this.browserReleaseId = browserReleaseId
     const restored = config === undefined
     this.config = restored ? loadGreMatchConfig() : config
@@ -845,8 +853,8 @@ export class GreSessionStore {
     if (detail.ageMs > SAVED_MATCH_TTL_MS) {
       return this.endResume(config, 'expired', detail)
     }
-    const to = crossBuildTarget(saved, this.crossBuildPair)
-    const trial = to ? new ResumeTrial(saved, to) : undefined
+    const trial =
+      this.crossBuildResume && isCrossBuildSolo(saved) ? new ResumeTrial(saved) : undefined
     const outcome = await this.rebuildBrowser(config, () => savedPlan(saved), trial)
     if (outcome === 'superseded') {
       return false
@@ -872,13 +880,16 @@ export class GreSessionStore {
       // An engine crash is reported as every other one is, with its diagnostic.
       this.reportFailure(outcome.error, outcome.diagnostic, context, this.store.reportingContext())
     }
+    const reason =
+      outcome.diagnostic.recoveryReason ??
+      (outcome.diagnostic.kind === 'timeout' ? 'replay-timeout' : 'engine-failed')
     return this.endResume(
       config,
-      outcome.diagnostic.recoveryReason ??
-        (outcome.diagnostic.kind === 'timeout' ? 'replay-timeout' : 'engine-failed'),
+      reason,
       { ...detail, ...(trial?.selected ? { crossBuild: true } : {}) },
       outcome.error,
-      !!trial && trial.selected !== false,
+      (trial != null && trial.selected !== false) ||
+        (reason === 'engine-changed' && isCrossBuildSolo(saved)),
     )
   }
 

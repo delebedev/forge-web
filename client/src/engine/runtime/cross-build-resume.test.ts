@@ -2,10 +2,17 @@ import { expect, it, spyOn } from 'bun:test'
 import { ClientMessageType, GREMessageType } from '@engine/generated/gre'
 import { buildBootstrapMessages } from '@engine/wire/gre-bootstrap'
 import { buildGreWrapper } from '@engine/wire/gre-proto'
-import { crossBuildPlan, crossBuildTarget, ResumeTrial } from './cross-build-resume'
+import {
+  crossBuildPlan,
+  crossBuildResumeEnabled,
+  isCrossBuildSolo,
+  ResumeTrial,
+} from './cross-build-resume'
 import { MemorySavedMatches, type SavedMatch } from './saved-match'
 
 const signal = new AbortController().signal
+const sourceEngine = 'a'.repeat(64)
+const candidateEngine = 'b'.repeat(64)
 
 async function eligible(): Promise<SavedMatch> {
   const bootstrap = await buildBootstrapMessages('solo-1', 1)
@@ -21,7 +28,7 @@ async function eligible(): Promise<SavedMatch> {
       matchId: 'solo-1',
       execution: 'browser',
       gameType: 'commander',
-      engineBuild: 'original',
+      engineBuild: sourceEngine,
       seed: 42,
       seat1Deck: 'deck one',
       seat2Deck: 'deck two',
@@ -41,16 +48,34 @@ async function eligible(): Promise<SavedMatch> {
   }
 }
 
-it('arms only the explicitly directed pair for supported solo modes', async () => {
+it('enables production without configuration and honors the off switch', () => {
+  expect(crossBuildResumeEnabled(true)).toBe(true)
+  expect(crossBuildResumeEnabled(true, 'off')).toBe(false)
+  expect(crossBuildResumeEnabled(true, 'unexpected')).toBe(false)
+  expect(crossBuildResumeEnabled(false)).toBe(false)
+  expect(crossBuildResumeEnabled(false, 'on')).toBe(true)
+})
+
+it('only tries supported solo modes', async () => {
   const saved = await eligible()
-  expect(crossBuildTarget(saved, undefined)).toBeNull()
-  expect(crossBuildTarget(saved, 'candidate:original')).toBeNull()
-  expect(crossBuildTarget(saved, 'original:candidate')).toBe('candidate')
+  expect(isCrossBuildSolo(saved)).toBe(true)
   saved.config.privateMatch = true
-  expect(crossBuildTarget(saved, 'original:candidate')).toBeNull()
+  expect(isCrossBuildSolo(saved)).toBe(false)
+  expect(
+    isCrossBuildSolo({
+      ...saved,
+      config: { ...saved.config, privateMatch: false, gameType: 'sealed' },
+    }),
+  ).toBe(false)
 })
 
 it.each<[string, (saved: SavedMatch) => void]>([
+  [
+    'an unknown source engine',
+    (s) => {
+      s.config.engineBuild = 'unknown'
+    },
+  ],
   [
     'no checkpoint',
     (s) => {
@@ -99,36 +124,58 @@ it.each<[string, (saved: SavedMatch) => void]>([
   const invalid = structuredClone(storage.saved)
   invalidate(invalid)
   expect(
-    await crossBuildPlan(invalid, 'candidate', storage, signal).catch((error: unknown) => error),
+    await crossBuildPlan(invalid, candidateEngine, storage, signal).catch(
+      (error: unknown) => error,
+    ),
   ).toMatchObject({
     reason: 'cross-build-unverified',
   })
   expect(await storage.claimCrossBuild(storage.saved, signal)).toBe(true)
 })
 
-it('only claims once and never promotes over a newer save of the same match', async () => {
+it('tries a different destination once and never promotes over a newer save', async () => {
   const storage = new MemorySavedMatches()
   const saved = await eligible()
   storage.saved = structuredClone(saved)
-  const plan = await crossBuildPlan(saved, 'candidate', storage, signal)
-  expect(plan).toMatchObject({ crossBuildTo: 'candidate', engineBuild: 'original' })
+  for (const unknown of ['', 'unknown', sourceEngine]) {
+    expect(
+      await crossBuildPlan(saved, unknown, storage, signal).catch((error: unknown) => error),
+    ).toMatchObject({ reason: 'cross-build-unverified' })
+  }
+  const plan = await crossBuildPlan(saved, candidateEngine, storage, signal)
+  expect(plan).toMatchObject({ crossBuildTo: candidateEngine, engineBuild: sourceEngine })
   expect(storage.saved).toEqual(saved)
-  expect(
-    await crossBuildPlan(saved, 'candidate', storage, signal).catch((error: unknown) => error),
-  ).toMatchObject({
-    reason: 'cross-build-already-tried',
-  })
+  for (const destination of [candidateEngine, 'c'.repeat(64)]) {
+    expect(
+      await crossBuildPlan(saved, destination, storage, signal).catch((error: unknown) => error),
+    ).toMatchObject({ reason: 'cross-build-already-tried' })
+  }
   const newer = { ...saved, savedAt: saved.savedAt + 1 }
   storage.saved = newer
   const destination = {
     ...saved,
     attemptId: 'candidate-attempt',
-    config: { ...saved.config, attemptId: 'candidate-attempt', engineBuild: 'candidate' },
+    config: { ...saved.config, attemptId: 'candidate-attempt', engineBuild: candidateEngine },
   }
   expect(
     await storage.promote(saved, destination, signal).catch((error: unknown) => error),
   ).toMatchObject({ name: 'SavedMatchReplaced' })
   expect(storage.saved).toEqual(newer)
+})
+
+it('does not fall back to ordinary resume when identical release IDs are malformed', async () => {
+  const saved = await eligible()
+  saved.config.engineBuild = 'invalid'
+  const trial = new ResumeTrial(saved)
+  const startTrial = () => {
+    throw new Error('must not try on unknown versions')
+  }
+  expect(
+    await trial
+      .plan(async () => 'invalid', null, signal, startTrial, startTrial)
+      .catch((error: unknown) => error),
+  ).toMatchObject({ reason: 'cross-build-unverified' })
+  expect(trial.selected).toBeNull()
 })
 
 it('keeps the ordinary budget while waiting to identify the source release', async () => {
@@ -143,13 +190,13 @@ it('keeps the ordinary budget while waiting to identify the source release', asy
     return early.signal
   })
   try {
-    const trial = new ResumeTrial(await eligible(), 'candidate')
+    const trial = new ResumeTrial(await eligible())
     const unexpected = () => {
       throw new Error('not a destination trial')
     }
     const planned = trial.plan(() => manifest, null, signal, unexpected, unexpected)
     await Promise.resolve()
-    identify('original')
+    identify(sourceEngine)
     expect(await planned).toBeUndefined()
     expect(trial.selected).toBe(false)
     expect(timeout).not.toHaveBeenCalled()
@@ -173,7 +220,7 @@ it('does not reach the claim when cancellation interrupts input decoding', async
     },
   })
   expect(
-    await crossBuildPlan(saved, 'candidate', store, controller.signal).catch(
+    await crossBuildPlan(saved, candidateEngine, store, controller.signal).catch(
       (error: unknown) => error,
     ),
   ).toBe(controller.signal.reason)

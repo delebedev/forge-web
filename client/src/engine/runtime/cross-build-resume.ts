@@ -7,32 +7,35 @@ import { savedPlan, type SavedMatch, type SavedMatchStorage } from './saved-matc
 
 export const CROSS_BUILD_RESUME_MS = 60_000
 
-/** One explicitly configured, directed engine pair, never inferred from release ordering. */
-export function crossBuildTarget(saved: SavedMatch, pair: string | undefined): string | null {
-  const [from, to, extra] = pair?.split(':') ?? []
-  const { execution, privateMatch, gameType, challengeId, courseEvent, engineBuild } = saved.config
-  return execution === 'browser' &&
+/** Production is on by default; an explicit setting is honored only when it is `on`. */
+export function crossBuildResumeEnabled(production: boolean, setting?: string): boolean {
+  return setting === undefined ? production : setting === 'on'
+}
+
+export function isCrossBuildSolo(saved: SavedMatch): boolean {
+  const { execution, privateMatch, gameType, challengeId, courseEvent } = saved.config
+  return (
+    execution === 'browser' &&
     !privateMatch &&
     !challengeId &&
     !courseEvent &&
-    (gameType === 'constructed' || gameType === 'commander') &&
-    from &&
-    to &&
-    from !== to &&
-    extra === undefined &&
-    from === engineBuild
-    ? to
-    : null
+    (gameType === 'constructed' || gameType === 'commander')
+  )
 }
+
+const knownEngineId = (id: unknown) => typeof id === 'string' && /^[0-9a-f]{64}$/.test(id)
+const unverified = () =>
+  new BrowserRecoveryError(
+    'The save does not have a verifiable cross-build checkpoint.',
+    'cross-build-unverified',
+  )
 
 export class ResumeTrial {
   selected: boolean | null = null
   readonly saved: SavedMatch
-  readonly to: string
 
-  constructor(saved: SavedMatch, to: string) {
+  constructor(saved: SavedMatch) {
     this.saved = saved
-    this.to = to
   }
 
   async plan(
@@ -47,7 +50,11 @@ export class ResumeTrial {
       signal.addEventListener('abort', () => reject(signal.reason), { once: true })
     })
     // Keep the ordinary budget until the manifest actually identifies the destination.
-    this.selected = (await Promise.race([releaseId(), stopped])) === this.to
+    const destination = await Promise.race([releaseId(), stopped])
+    if (!knownEngineId(destination) || !knownEngineId(this.saved.config.engineBuild)) {
+      throw unverified()
+    }
+    this.selected = destination !== this.saved.config.engineBuild
     if (!this.selected) {
       return
     }
@@ -60,7 +67,7 @@ export class ResumeTrial {
         'cross-build-unverified',
       )
     }
-    return Promise.race([crossBuildPlan(this.saved, this.to, storage, signal), stopped])
+    return Promise.race([crossBuildPlan(this.saved, destination, storage, signal), stopped])
   }
 }
 
@@ -72,21 +79,20 @@ export async function crossBuildPlan(
 ) {
   signal.throwIfAborted()
   const { config, checkpoint, aiCuts } = saved
-  const unverified = () =>
-    new BrowserRecoveryError(
-      'The save does not have a verifiable cross-build checkpoint.',
-      'cross-build-unverified',
-    )
   if (
-    config.execution !== 'browser' ||
-    config.privateMatch ||
-    config.challengeId ||
-    config.courseEvent ||
-    (config.gameType !== 'constructed' && config.gameType !== 'commander') ||
+    !isCrossBuildSolo(saved) ||
+    !knownEngineId(config.engineBuild) ||
+    !knownEngineId(to) ||
+    to === config.engineBuild ||
     !Number.isSafeInteger(config.seed) ||
     !config.seat1Deck ||
     !config.seat2Deck ||
     !checkpoint ||
+    !checkpoint.request?.msgId ||
+    !Number.isSafeInteger(checkpoint.stateId) ||
+    checkpoint.stateId <= 0 ||
+    typeof checkpoint.fingerprint !== 'string' ||
+    !checkpoint.fingerprint ||
     checkpoint.random == null ||
     !Number.isSafeInteger(checkpoint.random) ||
     checkpoint.random < 0 ||

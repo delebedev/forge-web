@@ -325,7 +325,7 @@ goes away again before a match exists, the next load sends `retry-stopped` with 
 the attempt that did not start, starts nothing and tells the player the game could not start.
 `retry-stopped` does not end an attempt: one the player reloaded has already sent `cancelled`, and
 one whose page was killed has no other end.
-On a build explicitly configured for the cross-build solo resume trial,
+Cross-build solo resume is enabled by default in production builds.
 `resumed` and `failed` can carry `cross_build=true`. Count these separately
 from ordinary resume. `cross-build-unverified` means the save lacked the
 required evidence or the replay did not verify the next decision;

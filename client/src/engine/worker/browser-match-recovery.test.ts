@@ -381,6 +381,18 @@ it('refuses an incomplete prefix and an engine version change before sending', a
   expect(f.sent).toHaveLength(0)
 })
 
+it('does not replay on a worker different from the selected destination', async () => {
+  const f = await fixture()
+  const plan = { ...(await journalPlan(f.journal)), crossBuildTo: 'selected-destination' }
+  f.engine.releaseId = 'different-worker'
+  await expectFailure(
+    replayBrowserMatch(f.engine, f.match, config, plan, AbortSignal.timeout(1000)),
+    'different engine',
+    'engine-changed',
+  )
+  expect(f.sent).toHaveLength(0)
+})
+
 it('rejects a changed board even when legal choices match', async () => {
   for (const pending of ['actions', 'optional'] as const) {
     const f = await fixture(false, true, 'full', false, pending)
