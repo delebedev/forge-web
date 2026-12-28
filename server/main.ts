@@ -64,7 +64,9 @@ const auth = new WebAuth({
   },
   fixedLoginCode: web.loginCode.trim() || null,
 })
-const friends = web.friendsPreviewOrigin ? new FriendRelay(web.friendsPreviewOrigin) : null
+const friends = web.friendsPreviewOrigin
+  ? new FriendRelay(web.friendsPreviewOrigin, join(config.stateDir, 'tables.json'))
+  : null
 const server = startHttpServer(
   {
     db,

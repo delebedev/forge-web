@@ -100,9 +100,9 @@ export class FriendRelay {
   readonly pods: PodRelay
   private readonly access: FriendAccess
 
-  constructor(origin: string) {
+  constructor(origin: string, tablesFile: string | null = null) {
     this.access = new FriendAccess(origin)
-    this.tables = new TableRelay(this.access)
+    this.tables = new TableRelay(this.access, tablesFile)
     this.pods = new PodRelay(this.access, this.tables)
   }
 
@@ -354,7 +354,7 @@ export class FriendRelay {
     }
   }
 
-  /** Ends every open table before the server stops, so each is counted with its traffic. */
+  /** Ends every room and pod before the server stops, so each is counted with its traffic. Tables pause. */
   stop() {
     this.pods.stop()
     this.tables.stop()

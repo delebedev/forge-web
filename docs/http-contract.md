@@ -138,6 +138,9 @@ a page cannot read the status of a refused upgrade. Anything else that ends it i
 - The `draft` format opens a two-person Limited table. A `computer` command cannot fill either seat.
 - A table has no idle limit. It closes when its host has been away for 60 seconds, counted from its
   creation until the host first connects.
+- A planned restart closes the connections with 1012, which pages treat as a lost connection. The table
+  waits for them on the new server, 120 seconds for its host. If the server cannot save its tables, it
+  closes them with `restart`.
 
 When a table closes the server logs one line: a random id, the reason, the format, the stage, counts of
 games, guests, reconnects, messages and bytes, the duration, a hash of the host's cookie and the host's
