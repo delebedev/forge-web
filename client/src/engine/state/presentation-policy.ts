@@ -234,10 +234,11 @@ export function presentationMoves(
   }
   const currentCards = cardsById(step.state, cardMeta)
   const previousCards = cardsById(previous.state, cardMeta)
-  const stepIdChain = processIdChanges(idChain, step.annotations)
+  const annotations = viewerAnnotations(step.state, step.annotations)
+  const stepIdChain = processIdChanges(idChain, annotations)
   const moves: PresentationMove[] = []
 
-  for (const annotation of step.annotations) {
+  for (const annotation of annotations) {
     if (!annotationHasType(annotation, AnnotationType.ZoneTransfer)) {
       continue
     }
