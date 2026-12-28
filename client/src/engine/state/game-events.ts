@@ -9,7 +9,12 @@ import {
 } from '../generated/gre'
 import type { GameState } from './gre-accumulator'
 import { EMPTY_ID_CHAIN, processIdChanges, resolveId, type IdChain } from './gre-id-chain'
-import { annotationDetail, annotationDetailInt, annotationHasType } from './gre-records'
+import {
+  annotationDetail,
+  annotationDetailInt,
+  annotationHasType,
+  annotationVisibleToViewer,
+} from './gre-records'
 import { DESIGNATION_TYPE_MONARCH } from './gre-constants'
 import { staticChoiceLabel } from './gre-candidates'
 import { abilitySourceGrpId, objectZoneType, presentationGrpId, type Zone } from './gre-tables'
@@ -200,10 +205,7 @@ export function isPublicPutIntoLibrary(
 export function viewerAnnotations(state: GameState, rows = state.annotations): AnnotationInfo[] {
   const seen = new Set<number | string>()
   return rows.filter((annotation) => {
-    if (
-      annotation.excludedSeatIds?.includes(state.viewerSeatId) ||
-      annotation.temporarilyExcludedSeatIds?.includes(state.viewerSeatId)
-    ) {
+    if (!annotationVisibleToViewer(annotation, state.viewerSeatId)) {
       return false
     }
     const key = annotation.id || JSON.stringify(annotation)
