@@ -241,7 +241,13 @@ export class DecksStore {
         headers: { 'Content-Type': 'application/json' },
         // The page may close right after the last change.
         keepalive: true,
-        body: JSON.stringify({ playerId, ...deck, ...(id && replaces && { replaces }) }),
+        body: JSON.stringify({
+          playerId,
+          ...deck,
+          companions: deck.companions ?? [],
+          ...(id &&
+            replaces && { replaces: { ...replaces, companions: replaces.companions ?? [] } }),
+        }),
       },
     )
     if (response.status === 409) {

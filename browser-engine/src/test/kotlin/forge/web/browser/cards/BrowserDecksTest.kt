@@ -2,11 +2,14 @@ package forge.web.browser.cards
 
 import forge.deck.DeckSection
 import forge.web.browser.runtime.BrowserRuntime
+import leyline.bridge.CompanionAction
 import leyline.bridge.bootstrap.DeckLoader
 import leyline.bridge.bootstrap.DeckRealizationException
 import leyline.bridge.bootstrap.GameBootstrap
 import leyline.bridge.bootstrap.designatedCompanion
 import leyline.game.data.ForgeCardRepository
+import leyline.game.state.GameBridge
+import leyline.match.Match
 import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.test.BeforeTest
@@ -288,7 +291,6 @@ class BrowserDecksTest {
         assertContains(check(text.replace(name, "Zirda, the Dawnwaker")).errors.single(), "color identity")
         assertContains(check(text.replace("1 $name", "2 $name")).errors.single(), "exactly one")
     }
-
     @Test
     fun `Constructed checks a designated companion outside the main deck and counts it in the sideboard once`() {
         val cards = ForgeCardRepository.open()
@@ -310,5 +312,30 @@ class BrowserDecksTest {
         assertNull(rejection(text.replace(name, "Lutri, the Spellchaser")))
         assertContains(rejection(text.replace(name, "Yorion, Sky Nomad"))!!, "condition")
         assertNull(rejection(text.replace(name, "Yorion, Sky Nomad").replace("60 Plains", "80 Plains")))
+    }
+
+    @Test
+    fun `Commander launches an unnamed companion or the named one among eligible sideboard cards`() {
+        val cards = ForgeCardRepository.open()
+        val lurrus = "Lurrus of the Dream-Den"
+        val jegantha = "Jegantha, the Wellspring"
+        val deck = "[Commander]\n1 Jenson Carthalion, Druid Exile\n[Deck]\n99 Plains\n[Sideboard]\n1 $lurrus"
+        val named = "$deck\n1 $jegantha\n[Companion]\n1 $jegantha"
+        assertNull(BrowserDecks.rejection(listOf(deck), true, cards = cards))
+        assertNull(BrowserDecks.rejection(listOf(named), true, cards = cards))
+
+        val match = Match("commander-companions", GameBridge(cardRepository = cards))
+        try {
+            match.start(
+                seed = 1,
+                deck1 = BrowserDecks.source(deck, cards),
+                deck2 = BrowserDecks.source(named, cards),
+                variant = "commander",
+            )
+            val players = checkNotNull(match.bridge.getGame()).players
+            assertEquals(listOf(lurrus, jegantha), players.map { CompanionAction.chosenCard(it)?.name })
+        } finally {
+            match.close()
+        }
     }
 }
