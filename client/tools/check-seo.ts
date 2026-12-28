@@ -233,6 +233,9 @@ try {
   const play = app.getByRole('link', { name: 'Play a game', exact: true })
   await expect(phases).toBeVisible()
   await expect(friend).toBeVisible()
+  // The phase rail is visible on the placeholder, before the four-seat layout loads.
+  const replay = app.getByRole('region', { name: 'Continuous gameplay' })
+  await expect(replay.locator('[data-tabletop="pod"]')).toBeVisible()
   await app.evaluate(() => document.fonts.ready)
   const track = await phases.boundingBox()
   const action = await friend.boundingBox()
