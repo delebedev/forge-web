@@ -117,6 +117,9 @@ export class TableRelay {
           if (wanted === null) {
             return empty(400, NO_STORE)
           }
+          if (this.stopping) {
+            return this.decline(503, 'restart')
+          }
           for (const { code, hostBrowserId } of this.tables.values()) {
             if (hostBrowserId === browserId && !this.reservations.has(code)) {
               return json({ code } satisfies TableCode, 409, NO_STORE)

@@ -7,7 +7,9 @@ import { Logger } from './platform/log.ts'
 import { TABLE_FILE_MAX_AGE_MS } from './table-file.ts'
 import { relayClock, type RelayClock } from './test/relay-clock.ts'
 import {
+  browser,
   connect,
+  post,
   deck,
   drop,
   newPage,
@@ -68,6 +70,17 @@ test('a planned restart keeps the seats, and the game goes on when everybody is 
   await guest.packet(0, TABLE_FRAME, 5)
   await back.sync()
   expect(back.packets).toEqual([[3, TABLE_FRAME, 5]])
+})
+
+test('a stopping server opens no table, which it could not save', async () => {
+  const file = newFile()
+  start(file)
+  await seated(1)
+  relay.stop()
+  const saved = readFileSync(file, 'utf8')
+  expect((await post(await browser(), { format: 'commander', name: 'Dan' })).status).toBe(503)
+  relay.stop()
+  expect(readFileSync(file, 'utf8')).toBe(saved)
 })
 
 test('after a restart the next game deals the saved decks', async () => {
