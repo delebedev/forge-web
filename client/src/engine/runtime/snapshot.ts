@@ -80,8 +80,3 @@ export type BoardSnapshot = Omit<BoardProjection, 'players' | OptionalBoardField
     motionGeneration?: number
     presentation?: BoardPresentation
   }
-
-export interface SnapshotSource {
-  snapshot(): BoardSnapshot
-  subscribe(listener: () => void): () => void
-}

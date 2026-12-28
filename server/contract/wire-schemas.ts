@@ -10,10 +10,8 @@ export const AuthViewSchema = z.object({
 export type AuthView = z.infer<typeof AuthViewSchema>
 
 export const RequestLoginCodeRequestInputSchema = z.object({ email: z.string() })
-export type RequestLoginCodeRequest = z.infer<typeof RequestLoginCodeRequestInputSchema>
 
 export const VerifyLoginCodeRequestInputSchema = z.object({ email: z.string(), code: z.string() })
-export type VerifyLoginCodeRequest = z.infer<typeof VerifyLoginCodeRequestInputSchema>
 
 export const LoginResponseSchema = z.object({
   playerId: z.string(),
@@ -62,9 +60,8 @@ export const SaveCourseRecordRequestInputSchema = z.object({
   revision: int32,
   document: z.string(),
 })
-export type SaveCourseRecordRequest = z.infer<typeof SaveCourseRecordRequestInputSchema>
 
-export const WebDeckCardSchema = z.object({
+const WebDeckCardSchema = z.object({
   cardName: z.string(),
   quantity: int32,
 })
@@ -81,8 +78,6 @@ export const DeckViewSchema = z.object({
 })
 export type DeckView = z.infer<typeof DeckViewSchema>
 
-export const WebDeckCardInputSchema = WebDeckCardSchema
-
 export const MAX_DECK_NAME_LENGTH = 200
 
 /** Omitted sections are empty and an omitted format is Standard. */
@@ -90,9 +85,9 @@ export const CreateDeckRequestInputSchema = z.object({
   playerId: z.string(),
   name: z.string(),
   format: z.string().optional(),
-  mainDeck: z.array(WebDeckCardInputSchema),
-  sideboard: z.array(WebDeckCardInputSchema).optional(),
-  commandZone: z.array(WebDeckCardInputSchema).optional(),
+  mainDeck: z.array(WebDeckCardSchema),
+  sideboard: z.array(WebDeckCardSchema).optional(),
+  commandZone: z.array(WebDeckCardSchema).optional(),
 })
 export type CreateDeckRequest = z.infer<typeof CreateDeckRequestInputSchema>
 

@@ -208,9 +208,6 @@ export class GreStore {
   get prioritySeatId(): number {
     return this.state.turn.prioritySeatId
   }
-  get decisionSeatId(): number {
-    return this.state.turn.decisionSeatId
-  }
   get gameOver(): boolean {
     return this.state.gameOver
   }
