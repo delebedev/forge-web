@@ -34,7 +34,7 @@ export function DecksView({ initialDeckId: openId }: { initialDeckId?: string })
   const { navigate } = router
   const decks = useDecksSnapshot()
   const readyMade = useReadyMadeDecks(openId)
-  const { paste, anchor, open: showImport } = useImport(!openId)
+  const { paste, anchor, open: showImport } = useImport('decks', !openId)
   /** A deck made here, which the address knows once it is saved. */
   const [made, setMade] = useState<DeckSession | null>(null)
   const [removing, setRemoving] = useState(false)
@@ -297,7 +297,9 @@ export function DecksView({ initialDeckId: openId }: { initialDeckId?: string })
             onKept={(id) => navigate(deckPath(id), true)}
           />
         ))}
-      {paste !== null && <ImportDeck anchor={anchor} initial={paste} back="Decks" onPlay={play} />}
+      {paste !== null && (
+        <ImportDeck anchor={anchor} initial={paste} back="Decks" source="decks" onPlay={play} />
+      )}
     </div>
   )
 }

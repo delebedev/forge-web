@@ -1,5 +1,5 @@
-import { afterAll, beforeAll, expect, test } from 'bun:test'
-import { installCardIndexForTest } from '@shared/cards/card-index'
+import { afterAll, beforeAll, expect, spyOn, test } from 'bun:test'
+import { installCardIndexForTest, loadedCardIndex } from '@shared/cards/card-index'
 import { testCardIndex } from '@shared/cards/card-index-test-fixtures'
 import { readList } from './read-list'
 
@@ -35,6 +35,98 @@ const engine = async (text: string) => {
       })
   return { mainboard, sideboard: [], commandZone: [], errors }
 }
+
+test.each([
+  [
+    'https://moxfield.com/decks/example',
+    'moxfield',
+    'Moxfield’s terms don’t allow link imports. Paste the list as text.',
+  ],
+  [
+    'https://archidekt.com/decks/example',
+    'archidekt',
+    'Archidekt’s terms don’t allow link imports. Paste the list as text.',
+  ],
+  [
+    'https://mtggoldfish.com/deck/example',
+    'mtggoldfish',
+    'MTGGoldfish links aren’t supported. Paste the list as text.',
+  ],
+  ['https://unknown.example/private?order=1', 'other', 'Paste the deck list itself, not the link.'],
+])('refuses %s before touching the checker', async (input, linkHost, message) => {
+  let checks = 0
+  const result = await readList(input, undefined, async () => {
+    checks++
+    return {}
+  }).catch((error: unknown) => error)
+  expect(result).toMatchObject({ message, details: { linkHost } })
+  expect(checks).toBe(0)
+})
+
+test('distinguishes a checker failure from an invalid reply without keeping either detail', async () => {
+  for (const [checker, unavailable] of [
+    [
+      async () => {
+        throw new Error('checker detail')
+      },
+      'checker_failed',
+    ],
+    [async () => ({ detail: 'checker detail' }), 'checker_invalid_reply'],
+  ] as const) {
+    const result = await readList('60 Forest', undefined, checker).catch((error: unknown) => error)
+    expect(result).toMatchObject({
+      message: 'Could not check this decklist. Try again.',
+      errors: ['Could not check this decklist. Try again.'],
+      details: { unavailable },
+    })
+  }
+})
+
+test('reports a failed catalog load before asking the checker', async () => {
+  const index = loadedCardIndex()
+  const fetch = spyOn(globalThis, 'fetch').mockRejectedValue(new Error('catalog request detail'))
+  installCardIndexForTest(null)
+  let checks = 0
+  try {
+    const result = await readList('60 Forest', undefined, async () => {
+      checks++
+      return {}
+    }).catch((error: unknown) => error)
+    expect(result).toMatchObject({
+      message: 'Could not load card details. Try again.',
+      errors: ['Could not load card details. Try again.'],
+      details: { unavailable: 'catalog_load_failed' },
+    })
+    expect(checks).toBe(0)
+  } finally {
+    fetch.mockRestore()
+    installCardIndexForTest(index)
+  }
+})
+
+test('uses checked row resolution and does not invent it for a reply without rows', async () => {
+  const refused = {
+    mainboard: [],
+    sideboard: [],
+    commandZone: [],
+    errors: ['Card not found: Unlisted Example'],
+  }
+  const initial = '1 Unlisted Example'
+  const reject = (text: string, reply: unknown) =>
+    readList(text, undefined, async () => reply).catch((error: unknown) => error)
+  expect(await reject(initial, refused)).toMatchObject({
+    details: { rowResolution: undefined },
+  })
+  const row = { name: 'Unlisted Example', quantity: 1, section: 'main', resolved: false }
+  const partial = { ...refused, partial: [row] }
+  expect(await reject(initial, partial)).toMatchObject({
+    details: { rowResolution: 'none_resolved' },
+  })
+  const some = { ...refused, partial: [row, { ...row, name: 'Forest', resolved: true }] }
+  expect(await reject(`60 Forest\n${initial}`, some)).toMatchObject({
+    details: { rowResolution: 'some_resolved' },
+  })
+})
 
 test('a bad line is left out and the rest opens', async () => {
   const read = await readList('59 Forest\nsomething else', undefined, engine)

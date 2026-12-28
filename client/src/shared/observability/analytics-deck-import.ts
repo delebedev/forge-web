@@ -3,6 +3,8 @@
 import {
   DECKLIST_REJECTION_CAUSES,
   type DecklistRejectionCause,
+  type DecklistRowResolution,
+  type DecklistUnavailable,
 } from '@shared/cards/decklist-rejection'
 import type { DeckLinkHost, DecklistDialect } from '@shared/cards/decklist-dialect'
 import { EVENTS, track, type AnalyticsProps } from './analytics'
@@ -56,6 +58,9 @@ export function trackDeckImportRejected(props: {
   inputLength: number
   lineCount: number
   linkHost?: DeckLinkHost
+  format?: DecklistDialect
+  rowResolution?: DecklistRowResolution
+  unavailable?: DecklistUnavailable
 }): void {
   const data: AnalyticsProps = {
     source: props.source,
@@ -78,6 +83,16 @@ export function trackDeckImportRejected(props: {
   data['cause'] = primary ?? 'other'
   if (props.linkHost) {
     data['link_host'] = props.linkHost
+  } else {
+    if (props.format) {
+      data['format'] = props.format
+    }
+    if (props.rowResolution) {
+      data['row_resolution'] = props.rowResolution
+    }
+    if (props.unavailable) {
+      data['unavailable_reason'] = props.unavailable
+    }
   }
   track(EVENTS.DECK_IMPORT_REJECTED, data)
 }

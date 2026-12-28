@@ -53,7 +53,8 @@ export function DeckTiles({
   onChoose: (deck: DeckDetail, source: SetupDeckSource) => string | void
 }) {
   const container = useRef<HTMLDivElement>(null)
-  const { paste, anchor, open: showImport } = useImport(!checkDeck, container)
+  const importSource = checkDeck ? null : 'setup'
+  const { paste, anchor, open: showImport } = useImport(importSource, true, container)
   const tile = useRef<HTMLButtonElement>(null)
   const [tileVisible, setTileVisible] = useState(false)
   useEffect(() => {
@@ -110,8 +111,8 @@ export function DeckTiles({
       return
     }
     showImport()
-    if (!checkDeck) {
-      trackDeckImportOpened('setup', method)
+    if (importSource) {
+      trackDeckImportOpened(importSource, method)
     }
   }
 
@@ -330,6 +331,7 @@ export function DeckTiles({
           initial={paste}
           key={importScope}
           back={checkDeck ? 'Table' : 'Play'}
+          source={importSource}
           checker={checkDeck}
           format={commander ? 'Commander' : draft ? 'Limited' : 'Timeless'}
           onPlay={(deck) => choose(deck, 'imported')}

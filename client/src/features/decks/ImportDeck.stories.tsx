@@ -21,7 +21,14 @@ function Import({ checker }: { checker: DecklistChecker }) {
       <button type="button" ref={anchor}>
         Import deck
       </button>
-      <ImportDeck anchor={anchor} initial="" back="Play" checker={checker} onPlay={fn()} />
+      <ImportDeck
+        anchor={anchor}
+        initial=""
+        back="Play"
+        source="setup"
+        checker={checker}
+        onPlay={fn()}
+      />
     </>
   )
 }
@@ -79,5 +86,33 @@ export const Retry: StoryObj = {
       ['60 Forest', undefined, true],
       ['60 Forest', undefined, true],
     ])
+  },
+}
+
+export const LinkRefusal: StoryObj = {
+  beforeEach: Retry.beforeEach,
+  loaders: [async () => ({ checker: fn<DecklistChecker>().mockResolvedValue(checked) })],
+  render: (_, { loaded }) => <Import checker={loaded['checker']} />,
+  play: async ({ canvasElement, loaded }) => {
+    const page = within(canvasElement.ownerDocument.body)
+    const field = (await page.findByRole('textbox', {
+      name: 'Paste your deck list',
+    })) as HTMLTextAreaElement
+    const paste = (text: string) => {
+      const clipboardData = new DataTransfer()
+      clipboardData.setData('text/plain', text)
+      field.dispatchEvent(new ClipboardEvent('paste', { bubbles: true, clipboardData }))
+    }
+    paste('https://moxfield.com/decks/example')
+    await expect(await page.findByRole('alert')).toHaveTextContent(
+      'Moxfield’s terms don’t allow link imports. Paste the list as text.',
+    )
+    await expect(field).toHaveFocus()
+    await expect(field.value.slice(field.selectionStart, field.selectionEnd)).toBe(
+      'https://moxfield.com/decks/example',
+    )
+    await expect(loaded['checker']).not.toHaveBeenCalled()
+    paste('60 Forest')
+    await expect(await page.findByRole('region', { name: /^Imported deck$/ })).toBeVisible()
   },
 }
