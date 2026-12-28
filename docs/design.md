@@ -4,6 +4,8 @@ Keep the battlefield in view while the player makes a decision. At a glance,
 they should see both life totals, whose turn it is, the current phase and
 what they can do next. Keep the primary action visible as choices scroll.
 
+The timeline tells you when, the history tells you what, and the battlefield shows you why.
+
 Use warm charcoal for the default table, off-white for text and clay for actions.
 Card art supplies most of the color. Keep names and game state readable
 when artwork is unavailable.
