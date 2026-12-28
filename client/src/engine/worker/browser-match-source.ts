@@ -10,6 +10,8 @@ export interface BrowserMatchHost {
 /** A generation-bound GRE source backed by the browser worker. */
 export class BrowserMatchSource extends RemoteMatchSource {
   readonly matchId: string
+  private readonly interruption = new AbortController()
+  readonly interrupted = this.interruption.signal
 
   constructor(host: BrowserMatchHost, matchId: string) {
     super(
@@ -17,5 +19,15 @@ export class BrowserMatchSource extends RemoteMatchSource {
       (messages) => host.observeBatch?.(messages),
     )
     this.matchId = matchId
+  }
+
+  override receiveClose(): void {
+    super.receiveClose()
+    this.interruption.abort()
+  }
+
+  override receiveError(): void {
+    super.receiveError()
+    this.interruption.abort()
   }
 }

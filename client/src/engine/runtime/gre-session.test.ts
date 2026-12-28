@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, mock, spyOn } from 'bun:te
 import { GreSessionStore, playerFailureText } from './gre-session'
 import { parseGreMatchConfig } from './gre-match'
 import { BrowserDeckRejected, BrowserEngine, BrowserEngineFailure } from '../worker/browser-engine'
-import type { BrowserEngineEvent } from '../worker/browser-match-source'
+import { BrowserMatchSource, type BrowserEngineEvent } from '../worker/browser-match-source'
 import { STALE_PAGE_REFUSAL } from '../worker/engine-commands'
 import type { BrowserFailureDiagnostic } from '@shared/observability/analytics'
 import type { GreStore } from './gre-store'
@@ -2786,7 +2786,10 @@ describe('resuming a saved browser match', () => {
       const dispose = mock(() => {})
       const engine = {
         releaseId: 'engine-b',
-        createMatch: async () => ({ matchId: config.matchId, source: { isOpen: true } }),
+        createMatch: async () => ({
+          matchId: config.matchId,
+          source: { isOpen: true, interrupted: new AbortController().signal },
+        }),
         dispose,
       } as unknown as BrowserEngine
       const session = new GreSessionStore(null, () => engine, {
@@ -2815,104 +2818,169 @@ describe('resuming a saved browser match', () => {
     },
   )
 
-  it.each(['commit', 'cancel before commit', 'cancel after commit'] as const)(
-    'keeps publication behind the save boundary (%s)',
-    async (outcome) => {
-      tab({})
-      const saved = new MemorySavedMatches()
-      const original = await trialSave()
-      saved.saved = original
-      greStore = offlineGreStore({ savedMatches: saved })
-      const resume = spyOn(analytics, 'trackGameResume')
-      const connect = spyOn(greStore, 'connectSource')
-      const navigate = spyOn(router, 'reactNavigate').mockImplementation(() => {})
-      const replay = spyOn(recovery, 'replayBrowserMatch').mockImplementation(
-        async (_engine, _match, active) => {
-          const collector = new BrowserReplayCollector(active)
-          original.inputs.forEach((bytes) => collector.outgoing(bytes))
-          return { collector, history: [], batches: [], request: null }
-        },
-      )
-      spies.push(resume, connect, navigate, replay)
-      const promote = saved.promote.bind(saved)
-      let entered!: () => void
-      let release!: () => void
-      const queued = new Promise<void>((resolve) => {
-        entered = resolve
-      })
-      const permit = new Promise<void>((resolve) => {
-        release = resolve
-      })
-      saved.promote = async (...args) => {
-        if (outcome === 'cancel after commit') {
-          await promote(...args)
-        }
-        entered()
-        await permit
-        if (outcome !== 'cancel after commit') {
-          await promote(...args)
-        }
-      }
-      const source = {
-        isOpen: true,
-        canSend: true,
-        start: (sink: GreFrameSink) => sink.onOpen(),
-        stop: () => {},
-        send: () => {},
-      }
-      const engine = {
-        releaseId: 'engine-b',
-        createMatch: async () => ({ matchId: config.matchId, source }),
-        dispose: () => {},
-        failureCause: () => null,
-      } as unknown as BrowserEngine
-      const session = new GreSessionStore(null, () => engine, {
-        store: greStore,
-        reportFailure,
-        markers: new LiveMatchMarkers(fakeOrigin().page().marker),
-        saved,
-        crossBuildPair: 'engine-a:engine-b',
-        browserReleaseId: async () => 'engine-b',
-      })
-      const resuming = session.resumeSaved(original, 'offer')
-      await queued
-      expect(session.snapshot().browserPhase).toBe('recovering')
-      expect(connect).not.toHaveBeenCalled()
-      expect(resume.mock.calls.map(([event]) => event)).toEqual(['started'])
-      if (outcome !== 'commit') {
-        await session.leave()
-        release()
-        expect(await resuming).toBe(false)
-        expect(session.snapshot().browserPhase).toBe('idle')
-        expect(connect).not.toHaveBeenCalled()
-        if (outcome === 'cancel before commit') {
-          expect(saved.saved).toEqual(original)
+  it.each([
+    'commit',
+    'cancel before commit',
+    'cancel after commit',
+    'timeout before commit',
+    'timeout after commit',
+    'worker closes before commit',
+    'worker closes after commit',
+  ] as const)('keeps publication behind the save boundary (%s)', async (outcome) => {
+    tab({})
+    const documentEvents = new EventTarget()
+    const previousDocument = Object.getOwnPropertyDescriptor(globalThis, 'document')
+    Object.defineProperty(globalThis, 'document', { configurable: true, value: documentEvents })
+    spies.push({
+      mockRestore() {
+        if (previousDocument) {
+          Object.defineProperty(globalThis, 'document', previousDocument)
         } else {
-          expect(saved.saved?.config).toMatchObject({
-            matchId: config.matchId,
-            engineBuild: 'engine-b',
-          })
-          expect(saved.saved?.attemptId).not.toBe(original.attemptId)
+          Reflect.deleteProperty(globalThis, 'document')
         }
-        return
+      },
+    })
+    const saved = new MemorySavedMatches()
+    const original = await trialSave()
+    saved.saved = original
+    greStore = offlineGreStore({ savedMatches: saved })
+    const resume = spyOn(analytics, 'trackGameResume')
+    const lifecycle = spyOn(analytics, 'trackBrowserLifecycle')
+    const connect = spyOn(greStore, 'connectSource')
+    const navigate = spyOn(router, 'reactNavigate').mockImplementation(() => {})
+    const hiddenListeners = new Set<() => void>()
+    const onHidden = spyOn(attemptVisibility, 'onHidden').mockImplementation((listener) => {
+      hiddenListeners.add(listener)
+      return () => {
+        hiddenListeners.delete(listener)
       }
+    })
+    const replay = spyOn(recovery, 'replayBrowserMatch').mockImplementation(
+      async (_engine, _match, active) => {
+        _match.source.start({ onOpen() {}, onReset() {}, onBatch() {}, onError() {}, onClose() {} })
+        const collector = new BrowserReplayCollector(active)
+        original.inputs.forEach((bytes) => collector.outgoing(bytes))
+        return { collector, history: [], batches: [], request: null }
+      },
+    )
+    spies.push(resume, lifecycle, onHidden, connect, navigate, replay)
+    const promote = saved.promote.bind(saved)
+    let entered!: () => void
+    let release!: () => void
+    const queued = new Promise<void>((resolve) => {
+      entered = resolve
+    })
+    const permit = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    const commitWon = outcome.endsWith('after commit')
+    saved.promote = async (...args) => {
+      if (commitWon) {
+        await promote(...args)
+      }
+      entered()
+      await permit
+      if (!commitWon) {
+        await promote(...args)
+      }
+    }
+    const source = new BrowserMatchSource({ send() {} }, config.matchId)
+    const dispose = mock(() => source.stop())
+    const engine = {
+      releaseId: 'engine-b',
+      createMatch: async () => ({ matchId: config.matchId, source }),
+      dispose,
+      failureCause: () => null,
+    } as unknown as BrowserEngine
+    const session = new GreSessionStore(null, () => engine, {
+      store: greStore,
+      reportFailure,
+      markers: new LiveMatchMarkers(fakeOrigin().page().marker),
+      saved,
+      crossBuildPair: 'engine-a:engine-b',
+      browserReleaseId: async () => 'engine-b',
+    })
+    const resuming = session.resumeSaved(original, 'offer')
+    await queued
+    expect(session.snapshot().browserPhase).toBe('recovering')
+    expect(connect).not.toHaveBeenCalled()
+    expect(resume.mock.calls.map(([event]) => event)).toEqual(['started'])
+    if (outcome.startsWith('cancel')) {
+      await session.leave()
+    } else if (outcome.startsWith('timeout')) {
+      // Deliver the host's timeout while IndexedDB's completion is still held.
+      const running = session as unknown as { browserRecoveryController: AbortController }
+      running.browserRecoveryController.abort(new Error('Recovery took too long.'))
+    } else if (outcome.startsWith('worker closes')) {
+      source.receiveClose()
+    }
+    const activates = outcome === 'commit' || outcome === 'timeout after commit'
+    if (!activates) {
       release()
-      expect(await resuming).toBe(true)
-      expect(session.snapshot().browserPhase).toBe('active')
-      expect(connect).toHaveBeenCalledTimes(1)
-      expect(saved.saved?.attemptId).not.toBe(original.attemptId)
-      expect(saved.saved?.config).toMatchObject({
-        matchId: config.matchId,
-        engineBuild: 'engine-b',
-      })
-      expect(session.config?.attemptId).toBe(saved.saved?.attemptId)
-      const input = await buildGreWrapper({ type: 15, gameStateId: 12 })
-      greStore.saver.framesSent(input)
-      await greStore.saver.settled()
-      expect(saved.saved?.inputs.at(-1)).toEqual(input)
-      session.clear()
-    },
-  )
+      expect(await resuming).toBe(false)
+      expect(session.snapshot().browserPhase).toBe('idle')
+      expect(connect).not.toHaveBeenCalled()
+      if (!commitWon) {
+        expect(saved.saved).toEqual(original)
+      } else {
+        expect(saved.saved?.config).toMatchObject({
+          matchId: config.matchId,
+          engineBuild: 'engine-b',
+        })
+        expect(saved.saved?.attemptId).not.toBe(original.attemptId)
+      }
+      if (outcome.startsWith('worker closes')) {
+        expect(resume).toHaveBeenLastCalledWith(
+          'failed',
+          expect.anything(),
+          expect.objectContaining({ reason: 'replayed-match-closed' }),
+        )
+      } else if (outcome === 'timeout before commit') {
+        expect(resume).toHaveBeenLastCalledWith(
+          'failed',
+          expect.anything(),
+          expect.objectContaining({ reason: 'replay-timeout' }),
+        )
+      }
+      return
+    }
+    release()
+    expect(await resuming).toBe(true)
+    expect(session.snapshot().browserPhase).toBe('active')
+    expect(dispose).not.toHaveBeenCalled()
+    expect(connect).toHaveBeenCalledTimes(1)
+    expect(saved.saved?.attemptId).not.toBe(original.attemptId)
+    expect(saved.saved?.config).toMatchObject({
+      matchId: config.matchId,
+      engineBuild: 'engine-b',
+    })
+    expect(session.config?.attemptId).toBe(saved.saved?.attemptId)
+    const input = await buildGreWrapper({ type: 15, gameStateId: 12 })
+    greStore.saver.framesSent(input)
+    await greStore.saver.settled()
+    expect(saved.saved?.inputs.at(-1)).toEqual(input)
+    Object.defineProperty(greStore, 'isBrowserBoardReady', { get: () => true })
+    hiddenListeners.forEach((listener) => listener())
+    documentEvents.dispatchEvent(new Event('freeze'))
+    documentEvents.dispatchEvent(new Event('resume'))
+    globalThis.dispatchEvent(new Event('pagehide'))
+    const destinationAttempt = session.config!.attemptId!
+    expect(
+      lifecycle.mock.calls
+        .filter(
+          ([stage, context]) =>
+            (stage === 'page-exit' || stage === 'page-freeze' || stage === 'page-resume') &&
+            context.matchId === config.matchId,
+        )
+        .map(([stage, context, detail]) => [context.attemptId, detail?.via ?? stage]),
+    ).toEqual([
+      [destinationAttempt, 'hidden'],
+      [destinationAttempt, 'page-freeze'],
+      [destinationAttempt, 'page-resume'],
+      [destinationAttempt, 'pagehide'],
+    ])
+    session.clear()
+  })
 
   it('preserves a rejected cross-build save and does not replay it again after reload', async () => {
     const navigate = spyOn(router, 'reactNavigate').mockImplementation(() => {})

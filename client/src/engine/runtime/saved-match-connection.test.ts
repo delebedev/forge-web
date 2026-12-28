@@ -7,6 +7,8 @@ import {
   type SavedMatchMeta,
 } from './saved-match'
 
+type FakeRange = { attemptId: string }
+
 /** The part of IndexedDB the saved match uses, with connections the test can close as a browser does. */
 class FakeIndexedDb {
   readonly stores = new Map<string, Map<string, unknown>>()
@@ -31,6 +33,7 @@ class FakeIndexedDb {
         if (failure) {
           throw new DOMException('Internal error.', failure)
         }
+        let completes: ReturnType<typeof setTimeout> | undefined
         const tx = {
           objectStore: (name: string) => this.store(name),
           abort: () => {
@@ -39,7 +42,11 @@ class FakeIndexedDb {
             ;(tx['onabort'] as (() => void) | undefined)?.()
           },
         } as Record<string, unknown>
-        const completes = setTimeout(() => (tx['oncomplete'] as (() => void) | undefined)?.(), 5)
+        Object.defineProperty(tx, 'oncomplete', {
+          set: (listener: () => void) => {
+            completes = setTimeout(listener, 0)
+          },
+        })
         return tx
       },
     }
@@ -53,6 +60,16 @@ class FakeIndexedDb {
 
   closeConnections() {
     this.connections.forEach((connection) => (connection.closed = true))
+  }
+
+  /** The deployed v1 writer: overwrite `current`, clear `inputs`; do not touch other `meta` keys. */
+  legacyBegin(meta: SavedMatchMeta, inputs: Uint8Array[]) {
+    this.stores.get('meta')!.set(JSON.stringify('current'), structuredClone(meta))
+    const oldInputs = this.stores.get('inputs')!
+    oldInputs.clear()
+    inputs.forEach((bytes, index) =>
+      oldInputs.set(JSON.stringify([meta.attemptId, index]), structuredClone(bytes)),
+    )
   }
 
   private request(result: unknown): Record<string, unknown> {
@@ -74,9 +91,25 @@ class FakeIndexedDb {
         queueMicrotask(() => hold(() => (req['onsuccess'] as (() => void) | undefined)?.()))
         return req
       },
-      getAll: () => this.request([...rows.values()]),
+      getAll: (range: FakeRange) =>
+        this.request(
+          [...rows.entries()]
+            .filter(([key]) => key.startsWith(`[${JSON.stringify(range.attemptId)},`))
+            .map(([, value]) => value),
+        ),
       put: (value: unknown, key: unknown) => rows.set(JSON.stringify(key), structuredClone(value)),
-      delete: (key: unknown) => rows.delete(JSON.stringify(key)),
+      delete: (key: unknown) => {
+        if (key && typeof key === 'object' && 'attemptId' in key) {
+          const prefix = `[${JSON.stringify(key.attemptId)},`
+          for (const candidate of rows.keys()) {
+            if (candidate.startsWith(prefix)) {
+              rows.delete(candidate)
+            }
+          }
+        } else {
+          rows.delete(JSON.stringify(key))
+        }
+      },
       clear: () => rows.clear(),
     }
   }
@@ -100,7 +133,7 @@ let saved: IndexedDbSavedMatches
 beforeEach(() => {
   db = new FakeIndexedDb()
   globals.indexedDB = db
-  globals.IDBKeyRange = { bound: () => null }
+  globals.IDBKeyRange = { bound: ([attemptId]: [string]): FakeRange => ({ attemptId }) }
   saved = new IndexedDbSavedMatches()
 })
 afterEach(() => {
@@ -225,4 +258,31 @@ it('the existing attempt-id-only writer cannot touch the promoted save', async (
   ).toBeInstanceOf(SavedMatchReplaced)
   await saved.remove('a')
   expect(await saved.load()).toEqual(destination)
+})
+
+it('a late unconditional legacy rebuild cannot overwrite or resurrect the promoted match', async () => {
+  await saved.begin(meta('a'), [bytes(1)])
+  const original = (await saved.load())!
+  const destination = {
+    ...meta('b'),
+    config: { ...original.config, attemptId: 'b', engineBuild: 'next' },
+    inputs: [bytes(2), bytes(3)],
+  }
+  await saved.promote(original, destination, new AbortController().signal)
+  const { inputs: _, ...oldMeta } = original
+  db.legacyBegin(oldMeta, [bytes(4)])
+  expect(await new IndexedDbSavedMatches().load()).toEqual(destination)
+
+  // A same-build rebuild of the destination stays on the protected keys.
+  const { inputs, ...promotedMeta } = destination
+  await saved.begin(promotedMeta, inputs)
+  await saved.append('b', 2, bytes(5))
+  db.legacyBegin(oldMeta, [bytes(6)])
+  expect(await saved.load()).toEqual({ ...destination, inputs: [...inputs, bytes(5)] })
+
+  await saved.remove('b')
+  db.legacyBegin(oldMeta, [bytes(6)])
+  expect(await saved.load()).toBeNull()
+  await saved.begin(meta('new-game'), [bytes(7)])
+  expect(await saved.load()).toEqual({ ...meta('new-game'), inputs: [bytes(7)] })
 })

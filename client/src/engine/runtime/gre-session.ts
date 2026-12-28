@@ -1038,13 +1038,26 @@ export class GreSessionStore {
     const generation = ++this.browserLaunchGeneration
     this.notify()
     let replaying = false
+    let promoting = false
+    let promotionSignal: AbortSignal | undefined
+    let promotionCommitted = false
     try {
       const engine = this.recoveryEngine ?? this.browserEngineFactory(this.onBrowserEvent)
       this.recoveryEngine = null
       // The failed engine, or one a deck check left on the page, would sit idle beside it.
       this.browserEngine?.dispose()
       this.browserEngine = engine
-      controller.signal.addEventListener('abort', () => engine.dispose(), { once: true })
+      controller.signal.addEventListener(
+        'abort',
+        () => {
+          // During promotion, let IndexedDB tell us whether abort or commit won before
+          // retiring the destination worker. Leave still explicitly disposes it.
+          if (!promoting) {
+            engine.dispose()
+          }
+        },
+        { once: true },
+      )
       const trialPlan = trial
         ? await trial.plan(
             this.browserReleaseId,
@@ -1103,29 +1116,39 @@ export class GreSessionStore {
         return 'superseded'
       }
       this.browserReplayMs = performance.now() - replayFrom
-      const committed =
-        destination && trial
-          ? await this.store.saver.commitResume(
-              destination,
-              recovered.collector,
-              trial.saved,
-              controller.signal,
-            )
-          : undefined
-      if (committed) {
-        if (performance.now() >= clock.deadlineAt) {
-          clock.abort()
+      let committed
+      if (destination && trial) {
+        const workerStopped = () =>
+          engine.failureCause() ??
+          new BrowserRecoveryError('The replayed match closed.', 'replayed-match-closed')
+        if (match.source.interrupted.aborted || !match.source.isOpen) {
+          throw workerStopped()
         }
-        controller.signal.throwIfAborted()
+        promotionSignal = AbortSignal.any([controller.signal, match.source.interrupted])
+        promoting = true
+        try {
+          committed = await this.store.saver.commitResume(
+            destination,
+            recovered.collector,
+            trial.saved,
+            promotionSignal,
+          )
+        } catch (error) {
+          if (match.source.interrupted.aborted && error === match.source.interrupted.reason) {
+            throw workerStopped()
+          }
+          throw error
+        } finally {
+          promoting = false
+        }
+        // A delayed completion callback does not change a committed transaction into a timeout.
+        promotionCommitted = true
+        clearTimeout(timeout)
         if (generation !== this.browserLaunchGeneration || this.config !== config) {
           return 'superseded'
         }
-        const failure = engine.failureCause()
-        if (failure) {
-          throw failure
-        }
-        if (!match.source.isOpen) {
-          throw new BrowserRecoveryError('The replayed match closed.', 'replayed-match-closed')
+        if (match.source.interrupted.aborted || !match.source.isOpen) {
+          throw workerStopped()
         }
       }
       this.browserLastStage = 'match-started'
@@ -1148,6 +1171,9 @@ export class GreSessionStore {
       if (committed) {
         this.config = active
         saveGreMatchConfig(active)
+        if (context) {
+          this.armBrowserExit(context)
+        }
       }
       this.streamedAttemptId = active.attemptId!
       this.watchBrowserProgress()
@@ -1162,7 +1188,10 @@ export class GreSessionStore {
       if (generation !== this.browserLaunchGeneration || this.config !== config) {
         return 'superseded'
       }
-      const aborted = controller.signal.aborted
+      const aborted =
+        controller.signal.aborted &&
+        !promotionCommitted &&
+        (!promotionSignal || promotionSignal.reason === controller.signal.reason)
       return {
         error: aborted ? controller.signal.reason : error,
         diagnostic: aborted
