@@ -4,6 +4,23 @@
   padding: clamp(18px, 4vw, 36px);
 }
 
+.lobby:has(> [data-loading-status]) {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  box-sizing: border-box;
+  height: 100%;
+  padding-bottom: 0;
+}
+
+.lobby:has(> [data-loading-status]) .header {
+  margin-bottom: 0;
+}
+
+.setup:has(> [data-loading-status]) {
+  align-self: stretch;
+  grid-template-rows: 1fr auto;
+}
+
 .header,
 .actions,
 .rosterHeading {

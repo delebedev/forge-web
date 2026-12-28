@@ -3,7 +3,7 @@
   align-items: center;
   justify-content: center;
 }
-.space { min-height: 64dvh; }
+.space { min-height: 100%; }
 .overlay { position: absolute; inset: 0; z-index: 400; pointer-events: none; }
 .overlay button { pointer-events: auto; }
 /* Keep the label, track and Cancel still as the optional detail changes. */

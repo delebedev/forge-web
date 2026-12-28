@@ -29,7 +29,10 @@ export function LoadingStatus({
   }, [slowDetail])
 
   return (
-    <div className={overlay ? styles.overlay : styles.space}>
+    <div
+      className={overlay ? styles.overlay : styles.space}
+      data-loading-status={!overlay || undefined}
+    >
       <div className={styles.loading}>
         <div role="status">
           <div className={styles.title} role="heading" aria-level={2}>
