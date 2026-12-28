@@ -1,0 +1,59 @@
+.screen {
+  max-width: 800px;
+  margin-inline: auto;
+  padding: clamp(18px, 4vw, 36px);
+}
+
+.header,
+.actions,
+.opponent {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.header,
+.opponent {
+  justify-content: space-between;
+}
+
+.header {
+  margin-bottom: 20px;
+}
+
+.header h1 {
+  margin: 0;
+  font: 600 clamp(28px, 4vw, 40px)/1.12 var(--public-display);
+  letter-spacing: -0.04em;
+}
+
+.screen p {
+  margin: 0;
+  color: var(--public-muted);
+}
+
+.opponents {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.opponent {
+  min-height: 48px;
+  padding: 8px 14px;
+  border: 1px solid var(--public-line);
+  border-radius: 8px;
+  background: var(--public-surface);
+}
+
+.name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.name p {
+  font-size: 14px;
+}
