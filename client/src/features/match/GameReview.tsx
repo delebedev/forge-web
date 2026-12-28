@@ -71,6 +71,7 @@ function Timeline({
       observer.observe(box)
       return () => observer.disconnect()
     }
+    return undefined
   }, [index, all])
   return (
     <div className={styles.timeline}>
