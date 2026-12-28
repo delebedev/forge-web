@@ -1,3 +1,5 @@
+import type { reviewEvents } from '@shared/observability/analytics-review'
+import { BrowserRecoveryError } from '@engine/worker/browser-match-recovery'
 import { TurnStrip } from './TurnStrip'
 import type { ReactNode, RefObject } from 'react'
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
@@ -219,7 +221,8 @@ function ReviewBoard({
 export default function GameReview({
   journal,
   config,
-  close,
+  close: leave,
+  events,
   finished,
   initialTurn,
   historyEvent,
@@ -229,6 +232,7 @@ export default function GameReview({
   onReportBug: () => void
   journal: TranscriptBundle
   config: GreStartConfig
+  events?: ReturnType<typeof reviewEvents>
   close: () => void
   finished: boolean
   initialTurn?: number
@@ -243,7 +247,12 @@ export default function GameReview({
   const [status, setStatus] = useState('Loading game…')
   const [error, setError] = useState('')
   const branch = useRef<AbortController | null>(null)
+  const navigated = useRef(false)
   const current = moments[index]
+  function close() {
+    events?.report(practice ? 'practice-close' : 'close')
+    leave()
+  }
   useEffect(() => {
     let active = true
     void Promise.all([source.ready(), reviewMoments(journal)])
@@ -269,23 +278,35 @@ export default function GameReview({
           setError('This event is unavailable. Showing the turn instead.')
         }
         setIndex(exact >= 0 ? exact : (landing?.focus ?? 0))
+        events?.report(stops.length ? 'ready' : 'empty')
         setMoments(stops)
         setStatus(stops.length ? '' : 'No choices recorded yet.')
       })
-      .catch(() => setStatus('This game could not be loaded.'))
+      .catch(() => {
+        if (active) {
+          events?.report('failed')
+          setStatus('This game could not be loaded.')
+        }
+      })
     return () => {
       active = false
       branch.current?.abort()
       source.stop()
       store.clearSession()
     }
-  }, [journal, store, source, initialTurn, historyEvent])
+  }, [journal, store, source, initialTurn, historyEvent, events])
   useLayoutEffect(() => {
     if (current && !practice) {
       source.seek(current.frame)
     }
   }, [current, practice, source])
   function back() {
+    if (practice) {
+      events?.report('practice-back')
+    }
+    discard()
+  }
+  function discard() {
     branch.current?.abort()
     branch.current = null
     setPractice(undefined)
@@ -294,6 +315,10 @@ export default function GameReview({
   }
   function choose(next: number) {
     back()
+    if (next !== index && !navigated.current) {
+      navigated.current = true
+      events?.report('navigate')
+    }
     setIndex(next)
   }
   useEffect(() => {
@@ -330,12 +355,14 @@ export default function GameReview({
     if (!origin?.answer) {
       return
     }
-    back()
+    discard()
     const controller = new AbortController()
+    const attempt = events?.practice(controller.signal, origin === current, origin.turn)
     branch.current = controller
     setStatus('Opening practice…')
     const timer = setTimeout(() => {
       if (branch.current === controller) {
+        attempt?.finish('timeout')
         back()
         setError('Opening took too long. Try again.')
       }
@@ -351,13 +378,19 @@ export default function GameReview({
             setStatus('Replaying moves · ' + done + ' / ' + total)
           }
         },
+        attempt?.responseSent,
       )
       if (!controller.signal.aborted) {
+        attempt?.finish('ready')
         setPractice(game)
         setStatus('')
       }
-    } catch {
+    } catch (error) {
       if (!controller.signal.aborted) {
+        attempt?.finish(
+          'failed',
+          error instanceof BrowserRecoveryError ? error.reason : 'replay-threw',
+        )
         back()
         setError('We couldn’t verify this position. Try another choice.')
       }

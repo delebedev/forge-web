@@ -461,6 +461,31 @@ page was backgrounded and never came back. A match that ends with neither and
 no terminal event stopped without warning: a crash, a tab killed while visible,
 or a blocked tracker. Closing a tab usually sends `hidden` and then `pagehide`.
 
+## Solo review and practice
+
+Use distinct original `match_id` values on `game-review` for adoption. Join
+`game-start` for format. Count attempts separately for restore reliability.
+The usual analytics filter applies. No move, deck, card, journal, seed or
+error text is attached. Practice creates no second game in match analytics.
+
+- `available` counts eligible matches per mount, including compact layouts.
+  It measures access, not visibility. `help` counts opening the original
+  timeline hint. `final-board` counts dismissing the result to inspect the
+  table, including Escape. Neither counts as opening a historical position.
+- `open` records entry via `timeline`, `history`, `menu` or `result`.
+  `phase` is `live` or `finished` at entry. `ready`, `empty` or `failed`
+  describes loading. `navigate` counts the first change of position per open.
+  `close` returns directly from review to the original game or result.
+- Compare `practice-start` with `practice-ready`, `practice-failed`,
+  `practice-timeout` and `practice-cancelled` by target `turn` and `choice`
+  (`selected` or `previous`). Each settled attempt emits one outcome with
+  `duration_ms`. Failures include a bounded recovery `reason`. Closing the
+  tab or losing telemetry can leave unmatched starts.
+- `practice-played` counts the first sent decision response after restore,
+  including passing. It does not imply a different move. `practice-back`
+  returns to the recorded choice. `practice-close` exits directly to the
+  original. Hovering and subsequent decisions emit no review events.
+
 ## Board weight
 
 Browser matches report how large the battlefield grew, so heavy boards and what

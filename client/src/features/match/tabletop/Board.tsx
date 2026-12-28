@@ -63,6 +63,7 @@ export type BoardProps = {
   winHoldMs?: number
   extraSettings?: ReactNode
   tableControls?: ReactNode
+  onReviewResult?: () => void
   onHistory?: TableFrame['onHistory']
   timeline?: ReactNode
   onReportBug?: () => void
@@ -161,6 +162,7 @@ export function Board({
   extraSettings,
   tableControls,
   onHistory,
+  onReviewResult,
   timeline,
   onReportBug,
   visitor,
@@ -183,6 +185,12 @@ export function Board({
   const [inspectedResult, inspectResult] = useState<typeof outcome>(null)
   const writingFeedback = useFeedbackOpen()
   const canReview = Boolean(onHistory && timeline)
+  function viewResult() {
+    if (canReview) {
+      onReviewResult?.()
+    }
+    inspectResult(outcome)
+  }
   const canInspect = (!outcomeContent || canReview) && tableControls === undefined
   const inspecting = !!outcome && canInspect && inspectedResult === outcome
   // A win is first seen on the board: the result waits for the last motion, then a short hold, or a tap.
@@ -535,7 +543,7 @@ export function Board({
             onCancel={(event) => {
               event.preventDefault()
               if (canInspect) {
-                inspectResult(outcome)
+                viewResult()
               }
             }}
             aria-labelledby="match-outcome"
@@ -568,11 +576,7 @@ export function Board({
               </div>
             )}
             {canInspect && (
-              <button
-                className={styles.inspect}
-                type="button"
-                onClick={() => inspectResult(outcome)}
-              >
+              <button className={styles.inspect} type="button" onClick={() => viewResult()}>
                 {canReview ? 'Review game' : 'View battlefield'}
               </button>
             )}

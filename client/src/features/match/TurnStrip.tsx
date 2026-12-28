@@ -7,6 +7,7 @@ import { TimelineHelp } from './TimelineHelp'
 import styles from './TurnStrip.module.css'
 
 export function TurnStrip({
+  onHelp,
   last,
   selected,
   live,
@@ -15,6 +16,7 @@ export function TurnStrip({
   returnLive,
   scroll,
 }: {
+  onHelp?: () => void
   last: number
   selected: number
   live?: boolean
@@ -43,7 +45,7 @@ export function TurnStrip({
   const returning = !!returnLive && hint?.turn === last
   return (
     <nav className={styles.strip} aria-label="Game timeline">
-      <TimelineHelp />
+      <TimelineHelp onHelp={onHelp} />
       <div
         className={styles.turns}
         ref={list}

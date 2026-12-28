@@ -268,6 +268,7 @@ export async function openPractice(
   answer: number,
   signal: AbortSignal,
   progress: (done: number, total: number) => void,
+  responseSent?: () => void,
 ) {
   if (config.privateMatch || config.execution !== 'browser' || !Number.isSafeInteger(config.seed)) {
     throw Error('Unavailable game')
@@ -278,7 +279,7 @@ export async function openPractice(
     throw Error('Incomplete recording')
   }
   const engine = new BrowserEngine(() => {})
-  const store = GreStore.practice()
+  const store = GreStore.practice(responseSent)
   const priority = new PriorityController(store)
   const dispose = () => {
     store.clearSession()

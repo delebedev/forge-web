@@ -1,3 +1,4 @@
+import { reviewEvents } from '@shared/observability/analytics-review'
 import { TurnStrip } from './TurnStrip'
 import { timelineTurns, turnPreview } from './timeline-turns'
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
@@ -227,7 +228,12 @@ export function GrePlay({
     greSession.startBrowser({ seat1Deck, seat2Deck, gameType: 'constructed' })
   }
 
-  const [review, setReview] = useState<ReturnType<typeof greStore.browserReplaySnapshot>>(null)
+  const [review, setReview] = useState<{
+    journal: NonNullable<ReturnType<typeof greStore.browserReplaySnapshot>>
+    initialTurn?: number
+    historyEvent?: { id: number; stateId: number }
+    events: ReturnType<typeof reviewEvents>
+  }>()
   const canReview =
     interactive &&
     tableControls === undefined &&
@@ -235,7 +241,14 @@ export function GrePlay({
     !initialConfig.privateMatch &&
     (board.connected || board.gameOver)
   const timelineScroll = useRef<{ last: number; top: number } | null>(null)
-  const [reviewTurn, setReviewTurn] = useState<number>()
+  const available = useRef('')
+  const events = reviewEvents(board.currentMatchId, board.gameOver)
+  useEffect(() => {
+    if (canReview && available.current !== board.currentMatchId) {
+      available.current = board.currentMatchId
+      events.report('available')
+    }
+  }, [canReview, board.currentMatchId, events])
   async function previewTurn(turn: number) {
     const journal = greStore.browserReplaySnapshot()
     if (!journal) {
@@ -246,27 +259,30 @@ export function GrePlay({
     const target = timelineTurns(stops).find((t) => stops[t.start]?.turn === turn)
     return target ? turnPreview(stops, target.focus) : undefined
   }
-  const [historyEvent, setHistoryEvent] = useState<{ id: number; stateId: number }>()
-  const showReview = (turn?: number, event?: { id: number; stateId: number }) => {
+  const showReview = (
+    entry: 'timeline' | 'history' | 'menu' | 'result',
+    initialTurn?: number,
+    historyEvent?: { id: number; stateId: number },
+  ) => {
+    const session = reviewEvents(board.currentMatchId, board.gameOver, entry)
+    session.report('open')
     const snapshot = greStore.browserReplaySnapshot()
-    if (snapshot) {
-      setHistoryEvent(event)
-      setReviewTurn(turn)
-      setReview(structuredClone(snapshot))
+    if (!snapshot || snapshot.matchId !== board.currentMatchId) {
+      session.report('failed')
+      return
     }
+    setReview({ journal: structuredClone(snapshot), initialTurn, historyEvent, events: session })
   }
-  if (canReview && review && review.matchId === board.currentMatchId) {
+  if (canReview && review && review.journal.matchId === board.currentMatchId) {
     return (
       <Suspense fallback={<p>Opening review…</p>}>
         <GameReview
-          journal={review}
-          initialTurn={reviewTurn}
-          historyEvent={historyEvent}
+          {...review}
           timelineScroll={timelineScroll}
           onReportBug={reportBug}
           config={initialConfig}
           finished={board.gameOver}
-          close={() => setReview(null)}
+          close={() => setReview(undefined)}
         />
       </Suspense>
     )
@@ -536,7 +552,11 @@ export function GrePlay({
                   </section>
                 )}
                 {canReview && board.turnNumber === 0 && (
-                  <button type="button" className={styles.review} onClick={() => showReview()}>
+                  <button
+                    type="button"
+                    className={styles.review}
+                    onClick={() => showReview('result')}
+                  >
                     Review game
                   </button>
                 )}
@@ -554,7 +574,7 @@ export function GrePlay({
                         : cx(styles.reviewMenu, styles.compactOnly)
                     }
                     data-close-options
-                    onClick={() => showReview()}
+                    onClick={() => showReview('menu')}
                   >
                     Review game
                   </button>
@@ -570,8 +590,11 @@ export function GrePlay({
               </>
             }
             tableControls={tableControls}
+            onReviewResult={canReview ? () => events.report('final-board') : undefined}
             onHistory={
-              canReview ? (turn, id, stateId) => showReview(turn, { id, stateId }) : undefined
+              canReview
+                ? (turn, id, stateId) => showReview('history', turn, { id, stateId })
+                : undefined
             }
             timeline={
               canReview &&
@@ -583,7 +606,8 @@ export function GrePlay({
                   scroll={timelineScroll}
                   selected={board.turnNumber}
                   live={!board.gameOver}
-                  choose={showReview}
+                  onHelp={() => events.report('help')}
+                  choose={(turn) => showReview('timeline', turn)}
                   preview={previewTurn}
                 />
               )
