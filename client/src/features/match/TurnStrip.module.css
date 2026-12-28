@@ -11,6 +11,12 @@
   max-height:min(44vh, calc(78vh - 340px));
   overflow-y:auto;
   scrollbar-width:none;
+  opacity:.78;
+}
+.strip:hover .turns,
+.strip:has(:focus-visible) .turns {opacity:1}
+@media (prefers-reduced-motion:no-preference) {
+  .turns {transition:opacity 140ms ease}
 }
 .turns button {
   flex:none;
