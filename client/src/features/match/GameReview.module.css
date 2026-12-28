@@ -73,8 +73,6 @@
   font:inherit;
 }
 .controls button{width:30px;height:32px;font-size:24px;border-radius:6px}
-.controls button:last-child{color:var(--warm);font-size:14px;width:auto;min-width:94px;white-space:nowrap}
-.controls button:last-child span {font-size:11px}
 .controls > span {min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .focus .primary small{display:block;font-size:13px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.5}
 .focus .primary{min-width:0;padding:6px 10px}
@@ -160,10 +158,8 @@
   font:500 14px var(--public-body);
   text-shadow:0 1px 4px #000;
 }
-.practice strong {color:var(--public-accent);white-space:nowrap}
+.practice strong {grid-column:1 / -1;color:var(--public-accent);white-space:nowrap}
 .practice button {font-size:14px;height:38px;padding:0 5px;background:#161922b8}
-.practice button:first-of-type {justify-self:end; height:32px; padding:0 10px; border:none; background:none}
-.practice button:first-of-type:hover {color:var(--public-accent)}
 .room:has(:global(.casting[data-beside][open])) .practice {display:none}
 @media(max-width:919px),(max-height:589px) {
   .practice {bottom:132px; width:208px}

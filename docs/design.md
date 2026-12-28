@@ -5,6 +5,7 @@ they should see both life totals, whose turn it is, the current phase and
 what they can do next. Keep the primary action visible as choices scroll.
 
 The timeline tells you when, the history tells you what, and the battlefield shows you why.
+Give each interaction one natural home. The timeline belongs to the battlefield and stays there when the game ends.
 
 Use warm charcoal for the default table, off-white for text and clay for actions.
 Card art supplies most of the color. Keep names and game state readable

@@ -182,7 +182,8 @@ export function Board({
   const outcomeDialogRef = useRef<HTMLDialogElement>(null)
   const [inspectedResult, inspectResult] = useState<typeof outcome>(null)
   const writingFeedback = useFeedbackOpen()
-  const canInspect = !outcomeContent && tableControls === undefined
+  const canReview = Boolean(onHistory && timeline)
+  const canInspect = (!outcomeContent || canReview) && tableControls === undefined
   const inspecting = !!outcome && canInspect && inspectedResult === outcome
   // A win is first seen on the board: the result waits for the last motion, then a short hold, or a tap.
   const [revealedOutcome, setRevealedOutcome] = useState<typeof outcome>(null)
@@ -298,6 +299,7 @@ export function Board({
       className={styles.board}
       aria-label="Battlefield"
       data-board="true"
+      data-final-board={(inspecting && canReview) || undefined}
       data-watch-only={watchOnly || undefined}
       data-challenge={context?.turns ? 'true' : undefined}
       data-replay={replay}
@@ -343,7 +345,7 @@ export function Board({
         </button>
       )}
       {visitor}
-      {!outcome && timeline}
+      {(!outcome || inspecting || !interactive) && timeline}
       <div className={styles.phases}>{phases}</div>
       <div className={styles.options}>
         {interactive && !onHistory && !timeline && recap?.label === 'Stop replay' && (
@@ -502,16 +504,28 @@ export function Board({
           onClick={() => setRevealedOutcome(outcome)}
         />
       )}
-      {inspecting && interactive && (
-        <button
-          type="button"
-          autoFocus
-          className={styles.result}
-          onClick={() => inspectResult(null)}
-        >
-          Return to result
-        </button>
-      )}
+      {inspecting &&
+        interactive &&
+        (canReview ? (
+          <section className={styles.finalReview} aria-label="Final position">
+            <strong>
+              {result?.title ?? outcome.title} · Turn {board.turnNumber}
+            </strong>
+            <span>Pick a turn or a play to look back.</span>
+            <button type="button" autoFocus onClick={() => inspectResult(null)}>
+              Back to result
+            </button>
+          </section>
+        ) : (
+          <button
+            type="button"
+            autoFocus
+            className={styles.result}
+            onClick={() => inspectResult(null)}
+          >
+            Return to result
+          </button>
+        ))}
       {outcome && interactive && !holdingWin && !inspecting && (
         <div className={styles.outcomeScrim} data-outcome={outcome.viewerResult} aria-live="polite">
           <dialog
@@ -558,7 +572,7 @@ export function Board({
                 type="button"
                 onClick={() => inspectResult(outcome)}
               >
-                View battlefield
+                {canReview ? 'Review game' : 'View battlefield'}
               </button>
             )}
             <a className={styles.outcomeCommunity} {...discordLinkProps('post-game')}>

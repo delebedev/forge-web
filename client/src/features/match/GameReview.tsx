@@ -29,8 +29,6 @@ function Timeline({
   status,
   error,
   cancel,
-  watching,
-  watch,
   exit,
 }: {
   exit: ReactNode
@@ -42,8 +40,6 @@ function Timeline({
   status: string
   error: string
   cancel: () => void
-  watching: boolean
-  watch: (i?: number) => void
 }) {
   const { hideCardArt } = useBoardView()
   const current = moments[index]!
@@ -94,16 +90,6 @@ function Timeline({
             onClick={() => choose(turns[position + 1]!.focus)}
           >
             ›
-          </button>
-          <button
-            type="button"
-            disabled={!!status}
-            aria-label={watching ? 'Pause' : 'Watch turn'}
-            title={watching ? 'Pause' : 'Watch turn'}
-            onClick={() => watch(watching ? undefined : start)}
-          >
-            <span aria-hidden="true">{watching ? 'Ⅱ' : '▶'}</span>{' '}
-            {watching ? 'Pause' : 'Watch turn'}
           </button>
         </div>
         <div className={styles.events} ref={list} aria-label="Turn history" role="group">
@@ -221,7 +207,11 @@ function ReviewBoard({
       onToggleStop={priority ? (key) => void priority.toggleStop(key) : undefined}
       onFullControl={priority ? (enabled) => void priority.setFullControl(enabled) : undefined}
       onStopPassing={settings?.passing ? () => void priority?.cancelYield() : undefined}
-      outcomeExtra={actions}
+      outcomeExtra={
+        <button className={styles.exit} type="button" onClick={back}>
+          Back to review
+        </button>
+      }
     />
   )
 }
@@ -295,26 +285,7 @@ export default function GameReview({
       source.seek(current.frame)
     }
   }, [current, practice, source])
-  const [watching, setWatching] = useState(false)
-  useEffect(() => {
-    if (!watching || !current) {
-      return
-    }
-    const next = moments.findIndex(
-      (m, i) =>
-        i > index && m.turn === current.turn && highlight(moments, i) && m.frame !== current.frame,
-    )
-    const timer = window.setTimeout(() => {
-      if (next < 0) {
-        setWatching(false)
-      } else {
-        setIndex(next)
-      }
-    }, 1150)
-    return () => window.clearTimeout(timer)
-  }, [watching, current, index, moments])
   function back() {
-    setWatching(false)
     branch.current?.abort()
     branch.current = null
     setPractice(undefined)
@@ -400,9 +371,6 @@ export default function GameReview({
   const practiceControls = (
     <section className={styles.practice} aria-label="Practice controls" data-practice-controls="">
       <strong>Practice · {origin?.turn ? 'Turn ' + origin.turn : 'Opening hand'}</strong>
-      <button type="button" onClick={() => void play()}>
-        <span aria-hidden="true">↻</span> Retry
-      </button>
       <button type="button" onClick={back}>
         Back to review
       </button>
@@ -462,13 +430,6 @@ export default function GameReview({
             play={() => void play()}
             status={status}
             error={error}
-            watching={watching}
-            watch={(i) => {
-              if (i !== undefined) {
-                choose(i)
-              }
-              setWatching(i !== undefined)
-            }}
             exit={
               <button className={styles.exit} type="button" onClick={close}>
                 <span aria-hidden="true">←</span>

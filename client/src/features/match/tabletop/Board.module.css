@@ -158,3 +158,24 @@
   cursor:pointer;
 }
 .returnLive:hover {border-color:var(--accent)}
+
+.finalReview {
+  position:absolute;
+  bottom:24px;
+  right:clamp(18px,2vw,40px);
+  width:clamp(192px,20vw,318px);
+  z-index:4;
+  display:grid;
+  gap:5px;
+  text-align:center;
+  font:14px/1.4 var(--public-body);
+  color:var(--muted);
+}
+.finalReview strong {color:var(--ink);font-size:16px}
+.finalReview button {margin-top:6px;min-height:44px;background:#151921be;color:var(--ink);border:1px solid #ffffff35;border-radius:6px;font:600 15px var(--public-body);cursor:pointer}
+.finalReview button:hover {border-color:var(--accent)}
+.board[data-final-board] :global(#decision),
+.board[data-final-board] :global(#prompt footer) {visibility:hidden}
+@media(max-width:1119px),(max-height:589px) {
+  .finalReview span {display:none}
+}

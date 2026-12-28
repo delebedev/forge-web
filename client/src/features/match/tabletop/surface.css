@@ -552,8 +552,8 @@ dialog p { font-size:var(--body-size); line-height:1.32; margin:12px 0 15px; whi
   #play-lines > div > div { display:flex; align-items:center; gap:10px; font-size:var(--caption-size) }
   #play-lines > div > div:not(:first-child) { margin-top:12px }
   #play-lines > div > div::after { content:""; flex:1; border-top:1px solid var(--line) }
-  /* Share the board stacking context with the turn strip while history is open. */
-  &:has(#plays[data-expanded]:not([data-combat])) {
+  /* Stack cards and expanded history must paint and receive clicks above the turn strip. */
+  &:has(#stack:not([hidden]), #plays[data-expanded]:not([data-combat])) {
     isolation:auto;
     /* The playmat now paints behind this surface, inside the isolated board. */
     [data-board][data-playmat]:not([data-playmat="Classic"]) > & { background:none }

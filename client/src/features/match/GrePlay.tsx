@@ -535,7 +535,7 @@ export function GrePlay({
                     )}
                   </section>
                 )}
-                {canReview && (
+                {canReview && board.turnNumber === 0 && (
                   <button type="button" className={styles.review} onClick={() => showReview()}>
                     Review game
                   </button>
@@ -548,7 +548,11 @@ export function GrePlay({
                 {canReview && (
                   <button
                     type="button"
-                    className={styles.reviewMenu}
+                    className={
+                      initialConfig?.puzzleText && !board.gameOver
+                        ? styles.reviewMenu
+                        : cx(styles.reviewMenu, styles.compactOnly)
+                    }
                     data-close-options
                     onClick={() => showReview()}
                   >
@@ -572,14 +576,13 @@ export function GrePlay({
             timeline={
               canReview &&
               board.turnNumber > 0 &&
-              !board.stack.length &&
-              !initialConfig?.puzzleText && (
+              (board.gameOver || !initialConfig?.puzzleText) && (
                 <TurnStrip
                   key={board.currentMatchId}
                   last={board.turnNumber}
                   scroll={timelineScroll}
                   selected={board.turnNumber}
-                  live
+                  live={!board.gameOver}
                   choose={showReview}
                   preview={previewTurn}
                 />

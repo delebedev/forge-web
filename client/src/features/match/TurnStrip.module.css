@@ -13,6 +13,7 @@
   scrollbar-width:none;
   opacity:.78;
 }
+:global([data-final-board]) .turns,
 .strip:hover .turns,
 .strip:has(:focus-visible) .turns {opacity:1}
 @media (prefers-reduced-motion:no-preference) {
