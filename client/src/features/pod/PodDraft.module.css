@@ -1,0 +1,34 @@
+.screen {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  height: 100%;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 2%;
+  border-bottom: 1px solid var(--public-line);
+  background: var(--public-surface);
+}
+
+.status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 20px;
+  color: var(--public-muted);
+  font-size: 14px;
+}
+
+.status strong {
+  color: var(--public-text);
+}
+
+.workspace {
+  flex: 1;
+  min-height: 0;
+}
