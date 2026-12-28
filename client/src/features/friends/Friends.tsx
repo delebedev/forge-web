@@ -1,3 +1,4 @@
+import { InviteLink } from '@shared/ui/InviteLink'
 import { LoadingStatus } from '@shared/ui/LoadingStatus'
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { FriendRoomSchema, FriendStatusSchema } from '@contract/wire-schemas'
@@ -47,16 +48,6 @@ export default function Friends({
 }
 
 function Invite({ state }: { state: RoomState }) {
-  const [copied, setCopied] = useState(false)
-  const [manual, setManual] = useState(false)
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(state.invite!)
-      setCopied(true)
-    } catch {
-      setManual(true)
-    }
-  }
   return (
     <div className={styles.wait}>
       <span className={styles.kicker}>{state.format} · 1v1</span>
@@ -71,15 +62,7 @@ function Invite({ state }: { state: RoomState }) {
           They can borrow <strong>{state.loan}</strong>.
         </p>
       )}
-      <Button onClick={() => void copy()}>{copied ? 'Link copied' : 'Copy invite link'}</Button>
-      {manual && (
-        <input
-          aria-label="Invite link"
-          readOnly
-          value={state.invite}
-          onFocus={(event) => event.target.select()}
-        />
-      )}
+      {state.invite && <InviteLink link={state.invite} variant="primary" />}
       <p role="status">
         Keep this tab open. Closing or refreshing it ends the game for both of you.
       </p>

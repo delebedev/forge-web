@@ -5,43 +5,12 @@ import { TableNameSchema } from '@contract/table-wire'
 import { useCardIndex } from '@features/decks/use-card-index'
 import { SetPicker } from '@features/limited/SetPicker'
 import { Button } from '@shared/ui/Button'
-import { TextField } from '@shared/ui/Field'
+import { InviteLink } from '@shared/ui/InviteLink'
 import { RenameForm } from '@shared/ui/RenameForm'
 import type { PodLobbyProps } from './pod-screen'
 import styles from './PodLobby.module.css'
 
 const SEATS = Array.from({ length: POD_SIZE }, (_, index) => index)
-
-function Invite({ link }: { link: string }) {
-  const [copied, setCopied] = useState(false)
-  const [manual, setManual] = useState(false)
-
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(link)
-      setCopied(true)
-    } catch {
-      setManual(true)
-    }
-  }
-
-  return (
-    <>
-      {manual && (
-        <TextField
-          aria-label="Invite link"
-          autoFocus
-          readOnly
-          value={link}
-          onFocus={(event) => event.currentTarget.select()}
-        />
-      )}
-      <Button variant="secondary" onClick={() => void copy()}>
-        {copied ? 'Link copied' : 'Copy invite link'}
-      </Button>
-    </>
-  )
-}
 
 function BoosterLineup({
   canStart,
@@ -126,7 +95,7 @@ export function PodLobby({ state, send, invite, connected, busy, start, onLeave 
       <header className={styles.header}>
         <h1>Draft together</h1>
         <div className={styles.actions}>
-          {invite && <Invite key={invite} link={invite} />}
+          {invite && <InviteLink key={invite} link={invite} />}
           <Button variant="secondary" onClick={onLeave}>
             {isHost && self ? 'Close pod' : 'Leave pod'}
           </Button>
