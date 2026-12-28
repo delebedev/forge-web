@@ -90,6 +90,13 @@ export class TableRoom implements TableSession {
     })
   }
 
+  /** Both names came from the pod. A saved table name must not overwrite either one. */
+  static forPod(code: string): TableRoom {
+    const room = new TableRoom(code)
+    room.named = true
+    return room
+  }
+
   open(): void {
     this.stopWatching = greStore.subscribe(() => this.watchGame())
     this.link.connect()

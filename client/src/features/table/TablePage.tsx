@@ -14,7 +14,13 @@ import type { TableSession, TableView } from './session'
 import styles from './Table.module.css'
 
 /** Draws every state of a table. The session says what is so; this page only asks and tells. */
-export function TablePage({ session }: { session: TableSession }) {
+export function TablePage({
+  session,
+  returnToPod,
+}: {
+  session: TableSession
+  returnToPod?: () => void
+}) {
   const view = useSyncExternalStore(session.subscribe, session.snapshot, session.snapshot)
   const [ask, setAsk] = useState<Ask>()
   const { table, link, screen } = view
@@ -25,7 +31,7 @@ export function TablePage({ session }: { session: TableSession }) {
   return (
     <>
       {screen === 'game' ? (
-        <Game view={view} session={session} onAsk={onAsk} />
+        <Game view={view} session={session} onAsk={onAsk} returnToPod={returnToPod} />
       ) : (
         <Gathering view={view} session={session} onAsk={onAsk} />
       )}
@@ -137,7 +143,7 @@ function Dealing({ view: { table, link } }: { view: TableView }) {
   )
 }
 
-function Game({ view, session, onAsk }: ScreenProps) {
+function Game({ view, session, onAsk, returnToPod }: ScreenProps & { returnToPod?: () => void }) {
   const { table, link, gameKey, people } = view
   const { viewer } = useBoardSnapshot()
   useEffect(() => {
@@ -147,9 +153,15 @@ function Game({ view, session, onAsk }: ScreenProps) {
   const over = link === 'over' ? ending(view.end ?? 'lost', isHost(table)) : undefined
   const running = !over && !!table && table.stage !== 'lobby'
   const host = isHost(table)
+  const returnLabel = returnToPod
+    ? 'Back to draft pod'
+    : over
+      ? 'Close the board'
+      : 'Back to the table'
+  const goBack = returnToPod ?? session.backToTable
   const back = (
-    <Button size="compact" onClick={session.backToTable}>
-      {over ? 'Close the board' : 'Back to the table'}
+    <Button size="compact" onClick={goBack}>
+      {returnLabel}
     </Button>
   )
   const control = (label: string, act: () => void) => (
@@ -178,8 +190,7 @@ function Game({ view, session, onAsk }: ScreenProps) {
                   ),
                 )}
               {running && host && control('Stop game', () => onAsk({ act: 'stop' }))}
-              {!running &&
-                control(over ? 'Close the board' : 'Back to the table', session.backToTable)}
+              {!running && control(returnLabel, goBack)}
               {!over && control(leaveLabel(view), () => onAsk({ act: 'leave' }))}
             </>
           }
