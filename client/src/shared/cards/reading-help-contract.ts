@@ -22,6 +22,10 @@ const keywordHelp = {
 } as const
 
 const manaSymbols = /^(?:\{[0-9WUBRGCSPXYZ/]+\})+$/
+const artifactGifts = {
+  'Gift a Treasure': `they create a Treasure token before its other effects. It's an artifact with "{T}, Sacrifice this token: Add one mana of any color."`,
+  'Gift a Food': `they create a Food token before its other effects. It's an artifact with "{2}, {T}, Sacrifice this token: You gain 3 life."`,
+} as const
 const giftTokens = {
   'Gift a tapped Fish': 'a tapped 1/1 blue Fish creature token',
   'Gift an Octopus': 'an 8/8 blue Octopus creature token',
@@ -30,16 +34,22 @@ const giftTokens = {
 /** Returns the declaration (not the reminder) that must appear on this face. */
 export function readingDeclaration(item: MechanicHelp, typeLine: string): string | undefined {
   const { keyword, title, cost, description } = item
-  if (keyword === 'Gift' && !cost && item.reminderAt != null && Object.hasOwn(giftTokens, title)) {
+  if (keyword === 'Gift' && !cost && item.reminderAt != null) {
+    const spell = /\b(?:Instant|Sorcery)\b/.test(typeLine.split('—')[0] ?? '')
+    const start = 'You may promise an opponent a gift as you cast this spell. If you do, '
+    if (spell && Object.hasOwn(artifactGifts, title)) {
+      return description === start + artifactGifts[title as keyof typeof artifactGifts]
+        ? title
+        : undefined
+    }
+    if (!Object.hasOwn(giftTokens, title)) {
+      return undefined
+    }
     const token = giftTokens[title as keyof typeof giftTokens]
-    const instantOrSorcery = /\b(?:Instant|Sorcery)\b/.test(typeLine.split('—')[0] ?? '')
-    const effect = instantOrSorcery
+    const effect = spell
       ? `they create ${token} before its other effects.`
       : `when it enters, they create ${token}.`
-    return description ===
-      `You may promise an opponent a gift as you cast this spell. If you do, ${effect}`
-      ? title
-      : undefined
+    return description === start + effect ? title : undefined
   }
   if (keyword === 'Goad' && title === 'Goad' && !cost) {
     return description ===
@@ -53,6 +63,19 @@ export function readingDeclaration(item: MechanicHelp, typeLine: string): string
       description === `You may pay an additional ${cost} as you cast this spell.`
     ) {
       return `${title} ${cost}`
+    }
+    if (keyword === 'Warp') {
+      const types = typeLine.split('—')[0] ?? ''
+      const subject = /\bCreature\b/.test(types)
+        ? 'creature'
+        : /\bEnchantment\b/.test(types)
+          ? 'enchantment'
+          : undefined
+      return subject &&
+        description ===
+          `You may cast this card from your hand for its warp cost. Exile this ${subject} at the beginning of the next end step, then you may cast it from exile on a later turn.`
+        ? `${title} ${cost}`
+        : undefined
     }
     if (keyword === 'Ward') {
       const tail = ` becomes the target of a spell or ability an opponent controls, counter it unless that player pays ${cost}.`

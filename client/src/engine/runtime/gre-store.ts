@@ -127,14 +127,23 @@ export type MatchExitState = {
 export class GreStore {
   private readonly dependencies: GreStoreDependencies
 
-  constructor(dependencies: GreStoreDependencies = pageDependencies) {
+  static practice(responseSent?: () => void) {
+    return new GreStore(pageDependencies, { responseSent })
+  }
+
+  constructor(
+    dependencies: GreStoreDependencies = pageDependencies,
+    practice?: { responseSent?: () => void },
+  ) {
     this.dependencies = dependencies
     this.analytics = new GameAnalytics(dependencies.liveMatches, undefined, () =>
       boardWeight(this.state.tables, this.viewerSeatId),
     )
     this.replay = new GreReplayRecorder(dependencies, () => this.publish())
     this.saver = new GreMatchSaver(dependencies.savedMatches ?? null)
-    this.events = new GreStoreEvents([this.diagnostics, this.analytics, this.replay, this.saver])
+    this.events = new GreStoreEvents(
+      practice ? [practice] : [this.diagnostics, this.analytics, this.replay, this.saver],
+    )
   }
   connected = false
   status = 'idle'

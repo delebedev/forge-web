@@ -1,0 +1,117 @@
+/** The tables a planned stop leaves for the next start, in one file. It holds browser ids: never log its content. */
+import { readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { z } from 'zod'
+import {
+  RelayPageSchema,
+  TABLE_SEATS,
+  TableCodeSchema,
+  TableDeckSchema,
+  TableSeatSchema,
+  TableStateSchema,
+} from './contract/table-wire.ts'
+import { Logger } from './platform/log.ts'
+import type { Table } from './table-lobby.ts'
+
+/** Raise it when an older server would misread the file. */
+const VERSION = 1
+/** Pages stop trying to get their table back after two minutes. */
+export const TABLE_FILE_MAX_AGE_MS = 120_000
+
+const Count = z.number().int().min(0)
+
+const SavedSeatSchema = TableSeatSchema.pick({
+  kind: true,
+  name: true,
+  ready: true,
+  link: true,
+  left: true,
+  player: true,
+}).extend({
+  number: TableSeatSchema.shape.seat,
+  owner: z.object({ browserId: z.string(), as: z.number().int() }).nullable(),
+  page: RelayPageSchema.or(z.literal('')),
+  deck: TableDeckSchema.nullable(),
+})
+
+const SavedTableSchema = TableStateSchema.pick({
+  format: true,
+  stage: true,
+  game: true,
+  last: true,
+}).extend({
+  code: TableCodeSchema.shape.code,
+  logId: z.string(),
+  createdAt: z.number(),
+  hostBrowserId: z.string(),
+  hostAccount: z.string().nullable(),
+  seats: z
+    .array(SavedSeatSchema)
+    .length(TABLE_SEATS)
+    .refine((seats) => seats.every(({ number }, index) => number === index + 1)),
+  guests: Count,
+  rejoins: Count,
+  messages: Count,
+  bytes: Count,
+})
+
+const FileSchema = z.object({
+  version: z.literal(VERSION),
+  savedAt: z.number(),
+  tables: z.array(SavedTableSchema),
+})
+
+const log = new Logger('forge.web.server.friends.TableFile')
+
+/** Whether the tables are safe on disk. */
+export function saveTables(file: string, tables: readonly Table[]): boolean {
+  const temporary = `${file}.tmp`
+  try {
+    // The schema leaves out the sockets and the timer.
+    const content = FileSchema.parse({ version: VERSION, savedAt: Date.now(), tables })
+    // The mode counts only for a new file.
+    rmSync(temporary, { force: true })
+    writeFileSync(temporary, JSON.stringify(content), { mode: 0o600 })
+    renameSync(temporary, file)
+    return true
+  } catch (cause) {
+    log.error('Tables not saved', { error: errorName(cause) })
+    return false
+  }
+}
+
+/** The saved tables, once: the file is gone afterwards. None when it is missing, old or not understood. */
+export function takeTables(file: string): Table[] {
+  let content: string
+  try {
+    content = readFileSync(file, 'utf8')
+    rmSync(file)
+  } catch (cause) {
+    if ((cause as NodeJS.ErrnoException).code !== 'ENOENT') {
+      log.warn('Saved tables ignored', { reason: 'unreadable', error: errorName(cause) })
+    }
+    return []
+  }
+  const saved = parse(content)
+  if (saved === null || Date.now() - saved.savedAt > TABLE_FILE_MAX_AGE_MS) {
+    log.warn('Saved tables ignored', { reason: saved === null ? 'not-understood' : 'too-old' })
+    return []
+  }
+  return saved.tables.map((table) => ({
+    ...table,
+    grace: undefined,
+    seats: table.seats.map((seat) => ({ ...seat, socket: null })),
+  }))
+}
+
+function parse(content: string): z.infer<typeof FileSchema> | null {
+  try {
+    return FileSchema.safeParse(JSON.parse(content)).data ?? null
+  } catch {
+    return null
+  }
+}
+
+/** A parser's message can quote what it read, so only the kind of error is logged. */
+function errorName(cause: unknown): string {
+  return (cause as NodeJS.ErrnoException).code ?? (cause instanceof Error ? cause.name : 'unknown')
+}

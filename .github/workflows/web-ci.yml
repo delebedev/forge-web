@@ -296,33 +296,10 @@ jobs:
       # The key-coverage test needs this job's recursive checkout and Java; the other checks run in Classify changes.
       - name: Check engine cache key
         run: node --test tools/ci/engine-cache.test.mjs
-      - name: Compute engine cache key
-        id: engine-key
-        if: github.event_name != 'workflow_dispatch' || !inputs.fresh-engine
-        continue-on-error: true
-        run: node tools/ci/engine-cache.mjs key engine >> "$GITHUB_OUTPUT"
       - name: Restore built engine
-        id: engine-restore
-        if: steps.engine-key.outputs.key
-        uses: actions/cache/restore@v4
-        with:
-          path: &engine-cache-paths |-
-            browser-engine/build/wasm/engine-wasm.wasm.gz
-            browser-engine/build/wasm/engine-wasm-runtime.js
-            browser-engine/build/release-brotli
-            browser-engine/build/engine-cache.json
-            client/public/browser-engine/catalog
-          key: ${{ steps.engine-key.outputs.key }}
-      - name: Verify restored engine
         id: engine-cache
-        if: steps.engine-restore.outputs.cache-hit == 'true'
-        env:
-          KEY: ${{ steps.engine-key.outputs.key }}
-        run: |-
-          if node tools/ci/engine-cache.mjs verify "$KEY"; then
-            echo hit=true >> "$GITHUB_OUTPUT"
-            echo "Engine restored from $KEY" >> "$GITHUB_STEP_SUMMARY"
-          fi
+        if: github.event_name != 'workflow_dispatch' || !inputs.fresh-engine
+        uses: ./.github/actions/engine-cache
       - uses: extractions/setup-just@v2
         if: steps.engine-cache.outputs.hit != 'true'
       # Pull requests read the Gradle cache; only main writes it.
@@ -341,14 +318,14 @@ jobs:
         if: steps.engine-cache.outputs.hit != 'true'
         run: python3 tools/ci/ci-measure.py prepare bash -eo pipefail -c 'node tools/dev/bootstrap.mjs --prepare-only'
       # JVM checks run in browser-runtime-test so runtime lanes start as soon as the artifact exists.
-      # The same command as the published release (`release:build`); it fails without the Wasm module.
+      # The command publication compiles the engine with (publish-web.yml); it fails without the Wasm module.
       - name: Build browser runtime
         if: steps.engine-cache.outputs.hit != 'true'
         run: python3 tools/ci/ci-measure.py browser bash -eo pipefail -c "$ENGINE_BUILD"
       - name: Record built engine for the cache
-        if: steps.engine-cache.outputs.hit != 'true' && steps.engine-key.outputs.key
+        if: steps.engine-cache.outputs.hit != 'true' && steps.engine-cache.outputs.key
         env:
-          KEY: ${{ steps.engine-key.outputs.key }}
+          KEY: ${{ steps.engine-cache.outputs.key }}
         run: node tools/ci/engine-cache.mjs seal "$KEY"
       # The release step of `browser:assets`: the worker from this tree's sources and release.json.
       - name: Assemble browser runtime from the cached engine
@@ -374,11 +351,16 @@ jobs:
           retention-days: 1
           overwrite: true
       - name: Save built engine
-        if: steps.engine-cache.outputs.hit != 'true' && steps.engine-key.outputs.key
+        if: steps.engine-cache.outputs.hit != 'true' && steps.engine-cache.outputs.key
         uses: actions/cache/save@v4
         with:
-          path: *engine-cache-paths
-          key: ${{ steps.engine-key.outputs.key }}
+          path: |-
+            browser-engine/build/wasm/engine-wasm.wasm.gz
+            browser-engine/build/wasm/engine-wasm-runtime.js
+            browser-engine/build/release-brotli
+            browser-engine/build/engine-cache.json
+            client/public/browser-engine/catalog
+          key: ${{ steps.engine-cache.outputs.key }}
       - name: Stop build JVMs
         if: always() && steps.engine-cache.outputs.hit != 'true'
         timeout-minutes: 1

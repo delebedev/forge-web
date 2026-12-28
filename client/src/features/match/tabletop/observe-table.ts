@@ -27,15 +27,26 @@ export function observeTable(
   const answers = byId('answers')
   const stack = byId('stack')
   const game = byId('game')
+  const practice = game
+    .closest('[data-board]')
+    ?.querySelector<HTMLElement>('[data-practice-controls]')
   function alignRail() {
     if (wide.matches) {
       const panel = answers.querySelector('.casting[data-beside][open]')
       const bounds = field.getBoundingClientRect()
       const command = panel ?? byId('decision')
       // A board without a decision keeps nothing clear.
-      const top = command.getClientRects().length
+      let top = command.getClientRects().length
         ? command.getBoundingClientRect().top
         : bounds.bottom + 12
+      if (practice && !panel) {
+        top = Math.min(top, byId('game').getBoundingClientRect().bottom - 128)
+        practice.style.setProperty(
+          '--practice-bottom',
+          game.getBoundingClientRect().bottom - top + 12 + 'px',
+        )
+        top -= practice.offsetHeight + 12
+      }
       const clearance = Math.max(8, bounds.bottom - top + 12)
       // The table reaches below the field at a Commander pod, and the plays stand on the table.
       const floor = Math.max(bounds.bottom, byId('table').getBoundingClientRect().bottom)
@@ -67,6 +78,9 @@ export function observeTable(
     }
   }
   const rail = new ResizeObserver(alignRail)
+  if (practice) {
+    rail.observe(practice)
+  }
   for (const id of ['decision', 'stack', 'end-turn', 'field']) {
     rail.observe(byId(id))
   }

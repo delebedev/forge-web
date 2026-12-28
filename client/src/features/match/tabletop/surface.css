@@ -509,11 +509,16 @@ dialog p { font-size:var(--body-size); line-height:1.32; margin:12px 0 15px; whi
   }
   #preview { position:relative; --face:min(100cqw,71cqh); --help-width:clamp(196px,15vw,236px) }
   #lens {
-    --reading-face:var(--face); --reading-max-height:100cqh; flex:none;
+    --reading-face:var(--face); --reading-max-height:calc(var(--face) * 88 / 63); flex:none;
     width:var(--face); margin-inline-start:calc((100cqw - var(--face)) / 2);
   }
+  /* Hold the hover frame steady. Multi-panel layouts scroll as a whole. */
+  #lens [data-layout]:not([data-layout=saga]):has([data-card-rules]) {
+    height:calc(100cqi * 88 / 63); grid-template-rows:minmax(0,1fr);
+    [data-card-rules] { flex:1 1 0; overflow:hidden auto }
+  }
   #lens:has([data-mechanic-help]) { width:calc(var(--face) + var(--help-width) + 10px) }
-  #preview:has(#lens-effects:not(:empty)) #lens { --reading-max-height:73cqh }
+  #preview:has(#lens-effects:not(:empty)) #lens { --reading-max-height:min(73cqh,calc(var(--face) * 88 / 63)) }
   #preview [data-card-inspection]:focus-visible { outline:2px solid var(--chosen); outline-offset:2px }
   #preview #lens-effects:not(:empty) {
     align-self:start; margin:8px 0 0 calc(50cqw + var(--face) / 2 + 10px);
@@ -552,7 +557,13 @@ dialog p { font-size:var(--body-size); line-height:1.32; margin:12px 0 15px; whi
   #play-lines > div > div { display:flex; align-items:center; gap:10px; font-size:var(--caption-size) }
   #play-lines > div > div:not(:first-child) { margin-top:12px }
   #play-lines > div > div::after { content:""; flex:1; border-top:1px solid var(--line) }
-  #plays[data-expanded]:not([data-combat]) { position:relative; isolation:isolate }
+  /* Stack cards and expanded history must paint and receive clicks above the turn strip. */
+  &:has(#stack:not([hidden]), #plays[data-expanded]:not([data-combat])) {
+    isolation:auto;
+    /* The playmat now paints behind this surface, inside the isolated board. */
+    [data-board][data-playmat]:not([data-playmat="Classic"]) > & { background:none }
+  }
+  #plays[data-expanded]:not([data-combat]) { position:relative; z-index:12 }
   #plays[data-expanded]:not([data-combat])::before {
     content:""; position:absolute; inset:-4px -12px -12px -16px; z-index:-1;
     border-radius:var(--radius); background:var(--stock); border:1px solid var(--line); box-shadow:0 10px 24px #0004;
@@ -685,3 +696,9 @@ dialog p { font-size:var(--body-size); line-height:1.32; margin:12px 0 15px; whi
   }
 }
 }
+#play-lines p button {
+  display:block; width:100%; text-align:left; color:inherit; font:inherit;
+  border:0; background:none; padding:2px 0 2px 10px; border-left:2px solid var(--line);
+}
+#play-lines p button:is(:hover,:focus-visible) {color:var(--commit);border-color:currentColor}
+#play-tools #play-recap[title] {min-width:34px; justify-content:center; font-size:14px}

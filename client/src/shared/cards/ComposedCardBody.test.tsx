@@ -596,3 +596,18 @@ test('an explicit prohibition dims only the uniquely matched activated ability',
     }).blockedLines,
   ).toEqual(new Set())
 })
+
+test('granted keywords precede printed keywords and abilities', () => {
+  const card: OrdinaryCardBody = {
+    ...base,
+    layout: 'ordinary',
+    name: 'A creature',
+    typeLine: 'Creature',
+    grantedKeywords: ['Indestructible', 'Haste'],
+    keywords: ['Flying'],
+    rulesText: 'Flying\nWhen this creature enters, draw a card.',
+  }
+
+  const html = renderToStaticMarkup(<ComposedCardBody card={card} readingSize="readable" />)
+  expect(html).toMatch(/Indestructible, Haste.*Flying.*When this creature enters/s)
+})

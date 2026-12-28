@@ -554,6 +554,9 @@ function blockedRules(card: CardView, rules: string) {
 function LiveRules({ card }: { card: CardBodyBase & { rulesText: string } }) {
   return (
     <>
+      {card.grantedKeywords?.length ? (
+        <span className={styles.granted}>{card.grantedKeywords.join(', ')}</span>
+      ) : null}
       {card.rulesText.split('\n').map((line, index) => (
         <span
           key={index}
@@ -575,9 +578,6 @@ function LiveRules({ card }: { card: CardBodyBase & { rulesText: string } }) {
           {renderRulesText(line)}
         </span>
       ))}
-      {card.grantedKeywords?.length ? (
-        <span className={styles.granted}>{card.grantedKeywords.join(', ')}</span>
-      ) : null}
     </>
   )
 }

@@ -12,6 +12,7 @@ is told to update, and a failed start shows a retryable error. The worker, its
 module and the release manifest are described in the [engine guide](../browser-engine/README.md).
 See [ADR 011](adr/011-repository-layout.md) for shared content and build tools.
 [ADR 017](adr/017-board-presentation.md) defines board timing and authority.
+[ADR 018](adr/018-solo-game-review.md) covers solo review and practice isolation.
 
 ```mermaid
 graph TB

@@ -12,7 +12,9 @@ export function PrivacyPage() {
           <p>
             We record and keep the games you play against the computer: the decks, every play and
             its timing. We may keep them for good: they help us fix bugs and make the game better.
-            We may publish totals, such as popular commanders. We never publish who played what.
+            We also count when you look back or try a move in practice, which turn you chose, how
+            long it took to open and whether it worked. We may publish totals, such as popular
+            commanders. We never publish who played what.
           </p>
           <p>
             We don’t record games with friends. We only log that a table was open: who hosted it,

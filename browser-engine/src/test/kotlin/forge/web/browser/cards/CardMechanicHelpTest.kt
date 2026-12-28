@@ -65,6 +65,10 @@ class CardMechanicHelpTest {
             assertEquals(1, row.version)
             return row
         }
+        assertEquals("Gift a Treasure", lifted(inspect("Bilbo's Gambit"), "Gift").title)
+        assertEquals("Gift a Food", lifted(inspect("Nocturnal Hunger"), "Gift").title)
+        assertEquals("{1}{W}", lifted(inspect("Starfield Shepherd"), "Warp").cost)
+        assertEquals("{G}", lifted(inspect("Loading Zone"), "Warp").cost)
         val quasit = inspect("Bothersome Quasit")
         assertEquals(listOf("Menace", "Goad"), quasit.mechanicHelp.map { it.keyword })
         assertEquals("Goad", lifted(quasit, "Goad").title)
