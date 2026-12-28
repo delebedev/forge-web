@@ -8,7 +8,7 @@ import {
 } from './contract/table-wire.ts'
 import { FriendRelay } from './friends.ts'
 import { relayClock } from './test/relay-clock.ts'
-import { connect as connectTable, deck, until } from './test/table-pages.ts'
+import { connect as connectTable, deck, newPage, until } from './test/table-pages.ts'
 import { testServer } from './test/test-support.ts'
 
 const ORIGIN = 'http://127.0.0.1:5173'
@@ -40,12 +40,12 @@ async function create(cookie: string, name = 'Ann') {
   return TableCodeSchema.parse(await response.json()).code
 }
 
-function connect(code: string, cookie: string | null, query = 'v=1') {
+function connect(code: string, cookie: string | null, query = 'v=1', pageId = newPage()) {
   const ClientWebSocket = WebSocket as unknown as {
     new (url: string, options: Bun.WebSocketOptions): WebSocket & { ping: () => void }
   }
   const ws = new ClientWebSocket(
-    `${server.base.replace('http:', 'ws:')}${POD_SOCKET}${code}?${query}`,
+    `${server.base.replace('http:', 'ws:')}${POD_SOCKET}${code}?${query}&page=${pageId}`,
     {
       headers: { Origin: ORIGIN, ...(cookie && { Cookie: cookie }) },
     },
@@ -59,6 +59,7 @@ function connect(code: string, cookie: string | null, query = 'v=1') {
   const closed = new Promise<CloseEvent>((resolve) => ws.addEventListener('close', resolve))
   const opened = new Promise((resolve) => ws.addEventListener('open', resolve))
   const page = {
+    pageId,
     ws,
     texts,
     closed,
@@ -100,6 +101,7 @@ test('pods require the same origin and cookie as tables', async () => {
   expect(await again.json()).toEqual({ code })
   expect(await connect(code, null).ended()).toBe(1002)
   expect(await connect(code, owner, 'v=2').ended()).toBe('protocol')
+  expect(await connect(code, owner, 'v=1', 'bad-page').ended()).toBe('protocol')
   expect(await connect('unknown', owner).ended()).toBe('gone')
   const host = connect(code, owner)
   expect(await host.sync()).toMatchObject({
@@ -474,7 +476,7 @@ test('mutual challenges reserve private, ready draft tables and support two simu
     connectTable(invite, cookies[seat]!, { as }, server.base)
   expect(await table(first, 2).ended()).toBe('full')
   expect(await table(first, 1, 2).ended()).toBe('full')
-  const playingHost = table(first, 0)
+  const playingHost = connectTable(first, cookies[0]!, { page: ann!.pageId }, server.base)
   const playingGuest = table(first, 1)
   expect(await playingGuest.sync()).toMatchObject({ format: 'draft', you: 2 })
   expect(startProblem((await playingHost.sync()).seats)).toBeNull()
@@ -516,6 +518,48 @@ test('mutual challenges reserve private, ready draft tables and support two simu
   const backInPod = connect(code, cookies[0]!)
   expect((await backInPod.sync()).duel).toEqual(againstCam.duel)
 })
+
+test.each(['starting', 'playing'] as const)(
+  'the same host page gets its pod socket back while its table is %s',
+  async (stage) => {
+    const { pages, cookies, code } = await finishedDraft(2)
+    const [host, guest] = pages
+    await host!.say({ type: 'challenge', seat: 1 })
+    const duel = (await guest!.say({ type: 'challenge', seat: 0 })).duel!.code
+    const tableHost = connectTable(duel, cookies[0]!, { page: host!.pageId }, server.base)
+    const tableGuest = connectTable(duel, cookies[1]!, { page: guest!.pageId }, server.base)
+    await tableGuest.sync()
+    await tableHost.say({ type: 'start' })
+    if (stage === 'playing') {
+      await tableHost.say({ type: 'started', game: 1 })
+    }
+    expect(await tableHost.sync()).toMatchObject({ stage, game: 1 })
+
+    const refuseDuplicate = async () => {
+      const duplicate = connect(code, cookies[0]!)
+      expect(await Promise.race([duplicate.ended(), duplicate.sync()])).toBe('hosting')
+    }
+    await refuseDuplicate()
+    expect((await host!.sync()).duel?.code).toBe(duel)
+
+    host!.ws.close()
+    await host!.closed
+    await until(async () => !(await guest!.sync()).people[0]?.connected)
+    await refuseDuplicate()
+    const back = connect(code, cookies[0]!, 'v=1', host!.pageId)
+    expect((await back.sync()).duel?.code).toBe(duel)
+    expect(await tableGuest.sync()).toMatchObject({ stage, game: 1 })
+
+    if (stage === 'starting') {
+      await tableHost.say({ type: 'started', game: 1 })
+    }
+    expect(await tableHost.say({ type: 'finished', game: 1, winner: 2 })).toMatchObject({
+      stage: 'lobby',
+      last: { how: 'won' },
+    })
+    expect((await back.say({ type: 'return', code: duel })).duel).toBeNull()
+  },
+)
 
 test('a cancelled or expired reservation releases both players and keeps their decks', async () => {
   const clock = relayClock()

@@ -10,14 +10,16 @@ import { Button } from '@shared/ui/Button'
 /** One pair has already agreed to play and has seats and decks reserved by the relay. */
 export function PodDuel({
   code,
+  page,
   onReturn,
   connected,
 }: {
   code: string
+  page: string
   onReturn: () => void
   connected: boolean
 }) {
-  const [table] = useState(() => TableRoom.forPod(code))
+  const [table] = useState(() => TableRoom.forPod(code, page))
   const view = useSyncExternalStore(table.subscribe, table.snapshot, table.snapshot)
   const { table: state, link, screen } = view
   useTableConnection(table)

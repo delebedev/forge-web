@@ -59,6 +59,12 @@ export interface TableLinkHandlers {
   over: (reason: TableCloseReason | 'lost') => void
 }
 
+export function newRelayPageId(): string {
+  return Array.from(crypto.getRandomValues(new Uint8Array(8)), (byte) =>
+    byte.toString(16).padStart(2, '0'),
+  ).join('')
+}
+
 export class TableLink {
   private readonly url: URL
   private readonly on: TableLinkHandlers
@@ -69,17 +75,20 @@ export class TableLink {
   private droppedAt?: number
   private hostingRefusals = 0
 
-  constructor(code: string, as: number, game: () => number, on: TableLinkHandlers) {
+  constructor(
+    code: string,
+    as: number,
+    game: () => number,
+    on: TableLinkHandlers,
+    page = newRelayPageId(),
+  ) {
     this.on = on
     this.game = game
     this.url = new URL(TABLE_SOCKET + code, location.origin)
     this.url.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:'
-    const page = Array.from(crypto.getRandomValues(new Uint8Array(8)), (byte) =>
-      byte.toString(16).padStart(2, '0'),
-    )
     this.url.search = new URLSearchParams({
       v: String(TABLE_VERSION),
-      page: page.join(''),
+      page,
       as: String(as),
     }).toString()
   }

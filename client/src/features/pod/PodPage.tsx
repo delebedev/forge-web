@@ -74,6 +74,7 @@ export function PodPage({ code }: { code: string }) {
         <PodDuel
           key={duel.code}
           code={duel.code}
+          page={room.page}
           connected={connected || !!detached}
           onReturn={() =>
             detached ? setReturned(true) : room.send({ type: 'return', code: duel.code })
