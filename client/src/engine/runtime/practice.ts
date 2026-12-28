@@ -1,0 +1,259 @@
+import {
+  ActionType,
+  ClientMessageType,
+  MulliganOption,
+  type ClientToGREMessage,
+  type GREToClientMessage,
+} from '@engine/generated/gre'
+import { PriorityController } from '@engine/priority/priority'
+import type { TranscriptBundle } from '@engine/replay/gre-transcript'
+import { applyGsm, EMPTY_GAME_STATE } from '@engine/state/gre-accumulator'
+import { phaseLabel, stepLabel } from '@engine/state/gre-labels'
+import { BrowserEngine } from '@engine/worker/browser-engine'
+import {
+  cutsBefore,
+  journalPlan,
+  replayBrowserMatch,
+  replayInputs,
+  sentEvents,
+} from '@engine/worker/browser-match-recovery'
+import { DECISION_REQUEST_TYPES } from '@engine/wire/gre-decisions'
+import { browserLaunch } from './browser-launch'
+import { GreStore } from './gre-store'
+import type { GreStartConfig } from './start'
+
+export type Moment = {
+  life?: [number, number]
+  frame: number
+  turn: number
+  seat: number
+  phase: string
+  action: string
+  image?: string | null
+  answer?: number
+  reason?: string
+}
+
+const PHASE_NAMES: Record<string, string> = {
+  Main1: 'First main',
+  Main2: 'Second main',
+  BeginCombat: 'Beginning of combat',
+  DeclareAttack: 'Attackers',
+  DeclareBlock: 'Blockers',
+  CombatDamage: 'Combat damage',
+  EndCombat: 'End of combat',
+  FirstStrikeDamage: 'First strike',
+  '-': 'Opening hand',
+}
+
+function describe(input: ClientToGREMessage, journal: TranscriptBundle) {
+  const action = input.performActionResp?.actions?.[0]
+  if (action) {
+    const name = journal.cards[String(action.grpId)]?.name
+    switch (action.actionType) {
+      case ActionType.Pass:
+        return 'Passed priority'
+      case ActionType.Play:
+        return name ? 'Played ' + name : 'Played a land'
+      case ActionType.ActivateMana:
+        return name ? 'Tapped ' + name : 'Made mana'
+      case ActionType.Activate:
+        return name ? 'Activated ' + name : 'Activated an ability'
+      case ActionType.Cast:
+        return name ? 'Cast ' + name : 'Cast a spell'
+      case ActionType.MakePayment:
+        return 'Paid a cost'
+      default:
+        return name ?? 'Used an action'
+    }
+  }
+  if (input.type === ClientMessageType.SubmitAttackersReq) {
+    return 'Confirmed attacks'
+  }
+  if (input.type === ClientMessageType.SubmitBlockersReq) {
+    return 'Confirmed blocks'
+  }
+  if (input.type === ClientMessageType.SubmitTargetsReq) {
+    return 'Confirmed targets'
+  }
+  if (input.castingTimeOptionsResp) {return 'Chose casting options'}
+  if (input.effectCostResp) {return 'Chose a cost'}
+  if (input.selectReplacementResp) {return 'Chose a replacement effect'}
+  if (input.numericInputResp) {return 'Chose a number'}
+  if (input.optionalResp) {
+    return 'Answered a question'
+  }
+  if (input.performAutoTapActionsResp) {
+    return 'Paid mana'
+  }
+  if (input.mulliganResp) {
+    return input.mulliganResp.decision === MulliganOption.Mulligan
+      ? 'Took a mulligan'
+      : 'Kept the hand'
+  }
+  if (input.declareAttackersResp) {
+    return 'Chose attackers'
+  }
+  if (input.declareBlockersResp) {
+    return 'Chose blockers'
+  }
+  if (input.selectTargetsResp) {
+    return 'Chose targets'
+  }
+  if (input.assignDamageResp) {
+    return 'Assigned damage'
+  }
+  if (input.orderResp) {
+    return 'Chose an order'
+  }
+  if (input.selectNResp) {
+    return 'Selected cards'
+  }
+  return 'Made a choice'
+}
+
+/** An answer occurrence identifies a stop even when several choices share the same turn and phase. */
+export async function reviewMoments(journal: TranscriptBundle): Promise<Moment[]> {
+  const sent = sentEvents(journal)
+  const inputs = await replayInputs(sent.map((s) => s.bytes))
+  const turns = new Map<number, Moment[]>()
+  let state = EMPTY_GAME_STATE
+  let life: Moment['life']
+  let frame = 0,
+    turn = 0,
+    seat = 0,
+    phase = 'Opening hand',
+    request = 0,
+    index = 0
+  for (const [batchIndex, batch] of journal.batches.entries()) {
+    for (const raw of batch.messages) {
+      frame++
+      const message = raw as GREToClientMessage
+      if (message.gameStateMessage) {
+        state = applyGsm(state, message.gameStateMessage)
+        const players = state.tables.players
+        life =
+          players.size === 2 && players.has(1) && players.has(2)
+            ? [players.get(1)?.lifeTotal ?? 0, players.get(2)?.lifeTotal ?? 0]
+            : undefined
+      }
+      if (message.gameStateMessage?.turnInfo) {
+        turn = state.turn.turnNumber
+        seat = state.turn.activeSeatId
+        const label = state.turn.step ? stepLabel(state.turn.step) : phaseLabel(state.turn.phase)
+        phase = PHASE_NAMES[label] ?? label
+      }
+      if (message.msgId && DECISION_REQUEST_TYPES.has(message.type ?? 0)) {
+        request = message.msgId
+      }
+    }
+    if (!turns.has(turn)) {
+      turns.set(turn, [])
+    }
+    const stops = turns.get(turn)!
+    if (!stops[0]?.answer) {
+      stops[0] = {
+        frame,
+        life,
+        turn,
+        seat,
+        phase,
+        action: 'View board',
+        reason: 'No recorded choice on this turn.',
+      }
+    }
+    while (index < sent.length && sent[index]!.event.batchIndex <= batchIndex) {
+      const { event, seq } = sent[index]!
+      const input = inputs[index++]?.gre
+      if (!input?.respId || input.respId !== request || input.setSettingsReq) {
+        continue
+      }
+      const reason =
+        journal.status?.truncated ||
+        event.random == null ||
+        !journal.context?.engineBuild ||
+        !cutsBefore(journal, seq)
+          ? 'This recording is missing timing or game data.'
+          : undefined
+      if (!stops[0]?.answer) {
+        stops.length = 0
+      }
+      stops.push({
+        frame,
+        life,
+        turn,
+        seat,
+        phase,
+        action: describe(input, journal),
+        image: journal.cards[String(input.performActionResp?.actions?.[0]?.grpId)]?.imageUrl,
+        answer: seq,
+        reason,
+      })
+    }
+  }
+  if (state.gameOver && turns.has(turn)) {
+    const stops = turns.get(turn)!
+    if (!stops[0]?.answer) {
+      stops.length = 0
+    }
+    stops.push({
+      frame,
+      turn,
+      seat,
+      life,
+      phase: 'Result',
+      action: state.outcome?.title ?? 'Game over',
+      reason: 'Final position. Select an earlier move to practice.',
+    })
+  }
+  return [...turns.values()].flat().filter((m) => m.turn || m.answer)
+}
+
+/** Only the practice worker sees the replay prefix. The live session stays mounted and owns its save. */
+export async function openPractice(
+  config: GreStartConfig,
+  journal: TranscriptBundle,
+  answer: number,
+  signal: AbortSignal,
+  progress: (done: number, total: number) => void,
+) {
+  if (config.privateMatch || config.execution !== 'browser' || !Number.isSafeInteger(config.seed)) {
+    throw Error('Unavailable game')
+  }
+  const plan = await journalPlan(journal, answer)
+  signal.throwIfAborted()
+  if (!plan.aiCuts || plan.target?.random == null) {
+    throw Error('Incomplete recording')
+  }
+  const engine = new BrowserEngine(() => {})
+  const store = GreStore.practice()
+  const priority = new PriorityController(store)
+  const dispose = () => {
+    store.clearSession()
+    engine.dispose()
+  }
+  signal.addEventListener('abort', dispose, { once: true })
+  try {
+    const launch = { ...config, matchId: crypto.randomUUID() }
+    const match = await engine.createMatch(...browserLaunch(launch, plan.aiCuts))
+    const recovered = await replayBrowserMatch(engine, match, launch, plan, signal, progress)
+    signal.throwIfAborted()
+    store.connectSource(
+      match.source,
+      {
+        matchId: match.matchId,
+        gameType: config.gameType,
+        fetchCardMeta: (ids) => engine.fetchCardMeta(ids),
+      },
+      recovered,
+    )
+    if (priority.passing) {
+      await priority.cancelYield()
+    }
+    return { store, priority }
+  } catch (error) {
+    signal.removeEventListener('abort', dispose)
+    dispose()
+    throw error
+  }
+}

@@ -10,8 +10,8 @@ import {
 import { greSession } from '@engine/runtime/gre-session'
 import { launchFailure, type LaunchError } from './launch-failure'
 import { greStore } from '@engine/runtime/gre-store'
-import { StaleActionError } from '@engine/runtime/action-notice'
-import type { LegalAction } from '@engine/state/gre-view-types'
+import { boardCommands } from './board-commands'
+
 import { useBoardSnapshot } from '@engine/runtime/hooks'
 import type { GreStartConfig } from '@engine/runtime/start'
 import { useBoardReport } from './useBoardReport'
@@ -22,17 +22,9 @@ import { usePrioritySnapshot } from './priority-runtime'
 import styles from './GrePlay.module.css'
 import { BrowserStoppedPanel } from './BrowserStoppedPanel'
 
+const GameReview = lazy(() => import('./GameReview'))
 const SaveMoment =
   import.meta.env.MODE === 'board-review' ? lazy(() => import('@features/dev/SaveMoment')) : null
-
-/** A play the engine stopped offering is already explained on the board. */
-function playLegalAction(action: LegalAction): void {
-  greStore.performLegalAction(action).catch((error: unknown) => {
-    if (!(error instanceof StaleActionError)) {
-      throw error
-    }
-  })
-}
 
 function isAbortError(error: unknown): boolean {
   return (
@@ -227,20 +219,37 @@ export function GrePlay({
   }, [autoStart, initialConfig, launchKey])
 
   // Only the host binds commands. Replays and recovery states receive none.
-  const commands = inputEnabled
-    ? {
-        binding: greStore.bindPrompt(board.prompt),
-        play: playLegalAction,
-        pass: () => void greStore.passPriority(),
-        resolveAll: () => void priority.resolveAll(),
-        endTurn: () => void priority.passToEndOfTurn(),
-      }
-    : undefined
+  const commands = inputEnabled ? boardCommands(greStore, priority, board.prompt) : undefined
 
   function startConfiguredGame(): void {
     greSession.startBrowser({ seat1Deck, seat2Deck, gameType: 'constructed' })
   }
 
+  const [review, setReview] = useState<ReturnType<typeof greStore.browserReplaySnapshot>>(null)
+  const canReview =
+    interactive &&
+    tableControls === undefined &&
+    initialConfig?.execution === 'browser' &&
+    !initialConfig.privateMatch &&
+    (board.connected || board.gameOver)
+  const showReview = () => {
+    const snapshot = greStore.browserReplaySnapshot()
+    if (snapshot) {
+      setReview(structuredClone(snapshot))
+    }
+  }
+  if (canReview && review && review.matchId === board.currentMatchId) {
+    return (
+      <Suspense fallback={<p>Opening review…</p>}>
+        <GameReview
+          journal={review}
+          config={initialConfig}
+          finished={board.gameOver}
+          close={() => setReview(null)}
+        />
+      </Suspense>
+    )
+  }
   const Container = spectator ? 'div' : 'main'
   return (
     <Container
@@ -505,18 +514,35 @@ export function GrePlay({
                     )}
                   </section>
                 )}
+                {canReview && (
+                  <button type="button" className={styles.review} onClick={showReview}>
+                    Review game
+                  </button>
+                )}
                 {outcomeExtra}
               </>
             }
             extraSettings={
-              SaveMoment &&
-              interactive &&
-              tableControls === undefined &&
-              !initialConfig?.privateMatch && (
-                <Suspense fallback={null}>
-                  <SaveMoment board={board} puzzle={initialConfig?.challengeId} />
-                </Suspense>
-              )
+              <>
+                {canReview && (
+                  <button
+                    type="button"
+                    className={styles.reviewMenu}
+                    data-close-options
+                    onClick={showReview}
+                  >
+                    Review game
+                  </button>
+                )}
+                {SaveMoment &&
+                  interactive &&
+                  tableControls === undefined &&
+                  !initialConfig?.privateMatch && (
+                    <Suspense fallback={null}>
+                      <SaveMoment board={board} puzzle={initialConfig?.challengeId} />
+                    </Suspense>
+                  )}
+              </>
             }
             tableControls={tableControls}
             onReportBug={tableControls !== undefined ? undefined : reportBug}

@@ -642,3 +642,29 @@ async function expectFailure(
     expect((error as BrowserRecoveryError).reason).toBe(reason)
   }
 }
+
+it('opens the chosen occurrence before its answer and drops all later inputs', async () => {
+  const f = await fixture(false, false, 'full', false, 'actions', 'same')
+  const answers = f.journal.events!.filter((event) => event.random != null)
+  const early = await journalPlan(f.journal, answers[0]!.seq)
+  expect(early.prefix).toEqual([])
+  expect(early.target?.request.msgId).toBe(7)
+  expect(early.target?.random).toBe(30)
+  expect(early.tail).toEqual([])
+  const later = await journalPlan(f.journal, answers[1]!.seq)
+  expect(later.prefix).toHaveLength(1)
+  expect(later.target?.request.msgId).toBe(11)
+  const replay = await replayBrowserMatch(
+    f.engine,
+    f.match,
+    config,
+    later,
+    AbortSignal.timeout(1000),
+  )
+  expect(replay.request?.msgId).toBe(14)
+  await expectFailure(
+    journalPlan(f.journal, answers[1]!.seq + 1),
+    'Missing answer',
+    'decision-request-missing',
+  )
+})
