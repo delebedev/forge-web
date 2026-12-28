@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { useCardIndex } from '@features/decks/use-card-index'
 import type { DeckDetail } from '@shared/api/contracts'
-import type { DraftPackSets } from '@shared/api/course-records'
 import { toWebDeckCards } from '@shared/cards/catalog'
 import { Button } from '@shared/ui/Button'
 import { DraftPickControls } from '@features/limited/draft/DraftPickControls'
 import { LimitedDeckBuilder } from './LimitedDeckBuilder'
+import { useBoosterLineup } from './use-booster-lineup'
 import { SetPicker } from './SetPicker'
 import { createLimitedEngine } from './limited-engine'
 import { limitedDeckDetail } from './limited-deck-detail'
@@ -30,13 +30,12 @@ function Preparation({ mode, onBack, onChoose }: Props) {
   const [busy, setBusy] = useState(false)
   const pending = useRef(false)
   const mounted = useRef(false)
-  const [choice, setChoice] = useState<[string, string?, string?]>()
   const draft = mode === 'draft'
   const name = draft ? 'Draft deck' : 'Sealed deck'
   const sets = index?.sets ?? []
   const defaultCode = sets.find(({ code }) => code === (draft ? 'FDN' : 'NEO'))?.code
-  const [a = defaultCode ?? sets[0]?.code ?? '', b = a, c = a] = choice ?? []
-  const packSets: DraftPackSets = [a, b, c]
+  const { packSets, chooseSet } = useBoosterLineup(defaultCode ?? sets[0]?.code ?? '')
+  const [selectedCode] = packSets
 
   useEffect(() => {
     mounted.current = true
@@ -75,16 +74,6 @@ function Preparation({ mode, onBack, onChoose }: Props) {
         engine.release()
       }
     }
-  }
-
-  function chooseSet(code: string, slot?: number): void {
-    if (slot === undefined) {
-      setChoice([code])
-      return
-    }
-    const next: [string, string?, string?] = [...(choice ?? [a])]
-    next[slot] = code
-    setChoice(next)
   }
 
   if (run?.phase === 'drafting') {
@@ -158,16 +147,16 @@ function Preparation({ mode, onBack, onChoose }: Props) {
       ) : (
         <SetPicker
           sets={sets}
-          selectedCode={a}
+          selectedCode={selectedCode}
           loading={!index}
           draftPacks={draft ? packSets : undefined}
           onSelect={chooseSet}
         >
           <Button
-            disabled={busy || !a}
+            disabled={busy || !selectedCode}
             onClick={() =>
               void advance((session) =>
-                draft ? session.startDraft(packSets) : session.startSealed(a),
+                draft ? session.startDraft(packSets) : session.startSealed(selectedCode),
               )
             }
           >
