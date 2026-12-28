@@ -63,6 +63,7 @@ export type BoardProps = {
   winHoldMs?: number
   extraSettings?: ReactNode
   tableControls?: ReactNode
+  onReview?: () => void
   onReportBug?: () => void
   /** Stands on the table above everything the game draws, and under its dialogs. */
   visitor?: ReactNode
@@ -158,6 +159,7 @@ export function Board({
   winHoldMs = 0,
   extraSettings,
   tableControls,
+  onReview,
   onReportBug,
   visitor,
 }: BoardProps) {
@@ -320,6 +322,30 @@ export function Board({
       {visitor}
       <div className={styles.phases}>{phases}</div>
       <div className={styles.options}>
+        {onReview && !outcome && (
+          <button
+            type="button"
+            className={styles.reviewTrigger}
+            aria-label="Open timeline"
+            title="Review game"
+            onClick={onReview}
+          >
+            <svg
+              width="21"
+              height="21"
+              viewBox="0 0 24 24"
+              aria-hidden="true"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.8"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <path d="M3 4v6h6M3.5 10a9 9 0 1 1 1 7M12 7v5l3 2" />
+            </svg>
+            Review
+          </button>
+        )}
         {interactive && recap?.label === 'Stop replay' && (
           <button className={styles.stopReplay} type="button" onClick={recap.play}>
             {recap.label}

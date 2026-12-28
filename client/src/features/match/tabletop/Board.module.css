@@ -144,3 +144,6 @@
     background: var(--public-surface);
   }
 }
+.reviewTrigger {display:flex; align-items:center; gap:7px; padding:0 12px; height:44px; color:var(--ink); border:1px solid var(--public-line); border-radius:6px; background:var(--public-field); font:500 14px var(--public-body);cursor:pointer}
+.reviewTrigger:hover {color:var(--public-accent)}
+@media(max-width:1119px) { .reviewTrigger {display:none} }

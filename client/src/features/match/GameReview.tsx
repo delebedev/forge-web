@@ -13,68 +13,214 @@ import { NO_DWELL } from '@engine/state/presentation-policy'
 import type { GreStartConfig } from '@engine/runtime/start'
 import { createExternalStore } from '@shared/react/create-external-store'
 import { Board } from './tabletop/Board'
+import { timelineTurns } from './timeline-turns'
 import styles from './GameReview.module.css'
 
 type Practice = Awaited<ReturnType<typeof openPractice>>
 
-function LifeTimeline({
+function beforeMove(m: Moment) {
+  if (!m.answer || m.action === 'Made a choice') {
+    return m.answer ? 'Before your choice' : m.action
+  }
+  return 'Before you ' + m.action.charAt(0).toLowerCase() + m.action.slice(1)
+}
+
+/** A turn has one stop on the rail, even if it contains a long stack of choices. */
+function Timeline({
   moments,
   index,
   choose,
+  play,
+  status,
+  error,
+  cancel,
 }: {
   moments: Moment[]
   index: number
   choose: (index: number) => void
+  play: () => void
+  status: string
+  error: string
+  cancel: () => void
 }) {
-  const life = moments[index]?.life
-  if (!life || moments.length < 2 || moments.some((m) => !m.life)) {
-    return null
+  const { hideCardArt } = useBoardView()
+  const current = moments[index]!
+  const turns = timelineTurns(moments)
+  const position = turns.findIndex((t) => moments[t.start]!.turn === current.turn)
+  const start = turns[position]!.start
+  const count = (turns[position + 1]?.start ?? moments.length) - start
+  const [hover, setHover] = useState<number>()
+  const hovered = hover != null ? moments[turns[hover]!.focus] : undefined
+  const title = current.turn ? 'Turn ' + current.turn : 'Opening hand'
+  const last = turns.length - 1
+  const step = (by: number) => choose(Math.max(0, Math.min(moments.length - 1, index + by)))
+  const wheel = useRef(0)
+  function locate(element: HTMLElement, y: number) {
+    const box = element.getBoundingClientRect()
+    return Math.min(last, Math.max(0, Math.round(((y - box.top) / box.height) * last)))
   }
-  const scores = moments.flatMap((m) => m.life!)
-  const low = Math.min(0, ...scores),
-    high = Math.max(1, ...scores)
-  const x = (i: number) => 5 + (250 * i) / (moments.length - 1)
-  const y = (v: number) => 6 + (48 * (high - v)) / (high - low)
+  const stride = Math.max(1, Math.ceil(turns.length / 14))
+  const info = status || error || current.reason
   return (
-    <div className={styles.timeline}>
-      <div>
-        <b>Life</b>
-        <span>You {life[0]}</span>
-        <span>Opponent {life[1]}</span>
+    <nav
+      aria-label="Game timeline"
+      className={styles.timeline}
+      onWheel={(event) => {
+        if (event.ctrlKey || Math.abs(event.deltaY) < 2) {
+          return
+        }
+        const time = performance.now()
+        if (time - wheel.current > 135) {
+          wheel.current = time
+          step(Math.sign(event.deltaY))
+        }
+      }}
+    >
+      {last > 0 && (
+        <div
+          className={styles.rail}
+          role="slider"
+          tabIndex={0}
+          aria-orientation="vertical"
+          aria-label="Jump to turn"
+          aria-valuemin={0}
+          aria-valuemax={last}
+          aria-valuenow={position}
+          aria-valuetext={title}
+          onKeyDown={(event) => {
+            const target: Record<string, number> = {
+              ArrowUp: position - 1,
+              ArrowDown: position + 1,
+              Home: 0,
+              End: last,
+            }
+            const next = target[event.key]
+            if (next !== undefined) {
+              event.preventDefault()
+              choose(turns[Math.max(0, Math.min(last, next))]!.focus)
+            }
+          }}
+          onPointerDown={(event) => {
+            if (event.button !== 0) {
+              return
+            }
+            event.currentTarget.setPointerCapture(event.pointerId)
+            setHover(undefined)
+            choose(turns[locate(event.currentTarget, event.clientY)]!.focus)
+          }}
+          onPointerMove={(event) => {
+            const next = locate(event.currentTarget, event.clientY)
+            if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+              if (next !== position) {
+                choose(turns[next]!.focus)
+              }
+            } else {
+              setHover(next)
+            }
+          }}
+          onPointerLeave={() => setHover(undefined)}
+          onBlur={() => setHover(undefined)}
+        >
+          <span className={styles.track}>
+            <i style={{ height: (position / last) * 100 + '%' }} />
+          </span>
+          {turns.map(({ focus }, t) => {
+            const stop = moments[focus]!
+            const portrait =
+              stop.cast &&
+              stop.image &&
+              !hideCardArt &&
+              stride <= 2 &&
+              (t === 0 || !moments[turns[t - 1]!.focus]?.cast)
+            const show =
+              t === position ||
+              t === hover ||
+              portrait ||
+              (t % stride === 0 && (stride === 1 || Math.abs(t - position) >= stride))
+            return (
+              <span
+                key={stop.turn}
+                style={{ top: (100 * t) / last + '%' }}
+                className={styles.tick}
+                data-active={position === t || undefined}
+                data-hover={hover === t || undefined}
+                data-playable={!!stop.answer}
+                data-past={t < position}
+              >
+                {portrait && <img alt="" src={artCropUrl(stop.image!)} />}
+                {show && <span>{stop.turn || '◆'}</span>}
+              </span>
+            )
+          })}
+          {hovered && hover !== position && (
+            <span className={styles.tip} style={{ top: (100 * hover!) / last + '%' }}>
+              <strong>
+                {hovered.turn ? 'Turn ' + hovered.turn + ' · ' + hovered.owner : 'Opening hand'}
+              </strong>
+              {hovered.action}
+            </span>
+          )}
+        </div>
+      )}
+      <div className={styles.focus}>
+        <div className={styles.controls}>
+          <button
+            type="button"
+            aria-label="Previous choice"
+            title="Previous choice (←)"
+            disabled={!index}
+            onClick={() => step(-1)}
+          >
+            ‹
+          </button>
+          <span>{count > 1 ? 'Move ' + (index - start + 1) + ' of ' + count : 'Timeline'}</span>
+          <button
+            type="button"
+            aria-label="Next choice"
+            title="Next choice (→)"
+            disabled={index === moments.length - 1}
+            onClick={() => step(1)}
+          >
+            ›
+          </button>
+        </div>
+        <div className={styles.move} aria-live="polite">
+          {current.image && !hideCardArt && <img alt="" src={artCropUrl(current.image)} />}
+          <small>{current.turn ? title + ' · ' + current.owner : 'Before the game'}</small>
+          <strong>{beforeMove(current)}</strong>
+        </div>
+        {count > 1 && (
+          <div className={styles.dots} aria-label="Moves this turn">
+            {moments.slice(start, start + count).map((m, i) => (
+              <button
+                type="button"
+                key={i}
+                aria-current={index === start + i ? 'step' : undefined}
+                aria-label={'Move ' + (i + 1) + ': ' + m.action}
+                title={m.action}
+                onClick={() => choose(start + i)}
+              />
+            ))}
+          </div>
+        )}
+        {info && (
+          <span role="status" className={styles.detail}>
+            {info}
+          </span>
+        )}
+        {status ? (
+          <button className={styles.cancel} type="button" onClick={cancel}>
+            Cancel
+          </button>
+        ) : (
+          !current.reason && (
+            <button type="button" className={styles.primary} onClick={play}>
+              Play from here
+            </button>
+          )
+        )}
       </div>
-      <svg viewBox="0 0 260 60" preserveAspectRatio="none" aria-hidden="true">
-        <path d="M5 30H255 M5 54H255" stroke="var(--public-line)" strokeDasharray="3 4" />
-        <path d={'M' + x(index) + ' 0V60'} stroke="var(--ink)" opacity=".6" />
-        {[1, 0].map((seat) => (
-          <g key={seat} stroke={seat ? 'var(--public-accent)' : '#9ad7cb'}>
-            <path
-              d={moments
-                .map((m, i) => (i ? 'H' : 'M') + x(i) + (i ? 'V' : ' ') + y(m.life![seat]!))
-                .join(' ')}
-              fill="none"
-              strokeWidth="2"
-              strokeLinejoin="round"
-            />
-            <circle
-              cx={x(index)}
-              cy={y(life[seat]!)}
-              r="3.5"
-              fill="var(--public-surface)"
-              strokeWidth="2"
-            />
-          </g>
-        ))}
-      </svg>
-      <input
-        type="range"
-        aria-label="Scrub through game"
-        aria-valuetext={'Turn ' + moments[index]!.turn + ' · ' + moments[index]!.action}
-        min={0}
-        max={moments.length - 1}
-        value={index}
-        onChange={(e) => choose(e.target.valueAsNumber)}
-      />
-    </div>
+    </nav>
   )
 }
 
@@ -136,11 +282,13 @@ export default function GameReview({
   config,
   close,
   finished,
+  initialTurn,
 }: {
   journal: TranscriptBundle
   config: GreStartConfig
   close: () => void
   finished: boolean
+  initialTurn?: number
 }) {
   const [store] = useState(() => GreStore.practice())
   const [source] = useState(() => new TranscriptFrameSource(journal))
@@ -150,9 +298,7 @@ export default function GameReview({
   const [status, setStatus] = useState('Loading game…')
   const [error, setError] = useState('')
   const branch = useRef<AbortController | null>(null)
-  const selected = useRef<HTMLButtonElement>(null)
   const current = moments[index]
-  const { hideCardArt } = useBoardView()
   useEffect(() => {
     let active = true
     void Promise.all([source.ready(), reviewMoments(journal)])
@@ -163,12 +309,10 @@ export default function GameReview({
         store.setDwellPolicy(NO_DWELL)
         attachTranscript(store, source)
         const last = stops[stops.map((stop) => !!stop.answer).lastIndexOf(true)]
-        setIndex(
-          Math.max(
-            0,
-            stops.findIndex((m) => m.turn === last?.turn && !!m.answer),
-          ),
+        const landing = timelineTurns(stops).find(
+          (t) => stops[t.start]!.turn === (initialTurn ?? last?.turn),
         )
+        setIndex(landing?.focus ?? 0)
         setMoments(stops)
         setStatus(stops.length ? '' : 'No choices recorded yet.')
       })
@@ -179,11 +323,10 @@ export default function GameReview({
       source.stop()
       store.clearSession()
     }
-  }, [journal, store, source])
+  }, [journal, store, source, initialTurn])
   useLayoutEffect(() => {
     if (current && !practice) {
       source.seek(current.frame)
-      selected.current?.scrollIntoView({ block: 'nearest' })
     }
   }, [current, practice, source])
   function back() {
@@ -265,136 +408,53 @@ export default function GameReview({
       clearTimeout(timer)
     }
   }
-  const turns = moments.flatMap((stop, i) => (stop.turn === moments[i - 1]?.turn ? [] : [i]))
   return (
-    <section className={styles.room} aria-label="Game review">
+    <section
+      className={styles.room}
+      aria-label="Game review"
+      data-reviewing={!practice || undefined}
+    >
       <header className={styles.header}>
         <button type="button" onClick={practice ? back : close}>
           ← {practice ? 'Back to review' : finished ? 'Result' : 'Back to game'}
         </button>
-        <strong>
-          {practice ? (
-            <>
-              Practice · {current?.turn ? 'Turn ' + current.turn : 'Opening hand'}
-              <span>Original move · {current?.action}</span>
-            </>
-          ) : (
-            'Game review'
-          )}
-        </strong>
         {practice ? (
-          <button type="button" onClick={() => void play()}>
-            Try again
-          </button>
+          <>
+            <span>Practice · {current?.turn ? 'Turn ' + current.turn : 'Opening hand'}</span>
+            <button type="button" onClick={() => void play()}>
+              Try again
+            </button>
+          </>
         ) : (
-          <span>Original game</span>
+          <span>Game review</span>
         )}
       </header>
-      <div className={styles.body}>
-        <div className={styles.table}>
-          {practice ? (
-            <ReviewBoard
-              key="practice"
-              store={practice.store}
-              practice={practice}
-              back={back}
-              retry={() => void play()}
-            />
-          ) : (
-            current && <ReviewBoard key="review" store={store} back={back} />
-          )}
+      {practice ? (
+        <ReviewBoard
+          key="practice"
+          store={practice.store}
+          practice={practice}
+          back={back}
+          retry={() => void play()}
+        />
+      ) : current ? (
+        <>
+          <ReviewBoard key="review" store={store} back={back} />
+          <Timeline
+            moments={moments}
+            index={index}
+            choose={choose}
+            play={() => void play()}
+            status={status}
+            error={error}
+            cancel={back}
+          />
+        </>
+      ) : (
+        <div role="status" className={styles.stopped}>
+          {status}
         </div>
-        {!practice && (
-          <aside className={styles.panel} aria-label="Recorded choices">
-            <div className={styles.nav}>
-              <button
-                type="button"
-                aria-label="Previous choice"
-                disabled={!index}
-                onClick={() => choose(index - 1)}
-              >
-                ‹
-              </button>
-              <select
-                aria-label="Jump to turn"
-                value={current?.turn ?? ''}
-                onChange={(event) =>
-                  choose(moments.findIndex((m) => m.turn === Number(event.target.value)))
-                }
-              >
-                {turns.map((i) => (
-                  <option key={i} value={moments[i]!.turn}>
-                    {moments[i]!.turn ? 'Turn ' + moments[i]!.turn : 'Opening hand'}
-                  </option>
-                ))}
-              </select>
-              <button
-                type="button"
-                aria-label="Next choice"
-                disabled={index >= moments.length - 1}
-                onClick={() => choose(index + 1)}
-              >
-                ›
-              </button>
-            </div>
-            <LifeTimeline moments={moments} index={index} choose={choose} />
-            <div className={styles.list}>
-              {moments.map((stop, i) => (
-                <div key={stop.frame + '-' + i}>
-                  {stop.turn !== moments[i - 1]?.turn && (
-                    <h3>
-                      {stop.turn
-                        ? 'Turn ' +
-                          stop.turn +
-                          ' · ' +
-                          (stop.seat === journal.viewerSeatId
-                            ? 'You'
-                            : config.additionalAiDecks?.length
-                              ? 'Seat ' + stop.seat
-                              : 'Opponent')
-                        : 'Opening hand'}
-                    </h3>
-                  )}
-                  <button
-                    type="button"
-                    data-watch={!stop.answer || undefined}
-                    ref={index === i ? selected : null}
-                    aria-current={index === i ? 'step' : undefined}
-                    onClick={() => choose(i)}
-                  >
-                    {stop.image && !hideCardArt && (
-                      <img alt="" loading="lazy" src={artCropUrl(stop.image)} />
-                    )}
-                    <span>
-                      {stop.turn > 0 && <small>{stop.phase}</small>}
-                      {stop.action}
-                    </span>
-                  </button>
-                </div>
-              ))}
-            </div>
-            <footer className={styles.footer}>
-              <span role="status">
-                {status || error || current?.reason || (
-                  <>Practice starts before this move. Your original game stays unchanged.</>
-                )}
-              </span>
-              {status && current ? (
-                <button type="button" onClick={back}>
-                  Cancel
-                </button>
-              ) : (
-                current &&
-                !current.reason && (
-                  <button type="button" className={styles.primary} onClick={() => void play()}>
-                    Play from here
-                  </button>
-                )
-              )}
-            </footer>
-          </aside>
-        )}
-      </div>
+      )}
     </section>
   )
 }

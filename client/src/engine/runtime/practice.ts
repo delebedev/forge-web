@@ -9,6 +9,8 @@ import { PriorityController } from '@engine/priority/priority'
 import type { TranscriptBundle } from '@engine/replay/gre-transcript'
 import { applyGsm, EMPTY_GAME_STATE } from '@engine/state/gre-accumulator'
 import { phaseLabel, stepLabel } from '@engine/state/gre-labels'
+import { designatedCommanders } from '@engine/state/seat-state'
+import { viewerAnnotations } from '@engine/state/game-events'
 import { BrowserEngine } from '@engine/worker/browser-engine'
 import {
   cutsBefore,
@@ -23,13 +25,14 @@ import { GreStore } from './gre-store'
 import type { GreStartConfig } from './start'
 
 export type Moment = {
-  life?: [number, number]
+  owner: string
   frame: number
   turn: number
   seat: number
   phase: string
   action: string
   image?: string | null
+  cast?: boolean
   answer?: number
   reason?: string
 }
@@ -75,6 +78,9 @@ function describe(input: ClientToGREMessage, journal: TranscriptBundle) {
   }
   if (input.type === ClientMessageType.SubmitTargetsReq) {
     return 'Confirmed targets'
+  }
+  if (input.searchResp || input.searchFromGroupsResp) {
+    return 'Searched the library'
   }
   if (input.castingTimeOptionsResp) {
     return 'Chose casting options'
@@ -126,7 +132,8 @@ export async function reviewMoments(journal: TranscriptBundle): Promise<Moment[]
   const inputs = await replayInputs(sent.map((s) => s.bytes))
   const turns = new Map<number, Moment[]>()
   let state = EMPTY_GAME_STATE
-  let life: Moment['life']
+  const names = new Map<number, string>()
+  let owner = 'You'
   let frame = 0,
     turn = 0,
     seat = 0,
@@ -139,15 +146,24 @@ export async function reviewMoments(journal: TranscriptBundle): Promise<Moment[]
       const message = raw as GREToClientMessage
       if (message.gameStateMessage) {
         state = applyGsm(state, message.gameStateMessage)
-        const players = state.tables.players
-        life =
-          players.size === 2 && players.has(1) && players.has(2)
-            ? [players.get(1)?.lifeTotal ?? 0, players.get(2)?.lifeTotal ?? 0]
-            : undefined
+        const seats = [...state.tables.players.keys()]
+        if (journal.context?.gameType === 'commander' && names.size < seats.length) {
+          const rows = viewerAnnotations(state, [...state.persistentAnnotations.values()])
+          for (const leader of designatedCommanders(rows, seats)) {
+            const name = journal.cards[String(leader.grpId)]?.name
+            if (name) {
+              names.set(leader.commanderSeatId, name.split(',')[0]!)
+            }
+          }
+        }
       }
       if (message.gameStateMessage?.turnInfo) {
         turn = state.turn.turnNumber
         seat = state.turn.activeSeatId
+        owner =
+          seat === journal.viewerSeatId
+            ? 'You'
+            : (names.get(seat) ?? (state.tables.players.size > 2 ? 'Seat ' + seat : 'Opponent'))
         const label = state.turn.step ? stepLabel(state.turn.step) : phaseLabel(state.turn.phase)
         phase = PHASE_NAMES[label] ?? label
       }
@@ -162,7 +178,7 @@ export async function reviewMoments(journal: TranscriptBundle): Promise<Moment[]
     if (!stops[0]?.answer) {
       stops[0] = {
         frame,
-        life,
+        owner,
         turn,
         seat,
         phase,
@@ -188,11 +204,12 @@ export async function reviewMoments(journal: TranscriptBundle): Promise<Moment[]
       }
       stops.push({
         frame,
-        life,
+        owner,
         turn,
         seat,
         phase,
         action: describe(input, journal),
+        cast: input.performActionResp?.actions?.[0]?.actionType === ActionType.Cast,
         image: journal.cards[String(input.performActionResp?.actions?.[0]?.grpId)]?.imageUrl,
         answer: seq,
         reason,
@@ -208,7 +225,7 @@ export async function reviewMoments(journal: TranscriptBundle): Promise<Moment[]
       frame,
       turn,
       seat,
-      life,
+      owner,
       phase: 'Result',
       action: state.outcome?.title ?? 'Game over',
       reason: 'Final position. Select an earlier move to practice.',

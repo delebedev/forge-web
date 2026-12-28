@@ -545,6 +545,7 @@ export function GrePlay({
               </>
             }
             tableControls={tableControls}
+            onReview={canReview && board.turnNumber > 0 ? showReview : undefined}
             onReportBug={tableControls !== undefined ? undefined : reportBug}
             visitor={interactive && <BoardFamiliar board={board} />}
           />
