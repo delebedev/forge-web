@@ -13,15 +13,16 @@ export function ongoingRelationships(
   meta: Map<number, CardMeta>,
   active: AnnotationInfo[],
   currentRows: AnnotationInfo[],
+  inspection: GameState,
 ) {
   const { tables, viewerSeatId } = shown
   const causes = new Map<number, Map<number, string>>()
   const damage = new Map<number, number>()
   const exile = new Map<number, ExileLink[]>()
   const heldBy = new Map<number, Set<number>>()
-  function visible(id: number) {
+  function visible(id: number, authority = current) {
     const obj = tables.objects.get(id)
-    const live = current.tables.objects.get(id)
+    const live = authority.tables.objects.get(id)
     if (
       !obj ||
       !live ||
@@ -29,20 +30,37 @@ export function ongoingRelationships(
       live.isFacedown ||
       obj.grpId !== live.grpId ||
       !objectVisibleToViewer(obj, viewerSeatId) ||
-      !objectVisibleToViewer(live, current.viewerSeatId) ||
+      !objectVisibleToViewer(live, authority.viewerSeatId) ||
       !objectZoneType(id, tables) ||
-      !objectZoneType(id, current.tables)
+      !objectZoneType(id, authority.tables)
     ) {
       return undefined
     }
     return obj
   }
-  function named(id: number) {
-    const obj = visible(id)
+  function named(id: number, authority = current) {
+    const obj = visible(id, authority)
     const grpId = presentationGrpId(obj, tables)
-    return grpId && grpId === presentationGrpId(current.tables.objects.get(id), current.tables)
+    return grpId && grpId === presentationGrpId(authority.tables.objects.get(id), authority.tables)
       ? meta.get(grpId)?.name || undefined
       : undefined
+  }
+  function triggeringEndpoint(id: number, explicit: number, fromBattlefield: boolean) {
+    if (explicit) {
+      return explicit
+    }
+    const zone = objectZoneType(id, tables)
+    if (!fromBattlefield || (zone && zone !== ZoneType.Limbo)) {
+      return id
+    }
+    // A dies row may retain the old battlefield ID. Only follow the direct
+    // graveyard arrival. Later moves can conceal or invalidate that source.
+    const successor = shown.idChain.forward.get(id)
+    return successor &&
+      objectZoneType(successor, tables) === ZoneType.Graveyard &&
+      objectZoneType(successor, inspection.tables) === ZoneType.Graveyard
+      ? successor
+      : 0
   }
   for (const row of active) {
     const source = row.affectorId ?? 0
@@ -64,20 +82,28 @@ export function ongoingRelationships(
         continue
       }
       const related = causes.get(source) ?? new Map<number, string>()
+      const sourceZone = tables.zones.get(annotationDetailInt(row, 'source_zone'))
+      const fromBattlefield = sourceZone?.type === ZoneType.Battlefield
       for (const id of ids) {
         const next = ids.length === 1 ? annotationDetailInt(row, 'NEW_OBJECT_ID') : 0
-        const object = next || id
-        const cause = visible(object)
+        const object = triggeringEndpoint(id, next, fromBattlefield)
+        const cause = visible(object, inspection)
+        if (
+          !cause ||
+          (fromBattlefield && objectZoneType(object, inspection.tables) === ZoneType.Limbo)
+        ) {
+          continue
+        }
         const parent =
-          cause?.type === GameObjectType.Ability && cause.parentId
-            ? named(cause.parentId)
+          cause.type === GameObjectType.Ability && cause.parentId
+            ? named(cause.parentId, inspection)
             : undefined
         const name =
-          cause?.type === GameObjectType.Ability
+          cause.type === GameObjectType.Ability
             ? parent
               ? parent + ' ability'
               : 'Ability'
-            : named(object)
+            : named(object, inspection)
         if (name) {
           related.set(object, name)
         }

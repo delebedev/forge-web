@@ -81,8 +81,91 @@ const initial = (persistentAnnotations: AnnotationInfo[]) =>
     ],
     persistentAnnotations,
   })
-const project = (shown: ReturnType<typeof initial>, current = shown) =>
-  buildBoardProjection(shown, meta, false, current)
+const project = (shown: ReturnType<typeof initial>, current = shown, inspection = current) =>
+  buildBoardProjection(shown, meta, false, current, [], inspection)
+
+const death = { ...trigger, details: [detail('source_zone', 28)] }
+const movedCause = (row = death, exclusions: Partial<AnnotationInfo> = {}) => {
+  const successor = 110
+  const before = initial([])
+  return applyGsm(before, {
+    gameStateId: 2,
+    zones: [
+      { zoneId: 28, type: ZoneType.Battlefield, objectInstanceIds: [103] },
+      { zoneId: 31, type: ZoneType.Graveyard, objectInstanceIds: [successor] },
+      { zoneId: 32, type: ZoneType.Limbo, objectInstanceIds: [101] },
+    ],
+    gameObjects: [
+      { ...before.tables.objects.get(101)!, zoneId: 32 },
+      { ...before.tables.objects.get(101)!, instanceId: successor, zoneId: 31 },
+    ],
+    annotations: [
+      {
+        ...exclusions,
+        type: [A.ObjectIdChanged],
+        details: [detail('orig_id', 101), detail('new_id', successor)],
+      },
+    ],
+    persistentAnnotations: [row],
+  })
+}
+
+test('a dies trigger follows its public graveyard cause across later diffs', () => {
+  const moved = movedCause()
+  const later = applyGsm(moved, { gameStateId: 3 })
+  for (const shown of [moved, later]) {
+    const item = project(shown, later).stack[0]
+    expect(item?.triggeredBy).toEqual([{ instanceId: 110, name: 'Banishing Light' }])
+    expect(item?.sourceCard?.instanceId).toBe(103)
+  }
+})
+
+test('an explicit successor takes precedence over a derived cause', () => {
+  const moved = movedCause({ ...death, details: [...death.details, detail('NEW_OBJECT_ID', 102)] })
+  expect(project(moved).stack[0]?.triggeredBy).toEqual([{ instanceId: 102, name: 'Grizzly Bears' }])
+})
+
+test('excluded identity changes cannot connect a dies trigger to a public card', () => {
+  for (const exclusions of [{ excludedSeatIds: [1] }, { temporarilyExcludedSeatIds: [1] }]) {
+    const shown = movedCause(death, exclusions)
+    expect(project(shown).stack[0]?.triggeredBy).toBeUndefined()
+  }
+})
+
+test('a held dies trigger cannot name a successor hidden on the current board', () => {
+  const shown = movedCause()
+  const latest = applyGsm(shown, {
+    gameStateId: 3,
+    gameObjects: [
+      { ...shown.tables.objects.get(110)!, visibility: Visibility.Private, viewers: [2] },
+    ],
+  })
+  expect(project(shown, shown, latest).stack[0]?.triggeredBy).toBeUndefined()
+  expect(project(latest, shown).stack[0]?.triggeredBy).toBeUndefined()
+})
+
+test('a vanished token has no visible cause endpoint', () => {
+  const shown = movedCause()
+  const vanished = applyGsm(shown, {
+    gameStateId: 3,
+    gameObjects: [{ ...shown.tables.objects.get(101)!, type: O.Token }],
+    diffDeletedInstanceIds: [110],
+    zones: [{ zoneId: 31, type: ZoneType.Graveyard, objectInstanceIds: [] }],
+  })
+  expect(project(vanished).stack[0]?.triggeredBy).toBeUndefined()
+})
+
+test('a Full frame discards the old cause lineage', () => {
+  const shown = movedCause()
+  const replacement = applyGsm(shown, {
+    type: GameStateType.Full,
+    gameStateId: 3,
+    zones: [...shown.tables.zones.values()],
+    gameObjects: [...shown.tables.objects.values()],
+    persistentAnnotations: [death],
+  })
+  expect(project(replacement).stack[0]?.triggeredBy).toBeUndefined()
+})
 
 test('the trigger event, ability source and chosen targets are distinct', () => {
   const board = project(initial([trigger]))

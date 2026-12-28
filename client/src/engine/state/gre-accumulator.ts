@@ -16,7 +16,7 @@ import { foldCommanderDamage, type CommanderDamage } from './commander-damage'
 import { outcomeFromResults, type GameOutcome } from './gre-outcome'
 import { phaseLabel, stepLabel } from './gre-labels'
 import { isLiveTargetSpec } from './target-spec'
-import { annotationHasType } from './gre-records'
+import { annotationHasType, annotationVisibleToViewer } from './gre-records'
 import { visibleCopyDefinitions } from './gre-copy-definitions'
 import { applyGsmToTables, type GreTables } from './gre-tables'
 import type { TurnView } from './gre-view-types'
@@ -36,6 +36,8 @@ export type GameState = {
   turn: TurnView
   /** This frame's annotations only — replaced wholesale on every fold. */
   annotations: AnnotationInfo[]
+  /** Wire identity changes since the last Full frame. */
+  idChain: IdChain
   /** Accumulated across frames; pruned by explicit row or layered-effect retirement. */
   persistentAnnotations: Map<number, AnnotationInfo>
   /**
@@ -77,6 +79,7 @@ export const EMPTY_GAME_STATE: GameState = {
     decisionSeatId: 0,
   },
   annotations: [],
+  idChain: EMPTY_ID_CHAIN,
   persistentAnnotations: new Map(),
   commanderDamage: NO_FRAME_YET,
   actions: [],
@@ -146,6 +149,10 @@ export function applyGsm(state: GameState, gsm: GameStateMessage): GameState {
     tables: copies ? { ...tables, copyDefinitions: copies } : tables,
     turn,
     annotations,
+    idChain: processIdChanges(
+      isFull ? EMPTY_ID_CHAIN : state.idChain,
+      annotations.filter((annotation) => annotationVisibleToViewer(annotation, state.viewerSeatId)),
+    ),
     persistentAnnotations,
     commanderDamage,
     gameOver: state.gameOver || gameOverNow,
@@ -253,7 +260,6 @@ function mergePersistentAnnotations(
 // pace, so a fold does not need to know anything about animation timing.
 
 export type Step = {
-  idChain?: IdChain
   stackAbility?: 'entered' | 'promoted'
   seq: number
   state: GameState
@@ -309,11 +315,6 @@ export class StepRing {
         previous.state.turn.phase !== state.turn.phase ||
         previous.state.turn.step !== state.turn.step)
     const step: Step = { seq: this.nextSeq++, state, annotations, turnChanged, ...facts }
-    // Later re-keys must never change a held move's endpoints.
-    step.idChain = processIdChanges(
-      step.full ? EMPTY_ID_CHAIN : (previous?.idChain ?? EMPTY_ID_CHAIN),
-      annotations,
-    )
     if (previous && !step.full) {
       step.stackAbility = stackAbilityChange(previous.state.tables, state.tables)
     }
