@@ -1,12 +1,12 @@
 import { annotationDetail, annotationDetailInt, annotationHasType } from './gre-records'
-import { AnnotationType, type AnnotationInfo } from '../generated/gre'
+import { AnnotationType, type AnnotationInfo, type PlayerInfo } from '../generated/gre'
 import type { CommanderDamage } from './commander-damage'
 import {
   DESIGNATION_TYPE_COMMANDER,
   DESIGNATION_TYPE_MONARCH,
   playerSeatIds,
 } from './gre-constants'
-import { counterTotals } from './permanent-state'
+import { counterTotals, forgeCounterTotals } from './counter-state'
 import type { CardMeta } from './gre-view-types'
 
 /** A commander that deals this much combat damage to a player makes them lose (CR 704.6c). */
@@ -131,6 +131,7 @@ export function seatMarkers(
   cardMeta: Map<number, CardMeta>,
   commanderDamage: readonly CommanderDamage[] | null = [],
   registeredSeats: readonly number[] = [],
+  players?: ReadonlyMap<number, PlayerInfo>,
 ): Map<number, SeatMarker[]> {
   const seats = playerSeatIds(registeredSeats)
   const isSeatId = (id: number) => seats.has(id)
@@ -225,10 +226,12 @@ export function seatMarkers(
     })
   }
 
-  for (const [seat, counters] of counterTotals(rows)) {
-    if (!isSeatId(seat)) {
-      continue
-    }
+  const annotated = counterTotals(rows)
+  for (const seat of seats) {
+    const counters = [
+      ...(annotated.get(seat) ?? []),
+      ...forgeCounterTotals(players?.get(seat)?.forgeCounters),
+    ]
     for (const counter of counters) {
       const style = COUNTERS.get(counter.name)
       add(seat, {

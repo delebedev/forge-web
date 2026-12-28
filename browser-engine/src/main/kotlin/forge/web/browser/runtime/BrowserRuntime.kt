@@ -241,6 +241,7 @@ object BrowserRuntime {
                         promptFailsafeMs = null,
                         dieRollWinner = 1.takeIf { guests.isEmpty() },
                         costChoicePresentation = CostChoicePresentation.ForgeText,
+                        publishForgeCounters = true,
                         aiTimeoutSeconds = aiTimeoutSeconds.takeIf { it > 0 },
                     ),
                     MatchCoordinator.NOOP,
