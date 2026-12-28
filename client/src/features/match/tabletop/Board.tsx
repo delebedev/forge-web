@@ -136,6 +136,15 @@ function Surface({
   return <div className="tabletop-surface" inert={watchOnly} ref={element} />
 }
 
+export function EmptyPlaymat() {
+  const view = useBoardView()
+  return (
+    <div className={styles.board} data-playmat={view.playmat} aria-hidden="true">
+      <div className="tabletop-surface" />
+    </div>
+  )
+}
+
 export function Board({
   board: snapshot,
   commands,

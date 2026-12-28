@@ -28,3 +28,22 @@ test('the engine is ready before its first board: the start still says what it w
   expect(html).toContain('Preparing your opening hand…')
   expect(html).toContain('Cancel')
 })
+
+test('a solo start shows the selected playmat without the battlefield or its controls', () => {
+  for (const browserPhase of ['idle', 'preparing', 'active'] as const) {
+    const html = renderToStaticMarkup(
+      <GrePlay
+        initialConfig={{ execution: 'browser', gameType: 'commander', attemptId: 'start' }}
+        browserPhase={browserPhase}
+        browserStatus="Starting the match…"
+        onBackToPlay={() => {}}
+      />,
+    )
+    expect(html).toContain('data-playmat=')
+    expect(html).not.toContain('aria-label="Battlefield"')
+    expect(html).not.toContain('Board options')
+    if (browserPhase !== 'idle') {
+      expect(html).toContain('Cancel')
+    }
+  }
+})

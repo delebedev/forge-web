@@ -54,6 +54,8 @@ export type BoardSnapshot = Omit<BoardProjection, 'players' | OptionalBoardField
     connected: boolean
     status: string
     connectionClose: GreConnectionClose | null
+    /** The first decision has arrived for this browser match. */
+    browserBoardReady?: boolean
     gameStateId: number
     phaseName: string
     stepName: string

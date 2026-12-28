@@ -122,11 +122,13 @@ test('the first decision marks the board ready once for a player', () => {
   expect(store.isBrowserBoardReady).toBe(false)
   receive(fullGameState(1, {}))
   expect(store.isBrowserBoardReady).toBe(false)
+  expect(store.snapshot().browserBoardReady).toBe(false)
   expect(readyEvents()).toHaveLength(0)
   const pass = availableActions(1, 1, [{ actionType: ActionType.Pass }])
   receive(fullGameState(1, {}), pass)
   receive(fullGameState(1, {}), pass)
   expect(store.isBrowserBoardReady).toBe(true)
+  expect(store.snapshot().browserBoardReady).toBe(true)
   expect(readyEvents()).toHaveLength(1)
 })
 

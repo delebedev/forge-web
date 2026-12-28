@@ -16,7 +16,7 @@ import { useBoardSnapshot } from '@engine/runtime/hooks'
 import type { GreStartConfig } from '@engine/runtime/start'
 import { useBoardReport } from './useBoardReport'
 import { cx } from '@shared/react/cx'
-import { Board } from './tabletop/Board'
+import { Board, EmptyPlaymat } from './tabletop/Board'
 import { BoardFamiliar } from './familiar/BoardFamiliar'
 import { usePrioritySnapshot } from './priority-runtime'
 import styles from './GrePlay.module.css'
@@ -95,8 +95,19 @@ export function GrePlay({
   backLabel?: string
 }) {
   const board = useBoardSnapshot()
-  const waitingForBrowserState = browserPhase === 'active' && board.gameStateId === 0
+  const soloStart =
+    initialConfig?.execution === 'browser' &&
+    !!initialConfig.attemptId &&
+    !initialConfig.privateMatch &&
+    initialConfig.gameType !== 'puzzle'
+  // The opening updates can contain just the seats and empty libraries.
+  const waitingForBrowserState =
+    browserPhase === 'active' &&
+    !board.gameOver &&
+    !board.connectionClose &&
+    (soloStart ? !board.browserBoardReady : board.gameStateId === 0)
   const preparingBrowser = browserPhase === 'preparing' || waitingForBrowserState
+  const showEmptyPlaymat = soloStart && (browserPhase === 'idle' || preparingBrowser)
   const priorityState = usePrioritySnapshot()
   const [acknowledgedRecovery, setAcknowledgedRecovery] = useState('')
   const showRecoveryNotice = browserRecovered && acknowledgedRecovery !== initialConfig?.matchId
@@ -443,7 +454,8 @@ export function GrePlay({
             </button>
           </section>
         )}
-        {browserPhase !== 'recovering' && (
+        {showEmptyPlaymat && <EmptyPlaymat />}
+        {!showEmptyPlaymat && browserPhase !== 'recovering' && (
           <Board
             board={board}
             interactive={interactive}

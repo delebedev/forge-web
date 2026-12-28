@@ -500,6 +500,7 @@ export class GreStore {
       ...this.actionNotice.view(this.state.turn.turnNumber, this.state),
       status: this.status,
       connectionClose: this.connectionClose,
+      browserBoardReady: this.isBrowserBoardReady,
       gameStateId: this.gameStateId,
       phaseName: phaseLabel(displayTurn.phase),
       stepName: stepLabel(displayTurn.step),
