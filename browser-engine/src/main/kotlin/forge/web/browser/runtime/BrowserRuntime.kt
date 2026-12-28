@@ -300,9 +300,9 @@ object BrowserRuntime {
         additionalDecks: List<String> = emptyList(),
     ) = RuntimeMatchConfig(
         matchId = matchId,
-        seat1 = deck1.takeIf { gameType != "puzzle" }?.let { BrowserDecks.source(it, gameType == "commander", cards) },
-        seat2 = deck2.takeIf { gameType != "puzzle" }?.let { BrowserDecks.source(it, gameType == "commander", cards) },
-        additionalAiDecks = additionalDecks.map { BrowserDecks.source(it, true, cards) },
+        seat1 = deck1.takeIf { gameType != "puzzle" }?.let { BrowserDecks.source(it, cards) },
+        seat2 = deck2.takeIf { gameType != "puzzle" }?.let { BrowserDecks.source(it, cards) },
+        additionalAiDecks = additionalDecks.map { BrowserDecks.source(it, cards) },
         gameVariant = gameType.takeIf { it == "commander" || it == "draft" },
         puzzleDefinition = puzzleId.takeIf { gameType == "puzzle" }?.let { PuzzleDefinition(it, puzzleText) },
         people = people,

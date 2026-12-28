@@ -3,8 +3,10 @@ package forge.web.browser.cards
 import forge.deck.DeckSection
 import forge.web.browser.runtime.BrowserRuntime
 import leyline.bridge.CompanionAction
+import leyline.bridge.bootstrap.DeckLoader
 import leyline.bridge.bootstrap.DeckRealizationException
 import leyline.bridge.bootstrap.GameBootstrap
+import leyline.bridge.bootstrap.designatedCompanion
 import leyline.game.data.ForgeCardRepository
 import leyline.game.state.GameBridge
 import leyline.match.Match
@@ -291,6 +293,29 @@ class BrowserDecksTest {
     }
 
     @Test
+    fun `Constructed checks a designated companion outside the main deck and counts it in the sideboard once`() {
+        val cards = ForgeCardRepository.open()
+        val name = "Lurrus of the Dream-Den"
+        val text = "[Companion]\n1 $name\n[Deck]\n60 Plains\n[Sideboard]\n14 Swamp"
+
+        fun rejection(list: String) = BrowserDecks.rejection(listOf(list), false, cards = cards)?.detail
+        val imported = BrowserDecks.check(cards, text, "constructed", import = true)
+        assertEquals(listOf(BrowserDecks.Row(name, 1)), imported.companions)
+        assertNull(rejection(text))
+        val source = BrowserDecks.source(text, cards)
+        val deck = DeckLoader.load(source, cards::findNameByGrpId)
+        assertEquals(name, deck.designatedCompanion)
+        assertEquals(15, deck.get(DeckSection.Sideboard).countAll())
+        assertNull(rejection("$text\n1 $name"))
+        assertContains(rejection(text.replace("14 Swamp", "15 Swamp"))!!, "sideboard")
+        assertContains(rejection(text.replace("60 Plains", "59 Plains"))!!, "60")
+        assertContains(rejection(text.replace("60 Plains", "59 Plains\n1 Serra Angel"))!!, "condition")
+        assertNull(rejection(text.replace(name, "Lutri, the Spellchaser")))
+        assertContains(rejection(text.replace(name, "Yorion, Sky Nomad"))!!, "condition")
+        assertNull(rejection(text.replace(name, "Yorion, Sky Nomad").replace("60 Plains", "80 Plains")))
+    }
+
+    @Test
     fun `Commander launches an unnamed companion or the named one among eligible sideboard cards`() {
         val cards = ForgeCardRepository.open()
         val lurrus = "Lurrus of the Dream-Den"
@@ -304,8 +329,8 @@ class BrowserDecksTest {
         try {
             match.start(
                 seed = 1,
-                deck1 = BrowserDecks.source(deck, true, cards),
-                deck2 = BrowserDecks.source(named, true, cards),
+                deck1 = BrowserDecks.source(deck, cards),
+                deck2 = BrowserDecks.source(named, cards),
                 variant = "commander",
             )
             val players = checkNotNull(match.bridge.getGame()).players

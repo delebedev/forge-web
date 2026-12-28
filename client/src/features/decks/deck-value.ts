@@ -54,6 +54,17 @@ function mergeCardQuantities(cards: LibraryCard[]): LibraryCard[] {
   return [...merged.values()]
 }
 
+/** A Companion header can name a card already listed in the sideboard. Show that copy once. */
+export function companionSections(sideboard: LibraryCard[], companions?: LibraryCard[]) {
+  const choice = companions?.[0]
+  return {
+    sideboard: choice
+      ? sideboard.filter((card) => card.name !== choice.name || card.quantity !== 1)
+      : sideboard,
+    ...(companions && { companions }),
+  }
+}
+
 export function importedContent(
   name: string,
   deck: ParseDecklistResponse,
@@ -65,9 +76,8 @@ export function importedContent(
     name,
     format,
     cards: rows(deck.mainboard),
-    sideboard: rows(deck.sideboard),
+    ...companionSections(rows(deck.sideboard), deck.companions && rows(deck.companions)),
     commandZone: rows(deck.commandZone),
-    ...(deck.companions?.length && { companions: rows(deck.companions) }),
   }
 }
 
