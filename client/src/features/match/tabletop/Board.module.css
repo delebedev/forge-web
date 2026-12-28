@@ -144,3 +144,17 @@
     background: var(--public-surface);
   }
 }
+.returnLive {
+  position:fixed;
+  z-index:27;
+  top:min(calc(100dvh - 68px), calc(100dvh - 48px - var(--safe-bottom)));
+  left:calc(100vw - 166px);
+  min-height:38px;
+  background:#151921ed;
+  color:var(--ink);
+  border:1px solid #ffffff35;
+  border-radius:6px;
+  font:500 14px var(--public-body);
+  cursor:pointer;
+}
+.returnLive:hover {border-color:var(--accent)}

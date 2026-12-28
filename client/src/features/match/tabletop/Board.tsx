@@ -71,7 +71,7 @@ export type BoardProps = {
   visitor?: ReactNode
 }
 
-type Recap = { play: () => void; label: RecapLabel }
+type Recap = { play: () => void; label: RecapLabel; anchor?: DOMRect }
 function Surface({
   frame,
   silent,
@@ -91,12 +91,12 @@ function Surface({
     const table = mountSurface(
       element.current!,
       silent,
-      (available) => {
+      (available, anchor) => {
         if (shown === available) {
           return
         }
         shown = available
-        onRecap(available ? { play: table.replay, label: available } : null)
+        onRecap(available ? { play: table.replay, label: available, anchor } : null)
       },
       fallback,
       () => setFallback(true),
@@ -324,12 +324,31 @@ export function Board({
         watchOnly={watchOnly}
         onRecap={setRecap}
       />
+      {interactive && onHistory && recap?.label === 'Stop replay' && (
+        <button
+          type="button"
+          className={styles.returnLive}
+          onClick={recap.play}
+          style={
+            recap.anchor
+              ? {
+                  top: recap.anchor.top,
+                  left: recap.anchor.left,
+                  width: recap.anchor.width,
+                  height: recap.anchor.height,
+                }
+              : undefined
+          }
+        >
+          <span aria-hidden="true">← </span>Back to game
+        </button>
+      )}
       {visitor}
       {!outcome && timeline}
       <div className={styles.phases}>{phases}</div>
       <div className={styles.options}>
         {corner}
-        {interactive && recap?.label === 'Stop replay' && (
+        {interactive && !onHistory && recap?.label === 'Stop replay' && (
           <button className={styles.stopReplay} type="button" onClick={recap.play}>
             {recap.label}
           </button>

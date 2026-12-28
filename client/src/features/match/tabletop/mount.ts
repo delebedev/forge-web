@@ -34,7 +34,7 @@ let unavailableReported = false
 export function mountSurface(
   body: HTMLElement,
   silent: boolean,
-  onRecap: (label: RecapLabel | null) => void,
+  onRecap: (label: RecapLabel | null, anchor?: DOMRect) => void,
   fallback: boolean,
   onContextLoss: () => void,
 ) {
@@ -499,11 +499,14 @@ export function mountSurface(
   })
   const recap = byId('play-recap')
   const playback = createPlayback(game, timeline, feedback, receive, reduced, (label) => {
+    // Playback makes the entire game inert. Keep its exit outside the game at the same spot.
+    const anchor =
+      label === 'Stop replay' && inspectHistory ? recap.getBoundingClientRect() : undefined
     recap.hidden = silent || !(label === 'Replay combat' || label === 'Replay resolution')
     recap.textContent = inspectHistory ? '▶ Replay last action' : label
     recap.setAttribute('aria-label', inspectHistory ? 'Replay last action' : (label ?? ''))
     recap.title = label ?? ''
-    onRecap(label)
+    onRecap(label, anchor?.width ? anchor : undefined)
   })
   recap.onclick = playback.replay
   document.addEventListener(
