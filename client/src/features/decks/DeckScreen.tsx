@@ -328,9 +328,6 @@ export function DeckScreen({
             {place === 0 && (deck.commandZone.length > 0 || needsCommander) && (
               <>
                 {section({ key: 'Commander', label: 'Commander', cards: deck.commandZone }, 'all')}
-                {deck.companions?.length
-                  ? section({ key: 'Companion', label: 'Companion', cards: deck.companions }, 'all')
-                  : null}
                 {building && deck.format === 'Commander' && (
                   <CompanionPicker
                     index={index}
@@ -339,6 +336,9 @@ export function DeckScreen({
                     onChoose={(companions) => change((now) => ({ ...now, companions }))}
                   />
                 )}
+                {deck.companions?.length
+                  ? section({ key: 'Companion', label: 'Companion', cards: deck.companions }, 'all')
+                  : null}
                 {needsCommander && (
                   <button type="button" className={styles.place} onClick={() => setAdding(true)}>
                     Choose a commander

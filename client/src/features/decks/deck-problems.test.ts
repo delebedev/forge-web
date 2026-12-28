@@ -78,3 +78,14 @@ test('Add cards narrows to no colors where a back face may carry an indicator', 
   expect(identityHint([faced as unknown as LibraryCard])).toBeNull()
   expect(identityHint([{ ...front, manaCost: '{1}{W}' }])).toEqual(new Set(['W']))
 })
+
+test('a missing saved companion stays fixable and blocks play', () => {
+  const choice = { ...card('Ajani'), name: 'Missing card' }
+  const result = deckProblems(
+    { ...deck('Vorinclex'), companions: [choice] },
+    ['Card not found: Missing card'],
+    index,
+  )
+  expect(result.cards.get(choice.name)).toContain('Choose another')
+  expect(result.count).toBe(1)
+})

@@ -274,3 +274,17 @@ test.each([39, 40, 99])('a Limited import uses a 40-card main deck with %i cards
   expect(read.deck.commandZone).toEqual([])
   expect(read.startsOpen).toBe(size < 40)
 })
+
+test('an unknown designated companion cannot be silently repaired into a different card', async () => {
+  const read = async () => ({
+    mainboard: [],
+    commandZone: [],
+    sideboard: [],
+    errors: ['Card not found: Vorincle'],
+    partial: [{ name: 'Vorincle', quantity: 1, section: 'companion', resolved: false }],
+  })
+  const result = await readList('Companion\n1 Vorincle', 'Commander', read).catch(
+    (error: unknown) => error,
+  )
+  expect(result).toMatchObject({ message: expect.stringContaining('Unknown companion') })
+})

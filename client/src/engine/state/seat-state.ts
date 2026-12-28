@@ -1,5 +1,12 @@
 import { annotationDetail, annotationDetailInt, annotationHasType } from './gre-records'
-import { AnnotationType, type AnnotationInfo, type PlayerInfo } from '../generated/gre'
+import type { GreTables } from './gre-tables'
+import {
+  Visibility,
+  ZoneType,
+  AnnotationType,
+  type AnnotationInfo,
+  type PlayerInfo,
+} from '../generated/gre'
 import type { CommanderDamage } from './commander-damage'
 import {
   DESIGNATION_TYPE_COMMANDER,
@@ -292,4 +299,24 @@ function unknownCommanderDamage(rows: readonly AnnotationInfo[], seats: readonly
 function shortName(name: string): string {
   const words = name.split(',')[0]!.split(' ')
   return words.find((word) => !['A', 'An', 'The'].includes(word)) ?? words[0]!
+}
+
+/** At the deal the engine exposes the chosen companion publicly in its owner's private sideboard. */
+export function openingCompanion(
+  tables: GreTables,
+  seat: number,
+  cards: ReadonlyMap<number, CardMeta>,
+) {
+  for (const zone of tables.zones.values()) {
+    if (zone.type !== ZoneType.Sideboard || zone.ownerSeatId !== seat) {
+      continue
+    }
+    for (const id of zone.objectInstanceIds) {
+      const card = tables.objects.get(id)
+      if (card?.visibility === Visibility.Public && card.grpId) {
+        return cards.get(card.grpId)?.name ?? undefined
+      }
+    }
+  }
+  return undefined
 }

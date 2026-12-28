@@ -251,9 +251,15 @@ export function permanentState(
   }
 }
 
-/** LinkInfo stores a title id. The Web card catalogue uses the card id as its title id. */
+/** A companion designation stores its card id even after the move. LinkInfo stores a title id. The Web card catalogue uses the card id as its title id. */
 export function* chosenCardIds(rows: Iterable<AnnotationInfo>) {
   for (const row of rows) {
+    if (
+      annotationHasType(row, AnnotationType.Designation) &&
+      annotationDetailInt(row, 'DesignationType') === 7
+    ) {
+      yield annotationDetailInt(row, 'grpid')
+    }
     if (choiceKind(row) === 'CardName' && row.affectedIds?.length === 1) {
       yield row.affectedIds[0]!
     }

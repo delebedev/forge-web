@@ -10,6 +10,7 @@ import { viewerAnnotations } from './game-events'
 import type { GameState } from './gre-accumulator'
 import type { BoardArrow } from './arrow-view'
 import { cardView, cardViewForAction } from './gre-card-view'
+import { companionOffer } from './gre-labels'
 import { deriveLegalActions, freeCastOfferKeys, passAction } from './gre-legal-actions'
 import {
   singleCastPrice,
@@ -41,7 +42,7 @@ import { MONARCH_SOURCE } from './emblem-projection'
 import { DESIGNATION_TYPE_MONARCH } from './gre-constants'
 import { emptyPlayer } from './gre-view'
 import { dungeonCardView, dungeonViews, type DungeonView } from './dungeon-view'
-import { designatedCommanders, seatMarkers } from './seat-state'
+import { designatedCommanders, openingCompanion, seatMarkers } from './seat-state'
 
 export type SeatBoard = {
   player: PlayerView
@@ -187,6 +188,8 @@ export function buildBoardProjection(
   )
   const players = displayedPlayers.map((player) => ({
     ...player,
+    openingCompanion:
+      turn.turnNumber === 0 ? openingCompanion(tables, player.seatId, cardMeta) : undefined,
     markers: (markers.get(player.seatId) ?? []).filter(
       (marker) =>
         marker.key !== `designation:${DESIGNATION_TYPE_MONARCH}` ||
@@ -216,6 +219,7 @@ export function buildBoardProjection(
   const hand = cardsInZone(tables, ZoneType.Hand, viewerSeatId, actions, cardMeta).map(withPrice)
   const nonHandActionCards = legalActions.flatMap((action) => {
     if (
+      !(action.zoneType === ZoneType.Sideboard && companionOffer(action)) &&
       action.zoneType !== ZoneType.Graveyard &&
       action.zoneType !== ZoneType.Exile &&
       action.zoneType !== ZoneType.Library &&
