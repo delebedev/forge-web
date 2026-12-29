@@ -119,10 +119,14 @@ export const LastGameSchema = z.discriminatedUnion('how', [
   z.object({ how: z.literal('stopped'), game: Game }),
   /** The host's page reloaded, and the game went with it. */
   z.object({ how: z.literal('host-reloaded'), game: Game }),
-  /** It never began. `refused` is the deck the engine did not take and who brought it, if that was why. */
+  /**
+   * It never began, or with `begun` its engine broke while people played. `refused` is the deck the
+   * engine did not take and who brought it, if that was why.
+   */
   z.object({
     how: z.literal('failed'),
     game: Game,
+    begun: z.literal(true).optional(),
     refused: z.object({ name: z.string(), deck: z.string() }).nullable(),
   }),
 ])
@@ -179,7 +183,7 @@ export const TableCommandSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('remove'), seat: Seat }),
   z.object({ type: z.literal('start') }),
   z.object({ type: z.literal('started'), game: Game }),
-  /** `player` is whose deck the engine refused. */
+  /** The host's engine cannot start the game, or not go on with it. `player` is whose deck it refused. */
   z.object({ type: z.literal('failed'), game: Game, player: Seat.nullable() }),
   /** `winner` is a player number, `computers` once no person is left in the game, or null for a draw. */
   z.object({

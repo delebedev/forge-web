@@ -128,11 +128,18 @@ test('the log says when each game starts and ends, and what is open then', async
   using info = spyOn(Logger.prototype, 'info').mockImplementation(() => {})
   await seated(1)
   const { host, guests } = await playing(2)
-  await host.say({ type: 'finished', game: 1, winner: 2 })
-  for (const guest of guests) {
-    await guest.say({ type: 'ready', ready: true })
+  const again = async () => {
+    for (const guest of guests) {
+      await guest.say({ type: 'ready', ready: true })
+    }
+    await host.say({ type: 'start' })
   }
-  await host.say({ type: 'start' })
+  await host.say({ type: 'finished', game: 1, winner: 2 })
+  await again()
+  await host.say({ type: 'started', game: 2 }, { type: 'failed', game: 2, player: null })
+  await again()
+  await host.say({ type: 'failed', game: 3, player: null })
+  await again()
   host.ws.send(CLOSE)
   await host.closed
   const table = expect.stringMatching(/^[0-9a-f]{8}$/)
@@ -141,7 +148,11 @@ test('the log says when each game starts and ends, and what is open then', async
     ['Table game started', { ...everybody, game: 1, how: undefined, inGame: 1 }],
     ['Table game ended', { ...everybody, game: 1, how: 'won', inGame: 0 }],
     ['Table game started', { ...everybody, game: 2, how: undefined, inGame: 1 }],
-    ['Table game ended', { table, open: 1, connected: 2, game: 2, how: 'host-closed', inGame: 0 }],
+    ['Table game ended', { ...everybody, game: 2, how: 'broke', inGame: 0 }],
+    ['Table game started', { ...everybody, game: 3, how: undefined, inGame: 1 }],
+    ['Table game ended', { ...everybody, game: 3, how: 'failed', inGame: 0 }],
+    ['Table game started', { ...everybody, game: 4, how: undefined, inGame: 1 }],
+    ['Table game ended', { table, open: 1, connected: 2, game: 4, how: 'host-closed', inGame: 0 }],
   ])
 })
 

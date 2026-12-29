@@ -5,8 +5,6 @@ import type { TableCloseReason, TableDeck, TableFormat, TableState } from '@cont
 /** Why a table is over for this page: the relay's reason, or this page's own. */
 export type TableEnd =
   | TableCloseReason
-  /** The engine stopped, so the host's table closed. */
-  | 'crashed'
   /** The connection did not come back. */
   | 'lost'
   /** Left while the connection was down; `left` once the table has heard it. */

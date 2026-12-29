@@ -244,7 +244,7 @@ test('a late, repeated or misplaced host command changes nothing', async () => {
   await host.say({ type: 'started', game: 1 })
   await unchanged(
     { type: 'started', game: 1 },
-    { type: 'failed', game: 1, player: 1 },
+    { type: 'failed', game: 2, player: null },
     { type: 'finished', game: 2, winner: 1 },
     { type: 'finished', game: 1, winner: 3 },
     { type: 'stop', game: 2 },
@@ -281,6 +281,19 @@ test('a late, repeated or misplaced host command changes nothing', async () => {
   )
   expect(drawn).toMatchObject({ stage: 'lobby', last: { how: 'draw', game: 4 } })
 
+  expect(await again()).toBe(5)
+  const broken = await host.say(
+    { type: 'started', game: 5 },
+    { type: 'failed', game: 5, player: null },
+  )
+  expect(broken).toMatchObject({
+    stage: 'lobby',
+    last: { how: 'failed', game: 5, begun: true, refused: null },
+    seats: drawn.seats.map(({ name, deck }) => ({ name, deck })),
+  })
+  expect(await guests[0]!.sync()).toMatchObject({ stage: 'lobby', last: broken.last })
+  await unchanged({ type: 'failed', game: 5, player: null })
+
   // Two computers with one deck, and a person who wants the same name, stay apart.
   await host.say(
     { type: 'computer', seat: 3, deck: deck('Robots - Iron and steam') },
@@ -288,18 +301,18 @@ test('a late, repeated or misplaced host command changes nothing', async () => {
   )
   const named = await guests[0]!.say({ type: 'name', name: 'robots' })
   expect(named.seats.slice(1).map(({ name }) => name)).toEqual(['robots 3', 'Robots', 'Robots 2'])
-  expect(await again()).toBe(5)
-  const beaten = await host.say(
-    { type: 'started', game: 5 },
-    { type: 'finished', game: 5, winner: 3 },
-  )
-  expect(beaten.last).toEqual({ how: 'won', game: 5, name: 'Robots' })
   expect(await again()).toBe(6)
-  const outlasted = await host.say(
+  const beaten = await host.say(
     { type: 'started', game: 6 },
-    { type: 'finished', game: 6, winner: 'computers' },
+    { type: 'finished', game: 6, winner: 3 },
   )
-  expect(outlasted.last).toEqual({ how: 'computers', game: 6 })
+  expect(beaten.last).toEqual({ how: 'won', game: 6, name: 'Robots' })
+  expect(await again()).toBe(7)
+  const outlasted = await host.say(
+    { type: 'started', game: 7 },
+    { type: 'finished', game: 7, winner: 'computers' },
+  )
+  expect(outlasted.last).toEqual({ how: 'computers', game: 7 })
 })
 
 test('a guest packet carries its real seat and a host packet reaches only the seat it names', async () => {
