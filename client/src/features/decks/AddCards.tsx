@@ -1,6 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import { basicLand, LAND_COLORS, LAND_PIPS } from '@shared/cards/deck-builder'
-import { identityHint } from '@shared/cards/commander'
+import { commanderColors } from '@shared/cards/commander'
 import type { CardIndex } from '@shared/cards/card-index'
 import { trackDeckSearch } from '@shared/observability/analytics'
 import { TextField } from '@shared/ui/Field'
@@ -155,12 +155,12 @@ export function AddCards({
           : [],
     [pool, sideboard, index],
   )
-  const { identity, deckColors } = useMemo(() => {
-    const identity = identityHint(commandZone)
+  const { commander, deckColors } = useMemo(() => {
+    const commander = commanderColors(commandZone, index)
     // Commanders whose colors cannot be told must not hide cards by their printed cost either.
-    const colored = commandZone.length && !identity ? [] : [...commandZone, ...cards]
-    return { identity, deckColors: new Set(colored.flatMap((card) => card.colors)) }
-  }, [commandZone, cards])
+    const colored = commandZone.length && !commander ? [] : [...commandZone, ...cards]
+    return { commander, deckColors: new Set(colored.flatMap((card) => card.colors)) }
+  }, [commandZone, cards, index])
   const found = useMemo(() => {
     const taken = new Set([
       ...out.map((card) => card.name),
@@ -172,10 +172,10 @@ export function AddCards({
     return matchingCards(all, {
       query,
       colors,
-      commander: identity,
+      commander,
       deck: pool ? new Set() : deckColors,
     }).filter(({ card }) => !taken.has(card.name))
-  }, [all, query, colors, identity, deckColors, pool, kind, out, commandZone, cards, sideboard])
+  }, [all, query, colors, commander, deckColors, pool, kind, out, commandZone, cards, sideboard])
 
   useEffect(() => {
     if (query.trim().length < 2) {
@@ -238,14 +238,17 @@ export function AddCards({
     />
   )
   const adding = row(add, 'Add')
-  const basics = [...(identity ?? deckColors)]
+  const basics = [...(commander?.identity ?? deckColors)]
   const lands = LAND_COLORS.filter(
-    (land) => !basics.length || basics.includes(LAND_PIPS[land]!),
+    (land) => !basics.length || basics.includes(LAND_PIPS[land]!) || commander?.also.has(land),
   ).map((land) => libraryCard(basicLand(land), 1))
   const colorChoices = [...'WUBRG', 'C'].filter((color) =>
     pool
       ? all.some(({ card }) => (color === 'C' ? !card.colors.length : card.colors.includes(color)))
-      : !identity || color === 'C' || identity.has(color),
+      : !commander ||
+        color === 'C' ||
+        commander.identity.has(color) ||
+        all.some(({ card }) => card.colors.includes(color) && commander.also.has(card.name)),
   )
   const leaders = new Set(commandZone.map((card) => card.name))
   const flagged = [...commandZone, ...cards.filter((card) => !leaders.has(card.name))].filter(
@@ -402,7 +405,7 @@ export function AddCards({
             <p role="status" className={styles.none}>
               {!all.length
                 ? 'The cards did not load.'
-                : identity && !colors.size
+                : commander && !colors.size
                   ? 'No cards match in your commander’s colors.'
                   : 'No cards match.'}
             </p>

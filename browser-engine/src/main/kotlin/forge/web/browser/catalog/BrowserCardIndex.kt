@@ -91,8 +91,9 @@ object BrowserCardIndex {
         catalogVersion: String,
         grpIds: List<Int> = cards.findAllGrpIds(),
         guides: Map<String, Guide> = emptyMap(),
-    ): String =
-        buildJsonObject {
+    ): String {
+        val rows = mutableListOf<Pair<String, List<String>>>()
+        return buildJsonObject {
             put("catalogVersion", catalogVersion)
             put("sets", Json { encodeDefaults = true }.encodeToJsonElement(limitedSets(guides)))
             put(
@@ -105,6 +106,7 @@ object BrowserCardIndex {
                             card.linkedFaceGrpIds
                                 .map { cards.cardPresentation(it) }
                                 .filter { face -> face.name != null && face.name != name && "//" !in face.name!! }
+                        rows += name to faces.map { it.name!! }
                         add(
                             buildJsonObject {
                                 json.encodeToJsonElement(card.compact()).jsonObject.forEach { (key, value) -> put(key, value) }
@@ -118,7 +120,9 @@ object BrowserCardIndex {
                     }
                 },
             )
+            json.encodeToJsonElement(CommanderColors.of(rows)).jsonObject.forEach { (key, value) -> put(key, value) }
         }.toString()
+    }
 
     internal fun limitedSets(guides: Map<String, Guide> = emptyMap()): List<LimitedSet> {
         val db = FModel.getMagicDb()

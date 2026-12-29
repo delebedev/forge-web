@@ -2,15 +2,15 @@
 import { indexDraftCard } from '@shared/cards/catalog'
 import type { CardIndex } from '@shared/cards/card-index'
 import { cardSearchKey } from '@shared/cards/card-search'
-import { colorIdentity } from '@shared/cards/commander'
+import type { CommanderColors } from '@shared/cards/commander'
 import { cardKind, type CardKind } from './deck-piles'
 import { libraryCard, type LibraryCard } from './deck-value'
 
 export interface CardToAdd {
   card: LibraryCard
   kind: CardKind
-  /** Its colors in a Commander deck. */
-  identity: string[]
+  /** Its colors in a Commander deck, when the index knows them. */
+  identity?: readonly string[]
   key: string
   canLead: boolean
 }
@@ -22,7 +22,6 @@ export function cardToAdd(card: LibraryCard, canLead = false): CardToAdd {
   return {
     card,
     kind: cardKind(card),
-    identity: colorIdentity(card),
     key: cardSearchKey(card.name),
     canLead,
   }
@@ -40,6 +39,7 @@ export function catalogCards(index: CardIndex): CardToAdd[] {
       .filter(({ card }) => !ELSEWHERE.test(card.types ?? ''))
       .map(({ card, names }) => ({
         ...cardToAdd(libraryCard(indexDraftCard(card), 1), card.canBeCommander),
+        identity: card.colorIdentity,
         // A face's name finds the card too; a search term has no spaces to match across them.
         key: names.join(' '),
       }))
@@ -49,15 +49,15 @@ export function catalogCards(index: CardIndex): CardToAdd[] {
   return cards
 }
 
-const within = (colors: string[], allowed: ReadonlySet<string>) =>
+const within = (colors: readonly string[], allowed: ReadonlySet<string>) =>
   colors.every((color) => allowed.has(color))
 
 export interface CardFilter {
   query: string
   /** Any of these colors, `C` for none. */
   colors: ReadonlySet<string>
-  /** The commanders' colors, which bind every card of the deck. */
-  commander: ReadonlySet<string> | null
+  /** What the commanders allow, which binds every card of the deck. Null does not narrow. */
+  commander: CommanderColors | null
   /** The deck's colors, which only the headings of an untouched search keep to. */
   deck: ReadonlySet<string>
 }
@@ -69,7 +69,12 @@ export function matchingCards(
   const needle = cardSearchKey(query)
   const untouched = !needle && !colors.size
   return cards.filter(({ card, identity, key }) => {
-    if (commander && !within(identity, commander)) {
+    if (
+      commander &&
+      identity &&
+      !within(identity, commander.identity) &&
+      !commander.also.has(card.name)
+    ) {
       return false
     }
     if (untouched) {
