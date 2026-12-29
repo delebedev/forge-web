@@ -231,3 +231,15 @@ describe('the tab config a reload reads', () => {
     expect(storage.getItem(KEY)).not.toBeNull()
   })
 })
+
+it('shows the turn reached before the next answer without changing the checkpoint', async () => {
+  const storage = new MemorySavedMatches()
+  const saver = new GreMatchSaver(storage)
+  saver.sourceAttached(config)
+  await saver.settled()
+  const frame = { gameStateMessage: { turnInfo: { turnNumber: 3 } } } as GREToClientMessage
+  saver.framesFolded([frame])
+  saver.framesFolded([frame])
+  await saver.settled()
+  expect(await storage.load()).toMatchObject({ turn: 3, checkpoint: null, inputs: [] })
+})
