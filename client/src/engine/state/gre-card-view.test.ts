@@ -217,3 +217,118 @@ test("An action on a card's other face is drawn in that face's colour", () => {
     ).frame
   expect([frame(10), frame(11)]).toEqual(['white', 'black'])
 })
+
+test('An offered face takes nothing from the creature the card is now', () => {
+  const live = {
+    zoneId: 33,
+    ownerSeatId: 1,
+    cardTypes: [CardType.Creature],
+    subtypes: [SubType.Spirit],
+    color: [CardColor.White, CardColor.Blue],
+    power: { value: 4 },
+    toughness: { value: 4 },
+  }
+  const tables = applyGsmToTables(emptyTables(), {
+    zones: [{ zoneId: 33, type: ZoneType.Graveyard, ownerSeatId: 1, objectInstanceIds: [100] }],
+    gameObjects: [{ ...live, instanceId: 100, grpId: 10, name: 10 }],
+  })
+  const meta = new Map<number, CardMeta>([
+    [10, { grpId: 10, titleId: 10, name: 'Front', types: 'Creature', power: '4', toughness: '4' }],
+    [11, { grpId: 11, titleId: 11, name: 'Aura', types: 'Enchantment', subtypes: 'Aura' }],
+    [
+      12,
+      {
+        grpId: 12,
+        titleId: 12,
+        name: 'Beast',
+        types: 'Creature',
+        subtypes: 'Beast',
+        manaCost: '{B}',
+        power: '6',
+        toughness: '5',
+        rulesText: 'Trample',
+        imageUrl: '/beast.webp',
+      },
+    ],
+  ])
+  const view = (grpId: number) =>
+    cardViewForAction({ instanceId: 100, grpId, actionType: ActionType.Cast }, tables, meta)!
+  expect(view(11)).toMatchObject({
+    instanceId: 100,
+    name: 'Aura',
+    typeLine: 'Enchantment — Aura',
+    powerToughness: '',
+  })
+  expect(view(12)).toMatchObject({
+    name: 'Beast',
+    typeLine: 'Creature — Beast',
+    powerToughness: '6/5',
+    rulesText: 'Trample',
+    artwork: { imageUrl: '/beast.webp' },
+  })
+  expect(cardBodyFromView(view(12)).frame).toBe('black')
+})
+
+test('An offer of the face a card shows keeps its live characteristics', () => {
+  const live = {
+    zoneId: 33,
+    ownerSeatId: 1,
+    cardTypes: [CardType.Artifact, CardType.Creature],
+    subtypes: [SubType.Bear],
+    color: [CardColor.Green],
+    power: { value: 3 },
+    toughness: { value: 3 },
+  }
+  const tables: GreTables = {
+    ...applyGsmToTables(emptyTables(), {
+      zones: [
+        { zoneId: 33, type: ZoneType.Graveyard, ownerSeatId: 1, objectInstanceIds: [100, 101] },
+      ],
+      gameObjects: [
+        { ...live, instanceId: 100, grpId: 10, name: 10 },
+        { ...live, instanceId: 101, grpId: 20, name: 10 },
+      ],
+    }),
+    copyDefinitions: new Map([[101, 10]]),
+  }
+  const meta = new Map<number, CardMeta>([
+    [10, { grpId: 10, titleId: 10, name: 'Bears', types: 'Creature', power: '2', toughness: '2' }],
+    [20, { grpId: 20, titleId: 20, name: 'Clone', types: 'Creature', power: '0', toughness: '0' }],
+  ])
+  const live3 = { name: 'Bears', typeLine: 'Artifact Creature — Bear', powerToughness: '3/3' }
+  const offers: Array<[number, number]> = [
+    [100, 10],
+    // A copy is offered under the definition it shows.
+    [101, 10],
+  ]
+  for (const [instanceId, grpId] of offers) {
+    expect(
+      cardViewForAction({ instanceId, grpId, actionType: ActionType.Cast }, tables, meta),
+    ).toMatchObject({ instanceId, ...live3, colors: ['G'] })
+  }
+})
+
+test('An offer of a face-down exiled card describes the offered spell and keeps the card hidden', () => {
+  const tables = applyGsmToTables(emptyTables(), {
+    zones: [{ zoneId: 30, type: ZoneType.Exile, objectInstanceIds: [100, 101] }],
+    gameObjects: [100, 101].map((instanceId) => ({
+      instanceId,
+      grpId: 3,
+      zoneId: 30,
+      ownerSeatId: 1,
+      isFacedown: true,
+      cardTypes: [CardType.Creature],
+      power: { value: 2 },
+      toughness: { value: 2 },
+    })),
+  })
+  const known: CardMeta = { grpId: 10, titleId: 10, name: 'Doomskar', types: 'Sorcery' }
+  const view = (instanceId: number, meta: Map<number, CardMeta>) =>
+    cardViewForAction({ instanceId, grpId: 10, actionType: ActionType.Cast }, tables, meta)
+  expect(view(100, new Map([[10, known]]))).toMatchObject({
+    faceDown: true,
+    typeLine: 'Sorcery',
+    powerToughness: '',
+  })
+  expect(view(101, new Map())).toMatchObject({ faceDown: true, name: 'Card', typeLine: '' })
+})

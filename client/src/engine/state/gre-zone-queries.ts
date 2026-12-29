@@ -15,6 +15,7 @@ import { DESIGNATION_TYPE_COMMANDER, DESIGNATION_TYPE_PREPARED } from './gre-con
 import { annotationDetail, annotationDetailInt, annotationHasType } from './gre-records'
 import {
   abilitySourceGrpId,
+  abilitySourceName,
   objectIsPhasedOut,
   objectZoneType,
   presentationGrpId,
@@ -80,6 +81,7 @@ export function cardsInZone(
             objectZoneType(source.instanceId, tables),
           ) ?? undefined
         // An ability is named and shown by its source.
+        view.name = abilitySourceName(object, tables, cardMeta) ?? view.name
         if (view.sourceCard?.detailsPending) {
           view.detailsPending = true
         }

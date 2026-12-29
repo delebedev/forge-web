@@ -19,6 +19,7 @@ import {
 } from '@engine/generated/gre'
 import {
   abilitySourceGrpId,
+  abilitySourceName,
   objectZoneType,
   requestSource,
   type GreTables,
@@ -257,7 +258,7 @@ function pendingAbilityLabel(
 ): string {
   const ability = tables.objects.get(instanceId)
   const sourceMeta = cardMeta.get(abilitySourceGrpId(ability, tables) ?? 0)
-  const name = sourceMeta?.name ?? 'Triggered ability'
+  const name = abilitySourceName(ability, tables, cardMeta) ?? 'Triggered ability'
   const text = sourceMeta?.abilities?.[ability?.grpId ?? 0]?.text
   return text ? `${name} — ${text}` : name
 }

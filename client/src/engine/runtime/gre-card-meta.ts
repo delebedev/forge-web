@@ -22,6 +22,7 @@ export function parseGreCardMeta(data: unknown): Map<number, CardMeta> {
     const grpId = Number(key)
     cards.set(grpId, {
       grpId,
+      titleId: typeof value['titleId'] === 'number' ? value['titleId'] : null,
       name: typeof value['name'] === 'string' ? value['name'] : null,
       setCode: typeof value['setCode'] === 'string' ? value['setCode'] : null,
       rarity: typeof value['rarity'] === 'string' ? value['rarity'] : null,

@@ -33,7 +33,7 @@ import {
   visibleHandCards,
 } from './gre-zone-queries'
 import { ActionType, GameObjectType, ZoneType, type Action } from '../generated/gre'
-import { objectZoneType, presentationGrpId, presentationObject } from './gre-tables'
+import { objectName, objectZoneType, presentationGrpId, presentationObject } from './gre-tables'
 import { withAttackTargets } from './combat-view'
 import { permanentState } from './permanent-state'
 import { targetSpecAbilityIds, targetSpecArrows } from './target-spec'
@@ -288,12 +288,13 @@ export function buildBoardProjection(
       return
     }
     const meta = cardMeta.get(presentationGrpId(source, tables))
-    if (!meta?.name) {
+    const name = objectName(presentationObject(source, tables), cardMeta)
+    if (!meta || !name) {
       return
     }
     return {
       instanceId: id,
-      name: meta.name,
+      name,
       imageUrl: meta.imageUrl ?? undefined,
       text: zone === ZoneType.Graveyard ? (meta.rulesText ?? undefined) : undefined,
     }

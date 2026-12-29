@@ -5,8 +5,10 @@ import { manaRequirementText } from './gre-labels'
 import {
   objectGrpId,
   objectLabel,
+  objectName,
   objectZoneType,
   presentationGrpId,
+  presentationObject,
   type GreTables,
 } from './gre-tables'
 import {
@@ -59,7 +61,7 @@ export function optionalActionPresentation(
   const source = tables.objects.get(request.sourceId ?? 0)
   const card = source?.parentId ? tables.objects.get(source.parentId) : source
   const meta = cardMeta.get(presentationGrpId(card, tables))
-  const sourceName = meta?.name ?? ''
+  const sourceName = objectName(presentationObject(card, tables), cardMeta) ?? ''
   // A granted ability is described by the card that grants it, not by the card it is on.
   const abilityGrpId = source?.grpId ?? 0
   const ability =

@@ -4,9 +4,15 @@ import {
   type ManaSelection,
   type Action,
 } from '../generated/gre'
-import { actionLabel, actionTypeUsesAbilityRail, castKeywordName, isRoom } from './gre-card-view'
+import { actionLabel, actionTypeUsesAbilityRail, castKeywordName } from './gre-card-view'
 import { companionOffer, manaRequirementsText } from './gre-labels'
-import { objectIsPhasedOut, objectLabel, objectZoneType, presentationGrpId } from './gre-tables'
+import {
+  isRoom,
+  objectIsPhasedOut,
+  objectLabel,
+  objectZoneType,
+  presentationGrpId,
+} from './gre-tables'
 import type { GreTables } from './gre-tables'
 import { abilityCard, legalActionIdentityKey, legalActionKey } from './gre-view-types'
 import type { CardMeta, LegalAction, LegalActionIdentity } from './gre-view-types'

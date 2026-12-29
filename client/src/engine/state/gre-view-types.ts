@@ -423,6 +423,8 @@ export type PlayerView = {
 
 export type CardMeta = ArtworkFields & {
   grpId: number
+  /** The title an object showing this card sends as its `name`. Older saved metadata has none. */
+  titleId?: number | null
   name?: string | null
   setCode?: string | null
   rarity?: string | null

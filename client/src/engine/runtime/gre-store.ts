@@ -10,7 +10,7 @@ import { buildGreWrapper, enumValue } from '@engine/wire/gre-proto'
 import { phaseLabel, stepLabel } from '@engine/state/gre-labels'
 import { matchesLegalAction, selectManaAction, passAction } from '@engine/state/gre-legal-actions'
 import type { PromptView } from '@engine/state/gre-prompt-types'
-import { objectIsPhasedOut } from '@engine/state/gre-tables'
+import { nameGrpId, objectIsPhasedOut } from '@engine/state/gre-tables'
 import type {
   CardMeta,
   LegalAction,
@@ -1334,6 +1334,7 @@ export class GreStore {
           : (object.grpId ?? 0),
       ),
       ...(this.state.tables.copyDefinitions?.values() ?? []),
+      ...Array.from(this.state.tables.objects.values(), nameGrpId),
       ...this.state.actions.map((action) => action.grpId ?? 0),
       ...(this.prompt?.kind === 'selectN' ? this.prompt.selectNCandidates : []).map(
         (candidate) => candidate.grpId,
