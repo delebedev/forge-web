@@ -1,4 +1,4 @@
-import { type BrowserFriendMatch, type FriendMatchState, friendMatchState } from './friend-match'
+import type { BrowserFriendMatch, FriendMatchState } from './friend-match'
 import { isRecord } from '@engine/state/gre-records'
 import type {
   BrowserFailureCategory,
@@ -75,8 +75,6 @@ function deckRejectionOf(launch: Record<string, unknown>): BrowserDeckRejected |
   return new BrowserDeckRejected(seat, problem, String(rejected['detail'] ?? ''))
 }
 
-// The bookkeeping counted for each journaled input on top of its bytes.
-const FRIEND_INPUT_ENTRY_BYTES = 64
 const MAX_MATCHES_PER_WORKER = 5
 const COMMAND_TIMEOUT_MS = 60_000
 const DIAGNOSTIC_TIMEOUT_MS = 1_000
@@ -281,7 +279,6 @@ export class BrowserEngine implements BrowserMatchHost {
   ): Promise<BrowserFriendMatch> {
     return this.scheduleMatch(async () => {
       const [deck1 = '', deck2 = '', ...rest] = decks
-      const friend = friendMatchState(people, onGuestFrame)
       const match = await this.launch(
         deck1,
         deck2,
@@ -289,7 +286,7 @@ export class BrowserEngine implements BrowserMatchHost {
         gameType,
         matchId,
         undefined,
-        friend,
+        { people, onGuestFrame },
         undefined,
         rest.length ? rest : undefined,
       )
@@ -416,21 +413,10 @@ export class BrowserEngine implements BrowserMatchHost {
     silent = false,
   ): Promise<unknown> {
     this.assertCurrentSource(source)
-    const friend = this.friendMatch
-    // Friends recovery can replay every person's seat in order. The journal belongs only to this live host.
-    const entryBytes = bytes.byteLength + FRIEND_INPUT_ENTRY_BYTES
-    if (friend && friend.journalBytesRemaining > 0) {
-      if (friend.journalBytesRemaining >= entryBytes) {
-        friend.inputs.push({ seat, payload: bytes.slice() })
-        friend.journalBytesRemaining -= entryBytes
-      } else {
-        friend.journalBytesRemaining = 0
-      }
-    }
     return this.request(
       'send',
       { payload: bytes, seat, ...(silent ? { silent: true } : {}) },
-      friend ? undefined : bytes,
+      this.friendMatch ? undefined : bytes,
     )
   }
 

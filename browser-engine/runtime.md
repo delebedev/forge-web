@@ -90,8 +90,8 @@ the page reloads onto the live release and a page from before the flag shows the
   before the next start or after a runtime failure. Deck rejection leaves
   the count unchanged. In a friends match the host's worker emits one stream
   per person. A guest receives only their own stream, without loading the catalog
-  or module. The host keeps an ordered, size-limited journal of every person's
-  inputs in memory.
+  or module. The host's page stores a table's game once, with every
+  person's inputs in order; see [analytics](../docs/analytics.md).
 
 ## Worker to Wasm
 

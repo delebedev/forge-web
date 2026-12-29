@@ -614,7 +614,7 @@ export function GrePlay({
                 />
               )
             }
-            onReportBug={privateTable ? undefined : reportBug}
+            onReportBug={reportBug}
             coach={
               canReview &&
               !initialConfig.puzzleText &&

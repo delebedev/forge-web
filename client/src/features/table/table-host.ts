@@ -6,12 +6,13 @@ import { buildGreWrapper } from '@engine/wire/gre-proto'
 import { ClientMessageType } from '@engine/generated/gre'
 import { BrowserDeckRejected, BrowserEngine } from '@engine/worker/browser-engine'
 import type { BrowserFriendMatch } from '@engine/worker/friend-match'
+import { ANALYTICS_RELEASE } from '@shared/observability/analytics'
 import type { TablePacket } from './table-link'
 
 export type Deal = Extract<TableEvent, { type: 'deal' }>
 export type HostEngine = Pick<
   BrowserEngine,
-  'checkDecklist' | 'createFriendMatch' | 'fetchCardMeta' | 'dispose'
+  'checkDecklist' | 'createFriendMatch' | 'fetchCardMeta' | 'dispose' | 'releaseId'
 >
 type Guest = {
   player: number
@@ -78,11 +79,13 @@ export class TableHost {
     })
     const seatOf = new Map([...guests].map(([seat, { player }]) => [player, seat]))
     const engine = this.getEngine()
+    const decks = players.map(({ deck }) => deck.list)
+    const seed = crypto.getRandomValues(new Int32Array(1))[0]! & 0x7fffffff
     try {
       const match = await engine.createFriendMatch(
-        players.map(({ deck }) => deck.list),
+        decks,
         people,
-        crypto.getRandomValues(new Int32Array(1))[0]! & 0x7fffffff,
+        seed,
         format,
         (player, bytes) => {
           const seat = seatOf.get(player)
@@ -90,7 +93,7 @@ export class TableHost {
             this.send(seat, { kind: 'frame', game, bytes })
           }
         },
-        crypto.randomUUID(),
+        `browser-${crypto.randomUUID()}`,
       )
       if (this.game !== game) {
         return 'stale'
@@ -101,6 +104,14 @@ export class TableHost {
         matchId: match.matchId,
         gameType: format,
         privateMatch: true,
+        attemptId: crypto.randomUUID(),
+        people,
+        seed,
+        seat1Deck: decks[0],
+        seat2Deck: decks[1],
+        ...(decks.length > 2 ? { additionalAiDecks: decks.slice(2) } : {}),
+        frontendBuild: ANALYTICS_RELEASE,
+        engineBuild: engine.releaseId,
         viewerSeat: 1,
         fetchCardMeta: (ids) => engine.fetchCardMeta(ids),
       })
@@ -183,16 +194,21 @@ export class TableHost {
       if (this.game !== game) {
         return
       }
-      await match.receiveGuest(player, message)
+      await this.guestSent(match, player, message)
     }
+  }
+
+  private guestSent(match: BrowserFriendMatch, player: number, bytes: Uint8Array): Promise<void> {
+    greStore.recordGuestInput(player, bytes)
+    return match.receiveGuest(player, bytes)
   }
 
   async receive(seat: number, packet: TablePacket): Promise<void> {
     switch (packet.kind) {
       case 'frame': {
         const guest = this.guests.get(seat)
-        if (packet.game === this.game && guest?.attached) {
-          await this.match?.receiveGuest(guest.player, packet.bytes)
+        if (packet.game === this.game && guest?.attached && this.match) {
+          await this.guestSent(this.match, guest.player, packet.bytes)
         }
         break
       }
@@ -225,9 +241,12 @@ export class TableHost {
 }
 
 function browserEngine(crashed: () => void): HostEngine {
-  return new BrowserEngine(({ event }) => {
+  return new BrowserEngine(({ event, data }) => {
     if (event === 'error') {
       crashed()
+    } else if (event === 'ai-cut') {
+      const { matchId, ordinal } = data as { matchId: string; ordinal: number }
+      greStore.recordAiCut(matchId, ordinal)
     }
   })
 }

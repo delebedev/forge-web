@@ -8,12 +8,14 @@ import { feedbackForm, prepareBugReport } from '@shared/feedback'
 /** Opens the feedback form for this match, whose match id finds the stored game, and uploads the game so far. */
 export function useBoardReport(board: BoardSnapshot): () => void {
   const reportContext = greSession.config
+  // A table's game has no session, but every player's board has its id. A game that never started has only the session's.
+  const matchId = board.currentMatchId || reportContext?.matchId
   const reportAccountId = authStore.player?.id
   return useMemo(() => {
     const prepared = prepareBugReport({
       source: 'board',
       accountId: reportAccountId,
-      matchId: reportContext?.matchId,
+      matchId,
       statsId: statsId({
         attemptId: reportContext?.attemptId,
         replayAttemptId: reportContext?.replayAttemptId,
@@ -43,7 +45,7 @@ export function useBoardReport(board: BoardSnapshot): () => void {
     reportContext?.engineBuild,
     reportContext?.execution,
     reportContext?.frontendBuild,
-    reportContext?.matchId,
+    matchId,
     reportContext?.replayAttemptId,
   ])
 }

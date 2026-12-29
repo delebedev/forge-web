@@ -3,8 +3,10 @@ export type GreGameType =
 
 export type GreStartConfig = {
   execution?: 'browser'
-  /** A table or position whose gameplay stays in the participating browsers. */
+  /** A table or position: no statistics, saves or error reports, and no recording but a table host's. */
   privateMatch?: boolean
+  /** The seats people play at a table. Only the host's page sets it, and it records the game for all of them. */
+  people?: number[]
   /** A limited course game: its event and the number of games the course had finished before it. */
   courseEvent?: string
   courseSeed?: number | null

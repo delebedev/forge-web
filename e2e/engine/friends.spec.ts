@@ -1,11 +1,14 @@
 import { expect, test, type Page } from '@playwright/test'
 import { readFileSync } from 'node:fs'
 import { ActionType, ZoneType, type ZoneInfo } from '../../client/src/engine/generated/gre'
+import type { TranscriptBundle } from '../../client/src/engine/replay/gre-transcript'
 import { decodeMessage } from '../../client/src/engine/wire/gre-proto'
 import { readTablePacket } from '../../client/src/features/table/table-link'
 import { hideCardArt } from '../support/card-art'
 import { signIn } from '../support/sign-in'
 import { handZone } from '../support/gre-test'
+
+const REPLAY_UPLOAD = /\/api\/browser-replays\//
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 
@@ -79,9 +82,18 @@ test('two friends exchange moves over a server restart without exposing the host
 }) => {
   test.setTimeout(180_000)
   const guestContext = await browser.newContext({ baseURL })
+  // The first upload fails, and the game must not notice.
+  let uploads = 0
+  await host.route(REPLAY_UPLOAD, (route) => (uploads++ ? route.continue() : route.abort()))
   try {
     const guest = await guestContext.newPage()
     const guestFrames = readGuestFrames(guest)
+    const guestUploads: string[] = []
+    guest.on('request', (request) => {
+      if (REPLAY_UPLOAD.test(request.url())) {
+        guestUploads.push(request.url())
+      }
+    })
     await Promise.all([hideCardArt(host), hideCardArt(guest)])
     await host.goto('/play/friends?format=constructed')
     await host.getByLabel('Your name').fill('Ann')
@@ -160,6 +172,24 @@ test('two friends exchange moves over a server restart without exposing the host
       }),
     )
     await expectPrivateHand(guestFrames, 2)
+
+    await expect(button(guest, 'Report a bug')).toBeVisible()
+    // The host's page alone stores the game: both people's answers, and neither name.
+    const matchId = await guest.evaluate(() => window.__greState!()!.matchId)
+    const operatorToken = test.info().config.metadata['operatorToken'] as string
+    await expect(async () => {
+      const stored = await host.request.get(`/api/operator/replays/${matchId}`, {
+        headers: { Authorization: `Bearer ${operatorToken}` },
+      })
+      expect(stored.status()).toBe(200)
+      const game = (await stored.json()) as TranscriptBundle
+      expect(game.context?.people).toEqual([1, 2])
+      const answers = game.events!.filter(({ direction }) => direction === 'inbound')
+      expect(new Set(answers.map(({ seatId }) => seatId))).toEqual(new Set([1, 2]))
+      expect(JSON.stringify(game)).not.toMatch(/\bAnn\b|\bBen\b/)
+    }).toPass({ timeout: 60_000 })
+    expect(uploads).toBeGreaterThan(1)
+    expect(guestUploads).toEqual([])
   } finally {
     await guestContext.close()
   }

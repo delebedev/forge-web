@@ -131,7 +131,7 @@ export class NodeEngine {
 
 export interface GameInput {
   /**
-   * How many frames the recorder had seen when it sent this message. The replay waits for that many only for a
+   * How many of seat 1's frames the recorder had seen when it sent this message. The replay waits for that many only for a
    * message that answers no prompt; see {@link InputFeed}.
    */
   afterFrames: number
@@ -257,10 +257,7 @@ export class InputFeed {
   private readonly inputs: GameInput[]
   private readonly prompts: number[]
   private readonly lastAnswer: number
-  private readonly seen = new Map<number, Set<number>>([
-    [1, new Set()],
-    [2, new Set()],
-  ])
+  private readonly seen = new Map([1, 2, 3, 4].map((seat) => [seat, new Set<number>()]))
   private frames = 0
   private next = 0
 
@@ -272,7 +269,10 @@ export class InputFeed {
 
   /** Notes a frame the module emitted. */
   frame(payload: string, seat = 1) {
-    this.frames++
+    // A table's stored game holds only its host's frames, so only those can be counted.
+    if (seat === 1) {
+      this.frames++
+    }
     // Once no answer is left to send, the frames need no decoding (an AI-vs-AI game sends only its bootstrap).
     if (this.next > this.lastAnswer) {
       return
@@ -395,7 +395,7 @@ export async function playGame(node: NodeEngine, spec: GameSpec): Promise<GameRu
       ) {
         return
       }
-      if (spec.untilTurn !== undefined && seat !== 2) {
+      if (spec.untilTurn !== undefined && seat === 1) {
         const turn = frameTurn(payload)
         if (turn > spec.untilTurn) {
           completed = true
@@ -404,7 +404,7 @@ export async function playGame(node: NodeEngine, spec: GameSpec): Promise<GameRu
         }
         run.turn = Math.max(run.turn, turn)
       }
-      const frames = seat === 2 ? run.guestFrames : run.frames
+      const frames = seat === 1 ? run.frames : run.guestFrames
       frames.push(payload)
       feed.frame(payload, seat)
       lastFrameAt = performance.now()
