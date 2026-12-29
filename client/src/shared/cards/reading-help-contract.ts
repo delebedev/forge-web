@@ -66,6 +66,15 @@ const fixedReminders: Record<string, string> = {
   Storied:
     'If you control three or more artifacts, legendaries, and/or Sagas, you have an enduring story for the rest of the game.',
 }
+const fixedMeanings = new Set(
+  [...Object.keys(keywordHelp), ...Object.keys(fixedReminders)].map((title) => title.toLowerCase()),
+)
+
+/** A keyword without parameters means the same however a card or a grant words it. */
+export function hasFixedMeaning({ title, cost }: MechanicHelp): boolean {
+  return !cost && fixedMeanings.has(title.toLowerCase())
+}
+
 const cumulativeUpkeep =
   'At the beginning of your upkeep, put an age counter on this permanent, then sacrifice it unless you pay its upkeep cost for each age counter on it.'
 /** Reminders of a keyword with a mana cost, by printed title. */

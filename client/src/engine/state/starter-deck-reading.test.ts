@@ -94,3 +94,24 @@ test('an explanation with another cost, number or subject leaves the reminder on
     expect(cardRulesPresentation(live(changed), true).rulesText).toBe(rulesText)
   }
 })
+
+test('a mechanic the card prints and also gains is explained once', () => {
+  for (const [name, keyword, description] of [
+    [
+      'Archangel of Thune',
+      'Lifelink',
+      'Damage dealt by this creature also causes its controller to gain that much life.',
+    ],
+    [
+      'Winnowing',
+      'Convoke',
+      "Your creatures can help cast this spell. Each creature you tap while playing this spell reduces its cost by {1} or by one mana of that creature's color.",
+    ],
+  ] as const) {
+    const card = live(faces.find((face) => face.name === name)!)
+    const granted = { keyword, title: keyword, description, granted: true }
+    const printed = cardRulesPresentation(card, true)
+    const gained = { ...card, mechanicHelp: [...(card.mechanicHelp ?? []), granted] }
+    expect(cardRulesPresentation(gained, true)).toEqual(printed)
+  }
+})
