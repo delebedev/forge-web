@@ -76,8 +76,8 @@ graph TB
   (`client/src/shared/release/load-page.ts`). A tab reloads itself at most once per revision it was
   on, whatever the reason, so a `/version.json` that keeps disagreeing never loops. After that, a start
   still refused offers a Reload page button, and a page that does not load
-  is reported and offers Reload on a tab known to be old, Try again otherwise. If a reload is stopped, the chosen
-  page opens in place.
+  is reported and offers Reload on a tab known to be old, Try again otherwise. If the reload at a
+  move is stopped, the chosen page opens in place.
   A browser reuses a `no-cache` page without asking the server when the player goes back to it
   or a phone restores the tab, so such a tab can bring back an old release at any time. Resume
   checks the live release first, even when the page and save agree. An older page can reload

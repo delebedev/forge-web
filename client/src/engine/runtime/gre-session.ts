@@ -439,8 +439,9 @@ export class GreSessionStore {
     } catch (error) {
       // A failed worker cannot host the next match; a running match reports its own failure.
       const idle = !['preparing', 'active', 'recovering'].includes(this.browserPhase)
-      if (this.browserEngine === engine && engine.diagnostics().failed && idle) {
-        this.browserEngine = null
+      if (engine.diagnostics().failed && idle) {
+        // The engine's own error event may have retired it already.
+        this.browserEngine = this.browserEngine === engine ? null : this.browserEngine
         engine.dispose()
         void liveRelease.pageFailed()
       }
