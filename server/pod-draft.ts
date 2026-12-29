@@ -29,13 +29,20 @@ export function acceptCheckpoint(
   if (current === null) {
     return checkpoint.picks.length === 0 ? { checkpoint, views: bySeat, pending: [] } : null
   }
-  const { picks: before, ...build } = current.checkpoint
-  const { picks, ...nextBuild } = checkpoint
+  const { picks: before, viewsDigest } = current.checkpoint
+  const { picks } = checkpoint
+  // The host compares the digest before it goes on with another engine. Without one, the engine is fixed.
+  const setup = (from: PodCheckpoint) => ({
+    ...from,
+    picks: [],
+    viewsDigest: undefined,
+    ...(viewsDigest !== undefined && { releaseId: '', catalogVersion: '' }),
+  })
   const added = picks.length - before.length
   if (
     added < 1 ||
     added > current.pending.length ||
-    !isDeepStrictEqual(build, nextBuild) ||
+    !isDeepStrictEqual(setup(current.checkpoint), setup(checkpoint)) ||
     !isDeepStrictEqual(picks.slice(0, before.length), before) ||
     !isDeepStrictEqual(picks.slice(before.length), current.pending.slice(0, added))
   ) {

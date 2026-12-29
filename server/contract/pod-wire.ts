@@ -36,6 +36,8 @@ export const PodCheckpointSchema = z.object({
   packSets,
   humans: z.array(seat).min(2).max(POD_SIZE),
   picks: z.array(choice).max(1024),
+  /** Of every player's view after `picks`. With it, another engine can show that it rebuilds them. */
+  viewsDigest: z.string().min(1).max(256).optional(),
 })
 export type PodCheckpoint = z.infer<typeof PodCheckpointSchema>
 

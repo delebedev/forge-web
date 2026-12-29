@@ -64,14 +64,15 @@ export function lead(deck: DeckContent, card: LibraryCard): DeckContent {
   }
 }
 
-/** Returns a commander to the deck. */
+/** Returns a commander to the deck, with every copy a pasted list gave it. */
 export function stepDown(deck: DeckContent, card: LibraryCard): DeckContent {
+  const quantity = deck.commandZone.find((other) => other.name === card.name)?.quantity ?? 1
   return {
     ...deck,
     // A deck that had a commander goes on wanting one.
     format: 'Commander',
     commandZone: deck.commandZone.filter((other) => other.name !== card.name),
-    cards: changeCardQuantity(deck.cards, { ...card, quantity: 1 }, 1),
+    cards: changeCardQuantity(deck.cards, card, quantity),
   }
 }
 

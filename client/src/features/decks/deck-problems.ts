@@ -18,7 +18,7 @@ export function useLegality(deck: DeckContent, wanted: boolean, checker?: Deckli
   const [answer, setAnswer] = useState<{ text: string; gameType?: string; errors: string[] }>()
   const known = { ...deck, cards: deck.cards.filter((card) => !isUnknown(card)) }
   const { text, gameType } = checkedDeck(known)
-  const asks = wanted && known.cards.length > 0
+  const asks = wanted && known.cards.length + known.commandZone.length > 0
   useEffect(() => {
     if (!asks) {
       return

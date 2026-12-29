@@ -230,12 +230,12 @@ export async function readList(input: string, format?: string, checker?: Decklis
     }
     deck.name = deck.commandZone[0]?.name ?? 'Imported Commander deck'
   }
-  const problems = deckProblems(deck, [], index)
+  const problems = deckProblems(deck, result.problems, index)
   const startsOpen = !!(
     fixed.length ||
     problems.count ||
     problems.partners.length ||
     mainCount(deck) < DECK_SIZES[deckKind(deck)]
   )
-  return { deck, fixed, startsOpen, leftOut: missing.length }
+  return { deck, fixed, startsOpen, leftOut: missing.length, problems: result.problems }
 }

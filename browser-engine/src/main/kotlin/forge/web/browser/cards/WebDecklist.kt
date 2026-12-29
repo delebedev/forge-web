@@ -22,6 +22,12 @@ internal class PartialWebDeck(
     val sourceLines: List<Int>?,
 ) : Exception()
 
+/** A readable import and what its commanders make illegal; the player settles that in the deck editor. */
+internal data class ImportedWebDeck(
+    val deck: DeckCards,
+    val problems: List<String>,
+)
+
 /**
  * Parse a Web import once. When a card name cannot be resolved, report the parser's rows
  * for repair; the repaired list must be checked again. Malformed lists reject the import.
@@ -30,7 +36,7 @@ internal fun CardRepository.importWebDecklist(
     text: String,
     canBeCommander: (String) -> Boolean = ::forgeCanBeCommander,
     commanderProblem: (DeckCards) -> String? = { commanderDeckProblem(this, it) },
-): DeckCards {
+): ImportedWebDeck {
     val decklist = parseWebDecklist(text)
     val ids =
         decklist.entries
@@ -47,8 +53,14 @@ internal fun CardRepository.importWebDecklist(
     }
     val resolved = decklist.resolveCards { name, setCode -> ids[name to setCode] }
     resolved.checkDesignation(this)
-    validateCommanderCards(this, resolved, canBeCommander, commanderProblem = commanderProblem)
-    return resolved
+    val problems =
+        try {
+            validateCommanderCards(this, resolved, canBeCommander, commanderProblem = commanderProblem)
+            emptyList()
+        } catch (error: DecklistException) {
+            error.errors
+        }
+    return ImportedWebDeck(resolved, problems)
 }
 
 /**

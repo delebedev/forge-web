@@ -12,9 +12,32 @@ import { EVENTS, track, type AnalyticsProps } from './analytics'
 /** Where a decklist was pasted: `/play/game` or Decks. */
 export type DeckListSource = 'setup' | 'decks'
 
+type Causes = Partial<Record<DecklistRejectionCause, number>>
+
+/** One count per cause present, and the most frequent of them. */
+function causeProps(causes: Causes): {
+  primary: DecklistRejectionCause | null
+  counts: AnalyticsProps
+} {
+  const counts: AnalyticsProps = {}
+  let primary: DecklistRejectionCause | null = null
+  for (const cause of DECKLIST_REJECTION_CAUSES) {
+    const count = causes[cause]
+    if (!count) {
+      continue
+    }
+    counts[`cause_${cause}`] = count
+    if (primary === null || count > (causes[primary] ?? 0)) {
+      primary = cause
+    }
+  }
+  return { primary, counts }
+}
+
 /**
  * A pasted decklist opened as a deck. `format` is the bounded dialect the
- * text was written in, never the text.
+ * text was written in, never the text. `causes` counts the commander rules it
+ * breaks, in the categories of a refusal; nothing else that blocks a game.
  */
 export function trackDeckPaste(props: {
   source: DeckListSource
@@ -24,6 +47,7 @@ export function trackDeckPaste(props: {
   lineCount?: number
   suggestionsAccepted?: number
   namesLeftOut?: number
+  causes?: Causes
 }): void {
   const data: AnalyticsProps = {
     source: props.source,
@@ -42,6 +66,10 @@ export function trackDeckPaste(props: {
   if (props.lineCount != null) {
     data['lineCount'] = props.lineCount
   }
+  const { primary, counts } = causeProps(props.causes ?? {})
+  if (primary) {
+    Object.assign(data, counts, { cause: primary })
+  }
   track(EVENTS.DECK_PASTE, data)
 }
 
@@ -53,7 +81,7 @@ export function trackDeckPaste(props: {
 export function trackDeckImportRejected(props: {
   source: DeckListSource
   stage: 'parse'
-  causes: Partial<Record<DecklistRejectionCause, number>>
+  causes: Causes
   errorCount: number
   inputLength: number
   lineCount: number
@@ -69,18 +97,8 @@ export function trackDeckImportRejected(props: {
     inputLength: props.inputLength,
     lineCount: props.lineCount,
   }
-  let primary: DecklistRejectionCause | null = null
-  for (const cause of DECKLIST_REJECTION_CAUSES) {
-    const count = props.causes[cause]
-    if (!count) {
-      continue
-    }
-    data[`cause_${cause}`] = count
-    if (primary === null || count > (props.causes[primary] ?? 0)) {
-      primary = cause
-    }
-  }
-  data['cause'] = primary ?? 'other'
+  const { primary, counts } = causeProps(props.causes)
+  Object.assign(data, counts, { cause: primary ?? 'other' })
   if (props.linkHost) {
     data['link_host'] = props.linkHost
   } else {

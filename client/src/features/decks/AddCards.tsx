@@ -247,7 +247,10 @@ export function AddCards({
       ? all.some(({ card }) => (color === 'C' ? !card.colors.length : card.colors.includes(color)))
       : !identity || color === 'C' || identity.has(color),
   )
-  const flagged = cards.filter((card) => problems.cards.has(card.name))
+  const leaders = new Set(commandZone.map((card) => card.name))
+  const flagged = [...commandZone, ...cards.filter((card) => !leaders.has(card.name))].filter(
+    (card) => problems.cards.has(card.name),
+  )
   const listed = problems.wrongColors
     ? flagged.filter((card) => !problems.cards.get(card.name)!.startsWith('Not in '))
     : flagged

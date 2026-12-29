@@ -12,7 +12,10 @@ const checked = {
   commandZone: [],
   errors: [],
 }
-const index = testCardIndex([{ grpId: 1, name: 'Forest', types: 'Basic Land' }])
+const index = testCardIndex([
+  { grpId: 1, name: 'Forest', types: 'Basic Land' },
+  { grpId: 2, name: 'Krenko, Mob Boss', types: 'Legendary Creature', canBeCommander: true },
+])
 
 function Import({ checker }: { checker: DecklistChecker }) {
   const anchor = useRef<HTMLButtonElement>(null)
@@ -168,6 +171,7 @@ export const PartialRecovery: StoryObj = {
       checker: fn<DecklistChecker>()
         .mockResolvedValueOnce({
           ...checked,
+          mainboard: [],
           errors: ['Card not found: Forestt', 'Unrecognized line: RejectedRowMarker example'],
         })
         .mockResolvedValue(checked),
@@ -189,5 +193,87 @@ export const PartialRecovery: StoryObj = {
     await expect(
       page.getByRole('button', { name: /RejectedRowMarker example Press to find it/ }),
     ).toBeVisible()
+  },
+}
+
+const paste = (field: HTMLElement, text: string) => {
+  const clipboardData = new DataTransfer()
+  clipboardData.setData('text/plain', text)
+  field.dispatchEvent(new ClipboardEvent('paste', { bubbles: true, clipboardData }))
+}
+
+/** Its commander is also in the deck, and the Forests are outside its colors. */
+export const IllegalCommanderDeck: StoryObj = {
+  beforeEach: Retry.beforeEach,
+  loaders: [
+    async () => {
+      const deck = {
+        ...checked,
+        mainboard: [
+          { name: 'Krenko, Mob Boss', quantity: 1 },
+          { name: 'Forest', quantity: 98 },
+        ],
+        commandZone: [{ name: 'Krenko, Mob Boss', quantity: 1 }],
+      }
+      const colors = "Commander deck has cards outside its commanders' color identity: Forest."
+      const copies = 'Krenko, Mob Boss allows at most 1 copy across the main deck and sideboard.'
+      return {
+        checker: fn<DecklistChecker>((_text, _gameType, importing) =>
+          Promise.resolve({ ...deck, errors: importing ? [colors] : [colors, copies] }),
+        ),
+      }
+    },
+  ],
+  render: (_, { loaded }) => <Import checker={loaded['checker']} />,
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement.ownerDocument.body)
+    const umami = window.umami
+    const track = fn()
+    window.umami = { track, identify: fn() }
+    try {
+      const field = await page.findByRole('textbox', { name: 'Paste your deck list' })
+      paste(field, 'Commander\n1 Krenko, Mob Boss\n\nDeck\n1 Krenko, Mob Boss\n98 Forest')
+      await expect(await page.findByRole('region', { name: /^Krenko/ })).toBeVisible()
+      await expect(track).toHaveBeenCalledWith(
+        'deck-paste',
+        expect.objectContaining({ cause: 'color_identity', cause_color_identity: 1 }),
+      )
+      await expect(track).not.toHaveBeenCalledWith('deck-import-rejected', expect.anything())
+      await waitFor(() =>
+        expect(page.getAllByRole('button', { name: 'Take out Krenko, Mob Boss' })).toHaveLength(1),
+      )
+      await expect(page.getByRole('button', { name: 'Take out Forest, 98 copies' })).toBeVisible()
+      await expect(page.getByRole('button', { name: 'Play' })).toBeDisabled()
+    } finally {
+      window.umami = umami
+    }
+  },
+}
+
+/** A list without a blank line after its commander puts every card in the command zone. */
+export const OnlyCommandZone: StoryObj = {
+  beforeEach: Retry.beforeEach,
+  loaders: [
+    async () => ({
+      checker: fn<DecklistChecker>().mockResolvedValue({
+        ...checked,
+        mainboard: [],
+        commandZone: [
+          { name: 'Krenko, Mob Boss', quantity: 1 },
+          { name: 'Forest', quantity: 99 },
+        ],
+        errors: ['Forest must have exactly one copy in the command zone.'],
+      }),
+    }),
+  ],
+  render: (_, { loaded }) => <Import checker={loaded['checker']} />,
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement.ownerDocument.body)
+    const field = await page.findByRole('textbox', { name: 'Paste your deck list' })
+    paste(field, 'Commander\n1 Krenko, Mob Boss\n99 Forest')
+    await expect(
+      await page.findByText('Forest must have exactly one copy in the command zone.'),
+    ).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Play' })).toBeDisabled()
   },
 }

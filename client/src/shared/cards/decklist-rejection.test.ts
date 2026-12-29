@@ -9,6 +9,7 @@ describe('decklist rejection causes', () => {
       ['Unrecognized line: [Collection]', 'unrecognized_line'],
       ['Invalid quantity on line: -1 Island', 'invalid_quantity'],
       ['No cards found in decklist', 'empty'],
+      ['No valid cards in deck', 'empty'],
       ['Companion section is not supported for Web import: Lurrus', 'unsupported_section'],
       ['Commander decks need a commander.', 'commander_missing'],
       ['Choose a commander for this deck.', 'commander_missing'],

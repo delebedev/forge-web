@@ -137,6 +137,7 @@ export function ImportDeck({
           ...size(value),
           suggestionsAccepted: list.fixed.length,
           namesLeftOut: list.leftOut,
+          causes: decklistRejectionCauses(list.problems),
         })
       }
       setOpened({ ...list, session })

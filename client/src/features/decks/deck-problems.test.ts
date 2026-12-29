@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test'
 import { testCardIndex } from '@shared/cards/card-index-test-fixtures'
 import { identityHint } from '@shared/cards/commander'
+import { stepDown } from './deck-changes'
 import { deckProblems } from './deck-problems'
 import { libraryCard, type DeckContent, type LibraryCard } from './deck-value'
 
@@ -88,4 +89,12 @@ test('a missing saved companion stays fixable and blocks play', () => {
   )
   expect(result.cards.get(choice.name)).toContain('Choose another')
   expect(result.count).toBe(1)
+})
+
+test('a card pasted into the command zone steps down with all its copies', () => {
+  const pasted = deck('Ajani')
+  pasted.commandZone.push({ ...card('Swamp'), quantity: 99 })
+  const { commandZone, cards } = stepDown(pasted, card('Swamp'))
+  expect(commandZone.map(({ name }) => name)).toEqual(['Ajani'])
+  expect(cards.map(({ name, quantity }) => [name, quantity])).toEqual([['Swamp', 99]])
 })

@@ -204,6 +204,8 @@ export type BrowserFailureDiagnostic = {
   downloadIdleMs?: number
   /** The worker failed the start because a download stayed silent through its retries. */
   downloadStalled?: boolean
+  /** The engine module itself crashed; it did not refuse the command. */
+  engineTrapped?: boolean
   /** AI decisions the engine cut off at its time limit in the failed match. */
   aiTimeouts?: number
   /** Why a recovery replay failed, for `operation: 'recovery'`. */

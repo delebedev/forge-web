@@ -170,7 +170,9 @@ positions become bots when the first host commit freezes the lineup.
 Each connection can submit one choice for its current offer. The host sees the
 pending choices and the last accepted checkpoint. A commit replaces that
 checkpoint at the expected revision and consumes a prefix of pending choices.
-Later arrivals remain pending. Each player receives only their own offer, pool
+Later arrivals remain pending. The seed, sets and seats are fixed. The engine and
+catalog may change only if the last checkpoint has a `viewsDigest`, which the
+[host compares first](adr/016-shared-draft.md#decision). Each player receives only their own offer, pool
 and build alongside the public roster. The host receives the recovery data too.
 
 After the draft, mutual challenges reserve a private Limited table and send its
