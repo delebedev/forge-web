@@ -170,8 +170,8 @@ it('owns browser launches, retries, and disposal without server match requests',
         heartbeatIntervalMs: 60_000,
       }),
   )
-  const statuses: string[] = []
-  const unsubscribe = session.subscribe(() => statuses.push(session.snapshot().browserStatus))
+  const progress: unknown[] = []
+  const unsubscribe = session.subscribe(() => progress.push(session.snapshot().browserProgress))
 
   try {
     session.startBrowser({
@@ -182,9 +182,7 @@ it('owns browser launches, retries, and disposal without server match requests',
     })
     const first = session.config!
     await session.connectBrowser(first)
-    expect(statuses).toContain('Loading game rules · 2 of 30 MB')
-    expect(statuses).toContain('Downloading the rules engine…')
-    expect(statuses.filter((status) => /java|jvm|cheerpj|wasm/i.test(status))).toEqual([])
+    expect(progress).toContainEqual({ kind: 'rules', done: 2_097_152, total: 31_457_280 })
 
     expect(greStore.currentMatchId).toBe(first.matchId!)
     expect(greStore.currentGameType).toBe('commander')
@@ -979,13 +977,13 @@ it('tells the player a slow compile can take minutes and reports how long it too
     })
     internal.browserPhase = 'preparing'
     internal.onBrowserEvent({ event: 'module-verified', at: 0 })
-    expect(session.snapshot().browserStatus).toBe('Preparing the rules engine…')
+    expect(session.snapshot().browserStatus).toBe('')
     internal.onBrowserEvent({ event: 'module-compiling', data: { elapsedMs: 10_000 }, at: 0 })
     expect(session.snapshot().browserStatus).toBe(
       'Preparing the rules engine… This can take a few minutes on this device.',
     )
     internal.onBrowserEvent({ event: 'runtime-ready', data: { compileMs: 131_250 }, at: 0 })
-    expect(session.snapshot().browserStatus).toBe('Loading game rules…')
+    expect(session.snapshot().browserStatus).toBe('')
     const ready = lifecycle.mock.calls.find(([stage]) => stage === 'runtime-ready')!
     expect(ready[2]).toMatchObject({ compileMs: 131_250 })
   } finally {
@@ -1031,7 +1029,7 @@ it('shows Wasm module progress and reports AI expiries only on their own match',
       data: { loadedBytes: 2_097_152, totalBytes: 15_728_640 },
       at: 0,
     })
-    expect(session.snapshot().browserStatus).toBe('Loading game rules · 2 of 15 MB')
+    expect(session.snapshot().browserStatus).toBe('')
     expect(session.snapshot().browserProgress).toEqual({
       kind: 'rules',
       done: 2_097_152,

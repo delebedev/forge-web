@@ -1,7 +1,9 @@
-import { tableTargetBoard } from './catalogue/table-fixtures'
+import { greStore } from '@engine/runtime/gre-store'
+import { TablePeopleContext } from './people'
+import { tablePeople, tableTargetBoard } from './catalogue/table-fixtures'
 import { Board } from './tabletop/Board'
 import { outcomeBoard } from './catalogue/fixtures'
-import { afterAll, beforeAll, expect, test } from 'bun:test'
+import { afterAll, beforeAll, expect, spyOn, test } from 'bun:test'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { GrePlay } from './GrePlay'
 
@@ -121,4 +123,52 @@ test('solo review names the active seat and preserves the viewer perspective', (
     )
   expect(status(3)).toContain('Seat 3’s turn')
   expect(status(board.viewerSeatId)).toContain('Your turn')
+})
+
+test('a table before the deal names the people who are away', () => {
+  const html = renderToStaticMarkup(
+    <TablePeopleContext value={tablePeople({ away: [2, 3] })}>
+      <GrePlay browserPhase="active" tableControls={<button>Leave table</button>} />
+    </TablePeopleContext>,
+  )
+  expect(html).toContain('Waiting for Ada and Bo to reconnect.')
+  expect(html).toContain('Board options')
+  expect(html).not.toContain('Starting game')
+})
+
+test('an exceptional start is announced below the same title, separate from percentages', () => {
+  const html = renderToStaticMarkup(
+    <GrePlay browserPhase="preparing" browserStatus="Connection interrupted, downloading again…" />,
+  )
+  expect(html).toContain('Starting game')
+  expect(html).toContain('role="status">Connection interrupted, downloading again…')
+  const measured = renderToStaticMarkup(
+    <GrePlay browserPhase="preparing" browserProgress={{ kind: 'rules', done: 5, total: 10 }} />,
+  )
+  expect(measured).not.toContain('role="status">Loading rules')
+  expect(measured).toContain('aria-valuenow="50"')
+})
+
+test('a result or closed connection before the first choice ends loading', () => {
+  const empty = greStore.snapshot()
+  const snapshot = spyOn(greStore, 'snapshot')
+  try {
+    for (const board of [
+      { ...outcomeBoard(), boardReady: false },
+      {
+        ...empty,
+        boardReady: false,
+        connectionClose: { code: 1006, category: 'transient' as const },
+      },
+    ]) {
+      snapshot.mockReturnValue(board)
+      greStore['publish']()
+      const html = renderToStaticMarkup(<GrePlay browserPhase="active" />)
+      expect(html).not.toContain('role="progressbar"')
+      expect(html).toContain(board.gameOver ? 'Victory' : 'Battlefield')
+    }
+  } finally {
+    snapshot.mockRestore()
+    greStore['publish']()
+  }
 })

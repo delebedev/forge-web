@@ -206,6 +206,7 @@ export function BrowserChallenge({ challengeId }: { challengeId: string }) {
         showHeader={false}
         showHeaderActions={false}
         browserPhase={opening ? 'opening-puzzle' : session.browserPhase}
+        browserStatus={opening ? '' : session.browserStatus}
         browserProgress={opening ? undefined : session.browserProgress}
         browserError={session.browserError}
         browserRecovered={session.browserRecovered}

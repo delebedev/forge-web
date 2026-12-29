@@ -136,23 +136,20 @@ const START_OPERATIONS = new Set<BrowserFailureDiagnostic['operation']>([
   'initialize',
 ])
 
-/** Startup progress copy per worker event. */
-export const BROWSER_STATUS: Record<string, string> = {
-  'engine-created': 'Starting the local engine…',
-  'engine-recycled': 'Restarting the local engine…',
-  initializing: 'Downloading the rules engine…',
-  'release-ready': 'Release files verified',
-  'module-verified': 'Preparing the rules engine…',
-  // Sent every 10 s while the browser compiles the engine, so only a slow compile shows it.
-  'module-compiling': 'Preparing the rules engine… This can take a few minutes on this device.',
-  'runtime-ready': 'Loading game rules…',
-  'facade-ready': 'Rules engine ready',
-  'catalog-download-start': 'Downloading card data…',
-  'asset-retry': 'Connection interrupted, downloading again…',
-  'catalog-assets-ready': 'Installing the card catalog…',
-  initialized: 'Card catalog ready',
-  started: 'Opening the battlefield…',
-}
+// Routine milestones end the previous detail without changing the task label.
+const LOADING_STAGES = new Set([
+  'engine-created',
+  'engine-recycled',
+  'initializing',
+  'release-ready',
+  'module-verified',
+  'runtime-ready',
+  'facade-ready',
+  'catalog-download-start',
+  'catalog-assets-ready',
+  'initialized',
+  'started',
+])
 const BROWSER_AUTO_RETRY_STATUS = 'Starting again with a fresh engine…'
 
 /**
@@ -491,9 +488,7 @@ export class GreSessionStore {
     this.browserProgress = undefined
     this.browserPhase = 'preparing'
     this.browserStartedAt = performance.now()
-    this.browserStatus = config.autoRetry
-      ? BROWSER_AUTO_RETRY_STATUS
-      : 'Preparing the local engine…'
+    this.browserStatus = config.autoRetry ? BROWSER_AUTO_RETRY_STATUS : ''
     this.browserError = ''
     this.notify()
     let engine: BrowserEngine | null = null
@@ -582,7 +577,7 @@ export class GreSessionStore {
       this.browserProgress = undefined
       this.browserPhase = 'active'
       this.browserLastStage = 'match-started'
-      this.browserStatus = 'Local game started'
+      this.browserStatus = ''
       const context = this.browserContext()
       if (context) {
         trackBrowserLifecycle('match-started', context, {
@@ -700,9 +695,18 @@ export class GreSessionStore {
       })
       return
     } else if (this.browserPhase === 'preparing' || this.browserPhase === 'recovering') {
-      if (BROWSER_STATUS[event.event]) {
+      if (event.event === 'module-compiling' || event.event === 'asset-retry') {
         this.browserProgress = undefined
-        this.browserStatus = BROWSER_STATUS[event.event]!
+        this.browserStatus =
+          event.event === 'module-compiling'
+            ? 'Preparing the rules engine… This can take a few minutes on this device.'
+            : 'Connection interrupted, downloading again…'
+      } else if (LOADING_STAGES.has(event.event)) {
+        this.browserProgress = undefined
+        this.browserStatus =
+          this.config?.autoRetry && this.browserPhase === 'preparing'
+            ? BROWSER_AUTO_RETRY_STATUS
+            : ''
       }
       if (
         event.event === 'module-progress' &&
@@ -718,7 +722,7 @@ export class GreSessionStore {
           done: event.data.loadedBytes,
           total: event.data.totalBytes,
         }
-        this.browserStatus = `Loading game rules · ${Math.round(event.data.loadedBytes / 1_048_576)} of ${Math.round(event.data.totalBytes / 1_048_576)} MB`
+        this.browserStatus = ''
       }
       if (
         event.event === 'release-ready' &&
@@ -795,7 +799,7 @@ export class GreSessionStore {
     // reload has nothing to come back to.
     const config = { ...browserIdentity(previous), engineBuild: previous.engineBuild }
     this.config = config
-    this.browserStatus = 'Replaying your moves…'
+    this.browserStatus = ''
     const context = this.browserContext()
     if (context) {
       this.browserTerminalAttemptId = ''
@@ -839,7 +843,7 @@ export class GreSessionStore {
     }
     this.config = config
     saveGreMatchConfig(config)
-    this.browserStatus = 'Resuming your game…'
+    this.browserStatus = ''
     // The match view waits for a match being rebuilt; an idle one would start it anew.
     this.browserProgress = undefined
     this.browserPhase = 'recovering'
@@ -1133,7 +1137,7 @@ export class GreSessionStore {
         controller.signal,
         (done, total) => {
           this.browserProgress = { kind: 'moves', done, total }
-          this.browserStatus = `Replaying your moves · ${done} of ${total}`
+          this.browserStatus = ''
           this.notify()
         },
       )
@@ -1484,6 +1488,7 @@ export class GreSessionStore {
     this.reloadingForRelease = true
     // The reload navigates once this task ends, so the event and status still go out.
     this.trackStartRefused('stale-release', config, refused ? 'stale-page' : undefined)
+    this.browserProgress = undefined
     this.browserStatus = 'Forge Web was updated. Reloading to start your game…'
     this.notify()
     return true
@@ -1657,6 +1662,7 @@ export class GreSessionStore {
     saveGreMatchConfig(config)
     this.browserLastStage = 'attempt'
     this.browserEngineBuild = ''
+    this.browserProgress = undefined
     this.browserStatus = BROWSER_AUTO_RETRY_STATUS
     const restart = this.browserContext()
     if (restart) {
