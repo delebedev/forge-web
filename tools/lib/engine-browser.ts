@@ -2,13 +2,13 @@
  * Browser selection for engine runs. CI runs Chromium; locally the engine journeys, the transport suite,
  * the Browser Local checks and the benchmark run in any browser through the same environment variables.
  *
- * - `FORGE_WEB_ENGINE_BROWSER`: `chromium`, `firefox` or `webkit`. Unset, Browser Local and the
- *   benchmark use Playwright's Chromium, while the engine journeys keep running in Chrome
+ * - `FORGE_WEB_ENGINE_BROWSER`: `chromium`, `firefox` or `webkit`. Unset, the transport suite,
+ *   Browser Local and the benchmark use Playwright's Chromium, while the engine journeys keep running in Chrome
  *   (`engineProject` in `playwright.config.ts`).
  * - `FORGE_WEB_ENGINE_DEVICE` (engine journeys only; `engine:bench --device` sets it):
  *   `iphone`, `ipad` or `android` emulates that device (`engineDevice` in `playwright.config.ts`).
  *
- * A run needs a release with the Wasm engine; without one it fails up front, since every page
+ * Every run but the transport suite needs a release with the Wasm engine; without one it fails up front, since every page
  * would show its engine missing and the run would prove nothing.
  */
 import { existsSync, readFileSync } from 'node:fs'

@@ -1089,6 +1089,18 @@ test('a long crash stack keeps its first and last frames, without the message or
   expect(lines.at(-1)).toBe('at f99 (engine-wasm-runtime.js:1:99)')
 })
 
+test('a crash stack in the WebKit format keeps its frames without URL paths', async () => {
+  const worker = await wasmWorker()
+  const stack = [
+    'dive@https://forge.example/objects/abc/engine-wasm-runtime.js:1:2',
+    '@blob:https://forge.example/1234:3:4',
+    'forEach@[native code]',
+  ].join('\n')
+  expect(worker.crashedWith({ stack })).toBe(
+    'dive@engine-wasm-runtime.js:1:2\n@1234:3:4\nforEach@[native code]',
+  )
+})
+
 test('a crash stack that cannot be read leaves the diagnostic as it was', async () => {
   const worker = await wasmWorker()
   const unreadable = {
