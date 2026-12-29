@@ -106,7 +106,8 @@ type. Other typed arrays cross element by element.
 
 Command exports return promises of strings. A handled failure emits
 `error` and resolves to `""`. A Wasm trap rejects the call and makes the
-adapter fail subsequent commands with the same cause.
+adapter fail subsequent commands with the same cause. Those replies carry
+`trapped: true`.
 `failureDiagnostic()` is synchronous and reads the receive phase and
 elapsed time without taking the match lock. The module reports real
 `loadedCards` and null Java heap metrics because the host runtime manages

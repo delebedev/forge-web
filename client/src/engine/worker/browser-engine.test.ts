@@ -757,6 +757,18 @@ describe('BrowserEngine', () => {
     engine.dispose()
   })
 
+  it('marks a command that crashed the engine module', async () => {
+    const worker = new FakeWorker()
+    worker.failNextInitialize = true
+    worker.initializeFailure = { trapped: true }
+    const engine = engineWith(worker)
+    const failure = (await engine
+      .createMatch('a', 'b', 42)
+      .catch((error: unknown) => error)) as BrowserEngineFailure
+    expect(failure.diagnostic).toMatchObject({ kind: 'command-error', engineTrapped: true })
+    engine.dispose()
+  })
+
   it('classifies a start whose module the browser did not compile in time', async () => {
     const worker = new FakeWorker()
     worker.failNextInitialize = true

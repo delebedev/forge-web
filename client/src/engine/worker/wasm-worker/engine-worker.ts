@@ -676,6 +676,7 @@ async function dispatch(data: CommandMessage, enqueuedAt: number) {
         ...(error instanceof DownloadStall ? { stalled: true } : {}),
         ...(error instanceof ModuleCompileTimeout ? { compileTimedOut: true } : {}),
         ...(error instanceof StalePage ? { stalePage: true } : {}),
+        ...(engine?.trapped() ? { trapped: true } : {}),
       })
     } else if (activeMatchId) {
       report('match-error', JSON.stringify([activeMatchId, message]))
