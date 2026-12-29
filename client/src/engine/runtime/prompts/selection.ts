@@ -29,8 +29,8 @@ import type { PromptFamily } from './family'
 
 const SELECT_ZONES_TO_SEARCH_PROMPT = 111
 /**
- * Learn's prompts. The pinned engine sends 147 for a discard alone too, where the protocol has 149, so the
- * wording comes from the zones of the offered cards.
+ * Learn's prompts: 147 offers a Lesson or a discard, 148 a Lesson alone, 149 a discard alone. The wording
+ * comes from the zones of the offered cards.
  */
 const LEARN_PROMPTS = new Set([147, 148, 149])
 const UNBOUNDED_MIN_WEIGHT = -2_147_483_648
