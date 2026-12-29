@@ -1,4 +1,3 @@
-import { tableInvite } from '@shared/table-invite'
 import { useState } from 'react'
 import { HOST_GRACE_MS, startProblem, type LastGame, type TableState } from '@contract/table-wire'
 import { Button } from '@shared/ui/Button'
@@ -150,15 +149,11 @@ export function Lobby({
       {!open && (
         <div className={styles.headline}>
           <div>
-            {tableInvite && (
-              <span className={styles.kicker}>Private table · {FORMAT_NAMES[table.format]}</span>
-            )}
+            <span className={styles.kicker}>Private table · {FORMAT_NAMES[table.format]}</span>
             <h1>{title}</h1>
           </div>
           <div className={styles.invite}>
-            <InviteLink
-              link={`${location.origin}/play/table#${tableInvite?.code ?? location.hash.slice(1)}`}
-            />
+            <InviteLink link={`${location.origin}/play/table${location.hash}`} />
           </div>
         </div>
       )}

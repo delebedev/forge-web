@@ -39,6 +39,7 @@ export function shouldLoadSessionReplay(input: {
   sampled: boolean
 }): boolean {
   if (
+    privateDocument ||
     !productionAudience(input) ||
     isPrivateTablePath(input.pathname) ||
     input.pathname === '/dev' ||
@@ -89,12 +90,7 @@ export function sessionReplayInputs(
 
 /** Loads the recorder once per page as soon as the page is eligible; navigation asks again. */
 export function considerSessionReplay(): void {
-  if (
-    privateDocument ||
-    requested ||
-    typeof window === 'undefined' ||
-    typeof document === 'undefined'
-  ) {
+  if (requested || typeof window === 'undefined' || typeof document === 'undefined') {
     return
   }
   if (!window.location) {

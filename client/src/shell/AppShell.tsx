@@ -26,7 +26,7 @@ export function AppShell({
 
   /** Lobby surfaces share the entry palette; matches retain the full viewport. */
   const lobby =
-    router.route === 'table' ||
+    !!tableAction ||
     router.route === 'friends' ||
     router.route === 'game' ||
     router.route === 'limited' ||

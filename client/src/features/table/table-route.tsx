@@ -3,6 +3,7 @@ import { tableInvite } from '@shared/table-invite'
 import { useEffect, useState, useSyncExternalStore, useLayoutEffect, type ReactNode } from 'react'
 import { TableCodeSchema } from '@contract/table-wire'
 import { FriendStatusSchema } from '@contract/wire-schemas'
+import { authStore } from '@shared/auth/auth'
 import { useRouter } from '@shared/router'
 import { AppShell } from '@shell/AppShell'
 import { readJson } from '@shared/api/decoding'
@@ -86,6 +87,19 @@ function useTablesEnabled(): boolean | undefined {
 function Seated({ code, as, children }: { code: string; as: number; children?: ReactNode }) {
   const [room] = useState(() => new TableRoom(code, as))
   useTableConnection(room)
+  // Sign in opens in a separate tab so this one can keep its connection.
+  useEffect(() => {
+    const refresh = () => {
+      if (
+        document.visibilityState === 'visible' &&
+        (!authStore.isAuthenticated || authStore.guest)
+      ) {
+        void authStore.refresh()
+      }
+    }
+    document.addEventListener('visibilitychange', refresh)
+    return () => document.removeEventListener('visibilitychange', refresh)
+  }, [])
   const { navigate } = useRouter()
   const { screen, link } = useSyncExternalStore(room.subscribe, room.snapshot)
   // Ready stays ready. A deal or the end of the table brings the player back,

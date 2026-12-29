@@ -26,10 +26,11 @@ export function LobbyHeader({ tableAction }: { tableAction?: ReactNode }) {
   const returnToGame =
     session.config?.matchId && board.connected && !board.gameOver ? router.lastMatchPath : null
   const tablePath = tableInvite?.path
+  const seated = !!tableAction || !!tablePath
   const onFriends = router.route === 'friends'
-  const friendsAvailable = useFriendAvailability(!tablePath && !returnToGame && !onFriends)
+  const friendsAvailable = useFriendAvailability(!seated && !returnToGame && !onFriends)
   // A second activity needs its own game runtime and must not replace this seat.
-  const separate = tablePath ? { target: '_blank', rel: 'noopener' } : { onClick: follow }
+  const separate = seated ? { target: '_blank', rel: 'noopener' } : { onClick: follow }
   const onDecks = router.route === 'decks'
   const reportDeckId = onDecks ? router.params['deckId'] : undefined
   const report = useMemo(
@@ -54,7 +55,7 @@ export function LobbyHeader({ tableAction }: { tableAction?: ReactNode }) {
         <a
           href="/play/game"
           onClick={follow}
-          aria-current={router.route === 'game' ? 'page' : undefined}
+          aria-current={!tableAction && router.route === 'game' ? 'page' : undefined}
         >
           Play
         </a>
