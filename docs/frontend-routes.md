@@ -190,7 +190,8 @@ Refresh mid-draft or mid-build: {draft,sealed}Store.tryResume() → GET /api/cou
 
 Play and Decks use the same posters and paste control. A pasted list opens on
 the deck screen with the cards it recognised. Players can resolve unknown
-names and choose commanders there. A link leaves the paste field open.
+names and choose commanders there, and try again if the deck could not be checked: until
+then it can't start a game. A link leaves the paste field open.
 
 - `DeckScreen.tsx` shows the piles, preview, deck count and optional editing controls.
 - `SavedDeckScreen.tsx` connects owned decks to a session. Read-only decks offer a copy where allowed.

@@ -25,6 +25,7 @@ import {
   lead,
   mainCount,
   putIn,
+  replaceUnknown,
   stepDown,
   takeOut,
 } from './deck-changes'
@@ -99,7 +100,8 @@ export function DeckScreen({
   const [oneCommander, setOneCommander] = useState(false)
   const [flash, setFlash] = useState<string | null>(null)
   const [renaming, setRenaming] = useState(false)
-  const [changed, setChanged] = useState(false)
+  /** Someone at work on the deck: a late answer of the check must not move it under their hand. */
+  const [touched, setTouched] = useState(false)
   const piles = useRef<HTMLDivElement>(null)
   const preview = useCardPreview()
   const width = useWindowWidth()
@@ -114,10 +116,10 @@ export function DeckScreen({
   )
   const editable = Boolean(onChange)
   useEffect(() => {
-    if (!changed && problems.count && editable) {
+    if (!touched && problems.count && editable) {
       setAdding(true)
     }
-  }, [changed, problems.count, editable])
+  }, [touched, problems.count, editable])
   const size = DECK_SIZES[kind]
   const count = mainCount(deck)
   const missing = size - count
@@ -144,18 +146,20 @@ export function DeckScreen({
   }, [flash, deck])
 
   function change(update: (deck: DeckContent) => DeckContent) {
-    setChanged(true)
+    setTouched(true)
     preview.hide()
     onChange?.(update)
   }
   function add(card: LibraryCard, instead?: string) {
-    const canLead = index?.card(card.name)?.canBeCommander
+    const canLead = (name: string) => !!index?.card(name)?.canBeCommander
     change((now) => {
-      const cleared = instead ? drop(now, instead) : now
+      if (instead) {
+        return replaceUnknown(now, instead, card, canLead)
+      }
       // The first card that can lead a deck still without one is the reason it was looked up.
-      return problems.commanders?.length === 0 && canLead && !instead
-        ? { ...cleared, commandZone: [card] }
-        : putIn(cleared, card)
+      return problems.commanders?.length === 0 && canLead(card.name)
+        ? { ...now, commandZone: [card] }
+        : putIn(now, card)
     })
     setOut((now) => now.filter((other) => other.name !== card.name))
     setFlash(card.name)
@@ -182,7 +186,7 @@ export function DeckScreen({
   function toggleAdding() {
     preview.unpin()
     setFlash(null)
-    setChanged(true)
+    setTouched(true)
     setFixed([])
     setAdding(!building)
   }
@@ -259,12 +263,17 @@ export function DeckScreen({
       about={
         <>
           {about}
-          {kind === 'commander' && fits && !problems.pending && !problems.count && !checker && (
-            <>
-              {' · '}
-              <ListBracket text={checkedDeck(deck).text} />
-            </>
-          )}
+          {kind === 'commander' &&
+            fits &&
+            !problems.pending &&
+            !problems.unavailable &&
+            !problems.count &&
+            !checker && (
+              <>
+                {' · '}
+                <ListBracket text={checkedDeck(deck).text} />
+              </>
+            )}
         </>
       }
       controls={
@@ -274,6 +283,7 @@ export function DeckScreen({
             value={sort}
             options={{ mana: 'Mana value', type: 'Type' }}
             onChange={(next) => {
+              setTouched(true)
               setFlash(null)
               setSort(next)
             }}
@@ -295,7 +305,7 @@ export function DeckScreen({
           {onPlay && (
             <Button
               size="compact"
-              disabled={!fits || problems.count > 0 || problems.pending}
+              disabled={!fits || problems.count > 0 || problems.pending || problems.unavailable}
               onClick={onPlay}
             >
               {playLabel}
@@ -314,6 +324,14 @@ export function DeckScreen({
               </Button>
             </p>
           )}
+          {problems.unavailable && (
+            <p role="alert" className={styles.unchecked}>
+              Could not check this deck.{' '}
+              <Button variant="secondary" size="compact" onClick={problems.retry}>
+                Try again
+              </Button>
+            </p>
+          )}
         </>
       }
     >
@@ -321,6 +339,9 @@ export function DeckScreen({
         ref={piles}
         className={styles.piles}
         style={{ '--column': `${column}px`, gap: GAP } as CSSProperties}
+        onPointerDown={() => setTouched(true)}
+        onKeyDown={() => setTouched(true)}
+        onWheel={() => setTouched(true)}
         onClick={preview.unpin}
       >
         {Array.from({ length: columns }, (_, place) => (
@@ -367,13 +388,7 @@ export function DeckScreen({
             preview={preview}
             onAdd={add}
             onTakeOut={remove}
-            onDrop={(name) =>
-              change((now) =>
-                now.sideboard.some((card) => card.name === name)
-                  ? { ...now, sideboard: now.sideboard.filter((card) => card.name !== name) }
-                  : drop(now, name),
-              )
-            }
+            onDrop={(name, sideboardOnly) => change((now) => drop(now, name, sideboardOnly))}
             onLead={choose}
             onOneCommander={() => setOneCommander(true)}
             onChangeCommander={() => change((now) => now.commandZone.reduce(stepDown, now))}

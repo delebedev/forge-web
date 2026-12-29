@@ -64,6 +64,7 @@ const CardSchema = z
   .transform(({ searchNames, ...card }) => ({
     card: { ...card, ...gameplayDefaults } satisfies IndexedCard,
     names: [card.name, ...searchNames].map(cardSearchKey),
+    aliases: searchNames,
   }))
 const CardIndexSchema = z.object({
   catalogVersion: z.string(),
@@ -92,6 +93,16 @@ function lookupKey(name: string): string {
   return name.trim().toLowerCase()
 }
 
+/** A written name without case or accents, with a straight apostrophe and one form of ellipsis. */
+function writtenKey(name: string): string {
+  return name
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '')
+    .toLowerCase()
+    .replaceAll('’', "'")
+    .replace(/…|\s*\.(?:\s*\.)+/g, '...')
+}
+
 export class CardIndex {
   readonly sets: SealedSet[]
   readonly cards: IndexedCard[]
@@ -100,6 +111,7 @@ export class CardIndex {
   private readonly byName = new Map<string, IndexedCard>()
   private readonly byGrpId = new Map<number, IndexedCard>()
   private readonly images: CardImages
+  private readonly aliases: string[][]
   private readonly offIdentity: Record<string, number[]> | undefined
   private readonly openIdentity: ReadonlySet<number> | undefined
 
@@ -108,6 +120,7 @@ export class CardIndex {
     this.sets = index.sets
     this.cards = index.cards.map(({ card }) => card)
     this.searchNames = index.cards.map(({ names }) => names)
+    this.aliases = index.cards.map(({ aliases }) => aliases)
     this.images = CardImagesSchema.parse(images)
     this.offIdentity = index.offIdentity
     this.openIdentity = index.openIdentity && new Set(index.openIdentity)
@@ -124,6 +137,41 @@ export class CardIndex {
 
   card(name: string): IndexedCard | undefined {
     return this.byName.get(lookupKey(name))
+  }
+
+  private written: Map<string, IndexedCard | null>[] | null = null
+
+  /** Cards by their own names, then by their other catalog names. Null marks a name cards share. */
+  private writtenNames(): Map<string, IndexedCard | null>[] {
+    this.written ??= [this.cards.map((card) => [card.name]), this.aliases].map((names) => {
+      const byName = new Map<string, IndexedCard | null>()
+      names.forEach((written, row) => {
+        const card = this.cards[row]!
+        for (const key of written.map(writtenKey)) {
+          const known = byName.get(key)
+          byName.set(key, known === undefined || known === card ? card : null)
+        }
+      })
+      return byName
+    })
+    return this.written
+  }
+
+  /**
+   * The one card a decklist means by [written]: a card's own name first, then a face, combined or
+   * flavor name that only one card has. `A/B` and `A//B` are the combined name `A // B`.
+   */
+  named(written: string): IndexedCard | 'unknown_name' | 'shared_name' {
+    for (const name of [written, written.replace(/\s*\/\/?\s*/g, ' // ')]) {
+      const key = writtenKey(name)
+      const card = this.writtenNames()
+        .map((names) => names.get(key))
+        .find((found) => found !== undefined)
+      if (card !== undefined) {
+        return card ?? 'shared_name'
+      }
+    }
+    return 'unknown_name'
   }
 
   /** True when [written] is one of the catalog names of the card called [name]. */

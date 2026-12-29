@@ -287,15 +287,19 @@ export const SavedDeckRefused: Story = {
 export const PastedDeck: Story = {
   args: { view: viewOf(tableOf([ana({ deck: null, ready: false }), ben(), cleo()])) },
   beforeEach: () => {
-    const cards = ['Plains', 'Akroma, Angel of Fury'].map((name, i) => ({ grpId: i + 1, name }))
-    installCardIndexForTest(testCardIndex(cards))
+    installCardIndexForTest(
+      testCardIndex([
+        { grpId: 1, name: 'Plains' },
+        { grpId: 2, name: 'Akroma, Angel of Fury', canBeCommander: true },
+      ]),
+    )
     return () => installCardIndexForTest(null)
   },
   play: async () => {
     async function paste() {
       await press('Import deck')
       const box = await screen.findByRole('textbox', { name: 'Paste your deck list' })
-      await userEvent.type(box, '99 Plains')
+      await userEvent.type(box, '1 Akroma, Angel of Fury\n99 Plains')
       await press('Open')
       await screen.findByText(/For this table only/)
       await waitFor(() => expect(button('Play')).toBeEnabled())
@@ -309,6 +313,10 @@ export const PastedDeck: Story = {
     await expect(session.pickDeck).not.toHaveBeenCalled()
     session.show({ link: 'open' })
     await userEvent.click(await paste())
+    // The page read the list both times; the host only checked the deck.
+    for (const [, , importing] of session.checkDeck.mock.calls) {
+      await expect(importing).toBe(false)
+    }
     // The only card of the list that can lead it gives the deck its name.
     await expect(await seat(1).findByText('Akroma, Angel of Fury')).toBeVisible()
     await expect(await screen.findByRole('button', { name: 'Copy invite link' })).toBeVisible()

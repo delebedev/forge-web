@@ -1,0 +1,69 @@
+import { expect, test } from 'bun:test'
+import { drop, replaceUnknown } from './deck-changes'
+import { deckProblems } from './deck-problems'
+import { hydratedCard, type DeckContent } from './deck-value'
+
+const card = (cardName: string, quantity: number, known = true) =>
+  hydratedCard(
+    { cardName, quantity },
+    known ? ({ name: cardName, types: 'Instant' } as never) : undefined,
+  )
+
+test('one correction settles a misspelling where the list had it, in both sections', () => {
+  const deck: DeckContent = {
+    name: 'Deck',
+    format: 'Timeless',
+    cards: [card('Mountain', 58), card('Pyrobalst', 2, false)],
+    sideboard: [card('Abrade', 4), card('Pyrobalst', 1, false)],
+    commandZone: [],
+  }
+  const index = {} as never
+  expect(deckProblems(deck, [], index).unknown).toMatchObject([{ name: 'Pyrobalst', quantity: 3 }])
+  const fixed = replaceUnknown(deck, 'Pyrobalst', card('Pyroblast', 1), () => false)
+  expect(fixed.cards).toMatchObject([
+    { name: 'Mountain', quantity: 58 },
+    { name: 'Pyroblast', quantity: 2 },
+  ])
+  expect(fixed.sideboard).toMatchObject([
+    { name: 'Abrade', quantity: 4 },
+    { name: 'Pyroblast', quantity: 1 },
+  ])
+  expect(deckProblems(fixed, [], index).count).toBe(0)
+})
+
+const LEGENDS = ['Krenko, Mob Boss', 'Tymna the Weaver', 'Thrasios, Triton Hero']
+test.each([
+  [99, ['Krenko, Mob Bos'], 'Krenko, Mob Boss', 1],
+  [98, ['Tymna the Weaver', 'Thrasios'], 'Thrasios, Triton Hero', 2],
+  // A hundred cards without it: the sideboard is only a sideboard.
+  [100, ['Krenko, Mob Bos'], 'Krenko, Mob Boss', 0],
+  [98, ['Abrade', 'Krenko, Mob Bos'], 'Krenko, Mob Boss', 0],
+])('%d cards and sideboard %j with %s found give %d commanders', (main, side, name, commanders) => {
+  const unknown = side.at(-1)!
+  const deck: DeckContent = {
+    name: 'Imported Commander deck',
+    format: 'Commander',
+    cards: [card('Mountain', main)],
+    sideboard: side.map((other) => card(other, 1, other !== unknown)),
+    commandZone: [],
+  }
+  const found = replaceUnknown(deck, unknown, card(name, 1), (other) => LEGENDS.includes(other))
+  expect(found.cards).toMatchObject([{ name: 'Mountain', quantity: main }])
+  expect(found.commandZone).toHaveLength(commanders)
+  expect(found.sideboard).toHaveLength(commanders ? 0 : side.length)
+  const rows = commanders ? found.commandZone : found.sideboard
+  expect(rows.map((row) => row.name).sort()).toEqual([...side.slice(0, -1), name].sort())
+})
+
+test('a card dropped from the sideboard stays in the main deck', () => {
+  const bolts = [card('Lightning Bolt', 4)]
+  const deck: DeckContent = {
+    name: 'Deck',
+    format: 'Timeless',
+    cards: bolts,
+    sideboard: [card('Lightning Bolt', 2)],
+    commandZone: [],
+  }
+  expect(drop(deck, 'Lightning Bolt', true)).toMatchObject({ cards: bolts, sideboard: [] })
+  expect(drop(deck, 'Lightning Bolt')).toMatchObject({ cards: [], sideboard: [] })
+})

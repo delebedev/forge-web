@@ -134,7 +134,8 @@ export function AddCards({
   preview: CardPreview
   onAdd: (card: LibraryCard, instead?: string) => void
   onTakeOut: (card: LibraryCard) => void
-  onDrop: (name: string) => void
+  /** Drops a name no card has everywhere, or a card from the sideboard alone. */
+  onDrop: (name: string, sideboardOnly?: boolean) => void
   onLead: (card: LibraryCard) => void
   onOneCommander: () => void
   onChangeCommander: () => void
@@ -150,6 +151,10 @@ export function AddCards({
   const kind = deckKind(deck)
   const pool = kind === 'limited'
   const { commandZone, cards, sideboard } = deck
+  const notFound = new Set(problems.unknown.map((card) => card.name))
+  // The name can leave the deck, by its own cross, before a card takes its place.
+  const instead = replacing !== null && notFound.has(replacing) ? replacing : undefined
+  const resting = sideboard.filter((card) => !notFound.has(card.name))
 
   const all = useMemo(
     () =>
@@ -221,9 +226,9 @@ export function AddCards({
     ).map(({ card }) => card)
 
   function add(card: LibraryCard) {
-    onAdd({ ...card, quantity: 1 }, replacing ?? undefined)
-    if (replacing) {
-      setReplacing(null)
+    onAdd({ ...card, quantity: 1 }, instead)
+    setReplacing(null)
+    if (instead) {
       setQuery('')
     }
   }
@@ -367,13 +372,13 @@ export function AddCards({
           {matches(lands).map(adding)}
           {matches(out).map(adding)}
         </ul>
-        {kind === 'constructed' && sideboard.length > 0 && (
+        {kind === 'constructed' && resting.length > 0 && (
           <section>
             <h3 className={styles.heading}>
-              Sideboard <span>{cardCount(sideboard)}</span>
+              Sideboard <span>{cardCount(resting)}</span>
             </h3>
             <ul className={styles.rows}>
-              {matches(sideboard).map((card) => (
+              {matches(resting).map((card) => (
                 <CardRow
                   key={card.name}
                   card={card}
@@ -381,7 +386,7 @@ export function AddCards({
                   problem={problems.cards.get(card.name)}
                   preview={preview}
                   onPress={() => add(card)}
-                  onDrop={() => onDrop(card.name)}
+                  onDrop={() => onDrop(card.name, true)}
                 />
               ))}
             </ul>
@@ -410,7 +415,7 @@ export function AddCards({
         {!found.length &&
           !matches(lands).length &&
           !matches(out).length &&
-          !matches(sideboard).length &&
+          !matches(resting).length &&
           !untouched && (
             <p role="status" className={styles.none}>
               {!all.length
