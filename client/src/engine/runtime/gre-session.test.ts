@@ -2610,7 +2610,7 @@ describe('resuming a saved browser match', () => {
       const old = load(saved, 'aaaaaaa', 'bbbbbbb')
       expect(old.release.reload()).toBe(true)
       await wait()
-      expect(old.reloads()).toBe(1)
+      expect(old.reloads()).toBe(2)
       expect(old.started).toEqual([])
       expect(saved.saved).not.toBeNull()
     })

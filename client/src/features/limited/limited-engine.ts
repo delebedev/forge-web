@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import type { DraftPackSets } from '@shared/api/course-records'
+import { liveRelease } from '@shared/release/live-release'
 import { BrowserEngine } from '@engine/worker/browser-engine'
 
 const DraftStateSchema = z.object({
@@ -73,6 +74,8 @@ export function createLimitedEngine(
       // A command error rejects only that command; a dead worker is replaced on the next one.
       if (engine === current && current.diagnostics().failed) {
         dispose()
+        // An older release's engine files may be gone; the page then asks for a reload.
+        void liveRelease.pageFailed()
       }
       throw error
     } finally {

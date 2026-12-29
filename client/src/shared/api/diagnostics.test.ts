@@ -232,13 +232,13 @@ test('a reporting failure cannot replace the original network or decoding error'
 })
 
 test('a body the tab cannot read checks for a newer release; an aborted read does not', async () => {
-  const check = spyOn(liveRelease, 'check').mockResolvedValue(false)
+  const check = spyOn(liveRelease, 'pageFailed').mockResolvedValue()
   try {
     const shape = z.object({ decks: z.array(z.string()) })
     expect(await readJson(Response.json({ decks: 'renamed' }), shape).catch(() => 'failed')).toBe(
       'failed',
     )
-    expect(check).toHaveBeenCalledWith(true)
+    expect(check).toHaveBeenCalledTimes(1)
 
     check.mockClear()
     const aborted = new Response('{}')

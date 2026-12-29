@@ -42,7 +42,7 @@ void mock.module('@features/game-setup/preconstructed', () => ({
 const { ShellRoot } = await import('./ShellRoot')
 const { WhatsNewProvider } = await import('@features/whats-new/WhatsNewController')
 
-const NOTICE = 'Forge Web was updated. Reload the page to keep playing.'
+const NOTICE = 'Forge Web was updated and this page no longer works. Reload it to go on.'
 
 const spies: { mockRestore(): void }[] = []
 afterEach(() => spies.splice(0).forEach((spy) => spy.mockRestore()))
@@ -73,7 +73,7 @@ function render(route: RouteName, path: string, params: Record<string, string> =
   )
 }
 
-test('a newer release shows the reload notice on challenge and game routes', () => {
+test('an old page that cannot go on shows the reload notice on challenge and game routes', () => {
   expect(render('browser-challenge', '/challenge/c1', { challengeId: 'c1' })).toContain(NOTICE)
   expect(render('challenges', '/challenges/c1', { challengeId: 'c1' })).toContain(NOTICE)
   expect(render('game', '/play/game')).toContain(NOTICE)
