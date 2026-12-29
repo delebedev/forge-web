@@ -34,6 +34,12 @@ export interface Pod {
   revision: number
   draft: Draft | null
   duels: Set<Duel>
+  createdAt: number
+  /** Times somebody took a seat who did not have one, and the most seated at once. */
+  guests: number
+  peak: number
+  /** Games dealt between two of its players. */
+  games: number
   grace?: ReturnType<typeof setTimeout>
 }
 

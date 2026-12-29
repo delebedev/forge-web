@@ -61,8 +61,9 @@ addresses or game content.
 Tables for up to four people write one line each, `Table closed`, when they end:
 `reason` (`host-closed`, `host-gone` or `shutdown`), `format`, `stage` (lobby,
 starting or playing), `games`, `guests`, `rejoins`, `durationS`, `messages`,
-`bytes`, `open`, and the host's `host` and `hostAccount` as above. `Table refused`
-follows only a rate limit or full capacity. `Table game started` and
+`bytes`, `open`, and the host's `host` and `hostAccount` as above. `pod` is true
+for a table that a shared draft reserved for a game between two of its players.
+`Table refused` follows only a rate limit or full capacity. `Table game started` and
 `Table game ended` give the `game` number, for an ended one `how` (`won`, `draw`,
 `computers`, `stopped`, `failed` for a start, `broke` for a game its engine could not
 go on with, `host-reloaded` or the table's `reason`), and what a restart of the server
@@ -70,7 +71,37 @@ would interrupt at that moment: `open` tables, those `inGame`, and `connected` p
 of its own: `Tables saved` and `Tables restored` count them, and `Saved tables ignored`
 says why a saved file was not used. The same things are never logged.
 
+A shared draft (a pod) writes one line, `Pod closed`, when it ends: `reason`
+(`host-closed`, `host-gone`, `incompatible` for a draft its host's page could not
+continue, or `shutdown`), the host's `host` as above (no account), `stage` (lobby,
+drafting, building, or playing while one of its games runs; a pod whose games are
+over reads `building`), `guests` (times somebody took a seat), `peak` (most people
+seated at once, the host included), `computers` (seats drafted by the computer,
+once the draft started), `picks` (cards picked by people), `games` (dealt between
+two of its players), `durationS` and `open` pods. A pod that a planned restart
+saves writes no line until it really ends, and keeps these numbers: `Pods saved`
+and `Pods restored` count them. A pod saved by a server from before this line
+counts its duration and games from the restart. No names, invite codes, sets,
+cards, cookies or addresses are logged.
+
 ### Session replay
+||||||| parent of 2de90f791 (Log one line when a shared draft ends)
+Session replay and heatmaps use Umami's recorder for every solo draft or sealed run a
+player starts or continues with the set picker's button at `/play/limited`, and for a stable 5%
+sample of all other browser sessions, first sessions included. Opening `/play/limited`, a sealed
+pool that reopens by itself and the saved-pool list do not count. Session storage keeps the sample
+decision across reloads and navigation within the session. Signed-in players, restored accounts
+and guests follow the same policy. Local previews, development routes, operator smoke tabs and
+private play, shared drafts at a table included, remain excluded. Conditional loading delays
+recorder-backed heatmaps until the browser becomes eligible; the ordinary Umami tracker and Core
+Web Vitals still load at page start. Umami applies the website's replay sample rate after the
+recorder loads, so this policy holds only with that rate set to 1. Umami's server-side 20-minute
+duration cap and masking limits also still apply. Inputs remain masked and authentication tokens
+remain in HttpOnly cookies. Replays may contain exact SPA URLs, deck names, card lists, and DOM
+attributes; these are accepted product telemetry for the restricted operator account. Do not
+place email addresses, login codes, or other credentials in non-input DOM text or attributes. The
+recorder has no stop/restart API, so eligibility controls when collection starts for the
+remainder of that page load.
 
 Umami's recorder keeps how the app looked and was used outside games: setup, decks, drafts, table
 lobbies, account and help pages. The client loads it in every visit, once the page is idle, for

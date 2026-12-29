@@ -60,6 +60,7 @@ interface Reservation {
   played: boolean
   deadline: ReturnType<typeof setTimeout>
   ended: (() => void) | null
+  dealt: () => void
 }
 
 export interface ReservedDuel {
@@ -262,6 +263,7 @@ export class TableRelay {
         publish(table)
         if (command.type === 'start') {
           deal(table)
+          reservation?.dealt()
           this.logGame('Table game started', table)
         } else if (stage !== 'lobby' && table.stage === 'lobby') {
           const { last } = table
@@ -322,7 +324,11 @@ export class TableRelay {
   }
 
   /** The seats and decks are ready before either browser is told its table code. */
-  reserveDraftDuel(host: DraftPlayer, guest: DraftPlayer, ended: () => void): ReservedDuel | null {
+  reserveDraftDuel(
+    host: DraftPlayer,
+    guest: DraftPlayer,
+    { dealt, ended }: { dealt: () => void; ended: () => void },
+  ): ReservedDuel | null {
     if (this.tables.size >= MAX_TABLES) {
       return null
     }
@@ -340,6 +346,7 @@ export class TableRelay {
       played: false,
       deadline: setTimeout(close, HOST_GRACE_MS).unref(),
       ended,
+      dealt,
     }
     this.reservations.set(table.code, reservation)
     const hostSeat = table.seats[0]!
@@ -451,6 +458,7 @@ export class TableRelay {
     log.info('Table closed', {
       table: table.logId,
       reason: why,
+      pod: reservation !== undefined,
       host: browserLogId(table.hostBrowserId),
       hostAccount: table.hostAccount ?? undefined,
       format: table.format,
