@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { POD_SIZE } from '@contract/pod-wire'
 import { TableNameSchema } from '@contract/table-wire'
 import { useCardIndex } from '@features/decks/use-card-index'
+import { useBoosterLineup } from '@features/limited/use-booster-lineup'
 import { SetPicker } from '@features/limited/SetPicker'
 import { Button } from '@shared/ui/Button'
 import { InviteLink } from '@shared/ui/InviteLink'
@@ -18,22 +19,9 @@ function BoosterLineup({
   start,
 }: Pick<PodLobbyProps, 'busy' | 'start'> & { canStart: boolean }) {
   const { index, failed, retry } = useCardIndex()
-  const [choice, setChoice] = useState<[string, string?, string?]>()
   const sets = index?.sets ?? []
   const defaultCode = sets.find(({ code }) => code === 'FDN')?.code ?? sets[0]?.code ?? ''
-  const [a = defaultCode, b = a, c = a] = choice ?? []
-
-  function chooseSet(code: string, slot?: number) {
-    if (slot === undefined) {
-      setChoice([code])
-      return
-    }
-    setChoice((previous) => {
-      const next: [string, string?, string?] = [...(previous ?? [a])]
-      next[slot] = code
-      return next
-    })
-  }
+  const { packSets, chooseSet } = useBoosterLineup(defaultCode)
 
   if (busy) {
     return <LoadingStatus title="Opening boosters" />
@@ -53,12 +41,12 @@ function BoosterLineup({
       ) : (
         <SetPicker
           sets={sets}
-          selectedCode={a}
+          selectedCode={packSets[0]}
           loading={!index}
-          draftPacks={[a, b, c]}
+          draftPacks={packSets}
           onSelect={chooseSet}
         >
-          <Button disabled={!canStart || !a} onClick={() => start([a, b, c])}>
+          <Button disabled={!canStart || !packSets[0]} onClick={() => start(packSets)}>
             Start draft
           </Button>
         </SetPicker>

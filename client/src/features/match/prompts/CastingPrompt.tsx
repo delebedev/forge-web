@@ -5,6 +5,7 @@ import type { CardView } from '@engine/state/gre-view-types'
 import { ChoiceFace, ChoiceLabel } from './ChoiceLabel'
 import { castEffectLabel } from './cast-effect'
 import { cx } from '@shared/react/cx'
+import { QuantityStepper } from './QuantityStepper'
 import styles from './PromptDock.module.css'
 
 const PHYREXIAN_MANA_COLOR = 6
@@ -118,31 +119,21 @@ export function CastingPrompt({
                         {option.weighted && (
                           <span className={styles.modeCost}>{pawCost(modal.weight ?? 0)}</span>
                         )}
-                        <div className={styles.damageControls}>
-                          <button
-                            className={styles.target}
-                            aria-label={`Remove one ${modal.label}`}
-                            onClick={() => controls?.adjustModalOption(option, modal, -1)}
-                            disabled={!controls || view.waiting || (modal.selectedCount ?? 0) === 0}
-                          >
-                            −
-                          </button>
-                          <strong
-                            aria-label={`${modal.label} selected ${modal.selectedCount ?? 0} times`}
-                          >
-                            {modal.selectedCount ?? 0}
-                          </strong>
-                          <button
-                            className={styles.target}
-                            data-cto-id={option.ctoId}
-                            data-grp-id={modal.grpId}
-                            aria-label={`Add ${modal.label}`}
-                            onClick={() => controls?.adjustModalOption(option, modal, 1)}
-                            disabled={!controls || view.waiting || !modal.selectable}
-                          >
-                            +
-                          </button>
-                        </div>
+                        <QuantityStepper
+                          value={modal.selectedCount ?? 0}
+                          valueLabel={`${modal.label} selected ${modal.selectedCount ?? 0} times`}
+                          decrease={{
+                            label: `Remove one ${modal.label}`,
+                            disabled: !controls || view.waiting || (modal.selectedCount ?? 0) === 0,
+                          }}
+                          increase={{
+                            label: `Add ${modal.label}`,
+                            disabled: !controls || view.waiting || !modal.selectable,
+                            'data-cto-id': option.ctoId,
+                            'data-grp-id': modal.grpId,
+                          }}
+                          onAdjust={(delta) => controls?.adjustModalOption(option, modal, delta)}
+                        />
                       </div>
                     ) : (
                       <button

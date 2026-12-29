@@ -4,6 +4,7 @@ import type { CardView } from '@engine/state/gre-view-types'
 import type { OrderControls } from '@engine/runtime/prompts/family'
 import { ChoiceLabel, choiceCard } from './ChoiceLabel'
 import { cx } from '@shared/react/cx'
+import { PromptActions } from './PromptActions'
 import styles from './PromptDock.module.css'
 
 export function OrderPrompt({
@@ -57,15 +58,7 @@ export function OrderPrompt({
           ))}
         </div>
       </div>
-      <div className={styles.promptFooter}>
-        <button
-          className={cx(styles.target, styles.done)}
-          onClick={() => void controls?.submit()}
-          disabled={!controls || !view.canSubmit || view.waiting}
-        >
-          Submit order
-        </button>
-      </div>
+      <PromptActions view={view} controls={controls} label="Submit order" />
     </>
   )
 }

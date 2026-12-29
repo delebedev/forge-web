@@ -4,6 +4,7 @@ import { ObjectIdentity, choiceCard, choiceIdentityId, objectIdentityProps } fro
 import type { PaymentControls } from '@engine/runtime/prompts/family'
 import { cx } from '@shared/react/cx'
 import { manaChoices } from '../board/board-derive'
+import { QuantityStepper } from './QuantityStepper'
 import styles from './PromptDock.module.css'
 
 export function PaymentPrompt({
@@ -39,39 +40,26 @@ export function PaymentPrompt({
                     {candidate.name}
                     <ObjectIdentity card={card} id={identityId} />
                   </span>
-                  <div className={styles.damageControls}>
-                    <button
-                      className={styles.target}
-                      aria-label={`Remove one fewer counter from ${candidate.name}`}
-                      {...objectIdentityProps(card, identityId)}
-                      onClick={() => controls?.adjust(candidate, -1)}
-                      disabled={
-                        !controls || view.waiting || candidate.amount <= candidate.minAmount
-                      }
-                    >
-                      −
-                    </button>
-                    <strong
-                      aria-label={`${candidate.amount} counters selected from ${candidate.name}`}
-                    >
-                      {candidate.amount}
-                    </strong>
-                    <button
-                      className={styles.target}
-                      aria-label={`Remove one counter from ${candidate.name}`}
-                      {...objectIdentityProps(card, identityId)}
-                      onClick={() => controls?.adjust(candidate, 1)}
-                      disabled={
+                  <QuantityStepper
+                    value={candidate.amount}
+                    valueLabel={`${candidate.amount} counters selected from ${candidate.name}`}
+                    {...objectIdentityProps(card, identityId)}
+                    decrease={{
+                      label: `Remove one fewer counter from ${candidate.name}`,
+                      disabled:
+                        !controls || view.waiting || candidate.amount <= candidate.minAmount,
+                    }}
+                    increase={{
+                      label: `Remove one counter from ${candidate.name}`,
+                      disabled:
                         !controls ||
                         view.waiting ||
                         candidate.amount >= candidate.maxAmount ||
                         view.gatherCounterCandidates!.reduce((sum, item) => sum + item.amount, 0) >=
-                          (view.amountToGather ?? 0)
-                      }
-                    >
-                      +
-                    </button>
-                  </div>
+                          (view.amountToGather ?? 0),
+                    }}
+                    onAdjust={(delta) => controls?.adjust(candidate, delta)}
+                  />
                 </div>
               )
             })}

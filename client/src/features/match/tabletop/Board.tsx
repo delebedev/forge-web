@@ -1,7 +1,7 @@
 import type { RecapLabel } from './playback'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { BoardSnapshot } from '@engine/runtime/snapshot'
-import { finalBoardDetail, tableResult } from '@engine/state/gre-outcome'
+import { MatchResult, useWinHold, type PuzzleOutcome } from './MatchResult'
 import { discordLinkProps } from '@shared/community'
 import {
   FriendOpeningWait,
@@ -13,7 +13,6 @@ import { BoardConnectionDetails } from '@features/match/board/BoardConnectionDet
 import { GameLogDrawer } from '@features/match/board/GameLogDrawer'
 import { PhaseRail } from '@features/match/board/PhaseRail'
 import { TableNotices } from '@features/match/board/TableNotices'
-import { useFeedbackOpen } from '@shared/ui/FeedbackDialog'
 import { useTablePeople } from '@features/match/people'
 import { mountSurface } from './mount'
 import {
@@ -23,7 +22,6 @@ import {
   otherPeople,
   playerNames,
   turnText,
-  winnerName,
 } from './player-names'
 import type { Commands, TableFrame } from './session'
 import './surface.css'
@@ -58,8 +56,7 @@ export type BoardProps = {
   backLabel?: string
   playAgainLabel?: string
   outcomeExtra?: ReactNode
-  /** Replaces the result dialog's heading, detail and actions; it must hold the `match-outcome` heading. */
-  outcomeContent?: ReactNode
+  puzzleResult?: PuzzleOutcome
   /** How long a win stays on the board before the result opens, once its motion has played. */
   winHoldMs?: number
   extraSettings?: ReactNode
@@ -173,7 +170,7 @@ export function Board({
   backLabel = 'Back to Play',
   playAgainLabel = 'Play Again',
   outcomeExtra,
-  outcomeContent,
+  puzzleResult,
   winHoldMs = 0,
   extraSettings,
   privateTable,
@@ -197,58 +194,11 @@ export function Board({
   const [gameLogOpen, setGameLogOpen] = useState(false)
   const yourTurn = board.activeSeatId === board.viewerSeatId
   const outcome = board.outcome
-  const outcomeDialogRef = useRef<HTMLDialogElement>(null)
   const [inspectedResult, inspectResult] = useState<typeof outcome>(null)
-  const writingFeedback = useFeedbackOpen()
   const canReview = Boolean(onHistory && timeline)
-  function viewResult() {
-    if (canReview) {
-      onReviewResult?.()
-    }
-    inspectResult(outcome)
-  }
-  const canInspect = (!outcomeContent || canReview) && !privateTable
+  const canInspect = !privateTable && (!puzzleResult || canReview)
   const inspecting = !!outcome && canInspect && inspectedResult === outcome
-  // A win is first seen on the board: the result waits for the last motion, then a short hold, or a tap.
-  const [revealedOutcome, setRevealedOutcome] = useState<typeof outcome>(null)
-  const holdingWin =
-    outcome !== null &&
-    outcome.viewerResult === 'win' &&
-    winHoldMs > 0 &&
-    revealedOutcome !== outcome
-  const presentationLagging = board.presentation?.lagging ?? false
-  // What won is what the held board points at: the opponent's life, their empty library, or the life the
-  // player kept.
-  const winHold = !holdingWin
-    ? undefined
-    : (board.opponent?.lifeTotal ?? 1) <= 0
-      ? 'life'
-      : board.opponent?.libraryCount === 0
-        ? 'library'
-        : 'survived'
-  useEffect(() => {
-    if (!holdingWin) {
-      return
-    }
-    // A board that never catches up still gets its result.
-    const timer = window.setTimeout(
-      () => setRevealedOutcome(outcome),
-      presentationLagging ? winHoldMs * 3 : winHoldMs,
-    )
-    return () => window.clearTimeout(timer)
-  }, [holdingWin, outcome, presentationLagging, winHoldMs])
-  useEffect(() => {
-    const dialog = outcomeDialogRef.current
-    if (!outcome || !interactive || !dialog || holdingWin || writingFeedback) {
-      return
-    }
-    dialog.showModal()
-    return () => {
-      if (dialog.open) {
-        dialog.close()
-      }
-    }
-  }, [holdingWin, interactive, outcome, inspecting, writingFeedback])
+  const { winHold, reveal } = useWinHold(board, winHoldMs)
   const canReset = context || board.currentGameType === 'puzzle'
   const canEndMatch =
     interactive &&
@@ -306,18 +256,6 @@ export function Board({
     friend,
     names,
   }
-  // With two players the heading already says who won; with more, a loss does not.
-  const result =
-    outcome && names && board.seatBoards
-      ? tableResult(outcome, winnerName(board, outcome, names))
-      : undefined
-  const resultDetail =
-    result?.detail ??
-    (!outcome || privateTable
-      ? undefined
-      : context?.turns && outcome.viewerResult === 'loss'
-        ? 'You did not find the win. Try again.'
-        : finalBoardDetail(outcome, board.viewer.markers))
   return (
     <section
       className={styles.board}
@@ -521,86 +459,40 @@ export function Board({
       )}
       {/* Only for someone who played the game. A spectator has no "victory", and
           the surface hosting the feed names the decks instead. */}
-      {outcome && interactive && holdingWin && (
+      {outcome && interactive && winHold && (
         <button
           className={styles.outcomeHold}
           type="button"
           aria-label="Show the result"
-          onClick={() => setRevealedOutcome(outcome)}
+          onClick={reveal}
         />
       )}
-      {inspecting &&
-        interactive &&
-        (canReview ? (
-          <section className={styles.finalReview} aria-label="Final position">
-            <strong>
-              {result?.title ?? outcome.title} · Turn {board.turnNumber}
-            </strong>
-            <span>Pick a turn or a play to look back.</span>
-            <button type="button" autoFocus onClick={() => inspectResult(null)}>
-              Back to result
-            </button>
-          </section>
-        ) : (
-          <button
-            type="button"
-            autoFocus
-            className={styles.result}
-            onClick={() => inspectResult(null)}
-          >
-            Return to result
-          </button>
-        ))}
-      {outcome && interactive && !holdingWin && !inspecting && (
-        <div className={styles.outcomeScrim} data-outcome={outcome.viewerResult} aria-live="polite">
-          <dialog
-            ref={outcomeDialogRef}
-            className={styles.outcomeBanner}
-            onCancel={(event) => {
-              event.preventDefault()
-              if (canInspect) {
-                viewResult()
-              }
-            }}
-            aria-labelledby="match-outcome"
-            aria-describedby={resultDetail === undefined ? undefined : 'match-outcome-detail'}
-          >
-            {outcomeContent}
-            {!outcomeContent && <h2 id="match-outcome">{result?.title ?? outcome.title}</h2>}
-            {!outcomeContent && resultDetail !== undefined && (
-              <p id="match-outcome-detail">{resultDetail}</p>
-            )}
-            {outcomeExtra}
-            {!outcomeContent && onBackToPlay && onPlayAgain && (
-              <div className={styles.outcomeActions}>
-                <button
-                  autoFocus
-                  className={styles.outcomeSecondary}
-                  type="button"
-                  onClick={onBackToPlay}
-                >
-                  {backLabel}
-                </button>
-                <button
-                  className={styles.outcomePrimary}
-                  type="button"
-                  disabled={playAgainDisabled}
-                  onClick={onPlayAgain}
-                >
-                  {playAgainLabel}
-                </button>
-              </div>
-            )}
-            {canInspect && (
-              <button className={styles.inspect} type="button" onClick={() => viewResult()}>
-                {canReview ? 'Review game' : 'View battlefield'}
-              </button>
-            )}
-            <a className={styles.outcomeCommunity} {...discordLinkProps('post-game')}>
-              Questions or ideas? Join the Discord ↗
-            </a>
-          </dialog>
-        </div>
+      {outcome && interactive && !winHold && (
+        <MatchResult
+          board={board}
+          names={names}
+          canReview={canReview}
+          inspecting={inspecting}
+          onInspect={
+            canInspect
+              ? () => {
+                  if (canReview) {
+                    onReviewResult?.()
+                  }
+                  inspectResult(outcome)
+                }
+              : undefined
+          }
+          onReturn={() => inspectResult(null)}
+          mode={privateTable ? 'private' : (puzzleResult ?? 'solo')}
+          turns={context?.turns}
+          outcomeExtra={outcomeExtra}
+          backLabel={backLabel}
+          playAgainLabel={playAgainLabel}
+          onBackToPlay={onBackToPlay}
+          onPlayAgain={onPlayAgain}
+          playAgainDisabled={playAgainDisabled}
+        />
       )}
     </section>
   )

@@ -17,12 +17,8 @@ import { useDraftSnapshot, useSealedSnapshot } from './limited-stores'
 import { DraftPicking } from './draft/DraftPicking'
 import { LimitedDeckBuilder } from './LimitedDeckBuilder'
 import { SetGuide, GuideButton } from './SetGuide'
-import {
-  COURSE_MAX_WINS,
-  COURSE_MAX_LOSSES,
-  draftSelectionKey,
-  type DraftPackSets,
-} from '@shared/api/course-records'
+import { COURSE_MAX_WINS, COURSE_MAX_LOSSES, draftSelectionKey } from '@shared/api/course-records'
+import { useBoosterLineup } from './use-booster-lineup'
 import { SetPicker } from './SetPicker'
 import { defaultDraftSet } from './draft-art'
 import { SavedPools } from './SavedPools'
@@ -82,14 +78,12 @@ export function LimitedView({
 
   const [sets, setSets] = useState<SealedSet[]>([])
   const [sealedChoice, setSealedChoice] = useState('NEO')
-  const [draftChoice, setDraftChoice] = useState<[string, string?, string?]>()
   const [day] = useState(() => Math.floor(Date.now() / 86400000))
   const [history, setHistory] = useState<Awaited<ReturnType<typeof draftStore.draftHistory>>>()
   const [historyVersion, setHistoryVersion] = useState(0)
   const unfinished = history?.unfinished ?? []
   const defaultPacks = draftPackSets(history ? defaultDraftSet(sets, history, day) : '')
-  const [packA, packB = packA, packC = packA] = draftChoice ?? defaultPacks
-  const packSets: DraftPackSets = [packA, packB, packC]
+  const { packSets, chooseSet } = useBoosterLineup(defaultPacks)
   const selectedSetCode = mode === 'draft' ? packSets[0] : sealedChoice
   const draftKey = draftSelectionKey(packSets)
   const [loadingSets, setLoadingSets] = useState(true)
@@ -167,22 +161,6 @@ export function LimitedView({
       await sealedStore.startSealed(selectedSetCode)
     }
     setStarting(false)
-  }
-
-  function chooseSet(code: string, slot?: number): void {
-    if (mode === 'sealed') {
-      setSealedChoice(code)
-      return
-    }
-    if (slot === undefined) {
-      setDraftChoice([code])
-      return
-    }
-    // Until B or C is chosen, that slot follows A in a single-set setup.
-    const previous = draftChoice ?? (draftKey === packA ? [packA] : packSets)
-    const next: [string, string?, string?] = [...previous]
-    next[slot] = code
-    setDraftChoice(next)
   }
 
   async function handleRestartDraft(): Promise<void> {
@@ -303,7 +281,7 @@ export function LimitedView({
             unfinished={mode === 'draft' ? unfinished : undefined}
             loading={loadingSets || (mode === 'draft' && !history)}
             draftPacks={mode === 'draft' ? packSets : undefined}
-            onSelect={chooseSet}
+            onSelect={mode === 'draft' ? chooseSet : setSealedChoice}
           >
             <Button onClick={() => void handleStart()} disabled={starting || !canStart}>
               {starting ? cfg.startingLabel : startLabel}

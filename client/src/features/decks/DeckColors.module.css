@@ -4,3 +4,26 @@
   font-size: 13px;
   flex-shrink: 0;
 }
+
+.filter {
+  display: flex;
+  gap: 4px;
+}
+
+.filter button {
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  background: none;
+  cursor: pointer;
+}
+
+.filter button:is(:hover, [aria-pressed='true']) {
+  background: var(--selected-bg);
+}
+
+.filter button[aria-pressed='true'] {
+  border-color: var(--public-muted);
+}

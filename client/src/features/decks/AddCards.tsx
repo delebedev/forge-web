@@ -6,7 +6,7 @@ import { trackDeckSearch } from '@shared/observability/analytics'
 import { TextField } from '@shared/ui/Field'
 import { CardRow, type CardPreview } from './CardRow'
 import { cardToAdd, catalogCards, matchingCards, type CardToAdd } from './cards-to-add'
-import { COLOR_NAMES } from './DeckColors'
+import { ColorFilter } from './DeckColors'
 import { deckKind } from './deck-changes'
 import { CARD_KINDS, cardCount, type CardKind } from './deck-piles'
 import { shortName, type DeckProblems } from './deck-problems'
@@ -265,19 +265,7 @@ export function AddCards({
           setTurned(new Set())
         }}
       />
-      <div className={styles.colors} role="group" aria-label="Colors">
-        {colorChoices.map((color) => (
-          <button
-            key={color}
-            type="button"
-            aria-label={COLOR_NAMES[color] ?? 'Colorless'}
-            aria-pressed={colors.has(color)}
-            onClick={() => toggleColor(color)}
-          >
-            <i className={`ms ms-cost ms-${color.toLowerCase()}`} aria-hidden="true" />
-          </button>
-        ))}
-      </div>
+      <ColorFilter choices={colorChoices} selected={colors} onToggle={toggleColor} />
       <div className={styles.list}>
         {untouched && (
           <>
