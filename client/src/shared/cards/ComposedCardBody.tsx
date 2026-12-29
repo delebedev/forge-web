@@ -5,6 +5,7 @@ import { CardTitle } from './CardTitle'
 import { parseManaSymbols } from './mana'
 import { cx } from '@shared/react/cx'
 import { artCropUrl } from './scryfall'
+import type { CardArtwork } from './card-artwork'
 import { cardColors } from './card-colors'
 import { cardTypesLabel } from './card-types'
 import 'keyrune/css/keyrune.css'
@@ -29,8 +30,7 @@ interface CardBodyBase {
   name: string
   manaCost: string
   typeLine: string
-  imageUrl: string
-  artist?: string
+  artwork?: CardArtwork
   setCode?: string
   rarity?: string
   frame: CardAffinity
@@ -134,6 +134,7 @@ export function ComposedCardBody({
   /** Display just the spell or ability currently resolving inside the printed frame. */
   stack?: StackContent
 }) {
+  const artist = card.artwork?.artist
   const cost = stack?.ability ? '' : card.manaCost
   const faceDown = card.layout === 'face-down'
 
@@ -166,7 +167,7 @@ export function ComposedCardBody({
             ))}
           </div>
         )}
-        <div className={styles.footer}>{card.artist && <span>Illus. {card.artist}</span>}</div>
+        <div className={styles.footer}>{artist && <span>Illus. {artist}</span>}</div>
       </div>
     </div>
   )
@@ -400,9 +401,9 @@ function CardArt({
   return (
     <div className={cx(styles.artBox, compact && styles.compactArt)}>
       <span className={styles.noArt}>{cardTypesLabel(card.typeLine, 'CARD')}</span>
-      {card.imageUrl && (
+      {card.artwork && (
         <img
-          src={artCropUrl(card.imageUrl)}
+          src={artCropUrl(card.artwork.imageUrl)}
           alt={decorative ? '' : card.name}
           decoding="async"
           onError={(event) => {
@@ -435,7 +436,9 @@ function FacePanel({
         </span>
       </header>
       <div className={styles.faceArt}>
-        {face.imageUrl && <img src={artCropUrl(face.imageUrl)} alt={decorative ? '' : face.name} />}
+        {face.artwork && (
+          <img src={artCropUrl(face.artwork.imageUrl)} alt={decorative ? '' : face.name} />
+        )}
       </div>
       <small>{face.typeLine}</small>
       <p>{renderRulesText(face.rulesText)}</p>
@@ -711,7 +714,6 @@ export function cardBodyFromView(
       name: 'Face-down card',
       manaCost: '',
       typeLine: '',
-      imageUrl: '',
       frame: 'colorless',
       material: 'ordinary',
       stateLabels: [],
@@ -723,8 +725,7 @@ export function cardBodyFromView(
     name: card.name,
     manaCost: card.manaCost,
     typeLine: card.typeLine,
-    artist: card.artist,
-    imageUrl: card.imageUrl,
+    artwork: card.artwork,
     setCode: card.setCode,
     rarity: card.rarity,
     ...cardFrame(card),
@@ -835,8 +836,7 @@ function cardFaceFromView(card: CardView, rulesText: string): CardFaceView {
     colors: card.colors,
     powerToughness: card.powerToughness,
     rulesText,
-    artist: card.artist,
-    imageUrl: card.imageUrl,
+    artwork: card.artwork,
     loyalty: card.loyalty,
     defense: card.defense,
   }

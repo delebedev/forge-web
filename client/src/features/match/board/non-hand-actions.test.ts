@@ -16,7 +16,6 @@ function card(instanceId: number, name: string): CardView {
     playableLand: false,
     playableSpell: false,
     playableActivation: false,
-    imageUrl: '',
     controllerSeatId: 1,
   }
 }

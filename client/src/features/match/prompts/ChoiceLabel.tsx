@@ -105,8 +105,8 @@ export function ChoiceLabel({
       {card && face ? (
         <ChoiceFace card={card} />
       ) : (
-        card?.imageUrl && (
-          <img className={styles.choiceArt} src={artCropUrl(card.imageUrl)} alt="" />
+        card?.artwork && (
+          <img className={styles.choiceArt} src={artCropUrl(card.artwork.imageUrl)} alt="" />
         )
       )}
       <span>{children}</span>

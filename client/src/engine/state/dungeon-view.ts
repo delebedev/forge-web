@@ -1,3 +1,4 @@
+import { artworkFrom, type CardArtwork } from '@shared/cards/card-artwork'
 import { dungeonRoomName } from './gre-candidates'
 import { annotationDetail, annotationHasType } from './gre-records'
 import { AnnotationType, type AnnotationInfo } from '../generated/gre'
@@ -7,7 +8,7 @@ export type DungeonView = {
   instanceId: number | null
   grpId: number | null
   name: string | null
-  imageUrl: string | null
+  artwork?: CardArtwork
   rulesText: string | null
   room: string | null
   completed: string[]
@@ -56,7 +57,7 @@ export function dungeonViews(
       instanceId: value('CurrentDungeonZCID') || null,
       grpId: dungeonId || null,
       name: dungeonId > 0 ? (cardMeta.get(dungeonId)?.name ?? `Dungeon ${dungeonId}`) : null,
-      imageUrl: dungeonId > 0 ? (cardMeta.get(dungeonId)?.imageUrl ?? null) : null,
+      artwork: dungeonId > 0 ? artworkFrom(cardMeta.get(dungeonId)) : undefined,
       rulesText: dungeonId > 0 ? (cardMeta.get(dungeonId)?.rulesText ?? null) : null,
       room: roomId > 0 ? (dungeonRoomName(roomId, cardMeta) ?? `Room ${roomId}`) : null,
       completed: completedIds.map((id) => cardMeta.get(id)?.name ?? `Dungeon ${id}`),
@@ -76,7 +77,7 @@ export function dungeonCardView(dungeon: DungeonView | null, seatId: number): Ca
     typeLine: 'Dungeon',
     manaCost: '',
     powerToughness: '',
-    imageUrl: dungeon.imageUrl ?? '',
+    artwork: dungeon.artwork,
     rulesText: dungeon.rulesText ?? '',
     controllerSeatId: seatId,
     tapped: false,

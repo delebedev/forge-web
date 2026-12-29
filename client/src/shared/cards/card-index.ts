@@ -4,7 +4,7 @@
  * belongs to the catalog build that produced the index; callers must not persist it.
  */
 
-import { artwork, type CardImages } from '@engine/worker/card-image'
+import { catalogArtwork, type CardImages } from './card-artwork'
 import { z } from 'zod'
 import { releaseAssetBytes } from '@engine/worker/browser-release'
 import { parseMechanicHelp } from '@engine/runtime/gre-card-meta'
@@ -20,7 +20,6 @@ export type IndexedCard = GreCardMeta & {
 }
 
 const SEARCH_LIMIT = 20
-const REBALANCED_NAME_PREFIX = 'A-'
 const optionalText = z.string().nullable().default(null)
 const printedFields = {
   grpId: z.number().int(),
@@ -180,21 +179,8 @@ export class CardIndex {
     return this.keysByLength
   }
 
-  /**
-   * Full-card artwork from the release image map. A name ending in " Token"
-   * prefers the token row and falls back to the card row; other names prefer the
-   * card row. Rebalanced names have no printing of their own, and an original
-   * printing's rules can differ, so they get no full-card image.
-   */
   artwork(name: string, back = false) {
-    if (name.startsWith(REBALANCED_NAME_PREFIX)) {
-      return { imageUrl: null, artist: undefined }
-    }
-    const token = / Token$/.test(name)
-    const key = lookupKey(name.replace(/ Token$/, ''))
-    const preferred = `${token ? 1 : 0}:${key}`
-    const fallback = `${token ? 0 : 1}:${key}`
-    return artwork(this.images, this.images[preferred] ? preferred : fallback, back)
+    return catalogArtwork(this.images, name, back)
   }
 }
 

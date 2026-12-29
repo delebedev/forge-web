@@ -19,7 +19,7 @@ import {
   type EngineCommandType,
 } from '../engine-commands'
 import { ENGINE_RUNTIME } from '../browser-runtime'
-import { cardImage, type CardImages } from '../card-image'
+import { cardImage, type CardImages } from '../../../shared/cards/card-artwork'
 import { assetMatches } from '../release-asset'
 import { instantiateEngine, type EngineFrame, type EngineModule } from './engine-module'
 

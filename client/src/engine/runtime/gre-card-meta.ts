@@ -1,3 +1,4 @@
+import { artworkFields } from '@shared/cards/card-artwork'
 import { isRecord } from '@engine/state/gre-records'
 import type { CardMeta } from '@engine/state/gre-view-types'
 
@@ -33,8 +34,7 @@ export function parseGreCardMeta(data: unknown): Map<number, CardMeta> {
       types: typeof value['types'] === 'string' ? value['types'] : null,
       subtypes: typeof value['subtypes'] === 'string' ? value['subtypes'] : null,
       rulesText: typeof value['rulesText'] === 'string' ? value['rulesText'] : null,
-      artist: typeof value['artist'] === 'string' ? value['artist'] : undefined,
-      imageUrl: typeof value['imageUrl'] === 'string' ? value['imageUrl'] : null,
+      ...artworkFields(value),
       keywords: Array.isArray(value['keywords'])
         ? value['keywords'].filter((k): k is string => typeof k === 'string')
         : [],

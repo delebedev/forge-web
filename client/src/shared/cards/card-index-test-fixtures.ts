@@ -1,4 +1,4 @@
-import type { CardImages } from '@engine/worker/card-image'
+import type { CardImages } from './card-artwork'
 import type { SealedSet } from '@shared/api/contracts'
 import { CardIndex } from './card-index'
 

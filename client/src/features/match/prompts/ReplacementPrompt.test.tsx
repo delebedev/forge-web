@@ -71,7 +71,6 @@ test('replacement rows do not borrow the token marker of their source', () => {
     typeLine: '',
     manaCost: '',
     powerToughness: '',
-    imageUrl: '',
     tapped: false,
     attacking: false,
     playableLand: false,
