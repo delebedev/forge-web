@@ -16,6 +16,10 @@
 Name:Open Mana
 Goal:Win
 Turns:1
+Mission:Win this turn through Counterspell
+ShowBrief:yes
+Theme:Against the odds
+Cover:Counterspell
 Difficulty:Hard
 Order:14
 Description:Three life to take, but they hold Counterspell with two Islands open.

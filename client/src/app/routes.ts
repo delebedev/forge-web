@@ -17,6 +17,7 @@ export const ROUTES: Route[] = [
   { pattern: '/privacy', component: 'privacy' },
   { pattern: '/changelog', component: 'changelog' },
   { pattern: '/login', component: 'login' },
+  { pattern: '/puzzles', component: 'puzzles' },
   { pattern: '/challenge/:challengeId', component: 'browser-challenge' },
   { pattern: '/play/friends', component: 'friends' },
   { pattern: '/play/friend', component: 'friend' },

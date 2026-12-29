@@ -95,6 +95,18 @@ export function MatchResult({
   if (!outcome) {
     return null
   }
+  if (puzzle && !inspecting) {
+    return (
+      <dialog
+        open
+        className={styles.puzzleFinish}
+        aria-labelledby="match-outcome"
+        aria-describedby={puzzle.detail ? 'match-outcome-detail' : undefined}
+      >
+        {puzzle.content}
+      </dialog>
+    )
+  }
   // With two players the heading already says who won; with more, a loss does not.
   const result =
     names && board.seatBoards ? tableResult(outcome, winnerName(board, outcome, names)) : undefined
@@ -133,17 +145,12 @@ export function MatchResult({
               onInspect?.()
             }}
             aria-labelledby="match-outcome"
-            aria-describedby={
-              (puzzle ? puzzle.detail : resultDetail) ? 'match-outcome-detail' : undefined
-            }
+            aria-describedby={resultDetail ? 'match-outcome-detail' : undefined}
           >
-            {puzzle?.content}
-            {!puzzle && <h2 id="match-outcome">{result?.title ?? outcome.title}</h2>}
-            {!puzzle && resultDetail !== undefined && (
-              <p id="match-outcome-detail">{resultDetail}</p>
-            )}
+            <h2 id="match-outcome">{result?.title ?? outcome.title}</h2>
+            {resultDetail !== undefined && <p id="match-outcome-detail">{resultDetail}</p>}
             {outcomeExtra}
-            {!puzzle && onBackToPlay && onPlayAgain && (
+            {onBackToPlay && onPlayAgain && (
               <div className={styles.outcomeActions}>
                 <button
                   autoFocus

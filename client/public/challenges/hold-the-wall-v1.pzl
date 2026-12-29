@@ -9,6 +9,10 @@
 Name:Hold the Wall
 Goal:Survive
 Turns:2
+Mission:Survive their next turn
+ShowBrief:yes
+Theme:Combat tricks
+Cover:Wall of Wood
 Difficulty:Medium
 Order:6
 Description:You are at three. Their Dreadmaw attacks next turn, and it tramples over your Wall.

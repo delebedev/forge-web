@@ -2,6 +2,9 @@
 Name:The Last Page
 Goal:Win
 Turns:1
+Mission:Empty their library and force a draw this turn
+Theme:Spellcraft
+Cover:Psychic Corrosion
 Difficulty:Medium
 Order:9
 Description:The opponent has four cards left in their library. Make them draw from an empty one this turn.

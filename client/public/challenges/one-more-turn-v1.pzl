@@ -18,6 +18,10 @@
 Name:One More Turn
 Goal:Survive
 Turns:2
+Mission:Survive their next turn
+ShowBrief:yes
+Theme:Against the odds
+Cover:Lone Missionary
 Difficulty:Hard
 Order:16
 Description:You are at five. Next turn they cast Lava Axe and attack with a trampling Dreadmaw.

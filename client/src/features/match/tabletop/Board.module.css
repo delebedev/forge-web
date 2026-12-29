@@ -190,3 +190,56 @@
 @media (min-width:920px) and (min-height:590px) {
   .board[data-has-stack=false]:has(:global(#plays:not([data-combat]) #play-lines:not(:empty))) .logFallback { display:none }
 }
+
+.puzzleFinish {
+  position:absolute; inset:auto 0 0; width:100%; box-sizing:border-box; max-height:65%; overflow:auto;
+  margin:0; padding:38px 0 max(8px,var(--safe-bottom)); border:none; z-index:24;
+  background:linear-gradient(transparent, #121419f7 38px, #151515 100%);
+}
+.board:has(.puzzleFinish) :global(#game footer) { visibility:hidden }
+@media(prefers-reduced-motion:no-preference) {
+  .puzzleFinish { animation:outcome-in 220ms ease-out }
+}
+.brief {
+  position:absolute; z-index:7; top:86px; right:20px; width:calc(18% - 20px);
+  color:var(--ink); font:400 14px/1.45 var(--public-body);
+}
+.brief summary {
+  display:flex; align-items:center; gap:12px; justify-content:center; cursor:pointer;
+  min-height:44px; list-style:none; font:500 18px/1.2 var(--puzzle-display);
+  text-align:center; text-wrap:balance; text-shadow:0 1px 4px #000;
+}
+.brief summary::-webkit-details-marker { display:none }
+.brief summary::after {
+  content:""; width:7px; height:7px; flex:none; border:solid #ebbb9e;
+  border-width:0 1.5px 1.5px 0; transform:translateY(-2px) rotate(45deg);
+}
+.brief details[open] summary::after { transform:translateY(2px) rotate(225deg) }
+.brief details > div { max-height:24dvh; overflow:auto; padding:0 8px 12px; color:#d6d5d2; text-align:center; text-wrap:pretty }
+.brief strong { color:var(--ink); margin-right:4px }
+@media(max-width:919px),(max-height:589px) {
+  .brief {
+    top:calc(max(var(--safe-top) + var(--status-clearance),6px) + 62px);
+    inset-inline:4%; width:auto; border-block:1px solid #fff2;
+  }
+  .board:has(.brief) :global(#game #table) { padding-top:var(--brief-height,46px) }
+  .board:has(.brief) :global(#timing) { display:none }
+}
+@media(min-width:920px) and (min-height:590px) {
+  .board[data-has-stack=true] .brief,.board:has(:global(.casting[data-beside][open])) .brief { display:none }
+}
+
+/* Enlarge the shared scene and its hit targets together, leaving the field
+   at least as much room as the hand on short phones. */
+@media(orientation:portrait) and (max-width:600px) {
+  .board[data-challenge=true][data-player-count="2"] > :global(.tabletop-surface) {
+    --puzzle-hand:clamp(104px,25%,206px);
+    :global(#game #field) { grid-template-rows:17% 27% 10% 28% 18% }
+  }
+  .board[data-challenge=true][data-player-count="2"] :global(.tabletop-surface:not([data-phase=damage]) #game:not(:has(#hand [data-piece=hand]:nth-child(4)))) {
+    grid-template-rows:62px minmax(0,1fr) var(--puzzle-hand) 76px;
+  }
+}
+
+/* Let the final position speak until the puzzle result arrives. */
+.board[data-challenge=true] :global(.tabletop-surface[data-phase=done] #headline) { display:none }

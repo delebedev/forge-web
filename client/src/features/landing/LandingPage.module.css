@@ -45,8 +45,8 @@
   .words a { white-space: nowrap; }
 }
 @media (max-width: 370px) {
-  .home :global(.site-header) { gap: 8px; }
-  .home :global(.site-brand) { font-size: 16px; }
+  .home :global(.site-header) { gap: 6px; padding-inline: 8px; }
+  .home :global(.site-brand) { font-size: 15px; }
   .actions :global(.public-primary) { padding: 0 8px; font-size: 14px; }
 }
 .match { flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
@@ -73,4 +73,13 @@
   .form { align-self: stretch; padding-bottom: 10px; }
   .form h1 { font-size: 54px; }
   .signIn .match { flex: none; height: 550px; }
+}
+
+.mobileAbout { display: none; }
+@media(max-width: 700px) {
+  .home .aboutLink, .actions a[href="/dev/board"] { display: none; }
+  .mobileAbout { display: flex; gap: 20px; }
+  .home :global(.site-header-links) { margin-left: 0; }
+  .home :global(.site-header-links) a { padding: 14px 0; }
+  .home .actions { margin-left: auto; }
 }

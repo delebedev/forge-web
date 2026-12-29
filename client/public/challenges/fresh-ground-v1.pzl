@@ -9,6 +9,9 @@
 Name:Fresh Ground
 Goal:Win
 Turns:1
+Mission:Deal 4 damage this turn
+Theme:Combat tricks
+Cover:Steppe Lynx
 Difficulty:Easy
 Order:3
 Description:Four life to take. Steppe Lynx grows with each land you put down, and you have one land drop left.

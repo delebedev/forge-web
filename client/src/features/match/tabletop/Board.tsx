@@ -52,7 +52,12 @@ export type BoardProps = {
   onBackToPlay?: () => void
   playAgainDisabled?: boolean
   onPlayAgain?: () => void
-  context?: { label: string; objective: string; turns?: number }
+  context?: {
+    label: string
+    objective: string
+    turns?: number
+    brief?: { description: string; expanded: boolean }
+  }
   backLabel?: string
   playAgainLabel?: string
   outcomeExtra?: ReactNode
@@ -68,6 +73,32 @@ export type BoardProps = {
   onReportBug?: () => void
   /** Stands on the table above everything the game draws, and under its dialogs. */
   visitor?: ReactNode
+}
+
+function PuzzleBrief({ context }: { context: NonNullable<BoardProps['context']> }) {
+  const ref = useRef<HTMLElement>(null)
+  useLayoutEffect(() => {
+    const section = ref.current!
+    const board = section.parentElement!
+    const reserve = () => board.style.setProperty('--brief-height', section.offsetHeight + 'px')
+    const observer = new ResizeObserver(reserve)
+    reserve()
+    observer.observe(section)
+    return () => {
+      observer.disconnect()
+      board.style.removeProperty('--brief-height')
+    }
+  }, [])
+  return (
+    <section ref={ref} className={styles.brief} aria-label="Puzzle objective">
+      <details open={context.brief?.expanded}>
+        <summary>{context.objective}</summary>
+        <div>
+          <strong>{context.label}</strong> {context.brief?.description}
+        </div>
+      </details>
+    </section>
+  )
 }
 
 type Recap = { play: () => void; label: RecapLabel; anchor?: DOMRect }
@@ -376,6 +407,18 @@ export function Board({
                   >
                     Game log
                   </button>
+                  {puzzleResult && canReview && outcome && !inspecting && (
+                    <button
+                      type="button"
+                      data-close-options
+                      onClick={() => {
+                        onReviewResult?.()
+                        inspectResult(outcome)
+                      }}
+                    >
+                      View final board
+                    </button>
+                  )}
                   {control}
                 </div>
                 {interactive && stops && onToggleStop && (
@@ -403,26 +446,30 @@ export function Board({
         <GameLogDrawer entries={board.gameLog ?? []} onClose={() => setGameLogOpen(false)} />
       )}
 
-      {context && (
-        <section className={styles.matchContext} aria-label="Puzzle objective">
-          {board.seatBoards ? (
-            <details>
-              <summary>{context.label}</summary>
-              <span>{context.objective}</span>
-            </details>
-          ) : (
-            <>
-              <strong>{context.label}</strong>
-              <span>{context.objective}</span>
-            </>
-          )}
-          {context.turns && board.turnNumber > 0 && !outcome && (
-            <span className={styles.turnsLeft}>
-              {Math.max(0, context.turns - board.turnNumber + 1)}{' '}
-              {context.turns - board.turnNumber + 1 === 1 ? 'turn' : 'turns'} remaining
-            </span>
-          )}
-        </section>
+      {context?.brief ? (
+        <PuzzleBrief context={context} key={context.label} />
+      ) : (
+        context && (
+          <section className={styles.matchContext} aria-label="Puzzle objective">
+            {board.seatBoards ? (
+              <details>
+                <summary>{context.label}</summary>
+                <span>{context.objective}</span>
+              </details>
+            ) : (
+              <>
+                <strong>{context.label}</strong>
+                <span>{context.objective}</span>
+              </>
+            )}
+            {context.turns && board.turnNumber > 0 && !outcome && (
+              <span className={styles.turnsLeft}>
+                {Math.max(0, context.turns - board.turnNumber + 1)}{' '}
+                {context.turns - board.turnNumber + 1 === 1 ? 'turn' : 'turns'} remaining
+              </span>
+            )}
+          </section>
+        )
       )}
 
       {friendOpening && <FriendOpeningWait kept={keptHand} others={others} />}

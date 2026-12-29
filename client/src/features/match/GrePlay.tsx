@@ -61,6 +61,7 @@ export function GrePlay({
   browserError = '',
   playAgainLabel,
   outcomeExtra,
+  puzzleBrief,
   puzzleResult,
   winHoldMs,
   privateTable,
@@ -89,6 +90,7 @@ export function GrePlay({
   browserError?: string
   playAgainLabel?: string
   outcomeExtra?: ReactNode
+  puzzleBrief?: NonNullable<BoardProps['context']>['brief']
   puzzleResult?: BoardProps['puzzleResult']
   winHoldMs?: number
   privateTable?: BoardProps['privateTable'] & {
@@ -514,6 +516,7 @@ export function GrePlay({
                     label: initialConfig.label,
                     objective: initialConfig.objective,
                     turns: initialConfig.turnLimit,
+                    brief: puzzleBrief,
                   }
                 : undefined
             }

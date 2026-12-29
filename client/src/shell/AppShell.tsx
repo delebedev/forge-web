@@ -31,6 +31,7 @@ export function AppShell({
     router.route === 'game' ||
     router.route === 'limited' ||
     router.route === 'decks' ||
+    router.route === 'puzzles' ||
     router.route === 'challenges'
 
   return (

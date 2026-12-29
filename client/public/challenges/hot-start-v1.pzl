@@ -9,6 +9,9 @@
 Name:Hot Start
 Goal:Win
 Turns:1
+Mission:Deal 4 damage this turn
+Theme:Spellcraft
+Cover:Monastery Swiftspear
 Difficulty:Easy
 Order:4
 Description:Four life to take with two red mana and nothing on your side of the board.

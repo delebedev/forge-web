@@ -3,6 +3,7 @@ import type { Card } from './cards'
 export type Arrival = { id: number; ability: boolean; start: number; duration: number }
 export type Settings = {
   wide?: boolean
+  sparsePuzzle?: boolean
   deal?: boolean
   front?: boolean
   outsideCount?: number
@@ -128,7 +129,8 @@ function pose(
     return desktopHand(lane, i, count, options)
   }
   if (kind === 'hand') {
-    const h = Math.min(lane.height * 0.9, lane.width * (count > 5 ? 0.303 : 0.34))
+    const roomy = options.sparsePuzzle && count <= 3 && !options.outsideCount
+    const h = Math.min(lane.height * 0.9, lane.width * (roomy ? 0.48 : count > 5 ? 0.303 : 0.34))
     const w = (h * 63) / 88
     const side = options.outsideCount ?? 0
     if (side) {
@@ -166,7 +168,7 @@ function pose(
       }
     }
     const step = Math.min(
-      w * options.spread,
+      w * (roomy ? 1.06 : options.spread),
       (lane.width - w - (count > 5 ? 28 : 38)) / Math.max(1, count - 1),
     )
     const angle = n * Math.min(1, 6 / Math.max(1, count - 1))
@@ -183,7 +185,7 @@ function pose(
   }
   if (kind === 'land') {
     const w = Math.min(
-      options.wide ? 70 : 45,
+      options.wide ? 70 : options.sparsePuzzle && count <= 4 ? 58 : 45,
       (lane.height * 0.8) / miniatureHeight,
       lane.width / (count + 0.5),
     )
@@ -209,7 +211,7 @@ function pose(
     ? 74
     : options.wide
       ? 148
-      : lane.width * (kind === 'blocker' ? 0.18 : 0.23)
+      : lane.width * (options.sparsePuzzle && count <= 3 ? 0.29 : kind === 'blocker' ? 0.18 : 0.23)
   const w = Math.min(
     widthLimit,
     (lane.height * 0.96) / ratio,

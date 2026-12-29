@@ -57,6 +57,11 @@ export function LandingPage({
     <div className={cx('public-theme', styles.page, screen === 'landing' && styles.home)}>
       <SiteHeader onNavigate={follow}>
         <nav className="site-header-links" aria-label="Main navigation">
+          {screen === 'landing' && (
+            <a href="/puzzles" onClick={follow}>
+              Puzzles
+            </a>
+          )}
           {showingAbout && (
             <a
               className="site-contact"
@@ -69,7 +74,11 @@ export function LandingPage({
               Get in touch
             </a>
           )}
-          <a href={showingAbout ? '/play/game' : '/about'} onClick={follow}>
+          <a
+            className={screen === 'landing' ? styles.aboutLink : undefined}
+            href={showingAbout ? '/play/game' : '/about'}
+            onClick={follow}
+          >
             {showingAbout ? 'Play' : 'About'}
           </a>
         </nav>
@@ -141,6 +150,12 @@ export function LandingPage({
             <div className={styles.words}>
               <h1>Play Magic in your browser</h1>
               <LandingIntro follow={follow} />
+              <div className={styles.mobileAbout}>
+                <a href="/about" onClick={follow}>
+                  About
+                </a>
+                {import.meta.env.MODE === 'board-review' && <a href="/dev/board">Board review</a>}
+              </div>
             </div>
           )}
           Not affiliated with or endorsed by Wizards of the Coast.

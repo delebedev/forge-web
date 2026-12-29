@@ -9,6 +9,9 @@
 Name:Last Rites
 Goal:Win
 Turns:1
+Mission:Take their last 3 life this turn
+Theme:Spellcraft
+Cover:Zulaport Cutthroat
 Difficulty:Medium
 Order:11
 Description:Three life to take. Two Walls will stop most of your attack.

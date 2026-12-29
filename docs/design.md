@@ -36,6 +36,7 @@ The board starts on the Celestial playmat, a dark blue picture. Settings also of
 
 | Surface | Typeface |
 | --- | --- |
+| Puzzle headings and board objective | Georgia with a serif fallback |
 | Interface, card state and metadata | DM Sans with a sans-serif fallback |
 | Card names, type lines, statistics and life totals | Libre Baskerville Bold |
 | Card rules in the hand, inspection and stack | DM Sans Regular |
@@ -62,7 +63,7 @@ Desktop acceptance covers 1280×720, 1440×900, 1440×1080 and 1920×1080 or lar
 - Answer questions about visible objects directly on the board. A choice that requires comparison, a hidden zone, or several valid meanings for the same tap gets a separate decision surface. Keep the commit action reachable as its contents scroll. The opening hand has its own layer. Viewing the board and returning to a choice retains the draft.
 - At a friend table, show who is choosing an opening hand, whether the player has kept, and elapsed waiting time. Use “Your friend’s turn” in the turn status and handoff. Opening actions offered together stay in one checklist.
 - At a private table, call people by the names they gave and computer players by their commander. Name whose turn it is and who is away. Say “An opponent is thinking” unless only one other player is left: the board does not know who has to act. A player who is out keeps the board until the game ends, and the result names the winner.
-- Puzzle end: a solved puzzle stays on the board for 1.2 seconds after its last motion (a tap shows the result sooner), so the winning damage and life total are seen; a missed one opens its result at once. The result speaks in puzzle terms: Solved or Not solved yet, how it ended, the tries it took and the daily streak, the bundled set as one dot per puzzle, and one primary action: the next unsolved puzzle by name after a solve, Retry after a miss. Progress stays on the device.
+- Puzzle end: hold a win for 1.2 seconds after its last motion, or until a tap. Show Solved at the foot of the board with the solution, first-solve tries and any multi-day streak. Lead with the next puzzle and keep Retry and Puzzles available. A miss shows Not solved yet immediately with Retry and Puzzles. Keep the objective visible and progress on the device.
 - Shell: the shared public header remains compact (64px). Existing landing/login continuity, deck setup, library and editor compositions retain their local ownership while inheriting shared theme tokens.
 
 **The Action Button Rule.** Give a decision at most one visually dominant action. When play continues automatically, leave the action area empty unless the player can do something such as stop passing. Keep turn ownership with the phases on desktop. Use the same off-white interface type for both players at handoff. Next shows the step the engine names in a small caption. On desktop, other destinations stay in the accessible description. Clay marks the main action and red commits attackers. Compact layouts also show captions on passes and combat choices, use red for blocks and damage, and use off-white for passing. With attackers chosen the caption says “To blockers”, because the engine cannot know of blocks before the attack is declared. “No attacks”, “End turn” and the step before the draw or cleanup step have no caption. A second choice is outlined. “Pass turn” is quiet text below.

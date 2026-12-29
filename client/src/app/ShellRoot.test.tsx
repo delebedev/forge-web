@@ -84,3 +84,13 @@ test('the reload notice stays off friends routes', () => {
   expect(render('friend', '/play/friend')).not.toContain(NOTICE)
   expect(render('table', '/play/table')).not.toContain(NOTICE)
 })
+
+test('the public puzzle library works without a game and keeps direct position links', () => {
+  const home = render('puzzles', '/puzzles')
+  expect(home).toContain('href="/puzzles"')
+  expect(home).toContain('Play daily puzzle')
+  expect(home).toContain('All puzzles')
+  expect(home).toContain('Combat tricks')
+  expect(home).toContain('href="/challenge/one-is-enough-v1"')
+  expect(home).not.toContain('With deathtouch, one damage')
+})

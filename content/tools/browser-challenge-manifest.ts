@@ -43,8 +43,24 @@ const challenges = readdirSync(challengesDir)
       `${file} needs Name, Goal, Turns, and Description`,
     )
     // Solution: the line the result shows after a solve, naming the play. Forge ignores the field.
+    const mission = fields.get('Mission') ?? objective
+    const theme = fields.get('Theme')
+    const cover = fields.get('Cover')
+    const difficulty = fields.get('Difficulty')
+    assert(theme && cover && difficulty, `${file} needs Theme, Cover and Difficulty`)
     const solution = fields.get('Solution')
-    return { id: basename(file, '.pzl'), name, objective, ...(solution && { solution }), turns }
+    return {
+      id: basename(file, '.pzl'),
+      name,
+      objective,
+      cover,
+      theme,
+      mission,
+      showBrief: fields.get('ShowBrief') === 'yes',
+      difficulty,
+      ...(solution && { solution }),
+      turns,
+    }
   })
 
 assert(challenges.length > 0, 'At least one bundled challenge is required')

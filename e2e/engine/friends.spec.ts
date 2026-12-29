@@ -110,7 +110,7 @@ test('two friends exchange moves over a server restart without exposing the host
       await expect(button(player, 'Return to table')).toBeVisible()
     }
     const nav = host.getByRole('navigation', { name: 'Main navigation' })
-    for (const name of ['Draft', 'Daily puzzle']) {
+    for (const name of ['Draft', 'Puzzles']) {
       await expect(nav.getByRole('link', { name })).toHaveAttribute('target', '_blank')
     }
     const login = host.getByRole('banner').getByRole('link', { name: 'Sign in' })

@@ -22,6 +22,7 @@ import { PrivacyPage } from '@features/about/PrivacyPage'
 import { ChangelogRoute } from '@features/changelog/ChangelogRoute'
 import { LoginPage } from '@features/auth/LoginPage'
 import { NotFoundPage } from '@features/not-found/NotFoundPage'
+import { PuzzleHome } from '@features/challenges/PuzzleHome'
 import { ChallengesView } from '@features/challenges/ChallengesView'
 import { PageLoadRetry } from './PageLoadRetry'
 import { PUBLIC_SCREENS } from './routes'
@@ -206,6 +207,7 @@ function ShellRoute() {
       </Suspense>
       {router.route === 'decks' && <DecksView initialDeckId={router.params['deckId']} />}
       {router.route === 'limited' && <LimitedRoute />}
+      {router.route === 'puzzles' && <PuzzleHome />}
       {router.route === 'challenges' && (
         <ChallengesView challengeId={router.params['challengeId']} />
       )}

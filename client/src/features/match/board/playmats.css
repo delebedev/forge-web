@@ -20,6 +20,9 @@
 }
 [data-playmat]:not([data-playmat='Classic']) {
   --playmat: radial-gradient(ellipse at 50% 44%, var(--mat-light), transparent 64%), var(--mat-image);
+  --table-background:
+    linear-gradient(180deg, #07090f80, transparent 22%, transparent 70%, #08090e88),
+    linear-gradient(90deg, #090b1070, transparent 22% 70%, #090b1066), var(--playmat);
 }
 [data-playmat]:not([data-playmat='Classic']) > .tabletop-surface::before {
   content: '';
@@ -28,9 +31,7 @@
   inset: 0;
   /* Below the opening-hand scrim (#game::before), which dims the table. */
   z-index: -3;
-  background:
-    linear-gradient(180deg, #07090f80, transparent 22%, transparent 70%, #08090e88),
-    linear-gradient(90deg, #090b1070, transparent 22% 70%, #090b1066), var(--playmat);
+  background: var(--table-background);
 }
 @media (orientation: portrait) {
   [data-playmat]:not([data-playmat='Classic']) > .tabletop-surface::before {
