@@ -42,8 +42,8 @@ function next(req: NumericInputReq, current: number, direction: -1 | 1): number 
 }
 
 /**
- * The engine's instruction names an effect amount. Without one, the number of what the asking
- * ability divides, or else an X or an amount for the source.
+ * The number of what the asking ability divides, for which the engine only asks "How many?". Otherwise
+ * the engine's instruction names an amount, and this is an X or an amount for the source without one.
  */
 function numericLabel(req: NumericInputReq, source: string, unit: string | undefined): string {
   const what = unit
@@ -84,7 +84,7 @@ export function numericPrompt(message: GREToClientMessage): PromptFamily | null 
       const view: NumericPromptView = {
         kind: 'numericInput',
         interactionKey,
-        message: instruction ?? numericLabel(req, source, unit),
+        message: (unit ? undefined : instruction) ?? numericLabel(req, source, unit),
         numericValue: value,
         numericMin: min,
         numericMax: req.maxValue ?? 0,
