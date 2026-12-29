@@ -32,16 +32,17 @@ completed issue and `Refs #123` for work that covers part of it.
   explain why the comparison was unavailable.
 - Under **Not verified**, note gaps and explain any skipped lanes.
 
-Include a captioned screenshot or short video when it helps a reviewer see
-the result. Lay pictures out so they can be compared at a glance:
+Show a new page or a changed look, layout or behavior in captioned pictures.
+Changed wording needs no picture, claim or test: the diff shows it. If it could
+break the layout, such as a longer button label, add one picture of the result.
+Still test code that chooses or fills in text.
 
-- **Before and after:** one table per scenario, with **Before** and **After**
-  columns and one row per viewport. Use the same scenario and viewport in a row.
+- **Before and after:** one table per scenario, one row per viewport.
 - **Something new:** one table with a column per state or viewport.
 - **Motion or timing:** a short video. One picture needs no table.
 - Set the size, so the table fits the page and a click opens the original:
   `<a href="URL"><img src="URL" alt="What it shows" width="400"></a>`, about 400
-  wide for desktop and 200 for a phone. Don't stack full-size pictures.
+  wide for desktop and 200 for a phone.
 
 ```md
 |         | Before                                                | After                                                 |
@@ -50,8 +51,7 @@ the result. Lay pictures out so they can be compared at a glance:
 | Phone   | <a href="URL"><img src="URL" alt="…" width="200"></a> | <a href="URL"><img src="URL" alt="…" width="200"></a> |
 ```
 
-A change with nothing to see needs no pictures. Use local
-test accounts and decks, and [hide card art](docs/local-iteration.md#hide-card-art)
+Use local test accounts and decks, and [hide card art](docs/local-iteration.md#hide-card-art)
 before you take the picture, on every page and not only the board.
 
 Keep player reports, production replays, logs and credentials private.
