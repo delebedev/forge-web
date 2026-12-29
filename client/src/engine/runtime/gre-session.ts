@@ -160,6 +160,9 @@ const LOADING_STAGES = new Set([
   'started',
 ])
 const BROWSER_AUTO_RETRY_STATUS = 'Starting again with a fresh engine…'
+const CRASH_RETRY_STATUS = 'The game engine stopped. Restoring your game…'
+/** Storage that does not answer within this leaves a crashed match to the stopped panel. */
+const CRASH_CLAIM_MS = 5_000
 
 /**
  * A failed start earns one automatic restart on a fresh worker and module, unless the failure was
@@ -226,6 +229,10 @@ export class GreSessionStore {
   } | null = null
   private browserRecoveryAttempted = false
   private browserRecovered = false
+  /** The running rebuild is the automatic one after a crash, not Recover or a resume. */
+  private crashRetry = false
+  /** The launch whose crash last claimed its retry. */
+  private crashClaimed = -1
   /** The attempt that continues, after a reload, a start whose game did not exist yet. */
   private reloadedStart: { attemptId: string; reason: 'release-reload' | 'reload' } | null = null
   private readonly browserEngineFactory: BrowserEngineFactory
@@ -717,7 +724,9 @@ export class GreSessionStore {
         this.browserStatus =
           this.config?.autoRetry && this.browserPhase === 'preparing'
             ? BROWSER_AUTO_RETRY_STATUS
-            : ''
+            : this.retryingCrash
+              ? CRASH_RETRY_STATUS
+              : ''
       }
       if (
         event.event === 'module-progress' &&
@@ -804,6 +813,7 @@ export class GreSessionStore {
       return false
     }
     this.browserRecovery = null
+    this.crashRetry = false
     this.browserRecoveryAttempted = true
     this.browserRecovered = false
     const config = { ...browserIdentity(previous), engineBuild: previous.engineBuild }
@@ -846,6 +856,7 @@ export class GreSessionStore {
   async resumeSaved(saved: SavedMatch, via: 'reload' | 'offer'): Promise<boolean> {
     const config: GreStartConfig = saved.config
     const context = this.browserContext(config)
+    this.crashRetry = false
     if (via === 'offer') {
       this.begin(config, false)
     }
@@ -918,12 +929,9 @@ export class GreSessionStore {
       // An engine crash is reported as every other one is, with its diagnostic.
       this.reportFailure(outcome.error, outcome.diagnostic, context, this.store.reportingContext())
     }
-    const reason =
-      outcome.diagnostic.recoveryReason ??
-      (outcome.diagnostic.kind === 'timeout' ? 'replay-timeout' : 'engine-failed')
     return this.endResume(
       config,
-      reason,
+      launch.resumeFailureReason(outcome.diagnostic),
       {
         ...detail,
         sequence: outcome.diagnostic.recoverySequence,
@@ -1220,6 +1228,7 @@ export class GreSessionStore {
       if (context) {
         trackBrowserLifecycle('match-started', context, {
           durationMs: Math.max(0, Math.round(performance.now() - this.browserStartedAt)),
+          ...(this.crashRetry ? { reason: 'crash' } : {}),
         })
       }
       this.store.connectSource(
@@ -1228,7 +1237,11 @@ export class GreSessionStore {
           ...active,
           fetchCardMeta: (ids) => engine.fetchCardMeta(ids),
         },
-        rebuiltSave ? { ...recovered, saved: rebuiltSave } : recovered,
+        {
+          ...recovered,
+          ...(rebuiltSave ? { saved: rebuiltSave } : {}),
+          continued: this.crashRetry,
+        },
       )
       if (saveError && context) {
         trackGameResume('save-failed', context, { reason: 'save-failed', error: saveError })
@@ -1586,11 +1599,21 @@ export class GreSessionStore {
       this.autoRetryStart(error, diagnostic, context)
       return
     }
+    if (
+      this.browserPhase === 'active' &&
+      !this.store.gameOver &&
+      this.saved &&
+      !this.config?.privateMatch &&
+      launch.engineDied(diagnostic) &&
+      (await this.retryCrash(error, diagnostic))
+    ) {
+      return
+    }
     const replayContext = this.store.reportingContext()
     // Retire streaming before its final failure upload so teardown cannot replace the reason.
     this.store.disconnect('interrupted')
     if (context && this.markBrowserTerminal(context)) {
-      if (this.browserPhase === 'recovering') {
+      if (this.browserPhase === 'recovering' && !this.crashRetry) {
         trackGameRecovery(
           'failed',
           context,
@@ -1693,6 +1716,100 @@ export class GreSessionStore {
     }
     this.launchKey++
     this.notify()
+  }
+
+  private get retryingCrash(): boolean {
+    return this.crashRetry && this.browserPhase === 'recovering'
+  }
+
+  /**
+   * Carries a match whose engine died on in a fresh worker, once per answer, before the player
+   * sees the stopped panel: the save replays through the last answer. False leaves the crash to
+   * the caller; a failed retry ends on the panel, with the save and Recover game kept.
+   */
+  private async retryCrash(error: unknown, diagnostic: BrowserFailureDiagnostic): Promise<boolean> {
+    const config = this.config
+    const generation = this.browserLaunchGeneration
+    if (this.crashClaimed === generation) {
+      // The dead engine failed again while the save is being claimed.
+      return true
+    }
+    this.crashClaimed = generation
+    const context = this.browserContext()
+    const reporting = this.store.reportingContext()
+    const report = () => {
+      if (context) {
+        const crash = error instanceof Error ? error : new Error(String(error))
+        this.reportFailure(crash, diagnostic, context, reporting)
+      }
+    }
+    this.browserWatchdog?.stop()
+    const saved = await untilAborted(
+      this.store.saver.claimCrashRetry(),
+      AbortSignal.timeout(CRASH_CLAIM_MS),
+    ).catch(() => null)
+    if (!config || this.config !== config || generation !== this.browserLaunchGeneration) {
+      // The player left first; the crash still happened.
+      report()
+      return true
+    }
+    if (!saved) {
+      return false
+    }
+    if (context) {
+      trackBrowserLifecycle('auto-retry', context, this.failureLifecycleDetail(error, diagnostic))
+    }
+    this.store.disconnect('interrupted')
+    const detail = { via: 'crash' as const, inputs: saved.inputs.length, turn: saved.turn }
+    if (context) {
+      if (diagnostic.snapshot) {
+        this.store.retainBrowserFailure(diagnostic.snapshot)
+      }
+      report()
+      void this.uploadBrowserReplay(diagnostic.category)
+      trackGameResume('started', context, detail)
+    }
+    this.crashRetry = true
+    this.browserStatus = CRASH_RETRY_STATUS
+    const outcome = await this.rebuildBrowser(config, (signal) => savedPlan(saved, signal), {
+      saved,
+    })
+    if (outcome === 'superseded') {
+      return true
+    }
+    const durationMs = performance.now() - this.browserStartedAt
+    if (outcome === 'rebuilt') {
+      this.markers.clear(config.attemptId)
+      this.browserRecovery = null
+      if (context) {
+        trackGameResume('resumed', context, {
+          ...detail,
+          durationMs,
+          replayMs: this.browserReplayMs,
+        })
+      }
+      this.notify()
+      return true
+    }
+    if (context) {
+      trackGameResume('failed', context, {
+        ...detail,
+        durationMs,
+        reason: launch.resumeFailureReason(outcome.diagnostic),
+        sequence: outcome.diagnostic.recoverySequence,
+        ...(outcome.error instanceof Error ? { error: outcome.error.name } : {}),
+      })
+    }
+    await this.failBrowser(outcome.error, outcome.diagnostic)
+    if (outcome.committed && this.config === config) {
+      // The save already belongs to the rebuilt attempt; Recover and a reload look for that one.
+      this.config = outcome.committed
+      // Its failure is already reported, so leaving the panel is not a second end.
+      this.browserTerminalAttemptId = outcome.committed.attemptId ?? ''
+      saveGreMatchConfig(outcome.committed)
+      this.notify()
+    }
+    return true
   }
 
   async uploadBrowserReplay(reason: string, reportId?: string): Promise<boolean> {
@@ -1822,7 +1939,7 @@ export class GreSessionStore {
 
   private trackBrowserCancellation(context: BrowserAnalyticsContext, reason: string): void {
     if (this.markBrowserTerminal(context)) {
-      if (this.browserPhase === 'recovering') {
+      if (this.browserPhase === 'recovering' && !this.crashRetry) {
         trackGameRecovery('cancelled', context, performance.now() - this.browserStartedAt)
       }
       trackBrowserLifecycle('cancelled', context, { reason })

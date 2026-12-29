@@ -37,6 +37,8 @@ export type SavedMatchMeta = {
   checkpoint: SavedCheckpoint | null
   /** Where the AI's time limit cut it off (see `ReplayPlan.aiCuts`); absent when unknown. */
   aiCuts?: number[]
+  /** The automatic retry after an engine crash ran since the player's last answer. */
+  crashRetried?: true
 }
 
 export type SavedMatch = SavedMatchMeta & {

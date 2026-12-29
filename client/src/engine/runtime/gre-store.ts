@@ -717,11 +717,14 @@ export class GreStore {
       /** Every GRE message the rebuilt match sent before its resync, oldest first; alone holds its commander damage. */
       history?: readonly GREToClientMessage[]
       saved?: RebuiltSave
+      /** The same game carries on after its engine crashed, so it does not start again. */
+      continued?: boolean
     },
   ): void {
     this.clearSession()
     this.privateMatch = config.privateMatch === true
-    this.events.emit('sessionBegun')
+    const continued = recovered?.continued === true
+    this.events.emit('sessionBegun', continued)
     this.fetchCardMeta = config.fetchCardMeta
     this.currentMatchId = this.matchId = this.wireMatchId = config.matchId
     this.spectatorMode = !source.canSend
@@ -729,7 +732,7 @@ export class GreStore {
     this.setViewerSeat(config.viewerSeat ?? 1)
     this.watchReducedMotion()
     this.setDwellPolicy(humanDwellPolicy())
-    this.events.emit('gameStarted', config, config.matchId)
+    this.events.emit('gameStarted', config, config.matchId, continued)
     if (recovered) {
       // Only the saved stream holds the damage dealt before the resync; without it the totals are
       // unknown, even on the first turn. Seeded first, so every state the resync draws carries it.

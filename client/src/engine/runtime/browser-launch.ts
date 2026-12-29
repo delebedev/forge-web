@@ -6,7 +6,7 @@ import {
 } from '@engine/worker/browser-engine'
 import { BrowserRecoveryError } from '@engine/worker/browser-match-recovery'
 import { CheckedDecklistSchema } from '@shared/cards/parse-decklist'
-import type { BrowserFailureDiagnostic } from '@shared/observability/analytics'
+import type { BrowserFailureDiagnostic, GameResumeReason } from '@shared/observability/analytics'
 import { SavedMatchReplaced } from './saved-match'
 import type { GreStartConfig } from './start'
 
@@ -29,6 +29,16 @@ export function browserLaunch(
     aiCuts,
     config.additionalAiDecks,
   ]
+}
+
+/**
+ * The engine died under a running match, so a fresh worker may carry the match on. A silent worker
+ * (a missed heartbeat) counts, since a browser can end one without an error; an engine that still
+ * runs but stopped progressing does not, nor does an answer that timed out (a hung engine would
+ * hang again and only delay the stopped panel) or a failed download.
+ */
+export function engineDied({ category, kind }: BrowserFailureDiagnostic): boolean {
+  return category === 'heartbeat' || (/^(worker|runtime)$/.test(category) && kind !== 'timeout')
 }
 
 export class PositionRejected extends Error {}
@@ -93,4 +103,12 @@ export function rebuildFailure(
     recoveryReason,
     recoverySequence: error instanceof BrowserRecoveryError ? error.sequence : undefined,
   }
+}
+
+/** Why a saved match did not come back, from the failure of its rebuild. */
+export function resumeFailureReason(diagnostic: BrowserFailureDiagnostic): GameResumeReason {
+  return (
+    diagnostic.recoveryReason ??
+    (diagnostic.kind === 'timeout' ? 'replay-timeout' : 'engine-failed')
+  )
 }

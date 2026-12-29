@@ -1,4 +1,5 @@
 import { expect, it, spyOn } from 'bun:test'
+import { ActionType } from '@engine/generated/gre'
 import * as analyticsEvents from '@shared/observability/analytics'
 import { GameAnalytics } from './gre-game-analytics'
 import { LiveMatchMarkers } from './browser-match-marker'
@@ -152,5 +153,38 @@ it('solo deck matches carry their table size from start through first action and
     start.mockRestore()
     action.mockRestore()
     finish.mockRestore()
+  }
+})
+
+it('a game carried on after a crash keeps its start, first action and turns', () => {
+  const events = [
+    spyOn(analyticsEvents, 'trackGameStart'),
+    spyOn(analyticsEvents, 'trackGameFirstAction'),
+    spyOn(analyticsEvents, 'trackTurnMilestone'),
+  ]
+  const complete = spyOn(analyticsEvents, 'trackGameComplete')
+  const clock = spyOn(Date, 'now').mockReturnValue(1_000_000)
+  try {
+    const analytics = new GameAnalytics(new LiveMatchMarkers(fakeOrigin().page().marker))
+    const play = (attemptId: string, continued: boolean) => {
+      analytics.sessionBegun(continued)
+      const config = { gameType: 'constructed', attemptId } as GreStartConfig
+      analytics.gameStarted(config, 'match', continued)
+      analytics.turnReached(5)
+      analytics.actionSent(ActionType.Cast)
+    }
+    play('crashed', false)
+    clock.mockReturnValue(1_060_000)
+    play('rebuilt', true)
+    for (const event of events) {
+      expect(event).toHaveBeenCalledTimes(1)
+    }
+    clock.mockReturnValue(1_090_000)
+    analytics.gameEnded(null, 6)
+    expect(complete.mock.calls[0]![0]).toMatchObject({ attemptId: 'rebuilt', durationSec: 90 })
+  } finally {
+    for (const spy of [...events, complete, clock]) {
+      spy.mockRestore()
+    }
   }
 })
