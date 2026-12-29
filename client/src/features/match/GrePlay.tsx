@@ -97,13 +97,15 @@ export function GrePlay({
 }) {
   const board = useBoardSnapshot()
   const waitingForBrowserState =
-    browserPhase === 'active' && !board.boardReady && !board.gameOver && !board.connectionClose
-  const preparingBrowser =
-    browserPhase === 'preparing' || browserPhase === 'opening-puzzle' || waitingForBrowserState
+    (browserPhase === 'active' || (browserPhase === 'idle' && !!initialConfig)) &&
+    !board.boardReady &&
+    !board.gameOver &&
+    !board.connectionClose
   const showEmptyPlaymat =
-    preparingBrowser ||
-    browserPhase === 'recovering' ||
-    (browserPhase === 'idle' && !!initialConfig)
+    waitingForBrowserState ||
+    browserPhase === 'preparing' ||
+    browserPhase === 'opening-puzzle' ||
+    browserPhase === 'recovering'
   const priorityState = usePrioritySnapshot()
   const [acknowledgedRecovery, setAcknowledgedRecovery] = useState('')
   const showRecoveryNotice = browserRecovered && acknowledgedRecovery !== initialConfig?.matchId

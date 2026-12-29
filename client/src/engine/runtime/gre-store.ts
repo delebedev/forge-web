@@ -1050,9 +1050,11 @@ export class GreStore {
         ready = this.isReadyMessage(message.type ?? 0) || ready
       }
       if (batch.messages.length > 0) {
-        // Private games also need to show a dealt hand while another seat decides first.
+        // A visible prompt can precede the first lifecycle decision (for example, a replacement).
+        // Private games also show a dealt hand while another seat decides first.
         this.boardReady ||=
           ready ||
+          this.prompt !== null ||
           (this.privateMatch &&
             (this.turnNumber > 0 || this.authoritativeProjection().hand.length > 0))
         this.events.emit('framesFolded', batch.messages, ready)

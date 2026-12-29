@@ -132,6 +132,26 @@ test('the first decision marks the board ready once for a player', () => {
   expect(readyEvents()).toHaveLength(1)
 })
 
+test('a replacement choice can be the first playable prompt', () => {
+  const receive = connect()
+  receive(fullGameState(1, {}), {
+    type: 39,
+    gameStateId: 1,
+    msgId: 2,
+    selectReplacementReq: {
+      replacements: [101, 102].map((objectInstance) => ({
+        objectInstance,
+        replacementEffectId: objectInstance + 1,
+        uniqueAbilityId: objectInstance + 2,
+        abilityGrpId: objectInstance + 3,
+        affectedObject: 103,
+      })),
+    },
+  })
+  expect(store.snapshot().prompt?.kind).toBe('replacement')
+  expect(store.snapshot().boardReady).toBe(true)
+})
+
 test('a spectator needs only the first game state to see a ready board', () => {
   const receive = connect({}, false)
   receive(fullGameState(1, {}))
