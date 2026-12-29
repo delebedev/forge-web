@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Compiles the product server for the host, or for the Bun target given as $1.
-# Full releases package this directory as payload/server.
+# A release archive carries this directory as server/
 set -euo pipefail
 out=server/build/install/server
 rm -rf "$out"

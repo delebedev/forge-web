@@ -19,37 +19,46 @@ Different content, partial coverage, missing or expired proof, and lookup or
 download errors cause a full main run. The main CI gate records the source run
 when proof is reused. SHA-bearing release builds are still produced from main.
 
-Publish Forge Web waits up to 45 minutes for successful main Web CI at its exact
-commit, including the CI gate. Failed or cancelled CI blocks publication.
+Publish Forge Web builds at once, beside main's Web CI. Before it sends anything to the server it waits up to
+45 minutes for that CI to pass at its exact commit, including the CI gate. Failed or cancelled CI blocks publication.
 Publication restores the browser engine `main` already built for the same inputs, or
 compiles it when there is no verified entry ([Engine cache](#engine-cache)); the job summary
-says which. It then builds with production configuration, uploads private source maps,
-validates the new server distribution and packages the release.
+says which. It then builds with production configuration, uploads private source maps, and packages pages
+and server in one archive.
 
-After publishing and recording a release, Publish Forge Web plays the production smoke
-(`e2e/production/production-smoke.spec.ts`) against https://forgeweb.app through its public
-edge, as players reach it. In desktop Chromium it downloads the engine's startup objects from
-the release manifest and checks each one with the loader's own rule (`bodyForm`): HTTP 200,
-and a body that, after the browser's content decoding, is a form of the object the loader
-accepts; a brotli object that arrives as its stored bytes names the missing
-`Content-Encoding: br`. It then starts a guest game against
-the AI with a ready-made 60-card deck, waits for the opening hand, keeps it and passes
-priority once, and fails unless the board changes. Failures name their stage:
-`[release objects]`, `[engine start]` or `[board]`. Only network failures are retried, once.
-The smoke is its own job (the reusable `Production smoke` workflow, on the same Ubuntu
-24.04 image as the CI browser jobs), so a failure turns the publish run red after the
-deployed revisions are recorded; release notes then wait for a manual dispatch. The
-smoke enters with `?traffic=smoke` and blocks the analytics host, browser error reports
-and replay uploads, so it adds nothing to player metrics or replay storage.
+## Releases
+
+A release never stops the site, and one that does not work goes back by itself. `tools/release/publish.ts`
+sends the archive to the server and answers its questions over one SSH connection:
+
+1. **On a copy.** The server starts the new version on a copy of its data. The copy has no way out to the
+   internet and is reachable only through that connection. The robot plays a guest Commander game, then signs in
+   with a code made for this copy, pastes a deck and finds it saved. If it fails twice, the release stops and players notice nothing.
+2. **The switch.** The new pages replace the old ones in place. If the server program changed, the new one starts
+   beside the old one and takes over when it answers; otherwise the server is not touched.
+3. **On the live site.** The robot plays one guest Commander game at https://forgeweb.app. If it fails twice, or the
+   run is cancelled or loses its connection, the server switches back to the previous version, and the run is red.
+   A release that changed the database's schema stays, because the previous server would refuse to start on it: the run is red and says so.
+
+Which files stay for open pages, and in what order to switch, is the same on any host: [Running the server](deployment.md#putting-a-new-build-live).
+
+The server takes one release at a time and refuses a commit older than the live one, whatever GitHub starts, late or twice.
+
+Only a release that stayed is recorded (`deployed-release`) and gets release notes.
+
+**The robot** is the production smoke (`e2e/production/production-smoke.spec.ts`). In desktop Chromium it
+downloads the engine's startup objects from the release manifest and checks each one with the loader's own rule
+(`bodyForm`): HTTP 200, and a body that, after the browser's content decoding, is a form of the object the loader
+accepts; a brotli object that arrives as its stored bytes names the missing `Content-Encoding: br`. It checks that
+the server answers `/api/health` through the site, because a guest's game runs without it. It then starts
+a guest game against the AI with a ready-made Commander deck, waits for the opening hand, keeps it and passes
+priority once, and fails unless the board changes. Failures name their stage: `[release objects]`, `[server]`,
+`[engine start]`, `[board]` or `[account]`. It enters with `?traffic=smoke` and blocks the analytics host, browser
+error reports and replay uploads, so it adds nothing to player metrics or replay storage.
 
 Run it on demand with the `Production smoke` workflow (optional `release` input: the
 commit the site must serve) or locally with `bun run production:smoke [--release <sha>]
 [--url <origin>]`.
-
-The production release classifier still compares the cumulative diff against
-the live backend. Candidate-image preflight, backups, cutover and public health
-verification remain deployment responsibilities. Their operating procedure is
-owned by the deployment runbook.
 
 ## Replay memory test
 
@@ -178,7 +187,8 @@ The report (`wide.md`) goes to the job summary, and the report with its verdict 
 uploads as the `wasm-parity-wide-<seed>` artifact, kept 14 days. The workflow is never a
 required check and not a release gate: a red night is a lead to reproduce with its seed, not
 a merge or release block. Publication waits for Web CI, including its fixed
-Wasm parity gate. Production smoke then checks the live release.
+Wasm parity gate. It then plays the release
+before and after players get it ([Releases](#releases)).
 
 Before shipping a change to the TeaVM version, its optimisation level (`-PwasmOptimization`)
 or the Wasm runtime, dispatch the wide run on the branch and read its report. Those are the

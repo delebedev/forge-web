@@ -16,9 +16,7 @@ MARKDOWN_INPUTS = ('client/', 'browser-engine/tools/', 'content/tools/', 'e2e/ch
 # changes job still runs the script unit tests.
 TOOLING_INPUTS = ('tools/release/notes/', 'tools/release/release_notes.py',
                   'tools/release/test_release_notes.py',
-                  'tools/release/frontend-release-scope.py',
-                  'tools/release/test_frontend_release_scope.py',
-                  'tools/release/build-full-release.sh',
+                  'tools/release/build-release.sh',
                   '.github/CODEOWNERS', '.github/ISSUE_TEMPLATE/')
 
 def ui_only(path):

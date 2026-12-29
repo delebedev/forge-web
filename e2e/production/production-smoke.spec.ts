@@ -1,17 +1,21 @@
 /**
- * Production smoke: a real game against the AI on the deployed site, through the same edge players
- * reach. It checks the engine's startup objects against the release manifest, starts a guest game
- * with a ready-made deck, waits for the opening hand, keeps it and passes priority once.
+ * Production smoke: a real Commander game against the AI on the deployed site, through the same edge
+ * players reach. It checks the engine's startup objects against the release manifest, starts a guest
+ * game with a ready-made deck, waits for the opening hand, keeps it and passes priority once.
+ * On the trial copy of a release (`FORGE_WEB_TRIAL_CODE`) it also signs in and pastes a deck.
  *
  * Isolation from player traffic: the tab enters with `?traffic=smoke` (no session replay, events
  * tagged smoke), and the analytics host, browser error reports and replay uploads are blocked, so
- * the run leaves nothing beyond what an unsaved guest game holds in its own tab.
+ * the guest game leaves nothing beyond its own tab. The account test saves a player and a deck, so it runs
+ * only on the trial copy, whose data is thrown away.
  *
- * Each failure message starts with the stage that failed: `release objects`, `engine start` or
- * `board`. Only network failures are retried, once.
+ * Each failure message starts with the stage that failed: `release objects`, `server`, `engine start`,
+ * `board` or `account`. Only network failures are retried, once.
  */
 import { expect, test, type Page } from '@playwright/test'
 import type { BrowserReleaseAsset } from '../../client/src/engine/worker/browser-release'
+import { pageAnswer } from '../../tools/browser-driver/page-answer'
+import { signInWithCode, uniqueEmail } from '../support/sign-in'
 import {
   objectProblem,
   startupObjects,
@@ -25,7 +29,7 @@ const ANSWER_TIMEOUT_MS = 60_000
 
 test.use({ serviceWorkers: 'block' })
 
-type Stage = 'release objects' | 'engine start' | 'board'
+type Stage = 'release objects' | 'server' | 'engine start' | 'board' | 'account'
 
 /** Fails the test with the stage that broke, so a red publish says where to look. */
 function fail(stage: Stage, detail: string): never {
@@ -78,23 +82,27 @@ async function open(page: Page, path: string): Promise<void> {
 type ReleaseAnswer = (ReleaseManifest & { status?: undefined }) | { status: number }
 
 async function readRelease(page: Page): Promise<ReleaseAnswer> {
-  return page.evaluate(async (transient) => {
-    async function read(retry: boolean): Promise<ReleaseAnswer> {
-      try {
-        const response = await fetch('/browser-engine/release.json', { cache: 'no-store' })
-        if (retry && transient.includes(response.status)) {
-          return read(false)
+  return pageAnswer(
+    page,
+    (transient) => {
+      async function read(retry: boolean): Promise<ReleaseAnswer> {
+        try {
+          const response = await fetch('/browser-engine/release.json', { cache: 'no-store' })
+          if (retry && transient.includes(response.status)) {
+            return read(false)
+          }
+          return response.ok ? response.json() : { status: response.status }
+        } catch (error) {
+          if (retry) {
+            return read(false)
+          }
+          throw error
         }
-        return response.ok ? response.json() : { status: response.status }
-      } catch (error) {
-        if (retry) {
-          return read(false)
-        }
-        throw error
       }
-    }
-    return read(true)
-  }, TRANSIENT_STATUSES)
+      return { answer: read(true) }
+    },
+    TRANSIENT_STATUSES,
+  )
 }
 
 /** Downloads each object in the page, as the loader does, and reports what the browser got. */
@@ -102,8 +110,9 @@ async function observeObjects(
   page: Page,
   objects: BrowserReleaseAsset[],
 ): Promise<ObservedObject[]> {
-  return page.evaluate(
-    async ({ urls, transient }) => {
+  return pageAnswer(
+    page,
+    ({ urls, transient }) => {
       const hex = (buffer: ArrayBuffer) =>
         Array.from(new Uint8Array(buffer), (byte) => byte.toString(16).padStart(2, '0')).join('')
       async function observe(url: string, retry: boolean): Promise<ObservedObject> {
@@ -131,11 +140,14 @@ async function observeObjects(
           }
         }
       }
-      const observed: ObservedObject[] = []
-      for (const url of urls) {
-        observed.push(await observe(url, true))
+      async function all(): Promise<ObservedObject[]> {
+        const observed: ObservedObject[] = []
+        for (const url of urls) {
+          observed.push(await observe(url, true))
+        }
+        return observed
       }
-      return observed
+      return { answer: all() }
     },
     {
       urls: objects.map((object) => object.url),
@@ -153,7 +165,7 @@ async function boardState(page: Page): Promise<string> {
   return `${status.replace(/\s+/g, ' ')}, ${hand} cards in hand`
 }
 
-test('a guest starts a real game against the AI and the engine answers', async ({
+test('a guest starts a real Commander game against the AI and the engine answers', async ({
   page,
 }, testInfo) => {
   const reports: string[] = []
@@ -200,14 +212,22 @@ test('a guest starts a real game against the AI and the engine answers', async (
     console.log(`release ${release.frontendCommit ?? release.releaseId}\n  ${lines.join('\n  ')}`)
   })
 
+  // The guest's game runs in the browser and would not notice a server that is down.
+  await stage('server', async () => {
+    const status = await pageAnswer(page, () => ({
+      answer: fetch('/api/health').then((response) => response.status),
+    }))
+    expect(status, `/api/health answered ${status}`).toBe(200)
+  })
+
   await stage('engine start', async () => {
-    await page.getByRole('button', { name: 'Constructed', exact: true }).click()
+    await page.getByRole('button', { name: 'Commander', exact: true }).click()
     await page
-      .getByRole('button', { name: /\b60 cards$/ })
+      .getByRole('button', { name: /\b100 cards$/ })
       .first()
       .click()
     await page.getByRole('button', { name: 'Start game', exact: true }).click()
-    await page.waitForURL(/\/match\/constructed$/)
+    await page.waitForURL(/\/match\/commander$/)
     const keep = page.getByRole('button', { name: 'Keep hand', exact: true })
     const alert = page.getByRole('alert')
     const started = Date.now()
@@ -264,6 +284,31 @@ test('a guest starts a real game against the AI and the engine answers', async (
         (await page.getByRole('alert').count()) > 0 || (await boardState(page)) !== before,
     )
     console.log(`passed priority once: ${before} -> ${await boardState(page)}`)
+  })
+})
+
+test('a player signs in, pastes a deck and finds it saved', async ({ page }) => {
+  const code = process.env['FORGE_WEB_TRIAL_CODE']
+  test.skip(!code, 'only the trial copy of a release accepts a code that was not emailed')
+  await isolate(page, [], [])
+  await stage('account', async () => {
+    await open(page, '/login?traffic=smoke')
+    await signInWithCode(page, uniqueEmail('release'), code!)
+    const name = 'Ezuri, Renegade Leader'
+    await page.goto('/decks')
+    await page.getByRole('button', { name: 'Import deck', exact: true }).click()
+    await page
+      .getByRole('textbox', { name: 'Paste your deck list' })
+      .fill(`Commander\n1 ${name}\n\nDeck\n1 Llanowar Elves\n98 Forest`)
+    const saved = page.waitForResponse(
+      (response) =>
+        new URL(response.url()).pathname === '/api/decks' && response.request().method() === 'POST',
+      { timeout: ANSWER_TIMEOUT_MS },
+    )
+    await page.getByRole('button', { name: 'Open', exact: true }).click()
+    expect((await saved).ok(), `saving the deck answered ${(await saved).status()}`).toBe(true)
+    await page.goto('/decks')
+    await expect(page.getByRole('button', { name: `${name} 100 cards`, exact: true })).toBeVisible()
   })
 })
 

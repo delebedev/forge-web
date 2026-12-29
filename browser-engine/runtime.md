@@ -36,12 +36,7 @@ stored file. `contentBytes` and `contentSha256` describe its decoded body.
 
 [Release verification](../tools/release/check-release-assets.mjs) checks files
 at their logical paths before publishing. Hosting uses their object URLs.
-Revalidate HTML and `release.json` and serve `/browser-engine/objects/` as
-public, long-lived, immutable content. Serve the stored `.br` objects with
-`Content-Encoding: br`, `Vary: Accept-Encoding`, and the content's media type
-(`application/wasm` for the module). Keep the objects for the current and
-previous manifests available during cutover.
-See the [nginx example](../docs/examples/nginx.conf).
+[Running the server](../docs/deployment.md#files) says how to serve them.
 
 ## Worker startup
 

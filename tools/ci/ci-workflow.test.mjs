@@ -110,28 +110,30 @@ test('untrusted checks use hosted runners with no workflow write permission and 
 test('release workflows stay hosted and omit diagnostic artifact publishing', () => {
   for (const name of ['publish-web', 'release-notes']) {
     const release = YAML.parse(readFileSync(`.github/workflows/${name}.yml`, 'utf8'))
-    // A job that calls a reusable workflow (the production smoke) takes that workflow's runner.
-    for (const job of Object.values(release.jobs).filter((job) => !job.uses)) {
-      assert.equal(job['runs-on'], 'ubuntu-latest')
+    for (const [id, job] of Object.entries(release.jobs)) {
+      // The job that publishes also plays in a browser.
+      assert.equal(job['runs-on'], id === 'publish' ? 'ubuntu-24.04' : 'ubuntu-latest')
     }
   }
   const notes = YAML.parse(readFileSync('.github/workflows/release-notes.yml', 'utf8'))
   assert.ok(notes.jobs.notes.steps.every((step) => step.uses !== 'actions/upload-artifact@v4'))
 })
 
-test('publication then smokes the published commit in its own browser job', () => {
+test('publication plays on the release and records only one that stayed', () => {
   const publish = YAML.parse(readFileSync('.github/workflows/publish-web.yml', 'utf8'))
-  assert.deepEqual(publish.jobs.smoke, {
-    needs: 'publish',
-    uses: './.github/workflows/production-smoke.yml',
-    with: { release: '${{ github.sha }}' },
-  })
+  assert.equal(publish.jobs.publish.needs, 'build')
+  const { steps } = publish.jobs.publish
+  const release = steps.findIndex((step) => /bun tools\/release\/publish\.ts /.test(step.run ?? ''))
+  const browser = steps.findIndex((step) => step.uses === './.github/actions/playwright-browsers')
+  assert.ok(browser !== -1 && browser < release)
+  // Main's tests run beside the build; the last step before anything is sent waits for them.
+  assert.match(steps[release - 1].with.script, /await waitForMainCi\(github, context, core\)/)
+  const record = steps[release + 1]
+  assert.equal(record.with.name, 'deployed-release')
+  // Skipped when the step before it failed, so an undone release leaves no record.
+  assert.equal(record.if, undefined)
   const smoke = YAML.parse(readFileSync('.github/workflows/production-smoke.yml', 'utf8'))
-  assert.deepEqual(Object.keys(smoke.on), ['workflow_call', 'workflow_dispatch'])
   assert.equal(smoke.jobs.smoke['runs-on'], 'ubuntu-24.04')
-  const steps = smoke.jobs.smoke.steps
-  const install = steps.findIndex((step) => step.uses === './.github/actions/playwright-browsers')
-  assert.match(steps[install + 1].run, /^bun run production:smoke /)
 })
 
 test('browser jobs install Playwright browsers through the cached, bounded action', () => {
@@ -242,7 +244,7 @@ test('runtime lanes start from the built artifact while JVM checks run beside th
     assert.equal(gradle.with['cache-read-only'], "${{ github.ref != 'refs/heads/main' }}")
   }
   // Publication builds through the same Gradle setup (cache and Maven Central mirror) before its build.
-  const release = YAML.parse(readFileSync('.github/workflows/publish-web.yml', 'utf8')).jobs.publish
+  const release = YAML.parse(readFileSync('.github/workflows/publish-web.yml', 'utf8')).jobs.build
   const setup = release.steps.findIndex((step) => step.uses === './.github/actions/gradle')
   assert.equal(release.steps[setup].with['cache-read-only'], true)
   assert.ok(setup < release.steps.findIndex((step) => step.name === 'Build engine'))
@@ -532,14 +534,14 @@ test('the engine cache action reports a hit only for a verified entry and leaves
 
 test('publication ships the engine main built, compiles it otherwise and never saves one', () => {
   const publish = YAML.parse(readFileSync('.github/workflows/publish-web.yml', 'utf8'))
-  const { steps } = publish.jobs.publish
+  const { steps } = publish.jobs.build
   const at = (name) => steps.findIndex((step) => step.name === name)
   const uses = (action) => steps.find((step) => step.uses === action)
   // The key main stores its entry under: the same command, Java and Node.
   const main = YAML.parse(readFileSync('.github/workflows/engine-cache.yml', 'utf8'))
   const stored = main.jobs.engine
   assert.equal(publish.env.ENGINE_BUILD, main.env.ENGINE_BUILD)
-  assert.equal(publish.jobs.publish['runs-on'], stored['runs-on'])
+  assert.equal(publish.jobs.build['runs-on'], stored['runs-on'])
   for (const setup of ['actions/setup-java@v4', 'actions/setup-node@v4', 'oven-sh/setup-bun@v2']) {
     assert.deepEqual(uses(setup).with, stored.steps.find((step) => step.uses === setup).with)
   }
