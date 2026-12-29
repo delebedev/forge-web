@@ -69,6 +69,10 @@ fields. The reason comes from the first of these that applies:
 | Only the ability's text is known                                                                              | The text                                     |
 | None of these                                                                                                 | The generic alternative-cost wording         |
 
+Several keywords can share an ID: every face-down cast from hand sends 307, whether the card has
+Morph, Megamorph or Disguise. The offered card's own keywords then decide, as in
+`castKeywordName` today. If they do not settle it, use the generic wording.
+
 An empty mana cost alone does not mean free. A price other than mana, such as life or a
 discarded card, is stated by the text of the granting ability until Forge supplies it as a
 fact. Action identity, order, keys and replies do not change.
@@ -99,14 +103,21 @@ A missing field turns color narrowing off.
   special case, export the partners instead.
 - Some code reads rules text or option text because the value is sent nowhere else. None of it
   decides what is legal. It stays until the engine sends the value as a field:
-  - prices: `manaCandidates` and `tapForMana` for mana abilities, `spellVersions` for the cost
-    after a dash, `CastSheet` for "Additional cost", and the loyalty costs in `casting.tsx`;
+  - costs: whether a mana ability taps its source (`tapForMana`, `manaCandidates`), the cost
+    after a dash in `spellVersions`, "Additional cost" in `CastSheet`, and the loyalty costs in
+    `casting.tsx`;
   - effects: the number in `fabricatePresentation`, the room name in `dungeonRoomName` and the
     "can't attack" marker in `modifier`.
 
-Labels that the page built itself are not an exception.
-[#855](https://github.com/delebedev/forge-web/issues/855) removes those reads. Do not add new
-reads of either kind.
+Two kinds of reads are not exceptions and go:
+
+- labels that the page built itself, with
+  [#855](https://github.com/delebedev/forge-web/issues/855);
+- the mana price in `manaCandidates`, with
+  [#888](https://github.com/delebedev/forge-web/issues/888). The action's `manaCost` has the
+  current one.
+
+Do not add new reads of any kind.
 
 ### Stored data
 
