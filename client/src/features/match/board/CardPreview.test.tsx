@@ -168,13 +168,17 @@ test('inspection explains a turn allowance separately from an already used abili
     playableActivation: false,
     loyaltyActivationsRemaining: 2,
     limitedAbilities: [{ text: 'Add two mana.', usesRemaining: 0 }],
+    grantedRules: [{ text: 'Whenever this creature attacks, draw a card.', from: 'Gisa' }],
   }
   const html = renderToStaticMarkup(<CardPreview card={card} />)
   expect(html).toContain('2 activations left this turn.')
   expect(html).toContain('Already used')
   expect(html).toContain('Add two mana.')
+  expect(html).toContain('From Gisa')
+  expect(html).toContain('Whenever this creature attacks, draw a card.')
   const hidden = renderToStaticMarkup(<CardPreview card={{ ...card, faceDown: true }} />)
   expect(hidden).not.toContain('Add two mana.')
+  expect(hidden).not.toContain('Gisa')
   expect(hidden).not.toContain('activations left')
 })
 

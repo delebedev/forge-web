@@ -41,7 +41,7 @@ export function presentationGrpId(object: GameObject | undefined, tables: GreTab
 /** A view-local projection; callers that bind choices or count cards must keep the original object. */
 export function presentationObject(
   object: GameObject | undefined,
-  tables: GreTables,
+  tables: Pick<GreTables, 'copyDefinitions'>,
 ): GameObject | undefined {
   if (!object) {
     return undefined

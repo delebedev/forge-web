@@ -325,7 +325,14 @@ export function buildBoardProjection(
       restrictions.set(action.instanceId, causes)
     }
   }
-  const decorate = permanentState(visibleRows, cardMeta, tables.objects, publicSource, restrictions)
+  const decorate = permanentState(
+    visibleRows,
+    cardMeta,
+    tables.objects,
+    publicSource,
+    restrictions,
+    tables.copyDefinitions,
+  )
   const seatIds = [viewerSeatId, ...players.filter((p) => !p.isViewer).map((p) => p.seatId)]
   const commanderIds = commanderTaxes(visibleRows, tables)
   const exiles = new Map(

@@ -383,6 +383,45 @@ test('the hidden face of an own face-down permanent carries its counters and gra
   })
 })
 
+test('an ability an effect gives a permanent shows its text and source until the row goes', () => {
+  const state = applyGsm(initial(), {
+    zones: [
+      { zoneId: 30, type: ZoneType.Battlefield, objectInstanceIds: [101, 102] },
+      { zoneId: 40, type: ZoneType.Exile, objectInstanceIds: [103] },
+    ],
+    gameObjects: [{ instanceId: 103, zoneId: 40, grpId: 103 }],
+    persistentAnnotations: [
+      {
+        id: 30,
+        type: [9],
+        affectorId: 101,
+        affectedIds: [101],
+        details: [
+          { key: 'grpid', valueInt32: [55] },
+          { key: 'originalAbilityObjectZcid', valueInt32: [103] },
+        ],
+      },
+    ],
+  })
+  const meta = new Map([
+    [103, { grpId: 103, titleId: 103, name: 'Gisa', abilities: { 55: { text: 'Draw a card.' } } }],
+    [104, { grpId: 104, titleId: 104, name: 'Bears' }],
+  ])
+  const rules = (game: typeof state) =>
+    buildBoardProjection(game, meta, false).battlefield[0]?.grantedRules
+
+  expect(rules(state)).toEqual([{ text: 'Draw a card.', from: 'Gisa' }])
+  const renamed = applyGsm(state, {
+    gameObjects: [{ instanceId: 103, zoneId: 40, grpId: 103, name: 104 }],
+  })
+  expect(rules(renamed)).toEqual([{ text: 'Draw a card.', from: 'Bears' }])
+  const faceDown = applyGsm(state, {
+    gameObjects: [{ instanceId: 103, zoneId: 40, grpId: 103, isFacedown: true }],
+  })
+  expect(rules(faceDown)).toEqual([{ text: 'Draw a card.', from: undefined }])
+  expect(rules(applyGsm(state, { diffDeletedPersistentAnnotationIds: [30] }))).toBeUndefined()
+})
+
 test('loyalty allowance retires and returns independently of counters and priority', () => {
   const allowance: AnnotationInfo = {
     id: 18,

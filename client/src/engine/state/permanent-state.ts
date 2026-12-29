@@ -9,7 +9,7 @@ import {
 } from './gre-records'
 import { AnnotationType, type AnnotationInfo } from '../generated/gre'
 import { GRANTED_KEYWORDS } from '../generated/granted-keywords'
-import type { GameObject } from './gre-tables'
+import { objectName, presentationObject, type GameObject, type GreTables } from './gre-tables'
 import { preparedCopies } from './gre-zone-queries'
 import {
   abilityCard,
@@ -27,6 +27,7 @@ export function permanentState(
   objects?: ReadonlyMap<number, GameObject>,
   publicSource: (id: number) => EffectSource | undefined = () => undefined,
   restrictions?: ReadonlyMap<number, NonNullable<CardView['activationRestrictions']>>,
+  copyDefinitions?: GreTables['copyDefinitions'],
 ): (card: CardView) => CardView {
   const persistent = [...annotations]
   const keywordNames = new Map<number, string>(GRANTED_KEYWORDS)
@@ -59,6 +60,7 @@ export function permanentState(
   const statSources = new Map<number, Map<number, EffectSource>>()
   const modified = new Map<number, CardView['modifiedStats']>()
   const grantedAbilities = new Map<number, Set<number>>()
+  const grantedRules = new Map<number, NonNullable<CardView['grantedRules']>>()
   const classLevels = new Map<number, number>()
   const loyaltyUses = new Map<number, number>()
   const abilityUses = new Map<number, { grpId: number; usesRemaining: number }[]>()
@@ -181,13 +183,26 @@ export function permanentState(
       }
     }
     if (annotationHasType(annotation, AnnotationType.AddAbility)) {
-      const grantedIds = annotationDetailInts(annotation, 'grpid').filter((id) =>
-        keywordNames.has(id),
-      )
+      const rowIds = annotationDetailInts(annotation, 'grpid')
+      const grantedIds = rowIds.filter((id) => keywordNames.has(id))
+      const rules = rowIds.flatMap((id) => {
+        const source = objects?.get(annotationDetailInt(annotation, 'originalAbilityObjectZcid'))
+        const shown = source?.isFacedown
+          ? undefined
+          : presentationObject(source, { copyDefinitions })
+        const own = cardMeta.get(shown?.grpId ?? 0)
+        const text = keywordNames.has(id)
+          ? undefined
+          : abilityCard(id, own, cardMeta)?.abilities?.[id]?.text.trim()
+        return text ? [{ text, from: objectName(shown, cardMeta) }] : []
+      })
       for (const id of affected) {
         const ids = grantedAbilities.get(id) ?? new Set<number>()
         grantedIds.forEach((grpId) => ids.add(grpId))
         grantedAbilities.set(id, ids)
+        if (rules.length) {
+          grantedRules.set(id, [...(grantedRules.get(id) ?? []), ...rules])
+        }
       }
     }
   }
@@ -217,6 +232,7 @@ export function permanentState(
           ...(removed ? [] : (card.mechanicHelp ?? [])),
           ...granted.flatMap((grpId) => keywordHelp.get(grpId) ?? []),
         ],
+        grantedRules: grantedRules.get(card.instanceId),
         classLevel: classLevels.get(card.instanceId),
         loyaltyActivationsRemaining: loyaltyUses.get(card.instanceId),
         limitedAbilities: abilityUses.get(card.instanceId)?.flatMap(({ grpId, usesRemaining }) => {

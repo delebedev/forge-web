@@ -145,6 +145,8 @@ export type CardView = {
   /** The number of distinct abilities on the current Ring emblem. */
   ringAbilities?: number
   limitedAbilities?: { text: string; usesRemaining: number }[]
+  /** Abilities other than keywords that an effect gives the permanent, with the card each one belongs to. */
+  grantedRules?: { text: string; from?: string }[]
   solved?: boolean
   /** Set while the permanent is prepared, with the spell its controller may cast a copy of when known. */
   prepared?: { spell?: string }
