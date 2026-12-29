@@ -12,7 +12,7 @@ import {
 } from '@engine/state/presentation-policy'
 import type { GreFrameBatch } from './gre-frame-source'
 
-type Context = { state: GameState; prompt: boolean; live: boolean; privateMatch: boolean }
+type Context = { state: GameState; prompt: boolean; live: boolean; multiplayer: boolean }
 type ReplayBeat = { step: Step; previous?: Step; offset: number; ms: number }
 
 /** Owns the displayed position. The fold and dispatch always run at the head. */
@@ -206,7 +206,7 @@ export class PresentationCursor {
   }
 
   private observe(previousStep: Step | null, step: Step) {
-    const { state, live, privateMatch } = this.context()
+    const { state, live, multiplayer } = this.context()
     const oldest = this.steps.all[0]
     const terminalCombat =
       state.gameOver && presentationHints(step).some((hint) => hint.combatSourceId)
@@ -220,7 +220,7 @@ export class PresentationCursor {
       previousStep &&
       !step.full &&
       live &&
-      !privateMatch &&
+      !multiplayer &&
       (!state.gameOver || terminalCombat) &&
       !hidden &&
       this.dwell === HUMAN_DWELL

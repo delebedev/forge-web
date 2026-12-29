@@ -1,3 +1,4 @@
+import { browserContext } from './browser-context'
 import { afterEach, beforeEach, describe, expect, it, mock, spyOn } from 'bun:test'
 import { GreSessionStore, playerFailureText } from './gre-session'
 import { parseGreMatchConfig } from './gre-match'
@@ -325,6 +326,34 @@ it('routes native start rejection through browser failure recovery', async () =>
     session.clear()
     retained.mockRestore()
     navigate.mockRestore()
+  }
+})
+
+it('refuses an unsupported position before Forge can silently skip a card', async () => {
+  const engine = new BrowserEngine(() => {})
+  const create = spyOn(engine, 'createMatch')
+  const check = spyOn(engine, 'validatePuzzle').mockResolvedValue({ status: 'Invalid' })
+  const session = sessionStore(null, () => engine)
+  try {
+    session.startBrowser(
+      {
+        gameType: 'puzzle',
+        privateMatch: true,
+        challengeId: 'linked-position',
+        puzzleText: 'opening',
+      },
+      false,
+    )
+    const failure = await session.connectBrowser(session.config!).catch((error: unknown) => error)
+    expect(failure).toMatchObject({
+      message: 'This position is unsupported. Ask for a fresh link.',
+    })
+    expect(check).toHaveBeenCalledWith('opening')
+    expect(create).not.toHaveBeenCalled()
+  } finally {
+    session.clear()
+    create.mockRestore()
+    check.mockRestore()
   }
 })
 
@@ -2250,6 +2279,30 @@ describe('resuming a saved browser match', () => {
     values.set('forge:gre:lastMatchConfig', JSON.stringify(stored))
     return values
   }
+
+  it('opening and leaving a linked position preserves the other game and its tab config', async () => {
+    path = '/play/position'
+    const values = tab(config)
+    const saved = new MemorySavedMatches()
+    const original = savedMatch()
+    saved.saved = original
+    const session = reloaded(saved)
+    expect(session.config).toBeNull()
+    session.startBrowser(
+      {
+        gameType: 'puzzle',
+        challengeId: 'linked-position',
+        puzzleText: 'opening',
+        privateMatch: true,
+      },
+      false,
+    )
+    expect(session.config?.challengeId).toBe('linked-position')
+    expect(browserContext(session.config)).toBeNull()
+    session.clear()
+    expect(await saved.load()).toEqual(original)
+    expect(values.get('forge:gre:lastMatchConfig')).toBe(JSON.stringify(config))
+  })
 
   it('a page reloaded before its match existed starts the same game again', async () => {
     const lifecycle = spyOn(analytics, 'trackBrowserLifecycle')

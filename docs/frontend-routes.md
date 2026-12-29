@@ -5,7 +5,7 @@ which installs the route resolver and mounts `RouterProvider` and `ShellRoot`.
 `resolveRoute` in `client/src/app/routes.ts` matches `location.pathname` against its
 `ROUTES` table; `client/src/shared/router.tsx` owns the router store and `useRouter`,
 and `ShellRoot` dispatches on the resolved route name. Entering or leaving a
-private table uses a full page load to isolate recording. Links to `/changelog` also load the
+private table or linked position uses a full page load to isolate recording. Links to `/changelog` also load the
 page in full, because its entries arrive in the initial HTML; they open a new tab so a running
 game survives. For other routes navigation is client-side.
 
@@ -22,6 +22,7 @@ game survives. For other routes navigation is client-side.
 | `/play/table#<code>`       | `TableRoute` → `TablePage`     | no          | The table: lobby, game and result, for its host and its guests. The code is the invite and stays in the fragment. `?as=2` seats a second person from the same browser. |
 | `/play/table?pod#<code>`   | `TableRoute` → `PodPage`       | no          | One invite for a shared eight-seat draft, deck building and private duels. Each browser holds one seat. |
 | `/play/friend#<code>`      | `Friends`                      | no          | Two-player invites from a page opened before tables had a lobby. Without a code it hosts such a room in development; production returns 404.                           |
+| `/play/position#v1.…` | `LinkedPosition` → `GrePlay` | no | [Unlisted position](adr/019-position-links.md) in a separate tab, outside saved games and challenge progress |
 | `/play/game`               | `GameSetupRoute` → `GameSetup` | no          | Setup: format, deck, opponent. Opens on Commander, or Constructed with `?format=constructed`; guests keep decks in this browser                                                                                                 |
 | `/play/limited`            | `LimitedRoute` → `LimitedView` | no          | Draft/sealed mode picker, `?mode=draft\|sealed`                                                                                                                        |
 | `/challenges`              | `ChallengesView`               | dev         | Curated puzzle browser; production returns 404                                                                                                                         |

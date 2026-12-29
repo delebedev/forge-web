@@ -159,7 +159,7 @@ export class GreStore {
       state: this.state,
       prompt: !!this.prompt,
       live: !!this.source?.canSend,
-      privateMatch: !!this.privateMatch,
+      multiplayer: this.privateMatch && this.currentGameType !== 'puzzle',
     }),
     () => this.publish(),
   )
