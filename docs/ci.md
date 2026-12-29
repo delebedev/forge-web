@@ -364,7 +364,7 @@ measure the whole job container; counters are cumulative, so compare before/afte
 values and report queue/startup separately from execution using workflow metadata.
 
 The Test report job publishes a run summary after the gate, including failed or
-reused-proof runs. It shows reported outcomes by suite, job queue and occupancy
+reused-proof runs, except in the docs scope. It shows reported outcomes by suite, job queue and occupancy
 times, command durations, sampled memory versus limits, CPU consumption and
 memory event deltas. Earlier successful producer attempts remain identified on
 partial reruns. Retry delay is included in trigger-to-gate time and marked as
