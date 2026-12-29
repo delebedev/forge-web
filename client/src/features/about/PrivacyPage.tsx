@@ -74,9 +74,10 @@ export function PrivacyPage() {
           <h2>Want it deleted?</h2>
           <p>
             Write to <a href="mailto:hello@forgeweb.app">hello@forgeweb.app</a>. We can delete your
-            account, your visits and your reports, and a game you reported. If you play without an
-            account, tell us when you played and with which decks, so we can find your visits. We
-            keep no link to your other games, so we don’t look those up.
+            account, your visits and your reports, and any game that a bug report or an automatic
+            report names. If you play without an account, tell us when you played and with which
+            decks, so we can find your visits. We keep no link to your other games, so we don’t look
+            those up.
           </p>
         </section>
       </div>

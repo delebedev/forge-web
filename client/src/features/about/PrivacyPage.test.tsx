@@ -7,6 +7,7 @@ test('Privacy says what is kept, what is not and how to have it deleted', () => 
   expect(html).toContain('the games you play against the computer or with friends')
   expect(html).toContain('We may keep games for good')
   expect(html).toContain('We don’t keep who played them')
+  expect(html).toMatch(/any game that a bug report or an automatic report\s+names/)
   expect(html).toContain('We keep no link to your other games')
   expect(html).toContain('A game with friends is kept without the names typed at the table')
   expect(html).toContain('The table’s lobby and the draft itself are also covered by')
