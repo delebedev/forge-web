@@ -72,8 +72,8 @@ so they survive restyling and recomposition.
 | `data-ability-grp-id` | Exact action control | Ability identity when present |
 | `data-source-zone` | Action control | GRE `zoneType` of the action's source |
 | `data-alternative-keyword` | Exact cast control | Alternative keyword key such as `jump_start`, or `unknown` for an unresolved alternative. Missing on ordinary casts. |
-| `data-cast-reason`      | Text in a cast choice| Empty; the words of the ability that allows the cast|
-| `data-cast-effect`      | Text in a cast choice| Empty; what the option changes in the spell's effect|
+| `data-cast-reason` | Text in cast choice | Empty; words of the ability that allows the cast |
+| `data-cast-effect` | Text in cast choice | Empty; what the option changes in the effect |
 | `data-alternative-cost` | Exact action control | `true` when the action carries an alternative cost |
 | `data-prompt` | Prompt container | Prompt kind, e.g. `targets`, `attackers` |
 | `data-choice-id` | Selectable answer | Prompt's choice id or card instance id |
