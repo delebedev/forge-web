@@ -14,6 +14,7 @@
     "e2e/match/gre-prompt-transport.spec.ts",
     "e2e/match/gre-static-choice-transport.spec.ts",
     "e2e/match/match-route.spec.ts",
+    "e2e/match/page-update.spec.ts",
     "e2e/match/start-notices.spec.ts",
     "e2e/product/course-result.spec.ts"
   ]

@@ -3,13 +3,16 @@ import { greStore } from '@engine/runtime/gre-store'
 import { setReportingContext } from '@shared/observability/reporting'
 import { createRoot } from 'react-dom/client'
 import { RouterProvider, installRoutes } from '@shared/router'
+import { liveRelease } from '@shared/release/live-release'
+import { holdsUnsaved, updateOnMove } from './page-update'
 import { resolveRoute } from './routes'
 import { ShellRoot } from './ShellRoot'
 import { AppCrashRecovery } from './AppCrashRecovery'
 import { FeedbackDialog } from '@shared/ui/FeedbackDialog'
 import { WhatsNewProvider } from '@features/whats-new/WhatsNewController'
 
-installRoutes(resolveRoute)
+liveRelease.keepWhile(holdsUnsaved)
+installRoutes(resolveRoute, updateOnMove)
 
 /** One React root for the whole app. */
 export function mountApp(target: HTMLElement): void {

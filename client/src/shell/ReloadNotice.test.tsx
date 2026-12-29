@@ -28,8 +28,10 @@ test('the reload notice waits while a browser game is running or recovering', ()
   expect(notice('recovering')).toBe('')
 })
 
-test('the reload notice shows outside a running game', () => {
+test('a page that can no longer go on asks for a reload outside a running game', () => {
   for (const phase of ['idle', 'preparing', 'failed', 'lost'] as const) {
-    expect(notice(phase)).toContain('Forge Web was updated. Reload the page to keep playing.')
+    expect(notice(phase)).toContain(
+      'Forge Web was updated and this page no longer works. Reload it to go on.',
+    )
   }
 })

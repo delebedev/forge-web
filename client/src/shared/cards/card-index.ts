@@ -6,6 +6,7 @@
 
 import { catalogArtwork, type CardImages } from './card-artwork'
 import { z } from 'zod'
+import { liveRelease } from '@shared/release/live-release'
 import { releaseAssetBytes } from '@engine/worker/browser-release'
 import { parseMechanicHelp } from '@engine/runtime/gre-card-meta'
 import { SealedSetSchema, type GreCardMetaDto, type SealedSet } from '@shared/api/contracts'
@@ -188,7 +189,13 @@ let loaded: CardIndex | null = null
 let loading: Promise<CardIndex> | null = null
 
 async function releaseJson(path: string): Promise<unknown> {
-  return JSON.parse(new TextDecoder().decode(await releaseAssetBytes(path)))
+  try {
+    return JSON.parse(new TextDecoder().decode(await releaseAssetBytes(path)))
+  } catch (error) {
+    // An older release's card files may be gone; the page then asks for a reload.
+    void liveRelease.pageFailed()
+    throw error
+  }
 }
 
 /** Loads the index once per page; a failed load is retried by the next caller. */

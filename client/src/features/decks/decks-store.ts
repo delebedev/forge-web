@@ -327,6 +327,11 @@ export class DecksStore {
     )
   }
 
+  /** True while a change to a deck, or its deletion, is not kept yet. */
+  get pending(): boolean {
+    return this.state.mutating || [...this.sessions].some((session) => session.pending)
+  }
+
   private async readDeck(id: string): Promise<DeckView> {
     const kept = isBrowserDeck(id) && this.browser.find(id)
     if (kept) {

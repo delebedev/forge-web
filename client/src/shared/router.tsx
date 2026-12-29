@@ -24,6 +24,9 @@ export interface RouterApi extends RouterState {
 /** Resolves the current `location` against the application's route table. */
 export type RouteResolver = (lastMatchPath: string | null) => RouterState
 
+/** Takes the live release at a move between pages; true when the page is reloading at its new address. */
+export type PageUpdate = (from: RouterState, to: RouterState) => boolean
+
 class RouterStore {
   private state: RouterState = {
     path: '/',
@@ -33,6 +36,7 @@ class RouterStore {
     lastMatchPath: null,
   }
   private resolve: RouteResolver | null = null
+  private update: PageUpdate = () => false
   private listeners = new Set<() => void>()
 
   constructor() {
@@ -41,8 +45,9 @@ class RouterStore {
     }
   }
 
-  install(resolve: RouteResolver): void {
+  install(resolve: RouteResolver, update?: PageUpdate): void {
     this.resolve = resolve
+    this.update = update ?? this.update
     // Resolution updates the document head, so a non-browser test that defines
     // `location` without `document` keeps the initial state.
     if (typeof document !== 'undefined') {
@@ -59,7 +64,11 @@ class RouterStore {
         location.reload()
         return
       }
-      this.state = this.resolve(this.state.lastMatchPath)
+      const next = this.resolve(this.state.lastMatchPath)
+      if (this.update(this.state, next)) {
+        return
+      }
+      this.state = next
     }
     considerSessionReplay()
     for (const listener of this.listeners) {
@@ -95,8 +104,8 @@ class RouterStore {
 const routerStore = new RouterStore()
 
 /** Installs the application's route table and resolves the current location. */
-export function installRoutes(resolve: RouteResolver): void {
-  routerStore.install(resolve)
+export function installRoutes(resolve: RouteResolver, update?: PageUpdate): void {
+  routerStore.install(resolve, update)
 }
 
 /** Stable identity, importable outside a component — `gre-session.ts` and `stores/auth.ts` navigate through this directly. */
