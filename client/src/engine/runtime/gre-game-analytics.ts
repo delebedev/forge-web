@@ -134,14 +134,16 @@ export class GameAnalytics implements Required<
     }
   }
 
-  sessionBegun(): void {
+  sessionBegun(continued = false): void {
     this.matchId = ''
     this.gameContext = null
     this.challengeId = ''
-    this.startAt = 0
     this.completed = false
-    this.firstAction = false
-    this.turnMilestones.clear()
+    if (!continued) {
+      this.startAt = 0
+      this.firstAction = false
+      this.turnMilestones.clear()
+    }
     this.browserBoardReady = false
     this.boardReadyAt = 0
     this.lastSentAt = 0
@@ -170,13 +172,16 @@ export class GameAnalytics implements Required<
     return matchId && matchId === this.aiTimeoutMatchId ? this.aiTimeoutCount : 0
   }
 
-  gameStarted(config: GreStartConfig, matchId: string): void {
+  gameStarted(config: GreStartConfig, matchId: string, continued = false): void {
     if (config.privateMatch) {
       return
     }
     this.matchId = matchId
     this.gameContext = gameAnalyticsContext(config)
     this.challengeId = config.execution === 'browser' ? (config.challengeId ?? '') : ''
+    if (continued) {
+      return
+    }
     this.startAt = Date.now()
     trackGameStart({ ...this.gameContext, matchId })
   }

@@ -3214,6 +3214,7 @@ describe('resuming a saved browser match', () => {
       const lifecycle = spyOn(analytics, 'trackBrowserLifecycle')
       const resume = spyOn(analytics, 'trackGameResume')
       const asked = spyOn(analytics, 'trackGameRecovery')
+      const starts = spyOn(analytics, 'trackGameStart')
       const plans: recovery.ReplayPlan[] = []
       const deaths: Error[] = []
       const replay = spyOn(recovery, 'replayBrowserMatch').mockImplementation(
@@ -3234,6 +3235,7 @@ describe('resuming a saved browser match', () => {
         lifecycle,
         resume,
         asked,
+        starts,
         replay,
         spyOn(router, 'reactNavigate').mockImplementation(() => {}),
       )
@@ -3263,7 +3265,7 @@ describe('resuming a saved browser match', () => {
         },
       )
       expect(await session.resumeSaved(saved.saved, 'offer')).toBe(true)
-      for (const seen of [lifecycle, resume, asked]) {
+      for (const seen of [lifecycle, resume, asked, starts]) {
         seen.mockClear()
       }
       plans.length = 0
@@ -3275,6 +3277,7 @@ describe('resuming a saved browser match', () => {
         lifecycle,
         resume,
         asked,
+        starts,
         crash: (failure: Error = engineDeath()) =>
           (session as unknown as { failBrowser(error: Error): Promise<void> }).failBrowser(failure),
         async answer(msgId: number) {
@@ -3335,6 +3338,7 @@ describe('resuming a saved browser match', () => {
       expect(stages(game.resume)).toEqual(['started', 'resumed', 'started', 'resumed'])
       expect(game.resume.mock.calls.every(([, , detail]) => detail?.via === 'crash')).toBe(true)
       expect(game.asked).not.toHaveBeenCalled()
+      expect(game.starts).not.toHaveBeenCalled()
       game.session.clear()
     })
 
@@ -3378,8 +3382,8 @@ describe('resuming a saved browser match', () => {
       },
     )
 
-    it('leaves a stalled engine, a catalog failure and an incomplete save to the panel', async () => {
-      for (const cause of ['stall', 'catalog', 'save'] as const) {
+    it('leaves a stall, a timed-out answer, a catalog failure and an incomplete save to the panel', async () => {
+      for (const cause of ['stall', 'answer', 'catalog', 'save'] as const) {
         const game = await live(new MemorySavedMatches())
         if (cause === 'save') {
           spyOn(game.saved, 'append').mockRejectedValueOnce(new DOMException('full', 'QuotaError'))
@@ -3389,9 +3393,11 @@ describe('resuming a saved browser match', () => {
           engineDeath(
             cause === 'stall'
               ? { category: 'progress', kind: 'timeout' }
-              : cause === 'catalog'
-                ? { category: 'catalog' }
-                : {},
+              : cause === 'answer'
+                ? { kind: 'timeout' }
+                : cause === 'catalog'
+                  ? { category: 'catalog' }
+                  : {},
           ),
         )
         expect(game.plans).toHaveLength(0)
@@ -3399,6 +3405,33 @@ describe('resuming a saved browser match', () => {
         expect(stages(game.lifecycle)).toEqual(['failed'])
         game.session.clear()
       }
+    })
+
+    it('retries a worker that fell silent', async () => {
+      const game = await live()
+      await game.answer(11)
+      await game.crash(
+        engineDeath({ category: 'heartbeat', operation: 'heartbeat', kind: 'timeout' }),
+      )
+      expect(game.plans).toHaveLength(1)
+      expect(game.session.snapshot().browserPhase).toBe('active')
+      game.session.clear()
+    })
+
+    it('says where a retry that replays differently went apart', async () => {
+      const game = await live()
+      await game.answer(11)
+      const sequence = { phase: 'checkpoint', expected: 7, actual: 6 } as const
+      game.deaths.push(
+        new recovery.BrowserRecoveryError('differs', 'checkpoint-state-id-differs', sequence),
+      )
+      await game.crash()
+      expect(game.resume.mock.calls.at(-1)).toMatchObject([
+        'failed',
+        {},
+        { via: 'crash', reason: 'checkpoint-state-id-differs', sequence },
+      ])
+      game.session.clear()
     })
 
     it('still reports the crash when the player leaves before its save is read', async () => {

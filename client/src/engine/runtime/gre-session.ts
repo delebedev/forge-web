@@ -1237,7 +1237,11 @@ export class GreSessionStore {
           ...active,
           fetchCardMeta: (ids) => engine.fetchCardMeta(ids),
         },
-        rebuiltSave ? { ...recovered, saved: rebuiltSave } : recovered,
+        {
+          ...recovered,
+          ...(rebuiltSave ? { saved: rebuiltSave } : {}),
+          continued: this.crashRetry,
+        },
       )
       if (saveError && context) {
         trackGameResume('save-failed', context, { reason: 'save-failed', error: saveError })
@@ -1792,6 +1796,7 @@ export class GreSessionStore {
         ...detail,
         durationMs,
         reason: launch.resumeFailureReason(outcome.diagnostic),
+        sequence: outcome.diagnostic.recoverySequence,
         ...(outcome.error instanceof Error ? { error: outcome.error.name } : {}),
       })
     }

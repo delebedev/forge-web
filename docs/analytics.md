@@ -412,14 +412,18 @@ and the events that take its fields. So `failed` means the player saw the panel,
 each attempt has one terminal event, and `match-started` with `auto_retry=1`
 counts starts that succeeded only on the restart.
 
-An engine that dies in a running solo game also gets one automatic retry: a fresh worker
-replays the save through the player's last answer. The crash sends `auto-retry` with
-`last_stage=match-started`, its own error report and `game-resume` `started` with `via=crash`;
-`resumed` or `failed` gives the result (neither follows when the player leaves first), and `game-start` is not sent again. The rebuilt
-game's `match-started` carries `reason=crash`. A retry that fails sends `failed`, as the
-player then sees the stopped panel. The next retry needs a new answer first, also after a
-reload, so a second crash at the same answer sends `failed` directly. A stalled engine, an answer that
-timed out, a failed download, a friends' table and a game that is not saved get no retry.
+An engine that dies in a running solo game also gets one automatic retry: a fresh
+worker replays the save through the player's last answer. The crash sends
+`auto-retry` with `last_stage=match-started`, its own error report and
+`game-resume` `started` with `via=crash`; `resumed` or `failed` gives the result
+(neither follows when the player leaves first). The game carries on: `game-start`,
+`game-first-action` and turn milestones are not sent again, and `game-complete`
+measures from the original start. The rebuilt game's `match-started` carries
+`reason=crash`. A retry that fails sends `failed`, as the player then sees the
+stopped panel. The next retry needs a new answer first, also after a reload, so a
+second crash at the same answer sends `failed` directly. A stalled engine, an
+answer that timed out, a failed download, a friends' table and a game that is not
+saved get no retry.
 
 `failed`, `auto-retry` and `game-complete` carry `hidden_ms`, the total time the
 page was hidden since the attempt began (a recovery or Play again begins a new

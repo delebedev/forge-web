@@ -17,10 +17,13 @@ export type RebuiltSave =
  * into its fields.
  */
 export interface GreStoreObserver {
-  /** A new match session begins; per-game bookkeeping starts clean. */
-  sessionBegun?(): void
+  /**
+   * A new match session begins; per-game bookkeeping starts clean. `continued` when it carries on
+   * the game this page was playing, after its engine crashed.
+   */
+  sessionBegun?(continued: boolean): void
   /** The match the session plays is known. Fires before any recovered frames are folded. */
-  gameStarted?(config: GreStartConfig, matchId: string): void
+  gameStarted?(config: GreStartConfig, matchId: string, continued: boolean): void
   /** The frame source is about to attach; `recovered` is a collector carried over a reload. */
   sourceAttached?(
     config: GreStartConfig & { matchId: string },
