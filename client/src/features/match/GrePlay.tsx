@@ -20,7 +20,7 @@ import { useBoardSnapshot } from '@engine/runtime/hooks'
 import type { GreStartConfig } from '@engine/runtime/start'
 import { useBoardReport } from './useBoardReport'
 import { cx } from '@shared/react/cx'
-import { Board, EmptyPlaymat } from './tabletop/Board'
+import { Board, type BoardProps, EmptyPlaymat } from './tabletop/Board'
 import { BoardFamiliar } from './familiar/BoardFamiliar'
 import { usePrioritySnapshot } from './priority-runtime'
 import styles from './GrePlay.module.css'
@@ -61,8 +61,7 @@ export function GrePlay({
   outcomeExtra,
   outcomeContent,
   winHoldMs,
-  tableControls,
-  tableClosed,
+  privateTable,
   backLabel,
 }: {
   initialConfig?: GreStartConfig | null
@@ -90,8 +89,7 @@ export function GrePlay({
   outcomeExtra?: ReactNode
   outcomeContent?: ReactNode
   winHoldMs?: number
-  tableControls?: ReactNode
-  tableClosed?: boolean
+  privateTable?: BoardProps['privateTable'] & { closed?: boolean }
   backLabel?: string
 }) {
   const board = useBoardSnapshot()
@@ -249,7 +247,7 @@ export function GrePlay({
   }>()
   const canReview =
     interactive &&
-    tableControls === undefined &&
+    !privateTable &&
     initialConfig?.execution === 'browser' &&
     !initialConfig.privateMatch &&
     (board.connected || board.gameOver)
@@ -400,21 +398,17 @@ export function GrePlay({
           </section>
         )}
 
-        {showEmptyPlaymat && tableControls !== undefined && !tableClosed && <TableLoading />}
-        {showEmptyPlaymat &&
-          tableControls === undefined &&
-          !unsupported &&
-          !launchError &&
-          !leaveError && (
-            <GameLoading
-              recovering={browserPhase === 'recovering'}
-              position={!!initialConfig?.challengeId && !!initialConfig.privateMatch}
-              puzzle={browserPhase === 'opening-puzzle' || initialConfig?.gameType === 'puzzle'}
-              status={browserStatus}
-              progress={waitingForBrowserState ? undefined : browserProgress}
-              onCancel={onBackToPlay ? leaveGame : undefined}
-            />
-          )}
+        {showEmptyPlaymat && privateTable && !privateTable.closed && <TableLoading />}
+        {showEmptyPlaymat && !privateTable && !unsupported && !launchError && !leaveError && (
+          <GameLoading
+            recovering={browserPhase === 'recovering'}
+            position={!!initialConfig?.challengeId && !!initialConfig.privateMatch}
+            puzzle={browserPhase === 'opening-puzzle' || initialConfig?.gameType === 'puzzle'}
+            status={browserStatus}
+            progress={waitingForBrowserState ? undefined : browserProgress}
+            onCancel={onBackToPlay ? leaveGame : undefined}
+          />
+        )}
 
         {browserPhase === 'failed' && browserError && !launchError && (
           <BrowserStoppedPanel
@@ -491,7 +485,7 @@ export function GrePlay({
             </button>
           </section>
         )}
-        {showEmptyPlaymat && <EmptyPlaymat tableControls={tableControls} />}
+        {showEmptyPlaymat && <EmptyPlaymat tableControls={privateTable?.controls} />}
         {!showEmptyPlaymat && (
           <Board
             board={board}
@@ -578,17 +572,14 @@ export function GrePlay({
                     Review game
                   </button>
                 )}
-                {SaveMoment &&
-                  interactive &&
-                  tableControls === undefined &&
-                  !initialConfig?.privateMatch && (
-                    <Suspense fallback={null}>
-                      <SaveMoment board={board} puzzle={initialConfig?.challengeId} />
-                    </Suspense>
-                  )}
+                {SaveMoment && interactive && !privateTable && !initialConfig?.privateMatch && (
+                  <Suspense fallback={null}>
+                    <SaveMoment board={board} puzzle={initialConfig?.challengeId} />
+                  </Suspense>
+                )}
               </>
             }
-            tableControls={tableControls}
+            privateTable={privateTable}
             onReviewResult={canReview ? () => events.report('final-board') : undefined}
             onHistory={
               canReview
@@ -609,8 +600,8 @@ export function GrePlay({
                 />
               )
             }
-            onReportBug={tableControls !== undefined ? undefined : reportBug}
-            visitor={interactive && !initialConfig?.privateMatch && <BoardFamiliar board={board} />}
+            onReportBug={privateTable ? undefined : reportBug}
+            visitor={interactive && <BoardFamiliar board={board} />}
           />
         )}
       </section>

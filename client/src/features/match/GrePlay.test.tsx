@@ -67,11 +67,18 @@ test('puzzles and recovery also start on a bare playmat', () => {
 
 test('a private table keeps its options available before the deal', () => {
   const html = renderToStaticMarkup(
-    <GrePlay browserPhase="active" tableControls={<button>Leave table</button>} />,
+    <GrePlay browserPhase="active" privateTable={{ controls: <button>Leave table</button> }} />,
   )
   expect(html).toContain('data-playmat=')
   expect(html).toContain('Board options')
   expect(html).not.toContain('Battlefield')
+})
+
+test('a private table without controls still owns its loading feedback', () => {
+  const html = renderToStaticMarkup(<GrePlay browserPhase="active" privateTable={{}} />)
+  expect(html).toContain('data-playmat=')
+  expect(html).not.toContain('Board options')
+  expect(html).not.toContain('Starting game')
 })
 
 test('only the detail and bar change when the rules finish loading', () => {
@@ -128,11 +135,11 @@ test('solo review names the active seat and preserves the viewer perspective', (
 test('a table before the deal names the people who are away', () => {
   const html = renderToStaticMarkup(
     <TablePeopleContext value={tablePeople({ away: [2, 3] })}>
-      <GrePlay browserPhase="active" tableControls={<button>Leave table</button>} />
+      <GrePlay browserPhase="active" privateTable={{}} />
     </TablePeopleContext>,
   )
   expect(html).toContain('Waiting for Ada and Bo to reconnect.')
-  expect(html).toContain('Board options')
+  expect(html).not.toContain('Board options')
   expect(html).not.toContain('Starting game')
 })
 

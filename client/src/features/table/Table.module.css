@@ -9,10 +9,10 @@
 .bar a, .bar button { color: var(--public-text); text-decoration: none; }
 .bar a:hover, .bar button:hover, .control:hover { color: var(--public-accent); }
 .panel { max-width: 1080px; margin: clamp(24px, 4vh, 48px) auto 0; padding: 0 32px; }
-.panel :is(h1, h2, p), .dialog p, .notice p, .after p { margin: 0; }
+.panel :is(h1, h2, p), .notice p, .after p { margin: 0; }
 .panel h1 { font: 600 clamp(28px, 3vw, 40px)/1.12 var(--public-display); letter-spacing: -.045em; overflow-wrap: anywhere; }
 .panel h2 { font: 600 21px/1.25 var(--public-display); letter-spacing: -.028em; overflow-wrap: anywhere; }
-.panel p, .dialog p { color: var(--public-muted); text-wrap: pretty; }
+.panel p { color: var(--public-muted); text-wrap: pretty; }
 /* An open deck beside the seats needs the whole window. */
 .panel:has([data-viewing]) { max-width: 1376px; margin-top: 24px; }
 [data-viewing] .seats { grid-template-columns: minmax(0, 1fr); gap: 10px; }
@@ -66,9 +66,7 @@
 .problem { display: grid; justify-items: start; gap: 12px; padding: 14px 16px; border: 1px solid var(--public-error); border-radius: 7px; }
 .panel .problem, .panel .problem p { color: var(--public-error); }
 .headline + .problem { margin-bottom: 20px; }
-.dialog { display: grid; gap: 24px; padding: 24px; }
 .actions { flex-wrap: wrap; }
-.dialog .actions { justify-content: flex-end; }
 .game { position: relative; width: 100%; height: 100dvh; overflow: hidden; }
 .control { font-size: 13px; color: var(--public-muted); }
 .after { display: grid; justify-items: center; gap: 16px; margin-top: 20px; font-family: var(--public-body); }

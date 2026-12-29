@@ -1,3 +1,4 @@
+import { InviteLink } from '@shared/ui/InviteLink'
 import { LoadingStatus } from '@shared/ui/LoadingStatus'
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { FriendRoomSchema, FriendStatusSchema } from '@contract/wire-schemas'
@@ -5,7 +6,7 @@ import { greStore } from '@engine/runtime/gre-store'
 import { GrePlay } from '@features/match/GrePlay'
 import { readJson } from '@shared/api/decoding'
 import { Button } from '@shared/ui/Button'
-import { Modal } from '@shared/ui/Modal'
+import { ConfirmDialog } from '@shared/ui/ConfirmDialog'
 import { FriendDecks } from './FriendDecks'
 import { FriendRoom, type RoomState, type CloseReason } from './friend-room'
 import styles from './Friends.module.css'
@@ -47,16 +48,6 @@ export default function Friends({
 }
 
 function Invite({ state }: { state: RoomState }) {
-  const [copied, setCopied] = useState(false)
-  const [manual, setManual] = useState(false)
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(state.invite!)
-      setCopied(true)
-    } catch {
-      setManual(true)
-    }
-  }
   return (
     <div className={styles.wait}>
       <span className={styles.kicker}>{state.format} · 1v1</span>
@@ -71,15 +62,7 @@ function Invite({ state }: { state: RoomState }) {
           They can borrow <strong>{state.loan}</strong>.
         </p>
       )}
-      <Button onClick={() => void copy()}>{copied ? 'Link copied' : 'Copy invite link'}</Button>
-      {manual && (
-        <input
-          aria-label="Invite link"
-          readOnly
-          value={state.invite}
-          onFocus={(event) => event.target.select()}
-        />
-      )}
+      {state.invite && <InviteLink link={state.invite} variant="primary" />}
       <p role="status">
         Keep this tab open. Closing or refreshing it ends the game for both of you.
       </p>
@@ -152,8 +135,8 @@ function Game({ room, state }: TableProps) {
         showHeader={false}
         showDeckConfig={false}
         browserPhase="active"
-        tableControls={
-          state.phase === 'playing' && (
+        privateTable={{
+          controls: state.phase === 'playing' && (
             <>
               <button
                 className={styles.control}
@@ -172,41 +155,30 @@ function Game({ room, state }: TableProps) {
                 Leave table
               </button>
             </>
-          )
-        }
+          ),
+        }}
         outcomeExtra={<NextGame state={state} room={room} />}
       />
       {state.phase === 'playing' && confirm && (
-        <Modal
-          open
+        <ConfirmDialog
           title={confirm === 'leave' ? 'Leave the table?' : 'Concede this game?'}
-          onClose={() => setConfirm(undefined)}
-          maxWidth="430px"
-          zIndex={500}
-        >
-          <p>
-            {confirm === 'leave'
+          text={
+            confirm === 'leave'
               ? 'This ends the game for both of you. To play again, you’ll need a new invite.'
-              : 'Your friend wins. You can still play another game together.'}
-          </p>
-          <div className={styles.actions}>
-            <Button variant="secondary" onClick={() => setConfirm(undefined)}>
-              Cancel
-            </Button>
-            <Button
-              onClick={() => {
-                setConfirm(undefined)
-                if (confirm === 'leave') {
-                  room.leave()
-                } else {
-                  void greStore.concede()
-                }
-              }}
-            >
-              {confirm === 'leave' ? 'Close table' : 'Concede game'}
-            </Button>
-          </div>
-        </Modal>
+              : 'Your friend wins. You can still play another game together.'
+          }
+          cancel="Cancel"
+          confirm={confirm === 'leave' ? 'Close table' : 'Concede game'}
+          onClose={() => setConfirm(undefined)}
+          onConfirm={() => {
+            setConfirm(undefined)
+            if (confirm === 'leave') {
+              room.leave()
+            } else {
+              void greStore.concede()
+            }
+          }}
+        />
       )}
     </div>
   )

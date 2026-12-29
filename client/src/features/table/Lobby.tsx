@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { HOST_GRACE_MS, startProblem, type LastGame, type TableState } from '@contract/table-wire'
 import { Button } from '@shared/ui/Button'
-import { TextField } from '@shared/ui/Field'
+import { InviteLink } from '@shared/ui/InviteLink'
 import { SeatsLayout } from '@features/decks/DeckSurface'
 import { DeckTiles } from '@features/decks/DeckTiles'
 import { useDecksSnapshot } from '@features/decks/decks-hooks'
@@ -72,37 +72,6 @@ export function lastGame(last: LastGame): string {
         ? `The last game could not start with ${last.refused.name}’s deck, ${last.refused.deck}.`
         : 'The game could not start. Try again, or choose other decks.'
   }
-}
-
-function Invite() {
-  const [copied, setCopied] = useState(false)
-  const [manual, setManual] = useState(false)
-  // The table's page is its own invite: the code is in the fragment.
-  const link = `${location.origin}/play/table${location.hash}`
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(link)
-      setCopied(true)
-    } catch {
-      setManual(true)
-    }
-  }
-  return (
-    <div className={styles.invite}>
-      {manual && (
-        <TextField
-          aria-label="Invite link"
-          readOnly
-          autoFocus
-          value={link}
-          onFocus={(event) => event.currentTarget.select()}
-        />
-      )}
-      <Button variant="secondary" onClick={() => void copy()}>
-        {copied ? 'Link copied' : 'Copy invite link'}
-      </Button>
-    </div>
-  )
 }
 
 export function Lobby({
@@ -180,7 +149,9 @@ export function Lobby({
       {!open && (
         <div className={styles.headline}>
           <h1>{title}</h1>
-          <Invite />
+          <div className={styles.invite}>
+            <InviteLink link={`${location.origin}/play/table${location.hash}`} />
+          </div>
         </div>
       )}
       {!connected && (
