@@ -101,10 +101,15 @@ const SAFARI_26 = /Version\/26[\d.]* (?:Mobile\/\w+ )?Safari\/[\d.]+$/
 export function browserHint(
   place: 'duel' | 'four-player' | 'four-player-table',
   nav: DeviceNavigator = globalThis.navigator,
+  screen: { width: number; height: number } | undefined = globalThis.screen,
 ): string | null {
   const agent = nav.userAgent ?? ''
-  const ipad = /iPad/.test(agent) || desktopModeIpad(nav)
-  if (place !== 'four-player-table' && (ipad || /iPhone/.test(agent)) && SAFARI_26.test(agent)) {
+  // An iPhone asking for desktop sites looks like an iPad doing the same, except for its screen.
+  const desktopMode = desktopModeIpad(nav)
+  const phoneScreen = !!screen && Math.min(screen.width, screen.height) < 600
+  const ipad = /iPad/.test(agent) || (desktopMode && !phoneScreen)
+  const ios = desktopMode || /iPhone|iPad/.test(agent)
+  if (place !== 'four-player-table' && ios && SAFARI_26.test(agent)) {
     return `Safari 26 often closes games before they end. ${
       ipad ? 'If your iPad can update to iPadOS 27, that helps.' : 'Updating to iOS 27 helps.'
     }`

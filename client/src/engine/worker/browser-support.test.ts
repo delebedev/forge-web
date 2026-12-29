@@ -114,6 +114,14 @@ it('tells Safari 26 on an iPhone or iPad to update, in every setup', () => {
   }
 })
 
+it('gives an iPhone asking for desktop sites the iPhone line', () => {
+  const nav = { userAgent: `${MAC} Version/26.1 Safari/605.1.15`, maxTouchPoints: 5 }
+  expect(browserHint('duel', nav, { width: 390, height: 844 })).toBe(
+    'Safari 26 often closes games before they end. Updating to iOS 27 helps.',
+  )
+  expect(browserHint('duel', nav, { width: 744, height: 1133 })).toContain('iPadOS 27')
+})
+
 it('says four-player games are slower in desktop Firefox, and tells a Firefox host at a table', () => {
   const firefox = { userAgent: FIREFOX, maxTouchPoints: 0 }
   expect(browserHint('duel', firefox)).toBeNull()
