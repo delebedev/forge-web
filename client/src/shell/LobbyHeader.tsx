@@ -88,6 +88,9 @@ export function LobbyHeader() {
           <button type="button" onClick={openWhatsNew}>
             What's new
           </button>
+          <a href="https://forgeweb.app/blog/" target="_blank" rel="noopener noreferrer">
+            Blog
+          </a>
           <a href="/about" onClick={follow}>
             About
           </a>
