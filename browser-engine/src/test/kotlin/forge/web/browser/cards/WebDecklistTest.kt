@@ -19,7 +19,7 @@ class WebDecklistTest {
     private fun CardRepository.import(
         text: String,
         canBeCommander: (String) -> Boolean = { it == "Lightning Bolt" },
-    ): DeckCards = importWebDecklist(text, canBeCommander) { null }
+    ): DeckCards = importWebDecklist(text, canBeCommander) { null }.deck
 
     private fun CardRepository.validate(
         text: String,
@@ -155,11 +155,11 @@ class WebDecklistTest {
     }
 
     @Test
-    fun `invalid commander is rejected without rejecting main deck cards`() {
+    fun `an import reports an invalid commander that validation rejects`() {
         val commanderDeck = "[Commander]\n1 Lightning Bolt\n[Deck]\n99 Mountain"
         val never = { _: String -> false }
 
-        assertContains(rejection { cards.import(commanderDeck, never) }, "Lightning Bolt can't be a commander")
+        assertContains(cards.importWebDecklist(commanderDeck, never) { null }.problems.single(), "Lightning Bolt can't be a commander")
         assertContains(rejection { cards.validate(commanderDeck, null, never) }, "Lightning Bolt can't be a commander")
         cards.validate("1 Lightning Bolt\n99 Mountain", null, never)
     }

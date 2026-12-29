@@ -171,8 +171,9 @@ export function DeckTiles({
         return
       }
       showChecking(false)
-      if (!checked.ok) {
-        setError(checked.errors[0]!)
+      const errors = !checked.ok ? checked.errors : 'problems' in checked ? checked.problems : []
+      if (errors.length) {
+        setError(errors[0]!)
         return
       }
     }

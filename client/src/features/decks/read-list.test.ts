@@ -288,3 +288,30 @@ test('an unknown designated companion cannot be silently repaired into a differe
   )
   expect(result).toMatchObject({ message: expect.stringContaining('Unknown companion') })
 })
+
+test('a readable list its commander makes illegal opens whole, with what is wrong', async () => {
+  const error = "Commander deck has cards outside its commanders' color identity: Forest."
+  const read = await readList('Commander\n1 Thrasios\n\nDeck\n99 Forest', undefined, async () => ({
+    mainboard: [{ name: 'Forest', quantity: 99 }],
+    sideboard: [],
+    commandZone: [{ name: 'Thrasios', quantity: 1 }],
+    errors: [error],
+  }))
+  expect(read.deck.commandZone).toMatchObject([{ name: 'Thrasios', quantity: 1 }])
+  expect(read.deck.cards).toMatchObject([{ name: 'Forest', quantity: 99 }])
+  expect(read.startsOpen).toBe(true)
+  expect(read.problems).toEqual([error])
+})
+
+test('a text without a single card is not a deck list', async () => {
+  const reply = {
+    mainboard: [],
+    sideboard: [],
+    commandZone: [],
+    errors: ['No cards found in decklist'],
+  }
+  const result = await readList('Deck', undefined, async () => reply).catch(
+    (error: unknown) => error,
+  )
+  expect(result).toMatchObject({ message: 'That does not look like a deck list.' })
+})

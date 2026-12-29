@@ -17,6 +17,7 @@ import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 
 class BrowserDecksTest {
@@ -183,6 +184,28 @@ class BrowserDecksTest {
             }.message.orEmpty(),
             "exactly one copy",
         )
+    }
+
+    @Test
+    fun `an import keeps every card of a list its commanders make illegal, which still cannot start`() {
+        val cards = ForgeCardRepository.open()
+        listOf(
+            Triple(listOf("Krenko, Mob Boss"), listOf("Counterspell", "Llanowar Elves"), "color identity: "),
+            Triple(listOf("Goblin Guide"), listOf("Lightning Bolt"), "Goblin Guide can't be a commander"),
+            Triple(listOf("Krenko, Mob Boss", "Purphoros, God of the Forge"), listOf("Lightning Bolt"), "illegal commander partnership"),
+        ).forEach { (commanders, spells, problem) ->
+            val lands = BrowserDecks.Row("Mountain", 100 - commanders.size - spells.size)
+            val text =
+                (listOf("[Commander]") + commanders.map { "1 $it" } + "[Deck]" + spells.map { "1 $it" } + "${lands.quantity} Mountain")
+                    .joinToString("\n")
+            val imported = BrowserDecks.check(cards, text, null, import = true)
+
+            assertEquals(commanders.map { BrowserDecks.Row(it, 1) }, imported.commandZone)
+            assertEquals(spells.map { BrowserDecks.Row(it, 1) } + lands, imported.mainboard)
+            assertContains(imported.errors.single(), problem)
+            assertEquals(imported.errors, BrowserDecks.check(cards, text, "commander", import = false).errors)
+            assertNotNull(BrowserDecks.rejection(listOf(text), commander = true))
+        }
     }
 
     @Test
