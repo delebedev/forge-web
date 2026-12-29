@@ -124,8 +124,7 @@ tabs never load it. `client/src/shared/observability/session-replay.ts` is the w
   problem it shows, and heatmap rows (clicks, scrolls and mouse moves) after seven days.
 
 Match replay journals are separate product diagnostics. They contain one
-player seat's match traffic and the submitted gameplay choices of every person in the game, and exclude GRE
-authentication handshakes. The server's disk only holds a game until the replay archive
+player seat's match traffic and every message the people in the game sent to the engine. The server's disk only holds a game until the replay archive
 has it, and is read through the operator routes; anyone with the bucket's key reads
 the archive. Both limits, 512 MiB in total and 32 MiB per match, are server-configurable.
 
