@@ -1,3 +1,5 @@
+import { ForgeHint } from './ForgeHint'
+import guideStyles from './GameReview.module.css'
 import { GameLoading, TableLoading } from './GameLoading'
 import { reviewEvents } from '@shared/observability/analytics-review'
 import { TurnStrip } from './TurnStrip'
@@ -606,6 +608,30 @@ export function GrePlay({
               )
             }
             onReportBug={privateTable ? undefined : reportBug}
+            coach={
+              canReview &&
+              !initialConfig.puzzleText &&
+              initialConfig.gameType !== 'puzzle' &&
+              !board.gameOver && (
+                <section
+                  className={cx(guideStyles.practice, guideStyles.live)}
+                  data-live-guide=""
+                  aria-label="Forge advice"
+                >
+                  <ForgeHint
+                    key={board.currentMatchId}
+                    store={greStore}
+                    board={board}
+                    enabled={
+                      inputEnabled &&
+                      !priorityState.passing &&
+                      greSession.snapshot().browserPhase === 'active'
+                    }
+                    ask={() => greSession.browserAdvice(board.viewerSeatId)}
+                  />
+                </section>
+              )
+            }
             visitor={interactive && <BoardFamiliar board={board} />}
           />
         )}

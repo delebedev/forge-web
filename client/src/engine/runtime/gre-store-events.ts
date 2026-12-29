@@ -1,5 +1,5 @@
 import type { BrowserReplayCollector } from '@engine/replay/browser-replay-collector'
-import type { GREToClientMessage } from '@engine/generated/gre'
+import type { ClientToGREMessage, GREToClientMessage } from '@engine/generated/gre'
 import type { GameOutcome } from '@engine/state/gre-outcome'
 import type { BrowserFailureSnapshot } from '@shared/observability/browser-failure-snapshot'
 import type { CardMeta } from '@engine/state/gre-view-types'
@@ -42,7 +42,7 @@ export interface GreStoreObserver {
   /** The engine's AI time limit cut a decision off at check `ordinal`; a replay must cut there too. */
   aiCut?(ordinal: number): void
   /** The player answered a decision request: an action or a prompt response, not a settings change. */
-  responseSent?(): void
+  responseSent?(message: ClientToGREMessage): void
   /** A game-state message was folded; `turn` is the turn now shown. */
   turnReached?(turn: number): void
   /** The player's action went out; `actionType` is the engine action type. */
@@ -71,10 +71,17 @@ export interface GreStoreObserver {
 }
 
 export class GreStoreEvents {
-  private readonly observers: readonly GreStoreObserver[]
+  private readonly observers: Set<GreStoreObserver>
 
   constructor(observers: readonly GreStoreObserver[]) {
-    this.observers = observers
+    this.observers = new Set(observers)
+  }
+
+  observe(observer: GreStoreObserver) {
+    this.observers.add(observer)
+    return () => {
+      this.observers.delete(observer)
+    }
   }
 
   emit<K extends keyof GreStoreObserver>(

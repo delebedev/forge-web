@@ -64,6 +64,7 @@ export type BoardProps = {
   onReviewResult?: () => void
   onHistory?: TableFrame['onHistory']
   timeline?: ReactNode
+  coach?: ReactNode
   onReportBug?: () => void
   /** Stands on the table above everything the game draws, and under its dialogs. */
   visitor?: ReactNode
@@ -177,6 +178,7 @@ export function Board({
   onHistory,
   onReviewResult,
   timeline,
+  coach,
   onReportBug,
   visitor,
 }: BoardProps) {
@@ -307,6 +309,7 @@ export function Board({
         </button>
       )}
       {visitor}
+      {!outcome && recap?.label !== 'Stop replay' && coach}
       {(!outcome || inspecting || !interactive) && timeline}
       <div className={styles.phases}>{phases}</div>
       <div className={styles.options}>

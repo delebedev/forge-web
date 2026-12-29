@@ -29,7 +29,7 @@ export function observeTable(
   const game = byId('game')
   const practice = game
     .closest('[data-board]')
-    ?.querySelector<HTMLElement>('[data-practice-controls]')
+    ?.querySelector<HTMLElement>('[data-practice-controls], [data-live-guide]')
   function alignRail() {
     if (wide.matches) {
       const panel = answers.querySelector('.casting[data-beside][open]')
@@ -39,7 +39,7 @@ export function observeTable(
       let top = command.getClientRects().length
         ? command.getBoundingClientRect().top
         : bounds.bottom + 12
-      if (practice && !panel) {
+      if (practice && !panel && practice.offsetHeight) {
         top = Math.min(top, byId('game').getBoundingClientRect().bottom - 128)
         practice.style.setProperty(
           '--practice-bottom',
