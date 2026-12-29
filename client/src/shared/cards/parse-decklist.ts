@@ -4,7 +4,7 @@ import { indexDraftCard } from './catalog'
 import { loadCardIndex } from './card-index'
 import { DECKLIST_RETRY, type DecklistUnavailable } from './decklist-rejection'
 
-/** `problems` are what the engine says a readable deck must settle before a game. */
+/** `problems` are the commander rules a readable deck breaks; its size and copies are not checked. */
 export type ParseDecklistResult =
   { ok: true; deck: ParseDecklistResponse; problems: string[] } | CheckFailure
 

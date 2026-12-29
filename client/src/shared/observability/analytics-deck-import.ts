@@ -36,8 +36,8 @@ function causeProps(causes: Causes): {
 
 /**
  * A pasted decklist opened as a deck. `format` is the bounded dialect the
- * text was written in, never the text. `causes` says why the engine would not
- * start it yet, in the categories of a refusal.
+ * text was written in, never the text. `causes` counts the commander rules it
+ * breaks, in the categories of a refusal; nothing else that blocks a game.
  */
 export function trackDeckPaste(props: {
   source: DeckListSource
