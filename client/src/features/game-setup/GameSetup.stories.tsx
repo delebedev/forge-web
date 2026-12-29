@@ -1,0 +1,77 @@
+import type { Meta, StoryObj } from '@storybook/react-vite'
+import { expect, fn, screen, spyOn, userEvent } from 'storybook/test'
+import { RouterProvider } from '@shared/router'
+import '@shell/public-theme.css'
+import { GameSetup } from './GameSetup'
+import { startersFor } from './preconstructed'
+
+type Args = { userAgent: string }
+
+export default {
+  title: 'Play/Game setup',
+  id: 'play-game-setup',
+  parameters: { layout: 'fullscreen' },
+  argTypes: { userAgent: { table: { disable: true } } },
+  beforeEach: ({ args }) => {
+    const agent = spyOn(navigator, 'userAgent', 'get').mockReturnValue(args.userAgent)
+    const real = window.fetch
+    const request = spyOn(window, 'fetch').mockImplementation(async (input, init) =>
+      String(input) === '/api/friends/availability'
+        ? Response.json({ enabled: true })
+        : real.call(window, input, init),
+    )
+    return () => {
+      agent.mockRestore()
+      request.mockRestore()
+    }
+  },
+  render: () => (
+    <RouterProvider>
+      <div className="public-theme" style={{ height: '100dvh', overflow: 'auto' }}>
+        <GameSetup
+          playerDeck={startersFor('commander')[0]!}
+          onChooseDeck={fn()}
+          onShowDeck={fn()}
+          onStartDefault={fn()}
+          browserAvailability={{ status: 'available' }}
+        />
+      </div>
+    </RouterProvider>
+  ),
+} satisfies Meta<Args>
+
+type Story = StoryObj<Args>
+
+export const IphoneSafari26: Story = {
+  args: {
+    userAgent:
+      'Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.1 Mobile/15E148 Safari/604.1',
+  },
+  parameters: { modes: { phone: { viewport: { width: 390, height: 844 } } } },
+  play: async () => {
+    await expect(screen.getByText(/Updating to iOS 27 helps/)).toBeVisible()
+  },
+}
+
+export const IpadSafari26: Story = {
+  args: {
+    userAgent:
+      'Mozilla/5.0 (iPad; CPU OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.1 Mobile/15E148 Safari/604.1',
+  },
+  parameters: { modes: { tablet: { viewport: { width: 820, height: 1180 } } } },
+  play: async () => {
+    await expect(screen.getByText(/update to iPadOS 27, that helps/)).toBeVisible()
+  },
+}
+
+/** Only the four-player game is slow in Firefox, so a duel says nothing. */
+export const FirefoxFourPlayers: Story = {
+  args: {
+    userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:146.0) Gecko/20100101 Firefox/146.0',
+  },
+  play: async () => {
+    await expect(screen.queryByText(/slower in Firefox/)).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: 'Four players' }))
+    await expect(screen.getByText(/slower in Firefox/)).toBeVisible()
+  },
+}

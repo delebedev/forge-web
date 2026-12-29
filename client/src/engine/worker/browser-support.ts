@@ -1,5 +1,12 @@
 import { trackEngineUnsupported } from '@shared/observability/analytics'
-import { engineDeviceClass, faultyWasmCastVersion, wasmEngineSupported } from './browser-runtime'
+import {
+  desktopBrowser,
+  desktopModeIpad,
+  engineDeviceClass,
+  faultyWasmCastVersion,
+  wasmEngineSupported,
+  type DeviceNavigator,
+} from './browser-runtime'
 
 export type BrowserCapabilities = {
   secureContext: boolean
@@ -81,6 +88,33 @@ export function currentBrowserPreflight(): BrowserPreflightFailure | null {
     faultyWasmCasts: faultyWasmCastVersion(),
     subtleCrypto: typeof crypto !== 'undefined' && crypto.subtle != null,
   })
+}
+
+// Safari's own user agent, to its end: other iOS browsers add or swap in a name of their own. The
+// OS version in it stays at 18 from Safari 26 on, so only `Version` tells.
+const SAFARI_26 = /Version\/26[\d.]* (?:Mobile\/\w+ )?Safari\/[\d.]+$/
+
+/**
+ * A line for a browser that runs the game but is known to do worse at what the player is setting
+ * up, or null. Several iPads on iPadOS 26 cannot get 27; every iPhone on iOS 26 can.
+ */
+export function browserHint(
+  place: 'duel' | 'four-player' | 'four-player-table',
+  nav: DeviceNavigator = globalThis.navigator,
+): string | null {
+  const agent = nav.userAgent ?? ''
+  const ipad = /iPad/.test(agent) || desktopModeIpad(nav)
+  if (place !== 'four-player-table' && (ipad || /iPhone/.test(agent)) && SAFARI_26.test(agent)) {
+    return `Games often close in this version of Safari. ${
+      ipad ? 'If your iPad can update to iPadOS 27, that helps.' : 'Updating to iOS 27 helps.'
+    }`
+  }
+  if (place !== 'duel' && /Firefox\//.test(agent) && desktopBrowser(nav)) {
+    return place === 'four-player'
+      ? 'Four-player games run slower in Firefox. Chrome or Edge is faster.'
+      : 'Four-player games run slower when the host uses Firefox. Chrome or Edge is faster.'
+  }
+  return null
 }
 
 let unsupportedReported = false

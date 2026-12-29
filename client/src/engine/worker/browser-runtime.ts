@@ -103,7 +103,7 @@ export function wasmEngineSupported(
   }
 }
 
-type DeviceNavigator = {
+export type DeviceNavigator = {
   userAgent?: string
   maxTouchPoints?: number
   userAgentData?: { mobile?: boolean }
@@ -138,7 +138,7 @@ export function desktopBrowser(
 }
 
 /** Whether this is iPadOS asking for desktop sites: a Macintosh user agent with touch points. */
-function desktopModeIpad(nav: DeviceNavigator): boolean {
+export function desktopModeIpad(nav: DeviceNavigator): boolean {
   return /Macintosh/.test(nav.userAgent ?? '') && (nav.maxTouchPoints ?? 0) > 1
 }
 

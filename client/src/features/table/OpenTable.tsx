@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react'
+import { browserHint } from '@engine/worker/browser-support'
 import { TableNameSchema, type TableFormat } from '@contract/table-wire'
 import { Button } from '@shared/ui/Button'
 import { TextField } from '@shared/ui/Field'
@@ -40,6 +41,7 @@ export function OpenTable({
   const [together, setTogether] = useState(true)
   const shared = format === 'draft' && together && pod
   const opened = shared ? shared.onCreated : onCreated
+  const hint = format === 'commander' && browserHint('four-player-table')
   const [name, setName] = useState('')
   const [opening, setOpening] = useState(false)
   const [failure, setFailure] = useState<Extract<CreateTableResult, { problem: unknown }>>()
@@ -137,6 +139,7 @@ export function OpenTable({
             browser can see every hand and deck.
           </p>
         )}
+        {hint && <p>{hint}</p>}
         {!shared && !canUseSavedDecks && (
           <p>
             For decks saved in your account, <a href="/login">sign in</a> before you open the table.
