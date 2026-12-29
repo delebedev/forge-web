@@ -134,8 +134,8 @@ describe('product server', () => {
       const replay = ExportSchema.parse(await exported.json())
       expect(replay.matchId).toBe(matchId)
       expect(replay.events.map((event) => event.seq)).toEqual([1, 2, 3, 4, 5])
-      expect(replay.context).toMatchObject({ deviceId: device, accountId })
-      expect(replay.status).toMatchObject({ complete: false, reportId: null })
+      expect(replay.context).toMatchObject({ deviceId: null, accountId: null })
+      expect(replay.status).toMatchObject({ complete: false })
 
       const unknown = `browser-${crypto.randomUUID()}`
       await expectEmpty(await api(`/api/operator/replays/${unknown}`, { headers: operator }), 404)

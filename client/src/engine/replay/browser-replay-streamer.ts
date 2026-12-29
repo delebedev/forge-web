@@ -72,7 +72,6 @@ export class BrowserReplayStreamer {
   private firstObservationSent = false
   private reason = 'streaming'
   private completed = false
-  private reportId: string | undefined
   private revision = 0
   private deliveredRevision = 0
   private timer: ReturnType<typeof setTimeout> | undefined
@@ -296,19 +295,11 @@ export class BrowserReplayStreamer {
     }
   }
 
-  async flush(reason = 'streaming', reportId?: string): Promise<boolean> {
+  async flush(reason = 'streaming'): Promise<boolean> {
     this.completed ||= reason === 'completed'
     reason = this.completed ? 'completed' : reason
-    if (
-      (reason !== 'streaming' && reason !== this.reason) ||
-      (reportId && reportId !== this.reportId)
-    ) {
-      if (reason !== 'streaming') {
-        this.reason = reason
-      }
-      if (reportId) {
-        this.reportId = reportId
-      }
+    if (reason !== 'streaming' && reason !== this.reason) {
+      this.reason = reason
       this.revision++
     }
     if (this.busy) {
@@ -344,7 +335,6 @@ export class BrowserReplayStreamer {
               this.collector,
               this.cursor,
               this.reason,
-              this.reportId,
               undefined,
               this.shift,
             )

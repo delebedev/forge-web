@@ -132,8 +132,17 @@ export function replayRoutes(
           'Content-Disposition': `attachment; filename=${matchId}.greplay.json`,
         })
       },
+      // From the disk store first: the archive's running pass may still hold the game.
+      DELETE: async (ctx) => {
+        if (!operatorOnly(ctx)) {
+          return empty(404)
+        }
+        const matchId = ctx.params['matchId'] ?? ''
+        const stored = await storage(() => store.delete(matchId))
+        return json({ stored, archived: (await archive?.delete(matchId)) ?? null })
+      },
     },
-    // A player asked for their games to be deleted: from the disk store, and from the archive.
+    // The games of one player, while games archived with their player's ids remain.
     '/api/operator/player-replays/delete': {
       POST: async (ctx) => {
         if (!operatorOnly(ctx)) {

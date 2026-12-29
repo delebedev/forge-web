@@ -1,5 +1,6 @@
 import { hasPastedName } from '@shared/cards/pasted-deck-id'
 import {
+  statsId,
   trackBrowserLifecycle,
   type BrowserAnalyticsContext,
 } from '@shared/observability/analytics'
@@ -20,6 +21,7 @@ const PING_MS = 1_500
 export type LiveMatchMarker = {
   attemptId: string
   matchId: string
+  statsId?: string
   gameType: string
   engineBuild?: string
   frontendBuild?: string
@@ -254,6 +256,7 @@ export class LiveMatchMarkers {
         execution: 'browser',
         attemptId: marker.attemptId,
         matchId: marker.matchId,
+        statsId: marker.statsId ?? statsId(marker),
         gameType: marker.gameType,
         ...(marker.deckId ? { deckId: marker.deckId } : {}),
         ...(marker.frontendBuild ? { frontendBuild: marker.frontendBuild } : {}),

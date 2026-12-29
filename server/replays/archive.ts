@@ -8,6 +8,7 @@ import {
   mergeDeltas,
   statusSchema,
   utf8,
+  withoutPlayer,
   type ReplayBundle,
 } from './journal.ts'
 import type { ArchivableReplay, MatchReplayStore, ReplayPlayer } from './store.ts'
@@ -101,7 +102,7 @@ async function withTimeout<T>(request: Promise<T>, timeoutMs: number): Promise<T
 
 /** A match that goes on after it was archived keeps its key, so the longer copy replaces the shorter. */
 export function archiveKey(game: ArchivableReplay): string {
-  return `${dayPrefix(game.createdAtMs)}${game.matchId}.${game.deviceId ?? ''}.${game.accountId ?? ''}${SUFFIX}`
+  return `${dayPrefix(game.createdAtMs)}${game.matchId}${SUFFIX}`
 }
 
 const dayPrefix = (ms: number) => `${new Date(ms).toISOString().slice(0, 10).replaceAll('-', '/')}/`
@@ -119,20 +120,22 @@ const extentOf = (replay: ReplayBundle): Extent => ({
 const holdsMore = (a: Extent, b: Extent) =>
   a.seq > b.seq || (a.seq === b.seq && a.complete && !b.complete)
 
+/** Only games archived before the archive stopped keeping players name one in their key. */
 function belongsTo(key: string, { deviceId, accountId }: ReplayPlayer): boolean {
   const [, device, account] = key.slice(key.lastIndexOf('/') + 1, -SUFFIX.length).split('.')
   return (!!deviceId && device === deviceId) || (!!accountId && account === accountId)
 }
 
 /**
- * One line with the header and status, then the journal's own lines. Decompression and compression run on
- * worker threads and the journal is never parsed here, so a large game does not hold up requests.
+ * One line with the header, without who played, and the status, then the journal's own lines.
+ * Decompression and compression run on worker threads and the journal is never parsed here, so a
+ * large game does not hold up requests.
  */
 export async function packReplay(game: ArchivableReplay): Promise<Uint8Array> {
   const lines =
     game.compressed.length === 0 ? new Uint8Array() : await promisify(gunzip)(game.compressed)
   const { header, status } = game.journal
-  const head = utf8(`${JSON.stringify({ header, status })}\n`)
+  const head = utf8(`${JSON.stringify({ header: withoutPlayer(header), status })}\n`)
   return Bun.zstdCompress(Buffer.concat([head, lines]), { level: LEVEL })
 }
 
@@ -254,8 +257,8 @@ export class ReplayArchive {
     }
   }
 
-  /** The most complete copy of a game. The id does not tell its day, so this looks at each day since the first. */
-  async find(matchId: string): Promise<ReplayBundle | null> {
+  /** A game's files: more than one for some older games. Its id does not tell its day, so this looks at each. */
+  private async keysOf(matchId: string): Promise<string[]> {
     const days: string[] = []
     for await (const first of this.bucket.keys()) {
       for (
@@ -270,8 +273,13 @@ export class ReplayArchive {
     const keys = await Promise.all(
       days.map((day) => Array.fromAsync(this.bucket.keys(`${day}${matchId}.`))),
     )
+    return keys.flat()
+  }
+
+  /** The most complete copy of a game. */
+  async find(matchId: string): Promise<ReplayBundle | null> {
     let best: ReplayBundle | null = null
-    for (const key of keys.flat()) {
+    for (const key of await this.keysOf(matchId)) {
       const bytes = await this.bucket.get(key)
       const replay = bytes && (await unpackReplay(bytes))
       if (replay && (!best || holdsMore(extentOf(replay), extentOf(best)))) {
@@ -279,6 +287,17 @@ export class ReplayArchive {
       }
     }
     return best
+  }
+
+  /** Deletes an archived game, after the disk store's, and returns how many files it had. */
+  async delete(matchId: string): Promise<number> {
+    // A running pass may still hold the game the disk store has just deleted.
+    await this.pass
+    const keys = await this.keysOf(matchId)
+    for (const key of keys) {
+      await this.bucket.delete(key)
+    }
+    return keys.length
   }
 
   /** Deletes a player's archived games, after the disk store's, and returns how many there were. */

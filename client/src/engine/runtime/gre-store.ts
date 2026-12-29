@@ -1415,8 +1415,8 @@ export class GreStore {
     this.events.emit('failureRetained', snapshot)
   }
 
-  uploadBrowserReplay(reason: string, reportId?: string): Promise<boolean> {
-    return this.replay.flush(reason, reportId)
+  uploadBrowserReplay(reason: string): Promise<boolean> {
+    return this.replay.flush(reason)
   }
 
   private applyIntermissionReq(message: GREToClientMessage): void {

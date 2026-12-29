@@ -20,8 +20,8 @@ import {
   isEmptyDelta,
   metadataSchema,
   requireReplay,
-  requireReportId,
   utf8,
+  withoutPlayer,
   type AppendedJournal,
   type JournalMetadata,
   type ReplayBundle,
@@ -105,8 +105,6 @@ export interface ReplayPlayer {
 /** One journal as committed, for the archive to copy outside the storage queue. */
 export interface ArchivableReplay {
   matchId: string
-  deviceId: string | null
-  accountId: string | null
   createdAtMs: number
   journal: AppendedJournal
   /** Gzip members of one JSON line each. */
@@ -226,11 +224,8 @@ export class MatchReplayStore {
         return null
       }
       const { journal } = metadata
-      const { context } = journal.header
       return {
         matchId,
-        deviceId: metadata.deviceId ?? context?.deviceId ?? null,
-        accountId: metadata.accountId ?? context?.accountId ?? null,
         createdAtMs: metadata.createdAtMs,
         journal,
         compressed: await this.readMembers(matchId, journal),
@@ -256,6 +251,18 @@ export class MatchReplayStore {
       const next: JournalMetadata = { ...metadata, archived: true }
       await this.quota.write(this.metadataFile(matchId), utf8(JSON.stringify(next)))
       this.unarchived.delete(matchId)
+    })
+  }
+
+  /** Removes a match and answers whether it was here. */
+  delete(matchId: string): Promise<boolean> {
+    return this.enqueue(async () => {
+      requireReplay(MATCH_ID.test(matchId), 'Invalid matchId')
+      const stored = (await this.storedMatches()).includes(matchId)
+      if (stored) {
+        await this.remove(matchId)
+      }
+      return stored
     })
   }
 
@@ -331,7 +338,6 @@ export class MatchReplayStore {
       chunk.events.every((event, index) => event.seq === afterSeq + index + 1),
       'Replay chunk sequence is not contiguous',
     )
-    requireReportId(chunk.status.reportId)
     const metadata = await this.readMetadata(matchId)
     const prior = metadata?.journal ?? null
     const [deviceId, accountId] = this.journalOwner(owner, metadata, prior?.header.context ?? null)
@@ -367,7 +373,6 @@ export class MatchReplayStore {
         complete: prior.status.complete || chunk.status.complete,
         reason: prior.status.complete ? prior.status.reason : chunk.status.reason,
         truncated: prior.status.truncated || chunk.status.truncated,
-        reportId: chunk.status.reportId ?? prior.status.reportId,
       }
     }
     const line = isEmptyDelta(chunk) ? new Uint8Array() : encodeDelta(chunk)
@@ -509,7 +514,7 @@ export class MatchReplayStore {
     if (merged.events.length > 0 && merged.events.at(-1)!.seq !== journal.seq) {
       throw new Error('Replay journal does not match its commit record')
     }
-    return bundle(journal.header, merged, journal.status)
+    return bundle(withoutPlayer(journal.header), merged, journal.status)
   }
 
   /** The commit record goes first: a segment left without one is dropped by cleanup. */

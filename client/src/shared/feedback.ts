@@ -17,6 +17,7 @@ export type BugReportContext = {
   source: 'sidebar' | 'header' | 'board'
   accountId?: string
   matchId?: string
+  statsId?: string
   deckId?: string
   closeCategory?: GreCloseCategory
   closeCode?: number
@@ -73,7 +74,7 @@ export function trackBugReportOpen(report: BugReport): void {
     reportId: report.reportId,
     source: report.source,
     accountId: report.accountId,
-    matchId: report.matchId,
+    statsId: report.statsId,
     deckId: report.deckId,
     closeCategory: report.closeCategory,
     closeCode: report.closeCode,

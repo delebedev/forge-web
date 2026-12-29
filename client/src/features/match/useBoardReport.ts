@@ -2,9 +2,10 @@ import { useMemo } from 'react'
 import { greSession } from '@engine/runtime/gre-session'
 import type { BoardSnapshot } from '@engine/runtime/snapshot'
 import { authStore } from '@shared/auth/auth'
+import { statsId } from '@shared/observability/analytics'
 import { feedbackForm, prepareBugReport } from '@shared/feedback'
 
-/** Opens the feedback form for this match and keeps its recording with the report. */
+/** Opens the feedback form for this match, whose match id finds the stored game, and uploads the game so far. */
 export function useBoardReport(board: BoardSnapshot): () => void {
   const reportContext = greSession.config
   const reportAccountId = authStore.player?.id
@@ -13,6 +14,10 @@ export function useBoardReport(board: BoardSnapshot): () => void {
       source: 'board',
       accountId: reportAccountId,
       matchId: reportContext?.matchId,
+      statsId: statsId({
+        attemptId: reportContext?.attemptId,
+        replayAttemptId: reportContext?.replayAttemptId,
+      }),
       deckId: reportContext?.deckId,
       closeCategory: board.connectionClose?.category,
       closeCode: board.connectionClose?.code,
@@ -24,7 +29,7 @@ export function useBoardReport(board: BoardSnapshot): () => void {
     })
     return () => {
       if (reportContext?.execution === 'browser') {
-        void greSession.uploadBrowserReplay('feedback', prepared.reportId)
+        void greSession.uploadBrowserReplay('feedback')
       }
       feedbackForm.open(prepared)
     }
@@ -39,5 +44,6 @@ export function useBoardReport(board: BoardSnapshot): () => void {
     reportContext?.execution,
     reportContext?.frontendBuild,
     reportContext?.matchId,
+    reportContext?.replayAttemptId,
   ])
 }

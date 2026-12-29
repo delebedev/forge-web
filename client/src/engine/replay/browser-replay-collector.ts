@@ -151,7 +151,7 @@ export class BrowserReplayCollector {
     }
   }
 
-  snapshot(reason: string, reportId?: string): TranscriptBundle {
+  snapshot(reason: string): TranscriptBundle {
     return {
       version: 2,
       label: `Browser match ${this.config.matchId ?? 'unknown'}`,
@@ -167,7 +167,6 @@ export class BrowserReplayCollector {
         complete: false,
         reason,
         truncated: this.truncated,
-        reportId,
       },
       context: {
         execution: 'browser',
@@ -198,9 +197,8 @@ export class BrowserReplayCollector {
     batchOffset: number,
     responseOffset: number,
     reason = 'streaming',
-    reportId?: string,
   ): TranscriptBundle {
-    const bundle = this.snapshot(reason, reportId)
+    const bundle = this.snapshot(reason)
     return {
       ...bundle,
       batches: bundle.batches.slice(batchOffset),

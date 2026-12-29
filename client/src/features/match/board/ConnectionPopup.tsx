@@ -56,7 +56,8 @@ export function ConnectionPopup({
       // Above the game's start and stop panels (GrePlay `.launchError`), which it opens over.
       zIndex={500}
     >
-      <div className={styles.connPopup}>
+      {/* It names the game and shows raw messages, so visit recordings (rrweb) leave it out. */}
+      <div className={cx(styles.connPopup, 'rr-block')}>
         <div className={styles.connHeader}>
           <span
             className={cx(styles.statusPill, connectionStatus === 'connected' && styles.connected)}
