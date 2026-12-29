@@ -19,15 +19,16 @@ export function assertGate(needs, reused, scope, breadth) {
   if (!['pr', 'full'].includes(breadth) || (reused && breadth !== 'full')) {
     throw new Error(`Invalid proof breadth: ${breadth}`)
   }
-  if (!['web', 'full'].includes(scope)) {
+  if (!['docs', 'web', 'full'].includes(scope)) {
     throw new Error(`Unknown CI scope: ${scope}`)
   }
+  const web = !reused && scope !== 'docs'
   const built = !reused && scope === 'full'
   const expected = {
     changes: 'success',
-    ui: reused ? 'skipped' : 'success',
-    frontend: reused ? 'skipped' : 'success',
-    storybook: reused ? 'skipped' : 'success',
+    ui: web ? 'success' : 'skipped',
+    frontend: web ? 'success' : 'skipped',
+    storybook: web ? 'success' : 'skipped',
     server: built ? 'success' : 'skipped',
     'browser-runtime': built ? 'success' : 'skipped',
     'browser-runtime-test': built ? 'success' : 'skipped',
@@ -136,37 +137,53 @@ export async function findPrRun(github, context, sleep = setTimeout) {
   return null
 }
 
+/** The newest Web CI run of a commit on main. */
+async function mainRun(github, repo, sha) {
+  const { data } = await github.rest.actions.listWorkflowRuns({
+    ...repo,
+    workflow_id: 'web-ci.yml',
+    head_sha: sha,
+    per_page: 20,
+  })
+  return data.workflow_runs
+    .filter(
+      (run) =>
+        run.head_sha === sha &&
+        run.head_branch === 'main' &&
+        ['push', 'workflow_dispatch'].includes(run.event),
+    )
+    .sort((a, b) => b.id - a.id)[0]
+}
+
+async function gatePassed(github, repo, run) {
+  const jobs = await github.paginate(github.rest.actions.listJobsForWorkflowRun, {
+    ...repo,
+    run_id: run.id,
+  })
+  return jobs.some((job) => job.name === 'CI gate' && job.conclusion === 'success')
+}
+
+/** Whether main's CI has passed at this commit. It never waits: an unfinished run has not passed. */
+export async function mainPassed(github, repo, sha) {
+  const run = await mainRun(github, repo, sha)
+  return (
+    run?.status === 'completed' &&
+    run.conclusion === 'success' &&
+    (await gatePassed(github, repo, run))
+  )
+}
+
 export async function waitForMainCi(github, context, core, sleep = setTimeout) {
   if (context.ref !== 'refs/heads/main') {
     throw new Error('Production publication requires main')
   }
-  const { owner, repo } = context.repo
   for (let attempt = 0; attempt < 180; attempt++) {
-    const { data } = await github.rest.actions.listWorkflowRuns({
-      owner,
-      repo,
-      workflow_id: 'web-ci.yml',
-      head_sha: context.sha,
-      per_page: 20,
-    })
-    const run = data.workflow_runs
-      .filter(
-        (run) =>
-          run.head_sha === context.sha &&
-          run.head_branch === 'main' &&
-          ['push', 'workflow_dispatch'].includes(run.event),
-      )
-      .sort((a, b) => b.id - a.id)[0]
+    const run = await mainRun(github, context.repo, context.sha)
     if (run?.status === 'completed') {
       if (run.conclusion !== 'success') {
         throw new Error(`Main CI ${run.id} ended with ${run.conclusion}`)
       }
-      const jobs = await github.paginate(github.rest.actions.listJobsForWorkflowRun, {
-        owner,
-        repo,
-        run_id: run.id,
-      })
-      if (!jobs.some((job) => job.name === 'CI gate' && job.conclusion === 'success')) {
+      if (!(await gatePassed(github, context.repo, run))) {
         throw new Error(`Main CI ${run.id} has no successful CI gate`)
       }
       core.info(`Main CI ${run.id} passed for ${context.sha}`)

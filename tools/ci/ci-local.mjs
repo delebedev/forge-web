@@ -9,25 +9,33 @@ export const BROWSER_ASSETS = 'client/public/browser-engine/release.json'
 
 /**
  * One entry per Web CI lane (`job` is its workflow job), in local run order. `scope` is `all` for
- * jobs every run starts and `full` for jobs only full-scope runs start. `assets` lanes serve
- * the browser engine `bun run browser:assets` builds. A lane with `ciOnly` has no local
- * equivalent. ci-local.test.mjs holds the jobs, scopes and commands to web-ci.yml.
+ * what every run does, `web` for what documentation-only runs skip and `full` for jobs only
+ * full-scope runs start. `assets` lanes serve the browser engine `bun run browser:assets` builds.
+ * A lane with `ciOnly` has no local equivalent. ci-local.test.mjs holds the jobs, scopes and
+ * commands to web-ci.yml.
  */
 export const JOBS = [
   {
-    lane: 'classify',
+    lane: 'docs',
     job: 'changes',
     scope: 'all',
+    cost: 'instant: relative links and anchors in Markdown',
+    commands: ['node tools/ci/docs-links.mjs'],
+  },
+  {
+    lane: 'classify',
+    job: 'changes',
+    scope: 'web',
     cost: 'fast: CI selection and script unit tests',
     commands: [
-      'node --test tools/ci/ci-proof.test.mjs tools/ci/leyline-pin.test.mjs tools/ci/runtime-artifact.test.mjs tools/ci/engine-cache.test.mjs',
+      'node --test tools/ci/docs-links.test.mjs tools/ci/ci-proof.test.mjs tools/ci/leyline-pin.test.mjs tools/ci/runtime-artifact.test.mjs tools/ci/engine-cache.test.mjs',
       'for group in browser-engine/tools tools/ci tools/release; do python3 -m unittest discover -s "$group" -p "test_*.py" || exit; done',
     ],
   },
   {
     lane: 'ui',
     job: 'ui',
-    scope: 'all',
+    scope: 'web',
     cost: 'minutes: bun run check, browser driver and transport',
     commands: [
       'bun run check && node --test tools/ci/ci-browser-selection.test.mjs tools/ci/ci-local.test.mjs tools/ci/ci-workflow.test.mjs',
@@ -38,14 +46,14 @@ export const JOBS = [
   {
     lane: 'frontend',
     job: 'frontend',
-    scope: 'all',
+    scope: 'web',
     cost: 'build and SEO checks in Chromium',
     commands: ['bun run build:ci', 'bun run seo:check'],
   },
   {
     lane: 'storybook',
     job: 'storybook',
-    scope: 'all',
+    scope: 'web',
     cost: 'minutes: Playwright Chromium',
     commands: [
       'bun run build-storybook',
@@ -123,7 +131,7 @@ export const JOBS = [
   {
     lane: 'report',
     job: 'report',
-    scope: 'all',
+    scope: 'web',
     ciOnly: 'summarises the run from GitHub Actions job metadata',
   },
   {
@@ -137,7 +145,8 @@ export const JOBS = [
 ]
 
 export function plan(kind) {
-  return JOBS.filter((job) => job.scope === 'all' || (job.scope === 'full' && kind === 'full'))
+  const scopes = { docs: ['all'], web: ['all', 'web'], full: ['all', 'web', 'full'] }[kind]
+  return JOBS.filter((job) => scopes.includes(job.scope))
 }
 
 export function parseArgs(argv) {
@@ -172,9 +181,11 @@ function printPlan(selected, context) {
   const { kind, label } = context
   console.log(`Web CI lanes for ${label}:`)
   console.log(
-    kind === 'full'
-      ? 'Scope full: runtime builds and product and engine journeys'
-      : 'Scope web (docs, styles, stories, unit tests or tooling only): no runtime builds or journeys',
+    {
+      docs: 'Scope docs (Markdown only): documentation links',
+      web: 'Scope web (docs, styles, stories, unit tests or tooling only): no runtime builds or journeys',
+      full: 'Scope full: runtime builds and product and engine journeys',
+    }[kind],
   )
   if (context.dirty) {
     console.log('Note: uncommitted changes are not in this plan; CI selects from commits.')
@@ -194,7 +205,7 @@ function printPlan(selected, context) {
       console.log(`  $ ${command}`)
     }
   }
-  const skipped = JOBS.filter((job) => job.scope === 'full' && kind === 'web')
+  const skipped = JOBS.filter((job) => job.scope !== 'dispatch' && !selected.includes(job))
   if (skipped.length) {
     console.log(`\nNot run by CI for this diff: ${skipped.map((job) => job.lane).join(', ')}`)
   }
