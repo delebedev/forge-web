@@ -11,17 +11,17 @@ without Leyline and never runs a match.
 
 ## Setup
 
-- For isolated UI work, [start Storybook](docs/local-iteration.md#storybook-only)
-  without building the engine or starting the product server.
+- For UI work without the engine or server, [start Storybook](docs/local-iteration.md#storybook-only).
 - For the full app, follow [local setup](docs/local-iteration.md#select-and-start).
   Run `bun run bootstrap` on a fresh checkout and `bun run browser:assets` before
   playing. Rebuild assets after engine or catalog changes.
-- Work on a feature branch. For a separate checkout, `just ws <branch>` creates
-  and bootstraps a worktree. Run `just ws-rm <branch>` from another checkout.
+- Work on a feature branch. `just ws <branch>` creates a ready worktree.
+  Run `just ws-rm <branch>` from another checkout.
 
 ## Where to work
 
-Read only the guides relevant to the change. See `docs/` for individual features.
+Read only the relevant guides. A folder gets a `README.md` if its name misleads,
+an `AGENTS.md` if its code can't show a rule.
 
 | Change                                | Read                                                                                     |
 | ------------------------------------- | ---------------------------------------------------------------------------------------- |
