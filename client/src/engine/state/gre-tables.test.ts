@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test'
 import type { GreTables } from './gre-tables'
+import { deriveLegalActions } from './gre-legal-actions'
 import {
   applyGsmToTables,
   objectGrpId,
@@ -494,6 +495,21 @@ test("a renamed permanent's ability is named by the new name", () => {
     name: 'Grizzly Bears',
     sourceCard: { name: 'Grizzly Bears' },
   })
+})
+
+test("a renamed permanent's own actions use its new name, another face its own", () => {
+  const tables = battlefieldWith(renamedAngel)
+  const meta = new Map<number, CardMeta>([
+    [10, angel],
+    [20, bears],
+    [11, { grpId: 11, titleId: 11, name: 'Other Face' }],
+  ])
+  const names = [10, 11].map(
+    (grpId) =>
+      deriveLegalActions([{ actionType: ActionType.Cast, instanceId: 101, grpId }], tables, meta)[0]
+        ?.cardName,
+  )
+  expect(names).toEqual(['Grizzly Bears', 'Other Face'])
 })
 
 test('a title that is no rename leaves the printed name', () => {
