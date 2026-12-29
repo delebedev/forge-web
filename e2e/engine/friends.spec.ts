@@ -4,6 +4,7 @@ import { ActionType, ZoneType, type ZoneInfo } from '../../client/src/engine/gen
 import { decodeMessage } from '../../client/src/engine/wire/gre-proto'
 import { readTablePacket } from '../../client/src/features/table/table-link'
 import { hideCardArt } from '../support/card-art'
+import { signIn } from '../support/sign-in'
 import { handZone } from '../support/gre-test'
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
@@ -94,11 +95,44 @@ test('two friends exchange moves over a server restart without exposing the host
     await button(guest, 'Save name in seat 2').click()
     await chooseDeck(guest, 'Forest')
     await button(guest, 'I’m ready, seat 2').click()
+
+    // Browsing preserves both connections and the guest's readiness. A deal
+    // must bring the guest to the board even from another page.
+    const invite = host.url()
+    const reconnects: string[] = []
+    for (const player of [host, guest]) {
+      player.on('websocket', (socket) => {
+        if (new URL(socket.url()).pathname.startsWith('/api/friends/socket/table/')) {
+          reconnects.push('reconnected')
+        }
+      })
+      await player.getByRole('link', { name: 'Decks', exact: true }).click()
+      await expect(button(player, 'Return to table')).toBeVisible()
+    }
+    const nav = host.getByRole('navigation', { name: 'Main navigation' })
+    for (const name of ['Draft', 'Daily puzzle']) {
+      await expect(nav.getByRole('link', { name })).toHaveAttribute('target', '_blank')
+    }
+    const login = host.getByRole('banner').getByRole('link', { name: 'Sign in' })
+    await expect(login).toHaveAttribute('target', '_blank')
+    // A second tab shares the cookie. Simulate returning to this tab in headless Chromium.
+    await signIn(host, 'seated')
+    await host.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+    await expect(button(host, 'Account')).toBeVisible()
+    await host.goBack()
+    await expect(button(host, 'Start game')).toBeEnabled()
+    await host.goForward()
+    await host.getByRole('link', { name: 'Play', exact: true }).click()
+    await expect(button(host, 'Leave the table to start a solo game')).toBeDisabled()
+    await button(host, 'Return to table').click()
+    expect(host.url() === invite).toBe(true)
     await button(host, 'Start game').click()
 
     // Each player has a different hand, and the engine may ask either player first.
     const hostKeeps = button(host, 'Keep hand').click({ timeout: 120_000 })
     await button(guest, 'Keep hand').waitFor({ timeout: 90_000 })
+    expect(reconnects).toEqual([])
+    await expect(guest.getByRole('navigation', { name: 'Main navigation' })).toHaveCount(0)
     // The guest's open decision comes back with the table, and its answer still counts.
     const received = guestFrames.length
     restartServer()

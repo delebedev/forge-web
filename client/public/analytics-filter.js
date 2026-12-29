@@ -40,18 +40,17 @@ const forgeWebDisplayMode =
     ? 'pwa'
     : 'browser'
 
+const privatePath = /^\/play\/(friends?|table|position)(\/|$)/
+const privateDocument = privatePath.test(window.location.pathname)
+
 // Runs before the external tracker so the first pageview follows the same policy.
 window.forgeWebBeforeAnalytics = function (type, payload) {
-  if (window.location.hostname !== 'forgeweb.app') {
+  if (privateDocument || window.location.hostname !== 'forgeweb.app') {
     return false
   }
   try {
     let path = new URL(payload.url, window.location.origin).pathname
-    if (
-      /^\/play\/(friends?|table|position)(\/|$)/.test(path) ||
-      path === '/dev' ||
-      path.startsWith('/dev/')
-    ) {
+    if (privatePath.test(path) || path === '/dev' || path.startsWith('/dev/')) {
       return false
     }
     // The tracker reads the address before the app moves a returning player from Home to Play.

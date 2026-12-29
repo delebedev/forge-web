@@ -7,6 +7,7 @@ import { courseRecordServer } from '@shared/api/course-records-test-server'
 import { authStore } from '@shared/auth/auth'
 import { installCardIndexForTest } from '@shared/cards/card-index'
 import { testCardIndex } from '@shared/cards/card-index-test-fixtures'
+import { WhatsNewProvider } from '@features/whats-new/WhatsNewController'
 import { RouterProvider } from '@shared/router'
 import { NeedsDesktop } from './NeedsDesktop'
 import { OpenTable } from './OpenTable'
@@ -47,7 +48,9 @@ export default {
   ],
   render: (_, { loaded }) => (
     <RouterProvider>
-      <TablePage session={loaded['session'] as Session} />
+      <WhatsNewProvider>
+        <TablePage session={loaded['session'] as Session} />
+      </WhatsNewProvider>
     </RouterProvider>
   ),
 } satisfies Meta<Args>
@@ -71,6 +74,7 @@ async function choose(owner: string, deck: string) {
 export const HostLobby: Story = {
   args: { view: viewOf(tableOf([ana({ deck: null, ready: false }), ben()])) },
   play: async () => {
+    await expect(screen.getByRole('navigation', { name: 'Main navigation' })).toBeVisible()
     await expect(screen.getByText('Waiting for someone to take seat 3.')).toBeVisible()
     await press('Add computer to seat 3')
     await expect(seat(3).getByRole('heading', { name: 'Giada' })).toHaveFocus()

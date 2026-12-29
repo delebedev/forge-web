@@ -1,9 +1,10 @@
 import type { ReactNode } from 'react'
 import { seatsFor, type TableFormat, type TableSeat, type TableState } from '@contract/table-wire'
+import { AppShell } from '@shell/AppShell'
 import '@shell/public-theme.css'
 import styles from './Table.module.css'
 
-const FORMAT_NAMES: Record<TableFormat, string> = {
+export const FORMAT_NAMES: Record<TableFormat, string> = {
   commander: 'Commander',
   constructed: 'Constructed',
   draft: 'Limited',
@@ -13,12 +14,21 @@ const FORMAT_NAMES: Record<TableFormat, string> = {
 export function TableFrame({
   format,
   action,
+  browsing,
   children,
 }: {
   format?: TableFormat
   action?: ReactNode
+  browsing?: boolean
   children: ReactNode
 }) {
+  if (browsing) {
+    return (
+      <AppShell tableAction={<span className={styles.tableAction}>{action}</span>}>
+        <div className={styles.panel}>{children}</div>
+      </AppShell>
+    )
+  }
   return (
     <main className={'public-theme ' + styles.page}>
       <header className={styles.bar}>

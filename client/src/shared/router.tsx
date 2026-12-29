@@ -4,6 +4,7 @@
  * application installs its route table with `installRoutes`.
  */
 
+import { tableInvite } from '@shared/table-invite'
 import { createContext, useContext, useSyncExternalStore, type ReactNode } from 'react'
 import { considerSessionReplay } from '@shared/observability/session-replay'
 import { isPrivateTablePath } from '@shared/observability/private-path'
@@ -63,7 +64,16 @@ export class RouterStore {
       settleHome()
       // A recorder already running on a public page cannot be unloaded by a
       // route change. Isolate private games in their own document, including Back.
-      if (isPrivateTablePath(this.state.path) !== isPrivateTablePath(location.pathname)) {
+      const browsing =
+        tableInvite &&
+        (location.pathname === '/play/game' ||
+          /^\/decks(?:\/|$)/.test(location.pathname) ||
+          location.pathname + location.search + location.hash === tableInvite.path)
+      if (
+        tableInvite
+          ? !browsing
+          : isPrivateTablePath(this.state.path) !== isPrivateTablePath(location.pathname)
+      ) {
         location.reload()
         return
       }
@@ -97,7 +107,7 @@ export class RouterStore {
   }
 
   navigate: RouterApi['navigate'] = (to, replace = false, entry): void => {
-    const path = homePath(to)
+    const path = tableInvite && to === '/' ? '/play/game' : homePath(to)
     const full = location.pathname + location.search
     if (path === full) {
       return

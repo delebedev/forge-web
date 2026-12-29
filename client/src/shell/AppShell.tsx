@@ -9,8 +9,10 @@ import styles from './AppShell.module.css'
 export function AppShell({
   children,
   onLeaveMatch,
+  tableAction,
 }: {
   children: ReactNode
+  tableAction?: ReactNode
   onLeaveMatch?: () => void
 }) {
   const router = useRouter()
@@ -24,6 +26,7 @@ export function AppShell({
 
   /** Lobby surfaces share the entry palette; matches retain the full viewport. */
   const lobby =
+    !!tableAction ||
     router.route === 'friends' ||
     router.route === 'game' ||
     router.route === 'limited' ||
@@ -42,7 +45,11 @@ export function AppShell({
     >
       {router.route !== 'match' && (
         <div className={styles.shellTopbar}>
-          {lobby ? <LobbyHeader /> : <TopBar onLeaveMatch={onLeaveMatch} />}
+          {lobby ? (
+            <LobbyHeader tableAction={tableAction} />
+          ) : (
+            <TopBar onLeaveMatch={onLeaveMatch} />
+          )}
         </div>
       )}
 

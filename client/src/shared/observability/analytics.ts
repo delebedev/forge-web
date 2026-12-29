@@ -1,4 +1,5 @@
 import type { BrowserFailureSnapshot } from './browser-failure-snapshot'
+import { privateDocument } from './private-path'
 import { deviceId, deviceIdOrigin } from '../device-id'
 import { browserEnvironment } from './browser-environment'
 /**
@@ -517,7 +518,12 @@ export function analyticsTraffic(page?: TrafficPage): 'smoke' | 'production' {
 }
 
 export function syncAnalyticsIdentity(): void {
-  if (typeof window === 'undefined' || !window.umami || identifiedAccountId === accountId) {
+  if (
+    privateDocument ||
+    typeof window === 'undefined' ||
+    !window.umami ||
+    identifiedAccountId === accountId
+  ) {
     return
   }
   const result = window.umami.identify(accountId ?? '')
@@ -552,7 +558,7 @@ if (typeof window !== 'undefined') {
 }
 
 export function track(name: string, data: AnalyticsProps = {}): void {
-  if (typeof window === 'undefined' || !window.umami) {
+  if (privateDocument || typeof window === 'undefined' || !window.umami) {
     return
   }
   try {

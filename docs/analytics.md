@@ -26,8 +26,9 @@ match keeps the launch value. Use `visit-start` to compare document loads by
 mode. A load can be a reload and does not count an installation.
 
 Private games at `/play/friends`, `/play/friend`, `/play/table` and `/play/position` are excluded from tracking,
-session recording and browser error reporting. Crossing that boundary loads a
-separate document. Private game sources have no replay upload or saved solo
+session recording and browser error reporting. Entering private play loads a separate
+document. Its privacy lasts until the document closes, including visits to Play and Decks
+from a table. A fresh public document can resume tracking. Private game sources have no replay upload or saved solo
 match marker.
 
 Usage of private tables is counted only from the relay's server log. For the

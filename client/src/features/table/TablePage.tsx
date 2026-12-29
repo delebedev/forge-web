@@ -105,6 +105,7 @@ function Gathering({ view, session, onAsk }: ScreenProps) {
   return (
     <TableFrame
       format={table.format}
+      browsing={screen === 'lobby'}
       action={
         <button type="button" onClick={() => onAsk({ act: 'leave' })}>
           {leaveLabel(view)}

@@ -109,7 +109,7 @@ class AuthStore {
     }
   }
 
-  async logout(): Promise<void> {
+  async logout(destination = '/login'): Promise<void> {
     this.clear()
     try {
       await fetch(`${apiBase}/api/auth/logout`, { method: 'POST', credentials: 'include' })
@@ -117,7 +117,7 @@ class AuthStore {
       /* ignore */
     }
     this.clear()
-    reactNavigate('/login', true)
+    reactNavigate(destination, true)
   }
 }
 

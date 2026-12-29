@@ -14,6 +14,23 @@ With more than two people the start has to be agreed on too. People arrive one a
 decks at their own pace and lose connections, so everybody needs to see who is there, who is ready
 and what the table waits for.
 
+## Browsing from the lobby
+
+The document opened by an ordinary invite owns the room until the player leaves,
+the table ends or the document closes. The invite and seat stay in memory as the
+player browses Play and Decks. The relay still decides readiness. A deal brings
+a ready guest back to the board, even after a reconnect.
+
+Keeping only the socket in a route component would start the host's disconnect
+timer on each trip to Decks. Keeping the public document would let a recorder
+follow a player into private play. Instead the private document stays private,
+including on public paths. This costs some usage data. Automatic release updates
+wait until the player leaves. Separate activities such as daily puzzles open
+in another tab so they can use their own board.
+
+This does not restore an invite from a reloaded Decks page. Limited preparation
+and shared draft pods keep their own navigation.
+
 ## Decision
 
 One host browser runs one Leyline match in its game worker. The host and every guest are separate
