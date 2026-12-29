@@ -276,7 +276,8 @@ export type GameResumeReason =
 /**
  * A match saved in this browser for resuming after the page went away. `offered`: a page away
  * from the match found it; `resumed` (with `duration_ms`), `declined` or `failed` (with
- * `reason`) end the offer or the direct resume of a reloaded match page; `save-failed` (with
+ * `reason`) end the offer or the direct resume of a reloaded match page (`via` `reload`) or of a
+ * match whose engine crashed on this page (`via` `crash`); `save-failed` (with
  * `reason` and `error`) means the match stopped being saved.
  */
 export function trackGameResume(
@@ -288,7 +289,7 @@ export function trackGameResume(
     replayMs?: number
     reason?: GameResumeReason
     error?: string
-    via?: 'reload' | 'offer'
+    via?: 'reload' | 'offer' | 'crash'
     inputs?: number
     turn?: number
     ageMs?: number

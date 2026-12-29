@@ -98,8 +98,9 @@ test('browser failure reaches actual Umami and Better Stack sinks', async ({ pag
       throw new Error('Browser engine telemetry qualification crash')
     }, 0)
   })
-  await expect(page.getByRole('alert')).toContainText('Browser game stopped')
-  await expect.poll(() => browserLifecycleStages.includes('failed')).toBe(true)
+  // The first crash is retried, so it reports as `auto-retry` and the game carries on.
+  await expect.poll(() => browserLifecycleStages.includes('auto-retry')).toBe(true)
+  await expect.poll(() => errorReportStatus).not.toBeNull()
   const evidence = {
     umamiRequestCount: umamiStatuses.length,
     umamiStatuses,

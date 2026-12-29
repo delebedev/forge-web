@@ -20,7 +20,7 @@ import {
   type SavedMatchStorage,
 } from './saved-match'
 import type { GreStartConfig } from './start'
-import { retireSavedMatch } from './saved-match-retirement'
+import { readSavedMatch, retireSavedMatch } from './saved-match-retirement'
 
 /** Requests kept by message id for the next answer's checkpoint; answers name a recent one. */
 const KEPT_REQUESTS = 64
@@ -73,6 +73,10 @@ export async function commitRebuiltSave(
   }
   const meta = initialMeta(config, turn, journal.context?.aiCuts)
   meta.checkpoint = recovered.checkpoint
+  if (original.crashRetried) {
+    // The rebuilt game stands at the same answer, so its retry stays spent.
+    meta.crashRetried = true
+  }
   await storage.promote(original, { ...meta, inputs }, signal)
   return { meta, inputCount: inputs.length, messages: replayedMessages(recovered) }
 }
@@ -179,6 +183,7 @@ export class GreMatchSaver implements Required<
         ...(random != null ? { random } : {}),
       }
       this.answer = { bytes, checkpoint: meta.checkpoint }
+      delete meta.crashRetried
       meta.turn = state.turn?.turnNumber ?? meta.turn
       meta.savedAt = Date.now()
       await this.storage!.update(meta)
@@ -232,6 +237,24 @@ export class GreMatchSaver implements Required<
       // Fence the offer now, even if the page goes away behind a pending write.
       this.writes = retireSavedMatch(this.storage, attemptId, this.writes)
     }
+  }
+
+  /**
+   * The whole match as saved, with its one crash retry since the last answer now spent, also
+   * across a reload. Null when that retry already ran or the save does not hold every input.
+   */
+  async claimCrashRetry(): Promise<SavedMatch | null> {
+    await this.writes
+    const meta = this.meta
+    if (!meta || !this.storage || meta.crashRetried) {
+      return null
+    }
+    meta.crashRetried = true
+    await this.storage.update(meta)
+    const saved = await readSavedMatch(this.storage)
+    return saved?.attemptId === meta.attemptId && saved.inputs.length === this.inputCount
+      ? saved
+      : null
   }
 
   /** Resolves once every write so far has settled; for tests and the resume that follows. */

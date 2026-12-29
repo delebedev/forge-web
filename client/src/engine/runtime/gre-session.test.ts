@@ -2105,7 +2105,8 @@ it('gives every launched match its own identity, so each replay journal has one 
     await Bun.sleep(0)
     expect(session.snapshot().browserPhase).toBe('failed')
     await greStore.saver.settled()
-    expect(await saved.load()).toEqual(before)
+    // This worker cannot replay the game, so the crash's one retry is spent and the save kept.
+    expect(await saved.load()).toEqual({ ...before!, crashRetried: true })
     expect(tab.values.has('forge:gre:lastMatchConfig')).toBe(true)
 
     // Remounting preserves the stopped game; only Start again starts a fresh one.
@@ -2135,7 +2136,8 @@ it('gives every launched match its own identity, so each replay journal has one 
     expect(await session.connectBrowser(session.config!).catch((e: unknown) => e)).toBeInstanceOf(
       Error,
     )
-    expect(worker.starts).toEqual([matchId, relaunch.matchId!, relaunch.matchId!])
+    // The crash's retry started the first match a second time.
+    expect(worker.starts).toEqual([matchId, matchId, relaunch.matchId!, relaunch.matchId!])
     expect(session.snapshot().browserPhase).toBe('failed')
     expect(lifecycle).toHaveBeenCalledWith(
       'failed',
@@ -2938,7 +2940,7 @@ describe('resuming a saved browser match', () => {
       spies.push(navigate)
       tab({})
       const saved = new MemorySavedMatches()
-      const original = savedMatch()
+      const original = savedMatch({ crashRetried: true })
       saved.saved = original
       greStore = offlineGreStore({ savedMatches: saved })
       greStore.saver.sourceAttached(config, undefined, {
@@ -3201,6 +3203,235 @@ describe('resuming a saved browser match', () => {
     expect(await saved.load()).toMatchObject({ config: { matchId: original.config.matchId } })
     expect(connect).toHaveBeenCalledTimes(1)
     session.clear()
+  })
+
+  describe('when the engine dies under a live match', () => {
+    /** A match resumed from `saved` and playing, whose engines the test ends. */
+    async function live(saved = new MemorySavedMatches()) {
+      tab({})
+      saved.saved ??= savedMatch()
+      greStore = offlineGreStore({ savedMatches: saved })
+      const lifecycle = spyOn(analytics, 'trackBrowserLifecycle')
+      const resume = spyOn(analytics, 'trackGameResume')
+      const asked = spyOn(analytics, 'trackGameRecovery')
+      const plans: recovery.ReplayPlan[] = []
+      const deaths: Error[] = []
+      const replay = spyOn(recovery, 'replayBrowserMatch').mockImplementation(
+        async (_engine, _match, _config, plan) => {
+          plans.push(plan)
+          const death = deaths.shift()
+          if (death) {
+            throw death
+          }
+          const collector = new BrowserReplayCollector(config)
+          for (const input of [...plan.prefix, ...plan.tail]) {
+            collector.outgoing(input as Uint8Array)
+          }
+          return { ...replayed(), collector }
+        },
+      )
+      spies.push(
+        lifecycle,
+        resume,
+        asked,
+        replay,
+        spyOn(router, 'reactNavigate').mockImplementation(() => {}),
+      )
+      const session = new GreSessionStore(
+        null,
+        () =>
+          ({
+            releaseId: config.engineBuild,
+            createMatch: async () => {
+              return {
+                matchId: config.matchId,
+                source: { ...openSource(), canSend: true, start() {}, send() {}, stop() {} },
+              }
+            },
+            dispose() {},
+            diagnostics: () => ({ failed: true, disposed: false }),
+            failureCause: () => null,
+            fetchCardMeta: async () => new Map(),
+            catalogVersion: async () => 'catalog',
+          }) as unknown as BrowserEngine,
+        {
+          store: greStore,
+          saved,
+          reportFailure,
+          markers: new LiveMatchMarkers(fakeOrigin().page().marker),
+          release: { reloadBeforeStart: () => false, reload: () => true },
+        },
+      )
+      expect(await session.resumeSaved(saved.saved, 'offer')).toBe(true)
+      for (const seen of [lifecycle, resume, asked]) {
+        seen.mockClear()
+      }
+      plans.length = 0
+      return {
+        session,
+        saved,
+        plans,
+        deaths,
+        lifecycle,
+        resume,
+        asked,
+        crash: (failure: Error = engineDeath()) =>
+          (session as unknown as { failBrowser(error: Error): Promise<void> }).failBrowser(failure),
+        async answer(msgId: number) {
+          greStore.saver.framesFolded([
+            { type: GREMessageType.ActionsAvailableReq, msgId, gameStateId: msgId },
+          ])
+          const bytes = await buildGreWrapper({ type: 15, gameStateId: msgId, respId: msgId })
+          greStore.saver.framesSent(bytes)
+          return bytes
+        },
+      }
+    }
+    const engineDeath = (detail: Partial<BrowserFailureDiagnostic> = {}) =>
+      new BrowserEngineFailure('Maximum call stack size exceeded', {
+        category: 'runtime',
+        operation: 'send',
+        kind: 'command-error',
+        lastStage: 'match-started',
+        ...detail,
+      })
+    const stages = (spy: { mock: { calls: unknown[][] } }) => spy.mock.calls.map(([name]) => name)
+
+    it('carries the match on past the last answer, and a later crash gets its own retry', async () => {
+      const game = await live()
+      for (const [round, msgId] of [11, 12].entries()) {
+        const last = await game.answer(msgId)
+        const dying = game.session.config!.attemptId
+        // A dead engine can fail twice before its save is read; that is still one crash.
+        const crashing = Promise.all([game.crash(), game.crash()])
+        const statuses: string[] = []
+        const stop = game.session.subscribe(() =>
+          statuses.push(game.session.snapshot().browserStatus),
+        )
+        await crashing
+        stop()
+
+        expect(statuses).toContain('The game engine stopped. Restoring your game…')
+        expect(game.plans).toHaveLength(round + 1)
+        expect(game.plans[round]!.tail).toEqual([last])
+        expect(game.session.snapshot()).toMatchObject({
+          browserPhase: 'active',
+          browserStatus: '',
+          browserRecovered: false,
+          browserRecoveryAvailable: false,
+        })
+        expect(game.session.config!.attemptId).not.toBe(dying)
+        expect(game.saved.saved).toMatchObject({ attemptId: game.session.config!.attemptId })
+        expect(game.saved.saved!.inputs).toHaveLength(round + 1)
+        expect(reportFailure).toHaveBeenCalledTimes(round + 1)
+      }
+      expect(stages(game.lifecycle)).toEqual([
+        'auto-retry',
+        'match-started',
+        'auto-retry',
+        'match-started',
+      ])
+      expect(game.lifecycle.mock.calls[1]![2]).toMatchObject({ reason: 'crash' })
+      expect(stages(game.resume)).toEqual(['started', 'resumed', 'started', 'resumed'])
+      expect(game.resume.mock.calls.every(([, , detail]) => detail?.via === 'crash')).toBe(true)
+      expect(game.asked).not.toHaveBeenCalled()
+      game.session.clear()
+    })
+
+    it('shows the stopped panel when the retry dies at the same answer, with the save kept', async () => {
+      const game = await live()
+      await game.answer(11)
+      game.deaths.push(engineDeath())
+      await game.crash()
+
+      expect(game.plans).toHaveLength(1)
+      expect(game.session.snapshot()).toMatchObject({
+        browserPhase: 'failed',
+        browserRecoveryAvailable: true,
+        browserRecoveryFailed: false,
+      })
+      expect(game.saved.saved).toMatchObject({ attemptId: game.session.config!.attemptId })
+      expect(game.saved.saved!.inputs).toHaveLength(1)
+      expect(stages(game.lifecycle)).toEqual(['auto-retry', 'failed'])
+      expect(stages(game.resume)).toEqual(['started', 'failed'])
+      expect(game.asked).not.toHaveBeenCalled()
+      expect(reportFailure).toHaveBeenCalledTimes(2)
+      game.session.clear()
+    })
+
+    it.each(['the same page', 'a reloaded page'])(
+      'does not retry again on %s before the player answers',
+      async (where) => {
+        let game = await live()
+        await game.answer(11)
+        await game.crash()
+        expect(game.session.snapshot().browserPhase).toBe('active')
+        if (where === 'a reloaded page') {
+          game = await live(game.saved)
+        }
+        game.plans.length = 0
+        await game.crash()
+        expect(game.plans).toHaveLength(0)
+        expect(game.session.snapshot().browserPhase).toBe('failed')
+        expect(game.saved.saved!.inputs).toHaveLength(1)
+        game.session.clear()
+      },
+    )
+
+    it('leaves a stalled engine, a catalog failure and an incomplete save to the panel', async () => {
+      for (const cause of ['stall', 'catalog', 'save'] as const) {
+        const game = await live(new MemorySavedMatches())
+        if (cause === 'save') {
+          spyOn(game.saved, 'append').mockRejectedValueOnce(new DOMException('full', 'QuotaError'))
+        }
+        await game.answer(11)
+        await game.crash(
+          engineDeath(
+            cause === 'stall'
+              ? { category: 'progress', kind: 'timeout' }
+              : cause === 'catalog'
+                ? { category: 'catalog' }
+                : {},
+          ),
+        )
+        expect(game.plans).toHaveLength(0)
+        expect(game.session.snapshot().browserPhase).toBe('failed')
+        expect(stages(game.lifecycle)).toEqual(['failed'])
+        game.session.clear()
+      }
+    })
+
+    it('still reports the crash when the player leaves before its save is read', async () => {
+      const game = await live()
+      await game.answer(11)
+      const crashing = game.crash()
+      await game.session.leave()
+      await crashing
+      expect(game.plans).toHaveLength(0)
+      expect(game.session.snapshot().browserPhase).toBe('idle')
+      expect(reportFailure).toHaveBeenCalledTimes(1)
+    })
+
+    it('Cancel during the retry keeps the save and is not a cancelled Recover', async () => {
+      const game = await live()
+      await game.answer(11)
+      const retrying = new Promise<void>((resolve) => {
+        const stop = game.session.subscribe(() => {
+          if (game.session.snapshot().browserPhase === 'recovering') {
+            stop()
+            resolve()
+          }
+        })
+      })
+      const crashing = game.crash()
+      await retrying
+      await game.session.leave()
+      await crashing
+      expect(game.session.snapshot().browserPhase).toBe('idle')
+      expect(game.saved.saved!.inputs).toHaveLength(1)
+      expect(stages(game.lifecycle)).toEqual(['auto-retry', 'cancelled'])
+      expect(game.asked).not.toHaveBeenCalled()
+    })
   })
 
   it.each(['stored', 'read fails', 'commit fails'] as const)(
