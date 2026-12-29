@@ -5,7 +5,11 @@ import type { CardView, MechanicHelp } from '@engine/state/gre-view-types'
 import { Card } from '../../../shared/cards/Card'
 import { CardPreview } from './CardPreview'
 import { CardMechanicHelp } from '@shared/cards/CardMechanicHelp'
-import { CardReading } from '@shared/cards/CardReading'
+import { CardReading, CatalogCardReading } from '@shared/cards/CardReading'
+import { CardIndex } from '@shared/cards/card-index'
+import { indexDraftCard } from '@shared/cards/catalog'
+import { catalogCardView } from '@shared/cards/catalog-card-view'
+import starterDeckFaces from '@engine/testing/starter-deck-faces.json'
 
 const bitingPalmNinja: CardView = {
   instanceId: 1,
@@ -318,4 +322,37 @@ export const RingBearer: Story = {
     await expect(canvas.getByRole('img', { name: 'Ring-bearer' })).toBeVisible()
     await expect(canvas.getByText('Ring-bearer')).toBeVisible()
   },
+}
+
+const starterIndex = new CardIndex({ catalogVersion: 'story', sets: [], cards: starterDeckFaces })
+const starterCards = [
+  'Blighted Agent',
+  'Skithiryx, the Blight Dragon',
+  'Viral Drake',
+  "Raffine's Tower",
+  'Mask of Memory',
+  'Hearthhull, the Worldseed',
+  'Archangel of Thune',
+  'Four Knocks',
+]
+
+export const StarterDecks: Story = {
+  parameters: {
+    controls: { disable: true },
+    docs: {
+      description: {
+        story:
+          'Does a card from a Commander starter deck keep what it asks for on its face, with each mechanic explained once beside it?',
+      },
+    },
+  },
+  render: () => (
+    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 340px)', gap: 12, padding: 12 }}>
+      {starterCards.map((name) => (
+        <div key={name} style={{ '--reading-face': '220px' } as CSSProperties}>
+          <CatalogCardReading card={catalogCardView(indexDraftCard(starterIndex.card(name)!))} />
+        </div>
+      ))}
+    </div>
+  ),
 }

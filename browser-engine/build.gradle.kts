@@ -55,6 +55,8 @@ val draftGuides = repository.dir("content/draft-guides")
 
 tasks.test {
     inputs.dir(draftGuides)
+    inputs.dir(repository.dir("content/decks"))
+    inputs.file(repository.file("client/src/engine/testing/starter-deck-faces.json")).optional()
     systemProperty("forge.web.draftGuides", draftGuides.asFile.absolutePath)
     useJUnitPlatform()
     systemProperty("leyline.res.dir", repository.dir("leyline/forge/forge-gui/res").asFile.absolutePath)

@@ -178,7 +178,8 @@ surface worth finding independently.
 Use the shared production size roles rather than adding another size-specific
 story. Typography uses the chosen production fonts; font auditions are temporary
 experiments. Ordinary examples cover visible frame differences, not every rules
-keyword that uses the same layout. Mechanic help has a Panel story for varying the density of reminders and a
+keyword that uses the same layout. Mechanic help has a Starter decks story with faces
+from the nine Commander decks, a Panel story for varying the density of reminders and a
 Loyalty story that checks the remaining uses, activation icon and loyalty counters
 fit together on a battlefield tile.
 

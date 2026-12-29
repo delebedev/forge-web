@@ -1,5 +1,5 @@
 import type { CardFaceView, CardView, MechanicHelp } from '@engine/state/gre-view-types'
-import { hasReadingDeclaration, readingDeclaration } from './reading-help-contract'
+import { hasFixedMeaning, hasReadingDeclaration, readingDeclaration } from './reading-help-contract'
 
 export function normalizeRulesText(text: string): string {
   return text.replace(/\\n/g, '\n').replace(/\r\n?/g, '\n').trim()
@@ -56,7 +56,9 @@ function presentFace(text: string, typeLine: string, help: readonly MechanicHelp
       (item.keyword === 'Ward' || (item.granted && item.keyword === `Ward ${item.cost}`)) &&
       readingDeclaration({ ...item, keyword: 'Ward' }, typeLine)
     const identity =
-      ward || JSON.stringify([item.keyword, item.title, item.cost ?? null, item.description])
+      ward ||
+      (hasFixedMeaning(item) && item.title.toLowerCase()) ||
+      JSON.stringify([item.keyword, item.title, item.cost ?? null, item.description])
     if (!items.has(identity) || (items.get(identity)?.granted && !item.granted)) {
       items.set(identity, item)
     }
