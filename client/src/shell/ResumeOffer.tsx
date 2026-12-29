@@ -1,19 +1,23 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { greSession } from '@engine/runtime/gre-session'
 import { useGreSessionSnapshot } from '@engine/runtime/hooks'
 import type { SavedResumeOffer } from '@engine/runtime/saved-resume-status'
 import { useRouter } from '@shared/router'
 import { Button } from '@shared/ui/Button'
-import styles from './ReloadNotice.module.css'
+import { loadStoredDeck } from '@engine/runtime/gre-launch'
+import { STORAGE_KEY_GAME_PLAYER } from '@shared/home'
+import { artCropUrl, scryfallUrl } from '@shared/cards/scryfall'
+import { savedGame } from './saved-game'
+import styles from '@shared/ui/BottomNotice.module.css'
 
 /**
  * Offers the browser match this browser saved when the player arrives anywhere but a match:
  * resume it, or let it go. Letting it go leaves the match, as Leave would.
  */
-export function ResumeOffer() {
+export function ResumeOffer({ fallback }: { fallback?: ReactNode }) {
   const { path } = useRouter()
   const { browserPhase } = useGreSessionSnapshot()
-  const [offer, setOffer] = useState<SavedResumeOffer | null>(null)
+  const [offer, setOffer] = useState<SavedResumeOffer | null>()
   const [read, setRead] = useState(0)
   const [readErrorDismissed, dismissReadError] = useState(false)
   const offered = useRef('')
@@ -21,7 +25,7 @@ export function ResumeOffer() {
 
   useEffect(() => {
     if (!idle) {
-      setOffer(null)
+      setOffer(undefined)
       return
     }
     let current = true
@@ -41,6 +45,10 @@ export function ResumeOffer() {
     }
   }, [idle, path, read])
 
+  // Wait for the save check before using the same space for a lower-priority action.
+  if (idle && offer === null) {
+    return fallback ?? null
+  }
   if (!offer || !idle) {
     return null
   }
@@ -61,22 +69,32 @@ export function ResumeOffer() {
       </div>
     )
   }
-  const what = saved.config.challengeId
-    ? `Your puzzle${saved.config.label ? `, ${saved.config.label},` : ''} is still in progress.`
-    : saved.turn > 0
-      ? `Your game is still in progress, on turn ${saved.turn}.`
-      : 'Your game is still in progress.'
+  const game = savedGame(saved.config, saved.turn, loadStoredDeck(STORAGE_KEY_GAME_PLAYER))
   return (
     <div className={styles.notice} role="dialog" aria-label="Game in progress">
-      <p>
-        {status === 'incompatible'
-          ? 'This version can’t open your saved game.'
-          : status === 'retry'
-            ? 'Your game couldn’t resume. Your save is still here.'
-            : status === 'check'
-              ? 'Couldn’t check your saved game.'
-              : what}
-      </p>
+      {game.commander && (
+        <img
+          className={styles.portrait}
+          alt=""
+          src={artCropUrl(scryfallUrl({ name: game.commander }))}
+          onError={(event) => {
+            event.currentTarget.hidden = true
+          }}
+        />
+      )}
+      <div className={styles.summary}>
+        <span>{game.detail}</span>
+        <strong>{game.title}</strong>
+        {status !== 'ready' && (
+          <p>
+            {status === 'incompatible'
+              ? 'This version can’t open your saved game.'
+              : status === 'retry'
+                ? 'Your game couldn’t resume. Your save is still here.'
+                : 'Couldn’t check your saved game.'}
+          </p>
+        )}
+      </div>
       {status !== 'incompatible' && (
         <Button
           size="compact"
@@ -85,7 +103,7 @@ export function ResumeOffer() {
               setRead((value) => value + 1)
               return
             }
-            setOffer(null)
+            setOffer(undefined)
             void greSession.resumeSaved(saved, 'offer')
           }}
         >
@@ -96,7 +114,7 @@ export function ResumeOffer() {
         size="compact"
         variant="secondary"
         onClick={() => {
-          setOffer(null)
+          setOffer(undefined)
           void greSession.declineSaved(saved)
         }}
       >

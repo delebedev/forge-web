@@ -3,7 +3,7 @@ import { useGreSessionSnapshot } from '@engine/runtime/hooks'
 import { liveRelease } from '@shared/release/live-release'
 import { useRouter } from '@shared/router'
 import { Button } from '@shared/ui/Button'
-import styles from './ReloadNotice.module.css'
+import styles from '@shared/ui/BottomNotice.module.css'
 
 /** How often a page that stays open asks for the live release. */
 const WATCH_MS = 5 * 60_000

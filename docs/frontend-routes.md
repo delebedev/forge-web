@@ -10,11 +10,14 @@ tracking requires a full page load. Links to `/changelog` also load the
 page in full, because its entries arrive in the initial HTML; they open a new tab so a running
 game survives. For other routes navigation is client-side.
 
+See [Home Screen installation](../client/src/shared/pwa/README.md) for the Safari guide,
+the one-time suggestion and installed launch behavior.
+
 ## Routes
 
 | Path                       | Component                      | Auth?       | Purpose                                                                                                                                                                |
 | -------------------------- | ------------------------------ | ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `/`                        | `LandingPage`                  | no          | Introduction for new visitors; opens Play once this browser has played                                                                                                 |
+| `/`                        | `LandingPage`                  | no          | Installed apps and returning players open Play. New browser visitors see the introduction.                                                                                                 |
 | `/about`                   | `AboutPage`                    | no          | Marketing/info page                                                                                                                                                    |
 | `/privacy`                 | `PrivacyPage`                  | no          | What the site keeps about players, in plain words; linked from About. `docs/analytics.md` has the detail                                                               |
 | `/changelog`               | `ChangelogRoute`               | no          | Every published update; the web server adds the entries, so links load the page in full                                                                                |
@@ -39,7 +42,7 @@ game survives. For other routes navigation is client-side.
 | `/dev/game`                | `DevLoader`                    | dev, review | Auto-boot constructed with default deck                                                                                                                                |
 | `/*`                       | `NotFoundPage`                 | no          | 404 fallback                                                                                                                                                           |
 
-`/` introduces the site to someone new. Once this browser has picked a deck or started a game, `/`,
+`/` introduces the site to someone new. In an installed app, or once the browser has picked a deck or started a game, `/`,
 the logo and every Home link open `/play/game` instead (`client/src/shared/home.ts`). Opening Play or
 solving a puzzle does not count. The old `/watch` addresses redirect permanently to `/`, and the
 old `/roadmap` addresses redirect permanently to `/changelog`.

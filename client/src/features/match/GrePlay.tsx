@@ -1,3 +1,4 @@
+import { useInstallAfterPlay } from '@shared/pwa/install'
 import { ForgeHint } from './ForgeHint'
 import guideStyles from './GameReview.module.css'
 import { GameLoading, TableLoading } from './GameLoading'
@@ -188,6 +189,7 @@ export function GrePlay({
   const autoStartSent = useRef<number | null>(null)
   const puzzle = initialConfig?.puzzleText ?? ''
   const reportBug = useBoardReport(board)
+  useInstallAfterPlay(board, interactive, !!puzzle)
 
   async function startGreGame(config: GreStartConfig, signal?: AbortSignal): Promise<void> {
     const matchId = await greSession.connectBrowser(config, signal)

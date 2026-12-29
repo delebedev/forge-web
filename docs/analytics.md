@@ -755,3 +755,12 @@ play. Later gameplay reports can include the latest upload state and
 acknowledged sequence. Busy uploads are not failures; a successful retry clears
 the failure state. Delivery acknowledgements establish
 only the uploaded prefix, not a complete or reproducible game.
+
+### Home Screen installation
+
+Compare `visit-start` and `game-start` by `display_mode` and OS. On iPhone,
+`install-guide-open` counts explicit requests for Safari instructions. Its
+`source` is `menu` or `after-game`. The latter is the one-time suggestion after
+leaving a playable puzzle, finishing a game or reaching turn 3. It waits for
+a lobby without a save to resume. This measures interest only. A Home Screen
+launch can have a different device ID from the Safari visit.

@@ -153,8 +153,19 @@ export class GreMatchSaver implements Required<
   }
 
   framesFolded(messages: GREToClientMessage[]): void {
-    if (this.meta) {
-      this.fold(messages)
+    const meta = this.meta
+    if (!meta) {
+      return
+    }
+    const previous = this.state.turn?.turnNumber
+    this.fold(messages)
+    const turn = this.state.turn?.turnNumber
+    // The computer may play several turns before we send another answer.
+    if (turn && turn !== previous) {
+      this.enqueue(meta, async () => {
+        meta.turn = turn
+        await this.storage!.update(meta)
+      })
     }
   }
 
@@ -184,7 +195,6 @@ export class GreMatchSaver implements Required<
       }
       this.answer = { bytes, checkpoint: meta.checkpoint }
       delete meta.crashRetried
-      meta.turn = state.turn?.turnNumber ?? meta.turn
       meta.savedAt = Date.now()
       await this.storage!.update(meta)
     })
