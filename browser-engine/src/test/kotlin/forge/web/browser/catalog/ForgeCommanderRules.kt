@@ -76,10 +76,10 @@ private class CommanderDecks(private val cards: List<PaperCard>) {
     // Cards of one color identity call for the same choice of a commander that lets the player pick a color.
     private val byColors = cards.groupBy { if (it.rules.type.isBasicLand) it.name else it.rules.colorIdentity }.values
 
-    /** The rows [commander] may have: none when it cannot lead a deck alone, such as a Background. */
+    /** The rows [commander] may have: none for a Background, which cannot lead a deck alone. */
     fun allowed(commander: PaperCard): BitSet =
         when {
-            problem(Deck(), commander) != null -> BitSet()
+            commander.rules.canBeBackground() -> BitSet()
             DeckRule.parseAll(commander).any { it is DeckRuleColorIdentity } -> allowedByRule(commander)
             else -> allowedByColors(commander)
         }
