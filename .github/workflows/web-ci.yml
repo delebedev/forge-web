@@ -15,9 +15,11 @@ on:
       - opened
       - synchronize
       - reopened
+# A release needs green CI on its exact main commit, so a later merge does not cancel a main run.
+# GitHub keeps one pending run per group: a third push replaces the waiting run, not the running one.
 concurrency:
   group: web-ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 permissions:
   actions: read
   contents: read

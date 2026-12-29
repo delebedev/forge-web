@@ -2,7 +2,6 @@ import { useState, type FormEvent } from 'react'
 import { TableNameSchema, type TableFormat } from '@contract/table-wire'
 import { Button } from '@shared/ui/Button'
 import { TextField } from '@shared/ui/Field'
-import { TableFrame } from './TableFrame'
 import type { CreateProblem, CreateTableFn, CreateTableResult } from './session'
 import styles from './Table.module.css'
 
@@ -66,7 +65,7 @@ export function OpenTable({
 
   const running = failure?.problem === 'busy' ? failure.code : undefined
   return (
-    <TableFrame>
+    <div className={styles.panel}>
       <form className={styles.open} onSubmit={(event) => void open(event)}>
         <h1>Open a private table</h1>
         <fieldset className={styles.formats} disabled={opening}>
@@ -157,6 +156,6 @@ export function OpenTable({
           {opening ? 'Opening…' : shared ? 'Open draft pod' : 'Open table'}
         </Button>
       </form>
-    </TableFrame>
+    </div>
   )
 }

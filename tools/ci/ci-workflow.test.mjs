@@ -296,7 +296,7 @@ test('the parity gate plays the engine the run built, checked against its own ke
 
 test('every pull request push runs the parity gate and the runtime lanes', () => {
   assert.equal(workflow.concurrency.group, 'web-ci-${{ github.ref }}')
-  assert.equal(workflow.concurrency['cancel-in-progress'], true)
+  assert.equal(workflow.concurrency['cancel-in-progress'], "${{ github.ref != 'refs/heads/main' }}")
   assert.equal(workflow.jobs.gate.name, 'CI gate')
   assert.ok(!JSON.stringify(workflow).includes('ci:extended'))
   const parity = workflow.jobs['wasm-parity'].steps.find((step) => step.name === 'Wasm parity gate')

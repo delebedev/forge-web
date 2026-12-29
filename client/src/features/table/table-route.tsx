@@ -2,6 +2,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { TableCodeSchema } from '@contract/table-wire'
 import { FriendStatusSchema } from '@contract/wire-schemas'
+import { AppShell } from '@shell/AppShell'
 import { readJson } from '@shared/api/decoding'
 import { createPod } from '@features/pod/pod-room'
 import { PodPage } from '@features/pod/PodPage'
@@ -36,15 +37,17 @@ export default function TableRoute({ code, as, canUseSavedDecks, unavailable }: 
     return <PodPage code={code} />
   }
   return code === undefined ? (
-    <OpenTable
-      create={createTable}
-      pod={{
-        create: createPod,
-        onCreated: (created) => location.assign(`/play/table?pod#${created}`),
-      }}
-      onCreated={(created) => location.assign(`/play/table#${created}`)}
-      canUseSavedDecks={canUseSavedDecks}
-    />
+    <AppShell>
+      <OpenTable
+        create={createTable}
+        pod={{
+          create: createPod,
+          onCreated: (created) => location.assign(`/play/table?pod#${created}`),
+        }}
+        onCreated={(created) => location.assign(`/play/table#${created}`)}
+        canUseSavedDecks={canUseSavedDecks}
+      />
+    </AppShell>
   ) : (
     <Seated code={code} as={as} />
   )

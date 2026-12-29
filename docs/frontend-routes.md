@@ -18,7 +18,7 @@ game survives. For other routes navigation is client-side.
 | `/privacy`                 | `PrivacyPage`                  | no          | What the site keeps about players, in plain words; linked from About. `docs/analytics.md` has the detail                                                               |
 | `/changelog`               | `ChangelogRoute`               | no          | Every published update; the web server adds the entries, so links load the page in full                                                                                |
 | `/login`                   | `LoginPage`                    | no          | Login/signup forms, replay backdrop                                                                                                                                    |
-| `/play/friends`            | `TableRoute` → `OpenTable`     | no          | On an enabled origin, Play with a friend on Home and in the app menu. Choose a format and a name and open a table.                                                     |
+| `/play/friends`            | `TableRoute` → `AppShell` → `OpenTable`     | no          | On an enabled origin, Play with a friend on Home and in the app menu. Choose a format and a name and open a table.                                                     |
 | `/play/table#<code>`       | `TableRoute` → `TablePage`     | no          | The table: lobby, game and result, for its host and its guests. The code is the invite and stays in the fragment. `?as=2` seats a second person from the same browser. |
 | `/play/table?pod#<code>`   | `TableRoute` → `PodPage`       | no          | One invite for a shared eight-seat draft, deck building and private duels. Each browser holds one seat. |
 | `/play/friend#<code>`      | `Friends`                      | no          | Two-player invites from a page opened before tables had a lobby. Without a code it hosts such a room in development; production returns 404.                           |
@@ -51,6 +51,8 @@ to the 404 case like any other unmatched path.
 ```
 ShellRoot
 ├─ landing, about, privacy, login, not-found, dev, board-review — standalone
+├─ TableRoute → AppShell → OpenTable (before taking a seat)
+├─ TableRoute → TablePage or PodPage (seated, standalone)
 └─ AppShell (game, replay, match, decks, limited, challenges; only account decks require sign-in here)
    ├─ TopBar or LobbyHeader (navigation, account, and match controls)
    └─ Content
