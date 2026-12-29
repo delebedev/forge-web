@@ -850,6 +850,8 @@ export class GreSessionStore {
       this.notify()
       return true
     }
+    // Nothing is stored under the recovery's own match id: reports name the game that stopped.
+    this.config = { ...config, matchId: previous.matchId }
     await this.failBrowser(outcome.error, outcome.diagnostic)
     return false
   }
@@ -1602,8 +1604,10 @@ export class GreSessionStore {
             kind: 'unexpected',
             lastStage: this.browserLastStage,
           })
-    // Only the failing attempt's own match counts, including expiries while `start` ran.
-    const aiTimeouts = this.store.aiTimeoutsIn(this.config?.matchId ?? '')
+    // Only the failing attempt's own match counts, including expiries while `start` ran. A
+    // recovery has none of its own.
+    const aiTimeouts =
+      this.browserPhase === 'recovering' ? 0 : this.store.aiTimeoutsIn(this.config?.matchId ?? '')
     const diagnostic: BrowserFailureDiagnostic =
       aiTimeouts > 0 ? { ...failure, aiTimeouts } : failure
     if (

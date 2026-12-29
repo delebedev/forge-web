@@ -51,7 +51,7 @@ _Avoid_: local game, offline play
 ### Support
 
 **Report**:
-A problem raised by a player, identified separately from a match. Its identity can associate feedback with a match replay.
+A problem raised by a player, identified separately from a match. A submitted report carries the match id, which finds the match replay.
 _Avoid_: replay, match outcome
 
 **Match Replay**:

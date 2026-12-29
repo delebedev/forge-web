@@ -1497,8 +1497,11 @@ it('a recovery whose replay diverges ends stopped, with a fresh start that works
     }
     pending.browserPhase = 'failed'
     pending.browserRecovery = new BrowserReplayCollector(session.config!).snapshot('failure')
+    const stopped = session.config!.matchId!
     tab.values.clear()
     expect(await session.recoverBrowser()).toBe(false)
+    // The game is stored under the match that stopped; the board's report reads the config.
+    expect(session.config!.matchId).toBe(stopped)
     expect(tab.values.has('forge:gre:lastMatchConfig')).toBe(false)
     await Promise.resolve()
     expect(replay).toHaveBeenCalledTimes(1)
@@ -1511,6 +1514,7 @@ it('a recovery whose replay diverges ends stopped, with a fresh start that works
     })
     // A failed replay, not a start stage.
     const failedCall = lifecycle.mock.calls.find(([phase]) => phase === 'failed')!
+    expect(failedCall[1].matchId).toBe(stopped)
     expect(failedCall[2]).toMatchObject({
       operation: 'recovery',
       kind: 'replay-error',

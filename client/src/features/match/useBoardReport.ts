@@ -5,7 +5,7 @@ import { authStore } from '@shared/auth/auth'
 import { statsId } from '@shared/observability/analytics'
 import { feedbackForm, prepareBugReport } from '@shared/feedback'
 
-/** Opens the feedback form for this match and keeps its recording with the report. */
+/** Opens the feedback form for this match, whose match id finds the stored game, and uploads the game so far. */
 export function useBoardReport(board: BoardSnapshot): () => void {
   const reportContext = greSession.config
   const reportAccountId = authStore.player?.id
