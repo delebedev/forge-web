@@ -25,10 +25,11 @@ export function LobbyHeader({ tableAction }: { tableAction?: ReactNode }) {
   // Entering a private table replaces the document and its solo game worker.
   const returnToGame =
     session.config?.matchId && board.connected && !board.gameOver ? router.lastMatchPath : null
+  const tablePath = tableInvite?.path
   const onFriends = router.route === 'friends'
-  const friendsAvailable = useFriendAvailability(!tableInvite && !returnToGame && !onFriends)
+  const friendsAvailable = useFriendAvailability(!tablePath && !returnToGame && !onFriends)
   // A second activity needs its own game runtime and must not replace this seat.
-  const separate = tableInvite ? { target: '_blank', rel: 'noopener' } : { onClick: follow }
+  const separate = tablePath ? { target: '_blank', rel: 'noopener' } : { onClick: follow }
   const onDecks = router.route === 'decks'
   const reportDeckId = onDecks ? router.params['deckId'] : undefined
   const report = useMemo(
@@ -83,11 +84,11 @@ export function LobbyHeader({ tableAction }: { tableAction?: ReactNode }) {
       </nav>
       <div className={styles.utilities}>
         {tableAction}
-        {tableInvite && router.route !== 'table' && (
+        {tablePath && router.route !== 'table' && (
           <button
             type="button"
             className={styles.utilityAction}
-            onClick={() => router.navigate(tableInvite.path)}
+            onClick={() => router.navigate(tablePath)}
           >
             Return to table
           </button>
@@ -122,7 +123,7 @@ export function LobbyHeader({ tableAction }: { tableAction?: ReactNode }) {
         {auth.isAuthenticated ? (
           <Menu label="Account">
             <span>{auth.player?.name ?? 'Player'}</span>
-            <button type="button" onClick={() => void authStore.logout(tableInvite?.path)}>
+            <button type="button" onClick={() => void authStore.logout(tablePath)}>
               Sign out
             </button>
           </Menu>
