@@ -172,6 +172,7 @@ test('the log has one line per table without codes, names, lists, cookies or add
       {
         table: expect.stringMatching(/^[0-9a-f]{8}$/),
         reason: 'host-closed',
+        pod: false,
         host: createHash('sha256').update(cookies[0]!.split('=')[1]!).digest('hex').slice(0, 12),
         hostAccount: undefined,
         format: 'commander',

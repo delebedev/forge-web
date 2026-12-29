@@ -46,6 +46,7 @@ class ReleaseNotesTest(unittest.TestCase):
         base = self.superseding_candidate(['carried:0', 'web:b'])
         cases = ((lambda c: c['bullets'].append({'group': 'New', 'text': 'One\ntwo', 'sources': ['web:b']}), 'bullet 2 text contains a newline'),
                  (lambda c: c['bullets'][0].update(text=' '), 'bullet 1 text is empty'),
+                 (lambda c: c['bullets'][0].update(text=None), 'bullet 1 text is not a string'),
                  (lambda c: c['coverage'][1].update(fact='x' * 601), 'coverage carried:0 fact is 601 characters, over the 600 limit'),
                  (lambda c: c['coverage'][0].update(reason=None), 'coverage web:b reason is not a string'))
         for mutate, message in cases:
@@ -83,8 +84,6 @@ class ReleaseNotesTest(unittest.TestCase):
         self.assertIsNone(self.style_errors([('Fixed', f'{name}: {twelve}', ['web:a']), ('New', f"{name}'s {twelve}", ['web:a'])], change))
         self.assertEqual(self.style_errors([('New', 'Fine', ['web:a']), ('Fixed', f'{name}: {twelve} more', ['web:a'])], change),
                          f'bullet 2 "{name}: {twelve} more" is 13 words, over the 12-word limit')
-        for headline in (twelve + ' more', f'**{twelve}** more'):
-            self.assertIn('is 13 words', self.style_errors([], change, headline=headline))
         self.assertIn('says nothing besides a card name', self.style_errors([('Fixed', name, ['web:a'])], change))
         candidate = self.superseding_candidate(['carried:0', 'web:b'])
         for group in ('', 'Improved', None):
@@ -479,16 +478,100 @@ class ReleaseNotesTest(unittest.TestCase):
                     patch.object(notes, 'asset', side_effect=lambda tag, name: manifest if name == 'manifest.json' else {'candidate': candidate}), \
                     patch.object(notes, 'gh') as gh:
                 try:
-                    notes.retract(f'deploy-{NEWER}', ['Untrue'], Path(directory))
+                    notes.amend(f'deploy-{NEWER}', Path(directory), lambda *stored: notes.without_lines(*stored, ['Untrue']))
                     self.assertNotIn('Untrue', (Path(directory) / 'draft.md').read_text())
                 finally:
                     self.calls = gh.call_count
         retract((NEWER + 1, False, '2026-12-13'), (NEWER - 1, False, '2026-12-12'))
         self.assertEqual(self.calls, 2)
         for draft, name in ((True, 'unpublished draft'), (False, 'published run')):
-            with self.assertRaisesRegex(ValueError, f'later {name}: take the lines out of deploy-{NEWER + 1} '):
+            with self.assertRaisesRegex(ValueError, f'later {name}: correct deploy-{NEWER + 1} '):
                 retract((NEWER + 1, draft, '2026-12-12'))
             self.assertEqual(self.calls, 0)
+
+    SIZED = {'day': '2026-12-12', 'run_id': NEWER, 'changes': [{'id': 'web:a'}]}
+
+    def sized(self, *lines):
+        return {'headline': '', 'coverage': [{'id': 'web:a', 'audience': 'player', 'fact': 'Fact.', 'reason': 'Reason.'}],
+                'bullets': [{'group': group, 'text': text, 'sources': ['web:a'], **({'size': size} if size else {})}
+                            for group, size, text in lines]}
+
+    def test_at_most_three_highlights_and_a_bad_size_is_normal(self):
+        candidate = self.sized(*(('New', 'big', f'Big {n}') for n in range(4)), ('Fixed', 'big', 'A fault'), ('New', None, 'None'),
+                               ('New', 'huge', 'Unknown'), ('Fixed', 'small', 'Detail'))
+        notes.arrange(candidate, self.SIZED)
+        self.assertEqual([bullet['size'] for bullet in candidate['bullets']], ['big'] * 3 + ['normal'] * 4 + ['small'])
+        notes.validate_candidate(candidate, self.SIZED)
+        body = notes.entry('2026-12-12', candidate)
+        self.assertEqual(notes.re.findall(r'^#### (.+)$', body, notes.re.M), ['Highlights', 'New', 'Fixed', 'More fixed'])
+
+    def test_a_later_deployment_keeps_published_sizes_and_order(self):
+        carried = [{'id': f'carried:{n}', 'title': f'Line {n}', 'group': 'New', 'size': size}
+                   for n, size in enumerate(('big', 'big', 'big', 'small'))]
+        candidate = self.sized(('New', 'big', 'Newer'), *(('New', 'normal', f'Line {n}') for n in (3, 1, 0, 2)))
+        for bullet in candidate['bullets'][1:]:
+            bullet['sources'] = [f"carried:{bullet['text'][-1]}"]
+        candidate['bullets'][0]['sources'].append('carried:0')
+        notes.arrange(candidate, {'changes': [{'id': 'web:a'}, *carried]})
+        self.assertEqual([(bullet['text'], bullet['size']) for bullet in candidate['bullets']],
+                         [('Line 0', 'big'), ('Line 1', 'big'), ('Line 2', 'big'), ('Line 3', 'small'), ('Newer', 'normal')])
+        # Two new lines replace the first highlight: the other two published ones keep theirs.
+        candidate = self.sized(('New', 'big', 'Newer'), ('New', 'big', 'Newest'), *(('New', 'normal', f'Line {n}') for n in (1, 2, 3)))
+        for bullet in candidate['bullets']:
+            bullet['sources'] = [f"carried:{bullet['text'][-1]}"] if bullet['text'].startswith('Line') else ['web:a', 'carried:0']
+        notes.arrange(candidate, {'changes': [{'id': 'web:a'}, *carried]})
+        self.assertEqual([(bullet['text'], bullet['size']) for bullet in candidate['bullets']],
+                         [('Newer', 'big'), ('Newest', 'normal'), ('Line 1', 'big'), ('Line 2', 'big'), ('Line 3', 'small')])
+
+    def test_a_later_deployment_reads_sizes_back_from_the_published_entry(self):
+        lines = [('New', 'big', 'Top'), ('New', 'normal', 'Option'), ('Fixed', 'normal', 'Fault'), ('New', 'small', 'Look'), ('Fixed', 'small', 'Detail')]
+        candidate = self.sized(*lines)
+        manifest = {'day': '2026-12-12', 'run_id': NEWER, 'changes': [{'id': 'web:a'}]}
+        body = notes.entry('2026-12-12', candidate)
+        second = self.collect_second(body, candidate, manifest, [])
+        carried = [item for item in second['changes'] if item['id'].startswith('carried:')]
+        self.assertEqual([(item['group'], item['size'], item['title']) for item in carried], lines)
+        again = self.sized(*((group, 'normal', text) for group, _, text in reversed(lines)))
+        for bullet in again['bullets']:
+            bullet['sources'] = [item['id'] for item in carried if item['title'] == bullet['text']]
+        notes.arrange(again, second)
+        self.assertEqual(notes.entry('2026-12-12', again), body)
+
+    def test_a_draft_error_names_every_wrong_source(self):
+        candidate = self.sized(('New', 'normal', 'Internal'), ('New', 'normal', 'Absent'))
+        candidate['bullets'][0]['sources'], candidate['bullets'][1]['sources'] = ['web:b'], ['web:x']
+        candidate['coverage'] = [{'id': i, 'audience': audience, 'fact': 'Fact.', 'reason': 'Reason.'}
+                                 for i, audience in (('web:a', 'player'), ('web:b', 'internal'))]
+        with self.assertRaisesRegex(ValueError, r"'Internal'.*'Absent'.*uncited player IDs: \['web:a'\]"):
+            notes.validate_candidate(candidate, {'changes': [{'id': 'web:a'}, {'id': 'web:b'}]})
+
+    def test_changes_that_link_one_issue_are_one_fix(self):
+        items = [{'id': 'web:a', 'description': 'Closes delebedev/leyline#7'}, {'id': 'web:b', 'description': 'Like delebedev/leyline#7'},
+                 {'id': 'web:c', 'description': 'Refs #7 <!-- Closes delebedev/leyline#7 -->'}, {'id': 'leyline:d', 'description': 'Refs #5, #7'}, {'id': 'leyline:e', 'description': None}]
+        marked = notes.mark_same_fix(items)
+        self.assertEqual({item['id'] for item in marked if item.get('same_fix')}, {'web:a', 'leyline:d'})
+        places = [item['id'] for item in marked]
+        self.assertEqual(abs(places.index('web:a') - places.index('leyline:d')), 1)
+        self.assertEqual(len(places), 5)
+
+    def test_a_published_line_is_reworded_resized_and_moved(self):
+        candidate = self.sized(('New', 'normal', 'One'), ('New', 'normal', 'Two'), ('New', 'big', 'Top'), ('Fixed', None, 'Old'))
+        def lines(**change):
+            _, corrected = notes.corrected_line(self.SIZED, candidate, **change)
+            return [(section, text) for section, text in notes.parse_entry(notes.entry('2026-12-12', corrected))[2]]
+        self.assertEqual(lines(line='Two', text='Better'), [('Highlights', 'Top'), ('New', 'One'), ('New', 'Better'), ('Fixed', 'Old')])
+        self.assertEqual(lines(line='Two', position=1), [('Highlights', 'Top'), ('New', 'Two'), ('New', 'One'), ('Fixed', 'Old')])
+        self.assertEqual(lines(line='One', size='big', position=1), [('Highlights', 'One'), ('Highlights', 'Top'), ('New', 'Two'), ('Fixed', 'Old')])
+        for change, error in (({'line': 'Absent', 'text': 'x'}, 'Not a line'), ({'line': 'One', 'position': 3}, '1 to 2'), ({'line': 'One', 'position': 0}, '1 to 2'),
+                              ({'line': 'One', 'text': ''}, 'text'),
+                              ({'line': 'Old', 'size': 'big'}, 'only a New line')):
+            with self.assertRaisesRegex(ValueError, error):
+                lines(**change)
+
+    def test_small_lines_are_folded_unless_the_day_has_nothing_else(self):
+        _, html = notes.changelog_day('## 2026-12-12\n\n#### Fixed\n\n- One\n\n#### More fixed\n\n- Two\n')
+        self.assertIn('<li>One</li></ul><details class="changelog-more"><summary>Show more (1)</summary><h4>Fixed</h4>', html)
+        self.assertNotIn('<details', notes.changelog_day('## 2026-12-12\n\n#### More fixed\n\n- Two\n')[1])
 
     def test_the_model_is_not_asked_about_internal_changes(self):
         manifest = {**self.SUPERSEDED, 'changes': [*self.SUPERSEDED['changes'], {'id': 'web:z', 'title': 'Hidden', 'internal': 'Decided.', 'diff': 'x'}]}
@@ -521,7 +604,7 @@ class ReleaseNotesTest(unittest.TestCase):
         padded = copy.deepcopy(cited)
         padded['bullets'][0]['text'] += '\n'
         result, urlopen = draft(reply(dropped), reply(padded))
-        self.assertEqual(result['candidate']['bullets'], cited['bullets'])
+        self.assertEqual(result['candidate']['bullets'], [{**bullet, 'size': 'normal'} for bullet in cited['bullets']])
         retry = notes.json.loads(urlopen.call_args.args[0].data)['messages'][-1]['content']
         self.assertIn('cite both the carried ID and the newer change ID', retry)
         result, _ = draft(reply(dropped), reply(dropped))
@@ -531,26 +614,33 @@ class ReleaseNotesTest(unittest.TestCase):
         long = copy.deepcopy(cited)
         long['bullets'][0]['text'] = ' '.join(['word'] * 13)
         result, urlopen = draft(reply(long), reply(cited))
-        self.assertEqual(result['candidate']['bullets'], cited['bullets'])
+        self.assertEqual(result['candidate']['bullets'], [{**bullet, 'size': 'normal'} for bullet in cited['bullets']])
         retry = notes.json.loads(urlopen.call_args.args[0].data)['messages'][-1]['content']
         self.assertIn(f'"{long["bullets"][0]["text"]}" is 13 words, over the 12-word limit', retry)
+        # Every problem at once: the only retry cannot fix one it was not told about.
+        both = copy.deepcopy(long)
+        both['bullets'][0]['sources'] = ['web:b']
+        _, urlopen = draft(reply(both), reply(cited))
+        retry = notes.json.loads(urlopen.call_args.args[0].data)['messages'][-1]['content']
+        self.assertRegex(retry, 'carried:0.*over the 12-word limit')
         result, _ = draft(reply(long), reply(long))
         self.assertEqual(result['error'].count('over the 12-word limit'), 2)
         no_coverage = MagicMock()
         no_coverage.__enter__.return_value = io.BytesIO(notes.json.dumps({'choices': [{'message': {'content': notes.json.dumps(
             {'headline': cited['headline'], 'bullets': cited['bullets']})}}]}).encode())
         result, urlopen = draft(no_coverage, reply(cited))
-        self.assertEqual(result['candidate']['bullets'], cited['bullets'])
+        self.assertEqual(result['candidate']['bullets'], [{**bullet, 'size': 'normal'} for bullet in cited['bullets']])
         retry = notes.json.loads(urlopen.call_args.args[0].data)['messages'][-1]['content']
         self.assertIn("Unexpected candidate fields: missing ['coverage'], extra []", retry)
         for bad, expected in (([], 'one JSON object, not a list'),
                               ({**cited, 'bullets': [{'group': 'New', 'text': cited['bullets'][0]['text']}]}, 'Malformed candidate: KeyError'),
+                              ({**cited, 'bullets': [{'text': 'x', 'sources': ['carried:0', 'web:b']}]}, 'has no group; use New or Fixed'),
                               ({**cited, 'coverage': {'web:b': 'player'}}, 'Malformed candidate: TypeError'),
                               ({**cited, 'bullets': [cited['bullets'][0]['text']]}, 'Malformed candidate: AttributeError')):
             malformed = MagicMock()
             malformed.__enter__.return_value = io.BytesIO(notes.json.dumps({'choices': [{'message': {'content': notes.json.dumps(bad)}}]}).encode())
             result, urlopen = draft(malformed, reply(cited))
-            self.assertEqual(result['candidate']['bullets'], cited['bullets'])
+            self.assertEqual(result['candidate']['bullets'], [{**bullet, 'size': 'normal'} for bullet in cited['bullets']])
             retry = notes.json.loads(urlopen.call_args.args[0].data)['messages'][-1]['content']
             self.assertIn(expected, retry)
 
@@ -858,14 +948,17 @@ class ReleaseNotesTest(unittest.TestCase):
             self.assertEqual(titles((b, a), (a, b)), [])
             self.assertEqual(titles((b, a), (a, a)), ['Removed deployed change: Commander tax marks', 'Removed deployed change: Sideboard fix'])
 
-    def test_published_headlines_inform_the_next_day(self):
+    def test_the_lines_of_the_last_week_inform_the_next_day(self):
         previous = {'day': '2026-10-01', 'frontend': 'a'*40, 'backend': 'a'*40, 'run_id': NEWER,
                     'changes': [{'id': 'web:old', 'title': 'Yesterday only'}], 'baseline': {'changes': ['Older history']}}
         release = {'tag_name': 'deploy-40', 'draft': False, 'body': '## 2026-10-01\n\n### Easier deck choices\n\n- A fix.'}
         deployment = {'frontend': 'b'*40, 'backend': 'b'*40, 'run_id': 50, 'deployed_at': '2026-10-02T10:00:00Z', 'kind': 'full'}
         with patch.object(notes, 'releases', return_value=[release]), patch.object(notes, 'asset', return_value=previous), patch.object(notes, 'changes', return_value=[]), patch.object(notes, 'pin', return_value='0'*40):
             manifest = notes.collect(deployment)
-        self.assertEqual(manifest['recent_headlines'][0], 'Easier deck choices')
+        # history.md holds the older days: those within the week are told too, no later or earlier ones.
+        self.assertEqual(manifest['published_lines'].pop('2026-10-01'), ['A fix.'])
+        self.assertTrue(manifest['published_lines'])
+        self.assertTrue(all('2026-09-25' <= day < '2026-10-01' for day in manifest['published_lines']))
         self.assertEqual(manifest['baseline'], {key: previous[key] for key in ('day', 'frontend', 'backend', 'run_id')})
 
     def test_same_day_replaces_entry_and_newer_publication_blocks_stale_draft(self):

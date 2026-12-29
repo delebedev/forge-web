@@ -1,5 +1,4 @@
 import { afterEach, beforeEach, expect, mock, spyOn, test } from 'bun:test'
-import { REPLAY_PREFIX_MISSING, REPLAY_RESTART } from '@contract/replay-delivery'
 import { DEVICE_ID_HEADER, deviceId } from '@shared/device-id'
 import * as reporting from '@shared/observability/reporting'
 import { listCourses } from '@shared/api/course-records'
@@ -136,7 +135,7 @@ test('committed-but-response-lost retries the exact body before later observatio
   expect(await streamer.flush()).toBe(false)
   journal.outgoing(Uint8Array.of(1))
   journal.metadata([{ grpId: 7, name: 'Synthetic' }] as Parameters<typeof journal.metadata>[0])
-  expect(await streamer.flush('feedback', 'report-1')).toBe(false)
+  expect(await streamer.flush('feedback')).toBe(false)
   expect(sent).toHaveLength(1)
   await time.advance(10_000)
   expect(sent[1]).toEqual(sent[0])
@@ -144,7 +143,7 @@ test('committed-but-response-lost retries the exact body before later observatio
   expect(JSON.parse(sent[2]!.body)).toMatchObject({
     events: [{ seq: 2 }],
     cards: { '7': { grpId: 7 } },
-    status: { reason: 'feedback', reportId: 'report-1' },
+    status: { reason: 'feedback' },
   })
   expect(streamer.diagnostics()).toEqual({ replay_state: 'acknowledged', replay_ack_seq: 2 })
   streamer.finish('left')
@@ -152,77 +151,30 @@ test('committed-but-response-lost retries the exact body before later observatio
   expect(time.tasks.size).toBe(0)
 })
 
-const missingPrefix = () =>
-  new Response(null, { status: 400, headers: { [REPLAY_PREFIX_MISSING]: '1' } })
-
-test('a refill retries the same chunk and only completes after the whole prefix', async () => {
+test('delivery ends without a report when the server no longer has the game', async () => {
   const journal = collector()
   const time = new Clock()
-  const sent: { after: string | null; restart: string | null; body: string }[] = []
+  const sent: (string | null)[] = []
   const streamer = createStreamer(
     journal,
     'browser-test',
     (async (_url, options) => {
-      const headers = new Headers(options!.headers)
-      sent.push({
-        after: headers.get('X-Replay-After-Seq'),
-        restart: headers.get(REPLAY_RESTART),
-        body: String(options!.body),
-      })
-      if (sent.length === 2) {
-        return missingPrefix()
-      }
-      if (sent.length === 3) {
-        throw new TypeError('refill acknowledgement lost')
-      }
-      return ack(options!)
+      sent.push(new Headers(options!.headers).get('X-Replay-After-Seq'))
+      return sent.length === 1 ? ack(options!) : new Response(null, { status: 409 })
     }) as typeof fetch,
     undefined,
     time,
   )
-  journal.incoming([{ value: 'a'.repeat(1_600_000) }])
-  expect(await streamer.flush()).toBe(true)
-  journal.incoming([{ value: 'b'.repeat(1_600_000) }])
-  journal.incoming([{ value: 'c'.repeat(1_600_000) }])
-  expect(await streamer.flush('completed')).toBe(false)
-  expect(sent.map(({ after }) => after)).toEqual(['0', '1', '0'])
-  expect(await streamer.flush('completed')).toBe(false)
-  expect(sent).toHaveLength(3)
-  await time.advance(10_000)
-
-  const [first, retry, final] = sent.slice(2)
-  expect(retry).toEqual(first!)
-  expect(first!.restart).toEndWith(':more')
-  expect(JSON.parse(first!.body)).toMatchObject({
-    events: [{ seq: 1 }, { seq: 2 }],
-    status: { complete: false, reason: 'streaming' },
-  })
-  expect(final!.after).toBe('2')
-  expect(final!.restart).toBe(first!.restart!.replace(/:more$/, ':final'))
-  expect(JSON.parse(final!.body)).toMatchObject({
-    events: [{ seq: 3 }],
-    status: { complete: true, reason: 'completed' },
-  })
-  expect(streamer.diagnostics().replay_ack_seq).toBe(3)
-  expect(reportFailure).not.toHaveBeenCalled()
-})
-
-test('a second missing prefix ends delivery instead of starting another refill', async () => {
-  const journal = collector()
-  const sent: (string | null)[] = []
-  const streamer = createStreamer(journal, 'browser-test', (async (_url, options) => {
-    sent.push(new Headers(options!.headers).get('X-Replay-After-Seq'))
-    return sent.length === 2 || sent.length === 4 ? missingPrefix() : ack(options!)
-  }) as typeof fetch)
   journal.incoming([{ turn: 1 }])
   expect(await streamer.flush()).toBe(true)
   journal.incoming([{ turn: 2 }])
-  expect(await streamer.flush()).toBe(true)
+  expect(await streamer.flush()).toBe(false)
   journal.incoming([{ turn: 3 }])
   expect(await streamer.flush('completed')).toBe(false)
-  expect(await streamer.flush('completed')).toBe(false)
-  expect(sent).toEqual(['0', '1', '0', '2'])
-  expect(reportFailure).toHaveBeenCalledTimes(1)
+  await time.advance(120_000)
+  expect(sent).toEqual(['0', '1'])
+  expect(streamer.diagnostics()).toMatchObject({ replay_failure: 'http', replay_http_status: 409 })
+  expect(reportFailure).not.toHaveBeenCalled()
 })
 
 for (const status of [429, 503]) {
@@ -256,7 +208,7 @@ for (const status of [429, 503]) {
         for (let index = 0; index < 6; index++) {
           journal.incoming([{ type: 2, payload: 'x'.repeat(1_000_000) }])
         }
-        expect(await streamer.flush('feedback', 'report-1')).toBe(false)
+        expect(await streamer.flush('feedback')).toBe(false)
         await time.advance(59_999)
         expect(sent).toHaveLength(1)
         available = true
@@ -429,7 +381,7 @@ test('busy calls coalesce feedback and completion without awaiting diagnostic I/
     undefined,
     time,
   )
-  const pending = streamer.flush('feedback', 'report-1')
+  const pending = streamer.flush('feedback')
   journal.incoming([{ type: 2 }])
   expect(await streamer.flush()).toBe(false)
   expect(streamer.diagnostics()).toEqual({ replay_state: 'uploading', replay_ack_seq: 0 })
@@ -438,8 +390,8 @@ test('busy calls coalesce feedback and completion without awaiting diagnostic I/
   first.resolve(ack(sent[0]!))
   expect(await pending).toBe(true)
   expect(sent.map((request) => JSON.parse(String(request.body)).status)).toEqual([
-    { reason: 'feedback', complete: false, truncated: false, reportId: 'report-1' },
-    { reason: 'completed', complete: true, truncated: false, reportId: 'report-1' },
+    { reason: 'feedback', complete: false, truncated: false },
+    { reason: 'completed', complete: true, truncated: false },
   ])
   expect(streamer.diagnostics().replay_ack_seq).toBe(2)
   expect(time.tasks.size).toBe(0)
@@ -759,7 +711,7 @@ test('a flush yields ownership after eight chunks and resumes the remaining pref
     undefined,
     time,
   )
-  expect(await streamer.flush('completed', 'report-test')).toBe(true)
+  expect(await streamer.flush('completed')).toBe(true)
   expect(sent).toHaveLength(8)
   expect(streamer.diagnostics().replay_ack_seq).toBe(8)
   expect(sent.every((request) => !JSON.parse(String(request.body)).status.complete)).toBe(true)
@@ -768,7 +720,6 @@ test('a flush yields ownership after eight chunks and resumes the remaining pref
   expect(streamer.diagnostics().replay_ack_seq).toBe(9)
   expect(JSON.parse(String(sent[8]!.body)).status).toMatchObject({
     complete: true,
-    reportId: 'report-test',
   })
   streamer.finish('completed')
 })
@@ -819,11 +770,11 @@ test('a status change during an upload is delivered without waiting for the inte
   )
   const first = streamer.flush()
   await Bun.sleep(0)
-  expect(await streamer.flush('feedback', 'report-1')).toBe(false)
+  expect(await streamer.flush('feedback')).toBe(false)
   response.resolve(ack(sent[0]!))
   expect(await first).toBe(true)
   expect(sent).toHaveLength(2)
-  expect(JSON.parse(String(sent[1]!.body)).status).toMatchObject({ reportId: 'report-1' })
+  expect(JSON.parse(String(sent[1]!.body)).status).toMatchObject({ reason: 'feedback' })
   streamer.finish('left')
 })
 
@@ -928,18 +879,6 @@ test('one page reports each lost delivery kind once, not once per match', async 
   ).toBe(false)
   expect(reportFailure).toHaveBeenCalledTimes(2)
   expect(reportFailure.mock.calls[1]![2]).toMatchObject({ replay_failure: 'payload' })
-})
-
-test('a journal the server retired is an expected refusal, not a report', async () => {
-  const time = new Clock()
-  const streamer = finalDelivery(
-    'retired-journal',
-    time,
-    async () => new Response(null, { status: 409 }),
-  )
-  await drainDeliveries()
-  expect(streamer.diagnostics()).toMatchObject({ replay_failure: 'http', replay_http_status: 409 })
-  expect(reportFailure).not.toHaveBeenCalled()
 })
 
 test('retiring a journal lost to the network is counted but not reported', async () => {

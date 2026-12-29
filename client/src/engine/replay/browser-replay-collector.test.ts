@@ -29,7 +29,7 @@ test('browser replay keeps ordered batches, responses, metadata, and launch cont
       keywords: [],
     },
   ])
-  const bundle = collector.snapshot('feedback', 'report-1')
+  const bundle = collector.snapshot('feedback')
 
   expect(bundle.context).toMatchObject({
     attemptId: 'attempt-1',
@@ -43,7 +43,6 @@ test('browser replay keeps ordered batches, responses, metadata, and launch cont
   expect(bundle.events?.map(({ direction }) => direction)).toEqual(['outbound', 'inbound'])
   expect(bundle.status).toMatchObject({
     reason: 'feedback',
-    reportId: 'report-1',
     truncated: false,
   })
 })

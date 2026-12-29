@@ -10,40 +10,46 @@ export function PrivacyPage() {
         <section>
           <h2>Your games</h2>
           <p>
-            We record and keep the games you play against the computer: the decks, every play and
-            its timing. We may keep them for good: they help us fix bugs and make the game better.
-            We also count when you look back or try a move in practice, which turn you chose, how
-            long it took to open and whether it worked. We may publish totals, such as popular
-            commanders. We never publish who played what.
+            We keep the games you play against the computer: the decks, every play and its timing.
+            We may keep them for good: they help us fix bugs and make the game better. We also count
+            when you look back or try a move in practice, which turn you chose, how long it took to
+            open and whether it worked. We may publish totals, such as popular commanders. We never
+            publish who played what.
           </p>
           <p>
-            We don’t record games with friends. We only log that a table was open: who hosted it,
-            the format, how many joined, how many games you played, how they ended and how long it
-            all took.
+            We don’t keep games with friends. We log that a table or a shared draft was open: who
+            hosted it, the format, how many joined, how far a draft got, how many games you played,
+            how they ended and how long it all took. The table’s lobby and the draft itself are also
+            covered by “How you use the site” below.
           </p>
           <h2>Your account</h2>
           <p>
             You can play without one. If you sign in, we keep your email, decks, draft and sealed
-            runs, and a record of your sign-ins.
+            runs, and when you signed in.
           </p>
         </section>
         <section>
           <h2>Your visits</h2>
           <p>
             We log visits, what gets used and errors, along with your browser and rough location. We
-            also record whether you opened Forge in a browser or as an installed app. A random ID in
+            also note whether you opened Forge in a browser or as an installed app. A random ID in
             your browser, and your account if you sign in, tell us which visits and games belong
             together. A bug report you send carries the same IDs.
           </p>
           <p>
-            For a few visits, and from the moment you start or continue a draft or sealed pool, we
-            also record what the page shows, such as deck names and cards. Private tables are never
-            recorded. Text is hidden while you type it. We delete these recordings within about a
-            week, unless we keep one to fix a problem it shows.
-          </p>
-          <p>
             Other companies run our sign-in emails, error reports and bug report form, and see what
             passes through them. We don’t sell your data.
+          </p>
+          <h2>How you use the site</h2>
+          <p>
+            To find what’s confusing or broken, we save how our pages looked while you used them,
+            and where you clicked, scrolled and moved the mouse. We can play that back later. It can
+            show deck names, cards and players’ names.
+          </p>
+          <p>
+            This stops during games. It isn’t a video of your screen, and we can’t see anything
+            outside Forge Web. Text is hidden while you type it, and invite links are left out. We
+            delete it within about a week, unless we keep one visit to fix a problem it shows.
           </p>
           <h2>Want it deleted?</h2>
           <p>

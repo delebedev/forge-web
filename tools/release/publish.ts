@@ -10,12 +10,19 @@
  *   server: live                 players get the new version                  answer: keep | undo
  *   server: kept <commit>        it stays; the commit its server program is from
  *
- * No answer, or a lost connection, means stop or undo. Writes the record of what is live, and exits 0, only
- * after `kept`.
+ * No answer, or a lost connection, means stop or undo. Writes the record of what is live only after `kept`.
+ *
+ * SELF_STARTED=on: nobody started this release by hand, so the server first hears what is in it and decides. `dry`
+ * asks the same and never sends the archive.
+ *
+ *   server: send                 it may go out now                            the archive follows
+ *   server: ends <reason>        nothing goes out, and that is no failure
+ *
+ * Exits 0 only after `kept` or `ends`.
  */
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { appendFileSync, mkdtempSync, rmSync } from 'node:fs'
 import { createServer, type AddressInfo } from 'node:net'
 import { createInterface } from 'node:readline'
 import { Readable } from 'node:stream'
@@ -23,6 +30,10 @@ import { Readable } from 'node:stream'
 const [commit, archive, record, ...ssh] = Bun.argv.slice(2)
 if (!commit || !archive || !record || ssh.length === 0) {
   throw new Error('Usage: publish.ts <commit> <archive> <record> ssh [options] <host>')
+}
+const selfStarted = process.env['SELF_STARTED'] ?? ''
+if (!['', 'on', 'dry'].includes(selfStarted)) {
+  throw new Error(`Unknown SELF_STARTED: ${selfStarted}`)
 }
 // Short: a socket's path has a limit of about 100 characters.
 const shared = mkdtempSync('/tmp/publish-')
@@ -60,25 +71,38 @@ async function plays(env: Record<string, string>): Promise<boolean> {
 const file = Bun.file(archive)
 // The server refuses a commit older than the live one: GitHub can start a run late.
 const committed = await Bun.$`git show -s --format=%ct ${commit}`.text()
+let command = `release ${commit} ${committed.trim()} ${file.size}`
+if (selfStarted) {
+  const { releaseId } = await Bun.$`tar -xzOf ${archive} static/browser-engine/release.json`.json()
+  const program = await Bun.$`tar -xzOf ${archive} server/bin/server`.quiet().arrayBuffer()
+  const claim = `${releaseId} ${new Bun.CryptoHasher('sha256').update(program).digest('hex')}`
+  command =
+    selfStarted === 'on' ? `${command} ${claim}` : `rehearse ${commit} ${committed.trim()} ${claim}`
+}
 const server = Bun.spawn({
   cmd: [
     ...ssh,
     ...connection,
     ...['-o', 'ControlMaster=yes', '-o', 'ServerAliveInterval=15'],
-    `release ${commit} ${committed.trim()} ${file.size}`,
+    command,
   ],
   stdin: 'pipe',
   stdout: 'pipe',
   stderr: 'inherit',
 })
-async function upload(): Promise<void> {
+async function send(): Promise<void> {
   for await (const chunk of file.stream()) {
     server.stdin.write(chunk)
     await server.stdin.flush()
   }
 }
-// The server may refuse before it has read everything; its own message then says why.
-upload().catch((error: unknown) => console.error(`Upload ended: ${String(error)}`))
+function upload(): void {
+  // The server may refuse before it has read everything; its own message then says why.
+  send().catch((error: unknown) => console.error(`Upload ended: ${String(error)}`))
+}
+if (!selfStarted) {
+  upload()
+}
 
 async function answer(word: string): Promise<void> {
   console.log(`Answer: ${word}`)
@@ -88,9 +112,14 @@ async function answer(word: string): Promise<void> {
 
 let live = false
 let kept = false
+let ended = ''
 for await (const line of createInterface({ input: Readable.fromWeb(server.stdout) })) {
   const [word, value] = line.split(' ')
-  if (word === 'trial') {
+  if (word === 'send') {
+    upload()
+  } else if (word === 'ends') {
+    ended = line.slice('ends '.length)
+  } else if (word === 'trial') {
     console.log('The new version runs on a copy of the data')
     const passed = await plays({
       FORGE_WEB_PRODUCTION_URL: trialUrl,
@@ -116,6 +145,11 @@ for await (const line of createInterface({ input: Readable.fromWeb(server.stdout
 const status = await server.exited
 if (kept) {
   console.log(`Released ${commit}`)
+} else if (ended && status === 0) {
+  console.log(`Nothing released. ${ended}`)
+  if (process.env['GITHUB_STEP_SUMMARY']) {
+    appendFileSync(process.env['GITHUB_STEP_SUMMARY'], `Nothing released. ${ended}\n`)
+  }
 } else if (live) {
   console.log(
     `Not confirmed (${status}). If the server does not say above what players get, /version.json on the site does`,
@@ -124,4 +158,4 @@ if (kept) {
   console.log(`Not released (the server ended with ${status})`)
 }
 rmSync(shared, { recursive: true, force: true })
-process.exit(kept ? 0 : 1)
+process.exit(kept || (ended && status === 0) ? 0 : 1)

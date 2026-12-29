@@ -20,15 +20,33 @@ permissions:
   actions: read
   pull-requests: read
 
-concurrency:
-  group: forge-web-release-notes
-  cancel-in-progress: false
-
 jobs:
+  # A green publication run may have released nothing: it waited, rehearsed or found nothing new.
+  released:
+    if: github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      count: ${{ steps.record.outputs.count }}
+    steps:
+      - name: Look for the record of a release that stayed
+        id: record
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ github.event.workflow_run.id }}
+        run: |
+          count=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN/artifacts?name=deployed-release" --jq .total_count)
+          echo "count=$count" >> "$GITHUB_OUTPUT"
+
   notes:
+    needs: released
     if: >-
-      (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success') ||
-      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
+      !cancelled() && ((needs.released.result == 'success' && needs.released.outputs.count != '0') ||
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'))
+    # Not for the whole workflow: a run without a release would replace one that waits to announce its own.
+    concurrency:
+      group: forge-web-release-notes
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     environment: production-release
     # Two model attempts at REQUEST_TIMEOUT (300 s, release_notes.py) take at most 10 minutes;

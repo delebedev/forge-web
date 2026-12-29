@@ -1,5 +1,4 @@
 import { describe, expect, test } from 'bun:test'
-import { REPLAY_PREFIX_MISSING, REPLAY_RESTART } from '../../server/contract/replay-delivery'
 import { PARITY_OPERATOR_TOKEN } from './server'
 import {
   expectEmpty,
@@ -53,7 +52,6 @@ describe('product server', () => {
     test('rejects gaps, conflicts, other owners and malformed requests', async () => {
       const rejected = async (response: Response, message: string) => {
         expect(response.headers.get('Cache-Control')).toBe('no-store')
-        expect(response.headers.get(REPLAY_PREFIX_MISSING)).toBeNull()
         await expectText(response, 400, message)
       }
       await rejected(
@@ -114,7 +112,7 @@ describe('product server', () => {
       await expectEmpty(response, 413)
     })
 
-    test('operators export and pin a replay with the bearer token', async () => {
+    test('operators export a replay with the bearer token', async () => {
       const path = `/api/operator/replays/${matchId}`
       const denied: Record<string, string>[] = [
         {},
@@ -125,10 +123,6 @@ describe('product server', () => {
         const hidden = await api(path, { headers })
         expect(hidden.headers.get('Cache-Control')).toBe('no-store')
         await expectEmpty(hidden, 404)
-        await expectEmpty(
-          await api(`${path}/pin`, { method: 'POST', headers, json: { reportId: 'report-1' } }),
-          404,
-        )
       }
 
       const exported = await api(path, { headers: operator })
@@ -140,42 +134,14 @@ describe('product server', () => {
       const replay = ExportSchema.parse(await exported.json())
       expect(replay.matchId).toBe(matchId)
       expect(replay.events.map((event) => event.seq)).toEqual([1, 2, 3, 4, 5])
-      expect(replay.context).toMatchObject({ deviceId: device, accountId })
-      expect(replay.status).toMatchObject({ complete: false, reportId: null, pinnedUntilMs: null })
-
-      const before = Date.now()
-      await expectEmpty(
-        await api(`${path}/pin`, {
-          method: 'POST',
-          headers: operator,
-          json: { reportId: 'report-1' },
-        }),
-        204,
-      )
-      const pinned = ExportSchema.parse(await (await api(path, { headers: operator })).json())
-      expect(pinned.status.reportId).toBe('report-1')
-      expect(pinned.status.pinnedUntilMs).toBeGreaterThanOrEqual(before + 30 * 86_400_000)
-      expect(pinned.status.pinnedUntilMs).toBeLessThanOrEqual(Date.now() + 30 * 86_400_000)
+      expect(replay.context).toMatchObject({ deviceId: null, accountId: null })
+      expect(replay.status).toMatchObject({ complete: false })
 
       const unknown = `browser-${crypto.randomUUID()}`
       await expectEmpty(await api(`/api/operator/replays/${unknown}`, { headers: operator }), 404)
-      await expectEmpty(
-        await api(`/api/operator/replays/${unknown}/pin`, {
-          method: 'POST',
-          headers: operator,
-          json: { reportId: 'report-1' },
-        }),
-        404,
-      )
-      await expectText(
-        await api(`${path}/pin`, { method: 'POST', headers: operator, json: { reportId: '-bad' } }),
-        400,
-        'reportId must be 1-100 URL-safe characters',
-      )
 
       const health = HealthSchema.parse(await (await api('/api/health')).json())
       expect(health.replay.bytesUsed).toBeGreaterThan(0)
-      expect(health.replay.oldestRetainedAgeMs).toBeGreaterThanOrEqual(0)
     })
 
     test('operators look up a player by id', async () => {
@@ -207,40 +173,15 @@ describe('product server', () => {
 describe('product server with no replay prefix', () => {
   const { api } = useServer()
 
-  test('only a valid gap reports a missing prefix, and it writes nothing', async () => {
+  test('a part without its start is refused and writes nothing', async () => {
     const absent = `browser-${crypto.randomUUID()}`
-    const device = deviceId()
     const chunk = replayChunk(absent, crypto.randomUUID(), 2, 1)
-    const send = (
-      afterSeq: number,
-      status: typeof chunk.status & { reportId?: string } = chunk.status,
-      restart?: string,
-    ) =>
-      api(`/api/browser-replays/${absent}/chunks`, {
-        method: 'POST',
-        headers: {
-          'X-Device-Id': device,
-          'X-Replay-After-Seq': String(afterSeq),
-          ...(restart && { [REPLAY_RESTART]: restart }),
-        },
-        json: { ...chunk, status },
-      })
-    const reject = async (response: Response, message: string) => {
-      expect(response.headers.get(REPLAY_PREFIX_MISSING)).toBeNull()
-      await expectText(response, 400, message)
-    }
-    await reject(await send(1), 'Replay chunk sequence is not contiguous')
-    await reject(
-      await send(2, { ...chunk.status, reportId: '-bad' }),
-      'reportId must be 1-100 URL-safe characters',
-    )
-    await reject(
-      await send(2, { ...chunk.status, complete: true }, `${crypto.randomUUID()}:more`),
-      'Replay restart is not yet complete',
-    )
-    const gap = await send(2)
-    expect(gap.headers.get(REPLAY_PREFIX_MISSING)).toBe('1')
-    await expectText(gap, 400, 'Replay chunk has a gap')
+    const late = await api(`/api/browser-replays/${absent}/chunks`, {
+      method: 'POST',
+      headers: { 'X-Device-Id': deviceId(), 'X-Replay-After-Seq': '2' },
+      json: chunk,
+    })
+    await expectText(late, 409, 'Replay is no longer stored')
     const health = HealthSchema.parse(await (await api('/api/health')).json())
     expect(health.replay.bytesUsed).toBe(0)
   })

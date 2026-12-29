@@ -12,8 +12,7 @@ import {
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { gzipSync } from 'node:zlib'
-import { ReplayStorageCapacityExceeded } from './quota.ts'
-import { MatchReplayStore, ReplayJournalRetired, type ReplayStoreConfig } from './store.ts'
+import { MatchReplayStore, type ReplayStoreConfig } from './store.ts'
 
 const HOUR = 3_600_000
 const DAY = 24 * HOUR
@@ -28,14 +27,13 @@ const matchId = (index = 1) => `browser-11111111-1111-4111-8111-11111111111${ind
 interface ChunkOptions {
   index?: number
   complete?: boolean
-  reportId?: string | null
   empty?: boolean
   padding?: number
 }
 
 function chunkBundle(
   seq: number,
-  { index = 1, complete = false, reportId = null, empty = false, padding = 0 }: ChunkOptions = {},
+  { index = 1, complete = false, empty = false, padding = 0 }: ChunkOptions = {},
 ) {
   const id = matchId(index)
   return {
@@ -53,7 +51,7 @@ function chunkBundle(
     events: empty
       ? []
       : [{ seq, timeMs: seq * 1000, direction: 'outbound', seatId: 1, batchIndex: seq - 1 }],
-    status: { complete, reason: complete ? 'completed' : 'streaming', truncated: false, reportId },
+    status: { complete, reason: complete ? 'completed' : 'streaming', truncated: false },
     context: { execution: 'browser', attemptId: ATTEMPT_ID, matchId: id, gameType: 'constructed' },
   }
 }
@@ -72,10 +70,6 @@ function fixture(config: Partial<ReplayStoreConfig> = {}) {
 const segment = (root: string, index = 1) => join(root, `${matchId(index)}.browser-0.chunks.gz`)
 const stored = (root: string) =>
   readdirSync(root).reduce((sum, name) => sum + statSync(join(root, name)).size, 0)
-const retained = (root: string) =>
-  new Set(
-    readdirSync(root).flatMap((name) => /^(.+)\.browser-\d+\.chunks\.gz$/.exec(name)?.[1] ?? []),
-  )
 
 describe('appended journals', () => {
   test('each chunk appends without rewriting and exports in order', async () => {
@@ -93,7 +87,7 @@ describe('appended journals', () => {
       Array.from({ length: 20 }, (_, i) => i + 1),
     )
     expect(Object.keys(exported.cards)).toHaveLength(20)
-    expect(exported.context).toMatchObject({ deviceId: 'device-1', accountId: null })
+    expect(exported.context).toMatchObject({ deviceId: null, accountId: null, attemptId: null })
     expect(store.health().bytesUsed).toBe(stored(root))
   })
 
@@ -146,7 +140,6 @@ describe('appended journals', () => {
     expect(await send(2, { aiCuts: [4], aiCutsAt: [1], aiCutsReplayed: 0 }, 20)).toBe(3)
     const exported = (await open().export(matchId()))!
     expect(exported.context).toMatchObject({
-      deviceId: 'device-1',
       aiCuts: [4, 9],
       aiCutsAt: [2, 3],
       aiCutsReplayed: 1,
@@ -209,7 +202,7 @@ describe('appended journals', () => {
   })
 
   test('a journal stays with its original device and retains the opening account', async () => {
-    const { store } = fixture()
+    const { root, store } = fixture()
     await store.ingestBrowserChunk(
       { deviceId: 'device-1', accountId: 'account-1' },
       matchId(),
@@ -230,10 +223,8 @@ describe('appended journals', () => {
       1,
       chunk(2),
     )
-    expect((await store.export(matchId()))!.context).toMatchObject({
-      deviceId: 'device-1',
-      accountId: 'account-1',
-    })
+    const record = readFileSync(join(root, `${matchId()}.browser-meta.json`), 'utf8')
+    expect(JSON.parse(record)).toMatchObject({ deviceId: 'device-1', accountId: 'account-1' })
   })
 
   test('unsupported formats and oversized matches are refused', async () => {
@@ -258,30 +249,38 @@ describe('appended journals', () => {
   })
 })
 
-describe('pins and retention', () => {
-  test('a pin overlays the export and outlives ordinary retention until its own deadline', async () => {
-    const { root, clock, store } = fixture()
-    await store.ingestBrowserChunk(
-      DEVICE,
-      matchId(1),
-      0,
-      chunk(1, { index: 1, reportId: 'report-1' }),
-    )
-    await store.ingestBrowserChunk(DEVICE, matchId(2), 0, chunk(1, { index: 2 }))
-    expect(await store.pin(matchId(1), 'report-2')).toBe(true)
-    expect(await store.pin(matchId(3), 'report-2')).toBe(false)
-    expect((await store.export(matchId(1)))!.status).toMatchObject({
-      reportId: 'report-2',
-      pinnedUntilMs: clock.now + 30 * DAY,
-    })
-    clock.now += 8 * DAY
+test('without an archive a match expires after seven days', async () => {
+  const { root, clock, store } = fixture()
+  await store.ingestBrowserChunk(DEVICE, matchId(), 0, chunk(1, { complete: true }))
+  clock.now += 7 * DAY - 1
+  await store.cleanup()
+  expect(readdirSync(root)).toHaveLength(2)
+  clock.now += 1
+  await store.cleanup()
+  expect(readdirSync(root)).toEqual([])
+  expect(store.health()).toEqual({ bytesUsed: 0, maxBytes: 512 * 1024 * 1024 })
+})
+
+describe('files of the previous version', () => {
+  test('pins go at once, and matches stay readable until they leave', async () => {
+    const { root, clock, store } = fixture({ archived: true })
+    await store.ingestBrowserChunk(DEVICE, matchId(), 0, chunk(1, { complete: true }))
+    const record = join(root, `${matchId()}.browser-meta.json`)
+    const metadata = JSON.parse(readFileSync(record, 'utf8'))
+    metadata.artifacts = []
+    metadata.journal.status.pinnedUntilMs = null
+    metadata.journal.restart = { id: ATTEMPT_ID, more: false, archiveId: ATTEMPT_ID }
+    writeFileSync(record, JSON.stringify(metadata))
+    writeFileSync(join(root, `${matchId()}.pin.json`), '{}')
     await store.cleanup()
-    expect(retained(root)).toEqual(new Set([matchId(1)]))
-    expect(await store.export(matchId(2))).toBeNull()
-    clock.now += 23 * DAY
+    expect(readdirSync(root)).toHaveLength(2)
+    expect((await store.export(matchId()))!.events).toHaveLength(1)
+
+    writeFileSync(record, JSON.stringify({ ...metadata, archived: true }))
+    clock.now += HOUR
     await store.cleanup()
     expect(readdirSync(root)).toEqual([])
-    expect(store.health()).toEqual({ bytesUsed: 0, maxBytes: 512 * 1024 * 1024, evictions: 0 })
+    expect(store.pending).toBe(0)
   })
 
   test('maintenance removes idle uncommitted segments and temporary files', async () => {
@@ -308,11 +307,11 @@ describe('two servers on one folder', () => {
     expect(await next.ingestBrowserChunk(DEVICE, matchId(1), 1, chunk(2))).toBe(3)
     await old.ingestBrowserChunk(DEVICE, matchId(2), 0, chunk(1, { index: 2, complete: true }))
     await old.close()
-    expect(next.unarchived().pending).toBe(1)
+    expect(next.pending).toBe(1)
 
     next.startMaintenance()
     expect((await next.export(matchId(1)))!.events.map(({ seq }) => seq)).toEqual([1, 2, 3])
-    expect(next.unarchived().pending).toBe(2)
+    expect(next.pending).toBe(2)
     expect(next.dueForArchive()).toEqual([matchId(2)])
     expect(next.health().bytesUsed).toBe(stored(root))
     await next.close()
@@ -330,7 +329,7 @@ describe('two servers on one folder', () => {
     expect((await next.export(matchId(2)))!.events).toHaveLength(1)
     await store.markArchived(archiving)
     await next.cleanup()
-    expect(next.unarchived().pending).toBe(2)
+    expect(next.pending).toBe(2)
   })
 })
 
@@ -341,96 +340,8 @@ test('maintenance forgets a due match that another server removed', async () => 
     rmSync(join(root, name))
   }
   await store.cleanup()
-  expect(store.unarchived().pending).toBe(0)
+  expect(store.pending).toBe(0)
   await store.close()
-})
-
-describe('quota eviction', () => {
-  async function filled(maxBytes: number, headroom = 0) {
-    const f = fixture({ maxBytes, evictionHeadroomBytes: headroom })
-    for (const index of [2, 3, 4]) {
-      await f.store.ingestBrowserChunk(
-        DEVICE,
-        matchId(index),
-        0,
-        chunk(1, { index, padding: 20_000 }),
-      )
-      f.clock.now += HOUR
-    }
-    return f
-  }
-
-  test('a full store evicts the oldest idle unpinned journal and skips live pins', async () => {
-    const { root, store } = await filled(70_000)
-    await store.pin(matchId(2), 'report')
-    await store.ingestBrowserChunk(DEVICE, matchId(1), 0, chunk(1, { index: 1, padding: 30_000 }))
-    expect(retained(root)).toEqual(new Set([matchId(1), matchId(2), matchId(4)]))
-    expect(store.health()).toMatchObject({
-      evictions: 1,
-      bytesUsed: stored(root),
-      oldestRetainedAgeMs: 3 * HOUR,
-    })
-  })
-
-  test('an unreadable oldest candidate is kept and the next candidate makes room', async () => {
-    const { root, store } = await filled(70_000)
-    writeFileSync(join(root, `${matchId(2)}.browser-meta.json`), '{')
-    await store.ingestBrowserChunk(DEVICE, matchId(1), 0, chunk(1, { index: 1, padding: 30_000 }))
-    expect(retained(root)).toEqual(new Set([matchId(1), matchId(2), matchId(4)]))
-    expect(store.health().evictions).toBe(1)
-  })
-
-  test('a store that cannot make room rejects without evicting, and recent writes are protected', async () => {
-    const { root, clock, store } = await filled(70_000)
-    clock.now -= HOUR
-    await store.ingestBrowserChunk(DEVICE, matchId(4), 1, chunk(2, { index: 4, empty: true }))
-    await store.pin(matchId(2), 'report')
-    await store.pin(matchId(3), 'report')
-    clock.now += 14 * 60_000
-    const before = readdirSync(root).sort()
-    const write = () =>
-      store.ingestBrowserChunk(DEVICE, matchId(1), 0, chunk(1, { index: 1, padding: 40_000 }))
-    await expect(write()).rejects.toBeInstanceOf(ReplayStorageCapacityExceeded)
-    expect(readdirSync(root).sort()).toEqual(before)
-    expect(store.health().evictions).toBe(0)
-    clock.now += 60_000
-    await write()
-    expect(retained(root)).toEqual(new Set([matchId(1), matchId(2), matchId(3)]))
-    expect(store.health().evictions).toBe(1)
-  })
-
-  test('eviction frees the configured headroom', async () => {
-    const { root, store } = await filled(70_000, 15_000)
-    await store.ingestBrowserChunk(DEVICE, matchId(1), 0, chunk(1, { index: 1, padding: 30_000 }))
-    expect(retained(root)).toEqual(new Set([matchId(1), matchId(4)]))
-    expect(store.health().evictions).toBe(2)
-  })
-})
-
-test('a legacy snapshot is not exported, refuses chunks, and still expires', async () => {
-  const { root, clock, open } = fixture()
-  writeFileSync(
-    join(root, `${matchId()}.browser.json.gz`),
-    gzipSync(JSON.stringify(chunkBundle(1))),
-  )
-  writeFileSync(
-    join(root, `${matchId()}.browser-meta.json`),
-    JSON.stringify({
-      deviceId: 'device-1',
-      accountId: null,
-      createdAtMs: clock.now,
-      artifacts: [],
-      journal: null,
-    }),
-  )
-  const reopened = open()
-  expect(await reopened.export(matchId())).toBeNull()
-  await expect(reopened.ingestBrowserChunk(DEVICE, matchId(), 1, chunk(2))).rejects.toBeInstanceOf(
-    ReplayJournalRetired,
-  )
-  clock.now += 31 * DAY
-  await reopened.cleanup()
-  expect(readdirSync(root)).toEqual([])
 })
 
 test('a full storage queue is busy instead of buffering', async () => {

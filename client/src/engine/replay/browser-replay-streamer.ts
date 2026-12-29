@@ -1,4 +1,3 @@
-import { REPLAY_PREFIX_MISSING } from '@contract/replay-delivery'
 import { reportDiagnostic } from '@shared/observability/reporting'
 import type { BrowserReplayCollector } from './browser-replay-collector'
 import {
@@ -38,7 +37,7 @@ const REPORTED_FAILURES = new Set<ReplayFailure>([
   'http',
   'acknowledgement',
 ])
-// Request timeout, a journal the server retired, and admission limits are expected refusals.
+// Request timeout, a game the server no longer takes parts of, and admission limits are expected refusals.
 const EXPECTED_REFUSALS = new Set([408, 409, 429])
 
 export interface ReplayClock {
@@ -73,7 +72,6 @@ export class BrowserReplayStreamer {
   private firstObservationSent = false
   private reason = 'streaming'
   private completed = false
-  private reportId: string | undefined
   private revision = 0
   private deliveredRevision = 0
   private timer: ReturnType<typeof setTimeout> | undefined
@@ -95,8 +93,6 @@ export class BrowserReplayStreamer {
   private alternatives: ReplayBase[] = []
   /** What this tab knows of the stored journal: a guessed end stays pending until acknowledged. */
   private known: DeliveryRecord = {}
-  /** One refill per streamer, with a stable identity across retries. */
-  private restart: { id: string; pending: boolean } | null = null
 
   constructor(
     collector: BrowserReplayCollector,
@@ -299,19 +295,11 @@ export class BrowserReplayStreamer {
     }
   }
 
-  async flush(reason = 'streaming', reportId?: string): Promise<boolean> {
+  async flush(reason = 'streaming'): Promise<boolean> {
     this.completed ||= reason === 'completed'
     reason = this.completed ? 'completed' : reason
-    if (
-      (reason !== 'streaming' && reason !== this.reason) ||
-      (reportId && reportId !== this.reportId)
-    ) {
-      if (reason !== 'streaming') {
-        this.reason = reason
-      }
-      if (reportId) {
-        this.reportId = reportId
-      }
+    if (reason !== 'streaming' && reason !== this.reason) {
+      this.reason = reason
       this.revision++
     }
     if (this.busy) {
@@ -347,13 +335,9 @@ export class BrowserReplayStreamer {
               this.collector,
               this.cursor,
               this.reason,
-              this.reportId,
               undefined,
               this.shift,
             )
-            if (this.restart?.pending && this.cursor.seq === 0 && chunk.cursor.seq === 0) {
-              return this.end('collection')
-            }
             if (
               chunk.cursor.seq === this.cursor.seq &&
               chunk.cursor.cards.size === this.cursor.cards.size &&
@@ -388,7 +372,6 @@ export class BrowserReplayStreamer {
             afterSeq,
             chunk.body,
             this.requestAbort.signal,
-            this.restart?.pending ? { id: this.restart.id, more: !chunk.final } : undefined,
           )
           if (this.terminal) {
             return false
@@ -398,20 +381,8 @@ export class BrowserReplayStreamer {
               this.retry(response)
               return this.failed('http', response.status)
             }
-            if (response.status === 400 && response.headers.get(REPLAY_PREFIX_MISSING) === '1') {
-              if (!afterSeq || this.restart) {
-                return this.end('http', response.status)
-              }
-              this.restart = { id: crypto.randomUUID(), pending: true }
-              this.continueFrom(ZERO_BASE)
-              this.known = {}
-              this.alternatives = []
-              this.pending = null
-              this.acknowledged = false
-              this.deliveredRevision = 0
-              continue
-            }
-            const next = response.status === 400 && this.alternatives.shift()
+            const elsewhere = response.status === 400 || response.status === 409
+            const next = elsewhere && this.alternatives.shift()
             if (next) {
               this.continueFrom(next)
               this.pending = null
@@ -447,9 +418,6 @@ export class BrowserReplayStreamer {
         this.acknowledged = true
         if (chunk.final) {
           this.deliveredRevision = chunk.revision
-          if (this.restart) {
-            this.restart.pending = false
-          }
         }
         // A chunk that held the whole prefix ends the flush: observations that arrived during
         // its round trip wait for the next interval, so a busy game sends one request per

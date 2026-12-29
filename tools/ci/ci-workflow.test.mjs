@@ -121,7 +121,7 @@ test('release workflows stay hosted and omit diagnostic artifact publishing', ()
 
 test('publication plays on the release and records only one that stayed', () => {
   const publish = YAML.parse(readFileSync('.github/workflows/publish-web.yml', 'utf8'))
-  assert.equal(publish.jobs.publish.needs, 'build')
+  assert.deepEqual(publish.jobs.publish.needs, ['start', 'build'])
   const { steps } = publish.jobs.publish
   const release = steps.findIndex((step) => /bun tools\/release\/publish\.ts /.test(step.run ?? ''))
   const browser = steps.findIndex((step) => step.uses === './.github/actions/playwright-browsers')
@@ -130,10 +130,137 @@ test('publication plays on the release and records only one that stayed', () => 
   assert.match(steps[release - 1].with.script, /await waitForMainCi\(github, context, core\)/)
   const record = steps[release + 1]
   assert.equal(record.with.name, 'deployed-release')
-  // Skipped when the step before it failed, so an undone release leaves no record.
-  assert.equal(record.if, undefined)
+  // publish.ts writes the record only for a release that stayed. One that waited is green without it.
+  assert.equal(record.if, "steps.release.outputs.stayed == 'true'")
+  assert.equal(steps[release].id, 'release')
+  assert.match(
+    steps[release].run,
+    /\nif test -f "\$RUNNER_TEMP\/deployment\.json"; then echo 'stayed=true' >> "\$GITHUB_OUTPUT"; fi\n$/,
+  )
   const smoke = YAML.parse(readFileSync('.github/workflows/production-smoke.yml', 'utf8'))
   assert.equal(smoke.jobs.smoke['runs-on'], 'ubuntu-24.04')
+})
+
+/** A workflow expression's value: the operators and functions these conditions use mean the same in JavaScript. */
+function evaluate(expression, { github = {}, vars = {}, needs = {}, cancelled = false }) {
+  const code = expression
+    .replace(/^\$\{\{|\}\}$/g, '')
+    .replaceAll('.workflow_run.', '.workflow_run?.')
+  const format = (text, value) => text.replace('{0}', value)
+  return new Function('github', 'vars', 'needs', 'cancelled', 'format', `return (${code})`)(
+    github,
+    vars,
+    needs,
+    () => cancelled,
+    format,
+  )
+}
+
+test('a release starts by hand always and by itself only when switched on', () => {
+  const { on, jobs, concurrency } = YAML.parse(
+    readFileSync('.github/workflows/publish-web.yml', 'utf8'),
+  )
+  assert.equal(on.workflow_dispatch, null)
+  assert.deepEqual(on.workflow_run, {
+    workflows: ['Engine cache'],
+    types: ['completed'],
+    branches: ['main'],
+  })
+  for (const { cron } of on.schedule) {
+    assert.match(cron, /^[1-9][\d,]* 0,6,12,18 \* \* \*$/)
+  }
+  const ref = 'refs/heads/main'
+  const hand = { ref, event_name: 'workflow_dispatch', event: {}, run_id: 7 }
+  const timer = { ...hand, event_name: 'schedule' }
+  const engine = (conclusion) => ({
+    ...hand,
+    event_name: 'workflow_run',
+    event: { workflow_run: { conclusion } },
+  })
+  const starts = (github, value) =>
+    Boolean(evaluate(jobs.start.if, { github, vars: { FORGE_WEB_AUTO_RELEASE: value } }))
+  for (const value of [undefined, '', 'off', 'true', 'dry', 'on']) {
+    const switched = value === 'dry' || value === 'on'
+    assert.equal(starts(timer, value), switched)
+    assert.equal(starts(engine('success'), value), switched)
+    assert.equal(starts(engine('failure'), value), switched)
+    // Engine cache ran for a pull request.
+    assert.equal(starts(engine('skipped'), value), false)
+    assert.equal(starts(hand, value), false)
+  }
+  assert.equal(starts({ ...timer, ref: 'refs/heads/topic' }, 'on'), false)
+
+  const builds = (github, mode) =>
+    evaluate(jobs.build.if, { github, needs: { start: { outputs: { mode } } } })
+  // `start` is skipped for a run by hand, and a skipped or failed job has no outputs, which read as ''.
+  assert.equal(builds(hand, ''), true)
+  assert.equal(builds({ ...hand, ref: 'refs/heads/topic' }, ''), false)
+  assert.equal(builds(timer, ''), false)
+  assert.equal(builds(timer, 'on'), true)
+  assert.equal(builds(engine('success'), 'dry'), true)
+  for (const [result, runs] of [
+    ['success', true],
+    ['failure', false],
+    ['skipped', false],
+  ]) {
+    assert.equal(evaluate(jobs.publish.if, { needs: { build: { result } } }), runs)
+  }
+
+  // Self-started runs share a group; a run by hand is alone in its own, so nothing cancels or replaces it.
+  const group = (github) => evaluate(concurrency.group, { github })
+  assert.equal(concurrency['cancel-in-progress'], false)
+  assert.equal(group(timer), group(engine('success')))
+  assert.notEqual(group(hand), group(timer))
+  assert.notEqual(group(hand), group({ ...hand, run_id: 8 }))
+  assert.notEqual(group(engine('skipped')), group(timer))
+})
+
+test('only a real release can turn the publication run red, and the mode reaches publish.ts', () => {
+  const { jobs } = YAML.parse(readFileSync('.github/workflows/publish-web.yml', 'utf8'))
+  assert.equal(jobs.start['continue-on-error'], true)
+  assert.equal(jobs.start.environment, undefined)
+  for (const job of [jobs.build, jobs.publish]) {
+    const tolerates = (mode) =>
+      evaluate(job['continue-on-error'], { needs: { start: { outputs: { mode } } } })
+    assert.deepEqual(['', 'on', 'dry'].map(tolerates), [false, false, true])
+  }
+  // Main's own checkout everywhere, never the commit of the run that triggered this one.
+  for (const job of Object.values(jobs)) {
+    const checkout = job.steps.find((step) => step.uses === 'actions/checkout@v4')
+    assert.equal(checkout.with.ref, undefined)
+  }
+  // A rehearsal's commit may never ship.
+  const maps = jobs.build.steps.find((step) => step.name === 'Upload private source maps')
+  assert.equal(maps.if, "needs.start.outputs.mode != 'dry'")
+  const release = jobs.publish.steps.find((step) => step.id === 'release')
+  assert.equal(release.env.SELF_STARTED, '${{ needs.start.outputs.mode }}')
+})
+
+test('release notes follow only a run that released something', () => {
+  const { jobs, concurrency } = YAML.parse(
+    readFileSync('.github/workflows/release-notes.yml', 'utf8'),
+  )
+  const after = (conclusion) => ({
+    event_name: 'workflow_run',
+    event: { workflow_run: { conclusion } },
+  })
+  assert.equal(evaluate(jobs.released.if, { github: after('success') }), true)
+  assert.equal(evaluate(jobs.released.if, { github: after('skipped') }), false)
+  assert.match(jobs.released.steps[0].run, /artifacts\?name=deployed-release" --jq \.total_count/)
+  const notes = (github, result, count) =>
+    evaluate(jobs.notes.if, { github, needs: { released: { result, outputs: { count } } } })
+  assert.equal(notes(after('success'), 'success', '1'), true)
+  assert.equal(notes(after('success'), 'success', '0'), false)
+  assert.equal(notes(after('success'), 'failure', ''), false)
+  assert.equal(notes(after('failure'), 'skipped', ''), false)
+  const hand = { event_name: 'workflow_dispatch', ref: 'refs/heads/main' }
+  assert.equal(notes(hand, 'skipped', ''), true)
+  // In a group for the whole workflow, a run without a release would replace a waiting one that has notes to publish.
+  assert.equal(concurrency, undefined)
+  assert.deepEqual(jobs.notes.concurrency, {
+    group: 'forge-web-release-notes',
+    'cancel-in-progress': false,
+  })
 })
 
 test('browser jobs install Playwright browsers through the cached, bounded action', () => {

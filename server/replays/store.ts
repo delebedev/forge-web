@@ -2,17 +2,8 @@ import { mkdirSync } from 'node:fs'
 import { open, readFile, readdir, stat } from 'node:fs/promises'
 import { join } from 'node:path'
 import { gunzipSync, gzipSync } from 'node:zlib'
-import type { ReplayRestart } from '../contract/replay-delivery.ts'
 import { Logger } from '../platform/log.ts'
-import {
-  APPENDED_JOURNAL,
-  appendMember,
-  isBrowserReplay,
-  isFile,
-  isReplayFile,
-  length,
-  matchIdOf,
-} from './files.ts'
+import { appendMember, length } from './files.ts'
 import {
   BROWSER_MATCH_ID,
   BROWSER_REPLAY_FORMATS,
@@ -29,8 +20,8 @@ import {
   isEmptyDelta,
   metadataSchema,
   requireReplay,
-  requireReportId,
   utf8,
+  withoutPlayer,
   type AppendedJournal,
   type JournalMetadata,
   type ReplayBundle,
@@ -38,19 +29,23 @@ import {
   type ReplayDelta,
   type ReplayEvent,
   type ReplayHeader,
-  type ReplayStatus,
 } from './journal.ts'
-import { ReplayQuota, ReplayStorageCapacityExceeded } from './quota.ts'
-import { RetentionIndex, type RetainedReplay } from './retention-index.ts'
-import { checkReplayRestart, restartForAppend } from './restart.ts'
+import { ReplayQuota } from './quota.ts'
 
 const log = new Logger('forge.web.server.match.MatchReplayStore')
 
-const DAY_MS = 86_400_000
+const SEGMENT = '.browser-0.chunks.gz'
+const HOUR_MS = 60 * 60_000
 const MIN_REPLAY_BYTES = 64 * 1024
 const MAX_QUEUED_OPERATIONS = 8
 /** A match without an end is archived once it has been silent this long. */
 const ABANDONED_MS = 30 * 60_000
+/** An archived match without an end stays this long after its last chunk, for the player to go on with it. */
+const RESUMABLE_MS = 6 * HOUR_MS
+/** How long matches stay when no archive takes them. */
+const UNARCHIVED_RETENTION_MS = 7 * 24 * HOUR_MS
+/** A younger uncommitted file may be one that another server, about to stop, is still writing. */
+const UNCOMMITTED_MS = 15 * 60_000
 
 export class ReplayStorageBusy extends Error {
   constructor() {
@@ -58,10 +53,10 @@ export class ReplayStorageBusy extends Error {
   }
 }
 
-/** A chunk for a match whose journal predates appended chunks. */
-export class ReplayJournalRetired extends Error {
+/** A chunk that continues a match the disk does not hold, usually because the archive has it. */
+export class ReplayNotStored extends Error {
   constructor() {
-    super('Replay journal uses a retired format')
+    super('Replay is no longer stored')
   }
 }
 
@@ -95,13 +90,10 @@ function withCuts(first: ReplayContext, latest: ReplayContext): ReplayContext {
 
 export interface ReplayStoreConfig {
   root: string
-  retentionDays?: number
-  pinnedRetentionDays?: number
   maxBytes?: number
   maxMatchBytes?: number
-  activeWindowMs?: number
-  /** Bytes an eviction pass frees below the quota, so a full store evicts in batches rather than on every write. */
-  evictionHeadroomBytes?: number
+  /** Whether an archive takes the matches; without one they expire. */
+  archived?: boolean
 }
 
 /** Whose games to delete: every game of the device and every game of the account. */
@@ -113,11 +105,8 @@ export interface ReplayPlayer {
 /** One journal as committed, for the archive to copy outside the storage queue. */
 export interface ArchivableReplay {
   matchId: string
-  deviceId: string | null
-  accountId: string | null
   createdAtMs: number
   journal: AppendedJournal
-  status: ReplayStatus
   /** Gzip members of one JSON line each. */
   compressed: Uint8Array
 }
@@ -125,70 +114,45 @@ export interface ArchivableReplay {
 export interface ReplayStorageHealth {
   bytesUsed: number
   maxBytes: number
-  evictions: number
-  oldestRetainedAgeMs?: number
 }
 
 /**
+ * Where recorded games wait for the archive: a finished one leaves once archived, and nothing leaves for space.
  * Browser replay journals under `<state>/replays`. `<id>.browser-meta.json` is the commit record for
- * `<id>.browser-<generation>.chunks.gz`, a concatenation of gzip members of one JSON line each; bytes past
+ * `<id>.browser-0.chunks.gz`, a concatenation of gzip members of one JSON line each; bytes past
  * the record were never acknowledged. Operations run one at a time, like the previous server's storage thread.
  */
 export class MatchReplayStore {
   private readonly root: string
-  private readonly retentionDays: number
-  private readonly pinnedRetentionDays: number
   private readonly maxMatchBytes: number
-  private readonly activeWindowMs: number
+  private readonly archived: boolean
   private readonly now: () => number
-  private readonly retention: RetentionIndex
   private readonly quota: ReplayQuota
   private queue: Promise<unknown> = Promise.resolve()
   private queued = 0
   private closed = false
-  /** Matches the archive does not hold as stored, and whether each has ended. */
-  private readonly unarchivedMatches = new Map<string, { complete: boolean }>()
-  private lost = 0
+  /** Matches the archive does not hold as stored. */
+  private readonly unarchived = new Map<string, { complete: boolean; lastWriteMs: number }>()
   private maintenance: ReturnType<typeof setInterval> | null = null
 
   constructor(config: ReplayStoreConfig, now: () => number = Date.now) {
     this.root = config.root
-    this.retentionDays = config.retentionDays ?? 7
-    this.pinnedRetentionDays = config.pinnedRetentionDays ?? 30
     const maxBytes = config.maxBytes ?? 512 * 1024 * 1024
     this.maxMatchBytes = config.maxMatchBytes ?? 32 * 1024 * 1024
-    this.activeWindowMs = config.activeWindowMs ?? 15 * 60_000
+    this.archived = config.archived ?? false
     this.now = now
-    if (this.retentionDays <= 0) {
-      throw new Error('Replay retention must be positive')
-    }
-    if (this.pinnedRetentionDays < this.retentionDays) {
-      throw new Error('Pinned replay retention must not be shorter than normal retention')
-    }
     if (maxBytes < MIN_REPLAY_BYTES) {
       throw new Error(`Replay storage quota must be at least ${MIN_REPLAY_BYTES} bytes`)
     }
     if (this.maxMatchBytes < MIN_REPLAY_BYTES || this.maxMatchBytes > maxBytes) {
       throw new Error(`Replay match quota must be between ${MIN_REPLAY_BYTES} and total quota`)
     }
-    this.retention = new RetentionIndex(this.activeWindowMs)
     try {
       mkdirSync(this.root, { recursive: true })
     } catch (cause) {
       log.error(`Replay storage unavailable (directory=${this.root})`, {}, cause)
     }
-    this.quota = new ReplayQuota(
-      this.root,
-      maxBytes,
-      config.evictionHeadroomBytes ?? Math.floor(maxBytes / 32),
-      this.retention,
-      { bytes: (matchId) => this.matchBytes(matchId), evict: (matchId) => this.drop(matchId) },
-      now,
-    )
-  }
-
-  get maxBytes(): number {
-    return this.quota.maxBytes
+    this.quota = new ReplayQuota(this.root, maxBytes)
   }
 
   /** Runs maintenance now and hourly after that; another call starts the hour again. */
@@ -205,7 +169,7 @@ export class MatchReplayStore {
       )
     }
     run()
-    this.maintenance = setInterval(run, 60 * 60 * 1000)
+    this.maintenance = setInterval(run, HOUR_MS)
   }
 
   /** Accepts nothing more and resolves when everything accepted is on disk. */
@@ -218,13 +182,7 @@ export class MatchReplayStore {
   }
 
   health(): ReplayStorageHealth {
-    const oldest = this.retention.oldestCreatedAtMs
-    return {
-      bytesUsed: this.quota.bytesUsed,
-      maxBytes: this.quota.maxBytes,
-      evictions: this.quota.evictions,
-      ...(oldest === null ? {} : { oldestRetainedAgeMs: Math.max(0, this.now() - oldest) }),
-    }
+    return { bytesUsed: this.quota.bytesUsed, maxBytes: this.quota.maxBytes }
   }
 
   ingestBrowserChunk(
@@ -232,35 +190,27 @@ export class MatchReplayStore {
     matchId: string,
     afterSeq: number,
     body: Uint8Array,
-    restart?: ReplayRestart,
   ): Promise<number> {
-    return this.submit(() => this.ingestChunk(owner, matchId, afterSeq, body, restart))
+    return this.submit(() => this.ingestChunk(owner, matchId, afterSeq, body))
   }
 
   export(matchId: string): Promise<ReplayBundle | null> {
     return this.submit(() => this.exportJournal(matchId))
   }
 
-  pin(matchId: string, reportId: string): Promise<boolean> {
-    return this.submit(() => this.pinJournal(matchId, reportId))
-  }
-
   cleanup(): Promise<void> {
     return this.submit(() => this.cleanupFiles())
   }
 
-  /** Matches waiting to be archived, and those this process removed before they were. */
-  unarchived(): { pending: number; lost: number } {
-    return { pending: this.unarchivedMatches.size, lost: this.lost }
+  /** Matches waiting to be archived. */
+  get pending(): number {
+    return this.unarchived.size
   }
 
   dueForArchive(): string[] {
     const silentSince = this.now() - ABANDONED_MS
-    return [...this.unarchivedMatches]
-      .filter(
-        ([matchId, { complete }]) =>
-          complete || (this.retention.lastWriteMs(matchId) ?? 0) <= silentSince,
-      )
+    return [...this.unarchived]
+      .filter(([, { complete, lastWriteMs }]) => complete || lastWriteMs <= silentSince)
       .map(([matchId]) => matchId)
   }
 
@@ -268,24 +218,22 @@ export class MatchReplayStore {
   readForArchive(matchId: string): Promise<ArchivableReplay | null> {
     return this.enqueue(async () => {
       const metadata = await this.readMetadata(matchId)
-      if (!metadata?.journal) {
+      if (!metadata) {
+        // Another server on this folder removed it.
+        this.unarchived.delete(matchId)
         return null
       }
       const { journal } = metadata
-      const { context } = journal.header
       return {
         matchId,
-        deviceId: metadata.deviceId ?? context?.deviceId ?? null,
-        accountId: metadata.accountId ?? context?.accountId ?? null,
-        createdAtMs: metadata.createdAtMs ?? this.now(),
+        createdAtMs: metadata.createdAtMs,
         journal,
-        status: await this.pinnedStatus(matchId, journal.status),
         compressed: await this.readMembers(matchId, journal),
       }
     })
   }
 
-  /** Records that the archive holds `replay`; a match that went on meanwhile stays due. */
+  /** The archive holds this version: a finished match leaves the disk. One that went on meanwhile stays due. */
   markArchived({ matchId, journal }: ArchivableReplay): Promise<void> {
     return this.enqueue(async () => {
       if (this.closed) {
@@ -296,9 +244,25 @@ export class MatchReplayStore {
       if (!metadata || JSON.stringify(metadata.journal) !== JSON.stringify(journal)) {
         return
       }
-      const next = { ...metadata, archived: true }
+      if (journal.status.complete) {
+        await this.remove(matchId)
+        return
+      }
+      const next: JournalMetadata = { ...metadata, archived: true }
       await this.quota.write(this.metadataFile(matchId), utf8(JSON.stringify(next)))
-      this.trackArchive(matchId, next)
+      this.unarchived.delete(matchId)
+    })
+  }
+
+  /** Removes a match and answers whether it was here. */
+  delete(matchId: string): Promise<boolean> {
+    return this.enqueue(async () => {
+      requireReplay(MATCH_ID.test(matchId), 'Invalid matchId')
+      const stored = (await this.storedMatches()).includes(matchId)
+      if (stored) {
+        await this.remove(matchId)
+      }
+      return stored
     })
   }
 
@@ -307,21 +271,17 @@ export class MatchReplayStore {
     return this.enqueue(async () => {
       let deleted = 0
       let failed = 0
-      for (const matchId of new Set((await this.replayFileNames()).map(matchIdOf))) {
-        if (matchId === null) {
-          continue
-        }
+      for (const matchId of await this.storedMatches()) {
         try {
           const metadata = await this.readMetadata(matchId)
-          const context = metadata?.journal?.header.context
+          const context = metadata?.journal.header.context
           const device = metadata?.deviceId ?? context?.deviceId
           const account = metadata?.accountId ?? context?.accountId
           if (
             (player.deviceId && device === player.deviceId) ||
             (player.accountId && account === player.accountId)
           ) {
-            await this.evict(matchId)
-            this.unarchivedMatches.delete(matchId)
+            await this.remove(matchId)
             deleted++
           }
         } catch (cause) {
@@ -331,14 +291,6 @@ export class MatchReplayStore {
       }
       return { deleted, failed }
     })
-  }
-
-  private trackArchive(matchId: string, { journal, archived }: JournalMetadata) {
-    if (journal && !archived) {
-      this.unarchivedMatches.set(matchId, { complete: journal.status.complete })
-    } else {
-      this.unarchivedMatches.delete(matchId)
-    }
   }
 
   /** Queues `action` behind every earlier operation; a full queue rejects instead of buffering bodies. */
@@ -361,7 +313,6 @@ export class MatchReplayStore {
     matchId: string,
     afterSeq: number,
     body: Uint8Array,
-    restart?: ReplayRestart,
   ): Promise<number> {
     requireReplay(BROWSER_MATCH_ID.test(matchId), 'Invalid browser match identity')
     requireReplay(afterSeq >= 0, 'Invalid replay sequence')
@@ -387,12 +338,7 @@ export class MatchReplayStore {
       chunk.events.every((event, index) => event.seq === afterSeq + index + 1),
       'Replay chunk sequence is not contiguous',
     )
-    requireReportId(chunk.status.reportId)
     const metadata = await this.readMetadata(matchId)
-    // A match uploaded before appended journals keeps its snapshot; its next chunk is refused rather than converted.
-    if (metadata?.journal == null && (await this.legacyBrowserFile(matchId)) !== null) {
-      throw new ReplayJournalRetired()
-    }
     const prior = metadata?.journal ?? null
     const [deviceId, accountId] = this.journalOwner(owner, metadata, prior?.header.context ?? null)
     requireReplay(
@@ -400,7 +346,10 @@ export class MatchReplayStore {
       'Replay attempt identity mismatch',
     )
     const committedSeq = prior?.seq ?? 0
-    checkReplayRestart(prior, afterSeq, chunk, restart)
+    if (prior === null && afterSeq > 0) {
+      throw new ReplayNotStored()
+    }
+    requireReplay(afterSeq <= committedSeq, 'Replay chunk has a gap')
     if (afterSeq < committedSeq) {
       const retained = await this.readAppended(matchId, prior!)
       const written = retained.events.filter(
@@ -411,7 +360,6 @@ export class MatchReplayStore {
           afterSeq + chunk.events.length <= committedSeq,
         'Replay chunk conflicts with stored sequence',
       )
-      await this.restorePin(matchId, chunk.status.reportId)
       return committedSeq
     }
     let status = chunk.status
@@ -425,7 +373,6 @@ export class MatchReplayStore {
         complete: prior.status.complete || chunk.status.complete,
         reason: prior.status.complete ? prior.status.reason : chunk.status.reason,
         truncated: prior.status.truncated || chunk.status.truncated,
-        reportId: chunk.status.reportId ?? prior.status.reportId,
       }
     }
     const line = isEmptyDelta(chunk) ? new Uint8Array() : encodeDelta(chunk)
@@ -443,7 +390,7 @@ export class MatchReplayStore {
     )
     const member = line.length === 0 ? line : gzipSync(line, { level: 1 })
     const journal: AppendedJournal = {
-      generation: prior?.generation ?? 0,
+      generation: 0,
       bytes: (prior?.bytes ?? 0) + member.length,
       header,
       status,
@@ -451,22 +398,13 @@ export class MatchReplayStore {
       events,
       batches,
       decodedBytes,
-      restart: restartForAppend(prior, restart),
     }
-    const base = metadata ?? {
-      deviceId,
-      accountId,
-      createdAtMs: null,
-      artifacts: [],
-      journal: null,
-    }
-    const next: JournalMetadata = {
+    const base = metadata ?? { deviceId, accountId, createdAtMs: this.now() }
+    await this.appendJournal(matchId, prior?.bytes ?? 0, member, {
       ...base,
-      createdAtMs: base.createdAtMs ?? (await this.legacyOriginalTime(matchId)) ?? this.now(),
       journal,
       archived: false,
-    }
-    await this.appendJournal(matchId, prior?.bytes ?? 0, member, next, status.reportId)
+    })
     return journal.seq
   }
 
@@ -498,23 +436,16 @@ export class MatchReplayStore {
     committedBytes: number,
     member: Uint8Array,
     metadata: JournalMetadata,
-    reportId: string | null,
   ) {
     this.quota.requireReady()
-    const journal = metadata.journal!
-    const segment = this.appendedFile(matchId, journal.generation)
+    const segment = this.segmentFile(matchId)
     const metadataBytes = utf8(JSON.stringify(metadata))
-    const pinnedUntil = reportId === null ? null : this.pinnedUntilMs()
-    const pin = reportId === null ? null : this.pinBytes(reportId, pinnedUntil!)
-    const delta =
+    this.quota.reserve(
       committedBytes +
-      member.length -
-      (await length(segment)) +
-      (metadataBytes.length - (await length(this.metadataFile(matchId)))) +
-      (pin === null ? 0 : pin.length - (await length(this.pinFile(matchId))))
-    if (!(await this.quota.reserve(delta, matchId))) {
-      throw new ReplayStorageCapacityExceeded()
-    }
+        member.length -
+        (await length(segment)) +
+        (metadataBytes.length - (await length(this.metadataFile(matchId)))),
+    )
     // An empty member still truncates an unacknowledged tail, which the reservation already subtracted.
     const before = await length(segment)
     try {
@@ -524,64 +455,26 @@ export class MatchReplayStore {
     }
     // The metadata write commits the appended member; the acknowledgement follows it.
     await this.quota.write(this.metadataFile(matchId), metadataBytes)
-    this.trackArchive(matchId, metadata)
-    // Retention records the committed write before the pin write, which can fail.
-    this.retention.written(matchId, this.now(), () => metadata.createdAtMs ?? this.now())
-    if (pin !== null) {
-      await this.quota.write(this.pinFile(matchId), pin)
-      this.retention.pinned(matchId, pinnedUntil!)
-    }
-  }
-
-  /**
-   * A retried chunk whose first attempt committed but failed to write its pin returns as a duplicate; this writes
-   * the pin only when none is stored, so a later pin for another report keeps precedence.
-   */
-  private async restorePin(matchId: string, reportId: string | null) {
-    if (reportId === null) {
-      return
-    }
-    const stored = await this.readPin(matchId).catch(() => null)
-    if (stored === null) {
-      await this.pinJournal(matchId, reportId)
-    }
+    this.unarchived.set(matchId, {
+      complete: metadata.journal.status.complete,
+      lastWriteMs: this.now(),
+    })
   }
 
   private async exportJournal(matchId: string): Promise<ReplayBundle | null> {
     requireReplay(MATCH_ID.test(matchId), 'Invalid matchId')
-    const retained = await this.journalFile(matchId)
-    if (retained === null || (await this.expired(matchId, retained))) {
-      return null
-    }
-    const name = retained.slice(this.root.length + 1)
-    if (!isBrowserReplay(name)) {
-      return null
-    }
-    let replay: ReplayBundle
     try {
       const metadata = await this.readMetadata(matchId)
-      if (!metadata?.journal) {
-        return null
-      }
-      replay = await this.readAppended(matchId, metadata.journal)
-    } catch {
+      return metadata && (await this.readAppended(matchId, metadata.journal))
+    } catch (cause) {
+      log.warn(`Replay export failed (matchId=${matchId})`, {}, cause)
       return null
-    }
-    return { ...replay, status: await this.pinnedStatus(matchId, replay.status) }
-  }
-
-  private async pinnedStatus(matchId: string, status: ReplayStatus): Promise<ReplayStatus> {
-    const pin = await this.readPin(matchId)
-    return {
-      ...status,
-      reportId: pin?.reportId ?? status.reportId,
-      pinnedUntilMs: pin?.pinnedUntilMs ?? null,
     }
   }
 
   /** The committed bytes of a journal's segment. */
   private async readMembers(matchId: string, journal: AppendedJournal): Promise<Buffer> {
-    const handle = await open(this.appendedFile(matchId, journal.generation), 'r')
+    const handle = await open(this.segmentFile(matchId), 'r')
     try {
       const members = Buffer.alloc(journal.bytes)
       const { bytesRead } = await handle.read(members, 0, journal.bytes, 0)
@@ -621,274 +514,92 @@ export class MatchReplayStore {
     if (merged.events.length > 0 && merged.events.at(-1)!.seq !== journal.seq) {
       throw new Error('Replay journal does not match its commit record')
     }
-    return bundle(journal.header, merged, journal.status)
+    return bundle(withoutPlayer(journal.header), merged, journal.status)
   }
 
-  private async pinJournal(matchId: string, reportId: string): Promise<boolean> {
-    this.quota.requireReady()
-    requireReplay(MATCH_ID.test(matchId), 'Invalid matchId')
-    requireReportId(reportId)
-    if ((await this.journalFile(matchId)) === null) {
-      return false
-    }
-    const pinnedUntil = this.pinnedUntilMs()
-    const encoded = this.pinBytes(reportId, pinnedUntil)
-    if (
-      !(await this.quota.reserve(encoded.length - (await length(this.pinFile(matchId))), matchId))
-    ) {
-      throw new ReplayStorageCapacityExceeded()
-    }
-    await this.quota.write(this.pinFile(matchId), encoded)
-    this.retention.pinned(matchId, pinnedUntil)
-    return true
-  }
-
-  private pinnedUntilMs() {
-    return this.now() + this.pinnedRetentionDays * DAY_MS
-  }
-
-  private pinBytes(reportId: string, pinnedUntilMs: number) {
-    return utf8(JSON.stringify({ reportId, pinnedUntilMs }))
-  }
-
-  /** Evicts for space. */
-  private async drop(matchId: string) {
-    await this.evict(matchId)
-    this.countLost(matchId)
-  }
-
-  /** Counts a match removed before the archive had it. */
-  private countLost(matchId: string) {
-    if (this.unarchivedMatches.delete(matchId)) {
-      this.lost++
-    }
-  }
-
-  private async evict(matchId: string) {
-    for (const file of await this.journalFiles(matchId)) {
-      await this.quota.delete(file)
-    }
-    // A failed journal removal keeps its pin and creation time.
-    await this.quota.delete(this.pinFile(matchId))
+  /** The commit record goes first: a segment left without one is dropped by cleanup. */
+  private async remove(matchId: string) {
     await this.quota.delete(this.metadataFile(matchId))
-    this.retention.removed(matchId)
+    await this.quota.delete(this.segmentFile(matchId))
+    this.unarchived.delete(matchId)
   }
 
   private async cleanupFiles(): Promise<void> {
-    const now = this.now()
-    const retained = new Map<string, RetainedReplay>()
     try {
-      await this.cleanupTemporaryFiles(now)
-      const groups = new Map<string, string[]>()
-      for (const name of await this.replayFileNames()) {
-        const matchId = matchIdOf(name)
-        if (matchId !== null) {
-          groups.set(matchId, [...(groups.get(matchId) ?? []), join(this.root, name)])
-        }
-      }
-      for (const [matchId, files] of groups) {
+      await this.cleanupLeftovers()
+      const stored = new Set(await this.storedMatches())
+      for (const matchId of stored) {
         try {
-          const journal = await this.journalFile(matchId)
-          if (journal === null) {
-            // A segment whose metadata never committed holds no acknowledged chunk.
-            for (const file of files) {
-              if (now - (await stat(file)).mtimeMs >= this.activeWindowMs) {
-                await this.quota.delete(file)
-              }
-            }
-            continue
-          }
-          if (APPENDED_JOURNAL.test(journal)) {
-            // Copies replaced by the committed generation.
-            for (const file of files) {
-              if (file === journal || !isBrowserReplay(file)) {
-                continue
-              }
-              await this.quota
-                .delete(file)
-                .catch((cause) =>
-                  log.error(
-                    `Replaced replay copy removal failed (file=${file.slice(this.root.length + 1)})`,
-                    {},
-                    cause,
-                  ),
-                )
-            }
-          }
-          const metadata = await this.readMetadata(matchId)
-          if (metadata) {
-            this.trackArchive(matchId, metadata)
-          }
-          const createdAt = (await this.createdTime(matchId)) ?? (await stat(journal)).mtimeMs
-          const pinnedUntil = (await this.readPin(matchId))?.pinnedUntilMs ?? 0
-          if (now >= this.retainedUntil(createdAt, pinnedUntil)) {
-            for (const file of files) {
-              await this.quota.delete(file)
-            }
-            // Preserve retention metadata when removing any replay copy fails.
-            await this.quota.delete(this.pinFile(matchId))
-            await this.quota.delete(this.metadataFile(matchId))
-            this.countLost(matchId)
-          } else {
-            let lastWrite = 0
-            for (const file of files) {
-              lastWrite = Math.max(lastWrite, (await stat(file).catch(() => null))?.mtimeMs ?? 0)
-            }
-            retained.set(matchId, {
-              createdAtMs: createdAt,
-              pinnedUntilMs: pinnedUntil,
-              lastWriteMs: lastWrite,
-            })
-          }
+          await this.cleanupMatch(matchId)
         } catch (cause) {
-          log.error(`Replay expiry failed (matchId=${matchId})`, {}, cause)
+          log.error(`Replay cleanup failed (matchId=${matchId})`, {}, cause)
         }
       }
-      for (const matchId of this.unarchivedMatches.keys()) {
+      for (const matchId of this.unarchived.keys()) {
         // Another server on this folder removed it.
-        if (!groups.has(matchId)) {
-          this.unarchivedMatches.delete(matchId)
+        if (!stored.has(matchId)) {
+          this.unarchived.delete(matchId)
         }
       }
-      this.retention.replaceAll(retained)
     } finally {
       await this.quota.measure()
     }
   }
 
-  private async expired(matchId: string, journal: string): Promise<boolean> {
-    const created = (await this.createdTime(matchId)) ?? (await stat(journal)).mtimeMs
-    const pinnedUntil = (await this.readPin(matchId))?.pinnedUntilMs ?? 0
-    return this.now() >= this.retainedUntil(created, pinnedUntil)
+  private async cleanupMatch(matchId: string) {
+    const segment = this.segmentFile(matchId)
+    const lastWriteMs = (await stat(segment)).mtimeMs
+    const silentMs = this.now() - lastWriteMs
+    const metadata = await this.readMetadata(matchId)
+    if (metadata === null) {
+      // A segment without a commit record holds no acknowledged chunk.
+      if (silentMs >= UNCOMMITTED_MS) {
+        await this.quota.delete(segment)
+      }
+      return
+    }
+    const { complete } = metadata.journal.status
+    const leaves = metadata.archived
+      ? complete || silentMs >= RESUMABLE_MS
+      : !this.archived && this.now() >= metadata.createdAtMs + UNARCHIVED_RETENTION_MS
+    if (leaves) {
+      await this.remove(matchId)
+    } else if (!metadata.archived) {
+      const known = this.unarchived.get(matchId)?.lastWriteMs ?? 0
+      this.unarchived.set(matchId, { complete, lastWriteMs: Math.max(known, lastWriteMs) })
+    }
   }
 
-  private retainedUntil(createdAtMs: number, pinnedUntilMs: number) {
-    return Math.max(createdAtMs + this.retentionDays * DAY_MS, pinnedUntilMs)
+  private async storedMatches(): Promise<string[]> {
+    return (await readdir(this.root))
+      .filter((name) => name.endsWith(SEGMENT))
+      .map((name) => name.slice(0, -SEGMENT.length))
   }
 
-  /** Creation time from the commit record, else the oldest legacy snapshot. */
-  private async createdTime(matchId: string): Promise<number | null> {
-    return (
-      (await this.readMetadata(matchId))?.createdAtMs ?? (await this.legacyOriginalTime(matchId))
-    )
-  }
-
-  private async replayFileNames(): Promise<string[]> {
-    const entries = await readdir(this.root, { withFileTypes: true })
-    return entries
-      .filter((entry) => entry.isFile() && isReplayFile(entry.name))
-      .map((entry) => entry.name)
-  }
-
-  /** A recent file may be one that another server, about to stop, is still writing. */
-  private async cleanupTemporaryFiles(now: number) {
-    for (const entry of await readdir(this.root, { withFileTypes: true })) {
-      const temporary =
-        entry.name.endsWith('.replay-gzip.tmp') ||
-        (entry.name.startsWith('.') && entry.name.endsWith('.tmp'))
-      if (!entry.isFile() || !temporary) {
+  /** Writes that never finished, and the pins of the previous version. */
+  private async cleanupLeftovers() {
+    for (const name of await readdir(this.root)) {
+      const temporary = name.startsWith('.') && name.endsWith('.tmp')
+      if (!temporary && !name.endsWith('.pin.json')) {
         continue
       }
-      const file = join(this.root, entry.name)
+      const file = join(this.root, name)
       const written = (await stat(file).catch(() => null))?.mtimeMs
-      if (written === undefined || now - written < this.activeWindowMs) {
+      if (written === undefined || (temporary && this.now() - written < UNCOMMITTED_MS)) {
         continue
       }
       await this.quota
         .delete(file)
-        .catch((cause) =>
-          log.error(`Replay temporary cleanup failed (file=${entry.name})`, {}, cause),
-        )
+        .catch((cause) => log.error(`Replay leftover cleanup failed (file=${name})`, {}, cause))
     }
   }
 
-  private async matchBytes(matchId: string) {
-    let total = 0
-    for (const file of await this.matchFiles(matchId)) {
-      total += await length(file)
-    }
-    return total
-  }
-
-  private async journalFiles(matchId: string): Promise<string[]> {
-    const files = ['.ndjson', '.ndjson.gz', '.browser.json', '.browser.json.gz'].map((suffix) =>
-      join(this.root, `${matchId}${suffix}`),
-    )
-    const appended = await this.currentAppendedFile(matchId)
-    return appended === null ? files : [...files, appended]
-  }
-
-  private async matchFiles(matchId: string) {
-    return [
-      ...(await this.journalFiles(matchId)),
-      this.pinFile(matchId),
-      this.metadataFile(matchId),
-    ]
-  }
-
-  private appendedFile(matchId: string, generation: number) {
-    return join(this.root, `${matchId}.browser-${generation}.chunks.gz`)
+  private segmentFile(matchId: string) {
+    return join(this.root, `${matchId}${SEGMENT}`)
   }
 
   private metadataFile(matchId: string) {
     return join(this.root, `${matchId}.browser-meta.json`)
-  }
-
-  private pinFile(matchId: string) {
-    return join(this.root, `${matchId}.pin.json`)
-  }
-
-  private async currentAppendedFile(matchId: string): Promise<string | null> {
-    const journal = (await this.readMetadata(matchId))?.journal
-    if (!journal) {
-      return null
-    }
-    const file = this.appendedFile(matchId, journal.generation)
-    return (await isFile(file)) ? file : null
-  }
-
-  /** The newer of a legacy snapshot's plain and compressed copies. */
-  private async legacyBrowserFile(matchId: string): Promise<string | null> {
-    const plain = join(this.root, `${matchId}.browser.json`)
-    const compressed = join(this.root, `${matchId}.browser.json.gz`)
-    const plainStat = await stat(plain).catch(() => null)
-    const compressedStat = await stat(compressed).catch(() => null)
-    if (
-      plainStat?.isFile() &&
-      (!compressedStat?.isFile() || plainStat.mtimeMs > compressedStat.mtimeMs)
-    ) {
-      return plain
-    }
-    return compressedStat?.isFile() ? compressed : null
-  }
-
-  private async legacyOriginalTime(matchId: string): Promise<number | null> {
-    let oldest: number | null = null
-    for (const suffix of ['.browser.json', '.browser.json.gz']) {
-      const file = await stat(join(this.root, `${matchId}${suffix}`)).catch(() => null)
-      if (file?.isFile()) {
-        oldest = oldest === null ? file.mtimeMs : Math.min(oldest, file.mtimeMs)
-      }
-    }
-    return oldest === null ? null : Math.floor(oldest)
-  }
-
-  private async journalFile(matchId: string): Promise<string | null> {
-    const appended = await this.currentAppendedFile(matchId)
-    if (appended !== null) {
-      return appended
-    }
-    const legacy = await this.legacyBrowserFile(matchId)
-    if (legacy !== null) {
-      return legacy
-    }
-    for (const suffix of ['.ndjson', '.ndjson.gz']) {
-      const file = join(this.root, `${matchId}${suffix}`)
-      if (await isFile(file)) {
-        return file
-      }
-    }
-    return null
   }
 
   /** Null only when no commit record exists; an unreadable one must not look like a new journal. */
@@ -903,21 +614,5 @@ export class MatchReplayStore {
       throw cause
     }
     return metadataSchema.parse(JSON.parse(text))
-  }
-
-  private async readPin(
-    matchId: string,
-  ): Promise<{ reportId: string; pinnedUntilMs: number } | null> {
-    let text: string
-    try {
-      text = await readFile(this.pinFile(matchId), 'utf8')
-    } catch {
-      return null
-    }
-    const pin = JSON.parse(text) as { reportId?: unknown; pinnedUntilMs?: unknown }
-    if (typeof pin.reportId !== 'string' || !Number.isInteger(pin.pinnedUntilMs)) {
-      throw new InvalidReplay('Invalid replay pin')
-    }
-    return { reportId: pin.reportId, pinnedUntilMs: pin.pinnedUntilMs as number }
   }
 }

@@ -1,4 +1,5 @@
 import { expect, it, mock, spyOn } from 'bun:test'
+import { GREMessageType } from '@engine/generated/gre'
 import { openPractice } from '@engine/runtime/practice'
 import {
   buildGreWrapper,
@@ -64,7 +65,7 @@ async function fixture(
   resync:
     'full' | 'diff' | 'no-connect' | 'split' | 'skipped-id' | 'wrong-id' | 'wrong-offers' = 'full',
   trailing = false,
-  pending: 'actions' | 'optional' = 'actions',
+  pending: 'actions' | 'optional' | 'number' = 'actions',
   // Where the engine's random stream stood as each answer arrived: recorded, and in the replay the
   // same or moved on.
   stream?: 'same' | 'moved',
@@ -77,14 +78,14 @@ async function fixture(
     pending === 'actions'
       ? request(state, msg)
       : {
-          type: 45,
+          type: pending === 'number' ? GREMessageType.NumericInputReq : 45,
           gameStateId: state,
           msgId: msg,
           prompt: {
             promptId: 2233,
             parameters: [{ parameterName: 'CardId', type: 2, numberValue: 302 }],
           },
-          optionalActionMessage: { sourceId: 7005 },
+          ...(pending === 'optional' ? { optionalActionMessage: { sourceId: 7005 } } : {}),
         }
   const board = (state: number, life = 20): ProtoObject => ({
     type: 1,
@@ -366,8 +367,39 @@ it('rejects a different prompt instead of enabling stale decisions', async () =>
     replayJournal(f.engine, f.match, config, f.journal, AbortSignal.timeout(1000)),
     'differs',
     'decision-differs',
+    { found: 'changed', request: 'ActionsAvailableReq' },
   )
 })
+
+it('tells a saved request the replay did not stand at from one that changed', async () => {
+  const f = await fixture()
+  const plan = await journalPlan(f.journal)
+  plan.target!.request = { ...plan.target!.request, type: GREMessageType.GroupReq }
+  await expectFailure(
+    replayBrowserMatch(f.engine, f.match, config, plan, AbortSignal.timeout(1000)),
+    'differs',
+    'decision-differs',
+    { found: 'absent', request: 'GroupReq' },
+  )
+})
+
+it.each([
+  ['changed', GREMessageType.NumericInputReq, 'NumericInputReq'],
+  ['absent', GREMessageType.ActionsAvailableReq, 'ActionsAvailableReq'],
+] as const)(
+  'a replay standing at a number prompt: %s for a saved %p',
+  async (found, type, name) => {
+    const f = await fixture(false, false, 'full', false, 'number')
+    const plan = await journalPlan(f.journal)
+    plan.target!.request = { ...plan.target!.request, type, prompt: { promptId: 1 } }
+    await expectFailure(
+      replayBrowserMatch(f.engine, f.match, config, plan, AbortSignal.timeout(1000)),
+      'differs',
+      'decision-differs',
+      { found, request: name },
+    )
+  },
+)
 
 it('refuses an incomplete prefix and an engine version change before sending', async () => {
   const f = await fixture()
@@ -673,6 +705,7 @@ async function expectFailure(
   promise: Promise<unknown>,
   text: string,
   reason?: BrowserRecoveryReason,
+  decision?: BrowserRecoveryError['decision'],
 ) {
   const error: unknown = await promise.then(
     () => null,
@@ -683,6 +716,9 @@ async function expectFailure(
   if (reason) {
     expect(error).toBeInstanceOf(BrowserRecoveryError)
     expect((error as BrowserRecoveryError).reason).toBe(reason)
+    if (decision) {
+      expect((error as BrowserRecoveryError).decision).toEqual(decision)
+    }
   }
 }
 

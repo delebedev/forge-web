@@ -120,7 +120,8 @@ function FeedbackForm({ report }: { report: BugReport }) {
   return (
     <dialog
       ref={dialogRef}
-      className={cx('public-theme', modal.modalPanel, styles.dialog)}
+      // The form's address names the game, so visit recordings (rrweb) leave the dialog out.
+      className={cx('public-theme', modal.modalPanel, styles.dialog, 'rr-block')}
       aria-labelledby="feedback-title"
       tabIndex={-1}
       onClick={(event) => {

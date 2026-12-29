@@ -435,7 +435,7 @@ export default function GameReview({
   }
   return (
     <section
-      className={styles.room}
+      className={`${styles.room} rr-block`}
       aria-label="Game review"
       data-reviewing={!practice || undefined}
     >

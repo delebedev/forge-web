@@ -9,7 +9,6 @@ import { LoadingStatus } from '@shared/ui/LoadingStatus'
 import { useEffect, useRef, useState } from 'react'
 import type { SealedSet } from '@shared/api/contracts'
 import { loadCardIndex } from '@shared/cards/card-index'
-import { considerSessionReplay } from '@shared/observability/session-replay'
 import { draftStore } from '@features/limited/draft-store'
 import { sealedStore } from '@features/limited/sealed-store'
 import { useRouter } from '@shared/router'
@@ -50,13 +49,6 @@ const CONFIG = {
     newLabel: 'New Sealed',
   },
 } as const
-
-/** A run the player started or continued is recorded; opening the page alone is not. */
-export async function startLimitedRun(start: Promise<boolean>): Promise<void> {
-  if (await start) {
-    considerSessionReplay(true)
-  }
-}
 
 export function LimitedView({
   mode,
@@ -163,9 +155,11 @@ export function LimitedView({
       return
     }
     setStarting(true)
-    await startLimitedRun(
-      mode === 'draft' ? draftStore.startDraft(packSets) : sealedStore.startSealed(selectedSetCode),
-    )
+    if (mode === 'draft') {
+      await draftStore.startDraft(packSets)
+    } else {
+      await sealedStore.startSealed(selectedSetCode)
+    }
     setStarting(false)
   }
 

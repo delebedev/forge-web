@@ -1,5 +1,6 @@
 import { hasPastedName } from '@shared/cards/pasted-deck-id'
 import {
+  statsId,
   trackBrowserLifecycle,
   type BrowserAnalyticsContext,
 } from '@shared/observability/analytics'
@@ -20,6 +21,7 @@ const PING_MS = 1_500
 export type LiveMatchMarker = {
   attemptId: string
   matchId: string
+  statsId?: string
   gameType: string
   engineBuild?: string
   frontendBuild?: string
@@ -99,6 +101,8 @@ function validMarker(value: unknown): value is LiveMatchMarker {
 export class LiveMatchMarkers {
   /** Attempts whose match runs on this page. */
   private readonly live = new Set<string>()
+  /** Attempts this page load reported lost without a `pagehide`. */
+  private readonly died = new Set<string>()
   private readonly page: MarkerPage
 
   constructor(page: MarkerPage = windowPage()) {
@@ -177,6 +181,15 @@ export class LiveMatchMarkers {
     }
   }
 
+  /** The page that ran the match went away without a `pagehide`: the browser killed it. */
+  pageDied(attemptId: string): boolean {
+    return (
+      this.died.has(attemptId) ||
+      (!this.live.has(attemptId) &&
+        this.read().some((marker) => marker.attemptId === attemptId && !marker.gone))
+    )
+  }
+
   private remove(attemptId: string): void {
     const markers = this.read()
     const rest = markers.filter((entry) => entry.attemptId !== attemptId)
@@ -231,13 +244,19 @@ export class LiveMatchMarkers {
     if (lost.length === 0) {
       return
     }
-    lost.forEach((marker) => this.remove(marker.attemptId))
+    for (const { attemptId, gone } of lost) {
+      if (!gone) {
+        this.died.add(attemptId)
+      }
+      this.remove(attemptId)
+    }
     const engineBuild = await currentEngineBuild().catch(() => undefined)
     for (const marker of lost) {
       const context: BrowserAnalyticsContext = {
         execution: 'browser',
         attemptId: marker.attemptId,
         matchId: marker.matchId,
+        statsId: marker.statsId ?? statsId(marker),
         gameType: marker.gameType,
         ...(marker.deckId ? { deckId: marker.deckId } : {}),
         ...(marker.frontendBuild ? { frontendBuild: marker.frontendBuild } : {}),

@@ -66,6 +66,39 @@
   color: var(--public-accent);
 }
 
+.entry .highlights {
+  gap: 8px;
+  padding-left: 0;
+  list-style: none;
+}
+
+.entry .highlights li {
+  padding-left: 0;
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.more summary {
+  width: fit-content;
+  padding: 10px 0;
+  color: var(--public-accent);
+  cursor: pointer;
+  font-size: 14px;
+}
+
+.more summary:hover {
+  color: var(--public-accent-hover);
+}
+
+.more h4 {
+  margin-bottom: 8px;
+}
+
+.more ul + h4 {
+  margin-top: 14px;
+}
+
 .credit,
 .credit a {
   color: var(--public-muted);

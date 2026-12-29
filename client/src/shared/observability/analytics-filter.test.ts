@@ -2,7 +2,6 @@ import { describe, expect, it } from 'bun:test'
 import { readFileSync } from 'node:fs'
 import { runInNewContext } from 'node:vm'
 import { ROUTES } from '../../app/routes'
-import { isPrivateTablePath } from './private-path'
 
 const source = readFileSync(new URL('../../../public/analytics-filter.js', import.meta.url), 'utf8')
 const document = readFileSync(new URL('../../../index.html', import.meta.url), 'utf8')
@@ -40,18 +39,35 @@ function filter(
 
 describe('production analytics filter', () => {
   it('opts the existing tracker into performance without eagerly loading replay', () => {
-    expect(document).toContain('src="/analytics-filter.js?v=14"')
+    expect(document).toContain('src="/analytics-filter.js?v=15"')
     expect(document).toContain('src="https://a.forgeweb.app/script.js?v=3.3.1"')
     expect(document).toContain('data-performance="true"')
     expect(document).not.toContain('src="https://a.forgeweb.app/recorder.js?v=3.3.1"')
   })
 
-  it('keeps a table document private while its player browses Decks', () => {
-    const track = filter('forgeweb.app', false, false, false, undefined, '/play/table')
-    for (const type of ['pageview', 'event', 'identify', 'performance']) {
+  it('counts only page views in a table document, without the invite', () => {
+    for (const path of ['/play/friends', '/play/friend', '/play/table']) {
+      const track = filter('forgeweb.app', false, false, false, undefined, path)
+      const view = track({
+        url: `${path}?as=2#invite`,
+        title: 'invite',
+        referrer: `https://forgeweb.app${path}#invite`,
+      })
+      expect(view).toMatchObject({ url: path, title: `Forge Web ${path}` })
+      expect(JSON.stringify(view)).not.toContain('invite')
+      expect(track({ url: '/decks' })).toMatchObject({ url: '/decks' })
+      expect(track({ url: '/decks', name: 'game-start' })).toBe(false)
+      for (const type of ['identify', 'performance']) {
+        expect(track({ url: '/decks' }, type)).toBe(false)
+      }
+    }
+  })
+
+  it('keeps a linked position document out entirely', () => {
+    const track = filter('forgeweb.app', false, false, false, undefined, '/play/position')
+    for (const type of ['event', 'identify', 'performance']) {
       expect(track({ url: '/decks' }, type)).toBe(false)
     }
-    expect(filter()({ url: '/decks' })).toMatchObject({ url: '/decks' })
   })
 
   it('reports the launch mode even when a game enters fullscreen', () => {
@@ -86,7 +102,7 @@ describe('production analytics filter', () => {
       data: { existing: true, traffic: 'production' },
     })
     expect(identify).not.toHaveProperty('data.display_mode')
-    expect(track({ url: '/play/table', id: 'account-id' }, 'identify')).toBe(false)
+    expect(track({ url: '/play/position', id: 'account-id' }, 'identify')).toBe(false)
   })
 
   it('excludes local previews and development routes', () => {
@@ -120,7 +136,7 @@ describe('production analytics filter', () => {
     expect(production.length).toBeGreaterThan(10)
     for (const { pattern } of production) {
       const path = pattern.replace(/:\w+/g, 'some-id')
-      if (isPrivateTablePath(pattern)) {
+      if (pattern === '/play/position') {
         expect(track({ url: path + '#private' })).toBe(false)
         continue
       }

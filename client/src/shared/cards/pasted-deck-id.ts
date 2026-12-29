@@ -3,7 +3,8 @@ const PRIME = 0x100000001b3n
 
 /**
  * A pasted list's id: a hash of its cards, so the same list has the same id in any order and the
- * id, which analytics sends, never carries the deck's name.
+ * id never carries the deck's name. `track` sends only `pasted`: the hash would lead to the stored
+ * game with these cards.
  */
 export function pastedDeckId(list: string): string {
   let section = ''

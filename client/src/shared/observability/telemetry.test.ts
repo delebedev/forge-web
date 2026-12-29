@@ -7,6 +7,7 @@ import {
   trackGameStart,
   trackBrowserLifecycle,
   trackGameRecovery,
+  trackGameResume,
   trackEngineUnsupported,
   trackLogin,
   trackDeckDeleted,
@@ -69,7 +70,7 @@ test('challenge telemetry uses the production Umami adapter with primitive funne
 test('solo game events carry the table size through the production analytics adapter', () => {
   const { events } = captureAnalytics()
   for (const tableSize of [2, 4]) {
-    const match = { gameType: 'commander', matchId: `test-${tableSize}`, tableSize }
+    const match = { gameType: 'commander', tableSize }
     trackGameStart({ ...match, mode: 'play' })
     trackGameFirstAction({ ...match, actionType: 1 })
     trackGameComplete({ ...match, mode: 'play', result: 'win', puzzle: false })
@@ -87,14 +88,14 @@ test('custom events add smoke attribution and never surface Umami failures', () 
     mode: 'play',
     gameType: 'constructed',
     format: 'constructed',
-    matchId: 'match-1',
+    statsId: 'stats-1',
   })
 
   expect(events[0]?.data).toMatchObject({
     traffic: 'smoke',
     mode: 'play',
     gameType: 'constructed',
-    match_id: 'match-1',
+    match_id: 'stats-1',
   })
 
   const throwingSink: TelemetrySink = {
@@ -110,10 +111,10 @@ test('account changes replace native identity and custom event attribution', () 
   const { events, identities } = captureAnalytics()
 
   setAnalyticsAccountId('account-1')
-  trackGameStart({ mode: 'play', gameType: 'constructed', matchId: 'match-1' })
+  trackGameStart({ mode: 'play', gameType: 'constructed' })
   setAnalyticsAccountId('account-2')
   setAnalyticsAccountId(null)
-  trackGameStart({ mode: 'play', gameType: 'constructed', matchId: 'match-2' })
+  trackGameStart({ mode: 'play', gameType: 'constructed' })
 
   expect(identities).toEqual(['account-1', 'account-2', ''])
   expect(events[0]?.data).toMatchObject({ account_id: 'account-1' })
@@ -168,7 +169,7 @@ test('rejected tracker requests stay optional', async () => {
   }
 
   setAnalyticsAccountId('account-1')
-  trackGameStart({ mode: 'play', gameType: 'constructed', matchId: 'match-1' })
+  trackGameStart({ mode: 'play', gameType: 'constructed' })
   await Bun.sleep(0)
 })
 
@@ -182,11 +183,11 @@ test('browser lifecycle joins attempt, match, account, format, and build identit
       accountId: 'account-1',
       attemptId: 'attempt-1',
       matchId: 'browser-1',
+      statsId: 'stats-1',
       gameType: 'commander',
       deckId: 'deck-1',
       frontendBuild: 'frontend-1',
       engineBuild: 'engine-1',
-      seed: 42,
     },
     { durationMs: 3210, cold: true },
   )
@@ -199,13 +200,12 @@ test('browser lifecycle joins attempt, match, account, format, and build identit
         execution: 'browser',
         account_id: 'account-1',
         attempt_id: 'attempt-1',
-        match_id: 'browser-1',
+        match_id: 'stats-1',
         gameType: 'commander',
         format: 'commander',
         deck_id: 'deck-1',
         frontend_build: 'frontend-1',
         engine_build: 'engine-1',
-        seed: 42,
         stage: 'match-started',
         duration_ms: 3210,
         cold: true,
@@ -229,7 +229,13 @@ test('a page exit carries how it left and where the match stood, tagged like eve
 
   trackBrowserLifecycle(
     'page-exit',
-    { execution: 'browser', attemptId: 'attempt-1', matchId: 'browser-1', gameType: 'constructed' },
+    {
+      execution: 'browser',
+      attemptId: 'attempt-1',
+      matchId: 'browser-1',
+      statsId: 'stats-1',
+      gameType: 'constructed',
+    },
     {
       via: 'hidden',
       turn: 4,
@@ -247,7 +253,7 @@ test('a page exit carries how it left and where the match stood, tagged like eve
       data: expect.objectContaining({
         traffic: 'smoke',
         attempt_id: 'attempt-1',
-        match_id: 'browser-1',
+        match_id: 'stats-1',
         stage: 'page-exit',
         via: 'hidden',
         turn: 4,
@@ -309,6 +315,41 @@ test('a failed recovery names why its replay failed', () => {
   expect(events[0]).toMatchObject({
     name: 'game-recovery',
     data: { outcome: 'failed', duration_ms: 1234, reason: 'decision-differs' },
+  })
+})
+
+test('a failed reopening names the match size, how far it got and the saved request', () => {
+  const { events } = captureAnalytics(true)
+  const context = {
+    execution: 'browser' as const,
+    attemptId: 'attempt-2',
+    matchId: 'browser-2',
+    gameType: 'commander' as const,
+  }
+  const decision = { found: 'absent' as const, request: 'GroupReq' }
+
+  trackGameRecovery('failed', context, 1, 'decision-differs', undefined, undefined, decision)
+  trackGameResume('failed', context, {
+    reason: 'decision-differs',
+    decision,
+    players: 4,
+    boardObjects: 90,
+    reopened: 2,
+    pageDied: true,
+    step: 'replay',
+    inputsDone: 7,
+  })
+
+  const request = { saved_request: 'absent', request_type: 'GroupReq' }
+  expect(events[0]?.data).toMatchObject(request)
+  expect(events[1]?.data).toMatchObject({
+    ...request,
+    players: 4,
+    board_objects: 90,
+    reopened: 2,
+    page_died: true,
+    step: 'replay',
+    inputs_done: 7,
   })
 })
 
@@ -420,6 +461,7 @@ test('runtime-ready carries how long the browser compiled the engine module', ()
       execution: 'browser',
       attemptId: 'attempt-1',
       matchId: 'browser-1',
+      statsId: 'stats-1',
       gameType: 'commander',
     },
     { durationMs: 140_000, compileMs: 131_250 },
@@ -442,7 +484,7 @@ test('every custom event carries the browser and OS, not the user agent', () => 
     },
   })
   try {
-    trackGameStart({ mode: 'play', gameType: 'constructed', matchId: 'match-1' })
+    trackGameStart({ mode: 'play', gameType: 'constructed' })
     trackBrowserLifecycle('attempt', {
       execution: 'browser',
       attemptId: 'attempt-1',

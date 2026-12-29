@@ -30,17 +30,11 @@ test('a chunk upload is acknowledged with its sequence and exported to the opera
     '2',
     'no-store',
   ])
-  const pinned = await server.post(
-    `/api/operator/replays/${MATCH}/pin`,
-    { reportId: 'report-1' },
-    operator,
-  )
-  expect(pinned.status).toBe(204)
   const exported = await server.request(`/api/operator/replays/${MATCH}`, { headers: operator })
   expect(exported.headers.get('Content-Disposition')).toBe(
     `attachment; filename=${MATCH}.greplay.json`,
   )
-  expect((await exported.json()).status).toMatchObject({ reportId: 'report-1', complete: false })
+  expect((await exported.json()).status).toMatchObject({ complete: false })
 })
 
 test('operator routes are hidden without the token and never cached', async () => {
@@ -50,7 +44,6 @@ test('operator routes are hidden without the token and never cached', async () =
     await server.request(`/api/operator/replays/${MATCH}`, {
       headers: { Authorization: 'Bearer wrong' },
     }),
-    await server.post(`/api/operator/replays/${MATCH}/pin`, { reportId: 'report-1' }),
   ]) {
     expect([response.status, response.headers.get('Cache-Control')]).toEqual([404, 'no-store'])
   }
@@ -125,15 +118,17 @@ test('throttled uploads carry Retry-After', async () => {
   expect([throttled.status, throttled.headers.get('Retry-After')]).toEqual([429, '6'])
 })
 
-test('a match stored as a legacy snapshot refuses chunks', async () => {
-  const root = mkdtempSync(join(tmpdir(), 'replay-routes-'))
-  await Bun.write(join(root, `${MATCH}.browser.json.gz`), Bun.gzipSync(JSON.stringify(replayChunk)))
-  server = testServer({ replays: new MatchReplayStore({ root }) })
-  const refused = await upload(JSON.stringify(replayChunk))
-  expect([refused.status, await refused.text()]).toEqual([
-    409,
-    'Replay journal uses a retired format',
-  ])
+test('a part of a match the disk no longer has is refused as a conflict', async () => {
+  server = testServer()
+  const body = JSON.stringify({
+    ...replayChunk,
+    events: replayChunk.events.map((event) => ({ ...event, seq: event.seq + 5 })),
+  })
+  // A tab opened before this version asks to restart; it gets the same answer.
+  for (const restart of ['', `${crypto.randomUUID()}:final`]) {
+    const refused = await upload(body, '5', { 'X-Replay-Restart': restart })
+    expect([refused.status, await refused.text()]).toEqual([409, 'Replay is no longer stored'])
+  }
 })
 
 test('admission budgets replenish per device, address and globally', () => {

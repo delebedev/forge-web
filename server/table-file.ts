@@ -63,6 +63,11 @@ const SavedPodSchema = z
     code: TableCodeSchema.shape.code,
     hostBrowserId: z.string(),
     revision: Count,
+    /** These four are for the log, and missing in a file from a server that did not count them. */
+    createdAt: z.number().optional(),
+    guests: Count.optional(),
+    peak: Count.optional(),
+    games: Count.optional(),
     people: z.array(
       z.object({
         browserId: z.string(),
@@ -190,6 +195,10 @@ function restorePod({
     people,
     draft: draft && { ...draft, views: new Map(draft.views.map((view) => [view.seat, view])) },
     duels: new Set(),
+    createdAt: pod.createdAt ?? Date.now(),
+    guests: pod.guests ?? people.size - 1,
+    peak: pod.peak ?? people.size,
+    games: pod.games ?? 0,
   }
 }
 

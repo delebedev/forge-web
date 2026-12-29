@@ -29,11 +29,10 @@ export function prepareReplayChunk(
   collector: BrowserReplayCollector,
   cursor: ReplayCursor,
   reason: string,
-  reportId?: string,
   maxBytes = MAX_REPLAY_CHUNK_BYTES,
   shift: ReplayBase = ZERO_BASE,
 ): ReplayChunk {
-  const source = collector.chunk(cursor.seq, cursor.batches, cursor.responses, reason, reportId)
+  const source = collector.chunk(cursor.seq, cursor.batches, cursor.responses, reason)
   const events = source.events ?? []
   const { context } = source
   if (shift !== ZERO_BASE && context?.aiCutsAt) {

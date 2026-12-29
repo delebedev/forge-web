@@ -46,13 +46,14 @@ export const EVENTS = {
 export type BrowserAnalyticsContext = {
   execution: 'browser'
   attemptId: string
+  /** The stored game's id. An event carries it only as `stored_match_id`, when it reports a fault. */
   matchId: string
+  statsId?: string
   gameType: string
   accountId?: string
   deckId?: string
   frontendBuild?: string
   engineBuild?: string
-  seed?: number
   /** The attempt runs its automatic restart on a fresh engine. */
   autoRetry?: boolean
 }
@@ -176,6 +177,16 @@ export type RecoveryStateSequence = {
   actual?: number
 }
 
+/** `decision-differs`: whether the replay lacked the saved request or had it changed, and its type name. */
+export type RecoveryDecision = { found: 'absent' | 'changed'; request: string }
+
+/** How far a reopening got: starting the engine and match, replaying the inputs, or saving. */
+export type ReopeningStep = 'start' | 'replay' | 'save'
+
+function recoveryDecisionData(decision?: RecoveryDecision): AnalyticsProps {
+  return decision ? { saved_request: decision.found, request_type: decision.request } : {}
+}
+
 function recoverySequenceData(sequence?: RecoveryStateSequence): AnalyticsProps {
   return sequence
     ? {
@@ -212,6 +223,7 @@ export type BrowserFailureDiagnostic = {
   /** Why a recovery replay failed, for `operation: 'recovery'`. */
   recoveryReason?: BrowserRecoveryReason
   recoverySequence?: RecoveryStateSequence
+  recoveryDecision?: RecoveryDecision
 }
 
 type ExecutionAnalyticsContext = {
@@ -220,12 +232,30 @@ type ExecutionAnalyticsContext = {
   autoRetry?: boolean
   frontendBuild?: string
   engineBuild?: string
-  seed?: number
+  statsId?: string
 }
+
+/**
+ * The id a game has in statistics, the same after a reload or a resume. It comes from the game's first
+ * attempt, which the stored game does not keep, so statistics never lead to a stored game.
+ */
+export function statsId(match: {
+  attemptId?: string | undefined
+  replayAttemptId?: string | undefined
+}): string | undefined {
+  const attempt = match.replayAttemptId ?? match.attemptId
+  return attempt && `stats-${attempt}`
+}
+
+/** An event that reports a fault in a game is the one kind that says which stored game it is about. */
+const storedMatch = (context: BrowserAnalyticsContext, reports: boolean): AnalyticsProps =>
+  reports ? { stored_match_id: context.matchId } : {}
+
+/** Leaving after the engine worked this long reports it as stuck. */
+const STUCK_ENGINE_MS = 30_000
 
 function browserContextData(
   props: ExecutionAnalyticsContext & {
-    matchId?: string
     gameType?: string
     deckId?: string
     accountId?: string
@@ -234,7 +264,7 @@ function browserContextData(
   return {
     ...(props.execution ? { execution: props.execution } : {}),
     ...(props.attemptId ? { attempt_id: props.attemptId } : {}),
-    ...(props.matchId ? { match_id: props.matchId } : {}),
+    ...(props.statsId ? { match_id: props.statsId } : {}),
     ...(props.execution === 'browser' && props.gameType
       ? { gameType: props.gameType, format: props.gameType }
       : {}),
@@ -242,7 +272,6 @@ function browserContextData(
     ...(props.deckId ? { deck_id: props.deckId } : {}),
     ...(props.frontendBuild ? { frontend_build: props.frontendBuild } : {}),
     ...(props.engineBuild ? { engine_build: props.engineBuild } : {}),
-    ...(props.seed != null ? { seed: props.seed } : {}),
     ...(props.autoRetry ? { auto_retry: 1 } : {}),
   }
 }
@@ -255,14 +284,17 @@ export function trackGameRecovery(
   /** `succeeded`: the part of `durationMs` spent replaying, once the engine ran. */
   replayMs?: number,
   sequence?: RecoveryStateSequence,
+  decision?: RecoveryDecision,
 ): void {
   track(EVENTS.GAME_RECOVERY, {
     ...browserContextData(context),
+    ...storedMatch(context, outcome === 'failed'),
     outcome,
     ...(durationMs != null ? { duration_ms: Math.max(0, Math.round(durationMs)) } : {}),
     ...(replayMs != null ? { replay_ms: Math.max(0, Math.round(replayMs)) } : {}),
     ...(reason ? { reason } : {}),
     ...recoverySequenceData(sequence),
+    ...recoveryDecisionData(decision),
   })
 }
 
@@ -273,6 +305,12 @@ export type GameResumeReason =
   | 'not-saved'
   | 'load-failed'
   | 'expired'
+  /** Two reopenings in a row failed: the next waits for the player. */
+  | 'retries-stopped'
+  /** `unfinished`: the browser killed the page. */
+  | 'page-died'
+  /** `unfinished`: the page was closed or reloaded. */
+  | 'page-left'
   | 'replay-timeout'
   | 'engine-failed'
 
@@ -280,11 +318,12 @@ export type GameResumeReason =
  * A match saved in this browser for resuming after the page went away. `offered`: a page away
  * from the match found it; `resumed` (with `duration_ms`), `declined` or `failed` (with
  * `reason`) end the offer or the direct resume of a reloaded match page (`via` `reload`) or of a
- * match whose engine crashed on this page (`via` `crash`); `save-failed` (with
+ * match whose engine crashed on this page (`via` `crash`); `unfinished` is a page load finding
+ * that the last reopening's page went away before it ended; `save-failed` (with
  * `reason` and `error`) means the match stopped being saved.
  */
 export function trackGameResume(
-  outcome: 'offered' | 'started' | 'resumed' | 'declined' | 'failed' | 'save-failed',
+  outcome: 'offered' | 'started' | 'resumed' | 'declined' | 'failed' | 'unfinished' | 'save-failed',
   context: BrowserAnalyticsContext,
   detail: {
     durationMs?: number
@@ -298,10 +337,22 @@ export function trackGameResume(
     ageMs?: number
     crossBuild?: true
     sequence?: RecoveryStateSequence
+    decision?: RecoveryDecision
+    /** Players and battlefield objects at the saved decision. */
+    players?: number
+    boardObjects?: number
+    /** Earlier reopenings of this match. */
+    reopened?: number
+    /** The browser killed the page that held the match. */
+    pageDied?: true
+    /** `failed` and `unfinished`: how far it got. */
+    step?: ReopeningStep
+    inputsDone?: number
   } = {},
 ): void {
   track(EVENTS.GAME_RESUME, {
     ...browserContextData(context),
+    ...storedMatch(context, outcome === 'failed' || outcome === 'save-failed'),
     outcome,
     ...(detail.durationMs != null
       ? { duration_ms: Math.max(0, Math.round(detail.durationMs)) }
@@ -314,7 +365,14 @@ export function trackGameResume(
     ...(detail.turn != null ? { turn: detail.turn } : {}),
     ...(detail.ageMs != null ? { age_ms: Math.max(0, Math.round(detail.ageMs)) } : {}),
     ...(detail.crossBuild ? { cross_build: true } : {}),
+    ...(detail.players != null ? { players: detail.players } : {}),
+    ...(detail.boardObjects != null ? { board_objects: detail.boardObjects } : {}),
+    ...(detail.reopened != null ? { reopened: detail.reopened } : {}),
+    ...(detail.pageDied ? { page_died: true } : {}),
+    ...(detail.step ? { step: detail.step } : {}),
+    ...(detail.inputsDone != null ? { inputs_done: detail.inputsDone } : {}),
     ...recoverySequenceData(detail.sequence),
+    ...recoveryDecisionData(detail.decision),
   })
 }
 
@@ -399,8 +457,13 @@ export function trackBrowserLifecycle(
     tokens?: number
   } = {},
 ): void {
+  const stuck =
+    (stage === 'left' || (stage === 'page-exit' && detail.via === 'pagehide')) &&
+    detail.waitingOn === 'engine' &&
+    (detail.idleMs ?? 0) >= STUCK_ENGINE_MS
   track(EVENTS.BROWSER_LIFECYCLE, {
     ...browserContextData(context),
+    ...storedMatch(context, stage === 'failed' || stage === 'auto-retry' || stuck),
     stage,
     ...(detail.durationMs != null ? { duration_ms: detail.durationMs } : {}),
     ...(detail.compileMs != null ? { compile_ms: detail.compileMs } : {}),
@@ -571,6 +634,8 @@ export function track(name: string, data: AnalyticsProps = {}): void {
       device_id: deviceId(),
       ...(accountId ? { account_id: accountId } : {}),
       ...data,
+      // The id of a pasted deck is a hash of its cards, which the stored game holds.
+      ...(String(data['deck_id']).startsWith('pasted:') ? { deck_id: 'pasted' } : {}),
       ...browserEnvironment(),
       release: ANALYTICS_RELEASE,
       rollout: ROLLOUT,
@@ -591,14 +656,12 @@ export function trackGameStart(
     tableSize?: number
     mode: GameMode
     gameType: string
-    matchId: string
     deckId?: string
   } & ExecutionAnalyticsContext,
 ): void {
   const data: AnalyticsProps = {
     mode: props.mode,
     gameType: props.gameType,
-    match_id: props.matchId,
     ...(props.tableSize != null ? { table_size: props.tableSize } : {}),
   }
   if (props.format) {
@@ -621,7 +684,6 @@ export function trackGameComplete(
     durationSec?: number
     turn?: number
     puzzle: boolean
-    matchId: string
     deckId?: string
     /** AI decisions the browser engine cut off at its time limit in this match. */
     aiTimeouts?: number
@@ -637,7 +699,6 @@ export function trackGameComplete(
     gameType: props.gameType,
     result: props.result,
     puzzle: props.puzzle,
-    match_id: props.matchId,
     ...(props.tableSize != null ? { table_size: props.tableSize } : {}),
   }
   if (props.durationSec != null) {
@@ -671,14 +732,12 @@ export function trackGameFirstAction(
     gameType: string
     format?: string
     tableSize?: number
-    matchId: string
     deckId?: string
   } & ExecutionAnalyticsContext,
 ): void {
   const data: AnalyticsProps = {
     actionType: props.actionType,
     gameType: props.gameType,
-    match_id: props.matchId,
     ...(props.tableSize != null ? { table_size: props.tableSize } : {}),
   }
   if (props.format) {
@@ -696,14 +755,12 @@ export function trackTurnMilestone(
     turn: number
     gameType: string
     format?: string
-    matchId: string
     deckId?: string
   } & ExecutionAnalyticsContext,
 ): void {
   const data: AnalyticsProps = {
     turn: props.turn,
     gameType: props.gameType,
-    match_id: props.matchId,
   }
   if (props.format) {
     data['format'] = props.format
@@ -763,7 +820,7 @@ export function trackBugReportOpened(props: {
   reportId: string
   source: string
   accountId?: string
-  matchId?: string
+  statsId?: string
   deckId?: string
   closeCategory?: string
   closeCode?: number
@@ -773,8 +830,8 @@ export function trackBugReportOpened(props: {
   if (props.accountId) {
     data['account_id'] = props.accountId
   }
-  if (props.matchId) {
-    data['match_id'] = props.matchId
+  if (props.statsId) {
+    data['match_id'] = props.statsId
   }
   if (props.deckId) {
     data['deck_id'] = props.deckId

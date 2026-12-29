@@ -1,4 +1,5 @@
-import { afterEach, beforeEach, expect, test } from 'bun:test'
+import { afterEach, beforeEach, expect, spyOn, test } from 'bun:test'
+import { createHash } from 'node:crypto'
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -10,6 +11,7 @@ import {
   tableCloseReason,
 } from './contract/table-wire.ts'
 import { FriendRelay } from './friends.ts'
+import { Logger } from './platform/log.ts'
 import { relayClock } from './test/relay-clock.ts'
 import {
   connect as connectTable,
@@ -850,3 +852,171 @@ test.each([
   expect(await connectTable(table, owner, {}, server.base).sync()).toMatchObject({ you: 1 })
   expect(await connect(code, owner).ended()).toBe('gone')
 })
+
+const spyOnLog = () => spyOn(Logger.prototype, 'info').mockImplementation(() => {})
+
+const linesOf = (info: ReturnType<typeof spyOnLog>, message: string) =>
+  info.mock.calls.flatMap(([logged, fields]) => (logged === message ? [fields] : []))
+
+const hostId = (cookie: string) =>
+  createHash('sha256').update(cookie.split('=')[1]!).digest('hex').slice(0, 12)
+
+/** A lobby that had two guests, one at a time, and whose host left. */
+const UNSTARTED = {
+  stage: 'lobby',
+  guests: 2,
+  peak: 2,
+  computers: undefined,
+  picks: 0,
+  games: 0,
+  durationS: expect.any(Number),
+  open: 0,
+}
+
+async function lobbyWithTwoVisits() {
+  const [owner, first, second] = await Promise.all([browser(), browser(), browser()])
+  const code = await create(owner)
+  const host = connect(code, owner)
+  const guest = connect(code, first)
+  await guest.sync()
+  guest.ws.send(JSON.stringify({ type: 'leave' }))
+  await guest.ended()
+  const next = connect(code, second)
+  await next.sync()
+  // Coming back to a seat is not another guest.
+  await connect(code, second).sync()
+  return { code, host, cookies: [owner, first, second] as const }
+}
+
+test('a closed pod writes one line without its code, names or cookies', async () => {
+  using info = spyOnLog()
+  const { code, host, cookies } = await lobbyWithTwoVisits()
+  host.ws.send(JSON.stringify({ type: 'close' }))
+  await host.ended()
+  relay.stop()
+  const lines = linesOf(info, 'Pod closed')
+  expect(lines).toEqual([{ ...UNSTARTED, reason: 'host-closed', host: hostId(cookies[0]) }])
+  const text = JSON.stringify(lines)
+  for (const secret of [code, 'Ann', 'Player', ...cookies.map((c) => c.split('=')[1]!)]) {
+    expect(text).not.toContain(secret)
+  }
+})
+
+test.each(['host-gone', 'incompatible', 'shutdown'])(
+  'a draft that ends as %s writes one line',
+  async (reason) => {
+    using info = spyOnLog()
+    const [owner, visitor] = await Promise.all([browser(), browser()])
+    const code = await create(owner)
+    const host = connect(code, owner)
+    const guest = connect(code, visitor)
+    await guest.sync()
+    await host.say(firstCommit(await host.sync()))
+    if (reason === 'shutdown') {
+      relay.stop()
+    } else if (reason === 'incompatible') {
+      host.ws.send(JSON.stringify({ type: 'close', incompatible: true }))
+    } else {
+      const clock = relayClock()
+      try {
+        host.ws.close()
+        await host.closed
+        await until(async () => !(await guest.sync()).people[0]?.connected)
+        // The timer started before the clock, so a new connection and its loss restart it.
+        const back = connect(code, owner)
+        await back.sync()
+        back.ws.close()
+        await back.closed
+        await until(async () => !(await guest.sync()).people[0]?.connected)
+        await pass(clock, HOST_GRACE_MS - 1, guest)
+        clock.advance(1)
+      } finally {
+        clock.restore()
+      }
+    }
+    await guest.closed
+    relay.stop()
+    expect(linesOf(info, 'Pod closed')).toEqual([
+      {
+        reason,
+        host: hostId(owner),
+        stage: 'drafting',
+        guests: 1,
+        peak: 2,
+        computers: 6,
+        picks: 0,
+        games: 0,
+        durationS: expect.any(Number),
+        open: 0,
+      },
+    ])
+  },
+)
+
+test.each([
+  ['its host closes it', 'host-closed'],
+  ['the server stops', 'shutdown'],
+])('when %s, a pod line says how far the draft came and its games', async (_, reason) => {
+  using info = spyOnLog()
+  const { pages, cookies } = await finishedDraft(2)
+  const [host, guest] = pages
+  await host!.say({ type: 'challenge', seat: 1 })
+  const code = (await guest!.say({ type: 'challenge', seat: 0 })).duel!.code
+  const tableHost = connectTable(code, cookies[0]!, {}, server.base)
+  await connectTable(code, cookies[1]!, {}, server.base).sync()
+  await tableHost.say({ type: 'start' }, { type: 'started', game: 1 })
+  if (reason === 'host-closed') {
+    host!.ws.send(JSON.stringify({ type: 'close' }))
+    await guest!.ended()
+  }
+  relay.stop()
+  expect(linesOf(info, 'Pod closed')).toEqual([
+    expect.objectContaining({ reason, stage: 'playing', computers: 6, picks: 1, games: 1 }),
+  ])
+  expect(linesOf(info, 'Table closed')).toEqual([expect.objectContaining({ pod: true })])
+})
+
+test.each(['the numbers of', 'a file without numbers from'])(
+  'a restart writes no pod line, and keeps %s the pod',
+  async (kind) => {
+    const next = await restartable()
+    using info = spyOnLog()
+    const { code, cookies } = await lobbyWithTwoVisits()
+    next.stop()
+    expect(linesOf(info, 'Pod closed')).toEqual([])
+    const saved = JSON.parse(readFileSync(next.file, 'utf8')) as {
+      pods: { createdAt?: number; guests?: number; peak?: number; games?: number }[]
+    }
+    const pod = saved.pods[0]!
+    expect(pod).toMatchObject({ guests: 2, peak: 2, games: 0 })
+    pod.createdAt = Date.now() - 3_600_000
+    // Unlike what a file without these numbers gets.
+    pod.peak = 5
+    pod.games = 3
+    if (kind === 'a file without numbers from') {
+      delete pod.createdAt
+      delete pod.guests
+      delete pod.peak
+      delete pod.games
+    }
+    writeFileSync(next.file, JSON.stringify(saved))
+    next.start()
+    const host = connect(code, cookies[0])
+    await host.sync()
+    host.ws.send(JSON.stringify({ type: 'close' }))
+    await host.ended()
+    const old = kind === 'a file without numbers from'
+    const [line] = linesOf(info, 'Pod closed') as { durationS: number }[]
+    // Before the matcher below, which writes itself into what it matched.
+    expect(line!.durationS >= 3600).toBe(!old)
+    // An old file seats one guest, the one who is still there.
+    expect(line).toMatchObject({
+      ...UNSTARTED,
+      reason: 'host-closed',
+      guests: old ? 1 : 2,
+      peak: old ? 2 : 5,
+      games: old ? 0 : 3,
+    })
+    expect(linesOf(info, 'Pod closed')).toHaveLength(1)
+  },
+)

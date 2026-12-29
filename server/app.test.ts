@@ -21,7 +21,7 @@ describe('product HTTP surface', () => {
     }
     expect(await (await server.request('/api/health')).json()).toEqual({
       status: 'ok',
-      replay: { bytesUsed: 0, maxBytes: 536870912, evictions: 0 },
+      replay: { bytesUsed: 0, maxBytes: 536870912 },
     })
     expect((await server.request('/api/health', { method: 'DELETE' })).status).toBe(405)
   })

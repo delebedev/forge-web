@@ -63,6 +63,7 @@ it('reports a match whose page went away as lost, once, with its ids, age and bu
       execution: 'browser',
       attemptId: 'attempt-1',
       matchId: 'browser-match-1',
+      statsId: 'stats-attempt-1',
       gameType: 'constructed',
       engineBuild: 'engine-a',
       frontendBuild: 'web-a',
@@ -161,4 +162,16 @@ it('names the cause from the page load that found the marker', () => {
   // A tab without the match's config is a new tab or window: the one that ran it closed.
   expect(lostCause(lost, { navigation: 'navigate' })).toBe('closed')
   expect(lostCause(lost, { sessionAttemptId: 'attempt-9', navigation: 'reload' })).toBe('closed')
+})
+
+it('knows a killed page from a closed one, before and after reporting it lost', async () => {
+  for (const killed of [true, false]) {
+    const origin = fakeOrigin()
+    const tab = playing(origin)
+    tab.close(!killed)
+    const next = new LiveMatchMarkers(origin.page().marker)
+    expect(next.pageDied(marker.attemptId)).toBe(killed)
+    await next.reportLost({}, engineA)
+    expect(next.pageDied(marker.attemptId)).toBe(killed)
+  }
 })

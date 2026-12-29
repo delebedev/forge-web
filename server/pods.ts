@@ -18,10 +18,12 @@ import {
 } from './contract/table-wire.ts'
 import {
   acceptFrame,
+  browserLogId,
   NO_STORE,
   parseRelayJson,
   ping,
   PING_MS,
+  secondsSince,
   socketUse,
   uniquePlayerName,
   type FriendAccess,
@@ -45,7 +47,12 @@ import type { ReservedDuel, TableRelay } from './tables.ts'
 const MAX_PODS = 64
 const MAX_CREATE_BYTES = 4096
 
-/** Lines never carry codes, names, lists, cookies or addresses. */
+type EndReason = 'host-closed' | 'host-gone' | 'incompatible' | 'shutdown'
+
+/**
+ * One line per pod when it ends. `host` is a one-way hash of the host's relay cookie. Lines never carry codes, names,
+ * lists, cards, cookies or addresses.
+ */
 const log = new Logger('forge.web.server.friends.PodRelay')
 
 function nameFor(pod: Pod, browserId: string, wanted: string): string {
@@ -73,6 +80,18 @@ function hangUp(person: Person, reason: TableCloseReason | 'paused') {
       refuse(socket, reason)
     }
   }
+}
+
+type Stage = 'lobby' | 'drafting' | 'building' | 'playing'
+
+function stageOf({ draft, duels }: Pod): Stage {
+  if (draft === null) {
+    return 'lobby'
+  }
+  if ([...draft.views.values()].some(({ complete }) => !complete)) {
+    return 'drafting'
+  }
+  return [...duels].some(({ table }) => table.playing()) ? 'playing' : 'building'
 }
 
 export class PodRelay {
@@ -129,6 +148,10 @@ export class PodRelay {
             revision: 0,
             draft: null,
             duels: new Set(),
+            createdAt: Date.now(),
+            guests: 0,
+            peak: 1,
+            games: 0,
           }
           this.add(pod)
           return json({ code } satisfies TableCode, 201, NO_STORE)
@@ -186,6 +209,8 @@ export class PodRelay {
       }
       person = personAt(browserId, nameFor(pod, browserId, `Player ${seat + 1}`), seat)
       pod.people.set(browserId, person)
+      pod.guests++
+      pod.peak = Math.max(pod.peak, pod.people.size)
     }
     // Both links belong to the page running the worker. Losing either is not a reload.
     const hostPage =
@@ -246,17 +271,26 @@ export class PodRelay {
     publish(pod)
   }
 
+  /** Where each pod is now. Read before the tables stop, which ends the running games. */
+  stages(): Map<Pod, Stage> {
+    return new Map([...this.pods.values()].map((pod) => [pod, stageOf(pod)]))
+  }
+
   kept(): Pod[] {
     return [...this.pods.values()]
   }
 
   /** Lets the pages of saved pods wait for the next server, or ends every pod. */
-  stop(saved: boolean) {
+  stop(saved: boolean, stages: ReadonlyMap<Pod, Stage>) {
     if (saved) {
       log.info('Pods saved', { saved: this.pods.size })
     }
     for (const pod of this.pods.values()) {
-      this.end(pod, saved ? 'paused' : 'restart')
+      if (saved) {
+        this.remove(pod, 'paused')
+      } else {
+        this.end(pod, 'shutdown', 'restart', stages.get(pod))
+      }
     }
   }
 
@@ -368,10 +402,10 @@ export class PodRelay {
           return false
         }
         if (command.incompatible) {
-          this.end(pod, 'protocol')
+          this.end(pod, 'incompatible', 'protocol')
         } else {
           hangUp(person, 'left')
-          this.end(pod, 'hostLeft')
+          this.end(pod, 'host-closed', 'hostLeft')
         }
         return true
     }
@@ -415,7 +449,7 @@ export class PodRelay {
     const table: ReservedDuel | null = this.tables.reserveDraftDuel(
       { browserId: host.browserId, name: host.name, deck: host.deck! },
       { browserId: guest.browserId, name: guest.name, deck: guest.deck! },
-      () => this.endDuel(pod, duel),
+      { dealt: () => pod.games++, ended: () => this.endDuel(pod, duel) },
     )
     if (table === null) {
       person.challenging = null
@@ -450,7 +484,7 @@ export class PodRelay {
 
   private awaitHost(pod: Pod, grace = HOST_GRACE_MS) {
     clearTimeout(pod.grace)
-    pod.grace = setTimeout(() => this.end(pod, 'hostLeft'), grace).unref()
+    pod.grace = setTimeout(() => this.end(pod, 'host-gone', 'hostLeft'), grace).unref()
   }
 
   private pingAll() {
@@ -464,7 +498,27 @@ export class PodRelay {
     }
   }
 
-  private end(pod: Pod, reason: TableCloseReason | 'paused') {
+  private end(pod: Pod, why: EndReason, reason: TableCloseReason, stage = stageOf(pod)) {
+    if (!this.pods.has(pod.code)) {
+      return
+    }
+    this.remove(pod, reason)
+    log.info('Pod closed', {
+      reason: why,
+      host: browserLogId(pod.host.browserId),
+      stage,
+      guests: pod.guests,
+      peak: pod.peak,
+      computers: pod.draft === null ? undefined : POD_SIZE - pod.draft.checkpoint.humans.length,
+      picks: pod.draft?.checkpoint.picks.length ?? 0,
+      games: pod.games,
+      durationS: secondsSince(pod.createdAt),
+      open: this.pods.size,
+    })
+  }
+
+  /** Forgets the pod here. Only `end` ends it for good. */
+  private remove(pod: Pod, reason: TableCloseReason | 'paused') {
     this.pods.delete(pod.code)
     clearTimeout(pod.grace)
     for (const duel of pod.duels) {

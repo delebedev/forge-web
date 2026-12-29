@@ -22,9 +22,9 @@ player browses Play and Decks. The relay still decides readiness. A deal brings
 a ready guest back to the board, even after a reconnect.
 
 Keeping only the socket in a route component would start the host's disconnect
-timer on each trip to Decks. Keeping the public document would let a recorder
-follow a player into private play. Instead the private document stays private,
-including on public paths. This costs some usage data. Automatic release updates
+timer on each trip to Decks. Custom events and error reporting are decided once
+per document, so the private document keeps them off, including on public paths.
+This costs some usage data. Automatic release updates
 wait until the player leaves. Separate activities such as daily puzzles open
 in another tab so they can use their own board.
 

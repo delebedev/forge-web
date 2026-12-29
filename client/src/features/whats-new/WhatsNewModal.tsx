@@ -2,7 +2,13 @@ import { Fragment, useEffect, useState } from 'react'
 import { Modal } from '@shared/ui/Modal'
 import { discordLinkProps } from '@shared/community'
 import { LazyCardPreviews } from '@features/changelog/LazyCardPreviews'
-import { formatWhatsNewDate, splitContributorCredit, type WhatsNewDay } from './feed'
+import {
+  foldDay,
+  formatWhatsNewDate,
+  splitContributorCredit,
+  type WhatsNewDay,
+  type WhatsNewGroup,
+} from './feed'
 import styles from './WhatsNewModal.module.css'
 
 export function WhatsNewModal({
@@ -36,24 +42,25 @@ export function WhatsNewModal({
           <p className={styles.empty}>There’s nothing new right now.</p>
         ) : (
           <div className={styles.feed} ref={setFeed}>
-            {days.map((day) => (
-              <article className={styles.entry} key={day.date}>
-                <time className={styles.date} dateTime={day.date}>
-                  {formatWhatsNewDate(day.date)}
-                </time>
-                {day.headline && <h3>{day.headline}</h3>}
-                {day.groups.map((group) => (
-                  <Fragment key={group.name}>
-                    {group.name && <h4>{group.name}</h4>}
-                    <ul>
-                      {group.bullets.map((bullet, index) => (
-                        <li key={index}>{renderBullet(bullet)}</li>
-                      ))}
-                    </ul>
-                  </Fragment>
-                ))}
-              </article>
-            ))}
+            {days.map((day) => {
+              const { shown, folded } = foldDay(day)
+              const count = folded.reduce((sum, group) => sum + group.bullets.length, 0)
+              return (
+                <article className={styles.entry} key={day.date}>
+                  <time className={styles.date} dateTime={day.date}>
+                    {formatWhatsNewDate(day.date)}
+                  </time>
+                  {day.headline && <h3>{day.headline}</h3>}
+                  {shown.map(renderGroup)}
+                  {count > 0 && (
+                    <details className={styles.more}>
+                      <summary>Show more ({count})</summary>
+                      {folded.map(renderGroup)}
+                    </details>
+                  )}
+                </article>
+              )
+            })}
           </div>
         )}
         <p className={styles.community}>
@@ -63,6 +70,19 @@ export function WhatsNewModal({
       </section>
       <LazyCardPreviews entries={feed} />
     </Modal>
+  )
+}
+
+function renderGroup({ name, bullets }: WhatsNewGroup) {
+  return (
+    <Fragment key={name}>
+      {name && <h4>{name}</h4>}
+      <ul className={name === 'Highlights' ? styles.highlights : undefined}>
+        {bullets.map((bullet, index) => (
+          <li key={index}>{renderBullet(bullet)}</li>
+        ))}
+      </ul>
+    </Fragment>
   )
 }
 

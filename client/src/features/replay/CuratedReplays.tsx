@@ -2,6 +2,7 @@ import { lazy, Suspense, useSyncExternalStore } from 'react'
 import { WIDE_TABLE_QUERY } from '@features/match/tabletop/wide-table'
 import { cardPicture } from '@shared/cards/card-picture'
 import { LANDING_GAME } from './curated-replays'
+import { cx } from '@shared/react/cx'
 import still from './landing-board.webp'
 import styles from './CuratedReplays.module.css'
 
@@ -26,12 +27,15 @@ function watchRoom(changed: () => void) {
   return () => query.removeEventListener('change', changed)
 }
 
-/** The landing's recorded game, or a picture of a board on a small screen; `active` false holds the game still. */
+/**
+ * The landing's recorded game, or a picture of a board on a small screen; `active` false holds the
+ * game still. Session replay shows an empty box here (`rr-block`).
+ */
 export function CuratedReplays({ active }: { active: boolean }) {
   const roomy = useSyncExternalStore(watchRoom, () => room().matches)
   return (
     <section className={styles.viewer} aria-label="Continuous gameplay">
-      <div className={styles.board}>
+      <div className={cx(styles.board, 'rr-block')}>
         {roomy ? (
           <Suspense fallback={null}>
             <Game active={active} />

@@ -22,8 +22,6 @@ export const HealthSchema = z.strictObject({
   replay: z.strictObject({
     bytesUsed: z.number().int(),
     maxBytes: z.number().int(),
-    evictions: z.number().int(),
-    oldestRetainedAgeMs: z.number().int().optional(),
   }),
 })
 
@@ -37,8 +35,6 @@ export const ExportSchema = z.object({
     complete: z.boolean(),
     reason: z.string(),
     truncated: z.boolean(),
-    reportId: z.string().nullable(),
-    pinnedUntilMs: z.number().nullable(),
   }),
   context: z.object({ deviceId: z.string().nullable(), accountId: z.string().nullable() }),
 })

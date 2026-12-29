@@ -2,9 +2,7 @@ import { constants } from 'node:fs'
 import { open, rename, stat, unlink } from 'node:fs/promises'
 import { InvalidReplay } from './journal.ts'
 
-// Replay file names under the storage root and the durable writes that publish them.
-
-export const APPENDED_JOURNAL = /^(.+)\.browser-\d+\.chunks\.gz$/
+// Durable writes of replay files. The store names the files.
 
 export async function length(path: string): Promise<number> {
   try {
@@ -14,29 +12,10 @@ export async function length(path: string): Promise<number> {
   }
 }
 
-export async function isFile(path: string): Promise<boolean> {
-  try {
-    return (await stat(path)).isFile()
-  } catch {
-    return false
-  }
-}
-
-export function matchIdOf(name: string): string | null {
-  for (const suffix of ['.ndjson.gz', '.ndjson', '.browser.json.gz', '.browser.json']) {
-    if (name.endsWith(suffix)) {
-      return name.slice(0, -suffix.length)
-    }
-  }
-  return APPENDED_JOURNAL.exec(name)?.[1] ?? null
-}
-
-export const isBrowserReplay = (name: string) =>
-  name.endsWith('.browser.json') || name.endsWith('.browser.json.gz') || APPENDED_JOURNAL.test(name)
-export const isReplayFile = (name: string) =>
-  name.endsWith('.ndjson') || name.endsWith('.ndjson.gz') || isBrowserReplay(name)
-
-/** Writes `member` at `committedBytes`, dropping any unacknowledged tail, and syncs it before returning. */
+/**
+ * Writes `member` at `committedBytes`, dropping any unacknowledged tail, and syncs it before returning.
+ * An empty one still marks the file as written now: the store counts a match's silence from that time.
+ */
 export async function appendMember(file: string, committedBytes: number, member: Uint8Array) {
   const handle = await open(file, constants.O_CREAT | constants.O_WRONLY)
   try {
@@ -52,6 +31,8 @@ export async function appendMember(file: string, committedBytes: number, member:
         await handle.write(member, written, member.length - written, committedBytes + written)
       ).bytesWritten
     }
+    const now = new Date()
+    await handle.utimes(now, now)
     await handle.sync()
   } finally {
     await handle.close()

@@ -25,8 +25,6 @@ const SCHEMA: Record<'web' | 'paths', Record<string, [Kind, Value]>> = {
     rate_limit: ['int', 5],
     rate_limit_window_ms: ['long', 60_000],
     replay_operator_token: ['string', ''],
-    replay_retention_days: ['int', 7],
-    replay_pinned_retention_days: ['int', 30],
     replay_max_bytes: ['long', 512 * 1024 * 1024],
     replay_max_match_bytes: ['long', 32 * 1024 * 1024],
     replay_archive_endpoint: ['string', ''],
@@ -63,8 +61,6 @@ export interface WebSettings {
   rateLimit: number
   rateLimitWindowMs: number
   replayOperatorToken: string
-  replayRetentionDays: number
-  replayPinnedRetentionDays: number
   replayMaxBytes: number
   replayMaxMatchBytes: number
   /** Null archives nothing. */
@@ -157,9 +153,6 @@ function validate(web: WebSettings, artifacts: string): void {
   require(web.rateLimit > 0, `web.rate_limit must be positive, got ${web.rateLimit}`)
   require(web.rateLimitWindowMs >
     0, `web.rate_limit_window_ms must be positive, got ${web.rateLimitWindowMs}`)
-  require(web.replayRetentionDays > 0, 'web.replay_retention_days must be positive')
-  require(web.replayPinnedRetentionDays >=
-    web.replayRetentionDays, 'web.replay_pinned_retention_days must not be shorter than replay_retention_days')
   require(web.replayMaxBytes >= 64 * 1024, 'web.replay_max_bytes must be at least 65536')
   require(web.replayMaxMatchBytes >= 64 * 1024 &&
     web.replayMaxMatchBytes <=
@@ -232,8 +225,6 @@ export function resolveServerConfig(
     rateLimit: get('web.rate_limit'),
     rateLimitWindowMs: get('web.rate_limit_window_ms'),
     replayOperatorToken: get('web.replay_operator_token'),
-    replayRetentionDays: get('web.replay_retention_days'),
-    replayPinnedRetentionDays: get('web.replay_pinned_retention_days'),
     replayMaxBytes: get('web.replay_max_bytes'),
     replayMaxMatchBytes: get('web.replay_max_match_bytes'),
     replayArchive: replayArchive(get),

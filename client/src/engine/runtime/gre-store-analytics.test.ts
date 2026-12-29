@@ -106,7 +106,7 @@ test('only the first play counts, even when the player passed first', async () =
     actionType: ActionType.Play,
     gameType: 'constructed',
     format: 'constructed',
-    match_id: 'match-1',
+    match_id: 'stats-attempt-1',
     deck_id: 'deck-1',
   })
 })
@@ -175,7 +175,7 @@ test('repeated frames report each turn milestone once', () => {
   expect(milestones[0]?.data).toMatchObject({
     gameType: 'commander',
     format: 'commander',
-    match_id: 'match-1',
+    match_id: 'stats-attempt-1',
     deck_id: 'deck-1',
   })
 })

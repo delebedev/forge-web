@@ -25,13 +25,15 @@ window controls overlay) and `browser` otherwise. Entering fullscreen during a
 match keeps the launch value. Use `visit-start` to compare document loads by
 mode. A load can be a reload and does not count an installation.
 
-Private games at `/play/friends`, `/play/friend`, `/play/table` and `/play/position` are excluded from tracking,
-session recording and browser error reporting. Entering private play loads a separate
-document. Its privacy lasts until the document closes, including visits to Play and Decks
-from a table. A fresh public document can resume tracking. Private game sources have no replay upload or saved solo
+Private tables at `/play/friends`, `/play/friend` and `/play/table` send page views, without the
+invite, and session replay of everything but the game. They send no custom events, identity, Web
+Vitals or browser error reports. A linked position at `/play/position` sends nothing. Entering
+private play loads a separate document. Its limits last until the document closes, including visits
+to Play and Decks from a table. A fresh public document can resume tracking. Private game sources have no replay upload or saved solo
 match marker.
 
-Usage of private tables is counted only from the relay's server log. For the
+Umami's page views show visits to the table pages. Tables, joins and games are
+counted only from the relay's server log. For the
 two-player rooms it writes
 INFO lines when a table is created, a guest joins or rejoins, a table ends (with
 its reason, duration, whether a guest ever joined, and relayed message and byte
@@ -57,10 +59,11 @@ never carry invite codes, socket paths, browser session cookies, client
 addresses or game content.
 
 Tables for up to four people write one line each, `Table closed`, when they end:
-`reason` (`host-closed`, `host-gone` or `shutdown`), `format`, `stage` (lobby,
+`reason` (`host-closed`, `host-gone`, `shutdown` or `reservation-ended`), `format`, `stage` (lobby,
 starting or playing), `games`, `guests`, `rejoins`, `durationS`, `messages`,
-`bytes`, `open`, and the host's `host` and `hostAccount` as above. `Table refused`
-follows only a rate limit or full capacity. `Table game started` and
+`bytes`, `open`, and the host's `host` and `hostAccount` as above. `pod` is true
+for a table that a shared draft reserved for a game between two of its players.
+`Table refused` follows only a rate limit or full capacity. `Table game started` and
 `Table game ended` give the `game` number, for an ended one `how` (`won`, `draw`,
 `computers`, `stopped`, `failed` for a start, `broke` for a game its engine could not
 go on with, `host-reloaded` or the table's `reason`), and what a restart of the server
@@ -68,94 +71,112 @@ would interrupt at that moment: `open` tables, those `inGame`, and `connected` p
 of its own: `Tables saved` and `Tables restored` count them, and `Saved tables ignored`
 says why a saved file was not used. The same things are never logged.
 
-Session replay and heatmaps use Umami's recorder for every solo draft or sealed run a
-player starts or continues with the set picker's button at `/play/limited`, and for a stable 5%
-sample of all other browser sessions, first sessions included. Opening `/play/limited`, a sealed
-pool that reopens by itself and the saved-pool list do not count. Session storage keeps the sample
-decision across reloads and navigation within the session. Signed-in players, restored accounts
-and guests follow the same policy. Local previews, development routes, operator smoke tabs and
-private play, shared drafts at a table included, remain excluded. Conditional loading delays
-recorder-backed heatmaps until the browser becomes eligible; the ordinary Umami tracker and Core
-Web Vitals still load at page start. Umami applies the website's replay sample rate after the
-recorder loads, so this policy holds only with that rate set to 1. Umami's server-side 20-minute
-duration cap and masking limits also still apply. Inputs remain masked and authentication tokens
-remain in HttpOnly cookies. Replays may contain exact SPA URLs, deck names, card lists, and DOM
-attributes; these are accepted product telemetry for the restricted operator account. Do not
-place email addresses, login codes, or other credentials in non-input DOM text or attributes. The
-recorder has no stop/restart API, so eligibility controls when collection starts for the
-remainder of that page load.
+A shared draft (a pod) writes one line, `Pod closed`, when it ends: `reason`
+(`host-closed`, `host-gone`, `incompatible` for a draft its host's page could not
+continue, or `shutdown`), the host's `host` as above (no account), `stage` (lobby,
+drafting, building, or playing while one of its games runs; a pod whose games are
+over reads `building`), `guests` (times somebody took a seat), `peak` (most people
+seated at once, the host included), `computers` (seats drafted by the computer,
+once the draft started), `picks` (cards picked by people), `games` (dealt between
+two of its players), `durationS` and `open` pods. A pod that a planned restart
+saves writes no line until it really ends, and keeps these numbers: `Pods saved`
+and `Pods restored` count them. A pod saved by a server from before this line
+counts its duration and games from the restart. No names, invite codes, sets,
+cards, cookies or addresses are logged.
 
-Replay and heatmap expiry is managed by the operator deployment, independently
-of the recorder duration cap: both are deleted within about a week, except a replay the
-operator saved to fix a problem it shows.
+### Session replay
+
+Umami's recorder keeps how the app looked and was used outside games: setup, decks, drafts, table
+lobbies, account and help pages. The client loads it in every visit, once the page is idle, for
+guests and signed-in players alike. Previews, development routes, linked positions and operator smoke
+tabs never load it. `client/src/shared/observability/session-replay.ts` is the whole policy.
+
+- **Share of visits:** the client takes no sample. Umami applies the website's own replay rate each
+  time the recorder loads: at 1 every visit is kept, at a lower rate that share of page loads.
+  `GET /api/websites/<id>/recorder` on the analytics host shows the current rate.
+- **Games:** nothing of a game is sent, whether solo, a puzzle, a challenge, a private table or a
+  game's review. `GrePlay` marks when a game is open, loading screen included, and the client drops
+  every event from that time before it is sent: page changes, clicks, mouse moves, scrolling and
+  heatmap clicks. `rr-block` on the board spares the recorder the work of describing it; the
+  recorder still notices input and measures clicks. A page that opens in a game loads the recorder
+  after the game. After an Umami upgrade, check that nothing is sent from a game. The landing's
+  demonstration game is an empty box (`rr-block`).
+- **After a game:** playback of the next page can be incomplete for up to 30 seconds, until the
+  recorder takes its next full picture of the page.
+- **Invites:** the part of a table's address after `#` is cut from every upload.
+- **Masking:** inputs are masked, and authentication tokens stay in HttpOnly cookies. Session
+  replay may show addresses, deck names, card lists, players' names and DOM attributes; these are
+  accepted for the restricted operator account. Do not place email addresses, login codes or other
+  credentials in non-input DOM text or attributes.
+- **Length:** Umami stops a page's replay after the website's `maxDuration` setting, counted from the
+  recorder's load, games included. The rate address above shows the current value.
+- **Turning it off:** switch off replays, and heatmaps, for the website in Umami. Umami then refuses
+  uploads from pages already open, and newly opened pages stop loading the recorder's work within a
+  few minutes, as browsers cache the setting. In code, remove `startSessionReplay()` from `main.ts`.
+- **Expiry:** the operator deployment deletes page replays after two days, except one saved to fix a
+  problem it shows, and heatmap rows (clicks, scrolls and mouse moves) after seven days.
 
 Match replay journals are separate product diagnostics. They contain one
 player seat's match traffic and submitted gameplay choices, exclude GRE
-authentication handshakes. The copies on the server's disk are available only through the
-operator routes; archived copies (below) also to anyone with the bucket's key.
-On the server's disk, normal journals expire after 7 days and report-pinned ones
-after 30. Both periods and the 512 MiB total / 32 MiB per-match bounds are
-server-configurable.
+authentication handshakes. The server's disk only holds a game until the replay archive
+has it, and is read through the operator routes; anyone with the bucket's key reads
+the archive. Both limits, 512 MiB in total and 32 MiB per match, are server-configurable.
 
 ### Replay archive
 
-With a bucket configured, the server also keeps every solo game for good
-(`server/replays/archive.ts`). Without one it archives nothing. [Four settings](deployment.md#what-one-server-needs)
+With a bucket configured, the archive keeps every solo game for good
+(`server/replays/archive.ts`). Without one, games are deleted from the disk after 7 days.
+[Four settings](deployment.md#what-one-server-needs)
 name it. Any S3-compatible bucket works; keep it private, with a key
 that reaches only that bucket.
 
 - **When:** each minute, one at a time, games that ended and games silent for 30
   minutes, once an [older server](deployment.md#replace-it) has
-  stopped. The first pass takes everything on disk, pinned journals included.
-- **What:** `<yyyy>/<mm>/<dd>/<match>.<device>.<account>.jsonl.zst`, dated by the
-  game's first upload. The first line is the header and status, the later lines
-  are the uploaded chunks. Continuing a retained journal replaces its file.
-  Refilling an evicted journal adds a stable suffix after the account field so
-  it cannot replace the earlier archive; both files keep the same match ID.
+  stopped.
+- **Leaving the disk:** a finished game as soon as the archive has it, an unfinished one when
+  the archive has it and 6 hours passed since its last chunk. A chunk that arrives during the
+  copy keeps the game on disk until it is copied again.
+- **Who played:** the server's disk keeps the device, account and attempt id while a game uploads, to
+  check who may add to it. The archived file and the operator export hold none of them. They keep what
+  runs the game again: seed, decks, inputs and engine build.
+- **What:** `<yyyy>/<mm>/<dd>/<match>.jsonl.zst`, dated by the game's first upload. The first line is the header and status, the later lines
+  are the uploaded chunks. A game that goes on replaces its file; a shorter copy never
+  replaces a longer one. Games archived
+  earlier have `.<device>.<account>` after the match, and some have a second file with one more field.
+- **Reading a game:** `GET /api/operator/replays/<match>` with the operator token looks on disk, then
+  for the most complete file in the archive, under each day since its first game.
   `bun tools/dev/open-archived-replay.ts <file>` writes the `.greplay.json` the operator
   export would give.
 - **Failures:** the journal's commit record says which state the archive holds, so a failed
   upload or a restart leaves the game due; a game that failed is tried again after the
   others. `/api/health` reports `replayArchive`: the games `pending`; since the start, the
-  uploads (`archived`, a resumed game again) and the failed attempts (`failures`, a game that
-  keeps failing each time); and `lost`, games the disk store dropped before they were archived.
-- **Load:** the journal is never parsed, and decompression and compression run off the
+  games archived (`archived`, a resumed game again) and the failed attempts (`failures`, a game that
+  keeps failing each time).
+- **Load:** a journal is parsed only when the archive already has a copy to compare with, and decompression and compression run off the
   main thread.
-- **Deleting a player's games:** `POST /api/operator/player-replays/delete` with the operator
-  token and `{ "deviceId" }`, `{ "accountId" }` or both removes them from disk and from the
-  archive, and answers how many games went from each (`stored`, `archived`)
-  and how many on disk could not be checked or removed (`failed`). Games played before
-  signing in carry only the device.
+- **Deleting a game:** `DELETE /api/operator/replays/<match>` with the operator token removes it from disk
+  and from the archive, and answers whether the disk had it (`stored`) and how many archived files went
+  (`archived`). The archive keeps no link to a player, so a game is found only by an id from a report.
+  A game continued with "Recover game" is stored twice, up to the failure and in full; each has its own id.
+  A browser that still has the game open or saved can send a deleted game again.
+- **Deleting a player's games, for games archived earlier:** `POST /api/operator/player-replays/delete`
+  with `{ "deviceId" }`, `{ "accountId" }` or both removes those on disk and those archived with these ids
+  in their name. It goes once no archived game has them.
 
-Replay storage has one dedicated worker for uploads, operator reads, pinning and
-retention maintenance. Requests suspend while it works, with at most eight
-admitted requests. Saturation returns HTTP 503 with `Retry-After: 10` rather
-than blocking product HTTP threads. Uploads account for replay, metadata and pin
-growth together without scanning or compacting other journals. When a write or
-pin would exceed the total quota, the worker evicts unpinned journals by oldest
-creation time until it fits. Expired pins count as unpinned. Eviction never
-removes a pinned journal, the journal being written or pinned, or one written
-within the last 15 minutes. It removes nothing when the evictable journals cannot
-free enough space. Once it evicts, it continues until 1/32 of the quota is free,
-so a full store evicts in batches rather than on every write. Eviction chooses from the set of retained journals recorded by
-the last maintenance pass and by later writes. Each eviction is logged, and health
-reports the eviction count and the oldest retained journal's age.
+Replay storage runs one operation at a time, with at most eight admitted requests waiting.
+Beyond that it answers HTTP 503 with `Retry-After: 10`. A chunk that would exceed the
+total limit gets 503 with `Retry-After: 60`: nothing is deleted to make room, so uploads
+wait until the archive has taken games off the disk. The browser keeps what it could not
+send and tries again; the match is not affected.
 A browser journal is append-only: each chunk is stored as one gzip member, so an
 upload costs the chunk's size rather than the journal's. The journal's metadata
 holds its header, merged status and committed length; it is the commit record,
-and bytes past that length are discarded by the next append. A full artifact
-replaces the journal with a new generation file. Export merges the members into
-ordinary JSON. The per-match limit applies to decoded JSON, while total quota
-counts stored bytes including metadata and pins. Whole-snapshot journals, plain
-or compressed, remain readable; maintenance and the next chunk convert them to
-the appended form without changing their retention age.
-Maintenance starts in the background at application startup, reconciles on-disk
-usage in one linear sweep and compacts at most 16 journals per pass. While a
-migration backlog remains, passes yield for one second; otherwise they run hourly.
-Unreadable pins preserve their journals rather than permitting expiry. Failed
-replay removal preserves its pin and retention metadata. Health reads the last published byte count
-without joining the worker. The replay directory is exclusively server-owned;
-external changes are reflected at startup or the next maintenance pass.
+and bytes past that length are discarded by the next append. Export merges the members into
+ordinary JSON. The per-match limit applies to decoded JSON, while the total
+counts stored bytes including metadata.
+Maintenance runs at startup and hourly. It deletes the games that may leave, removes
+writes that never finished and counts the bytes in use again. It keeps a journal whose
+commit record it cannot read. The replay directory is exclusively server-owned.
 
 Browser-local replay journals use the same viewer format but originate in the
 player tab because no server match transport exists. The client retains a
@@ -167,28 +188,23 @@ the viewer shows states only up to the prefix. Uploads need no account: each car
 `X-Device-Id`, and a journal belongs to the device that started it, plus the
 account when one was signed in. Admission limits each device, each client
 address and the whole server, because a caller can mint device ids. The server
-acknowledges sequence numbers, deduplicates retries, and stores the journal
-under the same retention and pinning policy.
+acknowledges sequence numbers and deduplicates retries.
 A match that resumes after a reload, or recovers in the same tab, rebuilds by
 replaying from its start, so its own numbering restarts. Its upload continues the
 stored journal instead: the tab keeps where the server's journal ends (the
 acknowledged prefix and any request in flight) in `localStorage`, and the rebuilt
 match sends its resync and later play as the events after it. A retained prefix is
 never rewritten. Play between the last acknowledged chunk and the reload is not
-in that continuation; the resync's full game state follows it. When the server
-confirms the prefix is missing, the streamer can refill it once from the local
-history, without bypassing quota or changing pins. An interrupted refill remains
-incomplete.
+in that continuation; the resync's full game state follows it. When the game has
+left the disk, the server refuses later chunks and the tab stops sending it, so the
+archived copy ends there.
 Uploads never gate game actions. A blocked upload, abruptly closed tab, or
 truncated prefix leaves an incomplete replay; client-supplied events are not
 proof that the engine accepted a submitted action. Public browser challenges
 do not upload journals.
 
-Total storage capacity rejection happens only when pinned and recently written
-journals alone fill the quota. It returns 503 with a 60-second `Retry-After`,
-so the existing bounded delivery retry can recover when retention frees space.
 Per-match limits and invalid payload, ownership, or sequence rejections remain
-permanent. Capacity rejection does not acknowledge uncommitted events.
+permanent.
 
 Historical server lifecycle rows remain stored unchanged. The product no longer
 creates, completes or recovers server match outcomes during startup.
@@ -209,15 +225,16 @@ browser and OS it came from: `browser_family` (`Chrome`, `Safari`, `Firefox`, `E
 major.minor). Browser error reports carry the same four tags. Both are parsed in
 `client/src/shared/observability/browser-environment.ts`; the full user agent never
 leaves the page. Match lifecycle
-events carry `match_id`, and `deck_id` when a saved, ready-made or pasted deck launched the
-match. A pasted deck's id is `pasted:` and a hash of its cards, so the same list has the same id
-under any name; releases before 26 December 2026 sent `pasted:` and the deck's name.
+events carry `match_id`, a [statistics id](#which-game-an-event-is-about), and `deck_id` when a saved,
+ready-made or pasted deck launched the match. Every pasted deck is
+sent as `pasted`: its id is a hash of its cards, which would lead to the stored game with that deck.
+Releases before this sent the hash, and before 26 December 2026 the deck's name.
 Deck events use IDs, formats, counts, and operation names rather than deck or
 card names. Import rejection causes are the bounded categories in
 `client/src/shared/cards/decklist-rejection.ts`; the error text, which quotes card names
 and lines, stays in the browser. Each completed submission sends one outcome with its UI
 `source`: `setup` (the Play deck picker) or `decks` (the deck library), not the route or
-referrer. Private tables are not tracked. `deck-paste` means it opened as a deck, and
+referrer. Private tables send no custom events. `deck-paste` means it opened as a deck, and
 carries `format`, the detected dialect the text
 was written in, from the closed set in `client/src/shared/cards/decklist-dialect.ts`:
 `forge`, `tagged`, `arena`, `x-count`, `mtgo` or `other`; `suggestionsAccepted` counts
@@ -232,9 +249,9 @@ with cause `link` and `link_host`, the deck site from the same file's closed set
 (`archidekt`, `moxfield`, `mtggoldfish`, `tappedout`, `scryfall`, `deckstats`,
 `aetherhub`, `mtgtop8`, `manabox` or `other`); the URL is never sent or fetched. The
 popup can display the hostname for an unsupported site, but keeps it out of analytics
-and masks the popup status text in the session recorder. Deck recovery excludes raw
-unresolved rows and original spellings from recording. Resolved catalog card names
-still appear in the recorded deck screen.
+and masks the popup status text in session replay. Deck recovery excludes raw
+unresolved rows and original spellings from it. Resolved catalog card names
+still appear in the deck screen.
 For a non-link rejection, `format` uses the same dialect labels as `deck-paste`.
 `row_resolution` (`none_resolved`, `some_resolved`, `all_resolved`) refers only to the
 rows the checker explicitly reported on its first pass; an absent field means the checker
@@ -242,37 +259,54 @@ reported no row details, not that it recognized nothing. `unavailable_reason` di
 a failed catalog load (`catalog_load_failed`), a failed checker request (`checker_failed`),
 and an invalid checker reply (`checker_invalid_reply`). No exception message is included.
 
-| Event                                                                                                     | Event-specific properties                                                                                                                                                                                                                                                                                                                                      |
-| --------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `login`                                                                                                   | `method` (`email-code`), `success`, optional bounded `reason`, `new_account` on success when the response says whether the login created the account                                                                                                                                                                                                           |
-| `game-start`                                                                                              | `mode`, `gameType`, `match_id`, `table_size` for solo deck matches, optional `format`, `deck_id`, `auto_retry`                                                                                                                                                                                                                                                 |
-| `game-complete`                                                                                           | start fields, `result`, `durationSec`, `turn`; browser games also `hidden_ms`, `hidden` and the board weight fields (Board weight)                                                                                                                                                                                                                             |
-| `game-first-action`                                                                                       | start fields, bounded numeric `actionType`                                                                                                                                                                                                                                                                                                                     |
-| `turn-milestone`                                                                                          | start fields except `table_size`, `turn` in `1`, `5`, `10`, `20`                                                                                                                                                                                                                                                                                               |
-| `game-recovery`                                                                                           | `execution=browser`, opaque match/attempt IDs and browser context, bounded `outcome` (`started`, `succeeded`, `failed`, `cancelled`), terminal `duration_ms`, `replay_ms` on `succeeded` (the replay's share, once the engine ran), `reason` on a failed replay                                                                                                |
-| `browser-lifecycle`                                                                                       | Browser context and bounded `stage`: `attempt`, `worker-online`, `initializing`, `runtime-ready`, `engine-ready`, `catalog-ready`, `match-started`, `board-ready`, `busy-wait`, `cancelled`, `left`, `retry`, `auto-retry`, `failed`, `lost`, `page-exit`, `page-freeze` or `page-resume`; stage fields below                                                  |
-| `engine-unsupported`                                                                                      | `capability` (the first missing browser feature), `device_class`                                                                                                                                                                                                                                                                                               |
-| `board-graphics`                                                                                          | bounded `case`: `unavailable` (no WebGL context; once per page), `lost` (a mid-game context loss), `restored` (the browser restored it and the 3D board draws again) or `fallback` (no restore within 3 seconds; the simple card layout takes over)                                                                                                            |
-| `deck-paste`                                                                                              | `source`, `format`, `cardCount`, `inputLength`, `lineCount`, optional `suggestionsAccepted` and `namesLeftOut` counts, `cause` and `cause_<category>` counts when its commanders break a rule                                                                                                                                                                                                                                          |
-| `deck-import-rejected`                                                                                    | `source`, `stage` (`parse`), `errorCount`, `inputLength`, `lineCount`, `cause` (the most frequent cause), one `cause_<category>` count per cause present, and either `link_host` for links or `format` and optional `row_resolution`, `unavailable_reason` for text                                                                                            |
-| `deck-search`                                                                                             | `queryLength`, bounded `outcome` (`network` when the card index cannot load), optional `resultCount`                                                                                                                                                                                                                                                           |
-| `deck-saved`                                                                                              | `deck_id`, `operation`, `format`, `cardCount`                                                                                                                                                                                                                                                                                                                  |
-| `deck-deleted`                                                                                            | `deck_id`                                                                                                                                                                                                                                                                                                                                                      |
-| `bug-report-opened`                                                                                       | `report_id`, `source` (`header`, `sidebar`, or `board`), optional `match_id`, `deck_id`, `close_category`, numeric `close_code`, `connection_status`                                                                                                                                                                                                           |
-| `whats-new-opened`                                                                                        | `source` (`header` or `auto`), `latest_date` (ISO publication date or empty)                                                                                                                                                                                                                                                                                   |
-| `whats-new-closed`                                                                                        | `source` (`header` or `auto`), `latest_date` from that opening                                                                                                                                                                                                                                                                                                 |
-| `discord-click`                                                                                           | `placement` (`post-game`, `whats-new`, or `bug-report`)                                                                                                                                                                                                                                                                                                        |
-| `play-without-account`                                                                                    | `source` (`login`)                                                                                                                                                                                                                                                                                                                                             |
-| `game-resume`                                                                                             | `execution=browser`, opaque match/attempt IDs and browser context, bounded `outcome` (`offered`, `started`, `resumed`, `declined`, `failed`, `save-failed`), `via` (`reload`, `offer` or `crash`), `turn`, `inputs`, `age_ms`, `duration_ms` on `resumed` and `failed`, `replay_ms` on `resumed`, `reason` on `failed` and `save-failed`, `error` (an error class name) |
-| `visit-start`                                                                                             | `new_device` (this load created the device id), `device_storage` (`persistent` or `memory` when localStorage is unavailable), `entry_path` (the landing route pattern, normalised like pageviews); `navigation` (`navigate`, `reload`, `back_forward`, `prerender`), `was_discarded`; once per document load                                                   |
-| `setup-deck-selected`                                                                                     | `source` (`starter`, `saved` or `imported`), `format` (`commander` or `constructed`); the player's deck on `/play/game`, picked there or with Play in Decks, not sent again for the same saved or starter pick; every import sends                                                                                                                             |
-| `deck-import-opened`                                                                                      | `source` (`setup` or `decks`), `method` (`button`, `tile`, or `shortcut`)                                                                                                                                                                                                                                                                                      |
-| `challenge-opened`, `challenge-restart`, `challenge-first-action`, `challenge-solved`, `challenge-failed` | Bounded `challengeId`; first action includes numeric `actionType`, terminal events include `result`                                                                                                                                                                                                                                                            |
+### Which game an event is about
+
+`match_id` is made for statistics: `stats-` and the id of the game's first attempt. A reload, a resume,
+"Recover game" and a lost page keep it, so the events of one game share it. The stored game has no attempt id, and no
+event carries the game's seed, so ordinary statistics never lead to a stored game.
+
+Events that report a fault also carry `stored_match_id`, the id the game is stored and exported under:
+
+- `browser-lifecycle` with stage `failed` or `auto-retry`;
+- `game-resume` with outcome `failed` or `save-failed`, and `game-recovery` with outcome `failed`;
+- `browser-lifecycle` with stage `left`, or `page-exit` with `via=pagehide`, when `waiting_on` is
+  `engine` and `idle_ms` is at least 30,000: the player left a stuck engine.
+
+Browser error reports and submitted bug reports carry the stored id as `match_id`. `bug-report-opened`
+does not: opening the form is not a report yet, and session recordings leave out the form,
+whose address holds the id, and the connection details, which show it.
+
+| Event                                                                                                     | Event-specific properties                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| --------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `login`                                                                                                   | `method` (`email-code`), `success`, optional bounded `reason`, `new_account` on success when the response says whether the login created the account                                                                                                                                                                                                                                                                                                                                                            |
+| `game-start`                                                                                              | `mode`, `gameType`, `match_id`, `table_size` for solo deck matches, optional `format`, `deck_id`, `auto_retry`                                                                                                                                                                                                                                                                                                                                                                                                  |
+| `game-complete`                                                                                           | start fields, `result`, `durationSec`, `turn`; browser games also `hidden_ms`, `hidden` and the board weight fields (Board weight)                                                                                                                                                                                                                                                                                                                                                                              |
+| `game-first-action`                                                                                       | start fields, bounded numeric `actionType`                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| `turn-milestone`                                                                                          | start fields except `table_size`, `turn` in `1`, `5`, `10`, `20`                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| `game-recovery`                                                                                           | `execution=browser`, opaque match/attempt IDs and browser context, bounded `outcome` (`started`, `succeeded`, `failed`, `cancelled`), terminal `duration_ms`, `replay_ms` on `succeeded` (the replay's share, once the engine ran), `reason` on a failed replay                                                                                                                                                                                                                                                 |
+| `browser-lifecycle`                                                                                       | Browser context and bounded `stage`: `attempt`, `worker-online`, `initializing`, `runtime-ready`, `engine-ready`, `catalog-ready`, `match-started`, `board-ready`, `busy-wait`, `cancelled`, `left`, `retry`, `auto-retry`, `failed`, `lost`, `page-exit`, `page-freeze` or `page-resume`; stage fields below                                                                                                                                                                                                   |
+| `engine-unsupported`                                                                                      | `capability` (the first missing browser feature), `device_class`                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| `board-graphics`                                                                                          | bounded `case`: `unavailable` (no WebGL context; once per page), `lost` (a mid-game context loss), `restored` (the browser restored it and the 3D board draws again) or `fallback` (no restore within 3 seconds; the simple card layout takes over)                                                                                                                                                                                                                                                             |
+| `deck-paste`                                                                                              | `source`, `format`, `cardCount`, `inputLength`, `lineCount`, optional `suggestionsAccepted` and `namesLeftOut` counts, `cause` and `cause_<category>` counts when its commanders break a rule                                                                                                                                                                                                                                                                                                                   |
+| `deck-import-rejected`                                                                                    | `source`, `stage` (`parse`), `errorCount`, `inputLength`, `lineCount`, `cause` (the most frequent cause), one `cause_<category>` count per cause present, and either `link_host` for links or `format` and optional `row_resolution`, `unavailable_reason` for text                                                                                                                                                                                                                                             |
+| `deck-search`                                                                                             | `queryLength`, bounded `outcome` (`network` when the card index cannot load), optional `resultCount`                                                                                                                                                                                                                                                                                                                                                                                                            |
+| `deck-saved`                                                                                              | `deck_id`, `operation`, `format`, `cardCount`                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| `deck-deleted`                                                                                            | `deck_id`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `bug-report-opened`                                                                                       | `report_id`, `source` (`header`, `sidebar`, or `board`), optional `match_id`, `deck_id`, `close_category`, numeric `close_code`, `connection_status`                                                                                                                                                                                                                                                                                                                                                            |
+| `whats-new-opened`                                                                                        | `source` (`header` or `auto`), `latest_date` (ISO publication date or empty)                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `whats-new-closed`                                                                                        | `source` (`header` or `auto`), `latest_date` from that opening                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| `discord-click`                                                                                           | `placement` (`post-game`, `whats-new`, or `bug-report`)                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| `play-without-account`                                                                                    | `source` (`login`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| `game-resume`                                                                                             | `execution=browser`, opaque match/attempt IDs and browser context, bounded `outcome` (`offered`, `started`, `resumed`, `declined`, `failed`, `unfinished`, `save-failed`), `via` (`reload`, `offer` or `crash`), `turn`, `inputs`, `players`, `board_objects`, `reopened`, `page_died`, `age_ms`, `duration_ms` on `resumed` and `failed`, `replay_ms` on `resumed`, `reason` on `failed`, `unfinished` and `save-failed`, `step` and `inputs_done` on `failed` and `unfinished`, `error` (an error class name) |
+| `visit-start`                                                                                             | `new_device` (this load created the device id), `device_storage` (`persistent` or `memory` when localStorage is unavailable), `entry_path` (the landing route pattern, normalised like pageviews); `navigation` (`navigate`, `reload`, `back_forward`, `prerender`), `was_discarded`; once per document load                                                                                                                                                                                                    |
+| `setup-deck-selected`                                                                                     | `source` (`starter`, `saved` or `imported`), `format` (`commander` or `constructed`); the player's deck on `/play/game`, picked there or with Play in Decks, not sent again for the same saved or starter pick; every import sends                                                                                                                                                                                                                                                                              |
+| `deck-import-opened`                                                                                      | `source` (`setup` or `decks`), `method` (`button`, `tile`, or `shortcut`)                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `challenge-opened`, `challenge-restart`, `challenge-first-action`, `challenge-solved`, `challenge-failed` | Bounded `challengeId`; first action includes numeric `actionType`, terminal events include `result`                                                                                                                                                                                                                                                                                                                                                                                                             |
 
 Browser-local lifecycle events use the ordinary `game-*` names with
 `execution=browser`. The separate `browser-lifecycle` event carries opaque
 `attempt_id` and `match_id`, `frontend_build`, `engine_build`, game type,
-format, and seed. Its bounded stages are `attempt`, `worker-online`, `initializing`,
+and format. Its bounded stages are `attempt`, `worker-online`, `initializing`,
 `runtime-ready`, `engine-ready`, `catalog-ready`, `match-started`,
 `board-ready`, `busy-wait`, `cancelled`, `left`, `retry`, `auto-retry`, `failed`, `lost`, `page-exit`, `page-freeze` and `page-resume`.
 `runtime-ready` also carries `compile_ms`, how long the browser took to compile
@@ -302,7 +336,11 @@ one), `checkpoint-state-id-differs` (the sequence differs before the saved
 answer), `reconnect-state-missing` (the final reconnect lacks ConnectResp or Full)
 or `reconnect-state-id-differs` (the Full state is not the next state). These
 sequence errors carry `recovery_phase` (`checkpoint` or `reconnect`),
-`expected_state_id` and, when present, `actual_state_id`. Other reasons include
+`expected_state_id` and, when present, `actual_state_id`. A `decision-differs` found
+at the saved decision carries `saved_request` on `game-resume` and `game-recovery`: `absent`
+(the replay stood at a request of another type) or `changed` (the same type, other content),
+and `request_type`, the request's type name such as `GroupReq`, never its content.
+Other reasons include
 `state-differs` (the replayed board is not the saved
 one), `decision-request-missing` (the journal lacks the request the
 last saved answer replied to), `replayed-match-closed`, `replayed-match-failed`
@@ -335,6 +373,18 @@ goes away again before a match exists, the next load sends `retry-stopped` with 
 the attempt that did not start, starts nothing and tells the player the game could not start.
 `retry-stopped` does not end an attempt: one the player reloaded has already sent `cancelled`, and
 one whose page was killed has no other end.
+`game-resume` events of a reopening carry the size of the match at its saved decision: `inputs`,
+`turn`, `players` and `board_objects` (all players' permanents). `reopened` counts the
+earlier reopenings of the same match in this browser. `page_died` means the page that held the
+match went away without a `pagehide`, so the browser killed it or a crash did.
+When a page goes away during a reopening, the next page load that reopens the match sends
+`unfinished` for it, with `step` (`start`: starting the engine and match, `replay`, `save`),
+`inputs_done` (moves replayed, up to a second old) and `reason`: `page-died`, or `page-left`
+when the player closed or reloaded the page. `failed` carries the same `step` and `inputs_done`.
+After two reopenings in a row that failed or whose page died, a reloaded match page does not try
+again: it sends `failed` with `reason=retries-stopped`, keeps the save and shows the saved game
+notice on the setup page, where the player can try again. A reopening that works starts the
+count again; `page-left` does not count.
 Cross-build solo resume is enabled by default in production builds.
 `resumed` and `failed` can carry `cross_build=true`. Count these separately
 from ordinary resume. `cross-build-unverified` means the save lacked the
