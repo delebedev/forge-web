@@ -54,6 +54,8 @@ export interface Table {
   seats: Seat[]
   /** Runs while the host is not connected. */
   grace: ReturnType<typeof setTimeout> | undefined
+  /** How long it runs. */
+  graceMs?: number
   guests: number
   rejoins: number
   messages: number
@@ -92,6 +94,7 @@ function view(table: Table, you: Seat): TableState {
     you: you.number,
     seats: publicSeats(table),
     last: table.last,
+    hostGraceMs: table.graceMs,
   }
 }
 

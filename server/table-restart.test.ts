@@ -227,7 +227,7 @@ test('after a restart the host has two minutes to come back', async () => {
   start(file)
   clock.advance(2 * HOST_GRACE_MS - 1)
   const guest = connect(code, cookies[1]!)
-  expect(await guest.sync()).toMatchObject({ stage: 'playing' })
+  expect(await guest.sync()).toMatchObject({ stage: 'playing', hostGraceMs: 2 * HOST_GRACE_MS })
   clock.advance(1)
   expect(await guest.ended()).toBe('hostLeft')
 })

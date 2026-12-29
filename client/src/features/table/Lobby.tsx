@@ -21,7 +21,7 @@ function playerIn(table: TableState, number: number): string {
 export function waitingFor(table: TableState): string {
   const host = table.seats.find((seat) => seat.host)
   if (host && !host.connected) {
-    return `Waiting for ${hostName(table)} to reconnect. The table closes after ${HOST_GRACE_MS / 1000} seconds.`
+    return `Waiting for ${hostName(table)} to reconnect. The table closes after ${(table.hostGraceMs ?? HOST_GRACE_MS) / 1000} seconds.`
   }
   if (table.stage !== 'lobby') {
     return 'Waiting for the running game to end.'

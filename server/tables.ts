@@ -391,6 +391,7 @@ export class TableRelay {
 
   private awaitHost(table: Table, grace = HOST_GRACE_MS) {
     clearTimeout(table.grace)
+    table.graceMs = grace
     table.grace = setTimeout(() => this.end(table, 'host-gone', 'hostLeft'), grace)
     table.grace.unref()
   }

@@ -216,8 +216,10 @@ test('a guest on a new connection is detached before being invited again', async
 })
 
 test("the host's own new connection joins every guest again and repeats what the relay missed", async () => {
-  const { socket, engine } = await hosting()
+  const { room, socket, engine } = await hosting()
   socket.drop()
+  // The engine is in this page, so the host plays on.
+  expect(room.snapshot().rejoining).toBe(false)
   await new Promise((resolve) => setTimeout(resolve, 350))
   const again = RelaySocket.opened[1]!
   expect(again.url.searchParams.get('game')).toBe('1')
@@ -432,6 +434,46 @@ test('a guest joins as the player the host names, and again after a dropped conn
   expect(greStore['matchId']).toBe('match')
   room.backToTable()
   expect(room.snapshot()).toMatchObject({ screen: 'lobby', link: 'over', end: 'hostLeft' })
+})
+
+test("a guest's board is held from the drop until the host deals it back in", async () => {
+  room = new TableRoom('b'.repeat(32), 2)
+  room.open()
+  const socket = RelaySocket.opened[0]!
+  const play = { kind: 'play', game: 1, player: 2, format: 'commander', matchId: 'match' } as const
+  const seen = () => {
+    const { link, rejoining = false } = room!.snapshot()
+    return { link, rejoining }
+  }
+  const held = { link: 'open', rejoining: true } as const
+  const free = { link: 'open', rejoining: false } as const
+  socket.say({ type: 'table', table: playing(3) })
+  socket.pass(1, play)
+  expect(seen()).toEqual(free)
+
+  socket.drop()
+  expect(seen()).toEqual({ link: 'retrying', rejoining: true })
+  await new Promise((resolve) => setTimeout(resolve, 350))
+  const again = RelaySocket.opened[1]!
+  again.say({ type: 'table', table: playing(3, { link: 2 }) })
+  expect(seen()).toEqual(held)
+  again.pass(1, play)
+  expect(seen()).toEqual(free)
+
+  // The host's connection drops while this page keeps its own.
+  const hosted = (host: Partial<TableSeat>) => {
+    const table = playing(3, { link: 2 })
+    Object.assign(table.seats[0]!, host)
+    again.say({ type: 'table', table })
+  }
+  hosted({ connected: false })
+  expect(seen()).toEqual(held)
+  hosted({ link: 2 })
+  expect(seen()).toEqual(held)
+  again.pass(1, play)
+  expect(seen()).toEqual(free)
+  hosted({ link: 2 })
+  expect(seen()).toEqual(free)
 })
 
 test('a relay reason ends the table for good; a page that left does not reconnect', () => {
