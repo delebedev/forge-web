@@ -1,4 +1,7 @@
 import { afterEach, beforeEach, expect, test } from 'bun:test'
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { POD_SOCKET, PodStateSchema, type PodCommand, type PodState } from './contract/pod-wire.ts'
 import {
   HOST_GRACE_MS,
@@ -22,10 +25,12 @@ const ORIGIN = 'http://127.0.0.1:5173'
 let relay: FriendRelay
 let server: ReturnType<typeof testServer>
 
-beforeEach(() => {
-  relay = new FriendRelay(ORIGIN)
+function start(tablesFile?: string) {
+  relay = new FriendRelay(ORIGIN, tablesFile)
   server = testServer({}, { friends: relay })
-})
+}
+
+beforeEach(() => start())
 
 afterEach(() => {
   relay.stop()
@@ -644,4 +649,164 @@ test('closing a pod leaves its active game to the ordinary table lifecycle', asy
   } finally {
     clock.restore()
   }
+})
+
+/** Starts a server that keeps its pods, and returns how to replace it with the next one. */
+async function restartable() {
+  const file = join(mkdtempSync(join(tmpdir(), 'forge-web-pods-')), 'tables.json')
+  relay.stop()
+  await server.stop()
+  // An older server has already stopped, so this one waits for nobody.
+  writeFileSync(file, JSON.stringify({ version: 1, savedAt: Date.now(), tables: [] }))
+  start(file)
+  return {
+    file,
+    stop() {
+      relay.stop()
+      void server.stop()
+    },
+    start: () => start(file),
+  }
+}
+
+test('a restart during the picks keeps the people, their offers and a pending pick', async () => {
+  const next = await restartable()
+  const [owner, visitor] = await Promise.all([browser(), browser()])
+  const code = await create(owner)
+  const host = connect(code, owner)
+  const guest = connect(code, visitor)
+  await guest.say({ type: 'name', name: 'Ben' })
+  await host.say({ type: 'swap', from: 0, to: 6 })
+  await host.say(firstCommit(await host.sync()))
+  const pick = { turn: 0, packId: 1, slot: 0, card: 'Private card 1.0', sideboard: true }
+  await guest.say({ type: 'pick', pick })
+  const before = [await host.sync(), await guest.sync()]
+  expect(before[0]!.recovery?.pending).toEqual([{ seat: 1, ...pick }])
+
+  next.stop()
+  expect(await Promise.all([host.ended(), guest.ended()])).toEqual([1012, 1012])
+  next.start()
+  const back = [
+    connect(code, owner, 'v=1', host.pageId),
+    connect(code, visitor, 'v=1', guest.pageId),
+  ]
+  await Promise.all(back.map((page) => page.sync()))
+  expect([await back[0]!.sync(), await back[1]!.sync()]).toEqual(before)
+  expect(await connect(code, await browser()).ended()).toBe('started')
+  // The host's page goes on from the same revision.
+  const { checkpoint, pending } = before[0]!.recovery!
+  const done = await back[0]!.say({
+    type: 'commit',
+    revision: before[0]!.revision,
+    checkpoint: { ...checkpoint, picks: pending },
+    views: [offer(6), { ...offer(1), pack: [], packId: null, pool: [pick.card] }],
+  })
+  expect(done.recovery).toMatchObject({ checkpoint: { picks: pending }, pending: [] })
+})
+
+test('a restart during a game returns both players to the pod with their decks', async () => {
+  const next = await restartable()
+  const { code, pages, cookies, decks } = await finishedDraft(2)
+  await pages[0]!.say({ type: 'challenge', seat: 1 })
+  const { duel } = await pages[1]!.say({ type: 'challenge', seat: 0 })
+  const player = connectTable(duel!.code, cookies[0]!, { page: pages[0]!.pageId }, server.base)
+  await connectTable(duel!.code, cookies[1]!, { as: 1 }, server.base).sync()
+  expect(await player.say({ type: 'start' }, { type: 'started', game: 1 })).toMatchObject({
+    stage: 'playing',
+  })
+
+  next.stop()
+  expect(await player.ended()).toBe('restart')
+  expect(await Promise.all(pages.map((page) => page.ended()))).toEqual([1012, 1012])
+  // The pages see their pod again without waiting for the next server.
+  for (const { texts } of pages) {
+    expect(PodStateSchema.parse(JSON.parse(texts.at(-1)!)).duel).toBeNull()
+  }
+  expect(readFileSync(next.file, 'utf8')).not.toContain(duel!.code)
+
+  next.start()
+  // The page of the ended game is gone, so nothing may hold its host to that page.
+  const [ann, ben] = cookies.map((cookie) => connect(code, cookie))
+  for (const [seat, page] of [ann!, ben!].entries()) {
+    expect(await page.sync()).toMatchObject({ you: seat, duel: null, deck: decks[seat]! })
+  }
+  await ann!.say({ type: 'challenge', seat: 1 })
+  const again = (await ben!.say({ type: 'challenge', seat: 0 })).duel!
+  expect(again.code).not.toBe(duel!.code)
+  expect(await connectTable(again.code, cookies[0]!, {}, server.base).sync()).toMatchObject({
+    stage: 'lobby',
+    game: 0,
+  })
+})
+
+test('a new server takes the pods over from a running one, and neither calls a paused pod gone', async () => {
+  const next = await restartable()
+  const [owner, other] = await Promise.all([browser(), browser()])
+  const code = await create(owner)
+  const host = connect(code, owner)
+  await host.sync()
+  const [old, oldServer] = [relay, server]
+  const status = async () => (await server.request(`${POD_SOCKET}${code}`)).status
+  next.start()
+  expect(await status()).toBe(503)
+  const meanwhile = connect(await create(other), other)
+
+  old.stop()
+  expect(await host.ended()).toBe(1012)
+  expect((await oldServer.request(`${POD_SOCKET}${code}`)).status).toBe(503)
+  const refused = await oldServer.post(
+    '/api/friends/pods',
+    { name: 'Ann' },
+    { Origin: ORIGIN, Cookie: owner },
+  )
+  expect(refused.status).toBe(503)
+  void oldServer.stop()
+  await relay.handover.over
+  expect(await connect(code, owner).sync()).toMatchObject({ you: 0, view: null })
+  expect(await meanwhile.sync()).toMatchObject({ you: 0 })
+  expect(await connect('unknown', owner).ended()).toBe('gone')
+})
+
+test('after a restart the host of a pod has two minutes to come back', async () => {
+  const next = await restartable()
+  const [owner, visitor] = await Promise.all([browser(), browser()])
+  const code = await create(owner)
+  await connect(code, owner).sync()
+  await connect(code, visitor).sync()
+  next.stop()
+  const clock = relayClock()
+  try {
+    next.start()
+    const guest = connect(code, visitor)
+    await guest.sync()
+    await pass(clock, 2 * HOST_GRACE_MS - 1, guest)
+    expect((await guest.sync()).people).toHaveLength(2)
+    clock.advance(1)
+    expect(await guest.ended()).toBe('hostLeft')
+  } finally {
+    clock.restore()
+  }
+})
+
+test.each([
+  ['without pods', undefined],
+  ['with pods it cannot read', [{ code: 1 }]],
+])('a file %s still restores its tables', async (_, pods) => {
+  const next = await restartable()
+  const owner = await browser()
+  const code = await create(owner)
+  const made = await server.post(
+    '/api/friends/tables',
+    { format: 'commander', name: 'Ann' },
+    { Origin: ORIGIN, Cookie: owner },
+  )
+  const table = ((await made.json()) as { code: string }).code
+  await connectTable(table, owner, {}, server.base).sync()
+  next.stop()
+  const saved = JSON.parse(readFileSync(next.file, 'utf8')) as { pods: unknown[] }
+  expect(saved.pods).toHaveLength(1)
+  writeFileSync(next.file, JSON.stringify({ ...saved, pods }))
+  next.start()
+  expect(await connectTable(table, owner, {}, server.base).sync()).toMatchObject({ you: 1 })
+  expect(await connect(code, owner).ended()).toBe('gone')
 })

@@ -174,3 +174,7 @@ and build alongside the public roster. The host receives the recovery data too.
 After the draft, mutual challenges reserve a private Limited table and send its
 code to the pair. Their seats and decks are ready before either browser joins.
 A return names the table so a late message cannot end a later game.
+
+A planned restart pauses a pod under the same rules as a table: 1012, 503 while a
+server stops or waits for another one, and 120 seconds for the host. A game in
+progress closes with `restart`, and both players are back in their pod.

@@ -118,7 +118,7 @@ test('a new server takes the tables over from a running one, beside its own', as
 
   stopOld()
   expect(await host.ended()).toBe(1012)
-  await relay.tables.handover.over
+  await relay.handover.over
   expect(existsSync(file)).toBe(false)
   const back = connect(code, cookies[0]!, { page: hostPage, game: 1 })
   expect(await back.sync()).toMatchObject({ you: 1, stage: 'playing', game: 1, last: null })
@@ -147,11 +147,11 @@ test('a server that stops never replaces the file of another one', async () => {
   const stopOld = startBeside(file)
   const second = await seated(1)
   // The old server finishes its file between the last look of the new one and its save.
-  const { save: write } = relay.tables.handover
-  relay.tables.handover.save = (tables) =>
-    write.call(relay.tables.handover, () => {
+  const { save: write } = relay.handover
+  relay.handover.save = (kept) =>
+    write.call(relay.handover, () => {
       stopOld()
-      return tables()
+      return kept()
     })
   save()
   start(file)
@@ -167,7 +167,7 @@ test('a server without tables also says that it is done', async () => {
   const stopOld = startBeside(file)
   expect(await unknown()).toBe(503)
   stopOld()
-  await relay.tables.handover.over
+  await relay.handover.over
   expect(await connect('0'.repeat(32), cookie).ended()).toBe('gone')
 })
 
