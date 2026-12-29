@@ -208,6 +208,7 @@ test('casting debug actions stage locally, reject under-min submit, then wait fo
           controls: {
             toggleModalOption: toggle,
             submitModalOptions: submit,
+            chooseCastingOption: async () => false,
           } as unknown as CastingControls,
         }
       : null
@@ -238,6 +239,26 @@ test('casting debug actions stage locally, reject under-min submit, then wait fo
       (submitted.before?.diagnostics.traffic.recvMessages ?? 0) + 1,
     )
     expect(submits).toBe(1)
+
+    const single = {
+      ...option,
+      maxSelect: 1,
+      selectionPayable: true,
+      modalOptions: option.modalOptions.map((modal) => ({ ...modal, selected: false })),
+    }
+    for (const [minSelect, sent] of [
+      [1, 1],
+      [0, 2],
+    ] as const) {
+      greStore.prompt = {
+        interactionKey: 1,
+        kind: 'castingOptions',
+        message: 'Choose a mode',
+        castingOptions: [{ ...single, minSelect }],
+      }
+      expect((await window.__greActWait('casting', 0)).ok).toBe(minSelect === 0)
+      expect(submits).toBe(sent)
+    }
   } finally {
     greStore.prompt = originalPrompt
     greStore.bindPrompt = originalBinding

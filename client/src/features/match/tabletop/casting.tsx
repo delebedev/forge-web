@@ -379,7 +379,7 @@ export function CastSheet({
               className="cast-submit"
               onClick={() => void cast.controls?.submitModalOptions(mode)}
             >
-              {cast.view.isVote ? 'Abstain' : 'Choose no mode'}
+              Choose no mode
             </button>
           )}
           {cast && mana && (

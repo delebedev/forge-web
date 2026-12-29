@@ -296,6 +296,10 @@ async function cardAction(
   )
 }
 
+/** What the button that submits a card selection can say; Learn names what the pick, or no pick, does. */
+const SUBMIT_SELECTION =
+  /^(?:Confirm(?: \(\d+\))?|Choose none|Done|Submit targets|Don't search|Take Lesson|Discard to draw|Do neither|Don't take a Lesson|Don't discard)$/
+
 async function promptButton(
   page: Page,
   proposal: CopilotProposal,
@@ -415,13 +419,7 @@ async function executePrompt(
         return promptButton(page, proposal, expected, automatic, actions)
       }
       await choicesById(page, proposal, expected, ids, (id) => `[data-choice-id="${id}"]`, actions)
-      return promptButton(
-        page,
-        proposal,
-        expected,
-        /^(?:Confirm(?: \(\d+\))?|Choose none|Done|Submit targets)$/,
-        actions,
-      )
+      return promptButton(page, proposal, expected, SUBMIT_SELECTION, actions)
     }
     case 'pay_cost':
       await choicesById(

@@ -92,7 +92,7 @@ test('learning says what each card does and lets the player do neither', async (
       'Do neither',
     ],
     [148, [101], 'Take a Lesson?', ['Take Lesson'], "Don't take a Lesson"],
-    [149, [102], 'Discard a card to draw a card?', ['Discard to draw'], "Don't discard"],
+    [147, [102], 'Discard a card to draw a card?', ['Discard to draw'], "Don't discard"],
   ] as const) {
     const host = encodedPromptHarness()
     host.tables.zones.set(8, {
@@ -113,7 +113,7 @@ test('learning says what each card does and lets the player do neither', async (
     const view = viewFor(host.owner, 'selectN')
     expect(promptHeading(view)).toBe(heading)
     expect(view.selectNCandidates.map(({ outcome }) => outcome)).toEqual([...outcomes])
-    if (promptId === 149) {
+    if (decline === "Don't discard") {
       expect(promptInstruction(view)).toBe('You may discard a card. If you do, draw a card.')
     }
     expect(view).toMatchObject({ minSelect: 0, canSubmit: true, declineLabel: decline })

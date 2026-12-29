@@ -422,6 +422,47 @@ void test('completes a local multi-selection before submitting the prompt', asyn
   await page.close()
 })
 
+for (const [label, picks] of [
+  ['Take Lesson', [101]],
+  ['Do neither', []],
+] as const) {
+  void test(`answers Learn with ${label}`, async () => {
+    const learnHorizon: DecisionHorizon = {
+      kind: 'selectN',
+      promptKey: '9:12',
+      gameStateId: 9,
+      respId: 12,
+    }
+    const page = await fixture(
+      `<section data-prompt="selectN">
+      <button id="lesson" data-choice-id="101">Environmental Sciences · Take Lesson</button>
+      <button id="submit">${label}</button>
+    </section>`,
+      learnHorizon,
+    )
+    await executeProposal(
+      page,
+      proposal({
+        intent: 'select_n',
+        promptType: 'SelectNreq',
+        promptKey: '9:12',
+        gameStateId: 9,
+        respId: 12,
+        targets: picks.map((instanceId) => ({ instanceId, kind: 'card' })),
+        responseIds: [...picks],
+      }),
+      { matchId: 'match-1', horizon: learnHorizon },
+    )
+    assert.deepEqual(
+      await page.evaluate(
+        () => (window as never as { fixtureRuntime: { clicks: string[] } }).fixtureRuntime.clicks,
+      ),
+      [...picks.map(() => 'lesson'), 'submit'],
+    )
+    await page.close()
+  })
+}
+
 for (const label of ['Cancel', 'Don’t pay']) {
   void test(`a cancelled payment presses ${label}`, async () => {
     const page = await fixture(

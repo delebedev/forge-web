@@ -810,7 +810,7 @@ function terminalOutcome(page: Page, kind: 'winner' | 'loser', value: unknown) {
 
 // A selection's submit button; an optional one answered empty reads "Choose none" or names the skip.
 const SUBMIT_SELECTION =
-  /^(?:Confirm(?: \(\d+\))?|Submit (?:selection|cost)|Pay cost|Choose none|Don't search)$/
+  /^(?:Confirm(?: \(\d+\))?|Submit (?:selection|cost)|Pay cost|Take Lesson|Discard to draw|Choose none|Don't search|Do neither|Don't take a Lesson|Don't discard)$/
 
 async function playLand(page: Page, card: string): Promise<void> {
   const locator = actionLocator(page, 'play_land', card).first()
@@ -1379,7 +1379,10 @@ async function submitSelectN(
     await expect(prompt.getByRole('button', { pressed: true })).toHaveCount(cards.length)
   }
   const submit = prompt.getByRole('button', {
-    name: scope && cards.length === 0 ? /^(?:Choose none|Don't search)$/ : SUBMIT_SELECTION,
+    name:
+      scope && cards.length === 0
+        ? /^(?:Choose none|Don't search|Do neither|Don't take a Lesson|Don't discard)$/
+        : SUBMIT_SELECTION,
   })
   await expect(submit).toBeEnabled({ timeout: 20_000 })
   await submit.click()

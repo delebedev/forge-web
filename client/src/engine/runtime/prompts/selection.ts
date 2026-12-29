@@ -27,7 +27,10 @@ import type { CardMeta } from '@engine/state/gre-view-types'
 import type { PromptFamily } from './family'
 
 const SELECT_ZONES_TO_SEARCH_PROMPT = 111
-/** Learn's prompts: Lessons and a discard, Lessons alone, a discard alone. */
+/**
+ * Learn's prompts. The pinned engine sends 147 for a discard alone too, where the protocol has 149, so the
+ * wording comes from the zones of the offered cards.
+ */
 const LEARN_PROMPTS = new Set([147, 148, 149])
 const UNBOUNDED_MIN_WEIGHT = -2_147_483_648
 const UNBOUNDED_MAX_WEIGHT = 2_147_483_647
