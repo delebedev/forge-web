@@ -130,7 +130,13 @@ export function historicalStackResult(checks: Condition[]) {
           return false
         }
         if (resolved) {
-          const hand = visibleHandCards(state.tables, state.viewerSeatId, state.viewerSeatId, cards)
+          const hand = visibleHandCards(
+            state.tables,
+            state.viewerSeatId,
+            state.viewerSeatId,
+            cards,
+            state.persistentAnnotations.values(),
+          )
           const named = new Set(
             hand.filter((card) => card.name === name).map((card) => card.instanceId),
           )
