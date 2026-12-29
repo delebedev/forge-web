@@ -47,8 +47,8 @@ function loadPuzzleText(id: string): Promise<string> {
   return text
 }
 
-/** Where a puzzle's way out leads: its back button and the result's Home link. */
-const HOME = '/'
+/** Where a puzzle's way out leads: its back button and the result link. */
+const HOME = '/puzzles'
 
 export function BrowserChallenge({ challengeId }: { challengeId: string }) {
   const session = useGreSessionSnapshot()
@@ -229,7 +229,7 @@ export function BrowserChallenge({ challengeId }: { challengeId: string }) {
             ? greSession.leave()
             : navigate(HOME)
         }
-        backLabel="Home"
+        backLabel="Puzzles"
         onPlayAgain={retry}
         playAgainLabel="Retry"
         winHoldMs={WIN_HOLD_MS}
@@ -251,7 +251,7 @@ export function BrowserChallenge({ challengeId }: { challengeId: string }) {
                     onOpen={(id) => navigate(browserChallengePath(id))}
                     links={[
                       { href: '/play/game', label: 'Play a full game' },
-                      { href: HOME, label: 'Home' },
+                      { href: HOME, label: 'Puzzles' },
                     ]}
                     onNavigate={navigate}
                   />

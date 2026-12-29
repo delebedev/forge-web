@@ -12,8 +12,6 @@ import { useFriendAvailability } from '@features/friends/use-friend-availability
 import { useBoardSnapshot, useGreSessionSnapshot } from '@engine/runtime/hooks'
 import styles from './LobbyHeader.module.css'
 import { useWhatsNew } from '@features/whats-new/WhatsNewController'
-import { dailyBrowserChallengePath } from '@features/challenges/browser-challenges'
-import { hasCompletedDailyPuzzle } from '@features/challenges/daily-progress'
 
 export function LobbyHeader({ tableAction }: { tableAction?: ReactNode }) {
   const router = useRouter()
@@ -21,7 +19,6 @@ export function LobbyHeader({ tableAction }: { tableAction?: ReactNode }) {
   const board = useBoardSnapshot()
   const session = useGreSessionSnapshot()
   const { openWhatsNew } = useWhatsNew()
-  const dailyComplete = hasCompletedDailyPuzzle()
   // Entering a private table replaces the document and its solo game worker.
   const returnToGame =
     session.config?.matchId && board.connected && !board.gameOver ? router.lastMatchPath : null
@@ -49,6 +46,38 @@ export function LobbyHeader({ tableAction }: { tableAction?: ReactNode }) {
     e.preventDefault()
     router.navigate(e.currentTarget.getAttribute('href')!)
   }
+  const accountAction = auth.isAuthenticated ? (
+    <button type="button" onClick={() => void authStore.logout(tablePath)}>
+      Sign out
+    </button>
+  ) : (
+    <a
+      href={onDecks ? `/login?returnTo=${encodeURIComponent(router.path)}` : '/login'}
+      {...separate}
+    >
+      Sign in
+    </a>
+  )
+  const formats = (
+    <>
+      <a
+        href="/play/limited?mode=draft"
+        {...separate}
+        aria-current={router.route === 'limited' ? 'page' : undefined}
+      >
+        Draft
+      </a>
+      {(onFriends || friendsAvailable) && (
+        <a
+          href="/play/friends"
+          aria-current={onFriends ? 'page' : undefined}
+          onClick={onFriends ? follow : () => trackFriendClick('navigation')}
+        >
+          Play with a friend
+        </a>
+      )}
+    </>
+  )
   return (
     <SiteHeader className={styles.header} onNavigate={follow}>
       <nav className={styles.navigation} aria-label="Main navigation">
@@ -59,29 +88,17 @@ export function LobbyHeader({ tableAction }: { tableAction?: ReactNode }) {
         >
           Play
         </a>
+        <a
+          href="/puzzles"
+          aria-current={router.route === 'puzzles' ? 'page' : undefined}
+          {...separate}
+        >
+          Puzzles
+        </a>
         <a href="/decks" onClick={follow} aria-current={onDecks ? 'page' : undefined}>
           Decks
         </a>
-        <a
-          href="/play/limited?mode=draft"
-          {...separate}
-          aria-current={router.route === 'limited' ? 'page' : undefined}
-        >
-          Draft
-        </a>
-        <a className="nav-link-with-badge" href={dailyBrowserChallengePath()} {...separate}>
-          Daily puzzle
-          {dailyComplete && <span className="nav-badge">Done</span>}
-        </a>
-        {(onFriends || friendsAvailable) && (
-          <a
-            href="/play/friends"
-            aria-current={onFriends ? 'page' : undefined}
-            onClick={onFriends ? follow : () => trackFriendClick('navigation')}
-          >
-            Play with a friend
-          </a>
-        )}
+        <div className={styles.wide}>{formats}</div>
       </nav>
       <div className={styles.utilities}>
         {tableAction}
@@ -100,6 +117,16 @@ export function LobbyHeader({ tableAction }: { tableAction?: ReactNode }) {
           </a>
         )}
         <Menu label="More">
+          <div className={styles.compact}>{formats}</div>
+          <button
+            type="button"
+            className={styles.utilityAction}
+            aria-haspopup="dialog"
+            onClick={() => feedbackForm.open(report)}
+          >
+            Feedback
+          </button>
+          <div className={styles.compact}>{accountAction}</div>
           <button type="button" onClick={openWhatsNew}>
             What's new
           </button>
@@ -115,30 +142,17 @@ export function LobbyHeader({ tableAction }: { tableAction?: ReactNode }) {
             </a>
           )}
         </Menu>
-        <button
-          type="button"
-          className={styles.utilityAction}
-          aria-haspopup="dialog"
-          onClick={() => feedbackForm.open(report)}
-        >
-          Feedback
-        </button>
         <SettingsButton />
-        {auth.isAuthenticated ? (
-          <Menu label="Account">
-            <span>{auth.player?.name ?? 'Player'}</span>
-            <button type="button" onClick={() => void authStore.logout(tablePath)}>
-              Sign out
-            </button>
-          </Menu>
-        ) : (
-          <a
-            href={onDecks ? `/login?returnTo=${encodeURIComponent(router.path)}` : '/login'}
-            {...separate}
-          >
-            Sign in
-          </a>
-        )}
+        <div className={styles.wide}>
+          {auth.isAuthenticated ? (
+            <Menu label="Account">
+              <span>{auth.player?.name ?? 'Player'}</span>
+              {accountAction}
+            </Menu>
+          ) : (
+            accountAction
+          )}
+        </div>
       </div>
     </SiteHeader>
   )

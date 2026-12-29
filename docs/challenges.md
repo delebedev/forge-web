@@ -2,9 +2,10 @@
 
 ## Public puzzle experience
 
-The public header labels the entry **Daily puzzle** and links to one bundled
-challenge selected by UTC day. A small Done badge appears after the player
-wins that day's puzzle. Completion is browser-local and best-effort; blocked
+The landing page and lobby link to **Puzzles** at `/puzzles`. The daily
+rotates by UTC day. After a win it offers the next unsolved puzzle and a
+replay. The Spellbook lists all bundled puzzles by difficulty with each
+device's progress. Completion is browser-local and best-effort; blocked
 storage keeps the state for the current page. Solving it also extends a streak
 of consecutive UTC days (`forge:daily-puzzle:streak`).
 
@@ -20,7 +21,7 @@ after a solve or its objective after a miss. After a solve the primary action
 is Next, the next bundled puzzle this device has not solved (the next in
 catalog order once all are solved); after a miss it is Retry, with Skip to the
 next. One dot per bundled puzzle opens that puzzle. Tries and solves are kept
-in local storage (`forge:puzzles:progress`). The way out of a puzzle is Home.
+in local storage (`forge:puzzles:progress`). The way out of a puzzle is Puzzles.
 `/challenge/random` opens the bundled puzzle after the one just played, or
 today's puzzle.
 

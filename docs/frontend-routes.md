@@ -28,6 +28,7 @@ game survives. For other routes navigation is client-side.
 | `/play/limited`            | `LimitedRoute` → `LimitedView` | no          | Draft/sealed mode picker, `?mode=draft\|sealed`                                                                                                                        |
 | `/challenges`              | `ChallengesView`               | dev         | Curated puzzle browser; production returns 404                                                                                                                         |
 | `/challenges/:challengeId` | `ChallengesView` → `GrePlay`   | dev         | Launch a curated puzzle on the standard match route                                                                                                                    |
+| `/puzzles` | `PuzzleHome` | no | Daily puzzle and difficulty-filtered library |
 | `/challenge/:challengeId`  | `BrowserChallenge` → `GrePlay` | no          | Daily bundled puzzle rotation and the sixteen bundled puzzles, easy to hard by `Order:`                                                                                |
 | `/play/replay`             | `ReplayView`                   | dev         | Local operator transcript viewer with completeness and submitted-choice inspection; production returns 404                                                             |
 | `/decks`                   | `DecksView`                    | no          | Browse, create and import decks. Guests keep their decks in this browser.                                                     |
@@ -72,12 +73,11 @@ ids. Selecting an id starts `greSession` with puzzle context, then the normal
 match route renders `GrePlay`, `Board`, and `PromptDock`. The launcher also owns
 an editable candidate draft; see [Challenges](challenges.md).
 
-The singular `/challenge/:challengeId` route is separate. The public Daily
-Puzzle link selects one of the sixteen bundled positions by UTC day. Bundled versioned
+The singular `/challenge/:challengeId` route is separate. The daily on `/puzzles` selects one of the sixteen bundled positions by UTC day. Bundled versioned
 IDs remain direct and shareable; any other id reports that the puzzle is no longer
 available. All positions start the pinned Forge browser worker in place. Retry
 reuses the worker and position. The result leads to the next unsolved bundled
-puzzle, and its dots open any of them; the way out is Home. `/challenge/random`
+puzzle, and its dots open any of them; the way out is Puzzles. `/challenge/random`
 opens the bundled puzzle after the one just played, or today's puzzle.
 
 ## Stores

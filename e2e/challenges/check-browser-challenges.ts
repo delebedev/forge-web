@@ -110,8 +110,13 @@ async function qualify(): Promise<void> {
   await page.goto(`${base}/play/game`)
   const dailyLink = page
     .getByRole('navigation', { name: 'Main navigation' })
-    .getByRole('link', { name: 'Daily puzzle', exact: true })
-  await expect(dailyLink).toHaveAttribute('href', dailyBrowserChallengePath())
+    .getByRole('link', { name: 'Puzzles', exact: true })
+  await expect(dailyLink).toHaveAttribute('href', '/puzzles')
+  await dailyLink.click()
+  await expect(page.getByRole('link', { name: 'Play daily puzzle' })).toHaveAttribute(
+    'href',
+    dailyBrowserChallengePath(),
+  )
   await page.screenshot({ path: 'test-results/daily-puzzle-new.png', fullPage: true })
 
   const dailyId = dailyBrowserChallengeId()
@@ -119,14 +124,13 @@ async function qualify(): Promise<void> {
   await solve(page, dailyId)
   expect(workers).toHaveLength(1)
   await expect(page.getByRole('dialog')).toContainText('a new daily tomorrow')
-  await page.getByRole('dialog').getByRole('link', { name: 'Home' }).click()
-  await expect(page).toHaveURL(new RegExp('/$'))
-  await page.goto(`${base}/play/game`)
-  await expect(
-    page
-      .getByRole('navigation', { name: 'Main navigation' })
-      .getByRole('link', { name: 'Daily puzzle Done' }),
-  ).toHaveAttribute('href', dailyBrowserChallengePath())
+  await page.getByRole('dialog').getByRole('link', { name: 'Puzzles' }).click()
+  await expect(page).toHaveURL(/\/puzzles$/)
+  await expect(page.getByRole('link', { name: 'Replay daily' })).toHaveAttribute(
+    'href',
+    dailyBrowserChallengePath(),
+  )
+  await expect(page.getByRole('link', { name: /^Next:/ })).toBeVisible()
   await page.screenshot({ path: 'test-results/daily-puzzle-complete.png', fullPage: true })
 
   for (const challenge of BROWSER_CHALLENGES) {
@@ -169,15 +173,20 @@ async function qualify(): Promise<void> {
   await touchPage.goto(`${base}/play/game`)
   const puzzleLink = touchPage
     .getByRole('navigation', { name: 'Main navigation' })
-    .getByRole('link', { name: 'Daily puzzle', exact: true })
-  await expect(puzzleLink).toHaveAttribute('href', dailyBrowserChallengePath())
+    .getByRole('link', { name: 'Puzzles', exact: true })
+  await expect(puzzleLink).toHaveAttribute('href', '/puzzles')
+  await puzzleLink.click()
+  await touchPage.getByRole('button', { name: 'Hard', exact: true }).click()
+  await expect(
+    touchPage.getByRole('region', { name: 'Puzzle library' }).getByRole('link'),
+  ).toHaveCount(BROWSER_CHALLENGES.filter((p) => p.difficulty === 'Hard').length)
   assert.ok(
     (await touchPage.evaluate(() => document.documentElement.scrollWidth)) <=
       touchPage.viewportSize()!.width,
     'phone header overflows the viewport',
   )
   await touchPage.screenshot({ path: 'test-results/daily-puzzle-mobile.png', fullPage: true })
-  await puzzleLink.click()
+  await touchPage.getByRole('link', { name: 'Play daily puzzle' }).click()
   await expect(touchPage.locator('[data-board][data-turn="1"]')).toBeVisible({ timeout: 90_000 })
   await open(touchPage, BROWSER_CHALLENGES[0]!.id)
   await solve(touchPage, BROWSER_CHALLENGES[0]!.id)

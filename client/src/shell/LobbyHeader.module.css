@@ -4,9 +4,20 @@
 .navigation a:hover { color: var(--public-text); }
 .navigation a[aria-current=page] { border-color: var(--public-accent); color: var(--public-text); }
 .utilities { margin-left: auto; display: flex; align-items: center; gap: clamp(14px, 1.8vw, 26px); font-size: 13px; white-space: nowrap; }
-.utilities > a, .utilityAction { color: var(--public-accent); text-decoration: none; }
+.wide > a[href^="/login"], .utilities > a, .utilityAction { color: var(--public-accent); text-decoration: none; }
 .utilityAction { padding: 0; border: 0; background: none; font: inherit; cursor: pointer; }
-/* Upright tablets: the mark alone stands for the brand, so every link stays on one row. */
-@media(max-width:900px) { .header :global(.site-brand) span { display: none; } }
-/* Phones: the links take their own row below the brand and utilities. */
-@media(max-width:700px) { header.header { row-gap: 0; } .navigation { order: 2; width: 100%; flex-wrap: wrap; justify-content: space-between; gap: 0 10px; min-height: 38px; } .utilities { order: 1; } }
+.wide { display: contents; }
+.compact { display: none; }
+@media(max-width: 960px) {
+  .header :global(.site-brand) span, .wide { display: none; }
+  .compact { display: contents; }
+  .compact > * { padding: 10px 20px; }
+  header.header { gap: 0 12px; flex-wrap: wrap; padding-block: var(--public-safe-top) 0; }
+  .navigation { gap: clamp(10px, 4vw, 24px); min-height: 54px; }
+  .utilities { gap: 14px; }
+  .utilities button, .utilities a { min-height: 44px; display: inline-flex; align-items: center; }
+}
+@media(max-width: 360px) {
+  header.header { padding-inline: 10px; column-gap: 9px; }
+  .navigation, .utilities { gap: 10px; }
+}

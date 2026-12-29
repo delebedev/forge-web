@@ -74,3 +74,13 @@
   .form h1 { font-size: 54px; }
   .signIn .match { flex: none; height: 550px; }
 }
+
+.mobileAbout { display: none; }
+@media(max-width: 700px) {
+  .home .aboutLink, .home :global(.site-brand) span, .actions a[href="/dev/board"] { display: none; }
+  .mobileAbout { display: flex; gap: 20px; }
+  .home :global(.site-header-links) { margin-left: 0; }
+  .home :global(.site-header-links) a { padding: 14px 12px; }
+  .home .actions { margin-left: auto; }
+  .home :global(.site-header) { column-gap: 40px; }
+}
