@@ -10,7 +10,9 @@ const llanowarElves = card({
   typeLine: 'Creature — Elf Druid',
   rulesText: '{T}: Add {G}.',
   powerToughness: '1/1',
-  imageUrl: 'https://cards.scryfall.io/normal/front/6/a/6a0b230b-d391-4998-a3f7-7b158a0ec2cd.jpg',
+  artwork: {
+    imageUrl: 'https://cards.scryfall.io/normal/front/6/a/6a0b230b-d391-4998-a3f7-7b158a0ec2cd.jpg',
+  },
 })
 
 const marwyn = card({
@@ -43,8 +45,10 @@ const restorationOfEiganjo = card({
   typeLine: 'Enchantment — Saga',
   rulesText:
     '(As this Saga enters and after your draw step, add a lore counter.)\nI — Search your library for a basic Plains card, reveal it, put it into your hand, then shuffle.\nII — You may discard a card. When you do, return target permanent card with mana value 2 or less from your graveyard to the battlefield tapped.\nIII — Exile this Saga, then return it to the battlefield transformed under your control.',
-  imageUrl:
-    'https://cards.scryfall.io/normal/front/a/1/a11a33ae-e7fa-4bd4-8cd8-3a3239a29bcc.jpg?1783923920',
+  artwork: {
+    imageUrl:
+      'https://cards.scryfall.io/normal/front/a/1/a11a33ae-e7fa-4bd4-8cd8-3a3239a29bcc.jpg?1783923920',
+  },
 })
 
 const lightningBolt = card({
@@ -54,7 +58,9 @@ const lightningBolt = card({
   manaCost: '{R}',
   typeLine: 'Instant',
   rulesText: 'Lightning Bolt deals 3 damage to any target.',
-  imageUrl: 'https://cards.scryfall.io/normal/front/7/6/7673784e-db4b-43a1-8d55-1bb9fc1e284f.jpg',
+  artwork: {
+    imageUrl: 'https://cards.scryfall.io/normal/front/7/6/7673784e-db4b-43a1-8d55-1bb9fc1e284f.jpg',
+  },
 })
 
 const dualLand = card({
@@ -64,7 +70,6 @@ const dualLand = card({
   typeLine: 'Land — Forest Island',
   rulesText:
     'Botanical Sanctum enters tapped unless you control two or fewer other lands.\n{T}: Add {G} or {U}.',
-  imageUrl: '',
   playableLand: true,
 })
 
@@ -77,7 +82,6 @@ const longMulticolorCard = card({
   rulesText:
     "This spell can't be countered.\nFlying\nWhenever you draw a card, Niv-Mizzet, Parun deals 1 damage to any target.\nWhenever a player casts an instant or sorcery spell, you draw a card.",
   powerToughness: '5/5',
-  imageUrl: '',
 })
 
 const liliana = card({
@@ -89,7 +93,7 @@ const liliana = card({
   rulesText:
     '[+1]: Each player discards a card.\n[-2]: Target player sacrifices a creature.\n[-6]: Separate all permanents target player controls into two piles. That player sacrifices all permanents in the pile of their choice.',
   loyalty: '3',
-  imageUrl: image('Liliana of the Veil'),
+  artwork: { imageUrl: image('Liliana of the Veil') },
 })
 
 const narset = card({
@@ -101,7 +105,7 @@ const narset = card({
   rulesText:
     "Each opponent can't draw more than one card each turn.\n[-2]: Look at the top four cards of your library. You may reveal a noncreature, nonland card from among them and put it into your hand. Put the rest on the bottom of your library in a random order.",
   loyalty: '5',
-  imageUrl: image('Narset, Parter of Veils'),
+  artwork: { imageUrl: image('Narset, Parter of Veils') },
 })
 
 const invasion = card({
@@ -114,14 +118,14 @@ const invasion = card({
     'When Invasion of Zendikar enters, search your library for up to two basic land cards, put them onto the battlefield tapped, then shuffle.',
   defense: '3',
   faceLayout: 'Transform',
-  imageUrl: image('Invasion of Zendikar'),
+  artwork: { imageUrl: image('Invasion of Zendikar') },
   linkedFaces: [
     face({
       name: 'Awakened Skyclave',
       typeLine: 'Creature — Elemental',
       rulesText: 'Vigilance, haste\n{T}: Add one mana of any color.',
       powerToughness: '4/4',
-      imageUrl: image('Invasion of Zendikar', 'back'),
+      artwork: { imageUrl: image('Invasion of Zendikar', 'back') },
     }),
   ],
 })
@@ -137,14 +141,14 @@ const deadGone = card({
       manaCost: '{R}',
       typeLine: 'Instant',
       rulesText: 'Dead deals 2 damage to target creature.',
-      imageUrl: image('Dead // Gone'),
+      artwork: { imageUrl: image('Dead // Gone') },
     }),
     face({
       name: 'Gone',
       manaCost: '{2}{R}',
       typeLine: 'Instant',
       rulesText: "Return target creature you don't control to its owner's hand.",
-      imageUrl: image('Dead // Gone'),
+      artwork: { imageUrl: image('Dead // Gone') },
     }),
   ],
 })
@@ -159,7 +163,7 @@ const beanstalkGiant = card({
   faceLayout: 'Adventure',
   rulesText:
     "Beanstalk Giant's power and toughness are each equal to the number of lands you control.",
-  imageUrl: image('Beanstalk Giant'),
+  artwork: { imageUrl: image('Beanstalk Giant') },
   linkedFaces: [
     face({
       name: 'Fertile Footsteps',
@@ -167,7 +171,7 @@ const beanstalkGiant = card({
       typeLine: 'Sorcery — Adventure',
       rulesText:
         'Search your library for a basic land card, put it onto the battlefield, then shuffle.',
-      imageUrl: image('Beanstalk Giant'),
+      artwork: { imageUrl: image('Beanstalk Giant') },
     }),
   ],
 })
@@ -182,14 +186,14 @@ const delver = card({
     'At the beginning of your upkeep, look at the top card of your library. You may reveal it. If an instant or sorcery card is revealed this way, transform Delver of Secrets.',
   powerToughness: '1/1',
   faceLayout: 'Transform',
-  imageUrl: image('Delver of Secrets', 'front'),
+  artwork: { imageUrl: image('Delver of Secrets', 'front') },
   linkedFaces: [
     face({
       name: 'Insectile Aberration',
       typeLine: 'Creature — Human Insect',
       rulesText: 'Flying',
       powerToughness: '3/2',
-      imageUrl: image('Delver of Secrets', 'back'),
+      artwork: { imageUrl: image('Delver of Secrets', 'back') },
     }),
   ],
 })
@@ -224,14 +228,14 @@ const room = card({
       typeLine: 'Enchantment — Room',
       rulesText:
         'When you unlock this door, return a small creature card from your graveyard to the battlefield.',
-      imageUrl: image('Surgical Suite // Hospital Room'),
+      artwork: { imageUrl: image('Surgical Suite // Hospital Room') },
     }),
     face({
       name: 'Hospital Room',
       manaCost: '{3}{W}',
       typeLine: 'Enchantment — Room',
       rulesText: 'Whenever you attack, put a +1/+1 counter on target attacking creature.',
-      imageUrl: image('Surgical Suite // Hospital Room'),
+      artwork: { imageUrl: image('Surgical Suite // Hospital Room') },
     }),
   ],
   roomDoors: [
@@ -247,7 +251,7 @@ const rangerClass = card({
   rulesText:
     '(Gain the next level as a sorcery to add its ability.)\nWhen Ranger Class enters, create a 2/2 green Wolf creature token.\n{1}{G}: Level 2\nWhenever you attack, put a +1/+1 counter on target attacking creature.\n{3}{G}: Level 3\nYou may look at the top card of your library any time.\nYou may cast creature spells from the top of your library.',
   classLevel: 2,
-  imageUrl: image('Ranger Class'),
+  artwork: { imageUrl: image('Ranger Class') },
 })
 
 const solvedCase = card({
@@ -257,7 +261,7 @@ const solvedCase = card({
   rulesText:
     "Whenever a creature you control enters, you gain 1 life.\nTo solve — You've gained 5 or more life this turn.\nSolved — Sacrifice this Case: Creature cards in your graveyard gain an ability until end of turn.",
   solved: true,
-  imageUrl: image('Case of the Uneaten Feast'),
+  artwork: { imageUrl: image('Case of the Uneaten Feast') },
 })
 
 const leveler = card({
@@ -267,7 +271,7 @@ const leveler = card({
   rulesText: 'Level up {W}\nLEVEL 2-6\n3/3\nFirst strike\nLEVEL 7+\n4/4\nDouble strike',
   powerToughness: '3/3',
   counters: [{ type: 1, name: 'Level', count: 4 }],
-  imageUrl: image('Student of Warfare'),
+  artwork: { imageUrl: image('Student of Warfare') },
 })
 
 const supplemental = card({
@@ -275,7 +279,7 @@ const supplemental = card({
   typeLine: 'Dungeon',
   rulesText:
     'Cave Entrance — Scry 1.\nGoblin Lair — Create a 1/1 Goblin creature token.\nDark Pool — Each opponent loses 1 life and you gain 1 life.',
-  imageUrl: image('Lost Mine of Phandelver'),
+  artwork: { imageUrl: image('Lost Mine of Phandelver') },
 })
 
 const jaceToken = card({
@@ -293,7 +297,7 @@ const jaceMindSculptor = card({
   rulesText:
     "[+2]: Look at the top card of target player's library. You may put that card on the bottom of that player's library.\n[0]: Draw three cards, then put two cards from your hand on top of your library in any order.\n[-1]: Return target creature to its owner's hand.\n[-12]: Exile all cards from target player's library, then that player shuffles their hand into their library.",
   loyalty: '3',
-  imageUrl: image('Jace, the Mind Sculptor'),
+  artwork: { imageUrl: image('Jace, the Mind Sculptor') },
 })
 
 const wanderingEmperor = card({
@@ -303,7 +307,7 @@ const wanderingEmperor = card({
   rulesText:
     'Flash\nAs long as The Wandering Emperor entered this turn, you may activate her loyalty abilities any time you could cast an instant.\n[+1]: Up to one target creature gets a +1/+1 counter. It gains first strike until end of turn.\n[-1]: Create a 2/2 white Samurai creature token with vigilance.\n[-2]: Exile target tapped creature. You gain 2 life.',
   loyalty: '4',
-  imageUrl: image('The Wandering Emperor'),
+  artwork: { imageUrl: image('The Wandering Emperor') },
 })
 
 const fallOfTheThran = card({
@@ -312,7 +316,7 @@ const fallOfTheThran = card({
   typeLine: 'Enchantment — Saga',
   rulesText:
     '(As this Saga enters and after your draw step, add a lore counter. Sacrifice after III.)\nI — Destroy all lands.\nII, III — Each player returns two land cards from their graveyard to the battlefield.',
-  imageUrl: image('Fall of the Thran'),
+  artwork: { imageUrl: image('Fall of the Thran') },
 })
 
 /** Rules in rows: short and long planeswalkers, Sagas, a Class, a Case and a leveler. */
@@ -354,20 +358,20 @@ const ordinaryViews = [
     manaCost: '{0}',
     typeLine: 'Artifact',
     rulesText: '{T}: Add {W}.',
-    imageUrl: image('Mox Pearl'),
+    artwork: { imageUrl: image('Mox Pearl') },
   }),
   card({
     name: 'Pacifism',
     manaCost: '{1}{W}',
     typeLine: 'Enchantment — Aura',
     rulesText: "Enchant creature\nEnchanted creature can't attack or block.",
-    imageUrl: image('Pacifism'),
+    artwork: { imageUrl: image('Pacifism') },
   }),
   card({
     name: 'Wolf Token',
     typeLine: 'Token Creature — Wolf',
     powerToughness: '2/2',
-    imageUrl: image('Wolf Token'),
+    artwork: { imageUrl: image('Wolf Token') },
   }),
 ]
 
@@ -404,7 +408,6 @@ function card(values: Partial<CardView> & Pick<CardView, 'name' | 'typeLine'>): 
     playableLand: false,
     playableSpell: false,
     playableActivation: false,
-    imageUrl: '',
     controllerSeatId: 1,
     ...values,
   }
@@ -418,7 +421,6 @@ function face(
     manaCost: '',
     powerToughness: '',
     rulesText: '',
-    imageUrl: '',
     ...values,
   }
 }

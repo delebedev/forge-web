@@ -37,6 +37,7 @@ export type BoardProps = {
   board: BoardSnapshot
   commands?: Commands
   interactive: boolean
+  soloReview?: boolean
   replay?: boolean
   /**
    * A recorded game that nobody here plays. It leaves out the hand, the decision, the turn line and every control, and
@@ -61,12 +62,15 @@ export type BoardProps = {
   winHoldMs?: number
   extraSettings?: ReactNode
   privateTable?: { controls?: ReactNode } | undefined
+  onReviewResult?: () => void
+  onHistory?: TableFrame['onHistory']
+  timeline?: ReactNode
   onReportBug?: () => void
   /** Stands on the table above everything the game draws, and under its dialogs. */
   visitor?: ReactNode
 }
 
-type Recap = { play: () => void; label: RecapLabel }
+type Recap = { play: () => void; label: RecapLabel; anchor?: DOMRect }
 function Surface({
   frame,
   silent,
@@ -86,12 +90,12 @@ function Surface({
     const table = mountSurface(
       element.current!,
       silent,
-      (available) => {
+      (available, anchor) => {
         if (shown === available) {
           return
         }
         shown = available
-        onRecap(available ? { play: table.replay, label: available } : null)
+        onRecap(available ? { play: table.replay, label: available, anchor } : null)
       },
       fallback,
       () => setFallback(true),
@@ -152,6 +156,7 @@ export function Board({
   board: snapshot,
   commands,
   interactive,
+  soloReview,
   replay = false,
   watchOnly = false,
   onStopPassing,
@@ -170,6 +175,9 @@ export function Board({
   winHoldMs = 0,
   extraSettings,
   privateTable,
+  onHistory,
+  onReviewResult,
+  timeline,
   onReportBug,
   visitor,
 }: BoardProps) {
@@ -187,6 +195,10 @@ export function Board({
   const [gameLogOpen, setGameLogOpen] = useState(false)
   const yourTurn = board.activeSeatId === board.viewerSeatId
   const outcome = board.outcome
+  const [inspectedResult, inspectResult] = useState<typeof outcome>(null)
+  const canReview = Boolean(onHistory && timeline)
+  const canInspect = !privateTable && (!puzzleResult || canReview)
+  const inspecting = !!outcome && canInspect && inspectedResult === outcome
   const { winHold, reveal } = useWinHold(board, winHoldMs)
   const canEndMatch =
     interactive &&
@@ -231,6 +243,7 @@ export function Board({
   const answer = awaitsPeople ? binding : (commands?.binding ?? null)
   const namedAnswer = useMemo(() => nameBinding(answer, snapshot, board), [answer, snapshot, board])
   const frame = {
+    onHistory,
     board,
     commands: outcome
       ? undefined
@@ -249,6 +262,7 @@ export function Board({
       className={styles.board}
       aria-label="Battlefield"
       data-board="true"
+      data-final-board={(inspecting && canReview) || undefined}
       data-watch-only={watchOnly || undefined}
       data-challenge={context?.turns ? 'true' : undefined}
       data-replay={replay}
@@ -273,15 +287,36 @@ export function Board({
         watchOnly={watchOnly}
         onRecap={setRecap}
       />
+      {interactive && (onHistory || timeline) && recap?.label === 'Stop replay' && (
+        <button
+          type="button"
+          className={styles.returnLive}
+          onClick={recap.play}
+          style={
+            recap.anchor
+              ? {
+                  top: recap.anchor.top,
+                  left: recap.anchor.left,
+                  width: recap.anchor.width,
+                  height: recap.anchor.height,
+                }
+              : undefined
+          }
+        >
+          <span aria-hidden="true">← </span>
+          {onHistory ? 'Back to game' : 'Back to practice'}
+        </button>
+      )}
       {visitor}
+      {(!outcome || inspecting || !interactive) && timeline}
       <div className={styles.phases}>{phases}</div>
       <div className={styles.options}>
-        {interactive && recap?.label === 'Stop replay' && (
+        {interactive && !onHistory && !timeline && recap?.label === 'Stop replay' && (
           <button className={styles.stopReplay} type="button" onClick={recap.play}>
             {recap.label}
           </button>
         )}
-        {interactive && onReportBug && (
+        {onReportBug && (
           <button
             className={styles.report}
             type="button"
@@ -296,7 +331,7 @@ export function Board({
             links={
               <>
                 {extraSettings}
-                {interactive && onReportBug && (
+                {onReportBug && (
                   <button
                     className={styles.mobileReport}
                     data-close-options
@@ -333,6 +368,7 @@ export function Board({
                   <button
                     data-close-options
                     type="button"
+                    className={onHistory ? styles.logFallback : undefined}
                     aria-expanded={gameLogOpen}
                     onClick={() => setGameLogOpen(true)}
                   >
@@ -408,7 +444,7 @@ export function Board({
           <strong>
             {board.turnNumber === 0
               ? ''
-              : interactive
+              : interactive || soloReview
                 ? turnText(board, friend, names)
                 : yourTurn
                   ? 'Near side'
@@ -436,6 +472,19 @@ export function Board({
         <MatchResult
           board={board}
           names={names}
+          canReview={canReview}
+          inspecting={inspecting}
+          onInspect={
+            canInspect
+              ? () => {
+                  if (canReview) {
+                    onReviewResult?.()
+                  }
+                  inspectResult(outcome)
+                }
+              : undefined
+          }
+          onReturn={() => inspectResult(null)}
           mode={privateTable ? 'private' : (puzzleResult ?? 'solo')}
           turns={context?.turns}
           outcomeExtra={outcomeExtra}

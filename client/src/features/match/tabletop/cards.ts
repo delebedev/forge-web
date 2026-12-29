@@ -40,7 +40,7 @@ function modifier(c: CardView, viewer: number): Modifier {
           .map((s) => s.trim())
           .filter((s) => /^(?:Enchanted|Equipped|Fortified) /i.test(s))
   return {
-    imageUrl: c.faceDown ? undefined : c.imageUrl,
+    imageUrl: c.faceDown ? undefined : c.artwork?.imageUrl,
     source: c.instanceId,
     mine: c.controllerSeatId === viewer,
     controller: c.controllerSeatId,
@@ -115,7 +115,7 @@ export function card(c: CardView) {
     attachments: [] as number[],
     modifiers: [] as Modifier[],
     phasedOut: c.phasedOut,
-    art: c.faceDown ? '' : artCropUrl(c.imageUrl),
+    art: c.faceDown || !c.artwork ? '' : artCropUrl(c.artwork.imageUrl),
     tapped: c.tapped,
     sick: false,
     flying: false,
@@ -180,7 +180,7 @@ export function seatDetails(board: TableBoard, mine: boolean) {
       ? [
           card({
             ...dungeon,
-            imageUrl: (mine ? board.dungeon : board.opponentDungeon)?.imageUrl || dungeon.imageUrl,
+            artwork: (mine ? board.dungeon : board.opponentDungeon)?.artwork ?? dungeon.artwork,
           }),
         ]
       : [],

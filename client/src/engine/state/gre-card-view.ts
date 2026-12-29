@@ -1,3 +1,4 @@
+import { artworkFrom } from '@shared/cards/card-artwork'
 import { enumName } from '@engine/wire/gre-proto'
 import { stackAbilityRules } from './ability-text'
 import { forgeCounterTotals } from './counter-state'
@@ -97,7 +98,7 @@ export function cardView(
         ? stackAbilityRules(ability?.text ?? '', abilityModes, sourceMeta?.rulesText)
         : (meta?.rulesText ?? ''),
     ...(abilityModes?.length ? { abilityModes } : {}),
-    imageUrl: meta?.imageUrl ?? sourceMeta?.imageUrl ?? '',
+    artwork: artworkFrom(meta) ?? artworkFrom(sourceMeta),
     // A face-down card is a placeholder by design: its identity never loads.
     ...(object.type !== GameObjectType.Ability && grpId > 0 && !meta && !object.isFacedown
       ? { detailsPending: true }
@@ -167,7 +168,7 @@ function linkedFaceViews(
       manaCost: face.manaCost ?? '',
       powerToughness: powerToughness({ instanceId: 0 }, face),
       rulesText: face.rulesText ?? '',
-      imageUrl: face.imageUrl ?? '',
+      artwork: artworkFrom(face),
       loyalty: face.loyalty ?? undefined,
       defense: face.defense ?? undefined,
       mechanicHelp: face.mechanicHelp,

@@ -1,3 +1,4 @@
+import { artworkFrom } from '@shared/cards/card-artwork'
 import type { GameObject } from './gre-tables'
 import type { CardMeta, CardView } from './gre-view-types'
 
@@ -41,7 +42,7 @@ export function effectView(
     manaCost: '',
     powerToughness: '',
     rulesText,
-    imageUrl: source?.imageUrl ?? '',
+    artwork: artworkFrom(source),
     tapped: false,
     attacking: false,
     playableLand: false,

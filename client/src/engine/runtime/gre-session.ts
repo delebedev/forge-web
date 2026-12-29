@@ -19,6 +19,7 @@ import {
   journalPlan,
   replayBrowserMatch,
   type ReplayPlan,
+  BROWSER_RECOVERY_TIMEOUT_MS,
 } from '../worker/browser-match-recovery'
 import {
   SAVED_MATCH_TTL_MS,
@@ -152,7 +153,6 @@ export const BROWSER_STATUS: Record<string, string> = {
   initialized: 'Card catalog ready',
   started: 'Opening the battlefield…',
 }
-const BROWSER_RECOVERY_TIMEOUT_MS = 240_000
 const BROWSER_AUTO_RETRY_STATUS = 'Starting again with a fresh engine…'
 
 /**

@@ -43,6 +43,7 @@ export function BoardSettings({ links }: { links?: ReactNode } = {}) {
     }
     function onKey(event: KeyboardEvent) {
       if (event.key === 'Escape' && !document.querySelector('dialog:modal')) {
+        event.preventDefault()
         rootRef.current?.querySelector('button')?.focus()
         setOpen(false)
       }

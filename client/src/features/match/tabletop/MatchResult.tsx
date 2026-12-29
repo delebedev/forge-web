@@ -45,6 +45,10 @@ export function MatchResult({
   board,
   names,
   mode,
+  inspecting,
+  canReview,
+  onInspect,
+  onReturn,
   turns,
   outcomeExtra,
   backLabel,
@@ -55,6 +59,10 @@ export function MatchResult({
 }: {
   board: BoardSnapshot
   names?: PlayerNames
+  inspecting: boolean
+  canReview: boolean
+  onInspect?: () => void
+  onReturn: () => void
   mode: 'private' | 'solo' | PuzzleOutcome
   turns?: number
   outcomeExtra?: ReactNode
@@ -66,10 +74,7 @@ export function MatchResult({
 }) {
   const outcome = board.outcome
   const outcomeDialogRef = useRef<HTMLDialogElement>(null)
-  const [inspectedResult, inspectResult] = useState<typeof outcome>(null)
   const writingFeedback = useFeedbackOpen()
-  const canInspect = mode === 'solo'
-  const inspecting = canInspect && inspectedResult === outcome
   const puzzle = typeof mode === 'object' ? mode : undefined
   useEffect(() => {
     const dialog = outcomeDialogRef.current
@@ -98,16 +103,22 @@ export function MatchResult({
         : finalBoardDetail(outcome, board.viewer.markers))
   return (
     <>
-      {inspecting && (
-        <button
-          type="button"
-          autoFocus
-          className={styles.result}
-          onClick={() => inspectResult(null)}
-        >
-          Return to result
-        </button>
-      )}
+      {inspecting &&
+        (canReview ? (
+          <section className={styles.finalReview} aria-label="Final position">
+            <strong>
+              {result?.title ?? outcome.title} · Turn {board.turnNumber}
+            </strong>
+            <span>Pick a turn or a play to look back.</span>
+            <button type="button" autoFocus onClick={onReturn}>
+              Back to result
+            </button>
+          </section>
+        ) : (
+          <button type="button" autoFocus className={styles.result} onClick={onReturn}>
+            Return to result
+          </button>
+        ))}
       {!inspecting && (
         <div className={styles.outcomeScrim} data-outcome={outcome.viewerResult} aria-live="polite">
           <dialog
@@ -115,9 +126,7 @@ export function MatchResult({
             className={styles.outcomeBanner}
             onCancel={(event) => {
               event.preventDefault()
-              if (canInspect) {
-                inspectResult(outcome)
-              }
+              onInspect?.()
             }}
             aria-labelledby="match-outcome"
             aria-describedby={
@@ -150,13 +159,9 @@ export function MatchResult({
                 </button>
               </div>
             )}
-            {canInspect && (
-              <button
-                className={styles.inspect}
-                type="button"
-                onClick={() => inspectResult(outcome)}
-              >
-                View battlefield
+            {onInspect && (
+              <button className={styles.inspect} type="button" onClick={onInspect}>
+                {canReview ? 'Review game' : 'View battlefield'}
               </button>
             )}
             <a className={styles.outcomeCommunity} {...discordLinkProps('post-game')}>

@@ -146,7 +146,7 @@ test('emblems remain distinct and inspectable for both owners without creator ch
     name: 'Creator',
     typeLine: 'Emblem',
     rulesText: metadata.get(1000)!.abilities![9000]!.text,
-    imageUrl: '/creator.jpg',
+    artwork: { imageUrl: '/creator.jpg' },
     manaCost: '',
     powerToughness: '',
     playableSpell: false,
@@ -202,7 +202,7 @@ test('missing emblem metadata stays explicitly an emblem without invented rules'
     name: 'Emblem',
     typeLine: 'Emblem',
     rulesText: '',
-    imageUrl: '',
+    artwork: undefined,
     powerToughness: '',
   })
 })

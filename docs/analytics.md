@@ -62,8 +62,10 @@ starting or playing), `games`, `guests`, `rejoins`, `durationS`, `messages`,
 follows only a rate limit or full capacity. `Table game started` and
 `Table game ended` give the `game` number, for an ended one `how` (`won`, `draw`,
 `computers`, `stopped`, `failed`, `host-reloaded` or the table's `reason`), and
-what a restart of the server would cut off at that moment: `open` tables, those
-`inGame`, and `connected` people. The same things are never logged.
+what a restart of the server would interrupt at that moment: `open` tables, those
+`inGame`, and `connected` people. A table that a planned restart pauses writes no line
+of its own: `Tables saved` and `Tables restored` count them, and `Saved tables ignored`
+says why a saved file was not used. The same things are never logged.
 
 Session replay and heatmaps use Umami's recorder for every new browser's first
 session in full, and for a stable 10% sample of all other browser sessions. A
@@ -460,6 +462,32 @@ Read a match whose last event is `page-exit` with nothing after it as abandoned:
 page was backgrounded and never came back. A match that ends with neither and
 no terminal event stopped without warning: a crash, a tab killed while visible,
 or a blocked tracker. Closing a tab usually sends `hidden` and then `pagehide`.
+
+## Solo review and practice
+
+Use distinct original `match_id` values on `game-review` for adoption. Join
+`game-start` for format. Count attempts separately for restore reliability.
+The usual analytics filter applies. No move, deck, card, journal, seed or
+error text is attached. Practice creates no second game in match analytics.
+
+- `available` counts eligible matches per mount, including compact layouts.
+  It measures access, not visibility. `help` counts opening the original
+  timeline hint. `final-board` counts dismissing the result to inspect the
+  table, including Escape. Neither counts as opening a historical position.
+- `open` records entry via `timeline`, `history`, `menu` or `result`.
+  `phase` is `live` or `finished` at entry. `ready`, `empty` or `failed`
+  describes loading. `navigate` counts the first change of position per open.
+  `close` returns directly from review to the original game or result.
+- Compare `practice-start` with `practice-ready`, `practice-failed`,
+  `practice-timeout` and `practice-cancelled` by target `turn` and `choice`
+  (`selected` or `previous`). Each settled attempt emits one outcome with
+  `duration_ms`. Failures include a bounded recovery `reason`. Closing the
+  tab or losing telemetry can leave unmatched starts.
+- `practice-played` counts the first sent decision response after restore,
+  including passing. It does not imply a different move. `practice-stopped`
+  reports an engine failure after a successful restore. `practice-back`
+  returns to the recorded choice. `practice-close` exits directly to the
+  original. Hovering and subsequent decisions emit no review events.
 
 ## Board weight
 

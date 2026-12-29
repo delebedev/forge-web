@@ -18,6 +18,8 @@ import type { GreFrameBatch } from '../runtime/gre-frame-source'
 import type { GreStartConfig } from '../runtime/start'
 import type { BrowserRecoveryReason } from '@shared/observability/analytics'
 
+export const BROWSER_RECOVERY_TIMEOUT_MS = 240_000
+
 /** A recovery replay that cannot continue the saved match, with why. */
 export class BrowserRecoveryError extends Error {
   readonly reason: BrowserRecoveryReason
@@ -83,7 +85,7 @@ export async function replayInputs(
 export const replaySlice = (inputs: (SentInput | null)[], from: number, to?: number) =>
   inputs.slice(from, to).flatMap((sent) => (sent ? [sent.input] : []))
 
-const sentEvents = (journal: TranscriptBundle) =>
+export const sentEvents = (journal: TranscriptBundle) =>
   (journal.events ?? []).flatMap((event) =>
     event.direction === 'inbound' &&
     isRecord(event.message) &&
@@ -91,6 +93,7 @@ const sentEvents = (journal: TranscriptBundle) =>
       ? [
           {
             seq: event.seq,
+            event,
             bytes: Uint8Array.from(atob(event.message['payload']), (c) => c.charCodeAt(0)),
           },
         ]
@@ -108,6 +111,7 @@ export function journalPayloads(journal: TranscriptBundle): Uint8Array[] {
  * out. A match that ended before the player's first answer has no target.
  */
 export type ReplayPlan = {
+  verifyReopened?: boolean
   engineBuild: string | undefined
   /** Set only by an admitted saved-solo trial for this exact destination. */
   crossBuildTo?: string
@@ -137,7 +141,7 @@ export type ReplayPlan = {
  * to the play it undoes. Null when they are unknown, also when `seq` lies inside a replay this
  * match was rebuilt by: the cuts it carried over are not placed among its inputs.
  */
-function cutsBefore(journal: TranscriptBundle, seq: number): number[] | null {
+export function cutsBefore(journal: TranscriptBundle, seq: number): number[] | null {
   const { aiCuts, aiCutsAt, aiCutsReplayed = 0 } = journal.context ?? {}
   if (!aiCuts || aiCutsAt?.length !== aiCuts.length) {
     return null
@@ -149,11 +153,14 @@ function cutsBefore(journal: TranscriptBundle, seq: number): number[] | null {
 }
 
 /** Recover game rebuilds through the request the player last answered: that answer is undone. */
-export async function journalPlan(journal: TranscriptBundle): Promise<ReplayPlan> {
+export async function journalPlan(
+  journal: TranscriptBundle,
+  answerSeq?: number,
+): Promise<ReplayPlan> {
   if (journal.status?.truncated) {
     throw new BrowserRecoveryError('The saved match is incomplete.', 'journal-truncated')
   }
-  const events = sentEvents(journal)
+  const events = sentEvents(journal).filter((event) => answerSeq == null || event.seq <= answerSeq)
   const inputs = await replayInputs(events.map((event) => event.bytes))
   let lastIndex = inputs.length - 1
   while (lastIndex >= 0 && !((inputs[lastIndex]?.gre?.respId ?? 0) > 0)) {
@@ -161,6 +168,9 @@ export async function journalPlan(journal: TranscriptBundle): Promise<ReplayPlan
   }
   const last = lastIndex < 0 ? null : inputs[lastIndex]!.gre!
   const lastSeq = lastIndex < 0 ? -Infinity : events[lastIndex]!.seq
+  if (answerSeq != null && lastSeq !== answerSeq) {
+    throw new BrowserRecoveryError('Missing answer', 'decision-request-missing')
+  }
   const answered = (journal.events ?? [])
     .filter((event) => event.direction === 'outbound' && event.seq < lastSeq)
     .map((event) => journal.batches[event.batchIndex])
@@ -177,6 +187,7 @@ export async function journalPlan(journal: TranscriptBundle): Promise<ReplayPlan
     )
   }
   return {
+    verifyReopened: answerSeq != null,
     engineBuild: journal.context?.engineBuild,
     // Before the first answer, every cut led up to the request the replay stops at.
     aiCuts: cutsBefore(journal, last ? lastSeq : Infinity),
@@ -325,10 +336,12 @@ export async function replayBrowserMatch(
   // request, state id and board. The answer and later inputs follow before any resync, so they
   // answer the requests they were given.
   if (target) {
-    const request = [...history].reverse().find((message) => message.type === target.request.type)
+    const request = plan.verifyReopened
+      ? latestDecision(history)
+      : [...history].reverse().find((message) => message.type === target.request.type)
     if (
       !request ||
-      (crossBuild &&
+      ((crossBuild || plan.verifyReopened) &&
         (request.msgId !== target.request.msgId ||
           request.gameStateId !== target.request.gameStateId)) ||
       JSON.stringify(decision(request)) !== JSON.stringify(decision(target.request))
@@ -404,6 +417,15 @@ export async function replayBrowserMatch(
     target && plan.tail.length === 0
       ? (resync.find((message) => message.type === target.request.type) ?? null)
       : null
+  if (
+    plan.verifyReopened &&
+    (!target ||
+      !request ||
+      request !== latestDecision(resync) ||
+      JSON.stringify(decision(request)) !== JSON.stringify(decision(target.request)))
+  ) {
+    throw differs('decision-differs')
+  }
   return { collector, history, batches, request }
 }
 

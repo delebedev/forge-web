@@ -42,7 +42,7 @@ function commander(commanderTax?: number): CardView {
     playableLand: false,
     playableSpell: false,
     playableActivation: false,
-    imageUrl: 'https://cards.scryfall.io/normal/front/kenrith.jpg',
+    artwork: { imageUrl: 'https://cards.scryfall.io/normal/front/kenrith.jpg' },
     controllerSeatId: 2,
     commanderTax,
   }
@@ -130,7 +130,6 @@ const forest: CardView = {
   typeLine: 'Basic Land',
   manaCost: '',
   powerToughness: '',
-  imageUrl: '',
   faceDown: false,
   controllerSeatId: 1,
   tapped: false,
