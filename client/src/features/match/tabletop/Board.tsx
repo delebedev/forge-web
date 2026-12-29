@@ -199,13 +199,13 @@ export function Board({
   const canInspect = !privateTable && (!puzzleResult || canReview)
   const inspecting = !!outcome && canInspect && inspectedResult === outcome
   const { winHold, reveal } = useWinHold(board, winHoldMs)
+  const canReset = context || board.currentGameType === 'puzzle'
   const canEndMatch =
     interactive &&
     Boolean(board.currentMatchId) &&
     !board.gameOver &&
     board.currentGameType !== 'puzzle' &&
     (!board.connectionClose || board.connectionClose.category === 'transient')
-
   // A table's names replace every "Your friend"; computer players answer their opening hands at once.
   const friend = !!privateTable && !people
   const others = people ? otherPeople(board, people) : undefined
@@ -354,7 +354,7 @@ export function Board({
                             : 'Leave Match'}
                     </button>
                   )}
-                  {!replay && context && onPlayAgain && !board.gameOver && (
+                  {!replay && canReset && onPlayAgain && !board.gameOver && (
                     <button data-close-options type="button" onClick={onPlayAgain}>
                       {playAgainLabel}
                     </button>

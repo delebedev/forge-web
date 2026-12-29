@@ -21,11 +21,20 @@ export function deckDetailToGreDeck(deck: DeckDetail | null | undefined): string
 }
 
 export function saveGreMatchConfig(config: GreStartConfig): void {
-  sessionStore.setItem(STORAGE_KEY, JSON.stringify(config))
+  if (!config.privateMatch) {
+    sessionStore.setItem(STORAGE_KEY, JSON.stringify(config))
+  }
 }
 
 export function clearGreMatchConfig(): void {
-  sessionStore.removeItem(STORAGE_KEY)
+  if (!onPositionPage()) {
+    sessionStore.removeItem(STORAGE_KEY)
+  }
+}
+
+// A position tab may inherit sessionStorage from the tab that opened it.
+function onPositionPage(): boolean {
+  return /^\/play\/position\/?$/.test(globalThis.location?.pathname ?? '')
 }
 
 const NOTICE_KEY = 'forge:gre:unavailable'
@@ -65,6 +74,9 @@ export function takeReleaseResume(): string | null {
 }
 
 export function loadGreMatchConfig(): GreStartConfig | null {
+  if (onPositionPage()) {
+    return null
+  }
   const raw = sessionStore.getItem(STORAGE_KEY)
   if (!raw) {
     return null

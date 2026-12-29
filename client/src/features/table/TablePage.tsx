@@ -143,7 +143,11 @@ function Dealing({ view: { table, link } }: { view: TableView }) {
             : `Waiting for ${hostName(table)}’s browser to get the game ready.`
       }
       slowDetail={
-        link === 'open' ? 'The first game may take a minute. Keep this tab open.' : undefined
+        link !== 'open'
+          ? undefined
+          : isHost(table)
+            ? 'The first game may take a minute. Keep this tab open.'
+            : `Waiting for ${hostName(table)}’s browser. This may take a minute. Keep this tab open.`
       }
     />
   )
@@ -184,6 +188,7 @@ function Game({ view, session, onAsk, returnToPod }: ScreenProps & { returnToPod
           showDeckConfig={false}
           browserPhase="active"
           privateTable={{
+            closed: !!over,
             controls: (
               <>
                 {running &&

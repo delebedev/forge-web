@@ -20,17 +20,25 @@ export function TableLoading() {
 export function GameLoading({
   recovering,
   puzzle,
+  position,
   progress,
   status,
   onCancel,
 }: {
   recovering: boolean
   puzzle: boolean
+  position: boolean
   status: string | undefined
   progress: GreSessionSnapshot['browserProgress']
   onCancel: (() => void) | undefined
 }) {
-  const title = recovering ? 'Resuming game' : puzzle ? 'Opening puzzle' : 'Starting game'
+  const title = recovering
+    ? 'Resuming game'
+    : position
+      ? 'Opening position'
+      : puzzle
+        ? 'Opening puzzle'
+        : 'Starting game'
   const measured = progress && progress.total > 0 ? progress : null
   const percent = measured
     ? Math.min(100, Math.max(0, Math.floor((measured.done * 100) / measured.total)))

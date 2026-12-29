@@ -57,7 +57,7 @@ import {
   crossBuildResumeEnabled,
   isCrossBuildSolo,
 } from './cross-build-resume'
-import { browserLaunch, checkSavedDecks, rebuildFailure } from './browser-launch'
+import * as launch from './browser-launch'
 import { commitRebuiltSave } from './gre-match-saver'
 import { untilAborted } from './saved-match-idb'
 import { savedPlan } from './saved-match-plan'
@@ -557,11 +557,11 @@ export class GreSessionStore {
       }
       signal?.throwIfAborted()
       const connectedEngine = engine
-      if (config.savedDecks) {
-        await checkSavedDecks(connectedEngine, config)
+      if (config.savedDecks || config.privateMatch) {
+        await launch.checkBrowserSetup(connectedEngine, config)
         signal?.throwIfAborted()
       }
-      const match = await connectedEngine.createMatch(...browserLaunch(config))
+      const match = await connectedEngine.createMatch(...launch.browserLaunch(config))
       signal?.throwIfAborted()
       if (generation !== this.browserLaunchGeneration || this.browserEngine !== connectedEngine) {
         match.source.stop()
@@ -602,7 +602,7 @@ export class GreSessionStore {
         throw new DOMException('Reloading onto the live release', 'AbortError')
       }
       if (
-        error instanceof BrowserDeckRejected &&
+        (error instanceof BrowserDeckRejected || error instanceof launch.PositionRejected) &&
         generation === this.browserLaunchGeneration &&
         !signal?.aborted
       ) {
@@ -1141,7 +1141,7 @@ export class GreSessionStore {
       const original = saved ?? (prior?.attemptId === recoveringAttempt ? prior : null)
       controller.signal.throwIfAborted()
       const match = await untilAborted(
-        engine.createMatch(...browserLaunch(config, plan.aiCuts)),
+        engine.createMatch(...launch.browserLaunch(config, plan.aiCuts)),
         signal,
       )
       const active = {
@@ -1263,7 +1263,7 @@ export class GreSessionStore {
       return {
         error: aborted ? controller.signal.reason : error,
         committed: committedConfig,
-        diagnostic: rebuildFailure(
+        diagnostic: launch.rebuildFailure(
           error,
           this.browserLastStage,
           aborted ? 'timeout' : step,
