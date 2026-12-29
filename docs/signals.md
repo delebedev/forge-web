@@ -1,0 +1,49 @@
+# Where a signal goes
+
+A signal is anything the site or server records about itself: an event, an error, a log line, a
+number. Each place below answers one question. Send a signal only where its question is asked.
+
+| Place | Question it answers | Goes there | Stays out | Kept |
+| --- | --- | --- | --- | --- |
+| Better Stack | Is the game healthy right now, and why did it break? | Browser and server errors, the server log, browser health messages, server memory and disk, uptime checks, every health alert | Clicks, recordings, who the player is, a line for each routine success on the server | Raw log 3 days, numbers made from it 30 days, errors 90 days |
+| Umami | Do people come, play and return? | Visits, setup and deck steps, game start, first action, turn milestones, ending, kind of game; recordings of pages outside games | Engine startup steps, graphics faults, anything read only to find a fault | Events have no end date, recordings about 2 days |
+| Stored games | What happened in this one game? | The whole game | Who played it | For good |
+
+Bug reports come through the report form, not through a signal.
+
+## Adding a signal
+
+Take the first answer that fits:
+
+1. Nobody can name who reads it and what they would do: do not send it.
+2. It could raise an alert or explain a failure: Better Stack.
+3. It shows how people use the site over weeks: Umami.
+4. It is about the course of one game: it belongs in the stored game, and is probably there already.
+
+A signal goes to one place. Game start and ending are the exception: Better Stack and Umami each
+need their own total. Do not copy anything else to a second place.
+
+## Rules for all of them
+
+- Play comes first. Send in the background, never in the path of a decision, never retry in a loop,
+  and drop the message if sending fails.
+- One message for an outcome, not one for each step. A fault that repeats on a page is sent once.
+- A health message carries no account, device, visit, deck or address. A failure may carry the
+  stored game's id, so the game can be opened.
+- Field values come from a short fixed list or are numbers. No free text from the player.
+- Production traffic only. `traffic=smoke` is left out of health messages and tagged everywhere else.
+- A new kind of data, a longer time kept or a new company that sees it changes `/privacy` in the
+  same pull request.
+- When the last reader of a signal goes, the signal goes with it.
+
+## How each one is sent
+
+- **Browser errors:** `client/src/shared/observability/reporting.ts`, through our own `/api/errors`.
+- **Browser health messages:** through our own server into its log, which is passed on to Better
+  Stack. Not sent yet. Better Stack's own browser script stays out: it records clicks and page views.
+- **Server:** `server/platform/log.ts`.
+- **Umami:** `client/src/shared/observability/analytics.ts`. Events and fields: [Analytics](analytics.md).
+- **Stored games:** [Replay archive](analytics.md#replay-archive).
+
+Some of today's Umami events break these rules, mostly the engine startup steps. They move or go
+once their alerts read Better Stack.
