@@ -879,7 +879,8 @@ test('an ability that states its cost does not show it twice', () => {
   const equip = { text: 'Equip {3}', keyword: 'Equip', manaCost: '{3}' }
   expect(suffix(equip, 3)).toBe('')
   expect(suffix(equip, 1)).toBe('{1}')
-  expect(suffix({ text: 'Mountaincycling {2}', keyword: 'TypeCycling' }, 2)).toBe('')
+  // Without a printed cost to compare, the offered one is never hidden.
+  expect(suffix({ text: 'Mountaincycling {2}', keyword: 'TypeCycling' }, 4)).toBe('{4}')
   expect(suffix({ text: 'Draw a card.' }, 3)).toBe('{3}')
 })
 

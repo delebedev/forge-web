@@ -123,6 +123,7 @@ export function createFixture(startId = 100) {
       alternativeGrpId?: number
       alternativeSourceZcid?: number
       payWith?: CardView[]
+      keyword?: string
       abilityText?: string
     } = {},
   ): LegalAction {
@@ -143,6 +144,7 @@ export function createFixture(startId = 100) {
       label,
       cardName: options.card?.name ?? label,
       shouldStop: options.stop ?? false,
+      ...(options.keyword ? { keyword: options.keyword } : {}),
       ...(options.abilityText ? { abilityText: options.abilityText } : {}),
       ...(options.payWith ? { payWith: options.payWith.map((card) => card.instanceId) } : {}),
     }

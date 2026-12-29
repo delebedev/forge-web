@@ -91,9 +91,9 @@ export function deriveLegalActions(
       ...(keyword ? { keyword } : {}),
       ...(grantedBy ? { grantedBy } : {}),
       ...(abilityText ? { abilityText } : {}),
-      // The words of a keyword ability state its printed cost, also when its row could not
-      // read that cost (typecycling, hybrid mana). Other abilities leave theirs out.
-      ...(manaCost && activated?.keyword && (activated.manaCost ?? manaCost) === manaCost
+      // The words of a keyword ability state its printed cost. When the row has no cost to
+      // compare, the offered one is shown: it may be raised or reduced.
+      ...(manaCost && activated?.keyword && activated.manaCost === manaCost
         ? { costInText: true }
         : {}),
       cardName,
