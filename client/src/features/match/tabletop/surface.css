@@ -397,6 +397,10 @@ dialog p { font-size:var(--body-size); line-height:1.32; margin:12px 0 15px; whi
 &[data-drop=ready] #drop-guide { color:var(--available) }
 @media (prefers-reduced-motion:reduce) { #game::before,#game > header,#table,& #near :is(.zones,#player,#look) {transition:none} }
 
+/* With the stack open the footer stays full. Reserve the Resolve slot while passing. */
+@media (max-width:919px), (max-height:589px) {
+  &[data-footer=full]:is([data-phase=priority],[data-phase=watch]) #confirm { min-width:88px }
+}
 /* On a quiet main phase the land row can use the full width. */
 &[data-footer=compact] {
   #game { grid-template-rows:62px minmax(0,1fr) clamp(105px,16.8%,158px) 76px }
