@@ -85,23 +85,6 @@ counts its duration and games from the restart. No names, invite codes, sets,
 cards, cookies or addresses are logged.
 
 ### Session replay
-||||||| parent of 2de90f791 (Log one line when a shared draft ends)
-Session replay and heatmaps use Umami's recorder for every solo draft or sealed run a
-player starts or continues with the set picker's button at `/play/limited`, and for a stable 5%
-sample of all other browser sessions, first sessions included. Opening `/play/limited`, a sealed
-pool that reopens by itself and the saved-pool list do not count. Session storage keeps the sample
-decision across reloads and navigation within the session. Signed-in players, restored accounts
-and guests follow the same policy. Local previews, development routes, operator smoke tabs and
-private play, shared drafts at a table included, remain excluded. Conditional loading delays
-recorder-backed heatmaps until the browser becomes eligible; the ordinary Umami tracker and Core
-Web Vitals still load at page start. Umami applies the website's replay sample rate after the
-recorder loads, so this policy holds only with that rate set to 1. Umami's server-side 20-minute
-duration cap and masking limits also still apply. Inputs remain masked and authentication tokens
-remain in HttpOnly cookies. Replays may contain exact SPA URLs, deck names, card lists, and DOM
-attributes; these are accepted product telemetry for the restricted operator account. Do not
-place email addresses, login codes, or other credentials in non-input DOM text or attributes. The
-recorder has no stop/restart API, so eligibility controls when collection starts for the
-remainder of that page load.
 
 Umami's recorder keeps how the app looked and was used outside games: setup, decks, drafts, table
 lobbies, account and help pages. The client loads it in every visit, once the page is idle, for
