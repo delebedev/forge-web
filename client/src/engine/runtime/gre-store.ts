@@ -297,6 +297,11 @@ export class GreStore {
   bindPrompt(view: PromptView | null) {
     return this.dispatch.bindPrompt(view)
   }
+
+  watchChoices(responseSent: (choice: ClientToGREMessage) => void) {
+    return this.events.observe({ responseSent })
+  }
+
   get decisionHorizon(): GreDecisionHorizon | null {
     const prompt = this.dispatch.decisionHorizon
     if (prompt) {
@@ -882,13 +887,14 @@ export class GreStore {
     const respId = this.state.pendingActionsMsgId
     try {
       const type = ClientMessageType.PerformActionResp
-      const bytes = await buildGreWrapper({
+      const message = {
         type,
         systemSeatId,
         gameStateId,
         respId,
         performActionResp: { actions: [action] },
-      })
+      }
+      const bytes = await buildGreWrapper(message)
       if (
         this.sourceGeneration !== expectedGeneration ||
         this.state.pendingActionsMsgId !== respId
@@ -897,7 +903,7 @@ export class GreStore {
         return
       }
       if (this.send(bytes, expectedGeneration)) {
-        this.events.emit('responseSent')
+        this.events.emit('responseSent', message)
         this.events.emit('actionSent', action.actionType ?? 0)
         this.actionNotice.afterAction(action.actionType ?? 0)
         this.log(`Sent ${label}`)
@@ -1027,17 +1033,18 @@ export class GreStore {
     if (gameStateId <= 0) {
       throw new Error(`${typeName} requires its request gameStateId`)
     }
-    const bytes = await buildGreWrapper({
-      type: await enumValue('ClientMessageType', typeName),
+    const message = {
+      type: (await enumValue('ClientMessageType', typeName)) as ClientMessageType,
       ...payload,
       systemSeatId: this.viewerSeatId,
-    })
+    }
+    const bytes = await buildGreWrapper(message)
     if (isCurrent && !isCurrent()) {
       return false
     }
     const sent = this.send(bytes, generation)
     if (sent) {
-      this.events.emit('responseSent')
+      this.events.emit('responseSent', message)
       this.actionNotice.clear()
     }
     return sent

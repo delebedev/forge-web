@@ -1296,11 +1296,11 @@ export class GreSessionStore {
     }
   }
 
-  browserAdvice(): Promise<unknown> {
+  async browserAdvice(seat = 1): Promise<unknown> {
     if (!this.browserEngine || this.browserPhase !== 'active') {
       throw new Error('No active browser game')
     }
-    return this.browserEngine.advice()
+    return this.browserEngine.advice(seat)
   }
 
   async browserDiagnostics(): Promise<unknown> {

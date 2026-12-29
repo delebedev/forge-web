@@ -1,3 +1,5 @@
+import { ForgeHint, ForkIcon } from './ForgeHint'
+import type { BoardSnapshot } from '@engine/runtime/snapshot'
 import type { reviewEvents } from '@shared/observability/analytics-review'
 import {
   BrowserRecoveryError,
@@ -59,6 +61,8 @@ function Timeline({
   const [all, setAll] = useState(false)
   const rows = moments.slice(start, start + count).map((m, i) => ({ m, i: start + i }))
   const shown = rows.filter(({ i }) => all || i === index || highlight(moments, i))
+  const showHint =
+    origin === current && (current.kind === 'Cast' || current.kind === 'Play' || current.coachable)
   const info =
     status || error || (!origin && (current.reason ?? 'No playable choice has been recorded yet.'))
   useLayoutEffect(() => {
@@ -142,9 +146,22 @@ function Timeline({
             Cancel
           </button>
         ) : (
-          <button type="button" className={styles.primary} onClick={play} disabled={!origin}>
+          <button
+            type="button"
+            className={styles.primary}
+            onClick={play}
+            disabled={!origin}
+            aria-description={showHint ? 'Ask Forge in practice' : undefined}
+          >
             {!origin || origin === current ? (
-              'Play from here'
+              <>
+                Play from here
+                {showHint && (
+                  <small aria-hidden="true" className={styles.hintNote}>
+                    <ForkIcon /> Ask Forge in practice
+                  </small>
+                )}
+              </>
             ) : (
               <>
                 Play from last choice
@@ -169,7 +186,7 @@ function ReviewBoard({
   timeline,
   onReportBug,
 }: {
-  timeline?: ReactNode
+  timeline: ReactNode | ((board: BoardSnapshot) => ReactNode)
   onReportBug: () => void
   store: GreStore
   practice?: Practice
@@ -199,7 +216,7 @@ function ReviewBoard({
   return (
     <Board
       board={board}
-      timeline={timeline}
+      timeline={typeof timeline === 'function' ? timeline(board) : timeline}
       onReportBug={onReportBug}
       interactive={!!practice}
       soloReview={!practice}
@@ -387,23 +404,35 @@ export default function GameReview({
       controls.current?.focus({ preventScroll: true })
     }
   }, [practice])
-  const practiceControls = (
-    <section
-      ref={controls}
-      tabIndex={-1}
-      className={styles.practice}
-      aria-label="Practice controls"
-      data-practice-controls=""
-    >
-      <strong>Practice · {origin?.turn ? 'Turn ' + origin.turn : 'Opening hand'}</strong>
-      <button type="button" onClick={back}>
-        Back to review
-      </button>
-      <button type="button" onClick={close}>
-        {exitLabel}
-      </button>
-    </section>
-  )
+  function practiceControls(board: BoardSnapshot) {
+    if (!practice) {
+      return null
+    }
+    const decision = practice.store.decisionHorizon
+    return (
+      <section
+        ref={controls}
+        tabIndex={-1}
+        className={styles.practice}
+        aria-label="Practice controls"
+        data-practice-controls=""
+      >
+        <strong>Practice · {origin?.turn ? 'Turn ' + origin.turn : 'Opening hand'}</strong>
+        <ForgeHint
+          ask={practice.ask}
+          board={board}
+          store={practice.store}
+          original={decision?.promptKey === practice.restoredKey ? origin : undefined}
+        />
+        <button type="button" onClick={back}>
+          Back to review
+        </button>
+        <button type="button" onClick={close}>
+          {exitLabel}
+        </button>
+      </section>
+    )
+  }
   return (
     <section
       className={styles.room}

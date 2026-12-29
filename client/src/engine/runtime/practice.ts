@@ -32,6 +32,7 @@ export type Moment = {
   image?: string | null
   kind: 'Cast' | 'Play' | 'Activate' | 'quiet' | 'choice' | 'event' | 'result' | 'action' | 'view'
   grpId?: number
+  coachable?: boolean
   responseType?: number
   eventId?: number
   stateId?: number
@@ -221,6 +222,15 @@ export async function reviewMoments(journal: TranscriptBundle): Promise<Moment[]
         owner,
         turn,
         ...describe(input, journal),
+        coachable: !!(
+          input.declareAttackersResp ||
+          input.declareBlockersResp ||
+          input.castingTimeOptionsResp ||
+          input.effectCostResp ||
+          input.performAutoTapActionsResp ||
+          input.numericInputResp ||
+          input.selectTargetsResp
+        ),
         responseType: input.type,
         grpId: input.performActionResp?.actions?.[0]?.grpId,
         image: journal.cards[String(input.performActionResp?.actions?.[0]?.grpId)]?.imageUrl,
@@ -300,7 +310,10 @@ export async function openPractice(
     if (priority.passing) {
       await priority.cancelYield()
     }
-    return { store, priority }
+    const restoredKey =
+      recovered.request && [recovered.request.gameStateId, recovered.request.msgId].join(':')
+    const ask = () => engine.advice(store.viewerSeatId)
+    return { store, priority, restoredKey, ask }
   } catch (error) {
     signal.removeEventListener('abort', dispose)
     dispose()
