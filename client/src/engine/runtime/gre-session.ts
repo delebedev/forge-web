@@ -1800,6 +1800,9 @@ export class GreSessionStore {
         gameHealth.failed(context, diagnostic.category)
       }
     }
+    if (context) {
+      gameHealth.retrying(context, diagnostic.category)
+    }
     this.browserWatchdog?.stop()
     const saved = await untilAborted(
       this.store.saver.claimCrashRetry(),
@@ -1816,7 +1819,6 @@ export class GreSessionStore {
     }
     if (context) {
       trackBrowserLifecycle('auto-retry', context, this.failureLifecycleDetail(error, diagnostic))
-      gameHealth.retrying(context, diagnostic.category)
     }
     this.store.disconnect('interrupted')
     const { matchId } = saved.config
@@ -1911,6 +1913,7 @@ export class GreSessionStore {
       if (this.config?.attemptId !== context.attemptId) {
         return
       }
+      gameHealth.left(context)
       if (this.browserPhase !== 'active' || !this.store.isBrowserBoardReady) {
         this.trackBrowserCancellation(context, 'page-exit')
       } else {
@@ -2010,6 +2013,7 @@ export class GreSessionStore {
   }
 
   private trackBrowserCancellation(context: BrowserAnalyticsContext, reason: string): void {
+    gameHealth.left(context)
     if (this.markBrowserTerminal(context)) {
       if (this.browserPhase === 'recovering' && !this.crashRetry) {
         trackGameRecovery('cancelled', context, performance.now() - this.browserStartedAt)

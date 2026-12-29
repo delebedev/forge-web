@@ -215,6 +215,36 @@ test('a game is lost once, also when Recover game brings it back', async () => {
   expect(outcomes()).toEqual(lost)
 })
 
+test('a crash on the answer that ends the game is still reported when the retry finishes it', async () => {
+  await start()
+  decide(1)
+  await crash()
+  end()
+  expect(outcomes()).toEqual(['game.ready', ['game.failed', 'play', 'runtime', true], 'game.ended'])
+})
+
+test('a crash whose retry the player does not wait for is a lost game', async () => {
+  await start()
+  decide(1)
+  void crash()
+  ;(session as unknown as { browserExitHandler(): void }).browserExitHandler()
+  const lost = ['game.ready', ['game.failed', 'play', 'runtime', false]]
+  expect(outcomes()).toEqual(lost)
+
+  // Another game starts while the crashed one still waits for its save.
+  sent = []
+  const claim = Promise.withResolvers<null>()
+  await start()
+  decide(1)
+  spies.push(spyOn(store.saver, 'claimCrashRetry').mockReturnValue(claim.promise))
+  const crashed = crash()
+  await start()
+  claim.resolve(null)
+  await crashed
+  decide(1)
+  expect(outcomes()).toEqual([...lost, 'game.ready'])
+})
+
 test('a game resumed on a new page is no new start, and its crash still counts', async () => {
   await start()
   decide(1)

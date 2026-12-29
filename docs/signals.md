@@ -61,6 +61,7 @@ anything else in it.
 - **Crashed share:** `game.failed` with `phase=play`, `saved=false` / `game.ready`.
 
 Leave the reasons `deck-rejected`, `stale-release` and `unsupported` out of all three: the game was
-refused, nothing broke. A failure that an automatic retry fixed has `saved=true`. A resumed game sends
-no second `game.ready`, and a page reports a game lost at most once. Not counted: a player who leaves
-while the game loads, and a saved game that cannot be reopened.
+refused, nothing broke. A failure that an automatic retry fixed has `saved=true`; if the player leaves
+before the retry is done, it counts as not saved. A resumed game sends no second `game.ready`, and a
+page reports a game lost at most once. Not counted: a player who leaves or reloads while the game
+loads without a fault, and a saved game that cannot be reopened.

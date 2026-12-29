@@ -74,10 +74,7 @@ export class GameHealth {
 
   /** The board can be played: for the first time, or again after a retry, resume or recovery. */
   ready(game: HealthGame): void {
-    if (this.retry && this.retry.game === game.statsId) {
-      this.fail(game, this.retry.reason, true)
-    }
-    this.retry = null
+    this.settleRetry(game, true)
     if (this.launch && this.launch.game === game.statsId) {
       const loadMs = bounded(performance.now() - this.launch.at, MAX_HEALTH_MS)
       this.launch = null
@@ -89,6 +86,11 @@ export class GameHealth {
     this.fail(game, reason, false)
   }
 
+  /** The player gave up on the game, or closed the page; a failure being retried is final then. */
+  left(game: HealthGame): void {
+    this.settleRetry(game, false)
+  }
+
   /** The start ended before the engine ran a game. */
   refused(game: HealthGame, reason: Refusal): void {
     this.launching(game)
@@ -96,12 +98,22 @@ export class GameHealth {
   }
 
   ended(game: HealthGame, turn: number, maxWaitMs: number): void {
+    // The retry can replay the answer that ends the game, with no decision after it.
+    this.settleRetry(game, true)
     this.finished.add(game.statsId)
     this.report(game, {
       event: 'game.ended',
       turn: bounded(turn, MAX_HEALTH_TURN),
       max_wait_ms: bounded(maxWaitMs, MAX_HEALTH_MS),
     })
+  }
+
+  private settleRetry(game: HealthGame, saved: boolean): void {
+    if (this.retry && this.retry.game === game.statsId) {
+      const { reason } = this.retry
+      this.retry = null
+      this.fail(game, reason, saved)
+    }
   }
 
   private fail(game: HealthGame, reason: Failed['reason'], saved: boolean): void {
@@ -114,8 +126,13 @@ export class GameHealth {
       this.savedFailures.add(once)
     } else {
       this.finished.add(game.statsId)
-      this.launch = null
-      this.retry = null
+      // The player may already have started another game.
+      if (phase === 'start') {
+        this.launch = null
+      }
+      if (this.retry?.game === game.statsId) {
+        this.retry = null
+      }
     }
     this.report(game, { event: 'game.failed', phase, reason, saved, match_id: game.matchId })
   }
