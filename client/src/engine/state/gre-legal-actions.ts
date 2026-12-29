@@ -4,7 +4,7 @@ import {
   type ManaSelection,
   type Action,
 } from '../generated/gre'
-import { actionLabel, actionTypeUsesAbilityRail, castKeywordName } from './gre-card-view'
+import { actionLabel, actionTypeUsesAbilityRail, castKeywordName } from './gre-action-label'
 import { companionOffer, manaRequirementsText } from './gre-labels'
 import {
   isRoom,
