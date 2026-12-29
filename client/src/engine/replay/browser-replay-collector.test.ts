@@ -68,6 +68,16 @@ test('browser replay preserves a viewable prefix and marks truncation at its mem
   expect(bundle.status?.truncated).toBe(true)
 })
 
+test('a restored match continues the same upload after its save writer rotates', () => {
+  const collector = new BrowserReplayCollector({
+    execution: 'browser',
+    matchId: 'browser-1',
+    attemptId: 'new-writer',
+    replayAttemptId: 'original-upload',
+  })
+  expect(collector.snapshot('streaming').context?.attemptId).toBe('original-upload')
+})
+
 test('failure diagnostics survive a full journal prefix without entering normal chunks', () => {
   const collector = new BrowserReplayCollector({ execution: 'browser', matchId: 'browser-1' }, 1)
   collector.incoming([{ type: 1 }])

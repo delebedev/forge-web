@@ -3,7 +3,9 @@ import {
   greInput,
   type ReplayPlan,
 } from '@engine/worker/browser-match-recovery'
-import { savedPlan, type SavedMatch, type SavedMatchStorage } from './saved-match'
+import type { SavedMatch, SavedMatchStorage } from './saved-match'
+import { savedPlan } from './saved-match-plan'
+import { untilAborted } from './saved-match-idb'
 
 export const CROSS_BUILD_RESUME_MS = 60_000
 
@@ -32,6 +34,7 @@ const unverified = () =>
 
 export class ResumeTrial {
   selected: boolean | null = null
+  destination?: string
   readonly saved: SavedMatch
 
   constructor(saved: SavedMatch) {
@@ -46,11 +49,8 @@ export class ResumeTrial {
     runningElsewhere: () => Promise<boolean>,
   ): Promise<ReplayPlan | undefined> {
     signal.throwIfAborted()
-    const stopped = new Promise<never>((_, reject) => {
-      signal.addEventListener('abort', () => reject(signal.reason), { once: true })
-    })
     // Keep the ordinary budget until the manifest actually identifies the destination.
-    const destination = await Promise.race([releaseId(), stopped])
+    const destination = (this.destination = await untilAborted(releaseId(), signal))
     if (!knownEngineId(destination) || !knownEngineId(this.saved.config.engineBuild)) {
       throw unverified()
     }
@@ -61,13 +61,10 @@ export class ResumeTrial {
     signal.throwIfAborted()
     boundDeadline()
     signal.throwIfAborted()
-    if (await Promise.race([runningElsewhere(), stopped])) {
-      throw new BrowserRecoveryError(
-        'This game is running in another tab.',
-        'cross-build-unverified',
-      )
+    if (await untilAborted(runningElsewhere(), signal)) {
+      throw new BrowserRecoveryError('This game is running in another tab.', 'running-elsewhere')
     }
-    return Promise.race([crossBuildPlan(this.saved, destination, storage, signal), stopped])
+    return untilAborted(crossBuildPlan(this.saved, destination, storage, signal), signal)
   }
 }
 

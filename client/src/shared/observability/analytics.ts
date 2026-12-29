@@ -148,7 +148,9 @@ export type BrowserFailureStage =
 /** Why a recovery's replay of the saved match could not continue it. */
 export type BrowserRecoveryReason =
   | 'decision-differs'
-  | 'resync-differs'
+  | 'checkpoint-state-id-differs'
+  | 'reconnect-state-id-differs'
+  | 'reconnect-state-missing'
   | 'state-differs'
   | 'random-differs'
   | 'ai-search-unrepeatable'
@@ -160,8 +162,27 @@ export type BrowserRecoveryReason =
   | 'cross-build-unverified'
   | 'cross-build-already-tried'
   | 'cross-build-save-changed'
+  | 'save-changed'
+  | 'save-commit-failed'
+  | 'running-elsewhere'
   | 'match-start-failed'
   | 'replay-threw'
+
+export type RecoveryStateSequence = {
+  phase: 'checkpoint' | 'reconnect'
+  expected: number
+  actual?: number
+}
+
+function recoverySequenceData(sequence?: RecoveryStateSequence): AnalyticsProps {
+  return sequence
+    ? {
+        recovery_phase: sequence.phase,
+        expected_state_id: sequence.expected,
+        ...(sequence.actual != null ? { actual_state_id: sequence.actual } : {}),
+      }
+    : {}
+}
 
 export type BrowserFailureDiagnostic = {
   snapshot?: BrowserFailureSnapshot
@@ -186,6 +207,7 @@ export type BrowserFailureDiagnostic = {
   aiTimeouts?: number
   /** Why a recovery replay failed, for `operation: 'recovery'`. */
   recoveryReason?: BrowserRecoveryReason
+  recoverySequence?: RecoveryStateSequence
 }
 
 type ExecutionAnalyticsContext = {
@@ -228,6 +250,7 @@ export function trackGameRecovery(
   reason?: BrowserRecoveryReason,
   /** `succeeded`: the part of `durationMs` spent replaying, once the engine ran. */
   replayMs?: number,
+  sequence?: RecoveryStateSequence,
 ): void {
   track(EVENTS.GAME_RECOVERY, {
     ...browserContextData(context),
@@ -235,6 +258,7 @@ export function trackGameRecovery(
     ...(durationMs != null ? { duration_ms: Math.max(0, Math.round(durationMs)) } : {}),
     ...(replayMs != null ? { replay_ms: Math.max(0, Math.round(replayMs)) } : {}),
     ...(reason ? { reason } : {}),
+    ...recoverySequenceData(sequence),
   })
 }
 
@@ -268,6 +292,7 @@ export function trackGameResume(
     turn?: number
     ageMs?: number
     crossBuild?: true
+    sequence?: RecoveryStateSequence
   } = {},
 ): void {
   track(EVENTS.GAME_RESUME, {
@@ -284,6 +309,7 @@ export function trackGameResume(
     ...(detail.turn != null ? { turn: detail.turn } : {}),
     ...(detail.ageMs != null ? { age_ms: Math.max(0, Math.round(detail.ageMs)) } : {}),
     ...(detail.crossBuild ? { cross_build: true } : {}),
+    ...recoverySequenceData(detail.sequence),
   })
 }
 
