@@ -31,5 +31,12 @@ and can challenge someone else. Solo records stay separate.
 Friends trust the host with hidden cards. Running Forge on a server would
 remove that trust and allow host migration at the cost of operating a second
 engine runtime. The relay can read the checkpoint. Keep it out of logs and
-discard it with the pod. A server restart or losing the host for more than
-60 seconds ends the pod. Games retain their own recovery rules.
+discard it with the pod. Only a planned stop writes it to disk, for the next server to read and delete.
+Losing the host for more than 60 seconds ends the pod.
+Games retain their own recovery rules.
+
+A planned server restart pauses a pod [like a table](010-invite-only-tables.md#consequences):
+the next server gets its people, picks and decks. A game being played from the pod
+ends. Both players return to the pod with their decks and can challenge each
+other again. Keeping the game would need the link between it and its pod in the
+file too, for a case that is rare and costs one game.

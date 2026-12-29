@@ -93,7 +93,7 @@ new Logger('io.ktor.server.Application').info(`Responding at http://${web.host}:
 replays.startMaintenance()
 // An older server may still write to the state folder. What it wrote since the start is indexed here, and only
 // then may games be archived: that rewrites their commit records.
-void (friends?.tables.handover.over ?? Bun.sleep(HANDOVER_MS)).then(() => {
+void (friends?.handover.over ?? Bun.sleep(HANDOVER_MS)).then(() => {
   replays.startMaintenance()
   archive?.start()
 })

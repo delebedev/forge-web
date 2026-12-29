@@ -44,17 +44,17 @@ server at a time. Rehearse a release with migrations on a copy of the database.
 Send SIGTERM (or SIGINT) once and wait for exit code 0. This usually takes well under a second. A request that
 stalls can hold it for more than ten, so allow 30 seconds before killing it.
 
-The server finishes writing the replay chunks it accepted, saves the tables of friends to `tables.json`, closes
+The server finishes writing the replay chunks it accepted, saves the tables and draft pods of friends to `tables.json`, closes
 their connections and finishes open requests. Killed before that, it loses what a crash loses.
 
-Pages keep trying for two minutes. A table's connection closes with 1012, and a server that stops answers 503
+Pages keep trying for two minutes. The connection of a table or pod closes with 1012, and a server that stops answers 503
 to a new one, which pages also treat as a lost connection. The proxy must pass both on. Never
 answer 200 or a page of your own for `/api` while no server runs.
 
 ## Replace it
 
 **Stop, then start.** Works between any two releases that know the database. Until the new server
-is ready, `/api` fails. Start it within two minutes, or the tables end.
+is ready, `/api` fails. Start it within two minutes, or the tables and pods end.
 
 **Two servers for a moment.** Something always answers. Both use the same state directory and settings, and
 different ports:
@@ -64,33 +64,36 @@ different ports:
 3. Stop the old one, at most 60 seconds after the new one started.
 
 Until the old server has stopped, for at most 60 seconds, the new one answers 503 to a connection for a table
-it does not know. It takes over the tables as soon as the old one has saved them. After the 60 seconds
-it tells such a page that its table is gone. Archiving replays also waits for the old server. A
+or pod it does not know. It takes them over as soon as the old one has saved them. After the 60 seconds
+it tells such a page that its table or pod is gone. Archiving replays also waits for the old server. A
 server started alone waits the full 60 seconds too, unless it finds a `tables.json`, because it cannot tell
 whether another one runs.
 
-`tables.json` means that the tables and the accepted replay chunks are on disk. The old server may still finish
+`tables.json` means that the tables, the pods and the accepted replay chunks are on disk. The old server may still finish
 a request that writes to the database. Its exit is the end.
 
 **Going back** is the same change with the older release as the new server. If the older one still runs, send
-requests back to it and stop the newer one at once: it gives its tables back. Two limits:
+requests back to it and stop the newer one at once: it gives its tables and pods back. Three limits:
 
 - A server refuses a database with migrations it does not know. Going back over a migration needs the backup.
 - A release from before servers could overlap has to be started after the newer one has stopped.
+- A release from before pods were saved ends them.
 
 While two servers run, the older one also works on the migrated database. A migration that removes or
 renames what it uses needs stop, then start.
 
 ## What survives
 
-|                                                 | Planned restart                             | Crash or kill |
-| ----------------------------------------------- | ------------------------------------------- | ------------- |
-| Accounts, sessions, saved decks, course records | yes                                         | yes           |
-| Replay chunks the server confirmed              | yes                                         | yes           |
-| Solo games, which run in the page               | yes                                         | yes           |
-| Tables of friends and their games               | yes, if a server is back within two minutes | no            |
-| Two-player rooms, draft pods and their games    | no                                          | no            |
-| Rate limit counters                             | no                                          | no            |
+|                                                 | Planned restart                                            | Crash or kill |
+| ----------------------------------------------- | ---------------------------------------------------------- | ------------- |
+| Accounts, sessions, saved decks, course records | yes                                                        | yes           |
+| Replay chunks the server confirmed              | yes                                                        | yes           |
+| Solo games, which run in the page               | yes                                                        | yes           |
+| Tables of friends and their games               | yes, if a server is back within two minutes                | no            |
+| Draft pods: people, picks and decks             | yes, if a server is back within two minutes                | no            |
+| Games of a draft pod                            | no, but their players are back in the pod with their decks | no            |
+| Two-player rooms                                | no                                                         | no            |
+| Rate limit counters                             | no                                                         | no            |
 
 A machine restart is a planned restart if the service manager sends SIGTERM and waits, otherwise a crash.
 The reasons are in [ADR 010](adr/010-invite-only-tables.md#consequences).

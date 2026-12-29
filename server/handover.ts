@@ -1,10 +1,19 @@
-/** How a server passes its tables to the next one on the same state folder, which may already be running. */
-import { saveTables, takeTables } from './table-file.ts'
-import type { Table } from './table-lobby.ts'
+/** How a server passes its tables and draft pods to the next one on the same state folder, which may already be running. */
+import { HOST_GRACE_MS } from './contract/table-wire.ts'
+import { saveTables, takeTables, type Kept } from './table-file.ts'
 
 /** A new server waits this long for the old one to stop. */
 export const HANDOVER_MS = 60_000
 const LOOK_MS = 100
+/** After a restart the host's page may still be waiting for its next try, or be asleep. */
+export const RESTART_GRACE_MS = 2 * HOST_GRACE_MS
+/** Service restart: not a `TABLE_CLOSE` code, so the page connects again. */
+const RESTARTING = 1012
+
+/** Closes a connection to something that the next server restores. */
+export function pauseSocket(socket: { close: (code: number, reason: string) => void }) {
+  socket.close(RESTARTING, 'Server restarting')
+}
 
 /**
  * The old server writes the file once its replay chunks are on disk, also without tables. Requests it already accepted
@@ -16,15 +25,21 @@ export class Handover {
   readonly over: Promise<void>
   private finish!: () => void
   private readonly file: string | null
-  private readonly restore: (tables: Table[]) => void
+  private restore!: (kept: Kept) => void
+  /** Set for good once this server saves what it has. */
+  stopping = false
   private looking: ReturnType<typeof setInterval> | undefined
   private deadline: ReturnType<typeof setTimeout> | undefined
 
-  constructor(file: string | null, restore: (tables: Table[]) => void) {
+  constructor(file: string | null) {
     this.file = file
-    this.restore = restore
     this.over = new Promise((resolve) => (this.finish = resolve))
-    if (file === null) {
+  }
+
+  /** Takes over what an older server leaves, now or while this one already runs. */
+  start(restore: (kept: Kept) => void) {
+    this.restore = restore
+    if (this.file === null) {
       this.finish()
       return
     }
@@ -38,14 +53,20 @@ export class Handover {
     return this.deadline !== undefined
   }
 
-  /** Stops looking and returns whether the tables are safe for the next server. */
-  save(tables: () => readonly Table[]): boolean {
+  /** Whether to answer 503 for a code. Answering `gone` would end something that is only paused. */
+  refuses(known: boolean): boolean {
+    return this.stopping || (this.waiting && !known)
+  }
+
+  /** Stops looking and returns whether everything is safe for the next server. */
+  save(kept: () => Kept): boolean {
+    this.stopping = true
     clearInterval(this.looking)
     let saved: ReturnType<typeof saveTables> = false
     // Another server that stops at the same moment may leave its file first; its tables go into this one.
     for (let attempt = 0; this.file !== null && attempt < 5; attempt++) {
       this.look()
-      saved = saveTables(this.file, tables(), this.waiting)
+      saved = saveTables(this.file, kept(), this.waiting)
       if (saved !== 'occupied') {
         break
       }
@@ -55,9 +76,9 @@ export class Handover {
   }
 
   private look() {
-    const { tables, last } = takeTables(this.file!)
-    if (tables.length > 0) {
-      this.restore(tables)
+    const { last, ...kept } = takeTables(this.file!)
+    if (kept.tables.length > 0 || kept.pods.length > 0) {
+      this.restore(kept)
     }
     if (last) {
       this.end()

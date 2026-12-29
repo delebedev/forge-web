@@ -26,7 +26,9 @@ import {
   uniquePlayerName,
   type FriendAccess,
 } from './friend-access.ts'
+import { pauseSocket, RESTART_GRACE_MS, type Handover } from './handover.ts'
 import { empty, json, readBounded, type Routes } from './platform/http.ts'
+import { Logger } from './platform/log.ts'
 import { acceptCheckpoint, recordPick } from './pod-draft.ts'
 import {
   personAt,
@@ -43,6 +45,9 @@ import type { ReservedDuel, TableRelay } from './tables.ts'
 const MAX_PODS = 64
 const MAX_CREATE_BYTES = 4096
 
+/** Lines never carry codes, names, lists, cookies or addresses. */
+const log = new Logger('forge.web.server.friends.PodRelay')
+
 function nameFor(pod: Pod, browserId: string, wanted: string): string {
   const taken = new Set(
     [...pod.people.values()]
@@ -57,11 +62,16 @@ function refuse(socket: PodSocket, reason: TableCloseReason) {
   socket.close(TABLE_CLOSE[reason], reason)
 }
 
-function hangUp(person: Person, reason: TableCloseReason) {
+function hangUp(person: Person, reason: TableCloseReason | 'paused') {
   const { socket } = person
   if (socket !== null) {
     person.socket = null
-    refuse(socket, reason)
+    if (reason === 'paused') {
+      socket.data.place = null
+      pauseSocket(socket)
+    } else {
+      refuse(socket, reason)
+    }
   }
 }
 
@@ -71,10 +81,19 @@ export class PodRelay {
 
   private readonly access: FriendAccess
   private readonly tables: TableRelay
+  private readonly handover: Handover
 
-  constructor(access: FriendAccess, tables: TableRelay) {
+  constructor(access: FriendAccess, tables: TableRelay, handover: Handover) {
     this.access = access
     this.tables = tables
+    this.handover = handover
+  }
+
+  restore(saved: readonly Pod[]) {
+    for (const pod of saved) {
+      this.add(pod, RESTART_GRACE_MS)
+    }
+    log.info('Pods restored', { restored: saved.length, open: this.pods.size })
   }
 
   routes(): Routes {
@@ -89,6 +108,9 @@ export class PodRelay {
           const wanted = body && parseRelayJson(CreatePodSchema, new TextDecoder().decode(body))
           if (wanted === null) {
             return empty(400, NO_STORE)
+          }
+          if (this.handover.stopping) {
+            return empty(503, NO_STORE)
           }
           for (const pod of this.pods.values()) {
             if (pod.host.browserId === browserId) {
@@ -108,9 +130,7 @@ export class PodRelay {
             draft: null,
             duels: new Set(),
           }
-          this.pods.set(code, pod)
-          this.awaitHost(pod)
-          this.timer ??= setInterval(() => this.pingAll(), PING_MS).unref()
+          this.add(pod)
           return json({ code } satisfies TableCode, 201, NO_STORE)
         },
       },
@@ -122,6 +142,10 @@ export class PodRelay {
   }
 
   upgrade(req: Request, url: URL, server: Server<PodSocketData>, ip: string): Response | undefined {
+    const code = url.pathname.slice(POD_SOCKET.length)
+    if (this.handover.refuses(this.pods.has(code))) {
+      return empty(503, NO_STORE)
+    }
     const browserId = this.access.connector(req, ip)
     if (browserId === null) {
       return empty(404, NO_STORE)
@@ -129,7 +153,7 @@ export class PodRelay {
     const page = RelayPageSchema.safeParse(url.searchParams.get('page'))
     const data: PodSocketData = {
       pod: true,
-      code: url.pathname.slice(POD_SOCKET.length),
+      code,
       browserId,
       page: page.success && url.searchParams.get('v') === String(POD_VERSION) ? page.data : null,
       place: null,
@@ -222,10 +246,24 @@ export class PodRelay {
     publish(pod)
   }
 
-  stop() {
-    for (const pod of this.pods.values()) {
-      this.end(pod, 'restart')
+  kept(): Pod[] {
+    return [...this.pods.values()]
+  }
+
+  /** Lets the pages of saved pods wait for the next server, or ends every pod. */
+  stop(saved: boolean) {
+    if (saved) {
+      log.info('Pods saved', { saved: this.pods.size })
     }
+    for (const pod of this.pods.values()) {
+      this.end(pod, saved ? 'paused' : 'restart')
+    }
+  }
+
+  private add(pod: Pod, grace?: number) {
+    this.pods.set(pod.code, pod)
+    this.awaitHost(pod, grace)
+    this.timer ??= setInterval(() => this.pingAll(), PING_MS).unref()
   }
 
   private apply(pod: Pod, person: Person, command: PodCommand): boolean {
@@ -410,9 +448,9 @@ export class PodRelay {
     hangUp(person, why)
   }
 
-  private awaitHost(pod: Pod) {
+  private awaitHost(pod: Pod, grace = HOST_GRACE_MS) {
     clearTimeout(pod.grace)
-    pod.grace = setTimeout(() => this.end(pod, 'hostLeft'), HOST_GRACE_MS).unref()
+    pod.grace = setTimeout(() => this.end(pod, 'hostLeft'), grace).unref()
   }
 
   private pingAll() {
@@ -426,7 +464,7 @@ export class PodRelay {
     }
   }
 
-  private end(pod: Pod, reason: TableCloseReason) {
+  private end(pod: Pod, reason: TableCloseReason | 'paused') {
     this.pods.delete(pod.code)
     clearTimeout(pod.grace)
     for (const duel of pod.duels) {

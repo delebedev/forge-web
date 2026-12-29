@@ -11,7 +11,6 @@ import {
   browser,
   connect,
   post,
-  deck,
   drop,
   newPage,
   playing,
@@ -118,7 +117,7 @@ test('a new server takes the tables over from a running one, beside its own', as
 
   stopOld()
   expect(await host.ended()).toBe(1012)
-  await relay.tables.handover.over
+  await relay.handover.over
   expect(existsSync(file)).toBe(false)
   const back = connect(code, cookies[0]!, { page: hostPage, game: 1 })
   expect(await back.sync()).toMatchObject({ you: 1, stage: 'playing', game: 1, last: null })
@@ -147,11 +146,11 @@ test('a server that stops never replaces the file of another one', async () => {
   const stopOld = startBeside(file)
   const second = await seated(1)
   // The old server finishes its file between the last look of the new one and its save.
-  const { save: write } = relay.tables.handover
-  relay.tables.handover.save = (tables) =>
-    write.call(relay.tables.handover, () => {
+  const { save: write } = relay.handover
+  relay.handover.save = (kept) =>
+    write.call(relay.handover, () => {
       stopOld()
-      return tables()
+      return kept()
     })
   save()
   start(file)
@@ -167,7 +166,7 @@ test('a server without tables also says that it is done', async () => {
   const stopOld = startBeside(file)
   expect(await unknown()).toBe(503)
   stopOld()
-  await relay.tables.handover.over
+  await relay.handover.over
   expect(await connect('0'.repeat(32), cookie).ended()).toBe('gone')
 })
 
@@ -264,23 +263,6 @@ test('a file that is too old, damaged or from a newer server is dropped', async 
   writeFileSync(file, content)
   start(file)
   expect(await connect(code, cookies[0]!).sync()).toMatchObject({ you: 1, stage: 'lobby' })
-})
-
-test('a duel from a draft pod ends with its pod', async () => {
-  const file = newFile()
-  start(file)
-  const { cookies } = await seated(1)
-  const [host, guest] = cookies.map((cookie, index) => ({
-    browserId: cookie.split('=')[1]!,
-    name: `Player ${index}`,
-    deck: deck('Pod'),
-  }))
-  const { code } = relay.tables.reserveDraftDuel(host!, guest!, () => {})!
-  const page = connect(code, cookies[0]!)
-  await page.sync()
-  save()
-  expect(await page.ended()).toBe('restart')
-  expect(readFileSync(file, 'utf8')).not.toContain(code)
 })
 
 test('tables that cannot be saved end, and nothing about them is logged', async () => {
