@@ -4,7 +4,7 @@ This starts a game, turns the engine's messages into what the board shows, and s
 
 It is not the rules engine. Forge decides what is legal and how the computer plays, and [browser-engine](../../../browser-engine/README.md) builds it for the browser. Drawing is in [features/match](../features/match/README.md).
 
-**Start here:** [gre-session.ts](runtime/gre-session.ts) starts, resumes and recovers games. [gre-store.ts](runtime/gre-store.ts) holds the running one. GRE, the Game Rules Engine, names the message format.
+**Start here:** [gre-session.ts](runtime/gre-session.ts) starts, resumes and recovers games. [gre-store.ts](runtime/gre-store.ts) holds the running one. GRE, the Game Rules Engine, names the message format. Before changing the state or the stack, read the [state rules](AGENTS.md).
 
 - `worker` runs the engine beside the page and replaces it when it fails.
 - `wire` reads and writes the messages. `generated` holds their types: run `bun run gre:proto` instead of editing them.
