@@ -154,3 +154,9 @@
   .deckConfig { grid-template-columns: minmax(0, 1fr); }
   .tabletopShell { border-radius: 18px; }
 }
+.review { background:none; color:var(--public-accent); font:inherit; border:0; cursor:pointer; margin-top:16px; text-decoration: underline; text-underline-offset:4px; }
+.reviewMenu { border:1px solid var(--public-line); padding:11px; background:var(--public-field); color:var(--ink); font:500 14px var(--public-body); border-radius:4px; cursor:pointer }
+.reviewMenu:hover { color:var(--public-accent) }
+@media (min-width:1120px) and (min-height:590px) {
+  .compactOnly {display:none !important}
+}

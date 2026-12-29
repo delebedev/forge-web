@@ -78,7 +78,8 @@ export function createOpponentFields(byId: ById, open: (seat: SeatBoard) => void
       entry.el.setAttribute('aria-label', label + ', ' + name)
       entry.plate.dataset['seatName'] = name
       entry.life.dataset['life'] = entry.life.textContent = String(p.lifeTotal)
-      const portrait = seat.commanderPortrait || seat.commanders.find((c) => c.imageUrl)?.imageUrl
+      const portrait =
+        seat.commanderPortrait || seat.commanders.find((c) => c.artwork)?.artwork?.imageUrl
       if (portrait) {
         entry.life.style.setProperty(
           '--leader-art',

@@ -170,7 +170,6 @@ test('each face in the casting menu is drawn in its own colour', () => {
     manaCost,
     powerToughness: '',
     rulesText: '',
-    imageUrl: '',
   })
   const frames = (view: Partial<CardView>, ...actions: Array<[ActionType, number?]>) => {
     const source = card({ ...base, ...view })
@@ -257,7 +256,6 @@ test('an Adventure with a parent group id shows the spell and sends the original
         manaCost: '{1}{R}',
         powerToughness: '',
         rulesText: '',
-        imageUrl: '',
       },
     ],
   })
@@ -399,4 +397,38 @@ test('a loyalty choice shows its cost once and sends the exact offer', () => {
   ])
   versions[1].choose()
   expect(sent).toEqual([offers[1].key])
+})
+
+test('a cast uses the reverse illustration as a unit or borrows the entire front', () => {
+  const front = { imageUrl: 'front.jpg', artist: 'Front painter' }
+  const reverse = (artwork?: CardView['artwork']) => {
+    const source = card({
+      ...midgameBoard().battlefield[0]!,
+      grpId: 1,
+      name: 'Front',
+      faceLayout: 'Modal',
+      artwork: front,
+      linkedFaces: [
+        {
+          grpId: 2,
+          name: 'Back',
+          typeLine: 'Instant',
+          manaCost: '{U}',
+          rulesText: 'Draw.',
+          powerToughness: '',
+          artwork,
+        },
+      ],
+    })
+    const offer = offerOf({
+      actionType: ActionType.CastMdfc,
+      instanceId: source.id,
+      grpId: 2,
+      cardName: 'Back',
+      label: 'Cast Back',
+    } as LegalAction)
+    return offeredVersions({ card: source, offers: [offer], close: () => {} })[0]!.face.artwork
+  }
+  expect(reverse()).toEqual(front)
+  expect(reverse({ imageUrl: 'back.jpg' })).toEqual({ imageUrl: 'back.jpg' })
 })

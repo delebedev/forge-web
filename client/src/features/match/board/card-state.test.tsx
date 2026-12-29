@@ -40,7 +40,6 @@ test('battlefield Room shows both current door states', () => {
     playableLand: false,
     playableSpell: false,
     playableActivation: false,
-    imageUrl: '',
     controllerSeatId: 1,
     roomDoors: [
       { grpId: 901, name: 'Surgical Suite', manaCost: '{1}{W}', unlocked: true },
@@ -79,7 +78,6 @@ test('card action tuples keep normal and distinct alternate casts correlated', (
     playableLand: false,
     playableSpell: false,
     playableActivation: false,
-    imageUrl: '',
     controllerSeatId: 1,
   }
 

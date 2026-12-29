@@ -18,8 +18,9 @@ const ORIGIN = 'http://127.0.0.1:5173'
 export let server: ReturnType<typeof testServer>
 export let relay: FriendRelay
 
-export function start() {
-  relay = new FriendRelay(ORIGIN)
+/** With `tablesFile`, a relay that keeps its tables over a restart. */
+export function start(tablesFile?: string) {
+  relay = new FriendRelay(ORIGIN, tablesFile)
   server = testServer({}, { friends: relay })
 }
 

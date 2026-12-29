@@ -137,7 +137,12 @@ test('a cut leaves the clocks out, and a message that holds only a clock', () =>
 
 test('a card is saved with its picture and without the engine’s token script', () => {
   const cards = { 2: { name: 'Goblin Token', tokenScript: 'r_1_1_goblin' } }
-  expect(picturedCards(cards as never, { 'token:r_1_1_goblin': ['token'] })).toEqual({
-    2: { name: 'Goblin Token', imageUrl: 'token' },
+  expect(
+    picturedCards(cards as never, {
+      'token:r_1_1_goblin': ['token', null],
+      'artist:token:r_1_1_goblin': ['Painter', null],
+    }),
+  ).toEqual({
+    2: { name: 'Goblin Token', imageUrl: 'token', artist: 'Painter' },
   } as never)
 })

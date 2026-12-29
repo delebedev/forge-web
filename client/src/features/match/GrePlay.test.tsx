@@ -1,3 +1,6 @@
+import { tableTargetBoard } from './catalogue/table-fixtures'
+import { Board } from './tabletop/Board'
+import { outcomeBoard } from './catalogue/fixtures'
 import { afterAll, beforeAll, expect, test } from 'bun:test'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { GrePlay } from './GrePlay'
@@ -103,4 +106,26 @@ test('fetching the puzzle and starting the engine share the same loading screen'
   expect(render(true)).toContain('Opening puzzle')
   expect(render(true)).toContain('Cancel')
   expect(render(true)).toBe(render(false))
+})
+
+test('the result has a single battlefield action and keeps the fallback without history', () => {
+  const board = outcomeBoard()
+  const solo = renderToStaticMarkup(
+    <Board board={board} interactive onHistory={() => {}} timeline={<nav />} />,
+  )
+  expect(solo.match(/Review game/g)).toHaveLength(1)
+  expect(solo).not.toContain('View battlefield')
+  const ordinary = renderToStaticMarkup(<Board board={board} interactive />)
+  expect(ordinary).toContain('View battlefield')
+  expect(ordinary).not.toContain('Review game')
+})
+
+test('solo review names the active seat and preserves the viewer perspective', () => {
+  const board = tableTargetBoard()
+  const status = (activeSeatId: number) =>
+    renderToStaticMarkup(
+      <Board board={{ ...board, activeSeatId }} interactive={false} replay soloReview />,
+    )
+  expect(status(3)).toContain('Seat 3’s turn')
+  expect(status(board.viewerSeatId)).toContain('Your turn')
 })

@@ -91,10 +91,17 @@ function makeSmokeConfig({
   const operatorToken = `forge-web-${name}-operator-secret-1234567890`
   const friends =
     name === 'engine' ? `LEYLINE_WEB_FRIENDS_PREVIEW_ORIGIN=http://127.0.0.1:${frontendPort} ` : ''
-  const webCommand = `bash -lc 'set -o pipefail; ${friends}LEYLINE_WEB_BROWSER_ERRORS_DSN=${reportingDsn} LEYLINE_WEB_PORT=${webPort} LEYLINE_WEB_LOGIN_CODE=123456 LEYLINE_WEB_ALLOW_FIXED_LOGIN_CODE=true LEYLINE_WEB_RATE_LIMIT_ENABLED=false LEYLINE_WEB_AUTH_SECRET=forge-web-${name}-test-secret-1234567890 LEYLINE_WEB_REPLAY_OPERATOR_TOKEN=${operatorToken} LEYLINE_PATHS_STATE="${stateDir}" ${serverCommand} 2>&1 | tee ${serverLog} >&2'`
+  const serverPid = `${stateDir}/server.pid`
+  // A test restarts the engine suite's server by stopping it: after a clean exit it starts again.
+  const runServer =
+    name === 'engine'
+      ? `bash -c "mkdir -p ${stateDir}; echo \\$\\$ > ${serverPid}; exec ${serverCommand}"; do :; done`
+      : serverCommand
+  const loop = name === 'engine' ? 'while ' : ''
+  const webCommand = `bash -lc 'set -o pipefail; ${loop}${friends}LEYLINE_WEB_BROWSER_ERRORS_DSN=${reportingDsn} LEYLINE_WEB_PORT=${webPort} LEYLINE_WEB_LOGIN_CODE=123456 LEYLINE_WEB_ALLOW_FIXED_LOGIN_CODE=true LEYLINE_WEB_RATE_LIMIT_ENABLED=false LEYLINE_WEB_AUTH_SECRET=forge-web-${name}-test-secret-1234567890 LEYLINE_WEB_REPLAY_OPERATOR_TOKEN=${operatorToken} LEYLINE_PATHS_STATE="${stateDir}" ${runServer} 2>&1 | tee ${serverLog} >&2'`
 
   return defineConfig({
-    metadata: { serverLog, reportingDsn, operatorToken },
+    metadata: { serverLog, serverPid, reportingDsn, operatorToken },
     testDir: './e2e',
     testMatch,
     timeout,

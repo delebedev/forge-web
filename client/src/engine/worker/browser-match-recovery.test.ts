@@ -1,4 +1,5 @@
-import { expect, it } from 'bun:test'
+import { expect, it, mock, spyOn } from 'bun:test'
+import { openPractice } from '@engine/runtime/practice'
 import {
   buildGreWrapper,
   decodeMessage,
@@ -8,7 +9,7 @@ import {
 import { buildBootstrapMessages } from '@engine/wire/gre-bootstrap'
 import { BrowserReplayCollector } from '@engine/replay/browser-replay-collector'
 import { BrowserMatchSource } from './browser-match-source'
-import { BrowserEngineFailure, type BrowserEngine } from './browser-engine'
+import { BrowserEngineFailure, BrowserEngine } from './browser-engine'
 import type { BrowserRecoveryReason } from '@shared/observability/analytics'
 import {
   BrowserRecoveryError,
@@ -59,7 +60,8 @@ async function frame(messages: ProtoObject[]) {
 async function fixture(
   diverge = false,
   wrongBoard = false,
-  resync: 'full' | 'diff' | 'no-connect' | 'split' | 'skipped-id' = 'full',
+  resync:
+    'full' | 'diff' | 'no-connect' | 'split' | 'skipped-id' | 'wrong-id' | 'wrong-offers' = 'full',
   trailing = false,
   pending: 'actions' | 'optional' = 'actions',
   // Where the engine's random stream stood as each answer arrived: recorded, and in the replay the
@@ -144,7 +146,7 @@ async function fixture(
         source.receiveFrame(first.payload)
       }
       if (sent.length === 3) {
-        const prompt = decision(9, 11)
+        const prompt = decision(9, resync === 'wrong-id' ? 99 : 11)
         if (diverge) {
           prompt['actionsAvailableReq'] = { actions: [{ actionType: 4 }] }
         }
@@ -163,6 +165,9 @@ async function fixture(
       }
       if (sent.length === (tail ? 6 : 5)) {
         const prompt = tail ? request(next, 14) : decision(next, 14)
+        if (resync === 'wrong-offers') {
+          prompt['actionsAvailableReq'] = { actions: [{ actionType: 4 }] }
+        }
         const currentBoard = board(next, wrongBoard ? 19 : 20)
         if (resync === 'diff') {
           ;(currentBoard['gameStateMessage'] as ProtoObject)['type'] = 2
@@ -642,3 +647,81 @@ async function expectFailure(
     expect((error as BrowserRecoveryError).reason).toBe(reason)
   }
 }
+
+it('opens the chosen occurrence before its answer and drops all later inputs', async () => {
+  const f = await fixture(false, false, 'full', false, 'actions', 'same')
+  const answers = f.journal.events!.filter((event) => event.random != null)
+  const early = await journalPlan(f.journal, answers[0]!.seq)
+  expect(early.prefix).toEqual([])
+  expect(early.target?.request.msgId).toBe(7)
+  expect(early.target?.random).toBe(30)
+  expect(early.tail).toEqual([])
+  const later = await journalPlan(f.journal, answers[1]!.seq)
+  expect(later.prefix).toHaveLength(1)
+  expect(later.target?.request.msgId).toBe(11)
+  const replay = await replayBrowserMatch(
+    f.engine,
+    f.match,
+    config,
+    later,
+    AbortSignal.timeout(1000),
+  )
+  expect(replay.request?.msgId).toBe(14)
+  await expectFailure(
+    journalPlan(f.journal, answers[1]!.seq + 1),
+    'Missing answer',
+    'decision-request-missing',
+  )
+})
+
+for (const mismatch of ['wrong-id', 'wrong-offers'] as const) {
+  it('refuses to reopen a practice choice with ' + mismatch, async () => {
+    const f = await fixture(false, false, mismatch, false, 'actions', 'same')
+    const answers = f.journal.events!.filter((event) => event.random != null)
+    const plan = await journalPlan(f.journal, answers[1]!.seq)
+    await expectFailure(
+      replayBrowserMatch(f.engine, f.match, config, plan, AbortSignal.timeout(1000)),
+      'differs',
+      'decision-differs',
+    )
+  })
+}
+
+it('disconnects practice once when its engine fails after the decision reopens', async () => {
+  const f = await fixture(false, false, 'full', false, 'actions', 'same')
+  const answers = f.journal.events!.filter((event) => event.random != null)
+  const controller = new AbortController()
+  const stopped = mock(() => {})
+  let engine!: BrowserEngine
+  // Use the recorded transport but keep the real failure path and practice store.
+  const launch = spyOn(BrowserEngine.prototype, 'createMatch').mockImplementation(async function (
+    this: BrowserEngine,
+  ) {
+    engine = Object.assign(this, f.engine)
+    return f.match
+  })
+  try {
+    const { store } = await openPractice(
+      config,
+      f.journal,
+      answers[1]!.seq,
+      controller.signal,
+      () => {},
+      { stopped, responseSent() {} },
+    )
+    expect(store.connected).toBe(true)
+    await engine.terminateWithFailure('progress stopped', {
+      category: 'progress',
+      operation: 'progress',
+      kind: 'timeout',
+      lastStage: 'match-started',
+    })
+    expect(store.connected).toBe(false)
+    expect(store.connectionClose).toBeTruthy()
+    controller.abort()
+    expect(stopped).toHaveBeenCalledTimes(1)
+  } finally {
+    launch.mockRestore()
+    controller.abort()
+  }
+})

@@ -432,7 +432,7 @@ test('shows dungeon progress as an emblem tile without duplicating the command-z
   expect(board.dungeonCard).toMatchObject({
     instanceId: 401,
     typeLine: 'Dungeon',
-    imageUrl: 'https://cards.scryfall.io/normal/front/dungeon.jpg',
+    artwork: { imageUrl: 'https://cards.scryfall.io/normal/front/dungeon.jpg' },
   })
 })
 

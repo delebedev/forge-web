@@ -114,12 +114,12 @@ needs. `server/table-lobby.ts` holds the rules of a table, `server/tables.ts` it
 
 `POST /api/friends/tables` takes `{ format, name }` and answers 201 with `{ code }`. It answers 400
 for a body it cannot read, 401 without the cookie, 403 from another origin, 429 over the creation
-limits and 503 at 64 open tables. A browser hosts one table at a time: 409 carries the code of the
+limits and 503 at 64 open tables or while the server stops. A browser hosts one table at a time: 409 carries the code of the
 one it has.
 
 `/api/friends/socket/table/<code>?v=1&page=<id>&as=<n>&game=<n>` accepts every connection that has the
 cookie and is within the limits, then closes it with a `TABLE_CLOSE` code if it cannot stay, because
-a page cannot read the status of a refused upgrade. Anything else that ends it is a lost connection.
+a page cannot read the status of a refused upgrade. Only a stopping server refuses it. Anything else that ends it is a lost connection.
 
 - A person is the browser's cookie plus `as`. The browser that creates the table hosts it as `as=1`.
   A new person gets the lowest open seat and the name `Player <seat>` until the page sends `name`. A name
@@ -138,6 +138,10 @@ a page cannot read the status of a refused upgrade. Anything else that ends it i
 - The `draft` format opens a two-person Limited table. A `computer` command cannot fill either seat.
 - A table has no idle limit. It closes when its host has been away for 60 seconds, counted from its
   creation until the host first connects.
+- A planned restart closes the connections with 1012, which pages treat as a lost connection. The table
+  waits for them on the new server, 120 seconds for its host. If the server cannot save its tables, it
+  closes them with `restart`. While it stops, it answers 503 to a new table and to every connection,
+  because `gone` would end a table that is only paused.
 
 When a table closes the server logs one line: a random id, the reason, the format, the stage, counts of
 games, guests, reconnects, messages and bytes, the duration, a hash of the host's cookie and the host's

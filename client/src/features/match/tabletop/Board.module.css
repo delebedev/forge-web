@@ -144,3 +144,41 @@
     background: var(--public-surface);
   }
 }
+.returnLive {
+  position:fixed;
+  z-index:27;
+  top:min(calc(100dvh - 68px), calc(100dvh - 48px - var(--safe-bottom)));
+  left:calc(100vw - 166px);
+  min-height:38px;
+  background:#151921ed;
+  color:var(--ink);
+  border:1px solid #ffffff35;
+  border-radius:6px;
+  font:500 14px var(--public-body);
+  cursor:pointer;
+}
+.returnLive:hover {border-color:var(--accent)}
+
+.finalReview {
+  position:absolute;
+  bottom:24px;
+  right:clamp(18px,2vw,40px);
+  width:clamp(192px,20vw,318px);
+  z-index:4;
+  display:grid;
+  gap:5px;
+  text-align:center;
+  font:14px/1.4 var(--public-body);
+  color:var(--muted);
+}
+.finalReview strong {color:var(--ink);font-size:16px}
+.finalReview button {margin-top:6px;min-height:44px;background:#151921be;color:var(--ink);border:1px solid #ffffff35;border-radius:6px;font:600 15px var(--public-body);cursor:pointer}
+.finalReview button:hover {border-color:var(--accent)}
+.board[data-final-board] :global(#decision),
+.board[data-final-board] :global(#prompt footer) {visibility:hidden}
+@media(max-width:1119px),(max-height:589px) {
+  .finalReview span {display:none}
+}
+@media (min-width:920px) and (min-height:590px) {
+  .board[data-has-stack=false]:has(:global(#plays:not([data-combat]) #play-lines:not(:empty))) .logFallback { display:none }
+}

@@ -15,7 +15,8 @@ import type { GreFrameBatch, GreFrameSink, GreFrameSource } from '@engine/runtim
 import { parseMechanicHelp } from '@engine/runtime/gre-card-meta'
 import { isRecord } from '@engine/state/gre-records'
 import type { CardMeta } from '@engine/state/gre-view-types'
-import { normalizeCardImageUrl } from '@shared/cards/scryfall'
+import { artworkFields } from '@shared/cards/card-artwork'
+import { replayArtwork } from '@shared/cards/scryfall'
 
 export type TranscriptBundle = {
   version: number
@@ -160,7 +161,7 @@ export function transcriptCardMeta(bundle: TranscriptBundle): Map<number, CardMe
       toughness: value.toughness ?? null,
       types: value.types ?? null,
       subtypes: value.subtypes ?? null,
-      imageUrl: normalizeCardImageUrl(value.name ?? null, value.imageUrl ?? null),
+      ...artworkFields(replayArtwork(value.name ?? null, value)),
       keywords: value.keywords ?? [],
       rulesText: typeof value.rulesText === 'string' ? value.rulesText : null,
       ...(value.rulesText !== null &&

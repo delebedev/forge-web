@@ -30,6 +30,18 @@ const object = { grpId: 77, instanceId: 8, type: GameObjectType.Card }
 const bundle = (meta: unknown) =>
   parseTranscriptBundle({ cards: { 77: meta }, batches: [{ messages: [] }] })
 
+test('the illustration keeps its credit in a game and a saved replay', () => {
+  const illustrated = { ...face, imageUrl: 'gust.jpg', artist: 'Painter' }
+  for (const meta of [
+    parseGreCardMeta({ 77: illustrated }),
+    transcriptCardMeta(bundle(illustrated)),
+  ]) {
+    expect(cardView(object, [], meta)).toMatchObject({
+      artwork: { imageUrl: 'gust.jpg', artist: 'Painter' },
+    })
+  }
+})
+
 test('a validated face reads the same from the card index, live metadata and a saved replay', () => {
   const index = new CardIndex({ catalogVersion: 'test', sets: [], cards: [face] })
   const catalog = catalogCardView(indexDraftCard(index.card(name)!))
@@ -227,4 +239,23 @@ test('Warp and artifact gifts move only their exact reminders into inspection he
     expect(cardRulesPresentation(card).rulesText).toBe(rulesText)
     expect(cardRulesPresentation({ ...card, typeLine: 'Land' }, true).rulesText).toBe(rulesText)
   }
+})
+
+test('an emblem credits the source illustration', () => {
+  const source = { ...face, imageUrl: 'source.jpg', artist: 'Painter' }
+  const emblem = { instanceId: 10, type: GameObjectType.Emblem, objectSourceGrpId: 77 }
+  expect(cardView(emblem, [], parseGreCardMeta({ 77: source }))).toMatchObject({
+    artwork: { imageUrl: 'source.jpg', artist: 'Painter' },
+  })
+})
+
+test('a replay replacing a legacy image drops the old printing credit', () => {
+  const old = {
+    ...face,
+    imageUrl: 'https://api.scryfall.com/cards/named?format=image',
+    artist: 'Old artist',
+  }
+  const meta = transcriptCardMeta(bundle(old))
+  expect(meta.get(77)?.artist).toBeUndefined()
+  expect(cardView(object, [], meta)?.artwork?.imageUrl).toContain('/api/public/cards/image?')
 })

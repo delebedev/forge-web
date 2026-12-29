@@ -163,13 +163,13 @@ describe('product HTTP surface', () => {
   test('card images redirect to the CDN artwork', async () => {
     const db = new Database(':memory:')
     db.run(
-      "CREATE TABLE metadata (key TEXT, value TEXT); INSERT INTO metadata VALUES ('schema_version', '1')",
+      "CREATE TABLE metadata (key TEXT, value TEXT); INSERT INTO metadata VALUES ('schema_version', '2')",
     )
     db.run(
-      'CREATE TABLE card_images (lookup_name TEXT, is_token INT, normal_url TEXT, back_url TEXT)',
+      'CREATE TABLE card_images (lookup_name TEXT, is_token INT, normal_url TEXT, back_url TEXT, artist TEXT, back_artist TEXT)',
     )
     db.run(
-      "INSERT INTO card_images VALUES ('lightning bolt', 0, 'https://cards.scryfall.io/normal/front/b.jpg', NULL), ('goblin', 1, 'https://cards.scryfall.io/normal/front/g.jpg', NULL)",
+      "INSERT INTO card_images VALUES ('lightning bolt', 0, 'https://cards.scryfall.io/normal/front/b.jpg', NULL, NULL, NULL), ('goblin', 1, 'https://cards.scryfall.io/normal/front/g.jpg', NULL, NULL, NULL)",
     )
     server = testServer({ cardImages: CardImageIndex.fromDatabase(db) })
     const art = await server.request(

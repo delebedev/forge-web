@@ -92,6 +92,17 @@ export const MatchOutcome: Story = {
   },
 }
 
+export const FriendResult: Story = {
+  args: { board: outcomeBoard(), privateTable: {} },
+  play: async ({ canvasElement }) => {
+    const dialog = await within(canvasElement).findByRole('dialog')
+    await expect(dialog).toHaveTextContent('Victory')
+    await expect(dialog).not.toHaveTextContent('You won the game.')
+    await expect(within(dialog).queryByRole('button', { name: 'View battlefield' })).toBeNull()
+    await waitFor(() => expect(dialog).toBeVisible())
+  },
+}
+
 type ThinkingStage = 'deciding' | 'acting' | 'your priority'
 
 function thinkingStageBoard(stage: ThinkingStage, deciding: BoardSnapshot): BoardSnapshot {
@@ -222,7 +233,7 @@ function FriendOpeningFixture({ friend }: { friend: boolean }) {
         board={board}
         promptBinding={binding}
         onLegalAction={() => {}}
-        privateTable={friend ? { controls: <button type="button">Leave table</button> } : undefined}
+        privateTable={friend ? {} : undefined}
       />
       <FixtureControls>
         <button type="button" onClick={() => setStage('your hand')}>
