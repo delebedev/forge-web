@@ -189,13 +189,7 @@ let loaded: CardIndex | null = null
 let loading: Promise<CardIndex> | null = null
 
 async function releaseJson(path: string): Promise<unknown> {
-  try {
-    return JSON.parse(new TextDecoder().decode(await releaseAssetBytes(path)))
-  } catch (error) {
-    // An older release's card files may be gone; the page then asks for a reload.
-    void liveRelease.pageFailed()
-    throw error
-  }
+  return JSON.parse(new TextDecoder().decode(await releaseAssetBytes(path)))
 }
 
 /** Loads the index once per page; a failed load is retried by the next caller. */
@@ -207,6 +201,8 @@ export function loadCardIndex(): Promise<CardIndex> {
     .then(([index, images]) => (loaded = new CardIndex(index, images)))
     .catch((error: unknown) => {
       loading = null
+      // An older page may not find or read the live card files; it then asks for a reload.
+      void liveRelease.pageFailed()
       throw error
     })
   return loading

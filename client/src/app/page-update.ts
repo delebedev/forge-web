@@ -14,9 +14,7 @@ import { feedbackForm } from '@shared/feedback'
 import { isPrivateTablePath } from '@shared/observability/private-path'
 import { liveRelease } from '@shared/release/live-release'
 import type { PageUpdate, RouterState } from '@shared/router'
-
-/** Screens of one public page, which stays mounted between them. */
-const PUBLIC = ['landing', 'login', 'about', 'privacy']
+import { PUBLIC_SCREENS } from './routes'
 
 /** What the player made or chose and only this page has. No automatic reload may drop it. */
 export function holdsUnsaved(): boolean {
@@ -40,19 +38,21 @@ function busy(): boolean {
 function changesPage(from: RouterState, to: RouterState): boolean {
   return (
     from.route !== to.route &&
-    !(PUBLIC.includes(from.route) && PUBLIC.includes(to.route)) &&
+    !(PUBLIC_SCREENS.includes(from.route) && PUBLIC_SCREENS.includes(to.route)) &&
     // A game starts or is put away around these moves. A start takes the release by itself.
     from.route !== 'match' &&
     to.route !== 'match' &&
     from.route !== 'browser-challenge' &&
-    !isPrivateTablePath(from.path) &&
+    // Between the friends page and a table. The router itself reloads a move that enters or leaves them.
     !isPrivateTablePath(to.path)
   )
 }
 
-export const updateOnMove: PageUpdate = (from, to) =>
-  // A page already on its way takes a further move along, or it would load the earlier one. A game
-  // start does that itself, once its setup is saved for the new page.
-  (liveRelease.reloading
-    ? to.route !== 'match'
-    : changesPage(from, to) && !busy() && navigator.onLine) && liveRelease.reloadOnMove()
+export const updateOnMove: PageUpdate = (from, to) => {
+  if (liveRelease.reloading) {
+    // The page is on its way: load the address of this move, not of the one before. A game start
+    // still goes on here, should that reload be stopped; its setup is saved for the new page.
+    return liveRelease.reloadOnMove() && to.route !== 'match'
+  }
+  return changesPage(from, to) && !busy() && navigator.onLine && liveRelease.reloadOnMove()
+}

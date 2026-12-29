@@ -6,15 +6,17 @@ import { stubCardArt } from '../support/card-art'
  * and session storage of a browser together, and no engine or server.
  */
 
+const countLoads = (page: Page) =>
+  page.addInitScript(() =>
+    sessionStorage.setItem('test:loads', String(Number(sessionStorage.getItem('test:loads')) + 1)),
+  )
 const loads = (page: Page) => page.evaluate(() => Number(sessionStorage.getItem('test:loads')))
 
 test('a move takes the new release once, on the chosen page, with history intact', async ({
   page,
 }) => {
   await stubCardArt(page)
-  await page.addInitScript(() =>
-    sessionStorage.setItem('test:loads', String(Number(sessionStorage.getItem('test:loads')) + 1)),
-  )
+  await countLoads(page)
   await page.route(
     (url) => url.pathname.startsWith('/api/'),
     (route) => route.fulfill({ status: 204 }),
@@ -45,4 +47,55 @@ test('a move takes the new release once, on the chosen page, with history intact
   await page.goForward()
   await expect(page).toHaveURL(/\/decks$/)
   expect(await loads(page)).toBe(2)
+})
+
+test('a deck that could not be saved keeps the page, and lets it go once saved', async ({
+  page,
+}) => {
+  await stubCardArt(page)
+  await countLoads(page)
+  let saves = false
+  await page.route(
+    (url) => url.pathname.startsWith('/api/'),
+    (route) => {
+      const request = route.request()
+      const { pathname } = new URL(request.url())
+      if (pathname === '/api/auth/me') {
+        return route.fulfill({ json: { playerId: 'deck-fixture', guest: false } })
+      }
+      if (pathname === '/api/decks' && request.method() === 'POST') {
+        return saves
+          ? route.fulfill({ json: { ...request.postDataJSON(), id: 'deck-1' } })
+          : route.fulfill({ status: 503 })
+      }
+      return pathname === '/api/decks'
+        ? route.fulfill({ json: [] })
+        : route.fulfill({ status: 204 })
+    },
+  )
+  await page.route('**/version.json', (route) => route.fulfill({ json: { revision: 'fffffff' } }))
+  const main = page.getByRole('navigation', { name: 'Main navigation' })
+
+  const check = page.waitForResponse('**/version.json')
+  await page.goto('/decks')
+  await (await check).finished()
+  await page.getByText('New deck', { exact: true }).click()
+  await page.getByRole('button', { name: 'Constructed', exact: true }).click()
+  await page.getByRole('button', { name: 'New deck: deck actions', exact: true }).click()
+  await page.getByRole('button', { name: 'Rename', exact: true }).click()
+  await page.getByRole('textbox', { name: 'Deck name' }).fill('Kept deck')
+  await page.getByRole('textbox', { name: 'Deck name' }).press('Enter')
+  await expect(page.getByText('Not saved.')).toBeVisible()
+
+  await main.getByRole('link', { name: 'Play', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Start game', exact: true })).toBeVisible()
+  expect(await loads(page)).toBe(1)
+
+  saves = true
+  await main.getByRole('link', { name: 'Decks', exact: true }).click()
+  await page.getByRole('button', { name: 'Open it', exact: true }).click()
+  await page.getByRole('button', { name: 'Try again', exact: true }).last().click()
+  await expect(page.getByText('Not saved.')).toHaveCount(0)
+  await main.getByRole('link', { name: 'Play', exact: true }).click()
+  await expect.poll(() => loads(page)).toBe(2)
 })

@@ -442,6 +442,7 @@ export class GreSessionStore {
       if (this.browserEngine === engine && engine.diagnostics().failed && idle) {
         this.browserEngine = null
         engine.dispose()
+        void liveRelease.pageFailed()
       }
       throw error
     }

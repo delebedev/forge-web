@@ -72,10 +72,12 @@ graph TB
   A notice asks for a reload only when an API answer or a file already failed on the old page.
   When that check misses (it failed, timed out or the page is a cached copy), the live engine
   worker refuses a page of an older protocol with a `stalePage` reply, and the start reloads the
-  same way. An old tab also reloads when the files of a match or puzzle page are gone
+  same way. An old tab also reloads when the files of a match, puzzle, friends or table page are gone
   (`client/src/shared/release/load-page.ts`). A tab reloads itself at most once per revision it was
   on, whatever the reason, so a `/version.json` that keeps disagreeing never loops. After that, a start
-  still refused offers a Reload page button, and a page that does not load is reported and offers Try again.
+  still refused offers a Reload page button, and a page that does not load
+  is reported and offers Reload on a tab known to be old, Try again otherwise. If a reload is stopped, the chosen
+  page opens in place.
   A browser reuses a `no-cache` page without asking the server when the player goes back to it
   or a phone restores the tab, so such a tab can bring back an old release at any time. Resume
   checks the live release first, even when the page and save agree. An older page can reload
