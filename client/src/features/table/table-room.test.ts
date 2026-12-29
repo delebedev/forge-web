@@ -292,17 +292,26 @@ test('the host concedes once for a guest who left', async () => {
   expect(sent).toMatchObject({ type: ClientMessageType.ConcedeReq, systemSeatId: 2 })
 })
 
-test('a game stopped while the host still concedes for somebody does not close the table', async () => {
+test('late work of a stopped game does not end the next one', async () => {
   const { room, socket, engine } = await hosting()
   let fail = (_: Error) => undefined as void
   engine.detaching = new Promise((_resolve, reject) => (fail = reject))
   socket.say({ type: 'table', table: playing(1, { connected: false, left: true }) })
   socket.say({ type: 'table', table: table(1, { game: 1, last: { how: 'stopped', game: 1 } }) })
-  fail(new Error('The match is closed'))
-  await settle()
   expect(engine.calls).toEqual(['detach 2'])
   expect(room.snapshot()).toMatchObject({ link: 'open', screen: 'lobby' })
-  expect(socket.commands).not.toContainEqual({ type: 'close' })
+  socket.say({
+    type: 'deal',
+    game: 2,
+    format: 'commander',
+    players: [1, 3].map((seat) => ({ seat, person: true, deck: deck(seat) })),
+  })
+  await settle()
+  socket.say({ type: 'table', table: { ...playing(1), game: 2 } })
+  fail(new Error('The match is closed'))
+  await settle()
+  expect(socket.commands.at(-1)).toEqual({ type: 'started', game: 2 })
+  expect(room.snapshot()).toMatchObject({ link: 'open', screen: 'game' })
 })
 
 test('an engine that breaks in a game ends that game alone, and the next one gets a new engine', async () => {
@@ -338,13 +347,13 @@ test('an engine that breaks in a game ends that game alone, and the next one get
   const failed = { type: 'failed', game: 2, player: null } as const
   expect(socket.commands.slice(-2)).toEqual([{ type: 'started', game: 2 }, failed])
 
-  // The relay hears it even when the connection dropped at that moment.
+  // The relay hears it even when the connection dropped before the game's start reached it.
   socket.drop()
   await new Promise((resolve) => setTimeout(resolve, 350))
   const again = RelaySocket.opened[1]!
   expect(again.url.searchParams.get('game')).toBe('2')
-  again.say({ type: 'table', table: { ...playing(1), game: 2 } })
-  expect(again.commands).toEqual([failed])
+  again.say({ type: 'table', table: { ...playing(1), stage: 'starting', game: 2 } })
+  expect(again.commands).toEqual([{ type: 'started', game: 2 }, failed])
   const last = { how: 'failed', game: 2, begun: true, refused: null } as const
   again.say({ type: 'table', table: table(1, { game: 2, last }) })
   expect(room.snapshot()).toMatchObject({ link: 'open', screen: 'lobby', table: { last } })

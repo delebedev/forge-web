@@ -271,7 +271,8 @@ export class TableRoom implements TableSession {
     if (news?.game !== game || stage === 'lobby') {
       return
     }
-    if (news.type === 'finished' && stage === 'starting') {
+    // The relay missed that the game began, and a game that broke later is not a failed start.
+    if (this.reported === game && stage === 'starting') {
       this.command({ type: 'started', game })
     }
     this.command(news)

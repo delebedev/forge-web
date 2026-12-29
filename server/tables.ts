@@ -264,7 +264,9 @@ export class TableRelay {
           deal(table)
           this.logGame('Table game started', table)
         } else if (stage !== 'lobby' && table.stage === 'lobby') {
-          this.logGame('Table game ended', table, table.last?.how)
+          const { last } = table
+          const broke = last?.how === 'failed' && last.begun
+          this.logGame('Table game ended', table, broke ? 'broke' : last?.how)
         }
       } else {
         // The page acted on an older table.
@@ -416,7 +418,7 @@ export class TableRelay {
   private logGame(
     message: 'Table game started' | 'Table game ended',
     table: Table,
-    how?: LastGame['how'] | EndReason,
+    how?: LastGame['how'] | 'broke' | EndReason,
   ) {
     const tables = [...this.tables.values()]
     const connected = tables.flatMap(({ seats }) => seats.filter(({ socket }) => socket !== null))

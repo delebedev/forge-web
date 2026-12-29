@@ -62,9 +62,9 @@ starting or playing), `games`, `guests`, `rejoins`, `durationS`, `messages`,
 `bytes`, `open`, and the host's `host` and `hostAccount` as above. `Table refused`
 follows only a rate limit or full capacity. `Table game started` and
 `Table game ended` give the `game` number, for an ended one `how` (`won`, `draw`,
-`computers`, `stopped`, `failed`, `host-reloaded` or the table's `reason`), and
-what a restart of the server would interrupt at that moment: `open` tables, those
-`inGame`, and `connected` people. A table that a planned restart pauses writes no line
+`computers`, `stopped`, `failed` for a start, `broke` for a game its engine could not
+go on with, `host-reloaded` or the table's `reason`), and what a restart of the server
+would interrupt at that moment: `open` tables, those `inGame`, and `connected` people. A table that a planned restart pauses writes no line
 of its own: `Tables saved` and `Tables restored` count them, and `Saved tables ignored`
 says why a saved file was not used. The same things are never logged.
 
