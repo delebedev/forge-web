@@ -51,7 +51,8 @@ behind "Show more":
 - big: a new way to play, a whole new mechanic or something players could never do before, worth
   telling a friend about. Always New, at most three a day, and most days have none. One feature
   is one big line. Start it with the feature's name and a colon, then the most exciting thing a
-  player can now do, not the screen it happens on. A new feature gets at most two more lines,
+  player can now do, not the screen it happens on. A better look, preview or menu for something
+  players already had is never big. A new feature gets at most two more lines,
   for details players would look for. Leave the rest of its parts to the big line's sources.
 - normal: something most players may meet, whatever deck they play: a new option, a fault in a common step
   of the game, slow turns, a game or table that ended or hung in ordinary play.
@@ -84,6 +85,8 @@ Write each bullet as one line to skim, not a paragraph:
 - A fix names the card or place first, then what went wrong: "**Ponder**: froze after
   shuffling". Never say how it was fixed or that it now works. Read every Fixed line back: it
   must describe the fault as players met it, not the game after the fix.
+- Do not narrow a feature to one moment or place, such as a finished game, unless the evidence
+  says it works only there.
 - State the result only. No explanation, no engine terms, no full stop at the end.
 - Put the lines players will care about most first.
 - Mark a card as **Card Name**, with its exact printed name, each time a bullet names one.

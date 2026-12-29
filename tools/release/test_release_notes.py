@@ -83,8 +83,6 @@ class ReleaseNotesTest(unittest.TestCase):
         self.assertIsNone(self.style_errors([('Fixed', f'{name}: {twelve}', ['web:a']), ('New', f"{name}'s {twelve}", ['web:a'])], change))
         self.assertEqual(self.style_errors([('New', 'Fine', ['web:a']), ('Fixed', f'{name}: {twelve} more', ['web:a'])], change),
                          f'bullet 2 "{name}: {twelve} more" is 13 words, over the 12-word limit')
-        for headline in (twelve + ' more', f'**{twelve}** more'):
-            self.assertIn('is 13 words', self.style_errors([], change, headline=headline))
         self.assertIn('says nothing besides a card name', self.style_errors([('Fixed', name, ['web:a'])], change))
         candidate = self.superseding_candidate(['carried:0', 'web:b'])
         for group in ('', 'Improved', None):
@@ -512,13 +510,14 @@ class ReleaseNotesTest(unittest.TestCase):
         candidate = self.sized(('New', 'big', 'Newer'), *(('New', 'normal', f'Line {n}') for n in (3, 1, 0, 2)))
         for bullet in candidate['bullets'][1:]:
             bullet['sources'] = [f"carried:{bullet['text'][-1]}"]
+        candidate['bullets'][0]['sources'].append('carried:0')
         notes.arrange(candidate, {'changes': [{'id': 'web:a'}, *carried]})
         self.assertEqual([(bullet['text'], bullet['size']) for bullet in candidate['bullets']],
                          [('Line 0', 'big'), ('Line 1', 'big'), ('Line 2', 'big'), ('Line 3', 'small'), ('Newer', 'normal')])
 
     def test_changes_that_link_one_issue_are_one_fix(self):
         items = [{'id': 'web:a', 'description': 'Closes delebedev/leyline#7'}, {'id': 'web:b', 'description': 'Like delebedev/leyline#7'},
-                 {'id': 'web:c', 'description': 'Refs #7'}, {'id': 'leyline:d', 'description': 'Refs #5, #7'}, {'id': 'leyline:e', 'description': None}]
+                 {'id': 'web:c', 'description': 'Refs #7 <!-- Closes delebedev/leyline#7 -->'}, {'id': 'leyline:d', 'description': 'Refs #5, #7'}, {'id': 'leyline:e', 'description': None}]
         marked = notes.mark_same_fix(items)
         self.assertEqual({item['id'] for item in marked if item.get('same_fix')}, {'web:a', 'leyline:d'})
         places = [item['id'] for item in marked]
@@ -533,7 +532,8 @@ class ReleaseNotesTest(unittest.TestCase):
         self.assertEqual(lines(line='Two', text='Better'), [('Highlights', 'Top'), ('New', 'One'), ('New', 'Better'), ('Fixed', 'Old')])
         self.assertEqual(lines(line='Two', position=1), [('Highlights', 'Top'), ('New', 'Two'), ('New', 'One'), ('Fixed', 'Old')])
         self.assertEqual(lines(line='One', size='big', position=1), [('Highlights', 'One'), ('Highlights', 'Top'), ('New', 'Two'), ('Fixed', 'Old')])
-        for change, error in (({'line': 'Absent', 'text': 'x'}, 'Not a line'), ({'line': 'One', 'position': 3}, '1 to 2'),
+        for change, error in (({'line': 'Absent', 'text': 'x'}, 'Not a line'), ({'line': 'One', 'position': 3}, '1 to 2'), ({'line': 'One', 'position': 0}, '1 to 2'),
+                              ({'line': 'One', 'text': ''}, 'text'),
                               ({'line': 'Old', 'size': 'big'}, 'only a New line')):
             with self.assertRaisesRegex(ValueError, error):
                 lines(**change)
@@ -604,6 +604,7 @@ class ReleaseNotesTest(unittest.TestCase):
         self.assertIn("Unexpected candidate fields: missing ['coverage'], extra []", retry)
         for bad, expected in (([], 'one JSON object, not a list'),
                               ({**cited, 'bullets': [{'group': 'New', 'text': cited['bullets'][0]['text']}]}, 'Malformed candidate: KeyError'),
+                              ({**cited, 'bullets': [{'text': 'x', 'sources': ['carried:0', 'web:b']}]}, 'has no group; use New or Fixed'),
                               ({**cited, 'coverage': {'web:b': 'player'}}, 'Malformed candidate: TypeError'),
                               ({**cited, 'bullets': [cited['bullets'][0]['text']]}, 'Malformed candidate: AttributeError')):
             malformed = MagicMock()

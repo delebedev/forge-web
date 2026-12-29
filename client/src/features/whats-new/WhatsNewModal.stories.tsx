@@ -28,7 +28,7 @@ export const Updates: Story = {}
 
 export const ShowMore: Story = {
   play: async ({ canvasElement }) => {
-    const dialog = within(within(canvasElement.ownerDocument.body).getByRole('dialog'))
+    const dialog = within(await within(canvasElement.ownerDocument.body).findByRole('dialog'))
     await expect(dialog.getByText('Shared draft: pass boosters with friends')).toBeVisible()
     await expect(dialog.getByText(/showed the wrong text/)).not.toBeVisible()
     await userEvent.click(dialog.getByText('Show more (3)'))

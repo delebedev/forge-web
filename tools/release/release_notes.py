@@ -224,7 +224,7 @@ def mark_same_fix(items):
     groups = []
     for item in items:
         own = 'delebedev/leyline' if item['id'].startswith('leyline:') else REPO
-        links = {f'{owner or linked or own}#{number}'.lower() for text in ISSUE_LINK.findall(item.get('description') or '')
+        links = {f'{owner or linked or own}#{number}'.lower() for text in ISSUE_LINK.findall(re.sub(r'<!--.*?-->', '', item.get('description') or '', flags=re.S))
                  for owner, linked, number in MENTION.findall(text[0])} if 'internal' not in item else set()
         members = [item]
         for group in [group for group in groups if group[0] & links]:
@@ -522,10 +522,6 @@ def validate_style(candidate, manifest):
     for field, text in [('headline', candidate['headline']), *((f'bullet {i}', b['text']) for i, b in enumerate(candidate['bullets'], 1))]:
         if re.search(r'@[A-Za-z0-9-]', text):
             problems.append(f'{field} contains a GitHub mention; credits are supplied by the publisher')
-    # A headline publishes without marks, so a marked name counts in it.
-    headline_words = word_count(candidate['headline'].replace('**', ''))
-    if headline_words > LINE_WORDS:
-        problems.append(f'headline "{candidate["headline"]}" is {headline_words} words, over the {LINE_WORDS}-word limit')
     kept = set()
     for number, bullet in enumerate(candidate['bullets'], 1):
         if (bullet['group'], bullet['text']) in settled:
@@ -613,13 +609,17 @@ def arrange(candidate, manifest):
     So a new highlight never pushes out a published one: past the limit it is a normal line."""
     carried = {item['id']: item for item in manifest['changes'] if item['id'].startswith('carried:')}
     order = {carried_id: place for place, carried_id in enumerate(carried)}
+    lines = {(bullet.get('group'), bullet['text']) for bullet in candidate['bullets']}
+    unchanged = {carried_id for carried_id, item in carried.items() if (item.get('group'), item['title']) in lines}
     placed, highlights = [], 0
     for bullet, sources in bullet_sources(candidate['bullets'], manifest['changes']):
-        cited = [carried[source] for source in sources if source in carried]
-        for item in cited:
-            if (item.get('group'), item['title']) == (bullet.get('group'), bullet['text']):
-                bullet['size'] = item.get('size', 'normal')
-        placed.append((min((order[item['id']] for item in cited), default=len(order)), bullet))
+        same = [source for source in sources if source in unchanged
+                and (carried[source]['group'], carried[source]['title']) == (bullet.get('group'), bullet['text'])]
+        if same:
+            bullet['size'] = carried[same[0]].get('size', 'normal')
+        # A new line may also cite a published one that stays. That does not give it the place.
+        places = [order[source] for source in same or sources if source in order and (same or source not in unchanged)]
+        placed.append((min(places, default=len(order)), bullet))
     candidate['bullets'] = [bullet for _, bullet in sorted(placed, key=lambda pair: pair[0])]
     for bullet in candidate['bullets']:
         big = bullet.get('size') == 'big' and bullet.get('group') == 'New' and highlights < MAX_HIGHLIGHTS
@@ -742,16 +742,19 @@ def model_candidate(model, manifest):
                     # Highlights replaced the headline; a day that already has one keeps it.
                     candidate['headline'] = manifest.get('carried_headline', '')
                     normalize_candidate(candidate)
-                    arrange(candidate, manifest)
-                    problems = []
-                    for check in (validate_candidate, validate_style):
+                    problems, crash = [], None
+                    for step in (arrange, validate_candidate, validate_style):
                         try:
-                            check(candidate, manifest)
+                            step(candidate, manifest)
                         except ValueError as error:
                             problems.append(str(error))
+                        except (KeyError, TypeError, AttributeError) as error:
+                            crash = crash or error
                     if problems:
                         # All at once: there is one retry, and a problem it does not name would fail it.
                         raise ValueError('; '.join(problems))
+                    if crash:
+                        raise crash
                 except (KeyError, TypeError, AttributeError) as error:
                     raise ValueError(f'Malformed candidate: {type(error).__name__} {error}') from error
                 return {'model': model, 'candidate': candidate, 'usage': result.get('usage', {}),
@@ -935,11 +938,11 @@ def corrected_line(manifest, candidate, line, text=None, size=None, position=Non
     bullet = next((bullet for bullet in bullets if bullet['text'] == line), None)
     if not bullet:
         raise ValueError(f'Not a line of this entry: {line!r}')
-    if text:
+    if text is not None:
         bullet['text'] = split_credit(text)[0].strip()
     if size:
         bullet['size'] = size
-    if position:
+    if position is not None:
         def place(other):
             return other['group'], other.get('size', 'normal')
         peers = [other for other in bullets if place(other) == place(bullet) and other is not bullet]

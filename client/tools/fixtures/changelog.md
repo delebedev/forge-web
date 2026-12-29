@@ -18,8 +18,8 @@
 
 #### More fixed
 
-- **Test Bolt**: showed the wrong text
-- **Nobody's Card**: could not be chosen
+- A rare token showed the wrong text
+- A single card could not be chosen
 
 ## 2026-12-02
 
