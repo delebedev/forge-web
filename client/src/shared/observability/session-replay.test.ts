@@ -44,7 +44,7 @@ async function openPage() {
     scripts,
     settle: () => idle.splice(0).forEach((run) => run()),
     upload: (kind: 'record' | 'heatmap', ...events: object[]) =>
-      page.fetch(`${UMAMI}/api/${kind}`, {
+      page.fetch(`${UMAMI}/api/record`, {
         method: 'POST',
         body: JSON.stringify({ type: kind, payload: { website: 'w', events } }),
       }),

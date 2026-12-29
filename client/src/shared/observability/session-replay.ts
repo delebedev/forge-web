@@ -15,7 +15,8 @@ import { PRIVATE_PAGES } from './private-path'
 const UMAMI = 'https://a.forgeweb.app'
 const WEBSITE_ID = '6848b600-243c-4cda-aca4-efdd3ea9ec1e'
 const RECORDER = `${UMAMI}/recorder.js?v=3.3.1`
-const UPLOAD = new RegExp(`^${UMAMI}/api/(record|heatmap)$`)
+/** Replays and heatmaps both go here. */
+const UPLOAD = `${UMAMI}/api/record`
 
 let waiting = false
 const games: { from: number; to: number }[] = []
@@ -78,7 +79,7 @@ function loadRecorder(): void {
 function guardUploads(target: { fetch: typeof fetch }): void {
   const send = target.fetch.bind(target)
   const guarded = (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
-    if (typeof input !== 'string' || !UPLOAD.test(input)) {
+    if (input !== UPLOAD) {
       return send(input, init)
     }
     const body = cleanUpload(init?.body)
