@@ -190,3 +190,45 @@
 @media (min-width:920px) and (min-height:590px) {
   .board[data-has-stack=false]:has(:global(#plays:not([data-combat]) #play-lines:not(:empty))) .logFallback { display:none }
 }
+
+.puzzleBack { display:none }
+.puzzleFinish {
+  position:absolute; inset:auto 0 0; width:100%; box-sizing:border-box; max-height:65%; overflow:auto;
+  margin:0; padding:38px 0 max(8px,var(--safe-bottom)); border:none; z-index:24;
+  background:linear-gradient(transparent, #121419f7 38px, #151515 100%);
+}
+.board:has(.puzzleFinish) :global(#game footer) { visibility:hidden }
+@media(prefers-reduced-motion:no-preference) {
+  .puzzleFinish { animation:outcome-in 220ms ease-out }
+}
+@media(max-width:919px),(max-height:589px) {
+  .board[data-challenge=true][data-player-count="2"] {
+    --bar-top:calc(var(--safe-top) + var(--status-clearance));
+    .matchContext {
+      position:relative; inset:auto; display:grid; justify-content:stretch; align-content:center;
+      box-sizing:border-box; min-height:calc(64px + var(--bar-top)); padding:calc(10px + var(--bar-top)) 58px 10px;
+      gap:4px; text-align:center; color:var(--ink); text-wrap:balance; font-size:15px; line-height:1.3;
+      border-bottom:1px solid #fff2;
+    }
+    .matchContext strong { display:none }
+    .turnsLeft { font-size:12px; font-weight:500 }
+    .options, .puzzleBack { top:calc(var(--bar-top) + 10px) }
+    .options { right:8px }
+    .options button[aria-label="Board options"] { background:none; border:none; color:var(--muted) }
+    .puzzleBack { display:grid; place-items:center; position:absolute; left:8px; width:44px; height:44px; color:var(--ink); background:none; border:none; cursor:pointer }
+    :global(#game > header) { padding-right:0 }
+    :global(#timing) { display:none }
+  }
+}
+
+/* Enlarge the shared scene and its hit targets together, leaving the field
+   at least as much room as the hand on short phones. */
+@media(orientation:portrait) and (max-width:600px) {
+  .board[data-challenge=true][data-player-count="2"] > :global(.tabletop-surface) {
+    --puzzle-hand:clamp(104px,25%,206px);
+    :global(#game #field) { grid-template-rows:17% 27% 10% 28% 18% }
+  }
+  .board[data-challenge=true][data-player-count="2"] :global(.tabletop-surface:not([data-phase=damage]) #game:not(:has(#hand [data-piece=hand]:nth-child(4)))) {
+    grid-template-rows:56px minmax(0,1fr) var(--puzzle-hand) 76px;
+  }
+}

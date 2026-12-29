@@ -4,7 +4,8 @@
 
 The landing page and lobby link to **Puzzles** at `/puzzles`. The daily
 rotates by UTC day. After a win it offers the next unsolved puzzle and a
-replay. The Spellbook lists all bundled puzzles by difficulty with each
+replay. Below it are two other positions and groups by theme. All puzzles opens
+the Spellbook. The Spellbook lists all bundled puzzles by difficulty with each
 device's progress. Completion is browser-local and best-effort; blocked
 storage keeps the state for the current page. Solving it also extends a streak
 of consecutive UTC days (`forge:daily-puzzle:streak`).
@@ -16,11 +17,11 @@ revalidates.
 
 A solved puzzle holds on its resting board for 1.2 seconds after its motion has
 played (a tap shows the result sooner); a missed one opens its result at once.
-The result says Solved or Not solved yet, with the puzzle's `Solution:` line
-after a solve or its objective after a miss. After a solve the primary action
-is Next, the next bundled puzzle this device has not solved (the next in
-catalog order once all are solved); after a miss it is Retry, with Skip to the
-next. One dot per bundled puzzle opens that puzzle. Tries and solves are kept
+The result settles at the foot of the board. A win shows the solution and
+offers Next, with Retry and Puzzles as quieter actions. A miss keeps the
+objective visible and leads with Retry. Review game lives under board options
+when available. Next prefers an unsolved puzzle, then follows catalog order.
+Tries and solves are kept
 in local storage (`forge:puzzles:progress`). The way out of a puzzle is Puzzles.
 `/challenge/random` opens the bundled puzzle after the one just played, or
 today's puzzle.
@@ -28,9 +29,10 @@ today's puzzle.
 Bundled challenges have one authored catalog: `client/public/challenges/*.pzl`.
 `bun run challenge:manifest` derives the frontend manifest from each file's
 metadata, and builds reject a stale manifest. Do not maintain a parallel
-TypeScript list. Each file's `Order:` sets its place in the catalog, an easy to
-hard curve that Next, the dots and the daily pick follow; Forge ignores the
-field.
+TypeScript list. `Order:` sets the easy to hard curve that Next and the daily
+pick follow. `Mission:` gives the board a short version of the description.
+`Cover:` names the illustrated card. `Theme:` groups positions
+on the home page and `Difficulty:` supplies the Spellbook filter.
 
 A bundled puzzle is built for a phone: one idea, a tempting line that does not
 win, at most about four permanents a side and four cards in hand.

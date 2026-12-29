@@ -52,9 +52,10 @@ async function victory(page: Page): Promise<void> {
     timeout: 60_000,
   })
   await expect(page.getByRole('dialog').getByRole('button', { name: 'Retry' })).toBeVisible()
-  await expect(
-    page.getByRole('dialog').getByRole('link', { name: 'Play a full game' }),
-  ).toHaveAttribute('href', '/play/game')
+  await expect(page.getByRole('dialog').getByRole('link', { name: 'Puzzles' })).toHaveAttribute(
+    'href',
+    '/puzzles',
+  )
   diagnostics?.stage('victory:confirmed')
 }
 
@@ -123,7 +124,7 @@ async function qualify(): Promise<void> {
   await open(page, dailyId)
   await solve(page, dailyId)
   expect(workers).toHaveLength(1)
-  await expect(page.getByRole('dialog')).toContainText('a new daily tomorrow')
+  await expect(page.locator('dialog:modal')).toHaveCount(0)
   await page.getByRole('dialog').getByRole('link', { name: 'Puzzles' }).click()
   await expect(page).toHaveURL(/\/puzzles$/)
   await expect(page.getByRole('link', { name: 'Replay daily' })).toHaveAttribute(
@@ -145,7 +146,9 @@ async function qualify(): Promise<void> {
   ).toBeVisible({
     timeout: 60_000,
   })
-  await expect(page.getByRole('dialog')).toContainText('One red mana. Three life. Find the finish.')
+  await expect(page.getByRole('region', { name: 'Puzzle objective' })).toContainText(
+    'Deal 3 damage.',
+  )
   await page.getByRole('dialog').getByRole('button', { name: 'Retry' }).click()
   await expect(page.locator('[data-board][data-turn="1"]')).toBeVisible({ timeout: 90_000 })
   await solve(page, BROWSER_CHALLENGES[0]!.id)
@@ -176,6 +179,7 @@ async function qualify(): Promise<void> {
     .getByRole('link', { name: 'Puzzles', exact: true })
   await expect(puzzleLink).toHaveAttribute('href', '/puzzles')
   await puzzleLink.click()
+  await touchPage.getByRole('button', { name: 'All puzzles' }).click()
   await touchPage.getByRole('button', { name: 'Hard', exact: true }).click()
   await expect(
     touchPage.getByRole('region', { name: 'Puzzle library' }).getByRole('link'),

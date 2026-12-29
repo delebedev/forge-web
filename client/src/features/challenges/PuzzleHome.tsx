@@ -35,7 +35,36 @@ export function PuzzleHome() {
   const next = nextUnsolvedPuzzle(today.id, records)
   const levels = ['All', ...new Set(puzzles.map((p) => p.difficulty))]
   const filter = levels.find((level) => level === query.get('level')) ?? 'All'
+  const browsing = query.has('level')
   const list = puzzles.filter((p) => filter === 'All' || p.difficulty === filter)
+  const suggestions = [
+    ...puzzles.slice(puzzles.indexOf(today) + 1),
+    ...puzzles.slice(0, puzzles.indexOf(today)),
+  ]
+    .filter((p) => !done || p.id !== next.id)
+    .sort((a, b) => Number(!!records[a.id]?.solved) - Number(!!records[b.id]?.solved))
+    .slice(0, 2)
+  function gallery(items: typeof puzzles) {
+    return (
+      <div className={styles.gallery}>
+        {items.map((p) => (
+          <a
+            key={p.id}
+            className={styles.tile}
+            data-solved={!!records[p.id]?.solved}
+            href={browserChallengePath(p.id)}
+            onClick={follow}
+            style={{ backgroundImage: 'url("' + cover(p.cover) + '")' }}
+          >
+            <strong>{p.name}</strong>
+            <small>
+              {p.difficulty} {records[p.id]?.solved && ' · Solved'}
+            </small>
+          </a>
+        ))}
+      </div>
+    )
+  }
   function follow(event: MouseEvent<HTMLAnchorElement>) {
     if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
       return
@@ -51,7 +80,7 @@ export function PuzzleHome() {
         style={{ backgroundImage: 'url("' + cover(today.cover) + '")' }}
       >
         <div className={styles.date}>
-          <span>{done ? '✓ Daily solved' : 'Daily puzzle'}</span>
+          <span>{done ? 'Daily solved' : 'Daily puzzle'}</span>
           {date.toLocaleDateString('en-GB', {
             weekday: 'short',
             day: 'numeric',
@@ -77,58 +106,63 @@ export function PuzzleHome() {
         </div>
       </section>
       <section className={styles.book} aria-label="Puzzle library">
-        <div className={styles.heading}>
-          <h2>Spellbook</h2>
-          <span>
-            {solved} of {puzzles.length} solved
-          </span>
-        </div>
-        <div className={styles.filters} role="group" aria-label="Difficulty">
-          {levels.map((level) => (
-            <button
-              key={level}
-              type="button"
-              aria-pressed={filter === level}
-              onClick={() =>
-                navigate(
-                  level === 'All' ? '/puzzles' : '/puzzles?level=' + encodeURIComponent(level),
-                  true,
-                )
-              }
-            >
-              {level}
-            </button>
-          ))}
-        </div>
-        {list.map((p) => {
-          const record = records[p.id]
-          return (
-            <a key={p.id} className={styles.row} href={browserChallengePath(p.id)} onClick={follow}>
-              <span
-                className={styles.art}
-                style={{ backgroundImage: 'url("' + cover(p.cover) + '")' }}
-              />
-              <div>
-                <strong>{p.name}</strong>
-                <small>
-                  {p.difficulty} · {p.turns === 1 ? '1 turn' : p.turns + ' turns'}
-                  {p.id === today.id
-                    ? ' · Today'
-                    : record?.tries && !record.solved
-                      ? ' · Tried'
-                      : ''}
-                </small>
-              </div>
-              {record?.solved ? (
-                <span className={styles.solved} aria-label="Solved" role="img">
-                  ✓
-                </span>
-              ) : (
-                <span aria-hidden="true">›</span>
-              )}
-            </a>
-          )
-        })}
+        {browsing ? (
+          <>
+            <div className={styles.heading}>
+              <h2>Spellbook</h2>
+              <button type="button" onClick={() => navigate('/puzzles')}>
+                Back to picks
+              </button>
+            </div>
+            <div className={styles.filters} role="group" aria-label="Difficulty">
+              {levels.map((level) => (
+                <button
+                  key={level}
+                  type="button"
+                  aria-pressed={filter === level}
+                  onClick={() => navigate('/puzzles?level=' + encodeURIComponent(level), true)}
+                >
+                  {level}
+                </button>
+              ))}
+            </div>
+            {gallery(list)}
+            <p className={styles.count}>
+              {solved} of {puzzles.length} solved
+            </p>
+          </>
+        ) : (
+          <>
+            <div className={styles.heading}>
+              <h2>Keep playing</h2>
+              <button type="button" onClick={() => navigate('/puzzles?level=All')}>
+                All puzzles <span aria-hidden="true">→</span>
+              </button>
+            </div>
+            {gallery(suggestions)}
+            <h2>Explore</h2>
+            {Array.from(new Set(puzzles.map((p) => p.theme))).map((theme) => {
+              const items = puzzles.filter((p) => p.theme === theme)
+              const illustration =
+                items.find((p) => p !== today && !suggestions.includes(p)) ?? items[0]!
+              return (
+                <details className={styles.collection} key={theme}>
+                  <summary
+                    style={{
+                      backgroundImage:
+                        'linear-gradient(90deg,#151211ed 0%,#15121144 76%,#151211aa),url("' +
+                        cover(illustration.cover) +
+                        '")',
+                    }}
+                  >
+                    {theme}
+                  </summary>
+                  {gallery(items)}
+                </details>
+              )
+            })}
+          </>
+        )}
       </section>
     </div>
   )

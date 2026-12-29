@@ -127,7 +127,7 @@ export function BrowserChallenge({ challengeId }: { challengeId: string }) {
           challengeId: fixed.id,
           puzzleText: text,
           label: fixed.name,
-          objective: fixed.objective,
+          objective: fixed.mission,
           turnLimit: fixed.turns,
           returnPath: browserChallengePath('random'),
         },
@@ -172,7 +172,7 @@ export function BrowserChallenge({ challengeId }: { challengeId: string }) {
   }, [gameOutcome, next])
 
   /** After a solve, the puzzle's authored line naming the play; after a miss, its objective. */
-  const detail = outcome === 'win' ? (position?.solution ?? '') : (position?.objective ?? '')
+  const detail = outcome === 'win' ? (position?.solution ?? '') : ''
 
   function retry() {
     recordPuzzleStart(challengeId)
@@ -239,20 +239,13 @@ export function BrowserChallenge({ challengeId }: { challengeId: string }) {
                 detail,
                 content: (
                   <PuzzleResult
-                    challengeId={challengeId}
                     solved={outcome === 'win'}
                     how={detail}
                     solve={solve?.outcome === gameOutcome ? solve.value : null}
-                    daily={isDailyChallenge}
-                    progress={puzzleProgress()}
                     next={next}
                     onNext={nextChallenge}
                     onRetry={() => void retry()}
-                    onOpen={(id) => navigate(browserChallengePath(id))}
-                    links={[
-                      { href: '/play/game', label: 'Play a full game' },
-                      { href: HOME, label: 'Puzzles' },
-                    ]}
+                    home={HOME}
                     onNavigate={navigate}
                   />
                 ),

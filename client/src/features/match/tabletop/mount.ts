@@ -187,6 +187,7 @@ export function mountSurface(
       parseFloat(style.getPropertyValue('--lift')) || BOARD_DEFAULTS.lift,
       cssTime(style.getPropertyValue('--speed'), BOARD_DEFAULTS.speed),
       {
+        sparsePuzzle: style.getPropertyValue('--puzzle-hand') !== '',
         spread: wide.matches ? 0.95 : 0.78,
         wide: wide.matches,
         arrival: timeline.arrival,

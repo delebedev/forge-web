@@ -373,6 +373,18 @@ export function Board({
                   >
                     Game log
                   </button>
+                  {puzzleResult && canReview && outcome && !inspecting && (
+                    <button
+                      type="button"
+                      data-close-options
+                      onClick={() => {
+                        onReviewResult?.()
+                        inspectResult(outcome)
+                      }}
+                    >
+                      Review game
+                    </button>
+                  )}
                   {control}
                 </div>
                 {interactive && stops && onToggleStop && (
@@ -409,6 +421,25 @@ export function Board({
             </details>
           ) : (
             <>
+              {context.turns && onBackToPlay && !outcome && (
+                <button
+                  className={styles.puzzleBack}
+                  type="button"
+                  aria-label={backLabel}
+                  onClick={onBackToPlay}
+                >
+                  <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">
+                    <path
+                      d="M14 5l-7 7 7 7"
+                      stroke="currentColor"
+                      strokeWidth="1.8"
+                      fill="none"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                  </svg>
+                </button>
+              )}
               <strong>{context.label}</strong>
               <span>{context.objective}</span>
             </>

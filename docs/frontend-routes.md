@@ -77,7 +77,7 @@ The singular `/challenge/:challengeId` route is separate. The daily on `/puzzles
 IDs remain direct and shareable; any other id reports that the puzzle is no longer
 available. All positions start the pinned Forge browser worker in place. Retry
 reuses the worker and position. The result leads to the next unsolved bundled
-puzzle, and its dots open any of them; the way out is Puzzles. `/challenge/random`
+puzzle. Puzzles returns to the illustrated library. `/challenge/random`
 opens the bundled puzzle after the one just played, or today's puzzle.
 
 ## Stores
