@@ -1,14 +1,17 @@
 import { z } from 'zod'
 import type { DecklistCard, ParseDecklistResponse } from '@shared/api/contracts'
 import { indexDraftCard } from './catalog'
-import { loadCardIndex } from './card-index'
+import { loadCardIndex, type CardIndex, type IndexedCard } from './card-index'
 import { DECKLIST_RETRY, type DecklistUnavailable } from './decklist-rejection'
+import { readPlainDecklist, type HandOver } from './plain-decklist'
 
 /** `problems` are the commander rules a readable deck breaks; its size and copies are not checked. */
 export type ParseDecklistResult =
   { ok: true; deck: ParseDecklistResponse; problems: string[] } | CheckFailure
 
-export type DecklistValidationResult = { ok: true } | { ok: false; errors: string[] }
+/** `unavailable` says that nothing judged the deck; its errors only ask to try again. */
+export type DecklistValidationResult =
+  { ok: true } | { ok: false; errors: string[]; unavailable?: DecklistUnavailable }
 
 const COMMANDER_DECK_SIZE = 100
 
@@ -139,6 +142,40 @@ export async function commanderBracket(
   return result.ok ? (result.deck.bracket ?? null) : null
 }
 
+const deckRow = (card: IndexedCard, quantity: number) => ({
+  grpId: card.grpId,
+  quantity,
+  card: { ...indexDraftCard(card), grpId: card.grpId, score: null },
+})
+
+const withCommanders = (deck: ParseDecklistResponse, index: CardIndex, format?: string) =>
+  format === 'Limited'
+    ? deck
+    : commandersFromSideboard(deck, (name) => !!index.card(name)?.canBeCommander)
+
+/** A plain pasted list as a deck, or why the engine has to read it. Nothing judges the deck here. */
+export function plainDecklist(
+  text: string,
+  index: CardIndex,
+  format?: string,
+): ParseDecklistResponse | HandOver {
+  const read = readPlainDecklist(text, index)
+  if (typeof read === 'string') {
+    return read
+  }
+  const rows = (entries: typeof read.mainboard) =>
+    entries.map(({ card, quantity }) => deckRow(card, quantity))
+  return withCommanders(
+    {
+      mainboard: rows(read.mainboard),
+      sideboard: rows(read.sideboard),
+      commandZone: rows(read.commandZone),
+    },
+    index,
+    format,
+  )
+}
+
 /** Resolves a pasted decklist with the engine's rules; card fields come from the card index. */
 export async function parseDecklist(
   text: string,
@@ -163,13 +200,7 @@ export async function parseDecklist(
         missing.push(name)
         return []
       }
-      return [
-        {
-          grpId: card.grpId,
-          quantity,
-          card: { ...indexDraftCard(card), grpId: card.grpId, score: null },
-        },
-      ]
+      return [deckRow(card, quantity)]
     })
   const deck = {
     mainboard: rows(result.deck.mainboard),
@@ -181,10 +212,7 @@ export async function parseDecklist(
     ? { ok: false, errors: missing.map((name) => `Card details are unavailable: ${name}`) }
     : {
         ok: true,
-        deck:
-          format === 'Limited'
-            ? deck
-            : commandersFromSideboard(deck, (name) => !!index.card(name)?.canBeCommander),
+        deck: withCommanders(deck, index, format),
         problems: result.deck.errors,
       }
 }
@@ -196,5 +224,11 @@ export async function validateDecklist(
   checker: DecklistChecker = checkInEngine,
 ): Promise<DecklistValidationResult> {
   const result = await check(text, gameType, false, checker)
-  return result.ok ? { ok: true } : { ok: false, errors: result.errors }
+  return result.ok
+    ? { ok: true }
+    : {
+        ok: false,
+        errors: result.errors,
+        ...(result.unavailable && { unavailable: result.unavailable }),
+      }
 }

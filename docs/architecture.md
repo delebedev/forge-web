@@ -90,8 +90,10 @@ graph TB
   persists cards by name. Deck search, card display, saved-deck hydration, limited
   pools and the limited set list read it.
 - Card legality runs in the session's browser engine, which the next match
-  reuses. Deck import checks there, and the deck editor marks
-  the cards a deck may not have, but saves it all the same. Game setup checks
+  reuses. The page reads a plain pasted list itself
+  (`shared/cards/plain-decklist.ts`) and leaves every other list to the engine; either way
+  the deck opens unjudged. The deck editor then checks it in the engine, marks
+  the cards a deck may not have, and saves it all the same. Game setup checks
   only the deck's size and commander: starter and bot decks are trusted, and the match
   checks a saved deck's cards as it starts. A friend's table checks a saved deck when it is
   chosen. The engine's own start rejects a

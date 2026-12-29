@@ -55,6 +55,16 @@ export function drop(deck: DeckContent, name: string): DeckContent {
   return { ...deck, cards: others(deck.cards), sideboard: others(deck.sideboard) }
 }
 
+/** Puts a card in the place of a name that no card has, in every section that lists it. */
+export function replaceUnknown(deck: DeckContent, name: string, card: LibraryCard): DeckContent {
+  const place = (cards: LibraryCard[]) => {
+    const unknown = cards.find((other) => other.name === name)
+    const others = cards.filter((other) => other !== unknown)
+    return unknown ? changeCardQuantity(others, card, unknown.quantity) : cards
+  }
+  return { ...deck, cards: place(deck.cards), sideboard: place(deck.sideboard) }
+}
+
 /** Puts a card of the deck, or a new one, in the command zone. */
 export function lead(deck: DeckContent, card: LibraryCard): DeckContent {
   return {

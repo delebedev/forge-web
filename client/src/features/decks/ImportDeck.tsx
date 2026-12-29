@@ -117,8 +117,13 @@ export function ImportDeck({
     submitting.current = true
     setMessage(null)
     setBusy(true)
+    let pastedAt = performance.now()
     try {
-      value ??= await navigator.clipboard.readText()
+      if (value === undefined) {
+        value = await navigator.clipboard.readText()
+        // The browser may have asked the player for permission first.
+        pastedAt = performance.now()
+      }
       if (!active.current) {
         return
       }
@@ -138,6 +143,8 @@ export function ImportDeck({
           suggestionsAccepted: list.fixed.length,
           namesLeftOut: list.leftOut,
           causes: decklistRejectionCauses(list.problems),
+          handOver: list.handOver,
+          durationMs: Math.round(performance.now() - pastedAt),
         })
       }
       setOpened({ ...list, session })
@@ -162,6 +169,7 @@ export function ImportDeck({
               : decklistRejectionCauses(refused.errors),
           errorCount: Math.max(1, refused.errors.length),
           ...size(value),
+          durationMs: Math.round(performance.now() - pastedAt),
           ...(linkHost
             ? { linkHost }
             : { format: decklistDialect(value), rowResolution, unavailable }),

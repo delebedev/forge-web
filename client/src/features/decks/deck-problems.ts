@@ -4,7 +4,7 @@ import { canPair } from '@shared/cards/commander'
 import type { CardIndex } from '@shared/cards/card-index'
 import { decklistRejectionCause } from '@shared/cards/decklist-rejection'
 import { validateDecklist, type DecklistChecker } from '@shared/cards/parse-decklist'
-import { cardProblems, checkedDeck, legalityErrors } from './deck-editing'
+import { cardProblems, changeCardQuantity, checkedDeck, legalityErrors } from './deck-editing'
 import { deckKind, isUnknown } from './deck-changes'
 import type { DeckContent, LibraryCard } from './deck-value'
 
@@ -15,8 +15,15 @@ const WRONG_COLOR_ROWS = 3
 
 /** Why the engine would refuse the deck. It keeps the last answer while a new one is on its way. */
 export function useLegality(deck: DeckContent, wanted: boolean, checker?: DecklistChecker) {
-  const [answer, setAnswer] = useState<{ text: string; gameType?: string; errors: string[] }>()
-  const known = { ...deck, cards: deck.cards.filter((card) => !isUnknown(card)) }
+  const [answer, setAnswer] = useState<{
+    text: string
+    gameType?: string
+    errors: string[]
+    unavailable: boolean
+  }>()
+  const [attempt, setAttempt] = useState(0)
+  const found = (cards: LibraryCard[]) => cards.filter((card) => !isUnknown(card))
+  const known = { ...deck, cards: found(deck.cards), sideboard: found(deck.sideboard) }
   const { text, gameType } = checkedDeck(known)
   const asks = wanted && known.cards.length + known.commandZone.length > 0
   useEffect(() => {
@@ -27,7 +34,13 @@ export function useLegality(deck: DeckContent, wanted: boolean, checker?: Deckli
     const wait = setTimeout(() => {
       void validateDecklist(text, gameType, checker).then((result) => {
         if (active) {
-          setAnswer({ text, gameType, errors: result.ok ? [] : legalityErrors(result.errors) })
+          const unavailable = !result.ok && !!result.unavailable
+          setAnswer({
+            text,
+            gameType,
+            errors: result.ok || unavailable ? [] : legalityErrors(result.errors),
+            unavailable,
+          })
         }
       })
     }, CHECK_AFTER_MS)
@@ -35,10 +48,17 @@ export function useLegality(deck: DeckContent, wanted: boolean, checker?: Deckli
       active = false
       clearTimeout(wait)
     }
-  }, [text, gameType, asks, checker])
+  }, [text, gameType, asks, checker, attempt])
+  const pending = asks && (answer?.text !== text || answer?.gameType !== gameType)
   return {
     errors: asks ? (answer?.errors ?? []) : [],
-    pending: asks && (answer?.text !== text || answer?.gameType !== gameType),
+    pending,
+    /** The engine could not be asked about this deck, so nothing says that it may start a game. */
+    unavailable: asks && !pending && !!answer?.unavailable,
+    retry: () => {
+      setAnswer(undefined)
+      setAttempt((now) => now + 1)
+    },
   }
 }
 
@@ -68,7 +88,11 @@ export function deckProblems(
   const commander = deckKind(deck) === 'commander'
   const { commandZone } = deck
   // Without the card index nothing is known about any card.
-  const unknown = index ? deck.cards.filter(isUnknown) : []
+  const unknown = index
+    ? [...deck.cards, ...deck.sideboard]
+        .filter(isUnknown)
+        .reduce<LibraryCard[]>((rows, card) => changeCardQuantity(rows, card, card.quantity), [])
+    : []
   const canLead = (card: LibraryCard) => Boolean(index?.card(card.name)?.canBeCommander)
   const commanders = commander && !commandZone.length ? deck.cards.filter(canLead) : null
   const [first] = commandZone
@@ -124,7 +148,7 @@ export function useDeckProblems(
   checked: boolean,
   checker?: DecklistChecker,
 ) {
-  const { errors, pending } = useLegality(deck, checked, checker)
+  const { errors, ...check } = useLegality(deck, checked, checker)
   const problems = useMemo(() => deckProblems(deck, errors, index), [deck, errors, index])
-  return { ...problems, pending }
+  return { ...problems, ...check }
 }

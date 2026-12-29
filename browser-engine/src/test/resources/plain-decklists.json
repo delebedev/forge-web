@@ -1,0 +1,103 @@
+{
+  "cards": [
+    {"name": "Lightning Bolt", "searchNames": ["Hadoken", "Vivi's Thunder Magic", "Thrum of the Vestige"]},
+    {"name": "Mountain"},
+    {"name": "Krenko, Mob Boss"},
+    {"name": "Lim-Dûl's Vault"},
+    {"name": "Jötun Grunt"},
+    {"name": "Delver of Secrets", "searchNames": ["Insectile Aberration", "Delver of Secrets // Insectile Aberration"]},
+    {"name": "Fire // Ice", "searchNames": ["Fire", "Ice"]},
+    {"name": "Bonecrusher Giant", "searchNames": ["Stomp", "Bonecrusher Giant // Stomp"]},
+    {"name": "Brainstorm", "searchNames": ["Endwalker"]},
+    {"name": "Harmonized Trio", "searchNames": ["Brainstorm", "Harmonized Trio // Brainstorm"]},
+    {"name": "Urza's Saga"},
+    {"name": "Henzie \"Toolbox\" Torre"},
+    {"name": "B.O.B. (Bevy of Beebles)"}
+  ],
+  "lists": [
+    {
+      "name": "counts with and without x, no header",
+      "text": "4 Lightning Bolt\n20x Mountain\n4X lightning bolt",
+      "mainboard": [[4, "Lightning Bolt"], [20, "Mountain"], [4, "Lightning Bolt"]],
+      "sideboard": [],
+      "commandZone": []
+    },
+    {
+      "name": "printings",
+      "text": "4 Lightning Bolt (2X2) 117\n1 Lightning Bolt (sld) 1492★\n1 Lightning Bolt (PLST) C17-222\n20 Mountain (FDN)",
+      "mainboard": [[4, "Lightning Bolt"], [1, "Lightning Bolt"], [1, "Lightning Bolt"], [20, "Mountain"]],
+      "sideboard": [],
+      "commandZone": []
+    },
+    {
+      "name": "headers in any case, with a colon, over blank lines",
+      "text": "DECK:\n4 Lightning Bolt\n\n56 Mountain\n\nsideboard\n2 Lightning Bolt\n\n1 Mountain",
+      "mainboard": [[4, "Lightning Bolt"], [56, "Mountain"]],
+      "sideboard": [[2, "Lightning Bolt"], [1, "Mountain"]],
+      "commandZone": []
+    },
+    {
+      "name": "a sideboard header without a deck header",
+      "text": "60 Mountain\n\n\nSideboard:\n4 Lightning Bolt",
+      "mainboard": [[60, "Mountain"]],
+      "sideboard": [[4, "Lightning Bolt"]],
+      "commandZone": []
+    },
+    {
+      "name": "a commander block ends at a blank line",
+      "text": "Commander\n1 Krenko, Mob Boss\n\n99 Mountain",
+      "mainboard": [[99, "Mountain"]],
+      "sideboard": [],
+      "commandZone": [[1, "Krenko, Mob Boss"]]
+    },
+    {
+      "name": "a blank line before the commander does not end its block",
+      "text": "Commander\n\n1 Krenko, Mob Boss\n\nDeck\n99 Mountain",
+      "mainboard": [[99, "Mountain"]],
+      "sideboard": [],
+      "commandZone": [[1, "Krenko, Mob Boss"]]
+    },
+    {
+      "name": "a commander block after the deck",
+      "text": "Deck\n99 Mountain\n\nCommander\n1 Krenko, Mob Boss",
+      "mainboard": [[99, "Mountain"]],
+      "sideboard": [],
+      "commandZone": [[1, "Krenko, Mob Boss"]]
+    },
+    {
+      "name": "an Arena About block",
+      "text": "About\nName Goblins, 60 of them\n\nDeck\n4 Lightning Bolt (M10) 146\n56 Mountain (FDN) 279\n\nSideboard\n2 Lightning Bolt (M10) 146",
+      "mainboard": [[4, "Lightning Bolt"], [56, "Mountain"]],
+      "sideboard": [[2, "Lightning Bolt"]],
+      "commandZone": []
+    },
+    {
+      "name": "two-faced cards by both names, one name or either face",
+      "text": "1 Delver of Secrets // Insectile Aberration\n1 Delver of Secrets\n1 Insectile Aberration\n1 Fire // Ice\n1 Fire/Ice\n1 Fire//Ice\n1 Ice\n1 Bonecrusher Giant // Stomp\n1 Stomp",
+      "mainboard": [[1, "Delver of Secrets"], [1, "Delver of Secrets"], [1, "Delver of Secrets"], [1, "Fire // Ice"], [1, "Fire // Ice"], [1, "Fire // Ice"], [1, "Fire // Ice"], [1, "Bonecrusher Giant"], [1, "Bonecrusher Giant"]],
+      "sideboard": [],
+      "commandZone": []
+    },
+    {
+      "name": "a card of that name comes before the face of another",
+      "text": "4 Brainstorm\n1 Harmonized Trio // Brainstorm",
+      "mainboard": [[4, "Brainstorm"], [1, "Harmonized Trio"]],
+      "sideboard": [],
+      "commandZone": []
+    },
+    {
+      "name": "commas, accents, apostrophes, quotes and brackets in names",
+      "text": "1 Krenko, Mob Boss\n1 Lim-Dûl's Vault\n1 Lim-Dul’s Vault\n1 Jötun Grunt\n1 Jotun Grunt\n1 Urza’s Saga\n1 Henzie \"Toolbox\" Torre\n1 B.O.B. (Bevy of Beebles)",
+      "mainboard": [[1, "Krenko, Mob Boss"], [1, "Lim-Dûl's Vault"], [1, "Lim-Dûl's Vault"], [1, "Jötun Grunt"], [1, "Jötun Grunt"], [1, "Urza's Saga"], [1, "Henzie \"Toolbox\" Torre"], [1, "B.O.B. (Bevy of Beebles)"]],
+      "sideboard": [],
+      "commandZone": []
+    },
+    {
+      "name": "Windows line ends, tabs, odd spaces and invisible marks",
+      "text": "﻿Deck\r\n4\tLightning Bolt\r\n20  Mountain​ \r\n\r\nSideboard\r\n1 Mountain",
+      "mainboard": [[4, "Lightning Bolt"], [20, "Mountain"]],
+      "sideboard": [[1, "Mountain"]],
+      "commandZone": []
+    }
+  ]
+}

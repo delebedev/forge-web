@@ -47,6 +47,7 @@ describe('deck import rejection analytics', () => {
       lineCount: 9,
       format: 'tagged',
       rowResolution: 'some_resolved',
+      durationMs: 2100,
     })
 
     expect(events).toHaveLength(1)
@@ -56,6 +57,7 @@ describe('deck import rejection analytics', () => {
       source: 'setup',
       format: 'tagged',
       row_resolution: 'some_resolved',
+      duration_ms: 2100,
       errorCount: 3,
       inputLength: 120,
       lineCount: 9,
@@ -77,6 +79,7 @@ describe('deck import rejection analytics', () => {
       errorCount: 1,
       lineCount: 1,
       inputLength: 30,
+      durationMs: 1,
     } as const
     trackDeckImportRejected({ ...basics, causes: { link: 1 }, linkHost: 'moxfield' })
     trackDeckImportRejected({
@@ -106,11 +109,21 @@ describe('deck import rejection analytics', () => {
       cardCount: 59,
       suggestionsAccepted: 0,
       namesLeftOut: 2,
+      handOver: 'unknown_name',
+      durationMs: 3200,
     })
 
     expect(events[0]).toMatchObject({
       name: 'deck-paste',
-      data: { source: 'setup', format: 'arena', cardCount: 59, namesLeftOut: 2 },
+      data: {
+        source: 'setup',
+        format: 'arena',
+        cardCount: 59,
+        namesLeftOut: 2,
+        reader: 'engine',
+        engine_reason: 'unknown_name',
+        duration_ms: 3200,
+      },
     })
     expect(events[0]?.data).not.toHaveProperty('suggestionsAccepted')
     expect(events[0]?.data).not.toHaveProperty('cause')
@@ -123,12 +136,20 @@ describe('deck import rejection analytics', () => {
       format: 'arena',
       cardCount: 100,
       causes: { color_identity: 1 },
+      durationMs: 1,
     })
 
     expect(events).toMatchObject([
       { name: 'deck-paste', data: { cause: 'color_identity', cause_color_identity: 1 } },
     ])
   })
+})
+
+it('says that the page read a plain list, without a reason', () => {
+  const events = capture()
+  trackDeckPaste({ source: 'decks', format: 'arena', cardCount: 60, durationMs: 90 })
+  expect(events[0]?.data).toMatchObject({ reader: 'page', duration_ms: 90 })
+  expect(events[0]?.data).not.toHaveProperty('engine_reason')
 })
 
 describe('game setup deck choice', () => {

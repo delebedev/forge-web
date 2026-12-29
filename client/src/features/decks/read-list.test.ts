@@ -11,6 +11,8 @@ beforeAll(() =>
       { grpId: 2, name: 'Thrasios', ...legend },
       { grpId: 3, name: 'Llanowar Elves', types: 'Creature' },
       { grpId: 4, name: 'Forest', types: 'Basic Land' },
+      { grpId: 5, name: 'One Card', searchNames: ['Shared Face'] },
+      { grpId: 6, name: 'Other Card', searchNames: ['Shared Face'] },
     ]),
   ),
 )
@@ -80,7 +82,9 @@ test('distinguishes a checker failure from an invalid reply without keeping eith
     ],
     [async () => ({ detail: 'checker detail' }), 'checker_invalid_reply'],
   ] as const) {
-    const result = await readList('60 Forest', undefined, checker).catch((error: unknown) => error)
+    const result = await readList('60 Forest *F*', undefined, checker).catch(
+      (error: unknown) => error,
+    )
     expect(result).toMatchObject({
       message: 'Could not check this decklist. Try again.',
       errors: ['Could not check this decklist. Try again.'],
@@ -176,7 +180,7 @@ test.each([
   expect(read.startsOpen).toBe(true)
 })
 
-test('parsed rows preserve sideboard repairs and combine unresolved duplicates', async () => {
+test('parsed rows keep every repair and unresolved name in its section', async () => {
   const forest = { name: 'Forest', quantity: 60 }
   const text =
     'Name,Quantity\nForest,60\n"Unlisted, Example",2\n[Sideboard]\n"Unlisted, Example",3\nLlanowar Elfs,4\nVorinclex,1'
@@ -207,10 +211,11 @@ test('parsed rows preserve sideboard repairs and combine unresolved duplicates',
       errors: [],
     }
   })
-  expect(read.deck.cards).toMatchObject([forest, { name: 'Unlisted, Example', quantity: 5 }])
+  expect(read.deck.cards).toMatchObject([forest, { name: 'Unlisted, Example', quantity: 2 }])
   expect(read.deck.sideboard).toMatchObject([
     { name: 'Llanowar Elves', quantity: 4 },
     { name: 'Vorinclex', quantity: 1 },
+    { name: 'Unlisted, Example', quantity: 3 },
   ])
   expect(read.fixed).toEqual([{ was: 'Llanowar Elfs', name: 'Llanowar Elves' }])
   expect(read.leftOut).toBe(1)
@@ -291,16 +296,62 @@ test('an unknown designated companion cannot be silently repaired into a differe
 
 test('a readable list its commander makes illegal opens whole, with what is wrong', async () => {
   const error = "Commander deck has cards outside its commanders' color identity: Forest."
-  const read = await readList('Commander\n1 Thrasios\n\nDeck\n99 Forest', undefined, async () => ({
-    mainboard: [{ name: 'Forest', quantity: 99 }],
-    sideboard: [],
-    commandZone: [{ name: 'Thrasios', quantity: 1 }],
-    errors: [error],
-  }))
+  const read = await readList(
+    '[Commander]\n1 Thrasios\n[Deck]\n99 Forest',
+    undefined,
+    async () => ({
+      mainboard: [{ name: 'Forest', quantity: 99 }],
+      sideboard: [],
+      commandZone: [{ name: 'Thrasios', quantity: 1 }],
+      errors: [error],
+    }),
+  )
   expect(read.deck.commandZone).toMatchObject([{ name: 'Thrasios', quantity: 1 }])
   expect(read.deck.cards).toMatchObject([{ name: 'Forest', quantity: 99 }])
   expect(read.startsOpen).toBe(true)
   expect(read.problems).toEqual([error])
+})
+
+test.each([
+  ['60 Forest *F*', 'layout'],
+  ['Companion\n1 Vorinclex\n\nDeck\n60 Forest', 'companion'],
+  ['60 Forest\n\n4 Llanowar Elves', 'blank_line'],
+  ['60 Forest\n1 Llanowar Elfs', 'unknown_name'],
+  ['60 Forest\n1 Shared Face', 'shared_name'],
+  [`Deck\n60 Forest${' '.repeat(20_000)}\n1 Vorinclex`, 'size'],
+] as const)('hands %j to the engine as it was pasted: %s', async (input, handOver) => {
+  const asked: unknown[] = []
+  const read = await readList(input, undefined, async (...question) => {
+    asked.push(question)
+    return {
+      mainboard: [{ name: 'Forest', quantity: 60 }],
+      sideboard: [],
+      commandZone: [],
+      errors: [],
+    }
+  })
+  expect(asked).toEqual([[input, undefined, true]])
+  expect(read.handOver).toBe(handOver)
+})
+
+test('a plain list opens without a word from the engine', async () => {
+  const text = 'Commander\n1 Thrasios\n\n99 Forest\n\nSideboard\n2 Llanowar Elves'
+  const read = await readList(text, undefined, () => Promise.reject(new Error('asked')))
+  expect(read.handOver).toBeUndefined()
+  expect(read.deck).toMatchObject({
+    name: 'Thrasios',
+    format: 'Commander',
+    commandZone: [{ name: 'Thrasios', quantity: 1 }],
+    cards: [{ name: 'Forest', quantity: 99 }],
+    sideboard: [{ name: 'Llanowar Elves', quantity: 2 }],
+  })
+  expect(read).toMatchObject({ startsOpen: false, problems: [], fixed: [], leftOut: 0 })
+})
+
+test('a commander pasted as the only sideboard leads a deck the page reads', async () => {
+  const read = await readList('Deck\n99 Forest\n\nSideboard\n1 Vorinclex')
+  expect(read.deck.commandZone).toMatchObject([{ name: 'Vorinclex', quantity: 1 }])
+  expect(read.deck.sideboard).toEqual([])
 })
 
 test('a text without a single card is not a deck list', async () => {

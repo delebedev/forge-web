@@ -41,6 +41,9 @@ export default {
   parameters: { layout: 'fullscreen' },
 } satisfies Meta
 
+/** The page leaves a list with foil marks to the engine. */
+const FOIL_LIST = '60 Forest *F*'
+
 export const Retry: StoryObj = {
   beforeEach: () => {
     const previous = loadedCardIndex()
@@ -61,7 +64,7 @@ export const Retry: StoryObj = {
     const page = within(canvasElement.ownerDocument.body)
     const { reply, checker } = loaded
     const field = await page.findByRole('textbox', { name: 'Paste your deck list' })
-    await userEvent.type(field, '60 Forest')
+    await userEvent.type(field, FOIL_LIST)
 
     // Dispatch in one turn: the second event must not depend on React painting the busy state.
     for (const modifier of [{ ctrlKey: true }, { metaKey: true }]) {
@@ -75,8 +78,8 @@ export const Retry: StoryObj = {
 
     await waitFor(() => expect(checker).toHaveBeenCalled())
     await expect(checker).toHaveBeenCalledTimes(1)
-    await expect(checker).toHaveBeenCalledWith('60 Forest', undefined, true)
-    await expect(field).toHaveValue('60 Forest')
+    await expect(checker).toHaveBeenCalledWith(FOIL_LIST, undefined, true)
+    await expect(field).toHaveValue(FOIL_LIST)
     await expect(page.getByRole('button', { name: 'Opening…' })).toBeDisabled()
 
     reply.reject(new Error('Check interrupted'))
@@ -86,8 +89,8 @@ export const Retry: StoryObj = {
     await expect(
       checker.mock.calls.filter(([, , importing]: Parameters<DecklistChecker>) => importing),
     ).toEqual([
-      ['60 Forest', undefined, true],
-      ['60 Forest', undefined, true],
+      [FOIL_LIST, undefined, true],
+      [FOIL_LIST, undefined, true],
     ])
   },
 }
@@ -148,7 +151,7 @@ export const CancelPending: StoryObj = {
     window.umami = { track, identify: fn() }
     try {
       const field = await page.findByRole('textbox', { name: 'Paste your deck list' })
-      await userEvent.type(field, '60 Forest')
+      await userEvent.type(field, FOIL_LIST)
       await userEvent.click(page.getByRole('button', { name: 'Open' }))
       await waitFor(() => expect(checker).toHaveBeenCalledTimes(1))
       // The check settles in the gap between the Cancel click and the future popstate.
@@ -236,7 +239,7 @@ export const IllegalCommanderDeck: StoryObj = {
       await expect(await page.findByRole('region', { name: /^Krenko/ })).toBeVisible()
       await expect(track).toHaveBeenCalledWith(
         'deck-paste',
-        expect.objectContaining({ cause: 'color_identity', cause_color_identity: 1 }),
+        expect.objectContaining({ reader: 'page', format: 'arena' }),
       )
       await expect(track).not.toHaveBeenCalledWith('deck-import-rejected', expect.anything())
       await waitFor(() =>
@@ -247,6 +250,30 @@ export const IllegalCommanderDeck: StoryObj = {
     } finally {
       window.umami = umami
     }
+  },
+}
+
+/** The engine can't be reached: the deck opens all the same, and Play waits for a check that works. */
+export const CheckUnavailable: StoryObj = {
+  beforeEach: Retry.beforeEach,
+  loaders: [
+    async () => ({
+      checker: fn<DecklistChecker>()
+        .mockRejectedValueOnce(new Error('Offline'))
+        .mockResolvedValue(checked),
+    }),
+  ],
+  render: (_, { loaded }) => <Import checker={loaded['checker']} />,
+  play: async ({ canvasElement, loaded }) => {
+    const page = within(canvasElement.ownerDocument.body)
+    paste(await page.findByRole('textbox', { name: 'Paste your deck list' }), '60 Forest')
+    await expect(await page.findByRole('region', { name: /^Imported deck$/ })).toBeVisible()
+    await expect(await page.findByRole('alert')).toHaveTextContent('Could not check this deck.')
+    await expect(page.getByRole('button', { name: 'Play' })).toBeDisabled()
+    await userEvent.click(page.getByRole('button', { name: 'Try again' }))
+    await waitFor(() => expect(page.getByRole('button', { name: 'Play' })).toBeEnabled())
+    await expect(page.queryByRole('alert')).not.toBeInTheDocument()
+    await expect(loaded['checker']).toHaveBeenCalledTimes(2)
   },
 }
 

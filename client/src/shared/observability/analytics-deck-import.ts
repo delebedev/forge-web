@@ -6,6 +6,7 @@ import {
   type DecklistRowResolution,
   type DecklistUnavailable,
 } from '@shared/cards/decklist-rejection'
+import type { HandOver } from '@shared/cards/plain-decklist'
 import type { DeckLinkHost, DecklistDialect } from '@shared/cards/decklist-dialect'
 import { EVENTS, track, type AnalyticsProps } from './analytics'
 
@@ -38,6 +39,7 @@ function causeProps(causes: Causes): {
  * A pasted decklist opened as a deck. `format` is the bounded dialect the
  * text was written in, never the text. `causes` counts the commander rules it
  * breaks, in the categories of a refusal; nothing else that blocks a game.
+ * `handOver` is why the engine read the list; without it the page did, and checked no rule.
  */
 export function trackDeckPaste(props: {
   source: DeckListSource
@@ -48,11 +50,18 @@ export function trackDeckPaste(props: {
   suggestionsAccepted?: number
   namesLeftOut?: number
   causes?: Causes
+  handOver?: HandOver
+  durationMs: number
 }): void {
   const data: AnalyticsProps = {
     source: props.source,
     format: props.format,
     cardCount: props.cardCount,
+    reader: props.handOver ? 'engine' : 'page',
+    duration_ms: props.durationMs,
+  }
+  if (props.handOver) {
+    data['engine_reason'] = props.handOver
   }
   if (props.suggestionsAccepted) {
     data['suggestionsAccepted'] = props.suggestionsAccepted
@@ -89,6 +98,7 @@ export function trackDeckImportRejected(props: {
   format?: DecklistDialect
   rowResolution?: DecklistRowResolution
   unavailable?: DecklistUnavailable
+  durationMs: number
 }): void {
   const data: AnalyticsProps = {
     source: props.source,
@@ -96,6 +106,7 @@ export function trackDeckImportRejected(props: {
     errorCount: props.errorCount,
     inputLength: props.inputLength,
     lineCount: props.lineCount,
+    duration_ms: props.durationMs,
   }
   const { primary, counts } = causeProps(props.causes)
   Object.assign(data, counts, { cause: primary ?? 'other' })

@@ -13,7 +13,9 @@ import {
 import {
   formatDecklist,
   parseDecklist,
+  plainDecklist,
   type DecklistChecker,
+  type ParseDecklistResult,
   type ParsedImportRow,
 } from '@shared/cards/parse-decklist'
 import {
@@ -24,8 +26,9 @@ import {
   suggestedName,
   unresolvedCardNames,
 } from '@shared/cards/unresolved-card-names'
-import { hydratedCard, importedContent, type DeckContent } from './deck-value'
+import { hydratedCard, importedContent, type LibraryCard } from './deck-value'
 import { lead, mainCount, DECK_SIZES, deckKind } from './deck-changes'
+import { changeCardQuantity } from './deck-editing'
 import { deckProblems } from './deck-problems'
 import type { SpellingFix } from './AddCards'
 
@@ -73,6 +76,9 @@ function rowResolution(rows: ParsedImportRow[] | undefined): DecklistRowResoluti
       : 'some_resolved'
 }
 
+/** A row no card matches, kept where the list had it for the player to settle. */
+type MissingRow = { card: LibraryCard; section?: ParsedImportRow['section'] }
+
 function repairParsedRows(text: string, rows: ParsedImportRow[], index: CardIndex) {
   // Keep the source layout when the parser can identify each row independently.
   const lines: (string | null)[] | undefined = rows.every(({ sourceLine }) => sourceLine != null)
@@ -83,7 +89,7 @@ function repairParsedRows(text: string, rows: ParsedImportRow[], index: CardInde
     { card: { name: string }; quantity: number }[]
   > = { main: [], sideboard: [], commander: [], companion: [] }
   const fixed = new Map<string, string>()
-  const missing = new Map<string, number>()
+  const missing: MissingRow[] = []
   for (const { name: was, quantity, section, resolved, sourceLine } of rows) {
     let name = resolved ? was : suggestedName(index, was)
     if (!resolved && lines && sourceLine != null) {
@@ -101,7 +107,7 @@ function repairParsedRows(text: string, rows: ParsedImportRow[], index: CardInde
       }
       sections[section].push({ card: { name }, quantity })
     } else {
-      missing.set(was, (missing.get(was) ?? 0) + quantity)
+      missing.push({ card: hydratedCard({ cardName: was, quantity }), section })
     }
   }
   return {
@@ -114,7 +120,7 @@ function repairParsedRows(text: string, rows: ParsedImportRow[], index: CardInde
         companions: sections.companion,
       }),
     fixed: [...fixed].map(([was, name]) => ({ was, name })),
-    missing: [...missing].map(([cardName, quantity]) => hydratedCard({ cardName, quantity })),
+    missing,
   }
 }
 
@@ -133,8 +139,13 @@ export async function readList(input: string, format?: string, checker?: Decklis
     })
   })
   const fixed: SpellingFix[] = []
-  const missing: DeckContent['cards'] = []
-  let result = await parseDecklist(text, checker, format)
+  const missing: MissingRow[] = []
+  const plain = plainDecklist(text, index, format)
+  const handOver = typeof plain === 'string' ? plain : undefined
+  let result: ParseDecklistResult =
+    typeof plain === 'string'
+      ? await parseDecklist(text, checker, format)
+      : { ok: true, deck: plain, problems: [] }
   const resolution = result.ok ? undefined : rowResolution(result.partial)
   for (let pass = 0; !result.ok && pass < 4; pass++) {
     if (result.partial) {
@@ -164,7 +175,7 @@ export async function readList(input: string, format?: string, checker?: Decklis
           error,
         )?.[1]
       if (line && text.split('\n').some((raw) => raw.trim() === line)) {
-        missing.push(hydratedCard({ cardName: line, quantity: 1 }))
+        missing.push({ card: hydratedCard({ cardName: line, quantity: 1 }) })
         text = text
           .split('\n')
           .filter((raw) => raw.trim() !== line)
@@ -183,7 +194,7 @@ export async function readList(input: string, format?: string, checker?: Decklis
         text = replaceCardName(text, was, name)
         fixed.push({ was, name })
       } else {
-        missing.push(hydratedCard({ cardName: was, quantity }))
+        missing.push({ card: hydratedCard({ cardName: was, quantity }) })
         text = removeCardLines(text, [was])
       }
     }
@@ -212,7 +223,10 @@ export async function readList(input: string, format?: string, checker?: Decklis
     result.deck,
     format === 'Limited' ? 'Limited' : 'Timeless',
   )
-  deck.cards.push(...missing)
+  for (const { card, section } of missing) {
+    const place = section === 'sideboard' ? 'sideboard' : 'cards'
+    deck[place] = changeCardQuantity(deck[place], card, card.quantity)
+  }
   const count = deck.cards.reduce((n, c) => n + c.quantity, 0)
   const legends = deck.cards.filter((c) => index.card(c.name)?.canBeCommander)
   const first = listedName(input.trim().split('\n')[0]!)
@@ -237,5 +251,13 @@ export async function readList(input: string, format?: string, checker?: Decklis
     problems.partners.length ||
     mainCount(deck) < DECK_SIZES[deckKind(deck)]
   )
-  return { deck, fixed, startsOpen, leftOut: missing.length, problems: result.problems }
+  return {
+    deck,
+    fixed,
+    startsOpen,
+    leftOut: new Set(missing.map(({ card }) => card.name)).size,
+    problems: result.problems,
+    /** Why the engine read the list. Without it the page did, and no commander rule was checked. */
+    handOver,
+  }
 }

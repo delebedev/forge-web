@@ -1,11 +1,19 @@
 package forge.web.browser.cards
 
 import forge.deck.DeckFormat
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.int
+import kotlinx.serialization.json.jsonPrimitive
+import leyline.bridge.bootstrap.GameBootstrap
+import leyline.domain.DeckCard
 import leyline.domain.deck.DeckCards
 import leyline.domain.deck.DecklistException
 import leyline.game.InMemoryCardRepository
 import leyline.game.data.CardData
 import leyline.game.data.CardRepository
+import leyline.game.data.ForgeCardRepository
 import wotc.mtgo.gre.external.messaging.Messages.CardColor
 import wotc.mtgo.gre.external.messaging.Messages.CardType
 import kotlin.test.Test
@@ -162,6 +170,45 @@ class WebDecklistTest {
         assertContains(cards.importWebDecklist(commanderDeck, never) { null }.problems.single(), "Lightning Bolt can't be a commander")
         assertContains(rejection { cards.validate(commanderDeck, null, never) }, "Lightning Bolt can't be a commander")
         cards.validate("1 Lightning Bolt\n99 Mountain", null, never)
+    }
+
+    @Serializable
+    private data class NamedCard(val name: String, val searchNames: List<String> = emptyList())
+
+    @Serializable
+    private data class PlainList(
+        val name: String,
+        val text: String,
+        val mainboard: List<JsonArray>,
+        val sideboard: List<JsonArray>,
+        val commandZone: List<JsonArray>,
+    )
+
+    @Serializable
+    private data class PlainLists(val cards: List<NamedCard>, val lists: List<PlainList>)
+
+    // plain-decklist.test.ts reads the same lists with the page's own reader.
+    @Test
+    fun `lists the page reads itself give the same deck here`() {
+        GameBootstrap.initializeCardDatabase(quiet = true, lazyCards = true)
+        val catalog = ForgeCardRepository.open()
+        val shared = checkNotNull(javaClass.getResource("/plain-decklists.json")).readText()
+        val plain = Json.decodeFromString<PlainLists>(shared)
+
+        for (card in plain.cards) {
+            val names = catalog.findNamesByGrpId(checkNotNull(catalog.findGrpIdByName(card.name)))
+            assertEquals(card.searchNames, names - card.name, card.name)
+        }
+
+        fun rows(cards: List<DeckCard>) = cards.map { it.quantity to catalog.findNameByGrpId(it.grpId) }
+
+        fun written(rows: List<JsonArray>) = rows.map { it[0].jsonPrimitive.int to it[1].jsonPrimitive.content }
+        for (list in plain.lists) {
+            val deck = catalog.import(list.text) { true }
+            assertEquals(written(list.mainboard), rows(deck.mainDeck), list.name)
+            assertEquals(written(list.sideboard), rows(deck.sideboard), list.name)
+            assertEquals(written(list.commandZone), rows(deck.commandZone), list.name)
+        }
     }
 
     private fun testCards(): InMemoryCardRepository =

@@ -25,6 +25,7 @@ import {
   lead,
   mainCount,
   putIn,
+  replaceUnknown,
   stepDown,
   takeOut,
 } from './deck-changes'
@@ -151,11 +152,13 @@ export function DeckScreen({
   function add(card: LibraryCard, instead?: string) {
     const canLead = index?.card(card.name)?.canBeCommander
     change((now) => {
-      const cleared = instead ? drop(now, instead) : now
+      if (instead) {
+        return replaceUnknown(now, instead, card)
+      }
       // The first card that can lead a deck still without one is the reason it was looked up.
-      return problems.commanders?.length === 0 && canLead && !instead
-        ? { ...cleared, commandZone: [card] }
-        : putIn(cleared, card)
+      return problems.commanders?.length === 0 && canLead
+        ? { ...now, commandZone: [card] }
+        : putIn(now, card)
     })
     setOut((now) => now.filter((other) => other.name !== card.name))
     setFlash(card.name)
@@ -259,12 +262,17 @@ export function DeckScreen({
       about={
         <>
           {about}
-          {kind === 'commander' && fits && !problems.pending && !problems.count && !checker && (
-            <>
-              {' · '}
-              <ListBracket text={checkedDeck(deck).text} />
-            </>
-          )}
+          {kind === 'commander' &&
+            fits &&
+            !problems.pending &&
+            !problems.unavailable &&
+            !problems.count &&
+            !checker && (
+              <>
+                {' · '}
+                <ListBracket text={checkedDeck(deck).text} />
+              </>
+            )}
         </>
       }
       controls={
@@ -295,7 +303,7 @@ export function DeckScreen({
           {onPlay && (
             <Button
               size="compact"
-              disabled={!fits || problems.count > 0 || problems.pending}
+              disabled={!fits || problems.count > 0 || problems.pending || problems.unavailable}
               onClick={onPlay}
             >
               {playLabel}
@@ -310,6 +318,14 @@ export function DeckScreen({
             <p role="alert" className={styles.note}>
               The cards did not load.{' '}
               <Button variant="secondary" size="compact" onClick={retry}>
+                Try again
+              </Button>
+            </p>
+          )}
+          {problems.unavailable && (
+            <p role="alert" className={styles.note}>
+              Could not check this deck.{' '}
+              <Button variant="secondary" size="compact" onClick={problems.retry}>
                 Try again
               </Button>
             </p>
@@ -369,7 +385,7 @@ export function DeckScreen({
             onTakeOut={remove}
             onDrop={(name) =>
               change((now) =>
-                now.sideboard.some((card) => card.name === name)
+                now.sideboard.some((card) => card.name === name && !isUnknown(card))
                   ? { ...now, sideboard: now.sideboard.filter((card) => card.name !== name) }
                   : drop(now, name),
               )

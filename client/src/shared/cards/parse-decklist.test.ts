@@ -84,7 +84,11 @@ test('an engine failure becomes a retryable decklist error', async () => {
     await validateDecklist('60 Plains', undefined, async () => {
       throw new Error('worker failed')
     }),
-  ).toEqual({ ok: false, errors: ['Could not check this decklist. Try again.'] })
+  ).toEqual({
+    ok: false,
+    errors: ['Could not check this decklist. Try again.'],
+    unavailable: 'checker_failed',
+  })
 })
 
 test('a lone commander-capable sideboard of a 100-card list becomes the command zone', () => {
