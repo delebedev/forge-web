@@ -29,6 +29,7 @@ Read only the guides relevant to the change. See `docs/` for individual features
 | Components, imports, generated types  | [Architecture constraints](docs/architecture-constraints.md)                             |
 | State, routes, transports             | [Ownership](docs/architecture.md#ownership) and [route map](docs/frontend-routes.md)     |
 | Gameplay prompts                      | [Prompt families and interaction lifetime](docs/adr/006-family-owned-prompt-controls.md) |
+| Card facts, cast reasons, deck colors | [Who owns a card fact](docs/adr/020-card-facts.md)                                       |
 | Worker, engine build, parity          | [Browser engine](browser-engine/README.md)                                               |
 | Leyline submodule changes             | [Coupled fixes](docs/local-iteration.md#coupled-leyline-fixes)                           |
 | Server API or storage                 | [HTTP contract](docs/http-contract.md) and [migrations](docs/database-migrations.md)     |
