@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { dismissInstall, suggestInstall } from '@shared/install'
+import { dismissInstall, suggestInstall, prepareLaunchImage } from '@shared/install'
 import { EVENTS, track } from '@shared/observability/analytics'
 import { Modal } from './Modal'
 import styles from './InstallForge.module.css'
@@ -9,7 +9,13 @@ export function InstallGuide({ onClose }: { onClose: () => void }) {
     <Modal open title="Install Forge" maxWidth="410px" onClose={onClose} zIndex={1100}>
       <div className={styles.guide}>
         <p>
-          <img src="/icon-512.png?v=clay" alt="" width="52" height="52" />
+          <img
+            onLoad={(event) => prepareLaunchImage(event.currentTarget)}
+            src="/icon-512.png?v=clay"
+            alt=""
+            width="52"
+            height="52"
+          />
           Open Play directly from your Home Screen.
         </p>
         <ol>
