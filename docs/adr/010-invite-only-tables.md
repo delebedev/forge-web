@@ -48,8 +48,8 @@ contract.
 Nobody needs an account. People choose a starter or paste a list; a login also gives access to
 saved decks. The server identifies each browser by a separate, random session cookie scoped to the
 relay. Deck lists go to the relay and the host's page only. The host's engine checks pasted lists
-and answers card lookups. Its worker keeps a bounded input journal in memory. Private matches do not
-enter solo recovery, published replays or coaching.
+and answers card lookups. The host's page stores the game for bug reports, without names; see
+[analytics](../analytics.md). Private matches do not enter solo recovery, published replays or coaching.
 
 A person who drops keeps the seat, in the lobby and in a game. The game waits when it needs them,
 without a clock, and everybody sees for whom. Opening the link again in the same browser takes the

@@ -38,7 +38,7 @@ export class GreReplayRecorder implements Required<
     config: GreStartConfig & { matchId: string },
     recovered?: BrowserReplayCollector,
   ): void {
-    if (config.privateMatch) {
+    if (config.privateMatch && !config.people) {
       return
     }
     // The match left delivering its last chunks; the rebuild continues its journal instead.
@@ -55,7 +55,7 @@ export class GreReplayRecorder implements Required<
           () => this.publish(),
           undefined,
           this.dependencies.retiredReplays,
-          this.dependencies.report,
+          config.privateMatch ? () => {} : this.dependencies.report,
         )
     this.delivery = { matchId: config.matchId, streamer: this.streamer }
   }
@@ -67,6 +67,12 @@ export class GreReplayRecorder implements Required<
 
   framesSent(bytes: Uint8Array): void {
     this.collector?.outgoing(bytes)
+    this.streamer?.observed()
+  }
+
+  /** A guest's bytes, given to the engine in this page. */
+  guestSent(seat: number, bytes: Uint8Array): void {
+    this.collector?.outgoing(bytes, seat)
     this.streamer?.observed()
   }
 
@@ -103,7 +109,7 @@ export class GreReplayRecorder implements Required<
     return this.streamer?.diagnostics()
   }
 
-  flush(reason: string, reportId?: string): Promise<boolean> {
-    return this.streamer?.flush(reason, reportId) ?? Promise.resolve(false)
+  flush(reason: string): Promise<boolean> {
+    return this.streamer?.flush(reason) ?? Promise.resolve(false)
   }
 }

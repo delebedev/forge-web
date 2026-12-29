@@ -1497,8 +1497,11 @@ it('a recovery whose replay diverges ends stopped, with a fresh start that works
     }
     pending.browserPhase = 'failed'
     pending.browserRecovery = new BrowserReplayCollector(session.config!).snapshot('failure')
+    const stopped = session.config!.matchId!
     tab.values.clear()
     expect(await session.recoverBrowser()).toBe(false)
+    // The game is stored under the match that stopped; the board's report reads the config.
+    expect(session.config!.matchId).toBe(stopped)
     expect(tab.values.has('forge:gre:lastMatchConfig')).toBe(false)
     await Promise.resolve()
     expect(replay).toHaveBeenCalledTimes(1)
@@ -1511,6 +1514,7 @@ it('a recovery whose replay diverges ends stopped, with a fresh start that works
     })
     // A failed replay, not a start stage.
     const failedCall = lifecycle.mock.calls.find(([phase]) => phase === 'failed')!
+    expect(failedCall[1].matchId).toBe(stopped)
     expect(failedCall[2]).toMatchObject({
       operation: 'recovery',
       kind: 'replay-error',
@@ -3201,7 +3205,10 @@ describe('resuming a saved browser match', () => {
     const idle = engine()
     ;(session as unknown as { browserEngine: unknown }).browserEngine = idle
 
+    const statsId = analytics.statsId(saved.saved!.config)!
     expect(await session.resumeSaved(saved.saved, 'offer')).toBe(true)
+    expect(session.config?.attemptId).not.toBe(config.attemptId)
+    expect(analytics.statsId(session.config!)).toBe(statsId)
     expect(engines).toHaveLength(2)
     expect(engines[0]!.disposed).toBe(true)
     expect(engines[1]!.disposed).toBe(false)
@@ -3451,10 +3458,23 @@ describe('resuming a saved browser match', () => {
 
     it('shows the stopped panel when the retry dies at the same answer, with the save kept', async () => {
       const game = await live()
+      const { matchId } = game.session.config!
+      ;(
+        game.session as unknown as { onBrowserEvent(event: BrowserEngineEvent): void }
+      ).onBrowserEvent({
+        event: 'ai-timeout',
+        data: { decision: 'attack', seconds: 15, matchId },
+        at: 0,
+      })
       await game.answer(11)
       game.deaths.push(engineDeath())
       await game.crash()
 
+      expect(game.lifecycle).toHaveBeenLastCalledWith(
+        'failed',
+        expect.anything(),
+        expect.objectContaining({ aiTimeouts: 1 }),
+      )
       expect(game.plans).toHaveLength(1)
       expect(game.session.snapshot()).toMatchObject({
         browserPhase: 'failed',
@@ -3617,6 +3637,8 @@ describe('resuming a saved browser match', () => {
       }
       expect(await session.recoverBrowser()).toBe(true)
       expect(session.snapshot().browserPhase).toBe('active')
+      expect(session.config?.attemptId).not.toBe(config.attemptId)
+      expect(analytics.statsId(session.config!)).toBe(analytics.statsId(config)!)
       const input = await buildGreWrapper({ type: 15, gameStateId: 12 })
       greStore.saver.framesSent(input)
       await greStore.saver.settled()

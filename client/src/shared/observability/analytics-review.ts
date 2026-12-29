@@ -14,12 +14,12 @@ type Stage =
   | 'practice-close'
 
 export function reviewEvents(
-  matchId: string,
+  statsId: string | undefined,
   finished: boolean,
   entry?: 'timeline' | 'history' | 'menu' | 'result',
 ) {
   const context = {
-    match_id: matchId,
+    ...(statsId && { match_id: statsId }),
     phase: finished ? 'finished' : 'live',
     ...(entry && { entry }),
   }

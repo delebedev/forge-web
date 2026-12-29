@@ -23,7 +23,8 @@ smallest fix. If you find none, say so.
   `LegalAction` values and that the UI reads authoritative gameplay state from
   engine frames. Trace transport and game launch to the runtime, each store
   field to one writer, and each GRE mutation to publication through the
-  external store. [Architecture constraints](docs/architecture-constraints.md)
+  external store. [Architecture constraints](docs/architecture-constraints.md) ·
+  [Engine state](client/src/engine/AGENTS.md)
 - **Prompt lifetime.** Verify that controls revalidate the interaction and
   offered choices before acting, unsupported prompts remain visible, and late
   work leaves successor prompts intact. For shared lifetime changes, check
@@ -46,7 +47,8 @@ smallest fix. If you find none, say so.
   owner. Flag duplicate implementations, parallel paths left by a migration,
   and symptom fixes that leave the shared owner broken. Check board leaves for
   prop-based inputs and public controls for reuse of `client/src/shared/ui/`.
-  [Architecture constraints](docs/architecture-constraints.md)
+  [Architecture constraints](docs/architecture-constraints.md) ·
+  [Match](client/src/features/match/AGENTS.md)
 - Flag a new browser test whose fault a lower layer could show.
   [Test layers](docs/adr/013-prove-claims-at-the-lowest-layer.md)
 - Name the regression a missing test would catch. Look for stale case lists,

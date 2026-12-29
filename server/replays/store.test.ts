@@ -27,14 +27,13 @@ const matchId = (index = 1) => `browser-11111111-1111-4111-8111-11111111111${ind
 interface ChunkOptions {
   index?: number
   complete?: boolean
-  reportId?: string | null
   empty?: boolean
   padding?: number
 }
 
 function chunkBundle(
   seq: number,
-  { index = 1, complete = false, reportId = null, empty = false, padding = 0 }: ChunkOptions = {},
+  { index = 1, complete = false, empty = false, padding = 0 }: ChunkOptions = {},
 ) {
   const id = matchId(index)
   return {
@@ -52,7 +51,7 @@ function chunkBundle(
     events: empty
       ? []
       : [{ seq, timeMs: seq * 1000, direction: 'outbound', seatId: 1, batchIndex: seq - 1 }],
-    status: { complete, reason: complete ? 'completed' : 'streaming', truncated: false, reportId },
+    status: { complete, reason: complete ? 'completed' : 'streaming', truncated: false },
     context: { execution: 'browser', attemptId: ATTEMPT_ID, matchId: id, gameType: 'constructed' },
   }
 }
@@ -88,7 +87,7 @@ describe('appended journals', () => {
       Array.from({ length: 20 }, (_, i) => i + 1),
     )
     expect(Object.keys(exported.cards)).toHaveLength(20)
-    expect(exported.context).toMatchObject({ deviceId: 'device-1', accountId: null })
+    expect(exported.context).toMatchObject({ deviceId: null, accountId: null, attemptId: null })
     expect(store.health().bytesUsed).toBe(stored(root))
   })
 
@@ -141,7 +140,6 @@ describe('appended journals', () => {
     expect(await send(2, { aiCuts: [4], aiCutsAt: [1], aiCutsReplayed: 0 }, 20)).toBe(3)
     const exported = (await open().export(matchId()))!
     expect(exported.context).toMatchObject({
-      deviceId: 'device-1',
       aiCuts: [4, 9],
       aiCutsAt: [2, 3],
       aiCutsReplayed: 1,
@@ -204,7 +202,7 @@ describe('appended journals', () => {
   })
 
   test('a journal stays with its original device and retains the opening account', async () => {
-    const { store } = fixture()
+    const { root, store } = fixture()
     await store.ingestBrowserChunk(
       { deviceId: 'device-1', accountId: 'account-1' },
       matchId(),
@@ -225,10 +223,8 @@ describe('appended journals', () => {
       1,
       chunk(2),
     )
-    expect((await store.export(matchId()))!.context).toMatchObject({
-      deviceId: 'device-1',
-      accountId: 'account-1',
-    })
+    const record = readFileSync(join(root, `${matchId()}.browser-meta.json`), 'utf8')
+    expect(JSON.parse(record)).toMatchObject({ deviceId: 'device-1', accountId: 'account-1' })
   })
 
   test('unsupported formats and oversized matches are refused', async () => {

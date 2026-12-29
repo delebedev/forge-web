@@ -46,6 +46,8 @@ export type TranscriptContext = {
   seat1Deck?: string
   seat2Deck?: string
   additionalAiDecks?: string[]
+  /** The seats people played at a friends' table; `TranscriptEvent.seatId` says whose message it is. */
+  people?: number[]
   frontendBuild?: string
   engineBuild?: string
   /**
@@ -78,7 +80,6 @@ export type TranscriptStatus = {
   complete: boolean
   reason: string
   truncated: boolean
-  reportId?: string | null
 }
 
 export type TranscriptPosition = {

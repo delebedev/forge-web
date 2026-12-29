@@ -6,7 +6,6 @@ const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f
 export const UUID_PATTERN = new RegExp(`^${UUID}$`, 'i')
 export const BROWSER_MATCH_ID = new RegExp(`^browser-${UUID}$`, 'i')
 export const MATCH_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/
-const REPORT_ID = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,99}$/
 export const BROWSER_REPLAY_FORMATS = new Set(['constructed', 'commander', 'draft', 'sealed'])
 
 /** A replay the caller sent or named is malformed, or conflicts with what is stored. */
@@ -16,13 +15,6 @@ export function requireReplay(condition: unknown, message: string): asserts cond
   if (!condition) {
     throw new InvalidReplay(message)
   }
-}
-
-export function requireReportId(reportId: string | null): void {
-  requireReplay(
-    reportId === null || REPORT_ID.test(reportId),
-    'reportId must be 1-100 URL-safe characters',
-  )
 }
 
 const long = z.number().int()
@@ -37,7 +29,9 @@ const contextSchema = z.object({
   seed: long.nullable().default(null),
   seat1Deck: optionalString,
   seat2Deck: optionalString,
-  additionalAiDecks: z.array(z.string()).length(2).optional(),
+  additionalAiDecks: z.array(z.string()).min(1).max(2).optional(),
+  // The seats people played at a friends' table, whose host recorded the game.
+  people: z.array(int).max(4).optional(),
   frontendBuild: optionalString,
   engineBuild: optionalString,
   deviceId: optionalString,
@@ -51,7 +45,6 @@ export const statusSchema = z.object({
   complete: z.boolean(),
   reason: z.string(),
   truncated: z.boolean(),
-  reportId: optionalString,
 })
 const batchSchema = z.object({ messages: z.array(z.unknown()) })
 const eventSchema = z.object({
@@ -165,6 +158,17 @@ export function mergeDeltas(deltas: Iterable<ReplayDelta>): ReplayDelta {
 export function headerOf(replay: ReplayBundle): ReplayHeader {
   const { version, label, source, viewerSeatId, matchId, release, context } = replay
   return { version, label, source, viewerSeatId, matchId, release, context }
+}
+
+/** A game without who played it: this is how it leaves the disk. */
+export function withoutPlayer(header: ReplayHeader): ReplayHeader {
+  const context = header.context && {
+    ...header.context,
+    deviceId: null,
+    accountId: null,
+    attemptId: null,
+  }
+  return { ...header, context }
 }
 
 /** One stored chunk: a gzip member holding one JSON line. */

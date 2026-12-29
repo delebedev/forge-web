@@ -553,6 +553,8 @@ export const DecisionDuringFeedback: Story = {
     })
     const feedback = await screen.findByRole('dialog', { name: 'Feedback' })
     await expect(feedback).toBeVisible()
+    // The form's address holds the match id, so visit recordings leave it out.
+    await expect(feedback).toHaveClass('rr-block')
     await expect(decision).not.toBeVisible()
     await userEvent.click(within(feedback).getByRole('button', { name: 'Close' }))
     await waitFor(() => expect(decision).toBeVisible())

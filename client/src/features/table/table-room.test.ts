@@ -14,6 +14,7 @@ import { BrowserDeckRejected } from '@engine/worker/browser-engine'
 import type { HostEngine } from './table-host'
 import { readTablePacket, tablePacketBytes, type TablePacket } from './table-link'
 import { TableRoom } from './table-room'
+import { BROWSER_MATCH_ID, UUID_PATTERN } from '../../../../server/replays/journal'
 
 class RelaySocket {
   static readonly OPEN = 1
@@ -55,21 +56,31 @@ class FakeEngine implements HostEngine {
   frame: (player: number, bytes: Uint8Array) => void = () => undefined
   people: number[] = []
   decks: string[] = []
+  seed = 0
+  releaseId = 'engine-build'
   refuse?: Error
   /** Work the engine has not finished; a test settles it. */
   detaching = Promise.resolve()
   checkDecklist = () => Promise.resolve({ ok: true }) as never
   fetchCardMeta = () => Promise.resolve(new Map())
   dispose = () => undefined
-  createFriendMatch: HostEngine['createFriendMatch'] = (decks, people, _seed, _type, frame) => {
+  createFriendMatch: HostEngine['createFriendMatch'] = (
+    decks,
+    people,
+    seed,
+    _type,
+    frame,
+    matchId = '',
+  ) => {
     if (this.refuse) {
       return Promise.reject(this.refuse)
     }
     this.people = people
     this.decks = decks
+    this.seed = seed
     this.frame = frame
     return Promise.resolve({
-      matchId: 'match',
+      matchId,
       source: new RemoteMatchSource(() => undefined) as never,
       receiveGuest: (player, bytes) => {
         this.calls.push(`receive ${player}`)
@@ -199,6 +210,51 @@ test('the host deals to the seats people hold and invites each as their own play
   socket.pass(4, { kind: 'frame', game: 2, bytes: new Uint8Array([9]) })
   await settle()
   expect(engine.calls).toEqual(['receive 3'])
+})
+
+test("the host records the whole table's game without a name, and the guests' answers in order", async () => {
+  const { socket, engine } = await hosting(
+    new FakeEngine(),
+    playing(1, { kind: 'computer', name: 'Krenko' }),
+  )
+  await greStore.concede()
+  socket.pass(4, { kind: 'frame', game: 1, bytes: new Uint8Array([2]) })
+  await settle()
+  await greStore.concede()
+  const journal = greStore.browserReplaySnapshot()!
+  expect(journal.context).toMatchObject({
+    matchId: expect.stringMatching(BROWSER_MATCH_ID),
+    attemptId: expect.stringMatching(UUID_PATTERN),
+    gameType: 'commander',
+    seed: engine.seed,
+    seat1Deck: 'deck of seat 1',
+    seat2Deck: 'deck of seat 3',
+    additionalAiDecks: ['deck of seat 4'],
+    people: [1, 3],
+    engineBuild: 'engine-build',
+  })
+  expect(
+    journal
+      .events!.filter(({ direction }) => direction === 'inbound')
+      .map(({ seatId, message }) => [seatId, (message as { payload: string }).payload])
+      .slice(-3),
+  ).toEqual([
+    [1, expect.any(String)],
+    [3, 'Ag=='],
+    [1, expect.any(String)],
+  ])
+  expect(JSON.stringify(journal)).not.toMatch(/Ann|Krenko|Dan/)
+})
+
+test('a guest records nothing', async () => {
+  room = new TableRoom('g'.repeat(32))
+  room.open()
+  const socket = RelaySocket.opened[0]!
+  socket.say({ type: 'table', table: playing(3) })
+  socket.pass(1, { kind: 'play', game: 1, player: 2, format: 'commander', matchId: 'browser-game' })
+  await settle()
+  expect(greStore.snapshot().currentMatchId).toBe('browser-game')
+  expect(greStore.browserReplaySnapshot()).toBeNull()
 })
 
 test('a guest on a new connection is detached before being invited again', async () => {

@@ -35,7 +35,6 @@ export const ExportSchema = z.object({
     complete: z.boolean(),
     reason: z.string(),
     truncated: z.boolean(),
-    reportId: z.string().nullable(),
   }),
   context: z.object({ deviceId: z.string().nullable(), accountId: z.string().nullable() }),
 })

@@ -69,7 +69,7 @@ export class BrowserReplayCollector {
     this.retainedSize = undefined
   }
 
-  outgoing(bytes: Uint8Array): void {
+  outgoing(bytes: Uint8Array, seatId = 1): void {
     const message = { encoding: 'base64', payload: this.base64(bytes) }
     if (!this.reserveResponse(message)) {
       return
@@ -79,7 +79,7 @@ export class BrowserReplayCollector {
       seq: ++this.seq,
       timeMs: this.timeMs(),
       direction: 'inbound',
-      seatId: 1,
+      seatId,
       batchIndex: Math.max(0, this.batches.length - 1),
       message,
     }
@@ -151,7 +151,7 @@ export class BrowserReplayCollector {
     }
   }
 
-  snapshot(reason: string, reportId?: string): TranscriptBundle {
+  snapshot(reason: string): TranscriptBundle {
     return {
       version: 2,
       label: `Browser match ${this.config.matchId ?? 'unknown'}`,
@@ -167,7 +167,6 @@ export class BrowserReplayCollector {
         complete: false,
         reason,
         truncated: this.truncated,
-        reportId,
       },
       context: {
         execution: 'browser',
@@ -180,6 +179,7 @@ export class BrowserReplayCollector {
         ...(this.config.additionalAiDecks
           ? { additionalAiDecks: this.config.additionalAiDecks }
           : {}),
+        ...(this.config.people ? { people: this.config.people } : {}),
         frontendBuild: this.config.frontendBuild,
         engineBuild: this.config.engineBuild,
         ...(this.aiCuts
@@ -198,9 +198,8 @@ export class BrowserReplayCollector {
     batchOffset: number,
     responseOffset: number,
     reason = 'streaming',
-    reportId?: string,
   ): TranscriptBundle {
-    const bundle = this.snapshot(reason, reportId)
+    const bundle = this.snapshot(reason)
     return {
       ...bundle,
       batches: bundle.batches.slice(batchOffset),

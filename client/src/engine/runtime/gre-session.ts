@@ -818,7 +818,11 @@ export class GreSessionStore {
     this.crashRetry = false
     this.browserRecoveryAttempted = true
     this.browserRecovered = false
-    const config = { ...browserIdentity(previous), engineBuild: previous.engineBuild }
+    const config = {
+      ...browserIdentity(previous),
+      engineBuild: previous.engineBuild,
+      replayAttemptId: previous.replayAttemptId ?? previous.attemptId,
+    }
     this.config = config
     this.browserStatus = ''
     const context = this.browserContext()
@@ -846,6 +850,8 @@ export class GreSessionStore {
       this.notify()
       return true
     }
+    // Nothing is stored under the recovery's own match id: reports name the game that stopped.
+    this.config = { ...config, matchId: previous.matchId }
     await this.failBrowser(outcome.error, outcome.diagnostic)
     return false
   }
@@ -1598,8 +1604,12 @@ export class GreSessionStore {
             kind: 'unexpected',
             lastStage: this.browserLastStage,
           })
-    // Only the failing attempt's own match counts, including expiries while `start` ran.
-    const aiTimeouts = this.store.aiTimeoutsIn(this.config?.matchId ?? '')
+    // Only the failing attempt's own match counts, including expiries while `start` ran. "Recover
+    // game" has none of its own; a crash retry carries on the match that counted them.
+    const aiTimeouts =
+      this.browserPhase === 'recovering' && !this.crashRetry
+        ? 0
+        : this.store.aiTimeoutsIn(this.config?.matchId ?? '')
     const diagnostic: BrowserFailureDiagnostic =
       aiTimeouts > 0 ? { ...failure, aiTimeouts } : failure
     if (
@@ -1856,11 +1866,11 @@ export class GreSessionStore {
     return true
   }
 
-  async uploadBrowserReplay(reason: string, reportId?: string): Promise<boolean> {
+  async uploadBrowserReplay(reason: string): Promise<boolean> {
     if (this.config?.challengeId && this.config.execution === 'browser') {
       return false
     }
-    return this.store.uploadBrowserReplay(reason, reportId)
+    return this.store.uploadBrowserReplay(reason)
   }
 
   private browserContext(config = this.config): BrowserAnalyticsContext | null {
@@ -1974,6 +1984,7 @@ export class GreSessionStore {
     this.markers.set({
       attemptId: context.attemptId,
       matchId: context.matchId,
+      ...(context.statsId ? { statsId: context.statsId } : {}),
       gameType: context.gameType,
       ...(context.engineBuild ? { engineBuild: context.engineBuild } : {}),
       ...(context.frontendBuild ? { frontendBuild: context.frontendBuild } : {}),

@@ -68,6 +68,7 @@ test('bug reports share one correlation id with analytics and explicit form cont
     source: 'board',
     accountId: 'account-1',
     matchId: 'match-1',
+    statsId: 'stats-1',
     deckId: 'deck-1',
     closeCategory: 'terminated',
     closeCode: 1000,
@@ -91,7 +92,7 @@ test('bug reports share one correlation id with analytics and explicit form cont
     data: {
       report_id: report.reportId,
       account_id: 'account-1',
-      match_id: 'match-1',
+      match_id: 'stats-1',
       deck_id: 'deck-1',
       source: 'board',
       traffic: 'smoke',

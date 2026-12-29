@@ -63,6 +63,7 @@ it('reports a match whose page went away as lost, once, with its ids, age and bu
       execution: 'browser',
       attemptId: 'attempt-1',
       matchId: 'browser-match-1',
+      statsId: 'stats-attempt-1',
       gameType: 'constructed',
       engineBuild: 'engine-a',
       frontendBuild: 'web-a',

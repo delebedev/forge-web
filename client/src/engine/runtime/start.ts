@@ -3,14 +3,16 @@ export type GreGameType =
 
 export type GreStartConfig = {
   execution?: 'browser'
-  /** A table or position whose gameplay stays in the participating browsers. */
+  /** A table or position: no statistics, saves or error reports, and no recording but a table host's. */
   privateMatch?: boolean
+  /** The seats people play at a table. Only the host's page sets it, and it records the game for all of them. */
+  people?: number[]
   /** A limited course game: its event and the number of games the course had finished before it. */
   courseEvent?: string
   courseSeed?: number | null
   courseGame?: number
   attemptId?: string
-  /** The upload keeps its original identity when a restored match rotates its save writer. */
+  /** The game's first attempt, kept by a resume and "Recover game": the upload and `statsId` use it. */
   replayAttemptId?: string
   /** The attempt's one automatic restart on a fresh engine after its first start failed. */
   autoRetry?: boolean
