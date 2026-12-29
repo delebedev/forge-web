@@ -1,9 +1,10 @@
 /**
  * Tells a tab whether the site moved to a newer release since the tab loaded. A release
  * replaces the site's files and can change the API and engine files an old tab still
- * asks for, so a tab on an older release asks the player to reload, and reloads itself
- * instead of failing: before a game start, before resuming a match the live release saved,
- * and when a page's files are gone (load-page.ts).
+ * asks for, so a tab on an older release reloads itself where the player loses nothing: at a
+ * move to another page (app/page-update.ts), before a game start, before resuming a match the
+ * live release saved, and when a page's files are gone (load-page.ts). The player is asked to
+ * reload only when something already failed on the old page.
  *
  * The build writes its revision into the bundle (`__GIT_SHA__`) and into `/version.json`
  * (vite.config.ts); the edge serves that file uncached, so it names the live release.
@@ -16,9 +17,9 @@ export const VERSION_PATH = '/version.json'
 const CHECK_INTERVAL_MS = 60_000
 
 /** A reload that has not replaced the page by now was stopped. */
-const RELOAD_MS = 10_000
+export const RELOAD_MS = 10_000
 
-/** The revision this tab last reloaded itself from: a start, a resume or a missing page (sessionStorage). */
+/** The revision this tab last reloaded itself from, whatever for (sessionStorage). */
 const START_RELOAD_KEY = 'forge:release:startReloadFrom'
 
 /** The live revision differs from this tab's; an unknown revision on either side never does. */
@@ -42,8 +43,12 @@ function liveRevision(body: unknown): string | null {
 
 export class LiveRelease {
   private stale = false
+  private stuck = false
+  private keeps: () => boolean = () => false
   /** The live revision the last answered check named. */
   private live: string | null = null
+  /** Checks that named a live revision. */
+  private answers = 0
   private reloadedAt = Number.NEGATIVE_INFINITY
   private checkedAt = Number.NEGATIVE_INFINITY
   private pending: Promise<boolean> | null = null
@@ -65,8 +70,33 @@ export class LiveRelease {
     }
   }
 
+  /** Something this page needs failed on it and a newer release is out: only a reload helps. */
   snapshot(): boolean {
+    return this.stuck
+  }
+
+  /** The last answered check named a newer release. */
+  get older(): boolean {
     return this.stale
+  }
+
+  /** The tab never reloads itself while [keeps] says it holds something a reload would lose. */
+  keepWhile(keeps: () => boolean): void {
+    this.keeps = keeps
+  }
+
+  /**
+   * The page could not read or load something it needs. On an older release it now asks for a
+   * reload, but not while the site does not answer: then the connection failed, not the page.
+   */
+  async pageFailed(): Promise<void> {
+    const { answers } = this
+    if ((await this.check(true)) && this.answers > answers && !this.stuck) {
+      this.stuck = true
+      for (const listener of this.listeners) {
+        listener()
+      }
+    }
   }
 
   subscribe(listener: () => void): () => void {
@@ -93,18 +123,17 @@ export class LiveRelease {
     this.pending = this.deps
       .fetchVersion()
       .then((body) => {
-        this.live = liveRevision(body) ?? this.live
+        const live = liveRevision(body)
+        if (live) {
+          this.live = live
+          this.answers++
+        }
         return isOlderRelease(this.deps.revision, this.live)
       })
       .catch(() => this.stale)
       .then((stale) => {
         this.pending = null
-        if (stale && !this.stale) {
-          this.stale = true
-          for (const listener of this.listeners) {
-            listener()
-          }
-        }
+        this.stale ||= stale
         return stale
       })
     return this.pending
@@ -112,17 +141,26 @@ export class LiveRelease {
 
   /**
    * Resolves true when a game start should reload the tab onto the live release first: the tab
-   * is on an older release and has not already reloaded from this revision. A tab that reloaded
-   * and came back on the same revision (a cached page, a release still going out) starts where
-   * it is, so a live revision that keeps disagreeing costs one reload, never a loop.
+   * is on an older release, holds nothing unsaved and has not already reloaded from this
+   * revision. A tab that reloaded and came back on the same revision (a cached page, a release
+   * still going out) starts where it is, so a live revision that keeps disagreeing costs one
+   * reload, never a loop.
    */
   async reloadBeforeStart(): Promise<boolean> {
     const older = await this.check(true)
-    return this.reloading || (older && this.reloadedFrom() === false)
+    return this.reloading || (older && !this.keeps() && this.reloadedFrom() === false)
+  }
+
+  /**
+   * Reloads a tab already known to be old at a move to another page, whose address is set by now.
+   * True when the tab is on its way. It asks nothing here: a move does not wait for an answer.
+   */
+  reloadOnMove(): boolean {
+    return (this.stale || this.reloading) && this.reload()
   }
 
   /** This page is reloading: a second caller waits for that reload instead of carrying on here. */
-  private get reloading(): boolean {
+  get reloading(): boolean {
     return this.deps.now() - this.reloadedAt < RELOAD_MS
   }
 
@@ -137,15 +175,18 @@ export class LiveRelease {
   }
 
   /**
-   * Reloads the tab for a game start, remembering the revision it leaves; false, without
-   * reloading, when it cannot remember it or already reloaded from this revision (a reload without
-   * the guard could loop). A reload the player asked for (`asked`) needs no guard.
+   * Reloads the tab onto the live release, remembering the revision it leaves; false, without
+   * reloading, when the page holds something unsaved, or when it cannot remember the revision or
+   * already reloaded from it (a reload without the guard could loop). A reload the player asked
+   * for (`asked`) needs no guard.
    */
   reload(asked = false): boolean {
     if (this.reloading && !asked) {
+      // The address may have changed since: a browser loads the one at the last call.
+      this.deps.reload()
       return true
     }
-    if (!asked && this.reloadedFrom() !== false) {
+    if (!asked && (this.keeps() || this.reloadedFrom() !== false)) {
       return false
     }
     try {

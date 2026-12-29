@@ -60,6 +60,11 @@ export function pageStorage(open: () => Storage | null | undefined): PageStorage
   }
 }
 
+/** Whether this page holds a value the browser refused to keep, which a reload would lose. */
+export function holdsRefusedWrites(): boolean {
+  return pages.some((refused) => refused.size > 0)
+}
+
 export const localStore = pageStorage(() => globalThis.localStorage)
 export const sessionStore = pageStorage(() => globalThis.sessionStorage)
 

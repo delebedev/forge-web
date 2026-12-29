@@ -23,6 +23,7 @@ import { LoginPage } from '@features/auth/LoginPage'
 import { NotFoundPage } from '@features/not-found/NotFoundPage'
 import { ChallengesView } from '@features/challenges/ChallengesView'
 import { PageLoadRetry } from './PageLoadRetry'
+import { PUBLIC_SCREENS } from './routes'
 import { AppShell } from '@shell/AppShell'
 import { ReloadNotice } from '@shell/ReloadNotice'
 import { ResumeOffer } from '@shell/ResumeOffer'
@@ -32,12 +33,11 @@ import { GameSetupRoute } from '@features/game-setup/GameSetupRoute'
 import { LimitedRoute } from '@features/limited/LimitedRoute'
 import { useAuthSnapshot } from '@shared/auth/hooks'
 
-const Friends = lazy(() => import('@features/friends/Friends'))
-const Table = lazy(() => import('@features/table/table-route'))
-
 // The board comes with the first page that needs it, so the landing on a phone never downloads it.
 const loadMatch = () => import('@features/match/MatchRoute')
 const retry = () => ({ default: PageLoadRetry })
+const Friends = lazy(() => loadPage(() => import('@features/friends/Friends')).catch(retry))
+const Table = lazy(() => loadPage(() => import('@features/table/table-route')).catch(retry))
 const MatchRoute = lazy(() =>
   loadPage(loadMatch).then((module) => ({ default: module.MatchRoute }), retry),
 )
@@ -98,7 +98,7 @@ function ShellRoute() {
     }
   }, [router.route])
 
-  if (['landing', 'login', 'about', 'privacy'].includes(router.route)) {
+  if (PUBLIC_SCREENS.includes(router.route)) {
     return (
       <LandingPage
         screen={router.route as LandingScreen}

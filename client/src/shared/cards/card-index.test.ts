@@ -1,4 +1,7 @@
-import { expect, test } from 'bun:test'
+import { expect, spyOn, test } from 'bun:test'
+import * as browserRelease from '@engine/worker/browser-release'
+import { liveRelease } from '@shared/release/live-release'
+import { installCardIndexForTest, loadCardIndex } from './card-index'
 import { testCardIndex } from './card-index-test-fixtures'
 
 const index = testCardIndex(
@@ -78,4 +81,20 @@ test('artwork resolves front, back and token rows', () => {
 
 test('a malformed index is rejected', () => {
   expect(() => testCardIndex([{ grpId: 5 } as never])).toThrow()
+})
+
+test('card files that are gone or have another shape ask for a reload of an older page', async () => {
+  installCardIndexForTest(null)
+  const pageFailed = spyOn(liveRelease, 'pageFailed').mockResolvedValue()
+  const bytes = spyOn(browserRelease, 'releaseAssetBytes').mockRejectedValue(new Error('404'))
+  try {
+    expect(await loadCardIndex().catch((error: Error) => error.message)).toBe('404')
+    expect(pageFailed).toHaveBeenCalledTimes(1)
+    bytes.mockImplementation(async () => new TextEncoder().encode('{"cards":"new shape"}'))
+    expect(await loadCardIndex().catch(() => 'unreadable')).toBe('unreadable')
+    expect(pageFailed).toHaveBeenCalledTimes(2)
+  } finally {
+    bytes.mockRestore()
+    pageFailed.mockRestore()
+  }
 })

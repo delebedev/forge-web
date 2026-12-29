@@ -64,15 +64,20 @@ graph TB
   builds against the Leyline composite build and launches games.
   A Leyline pin change therefore ships as a frontend release.
   A tab left open across a release learns of it from `/version.json`, which every build writes
-  with its revision (`client/src/shared/release/live-release.ts`): it shows a reload notice outside a
-  running game, and a game start in that tab reloads it onto the live release before asking
-  for engine files the site may no longer serve; the reloaded page starts the saved setup.
+  with its revision (`client/src/shared/release/live-release.ts`) and takes it without asking the
+  player. A move to another page reloads the tab at the chosen address (`client/src/app/page-update.ts`),
+  but not into, out of or during a game, during a draft, at a private table or while the page holds
+  something a reload would lose, such as an unsaved deck change. A game start also reloads the tab
+  before asking for engine files the site may no longer serve; the reloaded page starts the saved setup.
+  A notice asks for a reload only when an API answer or a file already failed on the old page.
   When that check misses (it failed, timed out or the page is a cached copy), the live engine
   worker refuses a page of an older protocol with a `stalePage` reply, and the start reloads the
-  same way. An old tab also reloads when the files of a match or puzzle page are gone
+  same way. An old tab also reloads when the files of a match, puzzle, friends or table page are gone
   (`client/src/shared/release/load-page.ts`). A tab reloads itself at most once per revision it was
   on, whatever the reason, so a `/version.json` that keeps disagreeing never loops. After that, a start
-  still refused offers a Reload page button, and a page that does not load is reported and offers Try again.
+  still refused offers a Reload page button, and a page that does not load
+  is reported and offers Reload on a tab known to be old, Try again otherwise. If the reload at a
+  move is stopped, the chosen page opens in place.
   A browser reuses a `no-cache` page without asking the server when the player goes back to it
   or a phone restores the tab, so such a tab can bring back an old release at any time. Resume
   checks the live release first, even when the page and save agree. An older page can reload
@@ -152,11 +157,11 @@ graph TB
 
 Forge decides what is true and which actions are legal. Leyline carries that answer to each viewer. Web projects it into [cards and inspection](design.md#cards-and-inspection). Keep three questions separate.
 
-| Question | Evidence Web uses |
-| --- | --- |
-| What is true now? | The object's current characteristics and standing annotations. Read totals directly. Never add a modifier to an already modified value. |
-| What can I do now? | The actions and prompt for this decision. An explicit prohibition can explain an inactive ability. A missing action alone gives no reason. |
-| What caused it? | The relationship between the affected instance, its visible source and, where supplied, the specific ability. Use the catalogue for wording and artwork. Two copies with the same name can have different effects. |
+| Question           | Evidence Web uses                                                                                                                                                                                                  |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| What is true now?  | The object's current characteristics and standing annotations. Read totals directly. Never add a modifier to an already modified value.                                                                            |
+| What can I do now? | The actions and prompt for this decision. An explicit prohibition can explain an inactive ability. A missing action alone gives no reason.                                                                         |
+| What caused it?    | The relationship between the affected instance, its visible source and, where supplied, the specific ability. Use the catalogue for wording and artwork. Two copies with the same name can have different effects. |
 
 Resolve links in the viewer's displayed snapshot. Respect visibility, zone changes, annotation retirement and the lifetime of the decision. A replay must not borrow a later action or reveal a hidden source. Derive these facts once in the state projection so the miniature, inspection and accessible controls agree.
 

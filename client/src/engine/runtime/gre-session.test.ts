@@ -23,7 +23,7 @@ import { BrowserReplayCollector } from '@engine/replay/browser-replay-collector'
 import * as recovery from '../worker/browser-match-recovery'
 import { buildBootstrapMessages } from '@engine/wire/gre-bootstrap'
 import { buildGreWrapper } from '@engine/wire/gre-proto'
-import { LiveRelease } from '@shared/release/live-release'
+import { LiveRelease, liveRelease } from '@shared/release/live-release'
 import { MemorySavedMatches, SAVED_MATCH_TTL_MS, type SavedMatch } from './saved-match'
 
 let greStore: GreStore
@@ -1990,6 +1990,35 @@ it('checks decklists in the engine the next browser match reuses', async () => {
   }
 })
 
+it('a deck check asks for a reload of an older page only when its engine failed', async () => {
+  const pageFailed = spyOn(liveRelease, 'pageFailed').mockResolvedValue()
+  let failed = false
+  const session = sessionStore(null, (onEvent) => {
+    const engine = {
+      checkDecklist: async () => {
+        if (failed) {
+          // A real engine reports its failure before the command rejects.
+          onEvent({ event: 'error', data: new Error('refused') } as unknown as BrowserEngineEvent)
+        }
+        throw new Error('refused')
+      },
+      diagnostics: () => ({ failed, disposed: false }),
+      dispose: () => {},
+    }
+    return engine as unknown as BrowserEngine
+  })
+  try {
+    await session.checkDecklist('60 Forest', 'constructed', false).catch(() => {})
+    expect(pageFailed).not.toHaveBeenCalled()
+    failed = true
+    await session.checkDecklist('60 Forest', 'constructed', false).catch(() => {})
+    expect(pageFailed).toHaveBeenCalledTimes(1)
+  } finally {
+    session.clear()
+    pageFailed.mockRestore()
+  }
+})
+
 it('gives every launched match its own identity, so each replay journal has one writer', async () => {
   class LaunchWorker {
     onmessage: ((event: MessageEvent<BrowserEngineEvent>) => void) | null = null
@@ -2610,7 +2639,7 @@ describe('resuming a saved browser match', () => {
       const old = load(saved, 'aaaaaaa', 'bbbbbbb')
       expect(old.release.reload()).toBe(true)
       await wait()
-      expect(old.reloads()).toBe(1)
+      expect(old.reloads()).toBe(2)
       expect(old.started).toEqual([])
       expect(saved.saved).not.toBeNull()
     })

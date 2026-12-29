@@ -17,7 +17,7 @@ export async function readJson<T extends z.ZodType>(
       if (!(error instanceof Error && error.name === 'AbortError')) {
         reportApiResponseFailure(response, phase)
         // A tab on an older release cannot read the new API's shapes; it asks for a reload.
-        void liveRelease.check(true)
+        void liveRelease.pageFailed()
       }
     } catch {
       // Optional diagnostics must preserve the original decoding error.

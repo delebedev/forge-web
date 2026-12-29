@@ -8,6 +8,7 @@ import { createContext, useContext, useSyncExternalStore, type ReactNode } from 
 import { considerSessionReplay } from '@shared/observability/session-replay'
 import { isPrivateTablePath } from '@shared/observability/private-path'
 import { homePath, settleHome } from '@shared/home'
+import { RELOAD_MS } from '@shared/release/live-release'
 
 export interface RouterState {
   path: string
@@ -24,7 +25,10 @@ export interface RouterApi extends RouterState {
 /** Resolves the current `location` against the application's route table. */
 export type RouteResolver = (lastMatchPath: string | null) => RouterState
 
-class RouterStore {
+/** Takes the live release at a move between pages; true when the page is reloading at its new address. */
+export type PageUpdate = (from: RouterState, to: RouterState) => boolean
+
+export class RouterStore {
   private state: RouterState = {
     path: '/',
     route: 'game',
@@ -33,6 +37,8 @@ class RouterStore {
     lastMatchPath: null,
   }
   private resolve: RouteResolver | null = null
+  private update: PageUpdate = () => false
+  private stopped: ReturnType<typeof setTimeout> | undefined
   private listeners = new Set<() => void>()
 
   constructor() {
@@ -41,8 +47,9 @@ class RouterStore {
     }
   }
 
-  install(resolve: RouteResolver): void {
+  install(resolve: RouteResolver, update?: PageUpdate): void {
     this.resolve = resolve
+    this.update = update ?? this.update
     // Resolution updates the document head, so a non-browser test that defines
     // `location` without `document` keeps the initial state.
     if (typeof document !== 'undefined') {
@@ -51,6 +58,7 @@ class RouterStore {
   }
 
   private sync = (): void => {
+    clearTimeout(this.stopped)
     if (this.resolve) {
       settleHome()
       // A recorder already running on a public page cannot be unloaded by a
@@ -59,8 +67,20 @@ class RouterStore {
         location.reload()
         return
       }
-      this.state = this.resolve(this.state.lastMatchPath)
+      const next = this.resolve(this.state.lastMatchPath)
+      if (this.update(this.state, next)) {
+        // The old page stays up until the new one comes. If it never does, show the chosen page here.
+        this.stopped = setTimeout(() => this.show(next), RELOAD_MS)
+        return
+      }
+      this.show(next)
+      return
     }
+    this.show(this.state)
+  }
+
+  private show(state: RouterState): void {
+    this.state = state
     considerSessionReplay()
     for (const listener of this.listeners) {
       listener()
@@ -95,8 +115,8 @@ class RouterStore {
 const routerStore = new RouterStore()
 
 /** Installs the application's route table and resolves the current location. */
-export function installRoutes(resolve: RouteResolver): void {
-  routerStore.install(resolve)
+export function installRoutes(resolve: RouteResolver, update?: PageUpdate): void {
+  routerStore.install(resolve, update)
 }
 
 /** Stable identity, importable outside a component — `gre-session.ts` and `stores/auth.ts` navigate through this directly. */

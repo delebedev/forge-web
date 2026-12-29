@@ -6,6 +6,7 @@
 
 import { catalogArtwork, type CardImages } from './card-artwork'
 import { z } from 'zod'
+import { liveRelease } from '@shared/release/live-release'
 import { releaseAssetBytes } from '@engine/worker/browser-release'
 import { parseMechanicHelp } from '@engine/runtime/gre-card-meta'
 import { SealedSetSchema, type GreCardMetaDto, type SealedSet } from '@shared/api/contracts'
@@ -200,6 +201,8 @@ export function loadCardIndex(): Promise<CardIndex> {
     .then(([index, images]) => (loaded = new CardIndex(index, images)))
     .catch((error: unknown) => {
       loading = null
+      // An older page may not find or read the live card files; it then asks for a reload.
+      void liveRelease.pageFailed()
       throw error
     })
   return loading
