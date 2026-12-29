@@ -99,8 +99,8 @@ tabs never load it. `client/src/shared/observability/session-replay.ts` is the w
 - **Turning it off:** switch off replays, and heatmaps, for the website in Umami. Umami then refuses
   uploads from pages already open, and newly opened pages stop loading the recorder's work within a
   few minutes, as browsers cache the setting. In code, remove `startSessionReplay()` from `main.ts`.
-- **Expiry:** the operator deployment deletes session replays after two days, except one saved to
-  fix a problem it shows.
+- **Expiry:** the operator deployment deletes page replays after two days, except one saved to fix a
+  problem it shows, and heatmap rows (clicks, scrolls and mouse moves) after seven days.
 
 Match replay journals are separate product diagnostics. They contain one
 player seat's match traffic and submitted gameplay choices, exclude GRE

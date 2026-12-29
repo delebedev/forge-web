@@ -48,7 +48,7 @@ export function PrivacyPage() {
           <p>
             This stops during games. It isn’t a video of your screen, and we can’t see anything
             outside Forge Web. Text is hidden while you type it, and invite links are left out. We
-            delete it after two days, unless we keep one visit to fix a problem it shows.
+            delete it within about a week, unless we keep one visit to fix a problem it shows.
           </p>
           <h2>Want it deleted?</h2>
           <p>

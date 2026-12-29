@@ -9,6 +9,7 @@ test('Privacy says what is kept, what is not and how to have it deleted', () => 
   expect(html).toContain('We don’t keep games with friends')
   expect(html).toContain('The table’s lobby and a shared draft are covered by')
   expect(html).toContain('This stops during games')
+  expect(html).toMatch(/We\s+delete it within about a week, unless we keep one visit/)
   // Players read "recording" as a video of their screen.
   expect(html).not.toMatch(/record/i)
   expect(html).toContain('href="mailto:hello@forgeweb.app"')
