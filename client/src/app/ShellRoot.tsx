@@ -28,8 +28,9 @@ import { PageLoadRetry } from './PageLoadRetry'
 import { PUBLIC_SCREENS } from './routes'
 import { AppShell } from '@shell/AppShell'
 import { ReloadNotice } from '@shell/ReloadNotice'
+import { InstallSuggestion } from '@shared/pwa/InstallSuggestion'
 import { ResumeOffer } from '@shell/ResumeOffer'
-import noticeStyles from '@shell/ReloadNotice.module.css'
+import noticeStyles from '@shared/ui/BottomNotice.module.css'
 import { lazy, Suspense, useEffect } from 'react'
 import { GameSetupRoute } from '@features/game-setup/GameSetupRoute'
 import { LimitedRoute } from '@features/limited/LimitedRoute'
@@ -91,7 +92,9 @@ export function ShellRoot() {
       {!friends && route !== 'position' && route !== 'board-review' && (
         <div className={noticeStyles.notices}>
           <ReloadNotice />
-          {router.route !== 'match' && router.route !== 'browser-challenge' && <ResumeOffer />}
+          {router.route !== 'match' && router.route !== 'browser-challenge' && (
+            <ResumeOffer fallback={<InstallSuggestion key={router.path} route={route} />} />
+          )}
         </div>
       )}
     </>
