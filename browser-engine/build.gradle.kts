@@ -95,6 +95,10 @@ val forgeCommanderRules by tasks.registering(JavaExec::class) {
     description = "Writes the card index and what Forge says of every commander's cards and partners."
     classpath = sourceSets.test.get().runtimeClasspath
     mainClass.set("forge.web.browser.catalog.ForgeCommanderRulesKt")
+    // Takes a minute, so the build cache answers until the engine, its card scripts or this module change.
+    inputs.dir(repository.dir("leyline/forge/forge-gui/res")).withPathSensitivity(PathSensitivity.RELATIVE)
+    outputs.dir(commanderRules)
+    outputs.cacheIf { true }
     systemProperty("leyline.res.dir", repository.dir("leyline/forge/forge-gui/res").asFile.absolutePath)
     args(commanderRules.get().asFile.absolutePath)
     maxHeapSize = "1g"
