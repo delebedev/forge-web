@@ -98,3 +98,24 @@ test('card files that are gone or have another shape ask for a reload of an olde
     pageFailed.mockRestore()
   }
 })
+
+test('colors come from the index, and colorless is not the same as unknown', () => {
+  const cards = [
+    { grpId: 1, name: 'Fathom Feeder' },
+    { grpId: 2, name: 'Westvale Abbey', linkedFaces: [{ grpId: 12, name: 'Ormendahl' }] },
+    { grpId: 3, name: 'Pact of Negation' },
+    { grpId: 4, name: 'A card Forge lacks' },
+  ]
+  const colors = { colorIdentity: '642?', faceColors: '6042?' }
+  const [feeder, abbey, pact, unknown] = testCardIndex(cards, [], {}, colors).cards
+  expect(feeder).toMatchObject({ colorIdentity: ['U', 'B'], faceColors: ['U', 'B'] })
+  expect(abbey).toMatchObject({ colorIdentity: ['B'], faceColors: [] })
+  expect(abbey!.linkedFaces[0]!.faceColors).toEqual(['B'])
+  expect(pact!.faceColors).toEqual(['U'])
+  expect(unknown!.colorIdentity).toBeUndefined()
+  expect(unknown!.faceColors).toBeUndefined()
+
+  const older = testCardIndex(cards)
+  expect(older.cards[0]!.colorIdentity).toBeUndefined()
+  expect(older.offIdentityCards(older.cards[0]!)).toBeNull()
+})

@@ -89,6 +89,28 @@ tasks.register<JavaExec>("cardIndex") {
     maxHeapSize = "1g"
 }
 
+// The page's Commander rules against Forge's, over the whole catalog: browser-engine/tools/commander-check.ts.
+val commanderRules = layout.buildDirectory.dir("commander-check")
+val forgeCommanderRules by tasks.registering(JavaExec::class) {
+    description = "Writes the card index and what Forge says of every commander's cards and partners."
+    classpath = sourceSets.test.get().runtimeClasspath
+    mainClass.set("forge.web.browser.catalog.ForgeCommanderRulesKt")
+    // Takes a minute, so the build cache answers until the engine, its card scripts or this module change.
+    inputs.dir(repository.dir("leyline/forge/forge-gui/res")).withPathSensitivity(PathSensitivity.RELATIVE)
+    outputs.dir(commanderRules)
+    outputs.cacheIf { true }
+    systemProperty("leyline.res.dir", repository.dir("leyline/forge/forge-gui/res").asFile.absolutePath)
+    args(commanderRules.get().asFile.absolutePath)
+    maxHeapSize = "1g"
+}
+val commanderCheck by tasks.registering(Exec::class) {
+    description = "Add cards must not hide a card Forge accepts, and the page must pair the commanders Forge pairs."
+    dependsOn(forgeCommanderRules)
+    workingDir(repository)
+    commandLine("bun", "browser-engine/tools/commander-check.ts", commanderRules.get().asFile.absolutePath)
+}
+tasks.check { dependsOn(commanderCheck) }
+
 // WasmGC runtime: the same engine compiled ahead of time with TeaVM. See README.md, "Wasm module interface".
 //
 // Source sets:

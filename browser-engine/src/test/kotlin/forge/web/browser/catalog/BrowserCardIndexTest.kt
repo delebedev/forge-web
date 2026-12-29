@@ -3,6 +3,7 @@ package forge.web.browser.catalog
 import forge.web.browser.cards.cardPresentation
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -54,6 +55,43 @@ class BrowserCardIndexTest {
         val sets = index.getValue("sets").jsonArray.map { it.jsonObject }
         assertTrue(sets.any { it.getValue("code").jsonPrimitive.content == "FDN" })
         assertTrue(sets.all { "description" in it && "archetypes" in it })
+    }
+
+    @Test
+    fun `exports the colors Forge gives a card, its faces and what a commander allows`() {
+        val cards = ForgeCardRepository.open()
+        // Identity, then colors by face, before abilities such as Devoid: a base-32 digit of W 1, U 2, B 4, R 8, G 16.
+        val expected =
+            mapOf(
+                "Ajani, Nacatl Pariah" to ("9" to "19"),
+                "Clara Oswald" to ("0" to "0"),
+                "Fathom Feeder" to ("6" to "6"),
+                "Kozilek, Butcher of Truth" to ("0" to "0"),
+                "Pact of Negation" to ("2" to "2"),
+                "Plains" to ("1" to "0"),
+                "Sol Ring" to ("0" to "0"),
+                "Shivan Dragon" to ("8" to "8"),
+                "Shock" to ("8" to "8"),
+                "Thrasios, Triton Hero" to ("i" to "i"),
+                "Tolabow, Loch Rascal" to ("2" to "2"),
+                "Transguild Courier" to ("v" to "0"),
+                "Tymna the Weaver" to ("5" to "5"),
+                "Westvale Abbey" to ("4" to "04"),
+            )
+        val ids = expected.keys.map { assertNotNull(cards.findGrpIdByName(it), it) }
+        val index = Json.parseToJsonElement(BrowserCardIndex.write(cards, "catalog", ids)).jsonObject
+        val names = index.getValue("cards").jsonArray.map { it.jsonObject.getValue("name").jsonPrimitive.content }
+        assertEquals(names.joinToString("") { expected.getValue(it).first }, index.getValue("colorIdentity").jsonPrimitive.content)
+        assertEquals(names.joinToString("") { expected.getValue(it).second }, index.getValue("faceColors").jsonPrimitive.content)
+        // A colorless commander takes a basic land. Tolabow takes any, and instants of a color the player chooses.
+        // A Partner's possible partners are not cards for its deck.
+        val offIdentity =
+            index.getValue("offIdentity").jsonObject.entries.associate { (row, steps) ->
+                names[row.toInt()] to steps.jsonArray.map { it.jsonPrimitive.int }.runningReduce(Int::plus).map(names::get)
+            }
+        val kozilek = "Kozilek, Butcher of Truth" to listOf("Plains")
+        assertEquals(mapOf(kozilek, "Tolabow, Loch Rascal" to listOf("Plains", "Shock")), offIdentity)
+        assertEquals(listOf("Clara Oswald"), index.getValue("openIdentity").jsonArray.map { names[it.jsonPrimitive.int] })
     }
 
     @Test
