@@ -83,6 +83,8 @@ export type EngineModule = {
   addFile(path: string, bytes: Uint8Array): void
   removeFile(path: string): void
   failureDiagnostic(): string
+  /** Whether the module has trapped. */
+  trapped(): boolean
 }
 
 /**
@@ -130,5 +132,6 @@ export async function instantiateEngine(
       engine.addFile(path, new Int8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength)),
     removeFile: (path) => engine.removeFile(path),
     failureDiagnostic: () => engine.failureDiagnostic(),
+    trapped: () => trap !== null,
   }
 }

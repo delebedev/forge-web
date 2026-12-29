@@ -73,7 +73,7 @@ export class PodHost {
     })
   }
 
-  /** Whether another engine gives every player the view they have. Packs nobody has seen may differ. */
+  /** Whether another engine gives every player the view they have now. Packs they do not hold may differ. */
   private async rebuilds(engine: Engine, checkpoint: PodCheckpoint): Promise<boolean> {
     if (!checkpoint.viewsDigest) {
       return false
@@ -81,10 +81,14 @@ export class PodHost {
     try {
       return (await digest(await this.replay(engine, checkpoint))) === checkpoint.viewsDigest
     } catch (error) {
-      if (error instanceof BrowserEngineFailure && error.diagnostic.kind === 'command-error') {
+      if (
+        error instanceof BrowserEngineFailure &&
+        error.diagnostic.kind === 'command-error' &&
+        !error.diagnostic.engineTrapped
+      ) {
         return false
       }
-      // A worker that stopped or timed out says nothing about the views. The host can try again.
+      // An engine that crashed or timed out says nothing about the views. The host can try again.
       throw error
     }
   }

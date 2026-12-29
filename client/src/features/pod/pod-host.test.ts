@@ -184,12 +184,14 @@ test("a draft ends when another engine changes one other player's view", async (
 })
 
 test.each([
-  ['command-error', true],
-  ['timeout', false],
-] as const)('a check that fails with %s ends the draft: %p', async (kind, ends) => {
-  const failure = new BrowserEngineFailure('Card outside the offer', {
-    kind,
-  } as BrowserEngineFailure['diagnostic'])
+  ['a refusal', { kind: 'command-error' }, true],
+  ['a crash', { kind: 'command-error', engineTrapped: true }, false],
+  ['a timeout', { kind: 'timeout' }, false],
+] as const)('a check that fails with %s ends the draft: %p', async (_, diagnostic, ends) => {
+  const failure = new BrowserEngineFailure(
+    'Card outside the offer',
+    diagnostic as BrowserEngineFailure['diagnostic'],
+  )
   const next = engine('second', () => {
     throw failure
   })

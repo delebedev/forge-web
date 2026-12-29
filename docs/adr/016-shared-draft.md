@@ -24,7 +24,8 @@ the draft from the same seed, seats and choices.
 
 A release can give the returning host another engine. It first replays the
 accepted choices. The draft goes on if every player's view matches the digest in
-the checkpoint, and ends if one differs. Packs nobody has seen may change.
+the checkpoint, and ends if one differs. Other packs may change, also one that a
+player has passed on and may get back.
 A checkpoint without a digest needs the same engine.
 
 Each pair plays at an ordinary [private table](010-invite-only-tables.md).

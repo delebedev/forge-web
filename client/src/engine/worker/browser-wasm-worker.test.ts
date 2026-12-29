@@ -245,7 +245,7 @@ async function wasmWorker(options: Fixture = {}) {
   }
   const reply = (id: number) =>
     events.find((e) => e.event === 'reply' && (e.data as { id: number }).id === id)?.data as
-      { id: number; result?: unknown; error?: string; stalePage?: true } | undefined
+      { id: number; result?: unknown; error?: string; stalePage?: true; trapped?: true } | undefined
   const settled = async (id: number) => {
     for (let i = 0; i < 200 && !reply(id); i++) {
       await new Promise((resolve) => setTimeout(resolve, 1))
@@ -633,10 +633,14 @@ test('a failed command reports the engine error; a trap fails every later comman
   await worker.initialize()
 
   worker.send({ type: 'send', seat: 1, id: 2, payload: new Uint8Array([1]) })
-  expect((await worker.settled(2))?.error).toBe('java.lang.IllegalStateException: bad action')
+  const refused = await worker.settled(2)
+  expect(refused?.error).toBe('java.lang.IllegalStateException: bad action')
+  expect(refused?.trapped).toBeUndefined()
   outcome = 'trap'
   worker.send({ type: 'send', seat: 1, id: 3, payload: new Uint8Array([1]) })
-  expect((await worker.settled(3))?.error).toContain('RuntimeError: unreachable')
+  const crashed = await worker.settled(3)
+  expect(crashed?.error).toContain('RuntimeError: unreachable')
+  expect(crashed?.trapped).toBe(true)
   worker.send({ type: 'start', id: 4, deck1: 'a', deck2: 'b', matchId: 'm' })
   expect((await worker.settled(4))?.error).toContain('RuntimeError: unreachable')
   expect(worker.calls.filter((call) => call[0] === 'start')).toEqual([])

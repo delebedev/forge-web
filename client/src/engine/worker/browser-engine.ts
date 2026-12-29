@@ -832,7 +832,10 @@ export class BrowserEngine implements BrowserMatchHost {
                 : 'command-error',
             undefined,
             undefined,
-            data.data['stalled'] === true ? { downloadStalled: true } : {},
+            {
+              ...(data.data['stalled'] === true && { downloadStalled: true }),
+              ...(data.data['trapped'] === true && { engineTrapped: true }),
+            },
           ),
         )
       } else {
