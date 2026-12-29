@@ -75,7 +75,7 @@ test('an explanation with another cost, number or subject leaves the reminder on
     ['Tangle Wire', 'four fade', 'three fade'],
     ['Life from the Loam', 'three cards', 'two cards'],
     ['Ornery Tumblewagg', 'power 2', 'power 3'],
-    ['Walk the Aeons', 'three Islands', 'two Islands'],
+    ['Walk the Aeons', 'sacrifice three Islands', 'sacrifice two Islands'],
     ['Sylvia Brightspear', 'Khorvath into', 'Sylvia into'],
     ['Hearthhull, the Worldseed', 'this Spacecraft', 'this Planet'],
     ['Angel of the Ruins', 'a Plains card', 'a Swamp card'],
@@ -91,6 +91,9 @@ test('an explanation with another cost, number or subject leaves the reminder on
         description: item.description.replace(from, to),
       })),
     }
+    // The changed reminder is still where its explanation points, so only its wording can keep it.
+    const reworded = changed.mechanicHelp!.find((item) => item.description.includes(to))!
+    expect(rulesText.startsWith(` (${reworded.description})`, reworded.reminderAt)).toBe(true)
     expect(cardRulesPresentation(live(changed), true).rulesText).toBe(rulesText)
   }
 })
