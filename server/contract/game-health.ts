@@ -46,7 +46,10 @@ export const GameHealthInputSchema = z.discriminatedUnion('event', [
     event: z.literal('game.ended'),
     ...page,
     turn: z.number().int().min(0).max(MAX_HEALTH_TURN),
-    /** The longest wait from the player's answer to the next decision. */
+    /**
+     * The longest wait from the player's answer to the next decision, an automatic crash retry
+     * included. A game resumed on a new page counts from the resume.
+     */
     max_wait_ms: ms,
   }),
 ])

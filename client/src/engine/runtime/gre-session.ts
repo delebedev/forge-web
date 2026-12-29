@@ -1478,6 +1478,7 @@ export class GreSessionStore {
     if (config.execution === 'browser') {
       const context = this.browserContext(config)
       if (context && trackLeave) {
+        gameHealth.left(context)
         if (this.browserPhase === 'preparing' || this.browserPhase === 'recovering') {
           this.trackBrowserCancellation(context, 'leave')
         } else if (this.markBrowserTerminal(context)) {

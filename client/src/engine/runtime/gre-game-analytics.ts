@@ -92,6 +92,9 @@ export class GameAnalytics implements Required<
   private board: BoardWeightAnalytics | null = null
   private lastResponseAt = 0
   private lastDecisionAt = 0
+  // For `game.ended`: the longest wait of the whole game, and the answer a crash left open.
+  private longestWaitMs = 0
+  private openAnswerAt = 0
   private readonly now: () => number
   private readonly liveMatches: LiveMatchMarkers
   private readonly readBoard: () => BoardWeight | null
@@ -141,7 +144,13 @@ export class GameAnalytics implements Required<
     this.gameContext = null
     this.challengeId = ''
     this.completed = false
-    if (!continued) {
+    if (continued) {
+      if (this.lastResponseAt > this.lastDecisionAt) {
+        this.openAnswerAt = this.lastResponseAt
+      }
+    } else {
+      this.longestWaitMs = 0
+      this.openAnswerAt = 0
       this.startAt = 0
       this.firstAction = false
       this.turnMilestones.clear()
@@ -195,6 +204,7 @@ export class GameAnalytics implements Required<
     this.completed = true
     // The game-over batch is folded after this: weigh it now, and let the end close an open wait.
     this.weighBoard(true, this.now())
+    this.closeCrashWait(this.now())
     const durationSec =
       this.startAt > 0 ? Math.max(0, Math.round((Date.now() - this.startAt) / 1000)) : undefined
     trackGameComplete({
@@ -208,11 +218,7 @@ export class GameAnalytics implements Required<
         : {}),
       board: this.boardWeight,
     })
-    gameHealth.ended(
-      { ...this.gameContext, matchId: this.matchId },
-      turn,
-      this.board?.maxWaitMs ?? 0,
-    )
+    gameHealth.ended({ ...this.gameContext, matchId: this.matchId }, turn, this.longestWaitMs)
     this.liveMatches.clear(this.gameContext.attemptId)
     if (this.challengeId) {
       telemetry.track(
@@ -291,6 +297,7 @@ export class GameAnalytics implements Required<
       })
       gameHealth.ready({ ...this.gameContext, matchId: this.matchId })
       this.lastDecisionAt = this.boardReadyAt
+      this.closeCrashWait(this.boardReadyAt)
       this.board = {
         peakPermanents: 0,
         peakTokens: 0,
@@ -300,6 +307,14 @@ export class GameAnalytics implements Required<
         slowWaits: 0,
       }
       this.weighBoard(false, this.lastFoldedAt)
+    }
+  }
+
+  /** The answer before a crash waited until the retry brought the next decision, or the end. */
+  private closeCrashWait(at: number): void {
+    if (this.openAnswerAt > 0) {
+      this.longestWaitMs = Math.max(this.longestWaitMs, Math.round(at - this.openAnswerAt))
+      this.openAnswerAt = 0
     }
   }
 
@@ -322,6 +337,7 @@ export class GameAnalytics implements Required<
     if (this.lastResponseAt > this.lastDecisionAt) {
       const waitMs = Math.min(IDLE_CAP_MS, Math.round(at - this.lastResponseAt))
       board.maxWaitMs = Math.max(board.maxWaitMs, waitMs)
+      this.longestWaitMs = Math.max(this.longestWaitMs, waitMs)
       board.slowWaits += waitMs >= SLOW_WAIT_MS ? 1 : 0
     }
     this.lastDecisionAt = at

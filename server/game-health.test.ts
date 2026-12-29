@@ -108,13 +108,13 @@ test('one address is limited per hour', async () => {
 
 test('the state line has the free disk and what the host can still give out', () => {
   const directory = mkdtempSync(join(tmpdir(), 'forge-web-state-'))
-  logServerState(directory)
-  const [title, fields] = info.mock.calls[0]!
-  expect(title).toBe('Server state')
-  expect(fields).toMatchObject({ event: 'server.state', disk_free_mb: expect.any(Number) })
-
   const meminfo = join(directory, 'meminfo')
   writeFileSync(meminfo, 'MemTotal:  7915012 kB\nMemFree:  1258640 kB\nMemAvailable:  6416196 kB\n')
-  expect(freeMemoryMb(meminfo)).toBe(6265)
+  logServerState(directory, meminfo)
+  expect(info).toHaveBeenCalledWith('Server state', {
+    event: 'server.state',
+    disk_free_mb: expect.any(Number),
+    memory_free_mb: 6265,
+  })
   expect(freeMemoryMb(join(directory, 'absent'))).toBeUndefined()
 })

@@ -73,11 +73,11 @@ function freeDiskMb(directory: string): number | undefined {
 }
 
 /** Logs the free disk of the volume that holds `directory`, and free memory. */
-export function logServerState(directory: string): void {
+export function logServerState(directory: string, meminfo?: string): void {
   log.info('Server state', {
     event: 'server.state',
     disk_free_mb: freeDiskMb(directory),
-    memory_free_mb: freeMemoryMb(),
+    memory_free_mb: freeMemoryMb(meminfo),
   })
 }
 

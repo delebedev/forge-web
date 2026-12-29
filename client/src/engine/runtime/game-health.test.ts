@@ -3,6 +3,7 @@ import { GameHealthInputSchema } from '@contract/game-health'
 import { ActionType, ZoneType } from '@engine/generated/gre'
 import { BrowserReplayCollector } from '@engine/replay/browser-replay-collector'
 import type { BrowserFailureDiagnostic } from '@shared/observability/analytics'
+import * as router from '@shared/router'
 import { FakeSource } from '../testing/fake-source'
 import { availableActions, fullGameState } from '../testing/gre-test-frames'
 import { fakeOrigin } from '../testing/live-match-origin'
@@ -84,6 +85,7 @@ beforeEach(() => {
   saved = new MemorySavedMatches()
   store = offlineGreStore({ savedMatches: saved })
   spies = [
+    spyOn(router, 'reactNavigate').mockImplementation(() => {}),
     spyOn(gameHealth, 'send').mockImplementation((message) => void sent.push({ ...message })),
     spyOn(recovery, 'replayBrowserMatch').mockImplementation(async (_engine, _match, config) => ({
       collector: new BrowserReplayCollector(config),
@@ -185,6 +187,41 @@ test('a start its automatic retry saved sends the failure, marked saved, and rea
   expect(sent).toEqual([])
   decide(1)
   expect(outcomes()).toEqual([['game.failed', 'start', 'asset', true], 'game.ready'])
+})
+
+test('a start cancelled after its retry connected is a failed start', async () => {
+  deaths = [death({ operation: 'start', category: 'asset' })]
+  await start()
+  await session.leave()
+  expect(outcomes()).toEqual([['game.failed', 'start', 'asset', false]])
+})
+
+test('the longest wait includes the crash that interrupted it', async () => {
+  const clock = spyOn(performance, 'now').mockReturnValue(1000)
+  spies.push(clock)
+  const answer = () =>
+    (store as unknown as { events: { emit(event: string): void } }).events.emit('responseSent')
+  const crashedGame = async (back: () => void) => {
+    clock.mockReturnValue(1000)
+    await start()
+    decide(1)
+    clock.mockReturnValue(2000)
+    answer()
+    clock.mockReturnValue(20_000)
+    await crash()
+    clock.mockReturnValue(32_000)
+    back()
+    end()
+    return sent.at(-1)
+  }
+  expect(await crashedGame(() => decide(2))).toMatchObject({ max_wait_ms: 30_000 })
+  // The replayed answer ends the game.
+  expect(await crashedGame(() => {})).toMatchObject({ max_wait_ms: 30_000 })
+  // The next game starts from nothing.
+  await start()
+  decide(1)
+  end()
+  expect(sent.at(-1)).toMatchObject({ max_wait_ms: 0 })
 })
 
 test('a crash the retry saved is one failure, and the game that goes on is no new start', async () => {
