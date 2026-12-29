@@ -94,7 +94,8 @@ graph TB
 - The browser reads cards from the static card index in the
   browser release (`shared/cards/card-index.ts`). `browser-engine`'s
   `cardIndex` task projects every card with that package, adds Commander
-  eligibility, search names and the limited set list, and the release manifest
+  eligibility, color identities, face colors and each commander's color
+  exceptions, search names and the limited set list, and the release manifest
   checks its size and SHA-256. The index identifies cards by name; its `grpId`
   values belong to one catalog build. Deck and limited HTTP requests and
   responses carry card names, never runtime identifiers, and the browser

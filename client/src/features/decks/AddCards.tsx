@@ -11,6 +11,7 @@ import {
   commanderColorChoices,
   landChoices,
   matchingCards,
+  stillOffered,
   type CardToAdd,
 } from './cards-to-add'
 import { ColorFilter } from './DeckColors'
@@ -140,7 +141,7 @@ export function AddCards({
   onFill: () => void
 }) {
   const [query, setQuery] = useState('')
-  const [colors, setColors] = useState<ReadonlySet<string>>(new Set())
+  const [pressed, setPressed] = useState<ReadonlySet<string>>(new Set())
   /** The headings pressed against their usual state. */
   const [turned, setTurned] = useState<ReadonlySet<CardKind>>(new Set())
   /** The name no card has that the next card replaces. */
@@ -149,7 +150,6 @@ export function AddCards({
   const kind = deckKind(deck)
   const pool = kind === 'limited'
   const { commandZone, cards, sideboard } = deck
-  const untouched = !query.trim() && !colors.size
 
   const all = useMemo(
     () =>
@@ -179,6 +179,9 @@ export function AddCards({
         : commanderColorChoices(all, commander),
     [pool, all, commander],
   )
+  // A new commander can take away the button of a pressed color.
+  const colors = useMemo(() => stillOffered(pressed, colorChoices), [pressed, colorChoices])
+  const untouched = !query.trim() && !colors.size
   const found = useMemo(() => {
     const taken = new Set([
       ...out.map((card) => card.name),
@@ -227,7 +230,7 @@ export function AddCards({
   function find(card: LibraryCard) {
     setReplacing(card.name)
     setQuery(card.name.split(/[\s,]/)[0]!)
-    setColors(new Set())
+    setPressed(new Set())
     search.current?.focus()
     requestAnimationFrame(() => search.current?.select())
   }
@@ -236,7 +239,7 @@ export function AddCards({
     if (!next.delete(color)) {
       next.add(color)
     }
-    setColors(next)
+    setPressed(next)
   }
   function turn(heading: CardKind) {
     const next = new Set(!pool && untouched && !turned.has(heading) ? [] : turned)

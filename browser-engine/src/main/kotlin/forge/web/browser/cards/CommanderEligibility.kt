@@ -51,7 +51,7 @@ fun commanderDeckProblem(deck: Deck): String? {
         ?: companionProblem(deck, DeckFormat.Commander)
 }
 
-private const val FORGE_COLOR_IDENTITY_PROBLEM = "contains one or more cards that do not match the commanders color identity:"
+internal const val FORGE_COLOR_IDENTITY_PROBLEM = "contains one or more cards that do not match the commanders color identity:"
 
 /**
  * Forge lists the off-identity cards one per line after its summary; a player sees the

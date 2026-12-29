@@ -7,6 +7,7 @@ import forge.deck.DeckRule
 import forge.deck.DeckRuleColorIdentity
 import forge.deck.DeckSection
 import forge.item.PaperCard
+import forge.web.browser.cards.FORGE_COLOR_IDENTITY_PROBLEM
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -75,8 +76,13 @@ private class CommanderDecks(private val cards: List<PaperCard>) {
     // Cards of one color identity call for the same choice of a commander that lets the player pick a color.
     private val byColors = cards.groupBy { if (it.rules.type.isBasicLand) it.name else it.rules.colorIdentity }.values
 
+    /** The rows [commander] may have: none when it cannot lead a deck alone, such as a Background. */
     fun allowed(commander: PaperCard): BitSet =
-        if (DeckRule.parseAll(commander).any { it is DeckRuleColorIdentity }) allowedByRule(commander) else allowedByColors(commander)
+        when {
+            problem(Deck(), commander) != null -> BitSet()
+            DeckRule.parseAll(commander).any { it is DeckRuleColorIdentity } -> allowedByRule(commander)
+            else -> allowedByColors(commander)
+        }
 
     /** The commander has a color rule of its own: load real decks, which also makes the player's choice. */
     private fun allowedByRule(commander: PaperCard): BitSet {
@@ -84,9 +90,8 @@ private class CommanderDecks(private val cards: List<PaperCard>) {
         for (group in byColors) {
             val main = group.map { DeckCard(rows.getValue(it.name), 1) }
             val source = DeckSource.Cards(DeckCards(main, commandZone = listOf(DeckCard(rows.getValue(commander.name), 1))))
-            val problem = DeckFormat.Commander.getCommanderConformanceProblem(DeckLoader.load(source) { cards[it].name })
-            if (problem != null && !problem.startsWith(OFF_COLOR)) continue
-            val refused = problem?.lines()?.toSet().orEmpty()
+            val deck = DeckLoader.load(source) { cards[it].name }
+            val refused = refused(commander, DeckFormat.Commander.getCommanderConformanceProblem(deck))
             group.filterNot { it.name in refused }.forEach { allowed.set(rows.getValue(it.name)) }
         }
         return allowed
@@ -94,14 +99,24 @@ private class CommanderDecks(private val cards: List<PaperCard>) {
 
     private fun allowedByColors(commander: PaperCard): BitSet {
         val allowed = BitSet()
-        val problem = problem(others, commander)
-        if (problem != null && !problem.startsWith(OFF_COLOR)) return allowed
         allowed.set(0, cards.size)
-        problem?.removePrefix(OFF_COLOR)?.lines()?.filter(String::isNotEmpty)?.forEach { allowed.clear(rows.getValue(it)) }
+        refused(commander, problem(others, commander)).forEach { allowed.clear(rows.getValue(it)) }
         for (basic in basics) {
-            if (problem(Deck().apply { main.add(basic) }, commander) != null) allowed.clear(rows.getValue(basic.name))
+            refused(commander, problem(Deck().apply { main.add(basic) }, commander)).forEach { allowed.clear(rows.getValue(it)) }
         }
         return allowed
+    }
+
+    /** The cards [problem] names. Any other problem than color identity would hide what the page gets wrong. */
+    private fun refused(
+        commander: PaperCard,
+        problem: String?,
+    ): Set<String> {
+        if (problem == null) return emptySet()
+        check(problem.startsWith(FORGE_COLOR_IDENTITY_PROBLEM)) {
+            "Forge refuses ${commander.name} for a reason this check does not know: $problem"
+        }
+        return problem.removePrefix(FORGE_COLOR_IDENTITY_PROBLEM).lines().filter(String::isNotEmpty).toSet()
     }
 
     private fun problem(
@@ -113,9 +128,5 @@ private class CommanderDecks(private val cards: List<PaperCard>) {
             add(commander)
         }
         return DeckFormat.Commander.getCommanderConformanceProblem(deck)
-    }
-
-    private companion object {
-        const val OFF_COLOR = "contains one or more cards that do not match the commanders color identity:"
     }
 }

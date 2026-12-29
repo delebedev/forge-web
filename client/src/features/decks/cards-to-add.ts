@@ -70,6 +70,10 @@ export function commanderColorChoices(cards: CardToAdd[], commander: CommanderCo
   return [...'WUBRG', 'C'].filter((color) => !colors || colors.has(color))
 }
 
+/** The pressed colors that still have a button: one without could not be turned off. */
+export const stillOffered = (pressed: ReadonlySet<string>, choices: string[]) =>
+  new Set(choices.filter((color) => pressed.has(color)))
+
 export interface CardFilter {
   query: string
   /** Any of these colors, `C` for none. */

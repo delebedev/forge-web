@@ -1,7 +1,13 @@
 import { describe, expect, test } from 'bun:test'
 import { testCardIndex } from '@shared/cards/card-index-test-fixtures'
 import { commanderColors } from '@shared/cards/commander'
-import { catalogCards, commanderColorChoices, landChoices, matchingCards } from './cards-to-add'
+import {
+  catalogCards,
+  commanderColorChoices,
+  landChoices,
+  matchingCards,
+  stillOffered,
+} from './cards-to-add'
 
 const found = (query: string) =>
   matchingCards(
@@ -94,6 +100,9 @@ describe('adding cards to a Commander deck', () => {
     expect(buttons('W')).toBe('WC')
     expect(buttons('UR', 'Archangel Avacyn')).toBe('WURC')
     expect(commanderColorChoices([], null).join('')).toBe('WUBRGC')
+    // White and blue pressed before a red and white commander came: blue no longer counts.
+    const pressed = stillOffered(new Set('WU'), [...buttons('RW')])
+    expect([...pressed].join('')).toBe('W')
 
     const lands = (identity: string, ...also: string[]) =>
       landChoices({ identity: new Set(identity), also: new Set(also) }, new Set('G'))
