@@ -157,11 +157,11 @@ graph TB
 
 Forge decides what is true and which actions are legal. Leyline carries that answer to each viewer. Web projects it into [cards and inspection](design.md#cards-and-inspection). Keep three questions separate.
 
-| Question | Evidence Web uses |
-| --- | --- |
-| What is true now? | The object's current characteristics and standing annotations. Read totals directly. Never add a modifier to an already modified value. |
-| What can I do now? | The actions and prompt for this decision. An explicit prohibition can explain an inactive ability. A missing action alone gives no reason. |
-| What caused it? | The relationship between the affected instance, its visible source and, where supplied, the specific ability. Use the catalogue for wording and artwork. Two copies with the same name can have different effects. |
+| Question           | Evidence Web uses                                                                                                                                                                                                  |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| What is true now?  | The object's current characteristics and standing annotations. Read totals directly. Never add a modifier to an already modified value.                                                                            |
+| What can I do now? | The actions and prompt for this decision. An explicit prohibition can explain an inactive ability. A missing action alone gives no reason.                                                                         |
+| What caused it?    | The relationship between the affected instance, its visible source and, where supplied, the specific ability. Use the catalogue for wording and artwork. Two copies with the same name can have different effects. |
 
 Resolve links in the viewer's displayed snapshot. Respect visibility, zone changes, annotation retirement and the lifetime of the decision. A replay must not borrow a later action or reveal a hidden source. Derive these facts once in the state projection so the miniature, inspection and accessible controls agree.
 
