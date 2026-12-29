@@ -1,4 +1,5 @@
 import { ManaColor } from '@engine/generated/gre'
+import { actionTitle } from '@engine/state/gre-action-label'
 import { manaColorLabel } from '@engine/state/gre-labels'
 import { manaText } from '@shared/cards/mana'
 import type { CastProps, OfferMenu } from './casting'
@@ -119,7 +120,7 @@ export function ManaAbilities({ menu }: { menu: OfferMenu }) {
             </button>
           )
         }
-        const label = first.title.replace(/ \([^)]+\)$/, '')
+        const label = actionTitle({ ...first.action, manaColor: undefined })
         return (
           <fieldset key={key}>
             <legend>

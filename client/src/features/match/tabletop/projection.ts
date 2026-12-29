@@ -388,16 +388,11 @@ export type Scene = ReturnType<typeof project>
 // The permission names the play even when its source remains face down.
 // Never promote the permitted spell to a public face in its original zone.
 function outsideOffer(action: BoardSnapshot['legalActions'][number]) {
-  const method = action.alternativeKeyword
   return {
     cast: actionVerb(action.actionType) === 'Cast',
     name: action.cardName,
     label: action.label,
     cost: action.manaCost || '',
-    method:
-      method && method !== 'unknown'
-        ? method.charAt(0).toUpperCase() + method.slice(1).replaceAll('_', ' ')
-        : undefined,
   }
 }
 

@@ -222,7 +222,7 @@ export function buildBoardProjection(
   const dungeons = dungeonViews(visibleRows, cardMeta)
   const dungeon = dungeons.get(viewerSeatId) ?? null
   const opponentDungeon = dungeons.get(opponentSeatId) ?? null
-  const offered = deriveLegalActions(current.actions, current.tables, cardMeta)
+  const offered = deriveLegalActions(current.actions, current.tables, cardMeta, currentRows)
   const legalActions = actionsInFlight ? [] : offered
   const withPrice = displayPrices(current, actionsInFlight, cardMeta)
   const commandZone = commandZoneCards(

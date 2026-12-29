@@ -1,11 +1,15 @@
 import {
   ActionType,
+  AnnotationType,
+  ZoneType,
+  type AnnotationInfo,
   type ManaPaymentOption,
   type ManaSelection,
   type Action,
 } from '../generated/gre'
 import { actionLabel, actionTypeUsesAbilityRail, castKeywordName } from './gre-action-label'
-import { companionOffer, manaRequirementsText } from './gre-labels'
+import { manaRequirementsText } from './gre-labels'
+import { annotationDetailInt, annotationHasType } from './gre-records'
 import {
   isRoom,
   objectIsPhasedOut,
@@ -15,16 +19,18 @@ import {
   offersShownFace,
   presentationGrpId,
   presentationObject,
+  requestSource,
 } from './gre-tables'
 import type { GreTables } from './gre-tables'
 import { abilityCard, legalActionIdentityKey, legalActionKey } from './gre-view-types'
 import type { CardMeta, LegalAction, LegalActionIdentity } from './gre-view-types'
-import { manaColorLabel } from './gre-labels'
 
 export function deriveLegalActions(
   actions: Action[],
   tables: GreTables,
   cardMeta: Map<number, CardMeta>,
+  /** The persistent rows the viewer may see. They name the keywords that effects give. */
+  annotations: readonly AnnotationInfo[] = [],
 ): LegalAction[] {
   const availableActions = actions.filter(
     (action) => !objectIsPhasedOut(action.instanceId ?? 0, tables),
@@ -49,27 +55,32 @@ export function deriveLegalActions(
     const cardName =
       shownName ?? meta?.name ?? (instanceId > 0 ? objectLabel(instanceId, tables, cardMeta) : '')
     const manaCost = manaRequirementsText(action.manaCost)
+    const isCast = actionType === ActionType.Cast
     // 149 is the shared free-cast cost. The ability identifies which effect granted it.
-    const castId =
-      actionType === ActionType.Cast
-        ? alternativeGrpId === 149 && abilityGrpId
-          ? abilityGrpId
-          : alternativeGrpId || abilityGrpId
-        : 0
-    const keywordId =
-      castId > 0 ? castId : actionType === ActionType.SpecialTurnFaceUp ? alternativeGrpId : 0
+    const castId = isCast
+      ? alternativeGrpId === 149 && abilityGrpId
+        ? abilityGrpId
+        : alternativeGrpId || abilityGrpId
+      : 0
+    const costId = isCast ? castId : alternativeGrpId
+    const costAbility = abilityCard(costId, meta, cardMeta)?.abilities?.[costId]
     const keyword =
-      keywordId > 0
-        ? castKeywordName(
-            keywordId,
-            abilityCard(keywordId, meta, cardMeta)?.abilities?.[keywordId],
-            meta,
-          )
+      costId > 0
+        ? (castKeywordName(costId, costAbility, meta) ??
+          castKeywordName(dynamicBaseId(costId, instanceId, annotations), undefined, meta))
         : undefined
+    const grantedBy =
+      castId > 0 && !keyword ? grantingCard(identity, castId, meta, tables, cardMeta) : undefined
+    const activated =
+      actionType === ActionType.Activate || actionType === ActionType.ActivateMana
+        ? abilityCard(abilityGrpId, meta, cardMeta)?.abilities?.[abilityGrpId]
+        : undefined
+    const abilityText = isCast ? (keyword ? undefined : costAbility?.text) : activated?.text
+    const colors = manaActionColors(action)
     const payWith = (action.autoTapSolution?.autoTapActions ?? [])
       .map((step) => step.instanceId ?? 0)
       .filter((id, index, ids) => id > 0 && ids.indexOf(id) === index)
-    const view: LegalAction = {
+    const view: Omit<LegalAction, 'label'> = {
       ...identity,
       zoneType,
       hasAlternativeCost:
@@ -77,35 +88,70 @@ export function deriveLegalActions(
       ...(castId > 0
         ? { alternativeKeyword: keyword?.toLowerCase().replaceAll(/[- ]/g, '_') ?? 'unknown' }
         : {}),
+      ...(keyword ? { keyword } : {}),
+      ...(grantedBy ? { grantedBy } : {}),
+      ...(abilityText ? { abilityText } : {}),
+      // The words of a keyword ability state its printed cost, also when its row could not
+      // read that cost (typecycling, hybrid mana). Other abilities leave theirs out.
+      ...(manaCost && activated?.keyword && (activated.manaCost ?? manaCost) === manaCost
+        ? { costInText: true }
+        : {}),
       cardName,
       shouldStop: action.shouldStop === true,
       ...(manaCost ? { manaCost } : {}),
       ...(payWith.length > 0 ? { payWith } : {}),
-      label: companionOffer(identity)
-        ? `Put ${cardName} into hand`
-        : actionLabel(
-            actionType,
-            cardName,
-            alternativeGrpId,
-            zoneType,
-            abilityCard(abilityGrpId, meta, cardMeta)?.abilities?.[abilityGrpId]?.text,
-            keyword,
-            manaCost,
-          ),
+      ...(colors.length === 1 ? { onlyManaColor: colors[0]! } : {}),
     }
-    const colors = manaActionColors(action)
-    return colors.length > 1
-      ? colors.map((manaColor) => ({
-          ...view,
-          manaColor,
-          label: `${view.label} (${manaColorLabel(manaColor)})`,
-        }))
-      : [
-          colors.length === 1
-            ? { ...view, label: `${view.label} (${manaColorLabel(colors[0]!)})` }
-            : view,
-        ]
+    const views = colors.length > 1 ? colors.map((manaColor) => ({ ...view, manaColor })) : [view]
+    return views.map((offer) => ({ ...offer, label: actionLabel(offer) }))
   })
+}
+
+/** The keyword's own ID when an effect gave this card the ability, at a cost of its own. */
+function dynamicBaseId(
+  abilityGrpId: number,
+  instanceId: number,
+  annotations: readonly AnnotationInfo[],
+): number {
+  const row = annotations.find(
+    (annotation) =>
+      annotationHasType(annotation, AnnotationType.DynamicAbility) &&
+      annotation.affectedIds?.includes(instanceId) &&
+      annotationDetailInt(annotation, 'grpid') === abilityGrpId,
+  )
+  return row ? annotationDetailInt(row, 'base_grpid') : 0
+}
+
+/**
+ * The other card that allows a cast: the one the offer names, else the one name shared by every
+ * visible permanent that prints the ability.
+ */
+function grantingCard(
+  { instanceId, sourceId }: LegalActionIdentity,
+  abilityGrpId: number,
+  own: CardMeta | undefined,
+  tables: GreTables,
+  cardMeta: Map<number, CardMeta>,
+): string | undefined {
+  const { source } = requestSource(sourceId === instanceId ? 0 : sourceId, tables, cardMeta)
+  if (source) {
+    return source.name
+  }
+  if (own?.abilities?.[abilityGrpId]) {
+    return undefined
+  }
+  const names = new Set<string>()
+  for (const object of tables.objects.values()) {
+    if (
+      !object.isFacedown &&
+      objectZoneType(object.instanceId, tables) === ZoneType.Battlefield &&
+      !objectIsPhasedOut(object.instanceId, tables) &&
+      cardMeta.get(presentationGrpId(object, tables))?.abilities?.[abilityGrpId]
+    ) {
+      names.add(objectLabel(object.instanceId, tables, cardMeta))
+    }
+  }
+  return names.size === 1 ? [...names][0] : undefined
 }
 
 function manaOptionColor(option: ManaPaymentOption, instanceId: number): number | null {

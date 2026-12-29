@@ -6,11 +6,18 @@ import {
   passAction,
   selectManaAction,
 } from './gre-legal-actions'
+import { actionCostSuffix } from './gre-action-label'
 import { applyGsmToTables, objectLabel, objectZoneType } from './gre-tables'
 import { legalActionKey, type CardMeta } from './gre-view-types'
 import { cardsInZone, zoneCount } from './gre-zone-queries'
-import { ActionType, ManaColor, ZoneType, type Action } from '../generated/gre'
-import { actionCostSuffix } from '@features/match/board/action-label'
+import {
+  ActionType,
+  AnnotationType,
+  ManaColor,
+  ZoneType,
+  type Action,
+  type AnnotationInfo,
+} from '../generated/gre'
 
 function emptyTables(): GreTables {
   return { objects: new Map(), zones: new Map(), players: new Map() }
@@ -598,7 +605,7 @@ test('alternative casts use only the offered row, including grants and older met
         name: 'Creature',
         abilities: {
           501: { text: '', baseId: 274 },
-          502: { text: 'Dash', keyword: 'Haste' },
+          502: { text: 'Pay 2 life.', keyword: 'Haste' },
         },
       },
     ],
@@ -621,7 +628,7 @@ test('alternative casts use only the offered row, including grants and older met
     ['Cast Creature', undefined],
     ['Cast Creature (Dash)', 'dash'],
     ['Cast Creature (Evoke)', 'evoke'],
-    ['Cast Creature (Alt cost)', 'unknown'],
+    ['Cast Creature (Pay 2 life.)', 'unknown'],
     ['Cast Creature (Jump-start)', 'jump_start'],
     ['Cast Creature (Beam me up)', 'beam_me_up'],
     ['Cast Creature (Plot)', 'plot'],
@@ -698,7 +705,7 @@ test('turning a face-down permanent up reads as that, with its cost and any keyw
   expect(deriveLegalActions([actions[1]!], tables, megamorph)[0]!.label).toBe(
     'Turn Hidden Beast face up {4}{G} (Megamorph)',
   )
-  // The label states the cost, so the offer does not repeat it after the label.
+  // The words state the cost, so the offer does not repeat it after them.
   expect(actionCostSuffix(cloaked!)).toBe('')
   // A face-down permanent the engine offers no turn-up for gets no action.
   expect(deriveLegalActions([actions[1]!], tables, cardMeta).map((a) => a.instanceId)).toEqual([
@@ -758,6 +765,139 @@ test("A cast offer carries the permanents the engine's automatic payment taps, o
   )
   expect(cast?.payWith).toEqual([502, 501])
   expect(play?.payWith).toBeUndefined()
+})
+
+test('a keyword that an effect gives a card is named, with the price of its own offer', () => {
+  const metadata = new Map<number, CardMeta>([
+    [
+      90,
+      {
+        grpId: 90,
+        name: 'Think Twice',
+        abilities: { 500: { text: 'Flashback {2}{U}', baseId: 35, keyword: 'Flashback {2}{U}' } },
+      },
+    ],
+  ])
+  const granted = (affectedIds: number[], grpid: number): AnnotationInfo => ({
+    type: [AnnotationType.DynamicAbility],
+    affectedIds,
+    details: [
+      { key: 'grpid', valueInt32: [grpid] },
+      { key: 'base_grpid', valueInt32: [35] },
+    ],
+  })
+  const cast = (alternativeGrpId: number, generic: number): Action => ({
+    actionType: ActionType.Cast,
+    instanceId: 10,
+    grpId: 90,
+    alternativeGrpId,
+    manaCost: [
+      { color: [ManaColor.Generic], count: generic },
+      { color: [ManaColor.Blue], count: 1 },
+    ],
+  })
+  const actions = [cast(500, 2), cast(1000001, 1)]
+  const offers = deriveLegalActions(actions, emptyTables(), metadata, [granted([10], 1000001)])
+  expect(offers).toMatchObject([
+    { keyword: 'Flashback', manaCost: '{2}{U}', label: 'Cast Think Twice (Flashback)' },
+    { keyword: 'Flashback', manaCost: '{1}{U}', label: 'Cast Think Twice (Flashback)' },
+  ])
+  expect(offers.map(legalActionKey)).toEqual(
+    deriveLegalActions(actions, emptyTables(), metadata).map(legalActionKey),
+  )
+  // A row for another card or another ability says nothing about this offer.
+  for (const row of [granted([11], 1000001), granted([10], 1000002)]) {
+    const [, other] = deriveLegalActions(actions, emptyTables(), metadata, [row])
+    expect(other?.keyword).toBeUndefined()
+    expect(other?.label).toBe('Cast Think Twice (Alt cost)')
+  }
+})
+
+test('a cast that a permanent allows names the permanent and what it allows', () => {
+  const text = 'You may cast spells from your hand without paying their mana costs.'
+  const metadata = new Map<number, CardMeta>([
+    [90, { grpId: 90, name: 'Shock' }],
+    [91, { grpId: 91, name: 'Omniscience', abilities: { 700: { text } } }],
+    [92, { grpId: 92, name: 'Other Grantor', abilities: { 700: { text } } }],
+    [93, { grpId: 93, name: 'Bystander' }],
+  ])
+  const free: Action = {
+    actionType: ActionType.Cast,
+    instanceId: 10,
+    grpId: 90,
+    alternativeGrpId: 149,
+    abilityGrpId: 700,
+  }
+  const offer = (inPlay: number[], action = free) => {
+    const ids = inPlay.map((_, index) => 20 + index)
+    const tables = applyGsmToTables(emptyTables(), {
+      zones: [{ zoneId: 28, type: ZoneType.Battlefield, objectInstanceIds: ids }],
+      gameObjects: ids.map((instanceId, index) => ({
+        instanceId,
+        grpId: inPlay[index]!,
+        zoneId: 28,
+        ownerSeatId: 1,
+        controllerSeatId: 1,
+      })),
+    })
+    return deriveLegalActions([action], tables, metadata)[0]!
+  }
+  for (const inPlay of [[91], [93, 91, 91]]) {
+    expect(offer(inPlay)).toMatchObject({
+      grantedBy: 'Omniscience',
+      abilityText: text,
+      label: 'Cast Shock (Omniscience)',
+    })
+  }
+  // The engine's own answer decides between two.
+  expect(offer([91, 92], { ...free, sourceId: 21 }).grantedBy).toBe('Other Grantor')
+  for (const unclear of [offer([91, 92]), offer([91, 92], { ...free, sourceId: 10 }), offer([])]) {
+    expect(unclear.grantedBy).toBeUndefined()
+    expect(unclear.abilityText).toBe(text)
+  }
+  // No mana cost alone gives no reason: this may be a {0} spell.
+  const plain = offer([91], { ...free, alternativeGrpId: 0, abilityGrpId: 0 })
+  expect(plain).toMatchObject({ label: 'Cast Shock' })
+  expect(plain.grantedBy).toBeUndefined()
+  expect(plain.abilityText).toBeUndefined()
+})
+
+test('an ability that states its cost does not show it twice', () => {
+  const suffix = (ability: { text: string; keyword?: string; manaCost?: string }, cost: number) => {
+    const metadata = new Map<number, CardMeta>([
+      [90, { grpId: 90, name: 'Card', abilities: { 1: ability } }],
+    ])
+    const action: Action = {
+      actionType: ActionType.Activate,
+      instanceId: 10,
+      grpId: 90,
+      abilityGrpId: 1,
+      manaCost: [{ color: [ManaColor.Generic], count: cost }],
+    }
+    return actionCostSuffix(deriveLegalActions([action], emptyTables(), metadata)[0]!)
+  }
+  const equip = { text: 'Equip {3}', keyword: 'Equip', manaCost: '{3}' }
+  expect(suffix(equip, 3)).toBe('')
+  expect(suffix(equip, 1)).toBe('{1}')
+  expect(suffix({ text: 'Mountaincycling {2}', keyword: 'TypeCycling' }, 2)).toBe('')
+  expect(suffix({ text: 'Draw a card.' }, 3)).toBe('{3}')
+})
+
+test('a cast by a keyword that only its ability row names shows that keyword', () => {
+  const metadata = new Map<number, CardMeta>([
+    [
+      90,
+      {
+        grpId: 90,
+        name: 'Boon Satyr',
+        abilities: { 1: { text: 'Bestow {3}{G}{G}', keyword: 'Bestow' } },
+      },
+    ],
+  ])
+  const bestow = { actionType: ActionType.Cast, instanceId: 10, grpId: 90, alternativeGrpId: 1 }
+  const [offer] = deriveLegalActions([bestow], emptyTables(), metadata)
+  expect(offer).toMatchObject({ keyword: 'Bestow', label: 'Cast Boon Satyr (Bestow)' })
+  expect(offer?.abilityText).toBeUndefined()
 })
 
 test('a free cast offered while an effect resolves is told apart from a response window', () => {

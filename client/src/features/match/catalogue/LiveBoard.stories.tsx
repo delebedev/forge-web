@@ -102,6 +102,7 @@ async function openLoyaltyChoice(mount: Mount, rules: string, offered: string) {
     card: walker,
     actionType: ActionType.Activate,
     abilityGrpId: 1,
+    abilityText: offered,
   })
   await show(mount, fixture.board({ battlefield: [walker], legalActions: [action] }))
   await read(await piece(walker.name))
@@ -549,6 +550,7 @@ export const ReturnToChoiceOverFullHand: Story = {
         card: liliana,
         actionType: ActionType.Activate,
         abilityGrpId,
+        abilityText: text,
       })
     await show(
       mount,

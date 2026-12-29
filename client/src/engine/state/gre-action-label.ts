@@ -1,71 +1,121 @@
 import { ActionType, ZoneType } from '../generated/gre'
-import type { AbilityMeta, CardMeta } from './gre-view-types'
+import { companionOffer, manaColorLabel } from './gre-labels'
+import type { AbilityMeta, CardMeta, LegalAction } from './gre-view-types'
 
-export function actionLabel(
-  actionType: number,
-  cardName: string,
-  alternativeGrpId = 0,
-  zoneType = 0,
-  abilityText = '',
-  castKeyword?: string,
-  manaCost = '',
-): string {
-  const name =
-    actionType === ActionType.Cast || actionType === ActionType.SpecialTurnFaceUp
-      ? castKeyword
-      : castKeywords.get(alternativeGrpId)
-  const suffix = name ? ` (${name})` : alternativeGrpId > 0 ? ' (Alt cost)' : ''
-  const zoneSuffix = actionZoneLabel(zoneType)
+type LabelFields = Omit<LegalAction, 'label'>
+
+/** The halves, faces and forms that have an action type of their own. */
+const CAST_FORMS = new Map<ActionType, string>([
+  [ActionType.CastLeft, 'Left half'],
+  [ActionType.CastRight, 'Right half'],
+  [ActionType.CastAdventure, 'Adventure'],
+  [ActionType.CastMdfc, 'MDFC'],
+  [ActionType.CastPrototype, 'Prototype'],
+  [ActionType.CastLeftRoom, 'Left Room'],
+  [ActionType.CastRightRoom, 'Right Room'],
+  [ActionType.CastOmen, 'Omen'],
+])
+
+/** An action in full, naming its card: "Cast Think Twice (Flashback) from graveyard". */
+export function actionLabel(action: LabelFields): string {
+  const { actionType, cardName, manaCost } = action
+  if (companionOffer(action)) {
+    return `Put ${cardName} into hand`
+  }
+  const named = (verb: string) => (cardName ? `${verb} ${cardName}` : verb)
+  const zone = actionZoneLabel(action.zoneType)
+  const form = CAST_FORMS.get(actionType)
+  if (form) {
+    return `${named('Cast')} (${form})${zone}`
+  }
+  const ability = abilityWords(action)
+  if (ability) {
+    return `${cardName} — ${ability}`
+  }
   switch (actionType) {
     case ActionType.Cast:
-      return `${cardName ? `Cast ${cardName}` : 'Cast'}${suffix}${zoneSuffix}`
+      return `${named('Cast')}${inBrackets(castReason(action))}${zone}`
     case ActionType.Activate:
-      return abilityText
-        ? `${cardName} — ${abilityText}${suffix}${zoneSuffix}`
-        : `${cardName ? `Activate ${cardName}` : 'Activate'}${suffix}${zoneSuffix}`
-    case ActionType.ActivateMana:
-      return abilityText
-        ? `${cardName} — ${abilityText}${suffix}${zoneSuffix}`
-        : cardName
-          ? `Use ${cardName}${zoneSuffix}`
-          : 'Continue'
+      return `${named('Activate')}${inBrackets(castReason(action))}${zone}`
     case ActionType.Play:
-      return `${cardName ? `Play ${cardName}` : 'Play'}${zoneSuffix}`
-    case ActionType.CastLeft:
-      return specialCardActionLabel('Cast', cardName, 'Left half', zoneSuffix)
-    case ActionType.CastRight:
-      return specialCardActionLabel('Cast', cardName, 'Right half', zoneSuffix)
-    case ActionType.CastAdventure:
-      return specialCardActionLabel('Cast', cardName, 'Adventure', zoneSuffix)
-    case ActionType.CastMdfc:
-      return specialCardActionLabel('Cast', cardName, 'MDFC', zoneSuffix)
+      return `${named('Play')}${zone}`
     case ActionType.PlayMdfc:
-      return specialCardActionLabel('Play', cardName, 'MDFC', zoneSuffix)
-    case ActionType.CastPrototype:
-      return specialCardActionLabel('Cast', cardName, 'Prototype', zoneSuffix)
-    case ActionType.CastLeftRoom:
-      return specialCardActionLabel('Cast', cardName, 'Left Room', zoneSuffix)
-    case ActionType.CastRightRoom:
-      return specialCardActionLabel('Cast', cardName, 'Right Room', zoneSuffix)
-    case ActionType.CastOmen:
-      return specialCardActionLabel('Cast', cardName, 'Omen', zoneSuffix)
+      return `${named('Play')} (MDFC)${zone}`
     case ActionType.SpecialTurnFaceUp:
       // Cloak and manifest name no keyword; morph and disguise do.
-      return `Turn ${cardName ? `${cardName} ` : ''}face up${manaCost ? ` ${manaCost}` : ''}${name ? ` (${name})` : ''}${zoneSuffix}`
+      return `${named('Turn')} face up${manaCost ? ` ${manaCost}` : ''}${inBrackets(action.keyword)}${zone}`
     case ActionType.Pass:
       return 'Pass priority'
     default:
-      return cardName ? `Use ${cardName}${zoneSuffix}` : 'Continue'
+      return cardName
+        ? `Use ${cardName}${zone}${colorSuffix(action)}`
+        : `Continue${colorSuffix(action)}`
   }
 }
 
-function specialCardActionLabel(
-  verb: 'Cast' | 'Play',
-  cardName: string,
-  mode: string,
-  zoneSuffix: string,
+/** What tells an offer from the card's others, for a menu that already names the card. */
+export function actionTitle(action: LabelFields): string {
+  const form = CAST_FORMS.get(action.actionType)
+  if (!form && action.actionType !== ActionType.Cast) {
+    return abilityWords(action) ?? actionLabel(action)
+  }
+  const zone = actionZoneLabel(action.zoneType)
+  if (form) {
+    return `${form}${zone}`
+  }
+  const heading = castHeading(action)
+  return action.abilityText || action.grantedBy
+    ? (heading ?? 'Cast')
+    : `${heading ?? ''}${zone}`.trim() || 'Cast'
+}
+
+/** The reason for a cast in a word or a name. The words of an ability go below it instead. */
+export function castHeading(action: LabelFields): string | undefined {
+  if (action.actionType !== ActionType.Cast) {
+    return undefined
+  }
+  return action.abilityText ? action.grantedBy : castReason(action)
+}
+
+/**
+ * The cost to show after an action's words: none when they already state it, as "Equip {3}" and
+ * turning a card face up do. A reduced cost is another cost and is still shown.
+ */
+export function actionCostSuffix(
+  action: Pick<LegalAction, 'actionType' | 'manaCost' | 'costInText'>,
 ): string {
-  return `${cardName ? `${verb} ${cardName}` : verb} (${mode})${zoneSuffix}`
+  return action.costInText || action.actionType === ActionType.SpecialTurnFaceUp
+    ? ''
+    : (action.manaCost ?? '')
+}
+
+/** The words of an activated or mana ability, or undefined when they are not known. */
+function abilityWords(action: LabelFields): string | undefined {
+  const { actionType, abilityText } = action
+  return abilityText &&
+    (actionType === ActionType.Activate || actionType === ActionType.ActivateMana)
+    ? `${abilityText}${inBrackets(castReason(action))}${actionZoneLabel(action.zoneType)}${colorSuffix(action)}`
+    : undefined
+}
+
+/** Why an alternative cost is offered, in the words of its most exact known source. */
+function castReason(action: LabelFields): string | undefined {
+  return (
+    action.keyword ??
+    (action.actionType === ActionType.Cast
+      ? (action.grantedBy ?? action.abilityText)
+      : undefined) ??
+    (action.alternativeGrpId > 0 ? 'Alt cost' : undefined)
+  )
+}
+
+function inBrackets(words: string | undefined): string {
+  return words ? ` (${words})` : ''
+}
+
+function colorSuffix({ manaColor, onlyManaColor }: LabelFields): string {
+  const color = manaColor ?? onlyManaColor
+  return color === undefined ? '' : ` (${manaColorLabel(color)})`
 }
 
 function actionZoneLabel(zoneType: number): string {
@@ -121,6 +171,18 @@ const castKeywords = new Map<number, string>([
   [8100006, 'Airbend'],
 ])
 
+// The engine offers these by the card's own ability row, which names them.
+const rowKeywords = [
+  ...castKeywords.values(),
+  'Awaken',
+  'Bestow',
+  'Freerunning',
+  'Miracle',
+  'More Than Meets the Eye',
+  'Prowl',
+  'Web-slinging',
+]
+
 export function castKeywordName(
   id: number,
   row?: AbilityMeta,
@@ -148,5 +210,5 @@ export function castKeywordName(
 
   // Older journals and some grants carry only a keyword, sometimes with its cost.
   const keyword = row.keyword.replace(/\s*(?:\{[^}]+\})+$/, '').trim()
-  return [...castKeywords.values()].find((name) => name.toLowerCase() === keyword.toLowerCase())
+  return rowKeywords.find((name) => name.toLowerCase() === keyword.toLowerCase())
 }
