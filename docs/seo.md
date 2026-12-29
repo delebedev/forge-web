@@ -49,20 +49,9 @@ preview server and `bun run seo:check` stand in for the include with the file na
 
 ## Serving the build
 
-The [nginx example](examples/nginx.conf) serves a self-hosted build with `dist/`
-mounted at `/usr/share/nginx/html` and the product server at `backend:8080`.
-To fill the changelog, also mount a directory with
-`changelog-entries.html` at `/usr/share/nginx/content`.
-The generated `seo-routes.conf` must be included inside the server block.
-It serves public pages directly, preserves private SPA deep links, redirects
-HTML/trailing-slash aliases, and returns HTTP 404 with `404.html` for unknown
-URLs and parked routes. Do not add a blanket `/index.html` fallback.
-
-If another host serves the static build, preserve that same routing contract.
-Vite preview implements it for local checks; Vite preview is not a production
-server. Existing production infrastructure must adopt these serving rules
-when deploying this branch. Building HTML alone cannot fix an edge that still
-rewrites every request to `/index.html`.
+[Running the server](deployment.md#pages-engine-files-and-proxy) says what a host must do with the build, including the
+addresses in the generated `seo-routes.conf`. Vite preview implements the same routes for local checks; it is
+not a production server.
 
 Verify the built HTML, HTTP routes and client metadata without starting or
 restarting the game server:

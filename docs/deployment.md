@@ -1,7 +1,7 @@
 # Running the server
 
-What the product server expects from whatever runs it, and what it does in return. The host, service manager
-and proxy are your choice.
+What the product server expects from whatever runs it, and what it does in return. Then what its
+[pages, engine files and proxy](#pages-engine-files-and-proxy) need. The host, service manager and proxy are your choice.
 
 ## What one server needs
 
@@ -9,8 +9,7 @@ and proxy are your choice.
   release. Back it up: it holds `player.db` (accounts, decks, course records) and `replays/`. `tables.json`
   is there only between a stop and the next start.
 - **A log directory** (`LEYLINE_LOG_DIR`).
-- **A proxy in front** that ends HTTPS and passes WebSockets. It must keep `Host`, set `X-Forwarded-Proto`
-  and add `Secure` to cookies.
+- **A proxy in front** that ends HTTPS. [The proxy](#the-proxy) says what it must do.
 
 | Setting                                                                                  | Rule                                                                                                 |
 | ---------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
@@ -103,3 +102,55 @@ The reasons are in [ADR 010](adr/010-invite-only-tables.md#consequences).
 Running more than one server for good is not supported. Tables, their connections and the rate limits
 live in one process, and only one server may archive replays. The overlap above is safe because it is short and
 the new server waits. Never have more than two servers on one state directory, or two that start at once.
+
+## Pages, engine files and proxy
+
+What a build needs from whatever serves it, on any host. The [nginx example](examples/nginx.conf) does all of it for one
+server at `backend:8080`, with `dist/` mounted at `/usr/share/nginx/html`.
+
+### Files
+
+| Files                                                        | `Cache-Control`                       | Why                                                                          |
+| ------------------------------------------------------------ | ------------------------------------- | ---------------------------------------------------------------------------- |
+| `/assets/`                                                   | `public, max-age=31536000, immutable` | The name contains a hash of the content                                      |
+| `/browser-engine/objects/`                                   | `public, max-age=31536000, immutable` | The same                                                                     |
+| `/browser-engine/release.json` and everything else, HTML too | `no-cache`                            | The name stays and the content changes. A browser may keep it but asks first |
+| `/api/`                                                      | `no-store`                            | Belongs to one player and one moment                                         |
+
+Engine files ending in `.br` are stored compressed. Send them as they are, with `Content-Encoding: br`,
+`Vary: Accept-Encoding` and the type of what is inside: `application/wasm` for `.wasm.br`, `application/json` for
+`.json.br`. Without the encoding header the engine does not start. Pages need no cross-origin isolation headers.
+
+**Addresses.** Include the build's `seo-routes.conf` in the server block, or give another host the same rules: public pages
+are served directly, links into the app get their HTML, aliases with `.html` or a trailing slash redirect, and an unknown address is a
+404 with `404.html`. Do not answer every address with `/index.html`: a missing script would arrive as HTML.
+To fill the [changelog](seo.md#changelog), also mount a directory with `changelog-entries.html` at `/usr/share/nginx/content`.
+
+### Putting a new build live
+
+A page that is open keeps the names of its own build and loads more of its files later. So the hashed files of earlier builds stay
+beside the new ones. Remove one when the last build that has it stopped being live some days ago; the public site waits four. A page open for
+longer has to be reloaded.
+
+Add the new hashed files first; nobody asks for them yet. Then [replace the server](#replace-it), and serve the new HTML and
+`release.json` in the same step that sends requests to it. The new server understands pages of the build before it, but an older
+one may not know what new pages ask for. nginx can do both in one step: change its configuration and reload it.
+
+Do not copy a build over the live folder. For a moment pages would name files that are not there.
+Going back is the same switch to the older build. Keep the newer build's hashed files then too, for pages opened in between.
+
+### The proxy
+
+- **`/api/`** goes to the server, never to a file. Keep `Host`, with its port, and set `X-Forwarded-Proto`: the server compares both with the
+  page's origin and refuses changes from another one. Add `Secure` to cookies. Allow bodies of 4 MB, the size of a replay chunk.
+- **`/api/friends/socket/`** is a WebSocket: use HTTP/1.1, pass `Upgrade` and `Connection`, and let a quiet connection live for 90
+  seconds. The address contains an invitation, so keep it out of logs.
+- **The server's address.** nginx looks up the name in `proxy_pass` once, when it starts. Reload it after the server's address changed.
+- **Health of the pages** is a page that loads, not `/api/health`. A guest's game runs in the browser, so pages are worth serving while the server
+  is away.
+
+### Checks
+
+Play the new version before players get it, on a copy of the data that nobody else can reach, and once more on the live site.
+`bun run production:smoke --url <origin> --release <commit>` plays on any host. [Releases](ci.md#releases) says what each of the two
+checks covers and what happens when one fails.

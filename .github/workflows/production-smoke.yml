@@ -1,13 +1,7 @@
 name: Production smoke
 
-# Publish Forge Web calls this after each release; dispatch it to smoke production on demand.
+# On demand. Publish Forge Web plays the same smoke itself.
 on:
-  workflow_call:
-    inputs:
-      release:
-        description: Commit the site must serve
-        type: string
-        required: true
   workflow_dispatch:
     inputs:
       release:

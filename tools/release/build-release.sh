@@ -2,7 +2,7 @@
 set -euo pipefail
 
 [[ $# == 1 && "$1" = /* && ! -e "$1" ]] || {
-  echo 'Usage: build-full-release.sh NEW_ABSOLUTE_OUTPUT_DIRECTORY' >&2
+  echo 'Usage: build-release.sh NEW_ABSOLUTE_OUTPUT_DIRECTORY' >&2
   exit 2
 }
 output=$1
@@ -18,9 +18,9 @@ header=$(od -An -tx1 -N20 "$server" | tr -d ' \n')
   exit 1
 }
 
-mkdir -p "$output/payload"
-cp -R dist "$output/payload/static"
-cp -R server/build/install/server "$output/payload/server"
-chmod -R a+rX "$output/payload"
-COPYFILE_DISABLE=1 tar --exclude='*.map' -czf "$output/full.tar.gz" -C "$output" payload
-echo "Full release artifact: $output/full.tar.gz"
+mkdir -p "$output"
+cp -R dist "$output/static"
+cp -R server/build/install/server "$output/server"
+chmod -R a+rX "$output"
+COPYFILE_DISABLE=1 tar --exclude='*.map' -czf "$output/release.tar.gz" -C "$output" static server
+echo "Release archive: $output/release.tar.gz"

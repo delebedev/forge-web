@@ -1,20 +1,14 @@
 import type { Page } from '@playwright/test'
 import { stubCardArt } from '../support/card-art'
 import { expect, test } from '../support/gre-test'
-import { uniqueEmail } from '../support/sign-in'
+import { signInWithCode, uniqueEmail } from '../support/sign-in'
 
 const DECK_NAME = 'Ezuri, Renegade Leader'
 const LIST = `Commander\n1 ${DECK_NAME}\n\nDeck\n1 Llanowar Elves\n98 Forest`
 
 async function login(page: Page, email: string): Promise<void> {
   await page.goto('/login')
-  const request = page.getByRole('form', { name: 'Request login code' })
-  await request.getByLabel('Email', { exact: true }).fill(email)
-  await request.getByRole('button', { name: 'Continue', exact: true }).click()
-  const verify = page.getByRole('form', { name: 'Verify login code' })
-  await verify.getByRole('textbox', { name: /^Login code/ }).fill('123456')
-  await verify.getByRole('button', { name: 'Continue', exact: true }).click()
-  await expect(page).toHaveURL(/\/play\/game$/)
+  await signInWithCode(page, email, '123456')
 }
 
 // A second browser session must get the imported deck from the account and deal it into a real game.

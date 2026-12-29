@@ -4,7 +4,8 @@
  *   bun run production:smoke [--release <commit>] [--url <origin>] [playwright args]
  *
  * `--release` fails unless the site serves that commit's release manifest; `--url` points it at
- * another deployment, such as a local preview (default https://forgeweb.app).
+ * another deployment, such as a local preview (default https://forgeweb.app). `FORGE_WEB_TRIAL_CODE`
+ * is the login code of a release's trial copy; with it the smoke also signs in and saves a deck.
  */
 import { PLAYWRIGHT_CLI, playwrightEnv } from '../lib/playwright-env'
 
@@ -32,6 +33,7 @@ const proc = Bun.spawn({
   env: playwrightEnv('production', {
     FORGE_WEB_EXPECT_RELEASE: release || undefined,
     FORGE_WEB_PRODUCTION_URL: url || undefined,
+    FORGE_WEB_TRIAL_CODE: process.env['FORGE_WEB_TRIAL_CODE'],
     FORGE_WEB_PRODUCTION_OUTPUT_DIR: process.env['FORGE_WEB_PRODUCTION_OUTPUT_DIR'],
   }),
 })

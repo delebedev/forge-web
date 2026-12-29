@@ -9,6 +9,17 @@ export function uniqueEmail(prefix: string): string {
   return `${prefix}-${randomUUID()}@example.test`
 }
 
+/** Signs in through the login form, which the page must already show. */
+export async function signInWithCode(page: Page, email: string, code: string): Promise<void> {
+  const request = page.getByRole('form', { name: 'Request login code' })
+  await request.getByLabel('Email', { exact: true }).fill(email)
+  await request.getByRole('button', { name: 'Continue', exact: true }).click()
+  const verify = page.getByRole('form', { name: 'Verify login code' })
+  await verify.getByRole('textbox', { name: /^Login code/ }).fill(code)
+  await verify.getByRole('button', { name: 'Continue', exact: true }).click()
+  await expect(page).toHaveURL(/\/play\/game$/)
+}
+
 /**
  * Signs the page's cookie jar in with the fixed e2e login code (`LEYLINE_WEB_LOGIN_CODE=123456`,
  * set by the managed server), so later navigations carry the session. A failure names its step.
