@@ -1,0 +1,29 @@
+import '@shell/public-theme.css'
+import type { Meta, StoryObj } from '@storybook/react-vite'
+import { expect, fn, userEvent, within } from 'storybook/test'
+import changelog from '../../../tools/fixtures/changelog.md?raw'
+import { parseWhatsNew } from './feed'
+import { WhatsNewModal } from './WhatsNewModal'
+
+const meta = {
+  title: "Shell/What's new",
+  id: 'shell-whats-new',
+  component: WhatsNewModal,
+  parameters: { layout: 'fullscreen', controls: { disable: true } },
+  args: { open: true, days: parseWhatsNew(changelog), onClose: fn(), onPresented: fn() },
+} satisfies Meta<typeof WhatsNewModal>
+
+export default meta
+type Story = StoryObj<typeof meta>
+
+export const Updates: Story = {}
+
+export const ShowMore: Story = {
+  play: async ({ canvasElement }) => {
+    const dialog = within(within(canvasElement.ownerDocument.body).getByRole('dialog'))
+    await expect(dialog.getByText('Shared draft: pass boosters with friends')).toBeVisible()
+    await expect(dialog.getByText(/showed the wrong text/)).not.toBeVisible()
+    await userEvent.click(dialog.getByText('Show more (3)'))
+    await expect(dialog.getByText(/showed the wrong text/)).toBeVisible()
+  },
+}
