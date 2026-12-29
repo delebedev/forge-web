@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import { testCardIndex } from '@shared/cards/card-index-test-fixtures'
 import { commanderColors } from '@shared/cards/commander'
-import { catalogCards, matchingCards } from './cards-to-add'
+import { catalogCards, commanderColorChoices, landChoices, matchingCards } from './cards-to-add'
 
 const found = (query: string) =>
   matchingCards(
@@ -83,6 +83,24 @@ describe('adding cards to a Commander deck', () => {
   test('a card outside the colors is offered when the commander allows it', () => {
     expect(offered('Daxiver, Izzet Electromancer')).toContain('Archangel Avacyn')
     expect(offered('Daxiver, Izzet Electromancer')).not.toContain('Westvale Abbey')
+  })
+
+  test('the color buttons and basic lands follow what the commander allows', () => {
+    const buttons = (identity: string, ...also: string[]) =>
+      commanderColorChoices(catalogCards(current), {
+        identity: new Set(identity),
+        also: new Set(also),
+      }).join('')
+    expect(buttons('W')).toBe('WC')
+    expect(buttons('UR', 'Archangel Avacyn')).toBe('WURC')
+    expect(commanderColorChoices([], null).join('')).toBe('WUBRGC')
+
+    const lands = (identity: string, ...also: string[]) =>
+      landChoices({ identity: new Set(identity), also: new Set(also) }, new Set('G'))
+    expect(lands('W')).toEqual(['Plains'])
+    expect(lands('W', 'Swamp')).toEqual(['Plains', 'Swamp'])
+    expect(lands('')).toHaveLength(5)
+    expect(landChoices(null, new Set('G'))).toEqual(['Forest'])
   })
 
   test('an index without colors hides nothing', () => {

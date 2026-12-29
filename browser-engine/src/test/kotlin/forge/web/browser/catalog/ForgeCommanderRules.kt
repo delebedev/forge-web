@@ -3,6 +3,8 @@ package forge.web.browser.catalog
 import forge.StaticData
 import forge.deck.Deck
 import forge.deck.DeckFormat
+import forge.deck.DeckRule
+import forge.deck.DeckRuleColorIdentity
 import forge.deck.DeckSection
 import forge.item.PaperCard
 import kotlinx.serialization.Serializable
@@ -11,7 +13,11 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import leyline.bridge.bootstrap.DeckLoader
 import leyline.bridge.bootstrap.GameBootstrap
+import leyline.domain.DeckCard
+import leyline.domain.deck.DeckCards
+import leyline.domain.deck.DeckSource
 import leyline.game.data.ForgeCardRepository
 import java.io.File
 import java.util.Base64
@@ -66,7 +72,27 @@ private class CommanderDecks(private val cards: List<PaperCard>) {
     private val basics = cards.filter { it.rules.type.isBasicLand }
     private val others = Deck().apply { cards.filterNot { it.rules.type.isBasicLand }.forEach(main::add) }
 
-    fun allowed(commander: PaperCard): BitSet {
+    // Cards of one color identity call for the same choice of a commander that lets the player pick a color.
+    private val byColors = cards.groupBy { if (it.rules.type.isBasicLand) it.name else it.rules.colorIdentity }.values
+
+    fun allowed(commander: PaperCard): BitSet =
+        if (DeckRule.parseAll(commander).any { it is DeckRuleColorIdentity }) allowedByRule(commander) else allowedByColors(commander)
+
+    /** The commander has a color rule of its own: load real decks, which also makes the player's choice. */
+    private fun allowedByRule(commander: PaperCard): BitSet {
+        val allowed = BitSet()
+        for (group in byColors) {
+            val main = group.map { DeckCard(rows.getValue(it.name), 1) }
+            val source = DeckSource.Cards(DeckCards(main, commandZone = listOf(DeckCard(rows.getValue(commander.name), 1))))
+            val problem = DeckFormat.Commander.getCommanderConformanceProblem(DeckLoader.load(source) { cards[it].name })
+            if (problem != null && !problem.startsWith(OFF_COLOR)) continue
+            val refused = problem?.lines()?.toSet().orEmpty()
+            group.filterNot { it.name in refused }.forEach { allowed.set(rows.getValue(it.name)) }
+        }
+        return allowed
+    }
+
+    private fun allowedByColors(commander: PaperCard): BitSet {
         val allowed = BitSet()
         val problem = problem(others, commander)
         if (problem != null && !problem.startsWith(OFF_COLOR)) return allowed

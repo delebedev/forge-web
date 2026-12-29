@@ -3,8 +3,11 @@ package forge.web.browser.catalog
 import forge.StaticData
 import forge.card.CardRules
 import forge.card.ColorSet
+import forge.card.MagicColor
 import forge.deck.Deck
 import forge.deck.DeckFormat
+import forge.deck.DeckRule
+import forge.deck.DeckRuleColorIdentity
 import forge.deck.DeckSection
 import forge.item.PaperCard
 import kotlinx.serialization.Serializable
@@ -57,7 +60,7 @@ internal data class CommanderColors(
             commander: PaperCard,
             cards: List<PaperCard?>,
         ): List<Int> {
-            val offered = DeckFormat.Commander.isLegalCardForCommanderPredicate(listOf(commander))
+            val choices = choices(commander).map { it to DeckFormat.Commander.isLegalCardForCommanderPredicate(listOf(it)) }
             val colors = commander.rules.colorIdentity.color.toInt()
             val rows =
                 cards.indices.filter { row ->
@@ -65,10 +68,18 @@ internal data class CommanderColors(
                     card != null &&
                         !card.rules.colorIdentity.hasNoColorsExcept(colors) &&
                         // The predicate also offers second commanders and leaves out a colorless commander's basic lands.
-                        (offered.test(card) || card.rules.type.isBasicLand) &&
-                        allows(commander, card)
+                        choices.any { (choice, offered) ->
+                            (offered.test(card) || card.rules.type.isBasicLand) && allows(choice, card)
+                        }
                 }
             return rows.zip(listOf(0) + rows, Int::minus)
+        }
+
+        /** The commander, and again with every extra color that its own rule lets the player choose. */
+        private fun choices(commander: PaperCard): List<PaperCard> {
+            val extra = DeckRule.parseAll(commander).filterIsInstance<DeckRuleColorIdentity>().maxOfOrNull { it.additionalColorCount } ?: 0
+            val colors = (1..MagicColor.ALL_COLORS).map(ColorSet::fromMask).filter { it.countColors() <= extra }
+            return listOf(commander) + colors.map(commander::copyWithMarkedColors)
         }
 
         /** Forge's own check of a deck of only the two. */

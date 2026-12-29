@@ -1,6 +1,7 @@
 /** Every card a deck can take, with what the search and the headings need to know about it. */
 import { indexDraftCard } from '@shared/cards/catalog'
 import type { CardIndex } from '@shared/cards/card-index'
+import { LAND_COLORS, LAND_PIPS } from '@shared/cards/deck-builder'
 import { cardSearchKey } from '@shared/cards/card-search'
 import type { CommanderColors } from '@shared/cards/commander'
 import { cardKind, type CardKind } from './deck-piles'
@@ -51,6 +52,23 @@ export function catalogCards(index: CardIndex): CardToAdd[] {
 
 const within = (colors: readonly string[], allowed: ReadonlySet<string>) =>
   colors.every((color) => allowed.has(color))
+
+/** The basic lands to offer: all five while no color is known. */
+export function landChoices(commander: CommanderColors | null, deckColors: ReadonlySet<string>) {
+  const colors = commander?.identity ?? deckColors
+  return LAND_COLORS.filter(
+    (land) => !colors.size || colors.has(LAND_PIPS[land]!) || commander?.also.has(land),
+  )
+}
+
+/** The colors a player can narrow by: those of the cards the commanders allow, and none. */
+export function commanderColorChoices(cards: CardToAdd[], commander: CommanderColors | null) {
+  const also = commander?.also.size
+    ? cards.flatMap(({ card }) => (commander.also.has(card.name) ? card.colors : []))
+    : []
+  const colors = commander && new Set([...commander.identity, ...also, 'C'])
+  return [...'WUBRG', 'C'].filter((color) => !colors || colors.has(color))
+}
 
 export interface CardFilter {
   query: string

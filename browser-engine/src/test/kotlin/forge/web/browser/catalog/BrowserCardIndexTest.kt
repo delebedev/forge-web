@@ -70,7 +70,10 @@ class BrowserCardIndexTest {
                 "Pact of Negation" to ("2" to "2"),
                 "Plains" to ("1" to "0"),
                 "Sol Ring" to ("0" to "0"),
+                "Shivan Dragon" to ("8" to "8"),
+                "Shock" to ("8" to "8"),
                 "Thrasios, Triton Hero" to ("i" to "i"),
+                "Tolabow, Loch Rascal" to ("2" to "2"),
                 "Transguild Courier" to ("v" to "0"),
                 "Tymna the Weaver" to ("5" to "5"),
                 "Westvale Abbey" to ("4" to "04"),
@@ -80,12 +83,14 @@ class BrowserCardIndexTest {
         val names = index.getValue("cards").jsonArray.map { it.jsonObject.getValue("name").jsonPrimitive.content }
         assertEquals(names.joinToString("") { expected.getValue(it).first }, index.getValue("colorIdentity").jsonPrimitive.content)
         assertEquals(names.joinToString("") { expected.getValue(it).second }, index.getValue("faceColors").jsonPrimitive.content)
-        // A colorless commander takes a basic land. A Partner's possible partners are not cards for its deck.
+        // A colorless commander takes a basic land. Tolabow takes any, and instants of a color the player chooses.
+        // A Partner's possible partners are not cards for its deck.
         val offIdentity =
             index.getValue("offIdentity").jsonObject.entries.associate { (row, steps) ->
                 names[row.toInt()] to steps.jsonArray.map { it.jsonPrimitive.int }.runningReduce(Int::plus).map(names::get)
             }
-        assertEquals(mapOf("Kozilek, Butcher of Truth" to listOf("Plains")), offIdentity)
+        val kozilek = "Kozilek, Butcher of Truth" to listOf("Plains")
+        assertEquals(mapOf(kozilek, "Tolabow, Loch Rascal" to listOf("Plains", "Shock")), offIdentity)
         assertEquals(listOf("Clara Oswald"), index.getValue("openIdentity").jsonArray.map { names[it.jsonPrimitive.int] })
     }
 
