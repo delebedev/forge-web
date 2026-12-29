@@ -399,15 +399,14 @@ export function GrePlay({
                 : initialConfig?.autoRetry
                   ? 'Starting again'
                   : initialConfig?.challengeId
-                    ? 'Preparing challenge'
+                    ? initialConfig.privateMatch
+                      ? 'Preparing position'
+                      : 'Preparing challenge'
                     : 'Preparing browser game'}
             </strong>
             <p>{waitingForBrowserState ? 'Preparing your opening hand…' : browserStatus}</p>
-            {initialConfig?.challengeId && (
-              <p>
-                First load can take longer on a phone. Keep this tab open; later challenges reuse
-                the engine.
-              </p>
+            {initialConfig?.challengeId && !initialConfig.privateMatch && (
+              <p>Keep this tab open. Later challenges reuse the engine.</p>
             )}
             {onBackToPlay && (
               <button type="button" onClick={leaveGame}>
@@ -461,7 +460,8 @@ export function GrePlay({
                   Reload page
                 </button>
               ) : (
-                !launchError.deckRejected && (
+                !launchError.deckRejected &&
+                !launchError.positionRejected && (
                   <button type="button" onClick={restartGame}>
                     Retry in browser
                   </button>

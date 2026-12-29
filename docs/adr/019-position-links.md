@@ -19,9 +19,15 @@ cat example.pzl | bun tools/position-link.ts - http://127.0.0.1:5173
 
 The payload is unpadded base64url of gzip of UTF-8 Forge state lines. Only the lines
 after `[state]` travel. Strip comments and blank lines. Reject unsupported fields on
-both ends. V1 starts a human first main phase against one AI. Supply both life totals
-and at least one card. Hand, battlefield, library, graveyard and exile take semicolon
-separated names, optionally with `|Tapped`. Repeat a name for multiple copies.
+both ends. V1 starts a human first main phase against one AI.
+
+- Require `ActivePlayer=Human`, `ActivePhase=Main1`, `HumanLife` and `AILife` (1 to 999).
+- Optionally set `HumanLandsPlayed` to 0 or 1.
+- Supply at least one card. Prefix `Hand`, `Battlefield`, `Library`, `Graveyard` or
+  `Exile` with `Human` or `AI`. Use each field once, with keys in any case.
+  Separate names with semicolons, repeat names for copies and append `|Tapped`
+  for a tapped card. For example, `humanbattlefield=Forest;Forest|Tapped`.
+
 Include libraries for play beyond the opening turn. The CLI checks syntax. Open the
 link to check the current engine's card support and first decision before sharing.
 

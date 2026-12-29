@@ -24,7 +24,10 @@ function validateState(text: string): void {
       throw new Error('Unsupported position field or value.')
     }
     for (const card of line.slice(key.length + 1).split(';')) {
-      if (!/^[\p{L}\d][\p{L}\d ',.’!&()/-]{0,119}(?:\|Tapped)?$/u.test(card) || ++cards > 100) {
+      if (
+        !/^(?![Tt]:)[+\p{L}\d][\p{L}\d ':,.’!&()/-]{0,119}(?:\|Tapped)?$/u.test(card) ||
+        ++cards > 100
+      ) {
         throw new Error('Expected up to 100 plain card names, optionally marked |Tapped.')
       }
     }
@@ -58,7 +61,10 @@ export async function positionHash(source: string): Promise<string> {
 }
 
 export async function positionConfig(hash: string) {
-  if (hash.length > maxEncoded + 4 || !/^#v1\.[\w-]+$/.test(hash)) {
+  if (hash.length > maxEncoded + 4) {
+    throw new Error('Position exceeds the link limit.')
+  }
+  if (!/^#v1\.[\w-]+$/.test(hash)) {
     throw new Error('Invalid position link.')
   }
   const binary = atob(hash.slice(4).replaceAll('-', '+').replaceAll('_', '/'))
