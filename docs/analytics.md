@@ -644,7 +644,9 @@ time in the current phase and JVM heap totals. Thread introspection is not used
 because the browser runtime cannot provide reliable stacks or thread states.
 GRE payloads, card names and decks are excluded. An unanswered or unsupported snapshot is
 explicitly marked timed-out or unavailable; it cannot postpone retirement
-indefinitely. A phase marker is a failure-time scope observation, not a progress timeline or
+indefinitely. When an uncaught error stopped the worker, the snapshot also carries `crashStack`:
+the frames the browser kept for it (the first 30 and the last 15), without the error's message or
+URL paths. A phase marker is a failure-time scope observation, not a progress timeline or
 proof that a particular wait caused the failure. Existing replay retention,
 operator access and error-report budgets apply.
 
