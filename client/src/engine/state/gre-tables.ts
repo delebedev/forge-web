@@ -41,7 +41,7 @@ export function presentationGrpId(object: GameObject | undefined, tables: GreTab
 /** A view-local projection; callers that bind choices or count cards must keep the original object. */
 export function presentationObject(
   object: GameObject | undefined,
-  tables: Pick<GreTables, 'copyDefinitions'>,
+  tables: GreTables,
 ): GameObject | undefined {
   if (!object) {
     return undefined
@@ -92,6 +92,18 @@ export function offersShownFace(
   )
 }
 
+/** The name of a {@link presentationObject} as an effect's source; an emblem has its creator's. */
+export function sourceName(
+  object: GameObject | undefined,
+  cardMeta: ReadonlyMap<number, CardMeta>,
+): string | undefined {
+  if (object?.type === GameObjectType.Emblem) {
+    const name = cardMeta.get(object.objectSourceGrpId ?? 0)?.name
+    return name ? `${name} emblem` : undefined
+  }
+  return objectName(object, cardMeta)
+}
+
 export function objectLabel(
   instanceId: number,
   tables: GreTables,
@@ -99,12 +111,9 @@ export function objectLabel(
   fallback?: string,
 ): string {
   const object = tables.objects.get(instanceId)
-  if (object?.type === GameObjectType.Emblem) {
-    const name = cardMeta.get(object.objectSourceGrpId ?? 0)?.name
-    return name ? `${name} emblem` : 'Emblem'
-  }
   return (
-    objectName(presentationObject(object, tables), cardMeta) ??
+    sourceName(presentationObject(object, tables), cardMeta) ??
+    (object?.type === GameObjectType.Emblem ? 'Emblem' : undefined) ??
     fallback ??
     (object?.type === 3 ? 'Ability' : 'Card')
   )

@@ -176,6 +176,12 @@ test('inspection explains a turn allowance separately from an already used abili
   expect(html).toContain('Add two mana.')
   expect(html).toContain('From Gisa')
   expect(html).toContain('Whenever this creature attacks, draw a card.')
+  const unnamed = renderToStaticMarkup(
+    <CardPreview card={{ ...card, grantedRules: [{ text: 'Draw a card.' }] }} />,
+  )
+  expect(unnamed).toContain('Gained ability')
+  expect(unnamed).toContain('Draw a card.')
+  expect(unnamed).not.toContain('From ')
   const hidden = renderToStaticMarkup(<CardPreview card={{ ...card, faceDown: true }} />)
   expect(hidden).not.toContain('Add two mana.')
   expect(hidden).not.toContain('Gisa')
