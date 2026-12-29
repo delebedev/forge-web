@@ -46,13 +46,41 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
+      # A documentation merge adds nothing to test when main passed just before it.
+      - name: Check main before this push
+        id: parent
+        if: github.event_name == 'push'
+        continue-on-error: true
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const { mainPassed } = await import(`${process.env.GITHUB_WORKSPACE}/tools/ci/ci-proof.mjs`)
+            core.setOutput('passed', String(await mainPassed(github, context.repo, context.payload.before)))
+      - name: Classify paths
+        id: scope
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          PARENT_PASSED: ${{ steps.parent.outputs.passed }}
+        run: |
+          kind=full
+          if [[ "$GITHUB_EVENT_NAME" == 'pull_request' || "$PARENT_PASSED" == 'true' ]]; then
+            kind=$(python3 tools/ci/ci_scope.py . "$BASE_SHA")
+          fi
+          if [[ "$GITHUB_EVENT_NAME" != 'pull_request' && "$kind" != 'docs' ]]; then
+            kind=full
+          fi
+          printf 'kind=%s\n' "$kind" >> "$GITHUB_OUTPUT"
+          printf 'CI scope: %s\n' "$kind" >> "$GITHUB_STEP_SUMMARY"
+      - name: Check documentation links
+        run: node tools/ci/docs-links.mjs
       - name: Check CI and release selection
+        if: steps.scope.outputs.kind != 'docs'
         run: |-
-          node --test tools/ci/ci-proof.test.mjs tools/ci/leyline-pin.test.mjs tools/ci/runtime-artifact.test.mjs tools/ci/engine-cache.test.mjs
+          node --test tools/ci/docs-links.test.mjs tools/ci/ci-proof.test.mjs tools/ci/leyline-pin.test.mjs tools/ci/runtime-artifact.test.mjs tools/ci/engine-cache.test.mjs
           for group in browser-engine/tools tools/ci tools/release; do python3 -m unittest discover -s "$group" -p "test_*.py" || exit; done
       - name: Find successful merged PR run
         id: candidate
-        if: github.event_name == 'push'
+        if: github.event_name == 'push' && steps.scope.outputs.kind != 'docs'
         continue-on-error: true
         uses: actions/github-script@v7
         with:
@@ -92,22 +120,10 @@ jobs:
             }
             core.setOutput('run-tests', String(!reuse))
             core.info(reuse ? `Reusing full proof from run ${process.env.SOURCE_RUN}` : 'Run CI checks')
-      - name: Classify paths
-        id: scope
-        env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
-        run: |
-          if [[ "$GITHUB_EVENT_NAME" == 'pull_request' ]]; then
-            kind=$(python3 tools/ci/ci_scope.py . "$BASE_SHA")
-          else
-            kind=full
-          fi
-          printf 'kind=%s\n' "$kind" >> "$GITHUB_OUTPUT"
-          printf 'CI scope: %s\n' "$kind" >> "$GITHUB_STEP_SUMMARY"
   ui:
     name: UI (TypeScript)
     needs: changes
-    if: needs.changes.outputs.run-tests == 'true'
+    if: needs.changes.outputs.run-tests == 'true' && needs.changes.outputs.kind != 'docs'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -146,7 +162,7 @@ jobs:
   frontend:
     name: Frontend distribution
     needs: changes
-    if: needs.changes.outputs.run-tests == 'true'
+    if: needs.changes.outputs.run-tests == 'true' && needs.changes.outputs.kind != 'docs'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -193,7 +209,7 @@ jobs:
   storybook:
     name: Storybook
     needs: changes
-    if: needs.changes.outputs.run-tests == 'true'
+    if: needs.changes.outputs.run-tests == 'true' && needs.changes.outputs.kind != 'docs'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -716,7 +732,7 @@ jobs:
       - engine-messages
       - runtime
       - gate
-    if: ${{ !cancelled() && needs.changes.result == 'success' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
+    if: ${{ !cancelled() && needs.changes.result == 'success' && needs.changes.outputs.kind != 'docs' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:

@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
-import { assertGate, findPrRun, reusableProof, waitForMainCi } from './ci-proof.mjs'
+import { assertGate, findPrRun, mainPassed, reusableProof, waitForMainCi } from './ci-proof.mjs'
 import { startRelease } from './start-release.mjs'
 
 const sha = 'a'.repeat(40)
@@ -61,6 +61,7 @@ test('partial, stale, missing and foreign receipts cannot authorize reuse', () =
     null,
     {},
     { ...proof, scope: 'web' },
+    { ...proof, scope: 'docs' },
     { ...proof, breadth: 'pr' },
     { ...proof, breadth: undefined },
     { ...proof, schema: 2 },
@@ -106,6 +107,11 @@ test('gate rejects failures and unintended skips in required jobs', () => {
   )
   assertGate(reused, true, 'full', 'full')
   assert.throws(() => assertGate(reused, false, 'full', 'full'))
+  assert.throws(() => assertGate(reused, false, 'web', 'full'))
+  assertGate(reused, false, 'docs', 'full')
+  assert.throws(() =>
+    assertGate({ ...reused, changes: { result: 'failure' } }, false, 'docs', 'full'),
+  )
   assertGate(
     {
       ...reused,
@@ -525,4 +531,41 @@ test('after a red release only a later green one by hand lets releases start aga
   assert.equal(await decide({ runs: [run('success', 'workflow_dispatch', 20), red] }), 'on')
   // Replaced while it waited, or stopped by a person: not a red release.
   assert.equal(await decide({ runs: [run('cancelled', 'schedule', 20)] }), 'on')
+})
+
+test('main counts as passed only when its newest run at that commit ended green, gate included', async () => {
+  const green = {
+    id: 5,
+    head_sha: sha,
+    head_branch: 'main',
+    event: 'push',
+    status: 'completed',
+    conclusion: 'success',
+  }
+  const passed = (runs, gate = 'success') =>
+    mainPassed(
+      {
+        rest: { actions: { listWorkflowRuns: async () => ({ data: { workflow_runs: runs } }) } },
+        paginate: async () => [{ name: 'CI gate', conclusion: gate }],
+      },
+      context.repo,
+      sha,
+    )
+  assert.equal(await passed([green]), true)
+  assert.equal(await passed([green], 'failure'), false)
+  for (const state of [
+    { conclusion: 'failure' },
+    { conclusion: 'cancelled' },
+    { conclusion: 'timed_out' },
+    { status: 'queued', conclusion: null },
+    { status: 'in_progress', conclusion: null },
+  ]) {
+    assert.equal(await passed([{ ...green, ...state }]), false, JSON.stringify(state))
+    // An older green run does not cover for the newest one.
+    assert.equal(await passed([green, { ...green, id: 6, ...state }]), false)
+  }
+  for (const other of [{ head_sha: tree }, { head_branch: 'topic' }, { event: 'pull_request' }]) {
+    assert.equal(await passed([{ ...green, ...other }]), false, JSON.stringify(other))
+  }
+  assert.equal(await passed([]), false)
 })

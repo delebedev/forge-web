@@ -43,10 +43,16 @@ def tooling_only(path):
     return path.startswith(TOOLING_INPUTS)
 
 
+def docs_only(path):
+    # Files under browser-engine/src/ are inputs of the engine build and its cache key.
+    return path.endswith('.md') and ui_only(path) and not path.startswith('browser-engine/src/')
+
+
 def classify_paths(paths):
     # Unknown inputs and executable source require the real runtime gates.
-    light = paths and all(ui_only(path) or tooling_only(path) for path in paths)
-    return 'web' if light else 'full'
+    if not paths or not all(ui_only(path) or tooling_only(path) for path in paths):
+        return 'full'
+    return 'docs' if all(map(docs_only, paths)) else 'web'
 
 
 def changed(checkout, base):

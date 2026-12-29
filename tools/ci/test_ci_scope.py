@@ -11,10 +11,9 @@ class CiScopeTest(unittest.TestCase):
     def test_only_non_runtime_inputs_take_the_light_path(self):
         for path in ['client/src/ui/Board.module.css', 'client/src/ui/Board.module.css.d.ts',
                      'client/src/engine/runtime/gre-store.test.ts', 'client/src/ui/Board.stories.tsx',
-                     'client/src/shared/Card.test.tsx', 'client/public/icon.svg', 'docs/architecture.md',
-                     '.storybook/preview.ts', 'README.md', 'e2e/AGENTS.md',
-                     'client/src/engine/README.md', 'client/src/features/match/AGENTS.md',
-                     '.github/pull_request_template.md', 'tools/release/notes/history.md',
+                     'client/src/shared/Card.test.tsx', 'client/public/icon.svg',
+                     '.storybook/preview.ts', 'docs/diagram.svg', 'tools/release/notes/history.md',
+                     'browser-engine/src/wasmShim/README.md',
                      'tools/release/release_notes.py', '.github/CODEOWNERS',
                      '.github/workflows/release-notes.yml', '.github/workflows/leyline-pin.yml',
                      'e2e/storybook/stories.spec.ts']:
@@ -35,6 +34,18 @@ class CiScopeTest(unittest.TestCase):
             with self.subTest(path=path):
                 self.assertEqual('full', ci_scope.classify_paths(['client/src/ui/Board.module.css', path]))
         self.assertEqual('full', ci_scope.classify_paths([]))
+
+    def test_only_markdown_nothing_reads_takes_the_docs_path(self):
+        docs = ['docs/ci.md', 'README.md', 'REVIEW.md', 'e2e/AGENTS.md', 'client/src/engine/README.md',
+                'client/src/features/match/AGENTS.md', 'browser-engine/runtime.md',
+                '.github/pull_request_template.md']
+        self.assertEqual('docs', ci_scope.classify_paths(docs))
+        for path, kind in {'client/src/ui/Board.module.css': 'web', 'docs/diagram.svg': 'web',
+                           'client/src/ui/Board.stories.tsx': 'web', 'client/src/new-feature.ts': 'full',
+                           'client/public/README.md': 'full', 'client/tools/fixtures/changelog.md': 'full',
+                           'tools/release/notes/prompt.md': 'web'}.items():
+            with self.subTest(path=path):
+                self.assertEqual(kind, ci_scope.classify_paths([*docs, path]))
 
     def test_git_range_includes_deleted_and_renamed_runtime_source(self):
         with tempfile.TemporaryDirectory(prefix='ci-scope-') as directory:

@@ -1,12 +1,17 @@
 # CI and publication
 
-`tools/ci/ci_scope.py` selects **web-only** or **full** for PRs. Docs,
-styles, stories, frontend unit tests, folder guides (`README.md` and `AGENTS.md`)
-and some release tooling take the web-only path: script checks, UI (including
-transport), frontend distribution and Storybook. Other changes, including
-unknown paths, take the full path. Main and manual dispatches
-require full proof. A manual dispatch builds the engine and runs Wasm parity
-fresh by default. On branches other than main, a newer push cancels the run
+`tools/ci/ci_scope.py` picks what a pull request runs from the files it changes:
+
+| scope | changed files | runs |
+| --- | --- | --- |
+| docs | only Markdown that no build, test or release step reads | relative links and anchors (`tools/ci/docs-links.mjs`), CI gate |
+| web | also styles, stories, frontend unit tests, some release tooling | that, script checks, UI (including transport), frontend distribution, Storybook |
+| full | anything else, unknown paths included | everything |
+
+Main and manual dispatches run in full, with one exception: a push to main that changes only
+such Markdown takes the docs scope when the newest Web CI run of the commit before it ended green. If that run
+failed, was cancelled or has not finished, main runs in full. A manual dispatch builds the engine and
+runs Wasm parity fresh by default. On branches other than main, a newer push cancels the run
 before it. A running main run finishes; only the newest later run waits behind
 it, and it replaces any run already waiting.
 
@@ -359,7 +364,7 @@ measure the whole job container; counters are cumulative, so compare before/afte
 values and report queue/startup separately from execution using workflow metadata.
 
 The Test report job publishes a run summary after the gate, including failed or
-reused-proof runs. It shows reported outcomes by suite, job queue and occupancy
+reused-proof runs, except in the docs scope. It shows reported outcomes by suite, job queue and occupancy
 times, command durations, sampled memory versus limits, CPU consumption and
 memory event deltas. Earlier successful producer attempts remain identified on
 partial reruns. Retry delay is included in trigger-to-gate time and marked as
