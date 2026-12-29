@@ -13,6 +13,7 @@ const ROUTE_PATTERNS = [
   '/privacy',
   '/changelog',
   '/login',
+  '/puzzles',
   '/challenge/:challengeId',
   '/play/game',
   '/play/limited',
