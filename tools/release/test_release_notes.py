@@ -46,6 +46,7 @@ class ReleaseNotesTest(unittest.TestCase):
         base = self.superseding_candidate(['carried:0', 'web:b'])
         cases = ((lambda c: c['bullets'].append({'group': 'New', 'text': 'One\ntwo', 'sources': ['web:b']}), 'bullet 2 text contains a newline'),
                  (lambda c: c['bullets'][0].update(text=' '), 'bullet 1 text is empty'),
+                 (lambda c: c['bullets'][0].update(text=None), 'bullet 1 text is not a string'),
                  (lambda c: c['coverage'][1].update(fact='x' * 601), 'coverage carried:0 fact is 601 characters, over the 600 limit'),
                  (lambda c: c['coverage'][0].update(reason=None), 'coverage web:b reason is not a string'))
         for mutate, message in cases:
@@ -514,6 +515,35 @@ class ReleaseNotesTest(unittest.TestCase):
         notes.arrange(candidate, {'changes': [{'id': 'web:a'}, *carried]})
         self.assertEqual([(bullet['text'], bullet['size']) for bullet in candidate['bullets']],
                          [('Line 0', 'big'), ('Line 1', 'big'), ('Line 2', 'big'), ('Line 3', 'small'), ('Newer', 'normal')])
+        # Two new lines replace the first highlight: the other two published ones keep theirs.
+        candidate = self.sized(('New', 'big', 'Newer'), ('New', 'big', 'Newest'), *(('New', 'normal', f'Line {n}') for n in (1, 2, 3)))
+        for bullet in candidate['bullets']:
+            bullet['sources'] = [f"carried:{bullet['text'][-1]}"] if bullet['text'].startswith('Line') else ['web:a', 'carried:0']
+        notes.arrange(candidate, {'changes': [{'id': 'web:a'}, *carried]})
+        self.assertEqual([(bullet['text'], bullet['size']) for bullet in candidate['bullets']],
+                         [('Newer', 'big'), ('Newest', 'normal'), ('Line 1', 'big'), ('Line 2', 'big'), ('Line 3', 'small')])
+
+    def test_a_later_deployment_reads_sizes_back_from_the_published_entry(self):
+        lines = [('New', 'big', 'Top'), ('New', 'normal', 'Option'), ('Fixed', 'normal', 'Fault'), ('New', 'small', 'Look'), ('Fixed', 'small', 'Detail')]
+        candidate = self.sized(*lines)
+        manifest = {'day': '2026-12-12', 'run_id': NEWER, 'changes': [{'id': 'web:a'}]}
+        body = notes.entry('2026-12-12', candidate)
+        second = self.collect_second(body, candidate, manifest, [])
+        carried = [item for item in second['changes'] if item['id'].startswith('carried:')]
+        self.assertEqual([(item['group'], item['size'], item['title']) for item in carried], lines)
+        again = self.sized(*((group, 'normal', text) for group, _, text in reversed(lines)))
+        for bullet in again['bullets']:
+            bullet['sources'] = [item['id'] for item in carried if item['title'] == bullet['text']]
+        notes.arrange(again, second)
+        self.assertEqual(notes.entry('2026-12-12', again), body)
+
+    def test_a_draft_error_names_every_wrong_source(self):
+        candidate = self.sized(('New', 'normal', 'Internal'), ('New', 'normal', 'Absent'))
+        candidate['bullets'][0]['sources'], candidate['bullets'][1]['sources'] = ['web:b'], ['web:x']
+        candidate['coverage'] = [{'id': i, 'audience': audience, 'fact': 'Fact.', 'reason': 'Reason.'}
+                                 for i, audience in (('web:a', 'player'), ('web:b', 'internal'))]
+        with self.assertRaisesRegex(ValueError, r"'Internal'.*'Absent'.*uncited player IDs: \['web:a'\]"):
+            notes.validate_candidate(candidate, {'changes': [{'id': 'web:a'}, {'id': 'web:b'}]})
 
     def test_changes_that_link_one_issue_are_one_fix(self):
         items = [{'id': 'web:a', 'description': 'Closes delebedev/leyline#7'}, {'id': 'web:b', 'description': 'Like delebedev/leyline#7'},

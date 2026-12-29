@@ -450,9 +450,11 @@ CANDIDATE_FIELDS = {'headline', 'bullets', 'coverage'}
 
 
 def validate_candidate(candidate, manifest):
+    """Refuse a wrong draft, naming every problem at once: a draft has one retry."""
     if set(candidate) != CANDIDATE_FIELDS:
         raise ValueError(f'Unexpected candidate fields: missing {sorted(CANDIDATE_FIELDS - set(candidate))}, '
                          f'extra {sorted(set(candidate) - CANDIDATE_FIELDS)}')
+    problems = []
     def text(value, field, optional=False):
         if not isinstance(value, str):
             problem = 'is not a string'
@@ -466,7 +468,7 @@ def validate_candidate(candidate, manifest):
             problem = f'is {len(value)} characters, over the {TEXT_LIMIT} limit'
         else:
             return
-        raise ValueError(f'{field} {problem}')
+        problems.append(f'{field} {problem}')
     text(candidate['headline'], 'headline', optional=True)
     ids = {item['id'] for item in manifest['changes']}
     coverage = candidate['coverage']
@@ -475,32 +477,36 @@ def validate_candidate(candidate, manifest):
     audiences = {}
     for row in coverage:
         if row['audience'] not in ('player', 'internal', 'uncertain'):
-            raise ValueError('Invalid audience')
+            problems.append(f"coverage {row['id']} has an invalid audience")
         text(row['fact'], f"coverage {row['id']} fact"); text(row['reason'], f"coverage {row['id']} reason")
         audiences[row['id']] = row['audience']
     for number, bullet in enumerate(candidate['bullets'], 1):
         text(bullet['text'], f'bullet {number} text')
         if bullet.get('group') not in GROUPS:
-            raise ValueError(f'bullet {number} "{bullet["text"]}" has no group; use {" or ".join(GROUPS)}')
-        if (bullet['group'], bullet.get('size', 'normal')) not in SECTIONS.values():
-            raise ValueError(f'bullet {number} "{bullet["text"]}" cannot be {bullet["group"]} and {bullet["size"]}; only a New line can be big')
+            problems.append(f'bullet {number} "{bullet["text"]}" has no group; use {" or ".join(GROUPS)}')
+        elif (bullet['group'], bullet.get('size', 'normal')) not in SECTIONS.values():
+            problems.append(f'bullet {number} "{bullet["text"]}" cannot be {bullet["group"]} and {bullet["size"]}; only a New line can be big')
     if sum(bullet.get('size') == 'big' for bullet in candidate['bullets']) > MAX_HIGHLIGHTS:
-        raise ValueError(f'More than {MAX_HIGHLIGHTS} highlights')
+        problems.append(f'More than {MAX_HIGHLIGHTS} highlights')
+    if any(not isinstance(bullet['text'], str) for bullet in candidate['bullets']):
+        raise ValueError('; '.join(problems))
     covered = set()
     for bullet, sources in bullet_sources(candidate['bullets'], manifest['changes']):
         if not bullet['sources'] or any(audiences.get(source) != 'player' for source in sources):
-            raise ValueError(f'Bullet cites an internal, uncertain or absent source: {bullet}')
+            problems.append(f'Bullet cites an internal, uncertain or absent source: {bullet}')
         covered.update(sources)
     carried = {i for i in ids if i.startswith('carried:')}
     if not carried <= covered:
-        raise ValueError(f'Public bullets must retain earlier published changes and cite these missing carried IDs: {sorted(carried - covered)}')
+        problems.append(f'Public bullets must retain earlier published changes and cite these missing carried IDs: {sorted(carried - covered)}')
     # A player change is announced by a bullet that cites it, or by the carried
     # bullets of an earlier entry for this day (its announced_in IDs, retained above).
     announced = {item['id'] for item in manifest['changes'] if item.get('announced_in')}
     unannounced = sorted(i for i, audience in audiences.items()
                          if audience == 'player' and i not in carried | covered | announced)
     if unannounced:
-        raise ValueError(f'Every player change needs a public bullet that cites it; uncited player IDs: {unannounced}')
+        problems.append(f'Every player change needs a public bullet that cites it; uncited player IDs: {unannounced}')
+    if problems:
+        raise ValueError('; '.join(problems))
 
 
 def word_count(text):
@@ -611,21 +617,25 @@ def arrange(candidate, manifest):
     order = {carried_id: place for place, carried_id in enumerate(carried)}
     lines = {(bullet.get('group'), bullet['text']) for bullet in candidate['bullets']}
     unchanged = {carried_id for carried_id, item in carried.items() if (item.get('group'), item['title']) in lines}
-    placed, highlights = [], 0
+    placed, kept = [], 0
     for bullet, sources in bullet_sources(candidate['bullets'], manifest['changes']):
         same = [source for source in sources if source in unchanged
                 and (carried[source]['group'], carried[source]['title']) == (bullet.get('group'), bullet['text'])]
         if same:
             bullet['size'] = carried[same[0]].get('size', 'normal')
+            kept += bullet['size'] == 'big'
         # A new line may also cite a published one that stays. That does not give it the place.
         places = [order[source] for source in same or sources if source in order and (same or source not in unchanged)]
-        placed.append((min(places, default=len(order)), bullet))
-    candidate['bullets'] = [bullet for _, bullet in sorted(placed, key=lambda pair: pair[0])]
-    for bullet in candidate['bullets']:
-        big = bullet.get('size') == 'big' and bullet.get('group') == 'New' and highlights < MAX_HIGHLIGHTS
-        highlights += big
-        if not big and bullet.get('size') != 'small':
-            bullet['size'] = 'normal'
+        placed.append((min(places, default=len(order)), bool(same), bullet))
+    placed.sort(key=lambda line: line[0])
+    candidate['bullets'] = [bullet for *_, bullet in placed]
+    free = MAX_HIGHLIGHTS - kept
+    for _, published, bullet in placed:
+        if published or bullet.get('size') == 'small':
+            continue
+        big = bullet.get('size') == 'big' and bullet.get('group') == 'New' and free > 0
+        free -= big
+        bullet['size'] = 'big' if big else 'normal'
 
 
 RETRY_GUIDANCE = ('Correct the complete JSON. Every carried change stays in a public bullet that cites its carried ID. '

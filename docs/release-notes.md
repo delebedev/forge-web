@@ -236,6 +236,7 @@ holds source descriptions and diffs:
 PYTHONPATH=tools/release python3 -c '
 import json, release_notes as n
 full, candidate = (json.load(open(f"notes/{name}.json")) for name in ("full", "candidate"))
+n.arrange(candidate, full)
 n.validate_candidate(candidate, full)
 n.validate_style(candidate, full)
 n.check_card_marks(candidate, full)
