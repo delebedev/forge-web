@@ -853,10 +853,19 @@ export const Blockers: Story = {
 export const DamageAssignment: Story = {
   play: async ({ canvasElement }) => {
     await waitFor(() => expect(canvasElement.querySelector('[data-prompt]')).toBeInTheDocument())
+    // The damage rows render in their own React root, after the board has announced the prompt.
+    const increase = await within(canvasElement).findByRole('button', {
+      name: 'Assign 1 damage to Hill Giant',
+    })
     const prompt = await expectTrayOnScreen(canvasElement, 'assignDamage')
     damageControls.adjust.mockClear()
-    await userEvent.click(prompt.getByRole('button', { name: 'Assign 1 damage to Hill Giant' }))
+    await userEvent.click(increase)
     await expect(damageControls.adjust).toHaveBeenCalledTimes(1)
+    await expect(damageControls.adjust).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ name: 'Hill Giant' }),
+      1,
+    )
     await expect(prompt.getByRole('button', { name: 'Assign damage' })).toBeDisabled()
   },
   name: 'Damage assignment',
