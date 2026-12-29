@@ -8,7 +8,6 @@ import { testCardIndex } from '@shared/cards/card-index-test-fixtures'
 import { z } from 'zod'
 import { emptyCourse } from './course'
 import { DraftStore } from './draft-store'
-import { startLimitedRun } from './LimitedView'
 import type { DraftRequest, LimitedEngine } from './limited-engine'
 
 const EVENT = 'QuickDraft_FDN_20260223'
@@ -418,55 +417,4 @@ it('persists side picks and the Forge suggestion across draft and build reloads'
     suggestedDeck: [second, 'Island'],
     sidePicks: [first.recommendation!],
   })
-})
-
-it('loads the session recorder once, when a draft starts', async () => {
-  const scripts: unknown[] = []
-  const restore = ['window', 'document'].map(
-    (name) => [name, Object.getOwnPropertyDescriptor(globalThis, name)] as const,
-  )
-  const production = process.env['PROD']
-  process.env['PROD'] = 'true'
-  Object.defineProperty(globalThis, 'window', {
-    configurable: true,
-    value: {
-      location: {
-        href: 'https://forgeweb.app/play/limited',
-        hostname: 'forgeweb.app',
-        pathname: '/play/limited',
-      },
-      // Outside the sample.
-      sessionStorage: { getItem: () => 'false', setItem: () => {} },
-    },
-  })
-  Object.defineProperty(globalThis, 'document', {
-    configurable: true,
-    value: {
-      getElementById: () => null,
-      querySelector: () => null,
-      createElement: () => ({ dataset: {} }),
-      head: { append: (script: unknown) => scripts.push(script) },
-    },
-  })
-  try {
-    await startLimitedRun(Promise.resolve(false))
-    expect(scripts).toHaveLength(0)
-    const store = new DraftStore(fakeEngine().engine)
-    await startLimitedRun(store.startDraft('FDN'))
-    await startLimitedRun(store.startDraft('FDN'))
-    expect(scripts).toHaveLength(1)
-  } finally {
-    if (production === undefined) {
-      delete process.env['PROD']
-    } else {
-      process.env['PROD'] = production
-    }
-    for (const [name, descriptor] of restore) {
-      if (descriptor) {
-        Object.defineProperty(globalThis, name, descriptor)
-      } else {
-        Reflect.deleteProperty(globalThis, name)
-      }
-    }
-  }
 })

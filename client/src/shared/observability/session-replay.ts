@@ -1,113 +1,127 @@
+/**
+ * Session replay: Umami's recorder keeps how the app looked and was used in every visit, and
+ * nothing of a game.
+ *
+ * - `startSessionReplay` (`main.ts`) loads the recorder once the page is idle.
+ * - `pauseSessionReplay` (`GrePlay`, the one component every game is played in) marks when a game
+ *   is open. The board's `rr-block` class keeps the recorder from working on it.
+ * - `cleanUpload` checks all the recorder sends: no event from a game, no invite.
+ *
+ * To turn it off, switch off replays for the website in Umami, or remove the call in `main.ts`.
+ */
 import { analyticsTraffic, productionAudience, type TrafficPage } from './analytics'
-import { isPrivateTablePath, privateDocument } from './private-path'
+import { PRIVATE_PAGES } from './private-path'
 
-const SAMPLE_KEY = 'forgeweb:replay:sampled'
-const RECORDER_ID = 'forgeweb-session-recorder'
-const RECORDER_SRC = 'https://a.forgeweb.app/recorder.js?v=3.3.1'
+const UMAMI = 'https://a.forgeweb.app'
 const WEBSITE_ID = '6848b600-243c-4cda-aca4-efdd3ea9ec1e'
+const RECORDER = `${UMAMI}/recorder.js?v=3.3.1`
+/** Replays and heatmaps both go here. */
+const UPLOAD = `${UMAMI}/api/record`
 
-let requested = false
+let waiting = false
+const games: { from: number; to: number }[] = []
 
-export function sampledForReplay(
-  storage: Pick<Storage, 'getItem' | 'setItem'>,
-  random = Math.random,
+const duringGame = (time: number) => games.some(({ from, to }) => time >= from && time <= to)
+
+/** Previews, development routes, linked positions and operator smoke stay out. */
+export function sessionReplayAllowed(
+  page: TrafficPage & { location: Pick<Location, 'hostname' | 'pathname'> },
+  production: boolean,
 ): boolean {
-  try {
-    const stored = storage.getItem(SAMPLE_KEY)
-    if (stored != null) {
-      return stored === 'true'
-    }
-    const sampled = random() < 0.05
-    storage.setItem(SAMPLE_KEY, String(sampled))
-    return sampled
-  } catch {
-    return false
+  const { hostname, pathname } = page.location
+  return (
+    productionAudience({ production, hostname, smoke: analyticsTraffic(page) === 'smoke' }) &&
+    !/^\/(dev|play\/position)(\/|$)/.test(pathname)
+  )
+}
+
+export function startSessionReplay(): void {
+  if (!sessionReplayAllowed(window, import.meta.env.PROD)) {
+    return
+  }
+  waiting = true
+  guardUploads(window)
+  if (document.readyState === 'complete') {
+    whenIdle(loadRecorder)
+  } else {
+    window.addEventListener('load', () => whenIdle(loadRecorder), { once: true })
   }
 }
+
+/** Call when a game opens; call the result when the player leaves it. */
+export function pauseSessionReplay(): () => void {
+  const game = { from: Date.now(), to: Infinity }
+  games.push(game)
+  return () => {
+    game.to = Date.now()
+    whenIdle(loadRecorder)
+  }
+}
+
+/** Once per page, and not in a game: a page that opens in one waits for its end. */
+function loadRecorder(): void {
+  if (!waiting || duringGame(Date.now())) {
+    return
+  }
+  if (/^\/(match|challenge)\//.test(window.location.pathname)) {
+    // A game's own address: its board is on the way, or the player is about to go elsewhere.
+    setTimeout(loadRecorder, 1000)
+    return
+  }
+  waiting = false
+  const script = document.createElement('script')
+  script.src = RECORDER
+  script.dataset['websiteId'] = WEBSITE_ID
+  document.head.append(script)
+}
+
+/** The recorder has no hook for what it sends, so its uploads are changed on their way out. */
+function guardUploads(target: { fetch: typeof fetch }): void {
+  const send = target.fetch.bind(target)
+  const guarded = (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+    if (input !== UPLOAD) {
+      return send(input, init)
+    }
+    const body = cleanUpload(init?.body)
+    return body
+      ? send(input, { ...init, body })
+      : Promise.resolve(new Response(null, { status: 204 }))
+  }
+  target.fetch = Object.assign(guarded, target.fetch)
+}
+
+/** A table's or position's address carries its invite after the `#`, also inside a link or `returnTo`. */
+const INVITE = new RegExp(
+  String.raw`(play(?:/|%2F)(?:${PRIVATE_PAGES})(?:(?!#|%23)[^"\\\s])*)(?:#|%23)[^"\\\s&]*`,
+  'gi',
+)
+
+type ReplayEvent = { timestamp: number; data?: { positions?: { timeOffset: number }[] } }
+
+/** Mouse moves go out in batches stamped at their end; `timeOffset` leads back to the first one. */
+const began = ({ timestamp, data }: ReplayEvent) =>
+  timestamp + (data?.positions?.[0]?.timeOffset ?? 0)
 
 /**
- * Records a solo draft or sealed run the player starts or continues, and a stable 5% sample of
- * other sessions, outside previews, development routes, private play and operator smoke.
+ * The upload without events from a game and without invites; null when nothing is left or it cannot
+ * be read. `rr-block` alone is not enough: it still lets mouse moves, clicks and overlays through.
  */
-export function shouldLoadSessionReplay(input: {
-  production: boolean
-  hostname: string
-  pathname: string
-  smoke: boolean
-  sampled: boolean
-  limitedRun: boolean
-}): boolean {
-  if (
-    privateDocument ||
-    !productionAudience(input) ||
-    isPrivateTablePath(input.pathname) ||
-    input.pathname === '/dev' ||
-    input.pathname.startsWith('/dev/')
-  ) {
-    return false
-  }
-  return input.limitedRun || input.sampled
-}
-
-export function appendSessionReplayScript(target: Document): boolean {
-  if (
-    target.getElementById(RECORDER_ID) ||
-    target.querySelector(`script[src^="${RECORDER_SRC.split('?')[0]}"]`)
-  ) {
-    return false
-  }
-  const script = target.createElement('script')
-  script.id = RECORDER_ID
-  script.defer = true
-  script.src = RECORDER_SRC
-  script.dataset['websiteId'] = WEBSITE_ID
-  target.head.append(script)
-  return true
-}
-
-type ReplayPage = TrafficPage & { location: Pick<Location, 'href' | 'hostname' | 'pathname'> }
-
-/** The page facts the policy reads; null when session storage is unavailable. */
-export function sessionReplayInputs(
-  page?: ReplayPage,
-): Omit<Parameters<typeof shouldLoadSessionReplay>[0], 'production' | 'limitedRun'> | null {
-  let current: ReplayPage
+export function cleanUpload(body: unknown): string | null {
   try {
-    current = page ?? window
-    void current.sessionStorage
+    const upload = JSON.parse(String(body)) as { payload: { events: ReplayEvent[] } }
+    upload.payload.events = upload.payload.events.filter(
+      (event) => !duringGame(event.timestamp) && !duringGame(began(event)),
+    )
+    return upload.payload.events.length ? JSON.stringify(upload).replace(INVITE, '$1') : null
   } catch {
     return null
   }
-  return {
-    hostname: current.location.hostname,
-    pathname: current.location.pathname,
-    smoke: analyticsTraffic(current) === 'smoke',
-    sampled: sampledForReplay(current.sessionStorage),
-  }
 }
 
-/**
- * Loads the recorder once per page as soon as the page is eligible; navigation asks again, and so
- * does a player starting or continuing a limited run.
- */
-export function considerSessionReplay(limitedRun = false): void {
-  if (requested || typeof window === 'undefined' || typeof document === 'undefined') {
-    return
+function whenIdle(run: () => void): void {
+  if (typeof requestIdleCallback === 'function') {
+    requestIdleCallback(run)
+  } else {
+    setTimeout(run, 1000)
   }
-  if (!window.location) {
-    return
-  }
-  const inputs = sessionReplayInputs()
-  if (
-    inputs === null ||
-    !shouldLoadSessionReplay({ production: import.meta.env.PROD, limitedRun, ...inputs })
-  ) {
-    return
-  }
-  appendSessionReplayScript(document)
-  requested = true
-}
-
-export function initSessionReplay(): void {
-  considerSessionReplay()
 }
