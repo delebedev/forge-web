@@ -847,7 +847,7 @@ test('a selection, search or grouping names the card that asks, not the ability 
     objects: new Map([
       [50, { instanceId: 50, grpId: 500, type: GameObjectType.Card, zoneId: 28 }],
       [60, { instanceId: 60, grpId: 900, type: GameObjectType.Ability, zoneId: 27, parentId: 50 }],
-      [70, { instanceId: 70, grpId: 700, type: GameObjectType.Card, zoneId: 28 }],
+      [70, { instanceId: 70, grpId: 700, type: GameObjectType.Card, zoneId: 28, parentId: 71 }],
       [71, { instanceId: 71, grpId: 701, type: GameObjectType.Card, zoneId: 28 }],
     ]),
     zones: new Map([

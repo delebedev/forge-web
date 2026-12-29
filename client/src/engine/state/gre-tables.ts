@@ -100,11 +100,12 @@ export function requestSource(
   if (!object) {
     return {}
   }
-  const name =
-    object.type === GameObjectType.Ability
-      ? cardMeta.get(abilitySourceGrpId(object, tables) ?? 0)?.name
-      : objectLabel(object.instanceId, tables, cardMeta, '')
-  return name ? { source: { instanceId: object.parentId || object.instanceId, name } } : {}
+  const ability = object.type === GameObjectType.Ability
+  const name = ability
+    ? cardMeta.get(abilitySourceGrpId(object, tables) ?? 0)?.name
+    : objectLabel(object.instanceId, tables, cardMeta, '')
+  const instanceId = (ability && object.parentId) || object.instanceId
+  return name ? { source: { instanceId, name } } : {}
 }
 
 export function objectZoneType(instanceId: number, tables: GreTables): number {
