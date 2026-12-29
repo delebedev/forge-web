@@ -1,4 +1,4 @@
-import { LoadingStatus } from '@shared/ui/LoadingStatus'
+import { GameLoading, TableLoading } from './GameLoading'
 import { reviewEvents } from '@shared/observability/analytics-review'
 import { TurnStrip } from './TurnStrip'
 import { timelineTurns, turnPreview } from './timeline-turns'
@@ -55,6 +55,7 @@ export function GrePlay({
   browserRecoveryFailed = false,
   browserPhase = 'idle',
   browserProgress,
+  browserStatus,
   browserError = '',
   playAgainLabel,
   outcomeExtra,
@@ -82,6 +83,7 @@ export function GrePlay({
   browserRecoveryFailed?: boolean
   browserPhase?: GreSessionSnapshot['browserPhase'] | 'opening-puzzle'
   browserProgress?: GreSessionSnapshot['browserProgress']
+  browserStatus?: string
   browserError?: string
   playAgainLabel?: string
   outcomeExtra?: ReactNode
@@ -396,10 +398,12 @@ export function GrePlay({
           </section>
         )}
 
+        {showEmptyPlaymat && privateTable && <TableLoading />}
         {showEmptyPlaymat && !privateTable && !unsupported && !launchError && !leaveError && (
           <GameLoading
             recovering={browserPhase === 'recovering'}
             puzzle={browserPhase === 'opening-puzzle' || initialConfig?.gameType === 'puzzle'}
+            status={browserStatus}
             progress={waitingForBrowserState ? undefined : browserProgress}
             onCancel={onBackToPlay ? leaveGame : undefined}
           />
@@ -600,42 +604,5 @@ export function GrePlay({
         )}
       </section>
     </Container>
-  )
-}
-
-function GameLoading({
-  recovering,
-  puzzle,
-  progress,
-  onCancel,
-}: {
-  recovering: boolean
-  puzzle: boolean
-  progress: GreSessionSnapshot['browserProgress']
-  onCancel: (() => void) | undefined
-}) {
-  const title = recovering ? 'Resuming game' : puzzle ? 'Opening puzzle' : 'Starting game'
-  const measured = progress && progress.total > 0 ? progress : null
-  const percent = measured
-    ? Math.min(100, Math.max(0, Math.floor((measured.done * 100) / measured.total)))
-    : 0
-  const label = measured?.kind === 'rules' ? 'Loading rules' : 'Replaying moves'
-  return (
-    <LoadingStatus
-      overlay
-      title={title}
-      progress={measured ? { label, percent } : undefined}
-      detail={
-        measured
-          ? `${label} · ${measured.kind === 'rules' ? `${percent}%` : `${measured.done} of ${measured.total}`}`
-          : undefined
-      }
-      slowDetail={
-        recovering
-          ? 'Restoring your position can take a little longer.'
-          : 'The first game can take a little longer.'
-      }
-      action={onCancel ? { label: 'Cancel', onClick: onCancel } : undefined}
-    />
   )
 }

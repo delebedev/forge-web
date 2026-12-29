@@ -149,6 +149,46 @@ afterEach(() => {
   Object.assign(globals, previous)
 })
 
+it('a stale writer cannot bring back a finished ordinary save', async () => {
+  const start = meta('a')
+  await saved.begin(start, [bytes(1)])
+  await saved.remove(start.attemptId)
+  expect(await saved.begin(start, [bytes(2)]).catch((error: unknown) => error)).toBeInstanceOf(
+    SavedMatchReplaced,
+  )
+  db.legacyBegin(start, [bytes(3)])
+  expect(await new IndexedDbSavedMatches().load()).toBeNull()
+})
+
+it('new games use keys a release-51 reader cannot see or delete', async () => {
+  const start = meta('a')
+  await saved.begin(start, [bytes(1)])
+  expect(db.stores.get('meta')!.get(JSON.stringify('current'))).toBeUndefined()
+  db.legacyBegin(start, [bytes(2)])
+  db.legacyRemove(start.attemptId)
+  expect(await saved.load()).toEqual({ ...start, inputs: [bytes(1)] })
+})
+
+it.each(['same match', 'recovered match'] as const)(
+  'keeps a spent cross-build claim when the original engine restores a %s',
+  async (mode) => {
+    const start = meta('a')
+    await saved.begin(start, [bytes(1)])
+    const original = (await saved.load())!
+    const controller = new AbortController()
+    expect(await saved.claimCrossBuild(original, controller.signal)).toBe(true)
+    const matchId = mode === 'same match' ? original.config.matchId : 'match-recovered'
+    const resumed = {
+      ...original,
+      attemptId: 'b',
+      config: { ...original.config, attemptId: 'b', matchId },
+    }
+    await saved.promote(original, resumed, controller.signal)
+    expect(await saved.claimCrossBuild(resumed, controller.signal)).toBe(false)
+    expect(await saved.load()).toEqual(resumed)
+  },
+)
+
 it('keeps saving a match after the browser closes its connection', async () => {
   await saved.begin(meta('a'), [bytes(1)])
   db.closeConnections()

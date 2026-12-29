@@ -142,7 +142,9 @@ function Dealing({ view: { table, link } }: { view: TableView }) {
             ? undefined
             : `Waiting for ${hostName(table)}’s browser to get the game ready.`
       }
-      slowDetail="The first game may take a minute. Keep this tab open."
+      slowDetail={
+        link === 'open' ? 'The first game may take a minute. Keep this tab open.' : undefined
+      }
     />
   )
 }

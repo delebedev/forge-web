@@ -66,8 +66,8 @@ import { GameAnalytics } from './gre-game-analytics'
 import { boardWeight, type BoardWeight } from '@engine/state/board-weight'
 import { GreReplayRecorder } from './gre-replay-recorder'
 import { GreMatchSaver } from './gre-match-saver'
-import { savedMatches, type SavedMatchMeta, type SavedMatchStorage } from './saved-match'
-import { GreStoreEvents } from './gre-store-events'
+import { savedMatches, type SavedMatchStorage } from './saved-match'
+import { GreStoreEvents, type RebuiltSave } from './gre-store-events'
 import { GreDispatch, type GreDecisionHorizon } from './gre-dispatch'
 import { greMessageTypeLabel } from '@engine/state/gre-labels'
 import { outcomeFromIntermission, type GameOutcome } from '@engine/state/gre-outcome'
@@ -716,7 +716,7 @@ export class GreStore {
       request: GREToClientMessage | null
       /** Every GRE message the rebuilt match sent before its resync, oldest first; alone holds its commander damage. */
       history?: readonly GREToClientMessage[]
-      committed?: SavedMatchMeta
+      saved?: RebuiltSave
     },
   ): void {
     this.clearSession()
@@ -745,8 +745,11 @@ export class GreStore {
         this.applyBatch({ byteLength: 0, messages: [recovered.request] })
       }
     }
-    this.events.emit('sourceAttached', config, recovered?.collector, recovered?.committed)
+    this.events.emit('sourceAttached', config, recovered?.collector, recovered?.saved)
     this.attachSource(source, false, !recovered)
+    if (recovered && this.state.gameOver) {
+      this.events.emit('sessionFinished', 'completed')
+    }
   }
 
   /** Restore the log and commander damage in one pass. Only the resync sets the board. */
@@ -794,9 +797,9 @@ export class GreStore {
     }
   }
 
-  disconnect(): void {
+  disconnect(reason: 'left' | 'interrupted' = 'left'): void {
     this.cursor.snapPresentationToLive()
-    this.events.emit('sessionFinished', this.state.gameOver ? 'completed' : 'left')
+    this.events.emit('sessionFinished', this.state.gameOver ? 'completed' : reason)
     this.sourceGeneration++
     this.source?.stop()
     this.source = null
@@ -811,8 +814,8 @@ export class GreStore {
     this.publish()
   }
 
-  clearSession(): void {
-    this.disconnect()
+  clearSession(reason?: 'interrupted'): void {
+    this.disconnect(reason)
     this.privateMatch = false
     this.fetchCardMeta = noCardMeta
     this.cardMeta = new Map()

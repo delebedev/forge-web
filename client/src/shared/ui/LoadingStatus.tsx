@@ -4,7 +4,7 @@ import styles from './LoadingStatus.module.css'
 type LoadingStatusProps = {
   title: string
   detail?: string | undefined
-  slowDetail?: string
+  slowDetail?: string | undefined
   progress?: { label: string; percent: number } | undefined
   action?: { label: string; onClick: () => void; disabled?: boolean } | undefined
   /** Center over a positioned surface such as the playmat. Otherwise reserve room in the page. */
@@ -46,7 +46,9 @@ export function LoadingStatus({
         >
           <span style={progress && { width: `${progress.percent}%` }} />
         </div>
-        <div className={styles.detail}>{detail ?? (slow && slowDetail)}</div>
+        <div className={styles.detail} role={progress ? undefined : 'status'}>
+          {slow && slowDetail && !progress ? slowDetail : detail}
+        </div>
         {action && (
           <button type="button" disabled={action.disabled} onClick={action.onClick}>
             {action.label}

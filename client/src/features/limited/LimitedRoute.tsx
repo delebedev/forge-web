@@ -31,7 +31,7 @@ async function handlePlayMatch(
   } else {
     sealedStore.reset()
   }
-  greSession.startBrowser({ ...launch, gameType: mode, returnPath: '/play/limited' })
+  greSession.startBrowser({ ...launch, gameType: mode, returnPath: `/play/limited?mode=${mode}` })
 }
 
 export function LimitedRoute() {
