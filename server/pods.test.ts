@@ -13,6 +13,7 @@ import {
   deck,
   drop as dropTable,
   newPage,
+  pass,
   until,
 } from './test/table-pages.ts'
 import { testServer } from './test/test-support.ts'
@@ -180,21 +181,19 @@ test('a disconnected host can rejoin before the pod closes and a lost host expir
     await host.closed
     await until(async () => !(await guest.sync()).people[0]?.connected)
     expect((await guest.sync()).revision).toBeGreaterThan(revision)
-    clock.advance(HOST_GRACE_MS / 2)
-    await guest.sync()
+    await pass(clock, HOST_GRACE_MS / 2, guest)
     const back = connect(code, owner)
     expect(await back.sync()).toMatchObject({
       host: 0,
       you: 0,
       people: [{ connected: true }, { connected: true }],
     })
-    clock.advance(HOST_GRACE_MS / 2)
+    await pass(clock, HOST_GRACE_MS / 2, back, guest)
     back.ws.close()
     await back.closed
     await until(async () => !(await guest.sync()).people[0]?.connected)
-    clock.advance(HOST_GRACE_MS / 2)
-    await guest.sync()
-    clock.advance(HOST_GRACE_MS / 2)
+    await pass(clock, HOST_GRACE_MS - 1, guest)
+    clock.advance(1)
     expect(await guest.ended()).toBe('hostLeft')
     expect(await connect(code, owner).ended()).toBe('gone')
   } finally {
@@ -612,9 +611,8 @@ test('a cancelled or expired reservation releases both players and keeps their d
     const second = (await host!.say({ type: 'challenge', seat: 1 })).duel!.code
     const tableHost = connectTable(second, cookies[0]!, {}, server.base)
     await tableHost.sync()
-    clock.advance(HOST_GRACE_MS / 2)
-    await Promise.all([host!.sync(), guest!.sync(), tableHost.sync()])
-    clock.advance(HOST_GRACE_MS / 2)
+    await pass(clock, HOST_GRACE_MS - 1, host!, guest!, tableHost)
+    clock.advance(1)
     expect(await tableHost.ended()).toBe('gone')
     expect(await host!.sync()).toMatchObject({ duel: null, deck: decks[0] })
     expect(await guest!.sync()).toMatchObject({ duel: null, deck: decks[1] })
@@ -637,9 +635,7 @@ test('closing a pod leaves its active game to the ordinary table lifecycle', asy
 
     host!.ws.send(JSON.stringify({ type: 'close' }))
     expect(await guest!.ended()).toBe('hostLeft')
-    clock.advance(HOST_GRACE_MS / 2)
-    await Promise.all([tableHost.sync(), tableGuest.sync()])
-    clock.advance(HOST_GRACE_MS / 2)
+    await pass(clock, HOST_GRACE_MS, tableHost, tableGuest)
     expect(await tableGuest.sync()).toMatchObject({ stage: 'playing', game: 1 })
     expect(await tableHost.say({ type: 'finished', game: 1, winner: 2 })).toMatchObject({
       stage: 'lobby',

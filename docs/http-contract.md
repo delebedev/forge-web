@@ -119,7 +119,7 @@ one it has.
 
 `/api/friends/socket/table/<code>?v=1&page=<id>&as=<n>&game=<n>` accepts every connection that has the
 cookie and is within the limits, then closes it with a `TABLE_CLOSE` code if it cannot stay, because
-a page cannot read the status of a refused upgrade. Only a stopping server refuses it. Anything else that ends it is a lost connection.
+a page cannot read the status of a refused upgrade. Only a server that stops or waits for another one refuses it. Anything else that ends it is a lost connection.
 
 - A person is the browser's cookie plus `as`. The browser that creates the table hosts it as `as=1`.
   A new person gets the lowest open seat and the name `Player <seat>` until the page sends `name`. A name
@@ -142,6 +142,9 @@ a page cannot read the status of a refused upgrade. Only a stopping server refus
   waits for them on the new server, 120 seconds for its host. If the server cannot save its tables, it
   closes them with `restart`. While it stops, it answers 503 to a new table and to every connection,
   because `gone` would end a table that is only paused.
+- A new server may start while the old one still runs on the same state directory. Until the old one has
+  stopped, for at most 60 seconds, the new one answers 503 to a connection for a code it does not know,
+  for the same reason. [Running the server](deployment.md#replace-it) has the whole sequence.
 
 When a table closes the server logs one line: a random id, the reason, the format, the stage, counts of
 games, guests, reconnects, messages and bytes, the duration, a hash of the host's cookie and the host's

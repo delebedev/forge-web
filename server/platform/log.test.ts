@@ -1,5 +1,6 @@
-import { describe, expect, test } from 'bun:test'
+import { describe, expect, spyOn, test } from 'bun:test'
 import {
+  appendFileSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -11,6 +12,7 @@ import {
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import * as zlib from 'node:zlib'
 import { gunzipSync } from 'node:zlib'
 import { RollingLogFile, abbreviateLogger, formatLogLine } from './log.ts'
 
@@ -120,6 +122,24 @@ describe('RollingLogFile', () => {
       gunzipSync(readFileSync(join(directory, 'forge-web.2026-11-25.0.log.gz'))).toString(),
     ).toBe('first line\n')
     expect(readFileSync(join(directory, 'forge-web.log'), 'utf8')).toBe('third\n')
+  })
+
+  test('a rollover keeps what another server appends during the compression', () => {
+    const directory = mkdtempSync(join(tmpdir(), 'forge-web-log-'))
+    const file = join(directory, 'forge-web.log')
+    writeFileSync(file, 'first\n')
+    const { gzipSync } = zlib
+    using compress = spyOn(zlib, 'gzipSync').mockImplementationOnce((content) => {
+      appendFileSync(file, 'other\n')
+      return gzipSync(content)
+    })
+    const log = new RollingLogFile(directory, Date.now, 1)
+    log.write('own\n')
+    log.close()
+    expect(compress).toHaveBeenCalledTimes(2)
+    const [archive] = readdirSync(directory).filter((name) => name.endsWith('.gz'))
+    expect(gunzipSync(readFileSync(join(directory, archive!))).toString()).toBe('first\nother\n')
+    expect(readFileSync(file, 'utf8')).toBe('own\n')
   })
 
   test('startup removes archives older than seven days', () => {

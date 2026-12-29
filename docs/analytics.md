@@ -100,13 +100,13 @@ server-configurable.
 ### Replay archive
 
 With a bucket configured, the server also keeps every solo game for good
-(`server/replays/archive.ts`). Without one it archives nothing. The four settings go together:
-`LEYLINE_WEB_REPLAY_ARCHIVE_ENDPOINT`, `_BUCKET`, `_ACCESS_KEY_ID` and
-`_SECRET_ACCESS_KEY`. Any S3-compatible bucket works; keep it private, with a key
+(`server/replays/archive.ts`). Without one it archives nothing. [Four settings](deployment.md#what-one-server-needs)
+name it. Any S3-compatible bucket works; keep it private, with a key
 that reaches only that bucket.
 
 - **When:** each minute, one at a time, games that ended and games silent for 30
-  minutes. The first pass takes everything on disk, pinned journals included.
+  minutes, once an [older server](deployment.md#replace-it) has
+  stopped. The first pass takes everything on disk, pinned journals included.
 - **What:** `<yyyy>/<mm>/<dd>/<match>.<device>.<account>.jsonl.zst`, dated by the
   game's first upload. The first line is the header and status, the later lines
   are the uploaded chunks. Continuing a retained journal replaces its file.

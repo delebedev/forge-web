@@ -136,8 +136,15 @@ export async function until(done: () => boolean | Promise<boolean>) {
 export const LEAVE = JSON.stringify({ type: 'leave' })
 export const CLOSE = JSON.stringify({ type: 'close' })
 
-/** Lets time pass while these pages answer the relay's pings. */
-export async function pass(clock: RelayClock, ms: number, ...pages: Page[]) {
+/**
+ * Lets time pass while these pages answer the relay's pings. One `sync` does not wait for such an answer, so the
+ * steps are much shorter than the time between two pings.
+ */
+export async function pass(
+  clock: RelayClock,
+  ms: number,
+  ...pages: { sync: () => Promise<unknown> }[]
+) {
   for (let left = ms; left > 0; left -= 10_000) {
     clock.advance(Math.min(left, 10_000))
     await Promise.all(pages.map((page) => page.sync()))

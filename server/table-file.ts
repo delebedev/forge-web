@@ -1,5 +1,5 @@
 /** The tables a planned stop leaves for the next start, in one file. It holds browser ids: never log its content. */
-import { readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { linkSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { z } from 'zod'
 import {
   RelayPageSchema,
@@ -57,50 +57,66 @@ const SavedTableSchema = TableStateSchema.pick({
 const FileSchema = z.object({
   version: z.literal(VERSION),
   savedAt: z.number(),
+  /** The writer was itself waiting for an older server, which may still run. */
+  waiting: z.boolean().default(false),
   tables: z.array(SavedTableSchema),
 })
 
 const log = new Logger('forge.web.server.friends.TableFile')
 
-/** Whether the tables are safe on disk. */
-export function saveTables(file: string, tables: readonly Table[]): boolean {
-  const temporary = `${file}.tmp`
+/** Whether the tables are safe on disk, or `occupied` when another server just left its own there. */
+export function saveTables(
+  file: string,
+  tables: readonly Table[],
+  waiting: boolean,
+): boolean | 'occupied' {
+  const temporary = `${file}.${crypto.randomUUID()}.tmp`
   try {
     // The schema leaves out the sockets and the timer.
-    const content = FileSchema.parse({ version: VERSION, savedAt: Date.now(), tables })
-    // The mode counts only for a new file.
-    rmSync(temporary, { force: true })
+    const content = FileSchema.parse({ version: VERSION, savedAt: Date.now(), waiting, tables })
     writeFileSync(temporary, JSON.stringify(content), { mode: 0o600 })
-    renameSync(temporary, file)
+    // Unlike a rename, this never replaces a file.
+    linkSync(temporary, file)
     return true
   } catch (cause) {
+    if ((cause as NodeJS.ErrnoException).code === 'EEXIST') {
+      return 'occupied'
+    }
     log.error('Tables not saved', { error: errorName(cause) })
     return false
+  } finally {
+    rmSync(temporary, { force: true })
   }
 }
 
-/** The saved tables, once: the file is gone afterwards. None when it is missing, old or not understood. */
-export function takeTables(file: string): Table[] {
+/**
+ * The saved tables, once: the file is gone afterwards. None when it is missing, old or not understood.
+ * `last` says that the server which wrote it was the only other one.
+ */
+export function takeTables(file: string): { tables: Table[]; last: boolean } {
   let content: string
   try {
     content = readFileSync(file, 'utf8')
     rmSync(file)
   } catch (cause) {
-    if ((cause as NodeJS.ErrnoException).code !== 'ENOENT') {
+    const missing = (cause as NodeJS.ErrnoException).code === 'ENOENT'
+    if (!missing) {
       log.warn('Saved tables ignored', { reason: 'unreadable', error: errorName(cause) })
     }
-    return []
+    return { tables: [], last: !missing }
   }
   const saved = parse(content)
   if (saved === null || Date.now() - saved.savedAt > TABLE_FILE_MAX_AGE_MS) {
     log.warn('Saved tables ignored', { reason: saved === null ? 'not-understood' : 'too-old' })
-    return []
+    // An old file is left over from an earlier stop. One not understood comes from a newer server that just stopped.
+    return { tables: [], last: saved === null }
   }
-  return saved.tables.map((table) => ({
+  const tables = saved.tables.map((table) => ({
     ...table,
     grace: undefined,
     seats: table.seats.map((seat) => ({ ...seat, socket: null })),
   }))
+  return { tables, last: !saved.waiting }
 }
 
 function parse(content: string): z.infer<typeof FileSchema> | null {
