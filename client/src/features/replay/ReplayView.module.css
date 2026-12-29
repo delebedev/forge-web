@@ -286,7 +286,8 @@
   color: rgba(255, 205, 140, 0.95);
 }
 
-.loading { position: absolute; inset: 0; display: grid; place-items: center; background: var(--public-bg); color: var(--public-muted); }
+.loading { position: absolute; inset: 0; display: flex; background: var(--public-bg); }
+.loading p { position: absolute; inset: 0; display: grid; place-items: center; color: var(--public-text); }
 /* The board paints its cards a moment after it has their art. */
 .loading[data-lifted] { opacity: 0; pointer-events: none; transition: opacity .4s ease-out .5s; }
 

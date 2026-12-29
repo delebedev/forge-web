@@ -1,0 +1,59 @@
+.space, .overlay {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.space { min-height: 100%; }
+.overlay { position: absolute; inset: 0; z-index: 400; pointer-events: none; }
+.overlay button { pointer-events: auto; }
+/* Keep the label, track and Cancel still as the optional detail changes. */
+.loading {
+  margin: auto;
+  width: min(340px, calc(100% - 32px));
+  color: var(--public-text);
+  text-align: center;
+  font: 400 14px/20px var(--public-body);
+  text-shadow: 0 1px 8px #000;
+  animation: preparing-in 180ms ease 400ms both;
+}
+.title { display: block; font: 500 22px/30px var(--public-body); }
+.loading [role='progressbar'] {
+  width: min(248px, 100%);
+  margin: 18px auto 0;
+  height: 4px;
+  border-radius: 4px;
+  overflow: hidden;
+  background: #ffffff30;
+}
+.loading span {
+  display: block;
+  height: 100%;
+  background: var(--public-accent);
+  border-radius: inherit;
+  transition: width 240ms ease;
+}
+.loading [role='progressbar']:not([aria-valuenow]) span {
+  width: 35%;
+  animation: loading-sweep 1.5s ease-in-out infinite alternate;
+}
+.detail { margin: 10px 0 0; min-height: 40px; font-variant-numeric: tabular-nums; color: #d3d6df; transition: opacity 180ms; }
+.detail:empty { opacity: 0; }
+.loading button {
+  min-height: 44px;
+  padding: 0 16px;
+  font: 500 14px var(--public-body);
+  color: #d3d6df;
+  background: transparent;
+  border: none;
+  text-shadow: inherit;
+  cursor: pointer;
+}
+.loading button:disabled { opacity: .5; cursor: default; }
+.loading button:enabled:hover { color: var(--public-text); text-decoration: underline; }
+.loading:focus-within { animation: none; }
+@keyframes preparing-in { from { opacity: 0; visibility: hidden; } to { opacity: 1; visibility: visible; } }
+@keyframes loading-sweep { from { transform: translateX(0); } to { transform: translateX(185%); } }
+@media (prefers-reduced-motion: reduce) {
+  .loading { animation-duration: 0s; }
+  .loading span, .loading [role='progressbar']:not([aria-valuenow]) span { animation: none; transition: none; }
+}

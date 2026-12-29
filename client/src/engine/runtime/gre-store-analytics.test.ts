@@ -122,12 +122,34 @@ test('the first decision marks the board ready once for a player', () => {
   expect(store.isBrowserBoardReady).toBe(false)
   receive(fullGameState(1, {}))
   expect(store.isBrowserBoardReady).toBe(false)
+  expect(store.snapshot().boardReady).toBe(false)
   expect(readyEvents()).toHaveLength(0)
   const pass = availableActions(1, 1, [{ actionType: ActionType.Pass }])
   receive(fullGameState(1, {}), pass)
   receive(fullGameState(1, {}), pass)
   expect(store.isBrowserBoardReady).toBe(true)
+  expect(store.snapshot().boardReady).toBe(true)
   expect(readyEvents()).toHaveLength(1)
+})
+
+test('a replacement choice can be the first playable prompt', () => {
+  const receive = connect()
+  receive(fullGameState(1, {}), {
+    type: 39,
+    gameStateId: 1,
+    msgId: 2,
+    selectReplacementReq: {
+      replacements: [101, 102].map((objectInstance) => ({
+        objectInstance,
+        replacementEffectId: objectInstance + 1,
+        uniqueAbilityId: objectInstance + 2,
+        abilityGrpId: objectInstance + 3,
+        affectedObject: 103,
+      })),
+    },
+  })
+  expect(store.snapshot().prompt?.kind).toBe('replacement')
+  expect(store.snapshot().boardReady).toBe(true)
 })
 
 test('a spectator needs only the first game state to see a ready board', () => {
@@ -202,4 +224,22 @@ test('completion counts AI timeouts during startup and play for this match only'
   expect(results).toHaveLength(1)
   expect(results[0]?.data).toMatchObject({ ai_timeouts: 2, hidden: false, hidden_ms: 0 })
   expect(liveMatches.read()).toEqual([])
+})
+
+test('private seats see their hand before their decision without reporting a browser start', () => {
+  const receive = connect({ privateMatch: true })
+  receive(fullGameState(1, { turnInfo: { turnNumber: 0 } }))
+  expect(store.snapshot().boardReady).toBe(false)
+  receive(hand(0))
+  expect(store.snapshot().boardReady).toBe(true)
+  expect(readyEvents()).toHaveLength(0)
+  store.clearSession()
+  expect(store.snapshot().boardReady).toBe(false)
+})
+
+test('a private seat rejoining a later turn needs neither a hand nor a prompt', () => {
+  const receive = connect({ privateMatch: true })
+  receive(fullGameState(20, { turnInfo: { turnNumber: 4 } }))
+  expect(store.snapshot()).toMatchObject({ boardReady: true, hand: [], prompt: null })
+  expect(readyEvents()).toHaveLength(0)
 })

@@ -1,3 +1,4 @@
+import { LoadingStatus } from '@shared/ui/LoadingStatus'
 import { useState } from 'react'
 import type { PodPick } from '@contract/pod-wire'
 import { useCardIndex } from '@features/decks/use-card-index'
@@ -71,7 +72,12 @@ export function PodDraft({ state, connected, send, onLeave }: PodScreenProps) {
 
   // The card index changes the sort order. Keep the first pack still once it is clickable.
   if (view?.pack.length && !index && !failed) {
-    return <p role="status">Loading your pack…</p>
+    return (
+      <LoadingStatus
+        title="Loading your pack"
+        action={{ label: 'Leave draft', onClick: onLeave }}
+      />
+    )
   }
 
   return (

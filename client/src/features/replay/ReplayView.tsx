@@ -11,6 +11,7 @@
  * picker, or pass `?src=<path>` to fetch one.
  */
 
+import { LoadingStatus } from '@shared/ui/LoadingStatus'
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { positionOf } from '@shell/chrome-derive'
 import { greNormalizer } from '@engine/replay/gre-enum-names'
@@ -29,7 +30,7 @@ import {
 import { createExternalStore } from '@shared/react/create-external-store'
 import { cx } from '@shared/react/cx'
 import { artCropUrl } from '@shared/cards/scryfall'
-import { Board } from '@features/match/tabletop/Board'
+import { Board, EmptyPlaymat } from '@features/match/tabletop/Board'
 import { buildReplayTimeline, nextStackRun, type ReplayTimeline } from './replay-timeline'
 import type { CuratedReplay } from './curated-replays'
 import styles from './ReplayView.module.css'
@@ -457,13 +458,15 @@ export function ReplayView({
         </aside>
       )}
       {curated && (
-        <p
-          className={styles.loading}
-          role={error ? 'alert' : undefined}
-          data-lifted={loaded || undefined}
-        >
-          {loaded ? '' : error}
-        </p>
+        <div className={styles.loading} data-lifted={loaded || undefined}>
+          <EmptyPlaymat />
+          {!loaded &&
+            (error ? (
+              <p role="alert">{error}</p>
+            ) : (
+              <LoadingStatus overlay title="Opening replay" />
+            ))}
+        </div>
       )}
     </div>
   )

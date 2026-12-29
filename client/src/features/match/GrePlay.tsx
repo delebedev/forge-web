@@ -1,3 +1,4 @@
+import { GameLoading, TableLoading } from './GameLoading'
 import { reviewEvents } from '@shared/observability/analytics-review'
 import { TurnStrip } from './TurnStrip'
 import { timelineTurns, turnPreview } from './timeline-turns'
@@ -10,7 +11,7 @@ import {
   UPDATE_BROWSER,
   UPDATE_BROWSER_STEPS,
 } from '@engine/worker/browser-support'
-import { greSession } from '@engine/runtime/gre-session'
+import { greSession, type GreSessionSnapshot } from '@engine/runtime/gre-session'
 import { launchFailure, type LaunchError } from './launch-failure'
 import { greStore } from '@engine/runtime/gre-store'
 import { boardCommands } from './board-commands'
@@ -19,7 +20,7 @@ import { useBoardSnapshot } from '@engine/runtime/hooks'
 import type { GreStartConfig } from '@engine/runtime/start'
 import { useBoardReport } from './useBoardReport'
 import { cx } from '@shared/react/cx'
-import { Board } from './tabletop/Board'
+import { Board, EmptyPlaymat } from './tabletop/Board'
 import { BoardFamiliar } from './familiar/BoardFamiliar'
 import { usePrioritySnapshot } from './priority-runtime'
 import styles from './GrePlay.module.css'
@@ -53,13 +54,15 @@ export function GrePlay({
   browserRecovered = false,
   browserRecoveryFailed = false,
   browserPhase = 'idle',
-  browserStatus = '',
+  browserProgress,
+  browserStatus,
   browserError = '',
   playAgainLabel,
   outcomeExtra,
   outcomeContent,
   winHoldMs,
   tableControls,
+  tableClosed,
   backLabel,
 }: {
   initialConfig?: GreStartConfig | null
@@ -79,7 +82,8 @@ export function GrePlay({
   onReloadPage?: () => void
   browserRecovered?: boolean
   browserRecoveryFailed?: boolean
-  browserPhase?: 'idle' | 'preparing' | 'active' | 'recovering' | 'failed' | 'lost'
+  browserPhase?: GreSessionSnapshot['browserPhase'] | 'opening-puzzle'
+  browserProgress?: GreSessionSnapshot['browserProgress']
   browserStatus?: string
   browserError?: string
   playAgainLabel?: string
@@ -87,11 +91,20 @@ export function GrePlay({
   outcomeContent?: ReactNode
   winHoldMs?: number
   tableControls?: ReactNode
+  tableClosed?: boolean
   backLabel?: string
 }) {
   const board = useBoardSnapshot()
-  const waitingForBrowserState = browserPhase === 'active' && board.gameStateId === 0
-  const preparingBrowser = browserPhase === 'preparing' || waitingForBrowserState
+  const waitingForBrowserState =
+    (browserPhase === 'active' || (browserPhase === 'idle' && !!initialConfig)) &&
+    !board.boardReady &&
+    !board.gameOver &&
+    !board.connectionClose
+  const showEmptyPlaymat =
+    waitingForBrowserState ||
+    browserPhase === 'preparing' ||
+    browserPhase === 'opening-puzzle' ||
+    browserPhase === 'recovering'
   const priorityState = usePrioritySnapshot()
   const [acknowledgedRecovery, setAcknowledgedRecovery] = useState('')
   const showRecoveryNotice = browserRecovered && acknowledgedRecovery !== initialConfig?.matchId
@@ -387,34 +400,21 @@ export function GrePlay({
           </section>
         )}
 
-        {(preparingBrowser || browserPhase === 'recovering') && browserStatus && !unsupported && (
-          <section
-            // A warm challenge start is ready in well under 400 ms; its status fades in only after that.
-            className={cx(styles.launchError, initialConfig?.challengeId && styles.preparing)}
-            role="status"
-          >
-            <strong>
-              {browserPhase === 'recovering'
-                ? 'Recovering browser game'
-                : initialConfig?.autoRetry
-                  ? 'Starting again'
-                  : initialConfig?.challengeId
-                    ? initialConfig.privateMatch
-                      ? 'Preparing position'
-                      : 'Preparing challenge'
-                    : 'Preparing browser game'}
-            </strong>
-            <p>{waitingForBrowserState ? 'Preparing your opening hand…' : browserStatus}</p>
-            {initialConfig?.challengeId && !initialConfig.privateMatch && (
-              <p>Keep this tab open. Later challenges reuse the engine.</p>
-            )}
-            {onBackToPlay && (
-              <button type="button" onClick={leaveGame}>
-                Cancel
-              </button>
-            )}
-          </section>
-        )}
+        {showEmptyPlaymat && tableControls !== undefined && !tableClosed && <TableLoading />}
+        {showEmptyPlaymat &&
+          tableControls === undefined &&
+          !unsupported &&
+          !launchError &&
+          !leaveError && (
+            <GameLoading
+              recovering={browserPhase === 'recovering'}
+              position={!!initialConfig?.challengeId && !!initialConfig.privateMatch}
+              puzzle={browserPhase === 'opening-puzzle' || initialConfig?.gameType === 'puzzle'}
+              status={browserStatus}
+              progress={waitingForBrowserState ? undefined : browserProgress}
+              onCancel={onBackToPlay ? leaveGame : undefined}
+            />
+          )}
 
         {browserPhase === 'failed' && browserError && !launchError && (
           <BrowserStoppedPanel
@@ -491,7 +491,8 @@ export function GrePlay({
             </button>
           </section>
         )}
-        {browserPhase !== 'recovering' && (
+        {showEmptyPlaymat && <EmptyPlaymat tableControls={tableControls} />}
+        {!showEmptyPlaymat && (
           <Board
             board={board}
             interactive={interactive}

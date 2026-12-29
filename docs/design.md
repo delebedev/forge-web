@@ -1,5 +1,11 @@
 # Forge Web design
 
+Start with what the player needs to see and decide.
+
+- **Match visual weight to the attention needed.** Keep routine status quiet. Make a choice easy to find. If play stops, explain what happened and how to continue.
+- **Give one job one surface.** Use a panel when grouping or readability calls for it. Before adding a screen, dialog or variant, explain what the current surface cannot do.
+- **Keep the layout steady as content changes.** Reserve space for changing details. A loading message should never move a target under the pointer.
+
 Keep the battlefield in view while the player makes a decision. At a glance,
 they should see both life totals, whose turn it is, the current phase and
 what they can do next. Keep the primary action visible as choices scroll.
@@ -7,9 +13,9 @@ what they can do next. Keep the primary action visible as choices scroll.
 The timeline tells you when, the history tells you what, and the battlefield shows you why.
 Give each interaction one natural home. The timeline belongs to the battlefield and stays there when the game ends.
 
-Use warm charcoal for the default table, off-white for text and clay for actions.
-Card art supplies most of the color. Keep names and game state readable
-when artwork is unavailable.
+Use warm charcoal for the interface, off-white for text and clay for actions.
+Let the playmat and card art carry the color. Keep names and game state
+readable when artwork is unavailable.
 
 Preserve keyboard shortcuts and visible focus. A player should be able to
 find essential information without hovering. Check a changed interaction
@@ -19,9 +25,9 @@ in a game as well as in any [Storybook examples](storybook.md) that cover it.
 
 Use the transparent [Forge mark](../client/public/forge.svg) in the product. Browser and installed app icons put the same mark on charcoal. After changing the mark, run `sh client/tools/generate-icons.sh` with ImageMagick to refresh the checked-in icons.
 
-Primary clay marks an available commitment, active priority and combat links. Its lighter hover state adds feedback without changing the surface. Playable cards in hand use a 2px soft yellow ring (`--hand-playable-border`) to distinguish availability from clay actions and red card frames. Neutral charcoal is the canvas; the lighter neutral surface supports forms, dialogs and previews. Off-white carries essential text; muted warm gray carries secondary labels. Translucent text-colored lines and fields define boundaries without enclosing every region. Error coral remains distinct from normal muted status text.
+Use the lighter charcoal surface for forms, dialogs and previews. Off-white carries essential text; muted warm gray carries secondary labels. Translucent text-colored lines and fields define boundaries without enclosing every region. Error coral remains distinct from normal muted status text.
 
-**The Action Accent Rule.** Clay marks commitments, priority and combat. On the battlefield, turquoise edges show available actions, with a thinner edge for mana. A heavier amber edge marks the player’s selection. Reserve off-white outlines for keyboard focus and soft yellow rings for playable cards in hand.
+**The Action Accent Rule.** By default, use solid clay for the primary action and a lighter shade on hover. A thin clay line can show progress or the current position. Clay also marks active priority. On the battlefield, turquoise edges show available actions, with a thinner edge for mana. A heavier amber edge marks the player’s selection. Reserve off-white outlines for keyboard focus and soft yellow 2px rings (`--hand-playable-border`) for playable cards in hand.
 
 The board starts on the Celestial playmat, a dark blue picture. Settings also offers other illustrated playmats and Classic, a quiet radial tonal gradient, so board text and cues must stay readable over each of them. Card faces, mana symbols, state colors and card backs keep their own semantics; the interface palette does not recolor them. Shared colors and typefaces live in [public-theme.css](../client/src/shell/public-theme.css) and apply to the root, `.public-theme` and `[data-board]`.
 
@@ -38,7 +44,7 @@ Use scale, weight and spacing to set the hierarchy.
 - **Card titles.** Scale with card width. Shrink to 6px before using an ellipsis, leaving room for the mana cost. Deck piles and Add Cards use the same title face at up to 11px, including on covered cards.
 - **Rules.** Hover, inspection and the stack share a 14px reading size. Keep artwork steady. In inspection, tighten dense rules to 13px or 12px, then scroll the text. Keep chapter numbers and loyalty costs beside their effects and clear of the card’s stats.
 
-Use tabular numerals for life totals so the digits stay aligned as life changes. Desktop actions use 16px, body text 15px and captions 13px. Outcome headings expand with available space (32–48px). These compact game labels are contextual, not a default body size for new pages.
+Use tabular numerals for changing values such as life totals and percentages. Desktop actions use 16px, body text 15px and captions 13px. Outcome headings expand with available space (32–48px). These compact game labels are contextual, not a default body size for new pages.
 
 **The Card Art Rule.** Let card art carry richness. Use compact interface text for identity and state; inspect the full face for rules text.
 
@@ -58,17 +64,28 @@ Desktop acceptance covers 1280×720, 1440×900, 1440×1080 and 1920×1080 or lar
 - Puzzle end: a solved puzzle stays on the board for 1.2 seconds after its last motion (a tap shows the result sooner), so the winning damage and life total are seen; a missed one opens its result at once. The result speaks in puzzle terms: Solved or Not solved yet, how it ended, the tries it took and the daily streak, the bundled set as one dot per puzzle, and one primary action: the next unsolved puzzle by name after a solve, Retry after a miss. Progress stays on the device.
 - Shell: the shared public header remains compact (64px). Existing landing/login continuity, deck setup, library and editor compositions retain their local ownership while inheriting shared theme tokens.
 
-**The Action Button Rule.** One main button takes the player on. Next shows the step the engine names in a small caption. On desktop, other destinations stay in the accessible description. Clay marks the main action and red commits attackers. Compact layouts also show captions on passes and combat choices, use red for blocks and damage, and use off-white for passing. With attackers chosen the caption says “To blockers”, because the engine cannot know of blocks before the attack is declared. “No attacks”, “End turn” and the step before the draw or cleanup step have no caption. A second choice is outlined. “Pass turn” is quiet text below.
+**The Action Button Rule.** Give a decision at most one visually dominant action. When play continues automatically, keep optional actions such as Cancel quiet. Next shows the step the engine names in a small caption. On desktop, other destinations stay in the accessible description. Clay marks the main action and red commits attackers. Compact layouts also show captions on passes and combat choices, use red for blocks and damage, and use off-white for passing. With attackers chosen the caption says “To blockers”, because the engine cannot know of blocks before the attack is declared. “No attacks”, “End turn” and the step before the draw or cleanup step have no caption. A second choice is outlined. “Pass turn” is quiet text below.
 
 **The Visible Commitment Rule.** Scroll decision choices inside their body. Keep the decision heading and commitment footer outside that scrolling area.
 
 [Tabletop](adr/012-tabletop-rendering.md) owns the match layout. Keep surface styles scoped to the board and shared controls in their CSS Modules. Board geometry, projection and input must agree on each visible instance.
 
+## Waiting and transitions
+
+Use [LoadingStatus](../client/src/shared/ui/LoadingStatus.tsx) when the whole task is waiting.
+Keep it inside the area being prepared, so a replay can load while the player signs in.
+For a local change like checking a deck, show the status beside the affected control.
+
+- Take the player straight to the destination. After Start game, show the selected playmat. Reveal the table when there is a hand, decision or position to see. Leave unknown life totals and turn labels off the screen.
+- Let short waits pass quietly. For longer waits, center the task label and a thin progress bar directly on the playmat. Use “Starting game”, “Opening puzzle” or “Resuming game”. Reserve room below the bar for changing details so the label and Cancel, when offered, stay put.
+- Show a percentage only for work with a known total. “Loading rules · 58%” describes just that step. When the total is unknown, use the same bar to indicate activity. Keep it still with reduced motion.
+- Name the player you’re waiting for when the game identifies them. If the player needs to intervene, make the next action clear.
+
 ## Screens outside the game
 
 When navigation already names the page, use the first row for actions and choices.
 
-Give one job one surface. Before adding another screen, dialog or variant, say what the existing one cannot do. A deck looks and works the same wherever it is opened.
+A deck looks and works the same wherever it is opened.
 
 Keep the page still and let its content scroll, in one direction. Space is earned all the time: what is read now and then floats or opens on demand. Opening a tool leaves the content in view and at its height.
 
@@ -84,7 +101,7 @@ Design with real, untidy content and try it at tablet landscape before anything 
 
 Give the same item the same face wherever it appears. A deck keeps its name and artwork from the collection to its seat at the table. Crop around the subject. At thumbnail size, show the art and set the name beside it so nobody has to read a tiny card.
 
-Keep the decision in view while the choices scroll. In Play, the matchup and Start game stay put. A loading message should never move a target under the pointer. When details expand, hold the heading still and grow down into the space available.
+Keep the decision in view while the choices scroll. In Play, the matchup and Start game stay put. When details expand, hold the heading still and grow down into the space available.
 
 Let the object open its details. Give that target visible hover and keyboard focus, and use the accent for the action that changes the choice. When Change becomes Cancel in place, show Back only where the active seat is out of view.
 

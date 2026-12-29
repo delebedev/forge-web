@@ -55,6 +55,7 @@ test('shows the outstanding players, pass direction and held cards while waiting
     />,
   )
   expect(html).toContain('Waiting for a pack')
+  expect(html).not.toContain('role="progressbar"')
   expect(html).toContain('Still picking: Jo')
   expect(html).toContain('Disconnected: Sam')
   expect(html).toContain('Pass right')
@@ -69,5 +70,7 @@ test('does not offer a pick while card metadata could still reorder the pack', (
     <PodDraft state={state} connected send={() => {}} onLeave={() => {}} />,
   )
   expect(html).toContain('Loading your pack')
+  expect(html).toContain('role="progressbar"')
+  expect(html).toContain('Leave draft')
   expect(html).not.toContain('Pick a card')
 })

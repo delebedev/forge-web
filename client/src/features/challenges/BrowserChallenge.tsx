@@ -182,43 +182,42 @@ export function BrowserChallenge({ challengeId }: { challengeId: string }) {
     return greSession.playAgain()
   }
 
-  if (failure || !position || session.config?.challengeId !== challengeId) {
+  if (failure) {
     return (
       <main className={`public-theme ${styles.loading}`}>
         <h1>{position?.name ?? 'Finding a challenge'}</h1>
-        {failure ? (
-          <div role="alert">
-            <p>{failure}</p>
-            <Button
-              onClick={() => {
-                setStoppedId(null)
-                setLoadAttempt((value) => value + 1)
-              }}
-            >
-              Try again
-            </Button>
-            <Button variant="secondary" onClick={nextChallenge}>
-              Another challenge
-            </Button>
-          </div>
-        ) : (
-          <p role="status">Preparing the position…</p>
-        )}
+        <div role="alert">
+          <p>{failure}</p>
+          <Button
+            onClick={() => {
+              setStoppedId(null)
+              setLoadAttempt((value) => value + 1)
+            }}
+          >
+            Try again
+          </Button>
+          <Button variant="secondary" onClick={nextChallenge}>
+            Another challenge
+          </Button>
+        </div>
       </main>
     )
   }
 
+  // Keep the same loading surface while the puzzle file gives way to engine startup.
+  const opening = !position || session.config?.challengeId !== challengeId
   return (
     <div className={styles.matchRoom}>
       <GrePlay
-        initialConfig={session.config}
-        autoStart={session.browserPhase !== 'lost'}
+        initialConfig={opening ? null : session.config}
+        autoStart={!opening && session.browserPhase !== 'lost'}
         launchKey={session.launchKey}
         showDeckConfig={false}
         showHeader={false}
         showHeaderActions={false}
-        browserPhase={session.browserPhase}
-        browserStatus={session.browserStatus}
+        browserPhase={opening ? 'opening-puzzle' : session.browserPhase}
+        browserStatus={opening ? '' : session.browserStatus}
+        browserProgress={opening ? undefined : session.browserProgress}
         browserError={session.browserError}
         browserRecovered={session.browserRecovered}
         browserRecoveryFailed={session.browserRecoveryFailed}

@@ -14,7 +14,7 @@ const player = (seat: number, name: string, connected = true): PodPerson => ({
   playing: false,
 })
 
-function lobby(state: Partial<PodLobbyProps['state']> = {}, connected = true) {
+function lobby(state: Partial<PodLobbyProps['state']> = {}, connected = true, busy = false) {
   return renderToStaticMarkup(
     <PodLobby
       state={{
@@ -33,7 +33,7 @@ function lobby(state: Partial<PodLobbyProps['state']> = {}, connected = true) {
       connected={connected}
       send={() => {}}
       start={() => {}}
-      busy={false}
+      busy={busy}
       onLeave={() => {}}
     />,
   )
@@ -63,8 +63,16 @@ test('the guest can rename or leave without host controls', () => {
 })
 
 test('the connection state separates joining from rejoining a known seat', () => {
-  expect(lobby({ people: [] }, false)).toContain('Connecting to the draft pod…')
+  expect(lobby({ people: [] }, false)).toContain('Connecting to the draft pod')
   const rejoining = lobby({}, false)
   expect(rejoining).toContain('Reconnecting to the draft pod…')
   expect(rejoining).toMatch(/<button[^>]*disabled[^>]*>Change name<\/button>/)
+})
+
+test('opening boosters keeps the host exit and shows activity without a second start action', () => {
+  const html = lobby({}, true, true)
+  expect(html).toContain('Opening boosters')
+  expect(html).toContain('role="progressbar"')
+  expect(html).toContain('Close pod')
+  expect(html).not.toContain('Start draft')
 })

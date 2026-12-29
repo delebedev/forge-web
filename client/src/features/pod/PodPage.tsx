@@ -1,4 +1,5 @@
 import { useEffect, useState, useSyncExternalStore } from 'react'
+import { LoadingStatus } from '@shared/ui/LoadingStatus'
 import { Button } from '@shared/ui/Button'
 import { Modal } from '@shared/ui/Modal'
 import { TableEnd } from '@features/table/TableEnd'
@@ -60,7 +61,7 @@ export function PodPage({ code }: { code: string }) {
         ) : end ? (
           <TableEnd end={end} host={!!state && host} />
         ) : (
-          <TableMessage waiting title="Joining the draft pod…" />
+          <LoadingStatus title="Joining the draft pod" />
         )}
       </TableFrame>
     )

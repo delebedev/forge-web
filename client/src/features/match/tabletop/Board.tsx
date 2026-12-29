@@ -140,6 +140,20 @@ function Surface({
   return <div className="tabletop-surface" inert={watchOnly} ref={element} />
 }
 
+export function EmptyPlaymat({ tableControls }: Pick<BoardProps, 'tableControls'>) {
+  const view = useBoardView()
+  return (
+    <div className={styles.board} data-playmat={view.playmat}>
+      <div className="tabletop-surface" aria-hidden="true" />
+      {tableControls && (
+        <div className={styles.options}>
+          <BoardSettings links={tableControls} />
+        </div>
+      )}
+    </div>
+  )
+}
+
 export function Board({
   board: snapshot,
   commands,

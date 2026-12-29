@@ -321,7 +321,10 @@ export const FullTableReady: Story = {
   play: async () => {
     await opensOwnAndComputerDecks()
     await press('Start game')
-    await expect(screen.getByRole('heading', { name: 'Dealing opening hands…' })).toBeVisible()
+    await expect(
+      await screen.findByRole('progressbar', { name: 'Dealing opening hands' }),
+    ).toBeVisible()
+    await expect(button('Close table')).toBeEnabled()
   },
 }
 
@@ -504,6 +507,7 @@ export const TableEndedDuringTheGame: Story = {
   },
   play: async () => {
     await expect(screen.getByRole('alert')).toHaveTextContent('The host left.')
+    await expect(screen.queryByRole('progressbar')).toBeNull()
     await expect(button('Close the board')).toBeVisible()
   },
 }

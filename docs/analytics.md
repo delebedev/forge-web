@@ -396,7 +396,7 @@ primary pointer (an Android tablet asking for desktop sites); otherwise
 `desktop`, including a touch laptop, whose primary pointer is fine.
 
 A failed start restarts once on a fresh worker and module before the player
-sees the stopped panel; meanwhile the progress panel is headed "Starting again".
+sees the stopped panel. The loading detail says “Starting again with a fresh engine…” while the task heading stays in place.
 A slow download does not restart: a `ceiling` deadline, an `idle` deadline
 before `runtime-ready`, or a download the worker found stalled through its own
 retries goes straight to the panel, since a restart downloads again from zero.

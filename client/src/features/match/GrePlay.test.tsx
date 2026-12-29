@@ -1,7 +1,9 @@
-import { tableTargetBoard } from './catalogue/table-fixtures'
+import { greStore } from '@engine/runtime/gre-store'
+import { TablePeopleContext } from './people'
+import { tablePeople, tableTargetBoard } from './catalogue/table-fixtures'
 import { Board } from './tabletop/Board'
 import { outcomeBoard } from './catalogue/fixtures'
-import { afterAll, beforeAll, expect, test } from 'bun:test'
+import { afterAll, beforeAll, expect, spyOn, test } from 'bun:test'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { GrePlay } from './GrePlay'
 
@@ -25,11 +27,80 @@ afterAll(() => {
 })
 
 test('the engine is ready before its first board: the start still says what it waits for', () => {
-  const html = renderToStaticMarkup(
-    <GrePlay browserPhase="active" browserStatus="Starting the match…" onBackToPlay={() => {}} />,
-  )
-  expect(html).toContain('Preparing your opening hand…')
+  const html = renderToStaticMarkup(<GrePlay browserPhase="active" onBackToPlay={() => {}} />)
+  expect(html).toContain('Starting game')
+  expect(html).not.toContain('aria-valuenow')
   expect(html).toContain('Cancel')
+})
+
+test('a solo start shows the selected playmat without the battlefield or its controls', () => {
+  for (const browserPhase of ['idle', 'preparing', 'active'] as const) {
+    const html = renderToStaticMarkup(
+      <GrePlay
+        initialConfig={{ execution: 'browser', gameType: 'commander', attemptId: 'start' }}
+        browserPhase={browserPhase}
+        onBackToPlay={() => {}}
+      />,
+    )
+    expect(html).toContain('data-playmat=')
+    expect(html).not.toContain('aria-label="Battlefield"')
+    expect(html).not.toContain('Board options')
+    if (browserPhase !== 'idle') {
+      expect(html).toContain('Cancel')
+    }
+  }
+})
+
+test('puzzles and recovery also start on a bare playmat', () => {
+  for (const browserPhase of ['preparing', 'active', 'recovering'] as const) {
+    const html = renderToStaticMarkup(
+      <GrePlay
+        initialConfig={{ execution: 'browser', gameType: 'puzzle', challengeId: 'puzzle' }}
+        browserPhase={browserPhase}
+      />,
+    )
+    expect(html).toContain('data-playmat=')
+    expect(html).not.toContain('Battlefield')
+    expect(html).toContain(browserPhase === 'recovering' ? 'Resuming game' : 'Opening puzzle')
+  }
+})
+
+test('a private table keeps its options available before the deal', () => {
+  const html = renderToStaticMarkup(
+    <GrePlay browserPhase="active" tableControls={<button>Leave table</button>} />,
+  )
+  expect(html).toContain('data-playmat=')
+  expect(html).toContain('Board options')
+  expect(html).not.toContain('Battlefield')
+})
+
+test('only the detail and bar change when the rules finish loading', () => {
+  for (const progress of [{ kind: 'rules' as const, done: 58, total: 100 }, undefined]) {
+    const html = renderToStaticMarkup(
+      <GrePlay browserPhase="preparing" browserProgress={progress} onBackToPlay={() => {}} />,
+    )
+    expect(html).toContain('Starting game')
+    expect(html).toContain('role="progressbar"')
+    expect(html).toContain('Cancel')
+    expect(html.includes('aria-valuenow="58"')).toBe(!!progress)
+    expect(html.includes('Loading rules · 58%')).toBe(!!progress)
+  }
+})
+
+test('fetching the puzzle and starting the engine share the same loading screen', () => {
+  const render = (opening: boolean) =>
+    renderToStaticMarkup(
+      <GrePlay
+        browserPhase={opening ? 'opening-puzzle' : 'preparing'}
+        initialConfig={opening ? null : { gameType: 'puzzle' }}
+        showHeader={false}
+        showDeckConfig={false}
+        onBackToPlay={() => {}}
+      />,
+    )
+  expect(render(true)).toContain('Opening puzzle')
+  expect(render(true)).toContain('Cancel')
+  expect(render(true)).toBe(render(false))
 })
 
 test('the result has a single battlefield action and keeps the fallback without history', () => {
@@ -52,4 +123,52 @@ test('solo review names the active seat and preserves the viewer perspective', (
     )
   expect(status(3)).toContain('Seat 3’s turn')
   expect(status(board.viewerSeatId)).toContain('Your turn')
+})
+
+test('a table before the deal names the people who are away', () => {
+  const html = renderToStaticMarkup(
+    <TablePeopleContext value={tablePeople({ away: [2, 3] })}>
+      <GrePlay browserPhase="active" tableControls={<button>Leave table</button>} />
+    </TablePeopleContext>,
+  )
+  expect(html).toContain('Waiting for Ada and Bo to reconnect.')
+  expect(html).toContain('Board options')
+  expect(html).not.toContain('Starting game')
+})
+
+test('an exceptional start is announced below the same title, separate from percentages', () => {
+  const html = renderToStaticMarkup(
+    <GrePlay browserPhase="preparing" browserStatus="Connection interrupted, downloading again…" />,
+  )
+  expect(html).toContain('Starting game')
+  expect(html).toContain('role="status">Connection interrupted, downloading again…')
+  const measured = renderToStaticMarkup(
+    <GrePlay browserPhase="preparing" browserProgress={{ kind: 'rules', done: 5, total: 10 }} />,
+  )
+  expect(measured).not.toContain('role="status">Loading rules')
+  expect(measured).toContain('aria-valuenow="50"')
+})
+
+test('a result or closed connection before the first choice ends loading', () => {
+  const empty = greStore.snapshot()
+  const snapshot = spyOn(greStore, 'snapshot')
+  try {
+    for (const board of [
+      { ...outcomeBoard(), boardReady: false },
+      {
+        ...empty,
+        boardReady: false,
+        connectionClose: { code: 1006, category: 'transient' as const },
+      },
+    ]) {
+      snapshot.mockReturnValue(board)
+      greStore['publish']()
+      const html = renderToStaticMarkup(<GrePlay browserPhase="active" />)
+      expect(html).not.toContain('role="progressbar"')
+      expect(html).toContain(board.gameOver ? 'Victory' : 'Battlefield')
+    }
+  } finally {
+    snapshot.mockRestore()
+    greStore['publish']()
+  }
 })

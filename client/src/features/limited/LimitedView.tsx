@@ -5,6 +5,7 @@
  * start games through `greSession`.
  */
 
+import { LoadingStatus } from '@shared/ui/LoadingStatus'
 import { useEffect, useRef, useState } from 'react'
 import type { SealedSet } from '@shared/api/contracts'
 import { loadCardIndex } from '@shared/cards/card-index'
@@ -36,7 +37,6 @@ const CONFIG = {
     subtitle: '',
     startLabel: 'Start Draft',
     startingLabel: 'Starting draft...',
-    connectingLabel: 'Starting draft...',
     initialSide: 'mainboard' as const,
     formats: ['draft'] as string[],
     finishedLabel: 'Draft Complete',
@@ -47,7 +47,6 @@ const CONFIG = {
     subtitle: 'Open 6 booster packs and build a 40-card deck',
     startLabel: 'Open Packs',
     startingLabel: 'Opening packs...',
-    connectingLabel: 'Opening booster packs...',
     initialSide: 'sideboard' as const,
     formats: ['sealed'] as string[],
     finishedLabel: 'Sealed Complete',
@@ -352,11 +351,10 @@ export function LimitedView({
 
   if (phase === 'connecting') {
     return (
-      <div className={styles.phaseMessage}>
-        <h2>{selected?.name}</h2>
-        <div className={styles.spinner} />
-        <p className={styles.connectingLabel}>{cfg.connectingLabel}</p>
-      </div>
+      <LoadingStatus
+        title={mode === 'draft' ? 'Starting draft' : 'Opening booster packs'}
+        detail={selected?.name}
+      />
     )
   }
 
@@ -421,12 +419,7 @@ export function LimitedView({
   }
 
   if (phase === 'playing') {
-    return (
-      <div className={styles.phaseMessage}>
-        <h2>Game Time</h2>
-        <p>Transitioning to GRE match</p>
-      </div>
-    )
+    return <LoadingStatus title="Starting game" />
   }
 
   // phase === 'finished'

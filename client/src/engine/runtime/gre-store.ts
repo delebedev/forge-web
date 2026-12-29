@@ -169,6 +169,7 @@ export class GreStore {
 
   private motionGeneration = 0
   private openingBatch = false
+  private boardReady = false
   private lastingSteps: { seq: number; hints: ReturnType<typeof presentationHints> }[] = []
 
   /**
@@ -509,6 +510,7 @@ export class GreStore {
       ...this.actionNotice.view(this.state.turn.turnNumber, this.state),
       status: this.status,
       connectionClose: this.connectionClose,
+      boardReady: this.boardReady,
       gameStateId: this.gameStateId,
       phaseName: phaseLabel(displayTurn.phase),
       stepName: stepLabel(displayTurn.step),
@@ -949,6 +951,7 @@ export class GreStore {
   }
 
   private resetGameState(viewerSeatId = EMPTY_GAME_STATE.viewerSeatId): void {
+    this.boardReady = false
     this.state = { ...EMPTY_GAME_STATE, viewerSeatId }
     this.cursor.reset()
     this.motionGeneration++
@@ -1059,6 +1062,13 @@ export class GreStore {
         ready = this.isReadyMessage(message.type ?? 0) || ready
       }
       if (batch.messages.length > 0) {
+        // A visible prompt can precede the first lifecycle decision (for example, a replacement).
+        // Private games also show a dealt hand while another seat decides first.
+        this.boardReady ||=
+          ready ||
+          this.prompt !== null ||
+          (this.privateMatch &&
+            (this.turnNumber > 0 || this.authoritativeProjection().hand.length > 0))
         this.events.emit('framesFolded', batch.messages, ready)
       }
     } finally {
