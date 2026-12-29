@@ -3458,10 +3458,23 @@ describe('resuming a saved browser match', () => {
 
     it('shows the stopped panel when the retry dies at the same answer, with the save kept', async () => {
       const game = await live()
+      const { matchId } = game.session.config!
+      ;(
+        game.session as unknown as { onBrowserEvent(event: BrowserEngineEvent): void }
+      ).onBrowserEvent({
+        event: 'ai-timeout',
+        data: { decision: 'attack', seconds: 15, matchId },
+        at: 0,
+      })
       await game.answer(11)
       game.deaths.push(engineDeath())
       await game.crash()
 
+      expect(game.lifecycle).toHaveBeenLastCalledWith(
+        'failed',
+        expect.anything(),
+        expect.objectContaining({ aiTimeouts: 1 }),
+      )
       expect(game.plans).toHaveLength(1)
       expect(game.session.snapshot()).toMatchObject({
         browserPhase: 'failed',

@@ -1604,10 +1604,12 @@ export class GreSessionStore {
             kind: 'unexpected',
             lastStage: this.browserLastStage,
           })
-    // Only the failing attempt's own match counts, including expiries while `start` ran. A
-    // recovery has none of its own.
+    // Only the failing attempt's own match counts, including expiries while `start` ran. "Recover
+    // game" has none of its own; a crash retry carries on the match that counted them.
     const aiTimeouts =
-      this.browserPhase === 'recovering' ? 0 : this.store.aiTimeoutsIn(this.config?.matchId ?? '')
+      this.browserPhase === 'recovering' && !this.crashRetry
+        ? 0
+        : this.store.aiTimeoutsIn(this.config?.matchId ?? '')
     const diagnostic: BrowserFailureDiagnostic =
       aiTimeouts > 0 ? { ...failure, aiTimeouts } : failure
     if (
