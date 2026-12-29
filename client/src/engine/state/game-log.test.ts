@@ -484,7 +484,9 @@ test('names the public graveyard card sent to the opponent hand without exposing
   const log = new GameLog()
   log.append(before, next, false)
   expect(log.snapshot(meta)[0]?.text).toBe('Opponent puts Island into their hand.')
-  expect(visibleHandCards(next.tables, 2, next.viewerSeatId, meta)).toEqual([])
+  expect(
+    visibleHandCards(next.tables, 2, next.viewerSeatId, meta, next.persistentAnnotations.values()),
+  ).toEqual([])
 })
 
 test('uses the public intermediate card for both moves when it is milled and returned in one frame', () => {

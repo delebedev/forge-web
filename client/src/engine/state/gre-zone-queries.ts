@@ -133,17 +133,47 @@ function printedFaceView(view: CardView, meta: CardMeta): CardView {
   }
 }
 
-/** Hand identities require current visibility independently of retained card metadata. */
+/**
+ * Hand identities require current visibility independently of retained card metadata.
+ * A hand shown by an effect arrives as temporary views in the revealed zone. A view of a
+ * card already readable in the hand adds nothing: the two share only the printing.
+ * A view keeps the zone it was shown from; its CardRevealed row names where the card is now.
+ */
 export function visibleHandCards(
   tables: GreTables,
   ownerSeatId: number,
   viewerSeatId: number,
   cardMeta: Map<number, CardMeta>,
+  annotations: Iterable<AnnotationInfo>,
 ): CardView[] {
-  return cardsInZone(tables, ZoneType.Hand, ownerSeatId, [], cardMeta).filter(
-    (card) =>
-      !card.faceDown && objectVisibleToViewer(tables.objects.get(card.instanceId)!, viewerSeatId),
+  const reveals = [...annotations].filter((row) =>
+    annotationHasType(row, AnnotationType.CardRevealed),
   )
+  const inHand = (view: GameObject) => {
+    const row = reveals.find((reveal) => reveal.affectedIds?.includes(view.instanceId))
+    const zoneId = (row && annotationDetailInt(row, 'source_zone')) || view.zoneId
+    return tables.zones.get(zoneId ?? 0)?.type === ZoneType.Hand
+  }
+  const readable = (zoneType: number) =>
+    cardsInZone(tables, zoneType, ownerSeatId, [], cardMeta).filter(
+      (card) =>
+        !card.faceDown && objectVisibleToViewer(tables.objects.get(card.instanceId)!, viewerSeatId),
+    )
+  const hand = readable(ZoneType.Hand)
+  const known = hand.map((card) => card.grpId)
+  const shown = readable(ZoneType.Revealed).filter((card) => {
+    const object = tables.objects.get(card.instanceId)!
+    if (object.type !== GameObjectType.RevealedCard || !inHand(object)) {
+      return false
+    }
+    const index = known.indexOf(card.grpId)
+    if (index >= 0) {
+      known.splice(index, 1)
+    }
+    return index < 0
+  })
+  const unread = Math.max(0, zoneCount(tables, ZoneType.Hand, ownerSeatId) - hand.length)
+  return [...hand, ...shown.slice(0, unread)]
 }
 
 /**

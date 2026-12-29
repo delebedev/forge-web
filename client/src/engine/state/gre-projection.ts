@@ -152,11 +152,23 @@ export function buildBoardProjection(
   // An earlier board cannot retain access to a card that has since
   // become private. Newly revealed cards wait for their own step.
   function revealedHand(seat: number) {
-    const shown = visibleHandCards(current.tables, seat, viewerSeatId, cardMeta)
+    const shown = visibleHandCards(
+      current.tables,
+      seat,
+      viewerSeatId,
+      cardMeta,
+      current.persistentAnnotations.values(),
+    )
     if (current === inspection || !shown.length) {
       return shown
     }
-    const allowed = visibleHandCards(inspection.tables, seat, viewerSeatId, cardMeta)
+    const allowed = visibleHandCards(
+      inspection.tables,
+      seat,
+      viewerSeatId,
+      cardMeta,
+      inspection.persistentAnnotations.values(),
+    )
     return shown.filter((card) =>
       allowed.some((other) => other.instanceId === card.instanceId && other.grpId === card.grpId),
     )
