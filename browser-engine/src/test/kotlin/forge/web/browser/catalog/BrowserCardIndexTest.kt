@@ -60,18 +60,18 @@ class BrowserCardIndexTest {
     @Test
     fun `exports the colors Forge gives a card, its faces and what a commander allows`() {
         val cards = ForgeCardRepository.open()
-        // Identity, then printed colors by face: a base-32 digit of W 1, U 2, B 4, R 8, G 16.
+        // Identity, then colors by face, before abilities such as Devoid: a base-32 digit of W 1, U 2, B 4, R 8, G 16.
         val expected =
             mapOf(
                 "Ajani, Nacatl Pariah" to ("9" to "19"),
                 "Clara Oswald" to ("0" to "0"),
-                "Fathom Feeder" to ("6" to "0"),
+                "Fathom Feeder" to ("6" to "6"),
                 "Kozilek, Butcher of Truth" to ("0" to "0"),
                 "Pact of Negation" to ("2" to "2"),
                 "Plains" to ("1" to "0"),
                 "Sol Ring" to ("0" to "0"),
                 "Thrasios, Triton Hero" to ("i" to "i"),
-                "Transguild Courier" to ("v" to "v"),
+                "Transguild Courier" to ("v" to "0"),
                 "Tymna the Weaver" to ("5" to "5"),
                 "Westvale Abbey" to ("4" to "04"),
             )
@@ -79,7 +79,7 @@ class BrowserCardIndexTest {
         val index = Json.parseToJsonElement(BrowserCardIndex.write(cards, "catalog", ids)).jsonObject
         val names = index.getValue("cards").jsonArray.map { it.jsonObject.getValue("name").jsonPrimitive.content }
         assertEquals(names.joinToString("") { expected.getValue(it).first }, index.getValue("colorIdentity").jsonPrimitive.content)
-        assertEquals(names.joinToString("") { expected.getValue(it).second }, index.getValue("printedColors").jsonPrimitive.content)
+        assertEquals(names.joinToString("") { expected.getValue(it).second }, index.getValue("faceColors").jsonPrimitive.content)
         // A colorless commander takes a basic land. A Partner's possible partners are not cards for its deck.
         val offIdentity =
             index.getValue("offIdentity").jsonObject.entries.associate { (row, steps) ->

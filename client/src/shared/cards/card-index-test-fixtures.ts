@@ -7,7 +7,7 @@ type IndexRow = { grpId: number; name: string } & Record<string, unknown>
 /** The index's color columns, which an older index lacks. */
 interface ColorColumns {
   colorIdentity?: string
-  printedColors?: string
+  faceColors?: string
   offIdentity?: Record<number, number[]>
   openIdentity?: number[]
 }

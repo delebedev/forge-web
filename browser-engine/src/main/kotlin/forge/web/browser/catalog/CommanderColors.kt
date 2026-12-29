@@ -17,8 +17,11 @@ import kotlinx.serialization.Serializable
 internal data class CommanderColors(
     /** One digit per card. */
     val colorIdentity: String,
-    /** Printed colors, color indicators included: each card's own digit, then one per linked face. */
-    val printedColors: String,
+    /**
+     * Each card's own digit, then one per linked face: the colors its mana cost or color indicator
+     * gives it, before abilities such as Devoid.
+     */
+    val faceColors: String,
     /**
      * For a commander's row, the rows outside its color identity that Forge still lets it have: the
      * first row, then the distance to each next one, which compresses to a third less.
@@ -35,11 +38,11 @@ internal data class CommanderColors(
             val (open, settled) = commanders.partition { papers[it]!!.rules.addsWildCardColor }
             return CommanderColors(
                 colorIdentity = papers.joinToString("") { digit(it?.rules?.colorIdentity) },
-                printedColors =
+                faceColors =
                     rows.indices.joinToString("") { row ->
                         digit(papers[row]?.rules?.color) + rows[row].second.joinToString("") { digit(papers[row]?.rules?.faceColor(it)) }
                     },
-                offIdentity = settled.associateWith { offIdentity(papers[it]!!, papers) }.filterValues { it.isNotEmpty() }.mapValues { (_, list) -> list.zip(listOf(0) + list, Int::minus) },
+                offIdentity = settled.associateWith { offIdentity(papers[it]!!, papers) }.filterValues { it.isNotEmpty() },
                 openIdentity = open,
             )
         }
@@ -56,14 +59,16 @@ internal data class CommanderColors(
         ): List<Int> {
             val offered = DeckFormat.Commander.isLegalCardForCommanderPredicate(listOf(commander))
             val colors = commander.rules.colorIdentity.color.toInt()
-            return cards.indices.filter { row ->
-                val card = cards[row]
-                card != null &&
-                    !card.rules.colorIdentity.hasNoColorsExcept(colors) &&
-                    // The predicate also offers second commanders and leaves out a colorless commander's basic lands.
-                    (offered.test(card) || card.rules.type.isBasicLand) &&
-                    allows(commander, card)
-            }
+            val rows =
+                cards.indices.filter { row ->
+                    val card = cards[row]
+                    card != null &&
+                        !card.rules.colorIdentity.hasNoColorsExcept(colors) &&
+                        // The predicate also offers second commanders and leaves out a colorless commander's basic lands.
+                        (offered.test(card) || card.rules.type.isBasicLand) &&
+                        allows(commander, card)
+                }
+            return rows.zip(listOf(0) + rows, Int::minus)
         }
 
         /** Forge's own check of a deck of only the two. */

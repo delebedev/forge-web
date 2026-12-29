@@ -106,14 +106,14 @@ test('colors come from the index, and colorless is not the same as unknown', () 
     { grpId: 3, name: 'Pact of Negation' },
     { grpId: 4, name: 'A card Forge lacks' },
   ]
-  const colors = { colorIdentity: '642?', printedColors: '0042?' }
+  const colors = { colorIdentity: '642?', faceColors: '6042?' }
   const [feeder, abbey, pact, unknown] = testCardIndex(cards, [], {}, colors).cards
-  expect(feeder).toMatchObject({ colorIdentity: ['U', 'B'], printedColors: [] })
-  expect(abbey).toMatchObject({ colorIdentity: ['B'], printedColors: [] })
-  expect(abbey!.linkedFaces[0]!.printedColors).toEqual(['B'])
-  expect(pact!.printedColors).toEqual(['U'])
+  expect(feeder).toMatchObject({ colorIdentity: ['U', 'B'], faceColors: ['U', 'B'] })
+  expect(abbey).toMatchObject({ colorIdentity: ['B'], faceColors: [] })
+  expect(abbey!.linkedFaces[0]!.faceColors).toEqual(['B'])
+  expect(pact!.faceColors).toEqual(['U'])
   expect(unknown!.colorIdentity).toBeUndefined()
-  expect(unknown!.printedColors).toBeUndefined()
+  expect(unknown!.faceColors).toBeUndefined()
 
   const older = testCardIndex(cards)
   expect(older.cards[0]!.colorIdentity).toBeUndefined()

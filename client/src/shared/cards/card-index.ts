@@ -12,8 +12,8 @@ import { parseMechanicHelp } from '@engine/runtime/gre-card-meta'
 import { SealedSetSchema, type GreCardMetaDto, type SealedSet } from '@shared/api/contracts'
 import { boundedEditDistance, cardSearchKey, suggestionLimit } from './card-search'
 
-/** Forge's word on a face's printed colors, color indicators included. Undefined when the index lacks it. */
-type GreCardMeta = GreCardMetaDto & { printedColors?: readonly string[] }
+/** A face's colors by its mana cost or color indicator, before abilities. Undefined is unknown. */
+type GreCardMeta = GreCardMetaDto & { faceColors?: readonly string[] }
 export type IndexedCard = GreCardMeta & {
   name: string
   linkedFaces: GreCardMeta[]
@@ -70,7 +70,7 @@ const CardIndexSchema = z.object({
   cards: z.array(CardSchema),
   // What Forge says about color, by row: CommanderColors.kt describes the columns.
   colorIdentity: z.string().optional(),
-  printedColors: z.string().optional(),
+  faceColors: z.string().optional(),
   offIdentity: z.record(z.string(), z.array(z.number().int())).optional(),
   openIdentity: z.array(z.number().int()).optional(),
 })
@@ -114,7 +114,7 @@ export class CardIndex {
     for (const [row, card] of this.cards.entries()) {
       card.colorIdentity = colorSet(index.colorIdentity, row)
       for (const side of [card, ...card.linkedFaces]) {
-        side.printedColors = colorSet(index.printedColors, face++)
+        side.faceColors = colorSet(index.faceColors, face++)
       }
       this.byName.set(lookupKey(card.name), card)
       this.byGrpId.set(card.grpId, card)
