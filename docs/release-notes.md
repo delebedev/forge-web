@@ -25,7 +25,8 @@ The UI fetches the feed when the app loads. Already-open tabs need a reload.
 ## What an entry looks like
 
 One line per fix or feature, under **New** or **Fixed**, at most 12 words not counting card names.
-The model gives each line a size, and `entry` places it by size. `**Name**` marks a card:
+The model writes the lines and decides what is big. Pull requests carry no release-note text or size, and
+the maintainer changes a published line with [`correct`](#correcting-a-published-entry). `entry` places a line by its size. `**Name**` marks a card:
 
 ```md
 ## 2026-12-24
@@ -141,6 +142,8 @@ file to the built page ([seo.md](seo.md#changelog)). A failure there fails the a
 the feed, the release and the current page as they are; the next run with player changes
 rebuilds the whole page, or rerun the job. An internal-only day does not create an empty public entry. Retries of already-generated snapshots
 reuse stored copy without a model call.
+
+## Correcting a published entry
 
 To take published lines back, find the day's latest published run. Up to the run in
 `REWRITTEN_THROUGH`, edit the day in `history.md`. After it, name each line word for word, with its
