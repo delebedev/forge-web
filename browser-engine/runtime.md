@@ -178,3 +178,24 @@ Before retiring a failed worker, the page allows one second for a
 `failure-diagnostic` reply. A worker stuck in synchronous code can miss that
 deadline. The snapshot or its unavailable status goes with the failure report
 and replay journal. See [diagnostics and telemetry](../docs/analytics.md).
+
+## A fault in one browser
+
+When the engine fails in one browser and runs in the others:
+
+1. Reproduce it in the closest version you can get. A pass in Playwright's
+   WebKit, or in Safari on a Mac, does not clear an iPhone: iOS 18.4 and 18.5
+   fail [WebAssembly casts](../client/src/engine/worker/browser-runtime.ts)
+   that the same version on a Mac runs correctly.
+2. Run the last engine that worked there and the first that failed. The good
+   one must pass, or the setup is at fault.
+3. Read the stack. The same functions repeating is recursion: fix it for every
+   browser. A short stack with `RangeError: Maximum call stack size exceeded`
+   points at how the browser compiled the function on top.
+4. Change the shape of that function and run both engines again. `captureCard` in
+   [SnapshotCapture](../leyline/engine/src/main/kotlin/leyline/game/snapshot/SnapshotCapture.kt)
+   is split for this reason: Safari 18 failed to run it as one large function.
+
+The shipped module has no function names; build with `-PwasmNames=true` to keep
+them. A function's number in a stack counts the imported functions first and
+belongs to that build only.
