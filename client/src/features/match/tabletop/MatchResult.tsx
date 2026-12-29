@@ -6,6 +6,10 @@ import { useFeedbackOpen } from '@shared/ui/FeedbackDialog'
 import { winnerName, type PlayerNames } from './player-names'
 import styles from './Board.module.css'
 
+/**
+ * Content supplies the match-outcome heading and puzzle actions. A nonempty detail
+ * must appear in match-outcome-detail so the dialog can reference its description.
+ */
 export type PuzzleOutcome = { content: ReactElement; detail: string }
 
 export function useWinHold(board: BoardSnapshot, winHoldMs: number) {

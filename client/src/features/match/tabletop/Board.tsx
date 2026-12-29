@@ -56,7 +56,6 @@ export type BoardProps = {
   backLabel?: string
   playAgainLabel?: string
   outcomeExtra?: ReactNode
-  /** Replaces the result dialog's heading, detail and actions; it must hold the `match-outcome` heading. */
   puzzleResult?: PuzzleOutcome
   /** How long a win stays on the board before the result opens, once its motion has played. */
   winHoldMs?: number
