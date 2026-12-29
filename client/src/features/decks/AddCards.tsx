@@ -161,6 +161,12 @@ export function AddCards({
     const colored = commandZone.length && !commander ? [] : [...commandZone, ...cards]
     return { commander, deckColors: new Set(colored.flatMap((card) => card.colors)) }
   }, [commandZone, cards, index])
+  const alsoColors = useMemo(() => {
+    const also = commander?.also
+    return new Set(
+      also?.size ? all.flatMap(({ card }) => (also.has(card.name) ? card.colors : [])) : [],
+    )
+  }, [all, commander])
   const found = useMemo(() => {
     const taken = new Set([
       ...out.map((card) => card.name),
@@ -245,10 +251,7 @@ export function AddCards({
   const colorChoices = [...'WUBRG', 'C'].filter((color) =>
     pool
       ? all.some(({ card }) => (color === 'C' ? !card.colors.length : card.colors.includes(color)))
-      : !commander ||
-        color === 'C' ||
-        commander.identity.has(color) ||
-        all.some(({ card }) => card.colors.includes(color) && commander.also.has(card.name)),
+      : !commander || color === 'C' || commander.identity.has(color) || alsoColors.has(color),
   )
   const leaders = new Set(commandZone.map((card) => card.name))
   const flagged = [...commandZone, ...cards.filter((card) => !leaders.has(card.name))].filter(
