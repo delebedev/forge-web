@@ -1,5 +1,8 @@
 # Product analytics contract
 
+What belongs here and what goes to error reports, logs or health alerts instead:
+[Where a signal goes](signals.md).
+
 `/privacy` (`client/src/features/about/PrivacyPage.tsx`) tells players in plain words what
 this page describes in detail, and what an account stores (`server/migrations`). A change to
 what is collected, how long it is kept or who can see it updates both in the same pull request.
