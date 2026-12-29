@@ -13,6 +13,7 @@ catalog = runpy.run_path(str(Path(__file__).with_name("build-browser-catalog.py"
 write_image_index = catalog["write_image_index"]
 rebalanced_card_names = catalog["rebalanced_card_names"]
 zip_bytes = catalog["zip_bytes"]
+catalog_manifest = catalog["catalog_manifest"]
 core_catalog_files = catalog["core_catalog_files"]
 without_left_out = catalog["without_left_out"]
 
@@ -49,6 +50,11 @@ class BrowserArchiveTest(unittest.TestCase):
             self.assertEqual([info.filename for info in infos], ["a.txt", "b.txt"])
             self.assertEqual({info.compress_type for info in infos}, {zipfile.ZIP_STORED})
             self.assertEqual(opened.read("b.txt"), b"second")
+
+    def test_describes_only_the_archive_and_not_the_commit_it_came_from(self):
+        manifest = catalog_manifest(b"archive", 2)
+        self.assertEqual({"schemaVersion", "archive"}, manifest.keys())
+        self.assertEqual({"file", "sha256", "bytes", "entryCount"}, manifest["archive"].keys())
 
 
 class CoreCatalogFilesTest(unittest.TestCase):
