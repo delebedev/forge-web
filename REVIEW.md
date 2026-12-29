@@ -17,8 +17,8 @@ smallest fix. If you find none, say so.
 ## Blocking
 
 - **Behavior.** Trace the promised flow to its result. Flag missing behavior and
-  broken pointer actions or existing shortcuts. Skip lost focus, focus order and
-  screen readers unless the PR or issue covers them or a test uses the name.
+  broken pointer actions or shortcuts. Skip focus and screen readers unless they
+  break one, the PR or issue covers them, or a test uses the accessible name.
 - **Engine authority.** Check that actions come from the engine's offered
   `LegalAction` values and that the UI reads authoritative gameplay state from
   engine frames. Trace transport and game launch to the runtime, each store
