@@ -13,6 +13,7 @@ import {
 import { openPlayerDatabase } from './platform/db.ts'
 import { DeckStore } from './decks.ts'
 import { FriendRelay } from './friends.ts'
+import { startServerState } from './game-health.ts'
 import { HANDOVER_MS } from './handover.ts'
 import { backendRelease } from './platform/http.ts'
 import { Logger, configureLogging } from './platform/log.ts'
@@ -89,6 +90,7 @@ const server = startHttpServer(
   },
 )
 new Logger('io.ktor.server.Application').info(`Responding at http://${web.host}:${server.port}`)
+startServerState(config.stateDir)
 replays.startMaintenance()
 // An older server may still write to the state folder. What it wrote since the start is indexed here, and only
 // then may games be archived: that rewrites their commit records.

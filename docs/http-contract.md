@@ -11,7 +11,8 @@ running server over HTTP.
 Private tables and pods keep their HTTP bodies alongside their socket messages
 in `server/contract/table-wire.ts` and `server/contract/pod-wire.ts` respectively.
 The two-player rooms (`/api/friends/rooms`)
-stay in `wire-schemas.ts`.
+stay in `wire-schemas.ts`. The body of `POST /api/game-health` is in
+`server/contract/game-health.ts`; unlike the others it rejects unknown fields.
 
 `responseSchemas` maps each `METHOD /path` and status to its JSON body schema.
 Empty and text responses have no entry. DTO schemas can also be used directly.

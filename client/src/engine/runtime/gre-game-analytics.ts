@@ -14,6 +14,7 @@ import {
   type GameMode,
 } from '@shared/observability/analytics'
 import { telemetry } from '@shared/observability/telemetry'
+import { gameHealth } from './game-health'
 import { liveMatchMarkers, type LiveMatchMarkers } from './browser-match-marker'
 import type { GreStoreObserver } from './gre-store-events'
 import { attemptVisibility } from './page-visibility'
@@ -207,6 +208,11 @@ export class GameAnalytics implements Required<
         : {}),
       board: this.boardWeight,
     })
+    gameHealth.ended(
+      { ...this.gameContext, matchId: this.matchId },
+      turn,
+      this.board?.maxWaitMs ?? 0,
+    )
     this.liveMatches.clear(this.gameContext.attemptId)
     if (this.challengeId) {
       telemetry.track(
@@ -283,6 +289,7 @@ export class GameAnalytics implements Required<
         statsId: this.gameContext.statsId,
         ...(this.gameContext.autoRetry ? { autoRetry: true } : {}),
       })
+      gameHealth.ready({ ...this.gameContext, matchId: this.matchId })
       this.lastDecisionAt = this.boardReadyAt
       this.board = {
         peakPermanents: 0,
