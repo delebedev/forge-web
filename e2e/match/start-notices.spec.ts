@@ -402,6 +402,7 @@ test.describe('iPhone Home Screen', () => {
     await button(page, 'Show me how').click()
     await expect(page.getByRole('dialog', { name: 'Install Forge' })).toBeVisible()
     await button(page, 'Close').click()
+    await expect(page.getByRole('main')).toBeFocused()
     await page.reload()
     await expect(button(page, 'More')).toBeVisible()
     await expect(panel).toHaveCount(0)

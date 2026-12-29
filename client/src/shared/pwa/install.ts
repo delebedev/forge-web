@@ -19,8 +19,6 @@ export function canShowInstallGuide() {
 // A suggestion is consumed on display. Opening the guide from More also counts.
 const installPolicy = {
   minimumTurn: 3,
-  includePuzzles: true,
-  includeCompletedGames: true,
   routes: ['game', 'puzzles', 'limited', 'decks', 'challenges'],
   seenStore: localStore, // Use sessionStore to suggest once per tab instead.
 }
@@ -34,12 +32,9 @@ export function qualifiesForInstall(board: PlayProgress, playing: boolean, puzzl
   if (!playing) {
     return false
   }
-  if (puzzle) {
-    return installPolicy.includePuzzles && !!(board.boardReady || board.gameOver)
-  }
   return (
-    (installPolicy.includeCompletedGames && board.gameOver) ||
-    (!!board.boardReady && board.turnNumber >= installPolicy.minimumTurn)
+    board.gameOver ||
+    (!!board.boardReady && (puzzle || board.turnNumber >= installPolicy.minimumTurn))
   )
 }
 

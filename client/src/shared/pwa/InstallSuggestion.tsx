@@ -13,6 +13,12 @@ export function InstallSuggestion({ route }: { route: string }) {
     }
   }, [visible])
 
+  function dismiss() {
+    // Both actions remove their button. Give the guide a live return target before it opens.
+    document.querySelector('main')?.focus({ preventScroll: true })
+    setVisible(false)
+  }
+
   if (open) {
     return <InstallGuide onClose={() => setOpen(false)} />
   }
@@ -31,13 +37,13 @@ export function InstallSuggestion({ route }: { route: string }) {
         aria-haspopup="dialog"
         onClick={() => {
           openInstallGuide('after-game')
-          setVisible(false)
+          dismiss()
           setOpen(true)
         }}
       >
         Show me how
       </Button>
-      <Button size="compact" variant="secondary" onClick={() => setVisible(false)}>
+      <Button size="compact" variant="secondary" onClick={dismiss}>
         Not now
       </Button>
     </section>

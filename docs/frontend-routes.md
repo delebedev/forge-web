@@ -12,8 +12,9 @@ game survives. For other routes navigation is client-side.
 
 ## Home Screen installation
 
-Change the turn threshold, puzzle and completion rules, eligible routes and reminder
-frequency in [installPolicy](../client/src/shared/pwa/install.ts). The same folder owns
+Change the turn threshold, eligible routes and reminder frequency in
+[installPolicy](../client/src/shared/pwa/install.ts). In the same file, `qualifiesForInstall`
+counts every playable puzzle and completed game. The same folder owns
 the suggestion, Safari guide and portrait launch image. The board only records
 eligibility. The shell waits for the save check and gives Resume priority. Displaying
 the suggestion or opening the guide consumes it. More keeps the guide available.

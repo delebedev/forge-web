@@ -54,7 +54,9 @@ export function AppShell({
         </div>
       )}
 
-      <main className={cx(styles.shellContent, isMatch && styles.matchContent)}>{children}</main>
+      <main tabIndex={-1} className={cx(styles.shellContent, isMatch && styles.matchContent)}>
+        {children}
+      </main>
     </div>
   )
 }

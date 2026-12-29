@@ -32,3 +32,28 @@ test('a puzzle keeps its title', () => {
     detail: 'Puzzle · Turn 2',
   })
 })
+
+test('a saved game only borrows the name of the same deck with the same list', () => {
+  const picked = {
+    id: 'mine',
+    name: 'My elves',
+    colors: [],
+    cards: [],
+    content: '[Commander]\n1 Ezuri, Renegade Leader\n[Deck]\n99 Forest',
+    hasCommander: true,
+    stats: {
+      totalCards: 100,
+      creatures: 1,
+      nonCreatures: 0,
+      lands: 99,
+      manaCurve: {},
+      averageCmc: 3,
+    },
+  }
+  const config = { gameType: 'commander', deckId: picked.id, seat1Deck: picked.content } as const
+  expect(savedGame(config, 3, picked).title).toBe('My elves')
+  expect(savedGame(config, 3, { ...picked, id: 'copy' }).title).toBe('Ezuri, Renegade Leader')
+  expect(savedGame(config, 3, { ...picked, content: '60 Plains' }).title).toBe(
+    'Ezuri, Renegade Leader',
+  )
+})
