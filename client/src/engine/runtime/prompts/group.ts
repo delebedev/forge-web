@@ -13,6 +13,7 @@ import {
   type GREToClientMessage,
   type GroupSpecification,
 } from '@engine/generated/gre'
+import { requestSource } from '@engine/state/gre-tables'
 import type { PromptContext, PromptFamily, PromptResponse } from './family'
 
 export function groupPrompt(message: GREToClientMessage): PromptFamily | null {
@@ -51,6 +52,7 @@ export function groupPrompt(message: GREToClientMessage): PromptFamily | null {
       kind: 'group',
       interactionKey,
       ...(grouping != null && { context: grouping }),
+      ...requestSource(req?.sourceId, context.tables, context.cardMeta),
       message: piles
         ? specs.length === 2
           ? 'Separate into two piles'

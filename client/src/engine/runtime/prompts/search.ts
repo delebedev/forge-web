@@ -7,7 +7,7 @@ import { selectionCountInstruction } from '@engine/state/gre-prompt-view'
  */
 import { searchCandidateView } from '@engine/state/gre-candidates'
 import type { SearchPromptView } from '@engine/state/gre-prompt-types'
-import { objectIsPhasedOut } from '@engine/state/gre-tables'
+import { objectIsPhasedOut, requestSource } from '@engine/state/gre-tables'
 import { zoneTypeLabel } from '@engine/state/gre-labels'
 import { GroupingStyle, ZoneType, type Group, type GREToClientMessage } from '@engine/generated/gre'
 import type { PromptContext, PromptResponse, FamilyRequest } from './family'
@@ -88,6 +88,7 @@ export function searchPrompt(message: GREToClientMessage): FamilyRequest {
       kind: 'search',
       interactionKey,
       message: heading,
+      ...requestSource(req?.sourceId, context.tables, context.cardMeta),
       searchCandidates,
       minSelect: min,
       maxSelect: max || sought.size,

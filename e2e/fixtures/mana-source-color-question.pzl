@@ -1,0 +1,19 @@
+# A mana source tapped for another card's payment asks its own question: Fertile Ground's colour,
+# while Mentor of the Meek's optional {1} is being paid.
+[metadata]
+Name:Colour question during a payment
+Goal:Win
+Turns:3
+Difficulty:Easy
+Description:Pay for Mentor of the Meek with the enchanted Forest.
+
+[state]
+ActivePlayer=Human
+ActivePhase=Main1
+HumanLife=20
+AILife=20
+removesummoningsickness=true
+humanhand=Memnite
+humanbattlefield=Mentor of the Meek;Forest|Id:7;Fertile Ground|AttachedTo:7
+humanlibrary=Island;Island;Island
+ailibrary=Island;Island;Island

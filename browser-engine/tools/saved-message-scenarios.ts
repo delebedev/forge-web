@@ -32,6 +32,19 @@ async function protect(player: Player, color: ManaColor): Promise<void> {
   await player.passUntil('selectN')
 }
 
+/** Taps the Forest for an optional payment and answers Fertile Ground's question. */
+async function payWithForest(player: Player, color: string): Promise<void> {
+  await player.passUntil('payCosts')
+  const { view, controls } = player.prompt('payCosts')
+  const forest = view.payCostCandidates?.find(({ name }) => name === 'Tap Forest')
+  if (!forest) {
+    throw new Error('cannot pay with Forest')
+  }
+  await controls.pay(forest)
+  await player.decision()
+  await player.choose(color)
+}
+
 /** By saved file name. */
 export const scenarios: Record<string, Scenario> = {
   'unpayable-orchard-cast': {
@@ -128,6 +141,26 @@ export const scenarios: Record<string, Scenario> = {
     play: async (player) => {
       await player.cast('Heraldic Banner')
       await player.passUntil('selectN')
+    },
+  },
+  // The enchanted Forest pays all of Mentor of the Meek's {1}.
+  'color-question-in-payment': {
+    puzzle: 'e2e/fixtures/mana-source-color-question.pzl',
+    prompt: 'priority',
+    play: async (player) => {
+      await player.cast('Memnite')
+      await payWithForest(player, 'Blue')
+    },
+  },
+  // It leaves part of Electropotence's {2}{R}, so the payment asks again.
+  'color-question-payment-left': {
+    puzzle: 'e2e/fixtures/mana-source-color-question-unpaid.pzl',
+    prompt: 'payCosts',
+    play: async (player) => {
+      await player.cast('Memnite')
+      await player.passUntil('targets')
+      await player.target('Opponent')
+      await payWithForest(player, 'Red')
     },
   },
   'search-may-fail': {
