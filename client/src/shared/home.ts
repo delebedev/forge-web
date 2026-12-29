@@ -3,7 +3,7 @@
  * started a game goes straight to Play instead.
  */
 
-import { installed } from './install'
+import { installed } from '@shared/pwa/install'
 import { localStore } from './browser-storage'
 
 /** The deck picked in game setup. Browsers that played before the mark below existed hold only this. */

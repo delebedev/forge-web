@@ -1,4 +1,4 @@
-import { useInstallAfterPlay } from '@shared/install'
+import { useInstallAfterPlay } from '@shared/pwa/install'
 import { ForgeHint } from './ForgeHint'
 import guideStyles from './GameReview.module.css'
 import { GameLoading, TableLoading } from './GameLoading'

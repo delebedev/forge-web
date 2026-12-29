@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
-import { localStore, sessionStore } from './browser-storage'
-import { browserEnvironment } from './observability/browser-environment'
+import { localStore, sessionStore } from '@shared/browser-storage'
+import { browserEnvironment } from '@shared/observability/browser-environment'
 
 export function installed() {
   return (
@@ -16,13 +16,31 @@ export function canShowInstallGuide() {
   return os_family === 'iOS' && browser_family === 'Safari' && !installed()
 }
 
+// A suggestion is consumed on display. Opening the guide from More also counts.
+const installPolicy = {
+  minimumTurn: 3,
+  includePuzzles: true,
+  includeCompletedGames: true,
+  routes: ['game', 'puzzles', 'limited', 'decks', 'challenges'],
+  seenStore: localStore, // Use sessionStore to suggest once per tab instead.
+}
+
 const pending = 'forge:install-pending'
 const seen = 'forge:install-guide-seen'
 
 type PlayProgress = { boardReady?: boolean; gameOver: boolean; turnNumber: number }
 
 export function qualifiesForInstall(board: PlayProgress, playing: boolean, puzzle: boolean) {
-  return playing && (board.gameOver || (!!board.boardReady && (puzzle || board.turnNumber >= 3)))
+  if (!playing) {
+    return false
+  }
+  if (puzzle) {
+    return installPolicy.includePuzzles && !!(board.boardReady || board.gameOver)
+  }
+  return (
+    (installPolicy.includeCompletedGames && board.gameOver) ||
+    (!!board.boardReady && board.turnNumber >= installPolicy.minimumTurn)
+  )
 }
 
 // Queue once at the threshold, even if the player leaves with browser navigation.
@@ -36,18 +54,23 @@ export function useInstallAfterPlay(board: PlayProgress, playing: boolean, puzzl
 }
 
 export function queueInstallSuggestion() {
-  if (canShowInstallGuide() && !localStore.getItem(seen)) {
+  if (canShowInstallGuide() && !installPolicy.seenStore.getItem(seen)) {
     sessionStore.setItem(pending, 'true')
   }
 }
 
-export function suggestInstall() {
-  return canShowInstallGuide() && !!sessionStore.getItem(pending) && !localStore.getItem(seen)
+export function suggestInstall(route: string) {
+  return (
+    installPolicy.routes.includes(route) &&
+    canShowInstallGuide() &&
+    !!sessionStore.getItem(pending) &&
+    !installPolicy.seenStore.getItem(seen)
+  )
 }
 
 export function markInstallSeen() {
   sessionStore.removeItem(pending)
-  localStore.setItem(seen, 'true')
+  installPolicy.seenStore.setItem(seen, 'true')
 }
 
 /** Safari takes a screen-sized portrait launch image when adding the app to Home Screen. */

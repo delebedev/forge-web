@@ -1,7 +1,7 @@
-import { markInstallSeen, prepareLaunchImage } from '@shared/install'
+import { markInstallSeen, prepareLaunchImage } from './install'
 import { EVENTS, track } from '@shared/observability/analytics'
-import { Modal } from './Modal'
-import styles from './InstallForge.module.css'
+import { Modal } from '@shared/ui/Modal'
+import styles from './install.module.css'
 
 export function InstallGuide({ onClose }: { onClose: () => void }) {
   return (

@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { localStore, sessionStore } from './browser-storage'
+import { localStore, sessionStore } from '@shared/browser-storage'
 import {
   canShowInstallGuide,
   markInstallSeen,
@@ -26,12 +26,15 @@ test('Safari suggests installation once and keeps the menu available', () => {
   }
   Object.defineProperty(globalThis, 'navigator', { configurable: true, value: phone })
   try {
-    expect(suggestInstall()).toBe(false)
+    expect(suggestInstall('game')).toBe(false)
     queueInstallSuggestion()
-    expect(suggestInstall()).toBe(true)
+    expect(suggestInstall('match')).toBe(false)
+    expect(suggestInstall('browser-challenge')).toBe(false)
+    expect(suggestInstall('puzzles')).toBe(true)
+    expect(suggestInstall('game')).toBe(true)
     markInstallSeen()
     queueInstallSuggestion()
-    expect(suggestInstall()).toBe(false)
+    expect(suggestInstall('game')).toBe(false)
     expect(canShowInstallGuide()).toBe(true)
     phone.standalone = true
     expect(canShowInstallGuide()).toBe(false)

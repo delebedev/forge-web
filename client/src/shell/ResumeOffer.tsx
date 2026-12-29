@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { greSession } from '@engine/runtime/gre-session'
 import { useGreSessionSnapshot } from '@engine/runtime/hooks'
 import type { SavedResumeOffer } from '@engine/runtime/saved-resume-status'
@@ -7,16 +7,15 @@ import { Button } from '@shared/ui/Button'
 import { loadStoredDeck } from '@engine/runtime/gre-launch'
 import { STORAGE_KEY_GAME_PLAYER } from '@shared/home'
 import { artCropUrl, scryfallUrl } from '@shared/cards/scryfall'
-import { InstallSuggestion } from './InstallSuggestion'
 import { savedGame } from './saved-game'
-import styles from './ReloadNotice.module.css'
+import styles from '@shared/ui/BottomNotice.module.css'
 
 /**
  * Offers the browser match this browser saved when the player arrives anywhere but a match:
  * resume it, or let it go. Letting it go leaves the match, as Leave would.
  */
-export function ResumeOffer() {
-  const { path, route } = useRouter()
+export function ResumeOffer({ fallback }: { fallback?: ReactNode }) {
+  const { path } = useRouter()
   const { browserPhase } = useGreSessionSnapshot()
   const [offer, setOffer] = useState<SavedResumeOffer | null>()
   const [read, setRead] = useState(0)
@@ -47,12 +46,8 @@ export function ResumeOffer() {
   }, [idle, path, read])
 
   // Wait for the save check before using the same space for a lower-priority action.
-  if (
-    idle &&
-    offer === null &&
-    ['game', 'puzzles', 'limited', 'decks', 'challenges'].includes(route)
-  ) {
-    return <InstallSuggestion key={path} />
+  if (idle && offer === null) {
+    return fallback ?? null
   }
   if (!offer || !idle) {
     return null

@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react'
-import { markInstallSeen, suggestInstall } from '@shared/install'
+import { markInstallSeen, suggestInstall } from './install'
 import { Button } from '@shared/ui/Button'
-import { InstallGuide, openInstallGuide } from '@shared/ui/InstallForge'
-import styles from './ReloadNotice.module.css'
+import { InstallGuide, openInstallGuide } from './InstallGuide'
+import styles from '@shared/ui/BottomNotice.module.css'
 
-export function InstallSuggestion() {
-  const [visible, setVisible] = useState(suggestInstall)
+export function InstallSuggestion({ route }: { route: string }) {
+  const [visible, setVisible] = useState(() => suggestInstall(route))
   const [open, setOpen] = useState(false)
   useEffect(() => {
     if (visible) {
