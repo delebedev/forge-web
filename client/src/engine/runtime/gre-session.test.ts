@@ -1993,12 +1993,20 @@ it('checks decklists in the engine the next browser match reuses', async () => {
 it('a deck check asks for a reload of an older page only when its engine failed', async () => {
   const pageFailed = spyOn(liveRelease, 'pageFailed').mockResolvedValue()
   let failed = false
-  const engine = {
-    checkDecklist: () => Promise.reject(new Error('refused')),
-    diagnostics: () => ({ failed, disposed: false }),
-    dispose: () => {},
-  }
-  const session = sessionStore(null, () => engine as unknown as BrowserEngine)
+  const session = sessionStore(null, (onEvent) => {
+    const engine = {
+      checkDecklist: async () => {
+        if (failed) {
+          // A real engine reports its failure before the command rejects.
+          onEvent({ event: 'error', data: new Error('refused') } as unknown as BrowserEngineEvent)
+        }
+        throw new Error('refused')
+      },
+      diagnostics: () => ({ failed, disposed: false }),
+      dispose: () => {},
+    }
+    return engine as unknown as BrowserEngine
+  })
   try {
     await session.checkDecklist('60 Forest', 'constructed', false).catch(() => {})
     expect(pageFailed).not.toHaveBeenCalled()

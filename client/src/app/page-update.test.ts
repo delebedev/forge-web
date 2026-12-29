@@ -84,8 +84,8 @@ test('a further move goes along while the page is reloading, back to the page it
   Object.defineProperty(liveRelease, 'reloading', { configurable: true, value: true })
   try {
     expect(move('/play/game', '/play/game')).toBe(true)
-    // The new page starts the saved setup; this one goes on with it should the reload be stopped.
-    expect(move('/play/game', '/match/constructed')).toBe(false)
+    // A start waits too: mounted now, its match would give way to the reload and never try again.
+    expect(move('/play/game', '/match/constructed')).toBe(true)
     expect(liveRelease.reloadOnMove).toHaveBeenCalledTimes(2)
   } finally {
     Reflect.deleteProperty(liveRelease, 'reloading')

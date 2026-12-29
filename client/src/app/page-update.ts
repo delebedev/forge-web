@@ -54,9 +54,9 @@ function changesPage(from: RouterState, to: RouterState): boolean {
 
 export const updateOnMove: PageUpdate = (from, to) => {
   if (liveRelease.reloading) {
-    // The page is on its way: load the address of this move, not of the one before. A game start
-    // still goes on here, should that reload be stopped; its setup is saved for the new page.
-    return liveRelease.reloadOnMove() && to.route !== 'match'
+    // The page is on its way: load the address of this move, not of the one before. A game start has
+    // saved its setup for the new page; should the reload be stopped, the router opens it here.
+    return liveRelease.reloadOnMove()
   }
   return changesPage(from, to) && !busy() && navigator.onLine && liveRelease.reloadOnMove()
 }
