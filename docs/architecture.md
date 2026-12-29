@@ -10,6 +10,8 @@ guests. The host worker runs every player and each client receives one GRE proje
 The engine is compiled to WasmGC and has one runtime; a browser that cannot run it
 is told to update, and a failed start shows a retryable error. The worker, its
 module and the release manifest are described in the [engine guide](../browser-engine/README.md).
+[What a player downloads, and when](../browser-engine/runtime.md#what-a-player-downloads-and-when)
+covers preloading and what a release makes players download again.
 See [ADR 011](adr/011-repository-layout.md) for shared content and build tools.
 [ADR 017](adr/017-board-presentation.md) defines board timing and authority.
 [ADR 018](adr/018-solo-game-review.md) covers solo review and practice isolation.
