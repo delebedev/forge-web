@@ -14,7 +14,13 @@ import {
   type Action,
 } from '../generated/gre'
 import { displayEnumName } from './gre-candidates'
-import { objectZoneType } from './gre-tables'
+import {
+  isRoom,
+  objectName,
+  objectZoneType,
+  offersShownFace,
+  presentationObject,
+} from './gre-tables'
 import type { GameObject, GreTables } from './gre-tables'
 import type {
   AbilityMeta,
@@ -25,12 +31,17 @@ import type {
   LegalActionIdentity,
 } from './gre-view-types'
 
+/**
+ * One object as a card. `offeredFace` names a face an offer describes instead of the one the object
+ * shows: its characteristics are then all printed ones, and none come from the live object.
+ */
 export function cardView(
   object: GameObject | undefined,
   actions: Action[],
   cardMeta: Map<number, CardMeta>,
   sourceGrpId?: number,
   zoneType?: number,
+  offeredFace?: number,
 ): CardView | null {
   if (!object) {
     return null
@@ -38,7 +49,8 @@ export function cardView(
   if (object.type === GameObjectType.Emblem) {
     return emblemCardView(object, cardMeta)
   }
-  const grpId = object.grpId ?? 0
+  const grpId = offeredFace ?? object.grpId ?? 0
+  const described = offeredFace ? { instanceId: object.instanceId, grpId } : object
   const meta = cardMeta.get(grpId)
   const sourceMeta = sourceGrpId ? cardMeta.get(sourceGrpId) : undefined
   const linkedFaces = linkedFaceViews(meta, cardMeta)
@@ -64,7 +76,7 @@ export function cardView(
         .filter((line) => line.endsWith(': ' + effect))
       return lines?.length === 1 && lines[0]!.split(':')[0]!.includes('{T}')
     })
-  const colors = currentColors(object)
+  const colors = currentColors(described)
   const ability =
     object.type === GameObjectType.Ability ? sourceMeta?.abilities?.[grpId] : undefined
   const abilityModes = ability?.modalChildGrpIds?.flatMap((id) => {
@@ -76,10 +88,10 @@ export function cardView(
     grpId,
     objectType: object.type ?? 0,
     name:
-      meta?.name ??
+      objectName(described, cardMeta) ??
       sourceMeta?.name ??
       (object.type === GameObjectType.Ability ? 'Ability' : 'Card'),
-    typeLine: object.type === GameObjectType.Ability ? 'Ability' : currentTypeLine(object, meta),
+    typeLine: object.type === GameObjectType.Ability ? 'Ability' : currentTypeLine(described, meta),
     ...(zoneType === ZoneType.Battlefield &&
       !object.isFacedown &&
       meta?.types && { printedTypeLine: typeLine(meta) }),
@@ -87,7 +99,7 @@ export function cardView(
     rarity: meta?.rarity ?? undefined,
     manaCost: meta?.manaCost ?? '',
     ...(colors ? { colors } : {}),
-    powerToughness: powerToughness(object, meta, zoneType),
+    powerToughness: powerToughness(described, meta, zoneType),
     loyalty: meta?.loyalty ?? undefined,
     defense: meta?.defense ?? undefined,
     faceLayout: meta?.faceLayout ?? undefined,
@@ -176,44 +188,24 @@ function linkedFaceViews(
   return views?.length ? views : undefined
 }
 
-export function isRoom(meta: CardMeta | undefined): boolean {
-  return (
-    meta?.subtypes?.split(/\s+/).includes('Room') === true && meta.name?.includes('//') === true
-  )
-}
-
 export function cardViewForAction(
   action: Pick<LegalActionIdentity, 'instanceId' | 'grpId' | 'actionType'>,
   tables: GreTables,
   cardMeta: Map<number, CardMeta>,
 ): CardView | null {
   const object = tables.objects.get(action.instanceId ?? 0)
-  if (!object) {
+  const shown = presentationObject(object, tables)
+  if (!object || !shown) {
     return null
   }
-  const grpId = action.grpId ?? object.grpId ?? 0
-  const view = cardView(
-    { ...object, grpId },
+  return cardView(
+    shown,
     [action],
     cardMeta,
     undefined,
     objectZoneType(object.instanceId, tables),
+    offersShownFace(action, object, tables) ? undefined : action.grpId,
   )
-  // The object's colours are those of the face it shows, not of another face it offers.
-  if (view && grpId !== object.grpId) {
-    delete view.colors
-  }
-  // An offered exile cast describes the inspected spell, not a concealed permanent.
-  if (
-    view &&
-    action.actionType === ActionType.Cast &&
-    objectZoneType(object.instanceId, tables) === ZoneType.Exile
-  ) {
-    const inspected = { ...object, isFacedown: false }
-    view.typeLine = currentTypeLine(inspected, cardMeta.get(grpId))
-    view.powerToughness = powerToughness(inspected, cardMeta.get(grpId))
-  }
-  return view
 }
 
 export function typeLine(meta: CardMeta | undefined): string {

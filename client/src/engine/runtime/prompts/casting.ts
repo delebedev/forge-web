@@ -15,7 +15,12 @@ import type {
   CastingOptionCandidate,
   ModalOptionCandidate,
 } from '@engine/state/gre-view-types'
-import { abilitySourceGrpId, presentationGrpId, type GreTables } from '@engine/state/gre-tables'
+import {
+  abilitySourceName,
+  objectName,
+  presentationObject,
+  type GreTables,
+} from '@engine/state/gre-tables'
 import {
   castingManaColors,
   castingOptionCandidateView,
@@ -274,7 +279,7 @@ function spellOffTable(
       ?.affectedId ?? 0
   const object = tables.objects.get(instanceId)
   const zone = tables.zones.get(object?.zoneId ?? 0)?.type
-  const name = cardMeta.get(presentationGrpId(object, tables))?.name
+  const name = objectName(presentationObject(object, tables), cardMeta)
   return object &&
     object.type !== GameObjectType.Ability &&
     name &&
@@ -300,9 +305,9 @@ function modeChoiceHeading(
     options.find((raw) => (raw.ctoId ?? 0) === option.ctoId)?.affectedId ?? 0,
   )
   const ability = affected?.type === GameObjectType.Ability
-  const name = cardMeta.get(
-    (ability ? abilitySourceGrpId(affected, tables) : presentationGrpId(affected, tables)) ?? 0,
-  )?.name
+  const name = ability
+    ? abilitySourceName(affected, tables, cardMeta)
+    : objectName(presentationObject(affected, tables), cardMeta)
   const choose = option.maxSelect > 1 ? 'Choose modes' : 'Choose a mode'
   return name ? `${choose} for ${ability ? `${name}'s ability` : name}` : choose
 }

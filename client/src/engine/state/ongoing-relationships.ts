@@ -1,7 +1,7 @@
 import { type AnnotationInfo, AnnotationType, GameObjectType, ZoneType } from '../generated/gre'
 import type { GameState } from './gre-accumulator'
 import { annotationDetail, annotationDetailInt, annotationHasType } from './gre-records'
-import { objectZoneType, presentationGrpId } from './gre-tables'
+import { objectName, objectZoneType, presentationGrpId, presentationObject } from './gre-tables'
 import type { CardMeta, CardView, ExileLink } from './gre-view-types'
 import { objectVisibleToViewer, preparedCopies } from './gre-zone-queries'
 
@@ -42,7 +42,7 @@ export function ongoingRelationships(
     const obj = visible(id, authority)
     const grpId = presentationGrpId(obj, tables)
     return grpId && grpId === presentationGrpId(authority.tables.objects.get(id), authority.tables)
-      ? meta.get(grpId)?.name || undefined
+      ? objectName(presentationObject(obj, tables), meta) || undefined
       : undefined
   }
   function triggeringEndpoint(id: number, explicit: number, departed: boolean) {

@@ -116,6 +116,28 @@ test('player views follow added, spent and emptied mana in both seats and redact
   expect(buildBoardProjection(emptied, meta, false).viewer.manaPool).toEqual([])
 })
 
+test('floating mana is named by the name its source has now', () => {
+  const state = applyGsm(EMPTY_GAME_STATE, {
+    type: GameStateType.Full,
+    gameStateId: 1,
+    players: [
+      {
+        systemSeatNumber: 1,
+        manaPool: [{ manaId: 10, color: ManaColor.Green, count: 1, srcInstanceId: 100 }],
+      },
+    ],
+    zones: [{ zoneId: 28, type: ZoneType.Battlefield, objectInstanceIds: [100] }],
+    gameObjects: [{ instanceId: 100, grpId: 10, name: 11, visibility: Visibility.Public }],
+  })
+  const meta = new Map([
+    [10, { grpId: 10, titleId: 10, name: 'Llanowar Elves' }],
+    [11, { grpId: 11, titleId: 11, name: 'Grizzly Bears' }],
+  ])
+  expect(buildBoardProjection(state, meta, false).viewer.manaPool?.[0]?.sourceName).toBe(
+    'Grizzly Bears',
+  )
+})
+
 test('mana pip identity survives metadata arrival, spending down its count and pool ID renumbering', () => {
   const spendingEntry = { color: ManaColor.White, manaId: 10, srcInstanceId: 100, count: 1 }
   const retained = {

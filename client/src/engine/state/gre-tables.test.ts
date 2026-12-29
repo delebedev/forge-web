@@ -1,6 +1,13 @@
 import { expect, test } from 'bun:test'
 import type { GreTables } from './gre-tables'
-import { applyGsmToTables, objectGrpId, objectLabel, objectZoneType } from './gre-tables'
+import { deriveLegalActions } from './gre-legal-actions'
+import {
+  applyGsmToTables,
+  objectGrpId,
+  objectLabel,
+  objectZoneType,
+  requestSource,
+} from './gre-tables'
 import { type CardMeta } from './gre-view-types'
 import { cardsInZone, playerViews, stackEntryCount } from './gre-zone-queries'
 import {
@@ -405,6 +412,143 @@ test('Object label helpers use metadata and stable fallbacks', () => {
   expect(objectZoneType(101, tables)).toBe(ZoneType.Hand)
   expect(objectLabel(101, tables, meta)).toBe('Giant Growth')
   expect(objectLabel(999, tables, meta, 'Player seat 999')).toBe('Player seat 999')
+})
+
+const renamedAngel: GameObjectInfo = {
+  instanceId: 101,
+  grpId: 10,
+  name: 20,
+  type: GameObjectType.Card,
+  zoneId: 28,
+  ownerSeatId: 1,
+  controllerSeatId: 1,
+}
+
+function battlefieldWith(...gameObjects: GameObjectInfo[]): GreTables {
+  return applyGsmToTables(emptyTables(), {
+    zones: [
+      {
+        zoneId: 28,
+        type: ZoneType.Battlefield,
+        objectInstanceIds: gameObjects.map((object) => object.instanceId ?? 0),
+      },
+    ],
+    gameObjects,
+  })
+}
+
+const angel: CardMeta = {
+  grpId: 10,
+  titleId: 10,
+  name: 'Serra Angel',
+  rulesText: 'Flying, vigilance',
+  imageUrl: '/angel.webp',
+}
+const bears: CardMeta = { grpId: 20, titleId: 20, name: 'Grizzly Bears', rulesText: '' }
+
+test('a renamed permanent shows its new name and keeps its own rules and artwork', () => {
+  const tables = battlefieldWith(renamedAngel)
+  const names = (tablesNow: GreTables, meta: Map<number, CardMeta>) => [
+    objectLabel(101, tablesNow, meta),
+    cardsInZone(tablesNow, ZoneType.Battlefield, 1, [], meta)[0]?.name,
+    requestSource(101, tablesNow, meta).source?.name,
+  ]
+  const all = (name: string) => [name, name, name]
+  const printed = new Map([[10, angel]])
+  // The new name waits for its own card's metadata.
+  expect(names(tables, printed)).toEqual(all('Serra Angel'))
+  const loaded = new Map([...printed, [20, bears] as const])
+  expect(names(tables, loaded)).toEqual(all('Grizzly Bears'))
+  expect(cardsInZone(tables, ZoneType.Battlefield, 1, [], loaded)[0]).toMatchObject({
+    grpId: 10,
+    rulesText: 'Flying, vigilance',
+    artwork: { imageUrl: '/angel.webp' },
+  })
+  // The effect ends: the object sends its own title again.
+  const restored = applyGsmToTables(tables, { gameObjects: [{ ...renamedAngel, name: 10 }] })
+  expect(names(restored, loaded)).toEqual(all('Serra Angel'))
+})
+
+test("a renamed permanent's ability is named by the new name", () => {
+  const tables = applyGsmToTables(battlefieldWith(renamedAngel), {
+    zones: [{ zoneId: 27, type: ZoneType.Stack, objectInstanceIds: [102] }],
+    gameObjects: [
+      {
+        instanceId: 102,
+        grpId: 900,
+        type: GameObjectType.Ability,
+        parentId: 101,
+        zoneId: 27,
+        controllerSeatId: 1,
+      },
+    ],
+  })
+  const meta = new Map([
+    [10, angel],
+    [20, bears],
+  ])
+  expect(requestSource(102, tables, meta).source).toEqual({
+    instanceId: 101,
+    name: 'Grizzly Bears',
+  })
+  expect(cardsInZone(tables, ZoneType.Stack, 1, [], meta)[0]).toMatchObject({
+    name: 'Grizzly Bears',
+    sourceCard: { name: 'Grizzly Bears' },
+  })
+})
+
+test("a renamed permanent's own actions use its new name, another face its own", () => {
+  const tables = battlefieldWith(renamedAngel)
+  const meta = new Map<number, CardMeta>([
+    [10, angel],
+    [20, bears],
+    [11, { grpId: 11, titleId: 11, name: 'Other Face' }],
+  ])
+  const names = [10, 11].map(
+    (grpId) =>
+      deriveLegalActions([{ actionType: ActionType.Cast, instanceId: 101, grpId }], tables, meta)[0]
+        ?.cardName,
+  )
+  expect(names).toEqual(['Grizzly Bears', 'Other Face'])
+})
+
+test('a title that is no rename leaves the printed name', () => {
+  const room: CardMeta = {
+    grpId: 30,
+    titleId: 30,
+    name: 'Kitchen // Cellar',
+    types: 'Enchantment',
+    subtypes: 'Room',
+    linkedFaceGrpIds: [31, 32],
+  }
+  const meta = new Map<number, CardMeta>([
+    [10, angel],
+    [20, bears],
+    [30, room],
+    [31, { grpId: 31, titleId: 31, name: 'Kitchen' }],
+    [32, { grpId: 32, titleId: 32, name: 'Cellar' }],
+    // Metadata saved before the page kept title IDs.
+    [40, { grpId: 40, name: 'Old Save' }],
+  ])
+  const cases: Array<[Partial<GameObjectInfo>, string]> = [
+    [{ name: 10 }, 'Serra Angel'],
+    [{ name: 0 }, 'Serra Angel'],
+    [{ name: undefined }, 'Serra Angel'],
+    // A Room is titled by its open door.
+    [{ grpId: 30, name: 31 }, 'Kitchen // Cellar'],
+    [{ grpId: 40 }, 'Old Save'],
+    [{ grpId: 3, isFacedown: true }, 'Card'],
+    [{ grpId: 10, isFacedown: true }, 'Serra Angel'],
+  ]
+  for (const [object, name] of cases) {
+    const tables = battlefieldWith({ ...renamedAngel, ...object })
+    expect(objectLabel(101, tables, meta)).toBe(name)
+    expect(cardsInZone(tables, ZoneType.Battlefield, 1, [], meta)[0]?.name).toBe(name)
+  }
+  // A copy sends the title of the card it copies.
+  const copy = { ...battlefieldWith(renamedAngel), copyDefinitions: new Map([[101, 20]]) }
+  expect(objectLabel(101, copy, meta)).toBe('Grizzly Bears')
+  expect(cardsInZone(copy, ZoneType.Battlefield, 1, [], meta)[0]?.name).toBe('Grizzly Bears')
 })
 
 test('Card selectors expose activations in hand and battlefield', () => {

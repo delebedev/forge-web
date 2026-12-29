@@ -23,6 +23,7 @@ import {
   GameStateType,
   GREMessageType,
   MatchState,
+  GameObjectType,
   ZoneType,
   type GREToClientMessage,
   type SettingsMessage,
@@ -550,6 +551,44 @@ function connectWithMeta(
     },
   })
 }
+
+test('a renamed permanent fetches the card its new title names, a face-down one does not', async () => {
+  const store = await freshStore()
+  const source = new FakeSource()
+  const requested: number[][] = []
+  const names = new Map([
+    [10, 'Serra Angel'],
+    [20, 'Grizzly Bears'],
+  ])
+  connectWithMeta(store, source, requested, (ids) =>
+    Object.fromEntries(
+      ids.flatMap((id) =>
+        names.has(id) ? [[id, httpCardMeta(id, { name: names.get(id)!, titleId: id })]] : [],
+      ),
+    ),
+  )
+  const object = { zoneId: 28, ownerSeatId: 1, controllerSeatId: 1, type: GameObjectType.Card }
+  try {
+    source.sink!.onBatch({
+      byteLength: 0,
+      messages: [
+        fullGameState(80, {
+          zones: [{ zoneId: 28, type: ZoneType.Battlefield, objectInstanceIds: [131, 132] }],
+          gameObjects: [
+            { ...object, instanceId: 131, grpId: 10, name: 20 },
+            { ...object, instanceId: 132, grpId: 3, name: 30, isFacedown: true },
+          ],
+        }),
+      ],
+    })
+    await new Promise((resolve) => setTimeout(resolve, 70))
+    expect(requested.flat()).toContain(20)
+    expect(requested.flat()).not.toContain(30)
+    expect(store.snapshot().battlefield[0]?.name).toBe('Grizzly Bears')
+  } finally {
+    store.disconnect()
+  }
+})
 
 test('an emblem-only full state fetches creator metadata and publishes its effect', async () => {
   const store = await freshStore()

@@ -50,6 +50,48 @@ export function presentationObject(
   return copied ? { ...object, grpId: copied } : object
 }
 
+export function isRoom(meta: CardMeta | undefined): boolean {
+  return (
+    meta?.subtypes?.split(/\s+/).includes('Room') === true && meta.name?.includes('//') === true
+  )
+}
+
+/** The card an object's title names, or 0. A title ID is the ID of the card with that name. */
+export function nameGrpId(object: GameObject): number {
+  return object.isFacedown || object.type === GameObjectType.Emblem ? 0 : (object.name ?? 0)
+}
+
+/**
+ * The name of a {@link presentationObject}: that of the definition it shows, or its new one while
+ * an effect renames it. Every object sends a title, so only one that is not its definition's own
+ * is a new name. A Room's title names its open door.
+ */
+export function objectName(
+  object: GameObject | undefined,
+  cardMeta: ReadonlyMap<number, CardMeta>,
+): string | undefined {
+  const shown = cardMeta.get(object?.grpId ?? 0)
+  const title = object ? nameGrpId(object) : 0
+  const renamed = title > 0 && shown?.titleId && title !== shown.titleId && !isRoom(shown)
+  return (renamed && cardMeta.get(title)?.name) || (shown?.name ?? undefined)
+}
+
+/**
+ * Whether an offer describes the face its object shows, rather than another one. A face-down card
+ * shows no face of its own.
+ */
+export function offersShownFace(
+  offer: { grpId?: number },
+  object: GameObject,
+  tables: GreTables,
+): boolean {
+  return (
+    !offer.grpId ||
+    (!object.isFacedown &&
+      (offer.grpId === object.grpId || offer.grpId === presentationGrpId(object, tables)))
+  )
+}
+
 export function objectLabel(
   instanceId: number,
   tables: GreTables,
@@ -62,7 +104,7 @@ export function objectLabel(
     return name ? `${name} emblem` : 'Emblem'
   }
   return (
-    cardMeta.get(presentationGrpId(object, tables))?.name ??
+    objectName(presentationObject(object, tables), cardMeta) ??
     fallback ??
     (object?.type === 3 ? 'Ability' : 'Card')
   )
@@ -90,6 +132,18 @@ export function abilitySourceGrpId(
   return tables.copyDefinitions?.get(source.instanceId) ?? source.grpId
 }
 
+/** The name of the card an ability comes from, as {@link abilitySourceGrpId} finds it. */
+export function abilitySourceName(
+  ability: GameObject | undefined,
+  tables: GreTables,
+  cardMeta: ReadonlyMap<number, CardMeta>,
+): string | undefined {
+  const source = tables.objects.get(ability?.parentId ?? 0)
+  return source && source.type !== GameObjectType.Emblem
+    ? objectName(presentationObject(source, tables), cardMeta)
+    : (cardMeta.get(abilitySourceGrpId(ability, tables) ?? 0)?.name ?? undefined)
+}
+
 /** The card a request names as its source, or nothing when that card is unknown to the viewer. */
 export function requestSource(
   sourceId: number | undefined,
@@ -102,7 +156,7 @@ export function requestSource(
   }
   const ability = object.type === GameObjectType.Ability
   const name = ability
-    ? cardMeta.get(abilitySourceGrpId(object, tables) ?? 0)?.name
+    ? abilitySourceName(object, tables, cardMeta)
     : objectLabel(object.instanceId, tables, cardMeta, '')
   const instanceId = (ability && object.parentId) || object.instanceId
   return name ? { source: { instanceId, name } } : {}

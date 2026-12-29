@@ -90,7 +90,7 @@ function turn(gameStateId: number, turnNumber: number) {
 }
 
 const TAP_NOTICE = unpayableCostNotice('it')
-const NO_NAMES = new Map<number, { name: string }>()
+const NO_NAMES = new Map<number, CardMeta>()
 const tables: GreTables = {
   objects: new Map([[200, { instanceId: 200, zoneId: 28 }]]),
   zones: new Map([
@@ -136,13 +136,34 @@ test('an unpaid action cost is explained; a mismatch or an unpaid target answer 
 test('the notice names the refused card and asks for taps only when a source is offered', () => {
   const refused = rejection(UNPAYABLE_COST)
   refused.illegalRequestMessage!.invalidMessage!.performActionResp = { actions: [offered[0]!] }
-  const names = new Map([[900, { name: 'Shock' }]])
+  const names = new Map([[900, { grpId: 900, name: 'Shock' }]])
   expect(actionNoticeFor(refused, offer(offered), names)?.text).toBe(
     'Tap the highlighted cards for mana, then choose Shock again.',
   )
   expect(actionNoticeFor(refused, offer([]), names)).toEqual({
     text: "You can't pay for Shock right now.",
   })
+})
+
+test('the notice names a renamed permanent as the board does', () => {
+  const renamed: GreTables = {
+    ...tables,
+    objects: new Map([[200, { instanceId: 200, zoneId: 28, grpId: 900, name: 901 }]]),
+  }
+  const names = new Map([
+    [900, { grpId: 900, titleId: 900, name: 'Serra Angel' }],
+    [901, { grpId: 901, titleId: 901, name: 'Grizzly Bears' }],
+    [902, { grpId: 902, titleId: 902, name: 'Other Face' }],
+  ])
+  const text = (grpId: number) => {
+    const refused = rejection(UNPAYABLE_COST)
+    refused.illegalRequestMessage!.invalidMessage!.performActionResp = {
+      actions: [{ actionType: ACTION_CAST, instanceId: 200, grpId }],
+    }
+    return actionNoticeFor(refused, { actions: [], tables: renamed }, names)?.text
+  }
+  expect(text(900)).toBe("You can't pay for Grizzly Bears right now.")
+  expect(text(902)).toBe("You can't pay for Other Face right now.")
 })
 
 test('refused mana choices ask for another answer', () => {

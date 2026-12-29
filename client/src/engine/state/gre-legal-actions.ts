@@ -4,9 +4,18 @@ import {
   type ManaSelection,
   type Action,
 } from '../generated/gre'
-import { actionLabel, actionTypeUsesAbilityRail, castKeywordName, isRoom } from './gre-card-view'
+import { actionLabel, actionTypeUsesAbilityRail, castKeywordName } from './gre-card-view'
 import { companionOffer, manaRequirementsText } from './gre-labels'
-import { objectIsPhasedOut, objectLabel, objectZoneType, presentationGrpId } from './gre-tables'
+import {
+  isRoom,
+  objectIsPhasedOut,
+  objectLabel,
+  objectName,
+  objectZoneType,
+  offersShownFace,
+  presentationGrpId,
+  presentationObject,
+} from './gre-tables'
 import type { GreTables } from './gre-tables'
 import { abilityCard, legalActionIdentityKey, legalActionKey } from './gre-view-types'
 import type { CardMeta, LegalAction, LegalActionIdentity } from './gre-view-types'
@@ -32,7 +41,13 @@ export function deriveLegalActions(
         ? objectMeta?.linkedFaceGrpIds?.[roomFaceIndex]
         : undefined
     const meta = cardMeta.get(roomFaceGrpId ?? tables.copyDefinitions?.get(instanceId) ?? grpId)
-    const cardName = meta?.name ?? (instanceId > 0 ? objectLabel(instanceId, tables, cardMeta) : '')
+    const object = tables.objects.get(instanceId)
+    const shownName =
+      object && !roomFaceGrpId && offersShownFace(identity, object, tables)
+        ? objectName(presentationObject(object, tables), cardMeta)
+        : undefined
+    const cardName =
+      shownName ?? meta?.name ?? (instanceId > 0 ? objectLabel(instanceId, tables, cardMeta) : '')
     const manaCost = manaRequirementsText(action.manaCost)
     // 149 is the shared free-cast cost. The ability identifies which effect granted it.
     const castId =
