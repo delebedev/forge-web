@@ -156,6 +156,33 @@ Resolve links in the viewer's displayed snapshot. Respect visibility, zone chang
 
 When Forge knows a fact that the client cannot express, extend the shared Leyline projection. A card name or a sentence of rules text cannot establish a restriction, identify its source or decide legality. Check the whole transition with a real position, including an unaffected ability or second copy and the moment the effect ends.
 
+### Where the board reads each fact
+
+The live [object](../client/src/engine/state/gre-card-view.ts) and its [standing annotations](../client/src/engine/state/permanent-state.ts) come before the printed card.
+
+| Fact                                                           | Read from                                                                                                                                                                        |
+| -------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Name, artwork, printed text                                    | The card catalogue, by the object's `grpId`. A `CopiedObject` row shows a public permanent as the card it copies. The object's own title counts only while an effect renames it. |
+| Type line, power and toughness                                 | The object. The printed values fill in only when the object states none.                                                                                                         |
+| Colours, tapped, face down, damage, summoning sickness, combat | The object.                                                                                                                                                                      |
+| Counters                                                       | `Counter` rows and the object's `forgeCounters`.                                                                                                                                 |
+| Keywords                                                       | The object's abilities with `AddAbility` and `RemoveAbility` rows.                                                                                                               |
+| The mark on a changed stat, and its source                     | `ModifiedPower` and `ModifiedToughness` rows. They never supply the value.                                                                                                       |
+| Attachments, class level, unlocked doors, remaining uses       | `Attachment`, `ClassLevel`, `Designation`, `LoyaltyActivationsRemaining` and `AbilityExhausted` rows.                                                                            |
+
+### Finding where a wrong board starts
+
+Ask in this order and fix the first layer that is wrong.
+
+| Question                | Look at                                                                                 | A fault here                                                                           |
+| ----------------------- | --------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| Did the game change?    | Forge's current characteristics and legal actions                                       | The rule itself went wrong, and the board shows it faithfully                          |
+| Did Leyline carry it?   | The live object, the effect's source, the affected instances, the row's removal         | Giant Growth's bonus names the creature it pumps as its own source                     |
+| Did Web understand it?  | The board projection, the actions offered now, the related objects                      | A creature's mana ability goes missing because only the row of lands is checked        |
+| Can the player read it? | The resting board, then hover or focus, then inspection, then the same moment in replay | One cause shown twice, a dimmed line without a reason, a note that outlives its effect |
+
+Compare an affected object with an unaffected neighbour, before, during and after the effect. When who may see something matters, check from the other seat too. If the source is unknown, show the result without naming one.
+
 ### Remembering a public reveal
 
 In Recent plays and the game log, Lay of the Land can reveal Forest even when the next update has already removed the view. [Game events](../client/src/engine/state/game-events.ts) pair a fresh, viewer-allowed [CardRevealed](../leyline/docs/protocol/annotations/CardRevealed.md) row with its face-up, public `RevealedCard`. A companion in hand can have that view before the reveal. Each effect groups the cards of one owner. Two views of the same printing count twice. The source is named only when visible.

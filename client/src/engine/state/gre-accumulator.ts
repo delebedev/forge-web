@@ -202,19 +202,13 @@ function mergeTurn(current: TurnView, gsm: GameStateMessage): TurnView {
 }
 
 /**
- * A Full frame's persistent-annotation list is treated as authoritative, the
- * same way its object list is: whatever it omits is considered gone, because a
- * dead object's absence already implies its annotations ended.
+ * A Full frame's persistent-annotation list replaces the current one, the same
+ * way its object list does: whatever it omits is gone.
  *
- * Known narrow exception, accepted deliberately. That reasoning holds only when
- * the omitted annotation's subject really has ended. An annotation describing a
- * relationship that is still live when the Full lands — targeting information
- * for a spell still on the stack is the observed case — is dropped with nothing
- * to restore it. It is rare, and no rendering path consumes persistent
- * annotations yet, so a narrower "carry forward while the affector is still
- * present" rule would be speculative complexity today. Revisit when persistent
- * annotations actually drive rendering; the targeting-arrow case is the one to
- * test first.
+ * Accepted limit: if a Full omits an annotation whose relationship is still live,
+ * such as the targets of a spell on the stack, nothing here restores it. The
+ * board draws from these annotations, so it shows the relationship again only
+ * when a later frame sends it.
  */
 function mergePersistentAnnotations(
   current: Map<number, AnnotationInfo>,
@@ -311,10 +305,8 @@ export type Step = {
    * Whether the frame arrived with a decision attached. Never hold one of these:
    * somebody is waiting on an answer.
    *
-   * Read from the frame rather than inferred from `updateType`. On Arena traffic
-   * the two agree — a SendHiFi frame never carries a pending count — but our own
-   * engine does emit that combination, so inferring it would be right against
-   * one stream and wrong against the other.
+   * Read from the frame's pending count, never inferred from `updateType`: that
+   * says how faithfully to record the frame, not whether an answer is due.
    */
   decisionPending: boolean
   /**
