@@ -1,0 +1,59 @@
+import type { GreSessionSnapshot } from '@engine/runtime/gre-session'
+import { LoadingStatus } from '@shared/ui/LoadingStatus'
+import { useTablePeople } from './people'
+import { listNames } from './tabletop/player-names'
+
+export function TableLoading() {
+  const people = useTablePeople()
+  const away = people ? [...people.away].flatMap((id) => people.names.get(id) ?? []) : []
+  return (
+    <LoadingStatus
+      overlay
+      title="Dealing opening hands"
+      detail={
+        away.length ? `Waiting for ${listNames(away)} to reconnect.` : 'Waiting for the table.'
+      }
+    />
+  )
+}
+
+export function GameLoading({
+  recovering,
+  puzzle,
+  progress,
+  status,
+  onCancel,
+}: {
+  recovering: boolean
+  puzzle: boolean
+  status: string | undefined
+  progress: GreSessionSnapshot['browserProgress']
+  onCancel: (() => void) | undefined
+}) {
+  const title = recovering ? 'Resuming game' : puzzle ? 'Opening puzzle' : 'Starting game'
+  const measured = progress && progress.total > 0 ? progress : null
+  const percent = measured
+    ? Math.min(100, Math.max(0, Math.floor((measured.done * 100) / measured.total)))
+    : 0
+  const label = measured?.kind === 'rules' ? 'Loading rules' : 'Replaying moves'
+  return (
+    <LoadingStatus
+      overlay
+      title={title}
+      progress={measured ? { label, percent } : undefined}
+      detail={
+        measured
+          ? `${label} · ${measured.kind === 'rules' ? `${percent}%` : `${measured.done} of ${measured.total}`}`
+          : status
+      }
+      slowDetail={
+        status
+          ? undefined
+          : recovering
+            ? 'Restoring your position can take a little longer.'
+            : 'The first game can take a little longer.'
+      }
+      action={onCancel ? { label: 'Cancel', onClick: onCancel } : undefined}
+    />
+  )
+}

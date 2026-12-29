@@ -1,6 +1,6 @@
 import type { GREToClientMessage } from '@engine/generated/gre'
-import { replayInputs, replaySlice, type ReplayPlan } from '@engine/worker/browser-match-recovery'
 import { withoutPastedName } from '@shared/cards/pasted-deck-id'
+import { done, request, untilAborted } from './saved-match-idb'
 import type { GreStartConfig } from './start'
 
 /**
@@ -59,43 +59,18 @@ export class SavedMatchReplaced extends Error {
 
 export interface SavedMatchStorage {
   load(): Promise<SavedMatch | null>
-  /** Replaces whatever was saved with a new match and its inputs so far. */
+  /** Replaces whatever was saved with a new match on keys older pages ignore. */
   begin(meta: SavedMatchMeta, inputs: Uint8Array[]): Promise<void>
   /** Atomically replaces this exact save, retiring its writer identity even on older pages. */
   promote(original: SavedMatch, destination: SavedMatch, signal: AbortSignal): Promise<void>
   /** Claims the only trial for this saved attempt without modifying the save. */
   claimCrossBuild(saved: SavedMatch, signal: AbortSignal): Promise<boolean>
+  crossBuildSpent(attemptId: string): Promise<boolean>
   /** Throws `SavedMatchReplaced` when the saved match is no longer `attemptId`'s; so does `update`. */
   append(attemptId: string, index: number, bytes: Uint8Array): Promise<void>
   update(meta: SavedMatchMeta): Promise<void>
-  /** Removes the saved match, or only the one `attemptId` names. */
-  remove(attemptId?: string): Promise<void>
-}
-
-/**
- * The replay that resumes a saved match: the player's inputs before their last answer, the
- * board that answer was given on to check, and the answer and later inputs sent once it checks
- * out. The replay makes its own handshakes, at the first and wherever the client resynced.
- */
-export async function savedPlan(saved: SavedMatch, signal?: AbortSignal): Promise<ReplayPlan> {
-  const checkpoint = saved.checkpoint
-  const split = checkpoint ? Math.min(checkpoint.inputCount, saved.inputs.length) : 0
-  const inputs = await replayInputs(saved.inputs, signal)
-  return {
-    engineBuild: saved.config.engineBuild,
-    aiCuts: saved.aiCuts ?? null,
-    viewerSeatId: 1,
-    prefix: replaySlice(inputs, 0, split),
-    target: checkpoint
-      ? {
-          request: checkpoint.request,
-          stateId: checkpoint.stateId,
-          fingerprint: checkpoint.fingerprint,
-          random: checkpoint.random ?? null,
-        }
-      : null,
-    tail: replaySlice(inputs, split),
-  }
+  /** Removes only the save that belongs to this attempt. */
+  remove(attemptId: string): Promise<void>
 }
 
 const DB_NAME = 'forge-saved-match'
@@ -136,29 +111,7 @@ function inputRange(attemptId: string): IDBKeyRange {
   return IDBKeyRange.bound([attemptId, 0], [attemptId, Infinity])
 }
 
-function waitForOpen(opening: Promise<IDBDatabase>, signal: AbortSignal): Promise<IDBDatabase> {
-  return new Promise((resolve, reject) => {
-    const abort = () => reject(signal.reason)
-    signal.addEventListener('abort', abort, { once: true })
-    void opening.then(resolve, reject).then(() => signal.removeEventListener('abort', abort))
-  })
-}
-
-function request<T>(req: IDBRequest<T>): Promise<T> {
-  return new Promise((resolve, reject) => {
-    req.onsuccess = () => resolve(req.result)
-    req.onerror = () => reject(req.error ?? new Error('IndexedDB request failed'))
-  })
-}
-
-function done(tx: IDBTransaction): Promise<void> {
-  return new Promise((resolve, reject) => {
-    tx.oncomplete = () => resolve()
-    tx.onabort = tx.onerror = () => reject(tx.error ?? new Error('IndexedDB transaction failed'))
-  })
-}
-
-/** A promoted match uses reserved keys in `meta` so an old page's `begin` cannot clear it. */
+/** New saves use reserved keys in `meta`; legacy rows can still be read and retired. */
 export class IndexedDbSavedMatches implements SavedMatchStorage {
   private db: Promise<IDBDatabase> | null = null
 
@@ -196,7 +149,7 @@ export class IndexedDbSavedMatches implements SavedMatchStorage {
     const attempt = async () => {
       signal?.throwIfAborted()
       const opening = this.open()
-      const db = signal ? await waitForOpen(opening, signal) : await opening
+      const db = signal ? await untilAborted(opening, signal) : await opening
       signal?.throwIfAborted()
       let tx: IDBTransaction | undefined
       const abort = () => {
@@ -249,18 +202,19 @@ export class IndexedDbSavedMatches implements SavedMatchStorage {
   begin(meta: SavedMatchMeta, inputs: Uint8Array[]): Promise<void> {
     return this.transact('readwrite', async (tx) => {
       const promoted = await this.promotion(tx)
-      if (promoted?.matchId === meta.config.matchId) {
-        if (promoted.save?.attemptId !== meta.attemptId) {
-          throw new SavedMatchReplaced(promoted.save?.attemptId)
-        }
-        await this.writeSave(tx, { save: meta, protected: true }, inputs)
-      } else {
-        if (await this.retired(tx, meta.config.matchId)) {
-          throw new SavedMatchReplaced(promoted?.save?.attemptId)
-        }
-        this.retirePromotion(tx, promoted)
-        await this.writeSave(tx, { save: meta, protected: false }, inputs)
+      const matchId = meta.config.matchId
+      if (
+        (promoted?.matchId === matchId && promoted.save?.attemptId !== meta.attemptId) ||
+        (await this.retired(tx, matchId))
+      ) {
+        throw new SavedMatchReplaced(promoted?.save?.attemptId)
       }
+      if (promoted?.matchId !== matchId) {
+        await this.retireLegacy(tx)
+        this.retirePromotion(tx, promoted)
+        tx.objectStore(META).delete(CROSS_BUILD)
+      }
+      await this.writeSave(tx, meta, inputs)
     })
   }
 
@@ -273,12 +227,23 @@ export class IndexedDbSavedMatches implements SavedMatchStorage {
           throw new SavedMatchReplaced()
         }
         const promoted = await this.promotion(tx)
-        signal.throwIfAborted()
-        this.retirePromotion(tx, promoted)
         const store = tx.objectStore(META)
-        store.delete(CURRENT)
-        tx.objectStore(INPUTS).clear()
-        await this.writeSave(tx, { save: meta, protected: true }, inputs)
+        const sameGame = original.config.matchId === meta.config.matchId
+        const spent = (await request(store.get(CROSS_BUILD))) === original.attemptId
+        await this.retireLegacy(tx, sameGame ? original.config.matchId : undefined)
+        signal.throwIfAborted()
+        // A same-match rebuild keeps the protected slot, rotating only its writer.
+        if (promoted?.save && sameGame) {
+          store.delete(inputRange(promoted.save.attemptId))
+        } else {
+          this.retirePromotion(tx, promoted)
+        }
+        if (spent && original.config.engineBuild === meta.config.engineBuild) {
+          store.put(meta.attemptId, CROSS_BUILD)
+        } else {
+          store.delete(CROSS_BUILD)
+        }
+        await this.writeSave(tx, meta, inputs)
       },
       signal,
     )
@@ -305,14 +270,15 @@ export class IndexedDbSavedMatches implements SavedMatchStorage {
     )
   }
 
-  private putMeta(tx: IDBTransaction, slot: Slot): void {
-    const store = tx.objectStore(META)
-    const { save } = slot
-    if (slot.protected) {
-      store.put({ matchId: save.config.matchId, save } satisfies Promotion, PROMOTED)
-    } else {
-      store.put(save, CURRENT)
-    }
+  crossBuildSpent(attemptId: string): Promise<boolean> {
+    return this.transact(
+      'readonly',
+      async (tx) => (await request(tx.objectStore(META).get(CROSS_BUILD))) === attemptId,
+    )
+  }
+
+  private putMeta(tx: IDBTransaction, save: SavedMatchMeta): void {
+    tx.objectStore(META).put({ matchId: save.config.matchId, save } satisfies Promotion, PROMOTED)
   }
 
   private async promotion(tx: IDBTransaction): Promise<Promotion | undefined> {
@@ -349,16 +315,21 @@ export class IndexedDbSavedMatches implements SavedMatchStorage {
     store.delete(PROMOTED)
   }
 
-  private writeSave(tx: IDBTransaction, slot: Slot, inputs: Uint8Array[]): Promise<void> {
-    const inputStore = tx.objectStore(slot.protected ? META : INPUTS)
-    const { attemptId } = slot.save
-    this.putMeta(tx, slot)
-    if (slot.protected) {
-      inputStore.delete(inputRange(attemptId))
-    } else {
-      inputStore.clear()
+  private async retireLegacy(tx: IDBTransaction, continuing?: string): Promise<void> {
+    const meta = tx.objectStore(META)
+    const legacy = (await request(meta.get(CURRENT))) as SavedMatchMeta | undefined
+    if (legacy && legacy.config.matchId !== continuing) {
+      meta.put(true, retiredKey(legacy.config.matchId))
     }
-    inputs.forEach((bytes, index) => inputStore.put(bytes, [attemptId, index]))
+    meta.delete(CURRENT)
+    tx.objectStore(INPUTS).clear()
+  }
+
+  private writeSave(tx: IDBTransaction, save: SavedMatchMeta, inputs: Uint8Array[]): Promise<void> {
+    const store = tx.objectStore(META)
+    this.putMeta(tx, save)
+    store.delete(inputRange(save.attemptId))
+    inputs.forEach((bytes, index) => store.put(bytes, [save.attemptId, index]))
     return done(tx)
   }
 
@@ -378,50 +349,49 @@ export class IndexedDbSavedMatches implements SavedMatchStorage {
   }
 
   append(attemptId: string, index: number, bytes: Uint8Array): Promise<void> {
-    return this.writeOwn(attemptId, (tx, slot) =>
-      tx.objectStore(slot.protected ? META : INPUTS).put(bytes, [attemptId, index]),
-    )
+    return this.writeOwn(attemptId, (tx) => tx.objectStore(META).put(bytes, [attemptId, index]))
   }
 
   update(meta: SavedMatchMeta): Promise<void> {
-    return this.writeOwn(meta.attemptId, (tx, slot) => this.putMeta(tx, { ...slot, save: meta }))
+    return this.writeOwn(meta.attemptId, (tx) => this.putMeta(tx, meta))
   }
 
   /** Writes in the transaction that checks the saved match is still `attemptId`'s. */
-  private writeOwn(
-    attemptId: string,
-    run: (tx: IDBTransaction, slot: Slot) => void,
-  ): Promise<void> {
+  private writeOwn(attemptId: string, run: (tx: IDBTransaction) => void): Promise<void> {
     return this.transact('readwrite', async (tx) => {
       const current = await this.current(tx)
-      if (current?.save.attemptId !== attemptId) {
+      if (!current?.protected || current.save.attemptId !== attemptId) {
         throw new SavedMatchReplaced(current?.save.attemptId)
       }
-      run(tx, current)
+      run(tx)
       await done(tx)
     })
   }
 
-  remove(attemptId?: string): Promise<void> {
+  remove(attemptId: string): Promise<void> {
     return this.transact('readwrite', async (tx) => {
       const meta = tx.objectStore(META)
       const promoted = await this.promotion(tx)
       const current = (await request(meta.get(CURRENT))) as SavedMatchMeta | undefined
-      const removesPromotion =
-        promoted?.save && (!attemptId || promoted.save.attemptId === attemptId)
+      const removesPromotion = promoted?.save?.attemptId === attemptId
       if (removesPromotion) {
         this.retirePromotion(tx, promoted)
       }
       if (
-        !attemptId ||
         current?.attemptId === attemptId ||
         (removesPromotion && current?.config.matchId === promoted?.matchId)
       ) {
-        meta.delete(CURRENT)
-        if (!attemptId || (await request(meta.get(CROSS_BUILD))) === attemptId) {
-          meta.delete(CROSS_BUILD)
+        if (current) {
+          meta.put(true, retiredKey(current.config.matchId))
         }
+        meta.delete(CURRENT)
         tx.objectStore(INPUTS).clear()
+      }
+      if (
+        (removesPromotion || current?.attemptId === attemptId) &&
+        (await request(meta.get(CROSS_BUILD))) === attemptId
+      ) {
+        meta.delete(CROSS_BUILD)
       }
       await done(tx)
     })
@@ -453,6 +423,11 @@ export class MemorySavedMatches implements SavedMatchStorage {
     if (original.attemptId === destination.attemptId || !this.currentIs(original)) {
       throw new SavedMatchReplaced()
     }
+    this.trial =
+      this.trial === original.attemptId &&
+      original.config.engineBuild === destination.config.engineBuild
+        ? destination.attemptId
+        : undefined
     this.saved = structuredClone(destination)
   }
 
@@ -463,6 +438,10 @@ export class MemorySavedMatches implements SavedMatchStorage {
     }
     this.trial = saved.attemptId
     return true
+  }
+
+  async crossBuildSpent(attemptId: string): Promise<boolean> {
+    return this.trial === attemptId
   }
 
   private currentIs(saved: SavedMatch): boolean {
@@ -485,8 +464,8 @@ export class MemorySavedMatches implements SavedMatchStorage {
     this.saved = { ...meta, inputs: this.own(meta.attemptId).inputs }
   }
 
-  async remove(attemptId?: string): Promise<void> {
-    if (!attemptId || this.saved?.attemptId === attemptId) {
+  async remove(attemptId: string): Promise<void> {
+    if (this.saved?.attemptId === attemptId) {
       this.saved = null
       this.trial = undefined
     }

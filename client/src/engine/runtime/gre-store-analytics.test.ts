@@ -236,3 +236,10 @@ test('private seats see their hand before their decision without reporting a bro
   store.clearSession()
   expect(store.snapshot().boardReady).toBe(false)
 })
+
+test('a private seat rejoining a later turn needs neither a hand nor a prompt', () => {
+  const receive = connect({ privateMatch: true })
+  receive(fullGameState(20, { turnInfo: { turnNumber: 4 } }))
+  expect(store.snapshot()).toMatchObject({ boardReady: true, hand: [], prompt: null })
+  expect(readyEvents()).toHaveLength(0)
+})

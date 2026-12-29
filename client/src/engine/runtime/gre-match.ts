@@ -33,7 +33,6 @@ const NOTICE_KEY = 'forge:gre:unavailable'
 const NOTICES = {
   unavailable: 'Your previous game is no longer available.',
   'not-started': 'Your game could not start.',
-  'resume-unverified': 'Your game couldn’t resume on this version.',
 }
 
 /** Leaves the next setup page, or puzzle, the reason the last game is not running. */
@@ -44,9 +43,7 @@ export function savePreviousGameNotice(notice: keyof typeof NOTICES): void {
 /** The line `savePreviousGameNotice` left, until it is cleared. */
 export function previousGameNotice(): string | null {
   const notice = sessionStore.getItem(NOTICE_KEY)
-  return notice === 'unavailable' || notice === 'not-started' || notice === 'resume-unverified'
-    ? NOTICES[notice]
-    : null
+  return notice === 'unavailable' || notice === 'not-started' ? NOTICES[notice] : null
 }
 
 export function clearPreviousGameNotice(): void {
@@ -103,6 +100,9 @@ export function parseGreMatchConfig(raw: string): GreStartConfig | null {
     }
     if (typeof parsed['attemptId'] === 'string') {
       config.attemptId = parsed['attemptId']
+    }
+    if (typeof parsed['replayAttemptId'] === 'string') {
+      config.replayAttemptId = parsed['replayAttemptId']
     }
     if (parsed['reloadStarted'] === true) {
       config.reloadStarted = true
