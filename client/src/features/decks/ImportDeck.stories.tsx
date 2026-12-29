@@ -300,9 +300,9 @@ export const UnknownSideboardName: StoryObj = {
     )
     await userEvent.click(await page.findByRole('button', { name: /Mystery Name.*Press to find/ }))
     await expect(page.queryByRole('button', { name: 'Add Mystery Name' })).not.toBeInTheDocument()
-    await userEvent.click(page.getByRole('button', { name: 'Leave out Mystery Name' }))
     const search = page.getByRole('textbox', { name: 'Card name' })
     await userEvent.clear(search)
+    await userEvent.click(await page.findByRole('button', { name: 'Leave out Mystery Name' }))
     await userEvent.type(search, 'Krenko')
     await userEvent.click(await page.findByRole('button', { name: 'Add Krenko, Mob Boss' }))
     await expect(
