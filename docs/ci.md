@@ -5,7 +5,9 @@ styles, stories, frontend unit tests and some release tooling take the web-only
 path: script checks, UI (including transport), frontend distribution and Storybook. Other changes,
 including unknown paths, take the full path. Main and manual dispatches
 require full proof. A manual dispatch builds the engine and runs Wasm parity
-fresh by default. A newer push cancels the run before it.
+fresh by default. On branches other than main, a newer push cancels the run
+before it. A running main run finishes; only the newest later run waits behind
+it, and it replaces any run already waiting.
 
 After a squash or native stack merge, main can reuse a successful internal PR run when its
 `ci-proof` artifact names the same Git tree and all regular gates.
