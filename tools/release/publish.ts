@@ -117,7 +117,9 @@ const status = await server.exited
 if (kept) {
   console.log(`Released ${commit}`)
 } else if (live) {
-  console.log(`Not confirmed: the server's last message says which version players get (${status})`)
+  console.log(
+    `Not confirmed (${status}). If the server does not say above what players get, /version.json on the site does`,
+  )
 } else {
   console.log(`Not released (the server ended with ${status})`)
 }
