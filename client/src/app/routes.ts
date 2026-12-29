@@ -21,6 +21,7 @@ export const ROUTES: Route[] = [
   { pattern: '/play/friends', component: 'friends' },
   { pattern: '/play/friend', component: 'friend' },
   { pattern: '/play/table', component: 'table' },
+  { pattern: '/play/position', component: 'position' },
   { pattern: '/play/game', component: 'game' },
   { pattern: '/play/limited', component: 'limited' },
   { pattern: '/play/replay', component: 'replay' },

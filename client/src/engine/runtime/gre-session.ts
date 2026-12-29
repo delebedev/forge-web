@@ -384,7 +384,6 @@ export class GreSessionStore {
     ) {
       throw new Error('Unsupported browser game type')
     }
-    // A puzzle is not a game with a deck: someone who came for one has yet to meet Play.
     if (config.gameType !== 'puzzle') {
       markPlayed()
     }
@@ -398,8 +397,9 @@ export class GreSessionStore {
         ? this.reloadedStart
         : null
     this.reloadedStart = null
-    // A new game replaces the match this browser saved.
-    void this.saved?.remove().catch(() => {})
+    if (!config.privateMatch) {
+      void this.saved?.remove().catch(() => {})
+    }
     this.begin(
       {
         ...browserIdentity(config),

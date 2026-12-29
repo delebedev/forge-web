@@ -126,6 +126,7 @@ try {
     ['/play/game', 200],
     ['/play/limited', 200],
     ['/play/table', 200],
+    ['/play/position', 200],
     ['/challenges/random', 404],
     ['/challenges', 404],
     ['/challenges/bolt-face', 404],

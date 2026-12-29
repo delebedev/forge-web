@@ -2219,6 +2219,29 @@ describe('resuming a saved browser match', () => {
     return values
   }
 
+  it('opening and leaving a linked position preserves the other game and its tab config', async () => {
+    path = '/play/position'
+    const values = tab(config)
+    const saved = new MemorySavedMatches()
+    const original = savedMatch()
+    saved.saved = original
+    const session = reloaded(saved)
+    expect(session.config).toBeNull()
+    session.startBrowser(
+      {
+        gameType: 'puzzle',
+        challengeId: 'linked-position',
+        puzzleText: 'opening',
+        privateMatch: true,
+      },
+      false,
+    )
+    expect(session.config?.challengeId).toBe('linked-position')
+    session.clear()
+    expect(await saved.load()).toEqual(original)
+    expect(values.get('forge:gre:lastMatchConfig')).toBe(JSON.stringify(config))
+  })
+
   it('a page reloaded before its match existed starts the same game again', async () => {
     const lifecycle = spyOn(analytics, 'trackBrowserLifecycle')
     const resume = spyOn(analytics, 'trackGameResume')

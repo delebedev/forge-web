@@ -41,6 +41,7 @@ const retry = () => ({ default: PageLoadRetry })
 const MatchRoute = lazy(() =>
   loadPage(loadMatch).then((module) => ({ default: module.MatchRoute }), retry),
 )
+const LinkedPosition = lazy(() => loadPage(() => import('@features/challenges/LinkedPosition')))
 const BrowserChallenge = lazy(() =>
   loadPage(() => import('@features/challenges/BrowserChallenge')).then(
     (module) => ({ default: module.BrowserChallenge }),
@@ -74,7 +75,7 @@ export function ShellRoot() {
   return (
     <>
       <ShellRoute />
-      {!friends && route !== 'board-review' && (
+      {!friends && route !== 'position' && route !== 'board-review' && (
         <div className={noticeStyles.notices}>
           <ReloadNotice />
           {router.route !== 'match' && router.route !== 'browser-challenge' && <ResumeOffer />}
@@ -133,6 +134,13 @@ function ShellRoute() {
   }
   if (router.route === 'not-found') {
     return <NotFoundPage />
+  }
+  if (router.route === 'position') {
+    return (
+      <Suspense fallback={null}>
+        <LinkedPosition key={location.hash} hash={location.hash} />
+      </Suspense>
+    )
   }
   if (router.route === 'browser-challenge') {
     const id = router.params['challengeId'] ?? ''
