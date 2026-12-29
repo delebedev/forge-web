@@ -325,11 +325,17 @@ test('home and Play lead to a private table when friends can play', async ({ pag
     .getByRole('link', { name: 'Play with a friend', exact: true })
     .click()
   await expect(setup).toBeVisible()
-  await page.goto('/play/game')
-  await page
-    .getByRole('navigation', { name: 'Main navigation' })
-    .getByRole('link', { name: 'Play with a friend', exact: true })
-    .click()
+  const navigation = page.getByRole('navigation', { name: 'Main navigation' })
+  await expect(navigation.getByRole('link', { name: 'Play with a friend' })).toHaveAttribute(
+    'aria-current',
+    'page',
+  )
+  await expect(page.getByRole('banner').getByRole('link', { name: 'Sign in' })).toBeVisible()
+  await navigation.getByRole('link', { name: 'Decks' }).click()
+  await expect(page).toHaveURL(/\/decks$/)
+  await navigation.getByRole('link', { name: 'Play', exact: true }).click()
+  await expect(page).toHaveURL(/\/play\/game$/)
+  await navigation.getByRole('link', { name: 'Play with a friend' }).click()
   await expect(setup).toBeVisible()
 })
 
