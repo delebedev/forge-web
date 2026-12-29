@@ -179,3 +179,37 @@ test('a result or closed connection before the first choice ends loading', () =>
     greStore['publish']()
   }
 })
+
+test('a puzzle win holds the last position before showing its own result and actions', () => {
+  const board = outcomeBoard()
+  const render = (winHoldMs: number, detail: string) =>
+    renderToStaticMarkup(
+      <Board
+        board={board}
+        interactive
+        winHoldMs={winHoldMs}
+        onPlayAgain={() => {}}
+        onBackToPlay={() => {}}
+        puzzleResult={{
+          detail,
+          content: (
+            <>
+              <h2 id="match-outcome">Solved</h2>
+              {detail && <p id="match-outcome-detail">{detail}</p>}
+              <button>Next puzzle</button>
+            </>
+          ),
+        }}
+      />,
+    )
+  const held = render(500, 'Lethal damage')
+  expect(held).toContain('Show the result')
+  expect(held).not.toContain('Next puzzle')
+  const result = render(0, 'Lethal damage')
+  expect(result).toContain('Solved')
+  expect(result).toContain('aria-describedby="match-outcome-detail"')
+  expect(result).toContain('Next puzzle')
+  expect(result).not.toContain('Play Again')
+  expect(result).not.toContain('View battlefield')
+  expect(render(0, '')).not.toContain('aria-describedby="match-outcome-detail"')
+})

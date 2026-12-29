@@ -3,6 +3,7 @@ import type { CardView } from '@engine/state/gre-view-types'
 import type { SearchControls } from '@engine/runtime/prompts/family'
 import { ChoiceLabel, choiceCard, choiceIdentityId, objectIdentityProps } from './ChoiceLabel'
 import { cx } from '@shared/react/cx'
+import { PromptActions } from './PromptActions'
 import styles from './PromptDock.module.css'
 
 export function SearchPrompt({
@@ -78,14 +79,7 @@ export function SearchPrompt({
           ))}
         </div>
       </div>
-      <div className={styles.promptFooter}>
-        <button
-          className={cx(styles.target, styles.done)}
-          onClick={() => void controls?.submit()}
-          disabled={!controls || !view.canSubmit || view.waiting}
-        >
-          Submit search
-        </button>
+      <PromptActions view={view} controls={controls} label="Submit search">
         {view.canFail && (
           <button
             className={styles.target}
@@ -95,7 +89,7 @@ export function SearchPrompt({
             Fail to find
           </button>
         )}
-      </div>
+      </PromptActions>
     </>
   )
 }

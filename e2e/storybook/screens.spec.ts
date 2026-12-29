@@ -86,3 +86,20 @@ test('a chosen mode draft survives both sides of a tabletop resize', async ({ pa
   await submit.click()
   await expect(page.getByLabel('Submitted modes')).toHaveText('0,1')
 })
+
+test('Escape lets a solo player inspect the board and keeps a friend result open', async ({
+  page,
+}) => {
+  await render(page, 'session--match-outcome')
+  const result = page.getByRole('dialog', { name: 'Victory' })
+  await expect(result).toBeVisible()
+  await page.keyboard.press('Escape')
+  await page.getByRole('button', { name: 'Return to result' }).click()
+  await expect(result).toBeVisible()
+
+  await render(page, 'session--friend-result')
+  await expect(result).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(result).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Return to result' })).toHaveCount(0)
+})

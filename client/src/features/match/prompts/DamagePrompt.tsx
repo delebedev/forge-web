@@ -3,6 +3,8 @@ import type { CardView } from '@engine/state/gre-view-types'
 import { ObjectIdentity, choiceCard, choiceIdentityId, objectIdentityProps } from './ChoiceLabel'
 import type { DamageControls } from '@engine/runtime/prompts/family'
 import { cx } from '@shared/react/cx'
+import { PromptActions } from './PromptActions'
+import { QuantityStepper } from './QuantityStepper'
 import styles from './PromptDock.module.css'
 
 export function DamagePrompt({
@@ -20,15 +22,7 @@ export function DamagePrompt({
   return (
     <>
       {damageRows(view, controls, cards)}
-      <div className={styles.promptFooter}>
-        <button
-          className={cx(styles.target, styles.done)}
-          disabled={!controls || !view.canSubmit || view.waiting}
-          onClick={() => void controls?.submit()}
-        >
-          Assign damage
-        </button>
-      </div>
+      <PromptActions view={view} controls={controls} label="Assign damage" />
     </>
   )
 }
@@ -91,33 +85,24 @@ export function damageRows(
                       {assignment.maxDamage ? ` · max ${assignment.maxDamage}` : ''}
                     </small>
                   </div>
-                  <div className={styles.damageControls}>
-                    <button
-                      className={styles.target}
-                      aria-label={`Remove 1 damage from ${assignment.name}`}
-                      {...objectIdentityProps(card, identityId)}
-                      onClick={() => controls?.adjust(assigner, assignment, -1)}
-                      disabled={!controls || view.waiting || assignment.assignedDamage <= 0}
-                    >
-                      −
-                    </button>
-                    <strong>{assignment.assignedDamage}</strong>
-                    <button
-                      className={styles.target}
-                      aria-label={`Assign 1 damage to ${assignment.name}`}
-                      {...objectIdentityProps(card, identityId)}
-                      onClick={() => controls?.adjust(assigner, assignment, 1)}
-                      disabled={
+                  <QuantityStepper
+                    value={assignment.assignedDamage}
+                    {...objectIdentityProps(card, identityId)}
+                    decrease={{
+                      label: `Remove 1 damage from ${assignment.name}`,
+                      disabled: !controls || view.waiting || assignment.assignedDamage <= 0,
+                    }}
+                    increase={{
+                      label: `Assign 1 damage to ${assignment.name}`,
+                      disabled:
                         !controls ||
                         view.waiting ||
                         (assignment.maxDamage > 0
                           ? assignment.assignedDamage >= assignment.maxDamage
-                          : assignment.assignedDamage >= assigner.totalDamage)
-                      }
-                    >
-                      +
-                    </button>
-                  </div>
+                          : assignment.assignedDamage >= assigner.totalDamage),
+                    }}
+                    onAdjust={(delta) => controls?.adjust(assigner, assignment, delta)}
+                  />
                 </div>
               )
             })}

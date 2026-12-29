@@ -4,6 +4,7 @@ import type { CardView } from '@engine/state/gre-view-types'
 import type { GroupControls } from '@engine/runtime/prompts/family'
 import { ChoiceFace, ChoiceLabel, choiceCard } from './ChoiceLabel'
 import { cx } from '@shared/react/cx'
+import { PromptActions } from './PromptActions'
 import styles from './PromptDock.module.css'
 
 export function GroupPrompt({
@@ -76,15 +77,11 @@ export function GroupPrompt({
           </div>
         </div>
       </div>
-      <div className={styles.promptFooter}>
-        <button
-          className={cx(styles.target, styles.done)}
-          onClick={() => void controls?.submit()}
-          disabled={!controls || !view.canSubmit || view.waiting}
-        >
-          {view.mulliganBottom == null ? 'Submit groups' : 'Put on bottom'}
-        </button>
-      </div>
+      <PromptActions
+        view={view}
+        controls={controls}
+        label={view.mulliganBottom == null ? 'Submit groups' : 'Put on bottom'}
+      />
     </>
   )
 }

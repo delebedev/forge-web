@@ -4,6 +4,7 @@ import type { TargetControls } from '@engine/runtime/prompts/family'
 import { targetGroupCountText } from '@engine/runtime/prompts/targeting'
 import { ChoiceLabel, choiceCard, choiceIdentityId, objectIdentityProps } from './ChoiceLabel'
 import { cx } from '@shared/react/cx'
+import { PromptActions } from './PromptActions'
 import styles from './PromptDock.module.css'
 
 /** One group taking one target: the heading says "Choose a target", so its count adds nothing. */
@@ -72,14 +73,7 @@ export function TargetPrompt({
           })}
         </div>
       </div>
-      <div className={styles.promptFooter}>
-        <button
-          className={cx(styles.target, styles.done)}
-          disabled={!controls || !view.canSubmit || view.waiting}
-          onClick={() => void controls?.submit()}
-        >
-          Submit targets
-        </button>
+      <PromptActions view={view} controls={controls} label="Submit targets">
         {view.canCancel && (
           <button
             className={styles.target}
@@ -89,7 +83,7 @@ export function TargetPrompt({
             Cancel
           </button>
         )}
-      </div>
+      </PromptActions>
     </>
   )
 }

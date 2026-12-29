@@ -16,7 +16,7 @@ import { Button } from '@shared/ui/Button'
 import { TextField } from '@shared/ui/Field'
 import { Menu } from '@shared/ui/Menu'
 import { ImportDeck, useImport } from './ImportDeck'
-import { COLOR_NAMES } from './DeckColors'
+import { ColorFilter } from './DeckColors'
 import type { DeckSession } from './deck-session'
 import { DeckTile } from './DeckTile'
 import { deckSummary, matchesFilters, type DeckContent } from './deck-value'
@@ -182,17 +182,11 @@ export function DecksView({ initialDeckId: openId }: { initialDeckId?: string })
             value={decks.searchQuery}
             onChange={(event) => decksStore.setSearchQuery(event.currentTarget.value)}
           />
-          {[...'WUBRG'].map((color) => (
-            <button
-              key={color}
-              type="button"
-              aria-label={COLOR_NAMES[color]}
-              aria-pressed={decks.colorFilter.has(color)}
-              onClick={() => decksStore.toggleColor(color)}
-            >
-              <i className={`ms ms-cost ms-${color.toLowerCase()}`} aria-hidden="true" />
-            </button>
-          ))}
+          <ColorFilter
+            choices={[...'WUBRG']}
+            selected={decks.colorFilter}
+            onToggle={(color) => decksStore.toggleColor(color)}
+          />
         </div>
 
         <Menu label="New deck">

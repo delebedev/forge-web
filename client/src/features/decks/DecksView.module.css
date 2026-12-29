@@ -28,20 +28,6 @@
   margin-right: 8px;
 }
 
-.filters button {
-  width: 36px;
-  height: 36px;
-  padding: 0;
-  border: 0;
-  border-radius: 5px;
-  background: none;
-  cursor: pointer;
-}
-
-.filters button:is(:hover, [aria-pressed='true']) {
-  background: var(--selected-bg);
-}
-
 @media(max-width:600px){.filters{flex-wrap:wrap}.filters input{width:100%}}
 .saved {position:relative;min-width:0}
 .more {
