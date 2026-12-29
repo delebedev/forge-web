@@ -134,6 +134,6 @@ test.each(['live', 'rebuilt'])('%s streamer restores an evicted prefix over HTTP
     delivery.handOff()
   } finally {
     await server.stop()
-    store.close()
+    await store.close()
   }
 })

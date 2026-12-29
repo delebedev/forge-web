@@ -64,20 +64,30 @@ the host's page: a reload loses it, and the table goes back to the lobby.
 
 Play with trusted friends. The host browser holds the full simulation, including all hands and
 lists. A guest receives its own projection, public metadata and the names of decks. Checking a
-pasted list sends it to the host. The relay can read traffic and does not persist it. Its log names
-browsers by a hash of their relay cookie and a signed-in player by account id, and never a code, a
-name or a list. No ranked results are recorded. The host leaving for good ends the table.
+pasted list sends it to the host. The relay can read traffic and persists only the file described
+below. Its log names browsers by a hash of their relay cookie and a signed-in player by account id,
+and never a code, a name or a list. No ranked results are recorded. The host leaving for good ends
+the table.
 
 A planned server restart only pauses a table, because the game itself is in the host's page. The
 stopping server writes who sits where, with their decks, to `tables.json` in its state directory, and
 the next one reads and deletes it. It is a file and not a table in the database, so that going back to
 the previous release stays possible. Tables end when the server crashes or stays away for over two
-minutes. Two-player rooms, draft pods and the duels of a pod end with every restart.
+minutes.
+
+The next server may start before the old one stops, so that something always answers. The file is their
+only signal, so a server writes it also without tables, once its replay chunks are on disk. The next one
+adds the saved tables to those opened meanwhile. It keeps looking for a file afterwards, so a newer
+server that fails can give its tables back. A host who opens a second table on the new server during
+the change keeps both. [Running the server](../deployment.md#replace-it) has the order and the limits.
+
+The file also holds the [draft pods](016-shared-draft.md). Two-player rooms and the games of a pod end
+with every restart.
 
 Two-player rooms (`/api/friends/rooms`, `/play/friend#<code>`) stay for pages and links from before
 tables had a lobby. They can go a release later.
 
-Set LEYLINE_WEB_FRIENDS_PREVIEW_ORIGIN to one exact frontend origin without a trailing slash. The
+The [server's settings](../deployment.md#what-one-server-needs) name the one origin that may use the relay. The
 homepage and the app menu offer Play with a friend. The availability check creates no session. Only
 opening the private game page sets a browser cookie. An empty setting hides the entry and disables
 the relay. Tables need a desktop browser. There is no public directory, spectator mode, chat or

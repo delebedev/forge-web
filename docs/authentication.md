@@ -11,9 +11,8 @@ working, and guest accounts cannot be sent letters.
 Login codes expire after ten minutes, allow five incorrect attempts, and have a
 30-second resend cooldown. Sessions expire after 30 idle days or 90 absolute days.
 `GET /api/auth/me`, which the client calls on load, renews the cookie to match.
-The deployed HTTPS proxy must add Secure to the HttpOnly, SameSite=Lax cookie.
-Only enable `FORGE_WEB_TRUST_PROXY_HEADERS` behind a proxy that supplies trustworthy
-client addresses. Public callers must not be able to choose those addresses.
+The cookie is HttpOnly and SameSite=Lax. [Running the server](deployment.md) says what
+the proxy adds and when to trust its client addresses.
 
 ## Abuse budgets
 
@@ -40,7 +39,7 @@ also bounds code length. Surrounding whitespace and email case are normalized.
 5 and 60,000. They control the short email allowance; the rate
 limit value also controls the hourly email allowance. Aggregate defaults are owned
 by `AuthRateLimitConfig`. `LEYLINE_WEB_RATE_LIMIT_ENABLED=false` disables all these
-budgets for controlled development/tests, not public deployment.
+budgets for controlled development and tests.
 
 Managed browser suites disable budgets explicitly on their disposable fixed-code
 test server because fixture traffic is not a normal user workload. Enabled-budget
