@@ -215,8 +215,8 @@ analytics identity at the auth store boundary. Custom events also carry the UUID
 as `account_id`. Browser and request-bound server error reports retain only the
 account UUID as their user ID. Every custom event also carries `device_id`, a
 random UUID the browser keeps in localStorage, so players without an account
-can be counted and joined to their reports. Custom events must never carry
-profile fields, email addresses, IP addresses or deck names.
+can be counted and joined to their reports. Profile fields, email addresses and IP
+addresses must never be sent. Custom events must not carry deck names either.
 
 Every custom event carries `release`, `rollout`, `traffic`, and `device_id`, and the
 browser and OS it came from: `browser_family` (`Chrome`, `Safari`, `Firefox`, `Edge`,

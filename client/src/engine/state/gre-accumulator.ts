@@ -203,12 +203,11 @@ function mergeTurn(current: TurnView, gsm: GameStateMessage): TurnView {
 
 /**
  * A Full frame's persistent-annotation list replaces the current one, the same
- * way its object list does: whatever it omits is gone.
+ * way its object list does. The exception is a `TargetSpec` whose affector is
+ * still on the stack: it is kept when the Full omits it.
  *
- * Accepted limit: if a Full omits an annotation whose relationship is still live,
- * such as the targets of a spell on the stack, nothing here restores it. The
- * board draws from these annotations, so it shows the relationship again only
- * when a later frame sends it.
+ * Accepted limit: any other relationship a Full omits is gone, even if it is
+ * still live, until a later frame sends it again.
  */
 function mergePersistentAnnotations(
   current: Map<number, AnnotationInfo>,
