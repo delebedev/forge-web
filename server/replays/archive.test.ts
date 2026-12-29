@@ -1,5 +1,5 @@
 import { expect, spyOn, test } from 'bun:test'
-import { mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, readdirSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Logger } from '../platform/log.ts'
@@ -311,6 +311,50 @@ test('a chunk with only a new status is archived too', async () => {
   clock.now += 30 * MINUTE
   await archive.run()
   expect((await unpackReplay(bucket.files.get(key(1))!)).status.truncated).toBe(true)
+})
+
+test('a new status alone starts the six silent hours again', async () => {
+  const { root, clock, store, archive } = fixture()
+  await send(store, 1, 1)
+  const played = (await store.export(id(1)))!
+  const segment = readdirSync(root).find((file) => !file.endsWith('.json'))!
+  const longAgo = new Date(Date.now() - 7 * 60 * MINUTE)
+  utimesSync(join(root, segment), longAgo, longAgo)
+
+  const body = { ...played, batches: [], cards: {}, responses: [], events: [] }
+  await store.ingestBrowserChunk(
+    { deviceId: DEVICE, accountId: null },
+    id(1),
+    1,
+    new TextEncoder().encode(JSON.stringify(body)),
+  )
+  clock.now = Date.now() + 31 * MINUTE
+  await archive.run()
+  expect(archive.health()).toMatchObject({ pending: 0, archived: 1 })
+  await store.cleanup()
+  expect(await send(store, 1, 2)).toBe(2)
+})
+
+test('an operator reads the same game before and after it leaves the disk', async () => {
+  const { root, store, archive } = fixture()
+  const server = testServer({ replays: store, replayArchive: archive })
+  const read = (game: number) =>
+    server.request(`/api/operator/replays/${id(game)}`, {
+      headers: { Authorization: `Bearer ${OPERATOR_TOKEN}` },
+    })
+  try {
+    await send(store, 1, 1, { complete: true })
+    const before = await read(1)
+    expect(before.status).toBe(200)
+    await archive.run()
+    expect(readdirSync(root)).toEqual([])
+    const after = await read(1)
+    expect(after.status).toBe(200)
+    expect(await after.json()).toEqual(await before.json())
+    expect((await read(2)).status).toBe(404)
+  } finally {
+    await server.stop()
+  }
 })
 
 test('an operator deletes the games of one device or account, on disk and archived', async () => {

@@ -2,7 +2,7 @@ import { constants } from 'node:fs'
 import { open, rename, stat, unlink } from 'node:fs/promises'
 import { InvalidReplay } from './journal.ts'
 
-// Replay file names under the storage root and the durable writes that publish them.
+// Durable writes of replay files. The store names the files.
 
 export async function length(path: string): Promise<number> {
   try {
@@ -12,7 +12,10 @@ export async function length(path: string): Promise<number> {
   }
 }
 
-/** Writes `member` at `committedBytes`, dropping any unacknowledged tail, and syncs it before returning. */
+/**
+ * Writes `member` at `committedBytes`, dropping any unacknowledged tail, and syncs it before returning.
+ * An empty one still marks the file as written now: the store counts a match's silence from that time.
+ */
 export async function appendMember(file: string, committedBytes: number, member: Uint8Array) {
   const handle = await open(file, constants.O_CREAT | constants.O_WRONLY)
   try {
@@ -28,6 +31,8 @@ export async function appendMember(file: string, committedBytes: number, member:
         await handle.write(member, written, member.length - written, committedBytes + written)
       ).bytesWritten
     }
+    const now = new Date()
+    await handle.utimes(now, now)
     await handle.sync()
   } finally {
     await handle.close()
