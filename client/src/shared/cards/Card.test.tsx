@@ -10,7 +10,6 @@ const concealed: CardView = {
   typeLine: 'Creature',
   manaCost: '{4}{U}',
   powerToughness: '2/2',
-  imageUrl: '',
   faceDown: true,
   controllerSeatId: 1,
   tapped: false,

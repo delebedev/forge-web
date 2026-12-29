@@ -1,3 +1,4 @@
+import { type CardArtwork, type ArtworkFields } from '@shared/cards/card-artwork'
 import type { SeatMarker } from './seat-state'
 import {
   ActionType,
@@ -23,8 +24,7 @@ export type CardFaceView = {
   colors?: ColorSymbol[]
   powerToughness: string
   rulesText: string
-  artist?: string
-  imageUrl: string
+  artwork?: CardArtwork
   loyalty?: string
   defense?: string
   mechanicHelp?: MechanicHelp[]
@@ -126,8 +126,7 @@ export type CardView = {
   playableSpell: boolean
   tapForMana?: boolean
   playableActivation: boolean
-  artist?: string
-  imageUrl: string
+  artwork?: CardArtwork
   controllerSeatId: number
   /** The catalog's modes for this particular stack ability. */
   abilityModes?: ReadonlyArray<{ grpId: number; text: string }>
@@ -420,7 +419,7 @@ export type PlayerView = {
   isActive: boolean
 }
 
-export type CardMeta = {
+export type CardMeta = ArtworkFields & {
   grpId: number
   name?: string | null
   setCode?: string | null
@@ -435,8 +434,6 @@ export type CardMeta = {
   subtypes?: string | null
   rulesText?: string | null
   rulesUnavailable?: boolean
-  artist?: string
-  imageUrl?: string | null
   /** Evergreen keywords the card is printed with. */
   keywords?: string[]
   mechanicHelp?: MechanicHelp[]

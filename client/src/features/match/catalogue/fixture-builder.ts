@@ -92,7 +92,7 @@ export function createFixture(startId = 100) {
       playableLand: isLand && (options.playable ?? false),
       playableSpell: !isLand && (options.playable ?? false),
       playableActivation: options.activatable ?? false,
-      imageUrl: options.art ?? '',
+      artwork: options.art ? { imageUrl: options.art } : undefined,
       controllerSeatId: options.owner === 'opponent' ? OPPONENT_SEAT : VIEWER_SEAT,
       keywords: options.keywords ?? [],
       mechanicHelp: options.mechanicHelp ?? [],

@@ -10,6 +10,8 @@ export type GreStartConfig = {
   courseSeed?: number | null
   courseGame?: number
   attemptId?: string
+  /** The upload keeps its original identity when a restored match rotates its save writer. */
+  replayAttemptId?: string
   /** The attempt's one automatic restart on a fresh engine after its first start failed. */
   autoRetry?: boolean
   /** A reload already started this launch again, and no match has existed since. */

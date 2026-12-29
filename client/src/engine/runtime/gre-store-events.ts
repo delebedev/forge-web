@@ -6,6 +6,11 @@ import type { CardMeta } from '@engine/state/gre-view-types'
 import type { GreStartConfig } from './start'
 import type { SavedMatchMeta } from './saved-match'
 
+/** Durable state for a replay that passed verification, independent of its bounded upload. */
+export type RebuiltSave =
+  | { meta: SavedMatchMeta; inputCount: number; messages: Iterable<GREToClientMessage> }
+  | { priorAttempt: string }
+
 /**
  * What `GreStore` tells the modules that watch it: game analytics, diagnostics and
  * replay collection. The store folds frames and sends; observers never write back
@@ -20,7 +25,7 @@ export interface GreStoreObserver {
   sourceAttached?(
     config: GreStartConfig & { matchId: string },
     recovered?: BrowserReplayCollector,
-    committed?: SavedMatchMeta,
+    rebuilt?: RebuiltSave,
   ): void
   /** One arrival event was folded. `ready` is true when the board became playable. */
   framesFolded?(messages: GREToClientMessage[], ready: boolean): void
@@ -45,8 +50,8 @@ export interface GreStoreObserver {
   cardMetadata?(cards: Iterable<CardMeta>): void
   /** A browser failure snapshot to keep with the replay. */
   failureRetained?(snapshot: BrowserFailureSnapshot): void
-  /** The match is over or left; replay delivery ends with `reason`. */
-  sessionFinished?(reason: 'completed' | 'left'): void
+  /** The source is finished, including interruptions that keep the saved match. */
+  sessionFinished?(reason: 'completed' | 'left' | 'interrupted'): void
   /** The session was torn down; per-session handles are dropped. */
   sessionCleared?(): void
   /** The game state was reset, by a new session or a source restart. */

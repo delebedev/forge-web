@@ -19,7 +19,7 @@ import { DESIGNATION_TYPE_COMMANDER } from '@engine/state/gre-constants'
 import { annotationDetailInt, annotationHasType } from '@engine/state/gre-records'
 import { applyGsm, EMPTY_GAME_STATE, type GameState } from '@engine/state/gre-accumulator'
 import type { TranscriptBundle } from '@engine/replay/gre-transcript'
-import { cardImage, type CardImages } from '@engine/worker/card-image'
+import { cardImage, type CardImages } from '@shared/cards/card-artwork'
 
 const PACKAGE = 'wotc.mtgo.gre.external.messaging'
 const root = protobuf.Root.fromJSON(messagesDescriptor as protobuf.INamespace)

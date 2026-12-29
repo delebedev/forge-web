@@ -118,7 +118,6 @@ test('search rows mark a token copy candidate beside its same-named original', (
     typeLine: '',
     manaCost: '',
     powerToughness: '',
-    imageUrl: '',
     tapped: false,
     attacking: false,
     playableLand: false,

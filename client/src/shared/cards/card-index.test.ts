@@ -65,15 +65,15 @@ test('cards are identified by name and keep the DTO defaults', () => {
 })
 
 test('artwork resolves front, back and token rows', () => {
-  expect(index.artwork('Delver of Secrets').artist).toBe('Front artist')
-  expect(index.artwork('Delver of Secrets', true).artist).toBe('Back artist')
-  expect(index.artwork('Delver of Secrets').imageUrl).toBe('https://cards.example/front.jpg')
-  expect(index.artwork('Delver of Secrets', true).imageUrl).toBe('https://cards.example/back.jpg')
-  expect(index.artwork('Goblin Token', true).imageUrl).toBe('https://cards.example/goblin.jpg')
-  expect(index.artwork('Soldier Token').imageUrl).toBe('https://cards.example/soldier-token.jpg')
-  expect(index.artwork('Soldier').imageUrl).toBe('https://cards.example/soldier-card.jpg')
-  expect(index.artwork('Missing').imageUrl).toBeNull()
-  expect(index.artwork('A-Delver of Secrets').imageUrl).toBeNull()
+  expect(index.artwork('Delver of Secrets')?.artist).toBe('Front artist')
+  expect(index.artwork('Delver of Secrets', true)?.artist).toBe('Back artist')
+  expect(index.artwork('Delver of Secrets')?.imageUrl).toBe('https://cards.example/front.jpg')
+  expect(index.artwork('Delver of Secrets', true)?.imageUrl).toBe('https://cards.example/back.jpg')
+  expect(index.artwork('Goblin Token', true)?.imageUrl).toBe('https://cards.example/goblin.jpg')
+  expect(index.artwork('Soldier Token')?.imageUrl).toBe('https://cards.example/soldier-token.jpg')
+  expect(index.artwork('Soldier')?.imageUrl).toBe('https://cards.example/soldier-card.jpg')
+  expect(index.artwork('Missing')).toBeUndefined()
+  expect(index.artwork('A-Delver of Secrets')).toBeUndefined()
 })
 
 test('a malformed index is rejected', () => {

@@ -293,8 +293,12 @@ without the engine's features never starts ends its attempt with `failed` and
 `reason=unsupported`, so it does not read as a player who left. A recovery whose replay cannot continue the saved match,
 without an engine failure, fails with operation `recovery`, kind `replay-error`
 and `recovery_reason`: `decision-differs` (the replayed decision is not the saved
-one), `resync-differs` (the replay's resync lacks full state, or its state id does
-not follow the saved match's), `state-differs` (the replayed board is not the saved
+one), `checkpoint-state-id-differs` (the sequence differs before the saved
+answer), `reconnect-state-missing` (the final reconnect lacks ConnectResp or Full)
+or `reconnect-state-id-differs` (the Full state is not the next state). These
+sequence errors carry `recovery_phase` (`checkpoint` or `reconnect`),
+`expected_state_id` and, when present, `actual_state_id`. Other reasons include
+`state-differs` (the replayed board is not the saved
 one), `decision-request-missing` (the journal lacks the request the
 last saved answer replied to), `replayed-match-closed`, `replayed-match-failed`
 (the replayed match reported an error without an engine failure),
@@ -315,10 +319,9 @@ The page that went away is still reported `lost`; a `game-resume` `resumed` for
 the same attempt says it came back. `failed` carries `reason`: a replay reason
 above, `not-saved` (a reloaded match page had a live match and found no save of it), `load-failed`,
 `expired`, `replay-timeout` or `engine-failed`. `save-failed` means saving stopped
-mid-match (`reason=save-failed`, `error`), after one retry on a new storage connection; that match
-cannot resume. A page on an older release than the save reloads onto the live release before it sends
-`started`, so a `game-resume` `started` whose `release` is older than its `frontend_build` is a page
-that could not. An offer taken on such a page has sent `offered` with `via=offer`; the reloaded match
+mid-match (`reason=save-failed`, `error`), after one retry on a new storage connection; the
+committed prefix is kept. A page checks the live release before it sends `started` and
+can reload once before trying. An offer taken on such a page has sent `offered` with `via=offer`; the reloaded match
 page then sends `started` and the result with `via=reload` for the same attempt, so join on the
 attempt to count offers taken. A match page reloaded after its match ended sends no `game-resume`. One reloaded
 before its match existed, while loading or after a failed start, starts the same setup as a new
@@ -333,9 +336,13 @@ from ordinary resume. `cross-build-unverified` means the save lacked the
 required evidence or the replay did not verify the next decision;
 `cross-build-already-tried` means this save did not get a new trial claim.
 `cross-build-save-changed` means the original save changed or disappeared
-before the destination could commit it. A successful trial keeps the match ID,
-starts a new write attempt, and stores it separately from the old page's writer.
-Lifecycle exits use the destination attempt.
+before the destination could commit it (`save-changed` outside a trial).
+`save-commit-failed` means storage could not commit a verified replay.
+`running-elsewhere` means another tab is playing it. A successful saved resume
+keeps the match ID, starts a new write attempt, and stores it separately from
+the old page's writer. `game-resume` names the source attempt for the outcome;
+lifecycle exits use the destination attempt. Replay uploads keep the match's
+original upload identity when the save writer changes.
 The trial does not send any checkpoint or input payload in analytics.
 A failure also carries `exception`, the thrown class name only (the innermost Java
 exception, or the JavaScript error name of a worker failure).

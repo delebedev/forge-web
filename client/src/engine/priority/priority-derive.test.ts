@@ -17,7 +17,6 @@ function card(partial: Partial<CardView>): CardView {
     playableLand: false,
     playableSpell: false,
     playableActivation: false,
-    imageUrl: '',
     ...partial,
   }
 }

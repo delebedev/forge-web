@@ -134,7 +134,7 @@ export function CardRow({
             card={
               whole
                 ? view
-                : { ...view, name: view.name.split(' // ')[0]!, imageUrl: '', rulesText: '' }
+                : { ...view, name: view.name.split(' // ')[0]!, artwork: undefined, rulesText: '' }
             }
             variant="preview"
             actionChrome={false}

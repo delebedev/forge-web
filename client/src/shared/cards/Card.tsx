@@ -81,7 +81,8 @@ export function Card({
   }
   const [failedImage, setFailedImage] = useState<string | null>(null)
   const displayName = card.faceDown ? 'Face-down card' : card.name
-  const hasArt = Boolean(!card.faceDown && card.imageUrl && card.imageUrl !== failedImage)
+  const imageUrl = card.artwork?.imageUrl ?? ''
+  const hasArt = Boolean(!card.faceDown && imageUrl && imageUrl !== failedImage)
   const hoverIn = () => onHover?.(card)
   const hoverOut = () => onHover?.(null)
   const pointerDown = (event: React.PointerEvent) => onPointerDown?.(card, event)
@@ -141,7 +142,7 @@ export function Card({
   const frameStyle = { '--card-color': cardColorValue } as CSSProperties
 
   function hideBrokenCardImage() {
-    setFailedImage(card.imageUrl)
+    setFailedImage(imageUrl)
   }
 
   // Badges sit outside the frame so they anchor to the visible box, not to the
@@ -156,7 +157,7 @@ export function Card({
           {hasArt && (
             <img
               className={styles.cardArt}
-              src={artCropUrl(card.imageUrl)}
+              src={artCropUrl(imageUrl)}
               alt={displayName}
               decoding="async"
               onError={hideBrokenCardImage}
@@ -267,7 +268,7 @@ export function Card({
         {hasArt && (
           <img
             className={styles.cardArt}
-            src={artCropUrl(card.imageUrl)}
+            src={artCropUrl(imageUrl)}
             alt={displayName}
             decoding="async"
             onError={hideBrokenCardImage}
