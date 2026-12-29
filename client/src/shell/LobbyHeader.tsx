@@ -24,7 +24,8 @@ export function LobbyHeader() {
   // Entering a private table replaces the document and its solo game worker.
   const returnToGame =
     session.config?.matchId && board.connected && !board.gameOver ? router.lastMatchPath : null
-  const friendsAvailable = useFriendAvailability(!returnToGame)
+  const onFriends = router.route === 'friends'
+  const friendsAvailable = useFriendAvailability(!returnToGame && !onFriends)
   const onDecks = router.route === 'decks'
   const reportDeckId = onDecks ? router.params['deckId'] : undefined
   const report = useMemo(
@@ -67,8 +68,12 @@ export function LobbyHeader() {
           Daily puzzle
           {dailyComplete && <span className="nav-badge">Done</span>}
         </a>
-        {friendsAvailable && (
-          <a href="/play/friends" onClick={() => trackFriendClick('navigation')}>
+        {(onFriends || friendsAvailable) && (
+          <a
+            href="/play/friends"
+            aria-current={onFriends ? 'page' : undefined}
+            onClick={onFriends ? follow : () => trackFriendClick('navigation')}
+          >
             Play with a friend
           </a>
         )}
