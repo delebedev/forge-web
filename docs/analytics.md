@@ -32,7 +32,8 @@ private play loads a separate document. Its limits last until the document close
 to Play and Decks from a table. A fresh public document can resume tracking. Private game sources have no replay upload or saved solo
 match marker.
 
-Usage of private tables is counted only from the relay's server log. For the
+Umami's page views show visits to the table pages. Tables, joins and games are
+counted only from the relay's server log. For the
 two-player rooms it writes
 INFO lines when a table is created, a guest joins or rejoins, a table ends (with
 its reason, duration, whether a guest ever joined, and relayed message and byte
@@ -93,7 +94,8 @@ tabs never load it. `client/src/shared/observability/session-replay.ts` is the w
   replay may show addresses, deck names, card lists, players' names and DOM attributes; these are
   accepted for the restricted operator account. Do not place email addresses, login codes or other
   credentials in non-input DOM text or attributes.
-- **Length:** Umami's 20-minute limit counts from the recorder's load, games included.
+- **Length:** Umami stops a page's replay after the website's `maxDuration` setting, counted from the
+  recorder's load, games included. The rate address above shows the current value.
 - **Turning it off:** switch off replays, and heatmaps, for the website in Umami. Umami then refuses
   uploads from pages already open, and newly opened pages stop loading the recorder's work within a
   few minutes, as browsers cache the setting. In code, remove `startSessionReplay()` from `main.ts`.

@@ -7,6 +7,7 @@ test('Privacy says what is kept, what is not and how to have it deleted', () => 
   expect(html).toContain('We keep the games you play against the computer')
   expect(html).toContain('We may keep them for good')
   expect(html).toContain('We don’t keep games with friends')
+  expect(html).toContain('The table’s lobby and a shared draft are covered by')
   expect(html).toContain('This stops during games')
   // Players read "recording" as a video of their screen.
   expect(html).not.toMatch(/record/i)

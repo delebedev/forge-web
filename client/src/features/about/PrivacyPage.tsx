@@ -17,9 +17,9 @@ export function PrivacyPage() {
             publish who played what.
           </p>
           <p>
-            We don’t keep games with friends. We only log that a table was open: who hosted it, the
+            We don’t keep games with friends. We log that a table was open: who hosted it, the
             format, how many joined, how many games you played, how they ended and how long it all
-            took.
+            took. The table’s lobby and a shared draft are covered by “How you use the site” below.
           </p>
           <h2>Your account</h2>
           <p>

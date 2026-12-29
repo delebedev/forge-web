@@ -10,6 +10,7 @@
  * To turn it off, switch off replays for the website in Umami, or remove the call in `main.ts`.
  */
 import { analyticsTraffic, productionAudience, type TrafficPage } from './analytics'
+import { PRIVATE_PAGES } from './private-path'
 
 const UMAMI = 'https://a.forgeweb.app'
 const WEBSITE_ID = '6848b600-243c-4cda-aca4-efdd3ea9ec1e'
@@ -61,8 +62,8 @@ function loadRecorder(): void {
   if (!waiting || duringGame(Date.now())) {
     return
   }
-  if (window.location.pathname.startsWith('/match/')) {
-    // A reload in a game: the board is on its way, or the player is sent back to setup.
+  if (/^\/(match|challenge)\//.test(window.location.pathname)) {
+    // A game's own address: its board is on the way, or the player is about to go elsewhere.
     setTimeout(loadRecorder, 1000)
     return
   }
@@ -89,8 +90,16 @@ function guardUploads(target: { fetch: typeof fetch }): void {
 }
 
 /** A table's or position's address carries its invite after the `#`, also inside a link or `returnTo`. */
-const INVITE =
-  /(play(?:\/|%2F)(?:friends?|table|position)(?:(?!#|%23)[^"\\\s])*)(?:#|%23)[^"\\\s&]*/gi
+const INVITE = new RegExp(
+  String.raw`(play(?:/|%2F)(?:${PRIVATE_PAGES})(?:(?!#|%23)[^"\\\s])*)(?:#|%23)[^"\\\s&]*`,
+  'gi',
+)
+
+type ReplayEvent = { timestamp: number; data?: { positions?: { timeOffset: number }[] } }
+
+/** Mouse moves go out in batches stamped at their end; `timeOffset` leads back to the first one. */
+const began = ({ timestamp, data }: ReplayEvent) =>
+  timestamp + (data?.positions?.[0]?.timeOffset ?? 0)
 
 /**
  * The upload without events from a game and without invites; null when nothing is left or it cannot
@@ -98,8 +107,10 @@ const INVITE =
  */
 export function cleanUpload(body: unknown): string | null {
   try {
-    const upload = JSON.parse(String(body)) as { payload: { events: { timestamp: number }[] } }
-    upload.payload.events = upload.payload.events.filter(({ timestamp }) => !duringGame(timestamp))
+    const upload = JSON.parse(String(body)) as { payload: { events: ReplayEvent[] } }
+    upload.payload.events = upload.payload.events.filter(
+      (event) => !duringGame(event.timestamp) && !duringGame(began(event)),
+    )
     return upload.payload.events.length ? JSON.stringify(upload).replace(INVITE, '$1') : null
   } catch {
     return null

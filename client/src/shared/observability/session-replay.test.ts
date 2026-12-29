@@ -43,10 +43,10 @@ async function openPage() {
     sent,
     scripts,
     settle: () => idle.splice(0).forEach((run) => run()),
-    upload: (...events: object[]) =>
-      page.fetch(`${UMAMI}/api/record`, {
+    upload: (kind: 'record' | 'heatmap', ...events: object[]) =>
+      page.fetch(`${UMAMI}/api/${kind}`, {
         method: 'POST',
-        body: JSON.stringify({ type: 'record', payload: { website: 'w', events } }),
+        body: JSON.stringify({ type: kind, payload: { website: 'w', events } }),
       }),
   }
 }
@@ -95,17 +95,20 @@ describe('session replay', () => {
     ])
   })
 
-  it('waits on a reloaded match until its board is there, or the player is back at setup', async () => {
-    const visit = await openPage()
-    visit.page.location.pathname = '/match/constructed'
-    visit.startSessionReplay()
-    visit.settle()
-    visit.settle()
-    expect(visit.scripts).toHaveLength(0)
-    visit.page.location.pathname = '/play/game'
-    visit.settle()
-    expect(visit.scripts).toHaveLength(1)
-  })
+  it.each(['/match/constructed', '/challenge/some-puzzle'])(
+    'waits at %s for its board, or for the player to leave',
+    async (address) => {
+      const visit = await openPage()
+      visit.page.location.pathname = address
+      visit.startSessionReplay()
+      visit.settle()
+      visit.settle()
+      expect(visit.scripts).toHaveLength(0)
+      visit.page.location.pathname = '/play/game'
+      visit.settle()
+      expect(visit.scripts).toHaveLength(1)
+    },
+  )
 
   it('loads after the game when the page opens in one', async () => {
     const visit = await openPage()
@@ -129,20 +132,37 @@ describe('session replay', () => {
     const visit = await openPage()
     visit.startSessionReplay()
     const at = (type: string) => ({ type, timestamp: Date.now() })
+    const mouse = (timeOffset: number) => ({
+      ...at('mouse'),
+      data: {
+        source: 1,
+        positions: [
+          { x: 1, y: 1, timeOffset },
+          { x: 2, y: 2, timeOffset: 0 },
+        ],
+      },
+    })
     const before = at('setup')
     pass(1)
     const leave = visit.pauseSessionReplay()
     const opened = at('board')
+    pass(100)
+    // This batch of mouse moves began at setup and ended on the board.
+    const across = mouse(-400)
     pass(MINUTE)
-    const inGame = [opened, at('click'), { ...at('mouse'), type: 3, data: { source: 1 } }]
-    await visit.upload(...inGame)
-    expect(visit.sent).toEqual([])
+    const inGame = [opened, across, at('click')]
     leave()
-    pass(1)
-    await visit.upload(before, ...inGame, at('back'))
-    expect(visit.sent).toHaveLength(1)
-    const { payload } = JSON.parse(visit.sent[0]!) as { payload: { events: { type: string }[] } }
-    expect(payload.events.map(({ type }) => type)).toEqual(['setup', 'back'])
+    pass(300)
+    for (const kind of ['record', 'heatmap'] as const) {
+      visit.sent.length = 0
+      // This batch of mouse moves began on the board.
+      await visit.upload(kind, ...inGame, mouse(-400))
+      expect(visit.sent).toEqual([])
+      await visit.upload(kind, before, ...inGame, mouse(-200), at('back'))
+      expect(visit.sent).toHaveLength(1)
+      const { payload } = JSON.parse(visit.sent[0]!) as { payload: { events: { type: string }[] } }
+      expect(payload.events.map(({ type }) => type)).toEqual(['setup', 'mouse', 'back'])
+    }
   })
 
   it('sends no invite, in any of the shapes the recorder uses', async () => {
@@ -156,25 +176,29 @@ describe('session replay', () => {
       data: { node: { tagName: 'a', attributes: { href: table }, id: 7 } },
     }
     await visit.upload(
+      'record',
       { type: 4, timestamp, data: { href: table, width: 1280, height: 800 } },
       link,
       { type: 5, timestamp, data: { tag: 'url-change', payload: { url: table } } },
-      { type: 'click', timestamp, url: table, x: 10, y: 20 },
-      { type: 'scroll', timestamp, url: `https://forgeweb.app/play/friend#${CODE}` },
-      { type: 'click', timestamp, url: `https://forgeweb.app/play/position#${CODE}` },
-      {
-        type: 'click',
-        timestamp,
-        url: `https://forgeweb.app/login?returnTo=${encodeURIComponent(`/play/table?pod#${CODE}`)}`,
-      },
       // A large event goes out as pieces of its own JSON.
       { type: 'umami:rrweb-event-fragment', timestamp, data: { value: JSON.stringify(link) } },
     )
-    expect(visit.sent).toHaveLength(1)
-    expect(visit.sent[0]).not.toContain(CODE)
-    const { payload } = JSON.parse(visit.sent[0]!) as { payload: { events: object[] } }
-    expect(payload.events).toHaveLength(8)
-    expect(payload.events[0]).toMatchObject({
+    const returnTo = encodeURIComponent(`/play/table?pod#${CODE}`)
+    await visit.upload(
+      'heatmap',
+      { type: 'click', timestamp, url: table, x: 10, y: 20 },
+      { type: 'scroll', timestamp, url: `https://forgeweb.app/play/friend#${CODE}` },
+      { type: 'click', timestamp, url: `https://forgeweb.app/play/position#${CODE}` },
+      { type: 'click', timestamp, url: `https://forgeweb.app/login?returnTo=${returnTo}` },
+    )
+    expect(visit.sent).toHaveLength(2)
+    expect(visit.sent.join()).not.toContain(CODE)
+    const [replay, heatmap] = visit.sent.map(
+      (body) => (JSON.parse(body) as { payload: { events: object[] } }).payload.events,
+    )
+    expect(replay).toHaveLength(4)
+    expect(heatmap).toHaveLength(4)
+    expect(replay![0]).toMatchObject({
       data: { href: 'https://forgeweb.app/play/table?as=2', width: 1280 },
     })
   })
