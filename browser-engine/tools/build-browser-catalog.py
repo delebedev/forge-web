@@ -10,7 +10,6 @@ import io
 import json
 import re
 import sqlite3
-import subprocess
 import zipfile
 from pathlib import Path
 from typing import Iterable
@@ -68,13 +67,18 @@ def write_atomic(path: Path, data: bytes) -> None:
     temporary.replace(path)
 
 
-def git_revision(path: Path) -> str:
-    return subprocess.run(
-        ["git", "-C", str(path), "rev-parse", "HEAD"],
-        check=True,
-        text=True,
-        stdout=subprocess.PIPE,
-    ).stdout.strip()
+def catalog_manifest(archive: bytes, entry_count: int) -> dict:
+    """Only what the archive holds: this file counts toward the engine's id, so a commit here would change the id
+    of an unchanged engine. release.json names the commits."""
+    return {
+        "schemaVersion": 1,
+        "archive": {
+            "file": "catalog.zip",
+            "sha256": sha256(archive),
+            "bytes": len(archive),
+            "entryCount": entry_count,
+        },
+    }
 
 
 def rebalanced_card_names(card_source: bytes) -> set[str]:
@@ -206,16 +210,7 @@ def main() -> None:
         )
 
     archive = zip_bytes(entries)
-    manifest = {
-        "schemaVersion": 1,
-        "forgeCommit": git_revision(repo / "leyline/forge"),
-        "archive": {
-            "file": "catalog.zip",
-            "sha256": sha256(archive),
-            "bytes": len(archive),
-            "entryCount": len(entries),
-        },
-    }
+    manifest = catalog_manifest(archive, len(entries))
     write_atomic(args.output / "catalog.zip", archive)
     write_atomic(args.output / "manifest.json", (json.dumps(manifest, indent=2) + "\n").encode())
     write_image_index(
