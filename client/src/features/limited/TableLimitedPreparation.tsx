@@ -17,6 +17,7 @@ import styles from './LimitedView.module.css'
 type Props = {
   mode: 'draft' | 'sealed'
   away?: ReactNode
+  createEngine?: typeof createLimitedEngine
   frame: (content: ReactNode, discard?: string) => ReactNode
   onBack: () => void
   onChoose: (deck: DeckDetail) => string | undefined
@@ -26,9 +27,16 @@ export function TableLimitedPreparation(props: Props) {
   return <Preparation key={props.mode} {...props} />
 }
 
-function Preparation({ mode, away, frame, onBack, onChoose }: Props) {
+function Preparation({
+  mode,
+  away,
+  frame,
+  onBack,
+  onChoose,
+  createEngine = createLimitedEngine,
+}: Props) {
   const { index, failed, retry } = useCardIndex()
-  const [engine] = useState(createLimitedEngine)
+  const [engine] = useState(createEngine)
   const [run, setRun] = useState<TableLimitedRun>()
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -87,6 +95,9 @@ function Preparation({ mode, away, frame, onBack, onChoose }: Props) {
         ? 'You lose your draft picks and deck edits.'
         : 'You lose your Sealed pool and deck edits.'
       : undefined
+  if (confirm && (!loss || away)) {
+    setConfirm(false)
+  }
   function back() {
     if (loss) {
       setConfirm(true)

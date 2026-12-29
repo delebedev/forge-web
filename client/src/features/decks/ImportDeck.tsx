@@ -47,7 +47,9 @@ export function useImport(
         container?.current?.closest('[hidden]') ||
         paste !== null ||
         e.defaultPrevented ||
-        document.querySelector('[data-deck-screen]') ||
+        Array.from(document.querySelectorAll('[data-deck-screen]')).some((screen) =>
+          screen.checkVisibility(),
+        ) ||
         !(e.target instanceof HTMLElement) ||
         e.target.closest('input,textarea,[contenteditable],[hidden]')
       ) {

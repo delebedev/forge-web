@@ -1,6 +1,6 @@
 # 014. Prepare Limited decks at a private table
 
-Status: Proposed. Extends [invite-only tables](010-invite-only-tables.md).
+Status: Accepted. Extends [invite-only tables](010-invite-only-tables.md).
 
 ## Context
 
@@ -17,8 +17,11 @@ a list, opens a Sealed pool or drafts against seven bots. Say that drafts
 are separate where players choose how to get a deck.
 
 Keep the table session mounted. Each browser runs its own preparation in
-Forge. A temporary pool belongs to the current choice and never writes a
-solo run. The builder returns a deck to the seat through the same selection
+Forge. Its lineup, picks, pool and edits belong to the seat in this document
+and never write a solo run. Browsing Play or Decks pauses the editor and
+auto-pick while the current command can finish. Returning resumes the editor.
+Discarding a started run, leaving the table or reloading warns about losing
+work. A reload cannot restore it. The builder returns a deck to the seat through the same selection
 path as an imported list. Returning to the lobby with a deck keeps the
 main deck and sideboard together.
 
@@ -36,7 +39,7 @@ decks and readiness as in ADR 010. It receives no packs or picks.
 - Sending players through solo play would reuse its persistence, but opening
   the same sets could resume an unrelated run. Temporary preparation lets a
   player try the same sets without changing their saved deck or record.
-  Leaving preparation loses unfinished work.
+  Discarding preparation loses unfinished work. Browsing keeps it.
 - Allowing pasted lists makes external drafts playable. Friends trust one
   another about which cards they opened. The table checks the submitted decks
   without requiring evidence of a common pool.

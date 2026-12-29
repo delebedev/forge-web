@@ -20,8 +20,11 @@ function FullScreen({
   const screen = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
     const app = document.getElementById('app')
-    const nav = app?.querySelector('nav[aria-label="Main navigation"]')
-    const page = nav ? app?.querySelector('main') : app
+    // A paused table editor can have its own hidden shell in the same document.
+    const visible = (selector: string) =>
+      Array.from(app?.querySelectorAll(selector) ?? []).find((node) => node.checkVisibility())
+    const nav = visible('nav[aria-label="Main navigation"]')
+    const page = nav ? visible('main') : app
     const align = () => {
       if (nav && page && screen.current) {
         screen.current.style.top = page.getBoundingClientRect().top + 'px'
