@@ -11,8 +11,8 @@ test('the same Decks visit allows replay and error reporting only in a public do
     pathname: '/decks',
     production: true,
     smoke: false,
-    firstDeviceSession: true,
     sampled: true,
+    limitedRun: true,
   }
   try {
     for (const openingPath of ['/play/table', '/play/game']) {

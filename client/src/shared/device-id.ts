@@ -33,27 +33,6 @@ export function deviceIdOrigin(): { created: boolean; storage: 'persistent' | 'm
   return { created, storage }
 }
 
-const FIRST_SESSION_KEY = 'forgeweb:device:first-session'
-
-/**
- * Whether this browser session is the device's first: a page in it created the device id. The
- * answer is kept in session storage, so reloads and navigations within the session keep it.
- */
-export function firstDeviceSession(session: Pick<Storage, 'getItem' | 'setItem'>): boolean {
-  try {
-    if (session.getItem(FIRST_SESSION_KEY) === 'true') {
-      return true
-    }
-    if (!deviceIdOrigin().created) {
-      return false
-    }
-    session.setItem(FIRST_SESSION_KEY, 'true')
-    return true
-  } catch {
-    return false
-  }
-}
-
 /** Forgets the id this page holds, as a new page load would. */
 export function resetDeviceIdForTest(): void {
   forgetPageWritesForTest()
