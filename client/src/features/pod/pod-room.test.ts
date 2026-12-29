@@ -1,4 +1,4 @@
-import { expect, mock, test } from 'bun:test'
+import { expect, mock, spyOn, test } from 'bun:test'
 import type { PodCommand, PodState } from '@contract/pod-wire'
 import { PodHost } from './pod-host'
 import { PodRoom } from './pod-room'
@@ -65,16 +65,21 @@ function roomFor(wire: ReturnType<typeof relay>) {
     limited: mock(async () => views),
     dispose: mock(() => {}),
   }
-  const room = new PodRoom('pod', new PodHost(() => engine), wire.connect)
+  const host = new PodHost(() => engine)
+  const work = [spyOn(host, 'open'), spyOn(host, 'advance')]
+  const room = new PodRoom('pod', host, wire.connect)
   room.open()
-  return { room, engine }
+  /** Waits for the host's proposals, which hash on another thread, and for the room to act on them. */
+  const settle = async () => {
+    await Promise.allSettled(work.flatMap(({ mock }) => mock.results.map(({ value }) => value)))
+    await new Promise<void>((resolve) => setImmediate(resolve))
+  }
+  return { room, engine, settle }
 }
-
-const settle = () => new Promise<void>((resolve) => setImmediate(resolve))
 
 test('only the relay echo publishes a choice and the next arrival gets its own commit', async () => {
   const wire = relay()
-  const { room, engine } = roomFor(wire)
+  const { room, engine, settle } = roomFor(wire)
   const lobby = opening()
   wire.say(lobby)
   room.start(['FDN', 'FDN', 'FDN'])
@@ -114,7 +119,7 @@ test('only the relay echo publishes a choice and the next arrival gets its own c
 
 test('a replaced connection cannot commit work after the host drops', async () => {
   const wire = relay()
-  const { room } = roomFor(wire)
+  const { room, settle } = roomFor(wire)
   wire.say(opening())
   room.start(['FDN', 'FDN', 'FDN'])
   wire.drop()
@@ -126,7 +131,7 @@ test('a replaced connection cannot commit work after the host drops', async () =
 
 test('a host with a different engine ends a pending draft instead of offering a retry', async () => {
   const wire = relay()
-  const { room } = roomFor(wire)
+  const { room, settle } = roomFor(wire)
   const lobby = opening()
   wire.say({
     ...lobby,

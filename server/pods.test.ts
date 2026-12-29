@@ -704,6 +704,46 @@ test('a restart during the picks keeps the people, their offers and a pending pi
   expect(done.recovery).toMatchObject({ checkpoint: { picks: pending }, pending: [] })
 })
 
+test.each([
+  ['without a digest keeps its engine', undefined, false],
+  ['with a digest can go on with another engine', 'digest', true],
+])('a saved draft %s', async (_, viewsDigest, moves) => {
+  const next = await restartable()
+  const [owner, visitor] = await Promise.all([browser(), browser()])
+  const code = await create(owner)
+  const host = connect(code, owner)
+  const guest = connect(code, visitor)
+  await guest.sync()
+  const first = firstCommit(await host.sync())
+  await host.say({ ...first, checkpoint: { ...first.checkpoint, viewsDigest } })
+  const pick = { turn: 0, packId: 1, slot: 0, card: 'Private card 1.0', sideboard: false }
+  await guest.say({ type: 'pick', pick })
+  next.stop()
+  // A server from before the digest wrote exactly this file.
+  expect(readFileSync(next.file, 'utf8').includes('viewsDigest')).toBe(moves)
+  next.start()
+  const back = connect(code, owner, 'v=1', host.pageId)
+  const { revision, recovery } = await back.sync()
+  const { checkpoint, pending } = recovery!
+  expect(checkpoint.viewsDigest).toBe(viewsDigest)
+  const commit = {
+    ...first,
+    revision,
+    checkpoint: { ...checkpoint, picks: pending, viewsDigest: 'next' },
+  }
+  const other = { releaseId: 'other-release', catalogVersion: 'other-catalog' }
+  const reseeded = { ...commit.checkpoint, ...other, seed: 1 }
+  expect((await back.say({ ...commit, checkpoint: reseeded })).revision).toBe(revision)
+  const moved = await back.say({ ...commit, checkpoint: { ...commit.checkpoint, ...other } })
+  expect(moved.revision).toBe(moves ? revision + 1 : revision)
+  if (!moves) {
+    expect((await back.say(commit)).recovery).toEqual({
+      checkpoint: commit.checkpoint,
+      pending: [],
+    })
+  }
+})
+
 test('a restart during a game returns both players to the pod with their decks', async () => {
   const next = await restartable()
   const { code, pages, cookies, decks } = await finishedDraft(2)

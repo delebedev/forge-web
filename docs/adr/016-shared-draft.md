@@ -20,7 +20,12 @@ The Bun relay binds connections to seats. It keeps the latest host checkpoint
 in memory, including choices made before a pass. The host publishes private
 views and acknowledges picks only after the relay accepts the checkpoint.
 A returning guest gets their own pack and pool. The returning host restores
-the draft from the same build, catalog, seed, seats and choices.
+the draft from the same seed, seats and choices.
+
+A release can give the returning host another engine. It first replays the
+accepted choices. The draft goes on if every player's view matches the digest in
+the checkpoint, and ends if one differs. Packs nobody has seen may change.
+A checkpoint without a digest needs the same engine.
 
 Each pair plays at an ordinary [private table](010-invite-only-tables.md).
 Keep the pod connected while games run. Returning players keep their builds
