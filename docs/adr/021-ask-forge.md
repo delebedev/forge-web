@@ -38,7 +38,8 @@ session, seat or request changes.
 
 For combat, keep one declaration for the interaction. Each echo changes
 which pairs remain. An empty plan explicitly proposes no creatures. A
-missing plan permits only the individual step we can verify. When a player
+missing plan permits only the current response, which can include several
+blockers at once. When a player
 deviates, clear the guide and leave their selections alone. They can ask
 again from that position.
 
@@ -50,7 +51,11 @@ response that continues the guide. A different advisor can replace the
 consultation and binding without changing how the board draws hints.
 
 Consulting the running worker avoids replaying a match for each question.
-It can occupy the worker and shares engine state, including randomness.
+The [worker](../../browser-engine/src/main/kotlin/forge/web/browser/runtime/BrowserRuntime.kt)
+keeps advice outside the AI timing journal. When the calling thread shares
+the match random stream, it switches to a separate stream for advice and
+restores the original afterwards. The consultation still occupies the
+worker and can access the same mutable game objects.
 The separate practice worker protects the original from practice actions.
 It does not establish that consulting either worker leaves its future
 unchanged. Before extending this to competitive play, establish isolation

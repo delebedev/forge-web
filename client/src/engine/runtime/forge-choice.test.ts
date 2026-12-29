@@ -3,7 +3,7 @@ import { ActionType, ClientMessageType, SelectAction } from '@engine/generated/g
 import { deriveLegalActions } from '@engine/state/gre-legal-actions'
 import { EMPTY_GAME_STATE } from '@engine/state/gre-accumulator'
 import { bindAdvice } from './forge-choice'
-import { followedChoice } from './followed-choice'
+import { afterReply, followedChoice } from './followed-choice'
 
 const forgeChoice = (...args: Parameters<typeof bindAdvice>) => bindAdvice(...args)?.move
 const forgeStep = (...args: Parameters<typeof bindAdvice>) => bindAdvice(...args)?.step
@@ -150,6 +150,16 @@ test('a target must still be selectable in the requested group', () => {
   expect(followedChoice(target, pick(2))).toBe(false)
   expect(followedChoice(submit, pick(1))).toBe(false)
   expect(followedChoice(submit, { type: ClientMessageType.SubmitTargetsReq })).toBe(true)
+  const picked = afterReply(
+    { kind: 'targets', key: '12:8', scope: 'match', turn: 1 },
+    sent,
+    !!bound?.follows?.(sent),
+  )
+  expect(afterReply(picked, { type: ClientMessageType.SubmitTargetsReq }, false)).toMatchObject({
+    kind: 'targets',
+    advance: true,
+  })
+  expect(afterReply(picked, pick(2), false)).toBeUndefined()
   candidate.selected = true
   expect(forgeStep(target, '12:8', 1, prompt)).toBeUndefined()
 })
@@ -190,6 +200,17 @@ test('a paired block plan, an explicit empty plan and no plan are distinct', () 
   const prompt = { ...promptBase, kind: 'blockers' as const, blockers }
   const raw = { ...request, intent: 'block' }
   const read = (combatPlan: unknown) => combatGuide({ ...raw, combatPlan }, '12:8', 1, prompt)
+  const blocks = [4, 5].map((instanceId) => ({
+    blocker: { instanceId },
+    attacker: { instanceId: 7 },
+  }))
+  const legacy = (values: typeof blocks) =>
+    combatGuide({ ...raw, blocks: values }, '12:8', 1, prompt)
+  expect(legacy(blocks)?.picks).toHaveLength(2)
+  expect(legacy([blocks[0]!, blocks[0]!])).toBeUndefined()
+  blockers[1]!.attackers[0]!.selected = true
+  expect(legacy(blocks)?.matched).toBe(1)
+  blockers[1]!.attackers[0]!.selected = false
   expect(read({ 4: 7, 5: 7 })?.picks).toHaveLength(2)
   expect(read({ 4: 7, 5: 6 })).toBeUndefined()
   expect(read({})?.title).toBe('No blocks')
@@ -201,7 +222,24 @@ test('a cast follows the offered instance through its actual modes', () => {
   const cast = (instanceId: number) => ({
     performActionResp: { actions: [{ actionType: ActionType.Cast, instanceId }] },
   })
-  expect(followedChoice(proposal, cast(14))).toBe(true)
+  const move = bindAdvice(proposal, '12:8', 1, offers)
+  const next = (instanceId: number) => {
+    const input = { ...cast(instanceId), systemSeatId: 1, gameStateId: 12, respId: 8 }
+    return afterReply(
+      { kind: 'actions', key: '12:8', scope: 'match', turn: 1 },
+      input,
+      !!move?.follows?.(input),
+    )
+  }
+  expect(next(14)).toMatchObject({ kind: 'actions', advance: true })
+  expect(next(17)).toBeUndefined()
+  expect(
+    followedChoice(proposal, {
+      performActionResp: {
+        actions: [{ actionType: ActionType.Cast, instanceId: 14, alternativeGrpId: 8 }],
+      },
+    }),
+  ).toBe(false)
   expect(followedChoice(proposal, cast(17))).toBe(false)
   const option = {
     interactionKey: 8,

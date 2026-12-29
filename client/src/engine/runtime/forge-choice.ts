@@ -398,6 +398,30 @@ export function bindAdvice(
   if (context.waiting) {
     return
   }
+  // Earlier workers report a simultaneous block declaration in the next response itself.
+  const blocks = raw['blocks']
+  if (
+    context.kind === 'blockers' &&
+    raw['intent'] === 'block' &&
+    raw['combatPlan'] == null &&
+    Array.isArray(blocks) &&
+    blocks.length > 1
+  ) {
+    const pairs: Record<number, number> = {}
+    for (const pair of blocks) {
+      const from = pair?.blocker?.instanceId
+      const to = pair?.attacker?.instanceId
+      if (!Number.isInteger(from) || !Number.isInteger(to) || from in pairs) {
+        return
+      }
+      pairs[from] = to
+    }
+    const plan = combatGuide({ ...raw, combatPlan: pairs }, context)
+    if (plan) {
+      return { kind: 'combat' as const, plan, fallback }
+    }
+    return
+  }
   if ((context.kind === 'attackers' || context.kind === 'blockers') && raw['combatPlan'] != null) {
     const plan = combatGuide(raw, context)
     if (plan) {

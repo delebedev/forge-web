@@ -2,20 +2,11 @@ import { useRef, useEffectEvent, useEffect, useLayoutEffect, useState } from 're
 import type { GreStore } from './gre-store'
 import type { BoardSnapshot } from './snapshot'
 import type { Moment } from './practice'
+import { afterReply, type Line } from './followed-choice'
 import { bindAdvice, canSuggest } from './forge-choice'
 
 export type { GuidePoint, GuideStep } from './forge-choice'
 
-type Line = {
-  scope: string
-  kind: string
-  key: string
-  turn: number
-  interaction?: number
-  advance?: boolean
-  source?: string
-  sourceId?: number
-}
 const spells = ['targets', 'castingOptions', 'payCosts', 'numericInput']
 
 export type HintContext = {
@@ -87,7 +78,7 @@ export function useForgeHint({ ask, store, board, original, enabled = true }: Hi
     if (
       deviation ||
       board.gameOver ||
-      board.actionNotice ||
+      (board.actionNotice && board.actionNotice !== line.notice) ||
       (active && key && key !== line.key && !open)
     ) {
       setLine(undefined)
@@ -99,6 +90,7 @@ export function useForgeHint({ ask, store, board, original, enabled = true }: Hi
         key,
         kind,
         turn: line.turn,
+        notice: board.actionNotice,
         source: source?.name ?? line.source,
         sourceId: source?.instanceId ?? line.sourceId,
       })
@@ -131,9 +123,10 @@ export function useForgeHint({ ask, store, board, original, enabled = true }: Hi
     if (!line || combat) {
       return
     }
-    return store.watchChoices((input) =>
-      setLine(shown.current?.(input) ? { ...line, advance: true } : undefined),
-    )
+    return store.watchChoices((input) => {
+      const matched = !!shown.current?.(input)
+      setLine((previous) => afterReply(previous, input, matched))
+    })
   }, [line, store, combat])
   const consult = useEffectEvent(ask)
   useEffect(() => {
@@ -177,6 +170,7 @@ export function useForgeHint({ ask, store, board, original, enabled = true }: Hi
             kind: decision.kind,
             turn: board.turnNumber,
             interaction: prompt?.interactionKey,
+            notice: board.actionNotice,
             source: source?.name,
             sourceId: source?.instanceId,
           },
