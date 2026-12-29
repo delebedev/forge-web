@@ -4,6 +4,7 @@ import {
   BROWSER_RECOVERY_TIMEOUT_MS,
 } from '@engine/worker/browser-match-recovery'
 import { TurnStrip } from './TurnStrip'
+import { useReviewNavigation } from './useReviewNavigation'
 import type { ReactNode, RefObject } from 'react'
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import {
@@ -26,6 +27,7 @@ import styles from './GameReview.module.css'
 type Practice = Awaited<ReturnType<typeof openPractice>>
 
 function Timeline({
+  list,
   moments,
   index,
   choose,
@@ -37,6 +39,7 @@ function Timeline({
   exit,
 }: {
   exit: ReactNode
+  list: RefObject<HTMLDivElement | null>
   moments: Moment[]
   index: number
   choose: (index: number) => void
@@ -54,12 +57,6 @@ function Timeline({
   const count = (turns[position + 1]?.start ?? moments.length) - start
   const title = current.turn ? 'Turn ' + current.turn : 'Opening hand'
   const [all, setAll] = useState(false)
-  const list = useRef<HTMLDivElement>(null)
-  useLayoutEffect(() => {
-    list.current
-      ?.querySelector<HTMLElement>('[aria-current="step"]')
-      ?.focus({ preventScroll: true })
-  }, [])
   const rows = moments.slice(start, start + count).map((m, i) => ({ m, i: start + i }))
   const shown = rows.filter(({ i }) => all || i === index || highlight(moments, i))
   const info =
@@ -77,7 +74,7 @@ function Timeline({
       return () => observer.disconnect()
     }
     return undefined
-  }, [index, all])
+  }, [list, index, all])
   return (
     <div className={styles.timeline}>
       <div className={styles.focus}>
@@ -329,37 +326,7 @@ export default function GameReview({
     }
     setIndex(next)
   }
-  useEffect(() => {
-    if (practice) {
-      return
-    }
-    function navigate(event: KeyboardEvent) {
-      if (
-        event.defaultPrevented ||
-        event.altKey ||
-        event.metaKey ||
-        event.ctrlKey ||
-        event.target instanceof HTMLSelectElement ||
-        event.target instanceof HTMLInputElement ||
-        document.querySelector(
-          'dialog[open], :popover-open, [aria-label="Board options"][aria-expanded="true"], [role="dialog"][aria-label="Game log"]',
-        )
-      ) {
-        return
-      }
-      if (event.key === 'Escape') {
-        close()
-      }
-      if (event.key === 'ArrowLeft' && index > 0) {
-        choose(index - 1)
-      }
-      if (event.key === 'ArrowRight' && index + 1 < moments.length) {
-        choose(index + 1)
-      }
-    }
-    window.addEventListener('keydown', navigate)
-    return () => window.removeEventListener('keydown', navigate)
-  })
+  const list = useReviewNavigation(index, moments.length, !!practice, choose, close)
   const origin = current && practiceStart(moments, index)
   async function play() {
     if (!origin?.answer) {
@@ -481,6 +448,7 @@ export default function GameReview({
             }
           />
           <Timeline
+            list={list}
             moments={moments}
             index={index}
             choose={choose}
