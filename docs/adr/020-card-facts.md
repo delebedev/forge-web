@@ -49,9 +49,12 @@ name, type line, colors, power and toughness, rules and artwork all come from th
 Compare with the definition the object shows, which a copy effect can change, and not with
 `object.grpId` alone.
 
-`object.name` is present only while a permanent is renamed. One lookup resolves it for the
-board, the inspector and every prompt that names the object. Rules, artwork and keywords stay
-those of the permanent. Until the new title's metadata arrives, the printed name stays.
+`object.name` is a title ID, and ordinary cards send it too. A permanent is renamed when that
+title is not the `titleId` of the definition it shows. A missing or zero title is not a rename,
+and neither is the title of a Room, which names its open door. The page keeps `titleId` in its
+card metadata for this comparison. One lookup resolves the name for the board, the inspector and
+every prompt that names the object. Rules, artwork and keywords stay those of the permanent.
+When either title is unknown, the printed name stays.
 
 ### Ways to cast
 
@@ -60,7 +63,7 @@ fields. The reason comes from the first of these that applies:
 
 | Evidence                                                                                                      | Shown                                        |
 | ------------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
-| The offered ability is a keyword of the card                                                                  | The keyword                                  |
+| The offered ID is a known keyword's own ID, or its ability row names one                                      | The keyword                                  |
 | A `DynamicAbility` row for this card and this ability ID                                                      | The keyword of its `base_grpid`              |
 | The offer names another object, or the visible cards in play that print the offered ability all have one name | That card's name and the text of the ability |
 | Only the ability's text is known                                                                              | The text                                     |
@@ -70,8 +73,8 @@ An empty mana cost alone does not mean free. A price other than mana, such as li
 discarded card, is stated by the text of the granting ability until Forge supplies it as a
 fact. Action identity, order, keys and replies do not change.
 
-`actionLabel` and the cast chooser format these fields. `offerOf`, `actionCostSuffix` and
-`actionLabelWithFace` stop reading labels.
+`actionLabel` and the cast chooser format these fields. `offerOf`, `actionCostSuffix`,
+`actionLabelWithFace` and the color choice in `ManaAbilities` stop reading labels.
 
 ### Commander colors
 
@@ -94,8 +97,16 @@ A missing field turns color narrowing off.
 - `canPair` keeps reading card text. It agrees with Forge on all 3,252 legal pairs and allows
   no others. A check over the whole catalog must fail when they diverge. If that check needs a
   special case, export the partners instead.
-- `tapForMana` and planeswalker loyalty labels still match rules text. Neither decides what is
-  legal. They stay until the engine names the cost. Do not add new ones.
+- Some code reads rules text or option text because the value is sent nowhere else. None of it
+  decides what is legal. It stays until the engine sends the value as a field:
+  - prices: `manaCandidates` and `tapForMana` for mana abilities, `spellVersions` for the cost
+    after a dash, `CastSheet` for "Additional cost", and the loyalty costs in `casting.tsx`;
+  - effects: the number in `fabricatePresentation`, the room name in `dungeonRoomName` and the
+    "can't attack" marker in `modifier`.
+
+Labels that the page built itself are not an exception.
+[#855](https://github.com/delebedev/forge-web/issues/855) removes those reads. Do not add new
+reads of either kind.
 
 ### Stored data
 
