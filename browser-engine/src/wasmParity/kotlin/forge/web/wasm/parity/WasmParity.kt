@@ -233,7 +233,7 @@ private fun recordGame(
         bytes: ByteArray,
         seat: Int = 1,
     ) {
-        inputs.append(frames.size()).append('\t').append(Base64.getEncoder().encodeToString(bytes)).append('\t').append(seat).append('\n')
+        inputs.append(frames.bytes().size).append('\t').append(Base64.getEncoder().encodeToString(bytes)).append('\t').append(seat).append('\n')
         // `receive` answers the random stream position, and "" on failure.
         check(BrowserRuntime.receive(bytes, seat).isNotEmpty()) { "${game.name}: seat $seat receive failed" }
     }

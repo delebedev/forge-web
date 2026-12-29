@@ -29,8 +29,15 @@ Private tables at `/play/friends`, `/play/friend` and `/play/table` send page vi
 invite, and session replay of everything but the game. They send no custom events, identity, Web
 Vitals or browser error reports. A linked position at `/play/position` sends nothing. Entering
 private play loads a separate document. Its limits last until the document closes, including visits
-to Play and Decks from a table. A fresh public document can resume tracking. Private game sources have no replay upload or saved solo
-match marker.
+to Play and Decks from a table. A fresh public document can resume tracking. Private games leave no saved solo match marker.
+
+A game at a table (`/play/table`, a draft pod's duel included) is stored once, by the host's page, where the whole
+game runs. The file holds the seed, every deck and every person's answers, so it runs the game again, and `people`
+lists the seats people played. It holds every hand, so only the operator routes read it. It has no
+typed name. Guests upload nothing, and a failed upload neither stops the game nor sends an error report. Everyone's
+board has the game's match id, so a bug report from the host or a guest leads to the file. The table log below has
+no match id. A concession answers no prompt, so one made while the engine is working can land a few
+messages earlier or later when the game is run again. Games at `/play/friend` and `/play/position` are not stored.
 
 Umami's page views show visits to the table pages. Tables, joins and games are
 counted only from the relay's server log. For the
@@ -117,14 +124,14 @@ tabs never load it. `client/src/shared/observability/session-replay.ts` is the w
   problem it shows, and heatmap rows (clicks, scrolls and mouse moves) after seven days.
 
 Match replay journals are separate product diagnostics. They contain one
-player seat's match traffic and submitted gameplay choices, exclude GRE
+player seat's match traffic and the submitted gameplay choices of every person in the game, and exclude GRE
 authentication handshakes. The server's disk only holds a game until the replay archive
 has it, and is read through the operator routes; anyone with the bucket's key reads
 the archive. Both limits, 512 MiB in total and 32 MiB per match, are server-configurable.
 
 ### Replay archive
 
-With a bucket configured, the archive keeps every solo game for good
+With a bucket configured, the archive keeps every uploaded game for good
 (`server/replays/archive.ts`). Without one, games are deleted from the disk after 7 days.
 [Four settings](deployment.md#what-one-server-needs)
 name it. Any S3-compatible bucket works; keep it private, with a key

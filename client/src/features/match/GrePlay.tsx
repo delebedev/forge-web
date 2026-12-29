@@ -187,7 +187,7 @@ export function GrePlay({
     courseUnsaved && (!board.outcome?.viewerResult || board.outcome.viewerResult === 'unknown')
   const autoStartSent = useRef<number | null>(null)
   const puzzle = initialConfig?.puzzleText ?? ''
-  const reportBug = useBoardReport(board)
+  const reportBug = useBoardReport(board, !!privateTable)
 
   async function startGreGame(config: GreStartConfig, signal?: AbortSignal): Promise<void> {
     const matchId = await greSession.connectBrowser(config, signal)
@@ -614,7 +614,7 @@ export function GrePlay({
                 />
               )
             }
-            onReportBug={privateTable ? undefined : reportBug}
+            onReportBug={reportBug}
             coach={
               canReview &&
               !initialConfig.puzzleText &&

@@ -420,6 +420,8 @@ test('an archived game says nothing about who played it and keeps all it needs t
     seed: 42,
     seat1Deck: '60 Forest',
     seat2Deck: '60 Mountain',
+    additionalAiDecks: ['60 Island'],
+    people: [1, 3],
     frontendBuild: 'web-1',
     engineBuild: 'engine-1',
     aiCuts: [4],
@@ -430,7 +432,10 @@ test('an archived game says nothing about who played it and keeps all it needs t
     batches: [{ messages: [{ gameStateId: 1 }] }],
     cards: { 10: 'Forest' },
     responses: [{ respId: 1, payload: 'AQID' }],
-    events: [{ seq: 1, timeMs: 7, direction: 'inbound', seatId: 1, batchIndex: 0, random: 12 }],
+    events: [
+      { seq: 1, timeMs: 7, direction: 'inbound', seatId: 1, batchIndex: 0, random: 12 },
+      { seq: 2, timeMs: 9, direction: 'inbound', seatId: 3, batchIndex: 0 },
+    ],
   }
   const status = { complete: true, reason: 'completed', truncated: false }
   const chunk = {

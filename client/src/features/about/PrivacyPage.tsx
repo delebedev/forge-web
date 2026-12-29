@@ -10,17 +10,17 @@ export function PrivacyPage() {
         <section>
           <h2>Your games</h2>
           <p>
-            We keep the games you play against the computer: the decks, every play and its timing.
-            We may keep them for good: they help us fix bugs and make the game better. We also count
-            when you look back or try a move in practice, which turn you chose, how long it took to
-            open and whether it worked. We may publish totals, such as popular commanders. We never
-            publish who played what.
+            We keep the games you play against the computer or with friends: the decks, every play
+            and its timing. We may keep them for good: they help us fix bugs and make the game
+            better. We also count when you look back or try a move in practice, which turn you
+            chose, how long it took to open and whether it worked. We may publish totals, such as
+            popular commanders. We never publish who played what.
           </p>
           <p>
-            We don’t keep games with friends. We log that a table or a shared draft was open: who
-            hosted it, the format, how many joined, how far a draft got, how many games you played,
-            how they ended and how long it all took. The table’s lobby and the draft itself are also
-            covered by “How you use the site” below.
+            A game with friends is kept without the names typed at the table. Separately, we log
+            that a table or a shared draft was open: who hosted it, the format, how many joined, how
+            far a draft got, how many games you played, how they ended and how long it all took. The
+            table’s lobby and the draft itself are also covered by “How you use the site” below.
           </p>
           <h2>Your account</h2>
           <p>

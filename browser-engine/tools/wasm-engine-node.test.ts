@@ -83,6 +83,17 @@ describe('InputFeed', () => {
     expect(replay(feed, [frame(4)])).toEqual([[answer(4), answer(3)]])
   })
 
+  test('a guest concede waits for the host frames, whatever the guests received', () => {
+    const input = { afterFrames: 2, payload: concede, seat: 4 }
+    const feed = new InputFeed([input])
+    feed.frame(frame(1), 1)
+    feed.frame(frame(1), 3)
+    feed.frame(frame(1), 4)
+    expect(feed.due()).toEqual([])
+    feed.frame(frame(2), 1)
+    expect(feed.due()).toEqual([input])
+  })
+
   test('sends a message that answers no prompt after the recorded frame count', () => {
     const feed = new InputFeed([{ afterFrames: 2, payload: concede }])
     expect(replay(feed, [frame(1)])).toEqual([[]])

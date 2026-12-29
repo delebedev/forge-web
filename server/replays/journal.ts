@@ -29,7 +29,9 @@ const contextSchema = z.object({
   seed: long.nullable().default(null),
   seat1Deck: optionalString,
   seat2Deck: optionalString,
-  additionalAiDecks: z.array(z.string()).length(2).optional(),
+  additionalAiDecks: z.array(z.string()).min(1).max(2).optional(),
+  // The seats people played at a friends' table, whose host recorded the game.
+  people: z.array(int).max(4).optional(),
   frontendBuild: optionalString,
   engineBuild: optionalString,
   deviceId: optionalString,

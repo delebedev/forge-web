@@ -6,14 +6,16 @@ import { statsId } from '@shared/observability/analytics'
 import { feedbackForm, prepareBugReport } from '@shared/feedback'
 
 /** Opens the feedback form for this match, whose match id finds the stored game, and uploads the game so far. */
-export function useBoardReport(board: BoardSnapshot): () => void {
+export function useBoardReport(board: BoardSnapshot, atTable: boolean): () => void {
   const reportContext = greSession.config
+  // A table's game has no session: its host records it under the id every player's board has.
+  const matchId = atTable ? board.currentMatchId : reportContext?.matchId
   const reportAccountId = authStore.player?.id
   return useMemo(() => {
     const prepared = prepareBugReport({
       source: 'board',
       accountId: reportAccountId,
-      matchId: reportContext?.matchId,
+      matchId,
       statsId: statsId({
         attemptId: reportContext?.attemptId,
         replayAttemptId: reportContext?.replayAttemptId,
@@ -43,7 +45,7 @@ export function useBoardReport(board: BoardSnapshot): () => void {
     reportContext?.engineBuild,
     reportContext?.execution,
     reportContext?.frontendBuild,
-    reportContext?.matchId,
+    matchId,
     reportContext?.replayAttemptId,
   ])
 }
