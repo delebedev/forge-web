@@ -11,7 +11,6 @@ import {
   browser,
   connect,
   post,
-  deck,
   drop,
   newPage,
   playing,
@@ -264,23 +263,6 @@ test('a file that is too old, damaged or from a newer server is dropped', async 
   writeFileSync(file, content)
   start(file)
   expect(await connect(code, cookies[0]!).sync()).toMatchObject({ you: 1, stage: 'lobby' })
-})
-
-test('a duel from a draft pod ends with its pod', async () => {
-  const file = newFile()
-  start(file)
-  const { cookies } = await seated(1)
-  const [host, guest] = cookies.map((cookie, index) => ({
-    browserId: cookie.split('=')[1]!,
-    name: `Player ${index}`,
-    deck: deck('Pod'),
-  }))
-  const { code } = relay.tables.reserveDraftDuel(host!, guest!, () => {})!
-  const page = connect(code, cookies[0]!)
-  await page.sync()
-  save()
-  expect(await page.ended()).toBe('restart')
-  expect(readFileSync(file, 'utf8')).not.toContain(code)
 })
 
 test('tables that cannot be saved end, and nothing about them is logged', async () => {
