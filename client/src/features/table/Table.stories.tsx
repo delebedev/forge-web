@@ -536,6 +536,13 @@ export const RejoiningTheGame: Story = {
     session.show({ rejoining: true })
     await expect(await screen.findByRole('alert')).toHaveTextContent('Waiting for Ana’s browser')
     await expect(screen.queryByRole('button', { name: 'Keep hand' })).toBeNull()
+    await openMenu()
+    await press('Concede')
+    const dialog = within(await screen.findByRole('dialog', { name: 'Concede this game?' }))
+    const confirm = dialog.getByRole('button', { name: /^Concede/ })
+    await expect(confirm).toBeDisabled()
+    session.show({ rejoining: false })
+    await waitFor(() => expect(confirm).toBeEnabled())
   },
 }
 
