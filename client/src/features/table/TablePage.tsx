@@ -1,3 +1,4 @@
+import { tableInvite } from '@shared/table-invite'
 import { LoadingStatus } from '@shared/ui/LoadingStatus'
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { useBoardSnapshot } from '@engine/runtime/hooks'
@@ -105,6 +106,7 @@ function Gathering({ view, session, onAsk }: ScreenProps) {
   return (
     <TableFrame
       format={table.format}
+      browsing={!!tableInvite && screen === 'lobby'}
       action={
         <button type="button" onClick={() => onAsk({ act: 'leave' })}>
           {leaveLabel(view)}

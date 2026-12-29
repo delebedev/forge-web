@@ -110,6 +110,20 @@ test('a friends table and its lobby never reload for a release', () => {
   expect(move('/decks', '/play/friends')).toBe(false)
 })
 
+test('a table invite keeps both page moves and game starts on this release while browsing', async () => {
+  const { readTableInvite, tableInvite } = await import('@shared/table-invite')
+  const invite = readTableInvite(new URL('https://forge.test/play/table?as=2#invite'))
+  expect(invite).toMatchObject({ as: 2, path: '/play/table?as=2#invite' })
+  try {
+    await mock.module('@shared/table-invite', () => ({ tableInvite: invite, readTableInvite }))
+    expect(move('/play/table', '/decks')).toBe(false)
+    expect(move('/decks', '/play/game')).toBe(false)
+    expect(holdsUnsaved()).toBe(true)
+  } finally {
+    await mock.module('@shared/table-invite', () => ({ tableInvite, readTableInvite }))
+  }
+})
+
 test('a game that runs behind another page keeps the page', () => {
   const session = spyOn(greSession, 'snapshot')
   spies.push(session)

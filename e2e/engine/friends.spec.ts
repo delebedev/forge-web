@@ -94,11 +94,34 @@ test('two friends exchange moves over a server restart without exposing the host
     await button(guest, 'Save name in seat 2').click()
     await chooseDeck(guest, 'Forest')
     await button(guest, 'I’m ready, seat 2').click()
+
+    // Browsing preserves both connections and the guest's readiness. A deal
+    // must bring the guest to the board even from another page.
+    const invite = host.url()
+    const reconnects: string[] = []
+    for (const player of [host, guest]) {
+      player.on('websocket', (socket) => {
+        if (new URL(socket.url()).pathname.startsWith('/api/friends/socket/table/')) {
+          reconnects.push('reconnected')
+        }
+      })
+      await player.getByRole('link', { name: 'Decks', exact: true }).click()
+      await expect(button(player, 'Return to table')).toBeVisible()
+    }
+    await host.goBack()
+    await expect(button(host, 'Start game')).toBeEnabled()
+    await host.goForward()
+    await host.getByRole('link', { name: 'Play', exact: true }).click()
+    await expect(button(host, 'Leave the table to start a solo game')).toBeDisabled()
+    await button(host, 'Return to table').click()
+    expect(host.url() === invite).toBe(true)
     await button(host, 'Start game').click()
 
     // Each player has a different hand, and the engine may ask either player first.
     const hostKeeps = button(host, 'Keep hand').click({ timeout: 120_000 })
     await button(guest, 'Keep hand').waitFor({ timeout: 90_000 })
+    expect(reconnects).toEqual([])
+    await expect(guest.getByRole('navigation', { name: 'Main navigation' })).toHaveCount(0)
     // The guest's open decision comes back with the table, and its answer still counts.
     const received = guestFrames.length
     restartServer()

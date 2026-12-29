@@ -1,3 +1,4 @@
+import { tableInvite } from '@shared/table-invite'
 import { useEffect, useRef, useState } from 'react'
 import { DeckBracket } from '@features/decks/DeckBracket'
 import { DeckSeat } from '@features/decks/DeckSeat'
@@ -112,7 +113,7 @@ export function GameSetup({
   const session = useGreSessionSnapshot()
   const board = useBoardSnapshot()
   const friends = useFriendAvailability(
-    !(session.config?.matchId && board.connected && !board.gameOver),
+    !tableInvite && !(session.config?.matchId && board.connected && !board.gameOver),
   )
   const [fourPlayer, setFourPlayer] = useState(false)
   const library = useDecksSnapshot()
@@ -397,6 +398,7 @@ export function GameSetup({
               type="button"
               className="public-primary"
               disabled={
+                !!tableInvite ||
                 browserAvailability.status === 'unavailable' ||
                 !usable ||
                 (fourPlayer && podDecks.length !== 3) ||
@@ -411,11 +413,13 @@ export function GameSetup({
                 onStartDefault(startConfig())
               }}
             >
-              {starting
-                ? 'Preparing game…'
-                : browserAvailability.status === 'unavailable'
-                  ? 'Browser unavailable'
-                  : 'Start game'}
+              {tableInvite
+                ? 'Leave the table to start a solo game'
+                : starting
+                  ? 'Preparing game…'
+                  : browserAvailability.status === 'unavailable'
+                    ? 'Browser unavailable'
+                    : 'Start game'}
             </button>
             {browserAvailability.status === 'unavailable' && (
               <p id="browser-availability" className={styles.browserAvailability} role="status">

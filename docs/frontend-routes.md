@@ -4,8 +4,9 @@ One React root renders every route. `client/src/app/main.ts` loads `client/src/a
 which installs the route resolver and mounts `RouterProvider` and `ShellRoot`.
 `resolveRoute` in `client/src/app/routes.ts` matches `location.pathname` against its
 `ROUTES` table; `client/src/shared/router.tsx` owns the router store and `useRouter`,
-and `ShellRoot` dispatches on the resolved route name. Entering or leaving a
-private table or linked position uses a full page load to isolate recording. Links to `/changelog` also load the
+and `ShellRoot` dispatches on the resolved route name. Entering private play uses a fresh document.
+An ordinary table keeps that document while browsing Play or Decks. Returning to public
+tracking requires a full page load. Links to `/changelog` also load the
 page in full, because its entries arrive in the initial HTML; they open a new tab so a running
 game survives. For other routes navigation is client-side.
 
@@ -52,7 +53,10 @@ to the 404 case like any other unmatched path.
 ShellRoot
 ├─ landing, about, privacy, login, not-found, dev, board-review — standalone
 ├─ TableRoute → AppShell → OpenTable (before taking a seat)
-├─ TableRoute → TablePage or PodPage (seated, standalone)
+├─ TableRoute → Seated (one room for the document)
+│  ├─ TablePage → AppShell in the lobby, standalone during preparation and play
+│  └─ ShellRoute → AppShell for Play and Decks while seated
+├─ TableRoute → PodPage (standalone)
 └─ AppShell (game, replay, match, decks, limited, challenges; only account decks require sign-in here)
    ├─ TopBar or LobbyHeader (navigation, account, and match controls)
    └─ Content

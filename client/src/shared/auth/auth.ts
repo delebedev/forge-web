@@ -1,3 +1,4 @@
+import { tableInvite } from '@shared/table-invite'
 import { AuthViewSchema } from '@contract/wire-schemas'
 import { reactNavigate } from '@shared/router'
 import { setAnalyticsAccountId } from '@shared/observability/analytics'
@@ -117,7 +118,9 @@ class AuthStore {
       /* ignore */
     }
     this.clear()
-    reactNavigate('/login', true)
+    if (!tableInvite) {
+      reactNavigate('/login', true)
+    }
   }
 }
 

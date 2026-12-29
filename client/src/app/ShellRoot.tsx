@@ -9,6 +9,7 @@
  * `dev`, `landing`, `about`, `privacy`, `login`, `changelog`, and `not-found` render standalone.
  */
 
+import { tableInvite } from '@shared/table-invite'
 import { loadPage } from '@shared/release/load-page'
 import { greSession } from '@engine/runtime/gre-session'
 import { useRouter } from '@shared/router'
@@ -69,6 +70,15 @@ const opensWithoutAccount = (deckId: string) =>
 export function ShellRoot() {
   const router = useRouter()
   const { route } = router
+  if (tableInvite) {
+    return (
+      <Suspense fallback={null}>
+        <Table code={tableInvite.code} as={tableInvite.as} unavailable={<NotFoundPage />}>
+          {route !== 'table' && <ShellRoute />}
+        </Table>
+      </Suspense>
+    )
+  }
   // Any route can be left open across a release, challenges outside the shell included. Friends
   // games run their own engine outside the game session, so the notice cannot tell when one is
   // being played there; it stays off those routes.

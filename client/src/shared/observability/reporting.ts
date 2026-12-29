@@ -10,7 +10,7 @@ import {
 import { browserFailureDetails } from './browser-failure-details'
 import { browserEnvironment } from './browser-environment'
 import { sanitizeBrowserFailureSnapshot } from './browser-failure-snapshot'
-import { isPrivateTablePath } from './private-path'
+import { isPrivateTablePath, privateDocument } from './private-path'
 
 const dsn = import.meta.env['VITE_SENTRY_DSN']?.trim()
 const environment =
@@ -218,7 +218,7 @@ export function reportBootstrapFailure(error: unknown): void {
 
 /** Initialize browser error reporting without making it a gameplay dependency. */
 export function initReporting(): void {
-  if (!dsn) {
+  if (privateDocument || !dsn) {
     return
   }
 

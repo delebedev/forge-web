@@ -1,3 +1,4 @@
+import { tableInvite } from '@shared/table-invite'
 import { useState } from 'react'
 import { HOST_GRACE_MS, startProblem, type LastGame, type TableState } from '@contract/table-wire'
 import { Button } from '@shared/ui/Button'
@@ -7,7 +8,7 @@ import { DeckTiles } from '@features/decks/DeckTiles'
 import { useDecksSnapshot } from '@features/decks/decks-hooks'
 import { closeSeat, useOpenDeck } from '@features/decks/open-seat'
 import { chooseDeck, seatDeck, TableSeat } from './TableSeat'
-import { awayPlayers, hostName, isHost, seatAt, seatsShown } from './TableFrame'
+import { awayPlayers, hostName, isHost, seatAt, seatsShown, FORMAT_NAMES } from './TableFrame'
 import type { AskFor } from './TableDialog'
 import type { TableSession } from './session'
 import { TableLimitedDeckTiles } from './TableLimitedDeckTiles'
@@ -148,9 +149,16 @@ export function Lobby({
     >
       {!open && (
         <div className={styles.headline}>
-          <h1>{title}</h1>
+          <div>
+            {tableInvite && (
+              <span className={styles.kicker}>Private table · {FORMAT_NAMES[table.format]}</span>
+            )}
+            <h1>{title}</h1>
+          </div>
           <div className={styles.invite}>
-            <InviteLink link={`${location.origin}/play/table${location.hash}`} />
+            <InviteLink
+              link={`${location.origin}/play/table#${tableInvite?.code ?? location.hash.slice(1)}`}
+            />
           </div>
         </div>
       )}

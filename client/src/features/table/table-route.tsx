@@ -1,7 +1,9 @@
 /** `/play/friends` opens a table and `/play/table#<code>` sits down at one. */
-import { useEffect, useState, type ReactNode } from 'react'
+import { tableInvite } from '@shared/table-invite'
+import { useEffect, useState, useSyncExternalStore, useLayoutEffect, type ReactNode } from 'react'
 import { TableCodeSchema } from '@contract/table-wire'
 import { FriendStatusSchema } from '@contract/wire-schemas'
+import { useRouter } from '@shared/router'
 import { AppShell } from '@shell/AppShell'
 import { readJson } from '@shared/api/decoding'
 import { createPod } from '@features/pod/pod-room'
@@ -17,11 +19,18 @@ interface Props {
   code?: string
   /** Lets one browser hold several people, for trying a table alone. */
   as: number
-  canUseSavedDecks: boolean
+  children?: ReactNode
+  canUseSavedDecks?: boolean
   unavailable: ReactNode
 }
 
-export default function TableRoute({ code, as, canUseSavedDecks, unavailable }: Props) {
+export default function TableRoute({
+  code,
+  as,
+  canUseSavedDecks = false,
+  unavailable,
+  children,
+}: Props) {
   const enabled = useTablesEnabled()
   if (enabled === undefined) {
     return null
@@ -33,7 +42,7 @@ export default function TableRoute({ code, as, canUseSavedDecks, unavailable }: 
   if (!isDesktop()) {
     return <NeedsDesktop />
   }
-  if (code && new URLSearchParams(location.search).has('pod')) {
+  if (code && new URLSearchParams(location.search).has('pod') && !tableInvite) {
     return <PodPage code={code} />
   }
   return code === undefined ? (
@@ -49,7 +58,9 @@ export default function TableRoute({ code, as, canUseSavedDecks, unavailable }: 
       />
     </AppShell>
   ) : (
-    <Seated code={code} as={as} />
+    <Seated code={code} as={as}>
+      {children}
+    </Seated>
   )
 }
 
@@ -72,8 +83,18 @@ function useTablesEnabled(): boolean | undefined {
   return enabled
 }
 
-function Seated({ code, as }: { code: string; as: number }) {
+function Seated({ code, as, children }: { code: string; as: number; children?: ReactNode }) {
   const [room] = useState(() => new TableRoom(code, as))
   useTableConnection(room)
-  return <TablePage session={room} />
+  const { navigate } = useRouter()
+  const { screen, link } = useSyncExternalStore(room.subscribe, room.snapshot)
+  // Ready stays ready. A deal or the end of the table brings the player back,
+  // including when the relay reconnects while the player is editing a deck.
+  const returnNow = !!children && (screen !== 'lobby' || link === 'over')
+  useLayoutEffect(() => {
+    if (returnNow && tableInvite) {
+      navigate(tableInvite.path, true)
+    }
+  }, [returnNow, navigate])
+  return children || <TablePage session={room} />
 }

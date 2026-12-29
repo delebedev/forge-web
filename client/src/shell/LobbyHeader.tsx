@@ -1,6 +1,7 @@
+import { tableInvite } from '@shared/table-invite'
 import { trackFriendClick } from '@shared/observability/analytics'
 import { SettingsButton } from '@features/match/board/BoardSettings'
-import { useMemo, type MouseEvent } from 'react'
+import { useMemo, type MouseEvent, type ReactNode } from 'react'
 import { SiteHeader } from './SiteHeader'
 import { Menu } from '@shared/ui/Menu'
 import { useRouter } from '@shared/router'
@@ -14,7 +15,7 @@ import { useWhatsNew } from '@features/whats-new/WhatsNewController'
 import { dailyBrowserChallengePath } from '@features/challenges/browser-challenges'
 import { hasCompletedDailyPuzzle } from '@features/challenges/daily-progress'
 
-export function LobbyHeader() {
+export function LobbyHeader({ tableAction }: { tableAction?: ReactNode }) {
   const router = useRouter()
   const auth = useAuthSnapshot()
   const board = useBoardSnapshot()
@@ -25,7 +26,9 @@ export function LobbyHeader() {
   const returnToGame =
     session.config?.matchId && board.connected && !board.gameOver ? router.lastMatchPath : null
   const onFriends = router.route === 'friends'
-  const friendsAvailable = useFriendAvailability(!returnToGame && !onFriends)
+  const friendsAvailable = useFriendAvailability(!tableInvite && !returnToGame && !onFriends)
+  // A second activity needs its own game runtime and must not replace this seat.
+  const separate = tableInvite ? { target: '_blank', rel: 'noopener' } : { onClick: follow }
   const onDecks = router.route === 'decks'
   const reportDeckId = onDecks ? router.params['deckId'] : undefined
   const report = useMemo(
@@ -59,12 +62,12 @@ export function LobbyHeader() {
         </a>
         <a
           href="/play/limited?mode=draft"
-          onClick={follow}
+          {...separate}
           aria-current={router.route === 'limited' ? 'page' : undefined}
         >
           Draft
         </a>
-        <a className="nav-link-with-badge" href={dailyBrowserChallengePath()} onClick={follow}>
+        <a className="nav-link-with-badge" href={dailyBrowserChallengePath()} {...separate}>
           Daily puzzle
           {dailyComplete && <span className="nav-badge">Done</span>}
         </a>
@@ -79,6 +82,16 @@ export function LobbyHeader() {
         )}
       </nav>
       <div className={styles.utilities}>
+        {tableAction}
+        {tableInvite && router.route !== 'table' && (
+          <button
+            type="button"
+            className={styles.utilityAction}
+            onClick={() => router.navigate(tableInvite.path)}
+          >
+            Return to table
+          </button>
+        )}
         {returnToGame && (
           <a href={returnToGame} onClick={follow}>
             Return to game
@@ -88,18 +101,18 @@ export function LobbyHeader() {
           <button type="button" onClick={openWhatsNew}>
             What's new
           </button>
-          <a href="/about" onClick={follow}>
+          <a href="/about" {...separate}>
             About
           </a>
           {import.meta.env.DEV && (
-            <a href="/challenges" onClick={follow}>
+            <a href="/challenges" {...separate}>
               Challenges
             </a>
           )}
         </Menu>
         <button
           type="button"
-          className={styles.feedback}
+          className={styles.utilityAction}
           aria-haspopup="dialog"
           onClick={() => feedbackForm.open(report)}
         >
@@ -116,7 +129,7 @@ export function LobbyHeader() {
         ) : (
           <a
             href={onDecks ? `/login?returnTo=${encodeURIComponent(router.path)}` : '/login'}
-            onClick={follow}
+            {...separate}
           >
             Sign in
           </a>

@@ -4,6 +4,7 @@
  * move stays in the page and a later one, or the next game start, takes the release.
  */
 
+import { tableInvite } from '@shared/table-invite'
 import { greSession } from '@engine/runtime/gre-session'
 import { retiredReplayDeliveries } from '@engine/replay/retired-replay-deliveries'
 import { decksStore } from '@features/decks/decks-store'
@@ -20,13 +21,16 @@ const PUBLIC = ['landing', 'login', 'about', 'privacy']
 
 /** What the player made or chose and only this page has. No automatic reload may drop it. */
 export function holdsUnsaved(): boolean {
-  return decksStore.pending || holdsRefusedWrites() || feedbackForm.snapshot() !== null
+  return (
+    !!tableInvite || decksStore.pending || holdsRefusedWrites() || feedbackForm.snapshot() !== null
+  )
 }
 
 /** What this page still does or shows for the player beyond the page it leaves. */
 function busy(): boolean {
   const { searchQuery, colorFilter } = decksStore.snapshot()
   return (
+    !!tableInvite ||
     greSession.snapshot().browserPhase !== 'idle' ||
     draftStore.phase !== 'idle' ||
     sealedStore.phase !== 'idle' ||

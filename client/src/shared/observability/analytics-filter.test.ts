@@ -13,12 +13,13 @@ function filter(
   deniedStorage = false,
   forgeWebSkippedLanding = false,
   launch = { mode: 'browser', appleStandalone: false },
+  pathname = '/',
 ) {
   const window = {
     forgeWebSkippedLanding,
     navigator: { standalone: launch.appleStandalone },
     matchMedia: (query: string) => ({ matches: query.includes(`(display-mode: ${launch.mode})`) }),
-    location: { hostname, origin: `https://${hostname}` },
+    location: { pathname, hostname, origin: `https://${hostname}` },
     sessionStorage: {
       getItem: () => {
         if (deniedStorage) {
@@ -39,10 +40,18 @@ function filter(
 
 describe('production analytics filter', () => {
   it('opts the existing tracker into performance without eagerly loading replay', () => {
-    expect(document).toContain('src="/analytics-filter.js?v=13"')
+    expect(document).toContain('src="/analytics-filter.js?v=14"')
     expect(document).toContain('src="https://a.forgeweb.app/script.js?v=3.3.1"')
     expect(document).toContain('data-performance="true"')
     expect(document).not.toContain('src="https://a.forgeweb.app/recorder.js?v=3.3.1"')
+  })
+
+  it('keeps a table document private while its player browses Decks', () => {
+    const track = filter('forgeweb.app', false, false, false, undefined, '/play/table')
+    for (const type of ['pageview', 'event', 'identify', 'performance']) {
+      expect(track({ url: '/decks' }, type)).toBe(false)
+    }
+    expect(filter()({ url: '/decks' })).toMatchObject({ url: '/decks' })
   })
 
   it('reports the launch mode even when a game enters fullscreen', () => {
