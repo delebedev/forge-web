@@ -33,7 +33,7 @@
       background:var(--table-background,radial-gradient(ellipse,#31302d,#171716));
     }
     .matchRoom > main, .matchRoom > main > section,
-    .matchRoom :global([data-board][data-playmat]), .matchRoom :global([data-playmat] > .tabletop-surface) { background:transparent }
+    .matchRoom :global([data-playmat]:has(> .tabletop-surface)), .matchRoom :global([data-playmat] > .tabletop-surface) { background:transparent }
     .matchRoom :global([data-playmat] > .tabletop-surface)::before { content:none }
   }
 }
