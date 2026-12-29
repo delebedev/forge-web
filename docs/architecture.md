@@ -133,7 +133,7 @@ graph TB
   `gre-store-events.ts` and never write its fields.
   React reads it through `engine/runtime/hooks.ts`.
   Stack zone membership is top-first. The board projection preserves this order, and the stack panel marks its first visible entry as the next to resolve. When a zone row trails new ability objects, the accumulator preserves their incoming batch order above older entries until explicit membership arrives. Object refreshes retain that fallback order; deletion, stack exit and full state replacement retire it.
-  Its `state/game-log.ts` fold retains at most 100 gameplay events for the board's Game log drawer. It reads transient action, transfer and damage annotations, `DieRoll` and `CoinFlip` rows, `ChoiceResult` rows (the objects a player chose for an effect, and named values: a static-list value such as a creature type, colour or card name, a chosen number, or a number chosen at random; a static list with no names to show, such as counter types, is left out), plus authoritative life totals. Card references enter history only when visible to the viewer in that frame. Full snapshots do not invent events, recovery discards events beyond a rolled-back boundary, and an explicit source reset or new match clears the history. Same-match reconnects retain it.
+  Its `state/game-log.ts` fold retains at most 100 gameplay events for the board's Game log drawer. It reads transient action, transfer and damage annotations, `DieRoll` and `CoinFlip` rows, `ChoiceResult` rows (the objects a player chose for an effect, and named values: a static-list value such as a creature type, colour or card name, a chosen number, or a number chosen at random; a static list with no names to show, such as counter types, is left out), new persistent `CardRevealed` rows ([Remembering a public reveal](#remembering-a-public-reveal)), plus authoritative life totals. Card references enter history only when visible to the viewer in that frame. Full snapshots do not invent events, recovery discards events beyond a rolled-back boundary, and an explicit source reset or new match clears the history. Same-match reconnects retain it.
 - `runtime/gre-dispatch.ts` owns prompt lifetime, response correlation, source
   guards, waiting, rejection, retirement, and publication. Every interactive
   family under `runtime/prompts/` owns its request, draft, constraints, projected
@@ -161,6 +161,14 @@ Forge decides what is true and which actions are legal. Leyline carries that ans
 Resolve links in the viewer's displayed snapshot. Respect visibility, zone changes, annotation retirement and the lifetime of the decision. A replay must not borrow a later action or reveal a hidden source. Derive these facts once in the state projection so the miniature, inspection and accessible controls agree.
 
 When Forge knows a fact that the client cannot express, extend the shared Leyline projection. A card name or a sentence of rules text cannot establish a restriction, identify its source or decide legality. Check the whole transition with a real position, including an unaffected ability or second copy and the moment the effect ends.
+
+### Remembering a public reveal
+
+In Recent plays and the game log, Lay of the Land can reveal Forest even when the next update has already removed the view. [Game events](../client/src/engine/state/game-events.ts) pair a fresh, viewer-allowed [CardRevealed](../leyline/docs/protocol/annotations/CardRevealed.md) row with its face-up, public `RevealedCard`. A companion in hand can have that view before the reveal. Each effect groups the cards of one owner. Two views of the same printing count twice. The source is named only when visible.
+
+History keeps the visible card definitions for later name lookup. It grants no access to the destination object. A private search such as Demonic Tutor, a private look, a transfer alone or a full resync supplies no reveal event. The board adds no wait or input. During combat or stack activity the full log remains available from Board options.
+
+[Game log tests](../client/src/engine/state/game-log.test.ts) cover repeated views, retirement and visibility. The [store test](../client/src/engine/runtime/gre-store-publication.test.ts) retires the public view within one batch.
 
 ## Limited-to-GRE Flow
 
