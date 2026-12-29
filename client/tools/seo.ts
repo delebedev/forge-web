@@ -43,7 +43,7 @@ export function initialPageMeta(pathname: string, development = false): PageMeta
   if (Object.hasOwn(STATIC_META, path)) {
     return STATIC_META[path]!
   }
-  if (/^\/play\/(friends?|table)$/.test(path)) {
+  if (/^\/play\/(friends?|table|position)$/.test(path)) {
     return pageMeta('private')
   }
   if (/^\/(decks|match)\/[^/]+$/.test(path)) {
@@ -150,7 +150,7 @@ ${pages}
 location ~ ^/watch(/|$) { return 308 /; }
 # The roadmap is gone; old links lead to the changelog.
 location ~ ^/roadmap(?:/?|\\.html)$ { return 308 /changelog$is_args$args; }
-location ~ ^/play/(friends?|table)/?$ { try_files /private.html =404; }
+location ~ ^/play/(friends?|table|position)/?$ { try_files /private.html =404; }
 location ~ ^/(decks|match)/[^/]+/?$ { try_files /private.html =404; }
 location ~ "^/challenge/(random|[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12})/?$" { try_files /private.html =404; }
 # The release-notes job replaces this file after each release, outside the build.
@@ -229,7 +229,7 @@ export function seo(): Plugin {
           return
         }
         const isPrivate =
-          /^\/play\/(friends?|table)\/?$/.test(path) ||
+          /^\/play\/(friends?|table|position)\/?$/.test(path) ||
           /^\/(decks|match)\/[^/]+\/?$/.test(path) ||
           /^\/challenge\/(random|[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12})\/?$/.test(path)
         const file = Object.hasOwn(STATIC_META, path)

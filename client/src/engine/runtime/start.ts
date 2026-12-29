@@ -3,7 +3,7 @@ export type GreGameType =
 
 export type GreStartConfig = {
   execution?: 'browser'
-  /** An invite-only match whose gameplay stays in the two players' browsers. */
+  /** A table or position whose gameplay stays in the participating browsers. */
   privateMatch?: boolean
   /** A limited course game: its event and the number of games the course had finished before it. */
   courseEvent?: string

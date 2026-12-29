@@ -417,50 +417,66 @@ test('ordinary player priority catches up immediately after an opponent animatio
   expect(store.snapshot().canPass).toBe(true)
 })
 
-test('an unblocked attacker reaches the opponent before ordinary main phase priority', async () => {
-  const { store, source } = await boardWith(HUMAN_DWELL, true)
-  const turn = { turnNumber: 1, activePlayer: 1, phase: Phase.Combat }
-  const players = (lifeTotal: number) => [
-    { systemSeatNumber: 1, lifeTotal: 20 },
-    { systemSeatNumber: 2, lifeTotal },
-  ]
-  source.sink!.onBatch({
-    byteLength: 0,
-    messages: [
-      fullGameState(1, { turnInfo: { ...turn, step: Step.DeclareAttack }, players: players(20) }),
-      diffGameState(2, { annotations: [TAP_ANNOTATION] }),
-      diffGameState(3, { turnInfo: { ...turn, step: Step.DeclareBlock } }),
-      diffGameState(4, {
-        turnInfo: { ...turn, step: Step.CombatDamage },
-        players: players(18),
-        annotations: [
-          {
-            type: [AnnotationType.DamageDealt],
-            affectorId: 100,
-            affectedIds: [2],
-            details: [
-              { key: 'damage', valueInt32: [2] },
-              { key: 'type', valueInt32: [1] },
-            ],
-          },
-        ],
-      }),
-      diffGameState(5, { turnInfo: { ...turn, step: Step.EndCombat } }),
-      availableActions(5, 6, [{ actionType: ActionType.Pass }]),
-    ],
+for (const mode of ['solo', 'puzzle', 'constructed'] as const) {
+  test(`an unblocked attacker stages contact only against the AI (${mode})`, async () => {
+    const { store, source } = await boardWith(HUMAN_DWELL, true)
+    if (mode !== 'solo') {
+      store.connectSource(source, {
+        matchId: 'private',
+        gameType: mode,
+        privateMatch: true,
+        fetchCardMeta: async () => new Map(),
+      })
+      store.setDwellPolicy(HUMAN_DWELL)
+    }
+    const turn = { turnNumber: 1, activePlayer: 1, phase: Phase.Combat }
+    const players = (lifeTotal: number) => [
+      { systemSeatNumber: 1, lifeTotal: 20 },
+      { systemSeatNumber: 2, lifeTotal },
+    ]
+    source.sink!.onBatch({
+      byteLength: 0,
+      messages: [
+        fullGameState(1, { turnInfo: { ...turn, step: Step.DeclareAttack }, players: players(20) }),
+        diffGameState(2, { annotations: [TAP_ANNOTATION] }),
+        diffGameState(3, { turnInfo: { ...turn, step: Step.DeclareBlock } }),
+        diffGameState(4, {
+          turnInfo: { ...turn, step: Step.CombatDamage },
+          players: players(18),
+          annotations: [
+            {
+              type: [AnnotationType.DamageDealt],
+              affectorId: 100,
+              affectedIds: [2],
+              details: [
+                { key: 'damage', valueInt32: [2] },
+                { key: 'type', valueInt32: [1] },
+              ],
+            },
+          ],
+        }),
+        diffGameState(5, { turnInfo: { ...turn, step: Step.EndCombat } }),
+        availableActions(5, 6, [{ actionType: ActionType.Pass }]),
+      ],
+    })
+    expect(store.authoritativeSnapshot().opponent?.lifeTotal).toBe(18)
+    jest.advanceTimersByTime(TAP_DWELL_MS)
+    if (mode === 'constructed') {
+      expect(store.snapshot().presentation?.contact).toBeUndefined()
+      expect(store.snapshot().opponent?.lifeTotal).toBe(18)
+      return
+    }
+    expect(store.snapshot().presentation?.contact?.sources).toEqual([100])
+    expect(store.snapshot().opponent?.lifeTotal).toBe(20)
+    expect(store.snapshot().canPass).toBe(false)
+    jest.advanceTimersByTime(CONTACT_MS)
+    expect(store.snapshot().opponent?.lifeTotal).toBe(18)
+    expect(store.snapshot().presentation?.contact).toBeUndefined()
+    expect(store.snapshot().canPass).toBe(false)
+    jest.advanceTimersByTime(COMBAT_MS - CONTACT_MS)
+    expect(store.snapshot().canPass).toBe(true)
   })
-  expect(store.authoritativeSnapshot().opponent?.lifeTotal).toBe(18)
-  jest.advanceTimersByTime(TAP_DWELL_MS)
-  expect(store.snapshot().presentation?.contact?.sources).toEqual([100])
-  expect(store.snapshot().opponent?.lifeTotal).toBe(20)
-  expect(store.snapshot().canPass).toBe(false)
-  jest.advanceTimersByTime(CONTACT_MS)
-  expect(store.snapshot().opponent?.lifeTotal).toBe(18)
-  expect(store.snapshot().presentation?.contact).toBeUndefined()
-  expect(store.snapshot().canPass).toBe(false)
-  jest.advanceTimersByTime(COMBAT_MS - CONTACT_MS)
-  expect(store.snapshot().canPass).toBe(true)
-})
+}
 
 test('priority can overtake damage without losing it or replaying it across resets', async () => {
   const { store, source } = await boardWith(NO_DWELL, true)

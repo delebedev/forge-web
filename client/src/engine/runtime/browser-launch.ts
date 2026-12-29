@@ -1,3 +1,4 @@
+import { isRecord } from '@engine/state/gre-records'
 import {
   BrowserDeckRejected,
   BrowserEngineFailure,
@@ -30,13 +31,22 @@ export function browserLaunch(
   ]
 }
 
-/** Refuses a saved deck with cards its format does not allow, which the engine would play. */
-export async function checkSavedDecks(
+export class PositionRejected extends Error {}
+
+/** Forge can skip an unknown card when loading a position. Check the whole setup first. */
+export async function checkBrowserSetup(
   engine: BrowserEngine,
   config: GreStartConfig,
 ): Promise<void> {
+  if (config.privateMatch && config.gameType === 'puzzle') {
+    const result = await engine.validatePuzzle(config.puzzleText!)
+    if (!isRecord(result) || result['status'] !== 'Loaded') {
+      throw new PositionRejected('This position is unsupported. Ask for a fresh link.')
+    }
+    return
+  }
   const decks = [config.seat1Deck, config.seat2Deck, ...(config.additionalAiDecks ?? [])]
-  for (const seat of config.savedDecks!) {
+  for (const seat of config.savedDecks ?? []) {
     const { errors } = CheckedDecklistSchema.parse(
       await engine.checkDecklist(
         decks[seat - 1] ?? '',
