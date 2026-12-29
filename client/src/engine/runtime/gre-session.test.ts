@@ -23,7 +23,7 @@ import { BrowserReplayCollector } from '@engine/replay/browser-replay-collector'
 import * as recovery from '../worker/browser-match-recovery'
 import { buildBootstrapMessages } from '@engine/wire/gre-bootstrap'
 import { buildGreWrapper } from '@engine/wire/gre-proto'
-import { LiveRelease } from '@shared/release/live-release'
+import { LiveRelease, liveRelease } from '@shared/release/live-release'
 import { MemorySavedMatches, SAVED_MATCH_TTL_MS, type SavedMatch } from './saved-match'
 
 let greStore: GreStore
@@ -1987,6 +1987,27 @@ it('checks decklists in the engine the next browser match reuses', async () => {
   } finally {
     session.clear()
     navigate.mockRestore()
+  }
+})
+
+it('a deck check asks for a reload of an older page only when its engine failed', async () => {
+  const pageFailed = spyOn(liveRelease, 'pageFailed').mockResolvedValue()
+  let failed = false
+  const engine = {
+    checkDecklist: () => Promise.reject(new Error('refused')),
+    diagnostics: () => ({ failed, disposed: false }),
+    dispose: () => {},
+  }
+  const session = sessionStore(null, () => engine as unknown as BrowserEngine)
+  try {
+    await session.checkDecklist('60 Forest', 'constructed', false).catch(() => {})
+    expect(pageFailed).not.toHaveBeenCalled()
+    failed = true
+    await session.checkDecklist('60 Forest', 'constructed', false).catch(() => {})
+    expect(pageFailed).toHaveBeenCalledTimes(1)
+  } finally {
+    session.clear()
+    pageFailed.mockRestore()
   }
 })
 

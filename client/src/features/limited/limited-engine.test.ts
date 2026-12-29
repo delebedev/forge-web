@@ -1,4 +1,5 @@
-import { expect, it } from 'bun:test'
+import { expect, it, spyOn } from 'bun:test'
+import { liveRelease } from '@shared/release/live-release'
 import { createLimitedEngine } from './limited-engine'
 
 type FakeWorker = {
@@ -54,8 +55,10 @@ it('a command error keeps the worker for other commands unless the worker died',
   const other = limited.catalogVersion()
   const worker = workers[0]!
   worker.versions[0]!.reject(new Error('bad request'))
+  const pageFailed = spyOn(liveRelease, 'pageFailed').mockResolvedValue()
   expect(await failing).toBe('bad request')
   expect(worker.disposed).toBe(false)
+  expect(pageFailed).not.toHaveBeenCalled()
   worker.versions[1]!.resolve()
   expect(await other).toBe('catalog')
 
@@ -64,5 +67,8 @@ it('a command error keeps the worker for other commands unless the worker died',
   worker.versions[2]!.reject(new Error('worker crashed'))
   expect(await dying).toBe('worker crashed')
   expect(worker.disposed).toBe(true)
+  // On an older release the player is asked to reload.
+  expect(pageFailed).toHaveBeenCalledTimes(1)
+  pageFailed.mockRestore()
   limited.release()
 })

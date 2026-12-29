@@ -17,7 +17,7 @@ export const VERSION_PATH = '/version.json'
 const CHECK_INTERVAL_MS = 60_000
 
 /** A reload that has not replaced the page by now was stopped. */
-const RELOAD_MS = 10_000
+export const RELOAD_MS = 10_000
 
 /** The revision this tab last reloaded itself from, whatever for (sessionStorage). */
 const START_RELOAD_KEY = 'forge:release:startReloadFrom'

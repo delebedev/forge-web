@@ -24,6 +24,7 @@ import { LoginPage } from '@features/auth/LoginPage'
 import { NotFoundPage } from '@features/not-found/NotFoundPage'
 import { ChallengesView } from '@features/challenges/ChallengesView'
 import { PageLoadRetry } from './PageLoadRetry'
+import { PUBLIC_SCREENS } from './routes'
 import { AppShell } from '@shell/AppShell'
 import { ReloadNotice } from '@shell/ReloadNotice'
 import { ResumeOffer } from '@shell/ResumeOffer'
@@ -107,7 +108,7 @@ function ShellRoute() {
     }
   }, [router.route])
 
-  if (['landing', 'login', 'about', 'privacy'].includes(router.route)) {
+  if (PUBLIC_SCREENS.includes(router.route)) {
     return (
       <LandingPage
         screen={router.route as LandingScreen}

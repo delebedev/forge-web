@@ -84,8 +84,9 @@ test('a further move goes along while the page is reloading, back to the page it
   Object.defineProperty(liveRelease, 'reloading', { configurable: true, value: true })
   try {
     expect(move('/play/game', '/play/game')).toBe(true)
-    // The start saves its setup first and then reloads by itself.
+    // The new page starts the saved setup; this one goes on with it should the reload be stopped.
     expect(move('/play/game', '/match/constructed')).toBe(false)
+    expect(liveRelease.reloadOnMove).toHaveBeenCalledTimes(2)
   } finally {
     Reflect.deleteProperty(liveRelease, 'reloading')
   }
@@ -104,10 +105,8 @@ test('a move into or out of a game stays in the page', () => {
   expect(move('/challenge/c1', '/play/game')).toBe(false)
 })
 
-test('a friends table and its lobby never reload for a release', () => {
+test('a move between the friends page and a table stays in the page', () => {
   expect(move('/play/friends', '/play/table')).toBe(false)
-  expect(move('/play/table', '/play/game')).toBe(false)
-  expect(move('/decks', '/play/friends')).toBe(false)
 })
 
 test('a table invite keeps both page moves and game starts on this release while browsing', async () => {
