@@ -743,8 +743,15 @@ def model_candidate(model, manifest):
                     candidate['headline'] = manifest.get('carried_headline', '')
                     normalize_candidate(candidate)
                     arrange(candidate, manifest)
-                    validate_candidate(candidate, manifest)
-                    validate_style(candidate, manifest)
+                    problems = []
+                    for check in (validate_candidate, validate_style):
+                        try:
+                            check(candidate, manifest)
+                        except ValueError as error:
+                            problems.append(str(error))
+                    if problems:
+                        # All at once: there is one retry, and a problem it does not name would fail it.
+                        raise ValueError('; '.join(problems))
                 except (KeyError, TypeError, AttributeError) as error:
                     raise ValueError(f'Malformed candidate: {type(error).__name__} {error}') from error
                 return {'model': model, 'candidate': candidate, 'usage': result.get('usage', {}),

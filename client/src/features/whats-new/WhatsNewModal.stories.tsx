@@ -10,6 +10,14 @@ const meta = {
   id: 'shell-whats-new',
   component: WhatsNewModal,
   parameters: { layout: 'fullscreen', controls: { disable: true } },
+  // The dialog is a portal; the page behind it gives the story a size.
+  decorators: [
+    (Story) => (
+      <div className="public-theme" style={{ minHeight: '100svh' }}>
+        <Story />
+      </div>
+    ),
+  ],
   args: { open: true, days: parseWhatsNew(changelog), onClose: fn(), onPresented: fn() },
 } satisfies Meta<typeof WhatsNewModal>
 

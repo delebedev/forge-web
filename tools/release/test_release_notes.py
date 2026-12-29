@@ -587,6 +587,12 @@ class ReleaseNotesTest(unittest.TestCase):
         self.assertEqual(result['candidate']['bullets'], [{**bullet, 'size': 'normal'} for bullet in cited['bullets']])
         retry = notes.json.loads(urlopen.call_args.args[0].data)['messages'][-1]['content']
         self.assertIn(f'"{long["bullets"][0]["text"]}" is 13 words, over the 12-word limit', retry)
+        # Every problem at once: the only retry cannot fix one it was not told about.
+        both = copy.deepcopy(long)
+        both['bullets'][0]['sources'] = ['web:b']
+        _, urlopen = draft(reply(both), reply(cited))
+        retry = notes.json.loads(urlopen.call_args.args[0].data)['messages'][-1]['content']
+        self.assertRegex(retry, 'carried:0.*over the 12-word limit')
         result, _ = draft(reply(long), reply(long))
         self.assertEqual(result['error'].count('over the 12-word limit'), 2)
         no_coverage = MagicMock()
