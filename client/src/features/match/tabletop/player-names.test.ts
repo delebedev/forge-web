@@ -40,7 +40,7 @@ function named(board: BoardSnapshot, who: TablePeople | null = people) {
 test('without a table the board is the very same object and its texts stay general', () => {
   const board = tableTargetBoard()
   expect(nameBoard(board, playerNames(board, null))).toBe(board)
-  expect(turnText(board, false)).toBe('Seat 3’s turn')
+  expect(turnText(board, false)).toBe('Muldrotha, the Gravetide’s turn')
   expect(turnText({ ...board, seatBoards: undefined }, false)).toBe('Opponent’s turn')
   expect(turnText({ ...board, seatBoards: undefined }, true)).toBe('Your friend’s turn')
 })

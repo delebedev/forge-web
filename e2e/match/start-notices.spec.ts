@@ -317,6 +317,25 @@ test('returning to a puzzle resume entry does not start a fresh puzzle', async (
   await expect(page.getByRole('progressbar', { name: 'Opening puzzle' })).toBeVisible()
 })
 
+test('the signed-in lobby opens the blog without leaving Play', async ({ page, context }) => {
+  await page.route('**/api/auth/me', (route) =>
+    route.fulfill({ json: { playerId: 'lobby-player', guest: false } }),
+  )
+  await page.route('**/api/decks?*', (route) => route.fulfill({ json: [] }))
+  const blog = 'https://forgeweb.app/blog/'
+  await context.route(blog, (route) => route.fulfill({ contentType: 'text/html', body: 'Blog' }))
+  await page.goto('/play/game')
+  await expect(button(page, 'Account')).toBeVisible()
+  await button(page, 'More').click()
+  const link = page.getByRole('link', { name: 'Blog', exact: true })
+  await expect(link).toHaveAttribute('href', blog)
+  const opened = page.waitForEvent('popup')
+  await link.click()
+  await expect(await opened).toHaveURL(blog)
+  await expect(page).toHaveURL(/\/play\/game$/)
+  await expect(link).not.toBeVisible()
+})
+
 test('home and Play lead to a private table when friends can play', async ({ page }) => {
   const setup = page.getByRole('heading', { name: 'Open a private table' })
   await page.goto('/')

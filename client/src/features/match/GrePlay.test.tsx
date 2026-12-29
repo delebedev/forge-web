@@ -128,7 +128,10 @@ test('solo review names the active seat and preserves the viewer perspective', (
     renderToStaticMarkup(
       <Board board={{ ...board, activeSeatId }} interactive={false} replay soloReview />,
     )
-  expect(status(3)).toContain('Seat 3’s turn')
+  expect(status(3)).toContain('Muldrotha, the Gravetide’s turn')
+  expect(renderToStaticMarkup(<Board board={board} interactive={false} replay />)).toContain(
+    'Muldrotha, the Gravetide’s turn',
+  )
   expect(status(board.viewerSeatId)).toContain('Your turn')
 })
 

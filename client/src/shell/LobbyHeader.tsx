@@ -103,6 +103,9 @@ export function LobbyHeader({ tableAction }: { tableAction?: ReactNode }) {
           <button type="button" onClick={openWhatsNew}>
             What's new
           </button>
+          <a href="https://forgeweb.app/blog/" target="_blank" rel="noopener noreferrer">
+            Blog
+          </a>
           <a href="/about" {...separate}>
             About
           </a>

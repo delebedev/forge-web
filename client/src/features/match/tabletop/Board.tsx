@@ -443,7 +443,7 @@ export function Board({
           <strong>
             {board.turnNumber === 0
               ? ''
-              : interactive || soloReview
+              : interactive || soloReview || (board.seatBoards && !yourTurn)
                 ? turnText(board, friend, names)
                 : yourTurn
                   ? 'Near side'

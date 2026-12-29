@@ -19,6 +19,7 @@ import {
   socketUse,
   type SocketUse,
 } from './friend-access.ts'
+import { Handover } from './handover.ts'
 import { empty, json, type Routes } from './platform/http.ts'
 import { Logger } from './platform/log.ts'
 import { PodRelay } from './pods.ts'
@@ -98,12 +99,18 @@ export class FriendRelay {
   /** Tables for up to four people, beside the two-player rooms. */
   readonly tables: TableRelay
   readonly pods: PodRelay
+  readonly handover: Handover
   private readonly access: FriendAccess
 
   constructor(origin: string, tablesFile: string | null = null) {
     this.access = new FriendAccess(origin)
-    this.tables = new TableRelay(this.access, tablesFile)
-    this.pods = new PodRelay(this.access, this.tables)
+    this.handover = new Handover(tablesFile)
+    this.tables = new TableRelay(this.access, this.handover)
+    this.pods = new PodRelay(this.access, this.tables, this.handover)
+    this.handover.start(({ tables, pods }) => {
+      this.tables.restore(tables)
+      this.pods.restore(pods)
+    })
   }
 
   available(req: Request, url: URL): boolean {
@@ -354,10 +361,15 @@ export class FriendRelay {
     }
   }
 
-  /** Ends every room and pod before the server stops, so each is counted with its traffic. Tables pause. */
+  /** Ends every room before the server stops, so each is counted with its traffic. Tables and pods pause. */
   stop() {
-    this.pods.stop()
-    this.tables.stop()
+    if (this.handover.stopping) {
+      return
+    }
+    const saved = this.handover.save(() => ({ tables: this.tables.kept(), pods: this.pods.kept() }))
+    // A game of a pod ends first, so that its players see their pod again before that pauses.
+    this.tables.stop(saved)
+    this.pods.stop(saved)
     for (const room of [...this.rooms.values()]) {
       this.end(room, 'shutdown', 4003, 'Server restarting')
     }

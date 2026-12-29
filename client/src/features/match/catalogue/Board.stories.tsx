@@ -192,7 +192,7 @@ export const Midgame: Story = {
 async function opponentCast(root: HTMLElement) {
   const notice = root.querySelector('#announcement')
   await waitFor(() => expect(notice).toHaveTextContent('Opponent casts Opt'))
-  await expect(getComputedStyle(notice!).pointerEvents).toBe('none')
+  await expect(notice).toHaveStyle({ clipPath: 'inset(50%)' })
   await expect(root.querySelector('#stack button')).toHaveAccessibleName(/Resolves next.*Opponent/)
 }
 export const OpponentPlay: Story = {
@@ -520,19 +520,37 @@ function turnStartBoard(): BoardSnapshot {
   return { ...midgameBoard(), stack: [], stackCount: 0, targetArrows: [] }
 }
 
-/** The opponent's turn 5 ends and the player's turn 6 begins while the board is open. */
+/** Cross the turn boundary in either direction with the board open. */
 function TurnStartStory({
+  opponent = false,
   onLegalAction,
   replay = false,
 }: {
+  opponent?: boolean
   onLegalAction: BoardStoryArgs['onLegalAction']
   replay?: boolean
 }) {
   const [board, setBoard] = useState<BoardSnapshot>(() => {
     const start = turnStartBoard()
+    if (opponent) {
+      return start
+    }
     return { ...start, turnNumber: 5, activeSeatId: start.opponentSeatId, legalActions: [] }
   })
-  useEffect(() => setBoard(turnStartBoard()), [])
+  useEffect(() => {
+    const start = turnStartBoard()
+    setBoard(
+      opponent
+        ? {
+            ...start,
+            turnNumber: 7,
+            activeSeatId: start.opponentSeatId,
+            legalActions: [],
+            canPass: false,
+          }
+        : start,
+    )
+  }, [opponent])
   return <BoardStory board={board} onLegalAction={onLegalAction} replay={replay} />
 }
 
@@ -546,6 +564,14 @@ export const TurnStart: Story = {
     await waitFor(() => expect(banner).not.toBeVisible(), { timeout: 2000 })
   },
   parameters: { modes: { reducedMotion } },
+}
+export const OpponentTurnStart: Story = {
+  render: (args) => <TurnStartStory onLegalAction={args.onLegalAction} opponent />,
+  play: async ({ canvasElement }) => {
+    const banner = canvasElement.querySelector('#announcement')
+    await waitFor(() => expect(banner).toHaveTextContent('Opponent’s turn · 7'))
+    await expect(banner).toBeVisible()
+  },
 }
 export const TurnStartInReplay: Story = {
   render: (args) => <TurnStartStory onLegalAction={args.onLegalAction} replay />,

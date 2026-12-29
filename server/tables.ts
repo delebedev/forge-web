@@ -25,7 +25,7 @@ import {
   socketUse,
   type FriendAccess,
 } from './friend-access.ts'
-import { saveTables, takeTables } from './table-file.ts'
+import { pauseSocket, RESTART_GRACE_MS, type Handover } from './handover.ts'
 import {
   apply,
   blank,
@@ -46,10 +46,6 @@ import { empty, json, readBounded, type Routes } from './platform/http.ts'
 import { Logger } from './platform/log.ts'
 
 const MAX_TABLES = 64
-/** After a restart the host's page may still be waiting for its next try, or be asleep. */
-const RESTART_GRACE_MS = 2 * HOST_GRACE_MS
-/** Service restart: not a `TABLE_CLOSE` code, so the page connects again. */
-const RESTARTING = 1012
 const MAX_CREATE_BYTES = 4096
 
 type EndReason = 'host-closed' | 'host-gone' | 'shutdown' | 'reservation-ended'
@@ -85,21 +81,19 @@ export class TableRelay {
   private readonly tables = new Map<string, Table>()
   private readonly reservations = new Map<string, Reservation>()
   private readonly access: FriendAccess
-  private readonly file: string | null
+  private readonly handover: Handover
   private timer: ReturnType<typeof setInterval> | undefined
-  private stopping = false
 
-  /** Takes over the tables that a planned stop left in `file`. */
-  constructor(access: FriendAccess, file: string | null = null) {
+  constructor(access: FriendAccess, handover: Handover) {
     this.access = access
-    this.file = file
-    const saved = file === null ? [] : takeTables(file)
+    this.handover = handover
+  }
+
+  restore(saved: readonly Table[]) {
     for (const table of saved) {
       this.add(table, RESTART_GRACE_MS)
     }
-    if (saved.length > 0) {
-      log.info('Tables restored', { open: saved.length })
-    }
+    log.info('Tables restored', { restored: saved.length, open: this.tables.size })
   }
 
   routes(playerOf: (req: Request) => string | null): Routes {
@@ -117,7 +111,7 @@ export class TableRelay {
           if (wanted === null) {
             return empty(400, NO_STORE)
           }
-          if (this.stopping) {
+          if (this.handover.stopping) {
             return this.decline(503, 'restart')
           }
           for (const { code, hostBrowserId } of this.tables.values()) {
@@ -146,8 +140,8 @@ export class TableRelay {
     server: Server<TableSocketData>,
     ip: string,
   ): Response | undefined {
-    if (this.stopping) {
-      // Answering `gone` would end a table that is only paused.
+    const code = url.pathname.slice(TABLE_SOCKET.length)
+    if (this.handover.refuses(this.tables.has(code))) {
       return empty(503, NO_STORE)
     }
     const browserId = this.access.connector(req, ip)
@@ -157,7 +151,7 @@ export class TableRelay {
     const query = TableSocketQuerySchema.safeParse(Object.fromEntries(url.searchParams))
     const data: TableSocketData = {
       place: null,
-      code: url.pathname.slice(TABLE_SOCKET.length),
+      code,
       browserId,
       query: query.success && query.data.v === TABLE_VERSION ? query.data : null,
       ...socketUse(Date.now()),
@@ -306,15 +300,19 @@ export class TableRelay {
     publish(table)
   }
 
-  /** Saves the tables for the next start and lets their pages wait for it. The rest end here. */
-  stop() {
-    this.stopping = true
-    const kept = [...this.tables.values()].filter(({ code }) => !this.reservations.has(code))
-    if (this.file !== null && kept.length > 0 && saveTables(this.file, kept)) {
-      for (const table of kept) {
+  /** What the next server restores: every table but the games of a draft pod. */
+  kept(): Table[] {
+    return [...this.tables.values()].filter(({ code }) => !this.reservations.has(code))
+  }
+
+  /** Lets the pages of saved tables wait for the next server. The rest end here. */
+  stop(saved: boolean) {
+    if (saved) {
+      const paused = this.kept()
+      for (const table of paused) {
         this.pause(table)
       }
-      log.info('Tables saved', { saved: kept.length })
+      log.info('Tables saved', { saved: paused.length })
     }
     for (const table of [...this.tables.values()]) {
       this.end(table, 'shutdown', 'restart')
@@ -381,7 +379,7 @@ export class TableRelay {
     for (const { socket } of table.seats) {
       if (socket !== null) {
         socket.data.place = null
-        socket.close(RESTARTING, 'Server restarting')
+        pauseSocket(socket)
       }
     }
   }

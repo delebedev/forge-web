@@ -7,6 +7,7 @@
  * `scene.viewerName` for the near player, and a new text about a player must do the same.
  */
 import type { PromptBinding } from '@engine/runtime/prompts/family'
+import type { SeatBoard } from '@engine/state/gre-projection'
 import type { BoardSnapshot } from '@engine/runtime/snapshot'
 import type { GameOutcome } from '@engine/state/gre-outcome'
 import { playerLabel } from '@engine/state/gre-constants'
@@ -57,15 +58,22 @@ export function otherPeople(board: Pick<BoardSnapshot, 'viewerSeatId'>, people: 
   )
 }
 
-/** Whose turn it is. Outside a private table the names are absent and the texts stay general. */
+export function commanderLabel(seat: SeatBoard) {
+  return (
+    (seat.commanderNames.length ? seat.commanderNames : seat.commanders.map((c) => c.name))
+      .filter(Boolean)
+      .join(' & ') || 'Seat ' + seat.player.seatId
+  )
+}
+
+/** Match the name on the active player's plate, including at a computer table. */
 export function turnText(board: BoardSnapshot, friend: boolean, names?: PlayerNames): string {
   const id = board.activeSeatId
   if (id === board.viewerSeatId) {
     return 'Your turn'
   }
-  const name =
-    names?.get(id) ??
-    (friend ? 'Your friend' : board.seatBoards ? 'Seat ' + String(id) : 'Opponent')
+  const seat = board.seatBoards?.find((s) => s.player.seatId === id)
+  const name = names?.get(id) ?? (friend ? 'Your friend' : seat ? commanderLabel(seat) : 'Opponent')
   return name + '’s turn'
 }
 
