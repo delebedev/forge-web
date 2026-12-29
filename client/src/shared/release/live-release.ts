@@ -115,14 +115,10 @@ export class LiveRelease {
    * is on an older release and has not already reloaded from this revision. A tab that reloaded
    * and came back on the same revision (a cached page, a release still going out) starts where
    * it is, so a live revision that keeps disagreeing costs one reload, never a loop.
-   * With `onto`, only when that revision is the live one.
    */
-  async reloadBeforeStart(onto?: string): Promise<boolean> {
+  async reloadBeforeStart(): Promise<boolean> {
     const older = await this.check(true)
-    return (
-      this.reloading ||
-      (older && (onto === undefined || this.live === onto) && this.reloadedFrom() === false)
-    )
+    return this.reloading || (older && this.reloadedFrom() === false)
   }
 
   /** This page is reloading: a second caller waits for that reload instead of carrying on here. */

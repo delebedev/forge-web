@@ -13,6 +13,7 @@ import { BrowserEngineFailure, BrowserEngine } from './browser-engine'
 import type { BrowserRecoveryReason } from '@shared/observability/analytics'
 import {
   BrowserRecoveryError,
+  journalPayloads,
   journalPlan,
   replayBrowserMatch,
   RESYNC,
@@ -436,12 +437,49 @@ it('rejects a replay that reached an AI search its recorded cuts do not cover', 
 it('requires a connection resync, full state and the next state id before enabling choices', async () => {
   for (const resync of ['diff', 'no-connect', 'skipped-id'] as const) {
     const f = await fixture(false, false, resync)
-    await expectFailure(
-      replayJournal(f.engine, f.match, config, f.journal, AbortSignal.timeout(1000)),
-      'differs',
-      'resync-differs',
-    )
+    const replay = replayJournal(f.engine, f.match, config, f.journal, AbortSignal.timeout(1000))
+    expect(await replay.catch((cause: unknown) => cause)).toMatchObject({
+      reason: resync === 'skipped-id' ? 'reconnect-state-id-differs' : 'reconnect-state-missing',
+      sequence: {
+        phase: 'reconnect',
+        expected: 10,
+        actual: resync === 'skipped-id' ? 11 : undefined,
+      },
+    })
   }
+})
+
+it('indexes the verified checkpoint into the rebuilt inputs for another reload', async () => {
+  const f = await fixture(false, false, 'full', false, 'actions', 'same')
+  const plan = await journalPlan(f.journal)
+  const result = await replayBrowserMatch(
+    f.engine,
+    f.match,
+    config,
+    plan,
+    AbortSignal.timeout(1000),
+  )
+  expect(result.checkpoint).toEqual({ ...plan.target!, inputCount: 3, random: 40 })
+  expect(journalPayloads(result.collector.snapshot('saved'))).toEqual(f.sent)
+})
+
+it('reports a checkpoint sequence mismatch before sending the saved answer', async () => {
+  const f = await fixture()
+  const plan = await journalPlan(f.journal)
+  const actual = plan.target!.stateId
+  plan.target!.stateId = actual + 1
+  const error = await replayBrowserMatch(
+    f.engine,
+    f.match,
+    config,
+    plan,
+    AbortSignal.timeout(1000),
+  ).catch((cause: unknown) => cause)
+  expect(error).toMatchObject({
+    reason: 'checkpoint-state-id-differs',
+    sequence: { phase: 'checkpoint', expected: actual + 1, actual },
+  })
+  expect(f.sent).toHaveLength(3)
 })
 
 it('names a journal without the answered request', async () => {

@@ -86,8 +86,8 @@ export class GreReplayRecorder implements Required<
     this.collector?.diagnostic(snapshot)
   }
 
-  sessionFinished(reason: 'completed' | 'left'): void {
-    this.streamer?.finish(reason)
+  sessionFinished(reason: 'completed' | 'left' | 'interrupted'): void {
+    this.streamer?.finish(reason === 'interrupted' ? 'left' : reason)
   }
 
   sessionCleared(): void {

@@ -18,7 +18,7 @@ export interface RouterState {
 }
 
 export interface RouterApi extends RouterState {
-  navigate(path: string, replace?: boolean): void
+  navigate(path: string, replace?: boolean, entry?: { resumePuzzle: true }): void
 }
 
 /** Resolves the current `location` against the application's route table. */
@@ -76,16 +76,16 @@ class RouterStore {
     }
   }
 
-  navigate = (to: string, replace = false): void => {
+  navigate: RouterApi['navigate'] = (to, replace = false, entry): void => {
     const path = homePath(to)
     const full = location.pathname + location.search
     if (path === full) {
       return
     }
     if (replace) {
-      history.replaceState(null, '', path)
+      history.replaceState(entry ?? null, '', path)
     } else {
-      history.pushState(null, '', path)
+      history.pushState(entry ?? null, '', path)
     }
     this.sync()
   }
