@@ -863,7 +863,11 @@ test('a cast that a permanent allows names the permanent and what it allows', ()
 })
 
 test('an ability that states its cost does not show it twice', () => {
-  const suffix = (ability: { text: string; keyword?: string; manaCost?: string }, cost: number) => {
+  const suffix = (
+    ability: { text: string; keyword?: string; manaCost?: string },
+    generic: number,
+    colored: ManaColor[] = [],
+  ) => {
     const metadata = new Map<number, CardMeta>([
       [90, { grpId: 90, name: 'Card', abilities: { 1: ability } }],
     ])
@@ -872,15 +876,32 @@ test('an ability that states its cost does not show it twice', () => {
       instanceId: 10,
       grpId: 90,
       abilityGrpId: 1,
-      manaCost: [{ color: [ManaColor.Generic], count: cost }],
+      manaCost: [
+        ...(colored.length > 0 ? [{ color: colored, count: 1 }] : []),
+        ...(generic > 0 ? [{ color: [ManaColor.Generic], count: generic }] : []),
+      ],
     }
     return actionCostSuffix(deriveLegalActions([action], emptyTables(), metadata)[0]!)
   }
   const equip = { text: 'Equip {3}', keyword: 'Equip', manaCost: '{3}' }
   expect(suffix(equip, 3)).toBe('')
   expect(suffix(equip, 1)).toBe('{1}')
-  // Without a printed cost to compare, the offered one is never hidden.
-  expect(suffix({ text: 'Mountaincycling {2}', keyword: 'TypeCycling' }, 4)).toBe('{4}')
+  // These rows carry no cost or a wrong one, so the words decide.
+  const mountaincycling = { text: 'Mountaincycling {2}', keyword: 'TypeCycling' }
+  expect(suffix(mountaincycling, 2)).toBe('')
+  expect(suffix(mountaincycling, 3)).toBe('{3}')
+  const reinforce = { text: 'Reinforce 2—{2}{W}', keyword: 'Reinforce', manaCost: '{2}' }
+  expect(suffix(reinforce, 2, [ManaColor.White])).toBe('')
+  expect(suffix(reinforce, 3, [ManaColor.White])).toBe('{3}{W}')
+  expect(suffix(reinforce, 2)).toBe('{2}')
+  const cycling = { text: 'Cycling {W/U}', keyword: 'Cycling' }
+  expect(suffix(cycling, 0, [ManaColor.White, ManaColor.Blue])).toBe('')
+  expect(suffix(cycling, 1, [ManaColor.White, ManaColor.Blue])).toBe('{1}{W/U}')
+  // The words and the offer may order the same symbols differently.
+  const reordered = { text: 'Equip {G/W}{2}', keyword: 'Equip' }
+  expect(suffix(reordered, 2, [ManaColor.Green, ManaColor.White])).toBe('')
+  // Only a part of the printed cost is not that cost.
+  expect(suffix({ text: 'Equip {1}{W}', keyword: 'Equip' }, 0, [ManaColor.White])).toBe('{W}')
   expect(suffix({ text: 'Draw a card.' }, 3)).toBe('{3}')
 })
 

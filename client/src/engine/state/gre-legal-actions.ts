@@ -91,11 +91,7 @@ export function deriveLegalActions(
       ...(keyword ? { keyword } : {}),
       ...(grantedBy ? { grantedBy } : {}),
       ...(abilityText ? { abilityText } : {}),
-      // The words of a keyword ability state its printed cost. When the row has no cost to
-      // compare, the offered one is shown: it may be raised or reduced.
-      ...(manaCost && activated?.keyword && activated.manaCost === manaCost
-        ? { costInText: true }
-        : {}),
+      ...(activated?.keyword && endsInCost(activated.text, manaCost) ? { costInText: true } : {}),
       cardName,
       shouldStop: action.shouldStop === true,
       ...(manaCost ? { manaCost } : {}),
@@ -105,6 +101,19 @@ export function deriveLegalActions(
     const views = colors.length > 1 ? colors.map((manaColor) => ({ ...view, manaColor })) : [view]
     return views.map((offer) => ({ ...offer, label: actionLabel(offer) }))
   })
+}
+
+/**
+ * Whether a keyword ability's words are its name and exactly this cost: "Mountaincycling {2}",
+ * "Reinforce 2—{2}{W}". Only the order of the symbols may differ. A raised or reduced cost does
+ * not match, so it is still shown.
+ */
+function endsInCost(text: string, manaCost: string): boolean {
+  return /^[^{}]+[ —](?:\{[^{}]+\})+$/.test(text) && sortedSymbols(text) === sortedSymbols(manaCost)
+}
+
+function sortedSymbols(text: string): string {
+  return (text.match(/\{[^{}]+\}/g) ?? []).sort().join('')
 }
 
 /** The keyword's own ID when an effect gave this card the ability, at a cost of its own. */
