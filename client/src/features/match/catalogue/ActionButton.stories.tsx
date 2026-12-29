@@ -7,6 +7,7 @@ import { BoardStory } from './BoardStory'
 import { createFixture, type BoardOptions } from './fixture-builder'
 import { combatBoard } from './fixtures'
 import { blockersBoard } from './prompt-kinds-fixture'
+import { WIDE_TABLE_QUERY } from '../tabletop/wide-table'
 import { tableBoard } from './table-fixtures'
 
 type Args = {
@@ -115,6 +116,24 @@ const meta = {
     />
   ),
   play: async ({ args, canvasElement }) => {
+    if (args.tone === 'plain') {
+      await waitFor(() =>
+        expect(canvasElement.querySelector('#headline')).toHaveTextContent(args.word),
+      )
+      await expect(canvasElement.querySelector('#confirm')).not.toBeVisible()
+      const track = canvasElement.querySelector<HTMLElement>('nav[aria-label="Turn phases"]')!
+      if (window.matchMedia(WIDE_TABLE_QUERY).matches) {
+        await expect(track).toBeVisible()
+        const status = canvasElement.querySelector<HTMLElement>('[aria-label="Match status"]')!
+        await expect(status).toBeVisible()
+        await expect(status).toHaveTextContent(args.word)
+        await expect(getComputedStyle(status).clipPath).toBe('none')
+        const a = status.getBoundingClientRect()
+        const b = track.getBoundingClientRect()
+        await expect(a.bottom <= b.top || a.right <= b.left).toBe(true)
+      }
+      return
+    }
     const button = await waitFor(() => {
       const found = canvasElement.querySelector<HTMLButtonElement>('#confirm')
       void expect(found).toBeVisible()
@@ -129,7 +148,7 @@ const meta = {
     // Read aloud, the caption describes the button and stays out of its name.
     await expect(button).toHaveAccessibleName(args.word)
     await expect(button).toHaveAccessibleDescription(args.caption ?? '')
-    await expect(button.disabled).toBe(args.tone === 'plain')
+    await expect(button).toBeEnabled()
   },
 } satisfies Meta<Args>
 
@@ -234,7 +253,7 @@ export const Waiting: Story = {
 
 const partners = tableBoard()
 
-/** The longest name a waiting button gets, beside the way to stop passing. */
+/** A long commander name leaves Stop passing available. */
 export const WaitingForPartners: Story = {
   args: {
     board: {
@@ -252,10 +271,10 @@ export const WaitingForPartners: Story = {
   parameters: { modes: { phonePortrait: { viewport: { width: 390, height: 664 } } } },
   play: async (context) => {
     await meta.play(context)
-    for (const id of ['#end-turn', '#confirm']) {
-      const box = context.canvasElement.querySelector(id)!.getBoundingClientRect()
-      await expect(box.left).toBeGreaterThanOrEqual(0)
-      await expect(box.right).toBeLessThanOrEqual(window.innerWidth)
-    }
+    const stop = context.canvasElement.querySelector('#end-turn')!
+    await expect(stop).toBeVisible()
+    const box = stop.getBoundingClientRect()
+    await expect(box.left).toBeGreaterThanOrEqual(0)
+    await expect(box.right).toBeLessThanOrEqual(window.innerWidth)
   },
 }

@@ -88,12 +88,15 @@ export function createOpponentFields(byId: ById, open: (seat: SeatBoard) => void
       } else {
         entry.life.style.removeProperty('--leader-art')
       }
-      entry.status.textContent = [
-        name !== label && label,
-        p.eliminated ? 'Eliminated' : p.isActive ? 'Active turn' : '',
-      ]
+      entry.status.textContent = [name !== label && label, p.eliminated && 'Eliminated']
         .filter(Boolean)
         .join(' · ')
+      if (p.isActive && !p.eliminated) {
+        const turn = document.createElement('span')
+        turn.className = 'seat-turn'
+        turn.textContent = name === label ? 'Active turn' : ' · Active turn'
+        entry.status.append(turn)
+      }
       entry.el.toggleAttribute('data-eliminated', !!p.eliminated)
       entry.el.toggleAttribute('data-active', p.isActive)
       entry.zones.textContent = 'Hand ' + p.handCount

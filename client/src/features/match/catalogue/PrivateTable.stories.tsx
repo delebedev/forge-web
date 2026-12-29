@@ -204,6 +204,8 @@ export const WithoutPeople: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     await waitFor(() => expect(plate(canvasElement, 2)).toHaveTextContent("Kraum, Ludevic's Opus"))
-    await expect(canvas.getByLabelText('Match status')).toHaveTextContent('Seat 3’s turn')
+    await expect(canvas.getByLabelText('Match status')).toHaveTextContent(
+      'Muldrotha, the Gravetide’s turn',
+    )
   },
 }

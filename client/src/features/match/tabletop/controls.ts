@@ -305,10 +305,10 @@ export function drawControls(
         { caption: n && directions[scene.next ?? ''] ? 'To blockers' : '', turn: '' },
       )
     } else if (scene.phase === 'watch') {
-      // A replay, or a board still catching up, has no button to name the turn.
-      display(scene.turnTitle, '', scene.turnTitle, '', false, 'plain', {
-        turn: scene.readOnly ? undefined : '',
-      })
+      // Compact layouts have no phase track. Keep the turn in the heading there.
+      display(scene.turnTitle, '', '', '', false, 'plain', { turn: desktop ? '' : undefined })
+      // Keep the compact footer's last action slot so adjacent targets stay put.
+      confirmButton.hidden = desktop || scene.readOnly
     } else if (scene.phase === 'done') {
       display('Game over', '', 'Result', 'check', false)
     } else if (scene.freeCast.length) {
@@ -331,7 +331,7 @@ export function drawControls(
       const { title, label, caption, tone } = priorityCopy(scene)
       display(title, '', label, '', scene.canPass && !scene.passing, tone, {
         caption,
-        turn: scene.myTurn ? '' : scene.turnTitle,
+        turn: desktop || scene.myTurn ? '' : scene.turnTitle,
       })
     }
   }
@@ -361,7 +361,7 @@ export function drawControls(
       '',
       scene.canSubmit,
       n ? 'fight' : 'let',
-      { caption: directions[scene.next ?? ''], turn: scene.turnTitle },
+      { caption: directions[scene.next ?? ''], turn: desktop ? '' : scene.turnTitle },
     )
   }
 }
