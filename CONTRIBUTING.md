@@ -33,7 +33,24 @@ completed issue and `Refs #123` for work that covers part of it.
 - Under **Not verified**, note gaps and explain any skipped lanes.
 
 Include a captioned screenshot or short video when it helps a reviewer see
-the result. For comparisons, use the same scenario and viewport. Use local
+the result. Lay pictures out so they can be compared at a glance:
+
+- **Before and after:** one table per scenario, with **Before** and **After**
+  columns and one row per viewport. Use the same scenario and viewport in a row.
+- **Something new:** one table with a column per state or viewport.
+- **Motion or timing:** a short video. One picture needs no table.
+- Set the size, so the table fits the page and a click opens the original:
+  `<a href="URL"><img src="URL" alt="What it shows" width="400"></a>`, about 400
+  wide for desktop and 200 for a phone. Don't stack full-size pictures.
+
+```md
+| | Before | After |
+| --- | --- | --- |
+| Desktop | <a href="URL"><img src="URL" alt="…" width="400"></a> | <a href="URL"><img src="URL" alt="…" width="400"></a> |
+| Phone | <a href="URL"><img src="URL" alt="…" width="200"></a> | <a href="URL"><img src="URL" alt="…" width="200"></a> |
+```
+
+A change with nothing to see needs no pictures. Use local
 test accounts and decks, and [hide card art](docs/local-iteration.md#hide-card-art)
 before you take the picture, on every page and not only the board.
 

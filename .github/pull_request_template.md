@@ -8,4 +8,4 @@
 - Claim: <!-- One per outcome or completed "Done when" item. Name the test or attachment. For fixes, compare before and after. -->
 - Not verified: <!-- Gaps, skipped lanes and why. -->
 
-<!-- See CONTRIBUTING.md#pr-evidence. -->
+<!-- Visible change: pictures in a Before | After table, one row per viewport. See CONTRIBUTING.md#pr-evidence. -->
