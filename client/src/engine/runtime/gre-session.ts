@@ -818,7 +818,11 @@ export class GreSessionStore {
     this.crashRetry = false
     this.browserRecoveryAttempted = true
     this.browserRecovered = false
-    const config = { ...browserIdentity(previous), engineBuild: previous.engineBuild }
+    const config = {
+      ...browserIdentity(previous),
+      engineBuild: previous.engineBuild,
+      replayAttemptId: previous.replayAttemptId ?? previous.attemptId,
+    }
     this.config = config
     this.browserStatus = ''
     const context = this.browserContext()
@@ -1856,11 +1860,11 @@ export class GreSessionStore {
     return true
   }
 
-  async uploadBrowserReplay(reason: string, reportId?: string): Promise<boolean> {
+  async uploadBrowserReplay(reason: string): Promise<boolean> {
     if (this.config?.challengeId && this.config.execution === 'browser') {
       return false
     }
-    return this.store.uploadBrowserReplay(reason, reportId)
+    return this.store.uploadBrowserReplay(reason)
   }
 
   private browserContext(config = this.config): BrowserAnalyticsContext | null {
@@ -1974,6 +1978,7 @@ export class GreSessionStore {
     this.markers.set({
       attemptId: context.attemptId,
       matchId: context.matchId,
+      ...(context.statsId ? { statsId: context.statsId } : {}),
       gameType: context.gameType,
       ...(context.engineBuild ? { engineBuild: context.engineBuild } : {}),
       ...(context.frontendBuild ? { frontendBuild: context.frontendBuild } : {}),

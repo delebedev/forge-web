@@ -3201,7 +3201,10 @@ describe('resuming a saved browser match', () => {
     const idle = engine()
     ;(session as unknown as { browserEngine: unknown }).browserEngine = idle
 
+    const statsId = analytics.statsId(saved.saved!.config)!
     expect(await session.resumeSaved(saved.saved, 'offer')).toBe(true)
+    expect(session.config?.attemptId).not.toBe(config.attemptId)
+    expect(analytics.statsId(session.config!)).toBe(statsId)
     expect(engines).toHaveLength(2)
     expect(engines[0]!.disposed).toBe(true)
     expect(engines[1]!.disposed).toBe(false)
@@ -3617,6 +3620,8 @@ describe('resuming a saved browser match', () => {
       }
       expect(await session.recoverBrowser()).toBe(true)
       expect(session.snapshot().browserPhase).toBe('active')
+      expect(session.config?.attemptId).not.toBe(config.attemptId)
+      expect(analytics.statsId(session.config!)).toBe(analytics.statsId(config)!)
       const input = await buildGreWrapper({ type: 15, gameStateId: 12 })
       greStore.saver.framesSent(input)
       await greStore.saver.settled()

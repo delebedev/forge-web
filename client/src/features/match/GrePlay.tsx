@@ -1,6 +1,7 @@
 import { ForgeHint } from './ForgeHint'
 import guideStyles from './GameReview.module.css'
 import { GameLoading, TableLoading } from './GameLoading'
+import { statsId } from '@shared/observability/analytics'
 import { reviewEvents } from '@shared/observability/analytics-review'
 import { pauseSessionReplay } from '@shared/observability/session-replay'
 import { TurnStrip } from './TurnStrip'
@@ -267,7 +268,7 @@ export function GrePlay({
     canReview && board.turnNumber > 0 && (board.gameOver || !initialConfig?.puzzleText)
   const timelineScroll = useRef<{ last: number; top: number } | null>(null)
   const available = useRef('')
-  const events = reviewEvents(board.currentMatchId, board.gameOver)
+  const events = reviewEvents(statsId(initialConfig ?? {}), board.gameOver)
   useEffect(() => {
     if (canReview && available.current !== board.currentMatchId) {
       available.current = board.currentMatchId
@@ -289,7 +290,7 @@ export function GrePlay({
     initialTurn?: number,
     historyEvent?: { id: number; stateId: number },
   ) => {
-    const session = reviewEvents(board.currentMatchId, board.gameOver, entry)
+    const session = reviewEvents(statsId(initialConfig ?? {}), board.gameOver, entry)
     session.report('open')
     const snapshot = greStore.browserReplaySnapshot()
     if (!snapshot || snapshot.matchId !== board.currentMatchId) {

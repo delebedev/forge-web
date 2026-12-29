@@ -78,7 +78,6 @@ export type TranscriptStatus = {
   complete: boolean
   reason: string
   truncated: boolean
-  reportId?: string | null
 }
 
 export type TranscriptPosition = {

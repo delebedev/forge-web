@@ -74,47 +74,15 @@ test('feedback during a completed multi-chunk upload cannot replace terminal com
     quiet,
   )
   streamer.finish('completed')
-  expect(await streamer.flush('feedback', 'report-test')).toBe(false)
+  expect(await streamer.flush('feedback')).toBe(false)
   release(ack(requests[0]!))
   await Bun.sleep(0)
   expect(streamer.diagnostics().replay_ack_seq).toBe(2)
   expect(JSON.parse(String(requests.at(-1)!.body)).status).toMatchObject({
     complete: true,
     reason: 'completed',
-    reportId: 'report-test',
   })
   expect(time.tasks.size).toBe(0)
-})
-
-test('feedback after completed delivery sends a complete status-only report association', async () => {
-  const journal = collector()
-  journal.incoming([{ type: 1 }])
-  const time = new Clock()
-  const requests: RequestInit[] = []
-  const streamer = new BrowserReplayStreamer(
-    journal,
-    'browser-test',
-    (async (_url, options) => {
-      requests.push(options!)
-      return ack(options!)
-    }) as typeof fetch,
-    undefined,
-    time,
-    new RetiredReplayDeliveries(),
-    quiet,
-  )
-  streamer.finish('completed')
-  await Bun.sleep(0)
-  expect(await streamer.flush('feedback', 'report-test')).toBe(true)
-  const chunk = JSON.parse(String(requests.at(-1)!.body))
-  expect(chunk.events).toEqual([])
-  expect(chunk.status).toMatchObject({
-    complete: true,
-    reason: 'completed',
-    reportId: 'report-test',
-  })
-  // The streamer holds a delivered journal weakly; its match owner keeps it, as here.
-  expect(journal.retainedBytes()).toBeGreaterThan(0)
 })
 
 function retiredCohort(time: Clock, retired: RetiredReplayDeliveries) {
@@ -371,13 +339,12 @@ test('feedback during a completed retry keeps the immutable prefix and final com
   )
   streamer.finish('completed')
   await Bun.sleep(0)
-  expect(await streamer.flush('feedback', 'report-test')).toBe(false)
+  expect(await streamer.flush('feedback')).toBe(false)
   await time.advance(10_000)
   expect(String(requests[1]!.body)).toBe(String(requests[0]!.body))
   expect(streamer.diagnostics().replay_ack_seq).toBe(2)
   expect(JSON.parse(String(requests.at(-1)!.body)).status).toMatchObject({
     complete: true,
-    reportId: 'report-test',
   })
   expect(retired.diagnostics().matches).toBe(0)
 })
@@ -417,7 +384,7 @@ test('a coalesced busy flush rechecks late collector growth and cannot reschedul
   expect(retired.diagnostics().matches).toBe(2)
   expect(retired.diagnostics().bytes).toBeLessThanOrEqual(MAX_RETIRED_REPLAY_BYTES)
   cohort[0]!.journal.incoming([{ type: 2, payload: 'y'.repeat(2_000_000) }])
-  expect(await cohort[0]!.streamer.flush('feedback', 'report-growth')).toBe(false)
+  expect(await cohort[0]!.streamer.flush('feedback')).toBe(false)
   expect(retired.diagnostics()).toMatchObject({ matches: 1, abandoned: 1 })
   expect(retired.diagnostics().bytes).toBeLessThanOrEqual(MAX_RETIRED_REPLAY_BYTES)
   expect(cohort[0]!.sent[0]!.signal!.aborted).toBe(true)

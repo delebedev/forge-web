@@ -135,7 +135,7 @@ test('committed-but-response-lost retries the exact body before later observatio
   expect(await streamer.flush()).toBe(false)
   journal.outgoing(Uint8Array.of(1))
   journal.metadata([{ grpId: 7, name: 'Synthetic' }] as Parameters<typeof journal.metadata>[0])
-  expect(await streamer.flush('feedback', 'report-1')).toBe(false)
+  expect(await streamer.flush('feedback')).toBe(false)
   expect(sent).toHaveLength(1)
   await time.advance(10_000)
   expect(sent[1]).toEqual(sent[0])
@@ -143,7 +143,7 @@ test('committed-but-response-lost retries the exact body before later observatio
   expect(JSON.parse(sent[2]!.body)).toMatchObject({
     events: [{ seq: 2 }],
     cards: { '7': { grpId: 7 } },
-    status: { reason: 'feedback', reportId: 'report-1' },
+    status: { reason: 'feedback' },
   })
   expect(streamer.diagnostics()).toEqual({ replay_state: 'acknowledged', replay_ack_seq: 2 })
   streamer.finish('left')
@@ -208,7 +208,7 @@ for (const status of [429, 503]) {
         for (let index = 0; index < 6; index++) {
           journal.incoming([{ type: 2, payload: 'x'.repeat(1_000_000) }])
         }
-        expect(await streamer.flush('feedback', 'report-1')).toBe(false)
+        expect(await streamer.flush('feedback')).toBe(false)
         await time.advance(59_999)
         expect(sent).toHaveLength(1)
         available = true
@@ -381,7 +381,7 @@ test('busy calls coalesce feedback and completion without awaiting diagnostic I/
     undefined,
     time,
   )
-  const pending = streamer.flush('feedback', 'report-1')
+  const pending = streamer.flush('feedback')
   journal.incoming([{ type: 2 }])
   expect(await streamer.flush()).toBe(false)
   expect(streamer.diagnostics()).toEqual({ replay_state: 'uploading', replay_ack_seq: 0 })
@@ -390,8 +390,8 @@ test('busy calls coalesce feedback and completion without awaiting diagnostic I/
   first.resolve(ack(sent[0]!))
   expect(await pending).toBe(true)
   expect(sent.map((request) => JSON.parse(String(request.body)).status)).toEqual([
-    { reason: 'feedback', complete: false, truncated: false, reportId: 'report-1' },
-    { reason: 'completed', complete: true, truncated: false, reportId: 'report-1' },
+    { reason: 'feedback', complete: false, truncated: false },
+    { reason: 'completed', complete: true, truncated: false },
   ])
   expect(streamer.diagnostics().replay_ack_seq).toBe(2)
   expect(time.tasks.size).toBe(0)
@@ -711,7 +711,7 @@ test('a flush yields ownership after eight chunks and resumes the remaining pref
     undefined,
     time,
   )
-  expect(await streamer.flush('completed', 'report-test')).toBe(true)
+  expect(await streamer.flush('completed')).toBe(true)
   expect(sent).toHaveLength(8)
   expect(streamer.diagnostics().replay_ack_seq).toBe(8)
   expect(sent.every((request) => !JSON.parse(String(request.body)).status.complete)).toBe(true)
@@ -720,7 +720,6 @@ test('a flush yields ownership after eight chunks and resumes the remaining pref
   expect(streamer.diagnostics().replay_ack_seq).toBe(9)
   expect(JSON.parse(String(sent[8]!.body)).status).toMatchObject({
     complete: true,
-    reportId: 'report-test',
   })
   streamer.finish('completed')
 })
@@ -771,11 +770,11 @@ test('a status change during an upload is delivered without waiting for the inte
   )
   const first = streamer.flush()
   await Bun.sleep(0)
-  expect(await streamer.flush('feedback', 'report-1')).toBe(false)
+  expect(await streamer.flush('feedback')).toBe(false)
   response.resolve(ack(sent[0]!))
   expect(await first).toBe(true)
   expect(sent).toHaveLength(2)
-  expect(JSON.parse(String(sent[1]!.body)).status).toMatchObject({ reportId: 'report-1' })
+  expect(JSON.parse(String(sent[1]!.body)).status).toMatchObject({ reason: 'feedback' })
   streamer.finish('left')
 })
 

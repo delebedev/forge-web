@@ -4,6 +4,7 @@ import type { GameOutcome } from '@engine/state/gre-outcome'
 import type { BoardWeight } from '@engine/state/board-weight'
 import {
   SLOW_WAIT_MS,
+  statsId,
   trackBrowserLifecycle,
   trackGameComplete,
   trackGameFirstAction,
@@ -30,7 +31,7 @@ export type GameAnalyticsContext = {
   attemptId?: string
   frontendBuild?: string
   engineBuild?: string
-  seed?: number
+  statsId?: string
   autoRetry?: boolean
 }
 
@@ -47,7 +48,7 @@ function gameAnalyticsContext(config: GreStartConfig): GameAnalyticsContext {
     attemptId: config.attemptId,
     frontendBuild: config.frontendBuild,
     engineBuild: config.engineBuild,
-    seed: config.seed,
+    statsId: statsId(config),
     ...(config.autoRetry ? { autoRetry: true } : {}),
   }
 }
@@ -183,7 +184,7 @@ export class GameAnalytics implements Required<
       return
     }
     this.startAt = Date.now()
-    trackGameStart({ ...this.gameContext, matchId })
+    trackGameStart(this.gameContext)
   }
 
   gameEnded(outcome: GameOutcome | null, turn: number): void {
@@ -197,7 +198,6 @@ export class GameAnalytics implements Required<
       this.startAt > 0 ? Math.max(0, Math.round((Date.now() - this.startAt) / 1000)) : undefined
     trackGameComplete({
       ...this.gameContext,
-      matchId: this.matchId,
       result: outcome?.viewerResult ?? 'unknown',
       durationSec,
       turn: turn > 0 ? turn : undefined,
@@ -233,7 +233,7 @@ export class GameAnalytics implements Required<
       return
     }
     this.firstAction = true
-    trackGameFirstAction({ ...this.gameContext, matchId: this.matchId, actionType })
+    trackGameFirstAction({ ...this.gameContext, actionType })
   }
 
   turnReached(turn: number): void {
@@ -247,7 +247,7 @@ export class GameAnalytics implements Required<
       return
     }
     this.turnMilestones.add(turn)
-    trackTurnMilestone({ ...this.gameContext, matchId: this.matchId, turn })
+    trackTurnMilestone({ ...this.gameContext, turn })
   }
 
   framesSent(): void {
@@ -280,7 +280,7 @@ export class GameAnalytics implements Required<
         deckId: this.gameContext.deckId,
         frontendBuild: this.gameContext.frontendBuild,
         engineBuild: this.gameContext.engineBuild,
-        seed: this.gameContext.seed,
+        statsId: this.gameContext.statsId,
         ...(this.gameContext.autoRetry ? { autoRetry: true } : {}),
       })
       this.lastDecisionAt = this.boardReadyAt

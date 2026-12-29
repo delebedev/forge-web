@@ -103,7 +103,7 @@ export class GreReplayRecorder implements Required<
     return this.streamer?.diagnostics()
   }
 
-  flush(reason: string, reportId?: string): Promise<boolean> {
-    return this.streamer?.flush(reason, reportId) ?? Promise.resolve(false)
+  flush(reason: string): Promise<boolean> {
+    return this.streamer?.flush(reason) ?? Promise.resolve(false)
   }
 }

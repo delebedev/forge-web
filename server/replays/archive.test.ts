@@ -12,6 +12,8 @@ const MINUTE = 60_000
 const DEVICE = '0bed291b-fb16-49a0-94ad-2c4a97300f90'
 const OTHER_DEVICE = '1bed291b-fb16-49a0-94ad-2c4a97300f90'
 const ACCOUNT = '2bed291b-fb16-49a0-94ad-2c4a97300f90'
+const ATTEMPT = '3bed291b-fb16-49a0-94ad-2c4a97300f90'
+const REPORT = '91c4b7e2-55a0-4d3b-8a53-6f0d2c1b7e94'
 const START = Date.parse('2026-12-27T23:50:00Z')
 const id = (game: number) => `browser-11111111-1111-4111-8111-11111111111${game}`
 
@@ -70,13 +72,16 @@ function send(
     responses: [],
     events: [{ seq, timeMs: seq, direction: 'outbound', seatId: 1, batchIndex: seq - 1 }],
     status: { complete, reason: complete ? 'completed' : 'streaming', truncated: false },
-    context: { execution: 'browser', attemptId: DEVICE, matchId: id(game), gameType: 'commander' },
+    context: { execution: 'browser', attemptId: ATTEMPT, matchId: id(game), gameType: 'commander' },
   }
   const body = new TextEncoder().encode(JSON.stringify(chunk))
   return store.ingestBrowserChunk({ deviceId, accountId }, id(game), seq - 1, body)
 }
 
-const key = (game: number, device = DEVICE, account = '') =>
+const key = (game: number) => `2026/12/27/${id(game)}.jsonl.zst`
+
+/** The key of a game archived while keys still named the player. */
+const namedKey = (game: number, device = DEVICE, account = '') =>
   `2026/12/27/${id(game)}.${device}.${account}.jsonl.zst`
 
 test('a finished game moves to the archive at once and reads the same there', async () => {
@@ -211,7 +216,6 @@ test('a game with two archive copies is found by its most complete one, whatever
   expect(bucket.files.size).toBe(3)
   expect(await archive.find(id(1))).toEqual(longer)
   expect(await archive.find(id(3))).toBeNull()
-  expect(await archive.deletePlayer({ deviceId: DEVICE })).toBe(3)
 })
 
 test('a full disk with the archive down refuses parts and deletes nothing, until the archive is back', async () => {
@@ -301,6 +305,7 @@ test('a chunk with only a new status is archived too', async () => {
   await archive.run()
   const chunk = (await store.export(id(1)))!
   const body = { ...chunk, batches: [], cards: {}, responses: [], events: [] }
+  body.context = { ...chunk.context!, attemptId: ATTEMPT }
   body.status = { ...chunk.status, truncated: true }
   await store.ingestBrowserChunk(
     { deviceId: DEVICE, accountId: null },
@@ -322,6 +327,7 @@ test('a new status alone starts the six silent hours again', async () => {
   utimesSync(join(root, segment), longAgo, longAgo)
 
   const body = { ...played, batches: [], cards: {}, responses: [], events: [] }
+  body.context = { ...played.context!, attemptId: ATTEMPT }
   await store.ingestBrowserChunk(
     { deviceId: DEVICE, accountId: null },
     id(1),
@@ -357,7 +363,111 @@ test('an operator reads the same game before and after it leaves the disk', asyn
   }
 })
 
-test('an operator deletes the games of one device or account, on disk and archived', async () => {
+test('an operator deletes one game by its id, on disk and archived', async () => {
+  const { bucket, clock, store, archive } = fixture()
+  const server = testServer({ replays: store, replayArchive: archive })
+  const path = (game: number) => `/api/operator/replays/${id(game)}`
+  const operator = { Authorization: `Bearer ${OPERATOR_TOKEN}` }
+  const remove = async (game: number) =>
+    (await server.request(path(game), { method: 'DELETE', headers: operator })).json()
+  try {
+    // An archived copy stays on disk while the player can go on with the game.
+    await send(store, 1, 1)
+    await send(store, 2, 1)
+    clock.now += 31 * MINUTE
+    await archive.run()
+    bucket.files.set(namedKey(1), bucket.files.get(key(1))!)
+    await send(store, 3, 1)
+
+    expect((await server.request(path(1), { method: 'DELETE' })).status).toBe(404)
+    expect(bucket.files.size).toBe(3)
+    expect(await remove(1)).toEqual({ stored: true, archived: 2 })
+    expect(await remove(1)).toEqual({ stored: false, archived: 0 })
+    expect(await remove(3)).toEqual({ stored: true, archived: 0 })
+    expect((await server.request(path(1), { headers: operator })).status).toBe(404)
+    expect((await server.request(path(2), { headers: operator })).status).toBe(200)
+    expect([...bucket.files.keys()]).toEqual([key(2)])
+  } finally {
+    await server.stop()
+  }
+})
+
+test('a game deleted while it is being archived is gone from both', async () => {
+  const { root, bucket, store, archive } = fixture()
+  await send(store, 1, 1, { complete: true })
+  const uploading = Promise.withResolvers<void>()
+  const upload = Promise.withResolvers<void>()
+  const put = bucket.put.bind(bucket)
+  spyOn(bucket, 'put').mockImplementationOnce(async (name, bytes) => {
+    uploading.resolve()
+    await upload.promise
+    await put(name, bytes)
+  })
+  const pass = archive.run()
+  await uploading.promise
+  expect(await store.delete(id(1))).toBe(true)
+  const deleted = archive.delete(id(1))
+  upload.resolve()
+  expect(await deleted).toBe(1)
+  await pass
+  expect(bucket.files.size).toBe(0)
+  expect(readdirSync(root)).toEqual([])
+})
+
+test('an archived game says nothing about who played it and keeps all it needs to run again', async () => {
+  const { bucket, store, archive } = fixture()
+  const run = {
+    seed: 42,
+    seat1Deck: '60 Forest',
+    seat2Deck: '60 Mountain',
+    frontendBuild: 'web-1',
+    engineBuild: 'engine-1',
+    aiCuts: [4],
+    aiCutsAt: [1],
+    aiCutsReplayed: 0,
+  }
+  const inputs = {
+    batches: [{ messages: [{ gameStateId: 1 }] }],
+    cards: { 10: 'Forest' },
+    responses: [{ respId: 1, payload: 'AQID' }],
+    events: [{ seq: 1, timeMs: 7, direction: 'inbound', seatId: 1, batchIndex: 0, random: 12 }],
+  }
+  const status = { complete: true, reason: 'completed', truncated: false }
+  const chunk = {
+    version: 2,
+    label: 'Browser match',
+    source: 'forge-web-browser',
+    viewerSeatId: 1,
+    matchId: id(1),
+    release: 'test',
+    ...inputs,
+    status,
+    context: {
+      execution: 'browser',
+      attemptId: ATTEMPT,
+      matchId: id(1),
+      gameType: 'commander',
+      ...run,
+    },
+  }
+  // A page from before this change still names the player's report.
+  const sent = { ...chunk, status: { ...status, reportId: REPORT } }
+  const body = new TextEncoder().encode(JSON.stringify(sent))
+  await store.ingestBrowserChunk({ deviceId: DEVICE, accountId: ACCOUNT }, id(1), 0, body)
+  const exported = (await store.export(id(1)))!
+  await archive.run()
+
+  const [[name, bytes]] = [...bucket.files] as [[string, Uint8Array]]
+  const file = name + new TextDecoder().decode(await Bun.zstdDecompress(bytes))
+  for (const player of [DEVICE, ACCOUNT, ATTEMPT, REPORT]) {
+    expect(file).not.toContain(player)
+  }
+  const archived = (await archive.find(id(1)))!
+  expect(archived).toEqual(exported)
+  expect(archived).toMatchObject({ ...inputs, status, context: { gameType: 'commander', ...run } })
+})
+
+test('an operator deletes the games of one device or account that name it, on disk and archived', async () => {
   const error = spyOn(Logger.prototype, 'error').mockImplementation(() => {})
   const { root, bucket, store, archive } = fixture()
   const server = testServer({ replays: store, replayArchive: archive })
@@ -366,6 +476,14 @@ test('an operator deletes the games of one device or account, on disk and archiv
     await send(store, 2, 1, { complete: true, deviceId: OTHER_DEVICE, accountId: ACCOUNT })
     await send(store, 3, 1, { complete: true, deviceId: OTHER_DEVICE })
     await archive.run()
+    for (const [game, name] of [
+      [1, namedKey(1)],
+      [2, namedKey(2, OTHER_DEVICE, ACCOUNT)],
+      [3, namedKey(3, OTHER_DEVICE)],
+    ] as const) {
+      bucket.files.set(name, bucket.files.get(key(game))!)
+      bucket.files.delete(key(game))
+    }
     await send(store, 4, 1, { deviceId: OTHER_DEVICE, accountId: ACCOUNT })
     await send(store, 5, 1)
     await send(store, 6, 1, { deviceId: OTHER_DEVICE })
@@ -378,12 +496,12 @@ test('an operator deletes the games of one device or account, on disk and archiv
 
     const byAccount = await server.post(path, { accountId: ACCOUNT }, operator)
     expect(await byAccount.json()).toEqual({ stored: 1, failed: 0, archived: 1 })
-    expect([...bucket.files.keys()]).toEqual([key(1), key(3, OTHER_DEVICE)])
+    expect([...bucket.files.keys()]).toEqual([namedKey(1), namedKey(3, OTHER_DEVICE)])
     // A damaged record is reported and does not stop the rest.
     writeFileSync(join(root, `${id(6)}.browser-meta.json`), '{')
     const byDevice = await server.post(path, { deviceId: DEVICE }, operator)
     expect(await byDevice.json()).toEqual({ stored: 1, failed: 1, archived: 1 })
-    expect([...bucket.files.keys()]).toEqual([key(3, OTHER_DEVICE)])
+    expect([...bucket.files.keys()]).toEqual([namedKey(3, OTHER_DEVICE)])
     expect(await store.export(id(1))).toBeNull()
     expect(await store.export(id(5))).toBeNull()
   } finally {

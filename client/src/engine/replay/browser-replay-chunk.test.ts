@@ -22,7 +22,7 @@ test('a retained journal above 4 MiB drains in bounded contiguous chunks with fi
   let cursor: ReplayCursor = { seq: 0, batches: 0, responses: 0, cards: new Set() }
   const chunks = []
   do {
-    const chunk = prepareReplayChunk(collector, cursor, 'completed', 'report-test')
+    const chunk = prepareReplayChunk(collector, cursor, 'completed')
     expect(new TextEncoder().encode(chunk.body).byteLength).toBeLessThanOrEqual(
       MAX_REPLAY_CHUNK_BYTES,
     )
@@ -40,7 +40,6 @@ test('a retained journal above 4 MiB drains in bounded contiguous chunks with fi
   )
   for (const chunk of chunks) {
     expect(chunk.context).toEqual(collector.snapshot('completed').context)
-    expect(chunk.status.reportId).toBe('report-test')
   }
   expect(chunks.slice(0, -1).every((chunk) => !chunk.status.complete)).toBe(true)
   expect(chunks.at(-1).status).toMatchObject({ complete: true, reason: 'completed' })
@@ -60,7 +59,7 @@ test('metadata is split without resending acknowledged cards', () => {
   let cursor: ReplayCursor = { seq: 0, batches: 0, responses: 0, cards: new Set() }
   const keys = []
   for (let count = 0; count < 3; count++) {
-    const chunk = prepareReplayChunk(collector, cursor, 'completed', undefined, 2000)
+    const chunk = prepareReplayChunk(collector, cursor, 'completed', 2000)
     keys.push(...Object.keys(JSON.parse(chunk.body).cards))
     expect(JSON.parse(chunk.body).status.complete).toBe(count === 2)
     cursor = chunk.cursor
