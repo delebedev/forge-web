@@ -19,12 +19,19 @@ function FullScreen({
 }) {
   const screen = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
+    // This portal lives outside the shell that Activity hides. Its layout
+    // effect follows the editor even when its DOM stays under document.body.
+    const overlay = screen.current!
+    overlay.style.removeProperty('display')
     const app = document.getElementById('app')
-    const nav = app?.querySelector('nav[aria-label="Main navigation"]')
-    const page = nav ? app?.querySelector('main') : app
+    // A paused table editor can have its own hidden shell in the same document.
+    const visible = (selector: string) =>
+      Array.from(app?.querySelectorAll(selector) ?? []).find((node) => node.checkVisibility())
+    const nav = visible('nav[aria-label="Main navigation"]')
+    const page = nav ? visible('main') : app
     const align = () => {
-      if (nav && page && screen.current) {
-        screen.current.style.top = page.getBoundingClientRect().top + 'px'
+      if (nav && page) {
+        overlay.style.top = page.getBoundingClientRect().top + 'px'
       }
     }
     align()
@@ -34,8 +41,9 @@ function FullScreen({
     }
     const before = document.activeElement as HTMLElement | null
     page?.setAttribute('inert', '')
-    screen.current?.focus()
+    overlay.focus()
     return () => {
+      overlay.style.display = 'none'
       resize.disconnect()
       page?.removeAttribute('inert')
       before?.focus?.({ preventScroll: true })

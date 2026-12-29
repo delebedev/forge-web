@@ -52,18 +52,78 @@ async function pick(page: Page, number: number) {
   await draft.locator('[data-card]').first().click()
 }
 
-test('separate Limited decks still open an ordinary table with preparation in place', async ({
+test('separate Limited decks keep each player’s work while browsing', async ({
   page,
+  browser,
+  baseURL,
 }) => {
+  test.setTimeout(180_000)
+  await hideCardArt(page)
   await page.goto('/play/friends')
   await page.getByRole('radio', { name: /Limited/ }).click()
   await page.getByRole('radio', { name: /Bring separate decks/ }).click()
   await page.getByLabel('Your name').fill('Anne')
   await button(page, 'Open table').click()
   await expect(page).toHaveURL(/\/play\/table#/)
-  await button(page, 'Choose: Your deck').click()
-  await expect(button(page, 'Booster Draft')).toBeEnabled()
-  await expect(button(page, 'Sealed')).toBeEnabled()
+  const guest = await browser.newPage({ baseURL })
+  try {
+    await hideCardArt(guest)
+    await guest.goto(page.url())
+    const browse = (player: Page, name: string) =>
+      player
+        .getByRole('navigation', { name: 'Main navigation' })
+        .getByRole('link', { name, exact: true })
+        .click()
+    await button(page, 'Choose: Your deck').click()
+    await button(page, 'Booster Draft').click()
+    await button(page, 'Start Draft').click()
+
+    await button(guest, 'Choose: Your deck').click()
+    await button(guest, 'Sealed').click()
+    await button(guest, 'Open Packs').click()
+    await button(page, 'Pick to sideboard').click({ timeout: 90_000 })
+    const cards = page.locator('[data-card]')
+    await cards.first().click()
+    await browse(page, 'Play')
+    await page.goBack()
+    await expect(page.getByText('Pick 2', { exact: true })).toBeVisible()
+    const pool = page.getByRole('complementary', { name: 'Draft pool' })
+    await expect(pool).toContainText('Sideboard')
+    const pack = () => cards.evaluateAll((rows) => rows.map((row) => row.getAttribute('data-card')))
+    const second = await pack()
+    await page.goForward()
+    await button(page, 'Return to table').click()
+    await expect(page.getByText('Pick 2', { exact: true })).toBeVisible()
+    expect(await pack()).toEqual(second)
+    await button(page, 'Back to table').click()
+    await button(page, 'Keep working').click()
+    await expect(pool).toContainText('1 card')
+
+    await button(guest, 'Add Plains').click({ timeout: 90_000 })
+    const deck = guest.getByRole('region', { name: 'Sealed deck', exact: true })
+    await expect(deck.getByText('1/40', { exact: true })).toBeVisible()
+    await browse(guest, 'Decks')
+    await button(guest, 'Import deck').waitFor()
+    await guest.evaluate(() => {
+      const clipboardData = new DataTransfer()
+      clipboardData.setData('text/plain', '60 Forest')
+      document.body.dispatchEvent(new ClipboardEvent('paste', { bubbles: true, clipboardData }))
+    })
+    await expect(
+      guest.locator('[data-deck-screen]').getByText('60 cards', { exact: true }),
+    ).toBeVisible()
+    await expect(guest.locator('main:visible')).toHaveAttribute('inert', '')
+    await button(guest, 'Return to table').click()
+    await expect(deck.getByText('1/40', { exact: true })).toBeVisible()
+    await guest.getByRole('button', { name: /^Fill with lands/ }).click()
+    await button(guest, 'Use this deck').click()
+    await expect(button(guest, 'I’m ready, seat 2')).toBeEnabled()
+    await button(page, 'Back to table').click()
+    await button(page, 'Discard draft').click()
+    await expect(button(page, 'Choose: Your deck')).toBeVisible()
+  } finally {
+    await guest.close()
+  }
 })
 
 test('friends recover their own packs and play the decks they built', async ({
