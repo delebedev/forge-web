@@ -59,16 +59,30 @@ never carry invite codes, socket paths, browser session cookies, client
 addresses or game content.
 
 Tables for up to four people write one line each, `Table closed`, when they end:
-`reason` (`host-closed`, `host-gone` or `shutdown`), `format`, `stage` (lobby,
+`reason` (`host-closed`, `host-gone`, `shutdown` or `reservation-ended`), `format`, `stage` (lobby,
 starting or playing), `games`, `guests`, `rejoins`, `durationS`, `messages`,
-`bytes`, `open`, and the host's `host` and `hostAccount` as above. `Table refused`
-follows only a rate limit or full capacity. `Table game started` and
+`bytes`, `open`, and the host's `host` and `hostAccount` as above. `pod` is true
+for a table that a shared draft reserved for a game between two of its players.
+`Table refused` follows only a rate limit or full capacity. `Table game started` and
 `Table game ended` give the `game` number, for an ended one `how` (`won`, `draw`,
 `computers`, `stopped`, `failed` for a start, `broke` for a game its engine could not
 go on with, `host-reloaded` or the table's `reason`), and what a restart of the server
 would interrupt at that moment: `open` tables, those `inGame`, and `connected` people. A table that a planned restart pauses writes no line
 of its own: `Tables saved` and `Tables restored` count them, and `Saved tables ignored`
 says why a saved file was not used. The same things are never logged.
+
+A shared draft (a pod) writes one line, `Pod closed`, when it ends: `reason`
+(`host-closed`, `host-gone`, `incompatible` for a draft its host's page could not
+continue, or `shutdown`), the host's `host` as above (no account), `stage` (lobby,
+drafting, building, or playing while one of its games runs; a pod whose games are
+over reads `building`), `guests` (times somebody took a seat), `peak` (most people
+seated at once, the host included), `computers` (seats drafted by the computer,
+once the draft started), `picks` (cards picked by people), `games` (dealt between
+two of its players), `durationS` and `open` pods. A pod that a planned restart
+saves writes no line until it really ends, and keeps these numbers: `Pods saved`
+and `Pods restored` count them. A pod saved by a server from before this line
+counts its duration and games from the restart. No names, invite codes, sets,
+cards, cookies or addresses are logged.
 
 ### Session replay
 
