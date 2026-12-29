@@ -4,10 +4,22 @@ export interface WhatsNewDay {
   groups: WhatsNewGroup[]
 }
 
-/** Entries from before the New and Fixed groups have one group without a name. */
+/**
+ * Entries from before the New and Fixed groups have one group without a name. Later ones lead
+ * with "Highlights" and end with the small lines, as "More new" and "More fixed".
+ */
 export interface WhatsNewGroup {
   name: string | null
   bullets: string[]
+}
+
+/** Splits a day into what it shows at once and the small lines behind "Show more". */
+export function foldDay({ groups }: WhatsNewDay) {
+  const shown = groups.filter((group) => !group.name?.startsWith('More '))
+  const small = groups
+    .filter((group) => group.name?.startsWith('More '))
+    .map((group) => ({ ...group, name: group.name === 'More new' ? 'New' : 'Fixed' }))
+  return shown.length > 0 ? { shown, folded: small } : { shown: small, folded: [] }
 }
 
 type FeedRequest = (input: string, init: RequestInit) => Promise<Pick<Response, 'ok' | 'text'>>

@@ -24,11 +24,16 @@ The UI fetches the feed when the app loads. Already-open tabs need a reload.
 
 ## What an entry looks like
 
-One line per change, under **New** or **Fixed**, at most 12 words not counting card names. A day
-has a headline only when it has something big. `**Name**` marks a card:
+One line per fix or feature, under **New** or **Fixed**, at most 12 words not counting card names.
+The model writes the lines and decides what is big. Pull requests carry no release-note text or size, and
+the maintainer changes a published line with [`correct`](#correcting-a-published-entry). `entry` places a line by its size. `**Name**` marks a card:
 
 ```md
 ## 2026-12-24
+
+#### Highlights
+
+- Shared draft: draft with friends, then play each other
 
 #### New
 
@@ -36,8 +41,36 @@ has a headline only when it has something big. `**Name**` marks a card:
 
 #### Fixed
 
+- Private tables: a planned server restart ended the game
+
+#### More fixed
+
 - **Herigast, Erupting Nullkite**: froze when you exiled your hand
 ```
+
+- **Big** lines lead the day as Highlights: a new way to play, or something players could never do
+  before. At most three, and only New lines, because a Fixed line describes a fault.
+- **Normal** lines follow under New and Fixed: what most players may meet.
+- **Small** lines are stored under `More new` and `More fixed`, and both surfaces fold them behind
+  "Show more": single cards, rare cases, details of a larger feature. A day with only small lines
+  shows them at once.
+
+`arrange` enforces this in code. A fourth highlight, a big Fixed line and a missing or unknown size
+become normal and never fail a draft. Days from before the sizes have only New and Fixed and show
+whole. Highlights replaced the headline: the model writes none, and a day published with one keeps it.
+
+A later deployment of the day keeps the published lines, their order and their sizes, and puts new
+lines after them. A new highlight never pushes out a published one: when three are taken, it becomes
+normal. Use `correct` below to choose differently.
+
+## One fix, one line
+
+- `mark_same_fix` gives changes that link the same issue one `same_fix`, across Forge Web and Leyline.
+  It reads `Closes`, `Fixes`, `Resolves`, `Refs` and `Part of`, not a bare mention. The model writes one
+  line for them and cites them all. This is guidance, not a check, because a broad issue can hold
+  changes with different results.
+- Most changes link nothing, so the prompt also asks the model to merge lines that describe one fix.
+- The model sees the lines of the last seven days (`published_lines`) and must not tell them again.
 
 A draft with a longer line or a line without a group is refused, and the error names the line
 (`validate_style`, `validate_candidate`). Earlier lines of the day that already have a group are
@@ -110,6 +143,8 @@ the feed, the release and the current page as they are; the next run with player
 rebuilds the whole page, or rerun the job. An internal-only day does not create an empty public entry. Retries of already-generated snapshots
 reuse stored copy without a model call.
 
+## Correcting a published entry
+
 To take published lines back, find the day's latest published run. Up to the run in
 `REWRITTEN_THROUGH`, edit the day in `history.md`. After it, name each line word for word, with its
 card marks, then publish the run again, which needs no model and shows the result at once:
@@ -126,6 +161,17 @@ text from `draft.json`. Do not delete the release either: a missing day stops th
 `history.md` holds every day through 24 December 2026, rewritten once in the current style. It
 replaces the bodies of the releases up to the run in `REWRITTEN_THROUGH`, which keep their first
 text on GitHub. Rerunning one of those runs therefore cannot bring the old text back.
+
+To reword, move or resize one published line, use `correct` in the same way, under the same rules:
+
+```sh
+python3 tools/release/release_notes.py correct --tag deploy-<run id> --line 'The published line' \
+  --text 'Better words' --size big --position 1 --output <folder>
+gh workflow run release-notes.yml -R delebedev/forge-web -f mode=publish -f run_id=<run id>
+```
+
+Give any of `--text`, `--size` (`big`, `normal`, `small`) and `--position`, which counts from 1 under
+the line's heading after a new size. Later entries of the day keep the correction.
 
 ## Feedback afterward
 
@@ -174,7 +220,7 @@ Write `notes/candidate.json` by hand, with one `coverage` row for every change I
 ```json
 {
   "headline": "",
-  "bullets": [{ "group": "Fixed", "text": "", "sources": [""] }],
+  "bullets": [{ "group": "Fixed", "size": "normal", "text": "", "sources": [""] }],
   "coverage": [{ "id": "", "audience": "player", "fact": "", "reason": "" }]
 }
 ```
@@ -190,6 +236,7 @@ holds source descriptions and diffs:
 PYTHONPATH=tools/release python3 -c '
 import json, release_notes as n
 full, candidate = (json.load(open(f"notes/{name}.json")) for name in ("full", "candidate"))
+n.arrange(candidate, full)
 n.validate_candidate(candidate, full)
 n.validate_style(candidate, full)
 n.check_card_marks(candidate, full)

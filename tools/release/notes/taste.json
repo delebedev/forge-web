@@ -5,6 +5,16 @@
     "reason": "Card first, then what went wrong. No word about the fix."
   },
   {
+    "kind": "like",
+    "text": "Time travel: jump back to any solo turn and play it differently",
+    "reason": "A big line. It leads with what players could never do before, not with the review screen around it."
+  },
+  {
+    "kind": "dislike",
+    "text": "Private tables: a planned restart keeps everyone seated",
+    "reason": "A Fixed line that tells the game after the fix. Write the fault: Private tables: a planned server restart ended the game"
+  },
+  {
     "kind": "bs",
     "text": "More reliable Browser Local games thanks to improved diagnostics.",
     "reason": "Diagnostics report failures. They do not change gameplay or prevent failures."
@@ -13,11 +23,6 @@
     "kind": "dislike",
     "text": "Implemented receive-phase lifecycle diagnostics and mana ability identity preservation.",
     "reason": "Describe what a player can do. Keep technical details in the coverage inventory."
-  },
-  {
-    "kind": "dislike",
-    "text": "Consistent card previews and roadmap feedback",
-    "reason": "A headline for a day with nothing big. Leave it empty."
   },
   {
     "kind": "dislike",

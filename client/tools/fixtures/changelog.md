@@ -1,3 +1,26 @@
+## 2026-12-03
+
+#### Highlights
+
+- Shared draft: pass boosters with friends
+
+#### New
+
+- An option most players meet
+
+#### Fixed
+
+- Solo games: a frozen tab ended the game
+
+#### More new
+
+- The illustrator's name on every card
+
+#### More fixed
+
+- A rare token showed the wrong text
+- A single card could not be chosen
+
 ## 2026-12-02
 
 ### Blocks & <b>escaped</b> text

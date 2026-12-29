@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'bun:test'
-import { formatWhatsNewDate, loadWhatsNew, parseWhatsNew, splitContributorCredit } from './feed'
+import {
+  foldDay,
+  formatWhatsNewDate,
+  loadWhatsNew,
+  parseWhatsNew,
+  splitContributorCredit,
+} from './feed'
 
 describe("What's new feed", () => {
   it('loads the production publication without browser caching', async () => {
@@ -47,6 +53,20 @@ describe("What's new feed", () => {
       },
     ])
     expect(() => parseWhatsNew('#### New\n- One')).toThrow('no date')
+  })
+
+  it('folds the small lines, and shows a day from before the sizes whole', () => {
+    const fold = (body: string) => foldDay(parseWhatsNew(`## 2026-12-30\n${body}`)[0]!)
+    const sized = fold('#### Highlights\n- One\n#### Fixed\n- Two\n#### More fixed\n- Three')
+    expect(sized.shown.map((group) => group.name)).toEqual(['Highlights', 'Fixed'])
+    expect(sized.folded).toEqual([{ name: 'Fixed', bullets: ['Three'] }])
+    expect(fold('#### New\n- One\n#### Fixed\n- Two').folded).toEqual([])
+    expect(fold('- One').shown).toEqual([{ name: null, bullets: ['One'] }])
+    // A day of small lines alone has nothing to stand in front of them.
+    expect(fold('#### More new\n- One')).toEqual({
+      shown: [{ name: 'New', bullets: ['One'] }],
+      folded: [],
+    })
   })
 
   it('rejects invalid, duplicated, or out-of-order publication dates', () => {
