@@ -154,7 +154,7 @@ export function DeckScreen({
     const canLead = index?.card(card.name)?.canBeCommander
     change((now) => {
       if (instead) {
-        return replaceUnknown(now, instead, card)
+        return replaceUnknown(now, instead, card, canLead)
       }
       // The first card that can lead a deck still without one is the reason it was looked up.
       return problems.commanders?.length === 0 && canLead
@@ -339,6 +339,8 @@ export function DeckScreen({
         className={styles.piles}
         style={{ '--column': `${column}px`, gap: GAP } as CSSProperties}
         onPointerDown={() => setTouched(true)}
+        onKeyDown={() => setTouched(true)}
+        onWheel={() => setTouched(true)}
         onClick={preview.unpin}
       >
         {Array.from({ length: columns }, (_, place) => (
@@ -385,13 +387,7 @@ export function DeckScreen({
             preview={preview}
             onAdd={add}
             onTakeOut={remove}
-            onDrop={(name) =>
-              change((now) =>
-                now.sideboard.some((card) => card.name === name && !isUnknown(card))
-                  ? { ...now, sideboard: now.sideboard.filter((card) => card.name !== name) }
-                  : drop(now, name),
-              )
-            }
+            onDrop={(name, sideboardOnly) => change((now) => drop(now, name, sideboardOnly))}
             onLead={choose}
             onOneCommander={() => setOneCommander(true)}
             onChangeCommander={() => change((now) => now.commandZone.reduce(stepDown, now))}

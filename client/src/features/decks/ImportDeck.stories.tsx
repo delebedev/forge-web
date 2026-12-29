@@ -277,6 +277,40 @@ export const LateRefusal: StoryObj = {
   },
 }
 
+/** An unknown sideboard name is settled under Not found only, and its cross ends the search for it. */
+export const UnknownSideboardName: StoryObj = {
+  beforeEach: Retry.beforeEach,
+  loaders: [
+    async () => ({
+      checker: fn<DecklistChecker>((text, _gameType, importing) =>
+        Promise.resolve(
+          importing && text.includes('Mystery')
+            ? { ...checked, mainboard: [], errors: ['Card not found: Mystery Name'] }
+            : checked,
+        ),
+      ),
+    }),
+  ],
+  render: (_, { loaded }) => <Import checker={loaded['checker']} />,
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement.ownerDocument.body)
+    paste(
+      await page.findByRole('textbox', { name: 'Paste your deck list' }),
+      'Deck\n60 Forest\n\nSideboard\n2 Mystery Name',
+    )
+    await userEvent.click(await page.findByRole('button', { name: /Mystery Name.*Press to find/ }))
+    await expect(page.queryByRole('button', { name: 'Add Mystery Name' })).not.toBeInTheDocument()
+    await userEvent.click(page.getByRole('button', { name: 'Leave out Mystery Name' }))
+    const search = page.getByRole('textbox', { name: 'Card name' })
+    await userEvent.clear(search)
+    await userEvent.type(search, 'Krenko')
+    await userEvent.click(await page.findByRole('button', { name: 'Add Krenko, Mob Boss' }))
+    await expect(
+      await page.findByRole('button', { name: 'Take out Krenko, Mob Boss' }),
+    ).toBeVisible()
+  },
+}
+
 /** The engine can't be reached: the deck opens all the same, and Play waits for a check that works. */
 export const CheckUnavailable: StoryObj = {
   beforeEach: Retry.beforeEach,

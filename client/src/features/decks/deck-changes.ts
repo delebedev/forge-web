@@ -49,14 +49,37 @@ export function putIn(deck: DeckContent, card: LibraryCard): DeckContent {
   }
 }
 
-/** Drops a row, such as a name that no card has. */
-export function drop(deck: DeckContent, name: string): DeckContent {
+/** Drops a row, such as a name that no card has, from the whole deck or its sideboard alone. */
+export function drop(deck: DeckContent, name: string, sideboardOnly = false): DeckContent {
   const others = (cards: LibraryCard[]) => cards.filter((card) => card.name !== name)
-  return { ...deck, cards: others(deck.cards), sideboard: others(deck.sideboard) }
+  return {
+    ...deck,
+    cards: sideboardOnly ? deck.cards : others(deck.cards),
+    sideboard: others(deck.sideboard),
+  }
 }
 
-/** Puts a card in the place of a name that no card has, in every section that lists it. */
-export function replaceUnknown(deck: DeckContent, name: string, card: LibraryCard): DeckContent {
+/**
+ * Puts a card in the place of a name that no card has, in every section that lists it. Some sites
+ * export the commander as the only sideboard card: there one that can lead a deck without a
+ * commander leads it, as it does when the list spells it right.
+ */
+export function replaceUnknown(
+  deck: DeckContent,
+  name: string,
+  card: LibraryCard,
+  canLead = false,
+): DeckContent {
+  const [only, ...rest] = deck.sideboard
+  if (
+    canLead &&
+    deckKind(deck) === 'commander' &&
+    !deck.commandZone.length &&
+    only?.name === name &&
+    !rest.length
+  ) {
+    return { ...deck, sideboard: [], commandZone: [{ ...card, quantity: 1 }] }
+  }
   const place = (cards: LibraryCard[]) => {
     const unknown = cards.find((other) => other.name === name)
     const others = cards.filter((other) => other !== unknown)
