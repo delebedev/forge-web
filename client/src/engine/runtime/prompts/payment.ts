@@ -13,6 +13,7 @@ import {
   abilitySourceGrpId,
   objectLabel,
   presentationGrpId,
+  requestSource,
   type GameObject,
   type GreTables,
 } from '@engine/state/gre-tables'
@@ -102,13 +103,7 @@ export function paymentPrompt(message: GREToClientMessage): PromptFamily | null 
       // Floating mana can leave no cost entry to name it: then it is what resolves, on top of the stack.
       const payingFor = costObject || (optional ? ([...stackObjectIds(tables)][0] ?? 0) : 0)
       const ability = resolvingAbility(payingFor, tables)
-      const trigger = ability?.instanceId === payingFor ? ability : undefined
-      const sourceId = trigger?.parentId || payingFor
-      const sourceName = trigger
-        ? (cardMeta.get(abilitySourceGrpId(trigger, tables) ?? 0)?.name ?? '')
-        : payingFor
-          ? objectLabel(payingFor, tables, cardMeta, '')
-          : ''
+      const { source } = requestSource(payingFor, tables, cardMeta)
       const view: PaymentPromptView = {
         kind: 'payCosts',
         interactionKey,
@@ -119,11 +114,11 @@ export function paymentPrompt(message: GREToClientMessage): PromptFamily | null 
               : 'Cancelling…'
             : 'Confirming payment…'
           : optional
-            ? `Pay ${cost || 'this cost'}${sourceName ? ` for ${sourceName}` : ''}?`
+            ? `Pay ${cost || 'this cost'}${source ? ` for ${source.name}` : ''}?`
             : attack
               ? 'Pay attack cost'
               : 'Pay costs',
-        ...(optional && sourceName ? { source: { instanceId: sourceId, name: sourceName } } : {}),
+        ...(optional && source ? { source } : {}),
         ...(optional ? { optional: { cost, declineLabel: 'Don’t pay' } } : {}),
         ...(attack ? { attackCost: { remaining: cost } } : {}),
         canSubmit: !attack || canPayAttack,

@@ -90,6 +90,24 @@ export function abilitySourceGrpId(
   return tables.copyDefinitions?.get(source.instanceId) ?? source.grpId
 }
 
+/** The card a request names as its source, or nothing when that card is unknown to the viewer. */
+export function requestSource(
+  sourceId: number | undefined,
+  tables: GreTables,
+  cardMeta: Map<number, CardMeta>,
+): { source?: { instanceId: number; name: string } } {
+  const object = tables.objects.get(sourceId ?? 0)
+  if (!object) {
+    return {}
+  }
+  const ability = object.type === GameObjectType.Ability
+  const name = ability
+    ? cardMeta.get(abilitySourceGrpId(object, tables) ?? 0)?.name
+    : objectLabel(object.instanceId, tables, cardMeta, '')
+  const instanceId = (ability && object.parentId) || object.instanceId
+  return name ? { source: { instanceId, name } } : {}
+}
+
 export function objectZoneType(instanceId: number, tables: GreTables): number {
   for (const zone of tables.zones.values()) {
     if (zone.objectInstanceIds.includes(instanceId)) {

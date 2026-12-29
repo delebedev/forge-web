@@ -1,0 +1,19 @@
+# A mana source tapped for another card's payment asks its own question: Fertile Ground's colour,
+# and Electropotence's optional {2}{R} still needs mana after the answer.
+[metadata]
+Name:Payment after a colour question
+Goal:Win
+Turns:3
+Difficulty:Easy
+Description:Pay for Electropotence with the enchanted Forest and the Island.
+
+[state]
+ActivePlayer=Human
+ActivePhase=Main1
+HumanLife=20
+AILife=20
+removesummoningsickness=true
+humanhand=Memnite
+humanbattlefield=Electropotence;Forest|Id:7;Fertile Ground|AttachedTo:7;Island
+humanlibrary=Island;Island;Island
+ailibrary=Island;Island;Island

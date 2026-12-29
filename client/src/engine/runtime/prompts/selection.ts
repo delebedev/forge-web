@@ -16,7 +16,7 @@ import {
   type PromptParameter,
   type SelectNReq,
 } from '@engine/generated/gre'
-import { abilitySourceGrpId, type GreTables } from '@engine/state/gre-tables'
+import { abilitySourceGrpId, requestSource, type GreTables } from '@engine/state/gre-tables'
 import type { CardMeta } from '@engine/state/gre-view-types'
 import type { PromptFamily } from './family'
 
@@ -96,6 +96,7 @@ export function selectionPrompt(message: GREToClientMessage): PromptFamily | nul
       const view: SelectionPromptView = {
         kind: 'selectN',
         ...(isCost && { payingCost: true }),
+        ...requestSource(req.sourceId, tables, cardMeta),
         interactionKey,
         message: triggerOrder
           ? 'Order your triggered abilities'

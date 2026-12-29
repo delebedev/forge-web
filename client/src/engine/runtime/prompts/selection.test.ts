@@ -12,7 +12,7 @@ import {
 import {
   type ClientToGREMessage,
   type GREToClientMessage,
-  type GREMessageType,
+  GREMessageType,
   EffectCostType,
   GameObjectType,
   ZoneType,
@@ -841,3 +841,55 @@ for (const selected of [1, 2]) {
     })
   })
 }
+
+test('a selection, search or grouping names the card that asks, not the ability being paid for on top of the stack', () => {
+  const tables: GreTables = {
+    objects: new Map([
+      [50, { instanceId: 50, grpId: 500, type: GameObjectType.Card, zoneId: 28 }],
+      [60, { instanceId: 60, grpId: 900, type: GameObjectType.Ability, zoneId: 27, parentId: 50 }],
+      [70, { instanceId: 70, grpId: 700, type: GameObjectType.Card, zoneId: 28, parentId: 71 }],
+      [71, { instanceId: 71, grpId: 701, type: GameObjectType.Card, zoneId: 28 }],
+    ]),
+    zones: new Map([
+      [27, { zoneId: 27, type: ZoneType.Stack, ownerSeatId: 0, objectInstanceIds: [60] }],
+    ]),
+    players: new Map(),
+  }
+  const dispatch = new GreDispatch(
+    dispatchHost({
+      tables: () => tables,
+      cardMeta: () =>
+        new Map([
+          [500, { grpId: 500, name: 'Mentor of the Meek' }],
+          [700, { grpId: 700, name: 'Fertile Ground' }],
+        ]),
+    }),
+  )
+  const source = (sourceId?: number) => {
+    dispatch.applyFamilyRequest({
+      type: 22,
+      msgId: 44,
+      selectNReq: { minSel: 1, maxSel: 1, listType: 1, staticList: 6, ids: [], sourceId },
+    })
+    return viewFor(dispatch, 'selectN').source
+  }
+
+  expect(source(70)).toEqual({ instanceId: 70, name: 'Fertile Ground' })
+  expect(source(60)).toEqual({ instanceId: 50, name: 'Mentor of the Meek' })
+  dispatch.applyFamilyRequest({
+    type: GREMessageType.SearchReq,
+    msgId: 45,
+    searchReq: { zonesToSearch: [], itemsToSearch: [], itemsSought: [], sourceId: 70 },
+  })
+  expect(viewFor(dispatch, 'search').source?.name).toBe('Fertile Ground')
+  dispatch.applyFamilyRequest({
+    type: GREMessageType.GroupReq,
+    msgId: 46,
+    groupReq: { instanceIds: [70], groupSpecs: [{ lowerBound: 0, upperBound: 1 }], sourceId: 70 },
+  })
+  expect(viewFor(dispatch, 'group').source?.name).toBe('Fertile Ground')
+  // A card without a known name, a source that is no object (the legend rule's), and none at all.
+  expect(source(71)).toBeUndefined()
+  expect(source(15168)).toBeUndefined()
+  expect(source()).toBeUndefined()
+})

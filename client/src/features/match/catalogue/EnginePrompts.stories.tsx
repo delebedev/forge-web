@@ -5,6 +5,8 @@ import { ActionType, ManaColor, OptionResponse } from '@engine/generated/gre'
 import type { SavedMessages } from '@engine/testing/saved-messages'
 import cardType from '@engine/testing/saved-messages/choose-card-type.json'
 import openColor from '@engine/testing/saved-messages/choose-color.json'
+import colorQuestion from '@engine/testing/saved-messages/color-question-in-payment.json'
+import colorQuestionUnpaid from '@engine/testing/saved-messages/color-question-payment-left.json'
 import colorless from '@engine/testing/saved-messages/colorless-protection.json'
 import convokePaid from '@engine/testing/saved-messages/convoke-nothing-left-to-pay.json'
 import fabricate from '@engine/testing/saved-messages/fabricate-counter-or-servo.json'
@@ -248,6 +250,39 @@ export const OpenColorChoice: Story = {
     await expect(
       [...element.querySelectorAll('[data-choice-id]')].map((choice) => choice.textContent),
     ).toEqual(['White', 'Blue', 'Black', 'Red', 'Green'])
+  },
+}
+
+export const ColorQuestionInPayment: Story = {
+  name: 'Colour question in a payment',
+  play: async ({ mount }) => {
+    for (const [file, payer, color] of [
+      [colorQuestion, 'Mentor of the Meek', 'Blue'],
+      [colorQuestionUnpaid, 'Electropotence', 'Red'],
+    ] as const) {
+      const match = openSavedMatch(file as SavedMessages, {
+        beforeReply: (message) => !!message.selectNReq,
+      })
+      await mount(<SavedMatchBoard key={payer} match={match} />)
+      const shown = () => document.querySelector<HTMLElement>('[data-prompt]')
+      await waitFor(() => expect(shown()).toHaveTextContent('Fertile Ground'))
+      const question = shown()!
+      await expect(question).not.toHaveTextContent(payer)
+      await userEvent.click(within(question).getByRole('button', { name: color }))
+      await userEvent.click(within(question).getByRole('button', { name: /^Confirm/ }))
+      await waitFor(async () =>
+        expect((await match.answers()).map((answer) => !!answer.selectNResp)).toEqual([true]),
+      )
+      match.reply()
+      if (file === colorQuestionUnpaid) {
+        await waitFor(() => expect(shown()).toHaveTextContent('Electropotence'))
+        await expect(shown()).not.toHaveTextContent('Fertile Ground')
+      } else {
+        // The payment is complete, and Mentor of the Meek draws its card.
+        await waitFor(() => expect(shown()).toBeNull())
+        await within(document.body).findByRole('region', { name: /^Your hand: 1/ })
+      }
+    }
   },
 }
 
