@@ -2,7 +2,8 @@
 
 Store/component layering rules for the current GRE-based frontend. See
 `docs/architecture.md` for the data-flow diagram and `docs/frontend-routes.md`
-for the route/store map.
+for the route/store map. Rules for one folder are in its `AGENTS.md`:
+[engine](../client/src/engine/AGENTS.md), [match](../client/src/features/match/AGENTS.md).
 
 ## Constraints
 
@@ -62,14 +63,6 @@ refresh them manually.
 ### C7. No Inline Constants
 Counter colors, phase names, timeouts, breakpoints → named constants.
 
-### C8. Leaf Components: Props, Not Store Reads
-Board leaves (`CardPreview.tsx`, `SeatMarkers.tsx` and tabletop controls)
-receive data via props. Only containers (`GrePlay.tsx`, view-level
-components) read stores through the `useSyncExternalStore` seam
-(`engine/runtime/hooks.ts`, feature-local hook modules, and
-`client/src/features/match/priority-runtime.ts`). Keeps leaves testable without mocking
-and out of the subscription graph.
-
 ### C9. Module Boundaries
 
 Import across directories through `@app`, `@engine`, `@features`, `@shell`,
@@ -86,11 +79,6 @@ view surface (`gre-view-types`, `gre-prompt-types`, `@engine/generated/gre`,
 `gre-labels`). It does not import `gre-tables`, `gre-legal-actions`,
 `gre-candidates` or `gre-card-view` under `engine/state/`; that is enforced by
 `no-restricted-imports` in `eslint.config.js`.
-
-### C10. Every Mutation Publishes
-
-Every observable GRE mutation publishes through the external-store boundary.
-Add a publication contract test when exposing a new mutation family.
 
 ### C11. Unsupported Prompts Stay Visible
 

@@ -51,12 +51,9 @@ graph TB
 | `client/src/features/*`                                            | Feature UI, state stores, and feature-specific React hooks; `features/match` owns the game board                                |
 | `client/src/shared/api`, `auth`, `cards`, `ui`, `router.tsx`       | HTTP contracts/client, cross-feature authentication, card utilities and visuals, generic UI, and the router store               |
 | `client/src/shared/observability`                                  | Analytics, error reporting, telemetry, session replay and failure snapshots                                                     |
-| `client/src/engine/wire`, `state`, `runtime`, `priority`, `replay` | GRE wire codec, projected state, match lifecycle, priority policy, and replay formatting                                        |
-| `client/src/engine/worker`                                         | Browser worker host: release assets, the worker and its command table, worker lifecycle and recycling, recovery and diagnostics |
-| `client/src/engine/debug`, `testing`                               | The GRE debug bridge, and test-only frame and prompt helpers                                                                    |
-| `client/src/engine/generated`                                      | Generated GRE message descriptor                                                                                                |
+| `client/src/engine`                                                | Everything between the browser worker and the board: [engine folder guide](../client/src/engine/README.md)                      |
 
-- `server/` is the product server, TypeScript on Bun. `server/main.ts` is the entry point; releases ship
+- `server/` is the product server, TypeScript on Bun ([folder guide](../server/README.md)). Releases ship
   it compiled by `bun build --compile` as one binary, embedding migrations and
   `content/card-images.sqlite`.
   The database remains `<resolved stateDir>/player.db`.
@@ -82,14 +79,6 @@ graph TB
   or a phone restores the tab, so such a tab can bring back an old release at any time. Resume
   checks the live release first, even when the page and save agree. An older page can reload
   onto live once without touching the save; otherwise it tries to rebuild the match itself.
-  - `platform/`: configuration, the product database and [schema migrations](database-migrations.md),
-    HTTP routing and errors, logging, error reporting, rate limits and embedded resources.
-  - `contract/`: [the HTTP contract](http-contract.md), shared with the frontend.
-  - `auth/`: login email, sessions and codes (`WebAuth`), and the auth routes.
-  - `replays/`: browser replay journal codec, the disk store and its size limit, the archive,
-    upload admission and routes. Storage imports nothing from the HTTP layer.
-  - Feature modules at the root: decks, course records, player letters and card images.
-  - `test/`: shared test support and fixtures.
 - `browser-engine/` is one Gradle build. Its `forge.web.browser.cards` package owns the card presentation DTOs, Forge projection and Web decklist rules used by the browser worker and its card index build.
 - The browser reads cards from the static card index in the
   browser release (`shared/cards/card-index.ts`). `browser-engine`'s
@@ -138,7 +127,6 @@ graph TB
   collection (`gre-replay-recorder.ts`) observe the store through the events in
   `gre-store-events.ts` and never write its fields.
   React reads it through `engine/runtime/hooks.ts`.
-  Stack zone membership is top-first. The board projection preserves this order, and the stack panel marks its first visible entry as the next to resolve. When a zone row trails new ability objects, the accumulator preserves their incoming batch order above older entries until explicit membership arrives. Object refreshes retain that fallback order; deletion, stack exit and full state replacement retire it.
   Its `state/game-log.ts` fold retains at most 100 gameplay events for the board's Game log drawer. It reads transient action, transfer and damage annotations, `DieRoll` and `CoinFlip` rows, `ChoiceResult` rows (the objects a player chose for an effect, and named values: a static-list value such as a creature type, colour or card name, a chosen number, or a number chosen at random; a static list with no names to show, such as counter types, is left out), new persistent `CardRevealed` rows ([Remembering a public reveal](#remembering-a-public-reveal)), plus authoritative life totals. Card references enter history only when visible to the viewer in that frame. Full snapshots do not invent events, recovery discards events beyond a rolled-back boundary, and an explicit source reset or new match clears the history. Same-match reconnects retain it.
 - `runtime/gre-dispatch.ts` owns prompt lifetime, response correlation, source
   guards, waiting, rejection, retirement, and publication. Every interactive
