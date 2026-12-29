@@ -88,6 +88,7 @@ export function BrowserChallenge({ challengeId }: { challengeId: string }) {
       window.removeEventListener('resize', align)
       window.removeEventListener('pageshow', align)
       body.classList.remove('puzzle-page')
+      window.scrollTo(0, 0)
     }
   }, [])
 
@@ -194,7 +195,7 @@ export function BrowserChallenge({ challengeId }: { challengeId: string }) {
     }
   }, [gameOutcome, next])
 
-  /** After a solve, the puzzle's authored line naming the play; after a miss, its objective. */
+  // A miss leaves the objective visible on the board.
   const detail = outcome === 'win' ? (position?.solution ?? '') : ''
 
   function retry() {

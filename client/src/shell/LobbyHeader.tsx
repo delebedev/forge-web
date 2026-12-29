@@ -118,12 +118,7 @@ export function LobbyHeader({ tableAction }: { tableAction?: ReactNode }) {
         )}
         <Menu label="More">
           <div className={styles.compact}>{formats}</div>
-          <button
-            type="button"
-            className={styles.utilityAction}
-            aria-haspopup="dialog"
-            onClick={() => feedbackForm.open(report)}
-          >
+          <button type="button" aria-haspopup="dialog" onClick={() => feedbackForm.open(report)}>
             Feedback
           </button>
           <div className={styles.compact}>{accountAction}</div>

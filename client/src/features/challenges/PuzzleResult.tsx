@@ -21,16 +21,17 @@ export function PuzzleResult({
   home: string
   onNavigate: (href: string) => void
 }) {
+  const progress = [
+    solve?.firstSolve && (solve.tries === 1 ? 'First try' : `Solved in ${solve.tries} tries`),
+    solve?.streak && solve.streak > 1 && `${solve.streak}-day streak`,
+  ]
+    .filter(Boolean)
+    .join(' · ')
   return (
     <div className={styles.result}>
       <h2 id="match-outcome">{solved ? 'Solved' : 'Not solved yet'}</h2>
       {solved && how && <p id="match-outcome-detail">{how}</p>}
-      {solved && solve?.firstSolve && (
-        <small>
-          {solve.tries === 1 ? 'First try' : `Solved in ${solve.tries} tries`}
-          {solve.streak && solve.streak > 1 ? ` · ${solve.streak}-day streak` : ''}
-        </small>
-      )}
+      {solved && progress && <small>{progress}</small>}
       <button
         type="button"
         className={styles.primary}

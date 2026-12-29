@@ -413,7 +413,7 @@ export function Board({
                         inspectResult(outcome)
                       }}
                     >
-                      Review game
+                      View final board
                     </button>
                   )}
                   {control}

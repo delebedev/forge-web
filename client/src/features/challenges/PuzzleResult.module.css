@@ -1,5 +1,5 @@
 .result { display:grid; justify-items:center; text-align:center; width:min(90%,440px); margin:auto; font:15px/1.4 var(--public-body); color:var(--ink) }
-.result h2 { margin:0; font:500 36px/1.15 Georgia,serif; letter-spacing:-.025em; color:#ffe4bb }
+.result h2 { margin:0; font:500 36px/1.15 var(--puzzle-display); letter-spacing:-.025em; color:#ffe4bb }
 .result p { margin:10px 0 0; max-width:36ch; text-wrap:balance }
 .result small { margin-top:6px; font-size:13px; color:#d0c9c0 }
 .result button { cursor:pointer; border:0; font:inherit }

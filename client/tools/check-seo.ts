@@ -265,7 +265,11 @@ try {
   await expect(friend).toBeHidden()
   const brand = app.getByRole('link', { name: 'Forge Web home' })
   await expect(brand.getByText('Web', { exact: true })).toBeVisible()
-  for (const link of [brand, play]) {
+  const puzzles = app
+    .getByRole('navigation', { name: 'Main navigation' })
+    .getByRole('link', { name: 'Puzzles' })
+  await expect(puzzles).toHaveAttribute('href', '/puzzles')
+  for (const link of [brand, puzzles, play]) {
     await expect(link).toBeInViewport({ ratio: 1 })
     await link.click({ trial: true })
   }

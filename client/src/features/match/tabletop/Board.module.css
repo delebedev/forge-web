@@ -206,7 +206,7 @@
 }
 .brief summary {
   display:flex; align-items:center; gap:12px; justify-content:center; cursor:pointer;
-  min-height:44px; list-style:none; font:500 18px/1.2 Georgia,serif;
+  min-height:44px; list-style:none; font:500 18px/1.2 var(--puzzle-display);
   text-align:center; text-wrap:balance; text-shadow:0 1px 4px #000;
 }
 .brief summary::-webkit-details-marker { display:none }

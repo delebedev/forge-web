@@ -116,6 +116,7 @@ async function qualify(): Promise<void> {
     'href',
     dailyBrowserChallengePath(),
   )
+  expect(workers).toHaveLength(0)
   await page.screenshot({ path: 'test-results/daily-puzzle-new.png', fullPage: true })
 
   const dailyId = dailyBrowserChallengeId()

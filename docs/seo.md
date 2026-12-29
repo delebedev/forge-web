@@ -18,10 +18,9 @@ crawling so search engines can read those directives. Authentication still
 protects account data. The sitemap contains only public canonical pages;
 `lastmod` is omitted until accurate content modification dates are available.
 
-The eight singular `/challenge/<versioned-id>` links, `/challenge/random`, and
-UUID `/challenge/<id>` links serve initial HTML with `noindex`. The public
-Daily puzzle navigation opens the current UTC day's bundled position; these
-links stay out of the sitemap. Unknown non-UUID IDs return 404; a UUID, from the retired generated
+Puzzles navigation opens `/puzzles`, which links to the current UTC day's position.
+The singular `/challenge/<versioned-id>` links, `/challenge/random`, and
+UUID `/challenge/<id>` links serve initial HTML with `noindex` and stay out of the sitemap. Unknown non-UUID IDs return 404; a UUID, from the retired generated
 puzzles, says in the app that the puzzle is no longer available. The older plural
 `/challenges` launcher and detail URLs remain
 development-only and return 404 in production.
