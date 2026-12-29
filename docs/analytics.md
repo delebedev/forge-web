@@ -59,7 +59,7 @@ never carry invite codes, socket paths, browser session cookies, client
 addresses or game content.
 
 Tables for up to four people write one line each, `Table closed`, when they end:
-`reason` (`host-closed`, `host-gone` or `shutdown`), `format`, `stage` (lobby,
+`reason` (`host-closed`, `host-gone`, `shutdown` or `reservation-ended`), `format`, `stage` (lobby,
 starting or playing), `games`, `guests`, `rejoins`, `durationS`, `messages`,
 `bytes`, `open`, and the host's `host` and `hostAccount` as above. `pod` is true
 for a table that a shared draft reserved for a game between two of its players.

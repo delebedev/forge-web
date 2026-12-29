@@ -367,9 +367,10 @@ export class FriendRelay {
       return
     }
     const saved = this.handover.save(() => ({ tables: this.tables.kept(), pods: this.pods.kept() }))
+    const stages = this.pods.stages()
     // A game of a pod ends first, so that its players see their pod again before that pauses.
     this.tables.stop(saved)
-    this.pods.stop(saved)
+    this.pods.stop(saved, stages)
     for (const room of [...this.rooms.values()]) {
       this.end(room, 'shutdown', 4003, 'Server restarting')
     }

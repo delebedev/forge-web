@@ -82,7 +82,9 @@ function hangUp(person: Person, reason: TableCloseReason | 'paused') {
   }
 }
 
-function stageOf({ draft, duels }: Pod) {
+type Stage = 'lobby' | 'drafting' | 'building' | 'playing'
+
+function stageOf({ draft, duels }: Pod): Stage {
   if (draft === null) {
     return 'lobby'
   }
@@ -269,12 +271,17 @@ export class PodRelay {
     publish(pod)
   }
 
+  /** Where each pod is now. Read before the tables stop, which ends the running games. */
+  stages(): Map<Pod, Stage> {
+    return new Map([...this.pods.values()].map((pod) => [pod, stageOf(pod)]))
+  }
+
   kept(): Pod[] {
     return [...this.pods.values()]
   }
 
   /** Lets the pages of saved pods wait for the next server, or ends every pod. */
-  stop(saved: boolean) {
+  stop(saved: boolean, stages: ReadonlyMap<Pod, Stage>) {
     if (saved) {
       log.info('Pods saved', { saved: this.pods.size })
     }
@@ -282,7 +289,7 @@ export class PodRelay {
       if (saved) {
         this.remove(pod, 'paused')
       } else {
-        this.end(pod, 'shutdown', 'restart')
+        this.end(pod, 'shutdown', 'restart', stages.get(pod))
       }
     }
   }
@@ -491,12 +498,10 @@ export class PodRelay {
     }
   }
 
-  private end(pod: Pod, why: EndReason, reason: TableCloseReason) {
+  private end(pod: Pod, why: EndReason, reason: TableCloseReason, stage = stageOf(pod)) {
     if (!this.pods.has(pod.code)) {
       return
     }
-    // Read before the games let go of the pod.
-    const stage = stageOf(pod)
     this.remove(pod, reason)
     log.info('Pod closed', {
       reason: why,

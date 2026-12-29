@@ -953,7 +953,10 @@ test.each(['host-gone', 'incompatible', 'shutdown'])(
   },
 )
 
-test('a pod line says how far the draft came and how many games it led to', async () => {
+test.each([
+  ['its host closes it', 'host-closed'],
+  ['the server stops', 'shutdown'],
+])('when %s, a pod line says how far the draft came and its games', async (_, reason) => {
   using info = spyOnLog()
   const { pages, cookies } = await finishedDraft(2)
   const [host, guest] = pages
@@ -962,11 +965,13 @@ test('a pod line says how far the draft came and how many games it led to', asyn
   const tableHost = connectTable(code, cookies[0]!, {}, server.base)
   await connectTable(code, cookies[1]!, {}, server.base).sync()
   await tableHost.say({ type: 'start' }, { type: 'started', game: 1 })
-  host!.ws.send(JSON.stringify({ type: 'close' }))
-  await guest!.ended()
+  if (reason === 'host-closed') {
+    host!.ws.send(JSON.stringify({ type: 'close' }))
+    await guest!.ended()
+  }
   relay.stop()
   expect(linesOf(info, 'Pod closed')).toEqual([
-    expect.objectContaining({ stage: 'playing', computers: 6, picks: 1, games: 1 }),
+    expect.objectContaining({ reason, stage: 'playing', computers: 6, picks: 1, games: 1 }),
   ])
   expect(linesOf(info, 'Table closed')).toEqual([expect.objectContaining({ pod: true })])
 })
@@ -985,6 +990,9 @@ test.each(['the numbers of', 'a file without numbers from'])(
     const pod = saved.pods[0]!
     expect(pod).toMatchObject({ guests: 2, peak: 2, games: 0 })
     pod.createdAt = Date.now() - 3_600_000
+    // Unlike what a file without these numbers gets.
+    pod.peak = 5
+    pod.games = 3
     if (kind === 'a file without numbers from') {
       delete pod.createdAt
       delete pod.guests
@@ -1002,7 +1010,13 @@ test.each(['the numbers of', 'a file without numbers from'])(
     // Before the matcher below, which writes itself into what it matched.
     expect(line!.durationS >= 3600).toBe(!old)
     // An old file seats one guest, the one who is still there.
-    expect(line).toMatchObject({ ...UNSTARTED, reason: 'host-closed', guests: old ? 1 : 2 })
+    expect(line).toMatchObject({
+      ...UNSTARTED,
+      reason: 'host-closed',
+      guests: old ? 1 : 2,
+      peak: old ? 2 : 5,
+      games: old ? 0 : 3,
+    })
     expect(linesOf(info, 'Pod closed')).toHaveLength(1)
   },
 )
