@@ -14,11 +14,15 @@ test('every Web CI job is represented with the same scope', () => {
     Object.keys(workflow.jobs).sort(),
   )
   for (const job of JOBS) {
-    const condition = workflow.jobs[job.job].if ?? ''
+    const { if: jobCondition, steps } = workflow.jobs[job.job]
+    // The lanes of `changes` are its steps.
+    const step = job.job === 'changes' && steps.find((step) => step.run?.includes(job.commands[0]))
+    const condition = (step ? step.if : jobCondition) ?? ''
     if (job.scope === 'dispatch') {
       assert.match(condition, /workflow_dispatch/)
     } else {
-      assert.equal(/kind == 'full'/.test(condition), job.scope === 'full', job.job)
+      assert.equal(/kind == 'full'/.test(condition), job.scope === 'full', job.lane)
+      assert.equal(/kind != 'docs'/.test(condition), job.scope === 'web', job.lane)
     }
   }
 })
@@ -52,10 +56,17 @@ test('every local command is a command its CI job runs', () => {
   }
 })
 
-test('web scope selects only the jobs every run starts', () => {
+test('docs scope checks documentation links and nothing else', () => {
+  assert.deepEqual(
+    plan('docs').map((lane) => lane.lane),
+    ['docs', 'gate'],
+  )
+})
+
+test('web scope leaves out the runtime builds and lanes', () => {
   assert.deepEqual(
     plan('web').map((lane) => lane.lane),
-    ['classify', 'ui', 'frontend', 'storybook', 'report', 'gate'],
+    ['docs', 'classify', 'ui', 'frontend', 'storybook', 'report', 'gate'],
   )
 })
 
@@ -64,6 +75,7 @@ test('full scope adds runtime builds and both static runtime lanes', () => {
   assert.deepEqual(
     lanes.map((lane) => lane.lane),
     [
+      'docs',
       'classify',
       'ui',
       'frontend',
@@ -118,7 +130,7 @@ test('an unknown lane fails before anything reads Git', () => {
     env: { ...process.env, GIT_DIR: '/nonexistent' },
   })
   assert.equal(result.status, 2)
-  assert.match(result.stderr, /Unknown lane nope; lanes: classify, ui, frontend, storybook/)
+  assert.match(result.stderr, /Unknown lane nope; lanes: docs, classify, ui, frontend, storybook/)
 })
 
 test('naming a CI-only job rejects the whole request before a lane runs or Git is read', () => {

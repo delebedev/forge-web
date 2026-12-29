@@ -32,13 +32,51 @@ test('report and gate remain eligible after failure but stop on workflow cancell
   assert.equal(workflow.jobs.gate.if, "${{ !cancelled() && needs.changes.result != 'skipped' }}")
   assert.equal(
     workflow.jobs.report.if,
-    "${{ !cancelled() && needs.changes.result == 'success' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}",
+    "${{ !cancelled() && needs.changes.result == 'success' && needs.changes.outputs.kind != 'docs' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}",
   )
   for (const job of Object.values(workflow.jobs)) {
     assert.doesNotMatch(job.if ?? '', /always\(/)
   }
   const publish = workflow.jobs.report.steps.find((step) => step.name === 'Publish test results')
   assert.equal(publish.if, "${{ !cancelled() && needs.changes.outputs.run-tests == 'true' }}")
+})
+
+test('main takes the docs scope only after a green parent; a dispatch is always full', () => {
+  const step = workflow.jobs.changes.steps.find((step) => step.id === 'scope')
+  assert.equal(step.env.PARENT_PASSED, '${{ steps.parent.outputs.passed }}')
+  const directory = mkdtempSync(join(tmpdir(), 'ci-kind-'))
+  try {
+    const output = join(directory, 'output')
+    const classifier = join(directory, 'python3')
+    const kind = (event, passed, paths) => {
+      writeFileSync(output, '')
+      writeFileSync(classifier, `#!/bin/sh\necho ${paths}\n`)
+      chmodSync(classifier, 0o755)
+      const result = spawnSync('bash', ['-e', '-c', step.run], {
+        env: {
+          PATH: `${directory}:${process.env.PATH}`,
+          GITHUB_EVENT_NAME: event,
+          GITHUB_OUTPUT: output,
+          GITHUB_STEP_SUMMARY: '/dev/null',
+          PARENT_PASSED: passed,
+          BASE_SHA: 'base',
+        },
+      })
+      assert.equal(result.status, 0)
+      return readFileSync(output, 'utf8').trim()
+    }
+    for (const paths of ['docs', 'web', 'full']) {
+      assert.equal(kind('pull_request', '', paths), `kind=${paths}`)
+      assert.equal(kind('workflow_dispatch', '', paths), 'kind=full')
+      assert.equal(kind('push', 'true', paths), paths === 'docs' ? 'kind=docs' : 'kind=full')
+      // Empty when the lookup itself failed.
+      for (const passed of ['false', '']) {
+        assert.equal(kind('push', passed, paths), 'kind=full')
+      }
+    }
+  } finally {
+    rmSync(directory, { recursive: true, force: true })
+  }
 })
 
 test('only bounded build cleanup remains cancellation resistant', () => {
