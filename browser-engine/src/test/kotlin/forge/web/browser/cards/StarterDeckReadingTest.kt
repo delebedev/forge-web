@@ -47,10 +47,11 @@ class StarterDeckReadingTest {
             val anchors = card.mechanicHelp.filter { it.reminderAt != null }.associateBy { it.reminderAt }
             var start = 0
             for (line in text.lines()) {
-                val (declaration, reminder) = standalone.matchEntire(line)?.destructured ?: run {
-                    start += line.length + 1
-                    continue
-                }
+                val (declaration, reminder) =
+                    standalone.matchEntire(line)?.destructured ?: run {
+                        start += line.length + 1
+                        continue
+                    }
                 val help = anchors[start + declaration.length]
                 if (help == null) stays += "${card.name}: $declaration" else assertEquals(reminder, help.description, card.name)
                 start += line.length + 1
