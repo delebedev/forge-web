@@ -1,0 +1,2115 @@
+[
+  {
+    "grpId": 1,
+    "name": "Amonkhet Raceway",
+    "types": "Land",
+    "rulesText": "Start your engines! (If you have no speed, it starts at 1. It increases once on each of your turns when an opponent loses life. Max speed is 4.)\n{T}: Add {C}.\nMax speed — {T}: Target creature gains haste until end of turn.",
+    "mechanicHelp": [
+      {
+        "keyword": "Start your engines",
+        "title": "Start your engines!",
+        "description": "If you have no speed, it starts at 1. It increases once on each of your turns when an opponent loses life. Max speed is 4.",
+        "version": 1,
+        "reminderAt": 19
+      }
+    ]
+  },
+  {
+    "grpId": 1,
+    "name": "An Offer You Can't Refuse",
+    "manaCost": "{U}",
+    "types": "Instant",
+    "rulesText": "Counter target noncreature spell. Its controller creates two Treasure tokens. (They're artifacts with \"{T}, Sacrifice this token: Add one mana of any color.\")"
+  },
+  {
+    "grpId": 1,
+    "name": "Angel of Indemnity",
+    "manaCost": "{5}{W}",
+    "power": "5",
+    "toughness": "5",
+    "types": "Creature",
+    "subtypes": "Angel Warrior",
+    "rulesText": "Flying, lifelink\nWhen Angel of Indemnity enters, return target permanent card with mana value 4 or less from your graveyard to the battlefield.\nEncore {6}{W}{W} ({6}{W}{W}, Exile this card from your graveyard: For each opponent, create a token copy that attacks that opponent this turn if able. They gain haste. Sacrifice them at the beginning of the next end step. Activate only as a sorcery.)",
+    "mechanicHelp": [
+      {
+        "keyword": "Flying",
+        "title": "Flying",
+        "description": "This creature can't be blocked except by creatures with flying or reach.",
+        "version": 1
+      },
+      {
+        "keyword": "Lifelink",
+        "title": "Lifelink",
+        "description": "Damage dealt by this creature also causes its controller to gain that much life.",
+        "version": 1
+      },
+      {
+        "keyword": "Encore",
+        "title": "Encore",
+        "description": "{6}{W}{W}, Exile this card from your graveyard: For each opponent, create a token copy that attacks that opponent this turn if able. They gain haste. Sacrifice them at the beginning of the next end step. Activate only as a sorcery.",
+        "cost": "{6}{W}{W}",
+        "version": 1,
+        "reminderAt": 160
+      }
+    ]
+  },
+  {
+    "grpId": 1,
+    "name": "Angel of the Ruins",
+    "manaCost": "{5}{W}{W}",
+    "power": "5",
+    "toughness": "7",
+    "types": "Artifact Creature",
+    "subtypes": "Angel",
+    "rulesText": "Flying\nWhen Angel of the Ruins enters, exile up to two target artifacts and/or enchantments.\nPlainscycling {2} ({2}, Discard this card: Search your library for a Plains card, reveal it, put it into your hand, then shuffle.)",
+    "mechanicHelp": [
+      {
+        "keyword": "Flying",
+        "title": "Flying",
+        "description": "This creature can't be blocked except by creatures with flying or reach.",
+        "version": 1
+      },
+      {
+        "keyword": "TypeCycling",
+        "title": "Plainscycling",
+        "description": "{2}, Discard this card: Search your library for a Plains card, reveal it, put it into your hand, then shuffle.",
+        "cost": "{2}",
+        "version": 1,
+        "reminderAt": 110
+      }
+    ]
+  },
+  {
+    "grpId": 1,
+    "name": "Archangel of Thune",
+    "manaCost": "{3}{W}{W}",
+    "power": "3",
+    "toughness": "4",
+    "types": "Creature",
+    "subtypes": "Angel",
+    "rulesText": "Flying\nLifelink (Damage dealt by this creature also causes you to gain that much life.)\nWhenever you gain life, put a +1/+1 counter on each creature you control.",
+    "mechanicHelp": [
+      {
+        "keyword": "Flying",
+        "title": "Flying",
+        "description": "This creature can't be blocked except by creatures with flying or reach.",
+        "version": 1
+      },
+      {
+        "keyword": "Lifelink",
+        "title": "Lifelink",
+        "description": "Damage dealt by this creature also causes you to gain that much life.",
+        "version": 1,
+        "reminderAt": 15
+      }
+    ]
+  },
+  {
+    "grpId": 1,
+    "name": "Ardenn, Intrepid Archaeologist",
+    "manaCost": "{2}{W}",
+    "power": "2",
+    "toughness": "2",
+    "types": "Legendary Creature",
+    "subtypes": "Kor Scout",
+    "rulesText": "At the beginning of combat on your turn, you may attach any number of Auras and Equipment you control to target permanent or player.\nPartner (You can have two commanders if both have partner.)",
+    "mechanicHelp": [
+      {
+        "keyword": "Partner",
+        "title": "Partner",
+        "description": "You can have two commanders if both have partner.",
+        "version": 1,
+        "reminderAt": 140
+      }
+    ]
+  },
+  {
+    "grpId": 1,
+    "name": "Arena of Glory",
+    "types": "Land",
+    "rulesText": "Arena of Glory enters tapped unless you control a Mountain.\n{T}: Add {R}.\n{R}, {T}, Exert this land: Add {R}{R}. If any of that mana is spent on a creature spell, it gains haste until end of turn. (An exerted permanent won't untap during your next untap step.)"
+  },
+  {
+    "grpId": 1,
+    "name": "Artist's Talent",
+    "manaCost": "{1}{R}",
+    "types": "Enchantment",
+    "subtypes": "Class",
+    "rulesText": "(Gain the next level as a sorcery to add its ability.)\nWhenever you cast a noncreature spell, you may discard a card. If you do, draw a card.\n{2}{R}: Level 2\nNoncreature spells you cast cost {1} less to cast.\n{2}{R}: Level 3\nIf a source you control would deal noncombat damage to an opponent or a permanent an opponent controls, it deals that much damage plus 2 instead."
+  },
+  {
+    "grpId": 1,
+    "name": "Ashaya, Soul of the Wild",
+    "manaCost": "{3}{G}{G}",
+    "power": "*",
+    "toughness": "*",
+    "types": "Legendary Creature",
+    "subtypes": "Elemental",
+    "rulesText": "Ashaya, Soul of the Wild's power and toughness are each equal to the number of lands you control.\nNontoken creatures you control are Forest lands in addition to their other types. (They're still affected by summoning sickness.)"
+  },
+  {
+    "grpId": 1,
+    "name": "Atraxa, Praetors' Voice",
+    "manaCost": "{G}{W}{U}{B}",
+    "power": "4",
+    "toughness": "4",
+    "types": "Legendary Creature",
+    "subtypes": "Phyrexian Angel Horror",
+    "rulesText": "Flying, vigilance, deathtouch, lifelink\nAt the beginning of your end step, proliferate. (Choose any number of permanents and/or players, then give each another counter of each kind already there.)",
+    "mechanicHelp": [
+      {
+        "keyword": "Flying",
+        "title": "Flying",
+        "description": "This creature can't be blocked except by creatures with flying or reach.",
+        "version": 1
+      },
+      {
+        "keyword": "Vigilance",
+        "title": "Vigilance",
+        "description": "Attacking doesn't cause this creature to tap.",
+        "version": 1
+      },
+      {
+        "keyword": "Deathtouch",
+        "title": "Deathtouch",
+        "description": "Any amount of damage this deals to a creature is enough to destroy it.",
+        "version": 1
+      },
+      {
+        "keyword": "Lifelink",
+        "title": "Lifelink",
+        "description": "Damage dealt by this creature also causes its controller to gain that much life.",
+        "version": 1
+      }
+    ]
+  },
+  {
+    "grpId": 1,
+    "name": "Back for Seconds",
+    "manaCost": "{2}{B}",
+    "types": "Sorcery",
+    "rulesText": "Bargain (You may sacrifice an artifact, enchantment, or token as you cast this spell.)\nReturn up to two target creature cards from your graveyard to your hand. If this spell was bargained, you may put one of those cards with mana value 4 or less onto the battlefield instead of putting it into your hand.",
+    "mechanicHelp": [
+      {
+        "keyword": "Bargain",
+        "title": "Bargain",
+        "description": "You may sacrifice an artifact, enchantment, or token as you cast this spell.",
+        "version": 1,
+        "reminderAt": 7
+      }
+    ]
+  },
+  {
+    "grpId": 1,
+    "name": "Badgermole Cub",
+    "manaCost": "{1}{G}",
+    "power": "2",
+    "toughness": "2",
+    "types": "Creature",
+    "subtypes": "Badger Mole",
+    "rulesText": "When this creature enters, earthbend 1. (Target land you control becomes a 0/0 creature with haste that's still a land. Put a +1/+1 counter on it. When it dies or is exiled, return it to the battlefield tapped.)\nWhenever you tap a creature for mana, add an additional {G}."
+  },
+  {
+    "grpId": 1,
+    "name": "Badlands",
+    "types": "Land",
+    "subtypes": "Swamp Mountain",
+    "rulesText": "({T}: Add {B} or {R}.)"
+  },
+  {
+    "grpId": 1,
+    "name": "Bayou",
+    "types": "Land",
+    "subtypes": "Swamp Forest",
+    "rulesText": "({T}: Add {B} or {G}.)"
+  },
+  {
+    "grpId": 1,
+    "name": "Bilbo's Gambit",
+    "manaCost": "{1}{W}",
+    "types": "Instant",
+    "rulesText": "Gift a Treasure (You may promise an opponent a gift as you cast this spell. If you do, they create a Treasure token before its other effects. It's an artifact with \"{T}, Sacrifice this token: Add one mana of any color.\")\nReturn target spell to its owner's hand. If the gift was promised, players can't cast spells this turn.",
+    "mechanicHelp": [
+      {
+        "keyword": "Gift",
+        "title": "Gift a Treasure",
+        "description": "You may promise an opponent a gift as you cast this spell. If you do, they create a Treasure token before its other effects. It's an artifact with \"{T}, Sacrifice this token: Add one mana of any color.\"",
+        "version": 1,
+        "reminderAt": 15
+      }
+    ]
+  },
+  {
+    "grpId": 1,
+    "name": "Blighted Agent",
+    "manaCost": "{1}{U}",
+    "power": "1",
+    "toughness": "1",
+    "types": "Creature",
+    "subtypes": "Phyrexian Human Rogue",
+    "rulesText": "Infect (This creature deals damage to creatures in the form of -1/-1 counters and to players in the form of poison counters.)\nBlighted Agent can't be blocked.",
+    "mechanicHelp": [
+      {
+        "keyword": "Infect",
+        "title": "Infect",
+        "description": "This creature deals damage to creatures in the form of -1/-1 counters and to players in the form of poison counters.",
+        "version": 1,
+        "reminderAt": 6
+      }
+    ]
+  },
+  {
+    "grpId": 1,
+    "name": "Blood Crypt",
+    "types": "Land",
+    "subtypes": "Swamp Mountain",
+    "rulesText": "({T}: Add {B} or {R}.)\nAs Blood Crypt enters, you may pay 2 life. If you don't, it enters tapped."
+  },
+  {
+    "grpId": 1,
+    "name": "Bloodchief Ascension",
+    "manaCost": "{B}",
+    "types": "Enchantment",
+    "rulesText": "At the beginning of each end step, if an opponent lost 2 or more life this turn, you may put a quest counter on Bloodchief Ascension. (Damage causes loss of life.)\nWhenever a card is put into an opponent's graveyard from anywhere, if Bloodchief Ascension has three or more quest counters on it, you may have that player lose 2 life. If you do, you gain 2 life."
+  },
+  {
+    "grpId": 1,
+    "name": "Bothersome Quasit",
+    "manaCost": "{2}{R}",
+    "power": "3",
+    "toughness": "2",
+    "types": "Creature",
+    "subtypes": "Demon",
+    "rulesText": "Menace\nGoaded creatures your opponents control can't block.\nWhenever you cast a noncreature spell, goad target creature an opponent controls. (Until your next turn, that creature attacks each combat if able and attacks a player other than you if able.)",
+    "mechanicHelp": [
+      {
+        "keyword": "Menace",
+        "title": "Menace",
+        "description": "This creature can't be blocked except by two or more creatures.",
+        "version": 1
+      },
+      {
+        "keyword": "Goad",
+        "title": "Goad",
+        "description": "Until your next turn, that creature attacks each combat if able and attacks a player other than you if able.",
+        "version": 1,
+        "reminderAt": 141
+      }
+    ]
+  },
+  {
+    "grpId": 1,
+    "name": "Breeding Pool",
+    "types": "Land",
+    "subtypes": "Forest Island",
+    "rulesText": "({T}: Add {G} or {U}.)\nAs Breeding Pool enters, you may pay 2 life. If you don't, it enters tapped."
+  },
+  {
+    "grpId": 1,
+    "name": "Broadside Bombardiers",
+    "manaCost": "{2}{R}",
+    "power": "2",
+    "toughness": "2",
+    "types": "Creature",
+    "subtypes": "Goblin Pirate",
+    "rulesText": "Menace, haste\nBoast — Sacrifice another creature or artifact: Broadside Bombardiers deals damage equal to 2 plus the sacrificed permanent's mana value to any target. (Activate only if this creature attacked this turn and only once each turn.)",
+    "mechanicHelp": [
+      {
+        "keyword": "Menace",
+        "title": "Menace",
+        "description": "This creature can't be blocked except by two or more creatures.",
+        "version": 1
+      },
+      {
+        "keyword": "Haste",
+        "title": "Haste",
+        "description": "This creature can attack and {T} as soon as it comes under your control.",
+        "version": 1
+      }
+    ]
+  },
+  {
+    "grpId": 1,
+    "name": "Bruna, the Fading Light",
+    "manaCost": "{5}{W}{W}",
+    "power": "5",
+    "toughness": "7",
+    "types": "Legendary Creature",
+    "subtypes": "Angel Horror",
+    "rulesText": "When you cast this spell, you may return target Angel or Human creature card from your graveyard to the battlefield.\nFlying, vigilance\n(Melds with Gisela, the Broken Blade.)",
+    "mechanicHelp": [
+      {
+        "keyword": "Flying",
+        "title": "Flying",
+        "description": "This creature can't be blocked except by creatures with flying or reach.",
+        "version": 1
+      },
+      {
+        "keyword": "Vigilance",
+        "title": "Vigilance",
+        "description": "Attacking doesn't cause this creature to tap.",
+        "version": 1
+      }
+    ]
+  },
+  {
+    "grpId": 1,
+    "name": "Clever Concealment",
+    "manaCost": "{2}{W}{W}",
+    "types": "Instant",
+    "rulesText": "Convoke (Your creatures can help cast this spell. Each creature you tap while casting this spell pays for {1} or one mana of that creature's color.)\nAny number of target nonland permanents you control phase out. (Treat them and anything attached to them as though they don't exist until your next turn.)",
+    "mechanicHelp": [
+      {
+        "keyword": "Convoke",
+        "title": "Convoke",
+        "description": "Your creatures can help cast this spell. Each creature you tap while casting this spell pays for {1} or one mana of that creature's color.",
+        "version": 1,
+        "reminderAt": 7
+      }
+    ]
+  },
+  {
+    "grpId": 1,
+    "name": "Commercial District",
+    "types": "Land",
+    "subtypes": "Mountain Forest",
+    "rulesText": "({T}: Add {R} or {G}.)\nCommercial District enters tapped.\nWhen Commercial District enters, surveil 1. (Look at the top card of your library. You may put it into your graveyard.)"
+  },
+  {
+    "grpId": 1,
+    "name": "Constant Mists",
+    "manaCost": "{1}{G}",
+    "types": "Instant",
+    "rulesText": "Buyback—Sacrifice a land. (You may sacrifice a land in addition to any other costs as you cast this spell. If you do, put this card into your hand as it resolves.)\nPrevent all combat damage that would be dealt this turn.",
+    "mechanicHelp": [
+      {
+        "keyword": "Buyback",
+        "title": "Buyback—Sacrifice a land",
+        "description": "You may sacrifice a land in addition to any other costs as you cast this spell. If you do, put this card into your hand as it resolves.",
+        "version": 1,
+        "reminderAt": 25
+      }
+    ]
+  },
+  {
+    "grpId": 1,
+    "name": "Coruscation Mage",
+    "manaCost": "{1}{R}",
+    "power": "2",
+    "toughness": "2",
+    "types": "Creature",
+    "subtypes": "Otter Wizard",
+    "rulesText": "Offspring {2} (You may pay an additional {2} as you cast this spell. If you do, when this creature enters, create a 1/1 token copy of it.)\nWhenever you cast a noncreature spell, this creature deals 1 damage to each opponent.",
+    "mechanicHelp": [
+      {
+        "keyword": "Offspring",
+        "title": "Offspring",
+        "description": "You may pay an additional {2} as you cast this spell. If you do, when this creature enters, create a 1/1 token copy of it.",
+        "cost": "{2}",
+        "version": 1,
+        "reminderAt": 13
+      }
+    ]
+  },
+  {
+    "grpId": 1,
+    "name": "Cyclonic Rift",
+    "manaCost": "{1}{U}",
+    "types": "Instant",
+    "rulesText": "Return target nonland permanent you don't control to its owner's hand.\nOverload {6}{U} (You may cast this spell for its overload cost. If you do, change \"target\" in its text to \"each.\")",
+    "mechanicHelp": [
+      {
+        "keyword": "Overload",
+        "title": "Overload",
+        "description": "You may cast this spell for its overload cost. If you do, change \"target\" in its text to \"each.\"",
+        "cost": "{6}{U}",
+        "version": 1,
+        "reminderAt": 86
+      }
+    ]
+  },
+  {
+    "grpId": 1,
+    "name": "Dakmor Salvage",
+    "types": "Land",
+    "rulesText": "Dakmor Salvage enters tapped.\n{T}: Add {B}.\nDredge 2 (If you would draw a card, you may mill two cards instead. If you do, return this card from your graveyard to your hand.)",
+    "mechanicHelp": [
+      {
+        "keyword": "Dredge",
+        "title": "Dredge 2",
+        "description": "If you would draw a card, you may mill two cards instead. If you do, return this card from your graveyard to your hand.",
+        "version": 1,
+        "reminderAt": 52
+      }
+    ]
+  },
+  {
+    "grpId": 1,
+    "name": "Darkstar Augur",
+    "manaCost": "{2}{B}",
+    "power": "2",
+    "toughness": "3",
+    "types": "Creature",
+    "subtypes": "Bat Warlock",
+    "rulesText": "Offspring {B} (You may pay an additional {B} as you cast this spell. If you do, when this creature enters, create a 1/1 token copy of it.)\nFlying\nAt the beginning of your upkeep, reveal the top card of your library and put that card into your hand. You lose life equal to its mana value.",
+    "mechanicHelp": [
+      {
+        "keyword": "Offspring",
+        "title": "Offspring",
+        "description": "You may pay an additional {B} as you cast this spell. If you do, when this creature enters, create a 1/1 token copy of it.",
+        "cost": "{B}",
+        "version": 1,
+        "reminderAt": 13
+      },
+      {
+        "keyword": "Flying",
+        "title": "Flying",
+        "description": "This creature can't be blocked except by creatures with flying or reach.",
+        "version": 1
+      }
+    ]
+  },
+  {
+    "grpId": 1,
+    "name": "Decorum Dissertation",
+    "manaCost": "{3}{B}{B}",
+    "types": "Sorcery",
+    "subtypes": "Lesson",
+    "rulesText": "Target player draws two cards and loses 2 life.\nParadigm (Then exile this spell. After you first resolve a spell with this name, you may cast a copy of it from exile without paying its mana cost at the beginning of each of your first main phases.)",
+    "mechanicHelp": [
+      {
+        "keyword": "Paradigm",
+        "title": "Paradigm",
+        "description": "Then exile this spell. After you first resolve a spell with this name, you may cast a copy of it from exile without paying its mana cost at the beginning of each of your first main phases.",
+        "version": 1,
+        "reminderAt": 56
+      }
+    ]
+  },
+  {
+    "grpId": 1,
+    "name": "Delay",
+    "manaCost": "{1}{U}",
+    "types": "Instant",
+    "rulesText": "Counter target spell. If the spell is countered this way, exile it with three time counters on it instead of putting it into its owner's graveyard. If it doesn't have suspend, it gains suspend. (At the beginning of its owner's upkeep, they remove a time counter. When the last is removed, they may play it without paying its mana cost. If it's a creature, it has haste.)"
+  },
+  {
+    "grpId": 1,
+    "name": "Delayed Blast Fireball",
+    "manaCost": "{1}{R}{R}",
+    "types": "Instant",
+    "rulesText": "Delayed Blast Fireball deals 2 damage to each opponent and each creature they control. If this spell was cast from exile, it deals 5 damage to each opponent and each creature they control instead.\nForetell {4}{R}{R} (During your turn, you may pay {2} and exile this card from your hand face down. Cast it on a later turn for its foretell cost.)"
+  },
+  {
+    "grpId": 1,
+    "name": "Dismember",
+    "manaCost": "{1}{B/P}{B/P}",
+    "types": "Instant",
+    "rulesText": "({B/P} can be paid with either {B} or 2 life.)\nTarget creature gets -5/-5 until end of turn."
+  },
+  {
+    "grpId": 1,
+    "name": "Dromoka, the Eternal",
+    "manaCost": "{3}{G}{W}",
+    "power": "5",
+    "toughness": "5",
+    "types": "Legendary Creature",
+    "subtypes": "Dragon",
+    "rulesText": "Flying\nWhenever a Dragon you control attacks, bolster 2. (Choose a creature with the least toughness among creatures you control and put two +1/+1 counters on it.)",
+    "mechanicHelp": [
+      {
+        "keyword": "Flying",
+        "title": "Flying",
+        "description": "This creature can't be blocked except by creatures with flying or reach.",
+        "version": 1
+      }
+    ]
+  },
+  {
+    "grpId": 1,
+    "name": "Dryad Arbor",
+    "power": "1",
+    "toughness": "1",
+    "types": "Creature Land",
+    "subtypes": "Forest Dryad",
+    "rulesText": "(Dryad Arbor isn't a spell, it's affected by summoning sickness, and it has \"{T}: Add {G}.\")"
+  },
+  {
+    "grpId": 1,
+    "name": "Echocasting Symposium",
+    "manaCost": "{4}{U}{U}",
+    "types": "Sorcery",
+    "subtypes": "Lesson",
+    "rulesText": "Target player creates a token that's a copy of target creature you control.\nParadigm (Then exile this spell. After you first resolve a spell with this name, you may cast a copy of it from exile without paying its mana cost at the beginning of each of your first main phases.)",
+    "mechanicHelp": [
+      {
+        "keyword": "Paradigm",
+        "title": "Paradigm",
+        "description": "Then exile this spell. After you first resolve a spell with this name, you may cast a copy of it from exile without paying its mana cost at the beginning of each of your first main phases.",
+        "version": 1,
+        "reminderAt": 84
+      }
+    ]
+  },
+  {
+    "grpId": 1,
+    "name": "Elegant Parlor",
+    "types": "Land",
+    "subtypes": "Mountain Plains",
+    "rulesText": "({T}: Add {R} or {W}.)\nElegant Parlor enters tapped.\nWhen Elegant Parlor enters, surveil 1. (Look at the top card of your library. You may put it into your graveyard.)"
+  },
+  {
+    "grpId": 1,
+    "name": "Emergency Eject",
+    "manaCost": "{2}{W}",
+    "types": "Instant",
+    "rulesText": "Destroy target nonland permanent. Its controller creates a Lander token. (It's an artifact with \"{2}, {T}, Sacrifice this token: Search your library for a basic land card, put it onto the battlefield tapped, then shuffle.\")"
+  },
+  {
+    "grpId": 1,
+    "name": "Excalibur, Sword of Eden",
+    "manaCost": "{12}",
+    "types": "Legendary Artifact",
+    "subtypes": "Equipment",
+    "rulesText": "This spell costs {X} less to cast, where X is the total mana value of historic permanents you control. (Artifacts, legendaries, and Sagas are historic.)\nEquipped creature gets +10/+0 and has vigilance.\nEquip legendary creature {2}"
+  },
+  {
+    "grpId": 1,
+    "name": "Faith & Grief",
+    "manaCost": "{3}{W}{W}",
+    "types": "Sorcery",
+    "subtypes": "Adventure",
+    "rulesText": "Return up to two target artifact and/or enchantment cards from your graveyard to your hand. (Then exile this card. You may play the land later from exile.)"
+  },
+  {
+    "grpId": 1,
+    "name": "Fight Rigging",
+    "manaCost": "{2}{G}",
+    "types": "Enchantment",
+    "rulesText": "Hideaway 5 (When this enchantment enters, look at the top five cards of your library, exile one face down, then put the rest on the bottom in a random order.)\nAt the beginning of combat on your turn, put a +1/+1 counter on target creature you control. Then if you control a creature with power 7 or greater, you may play the exiled card without paying its mana cost.",
+    "mechanicHelp": [
+      {
+        "keyword": "Hideaway",
+        "title": "Hideaway 5",
+        "description": "When this enchantment enters, look at the top five cards of your library, exile one face down, then put the rest on the bottom in a random order.",
+        "version": 1,
+        "reminderAt": 10
+      }
+    ]
+  },
+  {
+    "grpId": 1,
+    "name": "Firdoch Core",
+    "manaCost": "{3}",
+    "types": "Kindred Artifact",
+    "subtypes": "Shapeshifter",
+    "rulesText": "Changeling (This card is every creature type.)\n{T}: Add one mana of any color.\n{4}: This artifact becomes a 4/4 artifact creature until end of turn.",
+    "mechanicHelp": [
+      {
+        "keyword": "Changeling",
+        "title": "Changeling",
+        "description": "This card is every creature type.",
+        "version": 1,
+        "reminderAt": 10
+      }
+    ]
+  },
+  {
+    "grpId": 1,
+    "name": "Flesh-Eater Imp",
+    "manaCost": "{3}{B}",
+    "power": "2",
+    "toughness": "2",
+    "types": "Creature",
+    "subtypes": "Phyrexian Imp",
+    "rulesText": "Flying\nInfect (This creature deals damage to creatures in the form of -1/-1 counters and to players in the form of poison counters.)\nSacrifice a creature: Flesh-Eater Imp gets +1/+1 until end of turn.",
+    "mechanicHelp": [
+      {
+        "keyword": "Flying",
+        "title": "Flying",
+        "description": "This creature can't be blocked except by creatures with flying or reach.",
+        "version": 1
+      },
+      {
+        "keyword": "Infect",
+        "title": "Infect",
+        "description": "This creature deals damage to creatures in the form of -1/-1 counters and to players in the form of poison counters.",
+        "version": 1,
+        "reminderAt": 13
+      }
+    ]
+  },
+  {
+    "grpId": 1,
+    "name": "Forest",
+    "types": "Basic Land",
+    "subtypes": "Forest",
+    "rulesText": "({T}: Add {G}.)"
+  },
+  {
+    "grpId": 1,
+    "name": "Four Knocks",
+    "manaCost": "{2}{W}",
+    "types": "Enchantment",
+    "rulesText": "Vanishing 4 (This enchantment enters with four time counters on it. At the beginning of your upkeep, remove a time counter from it. When the last is removed, sacrifice it.)\nAt the beginning of your first main phase, draw a card.",
+    "mechanicHelp": [
+      {
+        "keyword": "Vanishing",
+        "title": "Vanishing 4",
+        "description": "This enchantment enters with four time counters on it. At the beginning of your upkeep, remove a time counter from it. When the last is removed, sacrifice it.",
+        "version": 1,
+        "reminderAt": 11
+      }
+    ]
+  },
+  {
+    "grpId": 1,
+    "name": "Gadrak, the Crown-Scourge",
+    "manaCost": "{2}{R}",
+    "power": "5",
+    "toughness": "4",
+    "types": "Legendary Creature",
+    "subtypes": "Dragon",
+    "rulesText": "Flying\nGadrak, the Crown-Scourge can't attack unless you control four or more artifacts.\nAt the beginning of your end step, create a Treasure token for each nontoken creature that died this turn. (It's an artifact with \"{T}, Sacrifice this token: Add one mana of any color.\")",
+    "mechanicHelp": [
+      {
+        "keyword": "Flying",
+        "title": "Flying",
+        "description": "This creature can't be blocked except by creatures with flying or reach.",
+        "version": 1
+      }
+    ]
+  },
+  {
+    "grpId": 1,
+    "name": "Galadriel's Dismissal",
+    "manaCost": "{W}",
+    "types": "Instant",
+    "rulesText": "Kicker {2}{W} (You may pay an additional {2}{W} as you cast this spell.)\nTarget creature phases out. If this spell was kicked, each creature target player controls phases out instead. (Treat phased-out creatures and anything attached to them as though they don't exist until their controller's next turn.)",
+    "mechanicHelp": [
+      {
+        "keyword": "Kicker",
+        "title": "Kicker",
+        "description": "You may pay an additional {2}{W} as you cast this spell.",
+        "cost": "{2}{W}",
+        "version": 1,
+        "reminderAt": 13
+      }
+    ]
+  },
+  {
+    "grpId": 1,
+    "name": "Garruk's Uprising",
+    "manaCost": "{2}{G}",
+    "types": "Enchantment",
+    "rulesText": "When Garruk's Uprising enters, if you control a creature with power 4 or greater, draw a card.\nCreatures you control have trample. (They can deal excess combat damage to the player or planeswalker they're attacking.)\nWhenever a creature you control with power 4 or greater enters, draw a card."
+  },
+  {
+    "grpId": 1,
+    "name": "Get Lost",
+    "manaCost": "{1}{W}",
+    "types": "Instant",
+    "rulesText": "Destroy target creature, enchantment, or planeswalker. Its controller creates two Map tokens. (They're artifacts with \"{1}, {T}, Sacrifice this token: Target creature you control explores. Activate only as a sorcery.\")"
+  },
+  {
+    "grpId": 1,
+    "name": "Ghyrson Starn, Kelermorph",
+    "manaCost": "{1}{U}{R}",
+    "power": "3",
+    "toughness": "2",
+    "types": "Legendary Creature",
+    "subtypes": "Tyranid Human",
+    "rulesText": "Ward {2} (Whenever this creature becomes the target of a spell or ability an opponent controls, counter it unless that player pays {2}.)\nThree Autostubs — Whenever another source you control deals exactly 1 damage to a permanent or player, Ghyrson Starn, Kelermorph deals 2 damage to that permanent or player.",
+    "mechanicHelp": [
+      {
+        "keyword": "Ward",
+        "title": "Ward",
+        "description": "Whenever this creature becomes the target of a spell or ability an opponent controls, counter it unless that player pays {2}.",
+        "cost": "{2}",
+        "version": 1,
+        "reminderAt": 8
+      }
+    ]
+  },
+  {
+    "grpId": 1,
+    "name": "Glacial Chasm",
+    "types": "Land",
+    "rulesText": "Cumulative upkeep—Pay 2 life. (At the beginning of your upkeep, put an age counter on this permanent, then sacrifice it unless you pay its upkeep cost for each age counter on it.)\nWhen Glacial Chasm enters, sacrifice a land.\nCreatures you control can't attack.\nPrevent all damage that would be dealt to you.",
+    "mechanicHelp": [
+      {
+        "keyword": "Cumulative upkeep",
+        "title": "Cumulative upkeep—Pay 2 life",
+        "description": "At the beginning of your upkeep, put an age counter on this permanent, then sacrifice it unless you pay its upkeep cost for each age counter on it.",
+        "version": 1,
+        "reminderAt": 29
+      }
+    ]
+  },
+  {
+    "grpId": 1,
+    "name": "Goblin Bushwhacker",
+    "manaCost": "{R}",
+    "power": "1",
+    "toughness": "1",
+    "types": "Creature",
+    "subtypes": "Goblin Warrior",
+    "rulesText": "Kicker {R} (You may pay an additional {R} as you cast this spell.)\nWhen Goblin Bushwhacker enters, if it was kicked, creatures you control get +1/+0 and gain haste until end of turn.",
+    "mechanicHelp": [
+      {
+        "keyword": "Kicker",
+        "title": "Kicker",
+        "description": "You may pay an additional {R} as you cast this spell.",
+        "cost": "{R}",
+        "version": 1,
+        "reminderAt": 10
+      }
+    ]
+  },
+  {
+    "grpId": 1,
+    "name": "Goblin Chieftain",
+    "manaCost": "{1}{R}{R}",
+    "power": "2",
+    "toughness": "2",
+    "types": "Creature",
+    "subtypes": "Goblin",
+    "rulesText": "Haste (This creature can attack and {T} as soon as it comes under your control.)\nOther Goblin creatures you control get +1/+1 and have haste.",
+    "mechanicHelp": [
+      {
+        "keyword": "Haste",
+        "title": "Haste",
+        "description": "This creature can attack and {T} as soon as it comes under your control.",
+        "version": 1,
+        "reminderAt": 5
+      }
+    ]
+  },
+  {
+    "grpId": 1,
+    "name": "Goblin Piledriver",
+    "manaCost": "{1}{R}",
+    "power": "1",
+    "toughness": "2",
+    "types": "Creature",
+    "subtypes": "Goblin Warrior",
+    "rulesText": "Protection from blue (This creature can't be blocked, targeted, dealt damage, or enchanted by anything blue.)\nWhenever Goblin Piledriver attacks, it gets +2/+0 until end of turn for each other attacking Goblin.",
+    "mechanicHelp": [
+      {
+        "keyword": "Protection",
+        "title": "Protection from blue",
+        "description": "This creature can't be blocked, targeted, dealt damage, or enchanted by anything blue.",
+        "version": 1,
+        "reminderAt": 20
+      }
+    ]
+  },
+  {
+    "grpId": 1,
+    "name": "Hallowed Fountain",
+    "types": "Land",
+    "subtypes": "Plains Island",
+    "rulesText": "({T}: Add {W} or {U}.)\nAs Hallowed Fountain enters, you may pay 2 life. If you don't, it enters tapped."
+  },
+  {
+    "grpId": 1,
+    "name": "Harmonic Prodigy",
+    "manaCost": "{1}{R}",
+    "power": "1",
+    "toughness": "3",
+    "types": "Creature",
+    "subtypes": "Human Wizard",
+    "rulesText": "Prowess (Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn.)\nIf an ability of a Shaman or another Wizard you control triggers, that ability triggers an additional time.",
+    "mechanicHelp": [
+      {
+        "keyword": "Prowess",
+        "title": "Prowess",
+        "description": "Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn.",
+        "version": 1,
+        "reminderAt": 7
+      }
+    ]
+  },
+  {
+    "grpId": 1,
+    "name": "Hearthhull, the Worldseed",
+    "manaCost": "{1}{B}{R}{G}",
+    "types": "Legendary Artifact",
+    "subtypes": "Spacecraft",
+    "rulesText": "Station (Tap another creature you control: Put charge counters equal to its power on this Spacecraft. Station only as a sorcery. It's an artifact creature at 8+.)\nSTATION 2+\n{1}, {T}, Sacrifice a land: Draw two cards. You may play an additional land this turn.\nSTATION 8+\nFlying, vigilance, haste\nWhenever you sacrifice a land, each opponent loses 2 life.",
+    "mechanicHelp": [
+      {
+        "keyword": "Station",
+        "title": "Station",
+        "description": "Tap another creature you control: Put charge counters equal to its power on this Spacecraft. Station only as a sorcery. It's an artifact creature at 8+.",
+        "version": 1,
+        "reminderAt": 7
+      }
+    ]
+  },
+  {
+    "grpId": 1,
+    "name": "Hedge Maze",
+    "types": "Land",
+    "subtypes": "Forest Island",
+    "rulesText": "({T}: Add {G} or {U}.)\nHedge Maze enters tapped.\nWhen Hedge Maze enters, surveil 1. (Look at the top card of your library. You may put it into your graveyard.)"
+  },
+  {
+    "grpId": 1,
+    "name": "Hexplate Wallbreaker",
+    "manaCost": "{3}{R}{R}",
+    "types": "Artifact",
+    "subtypes": "Equipment",
+    "rulesText": "For Mirrodin! (When this Equipment enters, create a 2/2 red Rebel creature token, then attach this to it.)\nEquipped creature gets +2/+2.\nWhenever equipped creature attacks, if it's the first combat phase of the turn, untap each attacking creature. After this phase, there is an additional combat phase.\nEquip {3}{R}",
+    "mechanicHelp": [
+      {
+        "keyword": "For Mirrodin",
+        "title": "For Mirrodin!",
+        "description": "When this Equipment enters, create a 2/2 red Rebel creature token, then attach this to it.",
+        "version": 1,
+        "reminderAt": 13
+      }
+    ]
+  },
+  {
+    "grpId": 1,
+    "name": "Horizon Explorer",
+    "manaCost": "{2}{G}",
+    "power": "2",
+    "toughness": "4",
+    "types": "Creature",
+    "subtypes": "Insect Scout",
+    "rulesText": "Lands you control enter untapped.\nWhenever you attack a player, create a Lander token. (It's an artifact with \"{2}, Sacrifice this token: Search your library for a basic land card, put it onto the battlefield tapped, then shuffle.\")"
+  },
+  {
+    "grpId": 1,
+    "name": "Ignoble Hierarch",
+    "manaCost": "{G}",
+    "power": "0",
+    "toughness": "1",
+    "types": "Creature",
+    "subtypes": "Goblin Shaman",
+    "rulesText": "Exalted (Whenever a creature you control attacks alone, that creature gets +1/+1 until end of turn.)\n{T}: Add {B}, {R}, or {G}.",
+    "mechanicHelp": [
+      {
+        "keyword": "Exalted",
+        "title": "Exalted",
+        "description": "Whenever a creature you control attacks alone, that creature gets +1/+1 until end of turn.",
+        "version": 1,
+        "reminderAt": 7
+      }
+    ]
+  },
+  {
+    "grpId": 1,
+    "name": "Indatha Triome",
+    "types": "Land",
+    "subtypes": "Plains Swamp Forest",
+    "rulesText": "({T}: Add {W}, {B}, or {G}.)\nIndatha Triome enters tapped.\nCycling {3} ({3}, Discard this card: Draw a card.)",
+    "mechanicHelp": [
+      {
+        "keyword": "Cycling",
+        "title": "Cycling",
+        "description": "{3}, Discard this card: Draw a card.",
+        "cost": "{3}",
+        "version": 1,
+        "reminderAt": 70
+      }
+    ]
+  },
+  {
+    "grpId": 1,
+    "name": "Ingenious Prodigy",
+    "manaCost": "{X}{U}",
+    "power": "0",
+    "toughness": "1",
+    "types": "Creature",
+    "subtypes": "Human Wizard",
+    "rulesText": "Skulk (This creature can't be blocked by creatures with greater power.)\nIngenious Prodigy enters with X +1/+1 counters on it.\nAt the beginning of your upkeep, if Ingenious Prodigy has one or more +1/+1 counters on it, you may remove a +1/+1 counter from it. If you do, draw a card.",
+    "mechanicHelp": [
+      {
+        "keyword": "Skulk",
+        "title": "Skulk",
+        "description": "This creature can't be blocked by creatures with greater power.",
+        "version": 1,
+        "reminderAt": 5
+      }
+    ]
+  },
+  {
+    "grpId": 1,
+    "name": "Inkmoth Nexus",
+    "types": "Land",
+    "rulesText": "{T}: Add {C}.\n{1}: Inkmoth Nexus becomes a 1/1 Phyrexian Blinkmoth artifact creature with flying and infect until end of turn. It's still a land. (It deals damage to creatures in the form of -1/-1 counters and to players in the form of poison counters.)"
+  },
+  {
+    "grpId": 1,
+    "name": "Innkeeper's Talent",
+    "manaCost": "{1}{G}",
+    "types": "Enchantment",
+    "subtypes": "Class",
+    "rulesText": "(Gain the next level as a sorcery to add its ability.)\nAt the beginning of combat on your turn, put a +1/+1 counter on target creature you control.\n{G}: Level 2\nPermanents you control with counters on them have ward {1}.\n{3}{G}: Level 3\nIf you would put one or more counters on a permanent or player, put twice that many of each of those kinds of counters on that permanent or player instead."
+  },
+  {
+    "grpId": 1,
+    "name": "Island",
+    "types": "Basic Land",
+    "subtypes": "Island",
+    "rulesText": "({T}: Add {U}.)"
+  },
+  {
+    "grpId": 1,
+    "name": "Jetmir's Garden",
+    "types": "Land",
+    "subtypes": "Mountain Forest Plains",
+    "rulesText": "({T}: Add {R}, {G}, or {W}.)\nJetmir's Garden enters tapped.\nCycling {3} ({3}, Discard this card: Draw a card.)",
+    "mechanicHelp": [
+      {
+        "keyword": "Cycling",
+        "title": "Cycling",
+        "description": "{3}, Discard this card: Draw a card.",
+        "cost": "{3}",
+        "version": 1,
+        "reminderAt": 71
+      }
+    ]
+  },
+  {
+    "grpId": 1,
+    "name": "Karlach, Fury of Avernus",
+    "manaCost": "{4}{R}",
+    "power": "5",
+    "toughness": "4",
+    "types": "Legendary Creature",
+    "subtypes": "Tiefling Barbarian",
+    "rulesText": "Whenever you attack, if it's the first combat phase of the turn, untap all attacking creatures. They gain first strike until end of turn. After this phase, there is an additional combat phase.\nChoose a Background (You can have a Background as a second commander.)",
+    "mechanicHelp": [
+      {
+        "keyword": "Choose a Background",
+        "title": "Choose a Background",
+        "description": "You can have a Background as a second commander.",
+        "version": 1,
+        "reminderAt": 212
+      }
+    ]
+  },
+  {
+    "grpId": 1,
+    "name": "Komainu Battle Armor",
+    "manaCost": "{2}{R}",
+    "power": "2",
+    "toughness": "2",
+    "types": "Artifact Creature",
+    "subtypes": "Equipment Dog",
+    "rulesText": "Menace\nEquipped creature gets +2/+2 and has menace.\nWhenever Komainu Battle Armor or equipped creature deals combat damage to a player, goad each creature that player controls.\nReconfigure {4} ({4}: Attach to target creature you control; or unattach from a creature. Reconfigure only as a sorcery. While attached, this isn't a creature.)",
+    "mechanicHelp": [
+      {
+        "keyword": "Menace",
+        "title": "Menace",
+        "description": "This creature can't be blocked except by two or more creatures.",
+        "version": 1
+      },
+      {
+        "keyword": "Reconfigure",
+        "title": "Reconfigure",
+        "description": "{4}: Attach to target creature you control; or unattach from a creature. Reconfigure only as a sorcery. While attached, this isn't a creature.",
+        "cost": "{4}",
+        "version": 1,
+        "reminderAt": 192
+      }
+    ]
+  },
+  {
+    "grpId": 1,
+    "name": "Kíli the Resourceful",
+    "manaCost": "{1}{W}",
+    "power": "1",
+    "toughness": "2",
+    "types": "Legendary Creature",
+    "subtypes": "Dwarf Scout",
+    "rulesText": "Storied (If you control three or more artifacts, legendaries, and/or Sagas, you have an enduring story for the rest of the game.)\nAs long as you have an enduring story, you may pay {0} rather than pay the equip cost of the first equip ability you activate each turn.\nWhenever another Dwarf or Equipment you control enters, draw a card. This ability triggers only once each turn.",
+    "mechanicHelp": [
+      {
+        "keyword": "Storied",
+        "title": "Storied",
+        "description": "If you control three or more artifacts, legendaries, and/or Sagas, you have an enduring story for the rest of the game.",
+        "version": 1,
+        "reminderAt": 7
+      }
+    ]
+  },
+  {
+    "grpId": 1,
+    "name": "Leyline Axe",
+    "manaCost": "{4}",
+    "types": "Artifact",
+    "subtypes": "Equipment",
+    "rulesText": "If this card is in your opening hand, you may begin the game with it on the battlefield.\nEquipped creature gets +1/+1 and has double strike and trample.\nEquip {3} ({3}: Attach to target creature you control. Equip only as a sorcery.)",
+    "mechanicHelp": [
+      {
+        "keyword": "Equip",
+        "title": "Equip",
+        "description": "{3}: Attach to target creature you control. Equip only as a sorcery.",
+        "cost": "{3}",
+        "version": 1,
+        "reminderAt": 162
+      }
+    ]
+  },
+  {
+    "grpId": 1,
+    "name": "Life from the Loam",
+    "manaCost": "{1}{G}",
+    "types": "Sorcery",
+    "rulesText": "Return up to three target land cards from your graveyard to your hand.\nDredge 3 (If you would draw a card, you may mill three cards instead. If you do, return this card from your graveyard to your hand.)",
+    "mechanicHelp": [
+      {
+        "keyword": "Dredge",
+        "title": "Dredge 3",
+        "description": "If you would draw a card, you may mill three cards instead. If you do, return this card from your graveyard to your hand.",
+        "version": 1,
+        "reminderAt": 79
+      }
+    ]
+  },
+  {
+    "grpId": 1,
+    "name": "Lightning Greaves",
+    "manaCost": "{2}",
+    "types": "Artifact",
+    "subtypes": "Equipment",
+    "rulesText": "Equipped creature has haste and shroud. (It can't be the target of spells or abilities.)\nEquip {0}"
+  },
+  {
+    "grpId": 1,
+    "name": "Lion Sash",
+    "manaCost": "{1}{W}",
+    "power": "1",
+    "toughness": "1",
+    "types": "Artifact Creature",
+    "subtypes": "Equipment Cat",
+    "rulesText": "{W}: Exile target card from a graveyard. If it was a permanent card, put a +1/+1 counter on Lion Sash.\nEquipped creature gets +1/+1 for each +1/+1 counter on Lion Sash.\nReconfigure {2} ({2}: Attach to target creature you control; or unattach from a creature. Reconfigure only as a sorcery. While attached, this isn't a creature.)",
+    "mechanicHelp": [
+      {
+        "keyword": "Reconfigure",
+        "title": "Reconfigure",
+        "description": "{2}: Attach to target creature you control; or unattach from a creature. Reconfigure only as a sorcery. While attached, this isn't a creature.",
+        "cost": "{2}",
+        "version": 1,
+        "reminderAt": 184
+      }
+    ]
+  },
+  {
+    "grpId": 1,
+    "name": "Lost Vale",
+    "types": "Land",
+    "rulesText": "(Transforms from Dowsing Dagger.)\n{T}: Add three mana of any one color."
+  },
+  {
+    "grpId": 1,
+    "name": "Luminarch Ascension",
+    "manaCost": "{1}{W}",
+    "types": "Enchantment",
+    "rulesText": "At the beginning of each opponent's end step, if you didn't lose life this turn, you may put a quest counter on Luminarch Ascension. (Damage causes loss of life.)\n{1}{W}: Create a 4/4 white Angel creature token with flying. Activate only if Luminarch Ascension has four or more quest counters on it."
+  },
+  {
+    "grpId": 1,
+    "name": "Lush Portico",
+    "types": "Land",
+    "subtypes": "Forest Plains",
+    "rulesText": "({T}: Add {G} or {W}.)\nLush Portico enters tapped.\nWhen Lush Portico enters, surveil 1. (Look at the top card of your library. You may put it into your graveyard.)"
+  },
+  {
+    "grpId": 1,
+    "name": "Maester Seymour",
+    "manaCost": "{2}{G}",
+    "power": "1",
+    "toughness": "3",
+    "types": "Legendary Creature",
+    "subtypes": "Human Elf Cleric",
+    "rulesText": "At the beginning of combat on your turn, put a number of +1/+1 counters equal to Maester Seymour's power on another target creature you control.\n{3}{G}{G}: Monstrosity X, where X is the number of counters among creatures you control. (If this creature isn't monstrous, put X +1/+1 counters on it and it becomes monstrous.)"
+  },
+  {
+    "grpId": 1,
+    "name": "Mask of Memory",
+    "manaCost": "{2}",
+    "types": "Artifact",
+    "subtypes": "Equipment",
+    "rulesText": "Whenever equipped creature deals combat damage to a player, you may draw two cards. If you do, discard a card.\nEquip {1} ({1}: Attach to target creature you control. Equip only as a sorcery.)",
+    "mechanicHelp": [
+      {
+        "keyword": "Equip",
+        "title": "Equip",
+        "description": "{1}: Attach to target creature you control. Equip only as a sorcery.",
+        "cost": "{1}",
+        "version": 1,
+        "reminderAt": 120
+      }
+    ]
+  },
+  {
+    "grpId": 1,
+    "name": "Mjölnir, Hammer of Thor",
+    "manaCost": "{3}{R}",
+    "types": "Legendary Artifact",
+    "subtypes": "Equipment",
+    "rulesText": "When Mjölnir enters, it deals 4 damage to up to one target creature.\nDouble all damage equipped creature would deal.\nEquip worthy {1} (A creature is worthy if it's a legendary non-Villain that's red and/or white.)\n{2}{R}, Discard this card: It deals 2 damage to each creature."
+  },
+  {
+    "grpId": 1,
+    "name": "Monstrous Rage",
+    "manaCost": "{R}",
+    "types": "Instant",
+    "rulesText": "Target creature gets +2/+0 until end of turn. Create a Monster Role token attached to it. (If you control another Role on it, put that one into the graveyard. Enchanted creature gets +1/+1 and has trample.)"
+  },
+  {
+    "grpId": 1,
+    "name": "Mountain",
+    "types": "Basic Land",
+    "subtypes": "Mountain",
+    "rulesText": "({T}: Add {R}.)"
+  },
+  {
+    "grpId": 1,
+    "name": "Multiversal Recruitment",
+    "manaCost": "{3}{U}",
+    "types": "Sorcery",
+    "rulesText": "Create a token that's a copy of target creature you control, except it isn't legendary.\nFlashback {5}{U}{U} (You may cast this card from your graveyard for its flashback cost. Then exile it.)",
+    "mechanicHelp": [
+      {
+        "keyword": "Flashback",
+        "title": "Flashback",
+        "description": "You may cast this card from your graveyard for its flashback cost. Then exile it.",
+        "cost": "{5}{U}{U}",
+        "version": 1,
+        "reminderAt": 107
+      }
+    ]
+  },
+  {
+    "grpId": 1,
+    "name": "Mystic Remora",
+    "manaCost": "{U}",
+    "types": "Enchantment",
+    "rulesText": "Cumulative upkeep {1} (At the beginning of your upkeep, put an age counter on this permanent, then sacrifice it unless you pay its upkeep cost for each age counter on it.)\nWhenever an opponent casts a noncreature spell, you may draw a card unless that player pays {4}.",
+    "mechanicHelp": [
+      {
+        "keyword": "Cumulative upkeep",
+        "title": "Cumulative upkeep",
+        "description": "At the beginning of your upkeep, put an age counter on this permanent, then sacrifice it unless you pay its upkeep cost for each age counter on it.",
+        "cost": "{1}",
+        "version": 1,
+        "reminderAt": 21
+      }
+    ]
+  },
+  {
+    "grpId": 1,
+    "name": "Nettlecyst",
+    "manaCost": "{3}",
+    "types": "Artifact",
+    "subtypes": "Equipment",
+    "rulesText": "Living weapon (When this Equipment enters, create a 0/0 black Phyrexian Germ creature token, then attach this to it.)\nEquipped creature gets +1/+1 for each artifact and/or enchantment you control.\nEquip {2}",
+    "mechanicHelp": [
+      {
+        "keyword": "Living Weapon",
+        "title": "Living weapon",
+        "description": "When this Equipment enters, create a 0/0 black Phyrexian Germ creature token, then attach this to it.",
+        "version": 1,
+        "reminderAt": 13
+      }
+    ]
+  },
+  {
+    "grpId": 1,
+    "name": "Norn's Choirmaster",
+    "manaCost": "{3}{W}{W}",
+    "power": "5",
+    "toughness": "4",
+    "types": "Creature",
+    "subtypes": "Phyrexian Angel",
+    "rulesText": "Flying, first strike\nWhenever a commander you control enters or attacks, proliferate. (Choose any number of permanents and/or players, then give each another counter of each kind already there.)",
+    "mechanicHelp": [
+      {
+        "keyword": "Flying",
+        "title": "Flying",
+        "description": "This creature can't be blocked except by creatures with flying or reach.",
+        "version": 1
+      },
+      {
+        "keyword": "First Strike",
+        "title": "First Strike",
+        "description": "This creature deals combat damage before creatures without first strike.",
+        "version": 1
+      }
+    ]
+  },
+  {
+    "grpId": 1,
+    "name": "Nykthos, Shrine to Nyx",
+    "types": "Legendary Land",
+    "rulesText": "{T}: Add {C}.\n{2}, {T}: Choose a color. Add an amount of mana of that color equal to your devotion to that color. (Your devotion to a color is the number of mana symbols of that color in the mana costs of permanents you control.)"
+  },
+  {
+    "grpId": 1,
+    "name": "Ophidian Eye",
+    "manaCost": "{2}{U}",
+    "types": "Enchantment",
+    "subtypes": "Aura",
+    "rulesText": "Flash (You may cast this spell any time you could cast an instant.)\nEnchant creature\nWhenever enchanted creature deals damage to an opponent, you may draw a card.",
+    "mechanicHelp": [
+      {
+        "keyword": "Flash",
+        "title": "Flash",
+        "description": "You may cast this spell any time you could cast an instant.",
+        "version": 1,
+        "reminderAt": 5
+      }
+    ]
+  },
+  {
+    "grpId": 1,
+    "name": "Ornery Tumblewagg",
+    "manaCost": "{2}{G}",
+    "power": "2",
+    "toughness": "2",
+    "types": "Creature",
+    "subtypes": "Brushwagg Mount",
+    "rulesText": "At the beginning of combat on your turn, put a +1/+1 counter on target creature.\nWhenever Ornery Tumblewagg attacks while saddled, double the number of +1/+1 counters on target creature.\nSaddle 2 (Tap any number of other creatures you control with total power 2 or more: This Mount becomes saddled until end of turn. Saddle only as a sorcery.)",
+    "mechanicHelp": [
+      {
+        "keyword": "Saddle",
+        "title": "Saddle 2",
+        "description": "Tap any number of other creatures you control with total power 2 or more: This Mount becomes saddled until end of turn. Saddle only as a sorcery.",
+        "version": 1,
+        "reminderAt": 195
+      }
+    ]
+  },
+  {
+    "grpId": 1,
+    "name": "Overgrown Tomb",
+    "types": "Land",
+    "subtypes": "Swamp Forest",
+    "rulesText": "({T}: Add {B} or {G}.)\nAs Overgrown Tomb enters, you may pay 2 life. If you don't, it enters tapped."
+  },
+  {
+    "grpId": 1,
+    "name": "Parting Gust",
+    "manaCost": "{W}{W}",
+    "types": "Instant",
+    "rulesText": "Gift a tapped Fish (You may promise an opponent a gift as you cast this spell. If you do, they create a tapped 1/1 blue Fish creature token before its other effects.)\nExile target nontoken creature. If the gift wasn't promised, return that creature to the battlefield under its owner's control with a +1/+1 counter on it at the beginning of the next end step.",
+    "mechanicHelp": [
+      {
+        "keyword": "Gift",
+        "title": "Gift a tapped Fish",
+        "description": "You may promise an opponent a gift as you cast this spell. If you do, they create a tapped 1/1 blue Fish creature token before its other effects.",
+        "version": 1,
+        "reminderAt": 18
+      }
+    ]
+  },
+  {
+    "grpId": 1,
+    "name": "Path of Ancestry",
+    "types": "Land",
+    "rulesText": "Path of Ancestry enters tapped.\n{T}: Add one mana of any color in your commander's color identity. When that mana is spent to cast a creature spell that shares a creature type with your commander, scry 1. (Look at the top card of your library. You may put that card on the bottom.)"
+  },
+  {
+    "grpId": 1,
+    "name": "Pensive Professor",
+    "manaCost": "{1}{U}{U}",
+    "power": "0",
+    "toughness": "2",
+    "types": "Creature",
+    "subtypes": "Human Wizard",
+    "rulesText": "Increment (Whenever you cast a spell, if the amount of mana you spent is greater than this creature's power or toughness, put a +1/+1 counter on this creature.)\nWhenever one or more +1/+1 counters are put on this creature, draw a card.",
+    "mechanicHelp": [
+      {
+        "keyword": "Increment",
+        "title": "Increment",
+        "description": "Whenever you cast a spell, if the amount of mana you spent is greater than this creature's power or toughness, put a +1/+1 counter on this creature.",
+        "version": 1,
+        "reminderAt": 9
+      }
+    ]
+  },
+  {
+    "grpId": 1,
+    "name": "Phyrexian Crusader",
+    "manaCost": "{1}{B}{B}",
+    "power": "2",
+    "toughness": "2",
+    "types": "Creature",
+    "subtypes": "Phyrexian Zombie Knight",
+    "rulesText": "First strike, protection from red and from white\nInfect (This creature deals damage to creatures in the form of -1/-1 counters and to players in the form of poison counters.)",
+    "mechanicHelp": [
+      {
+        "keyword": "Infect",
+        "title": "Infect",
+        "description": "This creature deals damage to creatures in the form of -1/-1 counters and to players in the form of poison counters.",
+        "version": 1,
+        "reminderAt": 55
+      }
+    ]
+  },
+  {
+    "grpId": 1,
+    "name": "Plague Stinger",
+    "manaCost": "{1}{B}",
+    "power": "1",
+    "toughness": "1",
+    "types": "Creature",
+    "subtypes": "Phyrexian Insect Horror",
+    "rulesText": "Flying\nInfect (This creature deals damage to creatures in the form of -1/-1 counters and to players in the form of poison counters.)",
+    "mechanicHelp": [
+      {
+        "keyword": "Flying",
+        "title": "Flying",
+        "description": "This creature can't be blocked except by creatures with flying or reach.",
+        "version": 1
+      },
+      {
+        "keyword": "Infect",
+        "title": "Infect",
+        "description": "This creature deals damage to creatures in the form of -1/-1 counters and to players in the form of poison counters.",
+        "version": 1,
+        "reminderAt": 13
+      }
+    ]
+  },
+  {
+    "grpId": 1,
+    "name": "Plains",
+    "types": "Basic Land",
+    "subtypes": "Plains",
+    "rulesText": "({T}: Add {W}.)"
+  },
+  {
+    "grpId": 1,
+    "name": "Pollywog Prodigy",
+    "manaCost": "{1}{U}",
+    "power": "1",
+    "toughness": "3",
+    "types": "Creature",
+    "subtypes": "Frog Wizard",
+    "rulesText": "Evolve (Whenever a creature you control enters, if that creature has greater power or toughness than this creature, put a +1/+1 counter on this creature.)\nWhenever an opponent casts a noncreature spell with mana value less than Pollywog Prodigy's power, draw a card.",
+    "mechanicHelp": [
+      {
+        "keyword": "Evolve",
+        "title": "Evolve",
+        "description": "Whenever a creature you control enters, if that creature has greater power or toughness than this creature, put a +1/+1 counter on this creature.",
+        "version": 1,
+        "reminderAt": 6
+      }
+    ]
+  },
+  {
+    "grpId": 1,
+    "name": "Prismari, the Inspiration",
+    "manaCost": "{5}{U}{R}",
+    "power": "7",
+    "toughness": "7",
+    "types": "Legendary Creature",
+    "subtypes": "Elder Dragon",
+    "rulesText": "Flying\nWard—Pay 5 life.\nInstant and sorcery spells you cast have storm. (Whenever you cast an instant or sorcery spell, copy it for each spell cast before it this turn. You may choose new targets for the copies.)",
+    "mechanicHelp": [
+      {
+        "keyword": "Flying",
+        "title": "Flying",
+        "description": "This creature can't be blocked except by creatures with flying or reach.",
+        "version": 1
+      }
+    ]
+  },
+  {
+    "grpId": 1,
+    "name": "Quantum Misalignment",
+    "manaCost": "{4}{U}",
+    "types": "Sorcery",
+    "rulesText": "Create a token that's a copy of target creature you control, except it isn't legendary.\nRebound (If you cast this spell from your hand, exile it as it resolves. At the beginning of your next upkeep, you may cast this card from exile without paying its mana cost.)",
+    "mechanicHelp": [
+      {
+        "keyword": "Rebound",
+        "title": "Rebound",
+        "description": "If you cast this spell from your hand, exile it as it resolves. At the beginning of your next upkeep, you may cast this card from exile without paying its mana cost.",
+        "version": 1,
+        "reminderAt": 95
+      }
+    ]
+  },
+  {
+    "grpId": 1,
+    "name": "Raffine's Tower",
+    "types": "Land",
+    "subtypes": "Plains Island Swamp",
+    "rulesText": "({T}: Add {W}, {U}, or {B}.)\nRaffine's Tower enters tapped.\nCycling {3} ({3}, Discard this card: Draw a card.)",
+    "mechanicHelp": [
+      {
+        "keyword": "Cycling",
+        "title": "Cycling",
+        "description": "{3}, Discard this card: Draw a card.",
+        "cost": "{3}",
+        "version": 1,
+        "reminderAt": 71
+      }
+    ]
+  },
+  {
+    "grpId": 1,
+    "name": "Restoration Seminar",
+    "manaCost": "{5}{W}{W}",
+    "types": "Sorcery",
+    "subtypes": "Lesson",
+    "rulesText": "Return target nonland permanent card from your graveyard to the battlefield.\nParadigm (Then exile this spell. After you first resolve a spell with this name, you may cast a copy of it from exile without paying its mana cost at the beginning of each of your first main phases.)",
+    "mechanicHelp": [
+      {
+        "keyword": "Paradigm",
+        "title": "Paradigm",
+        "description": "Then exile this spell. After you first resolve a spell with this name, you may cast a copy of it from exile without paying its mana cost at the beginning of each of your first main phases.",
+        "version": 1,
+        "reminderAt": 85
+      }
+    ]
+  },
+  {
+    "grpId": 1,
+    "name": "Ritual Chamber",
+    "manaCost": "{3}{B}{B}",
+    "types": "Enchantment",
+    "subtypes": "Room",
+    "rulesText": "(You may cast either half. That door unlocks on the battlefield. As a sorcery, you may pay the mana cost of a locked door to unlock it.)\nWhen you unlock this door, create a 6/6 black Demon creature token with flying."
+  },
+  {
+    "grpId": 1,
+    "name": "Sacred Foundry",
+    "types": "Land",
+    "subtypes": "Mountain Plains",
+    "rulesText": "({T}: Add {R} or {W}.)\nAs Sacred Foundry enters, you may pay 2 life. If you don't, it enters tapped."
+  },
+  {
+    "grpId": 1,
+    "name": "Sakashima of a Thousand Faces",
+    "manaCost": "{3}{U}",
+    "power": "3",
+    "toughness": "1",
+    "types": "Legendary Creature",
+    "subtypes": "Human Rogue",
+    "rulesText": "You may have Sakashima of a Thousand Faces enter as a copy of another creature you control, except it has Sakashima of a Thousand Faces's other abilities.\nThe \"legend rule\" doesn't apply to permanents you control.\nPartner (You can have two commanders if both have partner.)",
+    "mechanicHelp": [
+      {
+        "keyword": "Partner",
+        "title": "Partner",
+        "description": "You can have two commanders if both have partner.",
+        "version": 1,
+        "reminderAt": 221
+      }
+    ]
+  },
+  {
+    "grpId": 1,
+    "name": "Samut, Tyrant of Naktamun",
+    "manaCost": "{1}{U}",
+    "power": "2",
+    "toughness": "1",
+    "types": "Legendary Creature",
+    "subtypes": "Human Wizard",
+    "rulesText": "Instant and sorcery spells you control have split second. (As long as a spell with split second is on the stack, players can't cast spells or activate abilities that aren't mana abilities.)"
+  },
+  {
+    "grpId": 1,
+    "name": "Scrubland",
+    "types": "Land",
+    "subtypes": "Plains Swamp",
+    "rulesText": "({T}: Add {W} or {B}.)"
+  },
+  {
+    "grpId": 1,
+    "name": "Shriek Raptor",
+    "manaCost": "{3}{W}{W}",
+    "power": "2",
+    "toughness": "3",
+    "types": "Creature",
+    "subtypes": "Phyrexian Bird",
+    "rulesText": "Flying\nInfect (This creature deals damage to creatures in the form of -1/-1 counters and to players in the form of poison counters.)",
+    "mechanicHelp": [
+      {
+        "keyword": "Flying",
+        "title": "Flying",
+        "description": "This creature can't be blocked except by creatures with flying or reach.",
+        "version": 1
+      },
+      {
+        "keyword": "Infect",
+        "title": "Infect",
+        "description": "This creature deals damage to creatures in the form of -1/-1 counters and to players in the form of poison counters.",
+        "version": 1,
+        "reminderAt": 13
+      }
+    ]
+  },
+  {
+    "grpId": 1,
+    "name": "Silver Shroud Costume",
+    "manaCost": "{2}",
+    "types": "Artifact",
+    "subtypes": "Equipment",
+    "rulesText": "Flash\nWhen Silver Shroud Costume enters, attach it to target creature you control. That creature gains shroud until end of turn. (It can't be the target of spells or abilities.)\nEquipped creature can't be blocked.\nEquip {3}",
+    "mechanicHelp": [
+      {
+        "keyword": "Flash",
+        "title": "Flash",
+        "description": "You may cast this spell any time you could cast an instant.",
+        "version": 1
+      }
+    ]
+  },
+  {
+    "grpId": 1,
+    "name": "Sinister Gnarlbark",
+    "manaCost": "{2}{B}",
+    "power": "0",
+    "toughness": "4",
+    "types": "Creature",
+    "subtypes": "Treefolk Warlock",
+    "rulesText": "At the beginning of your end step, draw a card and blight 1. (Put a -1/-1 counter on a creature you control.)"
+  },
+  {
+    "grpId": 1,
+    "name": "Skithiryx, the Blight Dragon",
+    "manaCost": "{3}{B}{B}",
+    "power": "4",
+    "toughness": "4",
+    "types": "Legendary Creature",
+    "subtypes": "Phyrexian Dragon Skeleton",
+    "rulesText": "Flying\nInfect (This creature deals damage to creatures in the form of -1/-1 counters and to players in the form of poison counters.)\n{B}: Skithiryx, the Blight Dragon gains haste until end of turn.\n{B}{B}: Regenerate Skithiryx.",
+    "mechanicHelp": [
+      {
+        "keyword": "Flying",
+        "title": "Flying",
+        "description": "This creature can't be blocked except by creatures with flying or reach.",
+        "version": 1
+      },
+      {
+        "keyword": "Infect",
+        "title": "Infect",
+        "description": "This creature deals damage to creatures in the form of -1/-1 counters and to players in the form of poison counters.",
+        "version": 1,
+        "reminderAt": 13
+      }
+    ]
+  },
+  {
+    "grpId": 1,
+    "name": "Skrelv, Defector Mite",
+    "manaCost": "{W}",
+    "power": "1",
+    "toughness": "1",
+    "types": "Legendary Artifact Creature",
+    "subtypes": "Phyrexian Mite",
+    "rulesText": "Toxic 1\nSkrelv, Defector Mite can't block.\n{W/P}, {T}: Choose a color. Another target creature you control gains toxic 1 and hexproof from that color until end of turn. It can't be blocked by creatures of that color this turn. ({W/P} can be paid with either {W} or 2 life.)"
+  },
+  {
+    "grpId": 1,
+    "name": "Smothering Tithe",
+    "manaCost": "{3}{W}",
+    "types": "Enchantment",
+    "rulesText": "Whenever an opponent draws a card, that player may pay {2}. If the player doesn't, you create a Treasure token. (It's an artifact with \"{T}, Sacrifice this token: Add one mana of any color.\")"
+  },
+  {
+    "grpId": 1,
+    "name": "Snow-Covered Forest",
+    "types": "Basic Snow Land",
+    "subtypes": "Forest",
+    "rulesText": "({T}: Add {G}.)"
+  },
+  {
+    "grpId": 1,
+    "name": "Snow-Covered Island",
+    "types": "Basic Snow Land",
+    "subtypes": "Island",
+    "rulesText": "({T}: Add {U}.)"
+  },
+  {
+    "grpId": 1,
+    "name": "Snow-Covered Plains",
+    "types": "Basic Snow Land",
+    "subtypes": "Plains",
+    "rulesText": "({T}: Add {W}.)"
+  },
+  {
+    "grpId": 1,
+    "name": "Snow-Covered Swamp",
+    "types": "Basic Snow Land",
+    "subtypes": "Swamp",
+    "rulesText": "({T}: Add {B}.)"
+  },
+  {
+    "grpId": 1,
+    "name": "Spara's Headquarters",
+    "types": "Land",
+    "subtypes": "Forest Plains Island",
+    "rulesText": "({T}: Add {G}, {W}, or {U}.)\nSpara's Headquarters enters tapped.\nCycling {3} ({3}, Discard this card: Draw a card.)",
+    "mechanicHelp": [
+      {
+        "keyword": "Cycling",
+        "title": "Cycling",
+        "description": "{3}, Discard this card: Draw a card.",
+        "cost": "{3}",
+        "version": 1,
+        "reminderAt": 76
+      }
+    ]
+  },
+  {
+    "grpId": 1,
+    "name": "Starfield Shepherd",
+    "manaCost": "{3}{W}{W}",
+    "power": "3",
+    "toughness": "2",
+    "types": "Creature",
+    "subtypes": "Angel",
+    "rulesText": "Flying\nWhen this creature enters, search your library for a basic Plains card or a creature card with mana value 1 or less, reveal it, put it into your hand, then shuffle.\nWarp {1}{W} (You may cast this card from your hand for its warp cost. Exile this creature at the beginning of the next end step, then you may cast it from exile on a later turn.)",
+    "mechanicHelp": [
+      {
+        "keyword": "Flying",
+        "title": "Flying",
+        "description": "This creature can't be blocked except by creatures with flying or reach.",
+        "version": 1
+      },
+      {
+        "keyword": "Warp",
+        "title": "Warp",
+        "description": "You may cast this card from your hand for its warp cost. Exile this creature at the beginning of the next end step, then you may cast it from exile on a later turn.",
+        "cost": "{1}{W}",
+        "version": 1,
+        "reminderAt": 183
+      }
+    ]
+  },
+  {
+    "grpId": 1,
+    "name": "Steam Vents",
+    "types": "Land",
+    "subtypes": "Island Mountain",
+    "rulesText": "({T}: Add {U} or {R}.)\nAs Steam Vents enters, you may pay 2 life. If you don't, it enters tapped."
+  },
+  {
+    "grpId": 1,
+    "name": "Stifle",
+    "manaCost": "{U}",
+    "types": "Instant",
+    "rulesText": "Counter target activated or triggered ability. (Mana abilities can't be targeted.)"
+  },
+  {
+    "grpId": 1,
+    "name": "Stomping Ground",
+    "types": "Land",
+    "subtypes": "Mountain Forest",
+    "rulesText": "({T}: Add {R} or {G}.)\nAs Stomping Ground enters, you may pay 2 life. If you don't, it enters tapped."
+  },
+  {
+    "grpId": 1,
+    "name": "Swamp",
+    "types": "Basic Land",
+    "subtypes": "Swamp",
+    "rulesText": "({T}: Add {B}.)"
+  },
+  {
+    "grpId": 1,
+    "name": "Sword of Truth and Justice",
+    "manaCost": "{3}",
+    "types": "Artifact",
+    "subtypes": "Equipment",
+    "rulesText": "Equipped creature gets +2/+2 and has protection from white and from blue.\nWhenever equipped creature deals combat damage to a player, put a +1/+1 counter on a creature you control, then proliferate. (Choose any number of permanents and/or players, then give each another counter of each kind already there.)\nEquip {2}"
+  },
+  {
+    "grpId": 1,
+    "name": "Sygg, River Cutthroat",
+    "manaCost": "{U/B}{U/B}",
+    "power": "1",
+    "toughness": "3",
+    "types": "Legendary Creature",
+    "subtypes": "Merfolk Rogue",
+    "rulesText": "At the beginning of each end step, if an opponent lost 3 or more life this turn, you may draw a card. (Damage causes loss of life.)"
+  },
+  {
+    "grpId": 1,
+    "name": "Sylvan Safekeeper",
+    "manaCost": "{G}",
+    "power": "1",
+    "toughness": "1",
+    "types": "Creature",
+    "subtypes": "Human Wizard",
+    "rulesText": "Sacrifice a land: Target creature you control gains shroud until end of turn. (It can't be the target of spells or abilities.)"
+  },
+  {
+    "grpId": 1,
+    "name": "Sylvia Brightspear",
+    "manaCost": "{2}{W}",
+    "power": "2",
+    "toughness": "2",
+    "types": "Legendary Creature",
+    "subtypes": "Human Knight",
+    "rulesText": "Partner with Khorvath Brightflame (When this creature enters, target player may put Khorvath into their hand from their library, then shuffle.)\nDouble strike\nDragons your team controls have double strike.",
+    "mechanicHelp": [
+      {
+        "keyword": "Partner with",
+        "title": "Partner with Khorvath Brightflame",
+        "description": "When this creature enters, target player may put Khorvath into their hand from their library, then shuffle.",
+        "version": 1,
+        "reminderAt": 33
+      },
+      {
+        "keyword": "Double Strike",
+        "title": "Double Strike",
+        "description": "This creature deals both first-strike and regular combat damage.",
+        "version": 1
+      }
+    ]
+  },
+  {
+    "grpId": 1,
+    "name": "Taiga",
+    "types": "Land",
+    "subtypes": "Mountain Forest",
+    "rulesText": "({T}: Add {R} or {G}.)"
+  },
+  {
+    "grpId": 1,
+    "name": "Tandem Lookout",
+    "manaCost": "{2}{U}",
+    "power": "2",
+    "toughness": "1",
+    "types": "Creature",
+    "subtypes": "Human Scout",
+    "rulesText": "Soulbond (You may pair this creature with another unpaired creature when either enters. They remain paired for as long as you control both of them.)\nAs long as Tandem Lookout is paired with another creature, each of those creatures has \"Whenever this creature deals damage to an opponent, draw a card.\"",
+    "mechanicHelp": [
+      {
+        "keyword": "Soulbond",
+        "title": "Soulbond",
+        "description": "You may pair this creature with another unpaired creature when either enters. They remain paired for as long as you control both of them.",
+        "version": 1,
+        "reminderAt": 8
+      }
+    ]
+  },
+  {
+    "grpId": 1,
+    "name": "Tangle Wire",
+    "manaCost": "{3}",
+    "types": "Artifact",
+    "rulesText": "Fading 4 (This artifact enters with four fade counters on it. At the beginning of your upkeep, remove a fade counter from it. If you can't, sacrifice it.)\nAt the beginning of each player's upkeep, that player taps an untapped artifact, creature, or land they control for each fade counter on Tangle Wire.",
+    "mechanicHelp": [
+      {
+        "keyword": "Fading",
+        "title": "Fading 4",
+        "description": "This artifact enters with four fade counters on it. At the beginning of your upkeep, remove a fade counter from it. If you can't, sacrifice it.",
+        "version": 1,
+        "reminderAt": 8
+      }
+    ]
+  },
+  {
+    "grpId": 1,
+    "name": "Teferi's Protection",
+    "manaCost": "{2}{W}",
+    "types": "Instant",
+    "rulesText": "Until your next turn, your life total can't change and you gain protection from everything. All permanents you control phase out. (While they're phased out, they're treated as though they don't exist. They phase in before you untap during your untap step.)\nExile Teferi's Protection."
+  },
+  {
+    "grpId": 1,
+    "name": "Temple Garden",
+    "types": "Land",
+    "subtypes": "Forest Plains",
+    "rulesText": "({T}: Add {G} or {W}.)\nAs Temple Garden enters, you may pay 2 life. If you don't, it enters tapped."
+  },
+  {
+    "grpId": 1,
+    "name": "The Great Synthesis",
+    "types": "Enchantment",
+    "subtypes": "Saga",
+    "rulesText": "(As this Saga enters and after your draw step, add a lore counter.)\nI — Draw cards equal to the number of cards in your hand. You have no maximum hand size for as long as you control The Great Synthesis.\nII — Return all non-Phyrexian creatures to their owners' hands.\nIII — You may cast any number of spells from your hand without paying their mana cost. Exile The Great Synthesis, then return it to the battlefield (front face up)."
+  },
+  {
+    "grpId": 1,
+    "name": "The Lonely Mountain",
+    "types": "Land",
+    "subtypes": "Mountain",
+    "rulesText": "({T}: Add {R}.)\nThis land enters tapped unless you control an Equipment.\n{4}{R}, {T}: Create a 2/2 red Dwarf creature token. This ability costs {1} less to activate for each Equipment you control. Activate only as a sorcery."
+  },
+  {
+    "grpId": 1,
+    "name": "Thran Power Suit",
+    "manaCost": "{2}",
+    "types": "Artifact",
+    "subtypes": "Equipment",
+    "rulesText": "Equipped creature gets +1/+1 for each Aura and Equipment attached to it and has ward {2}. (Whenever equipped creature becomes the target of a spell or ability an opponent controls, counter it unless that player pays {2}.)\nEquip {2} ({2}: Attach to target creature you control. Equip only as a sorcery.)",
+    "mechanicHelp": [
+      {
+        "keyword": "Equip",
+        "title": "Equip",
+        "description": "{2}: Attach to target creature you control. Equip only as a sorcery.",
+        "cost": "{2}",
+        "version": 1,
+        "reminderAt": 231
+      }
+    ]
+  },
+  {
+    "grpId": 1,
+    "name": "Thrumming Stone",
+    "manaCost": "{5}",
+    "types": "Legendary Artifact",
+    "rulesText": "Spells you cast have ripple 4. (Whenever you cast a spell, you may reveal the top four cards of your library. You may cast spells with the same name as that spell from among the revealed cards without paying their mana costs. Put the rest on the bottom of your library.)"
+  },
+  {
+    "grpId": 1,
+    "name": "Tifa, Martial Artist",
+    "manaCost": "{1}{R}{G}{W}",
+    "power": "4",
+    "toughness": "4",
+    "types": "Legendary Creature",
+    "subtypes": "Human Monk",
+    "rulesText": "Melee (Whenever this creature attacks, it gets +1/+1 until end of turn for each opponent you attacked this combat.)\nWhenever one or more creatures you control with power 7 or greater deal combat damage to a player, untap all creatures you control. If it's the first combat phase of your turn, there is an additional combat phase after this phase.",
+    "mechanicHelp": [
+      {
+        "keyword": "Melee",
+        "title": "Melee",
+        "description": "Whenever this creature attacks, it gets +1/+1 until end of turn for each opponent you attacked this combat.",
+        "version": 1,
+        "reminderAt": 5
+      }
+    ]
+  },
+  {
+    "grpId": 1,
+    "name": "Tine Shrike",
+    "manaCost": "{3}{W}",
+    "power": "2",
+    "toughness": "1",
+    "types": "Creature",
+    "subtypes": "Phyrexian Bird",
+    "rulesText": "Flying\nInfect (This creature deals damage to creatures in the form of -1/-1 counters and to players in the form of poison counters.)",
+    "mechanicHelp": [
+      {
+        "keyword": "Flying",
+        "title": "Flying",
+        "description": "This creature can't be blocked except by creatures with flying or reach.",
+        "version": 1
+      },
+      {
+        "keyword": "Infect",
+        "title": "Infect",
+        "description": "This creature deals damage to creatures in the form of -1/-1 counters and to players in the form of poison counters.",
+        "version": 1,
+        "reminderAt": 13
+      }
+    ]
+  },
+  {
+    "grpId": 1,
+    "name": "Tireless Provisioner",
+    "manaCost": "{2}{G}",
+    "power": "3",
+    "toughness": "2",
+    "types": "Creature",
+    "subtypes": "Elf Scout",
+    "rulesText": "Landfall — Whenever a land you control enters, create a Food token or a Treasure token. (Food is an artifact with \"{2}, {T}, Sacrifice this token: You gain 3 life.\" Treasure is an artifact with \"{T}, Sacrifice this token: Add one mana of any color.\")"
+  },
+  {
+    "grpId": 1,
+    "name": "Tropical Island",
+    "types": "Land",
+    "subtypes": "Forest Island",
+    "rulesText": "({T}: Add {G} or {U}.)"
+  },
+  {
+    "grpId": 1,
+    "name": "Tundra",
+    "types": "Land",
+    "subtypes": "Plains Island",
+    "rulesText": "({T}: Add {W} or {U}.)"
+  },
+  {
+    "grpId": 1,
+    "name": "Undercity Sewers",
+    "types": "Land",
+    "subtypes": "Island Swamp",
+    "rulesText": "({T}: Add {U} or {B}.)\nUndercity Sewers enters tapped.\nWhen Undercity Sewers enters, surveil 1. (Look at the top card of your library. You may put it into your graveyard.)"
+  },
+  {
+    "grpId": 1,
+    "name": "Underground Mortuary",
+    "types": "Land",
+    "subtypes": "Swamp Forest",
+    "rulesText": "({T}: Add {B} or {G}.)\nUnderground Mortuary enters tapped.\nWhen Underground Mortuary enters, surveil 1. (Look at the top card of your library. You may put it into your graveyard.)"
+  },
+  {
+    "grpId": 1,
+    "name": "Underground Sea",
+    "types": "Land",
+    "subtypes": "Island Swamp",
+    "rulesText": "({T}: Add {U} or {B}.)"
+  },
+  {
+    "grpId": 1,
+    "name": "Unholy Annex",
+    "manaCost": "{2}{B}",
+    "types": "Enchantment",
+    "subtypes": "Room",
+    "rulesText": "(You may cast either half. That door unlocks on the battlefield. As a sorcery, you may pay the mana cost of a locked door to unlock it.)\nAt the beginning of your end step, draw a card. If you control a Demon, each opponent loses 2 life and you gain 2 life. Otherwise, you lose 2 life."
+  },
+  {
+    "grpId": 1,
+    "name": "Unwanted Remake",
+    "manaCost": "{W}",
+    "types": "Instant",
+    "rulesText": "Destroy target creature. Its controller manifests dread. (That player looks at the top two cards of their library, then puts one onto the battlefield face down as a 2/2 creature and the other into their graveyard. If it's a creature card, it can be turned face up any time for its mana cost.)"
+  },
+  {
+    "grpId": 1,
+    "name": "Urza's Saga",
+    "types": "Enchantment Land",
+    "subtypes": "Urza's Saga",
+    "rulesText": "(As this Saga enters and after your draw step, add a lore counter. Sacrifice after III.)\nI — Urza's Saga gains \"{T}: Add {C}.\"\nII — Urza's Saga gains \"{2}, {T}: Create a 0/0 colorless Construct artifact creature token with 'This token gets +1/+1 for each artifact you control.'\"\nIII — Search your library for an artifact card with mana cost {0} or {1}, put it onto the battlefield, then shuffle."
+  },
+  {
+    "grpId": 1,
+    "name": "Viral Drake",
+    "manaCost": "{3}{U}",
+    "power": "1",
+    "toughness": "4",
+    "types": "Creature",
+    "subtypes": "Phyrexian Drake",
+    "rulesText": "Flying\nInfect (This creature deals damage to creatures in the form of -1/-1 counters and to players in the form of poison counters.)\n{3}{U}: Proliferate. (Choose any number of permanents and/or players, then give each another counter of each kind already there.)",
+    "mechanicHelp": [
+      {
+        "keyword": "Flying",
+        "title": "Flying",
+        "description": "This creature can't be blocked except by creatures with flying or reach.",
+        "version": 1
+      },
+      {
+        "keyword": "Infect",
+        "title": "Infect",
+        "description": "This creature deals damage to creatures in the form of -1/-1 counters and to players in the form of poison counters.",
+        "version": 1,
+        "reminderAt": 13
+      }
+    ]
+  },
+  {
+    "grpId": 1,
+    "name": "Volcanic Island",
+    "types": "Land",
+    "subtypes": "Island Mountain",
+    "rulesText": "({T}: Add {U} or {R}.)"
+  },
+  {
+    "grpId": 1,
+    "name": "Walk the Aeons",
+    "manaCost": "{4}{U}{U}",
+    "types": "Sorcery",
+    "rulesText": "Buyback—Sacrifice three Islands. (You may sacrifice three Islands in addition to any other costs as you cast this spell. If you do, put this card into your hand as it resolves.)\nTarget player takes an extra turn after this one.",
+    "mechanicHelp": [
+      {
+        "keyword": "Buyback",
+        "title": "Buyback—Sacrifice three Islands",
+        "description": "You may sacrifice three Islands in addition to any other costs as you cast this spell. If you do, put this card into your hand as it resolves.",
+        "version": 1,
+        "reminderAt": 32
+      }
+    ]
+  },
+  {
+    "grpId": 1,
+    "name": "Watery Grave",
+    "types": "Land",
+    "subtypes": "Island Swamp",
+    "rulesText": "({T}: Add {U} or {B}.)\nAs Watery Grave enters, you may pay 2 life. If you don't, it enters tapped."
+  },
+  {
+    "grpId": 1,
+    "name": "Whispering Specter",
+    "manaCost": "{1}{B}{B}",
+    "power": "1",
+    "toughness": "1",
+    "types": "Creature",
+    "subtypes": "Phyrexian Specter",
+    "rulesText": "Flying\nInfect (This creature deals damage to creatures in the form of -1/-1 counters and to players in the form of poison counters.)\nWhenever Whispering Specter deals combat damage to a player, you may sacrifice it. If you do, that player discards a card for each poison counter they have.",
+    "mechanicHelp": [
+      {
+        "keyword": "Flying",
+        "title": "Flying",
+        "description": "This creature can't be blocked except by creatures with flying or reach.",
+        "version": 1
+      },
+      {
+        "keyword": "Infect",
+        "title": "Infect",
+        "description": "This creature deals damage to creatures in the form of -1/-1 counters and to players in the form of poison counters.",
+        "version": 1,
+        "reminderAt": 13
+      }
+    ]
+  },
+  {
+    "grpId": 1,
+    "name": "Winged Boots",
+    "manaCost": "{1}{U}",
+    "types": "Artifact",
+    "subtypes": "Equipment",
+    "rulesText": "Equipped creature has flying and ward {4}. (Whenever equipped creature becomes the target of a spell or ability an opponent controls, counter it unless that player pays {4}.)\nEquip {1}"
+  },
+  {
+    "grpId": 1,
+    "name": "Winnowing",
+    "manaCost": "{4}{W}{W}",
+    "types": "Sorcery",
+    "rulesText": "Convoke (Your creatures can help cast this spell. Each creature you tap while casting this spell pays for {1} or one mana of that creature's color.)\nFor each player, you choose a creature that player controls. Then each player sacrifices all other creatures they control that don't share a creature type with the chosen creature they control.",
+    "mechanicHelp": [
+      {
+        "keyword": "Convoke",
+        "title": "Convoke",
+        "description": "Your creatures can help cast this spell. Each creature you tap while casting this spell pays for {1} or one mana of that creature's color.",
+        "version": 1,
+        "reminderAt": 7
+      }
+    ]
+  },
+  {
+    "grpId": 1,
+    "name": "Wizard's Staff",
+    "manaCost": "{1}{U}",
+    "types": "Artifact",
+    "subtypes": "Equipment",
+    "rulesText": "Equipped creature has prowess. (Whenever its controller casts a noncreature spell, that creature gets +1/+1 until end of turn.)\nIf an ability of equipped creature triggers, that ability triggers an additional time.\nEquip Wizard {1}\nEquip {3}"
+  },
+  {
+    "grpId": 1,
+    "name": "Wrenn and Six",
+    "manaCost": "{R}{G}",
+    "types": "Legendary Planeswalker",
+    "subtypes": "Wrenn",
+    "rulesText": "[+1]: Return up to one target land card from your graveyard to your hand.\n[-1]: Wrenn and Six deals 1 damage to any target.\n[-7]: You get an emblem with \"Instant and sorcery cards in your graveyard have retrace.\" (You may cast instant and sorcery cards from your graveyard by discarding a land card in addition to paying their other costs.)"
+  },
+  {
+    "grpId": 1,
+    "name": "Zagoth Triome",
+    "types": "Land",
+    "subtypes": "Swamp Forest Island",
+    "rulesText": "({T}: Add {B}, {G}, or {U}.)\nZagoth Triome enters tapped.\nCycling {3} ({3}, Discard this card: Draw a card.)",
+    "mechanicHelp": [
+      {
+        "keyword": "Cycling",
+        "title": "Cycling",
+        "description": "{3}, Discard this card: Draw a card.",
+        "cost": "{3}",
+        "version": 1,
+        "reminderAt": 69
+      }
+    ]
+  }
+]

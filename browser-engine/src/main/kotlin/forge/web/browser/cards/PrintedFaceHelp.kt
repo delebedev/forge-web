@@ -4,7 +4,7 @@ import forge.card.ICardFace
 import forge.game.ability.AbilityFactory
 
 private const val HELP_VERSION = 1
-private val manaSymbols = Regex("""(?:\{[0-9WUBRGCSPXYZ/]+\})+""")
+internal val manaSymbols = Regex("""(?:\{[0-9WUBRGCSPXYZ/]+\})+""")
 private val goadParams = setOf("DB", "ValidTgts", "TgtPrompt")
 private val giftParams = setOf("DB", "TokenScript", "TokenOwner", "LockTokenScript", "GiftDescription", "TokenTapped")
 private val protectionColors = setOf("white", "blue", "black", "red", "green")
@@ -62,6 +62,9 @@ internal fun printedFaceHelp(
 
     for (raw in face.keywords) {
         val key = raw.substringBefore(':')
+        standaloneReminder(face, text, raw)?.let { reminder ->
+            add(reminder.help, inlineOnly = true) { it == reminder.declaration }
+        }
         if (key !in supportedKeywords && !key.startsWith("Protection from ")) continue
         val row = forgeMechanicHelp(listOf(raw)).singleOrNull() ?: continue
         if ('%' in row.description || '<' in row.description) continue
