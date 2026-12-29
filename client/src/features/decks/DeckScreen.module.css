@@ -111,6 +111,7 @@ button.name::after {
 }
 
 .unchecked ~ .body .piles {
+  scroll-padding-bottom: 72px;
   padding-bottom: 72px;
 }
 
