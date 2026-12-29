@@ -15,7 +15,7 @@ import { submitsNoTargets, targetCountText } from '@engine/runtime/prompts/targe
 import { actionVerb } from '@engine/state/game-events'
 import { singleCastPrice, legalActionKey, type CardView } from '@engine/state/gre-view-types'
 import type { BoardSnapshot } from '@engine/runtime/snapshot'
-import { type PlayerNames, shortName } from './player-names'
+import { commanderLabel, type PlayerNames, shortName } from './player-names'
 import { controllerLabel, stackEntries, stackTargetNames } from './stack'
 import type { SeatBoard } from '@engine/state/gre-projection'
 import { card, type Card, battlefield, seatDetails } from './cards'
@@ -27,13 +27,7 @@ type Phase = ReturnType<typeof turnDecision>
 export type NamedSeat = SeatBoard & { person?: string }
 
 export function seatName(seat: NamedSeat) {
-  return (
-    seat.person ||
-    (seat.commanderNames.length ? seat.commanderNames : seat.commanders.map((c) => c.name))
-      .filter(Boolean)
-      .join(' & ') ||
-    'Seat ' + seat.player.seatId
-  )
+  return seat.person || commanderLabel(seat)
 }
 
 /** The opponent whose plate or zones are shown, where a duel's texts say "Opponent". */

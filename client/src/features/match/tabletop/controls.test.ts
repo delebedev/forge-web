@@ -147,7 +147,7 @@ test('automatic play clears the previous action and leaves the turn in the compa
     button: '',
     disabled: true,
   })
-  expect(on('confirm').hidden).toBe(true)
+  expect(on('confirm').hidden).toBe(false)
   expect(window('End', 'Ending', { phase: 'watch', on })).toMatchObject({
     headline: 'Opponent’s turn',
     button: '',
@@ -163,6 +163,9 @@ test('desktop waiting leaves the action area clear until the player has priority
   expect(on('headline').innerHTML).toBe('<span class="spoken">Opponent’s turn</span>')
   expect(window('', 'Main1', desktop)).toMatchObject({ button: 'Pass', disabled: false })
   expect(on('confirm').hidden).toBe(false)
+  expect(on('headline').innerHTML).toBe('<span class="spoken">Your priority, main phase</span>')
+  window('DeclareBlock', 'Combat', { ...desktop, phase: 'block' })
+  expect(on('headline').innerHTML).toBe('<span class="spoken">Declare blockers</span>')
 })
 
 test('the compact replay heading shows whose turn it is', () => {

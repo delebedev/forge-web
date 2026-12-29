@@ -307,7 +307,8 @@ export function drawControls(
     } else if (scene.phase === 'watch') {
       // Compact layouts have no phase track. Keep the turn in the heading there.
       display(scene.turnTitle, '', '', '', false, 'plain', { turn: desktop ? '' : undefined })
-      confirmButton.hidden = true
+      // Keep the compact footer's last action slot so adjacent targets stay put.
+      confirmButton.hidden = desktop || scene.readOnly
     } else if (scene.phase === 'done') {
       display('Game over', '', 'Result', 'check', false)
     } else if (scene.freeCast.length) {
