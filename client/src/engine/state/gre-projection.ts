@@ -33,7 +33,13 @@ import {
   visibleHandCards,
 } from './gre-zone-queries'
 import { ActionType, GameObjectType, ZoneType, type Action } from '../generated/gre'
-import { objectName, objectZoneType, presentationGrpId, presentationObject } from './gre-tables'
+import {
+  objectName,
+  objectZoneType,
+  presentationGrpId,
+  presentationObject,
+  sourceName,
+} from './gre-tables'
 import { withAttackTargets } from './combat-view'
 import { permanentState } from './permanent-state'
 import { targetSpecAbilityIds, targetSpecArrows } from './target-spec'
@@ -278,17 +284,31 @@ export function buildBoardProjection(
   const stackTargets = stack.some((card) => card.abilityModes?.length)
     ? targetSpecAbilityIds(visibleRows)
     : new Map<number, Set<number>>()
-  const publicSource = (id: number) => {
+  const shownSource = (id: number) => {
     const source = tables.objects.get(id)
-    if (!source?.grpId || source.isFacedown || !objectVisibleToViewer(source, viewerSeatId)) {
+    return source?.grpId && !source.isFacedown && objectVisibleToViewer(source, viewerSeatId)
+      ? presentationObject(source, tables)
+      : undefined
+  }
+  const grantSource = (id: number) => {
+    const source = shownSource(id)
+    const emblem = source?.type === GameObjectType.Emblem
+    return {
+      name: sourceName(source, cardMeta),
+      meta: cardMeta.get((emblem ? source.objectSourceGrpId : source?.grpId) ?? 0),
+    }
+  }
+  const publicSource = (id: number) => {
+    const source = shownSource(id)
+    if (!source) {
       return
     }
     const zone = objectZoneType(id, tables)
     if (zone !== ZoneType.Battlefield && zone !== ZoneType.Stack && zone !== ZoneType.Graveyard) {
       return
     }
-    const meta = cardMeta.get(presentationGrpId(source, tables))
-    const name = objectName(presentationObject(source, tables), cardMeta)
+    const meta = cardMeta.get(source.grpId ?? 0)
+    const name = objectName(source, cardMeta)
     if (!meta || !name) {
       return
     }
@@ -325,7 +345,14 @@ export function buildBoardProjection(
       restrictions.set(action.instanceId, causes)
     }
   }
-  const decorate = permanentState(visibleRows, cardMeta, tables.objects, publicSource, restrictions)
+  const decorate = permanentState(
+    visibleRows,
+    cardMeta,
+    tables.objects,
+    publicSource,
+    restrictions,
+    grantSource,
+  )
   const seatIds = [viewerSeatId, ...players.filter((p) => !p.isViewer).map((p) => p.seatId)]
   const commanderIds = commanderTaxes(visibleRows, tables)
   const exiles = new Map(

@@ -27,6 +27,7 @@ export function permanentState(
   objects?: ReadonlyMap<number, GameObject>,
   publicSource: (id: number) => EffectSource | undefined = () => undefined,
   restrictions?: ReadonlyMap<number, NonNullable<CardView['activationRestrictions']>>,
+  grantSource: (id: number) => { name?: string; meta?: CardMeta } = () => ({}),
 ): (card: CardView) => CardView {
   const persistent = [...annotations]
   const keywordNames = new Map<number, string>(GRANTED_KEYWORDS)
@@ -59,6 +60,7 @@ export function permanentState(
   const statSources = new Map<number, Map<number, EffectSource>>()
   const modified = new Map<number, CardView['modifiedStats']>()
   const grantedAbilities = new Map<number, Set<number>>()
+  const grantedRules = new Map<number, NonNullable<CardView['grantedRules']>>()
   const classLevels = new Map<number, number>()
   const loyaltyUses = new Map<number, number>()
   const abilityUses = new Map<number, { grpId: number; usesRemaining: number }[]>()
@@ -181,13 +183,32 @@ export function permanentState(
       }
     }
     if (annotationHasType(annotation, AnnotationType.AddAbility)) {
-      const grantedIds = annotationDetailInts(annotation, 'grpid').filter((id) =>
-        keywordNames.has(id),
-      )
+      const rowIds = annotationDetailInts(annotation, 'grpid')
+      const grantedIds = rowIds.filter((id) => keywordNames.has(id))
+      const slots = annotationDetailInts(annotation, 'UniqueAbilityId')
+      const source = grantSource(annotationDetailInt(annotation, 'originalAbilityObjectZcid'))
+      const rules = rowIds.flatMap((grpId) => {
+        const text = keywordNames.has(grpId)
+          ? undefined
+          : abilityCard(grpId, source.meta, cardMeta)?.abilities?.[grpId]?.text.trim()
+        return text ? [{ grpId, text, from: source.name }] : []
+      })
       for (const id of affected) {
         const ids = grantedAbilities.get(id) ?? new Set<number>()
         grantedIds.forEach((grpId) => ids.add(grpId))
         grantedAbilities.set(id, ids)
+        // The row can outlast the ability; the permanent's own slot is what it still has.
+        const kept = rules.filter(({ grpId }) =>
+          objects
+            ?.get(id)
+            ?.uniqueAbilities?.some((slot) => slot.grpId === grpId && slots.includes(slot.id ?? 0)),
+        )
+        if (kept.length) {
+          grantedRules.set(id, [
+            ...(grantedRules.get(id) ?? []),
+            ...kept.map(({ text, from }) => ({ text, from })),
+          ])
+        }
       }
     }
   }
@@ -217,6 +238,7 @@ export function permanentState(
           ...(removed ? [] : (card.mechanicHelp ?? [])),
           ...granted.flatMap((grpId) => keywordHelp.get(grpId) ?? []),
         ],
+        grantedRules: grantedRules.get(card.instanceId),
         classLevel: classLevels.get(card.instanceId),
         loyaltyActivationsRemaining: loyaltyUses.get(card.instanceId),
         limitedAbilities: abilityUses.get(card.instanceId)?.flatMap(({ grpId, usesRemaining }) => {

@@ -37,6 +37,13 @@ function activationHelp(card: CardView): MechanicHelp[] {
       description: text,
     })
   }
+  for (const { text, from } of card.grantedRules ?? []) {
+    rows.push({
+      keyword: 'Granted ability',
+      title: from && from !== card.name ? `From ${from}` : 'Gained ability',
+      description: text,
+    })
+  }
   return rows
 }
 

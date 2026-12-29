@@ -3,7 +3,15 @@ import { applyGsm, EMPTY_GAME_STATE } from './gre-accumulator'
 import { buildBoardProjection } from './gre-projection'
 import type { CardMeta } from './gre-view-types'
 import { grantedKeywordRow } from '../testing/granted-keyword-row'
-import { GameStateType, ZoneType, type AnnotationInfo } from '../generated/gre'
+import {
+  AnnotationType,
+  GameObjectType,
+  GameStateType,
+  Visibility,
+  ZoneType,
+  type AnnotationInfo,
+  type GameObjectInfo,
+} from '../generated/gre'
 
 function counter(id: number, type: number, count: number): AnnotationInfo {
   return {
@@ -381,6 +389,76 @@ test('the hidden face of an own face-down permanent carries its counters and gra
       { type: 172, name: 'Stun', count: 2 },
     ],
   })
+})
+
+test('an ability an effect gives a permanent shows its text and source while the permanent has it', () => {
+  const source = { instanceId: 103, zoneId: 40, grpId: 103, visibility: Visibility.Public }
+  const holder = { instanceId: 101, grpId: 101, controllerSeatId: 1 }
+  const state = applyGsm(initial(), {
+    zones: [
+      { zoneId: 30, type: ZoneType.Battlefield, objectInstanceIds: [101, 102] },
+      { zoneId: 40, type: ZoneType.Exile, objectInstanceIds: [103] },
+    ],
+    gameObjects: [source, { ...holder, uniqueAbilities: [{ id: 50, grpId: 55 }] }],
+    persistentAnnotations: [
+      {
+        id: 30,
+        type: [9],
+        affectorId: 101,
+        affectedIds: [101],
+        details: [
+          { key: 'grpid', valueInt32: [55] },
+          { key: 'UniqueAbilityId', valueInt32: [50] },
+          { key: 'originalAbilityObjectZcid', valueInt32: [103] },
+        ],
+      },
+    ],
+  })
+  const meta = new Map<number, CardMeta>([
+    [103, { grpId: 103, titleId: 103, name: 'Gisa', abilities: { 55: { text: 'Draw a card.' } } }],
+    [104, { grpId: 104, titleId: 104, name: 'Bears' }],
+  ])
+  const after = (change: Parameters<typeof applyGsm>[1]) =>
+    buildBoardProjection(applyGsm(state, change), meta, false).battlefield[0]?.grantedRules
+  const from = (change: Partial<GameObjectInfo>) =>
+    after({ gameObjects: [{ ...source, ...change }] })
+  const row = (name?: string) => [{ text: 'Draw a card.', from: name }]
+
+  expect(after({})).toEqual(row('Gisa'))
+  expect(from({ name: 104 })).toEqual(row('Bears'))
+  expect(from({ type: GameObjectType.Emblem, grpId: 2, objectSourceGrpId: 103 })).toEqual(
+    row('Gisa emblem'),
+  )
+  expect(from({ isFacedown: true })).toEqual(row())
+  expect(from({ visibility: Visibility.Private })).toEqual(row())
+  expect(
+    after({
+      zones: [
+        { zoneId: 30, type: ZoneType.Battlefield, objectInstanceIds: [101, 102, 103] },
+        { zoneId: 40, type: ZoneType.Exile, objectInstanceIds: [] },
+      ],
+      gameObjects: [{ ...source, zoneId: 30, type: GameObjectType.Card, overlayGrpId: 104 }],
+      persistentAnnotations: [
+        {
+          id: 31,
+          type: [AnnotationType.CopiedObject, AnnotationType.LayeredEffect],
+          affectedIds: [103],
+          details: [
+            { key: 'LayeredEffectType', valueString: ['CopyObject'] },
+            { key: 'effect_id', valueInt32: [7] },
+            { key: 'copyFromGrpid', valueInt32: [104] },
+          ],
+        },
+      ],
+    }),
+  ).toEqual(row('Bears'))
+
+  // A later effect took the ability away, or left only another copy of it, while the row stays.
+  expect(after({ gameObjects: [holder] })).toBeUndefined()
+  expect(
+    after({ gameObjects: [{ ...holder, uniqueAbilities: [{ id: 51, grpId: 55 }] }] }),
+  ).toBeUndefined()
+  expect(after({ diffDeletedPersistentAnnotationIds: [30] })).toBeUndefined()
 })
 
 test('loyalty allowance retires and returns independently of counters and priority', () => {
