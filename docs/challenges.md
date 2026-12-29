@@ -30,7 +30,9 @@ Bundled challenges have one authored catalog: `client/public/challenges/*.pzl`.
 `bun run challenge:manifest` derives the frontend manifest from each file's
 metadata, and builds reject a stale manifest. Do not maintain a parallel
 TypeScript list. `Order:` sets the easy to hard curve that Next and the daily
-pick follow. `Mission:` gives the board a short version of the description.
+pick follow. `Mission:` names the objective and deadline on the mat. Tap it
+to read the title and full description. Use `ShowBrief:yes` to show essential
+opponent information on entry, including when opening a shared link.
 `Cover:` names the illustrated card. `Theme:` groups positions
 on the home page and `Difficulty:` supplies the Spellbook filter.
 

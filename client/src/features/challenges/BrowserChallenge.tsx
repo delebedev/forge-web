@@ -210,6 +210,9 @@ export function BrowserChallenge({ challengeId }: { challengeId: string }) {
         initialConfig={opening ? null : session.config}
         autoStart={!opening && session.browserPhase !== 'lost'}
         launchKey={session.launchKey}
+        puzzleBrief={
+          position ? { description: position.objective, expanded: position.showBrief } : undefined
+        }
         showDeckConfig={false}
         showHeader={false}
         showHeaderActions={false}

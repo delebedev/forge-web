@@ -52,7 +52,12 @@ export type BoardProps = {
   onBackToPlay?: () => void
   playAgainDisabled?: boolean
   onPlayAgain?: () => void
-  context?: { label: string; objective: string; turns?: number }
+  context?: {
+    label: string
+    objective: string
+    turns?: number
+    brief?: { description: string; expanded: boolean }
+  }
   backLabel?: string
   playAgainLabel?: string
   outcomeExtra?: ReactNode
@@ -67,6 +72,32 @@ export type BoardProps = {
   onReportBug?: () => void
   /** Stands on the table above everything the game draws, and under its dialogs. */
   visitor?: ReactNode
+}
+
+function PuzzleBrief({ context }: { context: NonNullable<BoardProps['context']> }) {
+  const ref = useRef<HTMLElement>(null)
+  useLayoutEffect(() => {
+    const section = ref.current!
+    const board = section.parentElement!
+    const reserve = () => board.style.setProperty('--brief-height', section.offsetHeight + 'px')
+    const observer = new ResizeObserver(reserve)
+    reserve()
+    observer.observe(section)
+    return () => {
+      observer.disconnect()
+      board.style.removeProperty('--brief-height')
+    }
+  }, [])
+  return (
+    <section ref={ref} className={styles.brief} aria-label="Puzzle objective">
+      <details open={context.brief?.expanded}>
+        <summary>{context.objective}</summary>
+        <div>
+          <strong>{context.label}</strong> {context.brief?.description}
+        </div>
+      </details>
+    </section>
+  )
 }
 
 type Recap = { play: () => void; label: RecapLabel; anchor?: DOMRect }
@@ -412,45 +443,30 @@ export function Board({
         <GameLogDrawer entries={board.gameLog ?? []} onClose={() => setGameLogOpen(false)} />
       )}
 
-      {context && (
-        <section className={styles.matchContext} aria-label="Puzzle objective">
-          {board.seatBoards ? (
-            <details>
-              <summary>{context.label}</summary>
-              <span>{context.objective}</span>
-            </details>
-          ) : (
-            <>
-              {context.turns && onBackToPlay && !outcome && (
-                <button
-                  className={styles.puzzleBack}
-                  type="button"
-                  aria-label={backLabel}
-                  onClick={onBackToPlay}
-                >
-                  <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">
-                    <path
-                      d="M14 5l-7 7 7 7"
-                      stroke="currentColor"
-                      strokeWidth="1.8"
-                      fill="none"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    />
-                  </svg>
-                </button>
-              )}
-              <strong>{context.label}</strong>
-              <span>{context.objective}</span>
-            </>
-          )}
-          {context.turns && board.turnNumber > 0 && !outcome && (
-            <span className={styles.turnsLeft}>
-              {Math.max(0, context.turns - board.turnNumber + 1)}{' '}
-              {context.turns - board.turnNumber + 1 === 1 ? 'turn' : 'turns'} remaining
-            </span>
-          )}
-        </section>
+      {context?.brief ? (
+        <PuzzleBrief context={context} key={context.label} />
+      ) : (
+        context && (
+          <section className={styles.matchContext} aria-label="Puzzle objective">
+            {board.seatBoards ? (
+              <details>
+                <summary>{context.label}</summary>
+                <span>{context.objective}</span>
+              </details>
+            ) : (
+              <>
+                <strong>{context.label}</strong>
+                <span>{context.objective}</span>
+              </>
+            )}
+            {context.turns && board.turnNumber > 0 && !outcome && (
+              <span className={styles.turnsLeft}>
+                {Math.max(0, context.turns - board.turnNumber + 1)}{' '}
+                {context.turns - board.turnNumber + 1 === 1 ? 'turn' : 'turns'} remaining
+              </span>
+            )}
+          </section>
+        )
       )}
 
       {friendOpening && <FriendOpeningWait kept={keptHand} others={others} />}

@@ -40,10 +40,8 @@ async function open(page: Page, id: string): Promise<void> {
   assert.equal(response?.status(), 200)
   await expect(page.locator('[data-board][data-turn="1"]')).toBeVisible({ timeout: 240_000 })
   diagnostics?.stage('board:ready')
-  const turns = BROWSER_CHALLENGES.find((challenge) => challenge.id === id)?.turns ?? 1
-  await expect(page.getByRole('region', { name: 'Puzzle objective' })).toContainText(
-    `${turns} turn${turns === 1 ? '' : 's'} remaining`,
-  )
+  const puzzle = BROWSER_CHALLENGES.find((challenge) => challenge.id === id)!
+  await expect(page.getByRole('region', { name: 'Puzzle objective' })).toContainText(puzzle.mission)
 }
 
 async function victory(page: Page): Promise<void> {
@@ -147,7 +145,7 @@ async function qualify(): Promise<void> {
     timeout: 60_000,
   })
   await expect(page.getByRole('region', { name: 'Puzzle objective' })).toContainText(
-    'Deal 3 damage.',
+    'Deal 3 damage this turn',
   )
   await page.getByRole('dialog').getByRole('button', { name: 'Retry' }).click()
   await expect(page.locator('[data-board][data-turn="1"]')).toBeVisible({ timeout: 90_000 })

@@ -56,6 +56,7 @@ const challenges = readdirSync(challengesDir)
       cover,
       theme,
       mission,
+      showBrief: fields.get('ShowBrief') === 'yes',
       difficulty,
       ...(solution && { solution }),
       turns,
