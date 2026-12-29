@@ -7,6 +7,7 @@ import {
   trackGameStart,
   trackBrowserLifecycle,
   trackGameRecovery,
+  trackGameResume,
   trackEngineUnsupported,
   trackLogin,
   trackDeckDeleted,
@@ -309,6 +310,41 @@ test('a failed recovery names why its replay failed', () => {
   expect(events[0]).toMatchObject({
     name: 'game-recovery',
     data: { outcome: 'failed', duration_ms: 1234, reason: 'decision-differs' },
+  })
+})
+
+test('a failed reopening names the match size, how far it got and the saved request', () => {
+  const { events } = captureAnalytics(true)
+  const context = {
+    execution: 'browser' as const,
+    attemptId: 'attempt-2',
+    matchId: 'browser-2',
+    gameType: 'commander' as const,
+  }
+  const decision = { found: 'absent' as const, request: 'GroupReq' }
+
+  trackGameRecovery('failed', context, 1, 'decision-differs', undefined, undefined, decision)
+  trackGameResume('failed', context, {
+    reason: 'decision-differs',
+    decision,
+    players: 4,
+    boardObjects: 90,
+    reopened: 2,
+    pageDied: true,
+    step: 'replay',
+    inputsDone: 7,
+  })
+
+  const request = { saved_request: 'absent', request_type: 'GroupReq' }
+  expect(events[0]?.data).toMatchObject(request)
+  expect(events[1]?.data).toMatchObject({
+    ...request,
+    players: 4,
+    board_objects: 90,
+    reopened: 2,
+    page_died: true,
+    step: 'replay',
+    inputs_done: 7,
   })
 })
 

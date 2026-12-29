@@ -1534,6 +1534,8 @@ for (const [thrown, reason] of [
     new recovery.BrowserRecoveryError(
       'The recovered decision differs from the saved match.',
       'decision-differs',
+      undefined,
+      { found: 'absent', request: 'GroupReq' },
     ),
     'decision-differs',
   ],
@@ -1588,7 +1590,7 @@ for (const [thrown, reason] of [
         reason,
         undefined,
         undefined,
-        undefined,
+        thrown instanceof recovery.BrowserRecoveryError ? thrown.decision : undefined,
       )
     } finally {
       session.clear()
@@ -2610,6 +2612,25 @@ describe('resuming a saved browser match', () => {
       expect(third.snapshot().browserPhase).toBe('idle')
       expect(f.saved.saved).toEqual(original)
       expect(await third.resumeOffer()).toMatchObject({ status: 'retry' })
+    })
+
+    it('a failed reopening says how far it got and what the replay found', async () => {
+      const f = dying()
+      const decision = { found: 'changed' as const, request: 'GroupReq' }
+      f.replay.mockImplementation((_engine, _match, _config, _plan, _signal, onProgress) => {
+        onProgress?.(3, 26)
+        return Promise.reject(
+          new recovery.BrowserRecoveryError('Differs', 'decision-differs', undefined, decision),
+        )
+      })
+      await f.load()
+      expect(f.events().at(-1)).toMatchObject({
+        outcome: 'failed',
+        reason: 'decision-differs',
+        decision,
+        step: 'replay',
+        inputsDone: 3,
+      })
     })
 
     it('a reopening that works starts the count again', async () => {

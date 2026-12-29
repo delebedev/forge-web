@@ -89,9 +89,10 @@ export class MatchReopenings {
 
   /** The player asked for one more, which also holds if the page first reloads for a new release. */
   allowOne(matchId: string): void {
-    if (this.stopped(matchId)) {
-      write({ ...stored(matchId), failed: FAILED_LIMIT - 1 })
-    }
+    const value = stored(matchId)
+    // One whose page died is counted only once it is taken.
+    const uncounted = value.running && !value.running.left ? 1 : 0
+    write({ ...value, failed: Math.min(value.failed, FAILED_LIMIT - 1 - uncounted) })
   }
 
   /** Starts one; the returned function ends it and says how far it got. */

@@ -222,6 +222,15 @@ export async function journalPlan(
   }
 }
 
+/** Every request a save can stand at, for telling which one a replay reached. */
+const SAVED_REQUEST_TYPES = new Set<number>([
+  ...DECISION_REQUEST_TYPES,
+  GREMessageType.SelectReplacementReq,
+  GREMessageType.NumericInputReq,
+  GREMessageType.SearchFromGroupsReq,
+  GREMessageType.StringInputReq,
+])
+
 /**
  * Rebuild through the plan's target, check it, send the tail, and hand back the board for the
  * store. `history` is every GRE message the replay delivered before the resync, so the client can
@@ -259,7 +268,7 @@ export async function replayBrowserMatch(
   /** The replay stands at a request of another type, or at the saved type with other content. */
   const requestDiffers = (type: number | undefined, replayed: GREToClientMessage[]) =>
     differs('decision-differs', undefined, {
-      found: latestDecision(replayed)?.type === type ? 'changed' : 'absent',
+      found: latestDecision(replayed, SAVED_REQUEST_TYPES)?.type === type ? 'changed' : 'absent',
       request: Object.entries(GREMessageType).find(([, value]) => value === type)?.[0] ?? 'unknown',
     })
   if (
@@ -324,12 +333,12 @@ export async function replayBrowserMatch(
   const bootstrap = await buildBootstrapMessages(match.matchId, plan.viewerSeatId)
   const total = 1 + plan.prefix.length + plan.tail.length
   let done = 0
-  const latestDecision = (messages: GREToClientMessage[]) => {
+  const latestDecision = (messages: GREToClientMessage[], types = DECISION_REQUEST_TYPES) => {
     for (let i = messages.length - 1; i >= 0; i--) {
       const { type, msgId, actionsAvailableReq } = messages[i]!
       if (
         msgId &&
-        DECISION_REQUEST_TYPES.has(type ?? 0) &&
+        types.has(type ?? 0) &&
         (type !== GREMessageType.ActionsAvailableReq || actionsAvailableReq?.actions?.length)
       ) {
         return messages[i]
