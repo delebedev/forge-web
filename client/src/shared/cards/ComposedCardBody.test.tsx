@@ -15,8 +15,7 @@ import {
 const base = {
   manaCost: '{2}{W}',
   typeLine: 'Enchantment — Saga',
-  imageUrl: 'https://cards.scryfall.io/normal/front/a/b/card.jpg',
-  artist: 'An Artist',
+  artwork: { imageUrl: 'https://cards.scryfall.io/normal/front/a/b/card.jpg', artist: 'An Artist' },
   frame: 'white' as const,
   material: 'ordinary' as const,
   stateLabels: [],
@@ -156,7 +155,6 @@ test('derives each specialized layout from production card fields', () => {
       typeLine: 'Instant',
       rulesText: 'Left text.',
       powerToughness: '',
-      imageUrl: '',
     },
     {
       grpId: 3,
@@ -165,7 +163,6 @@ test('derives each specialized layout from production card fields', () => {
       typeLine: 'Instant',
       rulesText: 'Right text.',
       powerToughness: '',
-      imageUrl: '',
     },
   ]
 
@@ -243,7 +240,6 @@ test('shows the other face rules for transforming, modal, and battle cards on re
     typeLine: 'Creature — Insect',
     rulesText: 'Flying\\n{T}: Add {U}.',
     powerToughness: '3/2',
-    imageUrl: '',
   }
   for (const [values, label] of [
     [{ typeLine: 'Creature — Human', faceLayout: 'Transform' }, 'Other face'],
@@ -293,7 +289,6 @@ test('keeps historical reminders inline without validated help for that face', (
             },
           ],
           powerToughness: '4/4',
-          imageUrl: '',
         },
       ],
     }),
@@ -314,7 +309,6 @@ test('keeps only the cue when several other faces are linked', () => {
     typeLine: 'Creature',
     rulesText: `${name} text.`,
     powerToughness: '',
-    imageUrl: '',
   })
   const card = cardBodyFromView(
     view({
@@ -419,7 +413,6 @@ function view(values: Partial<CardView> & Pick<CardView, 'name' | 'typeLine'>): 
     playableLand: false,
     playableSpell: false,
     playableActivation: false,
-    imageUrl: '',
     controllerSeatId: 1,
     ...values,
   }
@@ -511,7 +504,6 @@ test('moves reminders on Room, Split, Adventure and Omen faces into shared inspe
     name: 'Second face',
     typeLine: 'Creature',
     manaCost: '{2}',
-    imageUrl: '',
     powerToughness: '',
     rulesText: 'Flying (' + reminder + ')\nAn ability (choose up to one target).',
     mechanicHelp: [
@@ -554,7 +546,6 @@ test('keeps distinct Ward costs on distinct faces; never uses the front face as 
     typeLine: 'Creature',
     manaCost: '',
     powerToughness: '',
-    imageUrl: '',
     rulesText: `${back} (${desc(2)})`,
   }
   const card = view({
@@ -619,7 +610,11 @@ test('a composed card credits its illustration only when the view supplies an ar
     renderToStaticMarkup(
       <ComposedCardBody
         card={cardBodyFromView(
-          view({ name: 'Sample', typeLine: 'Instant', imageUrl: 'sample.jpg', artist }),
+          view({
+            name: 'Sample',
+            typeLine: 'Instant',
+            artwork: { imageUrl: 'sample.jpg', artist },
+          }),
         )}
       />,
     )

@@ -159,7 +159,7 @@ function tile(dom: boolean, card: Card, kind: string, index: number, length: num
   const style = [
     hand && '--index:' + offset + ';--arc:' + offset ** 2 * 3,
     // Only a session recording, which has no canvas, paints this printed face.
-    !dom && card.art && '--print:url("' + cardPicture(card.view.imageUrl) + '")',
+    !dom && card.art && '--print:url("' + cardPicture(card.view.artwork?.imageUrl ?? '') + '")',
   ]
     .filter(Boolean)
     .join(';')

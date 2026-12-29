@@ -1,5 +1,6 @@
 import type { CardView } from '@engine/state/gre-view-types'
 import type { DraftCard } from '@shared/api/contracts'
+import { artworkFrom } from './card-artwork'
 import { cardArtwork } from './scryfall'
 
 export type CatalogCard = Pick<DraftCard, 'name'> & Partial<DraftCard>
@@ -33,14 +34,14 @@ export function catalogCardView(card: CatalogCard, index = 0): CardView {
         face.power != null && face.toughness != null ? `${face.power}/${face.toughness}` : '',
       loyalty: face.loyalty ?? undefined,
       defense: face.defense ?? undefined,
-      imageUrl: face.imageUrl ?? '',
+      artwork: artworkFrom(face),
     })),
     tapped: false,
     attacking: false,
     playableLand: false,
     playableSpell: false,
     playableActivation: false,
-    ...cardArtwork(card),
+    artwork: cardArtwork(card),
     controllerSeatId: 0,
   }
 }

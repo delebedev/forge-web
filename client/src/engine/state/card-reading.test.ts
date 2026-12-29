@@ -36,7 +36,9 @@ test('the illustration keeps its credit in a game and a saved replay', () => {
     parseGreCardMeta({ 77: illustrated }),
     transcriptCardMeta(bundle(illustrated)),
   ]) {
-    expect(cardView(object, [], meta)).toMatchObject({ imageUrl: 'gust.jpg', artist: 'Painter' })
+    expect(cardView(object, [], meta)).toMatchObject({
+      artwork: { imageUrl: 'gust.jpg', artist: 'Painter' },
+    })
   }
 })
 
@@ -243,7 +245,17 @@ test('an emblem credits the source illustration', () => {
   const source = { ...face, imageUrl: 'source.jpg', artist: 'Painter' }
   const emblem = { instanceId: 10, type: GameObjectType.Emblem, objectSourceGrpId: 77 }
   expect(cardView(emblem, [], parseGreCardMeta({ 77: source }))).toMatchObject({
-    imageUrl: 'source.jpg',
-    artist: 'Painter',
+    artwork: { imageUrl: 'source.jpg', artist: 'Painter' },
   })
+})
+
+test('a replay replacing a legacy image drops the old printing credit', () => {
+  const old = {
+    ...face,
+    imageUrl: 'https://api.scryfall.com/cards/named?format=image',
+    artist: 'Old artist',
+  }
+  const meta = transcriptCardMeta(bundle(old))
+  expect(meta.get(77)?.artist).toBeUndefined()
+  expect(cardView(object, [], meta)?.artwork?.imageUrl).toContain('/api/public/cards/image?')
 })

@@ -31,7 +31,7 @@ export function isRenderableStackCard(card: CardView): boolean {
   if (kind > 0) {
     return true
   }
-  return Boolean(card.imageUrl || card.typeLine || card.manaCost || card.powerToughness)
+  return Boolean(card.artwork || card.typeLine || card.manaCost || card.powerToughness)
 }
 
 /**
