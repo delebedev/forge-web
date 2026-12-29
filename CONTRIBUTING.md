@@ -44,10 +44,10 @@ the result. Lay pictures out so they can be compared at a glance:
   wide for desktop and 200 for a phone. Don't stack full-size pictures.
 
 ```md
-| | Before | After |
-| --- | --- | --- |
+|         | Before                                                | After                                                 |
+| ------- | ----------------------------------------------------- | ----------------------------------------------------- |
 | Desktop | <a href="URL"><img src="URL" alt="…" width="400"></a> | <a href="URL"><img src="URL" alt="…" width="400"></a> |
-| Phone | <a href="URL"><img src="URL" alt="…" width="200"></a> | <a href="URL"><img src="URL" alt="…" width="200"></a> |
+| Phone   | <a href="URL"><img src="URL" alt="…" width="200"></a> | <a href="URL"><img src="URL" alt="…" width="200"></a> |
 ```
 
 A change with nothing to see needs no pictures. Use local
