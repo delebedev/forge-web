@@ -222,9 +222,7 @@ function castingFooter(view: CastingPromptView, controls: CastingControls | null
   )
   const options = view.castingOptions ?? []
   const modes = options.filter(
-    (option) =>
-      option.modalOptions.length > 0 &&
-      (option.maxSelect > 1 || (view.isVote && option.minSelect === 0)),
+    (option) => option.modalOptions.length > 0 && (option.maxSelect > 1 || option.minSelect === 0),
   )
   const mana = options.filter((option) => option.manaColors.length > 0)
   if (!modes.length && !mana.length) {
@@ -246,9 +244,11 @@ function castingFooter(view: CastingPromptView, controls: CastingControls | null
             {submit(
               view.isVote
                 ? 'Abstain'
-                : count === 0 && option.minSelect === 0
-                  ? 'Continue with no mode'
-                  : 'Submit modes',
+                : option.maxSelect <= 1
+                  ? 'Choose no mode'
+                  : count === 0 && option.minSelect === 0
+                    ? 'Continue with no mode'
+                    : 'Submit modes',
               () => void controls?.submitModalOptions(option),
               count < option.minSelect || !option.selectionPayable,
             )}

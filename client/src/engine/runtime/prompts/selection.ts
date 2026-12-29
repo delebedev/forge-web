@@ -12,15 +12,26 @@ import {
   SelectionContext,
   SelectionListType,
   StaticList,
+  ZoneType,
   type GREToClientMessage,
   type PromptParameter,
   type SelectNReq,
 } from '@engine/generated/gre'
-import { abilitySourceGrpId, requestSource, type GreTables } from '@engine/state/gre-tables'
+import {
+  abilitySourceGrpId,
+  objectZoneType,
+  requestSource,
+  type GreTables,
+} from '@engine/state/gre-tables'
 import type { CardMeta } from '@engine/state/gre-view-types'
 import type { PromptFamily } from './family'
 
 const SELECT_ZONES_TO_SEARCH_PROMPT = 111
+/**
+ * Learn's prompts. The pinned engine sends 147 for a discard alone too, where the protocol has 149, so the
+ * wording comes from the zones of the offered cards.
+ */
+const LEARN_PROMPTS = new Set([147, 148, 149])
 const UNBOUNDED_MIN_WEIGHT = -2_147_483_648
 const UNBOUNDED_MAX_WEIGHT = 2_147_483_647
 
@@ -49,7 +60,13 @@ export function selectionPrompt(message: GREToClientMessage): PromptFamily | nul
     req.context === SelectionContext.TriggeredAbility &&
     req.optionContext === OptionContext.Stacking &&
     req.idType === IdType.InstanceId
-  const limits: SelectNReq = triggerOrder ? { ...req, minSel: 1, maxSel: 1 } : req
+  // `Continue` on a single pick means that the player may pick nothing, although `minSel` stays 1.
+  const mayDecline = !isCost && message.allowCancel === AllowCancel.Continue && req.minSel === 1
+  const limits: SelectNReq = triggerOrder
+    ? { ...req, minSel: 1, maxSel: 1 }
+    : mayDecline
+      ? { ...req, minSel: 0 }
+      : req
   const minSel = Math.max(0, limits.minSel ?? 0)
   const maxSel = limits.maxSel || minSel
   const listType = req.listType ?? SelectionListType.None
@@ -57,6 +74,7 @@ export function selectionPrompt(message: GREToClientMessage): PromptFamily | nul
   const named = listType === SelectionListType.Dynamic && req.idType === IdType.PromptParameterIndex
   const zones = listType === SelectionListType.Dynamic && req.idType === IdType.ZoneInstanceId
   const outerPrompt = message.prompt?.promptId ?? 0
+  const learn = LEARN_PROMPTS.has(outerPrompt)
   const parameters: PromptParameter[] = req.prompt?.parameters ?? []
   const rawIds = req.ids ?? []
   const weights = req.weights ?? []
@@ -92,6 +110,9 @@ export function selectionPrompt(message: GREToClientMessage): PromptFamily | nul
     kind: 'selectN',
     project(context, interactionKey) {
       const { tables, cardMeta, viewerSeatId } = context
+      // A Lesson comes from the sideboard; a card in hand is discarded.
+      const inHand = (id: number) => objectZoneType(id, tables) === ZoneType.Hand
+      const learning = learn ? learnWording(domain.map(({ id }) => inHand(id))) : undefined
 
       const view: SelectionPromptView = {
         kind: 'selectN',
@@ -104,9 +125,11 @@ export function selectionPrompt(message: GREToClientMessage): PromptFamily | nul
             ? outerPrompt === SELECT_ZONES_TO_SEARCH_PROMPT
               ? 'Choose zones to search'
               : 'Choose zones'
-            : !isCost && req.context === SelectionContext.Discard
-              ? discardHeading(minSel, maxSel)
-              : `${isCost ? 'PayCostsReq' : 'SelectNReq'} (${selected.size}/${maxSel || minSel} selected)`,
+            : learning
+              ? learning.message
+              : !isCost && req.context === SelectionContext.Discard
+                ? discardHeading(minSel, maxSel)
+                : `${isCost ? 'PayCostsReq' : 'SelectNReq'} (${selected.size}/${maxSel || minSel} selected)`,
         minSelect: minSel,
         maxSelect: maxSel,
         canSubmit: valid(),
@@ -114,6 +137,7 @@ export function selectionPrompt(message: GREToClientMessage): PromptFamily | nul
         ...(triggerOrder && { automaticAction: 'Let the game order them' }),
         ...(zones &&
           outerPrompt === SELECT_ZONES_TO_SEARCH_PROMPT && { declineLabel: "Don't search" }),
+        ...(learning && { declineLabel: learning.declineLabel }),
         selectNCandidates: domain.map(({ id, weight }) => {
           const parameter = parameters[id - 1]
           const label =
@@ -151,14 +175,18 @@ export function selectionPrompt(message: GREToClientMessage): PromptFamily | nul
                   interactionKey,
                   req.idType ?? 0,
                 )!
-          return weight == null ? candidate : { ...candidate, weight }
+          return {
+            ...candidate,
+            ...(weight != null && { weight }),
+            ...(learn && { outcome: inHand(id) ? 'Discard to draw' : 'Take Lesson' }),
+          }
         }),
       }
       return {
         ...view,
         instruction: triggerOrder
           ? 'Choose the ability to put on the stack next. It resolves after the abilities still to be ordered.'
-          : selectionInstruction(view, bounds),
+          : (learning?.instruction ?? selectionInstruction(view, bounds)),
       }
     },
     bind(view, scope) {
@@ -288,6 +316,25 @@ function selectionFacts(count: number, total: number, bounds: SelectionBounds) {
       (bounds.weightMin == null || total >= bounds.weightMin) &&
       (bounds.weightMax == null || total <= bounds.weightMax),
   }
+}
+
+/** What learning offers, from whether each offered card is in hand. */
+function learnWording(inHand: boolean[]): {
+  message: string
+  declineLabel: string
+  instruction?: string
+} {
+  if (inHand.every(Boolean)) {
+    // Picked from the hand itself, where only the instruction is shown.
+    return {
+      message: 'Discard a card to draw a card?',
+      declineLabel: "Don't discard",
+      instruction: 'You may discard a card. If you do, draw a card.',
+    }
+  }
+  return inHand.some(Boolean)
+    ? { message: 'Take a Lesson, or discard a card to draw a card?', declineLabel: 'Do neither' }
+    : { message: 'Take a Lesson?', declineLabel: "Don't take a Lesson" }
 }
 
 /** What a discard asks for, in the words a card would use. */

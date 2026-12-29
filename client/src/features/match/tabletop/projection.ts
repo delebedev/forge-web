@@ -344,6 +344,10 @@ export function project(
       : prompt?.kind === 'selectN'
         ? prompt.selectNCandidates.filter((c) => c.selected).map((c) => c.instanceId)
         : choices.filter((c) => c.selectedGroup === bottom?.index).map((c) => c.instanceId),
+    selectionOutcome:
+      prompt?.kind === 'selectN'
+        ? prompt.selectNCandidates.find((c) => c.selected)?.outcome
+        : undefined,
     declineSelection:
       phase === 'select' && prompt?.kind === 'selectN' && prompt.minSelect === 0
         ? (prompt.declineLabel ?? 'Choose none')

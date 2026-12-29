@@ -224,7 +224,7 @@ export function castingPrompt(message: GREToClientMessage): PromptFamily | null 
             scope.submit(() => {
               const raw = match(option)
               const request = raw && modalReq(raw)
-              if (!request || (option.maxSelect <= 1 && !(isVote && option.minSelect === 0))) {
+              if (!request || (option.maxSelect <= 1 && option.minSelect > 0)) {
                 return null
               }
               const offered = new Set((request.modalOptions ?? []).map((modal) => modal.grpId ?? 0))
@@ -317,7 +317,11 @@ export function castingInstruction(prompt: CastingPromptView): string {
   const options = prompt.castingOptions ?? []
   const mode = modeChoice(options)
   if (mode) {
-    return mode.maxSelect > 1 ? 'Choose modes, then submit.' : 'Choose a mode.'
+    return mode.maxSelect > 1
+      ? 'Choose modes, then submit.'
+      : mode.minSelect === 0
+        ? 'Choose a mode, or none.'
+        : 'Choose a mode.'
   }
   return options.some((option) => option.manaColors.length > 0)
     ? 'Choose one payment for each mana symbol.'

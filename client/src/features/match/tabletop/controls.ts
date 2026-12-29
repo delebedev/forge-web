@@ -263,7 +263,7 @@ export function drawControls(
         scene.payingCost
           ? 'Pay cost'
           : scene.selected.length
-            ? 'Confirm (' + scene.selected.length + ')'
+            ? (scene.selectionOutcome ?? 'Confirm (' + scene.selected.length + ')')
             : scene.declineSelection || 'Confirm',
         'check',
         scene.canSubmit,

@@ -31,6 +31,7 @@ type Pick = {
   selectedGroup?: number
   staticChoice?: boolean
   weight?: number
+  outcome?: string
   targetIndex?: number
 }
 
@@ -180,6 +181,7 @@ export function Choices({
               }))
             : b.view.selectNCandidates
   const chosen = rows.filter((c) => c.selected || c.position != null).length
+  const outcome = rows.find((c) => c.selected)?.outcome
   const textChoices = rows.every((c) => c.staticChoice && c.name.trim())
   const hasOthers = rows.some((c) => c.sought === false)
   const visible = rows.filter(
@@ -245,7 +247,7 @@ export function Choices({
         : b.kind === 'order'
           ? 'Confirm order'
           : chosen
-            ? 'Confirm (' + chosen + ')'
+            ? (outcome ?? 'Confirm (' + chosen + ')')
             : 'Done'
   function toggle({ instanceId: id, targetIndex }: Pick) {
     if (b.kind === 'targets') {
@@ -271,6 +273,7 @@ export function Choices({
     const selected = c.position != null || !!c.selected
     const title = [
       c.name,
+      c.outcome,
       b.kind === 'targets' && c.targetIndex != null && (b.view.targetGroups?.length ?? 0) > 1
         ? 'Selection ' + b.view.candidates[c.targetIndex].targetIdx
         : '',

@@ -479,7 +479,7 @@ async function dispatch(verb: string, args: (string | number)[]): Promise<GreDeb
           ? ok()
           : err('Casting choice is stale or waiting')
       }
-      if (opt.maxSelect > 1) {
+      if (opt.maxSelect > 1 || (opt.modalOptions.length > 0 && opt.minSelect === 0)) {
         const selectedCount = opt.modalOptions.reduce(
           (count, modal) => count + (modal.selectedCount ?? Number(modal.selected)),
           0,
