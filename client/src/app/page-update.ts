@@ -47,7 +47,7 @@ function changesPage(from: RouterState, to: RouterState): boolean {
     from.route !== 'match' &&
     to.route !== 'match' &&
     from.route !== 'browser-challenge' &&
-    // Between the friends page and a table. The router itself reloads a move that enters or leaves them.
+    // Opening an invite already loads a fresh document. A seated player can return in this one.
     !isPrivateTablePath(to.path)
   )
 }

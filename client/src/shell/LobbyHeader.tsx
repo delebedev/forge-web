@@ -122,7 +122,7 @@ export function LobbyHeader({ tableAction }: { tableAction?: ReactNode }) {
         {auth.isAuthenticated ? (
           <Menu label="Account">
             <span>{auth.player?.name ?? 'Player'}</span>
-            <button type="button" onClick={() => void authStore.logout()}>
+            <button type="button" onClick={() => void authStore.logout(tableInvite?.path)}>
               Sign out
             </button>
           </Menu>

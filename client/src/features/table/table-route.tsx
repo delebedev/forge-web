@@ -96,5 +96,5 @@ function Seated({ code, as, children }: { code: string; as: number; children?: R
       navigate(tableInvite.path, true)
     }
   }, [returnNow, navigate])
-  return children || <TablePage session={room} />
+  return children && !returnNow ? children : <TablePage session={room} />
 }

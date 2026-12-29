@@ -1,4 +1,3 @@
-import { tableInvite } from '@shared/table-invite'
 import { AuthViewSchema } from '@contract/wire-schemas'
 import { reactNavigate } from '@shared/router'
 import { setAnalyticsAccountId } from '@shared/observability/analytics'
@@ -110,7 +109,7 @@ class AuthStore {
     }
   }
 
-  async logout(): Promise<void> {
+  async logout(destination = '/login'): Promise<void> {
     this.clear()
     try {
       await fetch(`${apiBase}/api/auth/logout`, { method: 'POST', credentials: 'include' })
@@ -118,9 +117,7 @@ class AuthStore {
       /* ignore */
     }
     this.clear()
-    if (!tableInvite) {
-      reactNavigate('/login', true)
-    }
+    reactNavigate(destination, true)
   }
 }
 
