@@ -1,8 +1,24 @@
 import { expect, test } from 'bun:test'
 import { localStore, sessionStore } from './browser-storage'
-import { canShowInstallGuide, dismissInstall, finishedOnPhone, suggestInstall } from './install'
+import {
+  canShowInstallGuide,
+  markInstallSeen,
+  qualifiesForInstall,
+  queueInstallSuggestion,
+  suggestInstall,
+} from './install'
 
-test('only iPhone Safari offers instructions after play, and dismissal leaves the menu available', () => {
+test('any playable puzzle, completed game or third turn qualifies, but watching does not', () => {
+  const board = { boardReady: true, gameOver: false, turnNumber: 1 }
+  expect(qualifiesForInstall({ ...board, boardReady: false }, true, true)).toBe(false)
+  expect(qualifiesForInstall(board, true, true)).toBe(true)
+  expect(qualifiesForInstall({ ...board, turnNumber: 2 }, true, false)).toBe(false)
+  expect(qualifiesForInstall({ ...board, turnNumber: 3 }, true, false)).toBe(true)
+  expect(qualifiesForInstall({ ...board, gameOver: true }, true, false)).toBe(true)
+  expect(qualifiesForInstall({ ...board, gameOver: true }, false, false)).toBe(false)
+})
+
+test('Safari suggests installation once and keeps the menu available', () => {
   const previous = Object.getOwnPropertyDescriptor(globalThis, 'navigator')
   const phone = {
     userAgent: 'iPhone; CPU iPhone OS 18_6 Version/18.6 Safari/604.1',
@@ -11,9 +27,10 @@ test('only iPhone Safari offers instructions after play, and dismissal leaves th
   Object.defineProperty(globalThis, 'navigator', { configurable: true, value: phone })
   try {
     expect(suggestInstall()).toBe(false)
-    finishedOnPhone()
+    queueInstallSuggestion()
     expect(suggestInstall()).toBe(true)
-    dismissInstall()
+    markInstallSeen()
+    queueInstallSuggestion()
     expect(suggestInstall()).toBe(false)
     expect(canShowInstallGuide()).toBe(true)
     phone.standalone = true
@@ -23,7 +40,7 @@ test('only iPhone Safari offers instructions after play, and dismissal leaves th
     expect(canShowInstallGuide()).toBe(false)
   } finally {
     localStore.removeItem('forge:install-guide-seen')
-    sessionStore.removeItem('forge:finished-on-phone')
+    sessionStore.removeItem('forge:install-pending')
     if (previous) {
       Object.defineProperty(globalThis, 'navigator', previous)
     } else {

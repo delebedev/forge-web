@@ -389,6 +389,35 @@ test.describe('iPhone Home Screen', () => {
     await expect(button(page, 'More')).toBeFocused()
   })
 
+  test('the one-time suggestion waits for the save check and opens the Safari guide', async ({
+    page,
+  }) => {
+    await page.goto('/puzzles')
+    await page.evaluate(() => sessionStorage.setItem('forge:install-pending', 'true'))
+    await page.reload()
+    const panel = page.getByRole('region', { name: 'Install Forge' })
+    await expect(panel).toBeVisible()
+    const box = await panel.boundingBox()
+    expect(box!.y + box!.height).toBeCloseTo(800, 0)
+    await button(page, 'Show me how').click()
+    await expect(page.getByRole('dialog', { name: 'Install Forge' })).toBeVisible()
+    await button(page, 'Close').click()
+    await page.reload()
+    await expect(button(page, 'More')).toBeVisible()
+    await expect(panel).toHaveCount(0)
+    expect(await page.evaluate(() => sessionStorage.getItem('forge:install-pending'))).toBeNull()
+  })
+
+  test('a saved game takes priority over installation', async ({ page }) => {
+    await page.goto('/play/game')
+    await installSavedMatch(page)
+    await page.evaluate(() => sessionStorage.setItem('forge:install-pending', 'true'))
+    await page.reload()
+    await expect(button(page, 'Resume')).toBeVisible()
+    await expect(button(page, 'Show me how')).toHaveCount(0)
+    expect(await page.evaluate(() => localStorage.getItem('forge:install-guide-seen'))).toBeNull()
+  })
+
   test('a fresh standalone launch opens Play and offers the saved deck above two touch targets', async ({
     page,
   }) => {

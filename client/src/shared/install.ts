@@ -1,3 +1,4 @@
+import { useEffect } from 'react'
 import { localStore, sessionStore } from './browser-storage'
 import { browserEnvironment } from './observability/browser-environment'
 
@@ -15,20 +16,37 @@ export function canShowInstallGuide() {
   return os_family === 'iOS' && browser_family === 'Safari' && !installed()
 }
 
-const completed = 'forge:finished-on-phone'
+const pending = 'forge:install-pending'
 const seen = 'forge:install-guide-seen'
 
-export function finishedOnPhone() {
-  if (canShowInstallGuide()) {
-    sessionStore.setItem(completed, 'true')
+type PlayProgress = { boardReady?: boolean; gameOver: boolean; turnNumber: number }
+
+export function qualifiesForInstall(board: PlayProgress, playing: boolean, puzzle: boolean) {
+  return playing && (board.gameOver || (!!board.boardReady && (puzzle || board.turnNumber >= 3)))
+}
+
+// Queue once at the threshold, even if the player leaves with browser navigation.
+export function useInstallAfterPlay(board: PlayProgress, playing: boolean, puzzle: boolean) {
+  const eligible = qualifiesForInstall(board, playing, puzzle)
+  useEffect(() => {
+    if (eligible) {
+      queueInstallSuggestion()
+    }
+  }, [eligible])
+}
+
+export function queueInstallSuggestion() {
+  if (canShowInstallGuide() && !localStore.getItem(seen)) {
+    sessionStore.setItem(pending, 'true')
   }
 }
 
 export function suggestInstall() {
-  return canShowInstallGuide() && !!sessionStore.getItem(completed) && !localStore.getItem(seen)
+  return canShowInstallGuide() && !!sessionStore.getItem(pending) && !localStore.getItem(seen)
 }
 
-export function dismissInstall() {
+export function markInstallSeen() {
+  sessionStore.removeItem(pending)
   localStore.setItem(seen, 'true')
 }
 

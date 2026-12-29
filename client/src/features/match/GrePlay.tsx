@@ -1,4 +1,4 @@
-import { finishedOnPhone } from '@shared/install'
+import { useInstallAfterPlay } from '@shared/install'
 import { ForgeHint } from './ForgeHint'
 import guideStyles from './GameReview.module.css'
 import { GameLoading, TableLoading } from './GameLoading'
@@ -185,6 +185,7 @@ export function GrePlay({
   const autoStartSent = useRef<number | null>(null)
   const puzzle = initialConfig?.puzzleText ?? ''
   const reportBug = useBoardReport(board)
+  useInstallAfterPlay(board, interactive, !!puzzle)
 
   async function startGreGame(config: GreStartConfig, signal?: AbortSignal): Promise<void> {
     const matchId = await greSession.connectBrowser(config, signal)
@@ -200,9 +201,6 @@ export function GrePlay({
       !window.confirm('This course result has not been saved. Leave without saving it?')
     ) {
       return
-    }
-    if (board.gameOver && !initialConfig?.privateMatch) {
-      finishedOnPhone()
     }
     setLeaveError(null)
     void Promise.resolve()

@@ -1,5 +1,4 @@
-import { useState } from 'react'
-import { dismissInstall, suggestInstall, prepareLaunchImage } from '@shared/install'
+import { markInstallSeen, prepareLaunchImage } from '@shared/install'
 import { EVENTS, track } from '@shared/observability/analytics'
 import { Modal } from './Modal'
 import styles from './InstallForge.module.css'
@@ -52,42 +51,6 @@ export function InstallGuide({ onClose }: { onClose: () => void }) {
 }
 
 export function openInstallGuide(source: 'menu' | 'after-game') {
-  dismissInstall()
+  markInstallSeen()
   track(EVENTS.INSTALL_GUIDE, { source })
-}
-
-export function InstallSuggestion() {
-  const [visible, setVisible] = useState(suggestInstall)
-  const [open, setOpen] = useState(false)
-  if (open) {
-    return <InstallGuide onClose={() => setOpen(false)} />
-  }
-  if (!visible || !suggestInstall()) {
-    return null
-  }
-  return (
-    <div className={styles.suggestion}>
-      <button
-        type="button"
-        aria-haspopup="dialog"
-        onClick={() => {
-          openInstallGuide('after-game')
-          setOpen(true)
-          setVisible(false)
-        }}
-      >
-        Install Forge on your iPhone
-      </button>
-      <button
-        type="button"
-        aria-label="Dismiss install suggestion"
-        onClick={() => {
-          dismissInstall()
-          setVisible(false)
-        }}
-      >
-        ×
-      </button>
-    </div>
-  )
 }

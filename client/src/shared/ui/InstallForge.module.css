@@ -3,7 +3,7 @@
   overflow-y: auto;
   line-height: 1.45;
 }
-.guide p, .guide li, .suggestion {
+.guide p, .guide li {
   display: flex;
   align-items: center;
   gap: 14px;
@@ -22,16 +22,3 @@
   stroke-linecap: round;
 }
 .guide small { color: var(--public-muted); font-size: 14px; }
-.suggestion {
-  justify-content: space-between;
-  border-bottom: 1px solid var(--public-line);
-  padding: 0 4%;
-}
-.suggestion button {
-  border: 0;
-  background: none;
-  color: var(--public-accent);
-  min-height: 44px;
-  font: inherit;
-}
-.suggestion button:last-child { width: 44px; font-size: 24px; color: var(--public-muted); }

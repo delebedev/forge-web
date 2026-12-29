@@ -7,6 +7,7 @@ import { Button } from '@shared/ui/Button'
 import { loadStoredDeck } from '@engine/runtime/gre-launch'
 import { STORAGE_KEY_GAME_PLAYER } from '@shared/home'
 import { artCropUrl, scryfallUrl } from '@shared/cards/scryfall'
+import { InstallSuggestion } from './InstallSuggestion'
 import { savedGame } from './saved-game'
 import styles from './ReloadNotice.module.css'
 
@@ -15,9 +16,9 @@ import styles from './ReloadNotice.module.css'
  * resume it, or let it go. Letting it go leaves the match, as Leave would.
  */
 export function ResumeOffer() {
-  const { path } = useRouter()
+  const { path, route } = useRouter()
   const { browserPhase } = useGreSessionSnapshot()
-  const [offer, setOffer] = useState<SavedResumeOffer | null>(null)
+  const [offer, setOffer] = useState<SavedResumeOffer | null>()
   const [read, setRead] = useState(0)
   const [readErrorDismissed, dismissReadError] = useState(false)
   const offered = useRef('')
@@ -25,7 +26,7 @@ export function ResumeOffer() {
 
   useEffect(() => {
     if (!idle) {
-      setOffer(null)
+      setOffer(undefined)
       return
     }
     let current = true
@@ -45,6 +46,14 @@ export function ResumeOffer() {
     }
   }, [idle, path, read])
 
+  // Wait for the save check before using the same space for a lower-priority action.
+  if (
+    idle &&
+    offer === null &&
+    ['game', 'puzzles', 'limited', 'decks', 'challenges'].includes(route)
+  ) {
+    return <InstallSuggestion key={path} />
+  }
   if (!offer || !idle) {
     return null
   }
@@ -99,7 +108,7 @@ export function ResumeOffer() {
               setRead((value) => value + 1)
               return
             }
-            setOffer(null)
+            setOffer(undefined)
             void greSession.resumeSaved(saved, 'offer')
           }}
         >
@@ -110,7 +119,7 @@ export function ResumeOffer() {
         size="compact"
         variant="secondary"
         onClick={() => {
-          setOffer(null)
+          setOffer(undefined)
           void greSession.declineSaved(saved)
         }}
       >
