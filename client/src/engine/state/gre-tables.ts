@@ -76,6 +76,22 @@ export function objectName(
   return (renamed && cardMeta.get(title)?.name) || (shown?.name ?? undefined)
 }
 
+/**
+ * Whether an offer describes the face its object shows, rather than another one. A face-down card
+ * shows no face of its own.
+ */
+export function offersShownFace(
+  offer: { grpId?: number },
+  object: GameObject,
+  tables: GreTables,
+): boolean {
+  return (
+    !offer.grpId ||
+    (!object.isFacedown &&
+      (offer.grpId === object.grpId || offer.grpId === presentationGrpId(object, tables)))
+  )
+}
+
 export function objectLabel(
   instanceId: number,
   tables: GreTables,

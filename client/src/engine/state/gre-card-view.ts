@@ -14,7 +14,13 @@ import {
   type Action,
 } from '../generated/gre'
 import { displayEnumName } from './gre-candidates'
-import { isRoom, objectName, objectZoneType, presentationObject } from './gre-tables'
+import {
+  isRoom,
+  objectName,
+  objectZoneType,
+  offersShownFace,
+  presentationObject,
+} from './gre-tables'
 import type { GameObject, GreTables } from './gre-tables'
 import type {
   AbilityMeta,
@@ -192,17 +198,13 @@ export function cardViewForAction(
   if (!object || !shown) {
     return null
   }
-  // A face-down card shows no face of its own, so its offer always describes another one.
-  const showsOffer =
-    !action.grpId ||
-    (!object.isFacedown && (action.grpId === shown.grpId || action.grpId === object.grpId))
   return cardView(
     shown,
     [action],
     cardMeta,
     undefined,
     objectZoneType(object.instanceId, tables),
-    showsOffer ? undefined : action.grpId,
+    offersShownFace(action, object, tables) ? undefined : action.grpId,
   )
 }
 

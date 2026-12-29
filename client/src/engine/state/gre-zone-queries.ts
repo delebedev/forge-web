@@ -17,8 +17,8 @@ import {
   abilitySourceGrpId,
   abilitySourceName,
   objectIsPhasedOut,
+  objectName,
   objectZoneType,
-  presentationGrpId,
   presentationObject,
 } from './gre-tables'
 import type { GameObject, GreTables, Zone } from './gre-tables'
@@ -441,7 +441,7 @@ function floatingMana(
         !source.isFacedown &&
         objectVisibleToViewer(source, viewerSeatId) &&
         objectZoneType(source.instanceId, tables) > 0
-          ? cardMeta.get(presentationGrpId(source, tables))?.name
+          ? objectName(presentationObject(source, tables), cardMeta)
           : undefined
       return [
         {

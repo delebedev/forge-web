@@ -6,7 +6,12 @@ import {
   type GREToClientMessage,
   ZoneType,
 } from '@engine/generated/gre'
-import type { GreTables } from '@engine/state/gre-tables'
+import {
+  objectName,
+  offersShownFace,
+  presentationObject,
+  type GreTables,
+} from '@engine/state/gre-tables'
 import type { CardMeta } from '@engine/state/gre-view-types'
 
 /** `ActionType.ActivateMana` and `ActionType.FloatMana` are how the player pays by hand. */
@@ -63,7 +68,7 @@ export type ActionNotice = {
 export function actionNoticeFor(
   message: GREToClientMessage,
   offer: Offer,
-  cardMeta: ReadonlyMap<number, Pick<CardMeta, 'name'>>,
+  cardMeta: ReadonlyMap<number, CardMeta>,
 ): ActionNotice | null {
   const rejection = message.illegalRequestMessage
   if (rejection?.reason === FailureReason.InvalidOptionSelection) {
@@ -76,7 +81,11 @@ export function actionNoticeFor(
   switch (invalid?.type) {
     case ClientMessageType.PerformActionResp: {
       const refused = invalid.performActionResp?.actions?.[0]
-      const name = cardMeta.get(refused?.grpId ?? 0)?.name || 'it'
+      const object = offer.tables.objects.get(refused?.instanceId ?? 0)
+      const name =
+        (refused && object && offersShownFace(refused, object, offer.tables)
+          ? objectName(presentationObject(object, offer.tables), cardMeta)
+          : cardMeta.get(refused?.grpId ?? 0)?.name) || 'it'
       if (battlefieldManaSources(offer).length > 0) {
         return { text: unpayableCostNotice(name), tapFor: name }
       }
