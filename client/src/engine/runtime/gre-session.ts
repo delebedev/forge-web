@@ -794,9 +794,7 @@ export class GreSessionStore {
       trackBrowserLifecycle('retry', context, { reason: 'recovery', cold: true })
       trackGameRecovery('started', context)
     }
-    const outcome = await this.rebuildBrowser(config, () => journalPlan(journal), {
-      recoveringAttempt: previous.attemptId,
-    })
+    const outcome = await this.rebuildBrowser(config, () => journalPlan(journal), { previous })
     if (outcome === 'superseded') {
       return false
     }
@@ -1025,8 +1023,8 @@ export class GreSessionStore {
     {
       saved,
       trial,
-      recoveringAttempt,
-    }: { saved?: SavedMatch; trial?: ResumeTrial; recoveringAttempt?: string },
+      previous,
+    }: { saved?: SavedMatch; trial?: ResumeTrial; previous?: GreStartConfig },
   ): Promise<
     | 'rebuilt'
     | 'superseded'
@@ -1036,6 +1034,7 @@ export class GreSessionStore {
         committed?: GreStartConfig
       }
   > {
+    const recoveringAttempt = previous?.attemptId
     this.browserPhase = 'recovering'
     this.browserError = ''
     this.browserStartedAt = performance.now()
@@ -1065,6 +1064,7 @@ export class GreSessionStore {
     let promoting = false
     let promotionSignal: AbortSignal | undefined
     let committedConfig: typeof config | undefined
+    let saveError: string | undefined
     try {
       const engine = this.recoveryEngine ?? this.browserEngineFactory(this.onBrowserEvent)
       this.recoveryEngine = null
@@ -1110,7 +1110,10 @@ export class GreSessionStore {
               this.store.saver
                 .settled()
                 .then(() => readSavedMatch(this.saved!))
-                .catch(() => null),
+                .catch((error: unknown) => {
+                  saveError = error instanceof Error ? error.name : 'unknown'
+                  return null
+                }),
               signal,
             )
           : null
@@ -1172,6 +1175,7 @@ export class GreSessionStore {
           if (!recoveringAttempt || promotionSignal.aborted) {
             throw error
           }
+          saveError = error instanceof Error ? error.name : 'unknown'
         } finally {
           promoting = false
         }
@@ -1202,11 +1206,15 @@ export class GreSessionStore {
         },
         rebuiltSave ? { ...recovered, saved: rebuiltSave } : recovered,
       )
+      if (saveError && context) {
+        trackGameResume('save-failed', context, { reason: 'save-failed', error: saveError })
+      }
       this.config = active
       if (this.store.gameOver) {
         clearGreMatchConfig()
       } else {
-        saveGreMatchConfig(active)
+        // A reload may return to the older durable attempt while this one plays unsaved.
+        saveGreMatchConfig(previous && saveError ? previous : active)
         if (context) {
           this.markLiveMatch(context)
           this.armBrowserExit(context)

@@ -3119,7 +3119,7 @@ describe('resuming a saved browser match', () => {
   it.each(['stored', 'read fails', 'commit fails'] as const)(
     'recovers a failed live game when storage is %s',
     async (storage) => {
-      tab(config)
+      const values = tab(config)
       const saved = new MemorySavedMatches()
       const original = savedMatch()
       saved.saved = original
@@ -3143,7 +3143,8 @@ describe('resuming a saved browser match', () => {
       }
       internal.browserPhase = 'failed'
       internal.browserRecovery = new BrowserReplayCollector(config).snapshot('failure')
-      spies.push(spyOn(recovery, 'replayBrowserMatch').mockResolvedValue(replayed()))
+      const resumeEvents = spyOn(analytics, 'trackGameResume')
+      spies.push(resumeEvents, spyOn(recovery, 'replayBrowserMatch').mockResolvedValue(replayed()))
       if (storage === 'read fails') {
         spies.push(
           spyOn(saved, 'load').mockRejectedValueOnce(new DOMException('busy', 'UnknownError')),
@@ -3166,8 +3167,18 @@ describe('resuming a saved browser match', () => {
           attemptId: session.config?.attemptId,
           inputs: [input],
         })
+        expect(resumeEvents).not.toHaveBeenCalled()
       } else {
         expect(await saved.load()).toEqual(original)
+        expect(JSON.parse(values.get('forge:gre:lastMatchConfig')!)).toMatchObject({
+          attemptId: original.attemptId,
+          matchId: original.config.matchId,
+        })
+        expect(resumeEvents).toHaveBeenCalledTimes(1)
+        expect(resumeEvents).toHaveBeenCalledWith('save-failed', expect.anything(), {
+          reason: 'save-failed',
+          error: storage === 'read fails' ? 'UnknownError' : 'QuotaExceededError',
+        })
       }
       greStore.saver.sessionFinished('completed')
       await greStore.saver.settled()

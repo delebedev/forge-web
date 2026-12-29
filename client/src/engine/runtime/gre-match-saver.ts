@@ -224,7 +224,8 @@ export class GreMatchSaver implements Required<
     if (reason === 'interrupted') {
       return
     }
-    if (active && loadGreMatchConfig()?.attemptId === active) {
+    const restoring = loadGreMatchConfig()?.attemptId
+    if (restoring && (restoring === active || restoring === attemptId)) {
       clearGreMatchConfig()
     }
     if (attemptId && this.storage) {
