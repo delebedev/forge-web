@@ -94,8 +94,10 @@ test('a deck that could not be saved keeps the page, and lets it go once saved',
   saves = true
   await main.getByRole('link', { name: 'Decks', exact: true }).click()
   await page.getByRole('button', { name: 'Open it', exact: true }).click()
-  await page.getByRole('button', { name: 'Try again', exact: true }).last().click()
-  await expect(page.getByText('Not saved.')).toHaveCount(0)
+  // Without card files the page shows a second Try again, for the cards.
+  const notSaved = page.getByRole('alert').filter({ hasText: 'Not saved.' })
+  await notSaved.getByRole('button', { name: 'Try again', exact: true }).click()
+  await expect(notSaved).toHaveCount(0)
   await main.getByRole('link', { name: 'Play', exact: true }).click()
   await expect.poll(() => loads(page)).toBe(2)
 })
