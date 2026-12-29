@@ -744,6 +744,12 @@ export class MatchReplayStore {
           log.error(`Replay expiry failed (matchId=${matchId})`, {}, cause)
         }
       }
+      for (const matchId of this.unarchivedMatches.keys()) {
+        // Another server on this folder removed it.
+        if (!groups.has(matchId)) {
+          this.unarchivedMatches.delete(matchId)
+        }
+      }
       this.retention.replaceAll(retained)
     } finally {
       await this.quota.measure()

@@ -106,7 +106,8 @@ With a bucket configured, the server also keeps every solo game for good
 that reaches only that bucket.
 
 - **When:** each minute, one at a time, games that ended and games silent for 30
-  minutes, once an [older server](adr/010-invite-only-tables.md#consequences) has stopped. The first pass takes everything on disk, pinned journals included.
+  minutes, once an [older server](adr/010-invite-only-tables.md#consequences) has
+  stopped. The first pass takes everything on disk, pinned journals included.
 - **What:** `<yyyy>/<mm>/<dd>/<match>.<device>.<account>.jsonl.zst`, dated by the
   game's first upload. The first line is the header and status, the later lines
   are the uploaded chunks. Continuing a retained journal replaces its file.

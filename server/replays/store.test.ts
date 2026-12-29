@@ -5,6 +5,7 @@ import {
   mkdtempSync,
   readFileSync,
   readdirSync,
+  rmSync,
   statSync,
   writeFileSync,
 } from 'node:fs'
@@ -329,6 +330,17 @@ describe('two servers on one folder', () => {
     await next.cleanup()
     expect(next.unarchived().pending).toBe(2)
   })
+})
+
+test('maintenance forgets a due match that another server removed', async () => {
+  const { root, store } = fixture()
+  await store.ingestBrowserChunk(DEVICE, matchId(1), 0, chunk(1, { complete: true }))
+  for (const name of readdirSync(root)) {
+    rmSync(join(root, name))
+  }
+  await store.cleanup()
+  expect(store.unarchived().pending).toBe(0)
+  await store.close()
 })
 
 describe('quota eviction', () => {

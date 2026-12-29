@@ -1,5 +1,5 @@
 /** The tables a planned stop leaves for the next start, in one file. It holds browser ids: never log its content. */
-import { readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { linkSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { z } from 'zod'
 import {
   RelayPageSchema,
@@ -64,20 +64,30 @@ const FileSchema = z.object({
 
 const log = new Logger('forge.web.server.friends.TableFile')
 
-/** Whether the tables are safe on disk. */
-export function saveTables(file: string, tables: readonly Table[], waiting: boolean): boolean {
-  const temporary = `${file}.tmp`
+/** Whether the tables are safe on disk, or `occupied` when another server just left its own there. */
+export function saveTables(
+  file: string,
+  tables: readonly Table[],
+  waiting: boolean,
+): boolean | 'occupied' {
+  const temporary = `${file}.${process.pid}.tmp`
   try {
     // The schema leaves out the sockets and the timer.
     const content = FileSchema.parse({ version: VERSION, savedAt: Date.now(), waiting, tables })
     // The mode counts only for a new file.
     rmSync(temporary, { force: true })
     writeFileSync(temporary, JSON.stringify(content), { mode: 0o600 })
-    renameSync(temporary, file)
+    // Unlike a rename, this never replaces a file.
+    linkSync(temporary, file)
     return true
   } catch (cause) {
+    if ((cause as NodeJS.ErrnoException).code === 'EEXIST') {
+      return 'occupied'
+    }
     log.error('Tables not saved', { error: errorName(cause) })
     return false
+  } finally {
+    rmSync(temporary, { force: true })
   }
 }
 

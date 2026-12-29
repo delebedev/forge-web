@@ -119,7 +119,7 @@ one it has.
 
 `/api/friends/socket/table/<code>?v=1&page=<id>&as=<n>&game=<n>` accepts every connection that has the
 cookie and is within the limits, then closes it with a `TABLE_CLOSE` code if it cannot stay, because
-a page cannot read the status of a refused upgrade. Only a stopping server refuses it. Anything else that ends it is a lost connection.
+a page cannot read the status of a refused upgrade. Only a server that stops or waits for another one refuses it. Anything else that ends it is a lost connection.
 
 - A person is the browser's cookie plus `as`. The browser that creates the table hosts it as `as=1`.
   A new person gets the lowest open seat and the name `Player <seat>` until the page sends `name`. A name

@@ -23,29 +23,34 @@ export class Handover {
     this.file = file
     this.restore = restore
     this.over = new Promise((resolve) => (this.finish = resolve))
+    if (file === null) {
+      this.finish()
+      return
+    }
+    // Goes on after the wait: a newer server that fails gives its tables back to this one.
     this.looking = setInterval(() => this.look(), LOOK_MS).unref()
     this.deadline = setTimeout(() => this.end(), HANDOVER_MS).unref()
-    if (file === null) {
-      this.end()
-    } else {
-      this.look()
-    }
+    this.look()
   }
 
   get waiting(): boolean {
     return this.deadline !== undefined
   }
 
-  /** Whether the tables are safe for the next server. */
+  /** Stops looking and returns whether the tables are safe for the next server. */
   save(tables: () => readonly Table[]): boolean {
-    if (this.file === null) {
-      return false
+    clearInterval(this.looking)
+    let saved: ReturnType<typeof saveTables> = false
+    // Another server that stops at the same moment may leave its file first; its tables go into this one.
+    for (let attempt = 0; this.file !== null && attempt < 5; attempt++) {
+      this.look()
+      saved = saveTables(this.file, tables(), this.waiting)
+      if (saved !== 'occupied') {
+        break
+      }
     }
-    // An older server may have stopped just now, or a newer one that never replaced this one.
-    this.look()
-    const { waiting } = this
     this.end()
-    return saveTables(this.file, tables(), waiting)
+    return saved === true
   }
 
   private look() {
@@ -59,7 +64,6 @@ export class Handover {
   }
 
   private end() {
-    clearInterval(this.looking)
     clearTimeout(this.deadline)
     this.deadline = undefined
     this.finish()

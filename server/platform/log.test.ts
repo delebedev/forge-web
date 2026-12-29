@@ -1,18 +1,18 @@
-import { describe, expect, test } from 'bun:test'
-import { randomBytes } from 'node:crypto'
+import { describe, expect, spyOn, test } from 'bun:test'
 import {
+  appendFileSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
   readdirSync,
   rmdirSync,
-  statSync,
   utimesSync,
   writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import * as zlib from 'node:zlib'
 import { gunzipSync } from 'node:zlib'
 import { RollingLogFile, abbreviateLogger, formatLogLine } from './log.ts'
 
@@ -124,30 +124,22 @@ describe('RollingLogFile', () => {
     expect(readFileSync(join(directory, 'forge-web.log'), 'utf8')).toBe('third\n')
   })
 
-  test('a rollover keeps what another server appends during the compression', async () => {
+  test('a rollover keeps what another server appends during the compression', () => {
     const directory = mkdtempSync(join(tmpdir(), 'forge-web-log-'))
     const file = join(directory, 'forge-web.log')
-    const size = 8 * 1024 * 1024
-    writeFileSync(file, randomBytes(size))
-    Bun.spawn(
-      ['sh', '-c', 'for i in $(seq 12); do echo "other $i" >> "$0"; sleep 0.01; done', file],
-      { stdout: 'ignore' },
-    )
-    while (statSync(file).size === size) {
-      await Bun.sleep(1)
-    }
-    const log = new RollingLogFile(directory, Date.now, 1024)
+    writeFileSync(file, 'first\n')
+    const { gzipSync } = zlib
+    using compress = spyOn(zlib, 'gzipSync').mockImplementationOnce((content) => {
+      appendFileSync(file, 'other\n')
+      return gzipSync(content)
+    })
+    const log = new RollingLogFile(directory, Date.now, 1)
     log.write('own\n')
     log.close()
+    expect(compress).toHaveBeenCalledTimes(2)
     const [archive] = readdirSync(directory).filter((name) => name.endsWith('.gz'))
-    const archived = gunzipSync(readFileSync(join(directory, archive!))).toString('latin1')
-    let lines: string
-    do {
-      await Bun.sleep(20)
-      lines = archived + readFileSync(file, 'utf8')
-    } while (!lines.includes('other 12\n'))
-    expect(lines.match(/other \d+\n/g)).toHaveLength(12)
-    expect(lines).toContain('own\n')
+    expect(gunzipSync(readFileSync(join(directory, archive!))).toString()).toBe('first\nother\n')
+    expect(readFileSync(file, 'utf8')).toBe('own\n')
   })
 
   test('startup removes archives older than seven days', () => {
