@@ -1,11 +1,13 @@
 # Running Forge in a browser
 
+This directory builds Forge's Magic rules engine and AI to run in a
+player's browser, inside a Web Worker.
+
 Halfway through resolving a spell, Forge can stop and ask a player a
 question. On the JVM, the game thread can block until the answer arrives.
 In a Web Worker, blocking the event loop would also prevent the answer
 from reaching the game.
 
-This directory builds Forge's Magic rules engine and AI for that worker.
 [TeaVM](https://teavm.org/) compiles the Java and Kotlin bytecode of Forge
 and Leyline into a WebAssembly module with garbage collection (WasmGC).
 TeaVM schedules Java threads cooperatively, so one thread can wait for
