@@ -1,4 +1,3 @@
-import { firstDeviceSession } from '../device-id'
 import { analyticsTraffic, productionAudience, type TrafficPage } from './analytics'
 import { isPrivateTablePath, privateDocument } from './private-path'
 
@@ -18,7 +17,7 @@ export function sampledForReplay(
     if (stored != null) {
       return stored === 'true'
     }
-    const sampled = random() < 0.1
+    const sampled = random() < 0.05
     storage.setItem(SAMPLE_KEY, String(sampled))
     return sampled
   } catch {
@@ -27,16 +26,16 @@ export function sampledForReplay(
 }
 
 /**
- * Records a new browser's first session in full and a stable 10% sample of every other session,
- * signed in or not, outside previews, development routes and operator smoke.
+ * Records a solo draft or sealed run the player starts or continues, and a stable 5% sample of
+ * other sessions, outside previews, development routes, private play and operator smoke.
  */
 export function shouldLoadSessionReplay(input: {
   production: boolean
   hostname: string
   pathname: string
   smoke: boolean
-  firstDeviceSession: boolean
   sampled: boolean
+  limitedRun: boolean
 }): boolean {
   if (
     privateDocument ||
@@ -47,7 +46,7 @@ export function shouldLoadSessionReplay(input: {
   ) {
     return false
   }
-  return input.firstDeviceSession || input.sampled
+  return input.limitedRun || input.sampled
 }
 
 export function appendSessionReplayScript(target: Document): boolean {
@@ -71,7 +70,7 @@ type ReplayPage = TrafficPage & { location: Pick<Location, 'href' | 'hostname' |
 /** The page facts the policy reads; null when session storage is unavailable. */
 export function sessionReplayInputs(
   page?: ReplayPage,
-): Omit<Parameters<typeof shouldLoadSessionReplay>[0], 'production'> | null {
+): Omit<Parameters<typeof shouldLoadSessionReplay>[0], 'production' | 'limitedRun'> | null {
   let current: ReplayPage
   try {
     current = page ?? window
@@ -83,13 +82,15 @@ export function sessionReplayInputs(
     hostname: current.location.hostname,
     pathname: current.location.pathname,
     smoke: analyticsTraffic(current) === 'smoke',
-    firstDeviceSession: firstDeviceSession(current.sessionStorage),
     sampled: sampledForReplay(current.sessionStorage),
   }
 }
 
-/** Loads the recorder once per page as soon as the page is eligible; navigation asks again. */
-export function considerSessionReplay(): void {
+/**
+ * Loads the recorder once per page as soon as the page is eligible; navigation asks again, and so
+ * does a player starting or continuing a limited run.
+ */
+export function considerSessionReplay(limitedRun = false): void {
   if (requested || typeof window === 'undefined' || typeof document === 'undefined') {
     return
   }
@@ -99,7 +100,7 @@ export function considerSessionReplay(): void {
   const inputs = sessionReplayInputs()
   if (
     inputs === null ||
-    !shouldLoadSessionReplay({ production: import.meta.env.PROD, ...inputs })
+    !shouldLoadSessionReplay({ production: import.meta.env.PROD, limitedRun, ...inputs })
   ) {
     return
   }

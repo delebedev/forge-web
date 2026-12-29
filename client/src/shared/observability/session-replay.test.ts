@@ -12,8 +12,8 @@ function policy(overrides: Partial<Parameters<typeof shouldLoadSessionReplay>[0]
     hostname: 'forgeweb.app',
     pathname: '/',
     smoke: false,
-    firstDeviceSession: false,
     sampled: false,
+    limitedRun: false,
     ...overrides,
   })
 }
@@ -26,25 +26,23 @@ describe('session replay policy', () => {
       setItem: (key: string, value: string) => values.set(key, value),
     }
 
-    expect(sampledForReplay(storage, () => 0.09)).toBe(true)
+    expect(sampledForReplay(storage, () => 0.049)).toBe(true)
     expect(sampledForReplay(storage, () => 0.99)).toBe(true)
     values.clear()
-    expect(sampledForReplay(storage, () => 0.1)).toBe(false)
+    expect(sampledForReplay(storage, () => 0.05)).toBe(false)
   })
 
-  it("records a new browser's first session and a sample of the rest", () => {
-    expect(policy({ firstDeviceSession: true })).toBe(true)
-    expect(policy({ firstDeviceSession: true, pathname: '/play/game' })).toBe(true)
-    // A returning browser outside the sample is not recorded anywhere, signed in or not.
-    for (const pathname of ['/', '/decks', '/decks/deck-1', '/play/game', '/match/match-1']) {
+  it('records a limited run and a sample of other sessions', () => {
+    for (const pathname of ['/', '/decks', '/decks/deck-1', '/play/game', '/play/limited']) {
       expect(policy({ pathname })).toBe(false)
     }
+    expect(policy({ limitedRun: true, pathname: '/play/limited' })).toBe(true)
     expect(policy({ sampled: true })).toBe(true)
     expect(policy({ sampled: true, pathname: '/play/game' })).toBe(true)
   })
 
-  it('excludes previews, development routes, and operator smoke, even for a new browser', () => {
-    for (const eligible of [{ sampled: true }, { firstDeviceSession: true }]) {
+  it('excludes previews, development routes, and operator smoke, even for a limited run', () => {
+    for (const eligible of [{ sampled: true }, { limitedRun: true }]) {
       expect(policy({ hostname: '127.0.0.1', ...eligible })).toBe(false)
       expect(policy({ production: false, ...eligible })).toBe(false)
       expect(policy({ pathname: '/dev/game', ...eligible })).toBe(false)
@@ -120,8 +118,14 @@ describe('session replay inputs', () => {
   })
 })
 
-it('does not record either side of a private table even for first visits', () => {
-  for (const pathname of ['/play/friends', '/play/friend', '/play/friend/', '/play/table']) {
-    expect(policy({ pathname, sampled: true, firstDeviceSession: true })).toBe(false)
+it('does not record private play, sampled or in a shared draft', () => {
+  for (const pathname of [
+    '/play/friends',
+    '/play/friend',
+    '/play/friend/',
+    '/play/table',
+    '/play/position',
+  ]) {
+    expect(policy({ pathname, sampled: true, limitedRun: true })).toBe(false)
   }
 })

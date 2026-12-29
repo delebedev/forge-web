@@ -36,9 +36,10 @@ export function PrivacyPage() {
             together. A bug report you send carries the same IDs.
           </p>
           <p>
-            For some visits, including your first, we also record what the page shows, such as deck
-            names and cards. Text is hidden while you type it. We delete these recordings within
-            about a week, unless we keep one to fix a problem it shows.
+            For a few visits, and from the moment you start or continue a draft or sealed pool, we
+            also record what the page shows, such as deck names and cards. Private tables are never
+            recorded. Text is hidden while you type it. We delete these recordings within about a
+            week, unless we keep one to fix a problem it shows.
           </p>
           <p>
             Other companies run our sign-in emails, error reports and bug report form, and see what
