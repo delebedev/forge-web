@@ -100,7 +100,8 @@ export function DeckScreen({
   const [oneCommander, setOneCommander] = useState(false)
   const [flash, setFlash] = useState<string | null>(null)
   const [renaming, setRenaming] = useState(false)
-  const [changed, setChanged] = useState(false)
+  /** Someone at work on the deck: a late answer of the check must not move it under their hand. */
+  const [touched, setTouched] = useState(false)
   const piles = useRef<HTMLDivElement>(null)
   const preview = useCardPreview()
   const width = useWindowWidth()
@@ -115,10 +116,10 @@ export function DeckScreen({
   )
   const editable = Boolean(onChange)
   useEffect(() => {
-    if (!changed && problems.count && editable) {
+    if (!touched && problems.count && editable) {
       setAdding(true)
     }
-  }, [changed, problems.count, editable])
+  }, [touched, problems.count, editable])
   const size = DECK_SIZES[kind]
   const count = mainCount(deck)
   const missing = size - count
@@ -145,7 +146,7 @@ export function DeckScreen({
   }, [flash, deck])
 
   function change(update: (deck: DeckContent) => DeckContent) {
-    setChanged(true)
+    setTouched(true)
     preview.hide()
     onChange?.(update)
   }
@@ -185,7 +186,7 @@ export function DeckScreen({
   function toggleAdding() {
     preview.unpin()
     setFlash(null)
-    setChanged(true)
+    setTouched(true)
     setFixed([])
     setAdding(!building)
   }
@@ -337,6 +338,7 @@ export function DeckScreen({
         ref={piles}
         className={styles.piles}
         style={{ '--column': `${column}px`, gap: GAP } as CSSProperties}
+        onPointerDown={() => setTouched(true)}
         onClick={preview.unpin}
       >
         {Array.from({ length: columns }, (_, place) => (

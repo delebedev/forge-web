@@ -253,6 +253,30 @@ export const IllegalCommanderDeck: StoryObj = {
   },
 }
 
+/** The check answers when the player is already looking through the deck, which must not move then. */
+export const LateRefusal: StoryObj = {
+  beforeEach: Retry.beforeEach,
+  loaders: [
+    async () => {
+      const reply = Promise.withResolvers<unknown>()
+      return { reply, checker: fn<DecklistChecker>().mockReturnValue(reply.promise) }
+    },
+  ],
+  render: (_, { loaded }) => <Import checker={loaded['checker']} />,
+  play: async ({ canvasElement, loaded }) => {
+    const page = within(canvasElement.ownerDocument.body)
+    paste(await page.findByRole('textbox', { name: 'Paste your deck list' }), 'Deck\n60 Forest')
+    await userEvent.click(await page.findByRole('button', { name: /^Forest/ }))
+    await waitFor(() => expect(loaded['checker']).toHaveBeenCalled())
+    loaded['reply'].resolve({ ...checked, errors: ['Forest is not legal in this format.'] })
+    await expect(await page.findByRole('button', { name: 'Fix 1' })).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    )
+    await expect(page.getByRole('button', { name: 'Play' })).toBeDisabled()
+  },
+}
+
 /** The engine can't be reached: the deck opens all the same, and Play waits for a check that works. */
 export const CheckUnavailable: StoryObj = {
   beforeEach: Retry.beforeEach,
