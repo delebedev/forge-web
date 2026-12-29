@@ -318,7 +318,6 @@ test.each([
   ['60 Forest\n\n4 Llanowar Elves', 'blank_line'],
   ['60 Forest\n1 Llanowar Elfs', 'unknown_name'],
   ['60 Forest\n1 Shared Face', 'shared_name'],
-  [`Deck\n60 Forest${' '.repeat(20_000)}\n1 Vorinclex`, 'size'],
 ] as const)('hands %j to the engine as it was pasted: %s', async (input, handOver) => {
   const asked: unknown[] = []
   const read = await readList(input, undefined, async (...question) => {

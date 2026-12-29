@@ -43,3 +43,7 @@ test.each([
 ] as const)('leaves %j to the engine: %s', (text, reason) => {
   expect(readPlainDecklist(text, index)).toBe(reason)
 })
+
+test('leaves a text longer than the engine takes for the engine to refuse', () => {
+  expect(readPlainDecklist(`60 Mountain${' '.repeat(20_000)}`, index)).toBe('size')
+})
