@@ -14,10 +14,11 @@ const ENGINE_TREE_EXCLUSIONS = [
   'browser-engine/wasm-parity',
   'browser-engine/tools',
 ]
+// Read by no build step. Only at the top of each tree: under src/ a Markdown file could be a resource.
+const ENGINE_DOCS = /^(browser-engine|content\/draft-guides)\/[^/]+\.md$/
 const ENGINE_PATHS = [
   'browser-engine/tools/build-browser-catalog.py',
   'content/card-images.sqlite',
-  'content/draft-guides',
   'tools/dev/bootstrap.mjs',
 ]
 // What the parity gate reads beyond the engine build: the replay scripts and what they import and the lockfile
@@ -66,10 +67,13 @@ function gitInputs(root, paths, clean) {
   return paths.map((path) => [path, run('git', ['rev-parse', `HEAD:${path}`], root).trim()])
 }
 
-export function engineBuildTree(root, clean) {
-  const tree = 'browser-engine'
+export function engineBuildTree(root, clean, tree = 'browser-engine') {
   if (clean) {
-    assertClean(root, [tree, ...ENGINE_TREE_EXCLUSIONS.map((path) => `:(exclude)${path}`)])
+    assertClean(root, [
+      tree,
+      ...ENGINE_TREE_EXCLUSIONS.map((path) => `:(exclude)${path}`),
+      `:(exclude,glob)${tree}/*.md`,
+    ])
   }
   const entries = run('git', ['ls-tree', '-rz', 'HEAD', '--', tree], root)
     .split('\0')
@@ -78,7 +82,10 @@ export function engineBuildTree(root, clean) {
         return false
       }
       const path = entry.slice(entry.indexOf('\t') + 1)
-      return !ENGINE_TREE_EXCLUSIONS.some((excluded) => path.startsWith(`${excluded}/`))
+      return (
+        !ENGINE_DOCS.test(path) &&
+        !ENGINE_TREE_EXCLUSIONS.some((excluded) => path.startsWith(`${excluded}/`))
+      )
     })
   if (!entries.length) {
     throw new Error(`No Gradle build inputs under ${tree}`)
@@ -100,6 +107,7 @@ export function engineInputs(root, env = process.env, { clean = true } = {}) {
     ['leyline', leyline],
     ['forge', run('git', ['rev-parse', 'HEAD:forge'], join(root, 'leyline')).trim()],
     engineBuildTree(root, clean),
+    engineBuildTree(root, clean, 'content/draft-guides'),
     ...gitInputs(root, ENGINE_PATHS, clean),
     ['jdk', jdk()],
     ['python', run('python3', ['--version'], root).trim()],

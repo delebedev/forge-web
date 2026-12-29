@@ -2,21 +2,68 @@ name: Publish Forge Web
 
 on:
   workflow_dispatch:
+  # These two start a release by themselves, as the repository variable FORGE_WEB_AUTO_RELEASE says: `on`, `dry` (a
+  # rehearsal) or anything else for off (docs/ci.md, "Releases that start by themselves").
+  workflow_run:
+    workflows: [Engine cache]
+    types: [completed]
+    branches: [main]
+  # In the train hours. Several times, because GitHub starts timers late or not at all.
+  schedule:
+    - cron: '7,22,37 0,6,12,18 * * *'
 
 permissions:
   actions: read
   contents: read
 
-# No concurrency group: in one, another run could cancel a release. The server takes one release at a time
-# and refuses a commit older than the live one.
+# Self-started runs go one at a time; a newer one replaces one that still waits. A run started by hand is alone in
+# its group, because in a shared one another run could cancel it. So is one that will not start: it must not
+# replace one that waits. The server takes one release at a time and refuses a commit older than the live one.
+concurrency:
+  group: >-
+    ${{ (github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'skipped')
+    && format('publish-{0}', github.run_id) || 'publish-self-started' }}
+  cancel-in-progress: false
 
 # Part of the engine cache key, so it matches engine-cache.yml (ci-workflow.test.mjs).
 env:
   ENGINE_BUILD: bun run browser:assets -Pkotlin.compiler.execution.strategy=in-process
 
 jobs:
+  # Only for a run nobody started by hand. Without its `mode` nothing is built and the run ends green.
+  start:
+    # A pull request makes Engine cache skip its jobs. Nothing here reads the run that triggered this one.
+    if: >-
+      github.ref == 'refs/heads/main' && github.event_name != 'workflow_dispatch' &&
+      (vars.FORGE_WEB_AUTO_RELEASE == 'on' || vars.FORGE_WEB_AUTO_RELEASE == 'dry') &&
+      (github.event_name == 'schedule' || github.event.workflow_run.conclusion != 'skipped')
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    # Nothing was released yet, so a failure here is not a red release.
+    continue-on-error: true
+    outputs:
+      mode: ${{ steps.start.outputs.mode }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Decide whether to start
+        id: start
+        uses: actions/github-script@v7
+        env:
+          MODE: ${{ vars.FORGE_WEB_AUTO_RELEASE }}
+        with:
+          script: |
+            const { startRelease } = await import(`${process.env.GITHUB_WORKSPACE}/tools/ci/start-release.mjs`)
+            await startRelease(github, context, core, process.env.MODE)
+
   build:
-    if: github.ref == 'refs/heads/main'
+    needs: start
+    if: >-
+      !cancelled() && github.ref == 'refs/heads/main' &&
+      (github.event_name == 'workflow_dispatch' || needs.start.outputs.mode != '')
+    # A rehearsal is never a red release.
+    continue-on-error: ${{ needs.start.outputs.mode == 'dry' }}
     runs-on: ubuntu-latest
     environment: production-release
     timeout-minutes: 60
@@ -89,6 +136,7 @@ jobs:
           node tools/release/check-release-assets.mjs dist
 
       - name: Upload private source maps
+        if: needs.start.outputs.mode != 'dry'
         env:
           SENTRY_AUTH_TOKEN: ${{ secrets.FORGE_WEB_SOURCEMAP_TOKEN }}
           SENTRY_URL: ${{ vars.FORGE_WEB_SENTRY_URL }}
@@ -117,7 +165,10 @@ jobs:
   # both times and decides (tools/release/publish.ts, docs/ci.md). When this job ends early, the
   # server goes back by itself.
   publish:
-    needs: build
+    needs: [start, build]
+    # Without a status check of its own it would be skipped with `start`.
+    if: ${{ !cancelled() && needs.build.result == 'success' }}
+    continue-on-error: ${{ needs.start.outputs.mode == 'dry' }}
     # Pinned like the CI browser jobs: the cached Playwright build supports this image.
     runs-on: ubuntu-24.04
     environment: production-release
@@ -155,7 +206,10 @@ jobs:
             await waitForMainCi(github, context, core)
 
       - name: Try, publish and check the release
+        id: release
         env:
+          # Empty for a release started by hand.
+          SELF_STARTED: ${{ needs.start.outputs.mode }}
           DEPLOY_HOST: ${{ secrets.FORGE_WEB_DEPLOY_HOST }}
           DEPLOY_USER: ${{ secrets.FORGE_WEB_DEPLOY_USER }}
           PUBLISH_KEY: ${{ secrets.FORGE_WEB_STATIC_SSH_KEY }}
@@ -173,8 +227,10 @@ jobs:
           server=(ssh -i "$key" -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes
             -o UserKnownHostsFile="$known_hosts" "$DEPLOY_USER@$DEPLOY_HOST")
           bun tools/release/publish.ts "$GITHUB_SHA" "$RUNNER_TEMP/release.tar.gz" "$RUNNER_TEMP/deployment.json" "${server[@]}"
+          if test -f "$RUNNER_TEMP/deployment.json"; then echo 'stayed=true' >> "$GITHUB_OUTPUT"; fi
 
       - uses: actions/upload-artifact@v4
+        if: steps.release.outputs.stayed == 'true'
         with:
           name: deployed-release
           path: ${{ runner.temp }}/deployment.json

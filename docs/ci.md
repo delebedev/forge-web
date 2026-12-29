@@ -42,9 +42,33 @@ sends the archive to the server and answers its questions over one SSH connectio
 
 Which files stay for open pages, and in what order to switch, is the same on any host: [Running the server](deployment.md#putting-a-new-build-live).
 
-The server takes one release at a time and refuses a commit older than the live one, whatever GitHub starts, late or twice.
+The server takes one release at a time (a run started by hand waits up to 30 minutes for a running one) and refuses a commit older than the live one, whatever GitHub starts, late or twice.
 
 Only a release that stayed is recorded (`deployed-release`) and gets release notes.
+
+### Releases that start by themselves
+
+The repository variable `FORGE_WEB_AUTO_RELEASE` decides:
+
+| value         | what happens                                                                                         |
+| ------------- | ---------------------------------------------------------------------------------------------------- |
+| anything else | off, also when it is not set                                                                         |
+| `dry`         | a rehearsal: everything up to the server's decision, which the run's summary shows. Sends no release |
+| `on`          | releases                                                                                             |
+
+Set it only when the server's release script knows these runs. A run started by hand publishes at any hour, whatever the variable says.
+
+**Start.** Publish Forge Web also runs when `Engine cache` completes on `main`, and on a timer in the train hours: 00, 06, 12
+and 18 UTC. It releases the newest commit on `main`. It ends green, before building anything, when players already have that commit, when main's
+tests did not pass, or after a red release (`tools/ci/start-release.mjs`). Self-started runs go one at a time.
+
+**What may go out when.** After the build the server compares the engine's id and the server program and settings with what players have.
+A release that changes either goes out only within a train hour, at most one per train hour. Any other goes out at once. One that has
+to wait ends green, and its summary says "Waits for the train" and why. Only releases that start by themselves count for the hour.
+
+**After a red release** nothing starts by itself until a run started by hand is green. Red is any failed Publish Forge Web run,
+also one that failed before it reached the server. A cancelled run and a rehearsal are never red. The server also holds self-started
+releases after it took a release back, for any reason, until the next release by hand.
 
 **The robot** is the production smoke (`e2e/production/production-smoke.spec.ts`). In desktop Chromium it
 downloads the engine's startup objects from the release manifest and checks each one with the loader's own rule
@@ -102,10 +126,10 @@ step, read from the checkout after Java is set up (the TeaVM version comes with 
 | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
 | Leyline pin (`HEAD:leyline`), checked out at that commit | the engine, its harness, decks, puzzles, Gradle wrapper and Leyline's library versions                       |
 | Forge pin (`leyline` `HEAD:forge`)                       | card scripts and resources for the catalog, the Forge jars                                                   |
-| `browser-engine/` (Git tree)                             | Gradle build, engine sources, licenses and versions. Excludes `tools/`, `src/wasmParity/` and `wasm-parity/` |
+| `browser-engine/` (Git tree)                             | Gradle build, sources, licenses, versions. Excludes `tools/`, `src/wasmParity/`, `wasm-parity/`, `*.md`      |
 | `browser-engine/tools/build-browser-catalog.py`          | `browserCatalog`                                                                                             |
 | `content/card-images.sqlite`                             | the catalog's card image map                                                                                 |
-| `content/draft-guides/`                                 | the catalog's draft guides                                                                                   |
+| `content/draft-guides/` without its `*.md`              | the catalog's draft guides                                                                                   |
 | `tools/dev/bootstrap.mjs`                                | prepares the Forge jars the build resolves                                                                   |
 | JDK vendor and runtime version                           | the build JDK; TeaVM compiles JDK classes its class library lacks from it                                    |
 | Python version                                           | the catalog script's zip and gzip output                                                                     |

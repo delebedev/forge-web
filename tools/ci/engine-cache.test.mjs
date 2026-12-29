@@ -83,6 +83,7 @@ test('changes confined to parity or release assembly preserve the Gradle input h
       'browser-engine/wasm-parity/games.tsv',
       'browser-engine/tools/wasm-parity.ts',
       'browser-engine/tools/build-browser-release.mjs',
+      'browser-engine/runtime.md',
     ]
     for (const path of [source, ...separateInputs]) {
       write(path, 'initial')
@@ -99,6 +100,11 @@ test('changes confined to parity or release assembly preserve the Gradle input h
     assert.throws(() => engineBuildTree(root, true), /Runtime\.kt/)
     commit()
     assert.notDeepEqual(engineBuildTree(root, true), original)
+    // A Markdown file among the sources could be a resource.
+    const sources = engineBuildTree(root, true)
+    write('browser-engine/src/main/resources/help.md', 'text')
+    commit()
+    assert.notDeepEqual(engineBuildTree(root, true), sources)
   } finally {
     rmSync(root, { recursive: true, force: true })
   }
