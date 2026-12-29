@@ -62,6 +62,9 @@ test('a start can be cancelled while the engine downloads', async ({ page }) => 
   await page.goto('/play/game')
   await button(page, 'Start game').click()
   await expect(page).toHaveURL(/\/match\//)
+  // A focusable wrapper would trap keyboard shortcuts after a click on empty board space.
+  await expect(page.getByRole('main')).toBeAttached()
+  expect(await page.getByRole('main').getAttribute('tabindex')).toBeNull()
   await button(page, 'Cancel').click()
   await expect(page).toHaveURL(/\/play\/game$/)
   await expect(button(page, 'Start game')).toBeEnabled()
