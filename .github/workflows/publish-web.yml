@@ -197,7 +197,7 @@ jobs:
           name: release
           path: ${{ runner.temp }}
 
-      # Only now, so main's tests run beside the build. Nothing reached the server yet.
+      # Only now, so in a run started by hand main's tests run beside the build. Nothing reached the server yet.
       - name: Require green main CI
         uses: actions/github-script@v7
         with:

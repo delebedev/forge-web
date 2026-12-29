@@ -19,8 +19,9 @@ Different content, partial coverage, missing or expired proof, and lookup or
 download errors cause a full main run. The main CI gate records the source run
 when proof is reused. SHA-bearing release builds are still produced from main.
 
-Publish Forge Web builds at once, beside main's Web CI. Before it sends anything to the server it waits up to
+Publish Forge Web, started by hand, builds at once, beside main's Web CI. Before it sends anything to the server it waits up to
 45 minutes for that CI to pass at its exact commit, including the CI gate. Failed or cancelled CI blocks publication.
+A run that [starts by itself](#releases-that-start-by-themselves) waits for that CI before it builds.
 Publication restores the browser engine `main` already built for the same inputs, or
 compiles it when there is no verified entry ([Engine cache](#engine-cache)); the job summary
 says which. It then builds with production configuration, uploads private source maps, and packages pages
@@ -186,8 +187,8 @@ pull request cannot seed what main or a release uses.
 **Publication** uses the same action and the same steps: on a verified hit it skips Gradle and the
 Forge preparation and runs only the release step, otherwise it compiles with `ENGINE_BUILD`. It saves no
 engine entry. It runs on `main`, and GitHub lets a run restore entries of its own branch and
-the default branch only, so an entry a pull request saved is never a hit. A release waits for
-Web CI, not for the `Engine cache` workflow: it compiles when that one has not finished yet.
+the default branch only, so an entry a pull request saved is never a hit. A release started by hand or by the
+timer waits for Web CI, not for the `Engine cache` workflow: it compiles when that one has not finished yet.
 
 An entry is immutable: to drop a bad one, `gh cache delete <key>`.
 
