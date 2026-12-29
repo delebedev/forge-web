@@ -7,11 +7,12 @@ export const HANDOVER_MS = 60_000
 const LOOK_MS = 100
 
 /**
- * The old server writes the file as the last thing it does with the state folder, also without tables. Until it
- * appears, the new one cannot tell a table that is still on the old server from one that never was.
+ * The old server writes the file once its replay chunks are on disk, also without tables. Requests it already accepted
+ * may still write to the database. Until the file appears, the new server cannot tell a table that is still on the
+ * old one from one that never was.
  */
 export class Handover {
-  /** Resolves when no other server uses the state folder any more, or none was found in time. */
+  /** Resolves when the old server has left its file and writes no more replays, or none was found in time. */
   readonly over: Promise<void>
   private finish!: () => void
   private readonly file: string | null

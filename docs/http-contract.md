@@ -144,7 +144,7 @@ a page cannot read the status of a refused upgrade. Only a server that stops or 
   because `gone` would end a table that is only paused.
 - A new server may start while the old one still runs on the same state directory. Until the old one has
   stopped, for at most 60 seconds, the new one answers 503 to a connection for a code it does not know,
-  for the same reason. Every start does so, because a server cannot tell whether another one runs.
+  for the same reason. [Running the server](deployment.md#replace-it) has the whole sequence.
 
 When a table closes the server logs one line: a random id, the reason, the format, the stage, counts of
 games, guests, reconnects, messages and bytes, the duration, a hash of the host's cookie and the host's

@@ -70,12 +70,10 @@ export function saveTables(
   tables: readonly Table[],
   waiting: boolean,
 ): boolean | 'occupied' {
-  const temporary = `${file}.${process.pid}.tmp`
+  const temporary = `${file}.${crypto.randomUUID()}.tmp`
   try {
     // The schema leaves out the sockets and the timer.
     const content = FileSchema.parse({ version: VERSION, savedAt: Date.now(), waiting, tables })
-    // The mode counts only for a new file.
-    rmSync(temporary, { force: true })
     writeFileSync(temporary, JSON.stringify(content), { mode: 0o600 })
     // Unlike a rename, this never replaces a file.
     linkSync(temporary, file)

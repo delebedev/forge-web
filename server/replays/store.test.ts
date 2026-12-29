@@ -319,14 +319,16 @@ describe('two servers on one folder', () => {
   })
 
   test('closing waits for accepted chunks and leaves commit records to the next server', async () => {
-    const { store, open } = fixture()
+    const { root, store, open } = fixture()
     await store.ingestBrowserChunk(DEVICE, matchId(1), 0, chunk(1, { complete: true }))
     const archiving = (await store.readForArchive(matchId(1)))!
     void store.ingestBrowserChunk(DEVICE, matchId(2), 0, chunk(1, { index: 2 }))
     await store.close()
-    await store.markArchived(archiving)
+    // Looks at the disk at once: anything awaited here would give the chunk time to arrive.
+    expect(readdirSync(root).some((name) => name.startsWith(matchId(2)))).toBe(true)
     const next = open()
     expect((await next.export(matchId(2)))!.events).toHaveLength(1)
+    await store.markArchived(archiving)
     await next.cleanup()
     expect(next.unarchived().pending).toBe(2)
   })
