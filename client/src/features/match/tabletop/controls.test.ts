@@ -19,6 +19,7 @@ function surface() {
         disabled: false,
         dataset: {},
         classList: { toggle() {} },
+        prepend() {},
         setAttribute() {},
         removeAttribute() {},
         toggleAttribute() {},
@@ -37,6 +38,7 @@ function window(
   step: string,
   phaseName: string,
   options: {
+    desktop?: boolean
     mine?: boolean
     playable?: boolean
     next?: string | undefined
@@ -63,7 +65,7 @@ function window(
     selected: null,
     looking: false,
     viewingBoard: false,
-    layout: 'wide',
+    layout: options.desktop ? 'table' : 'reach',
     front: false,
     find: () => {
       throw new Error('no card selected')
@@ -137,21 +139,33 @@ test('the combat strip marks where the fight stands and leaves with it', () => {
   expect(strip.hidden).toBe(true)
 })
 
-test('while the game goes on alone, the button names the turn and no earlier moment', () => {
+test('automatic play clears the previous action and leaves the turn in the compact heading', () => {
   const on = surface()
   window('DeclareBlock', 'Combat', { mine: true, next: 'CombatDamage', on })
   expect(window('CombatDamage', 'Combat', { mine: true, phase: 'watch', on })).toMatchObject({
     headline: 'Your turn',
-    button: 'Your turn',
+    button: '',
     disabled: true,
   })
+  expect(on('confirm').hidden).toBe(true)
   expect(window('End', 'Ending', { phase: 'watch', on })).toMatchObject({
-    button: 'Opponent’s turn',
+    headline: 'Opponent’s turn',
+    button: '',
     disabled: true,
   })
 })
 
-test('with no button to name it, the heading shows whose turn it is', () => {
+test('desktop waiting leaves the action area clear until the player has priority', () => {
+  const on = surface()
+  const desktop = { desktop: true, on }
+  window('', 'Main1', { ...desktop, phase: 'watch' })
+  expect(on('confirm').hidden).toBe(true)
+  expect(on('headline').innerHTML).toBe('<span class="spoken">Opponent’s turn</span>')
+  expect(window('', 'Main1', desktop)).toMatchObject({ button: 'Pass', disabled: false })
+  expect(on('confirm').hidden).toBe(false)
+})
+
+test('the compact replay heading shows whose turn it is', () => {
   const byId = surface()
   drawControls(byId, {
     scene: { ...project(midgameBoard(), 'watch', ''), readOnly: true },

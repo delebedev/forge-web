@@ -115,6 +115,13 @@ const meta = {
     />
   ),
   play: async ({ args, canvasElement }) => {
+    if (args.tone === 'plain') {
+      await waitFor(() =>
+        expect(canvasElement.querySelector('#headline')).toHaveTextContent(args.word),
+      )
+      await expect(canvasElement.querySelector('#confirm')).not.toBeVisible()
+      return
+    }
     const button = await waitFor(() => {
       const found = canvasElement.querySelector<HTMLButtonElement>('#confirm')
       void expect(found).toBeVisible()
@@ -129,7 +136,7 @@ const meta = {
     // Read aloud, the caption describes the button and stays out of its name.
     await expect(button).toHaveAccessibleName(args.word)
     await expect(button).toHaveAccessibleDescription(args.caption ?? '')
-    await expect(button.disabled).toBe(args.tone === 'plain')
+    await expect(button).toBeEnabled()
   },
 } satisfies Meta<Args>
 
@@ -234,7 +241,7 @@ export const Waiting: Story = {
 
 const partners = tableBoard()
 
-/** The longest name a waiting button gets, beside the way to stop passing. */
+/** A long commander name leaves Stop passing available. */
 export const WaitingForPartners: Story = {
   args: {
     board: {
@@ -252,10 +259,10 @@ export const WaitingForPartners: Story = {
   parameters: { modes: { phonePortrait: { viewport: { width: 390, height: 664 } } } },
   play: async (context) => {
     await meta.play(context)
-    for (const id of ['#end-turn', '#confirm']) {
-      const box = context.canvasElement.querySelector(id)!.getBoundingClientRect()
-      await expect(box.left).toBeGreaterThanOrEqual(0)
-      await expect(box.right).toBeLessThanOrEqual(window.innerWidth)
-    }
+    const stop = context.canvasElement.querySelector('#end-turn')!
+    await expect(stop).toBeVisible()
+    const box = stop.getBoundingClientRect()
+    await expect(box.left).toBeGreaterThanOrEqual(0)
+    await expect(box.right).toBeLessThanOrEqual(window.innerWidth)
   },
 }

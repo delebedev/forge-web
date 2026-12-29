@@ -1,6 +1,6 @@
 .tabletop-surface {
 @media (min-width:920px) and (min-height:590px) {
-  .seat-info [data-emblem] { display:none }
+  .seat-info [data-emblem], .seat-turn { display:none }
 }
 .seat-info,.seat-info [role=region] { display:flex; align-items:center; gap:6px; min-width:0 }
 .seat-info { flex-wrap:nowrap; padding-inline:3%; overflow-x:auto; touch-action:pan-x; scrollbar-width:none; font-size:13px; position:relative; z-index:3 }

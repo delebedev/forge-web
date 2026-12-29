@@ -225,11 +225,6 @@ footer { margin-left:0 }
 #confirm[data-tone=fight] { background:var(--fight); color:#fff }
 #confirm[data-tone=let] { background:var(--ink) }
 #confirm[data-tone=plain] { border:1px solid #ffffff40; color:var(--ink); background:var(--stock) }
-/* The waiting button is where the turn is written: quiet, but not faded. A long commander name is cut. */
-&[data-phase=watch] #confirm {
-  opacity:1; color:#a9a49b;
-  span { max-width:42vw; overflow:hidden; text-overflow:ellipsis }
-}
 #fight { position:absolute; right:2px; bottom:calc(100% - 10px); display:flex; gap:10px; pointer-events:none }
 #fight[hidden] { display:none }
 #fight svg { width:15px; height:18px; padding-bottom:3px; border-bottom:2px solid transparent; color:var(--secondary); opacity:.55 }
@@ -238,6 +233,7 @@ footer { margin-left:0 }
 #fight[data-at=damage] :nth-child(3) { opacity:1; color:var(--ink); border-color:currentColor }
 /* A heading with only spoken words keeps a box, so assistive tools and tests still find it. */
 #headline { min-height:1px }
+&[data-phase=watch] #headline { white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
 .spoken { position:absolute; width:1px; height:1px; clip-path:inset(50%); white-space:nowrap; overflow:hidden }
 dialog { color:var(--ink); padding:20px; max-height:81dvh; width:min(88%,360px); background:var(--stock); border:0; border-radius:5px; box-shadow:0 8px 40px #16171b35 }
 dialog::backdrop { background:#10100ec9 }
@@ -440,11 +436,6 @@ dialog p { font-size:var(--body-size); line-height:1.32; margin:12px 0 15px; whi
 #end-turn:is(:hover,:focus-visible) { color:var(--ink); text-decoration:underline }
 &[data-phase=optional] #headline { font-size:var(--action-size) }
 &[data-phase=optional] #confirm svg { display:none }
-/* Keep the hit area fixed. A brief lock between priority offers should
-   not strobe the button. Input is disabled from the first frame. */
-@media (prefers-reduced-motion:no-preference) {
-  &[data-phase=watch] #confirm:disabled { transition:opacity 120ms ease 120ms,background-color 120ms ease 120ms,color 120ms ease 120ms }
-}
 &[data-replay] footer { opacity:.45 }
 
 .mana-flight {
@@ -497,10 +488,6 @@ dialog p { font-size:var(--body-size); line-height:1.32; margin:12px 0 15px; whi
     #player small { display:block; color:var(--ink); font-size:var(--action-size); margin:0 0 22px }
     #own-zones { position:absolute; left:58px; top:50%; height:28px; gap:4px }
     #look { position:absolute; right:0; top:4px; margin:0 }
-  }
-  &[data-phase=watch] #game[data-tabletop=pod] #prompt:not([role=dialog]) #confirm:disabled {
-    grid-column:1 / -1; border:none; background:none; font:500 var(--body-size)/1.4 var(--public-body);
-    justify-content:end; text-align:right; color:var(--secondary); overflow-wrap:normal;
   }
   #crossing { transform:none }
   #preview {
@@ -579,7 +566,7 @@ dialog p { font-size:var(--body-size); line-height:1.32; margin:12px 0 15px; whi
     /* The hand can use the rail up to the player controls. */
     #hand { margin-left:calc(156px - var(--rail)) }
     #headline { font:var(--rail-heading); letter-spacing:-.02em; overflow-wrap:anywhere }
-    /* Whose turn it is shares its line with the fight strip. */
+    /* Keep room for the fight strip even with a spoken heading. */
     #headline:has(.spoken) {
       font-size:var(--action-size); min-height:20px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
     }
@@ -625,11 +612,15 @@ dialog p { font-size:var(--body-size); line-height:1.32; margin:12px 0 15px; whi
   padding:5px 12px; background:#191815ec; border-radius:4px; color:var(--ink);
   font-size:var(--body-size); line-height:1.2; font-weight:550;
 }
-#announcement[data-event=turn] {
-  background:linear-gradient(90deg,transparent,#151311ed 19% 81%,transparent);
-  color:var(--warm); font:var(--prompt-title); letter-spacing:-.03em; width:100%; max-width:none; padding:9px;
+/* The visible action already tells the story. Keep its live region for listeners. */
+#announcement:is([data-event=cast],[data-event=land],[data-event=attack],[data-event=block]) {
+  clip-path:inset(50%); width:1px; height:1px; padding:0; overflow:hidden; white-space:nowrap;
 }
-&[data-active=self] #announcement[data-event=turn] { color:var(--available) }
+#announcement[data-event=turn] {
+  background:linear-gradient(90deg,transparent,#151311db 20% 80%,transparent);
+  font:600 clamp(20px,1.8vw,28px)/1.2 var(--public-body); letter-spacing:-.02em;
+  width:100%; max-width:none; padding:8px; overflow-wrap:anywhere;
+}
 .land-row { display:flex; flex:3; height:100%; align-items:center; justify-content:flex-start; min-width:0 }
 @media (max-width:700px) {
   #near:has(.supports:not(:empty)) #look { display:none }
