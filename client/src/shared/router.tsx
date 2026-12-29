@@ -6,7 +6,6 @@
 
 import { tableInvite } from '@shared/table-invite'
 import { createContext, useContext, useSyncExternalStore, type ReactNode } from 'react'
-import { considerSessionReplay } from '@shared/observability/session-replay'
 import { isPrivateTablePath } from '@shared/observability/private-path'
 import { homePath, settleHome } from '@shared/home'
 import { RELOAD_MS } from '@shared/release/live-release'
@@ -62,8 +61,8 @@ export class RouterStore {
     clearTimeout(this.stopped)
     if (this.resolve) {
       settleHome()
-      // A recorder already running on a public page cannot be unloaded by a
-      // route change. Isolate private games in their own document, including Back.
+      // Private tables keep a document of their own, including Back: tracking and error
+      // reporting are decided once per document.
       const browsing =
         tableInvite &&
         (location.pathname === '/play/game' ||
@@ -91,7 +90,6 @@ export class RouterStore {
 
   private show(state: RouterState): void {
     this.state = state
-    considerSessionReplay()
     for (const listener of this.listeners) {
       listener()
     }

@@ -2,9 +2,10 @@ import { ForgeHint } from './ForgeHint'
 import guideStyles from './GameReview.module.css'
 import { GameLoading, TableLoading } from './GameLoading'
 import { reviewEvents } from '@shared/observability/analytics-review'
+import { pauseSessionReplay } from '@shared/observability/session-replay'
 import { TurnStrip } from './TurnStrip'
 import { timelineTurns, turnPreview } from './timeline-turns'
-import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { priority } from '@engine/priority/priority'
 import { recordCourseResult } from '@shared/api/course-records'
 import {
@@ -100,6 +101,8 @@ export function GrePlay({
   }
   backLabel?: string
 }) {
+  // With `rr-block` on the board and its review, keeps the game out of session replay.
+  useLayoutEffect(pauseSessionReplay, [])
   const board = useBoardSnapshot()
   const waitingForBrowserState =
     (browserPhase === 'active' || (browserPhase === 'idle' && !!initialConfig)) &&
@@ -313,7 +316,7 @@ export function GrePlay({
   return (
     <Container
       className={cx(
-        'public-theme',
+        'public-theme rr-block',
         styles.grePage,
         embedded && styles.embedded,
         !showHeader && styles.headerless,

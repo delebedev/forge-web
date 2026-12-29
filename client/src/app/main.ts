@@ -2,7 +2,7 @@ import './app.css'
 import '@shared/cards/mana.css'
 import '@shell/public-theme.css'
 import { initReporting, reportBootstrapFailure } from '@shared/observability/reporting'
-import { initSessionReplay } from '@shared/observability/session-replay'
+import { startSessionReplay } from '@shared/observability/session-replay'
 import { liveMatchMarkers, pageArrival } from '@engine/runtime/browser-match-marker'
 import { guardTranslatedDom } from '@shared/react/translated-dom-guard'
 import { trackVisitStart } from '@shared/observability/analytics'
@@ -10,7 +10,7 @@ import { settleHome } from '@shared/home'
 import type { mountApp as MountApp } from './mount'
 
 initReporting()
-initSessionReplay()
+startSessionReplay()
 guardTranslatedDom()
 // Before the visit is counted and the app mounts: a player's visit starts on Play, not the landing.
 settleHome()

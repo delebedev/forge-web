@@ -17,6 +17,9 @@ const ROUTE_PATTERNS = [
   '/challenge/:challengeId',
   '/play/game',
   '/play/limited',
+  '/play/friends',
+  '/play/friend',
+  '/play/table',
   '/play/replay',
   '/decks/:deckId',
   '/decks',
@@ -41,17 +44,22 @@ const forgeWebDisplayMode =
     ? 'pwa'
     : 'browser'
 
-const privatePath = /^\/play\/(friends?|table|position)(\/|$)/
-const privateDocument = privatePath.test(window.location.pathname)
+const positionPath = /^\/play\/position(\/|$)/
+const positionDocument = positionPath.test(window.location.pathname)
+const tableDocument = /^\/play\/(friends?|table)(\/|$)/.test(window.location.pathname)
 
 // Runs before the external tracker so the first pageview follows the same policy.
 window.forgeWebBeforeAnalytics = function (type, payload) {
-  if (privateDocument || window.location.hostname !== 'forgeweb.app') {
+  if (positionDocument || window.location.hostname !== 'forgeweb.app') {
+    return false
+  }
+  // Private tables count page views, without their invite. Session replay needs one to start.
+  if (tableDocument && (type !== 'event' || payload.name)) {
     return false
   }
   try {
     let path = new URL(payload.url, window.location.origin).pathname
-    if (privatePath.test(path) || path === '/dev' || path.startsWith('/dev/')) {
+    if (positionPath.test(path) || path === '/dev' || path.startsWith('/dev/')) {
       return false
     }
     // The tracker reads the address before the app moves a returning player from Home to Play.

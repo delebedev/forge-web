@@ -1,19 +1,10 @@
 import { expect, mock, spyOn, test } from 'bun:test'
 import * as Sentry from '@sentry/react'
 import { initReporting } from './reporting'
-import { shouldLoadSessionReplay } from './session-replay'
 import { isPrivateTablePath } from './private-path'
 
-test('the same Decks visit allows replay and error reporting only in a public document', async () => {
+test('the same Decks visit reports errors only in a public document', async () => {
   const init = spyOn(Sentry, 'init').mockImplementation(() => undefined)
-  const decks = {
-    hostname: 'forgeweb.app',
-    pathname: '/decks',
-    production: true,
-    smoke: false,
-    sampled: true,
-    limitedRun: true,
-  }
   try {
     for (const openingPath of ['/play/table', '/play/game']) {
       await mock.module('./private-path', () => ({
@@ -21,9 +12,7 @@ test('the same Decks visit allows replay and error reporting only in a public do
         privateDocument: isPrivateTablePath(openingPath),
       }))
       initReporting('https://example@errors.example.test/1')
-      const allow = openingPath === '/play/game'
-      expect(init).toHaveBeenCalledTimes(allow ? 1 : 0)
-      expect(shouldLoadSessionReplay(decks)).toBe(allow)
+      expect(init).toHaveBeenCalledTimes(openingPath === '/play/game' ? 1 : 0)
     }
   } finally {
     init.mockRestore()
