@@ -1,4 +1,5 @@
 import { expect, it, mock, spyOn } from 'bun:test'
+import { GREMessageType } from '@engine/generated/gre'
 import { openPractice } from '@engine/runtime/practice'
 import {
   buildGreWrapper,
@@ -366,6 +367,19 @@ it('rejects a different prompt instead of enabling stale decisions', async () =>
     replayJournal(f.engine, f.match, config, f.journal, AbortSignal.timeout(1000)),
     'differs',
     'decision-differs',
+    { found: 'changed', request: 'ActionsAvailableReq' },
+  )
+})
+
+it('tells a saved request the replay never reached from one that changed', async () => {
+  const f = await fixture()
+  const plan = await journalPlan(f.journal)
+  plan.target!.request = { ...plan.target!.request, type: GREMessageType.GroupReq }
+  await expectFailure(
+    replayBrowserMatch(f.engine, f.match, config, plan, AbortSignal.timeout(1000)),
+    'differs',
+    'decision-differs',
+    { found: 'absent', request: 'GroupReq' },
   )
 })
 
@@ -673,6 +687,7 @@ async function expectFailure(
   promise: Promise<unknown>,
   text: string,
   reason?: BrowserRecoveryReason,
+  decision?: BrowserRecoveryError['decision'],
 ) {
   const error: unknown = await promise.then(
     () => null,
@@ -683,6 +698,9 @@ async function expectFailure(
   if (reason) {
     expect(error).toBeInstanceOf(BrowserRecoveryError)
     expect((error as BrowserRecoveryError).reason).toBe(reason)
+    if (decision) {
+      expect((error as BrowserRecoveryError).decision).toEqual(decision)
+    }
   }
 }
 

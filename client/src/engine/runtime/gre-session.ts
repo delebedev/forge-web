@@ -6,6 +6,7 @@ import {
   saveReleaseResume,
   takeReleaseResume,
 } from './gre-match'
+import { MatchReopenings, savedMatchSize } from './match-reopenings'
 import { isRecord } from '@engine/state/gre-records'
 import { ContainedFaultReporter } from './contained-faults'
 import {
@@ -199,6 +200,7 @@ export class GreSessionStore {
   private recoveryEngine: BrowserEngine | null = null
   private browserWatchdog: BrowserProgressWatchdog | null = null
   private readonly containedFaults = new ContainedFaultReporter()
+  private readonly reopenings = new MatchReopenings()
   private browserLaunchGeneration = 0
   private browserPhase: GreSessionSnapshot['browserPhase'] = 'idle'
   private browserProgress: GreSessionSnapshot['browserProgress']
@@ -885,11 +887,40 @@ export class GreSessionStore {
     if (this.config !== config) {
       return false
     }
+    const { matchId } = saved.config
+    const unfinished = this.reopenings.takeUnfinished(matchId)
+    const size = savedMatchSize(saved)
     const detail = {
       via,
-      inputs: saved.inputs.length,
-      turn: saved.turn,
+      ...size,
       ageMs: Date.now() - saved.savedAt,
+      reopened: this.reopenings.times(matchId),
+      ...((unfinished && !unfinished.left) || this.markers.pageDied(saved.attemptId)
+        ? { pageDied: true as const }
+        : {}),
+    }
+    if (context && unfinished) {
+      const { attemptId, step, inputsDone } = unfinished
+      trackGameResume(
+        'unfinished',
+        { ...context, attemptId },
+        {
+          ...size,
+          via: unfinished.via,
+          reopened: detail.reopened - 1,
+          reason: unfinished.left ? 'page-left' : 'page-died',
+          step,
+          inputsDone,
+        },
+      )
+    }
+    // Each try may kill the page again, so after two in a row the player decides.
+    if (
+      via === 'reload' &&
+      detail.ageMs <= SAVED_MATCH_TTL_MS &&
+      this.reopenings.stopped(matchId)
+    ) {
+      return this.endResume(config, 'retries-stopped', detail)
     }
     if (context) {
       this.browserTerminalAttemptId = ''
@@ -901,14 +932,17 @@ export class GreSessionStore {
     }
     const trial =
       this.crossBuildResume && isCrossBuildSolo(saved) ? new ResumeTrial(saved) : undefined
+    const endReopening = this.reopenings.start(matchId, saved.attemptId, via)
     const outcome = await this.rebuildBrowser(config, (signal) => savedPlan(saved, signal), {
       saved,
       trial,
     })
     if (outcome === 'superseded') {
+      endReopening('left')
       return false
     }
     if (outcome === 'rebuilt') {
+      endReopening('resumed')
       if (context) {
         const destination = this.browserContext()
         trackGameResume(
@@ -934,7 +968,9 @@ export class GreSessionStore {
       launch.resumeFailureReason(outcome.diagnostic),
       {
         ...detail,
+        ...endReopening('failed'),
         sequence: outcome.diagnostic.recoverySequence,
+        decision: outcome.diagnostic.recoveryDecision,
         ...(trial?.selected ? { crossBuild: true } : {}),
       },
       outcome.error,
@@ -1003,14 +1039,7 @@ export class GreSessionStore {
   private async endResume(
     config: GreStartConfig,
     reason: GameResumeReason,
-    detail: {
-      via: 'reload' | 'offer'
-      turn?: number
-      inputs?: number
-      ageMs?: number
-      crossBuild?: true
-      sequence?: BrowserFailureDiagnostic['recoverySequence']
-    },
+    detail: Parameters<typeof trackGameResume>[2],
     error?: unknown,
     attemptId = config.attemptId,
     engine?: string,
@@ -1162,10 +1191,12 @@ export class GreSessionStore {
         ...(trialPlan ? { engineBuild: engine.releaseId, frontendBuild: ANALYTICS_RELEASE } : {}),
       }
       step = 'replay'
+      this.reopenings.reached(step)
       const replayFrom = performance.now()
       const recovered = await untilAborted(
         replayBrowserMatch(engine, match, active, plan, controller.signal, (done, total) => {
           this.browserProgress = { kind: 'moves', done, total }
+          this.reopenings.reached('replay', done)
           this.browserStatus = ''
           this.notify()
         }),
@@ -1184,6 +1215,7 @@ export class GreSessionStore {
         : undefined
       if (original && this.saved) {
         step = 'save'
+        this.reopenings.reached(step)
         const workerStopped = () =>
           engine.failureCause() ??
           new BrowserRecoveryError('The replayed match closed.', 'replayed-match-closed')
@@ -1621,6 +1653,7 @@ export class GreSessionStore {
           diagnostic.recoveryReason,
           undefined,
           diagnostic.recoverySequence,
+          diagnostic.recoveryDecision,
         )
       }
       trackBrowserLifecycle('failed', context, this.failureLifecycleDetail(error, diagnostic))
@@ -1760,7 +1793,12 @@ export class GreSessionStore {
       trackBrowserLifecycle('auto-retry', context, this.failureLifecycleDetail(error, diagnostic))
     }
     this.store.disconnect('interrupted')
-    const detail = { via: 'crash' as const, inputs: saved.inputs.length, turn: saved.turn }
+    const { matchId } = saved.config
+    const detail = {
+      via: 'crash' as const,
+      ...savedMatchSize(saved),
+      reopened: this.reopenings.times(matchId),
+    }
     if (context) {
       if (diagnostic.snapshot) {
         this.store.retainBrowserFailure(diagnostic.snapshot)
@@ -1771,12 +1809,15 @@ export class GreSessionStore {
     }
     this.crashRetry = true
     this.browserStatus = CRASH_RETRY_STATUS
+    const endReopening = this.reopenings.start(matchId, saved.attemptId, 'crash')
     const outcome = await this.rebuildBrowser(config, (signal) => savedPlan(saved, signal), {
       saved,
     })
     if (outcome === 'superseded') {
+      endReopening('left')
       return true
     }
+    const reached = endReopening(outcome === 'rebuilt' ? 'resumed' : 'failed')
     const durationMs = performance.now() - this.browserStartedAt
     if (outcome === 'rebuilt') {
       this.markers.clear(config.attemptId)
@@ -1794,9 +1835,11 @@ export class GreSessionStore {
     if (context) {
       trackGameResume('failed', context, {
         ...detail,
+        ...reached,
         durationMs,
         reason: launch.resumeFailureReason(outcome.diagnostic),
         sequence: outcome.diagnostic.recoverySequence,
+        decision: outcome.diagnostic.recoveryDecision,
         ...(outcome.error instanceof Error ? { error: outcome.error.name } : {}),
       })
     }

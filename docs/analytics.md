@@ -276,7 +276,7 @@ and an invalid checker reply (`checker_invalid_reply`). No exception message is 
 | `whats-new-closed`                                                                                        | `source` (`header` or `auto`), `latest_date` from that opening                                                                                                                                                                                                                                                                                                          |
 | `discord-click`                                                                                           | `placement` (`post-game`, `whats-new`, or `bug-report`)                                                                                                                                                                                                                                                                                                                 |
 | `play-without-account`                                                                                    | `source` (`login`)                                                                                                                                                                                                                                                                                                                                                      |
-| `game-resume`                                                                                             | `execution=browser`, opaque match/attempt IDs and browser context, bounded `outcome` (`offered`, `started`, `resumed`, `declined`, `failed`, `save-failed`), `via` (`reload`, `offer` or `crash`), `turn`, `inputs`, `age_ms`, `duration_ms` on `resumed` and `failed`, `replay_ms` on `resumed`, `reason` on `failed` and `save-failed`, `error` (an error class name) |
+| `game-resume` | `execution=browser`, opaque match/attempt IDs and browser context, bounded `outcome` (`offered`, `started`, `resumed`, `declined`, `failed`, `unfinished`, `save-failed`), `via` (`reload`, `offer` or `crash`), `turn`, `inputs`, `players`, `board_objects`, `reopened`, `page_died`, `age_ms`, `duration_ms` on `resumed` and `failed`, `replay_ms` on `resumed`, `reason` on `failed`, `unfinished` and `save-failed`, `step` and `inputs_done` on `failed` and `unfinished`, `error` (an error class name) |
 | `visit-start`                                                                                             | `new_device` (this load created the device id), `device_storage` (`persistent` or `memory` when localStorage is unavailable), `entry_path` (the landing route pattern, normalised like pageviews); `navigation` (`navigate`, `reload`, `back_forward`, `prerender`), `was_discarded`; once per document load                                                            |
 | `setup-deck-selected`                                                                                     | `source` (`starter`, `saved` or `imported`), `format` (`commander` or `constructed`); the player's deck on `/play/game`, picked there or with Play in Decks, not sent again for the same saved or starter pick; every import sends                                                                                                                                      |
 | `deck-import-opened`                                                                                      | `source` (`setup` or `decks`), `method` (`button`, `tile`, or `shortcut`)                                                                                                                                                                                                                                                                                               |
@@ -315,7 +315,11 @@ one), `checkpoint-state-id-differs` (the sequence differs before the saved
 answer), `reconnect-state-missing` (the final reconnect lacks ConnectResp or Full)
 or `reconnect-state-id-differs` (the Full state is not the next state). These
 sequence errors carry `recovery_phase` (`checkpoint` or `reconnect`),
-`expected_state_id` and, when present, `actual_state_id`. Other reasons include
+`expected_state_id` and, when present, `actual_state_id`. A `decision-differs` found
+at the saved decision carries `saved_request` on `game-resume` and `game-recovery`: `absent`
+(the replay never sent a request of that type) or `changed` (it did, with other content),
+and `request_type`, the request's type name such as `GroupReq`, never its content.
+Other reasons include
 `state-differs` (the replayed board is not the saved
 one), `decision-request-missing` (the journal lacks the request the
 last saved answer replied to), `replayed-match-closed`, `replayed-match-failed`
@@ -348,6 +352,18 @@ goes away again before a match exists, the next load sends `retry-stopped` with 
 the attempt that did not start, starts nothing and tells the player the game could not start.
 `retry-stopped` does not end an attempt: one the player reloaded has already sent `cancelled`, and
 one whose page was killed has no other end.
+`game-resume` events of a reopening carry the size of the match at its saved decision: `inputs`,
+`turn`, `players` and `board_objects` (permanents on the battlefield). `reopened` counts the
+earlier reopenings of the same match in this browser. `page_died` means the page that held the
+match went away without a `pagehide`, so the browser killed it or a crash did.
+When a page goes away during a reopening, the next page load that reopens the match sends
+`unfinished` for it, with `step` (`start`: starting the engine and match, `replay`, `save`),
+`inputs_done` (moves replayed, up to a second old) and `reason`: `page-died`, or `page-left`
+when the player closed or reloaded the page. `failed` carries the same `step` and `inputs_done`.
+After two reopenings in a row that failed or whose page died, a reloaded match page does not try
+again: it sends `failed` with `reason=retries-stopped`, keeps the save and shows the saved game
+notice on the setup page, where the player can try again. A reopening that works starts the
+count again; `page-left` does not count.
 Cross-build solo resume is enabled by default in production builds.
 `resumed` and `failed` can carry `cross_build=true`. Count these separately
 from ordinary resume. `cross-build-unverified` means the save lacked the

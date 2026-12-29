@@ -175,6 +175,16 @@ export type RecoveryStateSequence = {
   actual?: number
 }
 
+/** `decision-differs`: whether the replay lacked the saved request or had it changed, and its type name. */
+export type RecoveryDecision = { found: 'absent' | 'changed'; request: string }
+
+/** How far a reopening got: starting the engine and match, replaying the inputs, or saving. */
+export type ReopeningStep = 'start' | 'replay' | 'save'
+
+function recoveryDecisionData(decision?: RecoveryDecision): AnalyticsProps {
+  return decision ? { saved_request: decision.found, request_type: decision.request } : {}
+}
+
 function recoverySequenceData(sequence?: RecoveryStateSequence): AnalyticsProps {
   return sequence
     ? {
@@ -211,6 +221,7 @@ export type BrowserFailureDiagnostic = {
   /** Why a recovery replay failed, for `operation: 'recovery'`. */
   recoveryReason?: BrowserRecoveryReason
   recoverySequence?: RecoveryStateSequence
+  recoveryDecision?: RecoveryDecision
 }
 
 type ExecutionAnalyticsContext = {
@@ -254,6 +265,7 @@ export function trackGameRecovery(
   /** `succeeded`: the part of `durationMs` spent replaying, once the engine ran. */
   replayMs?: number,
   sequence?: RecoveryStateSequence,
+  decision?: RecoveryDecision,
 ): void {
   track(EVENTS.GAME_RECOVERY, {
     ...browserContextData(context),
@@ -262,6 +274,7 @@ export function trackGameRecovery(
     ...(replayMs != null ? { replay_ms: Math.max(0, Math.round(replayMs)) } : {}),
     ...(reason ? { reason } : {}),
     ...recoverySequenceData(sequence),
+    ...recoveryDecisionData(decision),
   })
 }
 
@@ -272,6 +285,12 @@ export type GameResumeReason =
   | 'not-saved'
   | 'load-failed'
   | 'expired'
+  /** Two reopenings in a row failed: the next waits for the player. */
+  | 'retries-stopped'
+  /** `unfinished`: the browser killed the page. */
+  | 'page-died'
+  /** `unfinished`: the page was closed or reloaded. */
+  | 'page-left'
   | 'replay-timeout'
   | 'engine-failed'
 
@@ -279,11 +298,12 @@ export type GameResumeReason =
  * A match saved in this browser for resuming after the page went away. `offered`: a page away
  * from the match found it; `resumed` (with `duration_ms`), `declined` or `failed` (with
  * `reason`) end the offer or the direct resume of a reloaded match page (`via` `reload`) or of a
- * match whose engine crashed on this page (`via` `crash`); `save-failed` (with
+ * match whose engine crashed on this page (`via` `crash`); `unfinished` is a page load finding
+ * that the last reopening's page went away before it ended; `save-failed` (with
  * `reason` and `error`) means the match stopped being saved.
  */
 export function trackGameResume(
-  outcome: 'offered' | 'started' | 'resumed' | 'declined' | 'failed' | 'save-failed',
+  outcome: 'offered' | 'started' | 'resumed' | 'declined' | 'failed' | 'unfinished' | 'save-failed',
   context: BrowserAnalyticsContext,
   detail: {
     durationMs?: number
@@ -297,6 +317,17 @@ export function trackGameResume(
     ageMs?: number
     crossBuild?: true
     sequence?: RecoveryStateSequence
+    decision?: RecoveryDecision
+    /** Players and battlefield objects at the saved decision. */
+    players?: number
+    boardObjects?: number
+    /** Earlier reopenings of this match. */
+    reopened?: number
+    /** The browser killed the page that held the match. */
+    pageDied?: true
+    /** `failed` and `unfinished`: how far it got. */
+    step?: ReopeningStep
+    inputsDone?: number
   } = {},
 ): void {
   track(EVENTS.GAME_RESUME, {
@@ -313,7 +344,14 @@ export function trackGameResume(
     ...(detail.turn != null ? { turn: detail.turn } : {}),
     ...(detail.ageMs != null ? { age_ms: Math.max(0, Math.round(detail.ageMs)) } : {}),
     ...(detail.crossBuild ? { cross_build: true } : {}),
+    ...(detail.players != null ? { players: detail.players } : {}),
+    ...(detail.boardObjects != null ? { board_objects: detail.boardObjects } : {}),
+    ...(detail.reopened != null ? { reopened: detail.reopened } : {}),
+    ...(detail.pageDied ? { page_died: true } : {}),
+    ...(detail.step ? { step: detail.step } : {}),
+    ...(detail.inputsDone != null ? { inputs_done: detail.inputsDone } : {}),
     ...recoverySequenceData(detail.sequence),
+    ...recoveryDecisionData(detail.decision),
   })
 }
 
