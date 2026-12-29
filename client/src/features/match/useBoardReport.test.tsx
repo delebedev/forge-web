@@ -9,7 +9,7 @@ afterEach(feedbackForm.close)
 test("a report from a table carries the match id of the player's board, guests included", () => {
   let report = () => {}
   function Board() {
-    report = useBoardReport({ ...greStore.snapshot(), currentMatchId: 'browser-table-game' }, true)
+    report = useBoardReport({ ...greStore.snapshot(), currentMatchId: 'browser-table-game' })
     return null
   }
   renderToStaticMarkup(<Board />)

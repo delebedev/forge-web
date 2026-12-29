@@ -6,10 +6,10 @@ import { statsId } from '@shared/observability/analytics'
 import { feedbackForm, prepareBugReport } from '@shared/feedback'
 
 /** Opens the feedback form for this match, whose match id finds the stored game, and uploads the game so far. */
-export function useBoardReport(board: BoardSnapshot, atTable: boolean): () => void {
+export function useBoardReport(board: BoardSnapshot): () => void {
   const reportContext = greSession.config
-  // A table's game has no session: its host records it under the id every player's board has.
-  const matchId = atTable ? board.currentMatchId : reportContext?.matchId
+  // A table's game has no session, but every player's board has its id. A game that never started has only the session's.
+  const matchId = board.currentMatchId || reportContext?.matchId
   const reportAccountId = authStore.player?.id
   return useMemo(() => {
     const prepared = prepareBugReport({
