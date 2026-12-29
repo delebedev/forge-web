@@ -126,6 +126,59 @@ test('a pure payment choice keeps the source rules once and preserves both offer
   expect(live).toMatch(/data-cto-id="2"[^>]+data-choice-id="2">Discard a card/)
 })
 
+test('one optional mode has a way to choose none; one required mode has not', () => {
+  const source = card(midgameBoard().battlefield[0]!)
+  const sheet = (minSelect: number) => {
+    const view: CastingPromptView = {
+      kind: 'castingOptions',
+      interactionKey: 5,
+      message: 'Choose a mode',
+      canCancel: false,
+      castingOptions: [
+        {
+          interactionKey: 5,
+          ctoId: 2,
+          optionType: Option.Modal,
+          grpId: 7,
+          abilityGrpId: 0,
+          label: 'Choose a mode',
+          minSelect,
+          maxSelect: 1,
+          selectionPayable: true,
+          manaColors: [],
+          selectedManaColor: null,
+          modalOptions: ['Return target spell.', 'Return target permanent.'].map(
+            (label, index) => ({
+              index,
+              grpId: 801 + index,
+              label,
+              additionalCost: null,
+              available: true,
+              selectable: true,
+              selected: false,
+            }),
+          ),
+          selectNOptions: [],
+        },
+      ],
+    }
+    return [
+      renderToStaticMarkup(
+        <CastSheet source={source} cast={{ view, controls: null, note: () => {} }} />,
+      ),
+      renderToStaticMarkup(<CastingPrompt view={view} controls={null} />),
+    ]
+  }
+  for (const html of sheet(0)) {
+    expect(html).toContain('Choose no mode</button>')
+  }
+  for (const html of sheet(1)) {
+    expect(html).not.toContain('Choose no mode')
+  }
+  expect(sheet(0)[0]).toContain('Choose up to one mode')
+  expect(sheet(1)[0]).toContain('Choose one mode')
+})
+
 test('two ways to turn a card face up show their costs as mana symbols', () => {
   const source = card(midgameBoard().battlefield[0]!)
   const offers = [

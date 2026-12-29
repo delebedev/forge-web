@@ -10,6 +10,7 @@ import {
   promptHarness,
 } from '@engine/testing/prompt-test-harness'
 import {
+  AllowCancel,
   type ClientToGREMessage,
   type GREToClientMessage,
   GREMessageType,
@@ -67,6 +68,71 @@ test('a discard is named as a discard, with its count', () => {
   expect(heading(2, 2)).toBe('Discard 2 cards')
   expect(heading(0, 2)).toBe('Discard up to 2 cards')
   expect(heading(0, 1)).toBe('Discard up to one card')
+})
+
+const learn = (
+  promptId: number,
+  ids: number[],
+  allowCancel: AllowCancel = AllowCancel.Continue,
+): GREToClientMessage => ({
+  type: 22,
+  msgId: 71,
+  allowCancel,
+  prompt: { promptId },
+  selectNReq: { ids, minSel: 1, maxSel: 1, listType: 2, idType: 1 },
+})
+
+test('learning says what each card does and lets the player do neither', async () => {
+  for (const [promptId, ids, heading, outcomes, decline] of [
+    [
+      147,
+      [101, 102],
+      'Take a Lesson, or discard a card to draw a card?',
+      ['Take Lesson', 'Discard to draw'],
+      'Do neither',
+    ],
+    [148, [101], 'Take a Lesson?', ['Take Lesson'], "Don't take a Lesson"],
+    [149, [102], 'Discard a card to draw a card?', ['Discard to draw'], "Don't discard"],
+  ] as const) {
+    const host = encodedPromptHarness()
+    host.tables.zones.set(8, {
+      zoneId: 8,
+      type: ZoneType.Sideboard,
+      ownerSeatId: 1,
+      objectInstanceIds: [101],
+    })
+    host.tables.zones.set(9, {
+      zoneId: 9,
+      type: ZoneType.Hand,
+      ownerSeatId: 1,
+      objectInstanceIds: [102],
+    })
+    host.tables.objects.set(101, { instanceId: 101, grpId: 201, zoneId: 8 })
+    host.tables.objects.set(102, { instanceId: 102, grpId: 202, zoneId: 9 })
+    host.owner.applyFamilyRequest(learn(promptId, [...ids]))
+    const view = viewFor(host.owner, 'selectN')
+    expect(promptHeading(view)).toBe(heading)
+    expect(view.selectNCandidates.map(({ outcome }) => outcome)).toEqual([...outcomes])
+    if (promptId === 149) {
+      expect(promptInstruction(view)).toBe('You may discard a card. If you do, draw a card.')
+    }
+    expect(view).toMatchObject({ minSelect: 0, canSubmit: true, declineLabel: decline })
+    expect(await bindingFor(host.owner, 'selectN').controls.submit()).toBe(true)
+    expect(await decodeGre(host.sent[0])).toMatchObject({ respId: 71, selectNResp: {} })
+  }
+})
+
+test('a pick of one can be declined only when the request lets the player continue', async () => {
+  for (const [allowCancel, declinable] of [
+    [AllowCancel.Continue, true],
+    [AllowCancel.No, false],
+  ] as const) {
+    const host = encodedPromptHarness()
+    host.owner.applyFamilyRequest(learn(0, [101], allowCancel))
+    expect(viewFor(host.owner, 'selectN').canSubmit).toBe(declinable)
+    expect(await bindingFor(host.owner, 'selectN').controls.submit()).toBe(declinable)
+    expect(host.sent).toHaveLength(declinable ? 1 : 0)
+  }
 })
 
 test('Venture chooses catalog dungeon and room IDs through the existing SelectN response', async () => {

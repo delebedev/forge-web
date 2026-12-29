@@ -283,6 +283,7 @@ export function CastSheet({
   const versions =
     loyalty ?? (menu && !actions ? offeredVersions(menu) : cast ? spellVersions(source, cast) : [])
   const draft = versions.some((v) => v.selected !== undefined) ? options?.[0] : undefined
+  const mode = options?.length === 1 && options[0].modalOptions.length ? options[0] : undefined
   const count =
     draft?.modalOptions.reduce((n, m) => n + (m.selectedCount ?? Number(m.selected)), 0) ?? 0
   const compare = versions.length > 0 || !!mana
@@ -318,8 +319,8 @@ export function CastSheet({
       const { minSelect: min, maxSelect: max } = draft
       return 'Choose ' + (min === max ? min : min + '–' + max) + ' modes'
     }
-    if (versions.length && options?.[0].modalOptions.length) {
-      return 'Choose one mode'
+    if (versions.length && mode) {
+      return mode.minSelect ? 'Choose one mode' : 'Choose up to one mode'
     }
     if (complex) {
       return cast?.view.instruction || 'Choose modes'
@@ -371,6 +372,14 @@ export function CastSheet({
                   : draft.minSelect
                     ? 'Select modes'
                     : 'Continue without modes'}
+            </button>
+          )}
+          {cast && !draft && !complex && mode?.minSelect === 0 && (
+            <button
+              className="cast-submit"
+              onClick={() => void cast.controls?.submitModalOptions(mode)}
+            >
+              {cast.view.isVote ? 'Abstain' : 'Choose no mode'}
             </button>
           )}
           {cast && mana && (

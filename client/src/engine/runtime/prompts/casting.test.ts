@@ -881,7 +881,7 @@ test('presents a vote as a resolution decision', () => {
   expect(castingInstruction({ ...prompt, waiting: true })).toBe('Submitting your vote…')
 })
 
-const modeChoice = (affectedId: number, maxSel: number): GREToClientMessage => ({
+const modeChoice = (affectedId: number, maxSel: number, minSel = 0): GREToClientMessage => ({
   type: 46,
   msgId: 30,
   castingTimeOptionsReq: {
@@ -890,7 +890,7 @@ const modeChoice = (affectedId: number, maxSel: number): GREToClientMessage => (
         ctoId: 4,
         castingTimeOptionType: CastingTimeOptionType.Modal,
         affectedId,
-        modalReq: { minSel: 0, maxSel, modalOptions: [{ grpId: 801 }, { grpId: 802 }] },
+        modalReq: { minSel, maxSel, modalOptions: [{ grpId: 801 }, { grpId: 802 }] },
       },
     ],
   },
@@ -921,7 +921,7 @@ test('a mode choice names the spell or the ability choosing its modes', () => {
   expect(promptHeading(viewFor(owner, 'castingOptions'))).toBe('Choose modes for Season of Weaving')
   expect(promptInstruction(viewFor(owner, 'castingOptions'))).toBe('Choose modes, then submit.')
 
-  const triggered = modeChoice(311, 1)
+  const triggered = modeChoice(311, 1, 1)
   const row = triggered.castingTimeOptionsReq!.castingTimeOptionReq![0]!
   row.grpId = 900
   row.modalReq!.abilityGrpId = 900
@@ -934,6 +934,25 @@ test('a mode choice names the spell or the ability choosing its modes', () => {
     'Brave the Stench — Target creature gets -1/-1.',
     'Search the Body — Create a Treasure token.',
   ])
+})
+
+test('one optional mode can be left out; one required mode cannot', async () => {
+  for (const [minSel, instruction, chosen] of [
+    [0, 'Choose a mode, or none.', [[]]],
+    [1, 'Choose a mode.', []],
+  ] as const) {
+    const { owner, sent } = promptHarness()
+    owner.applyFamilyRequest(modeChoice(300, 1, minSel))
+    const view = viewFor(owner, 'castingOptions')
+    expect(promptInstruction(view)).toBe(instruction)
+    await bindingFor(owner, 'castingOptions').controls.submitModalOptions(view.castingOptions[0]!)
+    expect(
+      sent.map(
+        ({ payload }) =>
+          payload.castingTimeOptionsResp?.castingTimeOptionResp?.chooseModalResp?.grpIds ?? [],
+      ),
+    ).toEqual(chosen as unknown as number[][])
+  }
 })
 
 test('a cast that chooses more than a mode keeps the casting heading', () => {

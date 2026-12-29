@@ -219,6 +219,8 @@ export type SelectNCandidate = {
   selected: boolean
   staticChoice: boolean
   weight?: number
+  /** What picking this card does, when the offered cards lead to different things. */
+  outcome?: string
 }
 
 export type SearchCandidate = {
