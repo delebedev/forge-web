@@ -10,7 +10,7 @@ import {
 import { execFileSync } from 'node:child_process'
 import { join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { releaseAsset, releaseFiles, sha256 } from './browser-release-objects.mjs'
+import { engineId, releaseAsset, releaseFiles } from './browser-release-objects.mjs'
 import { workerSource } from './browser-worker-source.mjs'
 
 const root = fileURLToPath(new URL('../..', import.meta.url))
@@ -116,7 +116,7 @@ const release = {
     },
   },
 }
-const releaseId = sha256(JSON.stringify(release))
+const releaseId = engineId(release)
 writeFileSync(
   join(output, 'release.json'),
   `${JSON.stringify({ ...release, releaseId }, null, 2)}\n`,

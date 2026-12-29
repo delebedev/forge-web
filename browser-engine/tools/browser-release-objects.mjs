@@ -86,6 +86,20 @@ export async function releaseFiles(files, cache) {
   return [...byPath.values()]
 }
 
+/**
+ * The engine's id: the hash of all the manifest says about what runs, without the commits it was built from.
+ * A saved game resumes and a shared draft goes on only in the engine with the id it began in, so a release
+ * that changes no engine file must keep the id.
+ */
+export function engineId({
+  frontendCommit: _frontend,
+  leylineCommit: _leyline,
+  forgeCommit: _forge,
+  ...engine
+}) {
+  return sha256(JSON.stringify(engine))
+}
+
 /** The manifest entry for one release file; a `.br` file also describes its decoded content. */
 export function releaseAsset({ path, bytes, content }) {
   const hash = sha256(bytes)

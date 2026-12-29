@@ -3,7 +3,7 @@ import { mkdtempSync, readdirSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { brotliDecompressSync, gzipSync } from 'node:zlib'
-import { releaseAsset, releaseFiles, sha256 } from './browser-release-objects.mjs'
+import { engineId, releaseAsset, releaseFiles, sha256 } from './browser-release-objects.mjs'
 
 const text = (value: string) => Buffer.from(value)
 
@@ -77,4 +77,21 @@ test('every gzip file and the catalog archive ship as brotli files of the same c
   })
   expect(brotliDecompressSync(byPath['catalog/catalog.zip.br']!.bytes)).toEqual(archive)
   expect(releaseAsset(byPath['catalog/manifest.json']!)).not.toHaveProperty('contentBytes')
+})
+
+test('the engine id follows the engine files, not the commits they were built from', () => {
+  const manifest = (module: string, commit: string) => ({
+    schemaVersion: 2,
+    frontendCommit: commit,
+    leylineCommit: commit,
+    forgeCommit: commit,
+    assets: [releaseAsset({ path: 'wasm/engine-wasm.wasm.br', bytes: text(module) })],
+    startupAssets: ['wasm/engine-wasm.wasm.br'],
+  })
+  const id = engineId(manifest('module', 'one'))
+
+  expect(id).toMatch(/^[0-9a-f]{64}$/)
+  expect(engineId(manifest('module', 'two'))).toBe(id)
+  expect(engineId(manifest('changed', 'one'))).not.toBe(id)
+  expect(engineId({ ...manifest('module', 'one'), startupAssets: [] })).not.toBe(id)
 })

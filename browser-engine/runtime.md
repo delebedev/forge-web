@@ -14,6 +14,11 @@ TeaVM loader (`wasm/engine-wasm-runtime.js`), and the startup assets. The
 top-level `startupAssets` lists the same set. The card index used by the deck
 UI loads separately. See the [release builder](tools/build-browser-release.mjs).
 
+`releaseId` identifies the engine: it hashes the manifest without its commits, so
+releases with the same engine files share it. `frontendCommit`, `leylineCommit` and
+`forgeCommit` say what a release was built from. Analytics and replays carry the id as
+`engine_build` or `engineBuild`, and the web release as `frontend_build` or `frontendBuild`.
+
 The signed-in lobby can warm the browser's HTTP cache for the startup set with
 up to three concurrent downloads. On phones, a duel begins downloading the
 engine at Start game so visiting four-player setup can show the desktop notice
