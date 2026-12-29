@@ -19,15 +19,6 @@ releases with the same engine files share it. `frontendCommit`, `leylineCommit` 
 `forgeCommit` say what a release was built from. Analytics and replays carry the id as
 `engine_build` or `engineBuild`, and the web release as `frontend_build` or `frontendBuild`.
 
-The signed-in lobby can warm the browser's HTTP cache for the startup set with
-up to three concurrent downloads. On phones, a duel begins downloading the
-engine at Start game so visiting four-player setup can show the desktop notice
-without fetching the engine. Save-Data also disables warmup. Opening a Commander
-deck list in setup starts the engine on any device to compute its minimum
-bracket. On desktop, comparing a Commander matchup does so too. Play still
-downloads what it needs after a warmup failure.
-See [browser release loading](../client/src/engine/worker/browser-release.ts).
-
 The [object builder](tools/browser-release-objects.mjs) Brotli-encodes the
 module, image map, indexes, and catalog archive. Both the outer catalog ZIP and
 its inner `cardsfolder.zip` use stored entries so Brotli can compress repeated
@@ -37,6 +28,30 @@ stored file. `contentBytes` and `contentSha256` describe its decoded body.
 [Release verification](../tools/release/check-release-assets.mjs) checks files
 at their logical paths before publishing. Hosting uses their object URLs.
 [Running the server](../docs/deployment.md#files) says how to serve them.
+
+## What a player downloads, and when
+
+Opening the site fetches no engine files. A first game needs the whole startup
+set, about 18 MB compressed: 10 MB is the engine and the rest is card data.
+
+| Moment                                                                               | What happens                                                                                                                             |
+| ------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| Game setup opens on a desktop or tablet                                              | The startup set is downloaded into the browser's HTTP cache, three files at a time. Leaving setup cancels it. Finished files stay cached |
+| Game setup opens on a phone or with Save-Data on                                     | Nothing. A phone downloads at Start game, so looking at four-player setup can show the desktop notice without fetching the engine        |
+| A deck list is pasted, a deck is edited, or a Commander deck list is opened in setup | The engine starts to check the deck, on any device. Comparing a Commander matchup starts it too, on desktop. The next match reuses it    |
+| A game starts                                                                        | The worker starts unless one is running, and downloads whatever is not cached                                                            |
+
+Game setup is the only page that downloads ahead of time, and it never starts
+the engine just to be ready. With the files cached, most of the wait for a first
+game is starting the engine: loading the module and installing the card catalog.
+More downloading ahead does not shorten that. A later match on the same worker
+skips it. See [who gets the preload](../client/src/features/game-setup/warm-engine.ts)
+and [browser release loading](../client/src/engine/worker/browser-release.ts).
+
+File URLs contain a hash of the content, so a release makes players download only
+the files that changed. A release of the web client alone changes none. Almost
+every engine change replaces the module, about 10 MB. The card data usually
+changes only with the Forge version.
 
 ## Worker startup
 
@@ -87,11 +102,12 @@ the page reloads onto the live release and a page from before the flag shows the
   the worker as a `Uint8Array`. `closed` and `match-error` can arrive
   separately from command replies.
 - The page reuses a worker for up to five valid match starts and replaces it
-  before the next start or after a runtime failure. Deck rejection leaves
-  the count unchanged. In a friends match the host's worker emits one stream
-  per person. A guest receives only their own stream, without loading the catalog
-  or module. The host's page stores a table's game once, with every
-  person's inputs in order; see [analytics](../docs/analytics.md).
+  before the next start or after a runtime failure. The reason for five was not
+  recorded, so measure memory over many matches before changing it. Deck
+  rejection leaves the count unchanged. In a friends match the host's worker
+  emits one stream per person. A guest receives only their own stream, without
+  loading the catalog or module. The host's page stores a table's game once, with
+  every person's inputs in order; see [analytics](../docs/analytics.md).
 
 ## Worker to Wasm
 
