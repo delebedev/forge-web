@@ -113,6 +113,21 @@ describe('deck import rejection analytics', () => {
       data: { source: 'setup', format: 'arena', cardCount: 59, namesLeftOut: 2 },
     })
     expect(events[0]?.data).not.toHaveProperty('suggestionsAccepted')
+    expect(events[0]?.data).not.toHaveProperty('cause')
+  })
+
+  it('reports why an opened paste cannot start a game yet', () => {
+    const events = capture()
+    trackDeckPaste({
+      source: 'decks',
+      format: 'arena',
+      cardCount: 100,
+      causes: { color_identity: 1 },
+    })
+
+    expect(events).toMatchObject([
+      { name: 'deck-paste', data: { cause: 'color_identity', cause_color_identity: 1 } },
+    ])
   })
 })
 

@@ -4,7 +4,9 @@ import { indexDraftCard } from './catalog'
 import { loadCardIndex } from './card-index'
 import { DECKLIST_RETRY, type DecklistUnavailable } from './decklist-rejection'
 
-export type ParseDecklistResult = { ok: true; deck: ParseDecklistResponse } | CheckFailure
+/** `problems` are the commander rules a readable deck breaks; its size and copies are not checked. */
+export type ParseDecklistResult =
+  { ok: true; deck: ParseDecklistResponse; problems: string[] } | CheckFailure
 
 export type DecklistValidationResult = { ok: true } | { ok: false; errors: string[] }
 
@@ -116,7 +118,8 @@ async function check(
     return { ok: false, errors: [DECKLIST_RETRY.checker], unavailable: 'checker_invalid_reply' }
   }
   const deck = parsed.data
-  if (!deck.errors.length) {
+  const readable = isImport && (deck.mainboard.length > 0 || deck.commandZone.length > 0)
+  if (!deck.errors.length || readable) {
     return { ok: true, deck }
   }
   const { errors, partial } = deck
@@ -182,6 +185,7 @@ export async function parseDecklist(
           format === 'Limited'
             ? deck
             : commandersFromSideboard(deck, (name) => !!index.card(name)?.canBeCommander),
+        problems: result.deck.errors,
       }
 }
 

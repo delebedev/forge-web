@@ -63,7 +63,8 @@ internal object BrowserDecks {
 
     /**
      * Applies the product's decklist rules: `import` resolves a pasted list, otherwise the
-     * list is validated for [gameType]. Rows name cards; runtime identities stay in the engine.
+     * list is validated for [gameType]. An imported list its commanders make illegal comes
+     * back with both its rows and its errors. Rows name cards; runtime identities stay in the engine.
      */
     fun check(
         cards: CardRepository,
@@ -72,7 +73,8 @@ internal object BrowserDecks {
         import: Boolean,
     ): Checked =
         try {
-            val deck = if (import) cards.importWebDecklist(text) else cards.validateWebDecklist(text, gameType)
+            val (deck, problems) =
+                if (import) cards.importWebDecklist(text) else ImportedWebDeck(cards.validateWebDecklist(text, gameType), emptyList())
             val minimum =
                 if (!import && gameType == "commander") {
                     bracket(DeckLoader.load(DeckSource.Cards(deck), cards::findNameByGrpId))
@@ -81,7 +83,7 @@ internal object BrowserDecks {
                 }
 
             fun rows(entries: List<DeckCard>) = entries.map { Row(checkNotNull(cards.findNameByGrpId(it.grpId)), it.quantity) }
-            Checked(rows(deck.mainDeck), rows(deck.sideboard), rows(deck.commandZone), rows(deck.companions), bracket = minimum)
+            Checked(rows(deck.mainDeck), rows(deck.sideboard), rows(deck.commandZone), rows(deck.companions), problems, minimum)
         } catch (partial: PartialWebDeck) {
             Checked(
                 errors = partial.rows.mapNotNull { (entry, name) -> if (name == null) "Card not found: ${entry.name}" else null },

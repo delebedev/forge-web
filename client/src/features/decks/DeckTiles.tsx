@@ -164,15 +164,20 @@ export function DeckTiles({
       // Resolve a Limited list like a paste. The ordinary saved-deck check infers
       // Constructed copy limits for lists without a commander.
       const text = deckDetailToGreDeck(deck)!
-      const checked = draft
-        ? await parseDecklist(text, checkDeck, 'Limited')
-        : await validateDecklist(text, format, checkDeck)
+      let errors: string[]
+      if (draft) {
+        const read = await parseDecklist(text, checkDeck, 'Limited')
+        errors = read.ok ? read.problems : read.errors
+      } else {
+        const checked = await validateDecklist(text, format, checkDeck)
+        errors = checked.ok ? [] : checked.errors
+      }
       if (mine !== pick.current) {
         return
       }
       showChecking(false)
-      if (!checked.ok) {
-        setError(checked.errors[0]!)
+      if (errors.length) {
+        setError(errors[0]!)
         return
       }
     }

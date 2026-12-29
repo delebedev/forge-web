@@ -40,7 +40,7 @@ const PATTERNS: [RegExp, DecklistRejectionCause][] = [
   [/^Card details are unavailable:/, 'card_details_missing'],
   [/^Unrecognized line:/, 'unrecognized_line'],
   [/^(Invalid quantity|Missing card name) on line:/, 'invalid_quantity'],
-  [/^No cards found|decklist is blank|empty decklist/i, 'empty'],
+  [/^No (valid )?cards (found|in deck)|decklist is blank|empty decklist/i, 'empty'],
   [/section is not supported/, 'unsupported_section'],
   [
     /need a commander|Choose a commander|missing a commander|doesn't have a commander/i,

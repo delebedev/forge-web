@@ -39,7 +39,12 @@ test('an error marks every card it names, and none whose name only starts anothe
 })
 
 test('an unfinished deck is not a problem of its cards', () => {
-  expect(legalityErrors(['Commander decks need 100 cards; this one has 12.', 'Other'])).toEqual([
-    'Other',
-  ])
+  expect(
+    legalityErrors([
+      'Commander decks need 100 cards; this one has 12.',
+      // What the engine says of a commander on its own.
+      'No valid cards in deck',
+      'Other',
+    ]),
+  ).toEqual(['Other'])
 })
