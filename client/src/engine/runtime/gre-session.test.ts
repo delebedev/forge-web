@@ -1534,6 +1534,8 @@ for (const [thrown, reason] of [
     new recovery.BrowserRecoveryError(
       'The recovered decision differs from the saved match.',
       'decision-differs',
+      undefined,
+      { found: 'absent', request: 'GroupReq' },
     ),
     'decision-differs',
   ],
@@ -1588,6 +1590,7 @@ for (const [thrown, reason] of [
         reason,
         undefined,
         undefined,
+        thrown instanceof recovery.BrowserRecoveryError ? thrown.decision : undefined,
       )
     } finally {
       session.clear()
@@ -2539,6 +2542,110 @@ describe('resuming a saved browser match', () => {
       ['resumed', 'reload'],
     ])
     session.clear()
+  })
+
+  describe('when reopening keeps failing', () => {
+    /** Spies on one match whose replay never ends, as when the browser kills the page during it. */
+    function dying() {
+      const resume = spyOn(analytics, 'trackGameResume').mockImplementation(() => {})
+      const navigate = spyOn(router, 'reactNavigate').mockImplementation(() => {})
+      const connect = spyOn(greStore, 'connectSource').mockImplementation(() => {})
+      const replay = spyOn(recovery, 'replayBrowserMatch').mockImplementation(
+        (_engine, _match, _config, _plan, _signal, onProgress) => {
+          onProgress?.(3, 26)
+          return new Promise(() => {})
+        },
+      )
+      spies.push(resume, navigate, connect, replay)
+      const saved = new MemorySavedMatches()
+      saved.saved = savedMatch({
+        checkpoint: {
+          inputCount: 0,
+          request: {},
+          stateId: 1,
+          fingerprint: JSON.stringify({
+            board: {
+              players: [1, 2, 3, 4],
+              battlefield: [5, 6],
+              opponentBattlefield: [7],
+              seatBoards: [{ battlefield: [5, 6] }, { battlefield: [7] }, { battlefield: [8, 9] }],
+            },
+          }),
+        },
+      })
+      const load = async () => {
+        tab(config)
+        const session = reloaded(saved)
+        await new Promise((resolve) => setTimeout(resolve, 20))
+        return session
+      }
+      const events = () =>
+        resume.mock.calls.splice(0).map(([outcome, , detail]) => ({ outcome, ...detail }))
+      return { saved, replay, load, events }
+    }
+
+    it('stops the third page load, keeps the save and offers Try again', async () => {
+      const f = dying()
+      const original = structuredClone(f.saved.saved)
+      await f.load()
+      expect(f.events()).toEqual([
+        expect.objectContaining({ outcome: 'started', reopened: 0, players: 4, boardObjects: 5 }),
+      ])
+      await f.load()
+      expect(f.events()).toEqual([
+        expect.objectContaining({
+          outcome: 'unfinished',
+          via: 'reload',
+          reason: 'page-died',
+          reopened: 0,
+          step: 'replay',
+          inputsDone: 3,
+        }),
+        expect.objectContaining({ outcome: 'started', reopened: 1, pageDied: true }),
+      ])
+      const third = await f.load()
+      expect(f.replay).toHaveBeenCalledTimes(2)
+      expect(f.events()).toEqual([
+        expect.objectContaining({ outcome: 'unfinished', reopened: 1 }),
+        expect.objectContaining({ outcome: 'failed', reason: 'retries-stopped', reopened: 2 }),
+      ])
+      expect(third.snapshot().browserPhase).toBe('idle')
+      expect(f.saved.saved).toEqual(original)
+      expect(await third.resumeOffer()).toMatchObject({ status: 'retry' })
+    })
+
+    it('a failed reopening says how far it got and what the replay found', async () => {
+      const f = dying()
+      const decision = { found: 'changed' as const, request: 'GroupReq' }
+      f.replay.mockImplementation((_engine, _match, _config, _plan, _signal, onProgress) => {
+        onProgress?.(3, 26)
+        return Promise.reject(
+          new recovery.BrowserRecoveryError('Differs', 'decision-differs', undefined, decision),
+        )
+      })
+      await f.load()
+      expect(f.events().at(-1)).toMatchObject({
+        outcome: 'failed',
+        reason: 'decision-differs',
+        decision,
+        step: 'replay',
+        inputsDone: 3,
+      })
+    })
+
+    it('a reopening that works starts the count again', async () => {
+      const f = dying()
+      await f.load()
+      const died = f.replay.getMockImplementation()!
+      f.replay.mockImplementation(async () => replayed())
+      await f.load()
+      f.saved.saved = savedMatch()
+      f.replay.mockImplementation(died)
+      f.replay.mockClear()
+      await f.load()
+      await f.load()
+      expect(f.replay).toHaveBeenCalledTimes(2)
+    })
   })
 
   describe('on a page of another release than the one that saved the match', () => {
@@ -3730,8 +3837,8 @@ describe('resuming a saved browser match', () => {
       createMatch: async () => ({ matchId: config.matchId, source: openSource() }),
       dispose,
     } as unknown as BrowserEngine
-    const open = (releaseId = destinationEngine) =>
-      new GreSessionStore(undefined, () => Object.assign(engine, { releaseId }), {
+    const open = (releaseId = destinationEngine, tabConfig?: null) =>
+      new GreSessionStore(tabConfig, () => Object.assign(engine, { releaseId }), {
         store: greStore,
         reportFailure,
         markers: new LiveMatchMarkers(fakeOrigin().page().marker),
@@ -3772,8 +3879,9 @@ describe('resuming a saved browser match', () => {
     replay.mockResolvedValueOnce(replayed())
     const connect = spyOn(greStore, 'connectSource').mockImplementation(() => {})
     spies.push(connect)
-    const compatible = open(sourceEngine)
-    await settle(compatible)
+    // A failed resume ended on the setup page, so the player takes its offer.
+    const compatible = open(sourceEngine, null)
+    await compatible.resumeSaved(saved.saved!, 'offer')
     expect(replay).toHaveBeenCalledTimes(2)
     expect(replay.mock.calls.at(-1)?.[3].crossBuildTo).toBeUndefined()
     expect(compatible.snapshot().browserPhase).toBe('active')

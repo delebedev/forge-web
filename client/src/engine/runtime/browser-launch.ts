@@ -102,6 +102,7 @@ export function rebuildFailure(
     lastStage,
     recoveryReason,
     recoverySequence: error instanceof BrowserRecoveryError ? error.sequence : undefined,
+    recoveryDecision: error instanceof BrowserRecoveryError ? error.decision : undefined,
   }
 }
 

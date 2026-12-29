@@ -17,7 +17,11 @@ import type { BrowserEngine, BrowserMatch } from './browser-engine'
 import type { GreFrameBatch } from '../runtime/gre-frame-source'
 import type { GreStartConfig } from '../runtime/start'
 import type { SavedCheckpoint } from '../runtime/saved-match'
-import type { BrowserRecoveryReason, RecoveryStateSequence } from '@shared/observability/analytics'
+import type {
+  BrowserRecoveryReason,
+  RecoveryDecision,
+  RecoveryStateSequence,
+} from '@shared/observability/analytics'
 
 export const BROWSER_RECOVERY_TIMEOUT_MS = 240_000
 
@@ -25,12 +29,19 @@ export const BROWSER_RECOVERY_TIMEOUT_MS = 240_000
 export class BrowserRecoveryError extends Error {
   readonly reason: BrowserRecoveryReason
   readonly sequence?: RecoveryStateSequence
+  readonly decision?: RecoveryDecision
 
-  constructor(message: string, reason: BrowserRecoveryReason, sequence?: RecoveryStateSequence) {
+  constructor(
+    message: string,
+    reason: BrowserRecoveryReason,
+    sequence?: RecoveryStateSequence,
+    decision?: RecoveryDecision,
+  ) {
     super(message)
     this.name = 'BrowserRecoveryError'
     this.reason = reason
     this.sequence = sequence
+    this.decision = decision
   }
 }
 
@@ -211,6 +222,15 @@ export async function journalPlan(
   }
 }
 
+/** Every request a save can stand at, for telling which one a replay reached. */
+const SAVED_REQUEST_TYPES = new Set<number>([
+  ...DECISION_REQUEST_TYPES,
+  GREMessageType.SelectReplacementReq,
+  GREMessageType.NumericInputReq,
+  GREMessageType.SearchFromGroupsReq,
+  GREMessageType.StringInputReq,
+])
+
 /**
  * Rebuild through the plan's target, check it, send the tail, and hand back the board for the
  * store. `history` is every GRE message the replay delivered before the resync, so the client can
@@ -234,12 +254,23 @@ export async function replayBrowserMatch(
   }
   const target = plan.target
   const connectType = GREMessageType.ConnectResp
-  const differs = (reason: BrowserRecoveryReason, sequence?: RecoveryStateSequence) =>
+  const differs = (
+    reason: BrowserRecoveryReason,
+    sequence?: RecoveryStateSequence,
+    decision?: RecoveryDecision,
+  ) =>
     new BrowserRecoveryError(
       'The recovered decision differs from the saved match.',
       reason,
       sequence,
+      decision,
     )
+  /** The replay stands at a request of another type, or at the saved type with other content. */
+  const requestDiffers = (type: number | undefined, replayed: GREToClientMessage[]) =>
+    differs('decision-differs', undefined, {
+      found: latestDecision(replayed, SAVED_REQUEST_TYPES)?.type === type ? 'changed' : 'absent',
+      request: Object.entries(GREMessageType).find(([, value]) => value === type)?.[0] ?? 'unknown',
+    })
   if (
     crossBuild &&
     (target?.random == null || plan.aiCuts?.length !== 0 || plan.tail.length !== 1)
@@ -302,12 +333,12 @@ export async function replayBrowserMatch(
   const bootstrap = await buildBootstrapMessages(match.matchId, plan.viewerSeatId)
   const total = 1 + plan.prefix.length + plan.tail.length
   let done = 0
-  const latestDecision = (messages: GREToClientMessage[]) => {
+  const latestDecision = (messages: GREToClientMessage[], types = DECISION_REQUEST_TYPES) => {
     for (let i = messages.length - 1; i >= 0; i--) {
       const { type, msgId, actionsAvailableReq } = messages[i]!
       if (
         msgId &&
-        DECISION_REQUEST_TYPES.has(type ?? 0) &&
+        types.has(type ?? 0) &&
         (type !== GREMessageType.ActionsAvailableReq || actionsAvailableReq?.actions?.length)
       ) {
         return messages[i]
@@ -357,7 +388,7 @@ export async function replayBrowserMatch(
           request.gameStateId !== target.request.gameStateId)) ||
       JSON.stringify(decision(request)) !== JSON.stringify(decision(target.request))
     ) {
-      throw differs('decision-differs')
+      throw requestDiffers(target.request.type, history)
     }
     const stateId = history.reduce(
       (latest, message) => Math.max(latest, message.gameStateId ?? 0),
@@ -448,7 +479,7 @@ export async function replayBrowserMatch(
       request !== latestDecision(resync) ||
       JSON.stringify(decision(request)) !== JSON.stringify(decision(target.request)))
   ) {
-    throw differs('decision-differs')
+    throw requestDiffers(target?.request.type, resync)
   }
   return { collector, history, batches, request, checkpoint }
 }
