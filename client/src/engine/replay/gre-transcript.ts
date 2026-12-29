@@ -79,7 +79,6 @@ export type TranscriptStatus = {
   reason: string
   truncated: boolean
   reportId?: string | null
-  pinnedUntilMs?: number | null
 }
 
 export type TranscriptPosition = {

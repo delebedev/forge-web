@@ -4,8 +4,6 @@ import { InvalidReplay } from './journal.ts'
 
 // Replay file names under the storage root and the durable writes that publish them.
 
-export const APPENDED_JOURNAL = /^(.+)\.browser-\d+\.chunks\.gz$/
-
 export async function length(path: string): Promise<number> {
   try {
     return (await stat(path)).size
@@ -13,28 +11,6 @@ export async function length(path: string): Promise<number> {
     return 0
   }
 }
-
-export async function isFile(path: string): Promise<boolean> {
-  try {
-    return (await stat(path)).isFile()
-  } catch {
-    return false
-  }
-}
-
-export function matchIdOf(name: string): string | null {
-  for (const suffix of ['.ndjson.gz', '.ndjson', '.browser.json.gz', '.browser.json']) {
-    if (name.endsWith(suffix)) {
-      return name.slice(0, -suffix.length)
-    }
-  }
-  return APPENDED_JOURNAL.exec(name)?.[1] ?? null
-}
-
-export const isBrowserReplay = (name: string) =>
-  name.endsWith('.browser.json') || name.endsWith('.browser.json.gz') || APPENDED_JOURNAL.test(name)
-export const isReplayFile = (name: string) =>
-  name.endsWith('.ndjson') || name.endsWith('.ndjson.gz') || isBrowserReplay(name)
 
 /** Writes `member` at `committedBytes`, dropping any unacknowledged tail, and syncs it before returning. */
 export async function appendMember(file: string, committedBytes: number, member: Uint8Array) {

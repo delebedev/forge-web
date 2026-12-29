@@ -1,4 +1,3 @@
-import { REPLAY_RESTART, type ReplayRestart } from '@contract/replay-delivery'
 import { DEVICE_ID_HEADER, deviceId } from '@shared/device-id'
 
 const UPLOAD_TIMEOUT_MS = 5_000
@@ -9,7 +8,6 @@ export function uploadReplayChunk(
   afterSeq: number,
   body: string,
   signal: AbortSignal,
-  restart?: ReplayRestart,
 ): Promise<Response> {
   return upload.call(globalThis, `/api/browser-replays/${encodeURIComponent(matchId)}/chunks`, {
     method: 'POST',
@@ -18,7 +16,6 @@ export function uploadReplayChunk(
       'Content-Type': 'application/json',
       [DEVICE_ID_HEADER]: deviceId(),
       'X-Replay-After-Seq': String(afterSeq),
-      ...(restart && { [REPLAY_RESTART]: `${restart.id}:${restart.more ? 'more' : 'final'}` }),
     },
     body,
     signal: AbortSignal.any([signal, AbortSignal.timeout(UPLOAD_TIMEOUT_MS)]),

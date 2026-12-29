@@ -86,7 +86,7 @@ graph TB
     HTTP routing and errors, logging, error reporting, rate limits and embedded resources.
   - `contract/`: [the HTTP contract](http-contract.md), shared with the frontend.
   - `auth/`: login email, sessions and codes (`WebAuth`), and the auth routes.
-  - `replays/`: browser replay journal codec, retention index, quota and eviction, the store,
+  - `replays/`: browser replay journal codec, the disk store and its size limit, the archive,
     upload admission and routes. Storage imports nothing from the HTTP layer.
   - Feature modules at the root: decks, course records, player letters and card images.
   - `test/`: shared test support and fixtures.

@@ -46,10 +46,9 @@ const { web } = config
 const decks = new DeckStore(db)
 const replays = new MatchReplayStore({
   root: join(config.stateDir, 'replays'),
-  retentionDays: web.replayRetentionDays,
-  pinnedRetentionDays: web.replayPinnedRetentionDays,
   maxBytes: web.replayMaxBytes,
   maxMatchBytes: web.replayMaxMatchBytes,
+  archived: web.replayArchive !== null,
 })
 const archive = web.replayArchive && new ReplayArchive(replays, s3Bucket(web.replayArchive))
 const auth = new WebAuth({
