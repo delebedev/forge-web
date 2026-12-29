@@ -109,8 +109,6 @@ test('separate Limited decks keep each player’s work while browsing', async ({
       clipboardData.setData('text/plain', '60 Forest')
       document.body.dispatchEvent(new ClipboardEvent('paste', { bubbles: true, clipboardData }))
     })
-    await guest.getByRole('textbox', { name: 'Paste your deck list' }).waitFor({ timeout: 5000 })
-    await button(guest, 'Open').click()
     await expect(guest.getByText('60 cards', { exact: true })).toBeVisible()
     await expect(guest.locator('main:visible')).toHaveAttribute('inert', '')
     await button(guest, 'Return to table').click()
