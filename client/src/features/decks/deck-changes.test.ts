@@ -19,7 +19,7 @@ test('one correction settles a misspelling where the list had it, in both sectio
   }
   const index = {} as never
   expect(deckProblems(deck, [], index).unknown).toMatchObject([{ name: 'Pyrobalst', quantity: 3 }])
-  const fixed = replaceUnknown(deck, 'Pyrobalst', card('Pyroblast', 1))
+  const fixed = replaceUnknown(deck, 'Pyrobalst', card('Pyroblast', 1), () => false)
   expect(fixed.cards).toMatchObject([
     { name: 'Mountain', quantity: 58 },
     { name: 'Pyroblast', quantity: 2 },
@@ -31,23 +31,28 @@ test('one correction settles a misspelling where the list had it, in both sectio
   expect(deckProblems(fixed, [], index).count).toBe(0)
 })
 
-test('a misspelled commander pasted as the only sideboard card leads the deck once found', () => {
+const LEGENDS = ['Krenko, Mob Boss', 'Tymna the Weaver', 'Thrasios, Triton Hero']
+test.each([
+  [99, ['Krenko, Mob Bos'], 'Krenko, Mob Boss', 1],
+  [98, ['Tymna the Weaver', 'Thrasios'], 'Thrasios, Triton Hero', 2],
+  // A hundred cards without it: the sideboard is only a sideboard.
+  [100, ['Krenko, Mob Bos'], 'Krenko, Mob Boss', 0],
+  [98, ['Abrade', 'Krenko, Mob Bos'], 'Krenko, Mob Boss', 0],
+])('%d cards and sideboard %j with %s found give %d commanders', (main, side, name, commanders) => {
+  const unknown = side.at(-1)!
   const deck: DeckContent = {
     name: 'Imported Commander deck',
     format: 'Commander',
-    cards: [card('Mountain', 99)],
-    sideboard: [card('Krenko, Mob Bos', 1, false)],
+    cards: [card('Mountain', main)],
+    sideboard: side.map((other) => card(other, 1, other !== unknown)),
     commandZone: [],
   }
-  const krenko = card('Krenko, Mob Boss', 1)
-  expect(replaceUnknown(deck, 'Krenko, Mob Bos', krenko, true)).toMatchObject({
-    cards: [{ name: 'Mountain', quantity: 99 }],
-    sideboard: [],
-    commandZone: [{ name: 'Krenko, Mob Boss', quantity: 1 }],
-  })
-  expect(replaceUnknown(deck, 'Krenko, Mob Bos', krenko).sideboard).toMatchObject([
-    { name: 'Krenko, Mob Boss' },
-  ])
+  const found = replaceUnknown(deck, unknown, card(name, 1), (other) => LEGENDS.includes(other))
+  expect(found.cards).toMatchObject([{ name: 'Mountain', quantity: main }])
+  expect(found.commandZone).toHaveLength(commanders)
+  expect(found.sideboard).toHaveLength(commanders ? 0 : side.length)
+  const rows = commanders ? found.commandZone : found.sideboard
+  expect(rows.map((row) => row.name).sort()).toEqual([...side.slice(0, -1), name].sort())
 })
 
 test('a card dropped from the sideboard stays in the main deck', () => {

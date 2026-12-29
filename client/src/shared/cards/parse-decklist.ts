@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import type { DecklistCard, ParseDecklistResponse } from '@shared/api/contracts'
+import type { ParseDecklistResponse } from '@shared/api/contracts'
 import { indexDraftCard } from './catalog'
 import { loadCardIndex, type CardIndex, type IndexedCard } from './card-index'
 import { DECKLIST_RETRY, type DecklistUnavailable } from './decklist-rejection'
@@ -18,24 +18,31 @@ const COMMANDER_DECK_SIZE = 100
 /**
  * A Commander export without a commander section often lists the commander as its only
  * sideboard: 99 or 98 main-deck cards and one or two sideboard cards that can lead a deck.
- * Those become the command zone; any other list is returned unchanged.
  */
+export function sideboardLeads(
+  main: { quantity: number }[],
+  sideboard: { name: string; quantity: number }[],
+  canBeCommander: (name: string) => boolean,
+): boolean {
+  const count = (rows: { quantity: number }[]) => rows.reduce((n, row) => n + row.quantity, 0)
+  const side = count(sideboard)
+  return (
+    side >= 1 &&
+    side <= 2 &&
+    count(main) + side === COMMANDER_DECK_SIZE &&
+    sideboard.every((row) => row.quantity === 1 && canBeCommander(row.name))
+  )
+}
+
+/** Moves such a sideboard to the command zone. Any other list is returned unchanged. */
 export function commandersFromSideboard(
   deck: ParseDecklistResponse,
   canBeCommander: (name: string) => boolean,
 ): ParseDecklistResponse {
-  const count = (rows: DecklistCard[]) => rows.reduce((total, row) => total + row.quantity, 0)
-  const side = count(deck.sideboard)
-  if (
-    deck.commandZone.length ||
-    side < 1 ||
-    side > 2 ||
-    count(deck.mainboard) + side !== COMMANDER_DECK_SIZE ||
-    !deck.sideboard.every((row) => row.quantity === 1 && canBeCommander(row.card.name))
-  ) {
-    return deck
-  }
-  return { ...deck, sideboard: [], commandZone: deck.sideboard }
+  const sideboard = deck.sideboard.map(({ card, quantity }) => ({ name: card.name, quantity }))
+  return !deck.commandZone.length && sideboardLeads(deck.mainboard, sideboard, canBeCommander)
+    ? { ...deck, sideboard: [], commandZone: deck.sideboard }
+    : deck
 }
 
 type DecklistRow = { card: { name: string }; quantity: number }

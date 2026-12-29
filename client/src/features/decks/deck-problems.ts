@@ -53,8 +53,8 @@ export function useLegality(deck: DeckContent, wanted: boolean, checker?: Deckli
   return {
     errors: asks ? (answer?.errors ?? []) : [],
     pending,
-    /** The engine could not be asked about this deck, so nothing says that it may start a game. */
-    unavailable: asks && !pending && !!answer?.unavailable,
+    /** The engine could not be asked last time, so nothing says that the deck may start a game. */
+    unavailable: asks && !!answer?.unavailable,
     retry: () => {
       setAnswer(undefined)
       setAttempt((now) => now + 1)

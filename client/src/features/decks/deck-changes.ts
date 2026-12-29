@@ -1,6 +1,7 @@
 /** What a press does to a deck. Every change gives a new deck and leaves the old one as it was. */
 import { LIMITED_MINIMUM } from '@contract/limited-deck'
 import { LAND_COLORS, landSplit, basicLand } from '@shared/cards/deck-builder'
+import { sideboardLeads } from '@shared/cards/parse-decklist'
 import { changeCardQuantity } from './deck-editing'
 import { cardCount } from './deck-piles'
 import { libraryCard, type DeckContent, type LibraryCard } from './deck-value'
@@ -60,32 +61,27 @@ export function drop(deck: DeckContent, name: string, sideboardOnly = false): De
 }
 
 /**
- * Puts a card in the place of a name that no card has, in every section that lists it. Some sites
- * export the commander as the only sideboard card: there one that can lead a deck without a
- * commander leads it, as it does when the list spells it right.
+ * Puts a card in the place of a name that no card has, in every section that lists it. A sideboard
+ * that then holds only the commanders of a Commander deck leads it, as when the list spells it right.
  */
 export function replaceUnknown(
   deck: DeckContent,
   name: string,
   card: LibraryCard,
-  canLead = false,
+  canLead: (name: string) => boolean,
 ): DeckContent {
-  const [only, ...rest] = deck.sideboard
-  if (
-    canLead &&
-    deckKind(deck) === 'commander' &&
-    !deck.commandZone.length &&
-    only?.name === name &&
-    !rest.length
-  ) {
-    return { ...deck, sideboard: [], commandZone: [{ ...card, quantity: 1 }] }
-  }
   const place = (cards: LibraryCard[]) => {
     const unknown = cards.find((other) => other.name === name)
     const others = cards.filter((other) => other !== unknown)
     return unknown ? changeCardQuantity(others, card, unknown.quantity) : cards
   }
-  return { ...deck, cards: place(deck.cards), sideboard: place(deck.sideboard) }
+  const cards = place(deck.cards)
+  const sideboard = place(deck.sideboard)
+  return deckKind(deck) === 'commander' &&
+    !deck.commandZone.length &&
+    sideboardLeads(cards, sideboard, canLead)
+    ? { ...deck, cards, sideboard: [], commandZone: sideboard }
+    : { ...deck, cards, sideboard }
 }
 
 /** Puts a card of the deck, or a new one, in the command zone. */

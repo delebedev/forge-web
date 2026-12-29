@@ -151,13 +151,13 @@ export function DeckScreen({
     onChange?.(update)
   }
   function add(card: LibraryCard, instead?: string) {
-    const canLead = index?.card(card.name)?.canBeCommander
+    const canLead = (name: string) => !!index?.card(name)?.canBeCommander
     change((now) => {
       if (instead) {
         return replaceUnknown(now, instead, card, canLead)
       }
       // The first card that can lead a deck still without one is the reason it was looked up.
-      return problems.commanders?.length === 0 && canLead
+      return problems.commanders?.length === 0 && canLead(card.name)
         ? { ...now, commandZone: [card] }
         : putIn(now, card)
     })
@@ -283,6 +283,7 @@ export function DeckScreen({
             value={sort}
             options={{ mana: 'Mana value', type: 'Type' }}
             onChange={(next) => {
+              setTouched(true)
               setFlash(null)
               setSort(next)
             }}
@@ -324,7 +325,7 @@ export function DeckScreen({
             </p>
           )}
           {problems.unavailable && (
-            <p role="alert" className={styles.note}>
+            <p role="alert" className={styles.unchecked}>
               Could not check this deck.{' '}
               <Button variant="secondary" size="compact" onClick={problems.retry}>
                 Try again

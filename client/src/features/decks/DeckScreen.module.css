@@ -93,6 +93,27 @@ button.name::after {
   font-size: 13px;
 }
 
+/* Comes and goes while the player works on the deck, so it lies over the end of the piles. */
+.unchecked {
+  position: absolute;
+  bottom: max(12px, env(safe-area-inset-bottom));
+  left: 24px;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0;
+  padding: 6px 6px 6px 14px;
+  border: 1px solid var(--public-line);
+  border-radius: 8px;
+  background: var(--public-surface);
+  font-size: 13px;
+}
+
+.unchecked ~ .body .piles {
+  padding-bottom: 72px;
+}
+
 .body {
   display: flex;
   flex: 1;

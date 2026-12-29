@@ -253,8 +253,7 @@ export const IllegalCommanderDeck: StoryObj = {
   },
 }
 
-/** The check answers when the player is already looking through the deck, which must not move then. */
-export const LateRefusal: StoryObj = {
+const lateReply = {
   beforeEach: Retry.beforeEach,
   loaders: [
     async () => {
@@ -262,35 +261,85 @@ export const LateRefusal: StoryObj = {
       return { reply, checker: fn<DecklistChecker>().mockReturnValue(reply.promise) }
     },
   ],
-  render: (_, { loaded }) => <Import checker={loaded['checker']} />,
-  play: async ({ canvasElement, loaded }) => {
-    const page = within(canvasElement.ownerDocument.body)
-    paste(await page.findByRole('textbox', { name: 'Paste your deck list' }), 'Deck\n60 Forest')
-    await userEvent.click(await page.findByRole('button', { name: /^Forest/ }))
-    await waitFor(() => expect(loaded['checker']).toHaveBeenCalled())
-    loaded['reply'].resolve({ ...checked, errors: ['Forest is not legal in this format.'] })
-    await expect(await page.findByRole('button', { name: 'Fix 1' })).toHaveAttribute(
-      'aria-expanded',
-      'false',
-    )
-    await expect(page.getByRole('button', { name: 'Play' })).toBeDisabled()
-  },
+} satisfies StoryObj
+
+/** The deck is refused after the player's first press on it, which must not move the cards. */
+async function refuseAfterPressing(
+  name: RegExp,
+  { canvasElement, loaded }: { canvasElement: HTMLElement; loaded: Record<string, any> },
+) {
+  const page = within(canvasElement.ownerDocument.body)
+  paste(await page.findByRole('textbox', { name: 'Paste your deck list' }), 'Deck\n60 Forest')
+  await userEvent.click(await page.findByRole('button', { name }))
+  await waitFor(() => expect(loaded['checker']).toHaveBeenCalled())
+  loaded['reply'].resolve({ ...checked, errors: ['Forest is not legal in this format.'] })
+  await expect(await page.findByRole('button', { name: 'Fix 1' })).toHaveAttribute(
+    'aria-expanded',
+    'false',
+  )
+  await expect(page.getByRole('button', { name: 'Play' })).toBeDisabled()
 }
 
-/** An unknown sideboard name is settled under Not found only, and its cross ends the search for it. */
-export const UnknownSideboardName: StoryObj = {
+export const LateRefusal: StoryObj = {
+  ...lateReply,
+  render: (_, { loaded }) => <Import checker={loaded['checker']} />,
+  play: (context) => refuseAfterPressing(/^Forest/, context),
+}
+
+export const LateRefusalAfterSort: StoryObj = {
+  ...lateReply,
+  render: (_, { loaded }) => <Import checker={loaded['checker']} />,
+  play: (context) => refuseAfterPressing(/^Type$/, context),
+}
+
+const mysterySideboard = {
   beforeEach: Retry.beforeEach,
   loaders: [
     async () => ({
       checker: fn<DecklistChecker>((text, _gameType, importing) =>
         Promise.resolve(
           importing && text.includes('Mystery')
-            ? { ...checked, mainboard: [], errors: ['Card not found: Mystery Name'] }
+            ? {
+                ...checked,
+                mainboard: [],
+                errors: ['Card not found: Mystery Name'],
+                partial: [
+                  { name: 'Forest', quantity: 60, section: 'main', resolved: true },
+                  { name: 'Mystery Name', quantity: 2, section: 'sideboard', resolved: false },
+                ],
+              }
             : checked,
         ),
       ),
     }),
   ],
+} satisfies StoryObj
+
+/** The card found for an unknown sideboard name goes to the sideboard, all copies of it. */
+export const FoundSideboardName: StoryObj = {
+  ...mysterySideboard,
+  render: (_, { loaded }) => <Import checker={loaded['checker']} />,
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement.ownerDocument.body)
+    paste(
+      await page.findByRole('textbox', { name: 'Paste your deck list' }),
+      'Deck\n60 Forest\n\nSideboard\n2 Mystery Name',
+    )
+    await userEvent.click(await page.findByRole('button', { name: /Mystery Name.*Press to find/ }))
+    const search = page.getByRole('textbox', { name: 'Card name' })
+    await userEvent.clear(search)
+    await userEvent.type(search, 'Krenko')
+    await userEvent.click(await page.findByRole('button', { name: 'Add Krenko, Mob Boss' }))
+    await expect(await page.findByRole('heading', { name: 'Sideboard 2' })).toBeVisible()
+    await expect(
+      page.queryByRole('button', { name: 'Take out Krenko, Mob Boss' }),
+    ).not.toBeInTheDocument()
+  },
+}
+
+/** An unknown sideboard name is settled under Not found only, and its cross ends the search for it. */
+export const UnknownSideboardName: StoryObj = {
+  ...mysterySideboard,
   render: (_, { loaded }) => <Import checker={loaded['checker']} />,
   play: async ({ canvasElement }) => {
     const page = within(canvasElement.ownerDocument.body)
@@ -328,9 +377,12 @@ export const CheckUnavailable: StoryObj = {
     await expect(await page.findByRole('region', { name: /^Imported deck$/ })).toBeVisible()
     await expect(await page.findByRole('alert')).toHaveTextContent('Could not check this deck.')
     await expect(page.getByRole('button', { name: 'Play' })).toBeDisabled()
+    const lands = page.getByRole('heading', { name: /^Lands/ })
+    const { top } = lands.getBoundingClientRect()
     await userEvent.click(page.getByRole('button', { name: 'Try again' }))
     await waitFor(() => expect(page.getByRole('button', { name: 'Play' })).toBeEnabled())
     await expect(page.queryByRole('alert')).not.toBeInTheDocument()
+    await expect(lands.getBoundingClientRect().top).toBe(top)
     await expect(loaded['checker']).toHaveBeenCalledTimes(2)
   },
 }
