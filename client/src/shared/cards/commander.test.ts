@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test'
 import type { DraftCard } from '@shared/api/contracts'
-import { canPair, colorIdentity } from './commander'
+import { testCardIndex } from './card-index-test-fixtures'
+import { canPair, commanderColors } from './commander'
 
 const card = (
   name: string,
@@ -53,15 +54,42 @@ test('a named partner, a Background and the Doctor pair both ways', () => {
   expect(canPair(pir, card('Tymna', 'Partner'))).toBe(false)
 })
 
-test('color identity counts costs, rules symbols and land types, not reminder text', () => {
-  expect(
-    colorIdentity({
-      manaCost: '{2}{W}',
-      typeLine: 'Creature',
-      rulesText: '{B}: Gain flying.\nExtort (You may pay {R}.)',
-    }),
-  ).toEqual(['W', 'B'])
-  expect(
-    colorIdentity({ manaCost: null, typeLine: 'Land — Island Mountain', rulesText: '' }),
-  ).toEqual(['U', 'R'])
+const index = testCardIndex(
+  [
+    { grpId: 1, name: 'Ajani', canBeCommander: true },
+    { grpId: 2, name: 'Isamaru', canBeCommander: true },
+    { grpId: 3, name: 'Kozilek', canBeCommander: true },
+    { grpId: 4, name: 'Daxiver', canBeCommander: true },
+    { grpId: 5, name: 'Clara', canBeCommander: true },
+    { grpId: 6, name: 'Swamp' },
+    { grpId: 7, name: 'Lifelinker' },
+  ],
+  [],
+  {},
+  // Ajani is red and white, though his red is only a color indicator on the back face.
+  { colorIdentity: '910a344', offIdentity: { 2: [5], 3: [5, 1] }, openIdentity: [4] },
+)
+const colors = (...names: string[]) => {
+  const found = commanderColors(
+    names.map((name) => ({ name })),
+    index,
+  )
+  return found && [[...found.identity].join(''), [...found.also]]
+}
+
+test('commanders allow their colors together and the cards on either one’s list', () => {
+  expect(colors('Ajani')).toEqual(['WR', []])
+  expect(colors('Isamaru')).toEqual(['W', []])
+  expect(colors('Kozilek')).toEqual(['', ['Swamp']])
+  expect(colors('Ajani', 'Daxiver')).toEqual(['WRU', ['Swamp', 'Lifelinker']])
+})
+
+test('nothing narrows by color without a commander or while its colors are not known', () => {
+  expect(colors()).toBeNull()
+  expect(colors('Clara')).toBeNull()
+  expect(colors('Ajani', 'Clara')).toBeNull()
+  expect(colors('A name no card has')).toBeNull()
+  expect(commanderColors([{ name: 'Ajani' }], null)).toBeNull()
+  const older = testCardIndex([{ grpId: 1, name: 'Ajani', canBeCommander: true }])
+  expect(commanderColors([{ name: 'Ajani' }], older)).toBeNull()
 })

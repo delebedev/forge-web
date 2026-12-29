@@ -45,6 +45,21 @@ end Solved and the wrong line Not solved yet. Add both lines for a new puzzle
 and run the check before opening a PR; it is not a Web CI gate. The AI's
 choices can be random, so a wrong line must lose whatever it picks.
 
+State a new puzzle's insight in one sentence before building it. Reject a line
+that is only arithmetic, a tutorial in disguise, and a choice the board cannot
+show. Forge's AI solving a puzzle does not prove the solution is the only one:
+look for other wins yourself.
+
+When a puzzle fails, name the layer before changing it:
+
+- **Idea:** another win, no real choice, or an insight that needs a hint.
+- **Format:** a `.pzl` file cannot describe the position.
+- **Engine:** a legal action or a rule is missing.
+- **AI:** the opponent makes another legal choice.
+- **Client:** the engine is right, but the board does not offer the decision.
+
+Fix engine and client faults where they are. Change or drop the puzzle for the rest.
+
 ## Retired generated puzzles
 
 Until 2026-12, the server also served a frozen pool of generated puzzles and

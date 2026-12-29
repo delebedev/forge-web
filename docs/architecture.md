@@ -85,7 +85,8 @@ graph TB
 - The browser reads cards from the static card index in the
   browser release (`shared/cards/card-index.ts`). `browser-engine`'s
   `cardIndex` task projects every card with that package, adds Commander
-  eligibility, search names and the limited set list, and the release manifest
+  eligibility, color identities, face colors and each commander's color
+  exceptions, search names and the limited set list, and the release manifest
   checks its size and SHA-256. The index identifies cards by name; its `grpId`
   values belong to one catalog build. Deck and limited HTTP requests and
   responses carry card names, never runtime identifiers, and the browser
@@ -159,6 +160,33 @@ Forge decides what is true and which actions are legal. Leyline carries that ans
 Resolve links in the viewer's displayed snapshot. Respect visibility, zone changes, annotation retirement and the lifetime of the decision. A replay must not borrow a later action or reveal a hidden source. Derive these facts once in the state projection so the miniature, inspection and accessible controls agree.
 
 When Forge knows a fact that the client cannot express, extend the shared Leyline projection. A card name or a sentence of rules text cannot establish a restriction, identify its source or decide legality. Check the whole transition with a real position, including an unaffected ability or second copy and the moment the effect ends.
+
+### Where the board reads each fact
+
+The live [object](../client/src/engine/state/gre-card-view.ts) and its [standing annotations](../client/src/engine/state/permanent-state.ts) come before the printed card.
+
+| Fact                                                           | Read from                                                                                                                                                                        |
+| -------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Name, artwork, printed text                                    | The card catalogue, by the object's `grpId`. A `CopiedObject` row shows a public permanent as the card it copies. The object's own title counts only while an effect renames it. |
+| Type line, power and toughness                                 | The object. The printed values fill in only when the object states none.                                                                                                         |
+| Colours, tapped, face down, damage, summoning sickness, combat | The object.                                                                                                                                                                      |
+| Counters                                                       | `Counter` rows and the object's `forgeCounters`.                                                                                                                                 |
+| Keywords                                                       | The card catalogue for printed ones. `AddAbility` rows add to them. `RemoveAbility` rows and the object's own ability list take them away.                                       |
+| The mark on a changed stat, and its source                     | `ModifiedPower` and `ModifiedToughness` rows. They never supply the value.                                                                                                       |
+| Attachments, class level, unlocked doors, remaining uses       | `Attachment`, `ClassLevel`, `Designation`, `LoyaltyActivationsRemaining` and `AbilityExhausted` rows.                                                                            |
+
+### Finding where a wrong board starts
+
+Ask in this order and fix the first layer that is wrong.
+
+| Question                | Look at                                                                                 | A fault here                                                                           |
+| ----------------------- | --------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| Did the game change?    | Forge's current characteristics and legal actions                                       | The rule itself went wrong, and the board shows it faithfully                          |
+| Did Leyline carry it?   | The live object, the effect's source, the affected instances, the row's removal         | Giant Growth's bonus names the creature it pumps as its own source                     |
+| Did Web understand it?  | The board projection, the actions offered now, the related objects                      | A creature's mana ability goes missing because only the row of lands is checked        |
+| Can the player read it? | The resting board, then hover or focus, then inspection, then the same moment in replay | One cause shown twice, a dimmed line without a reason, a note that outlives its effect |
+
+Compare an affected object with an unaffected neighbour, before, during and after the effect. When who may see something matters, check from the other seat too. If the source is unknown, show the result without naming one.
 
 ### Remembering a public reveal
 

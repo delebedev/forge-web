@@ -161,6 +161,8 @@ The next resolution comes first. A desktop stack entry identifies its source and
 
 When a dies trigger names a permanent that left the battlefield, its cause can point to the visible graveyard card. Follow the game's explicit successor or the direct identity change. The cause stays separate from the ability's source and disappears if the endpoint leaves view. A trigger that was already waiting keeps naming a permanent that leaves later.
 
+Follow the engine's questions, not the printed text. One question for a single required target finishes on the click. A question with several targets keeps every choice editable until the player confirms. A spell that asks twice gets two answers in turn, even when its text reads as one sentence.
+
 Keep a decision tied to its source. Compare casting costs and modes on equal-size versions of that card. Surface the distinguishing ability or cost. Group legal search results first and allow viewing ineligible cards when supplied. Preserve authoritative ordering when it matters, such as ordering a library or resolving a stack.
 
 ### Public zones and replay

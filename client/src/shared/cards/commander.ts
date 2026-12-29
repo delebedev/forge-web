@@ -1,35 +1,36 @@
 /** What a commander allows: the colors of its deck and the second commander it can have. */
 import type { DraftCard } from '@shared/api/contracts'
-import { LAND_COLORS, LAND_PIPS } from './deck-builder'
-
-type Printed = Pick<DraftCard, 'manaCost' | 'typeLine' | 'rulesText' | 'linkedFaces'>
+import type { CardIndex } from './card-index'
 
 const REMINDER = /\([^)]*\)/g
-const SYMBOL = /\{([^}]+)\}/g
 
-const symbols = (text: string | null | undefined) =>
-  [...(text ?? '').replace(REMINDER, '').matchAll(SYMBOL)].map(([, symbol]) => symbol!).join('')
-
-/** The colors a card brings into a Commander deck, in WUBRG order. */
-export function colorIdentity(card: Printed): string[] {
-  const faces = card.linkedFaces ?? []
-  const text = [card, ...faces]
-    .map((face) => symbols(face.manaCost) + symbols(face.rulesText))
-    .join('')
-  const types = [card.typeLine, ...faces.map((face) => face.subtypes)].join(' ')
-  return LAND_COLORS.filter(
-    (land) => text.includes(LAND_PIPS[land]!) || new RegExp(`\\b${land}\\b`).test(types),
-  ).map((land) => LAND_PIPS[land]!)
+/** What Forge lets a deck of these commanders have: a card within their colors, or one on the list. */
+export interface CommanderColors {
+  identity: ReadonlySet<string>
+  /** Names of cards outside the identity that a commander's own rule allows. */
+  also: ReadonlySet<string>
 }
 
 /**
- * The colors Add cards narrows to for these commanders, or null when they cannot be told: a face
- * without a mana cost may carry a color indicator, which the page does not know. A hint only; the
- * engine says what is legal.
+ * Null when Add cards must not narrow by color: there is no commander, the index lacks a fact about
+ * one, or its colors depend on the rest of the deck. A filter only; Forge checks the deck.
  */
-export function identityHint(commanders: Printed[]): Set<string> | null {
-  const hidden = commanders.some((card) => card.linkedFaces?.some((face) => !face.manaCost))
-  return !commanders.length || hidden ? null : new Set(commanders.flatMap(colorIdentity))
+export function commanderColors(
+  commanders: { name: string }[],
+  index: CardIndex | null,
+): CommanderColors | null {
+  const identity = new Set<string>()
+  const also = new Set<string>()
+  for (const { name } of commanders) {
+    const card = index?.card(name)
+    const listed = card && index!.offIdentityCards(card)
+    if (!card?.colorIdentity || !listed) {
+      return null
+    }
+    card.colorIdentity.forEach((color) => identity.add(color))
+    listed.forEach((other) => also.add(other))
+  }
+  return commanders.length ? { identity, also } : null
 }
 
 /** The lines of a card that say whom it can share the command zone with. */

@@ -91,12 +91,12 @@ Follow [local setup](../docs/local-iteration.md#select-and-start) to bootstrap
 the pinned dependencies with JDK 21 and start the app. Run these commands from
 the repository root.
 
-| Command                                          | What it does                                                                                                          |
-| ------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------- |
-| `bun run browser:assets`                         | Builds the module, worker, card catalog, indexes, and release manifest under `client/public/browser-engine/`          |
-| `./leyline/gradlew -p browser-engine check`      | Runs the browser facade's JVM checks                                                                                  |
-| `./leyline/gradlew -p browser-engine wasmParity` | Compares the Wasm module with the JVM reference using Node 26 from `PATH`                                             |
-| `bun run e2e engine --workers=1`                 | Runs the [engine journeys](../docs/local-iteration.md#browser-checks) in desktop Chrome by default                     |
+| Command                                          | What it does                                                                                                                 |
+| ------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------- |
+| `bun run browser:assets`                         | Builds the module, worker, card catalog, indexes, and release manifest under `client/public/browser-engine/`                 |
+| `./leyline/gradlew -p browser-engine check`      | Runs the browser facade's JVM checks and `commanderCheck`, which uses Bun to compare the page's Commander rules with Forge's |
+| `./leyline/gradlew -p browser-engine wasmParity` | Compares the Wasm module with the JVM reference using Node 26 from `PATH`                                                    |
+| `bun run e2e engine --workers=1`                 | Runs the [engine journeys](../docs/local-iteration.md#browser-checks) in desktop Chrome by default                           |
 
 The [Gradle build](build.gradle.kts) uses the pinned Leyline checkout.
 The browser classpath excludes server and database libraries and Forge's

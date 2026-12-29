@@ -221,8 +221,8 @@ analytics identity at the auth store boundary. Custom events also carry the UUID
 as `account_id`. Browser and request-bound server error reports retain only the
 account UUID as their user ID. Every custom event also carries `device_id`, a
 random UUID the browser keeps in localStorage, so players without an account
-can be counted and joined to their reports. Profile fields, email addresses, IP
-addresses, and deck names must never be sent.
+can be counted and joined to their reports. Profile fields, email addresses and IP
+addresses must never be sent. Custom events must not carry deck names either.
 
 Every custom event carries `release`, `rollout`, `traffic`, and `device_id`, and the
 browser and OS it came from: `browser_family` (`Chrome`, `Safari`, `Firefox`, `Edge`,
@@ -697,7 +697,7 @@ still sends browser error reports; each carries the tag `traffic: smoke`
 (`production` otherwise), so counts of player errors can leave them out.
 
 Browser engine failures attach a payload-free diagnostic snapshot to the error
-report and authenticated match journal. A 32-entry command buffer stays in page
+report and match journal. A 32-entry command buffer stays in page
 memory during play: enqueue/start/reply/error, command ID, operation, elapsed
 worker-relative time and numeric input type/state/response IDs. The latest delivered output
 keeps numeric type/state/message IDs and arrival time. No diagnostic events are

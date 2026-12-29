@@ -106,6 +106,7 @@ A missing field turns color narrowing off.
   - costs: whether a mana ability taps its source (`tapForMana`, `manaCandidates`), the cost
     after a dash in `spellVersions`, "Additional cost" in `CastSheet`, and the loyalty costs in
     `casting.tsx`;
+  - whether a keyword ability's words already end in its cost (`endsInCost`);
   - effects: the number in `fabricatePresentation`, the room name in `dungeonRoomName` and the
     "can't attack" marker in `modifier`.
 

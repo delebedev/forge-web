@@ -1,6 +1,5 @@
 import { expect, test } from 'bun:test'
 import { testCardIndex } from '@shared/cards/card-index-test-fixtures'
-import { identityHint } from '@shared/cards/commander'
 import { stepDown } from './deck-changes'
 import { deckProblems } from './deck-problems'
 import { libraryCard, type DeckContent, type LibraryCard } from './deck-value'
@@ -71,13 +70,6 @@ test('a color error that names no card of the deck still keeps it from a game', 
   const problems = deckProblems(deck('Ajani', 'Lightning Bolt'), [error], index)
   expect(problems.other).toEqual([error])
   expect(problems.count).toBe(1)
-})
-
-test('Add cards narrows to no colors where a back face may carry an indicator', () => {
-  const front = card('Ajani')
-  const faced = { ...front, manaCost: '{1}{W}', linkedFaces: [{ ...front, manaCost: null }] }
-  expect(identityHint([faced as unknown as LibraryCard])).toBeNull()
-  expect(identityHint([{ ...front, manaCost: '{1}{W}' }])).toEqual(new Set(['W']))
 })
 
 test('a missing saved companion stays fixable and blocks play', () => {

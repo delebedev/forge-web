@@ -19,7 +19,14 @@ TOOLING_INPUTS = ('tools/release/notes/', 'tools/release/release_notes.py',
                   'tools/release/build-release.sh',
                   '.github/CODEOWNERS', '.github/ISSUE_TEMPLATE/')
 
+# Folder guides for people and agents. No build or test reads them, except that
+# client/public/ is published as it is.
+GUIDES = {'README.md', 'AGENTS.md'}
+
+
 def ui_only(path):
+    if PurePosixPath(path).name in GUIDES and not path.startswith('client/public/'):
+        return True
     if path.startswith(('docs/', '.storybook/', 'e2e/storybook/')):
         return True
     if path.endswith('.md') and not path.startswith(MARKDOWN_INPUTS):

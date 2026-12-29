@@ -1,5 +1,6 @@
 /**
- * The static card index from the browser release: printed card fields, Commander
+ * The static card index from the browser release: printed card fields, Forge's color
+ * facts (color identity, face colors and each commander's color exceptions), Commander
  * eligibility and the limited set list, identified by card name. A card's `grpId`
  * belongs to the catalog build that produced the index; callers must not persist it.
  */
@@ -12,10 +13,13 @@ import { parseMechanicHelp } from '@engine/runtime/gre-card-meta'
 import { SealedSetSchema, type GreCardMetaDto, type SealedSet } from '@shared/api/contracts'
 import { boundedEditDistance, cardSearchKey, suggestionLimit } from './card-search'
 
-type GreCardMeta = GreCardMetaDto
+/** A face's colors by its mana cost or color indicator, before abilities. Undefined is unknown. */
+type GreCardMeta = GreCardMetaDto & { faceColors?: readonly string[] }
 export type IndexedCard = GreCardMeta & {
   name: string
   linkedFaces: GreCardMeta[]
+  /** Its colors in a Commander deck. Empty is colorless; undefined is unknown. */
+  colorIdentity?: readonly string[]
   hasCompanion?: boolean
   canBeCommander: boolean
 }
@@ -66,7 +70,20 @@ const CardIndexSchema = z.object({
   catalogVersion: z.string(),
   sets: z.array(SealedSetSchema),
   cards: z.array(CardSchema),
+  // What Forge says about color, by row: CommanderColors.kt describes the columns.
+  colorIdentity: z.string().optional(),
+  faceColors: z.string().optional(),
+  offIdentity: z.record(z.string(), z.array(z.number().int())).optional(),
+  openIdentity: z.array(z.number().int()).optional(),
 })
+/** Every color set, by the base-32 digit that stands for it. */
+const COLOR_SETS = new Map(
+  Array.from({ length: 32 }, (_, mask) => [
+    mask.toString(32),
+    [...'WUBRG'].filter((_, bit) => mask & (1 << bit)),
+  ]),
+)
+const colorSet = (digits: string | undefined, at: number) => COLOR_SETS.get(digits?.[at] ?? '')
 const CardImagesSchema = z.record(
   z.string(),
   z.tuple([z.string().nullable(), z.string().nullable()]),
@@ -95,6 +112,8 @@ export class CardIndex {
   private readonly byGrpId = new Map<number, IndexedCard>()
   private readonly images: CardImages
   private readonly aliases: string[][]
+  private readonly offIdentity: Record<string, number[]> | undefined
+  private readonly openIdentity: ReadonlySet<number> | undefined
 
   constructor(raw: unknown, images: unknown = {}) {
     const index = CardIndexSchema.parse(raw)
@@ -103,7 +122,14 @@ export class CardIndex {
     this.searchNames = index.cards.map(({ names }) => names)
     this.aliases = index.cards.map(({ aliases }) => aliases)
     this.images = CardImagesSchema.parse(images)
-    for (const card of this.cards) {
+    this.offIdentity = index.offIdentity
+    this.openIdentity = index.openIdentity && new Set(index.openIdentity)
+    let face = 0
+    for (const [row, card] of this.cards.entries()) {
+      card.colorIdentity = colorSet(index.colorIdentity, row)
+      for (const side of [card, ...card.linkedFaces]) {
+        side.faceColors = colorSet(index.faceColors, face++)
+      }
       this.byName.set(lookupKey(card.name), card)
       this.byGrpId.set(card.grpId, card)
     }
@@ -152,6 +178,19 @@ export class CardIndex {
   isCalled(name: string, written: string): boolean {
     const card = this.card(name)
     return !!card && this.searchNames[this.cards.indexOf(card)]!.includes(cardSearchKey(written))
+  }
+
+  /**
+   * The names of the cards outside this commander's color identity that its deck may still have.
+   * Null when the index does not say, or when the answer depends on the rest of the deck.
+   */
+  offIdentityCards(commander: IndexedCard): string[] | null {
+    const row = this.cards.indexOf(commander)
+    if (!this.offIdentity || !this.openIdentity || this.openIdentity.has(row)) {
+      return null
+    }
+    let at = 0
+    return (this.offIdentity[row] ?? []).map((step) => this.cards[(at += step)]!.name)
   }
 
   /** Resolves an identity issued by the deck and limited APIs of the same release. */

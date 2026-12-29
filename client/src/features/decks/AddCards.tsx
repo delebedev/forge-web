@@ -1,11 +1,19 @@
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
-import { basicLand, LAND_COLORS, LAND_PIPS } from '@shared/cards/deck-builder'
-import { identityHint } from '@shared/cards/commander'
+import { basicLand, LAND_COLORS } from '@shared/cards/deck-builder'
+import { commanderColors } from '@shared/cards/commander'
 import type { CardIndex } from '@shared/cards/card-index'
 import { trackDeckSearch } from '@shared/observability/analytics'
 import { TextField } from '@shared/ui/Field'
 import { CardRow, type CardPreview } from './CardRow'
-import { cardToAdd, catalogCards, matchingCards, type CardToAdd } from './cards-to-add'
+import {
+  cardToAdd,
+  catalogCards,
+  commanderColorChoices,
+  landChoices,
+  matchingCards,
+  stillOffered,
+  type CardToAdd,
+} from './cards-to-add'
 import { ColorFilter } from './DeckColors'
 import { deckKind } from './deck-changes'
 import { CARD_KINDS, cardCount, type CardKind } from './deck-piles'
@@ -133,7 +141,7 @@ export function AddCards({
   onFill: () => void
 }) {
   const [query, setQuery] = useState('')
-  const [colors, setColors] = useState<ReadonlySet<string>>(new Set())
+  const [pressed, setPressed] = useState<ReadonlySet<string>>(new Set())
   /** The headings pressed against their usual state. */
   const [turned, setTurned] = useState<ReadonlySet<CardKind>>(new Set())
   /** The name no card has that the next card replaces. */
@@ -142,7 +150,6 @@ export function AddCards({
   const kind = deckKind(deck)
   const pool = kind === 'limited'
   const { commandZone, cards, sideboard } = deck
-  const untouched = !query.trim() && !colors.size
 
   const all = useMemo(
     () =>
@@ -155,12 +162,26 @@ export function AddCards({
           : [],
     [pool, sideboard, index],
   )
-  const { identity, deckColors } = useMemo(() => {
-    const identity = identityHint(commandZone)
+  const { commander, deckColors } = useMemo(() => {
+    const commander = commanderColors(commandZone, index)
     // Commanders whose colors cannot be told must not hide cards by their printed cost either.
-    const colored = commandZone.length && !identity ? [] : [...commandZone, ...cards]
-    return { identity, deckColors: new Set(colored.flatMap((card) => card.colors)) }
-  }, [commandZone, cards])
+    const colored = commandZone.length && !commander ? [] : [...commandZone, ...cards]
+    return { commander, deckColors: new Set(colored.flatMap((card) => card.colors)) }
+  }, [commandZone, cards, index])
+  const colorChoices = useMemo(
+    () =>
+      pool
+        ? [...'WUBRG', 'C'].filter((color) =>
+            all.some(({ card }) =>
+              color === 'C' ? !card.colors.length : card.colors.includes(color),
+            ),
+          )
+        : commanderColorChoices(all, commander),
+    [pool, all, commander],
+  )
+  // A new commander can take away the button of a pressed color.
+  const colors = useMemo(() => stillOffered(pressed, colorChoices), [pressed, colorChoices])
+  const untouched = !query.trim() && !colors.size
   const found = useMemo(() => {
     const taken = new Set([
       ...out.map((card) => card.name),
@@ -172,10 +193,10 @@ export function AddCards({
     return matchingCards(all, {
       query,
       colors,
-      commander: identity,
+      commander,
       deck: pool ? new Set() : deckColors,
     }).filter(({ card }) => !taken.has(card.name))
-  }, [all, query, colors, identity, deckColors, pool, kind, out, commandZone, cards, sideboard])
+  }, [all, query, colors, commander, deckColors, pool, kind, out, commandZone, cards, sideboard])
 
   useEffect(() => {
     if (query.trim().length < 2) {
@@ -209,7 +230,7 @@ export function AddCards({
   function find(card: LibraryCard) {
     setReplacing(card.name)
     setQuery(card.name.split(/[\s,]/)[0]!)
-    setColors(new Set())
+    setPressed(new Set())
     search.current?.focus()
     requestAnimationFrame(() => search.current?.select())
   }
@@ -218,7 +239,7 @@ export function AddCards({
     if (!next.delete(color)) {
       next.add(color)
     }
-    setColors(next)
+    setPressed(next)
   }
   function turn(heading: CardKind) {
     const next = new Set(!pool && untouched && !turned.has(heading) ? [] : turned)
@@ -238,15 +259,7 @@ export function AddCards({
     />
   )
   const adding = row(add, 'Add')
-  const basics = [...(identity ?? deckColors)]
-  const lands = LAND_COLORS.filter(
-    (land) => !basics.length || basics.includes(LAND_PIPS[land]!),
-  ).map((land) => libraryCard(basicLand(land), 1))
-  const colorChoices = [...'WUBRG', 'C'].filter((color) =>
-    pool
-      ? all.some(({ card }) => (color === 'C' ? !card.colors.length : card.colors.includes(color)))
-      : !identity || color === 'C' || identity.has(color),
-  )
+  const lands = landChoices(commander, deckColors).map((land) => libraryCard(basicLand(land), 1))
   const leaders = new Set(commandZone.map((card) => card.name))
   const flagged = [...commandZone, ...cards.filter((card) => !leaders.has(card.name))].filter(
     (card) => problems.cards.has(card.name),
@@ -402,7 +415,7 @@ export function AddCards({
             <p role="status" className={styles.none}>
               {!all.length
                 ? 'The cards did not load.'
-                : identity && !colors.size
+                : commander && !colors.size
                   ? 'No cards match in your commander’s colors.'
                   : 'No cards match.'}
             </p>
