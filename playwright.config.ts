@@ -290,7 +290,12 @@ const managedConfigs: Record<string, PlaywrightTestConfig> = {
       viewport: { width: 1280, height: 800 },
       trace: 'retain-on-failure',
     },
-    projects: [{ name: 'chromium', use: { browserName: 'chromium', channel: 'chromium' } }],
+    // `FORGE_WEB_ENGINE_BROWSER` runs these in Firefox or WebKit; CI stays on Chromium.
+    projects: [
+      requestedEngineBrowser() === 'chromium'
+        ? { name: 'chromium', use: { browserName: 'chromium', channel: 'chromium' } }
+        : { name: requestedEngineBrowser(), use: { browserName: requestedEngineBrowser() } },
+    ],
     reporter: process.env['FORGE_CI_REPORT_DIR']
       ? [
           ['line'],

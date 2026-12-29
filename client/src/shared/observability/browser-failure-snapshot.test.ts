@@ -94,3 +94,11 @@ it('keeps only release asset paths in initialization resources, through repeated
     expect(resources({ path }).initialization!.resources!.firstFailure).toBeUndefined()
   }
 })
+
+it('keeps a bounded crash stack', () => {
+  const crashStack = 'f@wasm-function[1]\n'.repeat(1_000)
+  expect(sanitizeBrowserFailureSnapshot({ crashStack })!.crashStack).toBe(
+    crashStack.slice(0, 6_000),
+  )
+  expect(sanitizeBrowserFailureSnapshot({ crashStack: 7 })!.crashStack).toBeUndefined()
+})

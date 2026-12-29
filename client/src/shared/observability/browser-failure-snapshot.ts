@@ -25,6 +25,8 @@ export type BrowserFailureSnapshot = {
   heapUsed?: number
   heapTotal?: number
   heapMax?: number
+  /** Stack frames of the uncaught error that stopped the worker: its first and last ones. */
+  crashStack?: string
   initialization?: InitializationObservation
 }
 
@@ -231,6 +233,9 @@ export function sanitizeBrowserFailureSnapshot(value: unknown): BrowserFailureSn
       'compile-timeout',
       'stale-page',
     ])
+  }
+  if (typeof value['crashStack'] === 'string') {
+    result.crashStack = value['crashStack'].slice(0, 6_000)
   }
   const output = value['lastOutput']
   if (record(output)) {

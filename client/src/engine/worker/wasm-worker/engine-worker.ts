@@ -29,6 +29,7 @@ type WorkerScope = {
   postMessage(message: unknown, transfer?: Transferable[]): void
   onmessage: ((event: { data: unknown }) => void) | null
   importScripts(...urls: string[]): void
+  addEventListener?(type: 'error', listener: (event: { error?: unknown }) => void): void
   fetch?: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>
 }
 
@@ -72,6 +73,9 @@ const RETRYABLE_STATUSES = [408, 425, 429, 500, 502, 503, 504]
 // MODULE_COMPILE_TICK_MS, which keeps the host's deadline open, and gives up after the limit the
 // host passes in `initialize` (ENGINE_RUNTIME.moduleCompileLimitMs), naming the cause.
 const MODULE_COMPILE_TICK_MS = 10_000
+const CRASH_FIRST_FRAMES = 30
+const CRASH_LAST_FRAMES = 15
+const CRASH_FRAME_CHARS = 120
 const nativeFetch = scope.fetch?.bind(globalThis)
 let downloadedBytes = 0
 let progressReportedAt = -Infinity
@@ -111,6 +115,31 @@ function errorText(error: unknown): string {
   const head = `${value.name}: ${value.message}`
   const stack = typeof value.stack === 'string' ? value.stack : ''
   return stack.startsWith(value.name) ? stack : stack ? `${head}\n${stack}` : head
+}
+
+/**
+ * The stack frames of the error that stopped the worker, without its message and URL paths. A
+ * stack overflow repeats itself in the middle, so a long stack keeps its first and last frames.
+ */
+function crashStack(error: unknown): string | undefined {
+  const stack = (error as { stack?: unknown } | null | undefined)?.stack
+  if (typeof stack !== 'string') {
+    return undefined
+  }
+  // V8 puts the name and message above its `at` frames; other browsers give `name@location` only.
+  const lines = stack.split('\n')
+  const v8 = lines.filter((line) => /^ {4}at /.test(line))
+  const frames = (v8.length ? v8 : lines.filter((line) => line.includes('@'))).map((line) =>
+    line
+      .trim()
+      .replace(/\b(?:blob|https?|file|wasm):[^\s()]*\//g, '')
+      .slice(0, CRASH_FRAME_CHARS),
+  )
+  if (frames.length > CRASH_FIRST_FRAMES + CRASH_LAST_FRAMES) {
+    const left = frames.length - CRASH_FIRST_FRAMES - CRASH_LAST_FRAMES
+    frames.splice(CRASH_FIRST_FRAMES, left, `… ${left} frames`)
+  }
+  return frames.join('\n') || undefined
 }
 
 /** Posts the byte total now, so a finished download's last bytes reach the host unthrottled. */
@@ -677,6 +706,12 @@ async function startLateLookups() {
 if (nativeFetch) {
   scope.fetch = countedFetch
 }
+// The page's `onerror` gets no stack, so the worker keeps the error that stopped it for the failure
+// diagnostic. The listener only keeps it: after a stack overflow it may have little stack left.
+let uncaught: unknown
+scope.addEventListener?.('error', (event) => {
+  uncaught ??= event.error
+})
 report('worker-online', { runtimeReady: true, runtimeVersion: RUNTIME_VERSION })
 scope.onmessage = ({ data }) => {
   const message = data as { type?: unknown; nonce?: unknown } | null
@@ -691,6 +726,11 @@ scope.onmessage = ({ data }) => {
       snapshot = engine ? JSON.parse(engine.failureDiagnostic()) : snapshot
     } catch {
       /* A module that has trapped may not answer; report it as unavailable. */
+    }
+    try {
+      snapshot = { ...(snapshot as object), crashStack: crashStack(uncaught) }
+    } catch {
+      /* The report goes without the stack. */
     }
     report('failure-diagnostic', snapshot)
     return

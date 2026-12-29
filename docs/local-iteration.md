@@ -164,7 +164,8 @@ The engine suite defaults to desktop Chrome. To use another installed
 Playwright browser, set `FORGE_WEB_ENGINE_BROWSER` to `chromium`, `firefox`, or
 `webkit`. `FORGE_WEB_ENGINE_DEVICE` accepts `iphone`, `ipad`, or `android`.
 
-`bun run e2e transport --workers=1` checks the browser without an engine.
+`bun run e2e transport --workers=1` checks the browser without an engine; it
+defaults to Playwright's Chromium and also takes `FORGE_WEB_ENGINE_BROWSER`.
 Use [challenge tools](challenges.md) for puzzle playthroughs and
 `bun run e2e telemetry` to check live telemetry delivery. Both are manual;
 the telemetry check sends events to external sinks.

@@ -16,6 +16,7 @@
     "e2e/match/match-route.spec.ts",
     "e2e/match/page-update.spec.ts",
     "e2e/match/start-notices.spec.ts",
+    "e2e/match/worker-crash.spec.ts",
     "e2e/product/course-result.spec.ts"
   ]
 }

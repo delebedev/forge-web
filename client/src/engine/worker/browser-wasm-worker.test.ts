@@ -157,8 +157,11 @@ async function wasmWorker(options: Fixture = {}) {
       ...options.engine,
     },
   }
+  const errorListeners: ((event: { error?: unknown }) => void)[] = []
   const context = createContext({
     fake,
+    addEventListener: (_type: string, listener: (event: { error?: unknown }) => void) =>
+      errorListeners.push(listener),
     URL: { createObjectURL: () => 'blob:loader', revokeObjectURL() {} },
     crypto,
     TextEncoder,
@@ -230,6 +233,12 @@ async function wasmWorker(options: Fixture = {}) {
   })
   context['importScripts'] = () => runInContext(FAKE_LOADER, context)
   runInContext(await WORKER_SOURCE, context)
+  /** An uncaught error in the worker, and the stack its failure diagnostic then carries. */
+  const crashedWith = (error: unknown) => {
+    errorListeners.forEach((listener) => listener({ error }))
+    send({ type: 'failure-diagnostic' })
+    return (events.at(-1)!.data as { crashStack?: string }).crashStack
+  }
   const send = (command: Record<string, unknown>) => {
     context['command'] = command
     runInContext('onmessage({ data: command })', context)
@@ -290,6 +299,7 @@ async function wasmWorker(options: Fixture = {}) {
       bytes,
     )
   return {
+    crashedWith,
     events,
     transfers,
     frame,
@@ -1062,4 +1072,45 @@ test('a download the network fails three times fails the start with the original
     'Asset download failed: catalog/cards.bin (503)',
   )
   expect(busy.requests['catalog/cards.bin']).toBe(3)
+})
+
+test('a long crash stack keeps its first and last frames, without the message or URLs', async () => {
+  const worker = await wasmWorker()
+  const frames = Array.from(
+    { length: 100 },
+    (_, i) => `    at f${i} (https://forge.example/objects/abc/engine-wasm-runtime.js:1:${i})`,
+  )
+  const lines = worker
+    .crashedWith({ stack: ['RangeError: Grizzly Bears', ...frames].join('\n') })!
+    .split('\n')
+  expect(lines).toHaveLength(46)
+  expect(lines[0]).toBe('at f0 (engine-wasm-runtime.js:1:0)')
+  expect(lines[30]).toBe('… 55 frames')
+  expect(lines.at(-1)).toBe('at f99 (engine-wasm-runtime.js:1:99)')
+})
+
+test('a crash stack in the WebKit format keeps its frames without URL paths', async () => {
+  const worker = await wasmWorker()
+  const stack = [
+    'dive@https://forge.example/objects/abc/engine-wasm-runtime.js:1:2',
+    '@blob:https://forge.example/1234:3:4',
+    'forEach@[native code]',
+  ].join('\n')
+  expect(worker.crashedWith({ stack })).toBe(
+    'dive@engine-wasm-runtime.js:1:2\n@1234:3:4\nforEach@[native code]',
+  )
+})
+
+test('a crash stack that cannot be read leaves the diagnostic as it was', async () => {
+  const worker = await wasmWorker()
+  const unreadable = {
+    get stack(): string {
+      throw new Error('no stack')
+    },
+  }
+  expect(worker.crashedWith(unreadable)).toBeUndefined()
+  expect(worker.events.at(-1)).toMatchObject({
+    event: 'failure-diagnostic',
+    data: { runtime: 'unavailable' },
+  })
 })
