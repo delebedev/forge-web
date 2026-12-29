@@ -86,6 +86,7 @@ async function answer(word: string): Promise<void> {
   await server.stdin.flush()
 }
 
+let live = false
 let kept = false
 for await (const line of createInterface({ input: Readable.fromWeb(server.stdout) })) {
   const [word, value] = line.split(' ')
@@ -97,6 +98,7 @@ for await (const line of createInterface({ input: Readable.fromWeb(server.stdout
     })
     await answer(passed ? 'go' : 'stop')
   } else if (word === 'live') {
+    live = true
     console.log('Players get the new version')
     await answer((await plays({})) ? 'keep' : 'undo')
   } else if (word === 'kept') {
@@ -112,6 +114,12 @@ for await (const line of createInterface({ input: Readable.fromWeb(server.stdout
   }
 }
 const status = await server.exited
-console.log(kept ? `Released ${commit}` : `Not released (the server ended with ${status})`)
+if (kept) {
+  console.log(`Released ${commit}`)
+} else if (live) {
+  console.log(`Not confirmed: the server's last message says which version players get (${status})`)
+} else {
+  console.log(`Not released (the server ended with ${status})`)
+}
 rmSync(shared, { recursive: true, force: true })
 process.exit(kept ? 0 : 1)

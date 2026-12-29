@@ -6,13 +6,15 @@
  *
  * Isolation from player traffic: the tab enters with `?traffic=smoke` (no session replay, events
  * tagged smoke), and the analytics host, browser error reports and replay uploads are blocked, so
- * the run leaves nothing beyond what an unsaved guest game holds in its own tab.
+ * the guest game leaves nothing beyond its own tab. The account test saves a player and a deck, so it runs
+ * only on the trial copy, whose data is thrown away.
  *
- * Each failure message starts with the stage that failed: `release objects`, `engine start`, `board`
- * or `account`. Only network failures are retried, once.
+ * Each failure message starts with the stage that failed: `release objects`, `server`, `engine start`,
+ * `board` or `account`. Only network failures are retried, once.
  */
 import { expect, test, type Page } from '@playwright/test'
 import type { BrowserReleaseAsset } from '../../client/src/engine/worker/browser-release'
+import { pageAnswer } from '../../tools/browser-driver/page-answer'
 import { signInWithCode, uniqueEmail } from '../support/sign-in'
 import {
   objectProblem,
@@ -80,23 +82,27 @@ async function open(page: Page, path: string): Promise<void> {
 type ReleaseAnswer = (ReleaseManifest & { status?: undefined }) | { status: number }
 
 async function readRelease(page: Page): Promise<ReleaseAnswer> {
-  return page.evaluate(async (transient) => {
-    async function read(retry: boolean): Promise<ReleaseAnswer> {
-      try {
-        const response = await fetch('/browser-engine/release.json', { cache: 'no-store' })
-        if (retry && transient.includes(response.status)) {
-          return read(false)
+  return pageAnswer(
+    page,
+    (transient) => {
+      async function read(retry: boolean): Promise<ReleaseAnswer> {
+        try {
+          const response = await fetch('/browser-engine/release.json', { cache: 'no-store' })
+          if (retry && transient.includes(response.status)) {
+            return read(false)
+          }
+          return response.ok ? response.json() : { status: response.status }
+        } catch (error) {
+          if (retry) {
+            return read(false)
+          }
+          throw error
         }
-        return response.ok ? response.json() : { status: response.status }
-      } catch (error) {
-        if (retry) {
-          return read(false)
-        }
-        throw error
       }
-    }
-    return read(true)
-  }, TRANSIENT_STATUSES)
+      return { answer: read(true) }
+    },
+    TRANSIENT_STATUSES,
+  )
 }
 
 /** Downloads each object in the page, as the loader does, and reports what the browser got. */
@@ -104,8 +110,9 @@ async function observeObjects(
   page: Page,
   objects: BrowserReleaseAsset[],
 ): Promise<ObservedObject[]> {
-  return page.evaluate(
-    async ({ urls, transient }) => {
+  return pageAnswer(
+    page,
+    ({ urls, transient }) => {
       const hex = (buffer: ArrayBuffer) =>
         Array.from(new Uint8Array(buffer), (byte) => byte.toString(16).padStart(2, '0')).join('')
       async function observe(url: string, retry: boolean): Promise<ObservedObject> {
@@ -133,11 +140,14 @@ async function observeObjects(
           }
         }
       }
-      const observed: ObservedObject[] = []
-      for (const url of urls) {
-        observed.push(await observe(url, true))
+      async function all(): Promise<ObservedObject[]> {
+        const observed: ObservedObject[] = []
+        for (const url of urls) {
+          observed.push(await observe(url, true))
+        }
+        return observed
       }
-      return observed
+      return { answer: all() }
     },
     {
       urls: objects.map((object) => object.url),
@@ -204,7 +214,9 @@ test('a guest starts a real Commander game against the AI and the engine answers
 
   // The guest's game runs in the browser and would not notice a server that is down.
   await stage('server', async () => {
-    const status = await page.evaluate(async () => (await fetch('/api/health')).status)
+    const status = await pageAnswer(page, () => ({
+      answer: fetch('/api/health').then((response) => response.status),
+    }))
     expect(status, `/api/health answered ${status}`).toBe(200)
   })
 

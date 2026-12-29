@@ -105,8 +105,9 @@ the new server waits. Never have more than two servers on one state directory, o
 
 ## Pages, engine files and proxy
 
-What a build needs from whatever serves it, on any host. The [nginx example](examples/nginx.conf) does all of it for one
-server at `backend:8080`, with `dist/` mounted at `/usr/share/nginx/html`.
+What a build needs from whatever serves it, on any host. The [nginx example](examples/nginx.conf) does it for one
+server at `backend:8080`, with `dist/` mounted at `/usr/share/nginx/html`, except HTTPS: the proxy in front of it that ends HTTPS
+also has to add `Secure` to cookies.
 
 ### Files
 
@@ -142,7 +143,7 @@ Going back is the same switch to the older build. Keep the newer build's hashed 
 ### The proxy
 
 - **`/api/`** goes to the server, never to a file. Keep `Host`, with its port, and set `X-Forwarded-Proto`: the server compares both with the
-  page's origin and refuses changes from another one. Add `Secure` to cookies. Allow bodies of 4 MB, the size of a replay chunk.
+  page's origin and refuses changes from another one. Over HTTPS, add `Secure` to cookies; the server does not. Allow bodies of 4 MB, the size of a replay chunk.
 - **`/api/friends/socket/`** is a WebSocket: use HTTP/1.1, pass `Upgrade` and `Connection`, and let a quiet connection live for 90
   seconds. The address contains an invitation, so keep it out of logs.
 - **The server's address.** nginx looks up the name in `proxy_pass` once, when it starts. Reload it after the server's address changed.

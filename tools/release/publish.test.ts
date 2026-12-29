@@ -22,9 +22,9 @@ if [ "\${@: -1}" = trial ]; then read -r line; echo "copy: $line"; exit; fi
 printf '%s\\n' "\${@: -1}" > log
 head -c 11 >> log; echo >> log
 echo "trial ${CODE}"; read -r answer; echo "$answer" >> log
-[ "$answer" = go ] || exit 1
+[ "$answer" = go ] && [ "$ENDS" != go ] || exit 1
 echo live; read -r answer; echo "$answer" >> log
-[ "$answer" = keep ] || exit 1
+[ "$answer" = keep ] && [ "$ENDS" != keep ] || exit 1
 echo kept def`,
   )
   script('git', '[ "$*" = "show -s --format=%ct abc" ] && echo 1700000000')
@@ -45,13 +45,15 @@ afterAll(() => rmSync(directory, { recursive: true, force: true }))
 const TRIAL = `copy: hello ${CODE}`
 const LIVE = 'live '
 
-for (const [what, robot, answers, games, exit] of [
-  ['passes both times', '11', ['go', 'keep'], [TRIAL, LIVE], 0],
-  ['passes the copy on its second try', '011', ['go', 'keep'], [TRIAL, TRIAL, LIVE], 0],
-  ['fails the copy twice', '00', ['stop'], [TRIAL, TRIAL], 1],
-  ['fails the live site twice', '100', ['go', 'undo'], [TRIAL, LIVE, LIVE], 1],
+for (const [what, robot, answers, games, last, ends] of [
+  ['the robot passes both times', '11', ['go', 'keep'], [TRIAL, LIVE], 'Released'],
+  ['it needs a second try', '011', ['go', 'keep'], [TRIAL, TRIAL, LIVE], 'Released'],
+  ['it fails the copy twice', '00', ['stop'], [TRIAL, TRIAL], 'Not released'],
+  ['it fails the live site twice', '100', ['go', 'undo'], [TRIAL, LIVE, LIVE], 'Not confirmed'],
+  ['the server ends before the switch', '11', ['go'], [TRIAL], 'Not released', 'go'],
+  ['it ends without a last word', '11', ['go', 'keep'], [TRIAL, LIVE], 'Not confirmed', 'keep'],
 ] as const) {
-  test(`a robot that ${what} answers ${answers.join(', ')}`, async () => {
+  test(`${last} when ${what}`, async () => {
     rmSync(join(directory, 'games'), { force: true })
     rmSync(join(directory, 'record'), { force: true })
     const { FORGE_WEB_PRODUCTION_URL: _url, FORGE_WEB_TRIAL_CODE: _code, ...env } = process.env
@@ -65,7 +67,7 @@ for (const [what, robot, answers, games, exit] of [
         join(directory, 'ssh'),
         'host',
       ],
-      env: { ...env, PATH: `${directory}:${process.env['PATH']}`, ROBOT: robot },
+      env: { ...env, PATH: `${directory}:${process.env['PATH']}`, ROBOT: robot, ENDS: ends },
       stdout: 'pipe',
       stderr: 'pipe',
     })
@@ -73,7 +75,9 @@ for (const [what, robot, answers, games, exit] of [
       new Response(run.stdout).text(),
       new Response(run.stderr).text(),
     ])
-    expect(await run.exited).toBe(exit)
+    const released = last === 'Released'
+    expect(await run.exited).toBe(released ? 0 : 1)
+    expect(out.trim().split('\n').at(-1)).toStartWith(last)
     const log = readFileSync(join(directory, 'log'), 'utf8').trim().split('\n')
     expect(log).toEqual(['release abc 1700000000 11', 'the release', ...answers])
     expect(readFileSync(join(directory, 'games'), 'utf8').split('\n').slice(0, -1)).toEqual([
@@ -82,8 +86,8 @@ for (const [what, robot, answers, games, exit] of [
     expect(out + error).not.toContain(CODE)
     // Only a release that stayed is recorded.
     const record = Bun.file(join(directory, 'record'))
-    expect(await record.exists()).toBe(exit === 0)
-    if (exit === 0) {
+    expect(await record.exists()).toBe(released)
+    if (released) {
       expect(await record.json()).toMatchObject({ frontend: 'abc', backend: 'def', kind: 'web' })
     }
   })
