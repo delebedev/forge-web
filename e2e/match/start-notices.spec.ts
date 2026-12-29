@@ -314,7 +314,7 @@ test('returning to a puzzle resume entry does not start a fresh puzzle', async (
   })
   await expect(page).toHaveURL(/\/play\/game$/)
   await page.goto('/challenge/growth-curve-v1', { waitUntil: 'domcontentloaded' })
-  await expect(page.getByText('Preparing challenge', { exact: true })).toBeVisible()
+  await expect(page.getByRole('progressbar', { name: 'Opening puzzle' })).toBeVisible()
 })
 
 test('home and Play lead to a private table when friends can play', async ({ page }) => {

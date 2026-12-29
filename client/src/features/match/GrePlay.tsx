@@ -62,6 +62,7 @@ export function GrePlay({
   outcomeContent,
   winHoldMs,
   tableControls,
+  tableClosed,
   backLabel,
 }: {
   initialConfig?: GreStartConfig | null
@@ -90,6 +91,7 @@ export function GrePlay({
   outcomeContent?: ReactNode
   winHoldMs?: number
   tableControls?: ReactNode
+  tableClosed?: boolean
   backLabel?: string
 }) {
   const board = useBoardSnapshot()
@@ -398,7 +400,7 @@ export function GrePlay({
           </section>
         )}
 
-        {showEmptyPlaymat && tableControls !== undefined && <TableLoading />}
+        {showEmptyPlaymat && tableControls !== undefined && !tableClosed && <TableLoading />}
         {showEmptyPlaymat &&
           tableControls === undefined &&
           !unsupported &&
@@ -406,6 +408,7 @@ export function GrePlay({
           !leaveError && (
             <GameLoading
               recovering={browserPhase === 'recovering'}
+              position={!!initialConfig?.challengeId && !!initialConfig.privateMatch}
               puzzle={browserPhase === 'opening-puzzle' || initialConfig?.gameType === 'puzzle'}
               status={browserStatus}
               progress={waitingForBrowserState ? undefined : browserProgress}
@@ -457,7 +460,8 @@ export function GrePlay({
                   Reload page
                 </button>
               ) : (
-                !launchError.deckRejected && (
+                !launchError.deckRejected &&
+                !launchError.positionRejected && (
                   <button type="button" onClick={restartGame}>
                     Retry in browser
                   </button>
@@ -606,7 +610,7 @@ export function GrePlay({
               )
             }
             onReportBug={tableControls !== undefined ? undefined : reportBug}
-            visitor={interactive && <BoardFamiliar board={board} />}
+            visitor={interactive && !initialConfig?.privateMatch && <BoardFamiliar board={board} />}
           />
         )}
       </section>

@@ -507,6 +507,7 @@ export const TableEndedDuringTheGame: Story = {
   },
   play: async () => {
     await expect(screen.getByRole('alert')).toHaveTextContent('The host left.')
+    await expect(screen.queryByRole('progressbar')).toBeNull()
     await expect(button('Close the board')).toBeVisible()
   },
 }

@@ -1,3 +1,4 @@
+import { PositionRejected } from '@engine/runtime/browser-launch'
 import { expect, test } from 'bun:test'
 import { BrowserEngineFailure } from '@engine/worker/browser-engine'
 import { STALE_PAGE_REFUSAL } from '@engine/worker/engine-commands'
@@ -12,6 +13,7 @@ test('a failed launch shows its first line, not the worker stack', () => {
   expect(launchFailure(error, 'Could not start the match')).toEqual({
     message: 'Release asset mismatch: wasm/engine-wasm.wasm.br. Refresh and retry.',
     deckRejected: false,
+    positionRejected: false,
     pageOutdated: false,
   })
   expect(launchFailure('down', 'Could not start the match').message).toBe(
@@ -29,6 +31,11 @@ test('a launch the live engine refused as from an older page offers a reload', (
   expect(launchFailure(refusal, 'Could not start the match')).toEqual({
     message: STALE_PAGE_REFUSAL,
     deckRejected: false,
+    positionRejected: false,
     pageOutdated: true,
   })
+})
+
+test('a rejected position needs another link', () => {
+  expect(launchFailure(new PositionRejected('Unsupported'), 'Failed').positionRejected).toBe(true)
 })
