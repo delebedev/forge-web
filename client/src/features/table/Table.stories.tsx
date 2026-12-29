@@ -669,7 +669,7 @@ export const OpenATableInFirefox: Story = {
     return () => agent.mockRestore()
   },
   play: async () => {
-    const hint = /slower when the host uses Firefox/
+    const hint = /hosting in Firefox/
     await expect(screen.getByText(hint)).toBeVisible()
     await userEvent.click(screen.getByRole('radio', { name: /Constructed/ }))
     await expect(screen.queryByText(hint)).toBeNull()

@@ -104,24 +104,24 @@ it('tells Safari 26 on an iPhone or iPad to update, in every setup', () => {
   ]
   for (const place of ['duel', 'four-player'] as const) {
     expect(browserHint(place, iphone)).toBe(
-      'Games often close in this version of Safari. Updating to iOS 27 helps.',
+      'Safari 26 often closes games before they end. Updating to iOS 27 helps.',
     )
     for (const ipad of ipads) {
       expect(browserHint(place, ipad)).toBe(
-        'Games often close in this version of Safari. If your iPad can update to iPadOS 27, that helps.',
+        'Safari 26 often closes games before they end. If your iPad can update to iPadOS 27, that helps.',
       )
     }
   }
 })
 
-it('says four-player games are slower in desktop Firefox, and at a table that the host counts', () => {
+it('says four-player games are slower in desktop Firefox, and tells a Firefox host at a table', () => {
   const firefox = { userAgent: FIREFOX, maxTouchPoints: 0 }
   expect(browserHint('duel', firefox)).toBeNull()
   expect(browserHint('four-player', firefox)).toBe(
     'Four-player games run slower in Firefox. Chrome or Edge is faster.',
   )
   expect(browserHint('four-player-table', firefox)).toBe(
-    'Four-player games run slower when the host uses Firefox. Chrome or Edge is faster.',
+    "You're hosting in Firefox, where four-player games run slower. Chrome or Edge is faster.",
   )
 })
 

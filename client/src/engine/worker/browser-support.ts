@@ -105,14 +105,14 @@ export function browserHint(
   const agent = nav.userAgent ?? ''
   const ipad = /iPad/.test(agent) || desktopModeIpad(nav)
   if (place !== 'four-player-table' && (ipad || /iPhone/.test(agent)) && SAFARI_26.test(agent)) {
-    return `Games often close in this version of Safari. ${
+    return `Safari 26 often closes games before they end. ${
       ipad ? 'If your iPad can update to iPadOS 27, that helps.' : 'Updating to iOS 27 helps.'
     }`
   }
   if (place !== 'duel' && /Firefox\//.test(agent) && desktopBrowser(nav)) {
     return place === 'four-player'
       ? 'Four-player games run slower in Firefox. Chrome or Edge is faster.'
-      : 'Four-player games run slower when the host uses Firefox. Chrome or Edge is faster.'
+      : "You're hosting in Firefox, where four-player games run slower. Chrome or Edge is faster."
   }
   return null
 }

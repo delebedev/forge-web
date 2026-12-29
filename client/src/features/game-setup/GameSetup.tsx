@@ -396,6 +396,9 @@ export function GameSetup({
                 </button>
               </div>
             )}
+            {browserAvailability.status === 'available' && hint && (
+              <p className={`${styles.browserAvailability} ${styles.hint}`}>{hint}</p>
+            )}
             <button
               type="button"
               className="public-primary"
@@ -432,9 +435,6 @@ export function GameSetup({
                   </button>
                 )}
               </p>
-            )}
-            {browserAvailability.status === 'available' && hint && (
-              <p className={styles.browserAvailability}>{hint}</p>
             )}
             {friends && (
               <a
