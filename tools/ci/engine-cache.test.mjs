@@ -63,7 +63,7 @@ test('changes confined to parity or release assembly preserve the Gradle input h
   const { root, write } = engineOutput()
   const git = (...args) => execFileSync('git', args, { cwd: root, stdio: 'pipe' })
   const commit = () => {
-    git('add', 'browser-engine')
+    git('add', 'browser-engine', 'content')
     git(
       '-c',
       'user.email=cache@example.test',
@@ -83,11 +83,24 @@ test('changes confined to parity or release assembly preserve the Gradle input h
       'browser-engine/wasm-parity/games.tsv',
       'browser-engine/tools/wasm-parity.ts',
       'browser-engine/tools/build-browser-release.mjs',
+      'browser-engine/runtime.md',
     ]
-    for (const path of [source, ...separateInputs]) {
+    const guide = 'content/draft-guides/NEO.json'
+    const guideDocs = 'content/draft-guides/README.md'
+    for (const path of [source, ...separateInputs, guide, guideDocs]) {
       write(path, 'initial')
     }
     commit()
+    const guides = () => engineBuildTree(root, true, 'content/draft-guides')
+    const originalGuides = guides()
+    write(guideDocs, 'changed')
+    assert.deepEqual(guides(), originalGuides)
+    commit()
+    assert.deepEqual(guides(), originalGuides)
+    write(guide, 'changed')
+    assert.throws(guides, /NEO\.json/)
+    commit()
+    assert.notDeepEqual(guides(), originalGuides)
     const original = engineBuildTree(root, true)
     for (const path of separateInputs) {
       write(path, 'changed')
@@ -99,6 +112,11 @@ test('changes confined to parity or release assembly preserve the Gradle input h
     assert.throws(() => engineBuildTree(root, true), /Runtime\.kt/)
     commit()
     assert.notDeepEqual(engineBuildTree(root, true), original)
+    // A Markdown file among the sources could be a resource.
+    const sources = engineBuildTree(root, true)
+    write('browser-engine/src/main/resources/help.md', 'text')
+    commit()
+    assert.notDeepEqual(engineBuildTree(root, true), sources)
   } finally {
     rmSync(root, { recursive: true, force: true })
   }

@@ -1,7 +1,7 @@
 # Daily release notes
 
-Every successful **Publish Forge Web** deployment automatically triggers
-**Daily release notes**. It inventories the shipped Forge Web and Leyline changes,
+Every release that stayed (a **Publish Forge Web** run with a `deployed-release` artifact) automatically
+triggers **Daily release notes**. It inventories the shipped Forge Web and Leyline changes,
 generates one entry with DeepSeek V4.1 Flash (`deepseek/deepseek-v4.1-flash`, medium
 reasoning effort), validates it and publishes it to
 `https://forgeweb.app/whats-new.md`. No review or approval blocks publication.

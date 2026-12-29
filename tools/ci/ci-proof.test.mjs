@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
 import { assertGate, findPrRun, reusableProof, waitForMainCi } from './ci-proof.mjs'
+import { startRelease } from './start-release.mjs'
 
 const sha = 'a'.repeat(40)
 const tree = 'b'.repeat(40)
@@ -461,4 +462,67 @@ test('deploy waits for the exact main SHA and requires the aggregate gate', asyn
     waitForMainCi(github, { ...context, ref: 'refs/heads/topic' }, core),
     /requires main/,
   )
+})
+
+/** What a self-started run decides, given the site's commit, publication runs and main's CI. */
+async function decide({ mode = 'on', live = 'c'.repeat(7), runs = [], ci = 'success' } = {}) {
+  const said = []
+  const outputs = {}
+  const core = {
+    info: () => {},
+    setOutput: (name, value) => (outputs[name] = value),
+    summary: { addRaw: (text) => (said.push(text), { write: async () => {} }) },
+  }
+  const github = {
+    rest: {
+      actions: {
+        listWorkflowRuns: async ({ workflow_id, status, event, branch }) => {
+          if (workflow_id === 'publish-web.yml') {
+            assert.equal(branch, 'main')
+            const found = runs.filter(
+              (run) => run.conclusion === status && (!event || run.event === event),
+            )
+            return { data: { workflow_runs: found } }
+          }
+          const run = { id: 42, head_sha: sha, head_branch: 'main', event: 'push' }
+          return { data: { workflow_runs: [{ ...run, status: 'completed', conclusion: ci }] } }
+        },
+        listJobsForWorkflowRun: () => {},
+      },
+    },
+    paginate: async () => [{ name: 'CI gate', conclusion: 'success' }],
+  }
+  const load = async () => ({ json: async () => ({ revision: live }) })
+  await startRelease(github, context, core, mode, load, async () => {})
+  return outputs.mode ?? said.join()
+}
+
+test('a release starts by itself only when switched on, new and tested', async () => {
+  assert.equal(await decide(), 'on')
+  assert.equal(await decide({ mode: 'dry' }), 'dry')
+  for (const mode of ['', 'off', 'ON', 'true']) {
+    assert.match(await decide({ mode }), /switched off/)
+  }
+  assert.match(await decide({ live: sha.slice(0, 7) }), /players already have aaaaaaa/)
+  await assert.rejects(decide({ live: '' }), /does not name its commit/)
+  // Red main tests end the run without a failure.
+  assert.match(await decide({ ci: 'failure' }), /Main CI 42 ended with failure/)
+  assert.match(await decide({ ci: 'cancelled' }), /Main CI 42 ended with cancelled/)
+})
+
+test('after a red release only a later green one by hand lets releases start again', async () => {
+  const run = (conclusion, event, minute) => ({
+    conclusion,
+    event,
+    html_url: `run ${minute}`,
+    updated_at: `2026-12-29T18:${minute}:00Z`,
+  })
+  const red = run('failure', 'workflow_run', 10)
+  assert.match(await decide({ runs: [red] }), /run 10 failed/)
+  assert.match(await decide({ runs: [run('timed_out', 'workflow_dispatch', 10)] }), /run 10 failed/)
+  assert.match(await decide({ runs: [run('success', 'schedule', 20), red] }), /run 10 failed/)
+  assert.match(await decide({ runs: [run('success', 'workflow_dispatch', 9), red] }), /run 10/)
+  assert.equal(await decide({ runs: [run('success', 'workflow_dispatch', 20), red] }), 'on')
+  // Replaced while it waited, or stopped by a person: not a red release.
+  assert.equal(await decide({ runs: [run('cancelled', 'schedule', 20)] }), 'on')
 })
