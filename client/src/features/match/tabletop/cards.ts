@@ -131,7 +131,7 @@ export type Card = ReturnType<typeof card> & {
   offeredCost?: string
   pileIds?: number[]
   held?: Card[]
-  outsideOffer?: { cast: boolean; name: string; label: string; cost: string; method?: string }
+  outsideOffer?: { cast: boolean; name: string; label: string; cost: string }
 }
 
 /** The engine's single price for casting this card. It includes commander tax. */

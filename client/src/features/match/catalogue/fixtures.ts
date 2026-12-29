@@ -929,6 +929,7 @@ export function outsideHandBoard(): BoardSnapshot {
       actionType: ActionType.Cast,
       zoneType: ZoneType.Graveyard,
       abilityGrpId: 35,
+      keyword: 'Flashback',
     }),
     action('Cast Bramble Familiar (Adventure) from exile', {
       card: familiar,
@@ -937,7 +938,7 @@ export function outsideHandBoard(): BoardSnapshot {
       facetId: 11,
       uniqueAbilityId: 701,
     }),
-    action('Cast Bramble Familiar (Adventure alternate) from exile', {
+    action('Cast Bramble Familiar (Adventure) from exile', {
       card: familiar,
       actionType: ActionType.CastAdventure,
       zoneType: ZoneType.Exile,
@@ -949,14 +950,14 @@ export function outsideHandBoard(): BoardSnapshot {
       actionType: 99 as ActionType,
       zoneType: ZoneType.Exile,
     }),
-    action('Cast Fetch Quest from exile', {
+    action('Cast Fetch Quest (Adventure) from exile', {
       card: fetchQuest,
       actionType: ActionType.CastAdventure,
       zoneType: ZoneType.Exile,
       facetId: 12,
       uniqueAbilityId: 703,
     }),
-    action('Cast Fetch Quest (alternate) from exile', {
+    action('Cast Fetch Quest (Adventure) from exile', {
       card: fetchQuest,
       actionType: ActionType.CastAdventure,
       zoneType: ZoneType.Exile,

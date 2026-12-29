@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test'
 import { useState } from 'react'
+import { legalActionKey } from '@engine/state/gre-view-types'
 import { BoardStory } from './BoardStory'
 import { midgameBoard, outsideHandBoard } from './fixtures'
 import styles from './BoardStory.module.css'
@@ -33,22 +34,21 @@ export const OutsideTheHand: Story = {
       name: 'Choose an action for Bramble Familiar',
     })
     await expect(canvasElement.querySelectorAll('[data-non-hand-action]')).toHaveLength(10)
-    for (const label of [
-      'Cast Bramble Familiar (Adventure) from exile',
-      'Cast Bramble Familiar (Adventure alternate) from exile',
-      'Cast Fetch Quest from exile',
-    ]) {
+    // Two casts of Bramble Familiar, then one of Fetch Quest.
+    for (const index of [1, 2, 4]) {
+      const action = args.board.legalActions[index]!
       source.focus()
       await userEvent.keyboard('{Enter}')
       const dialog = await canvas.findByRole('dialog')
-      const version = within(dialog).getByRole('button', { name: label })
-      if (label.includes('Fetch Quest')) {
+      const version = dialog.querySelector<HTMLElement>(
+        `[data-action-key="${legalActionKey(action)}"]`,
+      )!
+      await expect(version).toHaveAccessibleName(`Cast ${action.cardName} (Adventure) from exile`)
+      if (action.cardName === 'Fetch Quest') {
         await expect(version).toHaveTextContent('Fetch Quest')
       }
       await userEvent.click(version)
-      await expect(args.onLegalAction).toHaveBeenLastCalledWith(
-        args.board.legalActions.find((a) => a.label === label),
-      )
+      await expect(args.onLegalAction).toHaveBeenLastCalledWith(action)
       await waitFor(() => expect(dialog).not.toBeInTheDocument())
     }
   },

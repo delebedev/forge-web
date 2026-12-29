@@ -803,6 +803,41 @@ test('a controlled opponent hand card with an offered action joins the non-hand 
   expect(buildBoardProjection(noActions, meta, false).nonHandActionCards).toEqual([])
 })
 
+test('a cast by a keyword that an effect gives a card names that keyword', () => {
+  const state = applyActions(
+    applyGsm(EMPTY_GAME_STATE, {
+      type: GameStateType.Full,
+      gameStateId: 1,
+      zones: [{ zoneId: 33, type: ZoneType.Graveyard, ownerSeatId: 1, objectInstanceIds: [111] }],
+      gameObjects: [
+        { instanceId: 111, grpId: 900, zoneId: 33, ownerSeatId: 1, controllerSeatId: 1 },
+      ],
+      persistentAnnotations: [
+        {
+          id: 1,
+          type: [AnnotationType.DynamicAbility],
+          affectedIds: [111],
+          details: [
+            { key: 'grpid', valueInt32: [1000001] },
+            { key: 'base_grpid', valueInt32: [35] },
+          ],
+        },
+      ],
+    }),
+    {
+      actionsAvailableReq: {
+        actions: [
+          { actionType: ActionType.Cast, instanceId: 111, grpId: 900, alternativeGrpId: 1000001 },
+        ],
+      },
+    },
+  )
+  const meta = new Map([[900, { grpId: 900, name: 'Think Twice' }]])
+  expect(buildBoardProjection(state, meta, false).legalActions).toMatchObject([
+    { keyword: 'Flashback', label: 'Cast Think Twice (Flashback) from graveyard' },
+  ])
+})
+
 function commanderRow(id: number, affected: number, costIncrease: number): AnnotationInfo {
   return {
     id,

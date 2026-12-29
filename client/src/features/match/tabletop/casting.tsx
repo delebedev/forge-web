@@ -1,10 +1,15 @@
 import { Decision, Stepper } from './decision'
 import { ActionType as Action, CastingTimeOptionType as Option } from '@engine/generated/gre'
+import {
+  actionCostSuffix,
+  actionLabel,
+  actionTitle,
+  castHeading,
+} from '@engine/state/gre-action-label'
 import { legalActionKey, type LegalAction } from '@engine/state/gre-view-types'
 import type { CastingPromptView } from '@engine/state/gre-prompt-types'
 import type { CastingControls } from '@engine/runtime/prompts/family'
 import { isMana } from '@features/match/board/board-derive'
-import { actionCostSuffix, actionLabelWithFace } from '@features/match/board/action-label'
 import { CastingPrompt } from '@features/match/prompts/CastingPrompt'
 import { castEffectLabel } from '@features/match/prompts/cast-effect'
 import {
@@ -17,15 +22,10 @@ import { Cost, Payments, ManaAbilities, offerAttributes } from './mana'
 import type { Card } from './cards'
 
 export function offerOf(action: LegalAction, face?: Card['face']) {
-  const { instanceId: id, actionType, cardName, label } = action
-  const ability = label.startsWith(cardName + ' — ') ? label.slice(cardName.length + 3) : undefined
-  const cast = label.startsWith('Cast ' + cardName)
-  const title = cast
-    ? label
-        .slice(5 + cardName.length)
-        .trim()
-        .replace(/^\(([^)]+)\)/, '$1') || 'Cast'
-    : ability || label
+  const { instanceId: id, actionType, abilityText } = action
+  const title = actionTitle(action)
+  // On a cast, the words belong to the ability that allows it.
+  const cast = actionType === Action.Cast
   return {
     id,
     face,
@@ -37,7 +37,8 @@ export function offerOf(action: LegalAction, face?: Card['face']) {
     title,
     cost: actionCostSuffix(action),
     actionType,
-    ability,
+    ability: abilityText && !cast ? title : undefined,
+    reason: abilityText && cast ? abilityText : undefined,
     keyword: action.alternativeKeyword,
   }
 }
@@ -59,6 +60,8 @@ type Version = {
   cost?: string
   effect?: string
   delta?: string
+  /** What allows this cast, when no keyword names it. */
+  reason?: string
   /** Shown on what can't be chosen; true for a plain "Unavailable". */
   unavailable?: boolean | string
   selected?: boolean
@@ -144,8 +147,12 @@ export function offeredVersions({ card, offers, close }: OfferMenu): Version[] {
   return ordered
     .map((offer): Version => {
       const face = offer.face ?? card.face
-      const { title, cost, key, actionType: type } = offer
+      const { title, cost, key, reason, actionType: type } = offer
       const choose = () => close(key)
+      const spoken = (cardName = offer.action.cardName) =>
+        [actionLabel({ ...offer.action, cardName }), offer.action.grantedBy && reason, cost]
+          .filter(Boolean)
+          .join(' · ')
       if (offer.ability) {
         const ability = offer.ability
         const printed = printedAs(face, ability)
@@ -154,6 +161,7 @@ export function offeredVersions({ card, offers, close }: OfferMenu): Version[] {
         const loyalty = explicit?.label ?? (printed.length === 1 ? printed[0].label : undefined)
         return {
           title: loyalty || 'Activate',
+          label: spoken(),
           cost,
           choose,
           face: withRules(face, explicit?.text ?? ability),
@@ -177,9 +185,10 @@ export function offeredVersions({ card, offers, close }: OfferMenu): Version[] {
               : undefined)
       if (part) {
         return {
-          title: part.name,
-          label: [actionLabelWithFace(offer.action, part.name), cost].filter(Boolean).join(' · '),
+          title: [part.name, castHeading(offer.action)].filter(Boolean).join(' · '),
+          label: spoken(part.name),
           cost,
+          reason,
           choose,
           face: {
             ...face,
@@ -190,7 +199,7 @@ export function offeredVersions({ card, offers, close }: OfferMenu): Version[] {
           },
         }
       }
-      return { title, cost, choose, face }
+      return { title, label: spoken(), cost, reason, choose, face }
     })
     .map((v, i) => ({ ...v, offer: ordered[i] }))
 }
@@ -403,6 +412,7 @@ export function CastSheet({
                 cost,
                 effect,
                 delta,
+                reason,
                 face,
                 choose,
                 unavailable,
@@ -420,8 +430,7 @@ export function CastSheet({
                   className="cast-version"
                   aria-label={
                     label ??
-                    (option ? [option.label, delta].filter(Boolean).join(' · ') : undefined) ??
-                    [offer?.action.label, cost].filter(Boolean).join(' · ')
+                    (option ? [option.label, delta].filter(Boolean).join(' · ') : undefined)
                   }
                   {...(offer && offerAttributes(offer))}
                   {...(option && optionAttributes(option, group))}
@@ -444,6 +453,11 @@ export function CastSheet({
                   {delta && (
                     <span className="cast-delta" data-cast-effect="">
                       {delta}
+                    </span>
+                  )}
+                  {reason && (
+                    <span className="cast-delta" data-cast-reason="">
+                      <Cost text={reason} />
                     </span>
                   )}
                   {(effect || (effects && offer?.ability && face.layout === 'ordinary')) && (

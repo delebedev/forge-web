@@ -346,11 +346,21 @@ export type LegalAction = {
   hasAlternativeCost: boolean
   /** Only on alternative casts. 'unknown' means the offer has no recognized keyword yet. */
   alternativeKeyword?: string
+  /** The keyword an alternative cost belongs to, as printed: "Flashback". */
+  keyword?: string
+  /** Without a keyword, the other card that allows this cast. Unset when that is unknown. */
+  grantedBy?: string
+  /** The words of an activated ability, or of the ability that allows a cast without a keyword. */
+  abilityText?: string
+  /** `abilityText` already states `manaCost`, as "Equip {3}" does. */
+  costInText?: boolean
   label: string
   cardName: string
   shouldStop: boolean
   manaCost?: string
   manaColor?: number
+  /** The one color a mana ability without a color choice makes. Not part of the action's identity. */
+  onlyManaColor?: number
   /** Permanents the engine's proposed automatic payment taps (`autoTapSolution`), in its order. */
   payWith?: number[]
 }

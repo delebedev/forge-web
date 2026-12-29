@@ -183,14 +183,14 @@ test('two ways to turn a card face up show their costs as mana symbols', () => {
   const source = card(midgameBoard().battlefield[0]!)
   const offers = [
     ['{1}{R}{R}{R}', ''],
-    ['{R}{R}', ' (Morph)'],
+    ['{R}{R}', 'Morph'],
   ].map(([manaCost, keyword], i) =>
     offerOf({
       actionType: ActionType.SpecialTurnFaceUp,
       instanceId: source.id,
       alternativeGrpId: i + 1,
       cardName: 'Blistering Firecat',
-      label: `Turn Blistering Firecat face up ${manaCost}${keyword}`,
+      keyword,
       manaCost,
     } as LegalAction),
   )
@@ -343,6 +343,90 @@ test('an Adventure with a parent group id shows the spell and sends the original
   ).toEqual(['Cast Stomp (Adventure) · {1}{R}', 'Cast Bonecrusher Giant · {2}{R}'])
 })
 
+const OMNISCIENCE = 'You may cast spells from your hand without paying their mana costs.'
+
+/** Dead // Gone in hand beside Omniscience: each half for mana and for free. */
+function splitCardOffers() {
+  const half = (grpId: number, cardName: string, more: Partial<LegalAction>) =>
+    ({
+      actionType: ActionType.Cast,
+      instanceId: 10,
+      grpId,
+      cardName,
+      label: `Cast ${cardName}`,
+      ...more,
+    }) as LegalAction
+  const free = (cardName: string) => ({
+    alternativeGrpId: 149,
+    abilityGrpId: 700,
+    label: `Cast ${cardName} (Alt cost)`,
+    grantedBy: 'Omniscience',
+    abilityText: OMNISCIENCE,
+  })
+  return [
+    half(901, 'Dead', { manaCost: '{R}' }),
+    half(901, 'Dead', free('Dead')),
+    half(902, 'Gone', { manaCost: '{2}{R}' }),
+    half(902, 'Gone', free('Gone')),
+  ]
+}
+
+function splitCardChoices(actions: LegalAction[]) {
+  const linked = (grpId: number, name: string, manaCost: string) => ({
+    grpId,
+    name,
+    manaCost,
+    typeLine: 'Instant',
+    powerToughness: '',
+    rulesText: '',
+  })
+  const source = card({
+    ...midgameBoard().battlefield[0]!,
+    grpId: 900,
+    name: 'Dead // Gone',
+    typeLine: 'Instant',
+    faceLayout: 'Split',
+    linkedFaces: [linked(901, 'Dead', '{R}'), linked(902, 'Gone', '{2}{R}')],
+  })
+  const menu = {
+    card: source,
+    offers: actions.map((action) => offerOf(action)),
+    close: () => {},
+  }
+  const html = renderToStaticMarkup(<CastSheet source={source} menu={menu} />)
+  return [...html.matchAll(/<button type="button" class="cast-version"(.*?)<\/button>/gs)]
+    .map(([, row]) => ({
+      name: /aria-label="([^"]*)"/.exec(row!)![1]!,
+      key: /data-action-key="([^"]*)"/.exec(row!)![1]!,
+      seen: /class="cast-label"><span>(.*?)<\/span>/.exec(row!)![1]!,
+      reason: /data-cast-reason="">(.*?)<\/span>/.exec(row!)?.[1],
+    }))
+    .sort((a, b) => a.name.localeCompare(b.name))
+}
+
+test('each way to cast a split card beside Omniscience reads differently, in any order', () => {
+  const offers = splitCardOffers()
+  for (const actions of [offers, [...offers].reverse()]) {
+    expect(splitCardChoices(actions).map(({ name, seen, reason }) => [name, seen, reason])).toEqual(
+      [
+        ['Cast Dead · {R}', 'Dead', undefined],
+        [`Cast Dead (Omniscience) · ${OMNISCIENCE}`, 'Dead · Omniscience', OMNISCIENCE],
+        ['Cast Gone · {2}{R}', 'Gone', undefined],
+        [`Cast Gone (Omniscience) · ${OMNISCIENCE}`, 'Gone · Omniscience', OMNISCIENCE],
+      ],
+    )
+  }
+})
+
+test('the words of a label decide nothing in the choice', () => {
+  const offers = splitCardOffers()
+  const reworded = offers.map((action) => ({ ...action, label: 'Zagraj {9} (Alt)' }))
+  expect(splitCardChoices(reworded)).toEqual(splitCardChoices(offers))
+  expect(reworded.map((action) => offerOf(action).title)).toEqual(
+    offers.map((action) => offerOf(action).title),
+  )
+})
+
 const JACE = card({
   ...midgameBoard().battlefield[0]!,
   name: 'Jace',
@@ -357,7 +441,7 @@ function loyaltyChoice(source: Card, abilities: string[]) {
   const offers = abilities.map((text, i) =>
     offerOf({
       cardName: source.name,
-      label: source.name + ' — ' + text,
+      abilityText: text,
       actionType: ActionType.Activate,
       instanceId: source.id,
       abilityGrpId: i + 1,
@@ -397,7 +481,7 @@ test('a loyalty choice compares every ability with its cost', () => {
 test('a loyalty ability that also costs mana says so in its name', () => {
   const offer = offerOf({
     cardName: JACE.name,
-    label: JACE.name + ' — ' + SURVEIL,
+    abilityText: SURVEIL,
     actionType: ActionType.Activate,
     instanceId: JACE.id,
     abilityGrpId: 1,
@@ -434,7 +518,7 @@ test('a loyalty choice shows its cost once and sends the exact offer', () => {
     (text, i) =>
       offerOf({
         cardName: source.name,
-        label: source.name + ' — ' + text,
+        abilityText: text,
         actionType: ActionType.Activate,
         instanceId: source.id,
         abilityGrpId: i + 1,
