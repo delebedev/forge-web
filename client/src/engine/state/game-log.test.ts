@@ -752,3 +752,117 @@ test('logs who becomes the monarch', () => {
     'Opponent becomes the monarch.',
   ])
 })
+
+test('a public reveal remains readable after the temporary views retire for either seat', () => {
+  for (const viewerSeatId of [1, 2]) {
+    const log = new GameLog()
+    const before = { ...initial, viewerSeatId }
+    log.append(EMPTY_GAME_STATE, before, true)
+    const shown = applyGsm(before, {
+      gameStateId: 2,
+      gameObjects: [201, 202].map((instanceId) => ({
+        instanceId,
+        type: GameObjectType.RevealedCard,
+        visibility: Visibility.Public,
+        grpId: 904,
+      })),
+      persistentAnnotations: [201, 202].map((id) => ({
+        id,
+        type: [AnnotationType.CardRevealed],
+        affectedIds: [id],
+        affectorId: 300,
+      })),
+    })
+    log.append(before, shown, false)
+    const held = applyGsm(shown, {
+      gameStateId: 3,
+      persistentAnnotations: [
+        { id: 203, type: [AnnotationType.CardRevealed], affectedIds: [201], affectorId: 300 },
+      ],
+    })
+    log.append(shown, held, false)
+    const retired = applyGsm(held, {
+      gameStateId: 4,
+      diffDeletedInstanceIds: [201, 202],
+      diffDeletedPersistentAnnotationIds: [201, 202, 203],
+    })
+    log.append(held, retired, false)
+    expect(log.snapshot(meta).map((entry) => entry.text)).toEqual([
+      'Island and Island are revealed.',
+    ])
+  }
+})
+
+test('a private look, an excluded row and ordinary hand identities never become public reveals', () => {
+  const log = new GameLog()
+  log.append(EMPTY_GAME_STATE, initial, true)
+  const state = applyGsm(initial, {
+    gameStateId: 2,
+    gameObjects: [201, 202, 203, 204].map((instanceId) => ({
+      instanceId,
+      grpId: 901,
+      type: instanceId === 203 ? GameObjectType.Card : GameObjectType.RevealedCard,
+      visibility: instanceId === 201 ? Visibility.Private : Visibility.Public,
+      viewers: [1],
+    })),
+    persistentAnnotations: [201, 202, 203, 205].map((id) => ({
+      id,
+      type: [AnnotationType.CardRevealed],
+      affectedIds: [id],
+      excludedSeatIds: id === 202 ? [1] : [],
+    })),
+  })
+  log.append(initial, state, false)
+  expect(log.snapshot(meta)).toEqual([])
+})
+
+const revealedView = (instanceId: number, grpId: number, ownerSeatId: number): GameObjectInfo => ({
+  instanceId,
+  grpId,
+  ownerSeatId,
+  type: GameObjectType.RevealedCard,
+  visibility: Visibility.Public,
+})
+const revealRow = (view: number, affectorId: number): AnnotationInfo => ({
+  id: view,
+  type: [AnnotationType.CardRevealed],
+  affectedIds: [view],
+  affectorId,
+})
+
+test('reveals by two effects, or of two players, stay on separate lines', () => {
+  const log = new GameLog()
+  log.append(EMPTY_GAME_STATE, initial, true)
+  const shown = applyGsm(initial, {
+    gameStateId: 2,
+    gameObjects: [
+      { instanceId: 300, grpId: 902, visibility: Visibility.Public },
+      { instanceId: 301, grpId: 903, visibility: Visibility.Public },
+      revealedView(201, 904, 1),
+      revealedView(202, 900, 2),
+      revealedView(203, 904, 1),
+    ],
+    persistentAnnotations: [revealRow(201, 300), revealRow(202, 300), revealRow(203, 301)],
+  })
+  log.append(initial, shown, false)
+  expect(log.snapshot(meta).map((entry) => entry.text)).toEqual([
+    'Soul Warden reveals Island.',
+    'Soul Warden reveals Shock.',
+    'Impassioned Orator reveals Island.',
+  ])
+})
+
+test('a reveal of the whole hand names a companion whose view was already standing', () => {
+  const log = new GameLog()
+  const before = applyGsm(initial, { gameStateId: 2, gameObjects: [revealedView(201, 902, 2)] })
+  log.append(EMPTY_GAME_STATE, before, true)
+  const shown = applyGsm(before, {
+    gameStateId: 3,
+    gameObjects: [revealedView(202, 904, 2)],
+    persistentAnnotations: [revealRow(201, 100), revealRow(202, 100)],
+  })
+  log.append(before, shown, false)
+  expect(log.snapshot(meta).map((entry) => entry.text)).toEqual([
+    'Shock reveals Soul Warden and Island.',
+  ])
+})

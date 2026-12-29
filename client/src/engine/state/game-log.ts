@@ -81,6 +81,13 @@ const ACTION_TEXT: Record<'Cast' | 'Play' | 'Activate', [string, string]> = {
   Activate: [' activate an ability of ', ' activates an ability of '],
 }
 
+function listParts(values: readonly (LogPart | null)[]): LogPart[] {
+  return values.flatMap((value, index) => [
+    ...(index === 0 ? [] : [index === values.length - 1 ? ' and ' : ', ']),
+    value ?? 'a card',
+  ])
+}
+
 function logParts(event: GameEvent, viewer: number, seats: number): LogPart[][] {
   switch (event.kind) {
     case 'action':
@@ -140,14 +147,17 @@ function logParts(event: GameEvent, viewer: number, seats: number): LogPart[][] 
           event.seatId === viewer ? ' become the monarch.' : ' becomes the monarch.',
         ],
       ]
+    case 'reveal': {
+      const cards = listParts(event.cards)
+      return [
+        event.source
+          ? [event.source, ' reveals ', ...cards, '.']
+          : [...cards, event.cards.length === 1 ? ' is revealed.' : ' are revealed.'],
+      ]
+    }
     case 'choice': {
       const self = event.seatId === viewer
-      const chosen: LogPart[] = event.chosen.length
-        ? event.chosen.flatMap((value, index) => [
-            ...(index === 0 ? [] : [index === event.chosen.length - 1 ? ' and ' : ', ']),
-            value ?? 'a card',
-          ])
-        : ['nothing']
+      const chosen = event.chosen.length ? listParts(event.chosen) : ['nothing']
       const random = event.random ? [' at random'] : []
       const source: LogPart[] = event.source ? [' for ', event.source] : []
       return [

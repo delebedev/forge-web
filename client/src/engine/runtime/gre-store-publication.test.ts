@@ -3,6 +3,9 @@ import { decodeGre, viewFor } from '@engine/testing/prompt-test-harness'
 import { expect, test } from 'bun:test'
 import {
   ActionType,
+  AnnotationType,
+  GameObjectType,
+  Visibility,
   ZoneType,
   type AnnotationInfo,
   AutoPassOption,
@@ -61,6 +64,64 @@ test('gameplay log publishes through the frame fold and clears with source reset
   source.sink!.onReset?.()
   expect(store.snapshot().gameLog).toEqual([])
   unsubscribe()
+})
+
+test('a reveal that starts and ends inside one batch stays in the log', async () => {
+  const { store, source } = await publicationHarness()
+  const names = ['Lay of the Land', 'Demonic Tutor', 'Forest', 'Mountain']
+  store.seedCardMeta(new Map(names.map((name, i) => [201 + i, { grpId: 201 + i, name }])))
+  source.sink!.onBatch({
+    byteLength: 0,
+    messages: [
+      fullGameState(1, {
+        gameObjects: [101, 102].map((instanceId) => ({
+          instanceId,
+          grpId: instanceId + 100,
+          visibility: Visibility.Public,
+        })),
+      }),
+      diffGameState(2, {
+        gameObjects: [
+          {
+            instanceId: 103,
+            type: GameObjectType.RevealedCard,
+            visibility: Visibility.Public,
+            grpId: 203,
+          },
+        ],
+        persistentAnnotations: [
+          { id: 1, type: [AnnotationType.CardRevealed], affectorId: 101, affectedIds: [103] },
+        ],
+      }),
+      diffGameState(3, {
+        diffDeletedInstanceIds: [103],
+        diffDeletedPersistentAnnotationIds: [1],
+      }),
+      diffGameState(4, {
+        gameObjects: [
+          {
+            instanceId: 104,
+            type: GameObjectType.Card,
+            grpId: 204,
+            visibility: Visibility.Private,
+            viewers: [1],
+          },
+        ],
+        annotations: [
+          {
+            id: 2,
+            type: [AnnotationType.ZoneTransfer],
+            affectedIds: [102],
+            details: [{ key: 'category', valueString: ['Resolve'] }],
+          },
+        ],
+      }),
+    ],
+  })
+  expect(store.snapshot().gameLog?.map((entry) => entry.text)).toEqual([
+    'Lay of the Land reveals Forest.',
+    'Demonic Tutor resolves.',
+  ])
 })
 
 test('damage draft edits publish through current bound controls', async () => {
