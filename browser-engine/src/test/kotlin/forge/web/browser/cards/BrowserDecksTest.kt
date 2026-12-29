@@ -206,6 +206,11 @@ class BrowserDecksTest {
             assertEquals(imported.errors, BrowserDecks.check(cards, text, "commander", import = false).errors)
             assertNotNull(BrowserDecks.rejection(listOf(text), commander = true))
         }
+        // The deck editor reads this as an unfinished deck, not as a problem of its commander.
+        assertEquals(
+            listOf("No valid cards in deck"),
+            BrowserDecks.check(cards, "[Commander]\n1 Krenko, Mob Boss", "commander", import = false).errors,
+        )
     }
 
     @Test
