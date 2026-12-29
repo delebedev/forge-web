@@ -253,6 +253,18 @@ test('a count asked by a distributing ability names what it counts; a card sourc
     unit: '+1/+1 counters',
     instruction: 'Choose from 2 to 4 +1/+1 counters. Use minus and plus to change the number.',
   })
+  // Forge's own question for a division says less than the ability does.
+  const bare = ask(106)
+  bare.numericInputReq!.numericInputType = 2
+  bare.prompt!.parameters!.push({
+    parameterName: 'instruction',
+    type: 1,
+    stringValue: 'How many?',
+  })
+  dispatch.applyFamilyRequest(bare)
+  expect(dispatch.prompt).toMatchObject({
+    message: 'Choose the number of +1/+1 counters for Lathiel, the Bounteous Dawn',
+  })
   // An engine that names only the card: the text of the card is not read for the count.
   dispatch.applyFamilyRequest(ask(100))
   expect(dispatch.prompt).toMatchObject({
