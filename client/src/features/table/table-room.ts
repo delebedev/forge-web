@@ -144,7 +144,7 @@ export class TableRoom implements TableSession {
   private retrying(): void {
     this.guest.unanswered()
     if (this.view.link !== 'over') {
-      this.update({ link: 'retrying' })
+      this.update({ link: 'retrying', rejoining: this.guest.game !== 0 })
     }
   }
 
@@ -162,9 +162,11 @@ export class TableRoom implements TableSession {
     const { screen, link } = this.view
     const host = table.seats.find((seat) => seat.host)
     const hostLink = host?.connected ? host.link : 0
+    let { rejoining } = this.view
     if (hostLink !== this.hostLink) {
       this.hostLink = hostLink
       this.guest.unanswered()
+      rejoining = this.guest.game !== 0
     }
     if (link === 'retrying') {
       this.repeatNews(table)
@@ -172,6 +174,7 @@ export class TableRoom implements TableSession {
     this.update({
       link: 'open',
       table,
+      rejoining: rejoining && table.stage !== 'lobby',
       people: table.stage === 'lobby' ? this.view.people : peopleAt(table, this.view),
       screen:
         screen === 'game' ? screen : table.stage === 'lobby' || mine?.left ? 'lobby' : 'dealing',
@@ -228,7 +231,7 @@ export class TableRoom implements TableSession {
 
   private enterGame(game: number): void {
     markPlayed()
-    this.update({ screen: 'game', gameKey: `${game}:${++this.joins}` })
+    this.update({ screen: 'game', rejoining: false, gameKey: `${game}:${++this.joins}` })
   }
 
   private receive(seat: number, packet: TablePacket): void {

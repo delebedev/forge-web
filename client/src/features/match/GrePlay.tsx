@@ -89,7 +89,11 @@ export function GrePlay({
   outcomeExtra?: ReactNode
   puzzleResult?: BoardProps['puzzleResult']
   winHoldMs?: number
-  privateTable?: BoardProps['privateTable'] & { closed?: boolean }
+  privateTable?: BoardProps['privateTable'] & {
+    closed?: boolean
+    /** Nothing sent now would reach the game, so the board takes no choices. */
+    held?: boolean
+  }
   backLabel?: string
 }) {
   const board = useBoardSnapshot()
@@ -110,6 +114,7 @@ export function GrePlay({
   const interactive = !spectator
   const sessionActive =
     interactive &&
+    !privateTable?.held &&
     !showRecoveryNotice &&
     board.connected &&
     !board.gameOver &&

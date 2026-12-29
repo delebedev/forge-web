@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite'
 import { expect, fn, screen, spyOn, userEvent, waitFor, within } from 'storybook/test'
 import { TABLE_CLOSE, type LastGame, type TableCloseReason } from '@contract/table-wire'
 import { greStore } from '@engine/runtime/gre-store'
-import { outcomeBoard } from '@features/match/catalogue/fixtures'
+import { openingHandBoard, outcomeBoard } from '@features/match/catalogue/fixtures'
 import { courseRecordServer } from '@shared/api/course-records-test-server'
 import { authStore } from '@shared/auth/auth'
 import { installCardIndexForTest } from '@shared/cards/card-index'
@@ -515,6 +515,28 @@ export const TableEndedDuringTheGame: Story = {
 /** Any card makes the live store tell the board to read it again. */
 function publishBoard() {
   greStore.seedCardMeta(new Map([[1, { grpId: 1, name: 'Forest' }]]))
+}
+
+/** Whatever a guest answers before the host has dealt them back in is lost, so nothing can be answered. */
+export const RejoiningTheGame: Story = {
+  args: {
+    view: viewOf(playing([ana(), ben()], { you: 2 }), { screen: 'game' }),
+  },
+  beforeEach: () => {
+    const dealt = { ...openingHandBoard(), boardReady: true }
+    const board = spyOn(greStore, 'snapshot').mockReturnValue(dealt)
+    publishBoard()
+    return () => {
+      board.mockRestore()
+      publishBoard()
+    }
+  },
+  play: async () => {
+    await waitFor(() => expect(button('Keep hand')).toBeEnabled())
+    session.show({ rejoining: true })
+    await expect(await screen.findByRole('alert')).toHaveTextContent('Waiting for Ana’s browser')
+    await expect(screen.queryByRole('button', { name: 'Keep hand' })).toBeNull()
+  },
 }
 
 /** The board stays up after the last turn, until the person goes back to the table. */

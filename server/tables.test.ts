@@ -48,6 +48,7 @@ test('one link seats three guests in the lowest open seats and everyone sees the
     game: 0,
     you: 1,
     last: null,
+    hostGraceMs: 60_000,
     seats: [1, 2, 3, 4].map((seat) => ({
       seat,
       kind: seat === 1 ? 'person' : 'open',

@@ -137,6 +137,8 @@ export const TableStateSchema = z.object({
   you: Seat,
   seats: z.array(TableSeatSchema).length(TABLE_SEATS),
   last: LastGameSchema.nullable(),
+  /** How long the table waits for its host after a drop; longer after a restart. An older relay leaves it out. */
+  hostGraceMs: z.number().int().positive().optional(),
 })
 export type TableState = z.infer<typeof TableStateSchema>
 

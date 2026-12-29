@@ -41,7 +41,7 @@ export function TablePage({
           ask={ask}
           table={table}
           session={session}
-          connected={link === 'open'}
+          connected={link === 'open' && !(ask.act === 'concede' && view.rejoining)}
           onClose={() => setAsk(undefined)}
         />
       )}
@@ -154,7 +154,7 @@ function Dealing({ view: { table, link } }: { view: TableView }) {
 }
 
 function Game({ view, session, onAsk, returnToPod }: ScreenProps & { returnToPod?: () => void }) {
-  const { table, link, gameKey, people } = view
+  const { table, link, gameKey, people, rejoining = false } = view
   const { viewer } = useBoardSnapshot()
   useEffect(() => {
     document.body.classList.add('match-route')
@@ -189,6 +189,7 @@ function Game({ view, session, onAsk, returnToPod }: ScreenProps & { returnToPod
           browserPhase="active"
           privateTable={{
             closed: !!over,
+            held: rejoining,
             controls: (
               <>
                 {running &&
@@ -214,7 +215,7 @@ function Game({ view, session, onAsk, returnToPod }: ScreenProps & { returnToPod
             </div>
           }
         />
-        {(over || link === 'retrying') && (
+        {(over || link === 'retrying' || rejoining) && (
           <div className={styles.notice} role="alert">
             {over ? (
               <>
@@ -223,8 +224,10 @@ function Game({ view, session, onAsk, returnToPod }: ScreenProps & { returnToPod
                 </p>
                 {back}
               </>
-            ) : (
+            ) : link === 'retrying' ? (
               <p>You lost the connection to the table. Getting it back…</p>
+            ) : (
+              <p>Waiting for {hostName(table!)}’s browser to reconnect you to the game…</p>
             )}
           </div>
         )}

@@ -140,7 +140,7 @@ a page cannot read the status of a refused upgrade. Only a server that stops or 
   creation until the host first connects.
 - A planned restart closes the connections with 1012, which pages treat as a lost connection. The table
   waits for them on the new server, 120 seconds for its host. If the server cannot save its tables, it
-  closes them with `restart`. While it stops, it answers 503 to a new table and to every connection,
+  closes them with `restart`. `hostGraceMs` in the table state is the wait that applies. While it stops, it answers 503 to a new table and to every connection,
   because `gone` would end a table that is only paused.
 - A new server may start while the old one still runs on the same state directory. Until the old one has
   stopped, for at most 60 seconds, the new one answers 503 to a connection for a code it does not know,

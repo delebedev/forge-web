@@ -35,6 +35,9 @@ test('the lobby names what the start waits for and whom, to each person', () => 
   for (const [seats, you, says] of cases) {
     expect(waitingFor(tableOf(seats, { you }))).toContain(says)
   }
+  const away = [ana({ connected: false }), ben()]
+  expect(waitingFor(tableOf(away, { hostGraceMs: 120_000 }))).toContain('after 120 seconds')
+  expect(waitingFor(tableOf(away))).toContain('after 60 seconds')
   expect(waitingFor(playing([ana(), ben()]))).toBe('Waiting for the running game to end.')
 })
 
