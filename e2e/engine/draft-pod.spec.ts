@@ -109,7 +109,9 @@ test('separate Limited decks keep each player’s work while browsing', async ({
       clipboardData.setData('text/plain', '60 Forest')
       document.body.dispatchEvent(new ClipboardEvent('paste', { bubbles: true, clipboardData }))
     })
-    await expect(guest.getByText('60 cards', { exact: true })).toBeVisible()
+    await expect(
+      guest.locator('[data-deck-screen]').getByText('60 cards', { exact: true }),
+    ).toBeVisible()
     await expect(guest.locator('main:visible')).toHaveAttribute('inert', '')
     await button(guest, 'Return to table').click()
     await expect(deck.getByText('1/40', { exact: true })).toBeVisible()
