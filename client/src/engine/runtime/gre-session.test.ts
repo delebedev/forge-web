@@ -1,3 +1,4 @@
+import { browserContext } from './browser-context'
 import { afterEach, beforeEach, describe, expect, it, mock, spyOn } from 'bun:test'
 import { GreSessionStore, playerFailureText } from './gre-session'
 import { parseGreMatchConfig } from './gre-match'
@@ -325,6 +326,34 @@ it('routes native start rejection through browser failure recovery', async () =>
     session.clear()
     retained.mockRestore()
     navigate.mockRestore()
+  }
+})
+
+it('refuses an unsupported position before Forge can silently skip a card', async () => {
+  const engine = new BrowserEngine(() => {})
+  const create = spyOn(engine, 'createMatch')
+  const check = spyOn(engine, 'validatePuzzle').mockResolvedValue({ status: 'Invalid' })
+  const session = sessionStore(null, () => engine)
+  try {
+    session.startBrowser(
+      {
+        gameType: 'puzzle',
+        privateMatch: true,
+        challengeId: 'linked-position',
+        puzzleText: 'opening',
+      },
+      false,
+    )
+    const failure = await session.connectBrowser(session.config!).catch((error: unknown) => error)
+    expect(failure).toMatchObject({
+      message: 'This position is unsupported. Ask for a fresh link.',
+    })
+    expect(check).toHaveBeenCalledWith('opening')
+    expect(create).not.toHaveBeenCalled()
+  } finally {
+    session.clear()
+    create.mockRestore()
+    check.mockRestore()
   }
 })
 
@@ -2237,6 +2266,7 @@ describe('resuming a saved browser match', () => {
       false,
     )
     expect(session.config?.challengeId).toBe('linked-position')
+    expect(browserContext(session.config)).toBeNull()
     session.clear()
     expect(await saved.load()).toEqual(original)
     expect(values.get('forge:gre:lastMatchConfig')).toBe(JSON.stringify(config))

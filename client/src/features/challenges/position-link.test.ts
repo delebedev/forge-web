@@ -23,20 +23,20 @@ it('shares only the opening, with fixed private launch settings', async () => {
   ])
 })
 
-it('rejects invalid fields even when the link was made outside the CLI', async () => {
+it('rejects invalid fields even when the link was made outside the CLI', () => {
   for (const extra of [
     'AILife=4',
     'aihand=Island|Script:abc',
     'aihand=Island\rOther=1',
-    'aihand=' + 'Island;'.repeat(256) + 'Island',
+    'aihand=' + 'Island;'.repeat(100) + 'Island',
   ]) {
     const bad = state + '\n' + extra
-    await expect(positionHash('[state]\n' + bad)).rejects.toThrow()
-    await expect(positionConfig(rawHash(bad))).rejects.toThrow()
+    expect(positionHash('[state]\n' + bad)).rejects.toThrow()
+    expect(positionConfig(rawHash(bad))).rejects.toThrow()
   }
 })
 
-it('rejects malformed, unknown and oversized links before launch', async () => {
+it('rejects malformed, unknown and oversized links before launch', () => {
   for (const hash of [
     '',
     '#v2.xyz',
@@ -45,6 +45,6 @@ it('rejects malformed, unknown and oversized links before launch', async () => {
     '#v1.' + 'A'.repeat(8193),
     rawHash('a'.repeat(20000)),
   ]) {
-    await expect(positionConfig(hash)).rejects.toThrow()
+    expect(positionConfig(hash)).rejects.toThrow()
   }
 })

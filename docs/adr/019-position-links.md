@@ -26,9 +26,9 @@ Include libraries for play beyond the opening turn. The CLI checks syntax. Open 
 link to check the current engine's card support and first decision before sharing.
 
 Bound the encoded payload to 8,192 characters and stop inflating at 16 KiB. Allow
-at most 256 cards. The browser supplies the puzzle wrapper, fixed seed and identity.
+at most 100 cards. The browser supplies the puzzle wrapper, fixed seed and identity.
 Arbitrary puzzle scripts, launch options, objectives, solutions and author text have
-no place in the link. Forge owns legality and runs in the existing browser worker.
+no place in the link. The worker validates the cards with the engine before starting play. Forge owns legality.
 Use the current engine. Change the version when the wire format changes.
 
 The position uses the standard board. Reset or reload starts at the opening.

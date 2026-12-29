@@ -41,7 +41,9 @@ const retry = () => ({ default: PageLoadRetry })
 const MatchRoute = lazy(() =>
   loadPage(loadMatch).then((module) => ({ default: module.MatchRoute }), retry),
 )
-const LinkedPosition = lazy(() => loadPage(() => import('@features/challenges/LinkedPosition')))
+const LinkedPosition = lazy(() =>
+  loadPage(() => import('@features/challenges/LinkedPosition')).catch(retry),
+)
 const BrowserChallenge = lazy(() =>
   loadPage(() => import('@features/challenges/BrowserChallenge')).then(
     (module) => ({ default: module.BrowserChallenge }),

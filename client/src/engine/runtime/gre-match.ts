@@ -77,7 +77,9 @@ export function takeReleaseResume(): string | null {
 }
 
 export function loadGreMatchConfig(): GreStartConfig | null {
-  if (onPositionPage()) return null
+  if (onPositionPage()) {
+    return null
+  }
   const raw = sessionStore.getItem(STORAGE_KEY)
   if (!raw) {
     return null

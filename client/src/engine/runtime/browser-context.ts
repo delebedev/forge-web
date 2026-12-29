@@ -7,7 +7,13 @@ export function browserContext(
   config: GreStartConfig | null,
   engineBuild?: string,
 ): BrowserAnalyticsContext | null {
-  if (config?.execution !== 'browser' || !config.attemptId || !config.matchId || !config.gameType) {
+  if (
+    config?.execution !== 'browser' ||
+    config.privateMatch ||
+    !config.attemptId ||
+    !config.matchId ||
+    !config.gameType
+  ) {
     return null
   }
   return {

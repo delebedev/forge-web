@@ -609,7 +609,7 @@ export function GrePlay({
               )
             }
             onReportBug={tableControls !== undefined ? undefined : reportBug}
-            visitor={interactive && <BoardFamiliar board={board} />}
+            visitor={interactive && !initialConfig?.privateMatch && <BoardFamiliar board={board} />}
           />
         )}
       </section>

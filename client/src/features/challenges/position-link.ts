@@ -24,8 +24,8 @@ function validateState(text: string): void {
       throw new Error('Unsupported position field or value.')
     }
     for (const card of line.slice(key.length + 1).split(';')) {
-      if (!/^[\p{L}\d][\p{L}\d ',.’!&()\/-]{0,119}(?:\|Tapped)?$/u.test(card) || ++cards > 256) {
-        throw new Error('Expected up to 256 plain card names, optionally marked |Tapped.')
+      if (!/^[\p{L}\d][\p{L}\d ',.’!&()/-]{0,119}(?:\|Tapped)?$/u.test(card) || ++cards > 100) {
+        throw new Error('Expected up to 100 plain card names, optionally marked |Tapped.')
       }
     }
   }
@@ -68,7 +68,9 @@ export async function positionConfig(hash: string) {
   let size = 0
   while (true) {
     const { done, value } = await reader.read()
-    if (done) break
+    if (done) {
+      break
+    }
     if (size + value.length > maxBytes) {
       await reader.cancel()
       throw new Error('Position exceeds 16 KiB.')

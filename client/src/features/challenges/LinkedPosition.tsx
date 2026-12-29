@@ -14,10 +14,14 @@ export default function LinkedPosition({ hash }: { hash: string }) {
     document.body.classList.add('match-route')
     void positionConfig(hash)
       .then((config) => {
-        if (current) greSession.startBrowser(config, false)
+        if (current) {
+          greSession.startBrowser(config, false)
+        }
       })
       .catch(() => {
-        if (current) setFailed(true)
+        if (current) {
+          setFailed(true)
+        }
       })
     return () => {
       current = false

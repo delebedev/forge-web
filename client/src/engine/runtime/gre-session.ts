@@ -59,7 +59,7 @@ import {
   crossBuildResumeEnabled,
   isCrossBuildSolo,
 } from './cross-build-resume'
-import { browserLaunch, checkSavedDecks } from './browser-launch'
+import { browserLaunch, checkBrowserSetup, PositionRejected } from './browser-launch'
 
 /** At most this many `hidden` page exits per match, so switching tabs cannot flood analytics. */
 const HIDDEN_EXITS_PER_MATCH = 5
@@ -547,8 +547,8 @@ export class GreSessionStore {
       }
       signal?.throwIfAborted()
       const connectedEngine = engine
-      if (config.savedDecks) {
-        await checkSavedDecks(connectedEngine, config)
+      if (config.savedDecks || config.privateMatch) {
+        await checkBrowserSetup(connectedEngine, config)
         signal?.throwIfAborted()
       }
       const match = await connectedEngine.createMatch(...browserLaunch(config))
@@ -591,7 +591,7 @@ export class GreSessionStore {
         throw new DOMException('Reloading onto the live release', 'AbortError')
       }
       if (
-        error instanceof BrowserDeckRejected &&
+        (error instanceof BrowserDeckRejected || error instanceof PositionRejected) &&
         generation === this.browserLaunchGeneration &&
         !signal?.aborted
       ) {
