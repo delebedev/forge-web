@@ -5,11 +5,11 @@ import { isHost, seatAt } from './TableFrame'
 import type { TableSession } from './session'
 
 /** What a person is about to do, and the moment they asked: a later game must not inherit it. */
-export type Ask = { game: number; running: boolean } & (
-  { act: 'concede' | 'leave' | 'stop' } | { act: 'remove'; seat: number; name: string }
-)
+export type Ask = { game: number; running: boolean } & AskFor
 export type AskFor =
-  { act: 'concede' | 'leave' | 'stop' } | { act: 'remove'; seat: number; name: string }
+  | { act: 'concede' | 'stop' }
+  | { act: 'leave'; discard?: string }
+  | { act: 'remove'; seat: number; name: string }
 
 export function askNow(table: TableState, what: AskFor): Ask {
   return { ...what, game: table.game, running: table.stage !== 'lobby' }
@@ -81,12 +81,13 @@ export function question(ask: Ask, table: TableState, out: readonly number[] = [
       cancel: 'Cancel',
     }
   }
+  const loss = ask.act === 'leave' && ask.discard ? ` ${ask.discard}` : ''
   if (isHost(table)) {
     return {
       title: 'Close the table for everyone?',
       text: ask.running
         ? 'The game runs in your browser. It ends without a winner, and everyone loses their seat.'
-        : 'Everyone loses their seat, and the invite link stops working.',
+        : 'Everyone loses their seat, and the invite link stops working.' + loss,
       confirm: 'Close table',
       cancel: 'Stay',
     }
@@ -95,7 +96,7 @@ export function question(ask: Ask, table: TableState, out: readonly number[] = [
     title: 'Leave the table?',
     text: ask.running
       ? 'You give up your seat for good. If you are still in the game, you lose it, and you can’t come back to it.'
-      : 'You give up your seat, and someone else can take it.',
+      : 'You give up your seat, and someone else can take it.' + loss,
     confirm: 'Leave table',
     cancel: 'Stay',
   }

@@ -58,7 +58,7 @@ ShellRoot
 ├─ landing, about, privacy, login, not-found, dev, board-review — standalone
 ├─ TableRoute → AppShell → OpenTable (before taking a seat)
 ├─ TableRoute → Seated (one room for the document)
-│  ├─ TablePage → AppShell in the lobby, standalone during preparation and play
+│  ├─ TablePage → AppShell in the lobby and private Limited preparation, standalone in game
 │  └─ ShellRoute → AppShell for Play and Decks while seated
 ├─ TableRoute → PodPage (standalone)
 └─ AppShell (game, replay, match, decks, limited, challenges; only account decks require sign-in here)
@@ -121,6 +121,11 @@ browser's Back closes it and the page keeps every choice. `DeckTiles` chooses th
 any seat, from saved and ready-made decks or a pasted list. At a table a player
 opens their own deck and a computer's, never another person's. The table carries deck
 names only, so a computer's deck opens if it is ready-made or was chosen in the same page.
+
+Private Limited preparation belongs to the seated player for this document. Browsing
+pauses the editor and auto-pick. An outstanding worker command can still update the
+pack or pool. Returning shows the same work, even from a fresh history entry.
+Using the deck or discarding the run ends preparation. Reloading loses it.
 
 ### Constructed game
 

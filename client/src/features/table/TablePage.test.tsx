@@ -94,6 +94,13 @@ test('conceding, leaving and closing the table say what each costs', () => {
   expect(text(guest, 'leave').text).toContain('give up your seat for good')
   expect(text(host, 'leave').text).toContain('everyone loses their seat')
   expect(text(host, 'stop').text).toContain('Everyone keeps their seat')
+  const discard = 'You lose your draft picks.'
+  for (const running of [host, guest]) {
+    const lobby = tableOf([ana(), ben()], { you: running.you, format: 'draft' })
+    const leave = { act: 'leave', discard } as const
+    expect(question(askNow(lobby, leave), lobby).text).toContain(discard)
+    expect(question(askNow(running, leave), running).text).not.toContain(discard)
+  }
 })
 
 test('conceding and removing say when they end the game', () => {

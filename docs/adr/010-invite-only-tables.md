@@ -28,8 +28,9 @@ This costs some usage data. Automatic release updates
 wait until the player leaves. Separate activities such as daily puzzles open
 in another tab so they can use their own board.
 
-This does not restore an invite from a reloaded Decks page. Limited preparation
-and shared draft pods keep their own navigation.
+This does not restore an invite from a reloaded Decks page. [Private Limited
+preparation](014-private-limited.md) shares the ordinary table's navigation.
+Shared draft pods keep their own navigation.
 
 ## Decision
 

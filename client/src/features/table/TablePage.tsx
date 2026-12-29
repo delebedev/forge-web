@@ -1,10 +1,11 @@
 import { LoadingStatus } from '@shared/ui/LoadingStatus'
-import { useEffect, useState, useSyncExternalStore } from 'react'
+import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { useBoardSnapshot } from '@engine/runtime/hooks'
 import { GrePlay } from '@features/match/GrePlay'
 import { TablePeopleContext } from '@features/match/people'
 import { Button } from '@shared/ui/Button'
-import { closeSeat, useOpenSeat } from '@features/decks/open-seat'
+import { AppShell } from '@shell/AppShell'
+import { closeSeat } from '@features/decks/open-seat'
 import { TableLimitedPreparation } from '@features/limited/TableLimitedPreparation'
 import { chooseDeck } from './TableSeat'
 import { Lobby } from './Lobby'
@@ -18,15 +19,17 @@ import styles from './Table.module.css'
 export function TablePage({
   session,
   returnToPod,
+  away,
 }: {
   session: TableSession
+  away?: ReactNode
   returnToPod?: () => void
 }) {
   const view = useSyncExternalStore(session.subscribe, session.snapshot, session.snapshot)
   const [ask, setAsk] = useState<Ask>()
   const { table, link, screen } = view
   const onAsk = (what: AskFor) => table && setAsk(askNow(table, what))
-  if (ask && (!table || link === 'over' || !askHolds(ask, table))) {
+  if (ask && (away || !table || link === 'over' || !askHolds(ask, table))) {
     setAsk(undefined)
   }
   return (
@@ -34,7 +37,7 @@ export function TablePage({
       {screen === 'game' ? (
         <Game view={view} session={session} onAsk={onAsk} returnToPod={returnToPod} />
       ) : (
-        <Gathering view={view} session={session} onAsk={onAsk} />
+        <Gathering away={away} view={view} session={session} onAsk={onAsk} />
       )}
       {ask && table && (
         <TableDialog
@@ -59,11 +62,10 @@ function leaveLabel(view: TableView): string {
   return isHost(view.table) ? 'Close table' : 'Leave table'
 }
 
-function Gathering({ view, session, onAsk }: ScreenProps) {
+function Gathering({ view, session, onAsk, away }: ScreenProps & { away?: ReactNode }) {
   const { link, table, screen } = view
   const [preparing, setPreparing] = useState<'draft' | 'sealed'>()
-  const open = useOpenSeat()
-  if (!open && preparing) {
+  if (preparing && (link === 'over' || table?.stage !== 'lobby')) {
     setPreparing(undefined)
   }
   if (link === 'over') {
@@ -84,34 +86,42 @@ function Gathering({ view, session, onAsk }: ScreenProps) {
     )
   }
   const mine = seatAt(table, table.you)
-  if (preparing && open && mine && table.stage === 'lobby') {
+  const leave = (discard?: string) => (
+    <button type="button" onClick={() => onAsk({ act: 'leave', discard })}>
+      {leaveLabel(view)}
+    </button>
+  )
+  if (preparing && mine && table.stage === 'lobby') {
+    function finish() {
+      setPreparing(undefined)
+      closeSeat()
+    }
     return (
-      <main className={'public-theme ' + styles.page}>
-        <TableLimitedPreparation
-          mode={preparing}
-          onBack={closeSeat}
-          onChoose={(deck) => {
-            if (link !== 'open') {
-              return 'Reconnecting to the table. Try again in a moment.'
-            }
-            chooseDeck(mine, table, session, deck)
-            closeSeat()
-            return undefined
-          }}
-        />
-      </main>
+      <TableLimitedPreparation
+        mode={preparing}
+        away={away}
+        frame={(content, discard) => (
+          <AppShell tableAction={<span className={styles.tableAction}>{leave(discard)}</span>}>
+            {content}
+          </AppShell>
+        )}
+        onBack={finish}
+        onChoose={(deck) => {
+          if (link !== 'open') {
+            return 'Reconnecting to the table. Try again in a moment.'
+          }
+          chooseDeck(mine, table, session, deck)
+          finish()
+          return undefined
+        }}
+      />
     )
   }
+  if (away) {
+    return away
+  }
   return (
-    <TableFrame
-      format={table.format}
-      browsing={screen === 'lobby'}
-      action={
-        <button type="button" onClick={() => onAsk({ act: 'leave' })}>
-          {leaveLabel(view)}
-        </button>
-      }
-    >
+    <TableFrame format={table.format} browsing={screen === 'lobby'} action={leave()}>
       {screen === 'dealing' ? (
         <Dealing view={view} />
       ) : (

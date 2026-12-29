@@ -1,4 +1,6 @@
-import { useEffect, useRef, useState } from 'react'
+import { Activity, type ReactNode, useEffectEvent, useEffect, useRef, useState } from 'react'
+import { currentSeat } from '@features/decks/open-seat'
+import { ConfirmDialog } from '@shared/ui/ConfirmDialog'
 import { useCardIndex } from '@features/decks/use-card-index'
 import type { DeckDetail } from '@shared/api/contracts'
 import { toWebDeckCards } from '@shared/cards/catalog'
@@ -14,6 +16,9 @@ import styles from './LimitedView.module.css'
 
 type Props = {
   mode: 'draft' | 'sealed'
+  away?: ReactNode
+  createEngine?: typeof createLimitedEngine
+  frame: (content: ReactNode, discard?: string) => ReactNode
   onBack: () => void
   onChoose: (deck: DeckDetail) => string | undefined
 }
@@ -22,9 +27,16 @@ export function TableLimitedPreparation(props: Props) {
   return <Preparation key={props.mode} {...props} />
 }
 
-function Preparation({ mode, onBack, onChoose }: Props) {
+function Preparation({
+  mode,
+  away,
+  frame,
+  onBack,
+  onChoose,
+  createEngine = createLimitedEngine,
+}: Props) {
   const { index, failed, retry } = useCardIndex()
-  const [engine] = useState(createLimitedEngine)
+  const [engine] = useState(createEngine)
   const [run, setRun] = useState<TableLimitedRun>()
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -76,8 +88,74 @@ function Preparation({ mode, onBack, onChoose }: Props) {
     }
   }
 
-  if (run?.phase === 'drafting') {
+  const [confirm, setConfirm] = useState(false)
+  const loss =
+    run || busy
+      ? draft
+        ? 'You lose your draft picks and deck edits.'
+        : 'You lose your Sealed pool and deck edits.'
+      : undefined
+  if (confirm && (!loss || away)) {
+    setConfirm(false)
+  }
+  function back() {
+    if (loss) {
+      setConfirm(true)
+    } else {
+      onBack()
+    }
+  }
+
+  const historyBack = useEffectEvent(back)
+  useEffect(() => {
+    // Back out of the original deck chooser. Returning via the header
+    // creates a fresh entry without an open seat.
+    if (away || !currentSeat()) {
+      return
+    }
+    const path = location.href
+    const pop = () => {
+      if (location.href === path && !currentSeat()) {
+        historyBack()
+      }
+    }
+    window.addEventListener('popstate', pop)
+    return () => window.removeEventListener('popstate', pop)
+  }, [away])
+  useEffect(() => {
+    if (!loss) {
+      return
+    }
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault()
+    window.addEventListener('beforeunload', warn)
+    return () => window.removeEventListener('beforeunload', warn)
+  }, [loss])
+
+  function show(content: ReactNode) {
+    // Hide only the editor. Its effects (including auto-pick) pause, while
+    // the seat above it can still receive the outstanding worker reply.
     return (
+      <>
+        <Activity mode={away ? 'hidden' : 'visible'}>
+          {frame(content, loss)}
+          {confirm && loss && (
+            <ConfirmDialog
+              title={draft ? 'Discard this draft?' : 'Discard this pool?'}
+              text={loss}
+              cancel="Keep working"
+              confirm={draft ? 'Discard draft' : 'Discard pool'}
+              onClose={() => setConfirm(false)}
+              onConfirm={onBack}
+            />
+          )}
+        </Activity>
+        {away}
+      </>
+    )
+  }
+
+  if (run?.phase === 'drafting') {
+    return show(
       <DraftPickControls
         {...run}
         set={sets.find(({ code }) => code === run.request.packSets?.[run.round])}
@@ -89,14 +167,14 @@ function Preparation({ mode, onBack, onChoose }: Props) {
           }
         }}
         onClearError={() => setError(null)}
-        onLeave={onBack}
+        onLeave={back}
         leaveLabel="Back to table"
-      />
+      />,
     )
   }
 
   if (run?.phase === 'building') {
-    return (
+    return show(
       <div className={styles.buildScreen}>
         <div className={styles.builderContainer}>
           <LimitedDeckBuilder
@@ -105,7 +183,7 @@ function Preparation({ mode, onBack, onChoose }: Props) {
             suggestedDeck={run.suggestedDeck}
             sidePicks={run.sidePicks}
             error={error}
-            onBack={onBack}
+            onBack={back}
             backLabel="Back to table"
             submitLabel="Use this deck"
             onSubmit={(mainboard, sideboard) => {
@@ -120,22 +198,22 @@ function Preparation({ mode, onBack, onChoose }: Props) {
             }}
           />
         </div>
-      </div>
+      </div>,
     )
   }
 
-  return (
+  return show(
     <div className={styles.setupScreen}>
       <div className={styles.titleRow}>
         <h2 className={styles.setupTitle}>{draft ? 'Booster Draft' : 'Sealed Deck'}</h2>
-        <Button variant="secondary" onClick={onBack}>
+        <Button variant="secondary" onClick={back}>
           Back to table
         </Button>
       </div>
       <p className={styles.rules}>
         {draft
-          ? 'Choose any sets. Leaving early discards your picks.'
-          : 'Open six boosters. Leaving early discards this pool.'}
+          ? 'Choose the sets for your three packs. You can browse Play and Decks between picks.'
+          : 'Open six boosters. You can browse Play and Decks while building your deck.'}
       </p>
       {failed ? (
         <div role="alert">
@@ -175,6 +253,6 @@ function Preparation({ mode, onBack, onChoose }: Props) {
           {error}
         </p>
       )}
-    </div>
+    </div>,
   )
 }
