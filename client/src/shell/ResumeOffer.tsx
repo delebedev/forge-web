@@ -4,6 +4,10 @@ import { useGreSessionSnapshot } from '@engine/runtime/hooks'
 import type { SavedResumeOffer } from '@engine/runtime/saved-resume-status'
 import { useRouter } from '@shared/router'
 import { Button } from '@shared/ui/Button'
+import { loadStoredDeck } from '@engine/runtime/gre-launch'
+import { STORAGE_KEY_GAME_PLAYER } from '@shared/home'
+import { artCropUrl, scryfallUrl } from '@shared/cards/scryfall'
+import { savedGame } from './saved-game'
 import styles from './ReloadNotice.module.css'
 
 /**
@@ -61,22 +65,32 @@ export function ResumeOffer() {
       </div>
     )
   }
-  const what = saved.config.challengeId
-    ? `Your puzzle${saved.config.label ? `, ${saved.config.label},` : ''} is still in progress.`
-    : saved.turn > 0
-      ? `Your game is still in progress, on turn ${saved.turn}.`
-      : 'Your game is still in progress.'
+  const game = savedGame(saved.config, saved.turn, loadStoredDeck(STORAGE_KEY_GAME_PLAYER))
   return (
     <div className={styles.notice} role="dialog" aria-label="Game in progress">
-      <p>
-        {status === 'incompatible'
-          ? 'This version can’t open your saved game.'
-          : status === 'retry'
-            ? 'Your game couldn’t resume. Your save is still here.'
-            : status === 'check'
-              ? 'Couldn’t check your saved game.'
-              : what}
-      </p>
+      {game.commander && (
+        <img
+          className={styles.portrait}
+          alt=""
+          src={artCropUrl(scryfallUrl({ name: game.commander }))}
+          onError={(event) => {
+            event.currentTarget.hidden = true
+          }}
+        />
+      )}
+      <div className={styles.summary}>
+        <span>{game.detail}</span>
+        <strong>{game.title}</strong>
+        {status !== 'ready' && (
+          <p>
+            {status === 'incompatible'
+              ? 'This version can’t open your saved game.'
+              : status === 'retry'
+                ? 'Your game couldn’t resume. Your save is still here.'
+                : 'Couldn’t check your saved game.'}
+          </p>
+        )}
+      </div>
       {status !== 'incompatible' && (
         <Button
           size="compact"

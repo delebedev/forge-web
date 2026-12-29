@@ -1,3 +1,4 @@
+import { finishedOnPhone } from '@shared/install'
 import { ForgeHint } from './ForgeHint'
 import guideStyles from './GameReview.module.css'
 import { GameLoading, TableLoading } from './GameLoading'
@@ -199,6 +200,9 @@ export function GrePlay({
       !window.confirm('This course result has not been saved. Leave without saving it?')
     ) {
       return
+    }
+    if (board.gameOver && !initialConfig?.privateMatch) {
+      finishedOnPhone()
     }
     setLeaveError(null)
     void Promise.resolve()

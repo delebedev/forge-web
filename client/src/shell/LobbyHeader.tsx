@@ -1,7 +1,9 @@
 import { tableInvite } from '@shared/table-invite'
 import { trackFriendClick } from '@shared/observability/analytics'
 import { SettingsButton } from '@features/match/board/BoardSettings'
-import { useMemo, type MouseEvent, type ReactNode } from 'react'
+import { InstallGuide, openInstallGuide } from '@shared/ui/InstallForge'
+import { canShowInstallGuide } from '@shared/install'
+import { useState, useMemo, type MouseEvent, type ReactNode } from 'react'
 import { SiteHeader } from './SiteHeader'
 import { Menu } from '@shared/ui/Menu'
 import { useRouter } from '@shared/router'
@@ -14,6 +16,7 @@ import styles from './LobbyHeader.module.css'
 import { useWhatsNew } from '@features/whats-new/WhatsNewController'
 
 export function LobbyHeader({ tableAction }: { tableAction?: ReactNode }) {
+  const [installOpen, setInstallOpen] = useState(false)
   const router = useRouter()
   const auth = useAuthSnapshot()
   const board = useBoardSnapshot()
@@ -116,7 +119,20 @@ export function LobbyHeader({ tableAction }: { tableAction?: ReactNode }) {
             Return to game
           </a>
         )}
+        {installOpen && <InstallGuide onClose={() => setInstallOpen(false)} />}
         <Menu label="More">
+          {!seated && !returnToGame && canShowInstallGuide() && (
+            <button
+              type="button"
+              aria-haspopup="dialog"
+              onClick={() => {
+                openInstallGuide('menu')
+                setInstallOpen(true)
+              }}
+            >
+              Install Forge
+            </button>
+          )}
           <div className={styles.compact}>{formats}</div>
           <button type="button" aria-haspopup="dialog" onClick={() => feedbackForm.open(report)}>
             Feedback

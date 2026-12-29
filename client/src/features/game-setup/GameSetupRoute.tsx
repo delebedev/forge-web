@@ -1,3 +1,4 @@
+import { InstallSuggestion } from '@shared/ui/InstallForge'
 import { DeckViewSchema } from '@contract/wire-schemas'
 import { readJson } from '@shared/api/decoding'
 /**
@@ -174,6 +175,7 @@ export function GameSetupRoute() {
       {previousGameNotice && (
         <p role="status">{previousGameNotice} Start a new local game below.</p>
       )}
+      <InstallSuggestion />
       <GameSetup
         initialGameType={format}
         onRetryBrowser={() => {

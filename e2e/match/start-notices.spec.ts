@@ -172,6 +172,7 @@ async function installSavedMatch(page: Page) {
           gameType: 'constructed',
           execution: 'browser',
           attemptId: 'saved-fixture',
+          deckId: 'precon:Red Burn',
           matchId: 'browser-saved-fixture',
         },
         startedAt: now,
@@ -196,7 +197,7 @@ test('a saved match the player lets go is not offered again', async ({ page }) =
   await page.goto('/')
   await expect(page).toHaveURL(/\/play\/game$/)
   const offer = page.getByRole('dialog', { name: 'Game in progress' })
-  await expect(offer).toContainText('on turn 3')
+  await expect(offer).toContainText('Turn 3')
   // The notice stays up without taking Escape from an open deck.
   await button(page, 'Constructed').click()
   await button(page, 'View deck: Your deck').click()
@@ -366,5 +367,53 @@ test.describe('on a phone', () => {
     await page.goto('/play/table#' + 'a'.repeat(32))
     await expect(page.getByRole('heading', { name: 'Tables need a desktop browser' })).toBeVisible()
     expect(sockets.filter((path) => path.startsWith('/api/friends/'))).toEqual([])
+  })
+})
+
+test.describe('iPhone Home Screen', () => {
+  test.use({
+    userAgent:
+      'Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 Version/18.6 Mobile/15E148 Safari/604.1',
+    viewport: { width: 375, height: 812 },
+    hasTouch: true,
+  })
+
+  test('the guide opens from More and closes back to setup', async ({ page }) => {
+    await page.goto('/play/game')
+    await button(page, 'More').click()
+    await button(page, 'Install Forge').click()
+    const guide = page.getByRole('dialog', { name: 'Install Forge' })
+    await expect(guide).toContainText('Add to Home Screen')
+    await guide.getByRole('button', { name: 'Close' }).click()
+    await expect(guide).toBeHidden()
+    await expect(button(page, 'More')).toBeFocused()
+  })
+
+  test('a fresh standalone launch opens Play and offers the saved deck above two touch targets', async ({
+    page,
+  }) => {
+    await page.addInitScript(() => Object.defineProperty(navigator, 'standalone', { value: true }))
+    await page.goto('/')
+    await expect(page).toHaveURL(/\/play\/game$/)
+    await button(page, 'More').click()
+    await expect(button(page, 'Install Forge')).toHaveCount(0)
+    await page.keyboard.press('Escape')
+    await installSavedMatch(page)
+    await page.reload()
+    const offer = page.getByRole('dialog', { name: 'Game in progress' })
+    await expect(offer).toContainText('Red Burn')
+    await expect(offer).toContainText('Constructed · Turn 3')
+    const buttons = offer.getByRole('button')
+    await expect(buttons).toHaveCount(2)
+    for (const width of [320, 390]) {
+      await page.setViewportSize({ width, height: 700 })
+      const boxes = await buttons.evaluateAll((items) =>
+        items.map((item) => item.getBoundingClientRect().toJSON()),
+      )
+      expect(boxes[0].y).toEqual(boxes[1].y)
+      expect(boxes[0].height).toBeGreaterThanOrEqual(44)
+      expect(boxes[1].right).toBeLessThan(width)
+      expect(boxes[0].left).toBeGreaterThan(0)
+    }
   })
 })

@@ -59,3 +59,22 @@ test('a page opened on home moves to Play and tells the analytics filter', () =>
     })
   }
 })
+
+test('installed guests skip the landing, retaining format and explicit links', () => {
+  const previous = Object.getOwnPropertyDescriptor(globalThis, 'matchMedia')
+  Object.defineProperty(globalThis, 'matchMedia', {
+    configurable: true,
+    value: (query: string) => ({ matches: query.includes('display-mode: standalone') }),
+  })
+  try {
+    expect(homePath('/')).toBe('/play/game')
+    expect(homePath('/?format=constructed')).toBe('/play/game?format=constructed')
+    expect(homePath('/puzzles')).toBe('/puzzles')
+  } finally {
+    if (previous) {
+      Object.defineProperty(globalThis, 'matchMedia', previous)
+    } else {
+      Reflect.deleteProperty(globalThis, 'matchMedia')
+    }
+  }
+})

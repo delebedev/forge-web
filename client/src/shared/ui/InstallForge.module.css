@@ -1,0 +1,37 @@
+.guide {
+  padding: 20px 24px;
+  overflow-y: auto;
+  line-height: 1.45;
+}
+.guide p, .guide li, .suggestion {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.guide p { margin: 0; font-size: 17px; }
+.guide img { border-radius: 12px; }
+.guide ol { padding: 0; margin: 20px 0; }
+.guide li { margin-top: 16px; }
+.guide svg {
+  width: 24px;
+  flex: none;
+  stroke: var(--public-accent);
+  fill: none;
+  stroke-width: 1.7;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.guide small { color: var(--public-muted); font-size: 14px; }
+.suggestion {
+  justify-content: space-between;
+  border-bottom: 1px solid var(--public-line);
+  padding: 0 4%;
+}
+.suggestion button {
+  border: 0;
+  background: none;
+  color: var(--public-accent);
+  min-height: 44px;
+  font: inherit;
+}
+.suggestion button:last-child { width: 44px; font-size: 24px; color: var(--public-muted); }
