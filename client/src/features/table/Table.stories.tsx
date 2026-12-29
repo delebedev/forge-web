@@ -1,3 +1,6 @@
+import { useState } from 'react'
+import { BrowserEngine } from '@engine/worker/browser-engine'
+import { limitedSets } from '@features/limited/Limited.stories.fixtures'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { expect, fn, screen, spyOn, userEvent, waitFor, within } from 'storybook/test'
 import { TABLE_CLOSE, type LastGame, type TableCloseReason } from '@contract/table-wire'
@@ -112,6 +115,52 @@ export const GuestLobby: Story = {
     await expect(screen.getByRole('heading', { name: 'Benno' })).toBeVisible()
     await expect(button('Change name in seat 2')).toHaveFocus()
     await expect(screen.queryByRole('button', { name: /computer|Close seat|Start/ })).toBeNull()
+  },
+}
+
+function BrowsingTable({ room }: { room: Session }) {
+  const [away, setAway] = useState(false)
+  return (
+    <RouterProvider>
+      <WhatsNewProvider>
+        <button onClick={() => setAway(!away)}>{away ? 'Return' : 'Browse'}</button>
+        <TablePage session={room} away={away && <p>Browsing decks</p>} />
+      </WhatsNewProvider>
+    </RouterProvider>
+  )
+}
+
+export const PausedBuilder: Story = {
+  args: {
+    view: viewOf(tableOf([ana(), ben({ deck: null, ready: false })], { format: 'draft', you: 2 })),
+  },
+  beforeEach: () => {
+    installCardIndexForTest(testCardIndex([{ grpId: 1, name: 'Shock' }], limitedSets))
+    const catalog = spyOn(BrowserEngine.prototype, 'catalogVersion').mockResolvedValue('test')
+    const sealed = spyOn(BrowserEngine.prototype, 'limited').mockResolvedValue({ pool: ['Shock'] })
+    return () => {
+      catalog.mockRestore()
+      sealed.mockRestore()
+      installCardIndexForTest(null)
+    }
+  },
+  render: (_, { loaded }) => <BrowsingTable room={loaded['session'] as Session} />,
+  play: async () => {
+    await press('Choose: Your deck')
+    await press('Sealed')
+    await userEvent.click(await screen.findByRole('button', { name: 'Open Packs' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Add Plains' }))
+    const builder = screen.getByRole('region', { name: 'Sealed deck' })
+    await expect(builder).toHaveTextContent('1/40')
+    await press('Browse')
+    await expect(builder).not.toBeVisible()
+    await expect(screen.getByText('Browsing decks')).toBeVisible()
+    await press('Return')
+    await expect(builder).toBeVisible()
+    await expect(builder).toHaveTextContent('1/40')
+    await press('Leave table')
+    await expect(screen.getByRole('dialog')).toHaveTextContent('Sealed pool')
+    await press('Stay')
   },
 }
 
