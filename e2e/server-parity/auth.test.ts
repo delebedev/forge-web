@@ -17,7 +17,7 @@ test('health reports replay storage', async () => {
   expect(response.status).toBe(200)
   expect(response.headers.get('Content-Type')).toStartWith('application/json')
   const health = HealthSchema.parse(await response.json())
-  expect(health.replay).toEqual({ bytesUsed: 0, maxBytes: 512 * 1024 * 1024, evictions: 0 })
+  expect(health.replay).toEqual({ bytesUsed: 0, maxBytes: 512 * 1024 * 1024 })
 })
 
 describe('auth', () => {

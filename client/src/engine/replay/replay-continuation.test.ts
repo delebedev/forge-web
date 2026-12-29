@@ -43,9 +43,9 @@ class JournalServer {
       events: TranscriptEvent[]
       batches: { messages: unknown[] }[]
     }
-    const refuse = (reason: string) => {
+    const refuse = (reason: string, status = 400) => {
       this.refusals.push(reason)
-      return new Response(reason, { status: 400 })
+      return new Response(reason, { status })
     }
     if (!chunk.events.every((event, index) => event.seq === after + index + 1)) {
       return refuse('not contiguous')
@@ -58,6 +58,9 @@ class JournalServer {
       return JSON.stringify(written) === JSON.stringify(chunk.events)
         ? new Response(String(committed))
         : refuse('conflicts with stored sequence')
+    }
+    if (after > 0 && committed === 0) {
+      return refuse('not stored', 409)
     }
     if (after !== committed) {
       return refuse('gap')
@@ -256,7 +259,7 @@ test('a rebuilt match uploads whole when the server acknowledged nothing', async
   const resumed = rebuilt(2)
   expect(await streamer(resumed, server, records, reports).flush()).toBe(true)
 
-  expect(server.refusals).toEqual(['gap'])
+  expect(server.refusals).toEqual(['not stored'])
   expect(reports).toEqual([])
   expect(server.events).toEqual(resumed.snapshot('test').events!)
   expect(server.batches).toHaveLength(3)

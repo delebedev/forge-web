@@ -52,7 +52,6 @@ export const statusSchema = z.object({
   reason: z.string(),
   truncated: z.boolean(),
   reportId: optionalString,
-  pinnedUntilMs: long.nullable().default(null),
 })
 const batchSchema = z.object({ messages: z.array(z.unknown()) })
 const eventSchema = z.object({
@@ -92,6 +91,7 @@ export const headerSchema = z.object({
 })
 export const deltaSchema = z.object(deltaShape)
 const journalSchema = z.object({
+  /** Always 0. A server of the version before, still running during a handover, needs it. */
   generation: long,
   bytes: long,
   header: headerSchema,
@@ -100,14 +100,12 @@ const journalSchema = z.object({
   events: int,
   batches: int,
   decodedBytes: long,
-  restart: z.object({ id: z.uuid(), more: z.boolean(), archiveId: z.uuid() }).optional(),
 })
 export const metadataSchema = z.object({
   deviceId: optionalString,
   accountId: optionalString,
-  createdAtMs: long.nullable().default(null),
-  artifacts: z.array(z.string()).default([]),
-  journal: journalSchema.nullable().default(null),
+  createdAtMs: long,
+  journal: journalSchema,
   /** The archive holds this journal; the next chunk drops the mark. */
   archived: z.boolean().optional(),
 })

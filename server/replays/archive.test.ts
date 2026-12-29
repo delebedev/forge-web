@@ -1,12 +1,12 @@
 import { expect, spyOn, test } from 'bun:test'
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, readdirSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import type { ReplayRestart } from '../contract/replay-delivery.ts'
 import { Logger } from '../platform/log.ts'
 import { OPERATOR_TOKEN, testServer } from '../test/test-support.ts'
 import { ReplayArchive, s3Bucket, unpackReplay, type ArchiveBucket } from './archive.ts'
-import { MatchReplayStore, type ReplayStoreConfig } from './store.ts'
+import { ReplayStorageCapacityExceeded } from './quota.ts'
+import { MatchReplayStore, ReplayNotStored, type ReplayStoreConfig } from './store.ts'
 
 const MINUTE = 60_000
 const DEVICE = '0bed291b-fb16-49a0-94ad-2c4a97300f90'
@@ -25,8 +25,14 @@ class MemoryBucket implements ArchiveBucket {
     }
     this.files.set(key, bytes)
   }
-  async *keys() {
-    yield* [...this.files.keys()]
+  async get(key: string) {
+    if (this.down) {
+      throw new Error('bucket unreachable')
+    }
+    return this.files.get(key) ?? null
+  }
+  async *keys(prefix = '') {
+    yield* [...this.files.keys()].sort().filter((key) => key.startsWith(prefix))
   }
   async delete(key: string) {
     this.files.delete(key)
@@ -38,7 +44,7 @@ function fixture(config: Partial<ReplayStoreConfig> = {}) {
   const clock = { now: START }
   const bucket = new MemoryBucket()
   const open = () => {
-    const store = new MatchReplayStore({ root, ...config }, () => clock.now)
+    const store = new MatchReplayStore({ root, archived: true, ...config }, () => clock.now)
     return { store, archive: new ReplayArchive(store, bucket, () => clock.now) }
   }
   return { root, clock, bucket, open, ...open() }
@@ -48,13 +54,7 @@ function send(
   store: MatchReplayStore,
   game: number,
   seq: number,
-  {
-    complete = false,
-    deviceId = DEVICE,
-    accountId = null as string | null,
-    padding = 0,
-    restart = undefined as ReplayRestart | undefined,
-  } = {},
+  { complete = false, deviceId = DEVICE, accountId = null as string | null, padding = 0 } = {},
 ) {
   const chunk = {
     version: 2,
@@ -73,25 +73,30 @@ function send(
     context: { execution: 'browser', attemptId: DEVICE, matchId: id(game), gameType: 'commander' },
   }
   const body = new TextEncoder().encode(JSON.stringify(chunk))
-  return store.ingestBrowserChunk({ deviceId, accountId }, id(game), seq - 1, body, restart)
+  return store.ingestBrowserChunk({ deviceId, accountId }, id(game), seq - 1, body)
 }
 
 const key = (game: number, device = DEVICE, account = '') =>
   `2026/12/27/${id(game)}.${device}.${account}.jsonl.zst`
 
-test('a finished game is archived at once and equals its export', async () => {
-  const { bucket, store, archive } = fixture()
+test('a finished game moves to the archive at once and reads the same there', async () => {
+  const { root, bucket, store, archive } = fixture()
   await send(store, 1, 1)
   await archive.run()
   expect(bucket.files.size).toBe(0)
   await send(store, 1, 2, { complete: true })
-  await store.pin(id(1), 'report-1')
+  const exported = (await store.export(id(1)))!
+  bucket.down = true
+  await archive.run()
+  expect(await store.export(id(1))).toEqual(exported)
+  bucket.down = false
   await archive.run()
   expect([...bucket.files.keys()]).toEqual([key(1)])
-  const exported = (await store.export(id(1)))!
+  expect(readdirSync(root)).toEqual([])
+  expect(store.health().bytesUsed).toBe(0)
   expect(exported.events).toHaveLength(2)
-  expect(await unpackReplay(bucket.files.get(key(1))!)).toEqual(exported)
-  expect(archive.health()).toMatchObject({ pending: 0, archived: 1, failures: 0, lost: 0 })
+  expect(await archive.find(id(1))).toEqual(exported)
+  expect(archive.health()).toMatchObject({ pending: 0, archived: 1, failures: 1 })
 })
 
 test('a silent game is archived, and going on the next day replaces its copy', async () => {
@@ -112,68 +117,126 @@ test('a silent game is archived, and going on the next day replaces its copy', a
   expect((await unpackReplay(bucket.files.get(key(1))!)).events).toHaveLength(2)
 })
 
-test('an evicted game refills under a stable archive key without replacing its earlier copy', async () => {
-  const { bucket, clock, store, archive, open } = fixture({
+test('an unfinished game stays for the player to go on with, and leaves after six silent hours', async () => {
+  const { root, bucket, clock, store, archive } = fixture()
+  await send(store, 1, 1)
+  const lastWrite = Date.now()
+  clock.now = lastWrite + 31 * MINUTE
+  await archive.run()
+  const before = (await store.export(id(1)))!
+  clock.now = lastWrite + 355 * MINUTE
+  await store.cleanup()
+  expect(await store.export(id(1))).toEqual(before)
+
+  clock.now = lastWrite + 361 * MINUTE
+  await store.cleanup()
+  expect(readdirSync(root)).toEqual([])
+  expect(await store.export(id(1))).toBeNull()
+  expect(await archive.find(id(1))).toEqual(before)
+  await expect(send(store, 1, 2)).rejects.toBeInstanceOf(ReplayNotStored)
+  expect(bucket.files.size).toBe(1)
+})
+
+test('an unfinished game waits for its archive copy however long that takes', async () => {
+  const { root, bucket, clock, store, archive } = fixture()
+  await send(store, 1, 1)
+  bucket.down = true
+  clock.now += 30 * 24 * 60 * MINUTE
+  await archive.run()
+  await store.cleanup()
+  expect(readdirSync(root)).toHaveLength(2)
+})
+
+test('a start sent again cannot replace a longer or finished archived game', async () => {
+  const { root, bucket, clock, store, archive } = fixture()
+  await send(store, 1, 1)
+  await send(store, 1, 2, { complete: true })
+  await archive.run()
+  const whole = bucket.files.get(key(1))!
+
+  await send(store, 1, 1)
+  clock.now += 31 * MINUTE
+  await archive.run()
+  expect(bucket.files.get(key(1))).toBe(whole)
+  expect(archive.health().pending).toBe(0)
+
+  // The same end, without the result.
+  await send(store, 1, 2)
+  clock.now += 31 * MINUTE
+  await archive.run()
+  expect(bucket.files.get(key(1))).toBe(whole)
+
+  // The whole game again leaves the disk like any finished one.
+  await send(store, 1, 3, { complete: true })
+  await archive.run()
+  expect((await archive.find(id(1)))!.events).toHaveLength(3)
+  expect(readdirSync(root)).toEqual([])
+})
+
+test('a game archived today is found in every time zone', async () => {
+  const { clock, store, archive } = fixture()
+  clock.now = Date.parse('2026-12-29T02:00:00Z')
+  await send(store, 1, 1, { complete: true })
+  await archive.run()
+  const zone = process.env['TZ']
+  try {
+    for (const away of ['Asia/Tokyo', 'America/Los_Angeles']) {
+      process.env['TZ'] = away
+      expect(await archive.find(id(1))).not.toBeNull()
+    }
+  } finally {
+    process.env['TZ'] = zone ?? 'UTC'
+  }
+})
+
+test('a game with two archive copies is found by its most complete one, whatever their days', async () => {
+  const { bucket, clock, store, archive } = fixture()
+  await send(store, 1, 1)
+  await send(store, 1, 2)
+  clock.now += 31 * MINUTE
+  await archive.run()
+  const longer = (await store.export(id(1)))!
+  // An older version added an id of its own to the second copy's key.
+  const [[name, bytes]] = [...bucket.files] as [[string, Uint8Array]]
+  bucket.files.delete(name)
+  bucket.files.set(name.replace('.jsonl', `.${crypto.randomUUID()}.jsonl`), bytes)
+
+  const other = new MatchReplayStore(
+    { root: mkdtempSync(join(tmpdir(), 'replay-archive-')) },
+    () => clock.now,
+  )
+  await send(other, 1, 1, { complete: true })
+  await send(other, 2, 1, { complete: true })
+  await new ReplayArchive(other, bucket).run()
+  expect(bucket.files.size).toBe(3)
+  expect(await archive.find(id(1))).toEqual(longer)
+  expect(await archive.find(id(3))).toBeNull()
+  expect(await archive.deletePlayer({ deviceId: DEVICE })).toBe(3)
+})
+
+test('a full disk with the archive down refuses parts and deletes nothing, until the archive is back', async () => {
+  const { root, bucket, clock, store, archive } = fixture({
     maxBytes: 100_000,
     maxMatchBytes: 100_000,
   })
-  clock.now -= 60 * MINUTE
-  await send(store, 1, 1, { padding: 20_000, accountId: ACCOUNT })
-  await send(store, 1, 2, { complete: true, accountId: ACCOUNT })
+  bucket.down = true
+  await send(store, 1, 1, { complete: true, padding: 45_000 })
+  await send(store, 2, 1, { padding: 45_000 })
+  const files = readdirSync(root).sort()
+  const refused = () =>
+    expect(send(store, 3, 1, { padding: 45_000 })).rejects.toBeInstanceOf(
+      ReplayStorageCapacityExceeded,
+    )
+  await refused()
+  clock.now += 24 * 60 * MINUTE
   await archive.run()
-  const originalKey = key(1, DEVICE, ACCOUNT)
-  const original = bucket.files.get(originalKey)!
+  await store.cleanup()
+  await refused()
+  expect(readdirSync(root).sort()).toEqual(files)
 
-  clock.now += 20 * MINUTE
-  await send(store, 2, 1, { padding: 40_000 })
-  await send(store, 3, 1, { padding: 40_000 })
-  expect(await store.export(id(1))).toBeNull()
-  expect(store.health().evictions).toBe(1)
-
-  const restart = { id: crypto.randomUUID(), more: true }
-  const opts = { accountId: ACCOUNT, restart }
-  await send(store, 1, 1, opts)
-  await expect(send(store, 1, 2, { complete: true })).rejects.toThrow('conflicts')
-  await expect(
-    send(store, 1, 1, { restart: { id: crypto.randomUUID(), more: false } }),
-  ).rejects.toThrow('conflicts')
-  clock.now += 30 * MINUTE
+  bucket.down = false
   await archive.run()
-  const copies = () => [...bucket.files.keys()].filter((name) => name.includes(id(1)))
-  const [earlier, recovered] = copies()
-  expect(earlier).toBe(originalKey)
-  expect(recovered).toStartWith(originalKey.replace(/jsonl\.zst$/, ''))
-  expect((await unpackReplay(bucket.files.get(recovered!)!)).status.complete).toBe(false)
-
-  store.close()
-  const reopened = open()
-  await reopened.store.cleanup()
-  expect(await send(reopened.store, 1, 1, opts)).toBe(1) // Lost acknowledgement.
-  const refill = (await reopened.store.export(id(1)))!
-  const finished = {
-    ...refill,
-    batches: [],
-    cards: {},
-    events: [],
-    status: { ...refill.status, complete: true, reason: 'completed' },
-  }
-  await reopened.store.ingestBrowserChunk(
-    { deviceId: DEVICE, accountId: ACCOUNT },
-    id(1),
-    1,
-    new TextEncoder().encode(JSON.stringify(finished)),
-    { ...restart, more: false },
-  )
-  await reopened.archive.run()
-  expect(copies()).toEqual([originalKey, recovered!])
-  expect(bucket.files.get(originalKey)).toBe(original)
-  expect((await unpackReplay(original)).events).toHaveLength(2)
-  const recoveredReplay = await unpackReplay(bucket.files.get(recovered!)!)
-  expect(recoveredReplay.events).toHaveLength(1)
-  expect(recoveredReplay.status.complete).toBe(true)
-  expect(await reopened.archive.deletePlayer({ accountId: ACCOUNT })).toBe(2)
-  expect(copies()).toEqual([])
-  reopened.store.close()
+  expect(await send(store, 3, 1, { padding: 45_000 })).toBe(1)
 })
 
 test('a game that goes on during its upload is archived again', async () => {
@@ -184,6 +247,7 @@ test('a game that goes on during its upload is archived again', async () => {
     await send(store, 1, 2, { complete: true })
   })
   await archive.run()
+  expect((await store.export(id(1)))!.events).toHaveLength(2)
   expect(archive.health().pending).toBe(1)
   await archive.run()
   expect(put).toHaveBeenCalledTimes(2)
@@ -194,7 +258,6 @@ test('failed uploads are retried, also after a restart, and archived games are n
   const { bucket, store, archive, open } = fixture()
   await send(store, 1, 1, { complete: true })
   await send(store, 2, 1, { complete: true })
-  await store.pin(id(2), 'report-2')
   bucket.down = true
   await archive.run()
   expect(archive.health()).toMatchObject({ pending: 2, archived: 0, failures: 1 })
@@ -250,26 +313,48 @@ test('a chunk with only a new status is archived too', async () => {
   expect((await unpackReplay(bucket.files.get(key(1))!)).status.truncated).toBe(true)
 })
 
-test('a game that expired while the server was off counts as lost', async () => {
-  const { clock, store, open } = fixture()
-  await send(store, 1, 1, { complete: true })
-  clock.now += 8 * 24 * 60 * MINUTE
-  const restarted = open()
-  await restarted.store.cleanup()
-  expect(restarted.archive.health()).toMatchObject({ pending: 0, lost: 1 })
+test('a new status alone starts the six silent hours again', async () => {
+  const { root, clock, store, archive } = fixture()
+  await send(store, 1, 1)
+  const played = (await store.export(id(1)))!
+  const segment = readdirSync(root).find((file) => !file.endsWith('.json'))!
+  const longAgo = new Date(Date.now() - 7 * 60 * MINUTE)
+  utimesSync(join(root, segment), longAgo, longAgo)
+
+  const body = { ...played, batches: [], cards: {}, responses: [], events: [] }
+  await store.ingestBrowserChunk(
+    { deviceId: DEVICE, accountId: null },
+    id(1),
+    1,
+    new TextEncoder().encode(JSON.stringify(body)),
+  )
+  clock.now = Date.now() + 31 * MINUTE
+  await archive.run()
+  expect(archive.health()).toMatchObject({ pending: 0, archived: 1 })
+  await store.cleanup()
+  expect(await send(store, 1, 2)).toBe(2)
 })
 
-test('health counts games the disk store dropped before they were archived', async () => {
-  const { clock, store, archive } = fixture({ maxBytes: 100_000, maxMatchBytes: 90_000 })
-  await send(store, 1, 1, { complete: true, padding: 20_000 })
-  await archive.run()
-  await send(store, 2, 1, { complete: true, padding: 20_000 })
-  clock.now += 20 * MINUTE
-  for (const game of [3, 4, 5, 6]) {
-    await send(store, game, 1, { padding: 20_000 })
+test('an operator reads the same game before and after it leaves the disk', async () => {
+  const { root, store, archive } = fixture()
+  const server = testServer({ replays: store, replayArchive: archive })
+  const read = (game: number) =>
+    server.request(`/api/operator/replays/${id(game)}`, {
+      headers: { Authorization: `Bearer ${OPERATOR_TOKEN}` },
+    })
+  try {
+    await send(store, 1, 1, { complete: true })
+    const before = await read(1)
+    expect(before.status).toBe(200)
+    await archive.run()
+    expect(readdirSync(root)).toEqual([])
+    const after = await read(1)
+    expect(after.status).toBe(200)
+    expect(await after.json()).toEqual(await before.json())
+    expect((await read(2)).status).toBe(404)
+  } finally {
+    await server.stop()
   }
-  expect(store.health().evictions).toBe(2)
-  expect(archive.health().lost).toBe(1)
 })
 
 test('an operator deletes the games of one device or account, on disk and archived', async () => {
@@ -282,6 +367,8 @@ test('an operator deletes the games of one device or account, on disk and archiv
     await send(store, 3, 1, { complete: true, deviceId: OTHER_DEVICE })
     await archive.run()
     await send(store, 4, 1, { deviceId: OTHER_DEVICE, accountId: ACCOUNT })
+    await send(store, 5, 1)
+    await send(store, 6, 1, { deviceId: OTHER_DEVICE })
 
     const path = '/api/operator/player-replays/delete'
     const operator = { Authorization: `Bearer ${OPERATOR_TOKEN}` }
@@ -290,22 +377,22 @@ test('an operator deletes the games of one device or account, on disk and archiv
     expect(bucket.files.size).toBe(3)
 
     const byAccount = await server.post(path, { accountId: ACCOUNT }, operator)
-    expect(await byAccount.json()).toEqual({ stored: 2, failed: 0, archived: 1 })
+    expect(await byAccount.json()).toEqual({ stored: 1, failed: 0, archived: 1 })
     expect([...bucket.files.keys()]).toEqual([key(1), key(3, OTHER_DEVICE)])
     // A damaged record is reported and does not stop the rest.
-    writeFileSync(join(root, `${id(3)}.browser-meta.json`), '{')
+    writeFileSync(join(root, `${id(6)}.browser-meta.json`), '{')
     const byDevice = await server.post(path, { deviceId: DEVICE }, operator)
     expect(await byDevice.json()).toEqual({ stored: 1, failed: 1, archived: 1 })
     expect([...bucket.files.keys()]).toEqual([key(3, OTHER_DEVICE)])
     expect(await store.export(id(1))).toBeNull()
-    expect(archive.health()).toMatchObject({ pending: 0, lost: 0 })
+    expect(await store.export(id(5))).toBeNull()
   } finally {
     error.mockRestore()
     await server.stop()
   }
 })
 
-test('the S3 bucket writes, lists every page and deletes', async () => {
+test('the S3 bucket writes, reads, lists every page and deletes', async () => {
   const objects = new Map<string, Uint8Array>()
   const s3 = Bun.serve({
     port: 0,
@@ -320,8 +407,15 @@ test('the S3 bucket writes, lists every page and deletes', async () => {
         objects.delete(name)
         return new Response(null, { status: 204 })
       }
+      if (name) {
+        const object = objects.get(name)
+        return object ? new Response(new Uint8Array(object)) : new Response(null, { status: 404 })
+      }
+      const prefix = url.searchParams.get('prefix') ?? ''
       const after = url.searchParams.get('start-after') ?? ''
-      const left = [...objects.keys()].sort().filter((each) => each > after)
+      const left = [...objects.keys()]
+        .sort()
+        .filter((each) => each > after && each.startsWith(prefix))
       const contents = left.slice(0, 1).map((each) => `<Contents><Key>${each}</Key></Contents>`)
       return new Response(
         `<?xml version="1.0"?><ListBucketResult><Name>games</Name><IsTruncated>${left.length > 1}</IsTruncated>${contents.join('')}</ListBucketResult>`,
@@ -341,7 +435,10 @@ test('the S3 bucket writes, lists every page and deletes', async () => {
       await bucket.put(name, new Uint8Array([1, 2]))
     }
     expect(objects.get(key(1))).toEqual(new Uint8Array([1, 2]))
+    expect(await bucket.get(key(1))).toEqual(new Uint8Array([1, 2]))
+    expect(await bucket.get(key(4))).toBeNull()
     expect(await Array.fromAsync(bucket.keys())).toEqual(names)
+    expect(await Array.fromAsync(bucket.keys(`2026/12/27/${id(2)}.`))).toEqual([key(2)])
     await bucket.delete(key(2))
     expect(await Array.fromAsync(bucket.keys())).toEqual([key(1), key(3)])
   } finally {

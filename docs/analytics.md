@@ -118,35 +118,38 @@ tabs never load it. `client/src/shared/observability/session-replay.ts` is the w
 
 Match replay journals are separate product diagnostics. They contain one
 player seat's match traffic and submitted gameplay choices, exclude GRE
-authentication handshakes. The copies on the server's disk are available only through the
-operator routes; archived copies (below) also to anyone with the bucket's key.
-On the server's disk, normal journals expire after 7 days and report-pinned ones
-after 30. Both periods and the 512 MiB total / 32 MiB per-match bounds are
-server-configurable.
+authentication handshakes. The server's disk only holds a game until the replay archive
+has it, and is read through the operator routes; anyone with the bucket's key reads
+the archive. Both limits, 512 MiB in total and 32 MiB per match, are server-configurable.
 
 ### Replay archive
 
-With a bucket configured, the server also keeps every solo game for good
-(`server/replays/archive.ts`). Without one it archives nothing. [Four settings](deployment.md#what-one-server-needs)
+With a bucket configured, the archive keeps every solo game for good
+(`server/replays/archive.ts`). Without one, games are deleted from the disk after 7 days.
+[Four settings](deployment.md#what-one-server-needs)
 name it. Any S3-compatible bucket works; keep it private, with a key
 that reaches only that bucket.
 
 - **When:** each minute, one at a time, games that ended and games silent for 30
   minutes, once an [older server](deployment.md#replace-it) has
-  stopped. The first pass takes everything on disk, pinned journals included.
+  stopped.
+- **Leaving the disk:** a finished game as soon as the archive has it, an unfinished one when
+  the archive has it and 6 hours passed since its last chunk. A chunk that arrives during the
+  copy keeps the game on disk until it is copied again.
 - **What:** `<yyyy>/<mm>/<dd>/<match>.<device>.<account>.jsonl.zst`, dated by the
   game's first upload. The first line is the header and status, the later lines
-  are the uploaded chunks. Continuing a retained journal replaces its file.
-  Refilling an evicted journal adds a stable suffix after the account field so
-  it cannot replace the earlier archive; both files keep the same match ID.
+  are the uploaded chunks. A game that goes on replaces its file; a shorter copy never
+  replaces a longer one. Some older games have a second file, with one more field after the account.
+- **Reading a game:** `GET /api/operator/replays/<match>` with the operator token looks on disk, then
+  for the most complete file in the archive, under each day since its first game.
   `bun tools/dev/open-archived-replay.ts <file>` writes the `.greplay.json` the operator
   export would give.
 - **Failures:** the journal's commit record says which state the archive holds, so a failed
   upload or a restart leaves the game due; a game that failed is tried again after the
   others. `/api/health` reports `replayArchive`: the games `pending`; since the start, the
-  uploads (`archived`, a resumed game again) and the failed attempts (`failures`, a game that
-  keeps failing each time); and `lost`, games the disk store dropped before they were archived.
-- **Load:** the journal is never parsed, and decompression and compression run off the
+  games archived (`archived`, a resumed game again) and the failed attempts (`failures`, a game that
+  keeps failing each time).
+- **Load:** a journal is parsed only when the archive already has a copy to compare with, and decompression and compression run off the
   main thread.
 - **Deleting a player's games:** `POST /api/operator/player-replays/delete` with the operator
   token and `{ "deviceId" }`, `{ "accountId" }` or both removes them from disk and from the
@@ -154,35 +157,20 @@ that reaches only that bucket.
   and how many on disk could not be checked or removed (`failed`). Games played before
   signing in carry only the device.
 
-Replay storage has one dedicated worker for uploads, operator reads, pinning and
-retention maintenance. Requests suspend while it works, with at most eight
-admitted requests. Saturation returns HTTP 503 with `Retry-After: 10` rather
-than blocking product HTTP threads. Uploads account for replay, metadata and pin
-growth together without scanning or compacting other journals. When a write or
-pin would exceed the total quota, the worker evicts unpinned journals by oldest
-creation time until it fits. Expired pins count as unpinned. Eviction never
-removes a pinned journal, the journal being written or pinned, or one written
-within the last 15 minutes. It removes nothing when the evictable journals cannot
-free enough space. Once it evicts, it continues until 1/32 of the quota is free,
-so a full store evicts in batches rather than on every write. Eviction chooses from the set of retained journals recorded by
-the last maintenance pass and by later writes. Each eviction is logged, and health
-reports the eviction count and the oldest retained journal's age.
+Replay storage runs one operation at a time, with at most eight admitted requests waiting.
+Beyond that it answers HTTP 503 with `Retry-After: 10`. A chunk that would exceed the
+total limit gets 503 with `Retry-After: 60`: nothing is deleted to make room, so uploads
+wait until the archive has taken games off the disk. The browser keeps what it could not
+send and tries again; the match is not affected.
 A browser journal is append-only: each chunk is stored as one gzip member, so an
 upload costs the chunk's size rather than the journal's. The journal's metadata
 holds its header, merged status and committed length; it is the commit record,
-and bytes past that length are discarded by the next append. A full artifact
-replaces the journal with a new generation file. Export merges the members into
-ordinary JSON. The per-match limit applies to decoded JSON, while total quota
-counts stored bytes including metadata and pins. Whole-snapshot journals, plain
-or compressed, remain readable; maintenance and the next chunk convert them to
-the appended form without changing their retention age.
-Maintenance starts in the background at application startup, reconciles on-disk
-usage in one linear sweep and compacts at most 16 journals per pass. While a
-migration backlog remains, passes yield for one second; otherwise they run hourly.
-Unreadable pins preserve their journals rather than permitting expiry. Failed
-replay removal preserves its pin and retention metadata. Health reads the last published byte count
-without joining the worker. The replay directory is exclusively server-owned;
-external changes are reflected at startup or the next maintenance pass.
+and bytes past that length are discarded by the next append. Export merges the members into
+ordinary JSON. The per-match limit applies to decoded JSON, while the total
+counts stored bytes including metadata.
+Maintenance runs at startup and hourly. It deletes the games that may leave, removes
+writes that never finished and counts the bytes in use again. It keeps a journal whose
+commit record it cannot read. The replay directory is exclusively server-owned.
 
 Browser-local replay journals use the same viewer format but originate in the
 player tab because no server match transport exists. The client retains a
@@ -194,28 +182,23 @@ the viewer shows states only up to the prefix. Uploads need no account: each car
 `X-Device-Id`, and a journal belongs to the device that started it, plus the
 account when one was signed in. Admission limits each device, each client
 address and the whole server, because a caller can mint device ids. The server
-acknowledges sequence numbers, deduplicates retries, and stores the journal
-under the same retention and pinning policy.
+acknowledges sequence numbers and deduplicates retries.
 A match that resumes after a reload, or recovers in the same tab, rebuilds by
 replaying from its start, so its own numbering restarts. Its upload continues the
 stored journal instead: the tab keeps where the server's journal ends (the
 acknowledged prefix and any request in flight) in `localStorage`, and the rebuilt
 match sends its resync and later play as the events after it. A retained prefix is
 never rewritten. Play between the last acknowledged chunk and the reload is not
-in that continuation; the resync's full game state follows it. When the server
-confirms the prefix is missing, the streamer can refill it once from the local
-history, without bypassing quota or changing pins. An interrupted refill remains
-incomplete.
+in that continuation; the resync's full game state follows it. When the game has
+left the disk, the server refuses later chunks and the tab stops sending it, so the
+archived copy ends there.
 Uploads never gate game actions. A blocked upload, abruptly closed tab, or
 truncated prefix leaves an incomplete replay; client-supplied events are not
 proof that the engine accepted a submitted action. Public browser challenges
 do not upload journals.
 
-Total storage capacity rejection happens only when pinned and recently written
-journals alone fill the quota. It returns 503 with a 60-second `Retry-After`,
-so the existing bounded delivery retry can recover when retention frees space.
 Per-match limits and invalid payload, ownership, or sequence rejections remain
-permanent. Capacity rejection does not acknowledge uncommitted events.
+permanent.
 
 Historical server lifecycle rows remain stored unchanged. The product no longer
 creates, completes or recovers server match outcomes during startup.

@@ -55,15 +55,10 @@ presentation values with their existing normalization and defaults.
 
 `POST /api/browser-replays/:matchId/chunks` takes `X-Replay-After-Seq` and
 acknowledges the exact committed sequence in a `200` text response. A gap is
-`400`; `X-Replay-Prefix-Missing: 1` is present only when there is no journal
-to continue. A gap in a retained journal does not carry the header.
-
-After a missing-prefix response, the browser can resend its retained history
-from sequence zero. It sends `X-Replay-Restart: <uuid>:more` on intermediate
-chunks and `X-Replay-Restart: <uuid>:final` on the last one, reusing the UUID
-and exact chunk on uncertain delivery. A restart cannot replace a retained
-journal. An interrupted refill cannot be completed by an ordinary suffix:
-both cases answer `409`. Normal appends need no restart header.
+`400`. A chunk that continues a match the server does not hold, usually because
+it was archived, is `409`: the browser stops sending that match and reports no
+error. `503` with `Retry-After` means that storage is busy or full, and the
+browser sends the chunk again.
 
 ## Player letters
 
