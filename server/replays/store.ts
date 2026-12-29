@@ -96,12 +96,6 @@ export interface ReplayStoreConfig {
   archived?: boolean
 }
 
-/** Whose games to delete: every game of the device and every game of the account. */
-export interface ReplayPlayer {
-  deviceId?: string | undefined
-  accountId?: string | undefined
-}
-
 /** One journal as committed, for the archive to copy outside the storage queue. */
 export interface ArchivableReplay {
   matchId: string
@@ -263,33 +257,6 @@ export class MatchReplayStore {
         await this.remove(matchId)
       }
       return stored
-    })
-  }
-
-  /** Removes every journal of a device or an account; `failed` ones could not be checked or removed. */
-  deletePlayer(player: ReplayPlayer): Promise<{ deleted: number; failed: number }> {
-    return this.enqueue(async () => {
-      let deleted = 0
-      let failed = 0
-      for (const matchId of await this.storedMatches()) {
-        try {
-          const metadata = await this.readMetadata(matchId)
-          const context = metadata?.journal.header.context
-          const device = metadata?.deviceId ?? context?.deviceId
-          const account = metadata?.accountId ?? context?.accountId
-          if (
-            (player.deviceId && device === player.deviceId) ||
-            (player.accountId && account === player.accountId)
-          ) {
-            await this.remove(matchId)
-            deleted++
-          }
-        } catch (cause) {
-          failed++
-          log.error(`Replay deletion failed (matchId=${matchId})`, {}, cause)
-        }
-      }
-      return { deleted, failed }
     })
   }
 

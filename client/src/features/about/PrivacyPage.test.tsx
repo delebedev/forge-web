@@ -5,7 +5,9 @@ import { PrivacyPage } from './PrivacyPage'
 test('Privacy says what is kept, what is not and how to have it deleted', () => {
   const html = renderToStaticMarkup(<PrivacyPage />)
   expect(html).toContain('the games you play against the computer or with friends')
-  expect(html).toContain('We may keep them for good')
+  expect(html).toContain('We may keep games for good')
+  expect(html).toContain('We don’t keep who played them')
+  expect(html).toContain('We keep no link to your other games')
   expect(html).toContain('A game with friends is kept without the names typed at the table')
   expect(html).toContain('The table’s lobby and the draft itself are also covered by')
   expect(html).toContain('The company that runs our error reports also gets counts of how games')

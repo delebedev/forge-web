@@ -2,7 +2,6 @@ import { expect, spyOn, test } from 'bun:test'
 import { mkdtempSync, readFileSync, readdirSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { Logger } from '../platform/log.ts'
 import { OPERATOR_TOKEN, testServer } from '../test/test-support.ts'
 import { ReplayArchive, s3Bucket, unpackReplay, type ArchiveBucket } from './archive.ts'
 import { ReplayStorageCapacityExceeded } from './quota.ts'
@@ -10,7 +9,6 @@ import { MatchReplayStore, ReplayNotStored, type ReplayStoreConfig } from './sto
 
 const MINUTE = 60_000
 const DEVICE = '0bed291b-fb16-49a0-94ad-2c4a97300f90'
-const OTHER_DEVICE = '1bed291b-fb16-49a0-94ad-2c4a97300f90'
 const ACCOUNT = '2bed291b-fb16-49a0-94ad-2c4a97300f90'
 const ATTEMPT = '3bed291b-fb16-49a0-94ad-2c4a97300f90'
 const REPORT = '91c4b7e2-55a0-4d3b-8a53-6f0d2c1b7e94'
@@ -81,8 +79,7 @@ function send(
 const key = (game: number) => `2026/12/27/${id(game)}.jsonl.zst`
 
 /** The key of a game archived while keys still named the player. */
-const namedKey = (game: number, device = DEVICE, account = '') =>
-  `2026/12/27/${id(game)}.${device}.${account}.jsonl.zst`
+const namedKey = (game: number) => `2026/12/27/${id(game)}.${DEVICE}..jsonl.zst`
 
 test('a finished game moves to the archive at once and reads the same there', async () => {
   const { root, bucket, store, archive } = fixture()
@@ -470,49 +467,6 @@ test('an archived game says nothing about who played it and keeps all it needs t
   const archived = (await archive.find(id(1)))!
   expect(archived).toEqual(exported)
   expect(archived).toMatchObject({ ...inputs, status, context: { gameType: 'commander', ...run } })
-})
-
-test('an operator deletes the games of one device or account that name it, on disk and archived', async () => {
-  const error = spyOn(Logger.prototype, 'error').mockImplementation(() => {})
-  const { root, bucket, store, archive } = fixture()
-  const server = testServer({ replays: store, replayArchive: archive })
-  try {
-    await send(store, 1, 1, { complete: true })
-    await send(store, 2, 1, { complete: true, deviceId: OTHER_DEVICE, accountId: ACCOUNT })
-    await send(store, 3, 1, { complete: true, deviceId: OTHER_DEVICE })
-    await archive.run()
-    for (const [game, name] of [
-      [1, namedKey(1)],
-      [2, namedKey(2, OTHER_DEVICE, ACCOUNT)],
-      [3, namedKey(3, OTHER_DEVICE)],
-    ] as const) {
-      bucket.files.set(name, bucket.files.get(key(game))!)
-      bucket.files.delete(key(game))
-    }
-    await send(store, 4, 1, { deviceId: OTHER_DEVICE, accountId: ACCOUNT })
-    await send(store, 5, 1)
-    await send(store, 6, 1, { deviceId: OTHER_DEVICE })
-
-    const path = '/api/operator/player-replays/delete'
-    const operator = { Authorization: `Bearer ${OPERATOR_TOKEN}` }
-    expect((await server.post(path, { deviceId: DEVICE })).status).toBe(404)
-    expect((await server.post(path, {}, operator)).ok).toBe(false)
-    expect(bucket.files.size).toBe(3)
-
-    const byAccount = await server.post(path, { accountId: ACCOUNT }, operator)
-    expect(await byAccount.json()).toEqual({ stored: 1, failed: 0, archived: 1 })
-    expect([...bucket.files.keys()]).toEqual([namedKey(1), namedKey(3, OTHER_DEVICE)])
-    // A damaged record is reported and does not stop the rest.
-    writeFileSync(join(root, `${id(6)}.browser-meta.json`), '{')
-    const byDevice = await server.post(path, { deviceId: DEVICE }, operator)
-    expect(await byDevice.json()).toEqual({ stored: 1, failed: 1, archived: 1 })
-    expect([...bucket.files.keys()]).toEqual([namedKey(3, OTHER_DEVICE)])
-    expect(await store.export(id(1))).toBeNull()
-    expect(await store.export(id(5))).toBeNull()
-  } finally {
-    error.mockRestore()
-    await server.stop()
-  }
 })
 
 test('the S3 bucket writes, reads, lists every page and deletes', async () => {

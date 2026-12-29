@@ -1,4 +1,3 @@
-import { z } from 'zod'
 import { deviceId, isOperator, sessionPlayer } from '../auth/routes.ts'
 import { type WebAuth } from '../auth/web-auth.ts'
 import {
@@ -7,7 +6,6 @@ import {
   empty,
   json,
   readBounded,
-  readJson,
   text,
   type Context,
   type Routes,
@@ -52,11 +50,6 @@ async function storage<T>(action: () => Promise<T>): Promise<T> {
 const log = new Logger('forge.web.server.match.BrowserReplayRoutes')
 
 const AFTER_SEQ = /^[+-]?\d{1,18}$/
-
-const deleteRequest = z
-  .object({ deviceId: z.uuid().toLowerCase(), accountId: z.uuid().toLowerCase() })
-  .partial()
-  .refine((player) => player.deviceId ?? player.accountId)
 
 export function replayRoutes(
   auth: WebAuth,
@@ -140,21 +133,6 @@ export function replayRoutes(
         const matchId = ctx.params['matchId'] ?? ''
         const stored = await storage(() => store.delete(matchId))
         return json({ stored, archived: (await archive?.delete(matchId)) ?? null })
-      },
-    },
-    // The games of one player, while games archived with their player's ids remain.
-    '/api/operator/player-replays/delete': {
-      POST: async (ctx) => {
-        if (!operatorOnly(ctx)) {
-          return empty(404)
-        }
-        const player = await readJson(ctx, deleteRequest)
-        const { deleted, failed } = await store.deletePlayer(player)
-        return json({
-          stored: deleted,
-          failed,
-          archived: archive === null ? null : await archive.deletePlayer(player),
-        })
       },
     },
   }

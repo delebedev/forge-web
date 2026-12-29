@@ -150,8 +150,7 @@ that reaches only that bucket.
   runs the game again: seed, decks, inputs and engine build.
 - **What:** `<yyyy>/<mm>/<dd>/<match>.jsonl.zst`, dated by the game's first upload. The first line is the header and status, the later lines
   are the uploaded chunks. A game that goes on replaces its file; a shorter copy never
-  replaces a longer one. Games archived
-  earlier have `.<device>.<account>` after the match, and some have a second file with one more field.
+  replaces a longer one.
 - **Reading a game:** `GET /api/operator/replays/<match>` with the operator token looks on disk, then
   for the most complete file in the archive, under each day since its first game.
   `bun tools/dev/open-archived-replay.ts <file>` writes the `.greplay.json` the operator
@@ -168,9 +167,6 @@ that reaches only that bucket.
   (`archived`). The archive keeps no link to a player, so a game is found only by an id from a report.
   A game continued with "Recover game" is stored twice, up to the failure and in full; each has its own id.
   A browser that still has the game open or saved can send a deleted game again.
-- **Deleting a player's games, for games archived earlier:** `POST /api/operator/player-replays/delete`
-  with `{ "deviceId" }`, `{ "accountId" }` or both removes those on disk and those archived with these ids
-  in their name. It goes once no archived game has them.
 
 Replay storage runs one operation at a time, with at most eight admitted requests waiting.
 Beyond that it answers HTTP 503 with `Retry-After: 10`. A chunk that would exceed the
