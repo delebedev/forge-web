@@ -31,15 +31,19 @@ at their logical paths before publishing. Hosting uses their object URLs.
 
 ## What a player downloads, and when
 
-Opening the site fetches no engine files. A first game needs the whole startup
-set, about 18 MB compressed: 10 MB is the engine and the rest is card data.
+The introduction page fetches no engine files. A browser that has picked a deck
+or started a game skips it: [`/` opens game setup](../client/src/shared/home.ts),
+so the first row below applies. A first game needs the whole startup set, about
+18 MB compressed: 10 MB is the engine and the rest is card data.
 
-| Moment                                                                               | What happens                                                                                                                             |
-| ------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| Game setup opens on a desktop or tablet                                              | The startup set is downloaded into the browser's HTTP cache, three files at a time. Leaving setup cancels it. Finished files stay cached |
-| Game setup opens on a phone or with Save-Data on                                     | Nothing. A phone downloads at Start game, so looking at four-player setup can show the desktop notice without fetching the engine        |
-| A deck list is pasted, a deck is edited, or a Commander deck list is opened in setup | The engine starts to check the deck, on any device. Comparing a Commander matchup starts it too, on desktop. The next match reuses it    |
-| A game starts                                                                        | The worker starts unless one is running, and downloads whatever is not cached                                                            |
+| Moment                                                                                                            | What happens                                                                                                                                       |
+| ----------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Game setup opens on a desktop or tablet                                                                           | The startup set is downloaded into the browser's HTTP cache, three files at a time. Leaving setup cancels it. Finished files stay cached           |
+| Game setup opens on a phone or with Save-Data on                                                                  | Nothing is downloaded ahead of time. The engine waits for one of the moments below                                                                 |
+| A deck list is pasted, or a player opens one of their own Constructed or Commander decks, even without editing it | The engine starts, on any device, to read the list or check the deck. The next match reuses it                                                     |
+| A Commander deck or opponent is chosen in setup, or a complete Commander deck is opened                           | The engine starts, on any device, to work out the bracket. Switching to four players does this only where setup preloads. The next match reuses it |
+| A draft or sealed pool starts                                                                                     | A separate worker starts and downloads what is not cached. The next match does not reuse it                                                        |
+| A game starts                                                                                                     | The worker starts unless one is running, and downloads whatever is not cached                                                                      |
 
 Game setup is the only page that downloads ahead of time, and it never starts
 the engine just to be ready. With the files cached, most of the wait for a first
