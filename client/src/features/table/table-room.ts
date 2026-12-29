@@ -334,11 +334,16 @@ export class TableRoom implements TableSession {
     this.end('left')
   }
 
+  /** The running game cannot go on. The relay takes everybody back to the lobby and says why. */
   private crash(): void {
-    if (this.view.link !== 'over') {
-      this.command({ type: 'close' })
-      this.end('crashed')
+    const { game } = this.host
+    if (!game || this.reported === game) {
+      return
     }
+    this.reported = game
+    this.host.dispose()
+    this.update({ screen: 'dealing', people: nobody })
+    this.report({ type: 'failed', game, player: null })
   }
 
   /** A board stays up, cut off from the table, until the person closes it. */

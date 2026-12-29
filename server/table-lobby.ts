@@ -309,8 +309,12 @@ function applyHost(
       table.stage = 'playing'
       return true
     case 'failed': {
-      if (table.stage !== 'starting' || command.game !== table.game) {
+      if (lobby || command.game !== table.game) {
         return false
+      }
+      if (table.stage === 'playing') {
+        toLobby(table, { how: 'failed', game: table.game, begun: true, refused: null })
+        return true
       }
       const seat = table.seats.find(({ player }) => player !== null && player === command.player)
       const refused = seat?.deck ? { name: seat.name ?? '', deck: seat.deck.name } : null

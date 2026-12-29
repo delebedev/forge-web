@@ -85,12 +85,6 @@ export function ending(end: End, host: boolean): Ending {
         text: 'Forge Web was updated while it was open. Reload the page to join the table.',
         again: 'Reload page',
       }
-    case 'crashed':
-      return {
-        title: 'The game engine stopped',
-        text: 'It ran in this browser, so the table closed for everyone. Open a new table to play again.',
-        open: true,
-      }
     case 'lost':
       return {
         title: 'The connection is lost',

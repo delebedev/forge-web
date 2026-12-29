@@ -42,12 +42,7 @@ test('the lobby names what the start waits for and whom, to each person', () => 
 })
 
 test('every end of a table has its own title and a next step, for host and guest', () => {
-  const ends: TableEnd[] = [
-    ...(Object.keys(TABLE_CLOSE) as TableCloseReason[]),
-    'crashed',
-    'lost',
-    'leaving',
-  ]
+  const ends: TableEnd[] = [...(Object.keys(TABLE_CLOSE) as TableCloseReason[]), 'lost', 'leaving']
   expect(new Set(ends.map((end) => ending(end, false).title)).size).toBe(ends.length)
   for (const end of ends) {
     for (const host of [true, false]) {
@@ -68,6 +63,7 @@ test('the lobby says how the last game ended', () => {
     'Vivi’s deck, Vivi - Spellslinger',
   )
   expect(lastGame({ how: 'failed', game: 1, refused: null })).toContain('could not start')
+  expect(lastGame({ how: 'failed', game: 1, begun: true, refused: null })).toContain('broke')
 })
 
 test('a question to remove someone falls away once they are back or gone', () => {

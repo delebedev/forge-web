@@ -386,6 +386,7 @@ const LAST: Record<string, LastGame> = {
   stopped: { how: 'stopped', game: 1 },
   reloaded: { how: 'host-reloaded', game: 1 },
   failed: { how: 'failed', game: 1, refused: { name: 'Cleo', deck: 'Lands and dragons' } },
+  broken: { how: 'failed', game: 1, begun: true, refused: null },
 }
 
 function after(last: LastGame, says: string): Story {
@@ -417,8 +418,12 @@ export const LastGameFailedWithADeck = after(
   LAST['failed']!,
   'The last game could not start with Cleo’s deck, Lands and dragons.',
 )
+export const LastGameBroke = after(
+  LAST['broken']!,
+  'The last game broke and could not go on, so nobody won. Everyone kept their seat and deck.',
+)
 
-const ENDS: TableEnd[] = [...(Object.keys(TABLE_CLOSE) as TableCloseReason[]), 'crashed', 'lost']
+const ENDS: TableEnd[] = [...(Object.keys(TABLE_CLOSE) as TableCloseReason[]), 'lost']
 
 /** Every way a table ends, one after the other in the same page. */
 export const Ended: StoryObj<Args & { end: TableEnd }> = {

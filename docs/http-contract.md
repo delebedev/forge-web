@@ -129,6 +129,8 @@ a page cannot read the status of a refused upgrade. Only a server that stops or 
 - Each command is answered with the table. One that does not fit the stage or the seat changes nothing.
   Commands sent on a connection that broke may be lost, so after a reconnect the host's page compares
   the table with its game and sends `started` or `finished` again if the relay missed it.
+- `failed` ends a game that cannot start, or one whose engine broke while people played. Everybody
+  returns to the lobby, and the table stays open.
 - `ready` needs a deck. Every return to the lobby, a failed start included, takes back the guests'
   `ready`.
 - Somebody removed in the lobby can open the link again while a seat is open. Somebody who left or was

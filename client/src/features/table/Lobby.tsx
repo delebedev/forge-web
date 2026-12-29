@@ -68,6 +68,9 @@ export function lastGame(last: LastGame): string {
     case 'host-reloaded':
       return 'The last game ended when the host’s page reloaded. Nobody won.'
     case 'failed':
+      if (last.begun) {
+        return 'The last game broke and could not go on, so nobody won. Everyone kept their seat and deck.'
+      }
       return last.refused
         ? `The last game could not start with ${last.refused.name}’s deck, ${last.refused.deck}.`
         : 'The game could not start. Try again, or choose other decks.'
