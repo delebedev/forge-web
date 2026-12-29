@@ -72,7 +72,15 @@ A planned server restart only pauses a table, because the game itself is in the 
 stopping server writes who sits where, with their decks, to `tables.json` in its state directory, and
 the next one reads and deletes it. It is a file and not a table in the database, so that going back to
 the previous release stays possible. Tables end when the server crashes or stays away for over two
-minutes. Two-player rooms, draft pods and the duels of a pod end with every restart.
+minutes.
+
+The next server may start before the old one stops, so that something always answers. A server writes
+the file as the last thing it does with the state directory, also without tables: it says that the old
+one is done. The next one looks for it for 60 seconds, adds its tables to those opened meanwhile, and
+only then archives replays. This works between any two releases that do it, in both directions. A
+release from before it reads the file only at its start, so there the newer one has to stop first.
+
+Two-player rooms, draft pods and the duels of a pod end with every restart.
 
 Two-player rooms (`/api/friends/rooms`, `/play/friend#<code>`) stay for pages and links from before
 tables had a lobby. They can go a release later.

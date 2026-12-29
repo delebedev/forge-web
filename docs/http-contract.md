@@ -142,6 +142,9 @@ a page cannot read the status of a refused upgrade. Only a stopping server refus
   waits for them on the new server, 120 seconds for its host. If the server cannot save its tables, it
   closes them with `restart`. While it stops, it answers 503 to a new table and to every connection,
   because `gone` would end a table that is only paused.
+- A new server may start while the old one still runs on the same state directory. Until the old one has
+  stopped, for at most 60 seconds, the new one answers 503 to a connection for a code it does not know,
+  for the same reason. Every start does so, because a server cannot tell whether another one runs.
 
 When a table closes the server logs one line: a random id, the reason, the format, the stage, counts of
 games, guests, reconnects, messages and bytes, the duration, a hash of the host's cookie and the host's
