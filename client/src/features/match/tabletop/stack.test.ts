@@ -20,7 +20,6 @@ function entry(over: Partial<CardView> = {}): CardView {
     typeLine: '',
     manaCost: '',
     powerToughness: '',
-    imageUrl: '',
     tapped: false,
     attacking: false,
     playableLand: false,

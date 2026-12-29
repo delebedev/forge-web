@@ -74,7 +74,7 @@ test('a live copy changes the board and target prompt without changing the offer
     persistentAnnotations: [row],
   })
   const board = buildBoardProjection(live, cards, false)
-  const displayed = { instanceId: 101, name: 'Prodigal Pyromancer', imageUrl: artwork }
+  const displayed = { instanceId: 101, name: 'Prodigal Pyromancer', artwork: { imageUrl: artwork } }
   expect(board.battlefield[0]).toMatchObject({
     ...displayed,
     rulesText: '{T}: This creature deals 1 damage to any target.',
@@ -195,7 +195,7 @@ test('a visible copy fetches and publishes its missing metadata, without fetchin
     try {
       result.resolve(new Map([[copiedGrpId, cards.get(copiedGrpId)!]]))
       await published.promise
-      expect(store.snapshot().battlefield[0]?.imageUrl).toBe(artwork)
+      expect(store.snapshot().battlefield[0]?.artwork?.imageUrl).toBe(artwork)
       expect(store.snapshot().battlefield[1]?.faceDown).toBe(true)
     } finally {
       unsubscribe()

@@ -19,7 +19,6 @@ const bitingPalmNinja: CardView = {
   playableLand: false,
   playableSpell: false,
   playableActivation: false,
-  imageUrl: '',
   controllerSeatId: 1,
   keywords: ['Menace', 'Ninjutsu'],
 }
@@ -265,7 +264,6 @@ export const Loyalty: Story = {
       typeLine: 'Legendary Planeswalker — Jace',
       manaCost: '{1}{U}{U}',
       powerToughness: '',
-      imageUrl: '',
       controllerSeatId: 1,
       tapped: false,
       attacking: false,

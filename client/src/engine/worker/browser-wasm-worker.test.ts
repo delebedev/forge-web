@@ -67,7 +67,9 @@ type Fixture = {
 async function wasmWorker(options: Fixture = {}) {
   // The content of each `.br` asset; `files` holds what is stored.
   const contents: Record<string, Uint8Array> = {
-    'catalog/card-images.json.br': text('{"0:island":["island.jpg"]}'),
+    'catalog/card-images.json.br': text(
+      '{"0:island":["island.jpg",null],"artist:0:island":["Painter",null]}',
+    ),
     'wasm/engine-wasm.wasm.br': options.module ?? RAW_MODULE,
   }
   const files: Record<string, Uint8Array> = {
@@ -568,7 +570,7 @@ test('each command calls its module export with its arguments and reads its answ
       { type: 'metadata', ids: [7, 8] },
       ['metadata', '7,8'],
       {
-        7: { name: 'Island', imageUrl: 'island.jpg' },
+        7: { name: 'Island', imageUrl: 'island.jpg', artist: 'Painter' },
         8: { name: 'Elf Token', imageUrl: null },
       },
     ],
@@ -688,7 +690,7 @@ test('metadata is answered while an AI turn holds the queue, but waits for the c
   worker.send({ type: 'send', seat: 1, id: 3, payload: new Uint8Array([1]) })
   await started(worker, 3)
   worker.send({ type: 'metadata', id: 4, ids: [7] })
-  const island = { 7: { name: 'Island', imageUrl: 'island.jpg' } }
+  const island = { 7: { name: 'Island', imageUrl: 'island.jpg', artist: 'Painter' } }
   expect((await worker.settled(4))?.result).toEqual(island)
   const ids = (event: string) =>
     worker.events.filter((e) => e.event === event).map((e) => (e.data as { id: number }).id)

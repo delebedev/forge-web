@@ -22,8 +22,12 @@ export function CardPreviewFace({
 }) {
   return (
     <div className={styles.cardPreview}>
-      {/\bDungeon\b/i.test(body.typeLine) && body.imageUrl && !hideCardArt ? (
-        <img className={styles.dungeonPreview} src={cardPicture(body.imageUrl)} alt={body.name} />
+      {/\bDungeon\b/i.test(body.typeLine) && body.artwork && !hideCardArt ? (
+        <img
+          className={styles.dungeonPreview}
+          src={cardPicture(body.artwork.imageUrl)}
+          alt={body.name}
+        />
       ) : (
         <ComposedCardBody card={body} readingSize={readingSize} showFaceRules />
       )}

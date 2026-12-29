@@ -473,10 +473,14 @@ test('non-hand action cards use current zones and the offered face while the boa
   expect(
     store
       .snapshot()
-      .nonHandActionCards.map(({ card, action }) => [card.name, card.imageUrl, action.zoneType]),
+      .nonHandActionCards.map(({ card, action }) => [
+        card.name,
+        card.artwork?.imageUrl,
+        action.zoneType,
+      ]),
   ).toEqual([
     ['Disturb back', 'back.jpg', ZoneType.Graveyard],
-    ['Exiled spell', '', ZoneType.Exile],
+    ['Exiled spell', undefined, ZoneType.Exile],
   ])
   expect(hasPlayOf(store.snapshot())).toBe(true)
   await store.performLegalAction(store.snapshot().nonHandActionCards[0]!.action)

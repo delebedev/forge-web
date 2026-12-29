@@ -1,3 +1,4 @@
+import { artworkFrom, type CardArtwork, type ArtworkFields } from './card-artwork'
 import { loadedCardIndex } from './card-index'
 import { cardPicture } from './card-picture'
 
@@ -39,20 +40,28 @@ function cropped(imageUrl: string): string {
 
 /** Artwork from the loaded card index; the image route serves surfaces that render before it loads. */
 export function scryfallUrl(card: ScryfallCard): string {
+  return cardArtwork(card).imageUrl
+}
+
+export function cardArtwork(card: ScryfallCard): CardArtwork {
   if (card.isFaceDown) {
-    return CARD_BACK_URL
+    return { imageUrl: CARD_BACK_URL }
   }
   const index = loadedCardIndex()
   if (index) {
-    return index.imageUrl(card.name, card.isTransformed) ?? CARD_BACK_URL
+    return index.artwork(card.name, card.isTransformed) ?? { imageUrl: CARD_BACK_URL }
   }
   const face = card.isTransformed ? '&face=back' : ''
-  return `/api/public/cards/image?name=${encodeURIComponent(card.name)}&version=normal${face}`
+  return {
+    imageUrl: `/api/public/cards/image?name=${encodeURIComponent(card.name)}&version=normal${face}`,
+  }
 }
 
-export function normalizeCardImageUrl(name: string | null, imageUrl: string | null): string | null {
-  if (!name || !imageUrl?.startsWith('https://api.scryfall.com/')) {
-    return imageUrl
+/** Legacy API links select a printing again, so its credit must come from the same lookup. */
+export function replayArtwork(name: string | null, fields: ArtworkFields) {
+  const saved = artworkFrom(fields)
+  if (name && saved?.imageUrl.startsWith('https://api.scryfall.com/')) {
+    return cardArtwork({ name, isTransformed: saved.imageUrl.includes('face=back') })
   }
-  return scryfallUrl({ name, isTransformed: imageUrl.includes('face=back') })
+  return saved
 }

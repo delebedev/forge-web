@@ -28,7 +28,6 @@ function permanent(name: string, overrides: Partial<CardView> = {}): CardView {
     playableLand: false,
     playableSpell: false,
     playableActivation: false,
-    imageUrl: '',
     controllerSeatId: 1,
     keywords: [],
     ...overrides,
@@ -331,7 +330,10 @@ const choiceNames = (tapped: CardView[], others: CardView[] = []) =>
   manaChoices(tapped.map(tapOffer), [...tapped, ...others]).map(({ name }) => name)
 
 test('a payment lists copies in the same state once, and nothing when that leaves one choice', () => {
-  const forests = [permanent('Forest'), permanent('Forest', { grpId: 9, imageUrl: 'other-art' })]
+  const forests = [
+    permanent('Forest'),
+    permanent('Forest', { grpId: 9, artwork: { imageUrl: 'other-art' } }),
+  ]
   expect(choiceNames(forests)).toEqual([])
   expect(choiceNames([...forests, permanent('Island')])).toEqual(['Tap Forest', 'Tap Island'])
 })

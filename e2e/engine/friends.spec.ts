@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { readFileSync } from 'node:fs'
 import { ActionType, ZoneType, type ZoneInfo } from '../../client/src/engine/generated/gre'
 import { decodeMessage } from '../../client/src/engine/wire/gre-proto'
 import { readTablePacket } from '../../client/src/features/table/table-link'
@@ -62,9 +63,15 @@ async function expectPrivateHand(frames: readonly Uint8Array[], guestSeat: numbe
   expect(leaked).toEqual([])
 }
 
+/** Asks the server to stop, as a deployment does. The suite then starts it again. */
+function restartServer() {
+  const file = test.info().config.metadata['serverPid'] as string
+  process.kill(Number(readFileSync(file, 'utf8')), 'SIGTERM')
+}
+
 // Only real pages, a worker and the relay together can prove each move reaches the other player
 // without the relay also giving the guest the host's private cards.
-test('two friends exchange moves without exposing the host’s hand', async ({
+test('two friends exchange moves over a server restart without exposing the host’s hand', async ({
   page: host,
   browser,
   baseURL,
@@ -90,9 +97,14 @@ test('two friends exchange moves without exposing the host’s hand', async ({
     await button(host, 'Start game').click()
 
     // Each player has a different hand, and the engine may ask either player first.
-    await Promise.all(
-      [host, guest].map((page) => button(page, 'Keep hand').click({ timeout: 90_000 })),
-    )
+    const hostKeeps = button(host, 'Keep hand').click({ timeout: 120_000 })
+    await button(guest, 'Keep hand').waitFor({ timeout: 90_000 })
+    // The guest's open decision comes back with the table, and its answer still counts.
+    const received = guestFrames.length
+    restartServer()
+    await expect.poll(() => guestFrames.length, { timeout: 30_000 }).toBeGreaterThan(received)
+    await button(guest, 'Keep hand').click()
+    await hostKeeps
     await expect(handZone(host).and(host.locator('[data-card="Mountain"]'))).toHaveCount(7)
     await expect(handZone(guest).and(guest.locator('[data-card="Forest"]'))).toHaveCount(7)
 

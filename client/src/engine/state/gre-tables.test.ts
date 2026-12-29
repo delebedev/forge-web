@@ -240,7 +240,7 @@ test('Full GSM builds opening hand selectors', () => {
 
   expect(hand).toHaveLength(7)
   expect(hand[0]?.name).toBe('Plains')
-  expect(hand[0]?.imageUrl).toBe('https://cards.scryfall.io/normal/front/test.jpg')
+  expect(hand[0]?.artwork?.imageUrl).toBe('https://cards.scryfall.io/normal/front/test.jpg')
   expect(hand[0]?.playableLand).toBe(true)
   expect(hand[0]).toMatchObject({ setCode: 'M21', rarity: 'BasicLand' })
 })
@@ -530,12 +530,14 @@ test('stack abilities use source card metadata without changing ability identity
       },
     ],
   })
-  const metadata = new Map([[75446, { grpId: 75446, name: 'Goblin', imageUrl: '/goblin.jpg' }]])
+  const metadata = new Map([
+    [75446, { grpId: 75446, name: 'Goblin', imageUrl: '/goblin.jpg', artist: 'Creator' }],
+  ])
   expect(cardsInZone(tables, ZoneType.Stack, 0, [], metadata)[0]).toMatchObject({
     instanceId: 301,
     grpId: 900001,
     name: 'Goblin',
-    imageUrl: '/goblin.jpg',
+    artwork: { imageUrl: '/goblin.jpg', artist: 'Creator' },
     objectType: GameObjectType.Ability,
   })
 })

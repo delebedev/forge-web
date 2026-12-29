@@ -77,7 +77,7 @@ product journey proves that a pasted deck can start a real game.
 | `product` | Draft auto-picks, auto-builds, plays one game and saves its result | The drafted pool cannot reach a real game with a saved result |
 | `engine` | Reload a running match and continue | The save and the rebuilt engine disagree |
 | `engine` | Recover a match after its worker crashes | A replacement worker cannot restore play |
-| `engine` | Two people exchange moves while the guest cannot see the host's hand | The browser table cannot exchange moves or exposes the host's hand |
+| `engine` | Two people exchange moves over a planned server restart while the guest cannot see the host's hand | The browser table cannot exchange moves, exposes the host's hand or loses the game and an open decision in a restart |
 
 No other Web CI test starts a real browser game. `product` also runs four
 no-game bootstrap checks. [The manifest](../../e2e/suites.json) defines suite

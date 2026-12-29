@@ -1,4 +1,7 @@
 import { LoadingStatus } from '@shared/ui/LoadingStatus'
+import { reviewEvents } from '@shared/observability/analytics-review'
+import { TurnStrip } from './TurnStrip'
+import { timelineTurns, turnPreview } from './timeline-turns'
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
 import { priority } from '@engine/priority/priority'
 import { recordCourseResult } from '@shared/api/course-records'
@@ -11,8 +14,8 @@ import {
 import { greSession, type GreSessionSnapshot } from '@engine/runtime/gre-session'
 import { launchFailure, type LaunchError } from './launch-failure'
 import { greStore } from '@engine/runtime/gre-store'
-import { StaleActionError } from '@engine/runtime/action-notice'
-import type { LegalAction } from '@engine/state/gre-view-types'
+import { boardCommands } from './board-commands'
+
 import { useBoardSnapshot } from '@engine/runtime/hooks'
 import type { GreStartConfig } from '@engine/runtime/start'
 import { useBoardReport } from './useBoardReport'
@@ -23,17 +26,9 @@ import { usePrioritySnapshot } from './priority-runtime'
 import styles from './GrePlay.module.css'
 import { BrowserStoppedPanel } from './BrowserStoppedPanel'
 
+const GameReview = lazy(() => import('./GameReview'))
 const SaveMoment =
   import.meta.env.MODE === 'board-review' ? lazy(() => import('@features/dev/SaveMoment')) : null
-
-/** A play the engine stopped offering is already explained on the board. */
-function playLegalAction(action: LegalAction): void {
-  greStore.performLegalAction(action).catch((error: unknown) => {
-    if (!(error instanceof StaleActionError)) {
-      throw error
-    }
-  })
-}
 
 function isAbortError(error: unknown): boolean {
   return (
@@ -236,20 +231,73 @@ export function GrePlay({
   }, [autoStart, initialConfig, launchKey])
 
   // Only the host binds commands. Replays and recovery states receive none.
-  const commands = inputEnabled
-    ? {
-        binding: greStore.bindPrompt(board.prompt),
-        play: playLegalAction,
-        pass: () => void greStore.passPriority(),
-        resolveAll: () => void priority.resolveAll(),
-        endTurn: () => void priority.passToEndOfTurn(),
-      }
-    : undefined
+  const commands = inputEnabled ? boardCommands(greStore, priority, board.prompt) : undefined
 
   function startConfiguredGame(): void {
     greSession.startBrowser({ seat1Deck, seat2Deck, gameType: 'constructed' })
   }
 
+  const [review, setReview] = useState<{
+    journal: NonNullable<ReturnType<typeof greStore.browserReplaySnapshot>>
+    initialTurn?: number
+    historyEvent?: { id: number; stateId: number }
+    events: ReturnType<typeof reviewEvents>
+  }>()
+  const canReview =
+    interactive &&
+    tableControls === undefined &&
+    initialConfig?.execution === 'browser' &&
+    !initialConfig.privateMatch &&
+    (board.connected || board.gameOver)
+  const showStrip =
+    canReview && board.turnNumber > 0 && (board.gameOver || !initialConfig?.puzzleText)
+  const timelineScroll = useRef<{ last: number; top: number } | null>(null)
+  const available = useRef('')
+  const events = reviewEvents(board.currentMatchId, board.gameOver)
+  useEffect(() => {
+    if (canReview && available.current !== board.currentMatchId) {
+      available.current = board.currentMatchId
+      events.report('available')
+    }
+  }, [canReview, board.currentMatchId, events])
+  async function previewTurn(turn: number) {
+    const journal = greStore.browserReplaySnapshot()
+    if (!journal) {
+      return
+    }
+    const { reviewMoments } = await import('@engine/runtime/practice')
+    const stops = await reviewMoments(journal)
+    const target = timelineTurns(stops).find((t) => stops[t.start]?.turn === turn)
+    return target ? turnPreview(stops, target.focus) : undefined
+  }
+  const showReview = (
+    entry: 'timeline' | 'history' | 'menu' | 'result',
+    initialTurn?: number,
+    historyEvent?: { id: number; stateId: number },
+  ) => {
+    const session = reviewEvents(board.currentMatchId, board.gameOver, entry)
+    session.report('open')
+    const snapshot = greStore.browserReplaySnapshot()
+    if (!snapshot || snapshot.matchId !== board.currentMatchId) {
+      session.report('failed')
+      return
+    }
+    setReview({ journal: structuredClone(snapshot), initialTurn, historyEvent, events: session })
+  }
+  if (canReview && review && review.journal.matchId === board.currentMatchId) {
+    return (
+      <Suspense fallback={<p>Opening review…</p>}>
+        <GameReview
+          {...review}
+          timelineScroll={timelineScroll}
+          onReportBug={reportBug}
+          config={initialConfig}
+          finished={board.gameOver}
+          close={() => setReview(undefined)}
+        />
+      </Suspense>
+    )
+  }
   const Container = spectator ? 'div' : 'main'
   return (
     <Container
@@ -498,20 +546,61 @@ export function GrePlay({
                     )}
                   </section>
                 )}
+                {canReview && board.turnNumber === 0 && (
+                  <button
+                    type="button"
+                    className={styles.review}
+                    onClick={() => showReview('result')}
+                  >
+                    Review game
+                  </button>
+                )}
                 {outcomeExtra}
               </>
             }
             extraSettings={
-              SaveMoment &&
-              interactive &&
-              tableControls === undefined &&
-              !initialConfig?.privateMatch && (
-                <Suspense fallback={null}>
-                  <SaveMoment board={board} puzzle={initialConfig?.challengeId} />
-                </Suspense>
-              )
+              <>
+                {canReview && (
+                  <button
+                    type="button"
+                    className={cx(styles.reviewMenu, showStrip && styles.compactOnly)}
+                    data-close-options
+                    onClick={() => showReview('menu')}
+                  >
+                    Review game
+                  </button>
+                )}
+                {SaveMoment &&
+                  interactive &&
+                  tableControls === undefined &&
+                  !initialConfig?.privateMatch && (
+                    <Suspense fallback={null}>
+                      <SaveMoment board={board} puzzle={initialConfig?.challengeId} />
+                    </Suspense>
+                  )}
+              </>
             }
             tableControls={tableControls}
+            onReviewResult={canReview ? () => events.report('final-board') : undefined}
+            onHistory={
+              canReview
+                ? (turn, id, stateId) => showReview('history', turn, { id, stateId })
+                : undefined
+            }
+            timeline={
+              showStrip && (
+                <TurnStrip
+                  key={board.currentMatchId}
+                  last={board.turnNumber}
+                  scroll={timelineScroll}
+                  selected={board.turnNumber}
+                  live={!board.gameOver}
+                  onHelp={() => events.report('help')}
+                  choose={(turn) => showReview('timeline', turn)}
+                  preview={previewTurn}
+                />
+              )
+            }
             onReportBug={tableControls !== undefined ? undefined : reportBug}
             visitor={interactive && <BoardFamiliar board={board} />}
           />

@@ -74,7 +74,6 @@ const debugCard: CardView = {
   playableLand: false,
   playableSpell: true,
   playableActivation: false,
-  imageUrl: '',
   controllerSeatId: 1,
 }
 

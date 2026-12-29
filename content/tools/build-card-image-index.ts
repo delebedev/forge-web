@@ -106,16 +106,32 @@ export async function buildIndex(
   sourceUpdatedAt: string,
   tokenScripts: Map<string, string> = new Map(),
 ): Promise<{ count: number; tokensWithoutImage: string[] }> {
+  // Follow the chosen URL through name collisions and token script matching.
+  const artists = new Map<string, string>()
+  function rememberArtist(face: Record<string, unknown>) {
+    const url = normalImageUrl(face['image_uris'])
+    const artist = face['artist']
+    if (url && typeof artist === 'string' && artist.trim()) {
+      artists.set(url, artist.trim())
+    }
+  }
   const printings: Printing[] = []
   const selected = new Map<string, Map<number, Selected>>()
   for await (const value of cards) {
     if (typeof value !== 'object' || value === null) {
       continue
     }
-    printings.push(...printingsOf(value as Record<string, unknown>))
-    for (const [name, token, normal, back, sourceId, releasedAt] of candidateRows(
-      value as Record<string, unknown>,
-    )) {
+    const card = value as Record<string, unknown>
+    rememberArtist(card)
+    if (Array.isArray(card['card_faces'])) {
+      for (const face of card['card_faces']) {
+        if (face && typeof face === 'object') {
+          rememberArtist(face)
+        }
+      }
+    }
+    printings.push(...printingsOf(card))
+    for (const [name, token, normal, back, sourceId, releasedAt] of candidateRows(card)) {
       const key = name.trim().toLowerCase()
       let byToken = selected.get(key)
       if (byToken === undefined) {
@@ -153,23 +169,26 @@ export async function buildIndex(
           is_token INTEGER NOT NULL CHECK (is_token IN (0, 1)),
           normal_url TEXT NOT NULL,
           back_url TEXT,
+          artist TEXT,
+          back_artist TEXT,
           PRIMARY KEY (lookup_name, is_token)
         ) WITHOUT ROWID;
         CREATE TABLE token_images (
           script TEXT PRIMARY KEY,
-          normal_url TEXT
+          normal_url TEXT,
+          artist TEXT
         ) WITHOUT ROWID;
       `)
       const insertMetadata = database.prepare('INSERT INTO metadata(key, value) VALUES (?, ?)')
       const insertImage = database.prepare(
-        'INSERT INTO card_images(lookup_name, is_token, normal_url, back_url) VALUES (?, ?, ?, ?)',
+        'INSERT INTO card_images(lookup_name, is_token, normal_url, back_url, artist, back_artist) VALUES (?, ?, ?, ?, ?, ?)',
       )
       const insertToken = database.prepare(
-        'INSERT INTO token_images(script, normal_url) VALUES (?, ?)',
+        'INSERT INTO token_images(script, normal_url, artist) VALUES (?, ?, ?)',
       )
       database.transaction(() => {
         for (const [key, value] of [
-          ['schema_version', '1'],
+          ['schema_version', '2'],
           ['source_uri', sourceUri],
           ['source_updated_at', sourceUpdatedAt],
           ['generated_at', new Date().toISOString().replace('Z', '+00:00')],
@@ -178,11 +197,18 @@ export async function buildIndex(
         }
         for (const [lookupName, byToken] of selected) {
           for (const [token, row] of byToken) {
-            insertImage.run(lookupName, token, row.normal, row.back)
+            insertImage.run(
+              lookupName,
+              token,
+              row.normal,
+              row.back,
+              artists.get(row.normal) ?? null,
+              row.back ? (artists.get(row.back) ?? null) : null,
+            )
           }
         }
         for (const [script, normal] of tokens) {
-          insertToken.run(script, normal)
+          insertToken.run(script, normal, normal ? (artists.get(normal) ?? null) : null)
         }
       })()
       database.exec('ANALYZE')

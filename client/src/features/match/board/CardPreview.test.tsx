@@ -13,7 +13,10 @@ test('face-down inspection exposes neither identity nor mechanic help', () => {
     manaCost: '{2}{U}',
     powerToughness: '3/2',
     rulesText: 'Ninjutsu {1}{U}\nFlying',
-    imageUrl: 'https://cards.scryfall.io/normal/front/secret.jpg',
+    artwork: {
+      imageUrl: 'https://cards.scryfall.io/normal/front/secret.jpg',
+      artist: 'Secret painter',
+    },
     faceDown: true,
     controllerSeatId: 2,
     tapped: false,
@@ -35,6 +38,8 @@ test('face-down inspection exposes neither identity nor mechanic help', () => {
 
   expect(html).toContain('aria-label="Face-down card inspection"')
   expect(html).not.toContain('Secret creature')
+  expect(html).not.toContain('Secret painter')
+  expect(html).not.toContain('secret.jpg')
   expect(html).not.toContain('Ninjutsu')
   expect(html).not.toContain('Secret help.')
 })
@@ -48,7 +53,6 @@ test('an owned face-down card is inspected by its printed face, marked as hidden
     manaCost: '{2}{U}',
     powerToughness: '3/2',
     rulesText: 'Ninjutsu {1}{U}\nFlying',
-    imageUrl: '',
     faceDown: false,
     controllerSeatId: 1,
     tapped: false,
@@ -109,7 +113,7 @@ test('dungeon inspection shows its full image', () => {
     typeLine: 'Dungeon',
     manaCost: '',
     powerToughness: '',
-    imageUrl: 'https://cards.scryfall.io/normal/front/dungeon.jpg',
+    artwork: { imageUrl: 'https://cards.scryfall.io/normal/front/dungeon.jpg' },
     controllerSeatId: 1,
     tapped: false,
     attacking: false,
@@ -134,7 +138,6 @@ test('the preview names the damage marked on a creature, and nothing without it'
     typeLine: 'Creature — Beast',
     manaCost: '{G}{G}',
     powerToughness: '3/3',
-    imageUrl: '',
     controllerSeatId: 2,
     tapped: false,
     attacking: false,
@@ -157,7 +160,6 @@ test('inspection explains a turn allowance separately from an already used abili
     typeLine: 'Planeswalker',
     manaCost: '',
     powerToughness: '',
-    imageUrl: '',
     controllerSeatId: 1,
     tapped: false,
     attacking: false,
@@ -182,7 +184,6 @@ test('attributes help to the reverse face only when inspection shows its rules',
     name: 'Imperial Moth',
     typeLine: 'Creature — Insect',
     manaCost: '',
-    imageUrl: '',
     powerToughness: '2/4',
     rulesText: 'Flying',
     mechanicHelp: [
@@ -201,7 +202,6 @@ test('attributes help to the reverse face only when inspection shows its rules',
     typeLine: 'Creature',
     manaCost: '',
     powerToughness: '',
-    imageUrl: '',
     controllerSeatId: 1,
     tapped: false,
     attacking: false,
@@ -243,7 +243,6 @@ test('Adventure and Omen keep the main-face reminder in its passive panel', () =
     name: 'Other',
     typeLine: 'Sorcery',
     manaCost: '',
-    imageUrl: '',
     powerToughness: '',
     rulesText: 'Draw a card.',
   }
@@ -255,7 +254,6 @@ test('Adventure and Omen keep the main-face reminder in its passive panel', () =
       typeLine: 'Creature',
       manaCost: '',
       powerToughness: '',
-      imageUrl: '',
       tapped: false,
       attacking: false,
       playableLand: false,
