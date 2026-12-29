@@ -371,7 +371,7 @@ it('rejects a different prompt instead of enabling stale decisions', async () =>
   )
 })
 
-it('tells a saved request the replay never reached from one that changed', async () => {
+it('tells a saved request the replay did not stand at from one that changed', async () => {
   const f = await fixture()
   const plan = await journalPlan(f.journal)
   plan.target!.request = { ...plan.target!.request, type: GREMessageType.GroupReq }

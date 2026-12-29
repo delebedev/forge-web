@@ -162,3 +162,15 @@ it('names the cause from the page load that found the marker', () => {
   expect(lostCause(lost, { navigation: 'navigate' })).toBe('closed')
   expect(lostCause(lost, { sessionAttemptId: 'attempt-9', navigation: 'reload' })).toBe('closed')
 })
+
+it('knows a killed page from a closed one, before and after reporting it lost', async () => {
+  for (const killed of [true, false]) {
+    const origin = fakeOrigin()
+    const tab = playing(origin)
+    tab.close(!killed)
+    const next = new LiveMatchMarkers(origin.page().marker)
+    expect(next.pageDied(marker.attemptId)).toBe(killed)
+    await next.reportLost({}, engineA)
+    expect(next.pageDied(marker.attemptId)).toBe(killed)
+  }
+})

@@ -2561,7 +2561,14 @@ describe('resuming a saved browser match', () => {
           inputCount: 0,
           request: {},
           stateId: 1,
-          fingerprint: JSON.stringify({ board: { players: [1, 2, 3, 4], battlefield: [5, 6] } }),
+          fingerprint: JSON.stringify({
+            board: {
+              players: [1, 2, 3, 4],
+              battlefield: [5, 6],
+              opponentBattlefield: [7],
+              seatBoards: [{ battlefield: [5, 6] }, { battlefield: [7] }, { battlefield: [8, 9] }],
+            },
+          }),
         },
       })
       const load = async () => {
@@ -2580,7 +2587,7 @@ describe('resuming a saved browser match', () => {
       const original = structuredClone(f.saved.saved)
       await f.load()
       expect(f.events()).toEqual([
-        expect.objectContaining({ outcome: 'started', reopened: 0, players: 4, boardObjects: 2 }),
+        expect.objectContaining({ outcome: 'started', reopened: 0, players: 4, boardObjects: 5 }),
       ])
       await f.load()
       expect(f.events()).toEqual([

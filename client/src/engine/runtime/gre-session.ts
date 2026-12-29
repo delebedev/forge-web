@@ -871,6 +871,7 @@ export class GreSessionStore {
     this.browserStartedAt = performance.now()
     this.notify()
     if (via === 'offer') {
+      this.reopenings.allowOne(saved.config.matchId)
       if (config.challengeId && config.returnPath !== '/challenges') {
         reactNavigate(`/challenge/${config.challengeId}`, false, { resumePuzzle: true })
       } else {

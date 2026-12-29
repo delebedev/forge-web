@@ -256,10 +256,10 @@ export async function replayBrowserMatch(
       sequence,
       decision,
     )
-  /** The saved request is not among the replayed messages, or is there with other content. */
+  /** The replay stands at a request of another type, or at the saved type with other content. */
   const requestDiffers = (type: number | undefined, replayed: GREToClientMessage[]) =>
     differs('decision-differs', undefined, {
-      found: replayed.some((message) => message.type === type) ? 'changed' : 'absent',
+      found: latestDecision(replayed)?.type === type ? 'changed' : 'absent',
       request: Object.entries(GREMessageType).find(([, value]) => value === type)?.[0] ?? 'unknown',
     })
   if (

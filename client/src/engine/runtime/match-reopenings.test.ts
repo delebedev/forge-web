@@ -1,6 +1,7 @@
 import { afterEach, expect, it } from 'bun:test'
 import { localStore } from '@shared/browser-storage'
-import { MatchReopenings } from './match-reopenings'
+import { MatchReopenings, savedMatchSize } from './match-reopenings'
+import type { SavedMatch } from './saved-match'
 
 afterEach(() => localStore.removeItem('forge:gre:reopenings'))
 
@@ -22,4 +23,29 @@ it.each([
   expect(next.stopped('match')).toBe(counts)
   expect(next.times('match')).toBe(2)
   expect(next.stopped('another match')).toBe(false)
+})
+
+it('a retry the player asked for survives a page reload, and is one retry', () => {
+  const page = () => new MatchReopenings(new EventTarget())
+  page().start('match', 'attempt', 'reload')('failed')
+  page().start('match', 'attempt', 'reload')('failed')
+  page().allowOne('match')
+  expect(page().stopped('match')).toBe(false)
+  page().start('match', 'attempt', 'reload')('failed')
+  expect(page().stopped('match')).toBe(true)
+})
+
+it("counts both players' permanents, and nothing before the first saved decision", () => {
+  const saved = (checkpoint?: unknown) =>
+    ({ inputs: [1, 2], turn: 3, checkpoint }) as unknown as SavedMatch
+  const fingerprint = JSON.stringify({
+    board: { players: [1, 2], battlefield: [5], opponentBattlefield: [6, 7] },
+  })
+  expect(savedMatchSize(saved({ fingerprint }))).toEqual({
+    inputs: 2,
+    turn: 3,
+    players: 2,
+    boardObjects: 3,
+  })
+  expect(savedMatchSize(saved())).toEqual({ inputs: 2, turn: 3 })
 })

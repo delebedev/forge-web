@@ -317,7 +317,7 @@ or `reconnect-state-id-differs` (the Full state is not the next state). These
 sequence errors carry `recovery_phase` (`checkpoint` or `reconnect`),
 `expected_state_id` and, when present, `actual_state_id`. A `decision-differs` found
 at the saved decision carries `saved_request` on `game-resume` and `game-recovery`: `absent`
-(the replay never sent a request of that type) or `changed` (it did, with other content),
+(the replay stood at a request of another type) or `changed` (the same type, other content),
 and `request_type`, the request's type name such as `GroupReq`, never its content.
 Other reasons include
 `state-differs` (the replayed board is not the saved
@@ -353,7 +353,7 @@ the attempt that did not start, starts nothing and tells the player the game cou
 `retry-stopped` does not end an attempt: one the player reloaded has already sent `cancelled`, and
 one whose page was killed has no other end.
 `game-resume` events of a reopening carry the size of the match at its saved decision: `inputs`,
-`turn`, `players` and `board_objects` (permanents on the battlefield). `reopened` counts the
+`turn`, `players` and `board_objects` (all players' permanents). `reopened` counts the
 earlier reopenings of the same match in this browser. `page_died` means the page that held the
 match went away without a `pagehide`, so the browser killed it or a crash did.
 When a page goes away during a reopening, the next page load that reopens the match sends

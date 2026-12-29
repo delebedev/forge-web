@@ -87,6 +87,13 @@ export class MatchReopenings {
     return stored(matchId).failed >= FAILED_LIMIT
   }
 
+  /** The player asked for one more, which also holds if the page first reloads for a new release. */
+  allowOne(matchId: string): void {
+    if (this.stopped(matchId)) {
+      write({ ...stored(matchId), failed: FAILED_LIMIT - 1 })
+    }
+  }
+
   /** Starts one; the returned function ends it and says how far it got. */
   start(
     matchId: string,
@@ -145,12 +152,23 @@ export function savedMatchSize(saved: SavedMatch): {
   const size = { inputs: saved.inputs.length, turn: saved.turn }
   try {
     const { board } = JSON.parse(saved.checkpoint?.fingerprint ?? '{}') as {
-      board?: { players?: unknown[]; battlefield?: unknown[] }
+      board?: {
+        players?: unknown[]
+        battlefield?: unknown[]
+        opponentBattlefield?: unknown[]
+        seatBoards?: { battlefield: unknown[] }[]
+      }
     }
+    // Only a game of more than two players has a board per seat.
+    const sides =
+      board?.seatBoards?.map((seat) => seat.battlefield) ??
+      [board?.battlefield, board?.opponentBattlefield].filter((side) => side != null)
     return {
       ...size,
       ...(board?.players ? { players: board.players.length } : {}),
-      ...(board?.battlefield ? { boardObjects: board.battlefield.length } : {}),
+      ...(sides.length > 0
+        ? { boardObjects: sides.reduce((sum, side) => sum + side.length, 0) }
+        : {}),
     }
   } catch {
     return size
