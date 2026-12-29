@@ -1,3 +1,4 @@
+import '@shell/public-theme.css'
 import type { PromptBinding } from '@engine/runtime/prompts/family'
 import { useEffect, useState, type ReactNode } from 'react'
 import type { BoardSnapshot } from '@engine/runtime/snapshot'

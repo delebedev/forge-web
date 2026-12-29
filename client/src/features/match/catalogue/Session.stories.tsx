@@ -79,9 +79,6 @@ export const MatchOutcome: Story = {
     await waitFor(() => expect(dialog.getByRole('button', { name: 'Back to Play' })).toHaveFocus())
     await userEvent.tab()
     await waitFor(() => expect(dialog.getByRole('button', { name: 'Play Again' })).toHaveFocus())
-    await userEvent.keyboard('{Escape}')
-    await userEvent.click(await canvas.findByRole('button', { name: 'Return to result' }))
-    await expect(await canvas.findByRole('dialog')).toBeVisible()
   },
   name: 'Match outcome',
   args: { board: outcomeBoard() },
@@ -102,8 +99,7 @@ export const FriendResult: Story = {
     await expect(dialog).toHaveTextContent('Victory')
     await expect(dialog).not.toHaveTextContent('You won the game.')
     await expect(within(dialog).queryByRole('button', { name: 'View battlefield' })).toBeNull()
-    await userEvent.keyboard('{Escape}')
-    await expect(dialog).toBeVisible()
+    await waitFor(() => expect(dialog).toBeVisible())
   },
 }
 

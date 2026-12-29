@@ -1,3 +1,5 @@
+import '@shell/public-theme.css'
+import { useBoosterLineup } from './use-booster-lineup'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { expect, fn, userEvent, within } from 'storybook/test'
 import { LimitedStoryFrame, limitedSets } from './Limited.stories.fixtures'
@@ -37,5 +39,39 @@ export const BrowseSets: Story = {
     await expect(tarkir).toBeVisible()
     await userEvent.click(tarkir)
     await expect(args.onSelect).toHaveBeenCalledWith('TDM')
+  },
+}
+
+function DraftLineup() {
+  const { packSets, chooseSet } = useBoosterLineup('FDN')
+  return (
+    <LimitedStoryFrame>
+      <SetPicker
+        sets={limitedSets}
+        selectedCode={packSets[0]}
+        draftPacks={packSets}
+        onSelect={chooseSet}
+      />
+    </LimitedStoryFrame>
+  )
+}
+
+export const MixedPacks: Story = {
+  render: () => <DraftLineup />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const page = within(canvasElement.ownerDocument.body)
+    const click = async (name: string | RegExp) =>
+      userEvent.click(await page.findByRole('button', { name }))
+    await click('Customize packs')
+    await click(/Pack B/)
+    await click(/Tarkir: Dragonstorm/)
+    await click(/Pack A/)
+    await click(/Duskmourn: House of Horror/)
+    await expect(canvas.getByRole('button', { name: /Pack B/ })).toHaveTextContent('Tarkir')
+    await expect(canvas.getByRole('button', { name: /Pack C/ })).toHaveTextContent('Duskmourn')
+    await click('Use one set')
+    await click('Customize packs')
+    await expect(canvas.getByRole('button', { name: /Pack B/ })).toHaveTextContent('Duskmourn')
   },
 }
