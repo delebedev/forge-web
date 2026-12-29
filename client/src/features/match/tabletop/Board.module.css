@@ -243,21 +243,3 @@
 
 /* Let the final position speak until the puzzle result arrives. */
 .board[data-challenge=true] :global(.tabletop-surface[data-phase=done] #headline) { display:none }
-
-@media (orientation:portrait) and (max-width:600px) {
-  /* Only the paint extends behind floating browser chrome. The table and
-     its touch targets keep the dynamic viewport height. */
-  .board[data-challenge=true][data-player-count="2"] {
-    container-type:normal;
-    &:not([data-playmat="Classic"]) > :global(.tabletop-surface)::before {
-      position:fixed;
-      top:calc(50lvh + 40px);
-      width:calc(100lvh + 80px);
-    }
-    &:has(.puzzleFinish)::after {
-      content:""; position:fixed; pointer-events:none; z-index:23;
-      inset:calc(var(--match-height,100dvh) - 1px) 0 auto; height:calc(100lvh - var(--match-height,100dvh) + 81px);
-      background:linear-gradient(#151515, transparent 90px);
-    }
-  }
-}

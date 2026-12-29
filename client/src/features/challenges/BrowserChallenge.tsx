@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useState } from 'react'
 import { useRouter } from '@shared/router'
 import {
   useBoardSnapshot,
@@ -6,6 +6,7 @@ import {
   usePreviousGameNotice,
 } from '@engine/runtime/hooks'
 import { greSession } from '@engine/runtime/gre-session'
+import { useBoardView } from '@features/match/board/BoardSettings'
 import { GrePlay } from '@features/match/GrePlay'
 import { Button } from '@shared/ui/Button'
 import { telemetry } from '@shared/observability/telemetry'
@@ -51,6 +52,7 @@ function loadPuzzleText(id: string): Promise<string> {
 const HOME = '/puzzles'
 
 export function BrowserChallenge({ challengeId }: { challengeId: string }) {
+  const { playmat } = useBoardView()
   const session = useGreSessionSnapshot()
   const board = useBoardSnapshot()
   const { navigate } = useRouter()
@@ -68,6 +70,27 @@ export function BrowserChallenge({ challengeId }: { challengeId: string }) {
       }
     }
   }, [challengeId, session.browserPhase, session.config?.challengeId])
+  useLayoutEffect(() => {
+    // Safari clips fixed layers at its toolbars. Leave real page content on
+    // both sides of the viewport while the board stays exactly one screen.
+    const body = document.body
+    body.classList.add('puzzle-page')
+    const align = () => {
+      const edge = parseFloat(getComputedStyle(body).paddingTop)
+      if (window.scrollY !== edge) {
+        window.scrollTo(0, edge)
+      }
+    }
+    align()
+    window.addEventListener('resize', align)
+    window.addEventListener('pageshow', align)
+    return () => {
+      window.removeEventListener('resize', align)
+      window.removeEventListener('pageshow', align)
+      body.classList.remove('puzzle-page')
+    }
+  }, [])
+
   useEffect(() => {
     document.body.classList.add('match-route')
     return () => {
@@ -205,57 +228,60 @@ export function BrowserChallenge({ challengeId }: { challengeId: string }) {
   // Keep the same loading surface while the puzzle file gives way to engine startup.
   const opening = !position || session.config?.challengeId !== challengeId
   return (
-    <div className={styles.matchRoom}>
-      <GrePlay
-        initialConfig={opening ? null : session.config}
-        autoStart={!opening && session.browserPhase !== 'lost'}
-        launchKey={session.launchKey}
-        puzzleBrief={
-          position ? { description: position.objective, expanded: position.showBrief } : undefined
-        }
-        showDeckConfig={false}
-        showHeader={false}
-        showHeaderActions={false}
-        browserPhase={opening ? 'opening-puzzle' : session.browserPhase}
-        browserStatus={opening ? '' : session.browserStatus}
-        browserProgress={opening ? undefined : session.browserProgress}
-        browserError={session.browserError}
-        browserRecovered={session.browserRecovered}
-        browserRecoveryFailed={session.browserRecoveryFailed}
-        onRecoverBrowser={
-          session.browserRecoveryAvailable ? () => greSession.recoverBrowser() : undefined
-        }
-        onReloadPage={() => greSession.reloadOutdatedPage()}
-        onMatchStarted={(id) => greSession.recordMatchId(id)}
-        onBackToPlay={() =>
-          session.browserPhase === 'recovering' || session.browserPhase === 'failed'
-            ? greSession.leave()
-            : navigate(HOME)
-        }
-        backLabel="Puzzles"
-        onPlayAgain={retry}
-        playAgainLabel="Retry"
-        winHoldMs={WIN_HOLD_MS}
-        puzzleResult={
-          gameOutcome && next
-            ? {
-                detail,
-                content: (
-                  <PuzzleResult
-                    solved={outcome === 'win'}
-                    how={detail}
-                    solve={solve?.outcome === gameOutcome ? solve.value : null}
-                    next={next}
-                    onNext={nextChallenge}
-                    onRetry={() => void retry()}
-                    home={HOME}
-                    onNavigate={navigate}
-                  />
-                ),
-              }
-            : undefined
-        }
-      />
-    </div>
+    <>
+      <div className={styles.backdrop} aria-hidden="true" data-playmat={playmat} />
+      <div className={styles.matchRoom}>
+        <GrePlay
+          initialConfig={opening ? null : session.config}
+          autoStart={!opening && session.browserPhase !== 'lost'}
+          launchKey={session.launchKey}
+          puzzleBrief={
+            position ? { description: position.objective, expanded: position.showBrief } : undefined
+          }
+          showDeckConfig={false}
+          showHeader={false}
+          showHeaderActions={false}
+          browserPhase={opening ? 'opening-puzzle' : session.browserPhase}
+          browserStatus={opening ? '' : session.browserStatus}
+          browserProgress={opening ? undefined : session.browserProgress}
+          browserError={session.browserError}
+          browserRecovered={session.browserRecovered}
+          browserRecoveryFailed={session.browserRecoveryFailed}
+          onRecoverBrowser={
+            session.browserRecoveryAvailable ? () => greSession.recoverBrowser() : undefined
+          }
+          onReloadPage={() => greSession.reloadOutdatedPage()}
+          onMatchStarted={(id) => greSession.recordMatchId(id)}
+          onBackToPlay={() =>
+            session.browserPhase === 'recovering' || session.browserPhase === 'failed'
+              ? greSession.leave()
+              : navigate(HOME)
+          }
+          backLabel="Puzzles"
+          onPlayAgain={retry}
+          playAgainLabel="Retry"
+          winHoldMs={WIN_HOLD_MS}
+          puzzleResult={
+            gameOutcome && next
+              ? {
+                  detail,
+                  content: (
+                    <PuzzleResult
+                      solved={outcome === 'win'}
+                      how={detail}
+                      solve={solve?.outcome === gameOutcome ? solve.value : null}
+                      next={next}
+                      onNext={nextChallenge}
+                      onRetry={() => void retry()}
+                      home={HOME}
+                      onNavigate={navigate}
+                    />
+                  ),
+                }
+              : undefined
+          }
+        />
+      </div>
+    </>
   )
 }
