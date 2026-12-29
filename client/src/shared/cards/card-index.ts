@@ -1,5 +1,6 @@
 /**
- * The static card index from the browser release: printed card fields, Commander
+ * The static card index from the browser release: printed card fields, Forge's color
+ * facts (color identity, face colors and each commander's color exceptions), Commander
  * eligibility and the limited set list, identified by card name. A card's `grpId`
  * belongs to the catalog build that produced the index; callers must not persist it.
  */
