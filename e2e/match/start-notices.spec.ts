@@ -402,7 +402,8 @@ test.describe('iPhone Home Screen', () => {
     await button(page, 'Show me how').click()
     await expect(page.getByRole('dialog', { name: 'Install Forge' })).toBeVisible()
     await button(page, 'Close').click()
-    await expect(page.getByRole('main')).toBeFocused()
+    // The dialog returns focus to the first tabbable control in the main region.
+    await expect(page.getByRole('link', { name: 'Play daily puzzle' })).toBeFocused()
     await page.reload()
     await expect(button(page, 'More')).toBeVisible()
     await expect(panel).toHaveCount(0)
