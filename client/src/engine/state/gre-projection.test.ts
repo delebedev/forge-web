@@ -117,6 +117,58 @@ test('opponent hand requires current viewer permission even while presentation r
   expect(buildBoardProjection(EMPTY_GAME_STATE, new Map(), false).opponentHand).toEqual([])
 })
 
+test('a hand an effect shows is readable until its views leave, and only for the player shown', () => {
+  const view = (instanceId: number, grpId: number, zoneId = 32): GameObjectInfo => ({
+    instanceId,
+    grpId,
+    type: GameObjectType.RevealedCard,
+    zoneId,
+    ownerSeatId: 2,
+    visibility: 2,
+    viewers: [1],
+  })
+  const shown = applyGsm(EMPTY_GAME_STATE, {
+    type: GameStateType.Full,
+    gameStateId: 1,
+    players: [{ systemSeatNumber: 1 }, { systemSeatNumber: 2 }],
+    zones: [
+      { zoneId: 32, type: ZoneType.Hand, ownerSeatId: 2, objectInstanceIds: [101, 102, 103] },
+      { zoneId: 33, type: ZoneType.Library, ownerSeatId: 2, objectInstanceIds: [104] },
+      {
+        zoneId: 19,
+        type: ZoneType.Revealed,
+        ownerSeatId: 2,
+        objectInstanceIds: [201, 202, 203, 204],
+      },
+    ],
+    gameObjects: [
+      // Known before the look, so its view must not list it twice.
+      {
+        instanceId: 101,
+        grpId: 501,
+        type: GameObjectType.Card,
+        zoneId: 32,
+        ownerSeatId: 2,
+        visibility: 2,
+        viewers: [1, 2],
+      },
+      view(201, 501),
+      view(202, 501),
+      view(203, 502),
+      view(204, 503, 33),
+    ],
+  })
+  const hand = (state: typeof shown) =>
+    buildBoardProjection(state, new Map(), false).opponentHand.map((card) => card.instanceId)
+  expect(hand({ ...shown, viewerSeatId: 1 })).toEqual([101, 202, 203])
+  expect(hand({ ...shown, viewerSeatId: 3 })).toEqual([])
+  const ended = applyGsm(shown, {
+    gameStateId: 2,
+    zones: [{ zoneId: 19, type: ZoneType.Revealed, ownerSeatId: 2, objectInstanceIds: [] }],
+  })
+  expect(hand({ ...ended, viewerSeatId: 1 })).toEqual([101])
+})
+
 test('reports the current raw stack while card presentation trails', () => {
   const shown = applyGsm(EMPTY_GAME_STATE, {
     type: GameStateType.Full,

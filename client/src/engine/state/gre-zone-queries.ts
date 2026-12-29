@@ -133,17 +133,39 @@ function printedFaceView(view: CardView, meta: CardMeta): CardView {
   }
 }
 
-/** Hand identities require current visibility independently of retained card metadata. */
+/**
+ * Hand identities require current visibility independently of retained card metadata.
+ * A hand shown by an effect arrives as temporary views in the revealed zone. A view of a
+ * card already readable in the hand adds nothing: the two share only the printing.
+ */
 export function visibleHandCards(
   tables: GreTables,
   ownerSeatId: number,
   viewerSeatId: number,
   cardMeta: Map<number, CardMeta>,
 ): CardView[] {
-  return cardsInZone(tables, ZoneType.Hand, ownerSeatId, [], cardMeta).filter(
-    (card) =>
-      !card.faceDown && objectVisibleToViewer(tables.objects.get(card.instanceId)!, viewerSeatId),
-  )
+  const readable = (zoneType: number) =>
+    cardsInZone(tables, zoneType, ownerSeatId, [], cardMeta).filter(
+      (card) =>
+        !card.faceDown && objectVisibleToViewer(tables.objects.get(card.instanceId)!, viewerSeatId),
+    )
+  const hand = readable(ZoneType.Hand)
+  const known = hand.map((card) => card.grpId)
+  const shown = readable(ZoneType.Revealed).filter((card) => {
+    const object = tables.objects.get(card.instanceId)!
+    if (
+      object.type !== GameObjectType.RevealedCard ||
+      tables.zones.get(object.zoneId ?? 0)?.type !== ZoneType.Hand
+    ) {
+      return false
+    }
+    const index = known.indexOf(card.grpId)
+    if (index >= 0) {
+      known.splice(index, 1)
+    }
+    return index < 0
+  })
+  return [...hand, ...shown]
 }
 
 /**
