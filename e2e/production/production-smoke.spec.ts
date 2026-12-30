@@ -374,8 +374,10 @@ test('a player signs in, pastes a deck and finds it saved', async ({ page }) => 
     )
     await page.getByRole('button', { name: 'Open', exact: true }).click()
     expect((await saved).ok(), `saving the deck answered ${(await saved).status()}`).toBe(true)
+    const started = Date.now()
     await page.goto('/decks')
     await expect(page.getByRole('button', { name: `${name} 100 cards`, exact: true })).toBeVisible()
+    console.log(`saved deck listed after ${((Date.now() - started) / 1000).toFixed(1)}s`)
   })
 })
 
