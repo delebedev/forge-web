@@ -34,7 +34,7 @@ file and line and the smallest fix. If you find none, say so.
   migration for schema changes and preserve applied migrations.
   [HTTP contract](docs/http-contract.md) · [Migrations](docs/database-migrations.md)
 - **Privacy.** Check tracking, logging and replay changes against [where a signal goes](docs/signals.md)
-  and the [analytics rules](docs/analytics.md).
+  and the [observability rules](client/src/shared/observability/AGENTS.md).
   Flag private data in code, logs, PR text or attachments and visible card art
   in screenshots or videos.
 - **Proof.** Flag a key claim if its check would pass with the bug present.

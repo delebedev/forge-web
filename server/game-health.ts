@@ -1,8 +1,8 @@
 import { readFileSync, statfsSync } from 'node:fs'
-import { GameHealthInputSchema, type GameHealthMessage } from './contract/game-health.ts'
+import { GameHealthInputSchema, REFUSALS, type GameHealthMessage } from './contract/game-health.ts'
 import { Logger } from './platform/log.ts'
 import { InMemoryRateLimiter } from './platform/rate-limit.ts'
-import { empty, readBounded, type Routes } from './platform/http.ts'
+import { empty, readBounded, type Context, type Routes } from './platform/http.ts'
 
 const HOUR_MS = 60 * 60 * 1000
 const STATE_EVERY_MS = 5 * 60 * 1000
@@ -27,8 +27,17 @@ function parse(body: Uint8Array): GameHealthMessage | null {
   }
 }
 
-/** `POST /api/game-health`: writes a browser's health message as one log line, or nothing. */
-export function gameHealthRoutes(limiter = new InMemoryRateLimiter()): Routes {
+const broke = (message: GameHealthMessage) =>
+  message.event === 'game.failed' && !REFUSALS.some((reason) => reason === message.reason)
+
+/**
+ * `POST /api/game-health`: writes a browser's health message as one log line, or nothing. A game
+ * that broke also says whose it was: `accountOf` reads the account from the session, never from the message.
+ */
+export function gameHealthRoutes(
+  accountOf: (req: Context['req']) => string | null,
+  limiter = new InMemoryRateLimiter(),
+): Routes {
   return {
     '/api/game-health': {
       POST: async (ctx) => {
@@ -48,7 +57,11 @@ export function gameHealthRoutes(limiter = new InMemoryRateLimiter()): Routes {
         if (!message) {
           return empty(400)
         }
-        log.info(TITLES[message.event], message)
+        const account = broke(message) ? accountOf(ctx.req) : null
+        log.info(TITLES[message.event], {
+          ...message,
+          ...(account !== null && { account_id: account }),
+        })
         return empty(204)
       },
     },

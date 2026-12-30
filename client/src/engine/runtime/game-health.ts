@@ -1,6 +1,7 @@
 import {
   MAX_HEALTH_MS,
   MAX_HEALTH_TURN,
+  REFUSALS,
   type GameHealthMessage,
   type RuntimeHealthDetail,
 } from '@contract/game-health'
@@ -11,11 +12,12 @@ import {
   type TrafficPage,
 } from '@shared/observability/analytics'
 import { sessionStore } from '@shared/browser-storage'
+import { deviceId, deviceIdOrigin } from '@shared/device-id'
 import { browserEnvironment } from '@shared/observability/browser-environment'
 import { engineDeviceClass } from '../worker/browser-runtime'
 
 type Failed = Extract<GameHealthMessage, { event: 'game.failed' }>
-type Refusal = 'deck-rejected' | 'stale-release' | 'unsupported'
+type Refusal = (typeof REFUSALS)[number]
 export type GameResult = NonNullable<Extract<GameHealthMessage, { event: 'game.ended' }>['result']>
 export type FaultReason = Exclude<Failed['reason'], Refusal>
 /** Players in the game, the computer's included, and how many of them are people. */
@@ -34,12 +36,7 @@ export type HealthGame = {
 /** The release on which this tab last lost a game; a reload keeps it. */
 const LOST_ON = 'forgeweb:health:lost-on'
 /** Nothing broke, or, at a table, what broke is told by the page that runs the game. */
-const NOT_THIS_PAGE = new Set<Failed['reason']>([
-  'deck-rejected',
-  'stale-release',
-  'unsupported',
-  'host',
-])
+const NOT_THIS_PAGE = new Set<Failed['reason']>([...REFUSALS, 'host'])
 
 function firstInTab(reason: Failed['reason'], saved: boolean): boolean {
   if (saved || NOT_THIS_PAGE.has(reason) || sessionStore.getItem(LOST_ON) === ANALYTICS_RELEASE) {
@@ -258,6 +255,9 @@ export class GameHealth {
       first_in_tab: firstInTab(reason, saved),
       ...(game.matchId ? { match_id: game.matchId } : {}),
       ...(reason === 'runtime' ? runtime : undefined),
+      // An id that ends with the page can be sent no letter, and a refused start calls for none.
+      ...(!REFUSALS.some((refusal) => refusal === reason) &&
+        deviceIdOrigin().storage === 'persistent' && { device_id: deviceId() }),
     })
   }
 

@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, spyOn, test } from 'bun:test'
 import { authStore } from '@shared/auth/auth'
+import { deviceId } from '@shared/device-id'
 import { hasVisited, markRead, oldestLetter, rememberVisit } from './letters'
 
 const letter = { id: 'a', title: 'Good news', body: 'It is fixed.', flavor: 'Crumbs.' }
@@ -43,6 +44,7 @@ test('marking a letter read is tried again after a failure, not after an answer'
   answer(async () => new Response(null, { status: ++calls === 1 ? 503 : 204 }))
   await markRead('a b', [0, 0])
   expect(calls).toBe(2)
+  expect(fetching.mock.calls[0]?.[1]?.headers).toEqual({ 'X-Device-Id': deviceId() })
   expect(String(fetching.mock.calls[0]?.[0])).toEndWith('/api/letters/a%20b/read')
 
   calls = 0

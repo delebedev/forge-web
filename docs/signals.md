@@ -29,13 +29,12 @@ two, and Umami needs one that shows how people get on over weeks, attempt by att
 - Play comes first. Send in the background, never in the path of a decision, never retry in a loop,
   and drop the message if sending fails.
 - One message for an outcome, not one for each step. A fault that repeats on a page is sent once.
-- A health message carries no account, device, visit, deck or address. A failure may carry the
-  stored game's id, so the game can be opened, and the browser's random id, so its player can be sent a
-  letter about it.
+- A health message carries no account, device, visit, deck or address. Only `game.failed` may carry
+  the stored game's id, so the game can be opened, and the browser's random id, so its player can be
+  sent a letter about it. The server adds the account from the session, never from the message. A
+  refused start names neither browser nor account.
 - Field values come from a short fixed list or are numbers. No free text from the player.
 - Production traffic only. `traffic=smoke` is left out of health messages and tagged everywhere else.
-- A new kind of data, a longer time kept or a new company that sees it changes `/privacy` in the
-  same pull request. Document individual technical fields here, not on `/privacy`.
 - When the last reader of a signal goes, the signal goes with it.
 
 ## How each one is sent

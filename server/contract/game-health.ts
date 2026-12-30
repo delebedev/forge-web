@@ -6,6 +6,9 @@ import { DeviceIdSchema } from './device-id.ts'
 export const MAX_HEALTH_MS = 60 * 60 * 1000
 export const MAX_HEALTH_TURN = 1000
 
+/** Reasons a start was turned down. Nothing broke, so such a message names neither browser nor account. */
+export const REFUSALS = ['deck-rejected', 'stale-release', 'unsupported'] as const
+
 const ms = z.number().int().min(0).max(MAX_HEALTH_MS)
 
 const browser = {
@@ -93,9 +96,7 @@ const gameHealthInputs = z.discriminatedUnion('event', [
       'host',
       /** At a table: this page could not reach it, or lost it for good. */
       'connection',
-      'deck-rejected',
-      'stale-release',
-      'unsupported',
+      ...REFUSALS,
     ]),
     ...RuntimeHealthDetailSchema.shape,
     /** An automatic retry carried the game on. */
@@ -110,7 +111,7 @@ const gameHealthInputs = z.discriminatedUnion('event', [
       .string()
       .regex(/^browser-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/)
       .optional(),
-    /** Whom to write to about it. Left out when the browser cannot keep an id, and by an older page. */
+    /** Whom to write to about it. Left out of a refusal, when the browser cannot keep an id, and by an older page. */
     device_id: DeviceIdSchema.optional(),
   }),
   z.strictObject({

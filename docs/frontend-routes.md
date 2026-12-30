@@ -228,7 +228,7 @@ blocks storage, or a full store, keeps the value for the page instead of throwin
 | `forge-web.board-view.playmat`          | Selected board playmat                               |
 | `forge-web.gameplay.manualTriggerOrder` | Ask before ordering simultaneous triggers            |
 | `forge.dismissedPuzzleLoadIds`          | Dismissed puzzle intros                              |
-| `forge.deviceId`                        | Random device id for replay uploads and telemetry    |
+| `forge.deviceId`                        | Random device id: replay uploads, telemetry, letters |
 
 ### sessionStorage
 

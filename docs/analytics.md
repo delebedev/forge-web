@@ -4,17 +4,15 @@ What belongs here and what goes to error reports, logs or health alerts instead:
 [Where a signal goes](signals.md).
 
 `/privacy` (`client/src/features/about/PrivacyPage.tsx`) tells players in plain words what
-this page describes in detail, and what an account stores (`server/migrations`). A change to
-what is collected, how long it is kept or who can see it updates both in the same pull request.
+this page describes in detail, and what an account stores (`server/migrations`).
 
-Product analytics is optional. Tracking failures must never interrupt auth,
+Product analytics is optional. Tracking failures do not interrupt auth,
 deck editing or a match action. Local previews and development
 routes remain excluded by the browser filter.
 
 The tracker collects Core Web Vitals through Umami's `data-performance` opt-in.
-The tracker URL carries the deployed Umami version as a cache-busting marker;
-bump it when Umami upgrades. The analytics filter URL has a separate marker;
-bump it whenever that filter changes. The filter reports a pathname as the
+The tracker URL carries the deployed Umami version as a cache-busting marker.
+The analytics filter URL has a separate marker. The filter reports a pathname as the
 production route pattern it matches in `client/src/app/routes.ts`, such as
 `/decks/:deckId` or `/challenge/:challengeId`, and any other path as
 `/not-found`. Performance payloads pass through the
@@ -25,7 +23,7 @@ events. Operator smoke sessions do not emit performance payloads because Umami
 The Umami filter adds `display_mode` to pageviews and custom events. It records
 `pwa` for standalone launches (including Apple's Home Screen mode and desktop
 window controls overlay) and `browser` otherwise. Entering fullscreen during a
-match keeps the launch value. Use `visit-start` to compare document loads by
+match keeps the launch value. `visit-start` gives document loads by
 mode. A load can be a reload and does not count an installation.
 
 Private tables at `/play/friends` and `/play/table` send page views, without the
@@ -90,20 +88,18 @@ tabs never load it. `client/src/shared/observability/session-replay.ts` is the w
   every event from that time before it is sent: page changes, clicks, mouse moves, scrolling and
   heatmap clicks. `rr-block` on the board spares the recorder the work of describing it; the
   recorder still notices input and measures clicks. A page that opens in a game loads the recorder
-  after the game. After an Umami upgrade, check that nothing is sent from a game. The landing's
-  demonstration game is an empty box (`rr-block`).
+  after the game. The landing's demonstration game is an empty box (`rr-block`).
 - **After a game:** playback of the next page can be incomplete for up to 30 seconds, until the
   recorder takes its next full picture of the page.
 - **Invites:** the part of a table's address after `#` is cut from every upload.
 - **Masking:** inputs are masked, and authentication tokens stay in HttpOnly cookies. Session
   replay may show addresses, deck names, card lists, players' names and DOM attributes; these are
-  accepted for the restricted operator account. Do not place email addresses, login codes or other
-  credentials in non-input DOM text or attributes.
+  accepted for the restricted operator account.
 - **Length:** Umami stops a page's replay after the website's `maxDuration` setting, counted from the
   recorder's load, games included. The rate address above shows the current value.
-- **Turning it off:** switch off replays, and heatmaps, for the website in Umami. Umami then refuses
+- **Turning it off:** replays and heatmaps have a switch for the website in Umami. Once off, it refuses
   uploads from pages already open, and newly opened pages stop loading the recorder's work within a
-  few minutes, as browsers cache the setting. In code, remove `startSessionReplay()` from `main.ts`.
+  few minutes, as browsers cache the setting. In code, `startSessionReplay()` in `main.ts` starts it.
 - **Expiry:** the operator deployment deletes page replays after two days, except one saved to fix a
   problem it shows, and heatmap rows (clicks, scrolls and mouse moves) after seven days.
 
@@ -118,8 +114,7 @@ With a bucket configured, the archive keeps every uploaded game for good
 (`server/replays/archive.ts`). Without one, games stay on disk until deleted by an operator;
 the size limit still refuses uploads that do not fit.
 [Four settings](deployment.md#what-one-server-needs)
-name it. Any S3-compatible bucket works; keep it private, with a key
-that reaches only that bucket.
+name it. Any S3-compatible bucket works.
 
 - **When:** each minute, one at a time, games that ended and games silent for six hours,
   once an [older server](deployment.md#replace-it) has stopped.
@@ -192,13 +187,13 @@ Historical server lifecycle rows remain stored unchanged. The product no longer
 creates, completes or recovers server match outcomes during startup.
 
 The authenticated player UUID is the stable opaque account identifier. Session
-restore, login, guest creation, logout, and account replacement must update the
+restore, login, guest creation, logout, and account replacement update the
 analytics identity at the auth store boundary. Custom events also carry the UUID
 as `account_id`. Browser and request-bound server error reports retain only the
 account UUID as their user ID. Every custom event also carries `device_id`, a
 random UUID the browser keeps in localStorage, so players without an account
 can be counted and joined to their reports. Profile fields, email addresses and IP
-addresses must never be sent. Custom events must not carry deck names either.
+addresses are never sent. Custom events carry no deck names either.
 
 Every custom event carries `release`, `rollout`, `traffic`, and `device_id`, and the
 browser and OS it came from: `browser_family` (`Chrome`, `Safari`, `Firefox`, `Edge`,
@@ -234,8 +229,8 @@ question about the clipboard.
 A readable list whose commanders break a rule (an ineligible commander, more than one copy, an
 illegal pair, cards outside their colors) opens too, and no `deck-import-rejected` is sent.
 When the engine read it, its `deck-paste` carries `cause` and the `cause_<category>` counts of a
-rejection. The page checks no rule, so a list it read never has them: count causes only over
-`reader=engine`. Deck size, a missing commander and copy limits are not reported either, so a
+rejection. The page checks no rule, so a list it read never has them: only
+`reader=engine` has causes. Deck size, a missing commander and copy limits are not reported either, so a
 `deck-paste` without `cause` may still be a deck that cannot start. A pasted link is no failed
 import: it sends `deck-link-pasted` with `link_host`, the deck site from the same file's closed set
 (`archidekt`, `moxfield`, `mtggoldfish`, `tappedout`, `scryfall`, `deckstats`,
@@ -244,8 +239,8 @@ popup can display the hostname for an unsupported site, but keeps it out of anal
 and masks the popup status text in session replay. Deck recovery excludes raw
 unresolved rows and original spellings from it. Resolved catalog card names
 still appear in the deck screen.
-Releases before 31 December 2026 sent it as a `deck-import-rejected` with cause `link`; leave those
-out when comparing refusals.
+Releases before 31 December 2026 sent it as a `deck-import-rejected` with cause `link`, so their
+refusals include links.
 For a rejection, `format` uses the same dialect labels as `deck-paste`.
 `row_resolution` (`none_resolved`, `some_resolved`, `all_resolved`) refers only to the
 rows the checker explicitly reported on its first pass; an absent field means the checker
@@ -363,8 +358,8 @@ above, `not-saved` (a reloaded match page had a live match and found no save of 
 mid-match (`reason=save-failed`, `error`), after one retry on a new storage connection; the
 committed prefix is kept. A page checks the live release before it sends `started` and
 can reload once before trying. An offer taken on such a page has sent `offered` with `via=offer`; the reloaded match
-page then sends `started` and the result with `via=reload` for the same attempt, so join on the
-attempt to count offers taken. A save with only the handshake is not offered or
+page then sends `started` and the result with `via=reload` for the same attempt, so an offer
+taken shows only by its attempt. A save with only the handshake is not offered or
 counted as a resume attempt, but a reload can still reopen its opening decision.
 An older page that cannot read the save does not report
 it lost or record a resume failure. A match page reloaded after its match ended
@@ -399,8 +394,8 @@ or `protocol-differs`. Neither is there when the page could not look the engines
 another engine is `earlier` or `new`: its refusals are `failed` with a `reason` about the replay.
 Pages from before this field sent neither value.
 Cross-build solo resume is enabled by default in production builds. It runs only with `replay_engine=new`.
-`resumed` and `failed` can carry `cross_build=true`. Count these separately
-from ordinary resume. Older pages used `cross-build-unverified` for all of
+`resumed` and `failed` can carry `cross_build=true`. An ordinary resume
+has no such field. Older pages used `cross-build-unverified` for all of
 these cases:
 
 | Reason                                 | Check that refused the resume                                                    |
@@ -445,10 +440,9 @@ the live engine as an older page, ends the same way with `reason=stale-release` 
 `failed`, `reason=runtime`, `kind=stale-page` and offers Reload page); the reloaded page starts the same
 setup as a new attempt that begins with `retry` and `reason=release-reload`. The attempt
 and startup stages also carry bounded `warmup` (`none`, `partial`, `complete`,
-or `failed`), aggregate `warmup_bytes`, and `warmup_duration_ms`. Segment
-Play-to-first-engine-stage duration by warmup and engine build; do not interpret
-requested bytes as transferred bytes when browser HTTP-cache transfer sizes are
-unavailable. The attempt
+or `failed`), aggregate `warmup_bytes`, and `warmup_duration_ms`.
+`warmup_bytes` are requested bytes, which are not transferred bytes when browser
+HTTP-cache transfer sizes are unavailable. The attempt
 identity joins the local game start to its browser attempt. Startup failures remain
 local and explicit. Events never include a decklist or GRE payload, and never a card name or browser error
 text except in an engine crash's `crash` name.
@@ -525,7 +519,7 @@ new tab or window: the tab that ran the match closed. A marker its page did not
 mark gone (a discard, a crash, a killed mobile tab, or a match still running in
 another tab) is reported only if no open tab claims it on a BroadcastChannel
 within 1.5 s. A frozen tab cannot answer, so its match can read `closed` and
-later end with its own terminal event; count a match once by `match_id`.
+later end with its own terminal event under the same `match_id`.
 Liveness uses no Web Lock: a held lock keeps Chrome from freezing a hidden tab.
 A start interrupted before its board is ready ends with `cancelled` instead.
 
@@ -557,7 +551,7 @@ pressing Leave and closing the tab compare directly:
   `openingHand` or `unsupported`; `priority` for plain priority with no prompt; `none` when the
   player is not the one deciding. Never prompt text, card names or amounts.
 
-Read a match whose last event is `page-exit` with nothing after it as abandoned:
+A match whose last event is `page-exit` with nothing after it was abandoned:
 `via=pagehide` means the tab closed or navigated away; `via=hidden` means the
 page was backgrounded and never came back. A match that ends with neither and
 no terminal event stopped without warning: a crash, a tab killed while visible,
@@ -565,8 +559,7 @@ or a blocked tracker. Closing a tab usually sends `hidden` and then `pagehide`.
 
 ## Solo review and practice
 
-Use distinct original `match_id` values on `game-review` for adoption. Join
-`game-start` for format. Count attempts separately for restore reliability.
+`game-review` carries the original `match_id`, which `game-start` shares and has the format for.
 The usual analytics filter applies. No move, deck, card, journal, seed or
 error text is attached. Practice creates no second game in match analytics.
 
@@ -578,9 +571,8 @@ error text is attached. Practice creates no second game in match analytics.
   `phase` is `live` or `finished` at entry. `ready`, `empty` or `failed`
   describes loading. `navigate` counts the first change of position per open.
   `close` returns directly from review to the original game or result.
-- Compare `practice-start` with `practice-ready`, `practice-failed`,
-  `practice-timeout` and `practice-cancelled` by target `turn` and `choice`
-  (`selected` or `previous`). Each settled attempt emits one outcome with
+- `practice-start`, `practice-ready`, `practice-failed`, `practice-timeout` and
+  `practice-cancelled` carry the target `turn` and `choice` (`selected` or `previous`). Each settled attempt emits one outcome with
   `duration_ms`. Failures include a bounded recovery `reason`. Closing the
   tab or losing telemetry can leave unmatched starts.
 - `practice-played` counts the first sent decision response after restore,
@@ -606,27 +598,25 @@ frames: no extra engine call and no new event. `game-complete`, and `left`,
 - `max_wait_ms`: the longest time from a response the player sent (an action or
   a prompt answer; a settings change is none) to the next decision put to them,
   or to the game's end: the engine's work and the AI's turn, not the player's
-  thinking time. A hidden tab can stretch it; read it with `hidden_ms`.
+  thinking time. A hidden tab can stretch it; `hidden_ms` says how long it was hidden.
 - `slow_waits`: how many of those waits took 10 s or more.
 
 `busy-wait` carries `permanents` and `tokens`, the battlefield as the long engine
 step ended, so slow steps pair with the board they ran on. A `lost` match has no
-board fields; join it by `match_id` to its last `page-exit`. Counts are raw
-integers; bucket them in queries. Matches from releases before these fields have
+board fields; its last `page-exit`, with the same `match_id`, has them. Counts are raw
+integers. Matches from releases before these fields have
 none, which is not zero.
 
 Same-tab recovery starts a fresh attempt with `retry` and `reason=recovery`,
 then reports the ordinary startup, match-started and board-ready stages.
 Cancelling recovery reports `cancelled`; the failed attempt keeps its own terminal event.
 
-Count distinct `attempt_id` values for the browser launch funnel and distinct
-`match_id` values for game outcomes. Keep known cancellation, startup failure,
-runtime failure, and completion separate. A match whose page goes away mid-game is
+Each browser launch has its own `attempt_id` and each game its own `match_id`.
+Cancellation, startup failure, runtime failure and completion are separate outcomes. A match whose page goes away mid-game is
 reported `lost` on the next page load of the same browser, so a page close the
 player never returns from, a tracker block, or loss of connectivity can still
-leave a launch without a terminal event; report that as an unknown interruption
-rather than inferring failure. Compare cohorts only after separating mode, format, release,
-and browser support status.
+leave a launch without a terminal event. That is an unknown interruption, not a
+known failure.
 
 A prepared bug form has one UUID `report_id`, which may be reused while its
 page context remains mounted. Primary opens send that value in the
@@ -644,16 +634,15 @@ From 2026-12-10, new desktop devices were split between the home page (`control`
 
 `/` shows the landing only to a browser that has not yet picked a deck or started a game. A
 returning player who opens `/` is moved to Play before anything is reported, so both the pageview
-and `entry_path` on `visit-start` say `/play/game`. Read landing visits as `entry_path = /`, split
-by `new_device`, and direct Play visits as `entry_path = /play/game`; opening Home and opening a
-Play link look the same there. Before this change `/` also counted returning players, so compare
-its totals only within one side of the release.
+and `entry_path` on `visit-start` say `/play/game`. Landing visits have `entry_path = /`, and
+direct Play visits `entry_path = /play/game`; opening Home and opening a
+Play link look the same there. Before this change `/` also counted returning players.
 
 ## Event migration
 
 The event names below are the contract for comparing dashboards across client
-revisions. A removed event has no live caller and must not be interpreted as a
-zero count in the current release.
+revisions. A removed event has no live caller, so its absence is not a
+zero count.
 
 | Historical event                    | Disposition                      | Current caller                                                                        | Product question                                               |
 | ----------------------------------- | -------------------------------- | ------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
@@ -697,12 +686,10 @@ browser engine's match ends through `failed`, `left` or `game-complete`.
 `Server-Timing: app;dur=<milliseconds>` measures HTTP route processing before
 response transfer. `X-Backend-Release` identifies the backend independently of
 the frontend release. Missing measurements and older releases are unavailable,
-not zero. Compare like boundaries, modes, and formats with sample sizes; small
-cohorts and different decks do not establish a release regression.
+not zero.
 
 Production operator checks enter with `?traffic=smoke`; this marks only that
-tab's session storage and persists across navigation. Use a fresh tab for
-ordinary player traffic. The analytics filter removes query parameters from
+tab's session storage and persists across navigation. The analytics filter removes query parameters from
 pageview URLs and excludes untaggable Core Web Vitals from these smoke sessions.
 The production smoke after each release ([CI](ci.md)) enters this way and also
 blocks the analytics host, browser error reports and replay uploads, so its guest
@@ -778,7 +765,7 @@ only the uploaded prefix, not a complete or reproducible game.
 
 ### Home Screen installation
 
-Compare `visit-start` and `game-start` by `display_mode` and OS. On iPhone,
+`visit-start` and `game-start` carry `display_mode` and the OS. On iPhone,
 `install-guide-open` counts explicit requests for Safari instructions. Its
 `source` is `menu` or `after-game`. The latter is the one-time suggestion after
 leaving a playable puzzle, finishing a game or reaching turn 3. It waits for

@@ -1,7 +1,7 @@
 import type { Database } from 'bun:sqlite'
 import { authRoutes, sessionPlayer } from './auth/routes.ts'
 import { browserErrorRoutes } from './browser-errors.ts'
-import { type WebAuth } from './auth/web-auth.ts'
+import { isGuestEmail, type WebAuth } from './auth/web-auth.ts'
 import { cardImageRoutes, type CardImageIndex } from './card-images.ts'
 import { courseRecordRoutes, type CourseRecordStore } from './course-records.ts'
 import { deckRoutes, type DeckStore } from './decks.ts'
@@ -28,6 +28,16 @@ export interface WebServices {
   browserErrorsDsn?: string
 }
 
+/** The account signed in, or null: also for a guest, and when the session cannot be read. */
+function accountOf(auth: WebAuth, req: Request): string | null {
+  try {
+    const player = sessionPlayer(auth, req)
+    return player && !isGuestEmail(player.email) ? player.playerId : null
+  } catch {
+    return null
+  }
+}
+
 function productRoutes(services: WebServices, multiplayer: Multiplayer): Routes {
   return {
     '/api/health': {
@@ -45,7 +55,7 @@ function productRoutes(services: WebServices, multiplayer: Multiplayer): Routes 
     ...courseRecordRoutes(services.auth, services.courseRecords),
     ...deckRoutes(services.auth, services.decks),
     ...browserErrorRoutes({ dsn: services.browserErrorsDsn ?? '' }),
-    ...gameHealthRoutes(),
+    ...gameHealthRoutes((req) => accountOf(services.auth, req)),
     ...replayRoutes(
       services.replays,
       services.operatorToken,
