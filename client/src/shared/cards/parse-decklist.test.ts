@@ -87,8 +87,18 @@ test('an engine failure becomes a retryable decklist error', async () => {
     }),
   ).toEqual({
     ok: false,
-    errors: ['Could not check this decklist. Try again.'],
+    errors: [
+      'Could not check this decklist. Try again. If this browser keeps failing, update it, or use Chrome.',
+    ],
     unavailable: 'checker_failed',
+  })
+})
+
+test("a guest is not told to change browsers when the host's could not check the list", async () => {
+  expect(await validateDecklist('60 Plains', undefined, async () => null)).toEqual({
+    ok: false,
+    errors: ['Could not check this decklist. Try again.'],
+    unavailable: 'checker_invalid_reply',
   })
 })
 

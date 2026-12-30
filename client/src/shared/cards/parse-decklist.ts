@@ -1,7 +1,7 @@
 import { printedName } from './printed-name'
 import { PrintingSchema, type Printing } from '@contract/wire-schemas'
 import { z } from 'zod'
-import { currentBrowserPreflight } from '@engine/worker/browser-support'
+import { browserWayOut, currentBrowserPreflight } from '@engine/worker/browser-support'
 import type { ParseDecklistResponse } from '@shared/api/contracts'
 import { indexDraftCard } from './catalog'
 import { loadCardIndex, type CardIndex, type IndexedCard } from './card-index'
@@ -135,10 +135,15 @@ async function check(
     if (unsupported) {
       return { ok: false, errors: [unsupported.message], unavailable: 'browser_unsupported' }
     }
-    return { ok: false, errors: [DECKLIST_RETRY.checker], unavailable: 'checker_failed' }
+    return {
+      ok: false,
+      errors: [`${DECKLIST_RETRY.checker} If this browser keeps failing, ${browserWayOut()}`],
+      unavailable: 'checker_failed',
+    }
   }
   const parsed = CheckedDecklistSchema.safeParse(reply)
   if (!parsed.success) {
+    // A table's guest gets here when the host's browser failed, so theirs is not to blame.
     return { ok: false, errors: [DECKLIST_RETRY.checker], unavailable: 'checker_invalid_reply' }
   }
   const deck = parsed.data

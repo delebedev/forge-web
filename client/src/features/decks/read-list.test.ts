@@ -86,8 +86,7 @@ test('distinguishes a checker failure from an invalid reply without keeping eith
       (error: unknown) => error,
     )
     expect(result).toMatchObject({
-      message: 'Could not check this decklist. Try again.',
-      errors: ['Could not check this decklist. Try again.'],
+      message: expect.stringMatching(/^Could not check this decklist\. Try again\./),
       details: { unavailable },
     })
   }

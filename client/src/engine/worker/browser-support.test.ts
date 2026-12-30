@@ -2,6 +2,7 @@ import { afterEach, expect, it } from 'bun:test'
 import {
   browserHint,
   browserPreflight,
+  browserWayOut,
   reportUnsupportedBrowser,
   resetUnsupportedReportForTest,
   UPDATE_BROWSER,
@@ -50,6 +51,7 @@ function captureEvents() {
 }
 
 it('tells a browser without WasmGC and exception handling to update', () => {
+  expect(UPDATE_BROWSER).toBe("This browser can't run the game. Update it, or use Chrome.")
   expect(browserPreflight(capable)).toBeNull()
   expect(browserPreflight({ ...capable, wasmEngine: false })).toEqual({
     reason: 'missing-engine-apis',
@@ -157,4 +159,53 @@ it.each([
   for (const place of ['duel', 'four-player', 'four-player-table'] as const) {
     expect(browserHint(place, { userAgent, maxTouchPoints })).toBeNull()
   }
+})
+
+const CHROME = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko)'
+const TO_CHROME = 'update it, or use Chrome.'
+const UPDATE_ONLY = 'update it to the latest version.'
+const settings = (system: string) => `update ${system} in Settings > General > Software Update.`
+
+it.each([
+  ['Firefox', { userAgent: FIREFOX }, TO_CHROME],
+  ['Safari on a Mac', { userAgent: `${MAC} Version/17.6 Safari/605.1.15` }, TO_CHROME],
+  ['Edge', { userAgent: `${CHROME} Chrome/109.0.0.0 Safari/537.36 Edg/109.0.0.0` }, TO_CHROME],
+  [
+    'Brave, which hides in the user agent',
+    {
+      userAgent: `${CHROME} Chrome/118.0.0.0 Safari/537.36`,
+      userAgentData: { brands: [{ brand: 'Chromium' }, { brand: 'Brave' }] },
+    },
+    TO_CHROME,
+  ],
+  [
+    'Chrome',
+    {
+      userAgent: `${CHROME} Chrome/118.0.0.0 Safari/537.36`,
+      userAgentData: { brands: [{ brand: 'Chromium' }, { brand: 'Google Chrome' }] },
+    },
+    UPDATE_ONLY,
+  ],
+  [
+    'Chrome without client hints',
+    { userAgent: `${CHROME} Chrome/80.0.3987.87 Mobile Safari/537.36` },
+    UPDATE_ONLY,
+  ],
+  [
+    'an iPhone',
+    { userAgent: `${IPHONE} Version/18.2 Mobile/15E148 Safari/604.1` },
+    settings('iOS'),
+  ],
+  [
+    'Chrome on an iPhone',
+    { userAgent: `${IPHONE} CriOS/131.0.6778.73 Mobile/15E148 Safari/604.1` },
+    settings('iOS'),
+  ],
+  [
+    'an iPad asking for desktop sites',
+    { userAgent: `${MAC} Version/17.6 Safari/605.1.15`, maxTouchPoints: 5 },
+    settings('iPadOS'),
+  ],
+])('gives %s one way out', (_, nav, expected) => {
+  expect(browserWayOut(nav, { width: 820, height: 1180 })).toBe(expected)
 })
