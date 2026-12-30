@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { catalogArtwork, cardImage, type CardImages } from './card-artwork'
+import { catalogArtwork, cardImage, printedFace, type CardImages } from './card-artwork'
 
 test('a token gets the picture of its script, never of a card or another token of that name', () => {
   const images: CardImages = {
@@ -57,4 +57,25 @@ test('worker artwork pairs each printing face with its own credit and leaves tok
   })
   expect(cardImage(images, { ...card, tokenScript: 't' }).imageUrl).toBe('token')
   expect(cardImage(images, { ...card, collectorNumber: '1a' }).imageUrl).toBe('default')
+})
+
+test('a reversible print with identical titles uses its front on the board', () => {
+  const row: CardImages = {
+    'p:SLD:1453': ['Ajani Goldmane // Ajani Goldmane', '23|aa01|Fay Dalton|Scott Okumura'],
+  }
+  expect(
+    cardImage(row, { name: 'Ajani Goldmane', setCode: 'SLD', collectorNumber: '1453' }),
+  ).toEqual({
+    imageUrl: 'https://cards.scryfall.io/normal/front/a/a/aa01.jpg',
+    artist: 'Fay Dalton',
+  })
+})
+
+test('a split printing belongs to the combined parent, even when its first half is another card', () => {
+  const images: CardImages = { 'p:CMB1:88': ['split:Bind // Liberate', '76|aa01|Painter'] }
+  expect(printedFace(images, 'Bind', 'CMB1', '88')).toBeUndefined()
+  expect(printedFace(images, 'Bind // Liberate', 'CMB1', '88')?.slot).toBe(76)
+  expect(
+    cardImage(images, { name: 'Liberate', setCode: 'CMB1', collectorNumber: '88' }).artist,
+  ).toBe('Painter')
 })

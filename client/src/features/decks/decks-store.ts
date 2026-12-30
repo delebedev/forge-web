@@ -5,7 +5,7 @@ import { ParseDecklistErrorResponseSchema } from '@shared/api/contracts'
 import { apiFetch } from '@shared/api/client'
 import { loadCardIndex, loadedCardIndex, type CardIndex } from '@shared/cards/card-index'
 import { authStore } from '@shared/auth/auth'
-import { BROWSER_DECKS_KEY, BrowserDecks, isBrowserDeck } from './browser-decks'
+import { BROWSER_DECKS_KEY, PRINTED_DECKS_KEY, BrowserDecks, isBrowserDeck } from './browser-decks'
 import { DeckSession, type DeckKeeper } from './deck-session'
 import {
   cardMetadata,
@@ -65,7 +65,10 @@ export class DecksStore {
       }
     })
     globalThis.window?.addEventListener('storage', (event) => {
-      if (event.key === BROWSER_DECKS_KEY && this.state.loaded) {
+      if (
+        (event.key === BROWSER_DECKS_KEY || event.key === PRINTED_DECKS_KEY) &&
+        this.state.loaded
+      ) {
         void this.listBrowserDecks()
       }
     })

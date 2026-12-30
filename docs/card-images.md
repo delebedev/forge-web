@@ -42,10 +42,12 @@ a catalog slot nor a game ID belongs in a saved deck.
 `content/card-printings.json.gz` holds the non-token entries with artwork from
 Scryfall Default Cards. The browser build adds `p:SET:number` keys to the image
 map. Each value is a pair so older pages still read the map. The first field
-is the full card name. The second packs the release slot, Scryfall UUID, front
+is the full card name, prefixed with `split:` for cards that require the full split name at import. The second packs the release slot, Scryfall UUID, front
 artist and optional back artist with pipes. The back field is present only for
 a separate image. The worker reconstructs the two CDN paths from the UUID.
 Existing name and token entries still contain full URLs.
+
+Keep the checked-in file in place when refreshing. Its key order fixes the slots of saved games. New printings append and removed entries leave a vacant slot.
 
 Refresh this file alongside the name index when new printings appear.
 Use the gzip-compressed JSON Lines file from the `jsonl_download_uri` in

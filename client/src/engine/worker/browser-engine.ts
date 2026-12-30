@@ -554,6 +554,7 @@ export class BrowserEngine implements BrowserMatchHost {
           generation: this.generation,
           protocol: WORKER_PROTOCOL,
           moduleCompileLimitMs: this.moduleCompileLimitMs(),
+          scopedGuestPrintings: true,
         })
       })
       .then((version) => {

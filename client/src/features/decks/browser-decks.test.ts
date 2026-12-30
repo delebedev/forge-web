@@ -134,3 +134,19 @@ test('the first valid printing survives merging, save, reopen, edit, export and 
     printing: ref,
   })
 })
+
+test('a previous page rewriting its whole library leaves printed decks alone', async () => {
+  const storage = memory()
+  const library = new BrowserDecks(storage)
+  const old = (await saved(library, null, deck('Old'), null)).saved
+  const printed = deck('New')
+  printed.mainDeck[0]!.printing = { setCode: 'NEO', collectorNumber: '301' }
+  const recent = (await saved(library, null, printed, null)).saved
+  storage.setItem(BROWSER_DECKS_KEY, JSON.stringify([{ ...old, name: 'Renamed' }]))
+  expect(library.find(old.id)?.name).toBe('Renamed')
+  expect(library.find(recent.id)?.mainDeck).toEqual(printed.mainDeck)
+  await saved(library, recent.id, deck('New', 2), printed)
+  expect(library.find(recent.id)?.mainDeck).toEqual(deck('New', 2).mainDeck)
+  library.delete(recent.id)
+  expect(library.list().map((d) => d.id)).toEqual([old.id])
+})

@@ -266,4 +266,8 @@ test('a saved edition survives account storage and an older tab cannot silently 
     name: 'New',
     mainDeck: printed.mainDeck,
   })
+  expect(store.update('p1', created.id, deck('p1', { name: 'Leaving' }))).toMatchObject({
+    name: 'Leaving',
+    mainDeck: printed.mainDeck,
+  })
 })

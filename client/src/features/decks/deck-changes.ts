@@ -4,7 +4,7 @@ import { LAND_COLORS, landSplit, basicLand } from '@shared/cards/deck-builder'
 import { sideboardLeads } from '@shared/cards/parse-decklist'
 import { changeCardQuantity } from './deck-editing'
 import { cardCount } from './deck-piles'
-import { libraryCard, type DeckContent, type LibraryCard } from './deck-value'
+import { companionSections, libraryCard, type DeckContent, type LibraryCard } from './deck-value'
 
 export type DeckKind = 'commander' | 'constructed' | 'limited'
 
@@ -41,11 +41,27 @@ export function takeOut(deck: DeckContent, card: LibraryCard): DeckContent {
     : { ...deck, cards, sideboard: changeCardQuantity(deck.sideboard, { ...card, quantity: 1 }, 1) }
 }
 
+/** New copies share the edition already in the deck, even across sections. */
+function inDeck(deck: DeckContent, card: LibraryCard): LibraryCard {
+  const printed = [
+    ...deck.cards,
+    ...deck.sideboard,
+    ...deck.commandZone,
+    ...(deck.companions ?? []),
+  ].find((row) => row.name === card.name && row.printing)
+  return printed ?? card
+}
+
+export function chooseCompanion(deck: DeckContent, choices: LibraryCard[]): DeckContent {
+  const companions = choices.map((card) => ({ ...inDeck(deck, card), quantity: 1 }))
+  return { ...deck, ...companionSections(deck.sideboard, companions) }
+}
+
 /** Puts one copy into the deck, from the sideboard when it has one. */
 export function putIn(deck: DeckContent, card: LibraryCard): DeckContent {
   return {
     ...deck,
-    cards: changeCardQuantity(deck.cards, card, 1),
+    cards: changeCardQuantity(deck.cards, inDeck(deck, card), 1),
     sideboard: isBasic(card) ? deck.sideboard : changeCardQuantity(deck.sideboard, card, -1),
   }
 }
@@ -73,7 +89,7 @@ export function replaceUnknown(
   const place = (cards: LibraryCard[]) => {
     const unknown = cards.find((other) => other.name === name)
     const others = cards.filter((other) => other !== unknown)
-    return unknown ? changeCardQuantity(others, card, unknown.quantity) : cards
+    return unknown ? changeCardQuantity(others, inDeck(deck, card), unknown.quantity) : cards
   }
   const cards = place(deck.cards)
   const sideboard = place(deck.sideboard)
@@ -89,7 +105,7 @@ export function lead(deck: DeckContent, card: LibraryCard): DeckContent {
   return {
     ...deck,
     cards: changeCardQuantity(deck.cards, card, -1),
-    commandZone: [...deck.commandZone, { ...card, quantity: 1 }],
+    commandZone: [...deck.commandZone, { ...inDeck(deck, card), quantity: 1 }],
   }
 }
 
@@ -113,7 +129,11 @@ export function fillWithLands(deck: DeckContent, missing: number): DeckContent {
       lands[land]
         ? {
             ...filled,
-            cards: changeCardQuantity(filled.cards, libraryCard(basicLand(land), 1), lands[land]),
+            cards: changeCardQuantity(
+              filled.cards,
+              inDeck(filled, libraryCard(basicLand(land), 1)),
+              lands[land],
+            ),
           }
         : filled,
     deck,

@@ -179,8 +179,10 @@ def write_image_index(
     # Keep the pair shape accepted by older tabs. Slots are local to this release.
     if printings is not None:
         with gzip.open(printings) as stream:
-            for slot, (key, (name, image)) in enumerate(json.load(stream).items()):
-                rows[key] = [name, f"{slot}|{image}"]
+            for slot, (key, row) in enumerate(json.load(stream).items()):
+                if row is not None:
+                    name, image = row
+                    rows[key] = [name, f"{slot}|{image}"]
     payload = json.dumps(rows, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode()
     write_atomic(output, gzip.compress(payload, mtime=0))
 

@@ -18,7 +18,9 @@ def printing(card):
     if len(faces) > 1 and faces[1].get("image_uris", {}).get("normal"):
         fields.append(faces[1].get("artist", ""))
     assert all("|" not in field for field in fields)
-    return [card["name"], "|".join(fields)]
+    # Bind and Bind // Liberate are different cards in the same game.
+    prefix = "split:" if card["layout"] == "split" else ""
+    return [prefix + card["name"], "|".join(fields)]
 
 
 def build(source, output):
@@ -32,7 +34,13 @@ def build(source, output):
                 if key in rows:
                     raise ValueError(f"Duplicate printing {key}")
                 rows[key] = row
-    payload = json.dumps(rows, sort_keys=True, ensure_ascii=False, separators=(",", ":")).encode()
+    # GRE IDs in resumable games depend on slot position. Append new keys,
+    # retaining a null slot for withdrawn cards, even across a later reissue.
+    old = json.loads(gzip.decompress(output.read_bytes())) if output.exists() else {}
+    ordered = {key: rows.get(key) for key in old}
+    for key in sorted(rows.keys() - old.keys()):
+        ordered[key] = rows[key]
+    payload = json.dumps(ordered, ensure_ascii=False, separators=(",", ":")).encode()
     output.write_bytes(gzip.compress(payload, mtime=0))
     print(f"{len(rows)} printings")
 

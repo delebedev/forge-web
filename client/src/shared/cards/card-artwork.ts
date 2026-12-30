@@ -86,12 +86,17 @@ export function printedFace(
   back = false,
   linked = false,
 ) {
-  const [title, data] = images[`p:${setCode}:${number}`] ?? []
-  if (!title || !data) {
+  const [label, data] = images[`p:${setCode}:${number}`] ?? []
+  if (!label || !data) {
+    return undefined
+  }
+  const split = label.startsWith('split:')
+  const title = split ? label.slice(6) : label
+  if (split && !linked && title !== name) {
     return undefined
   }
   const [front, reverse] = title.split(' // ')
-  const other = linked && reverse === name
+  const other = linked && reverse === name && front !== name
   if (title !== name && front !== name && !other) {
     return undefined
   }

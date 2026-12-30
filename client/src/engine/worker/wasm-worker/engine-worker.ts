@@ -472,7 +472,9 @@ async function loadEngine(data: CommandMessage): Promise<EngineModule> {
       moduleBytes,
       runtimeEvent,
       runtimeFrame,
-      (name, set, number) => printedFace(cardImages, name, set, number)?.slot ?? -1,
+      data['scopedGuestPrintings'] === true
+        ? (name, set, number) => printedFace(cardImages, name, set, number)?.slot ?? -1
+        : undefined,
     ),
     new Promise<never>((_, reject) => {
       limit = setTimeout(

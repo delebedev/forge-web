@@ -80,6 +80,30 @@ class CoreCatalogFilesTest(unittest.TestCase):
 
 
 class BrowserImageIndexTest(unittest.TestCase):
+    def test_refresh_does_not_renumber_saved_game_printings(self):
+        build = runpy.run_path(str(Path(__file__).resolve().parents[2] / "content/tools/build-printings.py"))["build"]
+        with tempfile.TemporaryDirectory() as directory:
+            source, output = write_images(directory, "")
+            bulk = Path(directory, "source.gz")
+            printings = Path(directory, "card-printings.json.gz")
+
+            def refresh(sets):
+                with gzip.open(bulk, "wt") as stream:
+                    for code in sets:
+                        card = {"id": code, "layout": "normal", "set": code, "collector_number": "07a",
+                                "name": "Forest", "artist": "Painter", "image_uris": {"normal": "image"}}
+                        stream.write(json.dumps(card) + "\n")
+                build(bulk, printings)
+                write_image_index(source, output, printings=printings)
+                return json.loads(gzip.decompress(output.read_bytes()))
+
+            first = refresh(["LEA", "NEO"])
+            next_release = refresh(["ABC", "NEO"])
+            self.assertEqual(next_release["p:NEO:07a"], first["p:NEO:07a"])
+            self.assertNotIn("p:LEA:07a", next_release)
+            self.assertEqual(next_release["p:ABC:07a"][1], "2|ABC|Painter")
+            self.assertEqual(refresh(["LEA"])["p:LEA:07a"], first["p:LEA:07a"])
+
     def test_printing_slots_leave_name_and_artist_rows_readable_by_older_pages(self):
         with tempfile.TemporaryDirectory() as directory:
             source, output = write_images(directory, "INSERT INTO card_images VALUES ('forest', 0, 'default', NULL, 'Artist', NULL);")

@@ -246,6 +246,31 @@ export class DeckStore {
         return null
       }
       const current = toView(row)
+      // An older tab may flush an edit without a comparison on page exit.
+      // Its schema never read the printing. Retain it for cards still present.
+      if (!replaces) {
+        const selected = new Map(
+          [
+            ...current.mainDeck,
+            ...current.sideboard,
+            ...current.commandZone,
+            ...(current.companions ?? []),
+          ]
+            .filter((card) => card.printing)
+            .map((card) => [card.cardName, card.printing]),
+        )
+        const keep = (rows: DeckCard[]) =>
+          rows.map((card) =>
+            card.printing ? card : { ...card, printing: selected.get(card.cardName) },
+          )
+        request = {
+          ...request,
+          mainDeck: keep(request.mainDeck),
+          sideboard: keep(request.sideboard),
+          commandZone: keep(request.commandZone),
+          companions: request.companions && keep(request.companions),
+        }
+      }
       const companions = request.companions ?? current.companions ?? []
       // A legacy page cannot compare a field it never read or write it back.
       const previous =
