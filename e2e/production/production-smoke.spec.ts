@@ -239,15 +239,17 @@ test('a guest starts a real Commander game against the AI and the engine answers
     }
     const count = deck.getByText(/^\d+\/100$/)
     const problems = async () => {
-      const text = await page.getByRole('complementary', { name: 'Add cards' }).innerText()
-      return `${await count.innerText()} cards; ${text.replace(/\s+/g, ' ').slice(0, 300)}`
+      // The column that names them is closed when nothing is missing, so don't wait for it.
+      const column = await page.getByRole('complementary', { name: 'Add cards' }).allInnerTexts()
+      const shown = [...(await count.allInnerTexts()), ...column].join(' cards; ')
+      return shown.replace(/\s+/g, ' ').slice(0, 300)
     }
     await expect(count)
       .toHaveText('100/100')
       .catch(async () => fail('deck paste', `the deck is not whole: ${await problems()}`))
     // Play waits for the engine to start and check the deck. An alert here says that it could not.
     const play = deck.getByRole('button', { name: 'Play', exact: true })
-    const problem = page.getByText(/^Not (found|allowed)$/)
+    const problem = page.getByText(/^(Not found|Not allowed|Wrong color)$/)
     const alert = page.getByRole('alert')
     await expect
       .poll(async () => (await problem.or(alert).count()) > 0 || (await play.isEnabled()), {
