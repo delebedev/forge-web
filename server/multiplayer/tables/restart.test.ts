@@ -1,12 +1,11 @@
 import { afterEach, expect, spyOn, test } from 'bun:test'
-import * as fs from 'node:fs'
 import { existsSync, mkdtempSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { HOST_GRACE_MS, TABLE_CLOSE, TABLE_FRAME, TABLE_SOCKET } from '../../contract/table-wire.ts'
 import { HANDOVER_MS } from '../handover.ts'
 import { Logger } from '../../platform/log.ts'
-import { TABLE_FILE_MAX_AGE_MS } from '../handover-file.ts'
+import * as disk from '../handover-file.ts'
 import { relayClock, type RelayClock } from '../test/relay-clock.ts'
 import {
   browser,
@@ -147,12 +146,14 @@ test('a server that stops never replaces the file of another one', async () => {
   const stopOld = startBeside(file)
   const second = await seated(1)
   // The old server publishes its file just before the new one tries to publish.
-  const { linkSync } = fs
-  using _publish = spyOn(fs, 'linkSync').mockImplementationOnce((temporary, destination) => {
+  const { saveTables } = disk
+  using _publish = spyOn(disk, 'saveTables').mockImplementationOnce((...args) => {
     stopOld()
-    linkSync(temporary, destination)
+    return saveTables(...args)
   })
   save()
+  const saved = JSON.parse(readFileSync(file, 'utf8')) as { tables: unknown[] }
+  expect(saved.tables.length).toBe(2)
   start(file)
   for (const { code, cookies } of [first, second]) {
     expect(await connect(code, cookies[1]!).sync()).toMatchObject({ stage: 'lobby' })
@@ -241,7 +242,7 @@ test('a file that is too old, damaged or from a newer server is dropped', async 
   const saved = JSON.parse(content) as { savedAt: number; tables: object[] }
   using warn = spyOn(Logger.prototype, 'warn').mockImplementation(() => {})
   for (const [text, reason] of [
-    [JSON.stringify({ ...saved, savedAt: Date.now() - TABLE_FILE_MAX_AGE_MS - 1 }), 'too-old'],
+    [JSON.stringify({ ...saved, savedAt: Date.now() - disk.TABLE_FILE_MAX_AGE_MS - 1 }), 'too-old'],
     [content.slice(0, -20), 'not-understood'],
     [JSON.stringify({ ...saved, tables: [{ ...saved.tables[0], seats: [] }] }), 'not-understood'],
     [JSON.stringify({ ...saved, version: 2 }), 'not-understood'],
