@@ -45,7 +45,8 @@ export function PrivacyPage() {
             computer or with friends: that a game loaded, broke or ended, how long loading and the
             longest wait took, the turn it ended on, the kind of game, and the browser, system and
             version of our site it ran on. They don’t say who played, with which deck or from where.
-            If a game breaks, its ID goes along so we can open that game.
+            If a game breaks, its ID goes along so we can open that game, and whether it was the
+            first to break in that browser tab.
           </p>
           <h2>How you use the site</h2>
           <p>

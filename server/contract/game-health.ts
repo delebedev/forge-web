@@ -43,6 +43,11 @@ export const GameHealthInputSchema = z.discriminatedUnion('event', [
     ]),
     /** An automatic retry carried the game on. */
     saved: z.boolean(),
+    /**
+     * This tab's first lost game on this release, so that one person retrying counts once. False
+     * for a saved or refused game and for `host`. A page of an older release sends none.
+     */
+    first_in_tab: z.boolean().optional(),
     /** The stored game. A table's guest may not know it yet. */
     match_id: z
       .string()
