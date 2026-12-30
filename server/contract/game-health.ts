@@ -83,7 +83,13 @@ export const GameHealthInputSchema = z.discriminatedUnion('event', [
     result: z.enum(['opened', 'refused', 'broke', 'link']),
     /** Only with `broke`. */
     reason: z
-      .enum(['catalog_load_failed', 'checker_failed', 'checker_invalid_reply', 'exception'])
+      .enum([
+        'catalog_load_failed',
+        'checker_failed',
+        'checker_invalid_reply',
+        'card_details_missing',
+        'exception',
+      ])
       .optional(),
   }),
   /** This browser cannot run the engine, once per page load. */

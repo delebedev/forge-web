@@ -13,7 +13,7 @@ import { decklistDialect } from '@shared/cards/decklist-dialect'
 import { decklistRejectionCauses } from '@shared/cards/decklist-rejection'
 import type { DecklistChecker } from '@shared/cards/parse-decklist'
 import { cardCount } from './deck-piles'
-import { ListRefused, readList } from './read-list'
+import { ListRefused, importFailure, readList } from './read-list'
 import { TextArea } from '@shared/ui/Field'
 import { Button } from '@shared/ui/Button'
 import { DeckScreen } from './DeckScreen'
@@ -82,6 +82,7 @@ export function ImportDeck({
   onPlay,
   format,
   checker,
+  report = deckImportHealth,
 }: {
   anchor: RefObject<HTMLButtonElement | null>
   initial: string
@@ -90,6 +91,8 @@ export function ImportDeck({
   onPlay: (deck: SavedDeck) => void
   format?: string
   checker?: DecklistChecker
+  /** Where the result of each paste goes. */
+  report?: typeof deckImportHealth
 }) {
   const [text, setText] = useState(initial)
   const [message, setMessage] = useState<{
@@ -155,7 +158,7 @@ export function ImportDeck({
           durationMs: Math.round(performance.now() - pastedAt),
         })
       }
-      deckImportHealth('opened')
+      report('opened')
       setOpened({ ...list, session })
     } catch (error) {
       if (!active.current) {
@@ -167,15 +170,9 @@ export function ImportDeck({
       }
       const refused = error instanceof ListRefused ? error : new ListRefused()
       const { linkHost, rowResolution, unavailable } = refused.details
-      if (linkHost) {
-        deckImportHealth('link')
-      } else if (!(error instanceof ListRefused)) {
-        deckImportHealth('broke', 'exception')
-      } else if (!unavailable) {
-        deckImportHealth('refused')
-      } else if (unavailable !== 'browser_unsupported') {
-        // An unsupported browser sends its own message.
-        deckImportHealth('broke', unavailable)
+      const outcome = importFailure(error)
+      if (outcome) {
+        report(...outcome)
       }
       if (source && linkHost) {
         trackDeckLinkPasted(source, linkHost)

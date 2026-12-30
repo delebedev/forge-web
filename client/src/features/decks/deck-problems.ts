@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { canPair } from '@shared/cards/commander'
 import type { CardIndex } from '@shared/cards/card-index'
-import { decklistRejectionCause, type DecklistUnavailable } from '@shared/cards/decklist-rejection'
+import { decklistRejectionCause } from '@shared/cards/decklist-rejection'
 import { validateDecklist, type DecklistChecker } from '@shared/cards/parse-decklist'
 import { cardProblems, changeCardQuantity, checkedDeck, legalityErrors } from './deck-editing'
 import { deckKind, isUnknown } from './deck-changes'
@@ -19,7 +19,8 @@ export function useLegality(deck: DeckContent, wanted: boolean, checker?: Deckli
     text: string
     gameType?: string
     errors: string[]
-    unavailable: DecklistUnavailable | undefined
+    unavailable: boolean
+    unsupported: string | undefined
   }>()
   const [attempt, setAttempt] = useState(0)
   const found = (cards: LibraryCard[]) => cards.filter((card) => !isUnknown(card))
@@ -34,12 +35,16 @@ export function useLegality(deck: DeckContent, wanted: boolean, checker?: Deckli
     const wait = setTimeout(() => {
       void validateDecklist(text, gameType, checker).then((result) => {
         if (active) {
-          const unavailable = result.ok ? undefined : result.unavailable
+          const unavailable = !result.ok && !!result.unavailable
           setAnswer({
             text,
             gameType,
             errors: result.ok || unavailable ? [] : legalityErrors(result.errors),
             unavailable,
+            unsupported:
+              !result.ok && result.unavailable === 'browser_unsupported'
+                ? result.errors[0]
+                : undefined,
           })
         }
       })
@@ -54,7 +59,9 @@ export function useLegality(deck: DeckContent, wanted: boolean, checker?: Deckli
     errors: asks ? (answer?.errors ?? []) : [],
     pending,
     /** The engine could not be asked last time, so nothing says that the deck may start a game. */
-    unavailable: asks ? answer?.unavailable : undefined,
+    unavailable: asks && !!answer?.unavailable,
+    /** What to tell a player whose browser cannot run the engine; asking again cannot help. */
+    unsupported: asks ? answer?.unsupported : undefined,
     retry: () => {
       setAnswer(undefined)
       setAttempt((now) => now + 1)

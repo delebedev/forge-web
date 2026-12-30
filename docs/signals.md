@@ -20,8 +20,9 @@ Take the first answer that fits:
 3. It shows how people use the site over weeks: Umami.
 4. It is about the course of one game: it belongs in the stored game, and is probably there already.
 
-A signal goes to one place. Game start and ending, and sign-ins, are the exception: Better Stack and
-Umami each need their own total. Do not copy anything else to a second place.
+A signal goes to one place. Game start and ending, sign-ins, deck imports and unsupported browsers are
+the exception: Better Stack needs a total that shows a bad release, once per page load for the last
+two, and Umami needs one that shows how people get on over weeks, attempt by attempt for imports. Do not copy anything else to a second place.
 
 ## Rules for all of them
 
@@ -73,7 +74,8 @@ result is sent once per page load, so these count pages, not attempts.
 - `result=opened`: the list became a deck, perhaps with cards left to settle.
 - `result=refused`: something in the list itself, such as an unknown card.
 - `result=broke`: our fault, with `reason`: card details did not load (`catalog_load_failed`), the
-  check stopped (`checker_failed`) or answered nonsense (`checker_invalid_reply`), or `exception`.
+  check stopped (`checker_failed`) or answered nonsense (`checker_invalid_reply`), the page lacks a
+  card that the engine knows (`card_details_missing`), or `exception`.
 - `result=link`: a link instead of a list. Not a failure; Umami's `deck-link-pasted` has the site.
 
 `browser.unsupported` is a browser that cannot run the engine, once per page load, with the first

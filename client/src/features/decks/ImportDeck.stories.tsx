@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
-import { expect, fn, userEvent, waitFor, within } from 'storybook/test'
+import { expect, fn, type Mock, userEvent, waitFor, within } from 'storybook/test'
 import { useRef } from 'react'
 import { installCardIndexForTest, loadedCardIndex } from '@shared/cards/card-index'
 import { testCardIndex } from '@shared/cards/card-index-test-fixtures'
@@ -17,7 +17,7 @@ const index = testCardIndex([
   { grpId: 2, name: 'Krenko, Mob Boss', types: 'Legendary Creature', canBeCommander: true },
 ])
 
-function Import({ checker }: { checker: DecklistChecker }) {
+function Import({ checker, report = fn() }: { checker: DecklistChecker; report?: Mock }) {
   const anchor = useRef<HTMLButtonElement>(null)
   return (
     <>
@@ -30,6 +30,7 @@ function Import({ checker }: { checker: DecklistChecker }) {
         back="Play"
         source="setup"
         checker={checker}
+        report={report}
         onPlay={fn()}
       />
     </>
@@ -97,8 +98,13 @@ export const Retry: StoryObj = {
 
 export const LinkRefusal: StoryObj = {
   beforeEach: Retry.beforeEach,
-  loaders: [async () => ({ checker: fn<DecklistChecker>().mockResolvedValue(checked) })],
-  render: (_, { loaded }) => <Import checker={loaded['checker']} />,
+  loaders: [
+    async () => ({
+      checker: fn<DecklistChecker>().mockResolvedValue(checked),
+      report: fn(),
+    }),
+  ],
+  render: (_, { loaded }) => <Import checker={loaded['checker']} report={loaded['report']} />,
   play: async ({ canvasElement, loaded }) => {
     const page = within(canvasElement.ownerDocument.body)
     const umami = window.umami
@@ -137,6 +143,7 @@ export const LinkRefusal: StoryObj = {
       await expect(track).not.toHaveBeenCalledWith('deck-import-rejected', expect.anything())
       paste('60 Forest')
       await expect(await page.findByRole('region', { name: /^Imported deck$/ })).toBeVisible()
+      await expect(loaded['report'].mock.calls).toEqual([['link'], ['link'], ['opened']])
     } finally {
       window.umami = umami
     }

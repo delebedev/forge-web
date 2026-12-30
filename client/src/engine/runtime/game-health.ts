@@ -102,8 +102,11 @@ export function resetDeckImportHealthForTest(): void {
   importsTold.clear()
 }
 
-export function unsupportedBrowserHealth(capability: Unsupported['capability']): void {
-  sendGameHealth({ event: 'browser.unsupported', ...browserFields(), capability })
+export function unsupportedBrowserHealth(
+  capability: Unsupported['capability'],
+  send: (message: object) => void = sendGameHealth,
+): void {
+  send({ event: 'browser.unsupported', ...browserFields(), capability })
 }
 
 /**
