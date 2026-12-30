@@ -13,7 +13,7 @@ import {
   saveStoredDeck,
   STORAGE_KEY_GAME_OPPONENT,
 } from '@engine/runtime/gre-launch'
-import { greSession } from '@engine/runtime/gre-session'
+import { requestBrowserStart } from '@engine/runtime/browser-start-gate'
 import { usePreviousGameNotice } from '@engine/runtime/hooks'
 import { localStore } from '@shared/browser-storage'
 import { STORAGE_KEY_GAME_PLAYER } from '@shared/home'
@@ -87,7 +87,7 @@ export function GameSetupRoute() {
   const seed = Number.isSafeInteger(requestedSeed) && requestedSeed >= 0 ? requestedSeed : undefined
   const [startBrowserGame] = useState(() =>
     createGameSetupStarter({
-      start: (config) => greSession.startBrowser(config),
+      start: (config) => void requestBrowserStart(config),
       onStarting: setStarting,
     }),
   )

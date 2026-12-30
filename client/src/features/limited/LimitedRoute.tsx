@@ -8,6 +8,7 @@ import { loadCourse } from '@shared/api/course-records'
 import { draftStore } from '@features/limited/draft-store'
 import { sealedStore } from '@features/limited/sealed-store'
 import { greSession } from '@engine/runtime/gre-session'
+import { startAfterSaveCheck } from '@engine/runtime/browser-start-gate'
 import { usePreviousGameNotice } from '@engine/runtime/hooks'
 import { useRouter } from '@shared/router'
 import { courseMatch, type LimitedMatchLaunch } from './course'
@@ -26,12 +27,11 @@ async function handlePlayMatch(
   launch: LimitedMatchLaunch,
   mode: 'draft' | 'sealed',
 ): Promise<void> {
-  if (mode === 'draft') {
-    draftStore.reset()
-  } else {
-    sealedStore.reset()
-  }
-  greSession.startBrowser({ ...launch, gameType: mode, returnPath: `/play/limited?mode=${mode}` })
+  await startAfterSaveCheck(() => {
+    const store = mode === 'draft' ? draftStore : sealedStore
+    store.reset()
+    greSession.startBrowser({ ...launch, gameType: mode, returnPath: `/play/limited?mode=${mode}` })
+  })
 }
 
 export function LimitedRoute() {

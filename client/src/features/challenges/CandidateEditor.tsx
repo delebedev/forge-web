@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react'
-import { greSession } from '@engine/runtime/gre-session'
+import { requestBrowserStart } from '@engine/runtime/browser-start-gate'
 import { candidateDraft as draft } from './candidate-draft'
 import styles from './CandidateEditor.module.css'
 
@@ -18,7 +18,7 @@ export function CandidateEditor() {
     const objective = turns
       ? `${goal} within ${turns} ${turns === 1 ? 'turn' : 'turns'}.`
       : `${goal}.`
-    greSession.startBrowser({
+    void requestBrowserStart({
       gameType: 'puzzle',
       challengeId: 'candidate',
       puzzleText: state.text,

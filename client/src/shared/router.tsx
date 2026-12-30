@@ -129,6 +129,7 @@ export function installRoutes(resolve: RouteResolver, update?: PageUpdate): void
 
 /** Stable identity, importable outside a component — `gre-session.ts` and `stores/auth.ts` navigate through this directly. */
 export const reactNavigate: RouterApi['navigate'] = routerStore.navigate
+export const subscribeRoute = routerStore.subscribe
 
 const RouterContext = createContext<RouterStore | null>(null)
 

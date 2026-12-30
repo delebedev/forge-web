@@ -2,6 +2,8 @@
 
 import { useEffect } from 'react'
 import { greSession } from '@engine/runtime/gre-session'
+import { startAfterSaveCheck } from '@engine/runtime/browser-start-gate'
+import { greStore } from '@engine/runtime/gre-store'
 import { GrePlay } from './GrePlay'
 import { useRouter } from '@shared/router'
 import { useGreSessionSnapshot } from '@engine/runtime/hooks'
@@ -63,7 +65,11 @@ export function MatchRoute() {
         onReloadPage={() => greSession.reloadOutdatedPage()}
         onMatchStarted={(id) => greSession.recordMatchId(id)}
         onBackToPlay={() => greSession.leave()}
-        onPlayAgain={() => greSession.playAgain()}
+        onPlayAgain={() =>
+          session.config?.courseEvent && greStore.gameOver
+            ? greSession.playAgain()
+            : startAfterSaveCheck(() => greSession.playAgain())
+        }
       />
     </div>
   )

@@ -138,15 +138,27 @@ export function LimitedView({
 
   const launch = active.matchLaunch
   useEffect(() => {
-    if (!onPlayMatch || enteringGame || phase !== 'playing' || !launch) {
+    if (!onPlayMatch || phase !== 'playing' || !launch) {
+      setEnteringGame(false)
       return
     }
+    let current = true
     setEnteringGame(true)
     setLimitedError(null)
-    void onPlayMatch(launch, mode).catch((err) => {
-      setLimitedError(err instanceof Error ? err.message : 'Failed to start game')
-      setEnteringGame(false)
-    })
+    void onPlayMatch(launch, mode)
+      .catch((err) => {
+        if (current) {
+          setLimitedError(err instanceof Error ? err.message : 'Failed to start game')
+        }
+      })
+      .finally(() => {
+        if (current) {
+          setEnteringGame(false)
+        }
+      })
+    return () => {
+      current = false
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [launch, phase, mode])
 
