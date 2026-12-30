@@ -236,6 +236,21 @@ export function project(
     names,
     rival,
     viewerName,
+    playerLinks: [...board.battlefield, ...board.opponentBattlefield].flatMap((card) => {
+      if (card.attachedTo?.kind !== 'player' || card.faceDown) {
+        return []
+      }
+      const to = card.attachedTo.seatId
+      const name = nameSeat(to) ?? controllerLabel(to, board.viewerSeatId, spectator, labels)
+      return [
+        {
+          from: card.instanceId,
+          to,
+          own: card.controllerSeatId === board.viewerSeatId,
+          label: 'Attached to ' + (to === board.viewerSeatId && !spectator ? 'you' : name),
+        },
+      ]
+    }),
     turnTitle: myTurn ? 'Your turn' : rival + '’s turn',
     // Out of a game that others are still playing.
     out: !!names && !spectator && !!board.viewer.eliminated,

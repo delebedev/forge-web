@@ -257,7 +257,7 @@ export function buildBoardProjection(
     return card ? [{ action, card }] : []
   })
 
-  const { withRelationships, withHeldCards, isHeld } = ongoingRelationships(
+  const { withRelationships, withPermanentLinks, isHeld } = ongoingRelationships(
     state,
     current,
     cardMeta,
@@ -372,12 +372,12 @@ export function buildBoardProjection(
   const playableHeldCards = exiled
     .filter((card) => beside.has(card.instanceId) && isHeld(card))
     .map(withPrice)
-  const holding = withHeldCards(exiled.filter((card) => !beside.has(card.instanceId)))
+  const linked = withPermanentLinks(exiled.filter((card) => !beside.has(card.instanceId)))
   const fields = withAttackTargets(
     seatIds.map((seatId) =>
       cardsInZone(tables, ZoneType.Battlefield, seatId, actions, cardMeta, viewerSeatId).map(
         (card) =>
-          holding(
+          linked(
             commanderIds.has(card.instanceId) && !card.faceDown
               ? { ...decorate(card), commander: true }
               : decorate(card),

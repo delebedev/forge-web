@@ -53,7 +53,6 @@ export function permanentState(
       })
     }
   }
-  const attachments = new Map<number, number>()
   const counters = counterTotals(persistent)
   const combatRestrictions = new Map<number, Set<string>>()
   const lostAll = new Map<number, EffectSource | null>()
@@ -128,12 +127,6 @@ export function permanentState(
         const p = power || prior === 'power' || prior === 'both'
         const t = toughness || prior === 'toughness' || prior === 'both'
         modified.set(id, p && t ? 'both' : p ? 'power' : 'toughness')
-      }
-    }
-    if (annotationHasType(annotation, AnnotationType.Attachment)) {
-      const source = annotation.affectorId ?? 0
-      if (source > 0 && affected[0] && source !== affected[0]) {
-        attachments.set(source, affected[0])
       }
     }
     if (annotationHasType(annotation, AnnotationType.Designation)) {
@@ -229,7 +222,6 @@ export function permanentState(
         combatRestrictions: limits ? [...limits] : undefined,
         activationRestrictions: blocked,
         statSources: [...(statSources.get(card.instanceId)?.values() ?? [])],
-        attachedTo: attachments.get(card.instanceId),
         counters: [...(counters.get(card.instanceId) ?? []), ...(card.counters ?? [])],
         modifiedStats: card.powerToughness ? modified.get(card.instanceId) : undefined,
         keywords: [...new Set([...(removed ? [] : (card.keywords ?? [])), ...grantedNames])],

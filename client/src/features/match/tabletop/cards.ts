@@ -1,5 +1,6 @@
 import {
   actionCardIds,
+  attachedPermanent,
   attachmentsOf,
   isCreature,
   lanesOf,
@@ -109,7 +110,7 @@ export function card(c: CardView) {
     siege: face.layout === 'battle' && /\bSiege\b/i.test(c.typeLine),
     attackTarget: c.attackTargetName,
     attackTargetId: c.attackTargetId,
-    attachedTo: c.attachedTo,
+    attachedTo: attachedPermanent(c),
     heldBy: undefined as number | undefined,
     /** Cards drawn under this one: those it holds in exile, then what is attached to it. */
     attachments: [] as number[],

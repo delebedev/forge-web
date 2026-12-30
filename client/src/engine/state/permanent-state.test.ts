@@ -54,7 +54,7 @@ const project = (state: ReturnType<typeof initial>) => buildBoardProjection(stat
 
 test('projects cross-controller attachments and counter totals without altering server power/toughness', () => {
   const board = project(initial())
-  expect(board.opponentBattlefield[0]?.attachedTo).toBe(101)
+  expect(board.opponentBattlefield[0]?.attachedTo).toEqual({ kind: 'permanent', instanceId: 101 })
   expect(board.battlefield[0]?.powerToughness).toBe('5/5')
   expect(board.battlefield[0]?.modifiedStats).toBe('both')
   expect(board.battlefield[0]?.counters).toEqual([

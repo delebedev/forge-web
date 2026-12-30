@@ -146,17 +146,18 @@ test('attachments group across controllers and missing hosts remain standalone',
   const aura = permanent('Pacifism', {
     typeLine: 'Enchantment — Aura',
     controllerSeatId: 2,
-    attachedTo: host.instanceId,
+    attachedTo: { kind: 'permanent', instanceId: host.instanceId },
   })
-  const missing = permanent('Equipment', { attachedTo: 9999 })
-  expect(attachmentsOf([host, aura, missing])).toEqual(new Map([[host.instanceId, [aura]]]))
+  const missing = permanent('Equipment', { attachedTo: { kind: 'permanent', instanceId: 9999 } })
+  const curse = permanent('Curse', { attachedTo: { kind: 'player', seatId: host.instanceId } })
+  expect(attachmentsOf([host, aura, missing, curse])).toEqual(new Map([[host.instanceId, [aura]]]))
   expect(attachmentsOf([aura, missing]).size).toBe(0)
 })
 
 test('cyclic relationships do not hide permanents or recurse forever', () => {
   const a = permanent('A')
-  const b = permanent('B', { attachedTo: a.instanceId })
-  a.attachedTo = b.instanceId
+  const b = permanent('B', { attachedTo: { kind: 'permanent', instanceId: a.instanceId } })
+  a.attachedTo = { kind: 'permanent', instanceId: b.instanceId }
   expect(attachmentsOf([a, b]).size).toBe(0)
 })
 
@@ -340,7 +341,9 @@ test('a payment lists copies in the same state once, and nothing when that leave
 
 test('a payment lists copies that differ, each saying how', () => {
   const enchanted = permanent('Forest')
-  const sprawl = permanent('Utopia Sprawl', { attachedTo: enchanted.instanceId })
+  const sprawl = permanent('Utopia Sprawl', {
+    attachedTo: { kind: 'permanent', instanceId: enchanted.instanceId },
+  })
   const animated = permanent('Forest', {
     typeLine: 'Land Creature — Forest Elemental',
     powerToughness: '3/3',

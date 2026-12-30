@@ -104,7 +104,7 @@ export type CardView = {
   commander?: boolean
   /** A copy of another object, such as a token copy of a creature. Set only when true. */
   copy?: boolean
-  attachedTo?: number
+  attachedTo?: { kind: 'player'; seatId: number } | { kind: 'permanent'; instanceId: number }
   counters?: CardCounter[]
   /** Active effects on each number. A new base value alone is not a modifier. */
   modifiedStats?: 'power' | 'toughness' | 'both'
