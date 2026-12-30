@@ -272,6 +272,61 @@ export const IllegalCommanderDeck: StoryObj = {
   },
 }
 
+const OFF_COLOR = ['Shock', 'Duress', 'Opt', 'Disenchant']
+
+/** Colors found for one commander say nothing about two; other errors stay until the next answer. */
+export const SecondCommander: StoryObj = {
+  beforeEach: () => {
+    const previous = loadedCardIndex()
+    const leader = { types: 'Legendary Creature', canBeCommander: true, rulesText: 'Partner' }
+    installCardIndexForTest(
+      testCardIndex([
+        { grpId: 1, name: 'Forest', types: 'Basic Land' },
+        { grpId: 2, name: 'Thrasios', ...leader },
+        { grpId: 3, name: 'Tymna', ...leader },
+        ...OFF_COLOR.map((name, row) => ({ grpId: 4 + row, name, types: 'Instant' })),
+      ]),
+    )
+    return () => installCardIndexForTest(previous)
+  },
+  loaders: [
+    async () => {
+      const replies = [1, 2, 3].map(() => Promise.withResolvers<unknown>())
+      const checker = fn<DecklistChecker>()
+      replies.forEach((reply) => checker.mockReturnValueOnce(reply.promise))
+      return { replies, checker }
+    },
+  ],
+  render: (_, { loaded }) => <Import checker={loaded['checker']} />,
+  play: async ({ canvasElement, loaded }) => {
+    const page = within(canvasElement.ownerDocument.body)
+    const { replies, checker } = loaded
+    const refuse = (check: number, error: string) =>
+      replies[check].resolve({ ...checked, errors: [error] })
+    paste(
+      await page.findByRole('textbox', { name: 'Paste your deck list' }),
+      `Commander\n1 Thrasios\n\nDeck\n1 Tymna\n${OFF_COLOR.map((name) => `1 ${name}`).join('\n')}\n94 Forest`,
+    )
+    refuse(
+      0,
+      `Commander deck has cards outside its commanders' color identity: ${OFF_COLOR.join(', ')}.`,
+    )
+    await expect(await page.findByText('4 cards are outside Thrasios’s colors.')).toBeVisible()
+
+    await userEvent.click(page.getByRole('button', { name: 'Choose Tymna' }))
+    await waitFor(() => expect(checker).toHaveBeenCalledTimes(2))
+    await expect(page.queryByText(/outside .* colors/)).not.toBeInTheDocument()
+    await expect(page.getByText('100/100')).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Play' })).toBeDisabled()
+
+    refuse(1, 'Shock is not legal in this format.')
+    const refused = await page.findByText('Shock is not legal in this format.')
+    await userEvent.click(page.getByRole('button', { name: 'Take out Opt' }))
+    await waitFor(() => expect(checker).toHaveBeenCalledTimes(3))
+    await expect(refused).toBeVisible()
+  },
+}
+
 const lateReply = {
   beforeEach: Retry.beforeEach,
   loaders: [
