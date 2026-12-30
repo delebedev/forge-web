@@ -274,8 +274,12 @@ function manaCandidates(
     const text = card?.abilities?.[abilityGrpId]?.text.trim() ?? ''
     // The game pays the ability's own mana, such as a Signet's {1}, from other sources.
     const price = manaRequirementsText(action.manaCost)
+    // Check the card's own activation separately from quoted abilities it grants.
     const taps =
-      !text || text.split(':', 1)[0]!.includes('{T}') || printedTapCost(text, card?.rulesText)
+      !text ||
+      text.split(':', 1)[0]!.includes('{T}') ||
+      printedTapCost(text, card?.rulesText) ||
+      printedTapCost(text, card?.rulesText?.replace(/["“”]/g, '\n'))
     return {
       interactionKey,
       actionIndex,

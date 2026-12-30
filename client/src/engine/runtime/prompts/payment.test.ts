@@ -362,6 +362,7 @@ function optionalPaymentDispatch(
       [82, { instanceId: 82, grpId: 504, type: 1, zoneId: 28 }],
       [83, { instanceId: 83, grpId: 505, type: 1, zoneId: 28 }],
       [84, { instanceId: 84, grpId: 506, type: 1, zoneId: 28 }],
+      [85, { instanceId: 85, grpId: 508, type: 1, zoneId: 28 }],
       ...(abilityOnStack
         ? [[60, { instanceId: 60, grpId: 900, type: 3, zoneId: 27, parentId: 50 }] as const]
         : []),
@@ -432,6 +433,16 @@ function optionalPaymentDispatch(
               name: 'Cryptolith Rite',
               rulesText: 'Creatures you control have "{T}: Add one mana of any color."',
               abilities: { 1013: { text: 'Add one mana of any color.' } },
+            },
+          ],
+          [
+            508,
+            {
+              grpId: 508,
+              name: 'Chromatic Lantern',
+              rulesText:
+                'Lands you control have "{T}: Add one mana of any color."\n{T}: Add one mana of any color.',
+              abilities: { 1014: { text: 'Add one mana of any color.' } },
             },
           ],
         ]),
@@ -605,7 +616,7 @@ test('a mana source that costs mana to use says so, and says whether it taps', (
   ])
 })
 
-test('a taxed mana ability granted by Cryptolith Rite still says it taps the creature', () => {
+test('quoted mana abilities do not hide the tap cost of a granted or printed ability', () => {
   const { dispatch } = optionalPaymentDispatch(AllowCancel.Continue, true, 60, [
     {
       actionType: ActionType.ActivateMana,
@@ -614,10 +625,18 @@ test('a taxed mana ability granted by Cryptolith Rite still says it taps the cre
       abilityGrpId: 1013,
       manaCost: [{ color: [ManaColor.Generic], count: 2 }],
     },
+    {
+      actionType: ActionType.ActivateMana,
+      instanceId: 85,
+      grpId: 508,
+      abilityGrpId: 1014,
+      manaCost: [{ color: [ManaColor.Generic], count: 2 }],
+    },
   ])
-  expect(viewFor(dispatch, 'payCosts').payCostCandidates![0]!.name).toBe(
+  expect(viewFor(dispatch, 'payCosts').payCostCandidates!.map(({ name }) => name)).toEqual([
     'Pay {2} and tap Syndic of Tithes',
-  )
+    'Pay {2} and tap Chromatic Lantern',
+  ])
 })
 
 test('declining an optional payment cancels without a respId; paying finishes the request', async () => {
