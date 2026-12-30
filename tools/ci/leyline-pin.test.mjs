@@ -227,8 +227,10 @@ function content({ owner, repo, path, ref }) {
     if (path === 'proto/rename-map.sed') {
       return file(RENAME_MAP)
     }
-    if (path === 'engine/src/main/kotlin/leyline/bridge/interaction/OptionalPromptCatalog.kt') {
-      return file('object OptionalPromptCatalog {\n    val sacrifice = Recipient(id = 42)\n}')
+    if (path === 'engine/prompts.json') {
+      return file(
+        JSON.stringify({ ids: { SAC: 42 }, optionalAction: { sacrifice: { recipient: 'SAC' } } }),
+      )
     }
     if (path === 'engine/src/main/kotlin/leyline/game/codes/KeywordGrpIds.kt') {
       return file(KEYWORD_TABLE)
@@ -282,8 +284,9 @@ test('a newer Leyline main opens one pull request from a fresh pin commit and di
   assert.deepEqual(pin, { path: 'leyline', mode: '160000', type: 'commit', sha: sha('b') })
   assert.equal(descriptor.path, 'client/src/engine/generated/messages.json')
   assert.equal(types.path, 'client/src/engine/generated/gre.ts')
-  assert.equal(prompts.path, 'client/src/engine/generated/optional-prompts.ts')
-  assert.match(prompts.content, /\[42, \{ kind: 'sacrifice', recipient: true \}\]/)
+  assert.equal(prompts.path, 'client/src/engine/generated/prompt-catalog.ts')
+  assert.match(prompts.content, /SAC: 42/)
+  assert.match(prompts.content, /PROMPT_IDS.SAC, .*kind: 'sacrifice', argument: 'recipient'/)
   assert.equal(keywords.path, 'client/src/engine/generated/granted-keywords.ts')
   assert.deepEqual(
     [descriptor, types, prompts, keywords].map(({ path, content }) => ({ path, content })),

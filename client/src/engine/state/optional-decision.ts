@@ -1,5 +1,5 @@
 import { ParameterType, ZoneType, type GREToClientMessage } from '../generated/gre'
-import { OPTIONAL_PROMPTS } from '../generated/optional-prompts'
+import { OPTIONAL_PROMPTS } from '../generated/prompt-catalog'
 import { objectVisibleToViewer } from './gre-zone-queries'
 import { objectZoneType, type GreTables } from './gre-tables'
 
@@ -32,7 +32,13 @@ export function decodeOptionalDecision(message: GREToClientMessage) {
   }
 
   const recipients = request.recipientIds ?? []
-  if ('amount' in shape && shape.amount !== 'parameter') {
+  if (shape.argument === 'none') {
+    if (recipients.length || prompt.parameters?.[1]) {
+      return
+    }
+    return { kind: shape.kind }
+  }
+  if (shape.argument === 'amount' && shape.amount !== 'parameter') {
     if (recipients.length || prompt.parameters?.[1]) {
       return
     }
@@ -47,7 +53,7 @@ export function decodeOptionalDecision(message: GREToClientMessage) {
   if (!Number.isSafeInteger(second) || second < 1) {
     return
   }
-  if ('amount' in shape) {
+  if (shape.argument === 'amount') {
     if (recipients.length) {
       return
     }
@@ -68,17 +74,40 @@ export function optionalDecisionQuestion(
   if (!decision) {
     return
   }
+  function question(title: string, accept: string, decline: string) {
+    return { title, choiceLabels: { accept, decline } }
+  }
   switch (decision.kind) {
     case 'gainLife': {
       const action = `Gain ${decision.amount} life`
-      return { title: `${action}?`, choiceLabels: { accept: action, decline: 'Don’t gain life' } }
+      return question(`${action}?`, action, 'Don’t gain life')
     }
-    case 'sacrifice': {
-      const name = visibleName(decision.recipientId)
-      return {
-        title: `Sacrifice ${name || 'this permanent'}?`,
-        choiceLabels: { accept: 'Sacrifice', decline: 'Don’t sacrifice' },
-      }
+    case 'payLife':
+    case 'payEnergy': {
+      const action = `Pay ${decision.amount} ${decision.kind === 'payLife' ? 'life' : 'energy'}`
+      return question(`${action}?`, action, 'Don’t pay')
+    }
+    case 'draw':
+    case 'mill': {
+      const cards = decision.amount === 1 ? 'a card' : `${decision.amount} cards`
+      return decision.kind === 'draw'
+        ? question(`Draw ${cards}?`, 'Draw', 'Don’t draw')
+        : question(`Mill ${cards}?`, 'Mill', 'Don’t mill')
+    }
+    case 'discardHand':
+      return question('Discard your hand?', 'Discard hand', 'Keep hand')
+    case 'sacrifice':
+      return question(
+        `Sacrifice ${visibleName(decision.recipientId) || 'this permanent'}?`,
+        'Sacrifice',
+        'Don’t sacrifice',
+      )
+    case 'tap':
+    case 'untap': {
+      const target = visibleName(decision.recipientId) || 'this permanent'
+      return decision.kind === 'tap'
+        ? question(`Tap ${target}?`, 'Tap', 'Don’t tap')
+        : question(`Untap ${target}?`, 'Untap', 'Don’t untap')
     }
   }
 }

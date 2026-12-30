@@ -78,3 +78,41 @@ test('other families, unknown prompts and contradictory arguments fall back', ()
     expect(decodeOptionalDecision(message)).toBeUndefined()
   }
 })
+
+test('payments, drawing, milling and discarding the hand share the optional decoder', () => {
+  const tables: GreTables = { objects: new Map(), zones: new Map(), players: new Map() }
+  for (const [message, title] of [
+    [offer(1150), 'Pay 2 energy?'],
+    [offer(8167, 4), 'Pay 4 life?'],
+    [offer(1001), 'Draw a card?'],
+    [offer(6356, 3), 'Draw 3 cards?'],
+    [offer(9114), 'Mill 4 cards?'],
+    [offer(14697, 5), 'Mill 5 cards?'],
+    [offer(8606), 'Discard your hand?'],
+  ] as const) {
+    expect(optionalActionPresentation(message, tables, new Map()).title).toBe(title)
+  }
+  expect(decodeOptionalDecision(offer(8606, 5))).toBeUndefined()
+  expect(decodeOptionalDecision(offer(1150, 3))).toBeUndefined()
+})
+
+test('tap and untap name the target even when the source is a different card', () => {
+  const tables: GreTables = {
+    objects: new Map([
+      [40, { instanceId: 40, grpId: 8, visibility: Visibility.Public }],
+      [5, { instanceId: 5, grpId: 7, visibility: Visibility.Public }],
+    ]),
+    zones: new Map(),
+    players: new Map(),
+  }
+  const meta = new Map([
+    [7, { grpId: 7, name: 'Dreamcatcher' }],
+    [8, { grpId: 8, name: 'Sewer-veillance Cam' }],
+  ])
+  expect(optionalActionPresentation(offer(13947, 5, [5]), tables, meta).title).toBe(
+    'Tap Dreamcatcher?',
+  )
+  expect(optionalActionPresentation(offer(11874, 5, [5]), tables, meta).title).toBe(
+    'Untap Dreamcatcher?',
+  )
+})

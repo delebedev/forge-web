@@ -4,7 +4,7 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 import protobuf from 'protobufjs'
 import { KEYWORD_TABLE } from './granted-keywords.mjs'
-import { OPTIONAL_CATALOG } from './optional-prompts.mjs'
+import { PROMPT_CATALOG } from './prompt-catalog.mjs'
 import {
   RENAME_MAP,
   UPSTREAM_PROTO_DIR,
@@ -17,13 +17,13 @@ const leyline = path.join(rootDir, 'leyline')
 const check = process.argv.includes('--check')
 const upstreamFile = path.join(leyline, UPSTREAM_PROTO_DIR, UPSTREAM_PROTO_FILE)
 
-const [upstreamProto, renameMap, keywordTable, optionalCatalog] = await Promise.all([
+const [upstreamProto, renameMap, keywordTable, promptCatalog] = await Promise.all([
   read(upstreamFile),
   read(path.join(leyline, RENAME_MAP)),
   read(path.join(leyline, KEYWORD_TABLE)),
-  read(path.join(leyline, OPTIONAL_CATALOG)),
+  read(path.join(leyline, PROMPT_CATALOG)),
 ])
-const files = generatedFiles(protobuf, { upstreamProto, renameMap, keywordTable, optionalCatalog })
+const files = generatedFiles(protobuf, { upstreamProto, renameMap, keywordTable, promptCatalog })
 
 if (check) {
   const stale = []

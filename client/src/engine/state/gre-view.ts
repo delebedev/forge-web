@@ -1,3 +1,4 @@
+import { PROMPT_IDS } from '@engine/generated/prompt-catalog'
 import { optionalDecisionQuestion, visibleDecisionObject } from './optional-decision'
 import { playerLabel } from './gre-constants'
 import { abilityLead } from './ability-text'
@@ -50,8 +51,6 @@ const CARD_MECHANIC_ZONE_TRANSFER = 22
 const CARD_MECHANIC_EXPLORE = 46
 const CARD_MECHANIC_MUTATE = 49
 const CARD_MECHANIC_PUT_TOP_OR_BOTTOM = 52
-const OPTIONAL_SHUFFLE_PROMPT = 7221
-const COMMANDER_TO_COMMAND_ZONE_PROMPT = 144
 
 export function optionalActionPresentation(
   message: GREToClientMessage,
@@ -77,11 +76,11 @@ export function optionalActionPresentation(
   const subject = optionalActionSubject(recipientName || sourceName)
   const actionTypes: number[] = request.optionalActionTypes ?? []
 
-  if (message.prompt?.promptId === COMMANDER_TO_COMMAND_ZONE_PROMPT) {
+  if (message.prompt?.promptId === PROMPT_IDS.COMMANDER_RETURN_TO_COMMAND) {
     return commanderReturnPresentation(request.recipientIds?.[0] ?? 0, recipientName, tables)
   }
 
-  if (message.prompt?.promptId === OPTIONAL_SHUFFLE_PROMPT) {
+  if (message.prompt?.promptId === PROMPT_IDS.OPTIONAL_SHUFFLE) {
     return {
       title: 'Shuffle the library?',
       detail: 'Accept to shuffle. Decline to keep the chosen order.',
@@ -102,18 +101,6 @@ export function optionalActionPresentation(
     return { ...question, detail: abilityText || sourceName || 'Optional action' }
   }
 
-  const cost = costPromptPresentation(message.prompt)
-  if (cost) {
-    return {
-      ...cost,
-      detail:
-        abilityText ||
-        (sourceName
-          ? `Choose whether to do this for ${sourceName}.`
-          : 'Choose whether to do this.'),
-    }
-  }
-
   const fabricate = fabricatePresentation(ability?.keyword, sourceName)
   if (fabricate) {
     return fabricate
@@ -127,75 +114,6 @@ export function optionalActionPresentation(
       (sourceName
         ? `Choose whether to use ${sourceName}'s optional effect.`
         : 'Choose whether to continue this optional effect.'),
-  }
-}
-
-type CostPrompt = { kind: 'life' | 'energy' | 'draw' | 'mill'; amount: number }
-
-/**
- * The cost questions an optional action can ask. Where the text names no amount, the prompt's
- * second parameter carries it.
- */
-const COST_PROMPTS: Record<number, CostPrompt> = {
-  3003: { kind: 'life', amount: 1 },
-  2233: { kind: 'life', amount: 2 },
-  2248: { kind: 'life', amount: 3 },
-  8167: { kind: 'life', amount: 0 },
-  1151: { kind: 'energy', amount: 1 },
-  1150: { kind: 'energy', amount: 2 },
-  1001: { kind: 'draw', amount: 1 },
-  2447: { kind: 'draw', amount: 2 },
-  6356: { kind: 'draw', amount: 0 },
-  8891: { kind: 'mill', amount: 1 },
-  6030: { kind: 'mill', amount: 2 },
-  6031: { kind: 'mill', amount: 3 },
-  9114: { kind: 'mill', amount: 4 },
-  14697: { kind: 'mill', amount: 0 },
-}
-const OPTIONAL_DISCARD_HAND_PROMPT = 8606
-
-/**
- * An optional action asked by what accepting it costs, such as Gix's "Pay 1 life?". Null for a
- * prompt that is not a cost question, or one whose amount is missing.
- */
-function costPromptPresentation(
-  prompt: Prompt | undefined,
-): Omit<OptionalActionPresentation, 'detail'> | null {
-  const promptId = prompt?.promptId ?? 0
-  const second = prompt?.parameters?.[1]?.numberValue ?? 0
-  if (promptId === OPTIONAL_DISCARD_HAND_PROMPT) {
-    return {
-      title: 'Discard your hand?',
-      choiceLabels: { accept: 'Discard hand', decline: 'Keep hand' },
-    }
-  }
-  const cost = COST_PROMPTS[promptId]
-  const amount = cost?.amount || second
-  if (!cost || amount < 1) {
-    return null
-  }
-  const cards = amount === 1 ? 'a card' : `${amount} cards`
-  switch (cost.kind) {
-    case 'life':
-      return {
-        title: `Pay ${amount} life?`,
-        choiceLabels: { accept: `Pay ${amount} life`, decline: 'Don’t pay' },
-      }
-    case 'energy':
-      return {
-        title: `Pay ${amount} energy?`,
-        choiceLabels: { accept: `Pay ${amount} energy`, decline: 'Don’t pay' },
-      }
-    case 'draw':
-      return {
-        title: `Draw ${cards}?`,
-        choiceLabels: { accept: 'Draw', decline: 'Don’t draw' },
-      }
-    case 'mill':
-      return {
-        title: `Mill ${cards}?`,
-        choiceLabels: { accept: 'Mill', decline: 'Don’t mill' },
-      }
   }
 }
 

@@ -1,6 +1,6 @@
 // Builds the files generated from Leyline: the GRE message descriptor
 // (`client/src/engine/generated/messages.json`), the TypeScript types rendered from it and
-// the keyword and optional prompt tables. The descriptor is built the way Leyline
+// the keyword and prompt tables. The descriptor is built the way Leyline
 // builds its `messages.proto`: the upstream proto rewritten by Leyline's rename
 // map with `sed`, then parsed by protobufjs. Shared by `gre:proto` and the
 // Leyline pin workflow so both produce identical bytes.
@@ -10,7 +10,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { TYPES_PATH, typesSource } from './gre-types.mjs'
 import { GRANTED_KEYWORDS_PATH, grantedKeywordsSource } from './granted-keywords.mjs'
-import { OPTIONAL_PROMPTS_PATH, optionalPromptsSource } from './optional-prompts.mjs'
+import { PROMPT_CATALOG_PATH, promptCatalogSource } from './prompt-catalog.mjs'
 
 export const DESCRIPTOR_PATH = 'client/src/engine/generated/messages.json'
 // Inside the Leyline repository.
@@ -38,14 +38,14 @@ export function renameProto(upstreamProto, renameMap) {
 // `gre:proto` and the pin workflow write the same set.
 export function generatedFiles(
   protobuf,
-  { upstreamProto, renameMap, keywordTable, optionalCatalog },
+  { upstreamProto, renameMap, keywordTable, promptCatalog },
 ) {
   const { root } = protobuf.parse(renameProto(upstreamProto, renameMap))
   const descriptor = root.toJSON()
   return [
     { path: DESCRIPTOR_PATH, content: `${JSON.stringify(descriptor)}\n` },
     { path: TYPES_PATH, content: typesSource(descriptor) },
-    { path: OPTIONAL_PROMPTS_PATH, content: optionalPromptsSource(optionalCatalog) },
+    { path: PROMPT_CATALOG_PATH, content: promptCatalogSource(promptCatalog) },
     { path: GRANTED_KEYWORDS_PATH, content: grantedKeywordsSource(keywordTable) },
   ]
 }
