@@ -5,7 +5,8 @@ export function printedTapCost(effect: string | undefined, rulesText?: string | 
   if (!effect) {
     return false
   }
-  const lines = rulesText?.split(/\\n|\r?\n/).filter((line) => line.endsWith(': ' + effect))
+  // A card granting an ability can put the entire activation in quotes.
+  const lines = rulesText?.split(/\\n|\r?\n|["“”]/).filter((line) => line.endsWith(': ' + effect))
   return lines?.length === 1 && lines[0]!.split(':')[0]!.includes('{T}')
 }
 

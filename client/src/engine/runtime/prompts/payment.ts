@@ -274,7 +274,8 @@ function manaCandidates(
     const text = card?.abilities?.[abilityGrpId]?.text.trim() ?? ''
     // The game pays the ability's own mana, such as a Signet's {1}, from other sources.
     const price = manaRequirementsText(action.manaCost)
-    const taps = text.split(':', 1)[0]!.includes('{T}') || printedTapCost(text, card?.rulesText)
+    const taps =
+      !text || text.split(':', 1)[0]!.includes('{T}') || printedTapCost(text, card?.rulesText)
     return {
       interactionKey,
       actionIndex,

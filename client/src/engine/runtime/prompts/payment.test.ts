@@ -361,6 +361,7 @@ function optionalPaymentDispatch(
       [81, { instanceId: 81, grpId: 503, type: 1, zoneId: 28 }],
       [82, { instanceId: 82, grpId: 504, type: 1, zoneId: 28 }],
       [83, { instanceId: 83, grpId: 505, type: 1, zoneId: 28 }],
+      [84, { instanceId: 84, grpId: 506, type: 1, zoneId: 28 }],
       ...(abilityOnStack
         ? [[60, { instanceId: 60, grpId: 900, type: 3, zoneId: 27, parentId: 50 }] as const]
         : []),
@@ -421,6 +422,16 @@ function optionalPaymentDispatch(
               name: 'Boros Signet',
               rulesText: '{1}, {T}: Add {R}{W}.',
               abilities: { 1012: { text: 'Add {R}{W}.' } },
+            },
+          ],
+          [506, { grpId: 506, name: 'Syndic of Tithes' }],
+          [
+            507,
+            {
+              grpId: 507,
+              name: 'Cryptolith Rite',
+              rulesText: 'Creatures you control have "{T}: Add one mana of any color."',
+              abilities: { 1013: { text: 'Add one mana of any color.' } },
             },
           ],
         ]),
@@ -592,6 +603,21 @@ test('a mana source that costs mana to use says so, and says whether it taps', (
     'Tap Island',
     'Pay {3} and tap Boros Signet',
   ])
+})
+
+test('a taxed mana ability granted by Cryptolith Rite still says it taps the creature', () => {
+  const { dispatch } = optionalPaymentDispatch(AllowCancel.Continue, true, 60, [
+    {
+      actionType: ActionType.ActivateMana,
+      instanceId: 84,
+      grpId: 506,
+      abilityGrpId: 1013,
+      manaCost: [{ color: [ManaColor.Generic], count: 2 }],
+    },
+  ])
+  expect(viewFor(dispatch, 'payCosts').payCostCandidates![0]!.name).toBe(
+    'Pay {2} and tap Syndic of Tithes',
+  )
 })
 
 test('declining an optional payment cancels without a respId; paying finishes the request', async () => {
