@@ -1,10 +1,10 @@
-// Regenerates the GRE descriptor, its TypeScript types and the granted keyword names from
-// the pinned Leyline submodule's upstream proto, rename map and keyword table. `--check`
-// writes nothing and fails when a committed generated file differs.
+// Regenerate the GRE descriptor, types and lookup tables from the pinned Leyline.
+// `--check` writes nothing and fails when a committed generated file differs.
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import protobuf from 'protobufjs'
 import { KEYWORD_TABLE } from './granted-keywords.mjs'
+import { PROMPT_CATALOG } from './prompt-catalog.mjs'
 import {
   RENAME_MAP,
   UPSTREAM_PROTO_DIR,
@@ -17,12 +17,13 @@ const leyline = path.join(rootDir, 'leyline')
 const check = process.argv.includes('--check')
 const upstreamFile = path.join(leyline, UPSTREAM_PROTO_DIR, UPSTREAM_PROTO_FILE)
 
-const [upstreamProto, renameMap, keywordTable] = await Promise.all([
+const [upstreamProto, renameMap, keywordTable, promptCatalog] = await Promise.all([
   read(upstreamFile),
   read(path.join(leyline, RENAME_MAP)),
   read(path.join(leyline, KEYWORD_TABLE)),
+  read(path.join(leyline, PROMPT_CATALOG)),
 ])
-const files = generatedFiles(protobuf, { upstreamProto, renameMap, keywordTable })
+const files = generatedFiles(protobuf, { upstreamProto, renameMap, keywordTable, promptCatalog })
 
 if (check) {
   const stale = []

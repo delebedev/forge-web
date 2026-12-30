@@ -1,3 +1,4 @@
+import { PROMPT_IDS } from '@engine/generated/prompt-catalog'
 import { selectionCountInstruction, selectionCountRequirement } from '@engine/state/gre-prompt-view'
 import type { SelectionPromptView } from '@engine/state/gre-prompt-types'
 import { selectNCandidateView } from '@engine/state/gre-candidates'
@@ -27,12 +28,15 @@ import {
 import type { CardMeta } from '@engine/state/gre-view-types'
 import type { PromptFamily } from './family'
 
-const SELECT_ZONES_TO_SEARCH_PROMPT = 111
 /**
  * Learn's prompts: 147 offers a Lesson or a discard, 148 a Lesson alone, 149 a discard alone. The wording
  * comes from the zones of the offered cards.
  */
-const LEARN_PROMPTS = new Set([147, 148, 149])
+const LEARN_PROMPTS = new Set<number>([
+  PROMPT_IDS.LEARN_LESSON_OR_DISCARD,
+  PROMPT_IDS.LEARN_LESSON_ONLY,
+  PROMPT_IDS.LEARN_DISCARD_ONLY,
+])
 const UNBOUNDED_MIN_WEIGHT = -2_147_483_648
 const UNBOUNDED_MAX_WEIGHT = 2_147_483_647
 
@@ -123,7 +127,7 @@ export function selectionPrompt(message: GREToClientMessage): PromptFamily | nul
         message: triggerOrder
           ? 'Order your triggered abilities'
           : zones
-            ? outerPrompt === SELECT_ZONES_TO_SEARCH_PROMPT
+            ? outerPrompt === PROMPT_IDS.SELECT_ZONES_TO_SEARCH
               ? 'Choose zones to search'
               : 'Choose zones'
             : learning
@@ -137,7 +141,7 @@ export function selectionPrompt(message: GREToClientMessage): PromptFamily | nul
         canCancel,
         ...(triggerOrder && { automaticAction: 'Let the game order them' }),
         ...(zones &&
-          outerPrompt === SELECT_ZONES_TO_SEARCH_PROMPT && { declineLabel: "Don't search" }),
+          outerPrompt === PROMPT_IDS.SELECT_ZONES_TO_SEARCH && { declineLabel: "Don't search" }),
         ...(learning && { declineLabel: learning.declineLabel }),
         selectNCandidates: domain.map(({ id, weight }) => {
           const parameter = parameters[id - 1]

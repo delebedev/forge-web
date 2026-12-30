@@ -1,3 +1,4 @@
+import { PROMPT_IDS } from '@engine/generated/prompt-catalog'
 import { playerLabel } from '@engine/state/gre-constants'
 /**
  * Owns amounts over the intersection of offered and selected target IDs.
@@ -16,8 +17,8 @@ import { promptAbilityText } from './targeting'
 // Without the source ability's text, the request's prompt says what is divided.
 // Divided prevention reuses the damage prompt; the counter prompt does not name a kind.
 const DISTRIBUTION_UNITS: Record<number, string> = {
-  2234: 'damage',
-  4051: 'counters',
+  [PROMPT_IDS.DISTRIBUTE_DAMAGE]: 'damage',
+  [PROMPT_IDS.DISTRIBUTE_COUNTERS]: 'counters',
 }
 
 export function distributionPrompt(message: GREToClientMessage): PromptFamily | null {

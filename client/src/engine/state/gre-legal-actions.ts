@@ -1,3 +1,4 @@
+import { PROMPT_IDS } from '@engine/generated/prompt-catalog'
 import {
   ActionType,
   AnnotationType,
@@ -248,7 +249,12 @@ export function passAction(actions: Action[]): Action | undefined {
  * counter: "Cast it without paying its mana cost?" (1134), or the granting card's own wording
  * (7445, 8369, 13194). Passing declines the cast.
  */
-const FREE_CAST_OFFER_PROMPTS = new Set([1134, 7445, 8369, 13194])
+const FREE_CAST_OFFER_PROMPTS = new Set<number>([
+  PROMPT_IDS.FREE_CAST_FROM_REVEAL,
+  PROMPT_IDS.FREE_CAST_ARCANIST,
+  PROMPT_IDS.FREE_CAST_WIZARDS_LAIR,
+  PROMPT_IDS.FREE_CAST_WAVERIDER,
+])
 
 /**
  * The keys of the casts offered for free while an effect resolves, where passing gives them up.
