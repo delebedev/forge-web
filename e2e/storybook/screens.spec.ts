@@ -21,6 +21,10 @@ for (const drop of [
   'after a press crosses the reply',
 ] as const) {
   test(`a second block dropped ${drop} is kept`, async ({ page }) => {
+    const pressCrossesReply = drop === 'after a press crosses the reply'
+    if (pressCrossesReply) {
+      await page.clock.install()
+    }
     await render(page, 'engine-prompts--blocking-while-confirming')
     const battlefields = page.locator('[data-zone="battlefield"]')
     const first = battlefields.getByRole('button', { name: /^Walking Corpse/ })
@@ -42,9 +46,14 @@ for (const drop of [
     await attacker.click()
     await expect(board).toHaveAttribute('data-busy', 'true')
     await second.hover()
+    if (pressCrossesReply) {
+      // Runner delays between commands must not turn a quick press into a long press.
+      await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1_000))
+    }
     await page.mouse.down()
-    if (drop === 'after a press crosses the reply') {
+    if (pressCrossesReply) {
       await reply(1)
+      await page.clock.runFor(32)
       await expect(assignments).toContainText('1 blocker')
     }
     await moveTo(page, attacker)
@@ -53,6 +62,9 @@ for (const drop of [
       await expect(first).toHaveAttribute('data-moving', '')
     }
     await page.mouse.up()
+    if (pressCrossesReply) {
+      await page.clock.resume()
+    }
     if (drop === 'before the reply') {
       await expect(assignments).toContainText('Unblocked')
       await reply(1)
