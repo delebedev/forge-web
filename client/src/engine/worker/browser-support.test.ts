@@ -1,5 +1,6 @@
 import { afterEach, expect, it } from 'bun:test'
 import {
+  browserHint,
   browserPreflight,
   reportUnsupportedBrowser,
   resetUnsupportedReportForTest,
@@ -86,4 +87,67 @@ it('reports an unsupported browser once per page, and never an insecure context'
       data: expect.objectContaining({ capability: 'wasm-gc', device_class: 'desktop' }),
     },
   ])
+})
+
+const WEBKIT = 'AppleWebKit/605.1.15 (KHTML, like Gecko)'
+const IPHONE = `Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) ${WEBKIT}`
+const IPAD = `Mozilla/5.0 (iPad; CPU OS 18_7 like Mac OS X) ${WEBKIT}`
+const MAC = `Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) ${WEBKIT}`
+const FIREFOX = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:146.0) Gecko/20100101 Firefox/146.0'
+
+it('tells Safari 26 on an iPhone or iPad to update, in every setup', () => {
+  const iphone = { userAgent: `${IPHONE} Version/26.1 Mobile/15E148 Safari/604.1` }
+  const ipads = [
+    { userAgent: `${IPAD} Version/26.0.1 Mobile/15E148 Safari/604.1`, maxTouchPoints: 5 },
+    // iPadOS asking for desktop sites.
+    { userAgent: `${MAC} Version/26.1 Safari/605.1.15`, maxTouchPoints: 5 },
+  ]
+  for (const place of ['duel', 'four-player'] as const) {
+    expect(browserHint(place, iphone)).toBe(
+      'Safari 26 often closes games before they end. Updating to iOS 27 helps.',
+    )
+    for (const ipad of ipads) {
+      expect(browserHint(place, ipad)).toBe(
+        'Safari 26 often closes games before they end. If your iPad can update to iPadOS 27, that helps.',
+      )
+    }
+  }
+})
+
+it('gives an iPhone asking for desktop sites the iPhone line', () => {
+  const nav = { userAgent: `${MAC} Version/26.1 Safari/605.1.15`, maxTouchPoints: 5 }
+  expect(browserHint('duel', nav, { width: 390, height: 844 })).toBe(
+    'Safari 26 often closes games before they end. Updating to iOS 27 helps.',
+  )
+  expect(browserHint('duel', nav, { width: 744, height: 1133 })).toContain('iPadOS 27')
+})
+
+it('says four-player games are slower in desktop Firefox, and tells a Firefox host at a table', () => {
+  const firefox = { userAgent: FIREFOX, maxTouchPoints: 0 }
+  expect(browserHint('duel', firefox)).toBeNull()
+  expect(browserHint('four-player', firefox)).toBe(
+    'Four-player games run slower in Firefox. Chrome or Edge is faster.',
+  )
+  expect(browserHint('four-player-table', firefox)).toBe(
+    "You're hosting in Firefox, where four-player games run slower. Chrome or Edge is faster.",
+  )
+})
+
+it.each([
+  ['Safari 27 on iPhone', `${IPHONE} Version/27.0 Mobile/15E148 Safari/604.1`, 5],
+  ['Safari 27 on iPad', `${MAC} Version/27.0 Safari/605.1.15`, 5],
+  ['Safari 26 on Mac', `${MAC} Version/26.1 Safari/605.1.15`, 0],
+  ['Chrome on iPhone', `${IPHONE} CriOS/143.0.7499.92 Mobile/15E148 Safari/604.1`, 5],
+  ['Edge on iPhone', `${IPHONE} Version/26.0 EdgiOS/143.0.3650.75 Mobile/15E148 Safari/604.1`, 5],
+  ['Firefox on iPhone', `${IPHONE} FxiOS/146.0 Mobile/15E148 Safari/605.1.15`, 5],
+  ['Firefox on Android', 'Mozilla/5.0 (Android 16; Mobile; rv:146.0) Gecko/146.0 Firefox/146.0', 5],
+  [
+    'Chrome on Windows',
+    'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36',
+    0,
+  ],
+])('says nothing in %s', (_, userAgent, maxTouchPoints) => {
+  for (const place of ['duel', 'four-player', 'four-player-table'] as const) {
+    expect(browserHint(place, { userAgent, maxTouchPoints })).toBeNull()
+  }
 })

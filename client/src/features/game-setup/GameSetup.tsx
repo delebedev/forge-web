@@ -11,6 +11,7 @@ import { decksStore } from '@features/decks/decks-store'
 
 import type { DeckDetail } from '@shared/api/contracts'
 import { deckDetailToGreDeck } from '@engine/runtime/gre-match'
+import { browserHint } from '@engine/worker/browser-support'
 import type { GameTypeId } from './game-types'
 import { COMMANDER_DECKS, startersFor } from './preconstructed'
 import { playablePicks, podLineup } from './pod-lineup'
@@ -125,6 +126,7 @@ export function GameSetup({
   const podPicks = pod.scope === accountScope ? pod.picks : {}
   const opponentPicks = playablePicks(podPicks, library.decks)
   const commander = gameType === 'commander'
+  const hint = browserHint(fourPlayer ? 'four-player' : 'duel')
   const format = commander ? 'commander' : 'constructed'
   const starters = startersFor(format)
   const playerCommander = playerDeck?.commandZone?.[0]?.name
@@ -393,6 +395,9 @@ export function GameSetup({
                   Set up a duel
                 </button>
               </div>
+            )}
+            {browserAvailability.status === 'available' && hint && (
+              <p className={`${styles.browserAvailability} ${styles.hint}`}>{hint}</p>
             )}
             <button
               type="button"

@@ -659,6 +659,24 @@ export const OpenATable: Story = {
   },
 }
 
+/** The host's browser runs the game, so Firefox gets a word before a table that can seat four. */
+export const OpenATableInFirefox: Story = {
+  render: opens.render,
+  beforeEach: () => {
+    const agent = spyOn(navigator, 'userAgent', 'get').mockReturnValue(
+      'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:146.0) Gecko/20100101 Firefox/146.0',
+    )
+    return () => agent.mockRestore()
+  },
+  play: async () => {
+    const hint = /hosting in Firefox/
+    await expect(screen.getByText(hint)).toBeVisible()
+    await userEvent.click(screen.getByRole('radio', { name: /Constructed/ }))
+    await expect(screen.queryByText(hint)).toBeNull()
+    await userEvent.click(screen.getByRole('radio', { name: /Commander/ }))
+  },
+}
+
 const busy = open({ problem: 'busy', code: 'b'.repeat(32) })
 export const AlreadyHosting: Story = {
   render: busy.render,
