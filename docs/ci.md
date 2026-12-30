@@ -67,16 +67,18 @@ The repository variable `FORGE_WEB_AUTO_RELEASE` decides:
 
 Set it only when the server's release script knows these runs. A run started by hand publishes at any hour, whatever the variable says.
 
-**Start.** Publish Forge Web also runs when `Engine cache` completes on `main`, and on a timer in the train hours: 00, 06, 12
-and 18 UTC. It releases the newest commit on `main`. It ends green, before building anything, when players already have that commit, when
-only docs changed since the live commit (the docs scope [above](#ci-and-publication)), when main's tests did not pass, or after a
-red release (`tools/ci/start-release.mjs`). Self-started runs go one at a time.
+**Start.** Publish Forge Web also runs when `Engine cache` completes on `main`, and on a timer every two hours. The timer is a safety net for
+a release that had to wait: GitHub may start it hours late, or not at all. A run releases the newest commit on `main`. It ends green, before
+building anything, when players already have that commit, when only docs changed since the live commit (the docs scope
+[above](#ci-and-publication)), when main's tests did not pass, or after a red release (`tools/ci/start-release.mjs`). Self-started runs go
+one at a time.
 
 **What may go out when.** After the build the server compares the engine's id and the server program and settings with what players have.
-A release that changes the engine goes out only within a train hour, at most one per train hour. So does one that changes only the server
-while a game of a draft pod is running (`draftGames` in `/api/health`), because a new server ends those games; the server asks again right
-before the switch. Any other goes out at once. One that has
-to wait ends green, and its summary says "Waits for the train" and why. Only releases that start by themselves count for the hour.
+A release that changes the engine goes out only when players got the last new engine at least 6 hours ago, because a returning player downloads
+each of them. Releases by hand count too. An undo does not: the clock stays where it was. If the server does not know when that was, the
+release waits. One that changes only the server waits while a game of a draft pod is running (`draftGames` in `/api/health`), because a new
+server ends those games; the server asks again right before the switch. Any other goes out at once. One that has to wait ends green, and its
+summary says "Waits" and why. Nothing is queued: the next start, whatever starts it, releases the newest commit if it may go out then.
 
 **After a red release** nothing starts by itself until a run started by hand is green. Red is any failed Publish Forge Web run,
 also one that failed before it reached the server. A cancelled run and a rehearsal are never red. The server also holds self-started

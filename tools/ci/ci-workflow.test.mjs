@@ -215,9 +215,7 @@ test('a release starts by hand always and by itself only when switched on', () =
     types: ['completed'],
     branches: ['main'],
   })
-  for (const { cron } of on.schedule) {
-    assert.match(cron, /^[1-9][\d,]* 0,6,12,18 \* \* \*$/)
-  }
+  assert.deepEqual(on.schedule, [{ cron: '7 */2 * * *' }])
   const ref = 'refs/heads/main'
   const hand = { ref, event_name: 'workflow_dispatch', event: {}, run_id: 7 }
   const timer = { ...hand, event_name: 'schedule' }
