@@ -66,8 +66,9 @@ The repository variable `FORGE_WEB_AUTO_RELEASE` decides:
 Set it only when the server's release script knows these runs. A run started by hand publishes at any hour, whatever the variable says.
 
 **Start.** Publish Forge Web also runs when `Engine cache` completes on `main`, and on a timer in the train hours: 00, 06, 12
-and 18 UTC. It releases the newest commit on `main`. It ends green, before building anything, when players already have that commit, when main's
-tests did not pass, or after a red release (`tools/ci/start-release.mjs`). Self-started runs go one at a time.
+and 18 UTC. It releases the newest commit on `main`. It ends green, before building anything, when players already have that commit, when
+only docs changed since the live commit (the docs scope [above](#ci-and-publication)), when main's tests did not pass, or after a
+red release (`tools/ci/start-release.mjs`). Self-started runs go one at a time.
 
 **What may go out when.** After the build the server compares the engine's id and the server program and settings with what players have.
 A release that changes either goes out only within a train hour, at most one per train hour. Any other goes out at once. One that has

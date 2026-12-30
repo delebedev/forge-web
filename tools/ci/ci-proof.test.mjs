@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
@@ -471,7 +471,13 @@ test('deploy waits for the exact main SHA and requires the aggregate gate', asyn
 })
 
 /** What a self-started run decides, given the site's commit, publication runs and main's CI. */
-async function decide({ mode = 'on', live = 'c'.repeat(7), runs = [], ci = 'success' } = {}) {
+async function decide({
+  mode = 'on',
+  live = 'c'.repeat(7),
+  runs = [],
+  ci = 'success',
+  checkout,
+} = {}) {
   const said = []
   const outputs = {}
   const core = {
@@ -499,7 +505,7 @@ async function decide({ mode = 'on', live = 'c'.repeat(7), runs = [], ci = 'succ
     paginate: async () => [{ name: 'CI gate', conclusion: 'success' }],
   }
   const load = async () => ({ json: async () => ({ revision: live }) })
-  await startRelease(github, context, core, mode, load, async () => {})
+  await startRelease(github, context, core, mode, load, async () => {}, checkout)
   return outputs.mode ?? said.join()
 }
 
@@ -514,6 +520,35 @@ test('a release starts by itself only when switched on, new and tested', async (
   // Red main tests end the run without a failure.
   assert.match(await decide({ ci: 'failure' }), /Main CI 42 ended with failure/)
   assert.match(await decide({ ci: 'cancelled' }), /Main CI 42 ended with cancelled/)
+})
+
+test('docs alone start no release, and docs on top of code that still waits do', async () => {
+  const checkout = mkdtempSync(join(tmpdir(), 'start-release-'))
+  const git = (...args) =>
+    execFileSync('git', ['-C', checkout, ...args], { encoding: 'utf8' }).trim()
+  const commit = (path) => {
+    writeFileSync(join(checkout, path), `${path} ${Math.random()}`)
+    git('add', '.')
+    git('-c', 'user.name=CI', '-c', 'user.email=ci@example.test', 'commit', '-qm', path)
+    return git('rev-parse', '--short=7', 'HEAD')
+  }
+  try {
+    git('init', '-q', '-b', 'main')
+    mkdirSync(join(checkout, 'docs'))
+    const before = commit('app.ts')
+    const code = commit('app.ts')
+    commit('docs/ci.md')
+    commit('README.md')
+    assert.equal(
+      await decide({ live: code, checkout }),
+      `Not started: only docs changed since ${code}`,
+    )
+    assert.equal(await decide({ live: before, checkout }), 'on')
+    // A live commit this checkout does not know.
+    assert.equal(await decide({ checkout }), 'on')
+  } finally {
+    rmSync(checkout, { recursive: true, force: true })
+  }
 })
 
 test('after a red release only a later green one by hand lets releases start again', async () => {
