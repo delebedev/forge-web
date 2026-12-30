@@ -1,0 +1,15 @@
+[metadata]
+Name:Drawn game
+Goal:Survive
+Turns:5
+Difficulty:Easy
+Description:Pass the turn. At the opponent's upkeep both players have exactly 13 life and lose at once.
+
+[state]
+ActivePlayer=Human
+ActivePhase=Main1
+HumanLife=13
+AILife=13
+humanlibrary=Forest;Forest;Forest
+aibattlefield=Triskaidekaphobia
+ailibrary=Swamp;Swamp;Swamp

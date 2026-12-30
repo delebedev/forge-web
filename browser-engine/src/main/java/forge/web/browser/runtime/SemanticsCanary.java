@@ -5,6 +5,9 @@ import forge.ai.simulation.AiCardLists;
 import forge.ai.simulation.ComboCatalog;
 import forge.item.PaperCard;
 import java.text.Normalizer;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedList;
 import java.util.List;
 import java.util.TreeSet;
 import java.util.function.IntUnaryOperator;
@@ -16,7 +19,7 @@ import java.util.function.IntUnaryOperator;
  * inline and once through a call it cannot resolve statically. One line checks a null check that follows a comparison
  * with the null literal written first ({@code null == x}), which TeaVM's ADVANCED and FULL levels dropped until the
  * shim transformer rewrote such comparisons. One line checks a regex replacement that names a group outside the
- * match, as Forge's X-amount keyword reminders do. Once the catalog is installed, the report also folds every card
+ * match, as Forge's X-amount keyword reminders do. Others rotate short lists, the empty one included. Once the catalog is installed, the report also folds every card
  * name with a non-ASCII character as Forge and Leyline do, and checks decklist lines typed without accents. The Wasm parity gate compares this report from the JVM with the module's.
  */
 public final class SemanticsCanary {
@@ -102,8 +105,8 @@ public final class SemanticsCanary {
 
     /**
      * One line per case and path: `name path: ExceptionSimpleName`, or `name path: none <result>`; then
-     * `null-literal-first` and `null-literal-assigned` in the same form, the replacement line, `replace-unmatched-group <result>`, and the catalog
-     * lines.
+     * `null-literal-first` and `null-literal-assigned` in the same form, the replacement line, `replace-unmatched-group <result>`, the `rotate` lines, and the
+     * catalog lines.
      */
     public static String report() {
         Holder none = null;
@@ -127,8 +130,29 @@ public final class SemanticsCanary {
         // A replacement naming a group that took no part in the match appends nothing; Forge's X-amount keyword
         // reminders rely on it. Three matches also cover the matcher's reuse of a parsed replacement.
         out.append("replace-unmatched-group ").append("%d, %2$d, %d".replaceAll("\\%(\\d+\\$)?d", "%$1s")).append('\n');
+        rotations(out);
         catalog(out);
         return out.toString();
+    }
+
+    /** Collections.rotate over sizes, directions and both kinds of list; Forge rotates an empty one after every player has lost. */
+    private static void rotations(StringBuilder out) {
+        for (int size = 0; size < 4; size++) {
+            for (int distance : new int[] {0, 1, -1, 5, -5, Integer.MIN_VALUE}) {
+                List<Integer> array = new ArrayList<>();
+                for (int i = 0; i < size; i++) {
+                    array.add(i);
+                }
+                List<Integer> linked = new LinkedList<>(array);
+                String name = "rotate " + size + " by " + distance;
+                line(out, name, () -> {
+                    Collections.rotate(array, distance);
+                    Collections.rotate(linked, distance);
+                    return 0;
+                });
+                out.append(array).append(linked).append('\n');
+            }
+        }
     }
 
     /**

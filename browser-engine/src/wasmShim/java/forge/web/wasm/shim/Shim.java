@@ -4,6 +4,8 @@ public final class Shim {
     public static long maxMemory(Runtime r) { return 2L << 30; }
     public static java.nio.file.Path toPath(java.io.File f) { return java.nio.file.Paths.get(f.getPath()); }
     public static java.util.NavigableMap<?, ?> emptyNavigableMap() { return new java.util.TreeMap<>(); }
+    /** Collections.rotate: TeaVM divides by the size of an empty list, where the JDK does nothing. Forge rotates the players left when an effect goes on after everyone has lost. */
+    public static void rotate(java.util.List<?> list, int distance) { if (!list.isEmpty()) java.util.Collections.rotate(list, distance); }
     public static String getImplementationVersion(Package p) { return null; }
     public static boolean isAnonymousClass(Class<?> c) { String n = c.getName(); int i = n.lastIndexOf('$'); return i >= 0 && i + 1 < n.length() && Character.isDigit(n.charAt(i + 1)); }
     public static void stop(Thread t) { }
