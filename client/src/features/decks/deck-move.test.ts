@@ -402,11 +402,21 @@ test('a deck deleted after a lost answer does not come back from the account', a
   expect(await store.deleteDeck(id)).toBe(true)
   expect(inAccount(ann)).toEqual([])
   expect(decks.list()).toEqual([])
+  // A page that lists the account's copy shows two decks, and deletes the one asked for.
+  const twin = await keep(elves(6))
+  tab(ann, lostAnswer)
+  await settled()
+  const refused: Network = (send, _path, init) =>
+    isSave(init) ? Promise.reject(new TypeError()) : send()
+  const later = tab(ann, refused).store
+  await settled()
+  expect(later.snapshot().decks).toHaveLength(2)
+  expect(await later.deleteDeck(twin)).toBe(true)
+  expect(inAccount(ann)).toEqual([elves(6)])
+  expect(decks.list()).toEqual([])
   // One that never arrived is only here.
   const other = await keep(elves(5))
-  const offline = tab(ann, (send, _path, init) =>
-    isSave(init) ? Promise.reject(new TypeError()) : send(),
-  ).store
+  const offline = tab(ann, refused).store
   await settled()
   expect(await offline.deleteDeck(other)).toBe(true)
   expect(decks.list()).toEqual([])

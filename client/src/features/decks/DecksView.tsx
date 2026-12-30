@@ -246,8 +246,7 @@ export function DecksView({ initialDeckId: openId }: { initialDeckId?: string })
           {deleted} is deleted.
         </p>
       )}
-      {/* An open deck covers the page, so the notice waits. */}
-      {!openId && paste === null && <MovedDecks />}
+      <MovedDecks />
       {!openId && unsaved && (
         <p role="alert">
           The last changes to {unsaved.snapshot().deck.name} are not saved.{' '}

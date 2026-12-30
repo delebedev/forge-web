@@ -498,8 +498,10 @@ export class DecksStore {
       const here = isBrowserDeck(id)
       const { accountId } = this.state
       const move = here && accountId ? this.browser.move(id, accountId) : null
-      // The account may have a deck of this browser too, when the answer to its move was lost.
-      const inAccount = here ? move?.sent.length && move.deckId : id
+      // The account may have this deck too, when the answer to its move was lost. One that the
+      // page shows as a deck of its own stays.
+      const unseen = move?.sent.length && !this.accountDecks.some((deck) => deck.id === move.deckId)
+      const inAccount = here ? unseen && move.deckId : id
       if (inAccount) {
         const response = await this.request(`/api/decks/${encodeURIComponent(inAccount)}`, {
           method: 'DELETE',
