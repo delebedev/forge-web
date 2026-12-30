@@ -96,7 +96,7 @@ release started by hand goes out at any hour.
 | ---------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
 | `LEYLINE_WEB_AUTH_SECRET`                                                                | Required, at least 32 characters. Keep it: a change signs everybody out.                             |
 | `LEYLINE_WEB_HOST`, `LEYLINE_WEB_PORT`                                                   | Default `127.0.0.1` and `8080`. Only the proxy may reach them.                                       |
-| `LEYLINE_WEB_RESEND_API_KEY`, `LEYLINE_WEB_RESEND_FROM`                                  | Without the key no sign-in email is sent, and nothing reports that.                                  |
+| `LEYLINE_WEB_RESEND_API_KEY`, `LEYLINE_WEB_RESEND_FROM`                                  | Without the key no sign-in email is sent, and only `sign-in.email-off` in the log says so.           |
 | `LEYLINE_WEB_FRIENDS_PREVIEW_ORIGIN`                                                     | The site's exact origin without a trailing slash. Empty turns off playing with friends.              |
 | `FORGE_WEB_TRUST_PROXY_HEADERS`                                                          | `true` when the proxy replaces `X-Forwarded-For` with the caller's address. Rate limits count by it. |
 | `SENTRY_RELEASE`                                                                         | The commit. Every response then carries it in `X-Backend-Release`.                                   |

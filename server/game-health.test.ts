@@ -111,8 +111,19 @@ test('the state line has the free disk and what the host can still give out', ()
   const directory = mkdtempSync(join(tmpdir(), 'forge-web-state-'))
   const meminfo = join(directory, 'meminfo')
   writeFileSync(meminfo, 'MemTotal:  7915012 kB\nMemFree:  1258640 kB\nMemAvailable:  6416196 kB\n')
-  logServerState(directory, meminfo)
+  logServerState(directory, () => ({ week: 7, weekBefore: 5 }), meminfo)
   expect(info).toHaveBeenCalledWith('Server state', {
+    event: 'server.state',
+    disk_free_mb: expect.any(Number),
+    memory_free_mb: 6265,
+    new_accounts_week: 7,
+    new_accounts_week_before: 5,
+  })
+  const locked = () => {
+    throw new Error('database is locked')
+  }
+  logServerState(directory, locked, meminfo)
+  expect(info).toHaveBeenLastCalledWith('Server state', {
     event: 'server.state',
     disk_free_mb: expect.any(Number),
     memory_free_mb: 6265,

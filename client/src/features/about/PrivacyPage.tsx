@@ -47,6 +47,8 @@ export function PrivacyPage() {
             of them were people, and the browser, system and version of our site it ran on. They
             don’t say who played, with which deck or from where. If a game breaks, its ID goes along
             so we can open that game, and whether it was the first to break in that browser tab.
+            They also get counts of sign-ins: that a code was sent, worked or failed, and how many
+            accounts are new, but not whose.
           </p>
           <h2>How you use the site</h2>
           <p>

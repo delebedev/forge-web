@@ -72,16 +72,33 @@ function freeDiskMb(directory: string): number | undefined {
   }
 }
 
-/** Logs the free disk of the volume that holds `directory`, and free memory. */
-export function logServerState(directory: string, meminfo?: string): void {
+type NewAccounts = () => { week: number; weekBefore: number }
+
+/** A database that cannot answer leaves the counts out; the rest of the line still goes. */
+function countAccounts(newAccounts: NewAccounts) {
+  try {
+    const { week, weekBefore } = newAccounts()
+    return { new_accounts_week: week, new_accounts_week_before: weekBefore }
+  } catch {
+    return {}
+  }
+}
+
+/** Logs the free disk of the volume that holds `directory`, free memory and how many accounts are new. */
+export function logServerState(
+  directory: string,
+  newAccounts: NewAccounts,
+  meminfo?: string,
+): void {
   log.info('Server state', {
     event: 'server.state',
     disk_free_mb: freeDiskMb(directory),
     memory_free_mb: freeMemoryMb(meminfo),
+    ...countAccounts(newAccounts),
   })
 }
 
-export function startServerState(directory: string): void {
-  logServerState(directory)
-  setInterval(() => logServerState(directory), STATE_EVERY_MS).unref()
+export function startServerState(directory: string, newAccounts: NewAccounts): void {
+  logServerState(directory, newAccounts)
+  setInterval(() => logServerState(directory, newAccounts), STATE_EVERY_MS).unref()
 }

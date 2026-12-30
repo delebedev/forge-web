@@ -5,7 +5,7 @@ number. Each place below answers one question. Send a signal only where its ques
 
 | Place | Question it answers | Goes there | Stays out | Kept |
 | --- | --- | --- | --- | --- |
-| Better Stack | Is the game healthy right now, and why did it break? | Browser and server errors, the server log, browser health messages, server memory and disk, uptime checks, every health alert | Clicks, recordings, who the player is, a line for each routine success on the server | Raw log 3 days, numbers made from it 30 days, errors 90 days |
+| Better Stack | Is the game healthy right now, and why did it break? | Browser and server errors, the server log, browser health messages, sign-in outcomes, server memory and disk, uptime checks, every health alert | Clicks, recordings, who the player is, a line for each routine success on the server | Raw log 3 days, numbers made from it 30 days, errors 90 days |
 | Umami | Do people come, play and return? | Visits, setup and deck steps, game start, first action, turn milestones, ending, kind of game; recordings of pages outside games | Engine startup steps, graphics faults, anything read only to find a fault | Events have no end date, recordings about 2 days |
 | Stored games | What happened in this one game? | The whole game | Who played it | For good |
 
@@ -20,8 +20,8 @@ Take the first answer that fits:
 3. It shows how people use the site over weeks: Umami.
 4. It is about the course of one game: it belongs in the stored game, and is probably there already.
 
-A signal goes to one place. Game start and ending are the exception: Better Stack and Umami each
-need their own total. Do not copy anything else to a second place.
+A signal goes to one place. Game start and ending, and sign-ins, are the exception: Better Stack and
+Umami each need their own total. Do not copy anything else to a second place.
 
 ## Rules for all of them
 
@@ -42,13 +42,28 @@ need their own total. Do not copy anything else to a second place.
 - **Browser health messages:** `client/src/engine/runtime/game-health.ts`, through our own
   `/api/game-health` into the server log, which is passed on to Better Stack. Better Stack's own
   browser script stays out: it records clicks and page views.
-- **Server:** `server/platform/log.ts`. Free disk and memory: `server/game-health.ts`, every five
-  minutes.
+- **Server:** `server/platform/log.ts`. Free disk, free memory and new accounts:
+  `server/game-health.ts`, every five minutes. Sign-in: `server/auth/web-auth.ts`.
 - **Umami:** `client/src/shared/observability/analytics.ts`. Events and fields: [Analytics](analytics.md).
 - **Stored games:** [Replay archive](analytics.md#replay-archive).
 
 Some of today's Umami events break these rules, mostly the engine startup steps. They move or go
 once their alerts read Better Stack.
+
+## Sign-in messages
+
+The server writes one line for each outcome, with only `event` in it: no address, account or device. A
+failed email also has the mail company's status and the class and code of the error.
+
+- `sign-in.code-sent`: the mail company took the email. Whether it arrived is not known.
+- `sign-in.email-failed`: the mail company refused it or could not be reached.
+- `sign-in.email-off`: the server has no mail key, so nothing was sent.
+- `sign-in.new-account`, `sign-in.returning`: the code was right.
+- `sign-in.wrong-code`: a wrong or old code. `sign-in.limited`: too many tries.
+
+Many codes sent and nobody signing in means the emails do not arrive. The state line's
+`new_accounts_week` and `new_accounts_week_before` count the accounts made in the last seven days and
+in the seven before, so a comparison needs no history.
 
 ## Game health messages
 
