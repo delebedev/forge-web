@@ -1,18 +1,63 @@
 import { useEffect, useState } from 'react'
 import { greSession } from '@engine/runtime/gre-session'
-import { useGreSessionSnapshot } from '@engine/runtime/hooks'
+import { useBoardSnapshot, useGreSessionSnapshot } from '@engine/runtime/hooks'
 import { GrePlay } from '@features/match/GrePlay'
+import { browserChallenge } from './browser-challenges'
 import { positionConfig } from './position-link'
+import resultStyles from './PuzzleResult.module.css'
 import styles from './BrowserChallenge.module.css'
 
+// Let an article play a catalogue puzzle without taking over a saved game or daily progress.
+async function opening(hash: string) {
+  if (!hash.startsWith('#puzzle/')) {
+    return positionConfig(hash)
+  }
+  const puzzle = browserChallenge(hash.slice('#puzzle/'.length))
+  if (!puzzle) {
+    throw new Error('Unknown puzzle')
+  }
+  const response = await fetch(`/challenges/${puzzle.id}.pzl`)
+  if (!response.ok) {
+    throw new Error('Puzzle unavailable')
+  }
+  // Keep the full position and its win condition. Catalogue labels and hints belong to the page.
+  const [metadata, state] = (await response.text()).split('[state]')
+  if (!metadata || !state) {
+    throw new Error('Missing puzzle state')
+  }
+  const rules = metadata
+    .split('\n')
+    .filter((line) => /^(Name|Goal|Turns|Difficulty|Description):/.test(line))
+  return {
+    gameType: 'puzzle' as const,
+    privateMatch: true,
+    challengeId: puzzle.id,
+    label: puzzle.name,
+    objective: puzzle.mission,
+    turnLimit: puzzle.turns,
+    puzzleText: `[metadata]\n${rules.join('\n')}\n[state]${state}`,
+  }
+}
+
+function backToArticle() {
+  window.parent.postMessage('close-puzzle', location.origin)
+}
+
+function retry() {
+  return greSession.playAgain()
+}
+
 export default function LinkedPosition({ hash }: { hash: string }) {
+  const embedded = window.parent !== window && hash.startsWith('#puzzle/')
   const session = useGreSessionSnapshot()
+  const outcome = useBoardSnapshot().outcome
+  const won = outcome?.viewerResult === 'win'
   const [failed, setFailed] = useState(false)
 
   useEffect(() => {
     let current = true
     document.body.classList.add('match-route')
-    void positionConfig(hash)
+    void opening(hash)
       .then((config) => {
         if (current) {
           greSession.startBrowser(config, false)
@@ -59,11 +104,33 @@ export default function LinkedPosition({ hash }: { hash: string }) {
         showHeaderActions={false}
         browserPhase={session.browserPhase}
         browserStatus={session.browserStatus}
+        browserProgress={session.browserProgress}
         browserError={session.browserError}
         onMatchStarted={(id) => greSession.recordMatchId(id)}
-        onBackToPlay={() => location.assign('/')}
-        backLabel="Home"
-        onPlayAgain={() => location.reload()}
+        onBackToPlay={embedded ? backToArticle : () => location.assign('/')}
+        winHoldMs={embedded ? 1200 : undefined}
+        puzzleResult={
+          embedded && outcome
+            ? {
+                detail: '',
+                content: (
+                  <div className={resultStyles.result}>
+                    <h2 id="match-outcome">{won ? 'Solved' : 'Not solved yet'}</h2>
+                    <button
+                      type="button"
+                      className={resultStyles.primary}
+                      autoFocus
+                      onClick={won ? backToArticle : retry}
+                    >
+                      {won ? 'Back to article' : 'Retry'}
+                    </button>
+                  </div>
+                ),
+              }
+            : undefined
+        }
+        backLabel={embedded ? 'Back to article' : 'Home'}
+        onPlayAgain={embedded ? retry : () => location.reload()}
         playAgainLabel="Reset position"
         onReloadPage={() => location.reload()}
       />
