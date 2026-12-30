@@ -26,7 +26,7 @@ const FAILED = {
   first_in_tab: false,
   match_id: 'browser-01234567-89ab-cdef-0123-456789abcdef',
 }
-const ENDED = { event: 'game.ended', ...PAGE, turn: 9, max_wait_ms: 1500 }
+const ENDED = { event: 'game.ended', ...PAGE, result: 'conceded', turn: 9, max_wait_ms: 1500 }
 
 let info: ReturnType<typeof spyOn<Logger, 'info'>>
 let stop: () => void
@@ -89,6 +89,7 @@ test('an unknown field or value, a missing field or an oversized body writes no 
     { ...FAILED, reason: 'TypeError: x is undefined' },
     { ...FAILED, match_id: 'web-1' },
     { ...ENDED, turn: 1.5 },
+    { ...ENDED, result: 'left' },
     incomplete,
     [READY],
     'not json',

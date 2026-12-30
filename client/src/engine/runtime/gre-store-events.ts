@@ -52,8 +52,10 @@ export interface GreStoreObserver {
   turnReached?(turn: number): void
   /** The player's action went out; `actionType` is the engine action type. */
   actionSent?(actionType: number): void
-  /** The game is over for the viewer. */
-  gameEnded?(outcome: GameOutcome | null, turn: number): void
+  /** The player asked to concede. */
+  conceding?(): void
+  /** The game is over for the viewer; `out` when they are out of a private game, which may go on. */
+  gameEnded?(outcome: GameOutcome | null, turn: number, out?: boolean): void
   /** Card metadata arrived for cards on the board. */
   cardMetadata?(cards: Iterable<CardMeta>): void
   /** A browser failure snapshot to keep with the replay. */

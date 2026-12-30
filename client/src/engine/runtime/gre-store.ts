@@ -803,6 +803,7 @@ export class GreStore {
     })
     if (this.send(bytes, generation)) {
       this.log('ConcedeReq')
+      this.events.emit('conceding')
     }
   }
 
@@ -1320,7 +1321,7 @@ export class GreStore {
     if (isOut && !previousState.tables.players.has(this.viewerSeatId)) {
       this.events.emit('foundOut', this.turnNumber)
     } else if (!wasOut && (this.state.gameOver || isOut)) {
-      this.events.emit('gameEnded', this.outcome, this.turnNumber)
+      this.events.emit('gameEnded', this.outcome, this.turnNumber, isOut)
     }
   }
 

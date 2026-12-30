@@ -91,6 +91,12 @@ every field; the server drops a message with anything else in it.
 - **Starts:** `game.ready` + `game.failed` with `phase=start`, `saved=false`.
 - **Failed share:** `game.failed` with `phase=start`, `saved=false` / starts.
 - **Crashed share:** `game.failed` with `phase=play`, `saved=false` / `game.ready`.
+- **Results:** `game.ended` by `result`, for this player: `win`, `loss`, `conceded` (they gave up),
+  `draw`, or `unknown` when the last messages of a table's game never came. A player knocked out of a
+  game that others still play has a `loss`.
+- **Left unfinished:** `game.ready` - `game.ended` - `game.failed` with `phase=play`, `saved=false`.
+  No message says so, because a closed page may come back and finish its saved game. Read it over a
+  day or more: games still being played are in it too.
 
 Leave the reasons `deck-rejected`, `stale-release` and `unsupported` out of all three: the game was
 refused, nothing broke. A failure that an automatic retry fixed has `saved=true`; if the player leaves

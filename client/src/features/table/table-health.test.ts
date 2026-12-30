@@ -397,6 +397,7 @@ test('a player who is out has ended their game, while the others play on', () =>
   guestPlaying()
   hand(GUEST, PlayerStatus.Removed)
   expect(outcomes()).toEqual(['game.ready', 'game.ended'])
+  expect(sent[1]).toMatchObject({ result: 'loss' })
   Socket.last.play(1)
   hand(GUEST, PlayerStatus.Removed)
   finish()
@@ -420,6 +421,14 @@ test('a player who is out has ended their game, while the others play on', () =>
   Socket.last.play(1)
   hand(GUEST, PlayerStatus.Removed)
   expect(outcomes()).toEqual(['game.ready', 'game.ended'])
+  expect(sent[1]).toMatchObject({ result: 'loss' })
+})
+
+test('a player who concedes while the others play on has conceded', async () => {
+  guestPlaying()
+  await greStore.concede()
+  hand(GUEST, PlayerStatus.Removed)
+  expect(sent[1]).toMatchObject({ event: 'game.ended', result: 'conceded' })
 })
 
 test("a wait at a table ends with the game's next message, and lasts over a rejoin", () => {

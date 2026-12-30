@@ -67,6 +67,11 @@ export const GameHealthInputSchema = z.discriminatedUnion('event', [
   z.strictObject({
     event: z.literal('game.ended'),
     ...page,
+    /**
+     * For this player. `conceded`: they gave up. `unknown`: the last messages of a table's game never
+     * came. A page of an older release sends none.
+     */
+    result: z.enum(['win', 'loss', 'conceded', 'draw', 'unknown']).optional(),
     turn: z.number().int().min(0).max(MAX_HEALTH_TURN),
     /**
      * The longest wait from the player's answer to the next decision, an automatic crash retry
