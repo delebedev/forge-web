@@ -34,7 +34,7 @@ two, and Umami needs one that shows how people get on over weeks, attempt by att
 - Field values come from a short fixed list or are numbers. No free text from the player.
 - Production traffic only. `traffic=smoke` is left out of health messages and tagged everywhere else.
 - A new kind of data, a longer time kept or a new company that sees it changes `/privacy` in the
-  same pull request.
+  same pull request. Document individual technical fields here, not on `/privacy`.
 - When the last reader of a signal goes, the signal goes with it.
 
 ## How each one is sent
@@ -88,8 +88,9 @@ Every kind of game on the live site, friends' tables and linked positions includ
 `game.ready`, `game.failed` and `game.ended`. The [contract](../server/contract/game-health.ts) lists
 every field; the server drops a message with anything else in it.
 
-A table host's `reason=runtime` failure can include the engine command that reported it and a known
-exception class and message. The server accepts only predefined values, never a raw message or stack.
+A table host's `reason=runtime` failure can include the command that reported it (`runtime_operation`)
+and a known exception class (`error_class`) and message (`error_message`). The server accepts only
+predefined values, never a raw message or stack.
 
 - **Starts:** `game.ready` + `game.failed` with `phase=start`, `saved=false`.
 - **Failed share:** `game.failed` with `phase=start`, `saved=false` / starts.
