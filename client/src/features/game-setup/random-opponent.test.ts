@@ -32,7 +32,7 @@ test('random Constructed opposition uses the same pool for ready-made, saved, an
     rememberConstructedOpponent(pool[0]!.id)
     for (const player of [pool[0]!, deck('saved', true), deck('pasted:example', true)]) {
       const draw = pickDuelOpponent('random', player, pool, true)
-      expect(pool.slice(1)).toContain(draw.opponent)
+      expect(pool.slice(1).map(({ id }) => id)).toContain(draw.opponent?.id ?? '')
       expect(draw.opponentPreconId).toBe(draw.opponent?.id)
       expect(previousConstructedOpponent()).toBe(pool[0]!.id)
     }
