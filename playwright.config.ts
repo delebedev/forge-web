@@ -268,6 +268,9 @@ const managedConfigs: Record<string, PlaywrightTestConfig> = {
     retries: 0,
     outputDir: process.env['FORGE_WEB_PRODUCTION_OUTPUT_DIR'],
     reporter: process.env['CI'] ? [['github'], ['list']] : [['list']],
+    // The line to the site can be slow, and Playwright's own 5 s would fail a release for that: the deck
+    // list loads 6 MB of card data first, on every visit, since a page with routes has no HTTP cache.
+    expect: { timeout: 60_000 },
     use: {
       baseURL: process.env['FORGE_WEB_PRODUCTION_URL'] ?? 'https://forgeweb.app',
       actionTimeout: 30_000,
