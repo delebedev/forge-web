@@ -5,8 +5,10 @@ import type { CardMeta } from './gre-view-types'
 import {
   ActionType,
   AnnotationType,
+  AttackState,
   CardColor,
   GameObjectType,
+  PlayerStatus,
   StaticList,
   SubType,
   Visibility,
@@ -15,6 +17,7 @@ import {
   type GameObjectInfo,
 } from '../generated/gre'
 import { visibleHandCards } from './gre-zone-queries'
+import { buildBoardProjection } from './gre-projection'
 
 const meta = new Map<number, CardMeta>([
   [900, { grpId: 900, name: 'Shock' }],
@@ -793,6 +796,103 @@ test('a public reveal remains readable after the temporary views retire for eith
       'Island and Island are revealed.',
     ])
   }
+})
+
+test('only the player who looked learns the chosen face-down attacker, even after the view retires', () => {
+  for (const viewerSeatId of [1, 2, 3]) {
+    const log = new GameLog()
+    const before = applyGsm(
+      { ...initial, viewerSeatId },
+      {
+        gameStateId: 2,
+        // With one opponent left, a table reveal can have the same view as a private look.
+        players: [{ systemSeatNumber: 3, status: PlayerStatus.Removed }],
+        zones: [{ zoneId: 28, type: ZoneType.Battlefield, objectInstanceIds: [101, 102] }],
+        gameObjects: [101, 102].map((instanceId) => ({
+          instanceId,
+          type: GameObjectType.Card,
+          controllerSeatId: 2,
+          ownerSeatId: 2,
+          zoneId: 28,
+          isFacedown: true,
+          attackState: AttackState.Attacking,
+          visibility: Visibility.Public,
+        })),
+      },
+    )
+    log.append(EMPTY_GAME_STATE, before, true)
+    const shown = applyGsm(before, {
+      gameStateId: 3,
+      zones: [{ zoneId: 40, type: ZoneType.Revealed, ownerSeatId: 2, objectInstanceIds: [201] }],
+      gameObjects: [
+        {
+          instanceId: 201,
+          type: GameObjectType.RevealedCard,
+          zoneId: 28,
+          ownerSeatId: 2,
+          grpId: 902,
+          visibility: Visibility.Private,
+          viewers: [1],
+        },
+      ],
+      annotations: [{ id: 1, type: [AnnotationType.RevealedCardCreated], affectedIds: [201] }],
+    })
+    log.append(before, shown, false)
+    const board = buildBoardProjection(shown, meta, false)
+    const attackers = board.seatBoards?.find((seat) => seat.player.seatId === 2)?.battlefield ?? []
+    expect(attackers.map((card) => card.faceDown && card.attacking)).toEqual([true, true])
+    expect(attackers.some((card) => card.name === 'Soul Warden' || card.hiddenFace)).toBe(false)
+    if (viewerSeatId !== 1) {
+      expect(board.inspectableCards.some((card) => card.grpId === 902)).toBe(false)
+    }
+    const retired = applyGsm(shown, {
+      gameStateId: 4,
+      diffDeletedInstanceIds: [201],
+    })
+    log.append(shown, retired, false)
+    expect(log.snapshot(new Map()).map((entry) => entry.text)).toEqual(
+      viewerSeatId === 1 ? ['You see a card.'] : [],
+    )
+    expect(log.snapshot(meta).map((entry) => entry.text)).toEqual(
+      viewerSeatId === 1 ? ['You see Soul Warden.'] : [],
+    )
+  }
+})
+
+test('a private look needs a visible creation row and a private battlefield view', () => {
+  const log = new GameLog()
+  log.append(EMPTY_GAME_STATE, initial, true)
+  const views = [
+    { instanceId: 201, zoneId: 29 },
+    { instanceId: 202, visibility: Visibility.Public },
+    { instanceId: 203, type: GameObjectType.Card },
+    { instanceId: 204, viewers: [] },
+    { instanceId: 205 },
+    { instanceId: 206 },
+  ]
+  const state = applyGsm(initial, {
+    gameStateId: 2,
+    zones: [
+      { zoneId: 28, type: ZoneType.Battlefield },
+      { zoneId: 29, type: ZoneType.Library },
+    ],
+    gameObjects: views.map((view) => ({
+      zoneId: 28,
+      type: GameObjectType.RevealedCard,
+      grpId: 901,
+      visibility: Visibility.Private,
+      viewers: [1],
+      ...view,
+    })),
+    annotations: [201, 202, 203, 204, 205, 207].map((id) => ({
+      id,
+      type: [AnnotationType.RevealedCardCreated],
+      affectedIds: [id],
+      excludedSeatIds: id === 205 ? [1] : [],
+    })),
+  })
+  log.append(initial, state, false)
+  expect(log.snapshot(meta)).toEqual([])
 })
 
 test('a private look, an excluded row and ordinary hand identities never become public reveals', () => {

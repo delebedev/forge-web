@@ -131,7 +131,8 @@ def card_entries(cards_root: Path) -> tuple[list[tuple[str, bytes]], set[str]]:
 
 
 def write_image_index(
-    source: Path, output: Path, rebalanced_names: Iterable[str] = (), token_scripts: Iterable[str] = ()
+    source: Path, output: Path, rebalanced_names: Iterable[str] = (), token_scripts: Iterable[str] = (),
+    printings: Path | None = None,
 ) -> None:
     with sqlite3.connect(source) as database:
         schema = database.execute("SELECT value FROM metadata WHERE key = 'schema_version'").fetchone()
@@ -158,12 +159,12 @@ def write_image_index(
     # face from engine metadata, so the original illustration is safe to borrow;
     # an existing entry under the prefixed name always wins.
     for rebalanced in rebalanced_names:
-        source = (
+        original_name = (
             rebalanced[len(REBALANCED_NAME_PREFIX) :]
             if rebalanced.startswith(REBALANCED_NAME_PREFIX)
             else rebalanced
         )
-        source_name = source.strip().lower()
+        source_name = original_name.strip().lower()
         alias = rebalanced.strip().lower()
         for token in ("0", "1"):
             original = images.get(f"{token}:{source_name}")
@@ -175,6 +176,13 @@ def write_image_index(
         rows[key] = [normal, back]
         if artist or back_artist:
             rows[f"artist:{key}"] = [artist, back_artist]
+    # Keep the pair shape accepted by older tabs. Slots are local to this release.
+    if printings is not None:
+        with gzip.open(printings) as stream:
+            for slot, (key, row) in enumerate(json.load(stream).items()):
+                if row is not None:
+                    name, image = row
+                    rows[key] = [name, f"{slot}|{image}"]
     payload = json.dumps(rows, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode()
     write_atomic(output, gzip.compress(payload, mtime=0))
 
@@ -218,6 +226,7 @@ def main() -> None:
         args.output / "card-images.json.gz",
         rebalanced,
         (path.stem for path in (forge_res / "tokenscripts").glob("*.txt")),
+        repo / "content/card-printings.json.gz",
     )
     print(json.dumps(manifest, indent=2))
 

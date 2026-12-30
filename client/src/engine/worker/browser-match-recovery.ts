@@ -516,11 +516,16 @@ export function fingerprintState(state: GameState): string {
       gameOver: state.gameOver,
       outcome: state.outcome,
     },
-    (_field, value: unknown) =>
-      value instanceof Map
+    (field, value: unknown) => {
+      // Older checkpoints store the target number. The board already includes the seats and objects.
+      if (field === 'attachedTo' && isRecord(value)) {
+        return value['seatId'] ?? value['instanceId']
+      }
+      return value instanceof Map
         ? [...value.entries()].sort(([a], [b]) => Number(a) - Number(b))
         : isRecord(value)
           ? Object.fromEntries(Object.entries(value).sort(([a], [b]) => a.localeCompare(b)))
-          : value,
+          : value
+    },
   )
 }

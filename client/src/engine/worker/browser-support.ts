@@ -27,9 +27,53 @@ export type BrowserPreflightFailure = {
   message: string
 }
 
+/** The system of an iPhone or iPad, or null on any other device. */
+function appleSystem(
+  nav: DeviceNavigator,
+  screen: { width: number; height: number } | undefined,
+): 'iOS' | 'iPadOS' | null {
+  const agent = nav.userAgent ?? ''
+  if (/iPhone|iPod/.test(agent)) {
+    return 'iOS'
+  }
+  if (/iPad/.test(agent)) {
+    return 'iPadOS'
+  }
+  if (!desktopModeIpad(nav)) {
+    return null
+  }
+  // An iPhone asking for desktop sites looks like an iPad doing the same, except for its screen.
+  return screen && Math.min(screen.width, screen.height) < 600 ? 'iOS' : 'iPadOS'
+}
+
+/** Chrome itself: other browsers built on it name themselves beside it, or in its place. */
+function isChrome({ userAgent = '', userAgentData }: DeviceNavigator): boolean {
+  return userAgentData?.brands
+    ? userAgentData.brands.some(({ brand }) => brand === 'Google Chrome')
+    : /Chrome\/[\d.]+(?: Mobile)? Safari\/[\d.]+$/.test(userAgent) &&
+        !/; wv\)|SamsungBrowser\//.test(userAgent)
+}
+
+/**
+ * The one way out for a player whose browser fails the game, to follow the word "browser". Every
+ * browser on an iPhone or iPad runs the system's own engine, so there only the system helps.
+ */
+export function browserWayOut(
+  nav: DeviceNavigator = globalThis.navigator ?? {},
+  screen: { width: number; height: number } | undefined = globalThis.screen,
+): string {
+  const system = appleSystem(nav, screen)
+  if (system) {
+    return `update ${system} in Settings > General > Software Update.`
+  }
+  return isChrome(nav) ? 'update it to the latest version.' : 'update it, or use Chrome.'
+}
+
+/** What follows "Try again" when this browser's engine failed, though it looks able to run it. */
+export const retryWayOut = () => `If this browser keeps failing, ${browserWayOut()}`
+
 /** What to do about it; the match view's panel already says the browser can't run the game. */
-export const UPDATE_BROWSER_STEPS =
-  'Update it to the latest version, or open Forge Web in a current Chrome, Edge, Firefox or Safari.'
+export const UPDATE_BROWSER_STEPS = browserWayOut().replace(/^u/, 'U')
 /** What a player whose browser cannot run the engine reads on Play. */
 export const UPDATE_BROWSER = `This browser can't run the game. ${UPDATE_BROWSER_STEPS}`
 
@@ -105,14 +149,12 @@ export function browserHint(
   screen: { width: number; height: number } | undefined = globalThis.screen,
 ): string | null {
   const agent = nav.userAgent ?? ''
-  // An iPhone asking for desktop sites looks like an iPad doing the same, except for its screen.
-  const desktopMode = desktopModeIpad(nav)
-  const phoneScreen = !!screen && Math.min(screen.width, screen.height) < 600
-  const ipad = /iPad/.test(agent) || (desktopMode && !phoneScreen)
-  const ios = desktopMode || /iPhone|iPad/.test(agent)
-  if (place !== 'four-player-table' && ios && SAFARI_26.test(agent)) {
+  const system = appleSystem(nav, screen)
+  if (place !== 'four-player-table' && system && SAFARI_26.test(agent)) {
     return `Safari 26 often closes games before they end. ${
-      ipad ? 'If your iPad can update to iPadOS 27, that helps.' : 'Updating to iOS 27 helps.'
+      system === 'iPadOS'
+        ? 'If your iPad can update to iPadOS 27, that helps.'
+        : 'Updating to iOS 27 helps.'
     }`
   }
   if (place !== 'duel' && /Firefox\//.test(agent) && desktopBrowser(nav)) {

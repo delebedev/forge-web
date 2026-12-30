@@ -19,6 +19,7 @@ const ENGINE_DOCS = /^(browser-engine|content\/draft-guides)\/[^/]+\.md$/
 const ENGINE_PATHS = [
   'browser-engine/tools/build-browser-catalog.py',
   'content/card-images.sqlite',
+  'content/card-printings.json.gz',
   'tools/dev/bootstrap.mjs',
 ]
 // What the parity gate reads beyond the engine build: the replay scripts and what they import and the lockfile

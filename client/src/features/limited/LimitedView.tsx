@@ -53,6 +53,7 @@ const CONFIG = {
 export function LimitedView({
   mode,
   previousGameNotice = null,
+  onSetupChange,
   onPlaySaved,
   onPlayMatch,
   onEditSaved,
@@ -60,6 +61,7 @@ export function LimitedView({
   mode: 'draft' | 'sealed'
   /** Why the player's last game is not running; the setup screen says so. */
   previousGameNotice?: string | null
+  onSetupChange?: () => void
   onPlaySaved?: (eventName: string) => Promise<void>
   onPlayMatch?: (launch: LimitedMatchLaunch, mode: 'draft' | 'sealed') => Promise<void>
   onEditSaved?: (eventName: string) => void
@@ -143,10 +145,9 @@ export function LimitedView({
     }
     setEnteringGame(true)
     setLimitedError(null)
-    void onPlayMatch(launch, mode).catch((err) => {
-      setLimitedError(err instanceof Error ? err.message : 'Failed to start game')
-      setEnteringGame(false)
-    })
+    void onPlayMatch(launch, mode)
+      .catch((err) => setLimitedError(err instanceof Error ? err.message : 'Failed to start game'))
+      .finally(() => setEnteringGame(false))
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [launch, phase, mode])
 
@@ -154,6 +155,7 @@ export function LimitedView({
     if (starting) {
       return
     }
+    onSetupChange?.()
     setStarting(true)
     if (mode === 'draft') {
       await draftStore.startDraft(packSets)
@@ -167,6 +169,7 @@ export function LimitedView({
     if (starting) {
       return
     }
+    onSetupChange?.()
     setStarting(true)
     try {
       await draftStore.restartInterruptedDraft()
@@ -281,7 +284,14 @@ export function LimitedView({
             unfinished={mode === 'draft' ? unfinished : undefined}
             loading={loadingSets || (mode === 'draft' && !history)}
             draftPacks={mode === 'draft' ? packSets : undefined}
-            onSelect={mode === 'draft' ? chooseSet : setSealedChoice}
+            onSelect={(code, slot) => {
+              onSetupChange?.()
+              if (mode === 'draft') {
+                chooseSet(code, slot)
+              } else {
+                setSealedChoice(code)
+              }
+            }}
           >
             <Button onClick={() => void handleStart()} disabled={starting || !canStart}>
               {starting ? cfg.startingLabel : startLabel}
@@ -297,6 +307,7 @@ export function LimitedView({
             formats={cfg.formats}
             onplay={onPlaySaved}
             onedit={onEditSaved}
+            onDelete={onSetupChange}
             onDeleted={mode === 'draft' ? refreshDraftHistory : undefined}
           />
         )}

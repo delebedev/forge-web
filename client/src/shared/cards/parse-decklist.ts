@@ -1,5 +1,7 @@
+import { printedName } from './printed-name'
+import { PrintingSchema, type Printing } from '@contract/wire-schemas'
 import { z } from 'zod'
-import { currentBrowserPreflight } from '@engine/worker/browser-support'
+import { currentBrowserPreflight, retryWayOut } from '@engine/worker/browser-support'
 import type { ParseDecklistResponse } from '@shared/api/contracts'
 import { indexDraftCard } from './catalog'
 import { loadCardIndex, type CardIndex, type IndexedCard } from './card-index'
@@ -46,7 +48,7 @@ export function commandersFromSideboard(
     : deck
 }
 
-type DecklistRow = { card: { name: string }; quantity: number }
+export type DecklistRow = { card: { name: string; printing?: Printing }; quantity: number }
 
 export function formatDecklist(deck: {
   mainboard: DecklistRow[]
@@ -55,7 +57,7 @@ export function formatDecklist(deck: {
   commandZone: DecklistRow[]
 }): string {
   const rows = (cards: DecklistRow[]) =>
-    cards.map(({ card, quantity }) => `${quantity} ${card.name}`).join('\n')
+    cards.map(({ card, quantity }) => `${quantity} ${printedName(card)}`).join('\n')
   return [
     ...(deck.commandZone.length ? [`[Commander]\n${rows(deck.commandZone)}`] : []),
     ...(deck.companions?.length ? [`[Companion]\n${rows(deck.companions)}`] : []),
@@ -64,8 +66,14 @@ export function formatDecklist(deck: {
   ].join('\n')
 }
 
-const CheckedRowSchema = z.object({ name: z.string(), quantity: z.number().int().positive() })
+const CheckedRowSchema = z.object({
+  printing: PrintingSchema.nullish(),
+  name: z.string(),
+  quantity: z.number().int().positive(),
+})
 const ParsedRowSchema = CheckedRowSchema.extend({
+  // A partial row can still carry an arbitrary, unvalidated suffix from the pasted text.
+  printing: PrintingSchema.nullish().catch(undefined),
   section: z.enum(['main', 'sideboard', 'commander', 'companion']),
   resolved: z.boolean(),
   sourceLine: z.number().int().nonnegative().nullish(),
@@ -127,10 +135,15 @@ async function check(
     if (unsupported) {
       return { ok: false, errors: [unsupported.message], unavailable: 'browser_unsupported' }
     }
-    return { ok: false, errors: [DECKLIST_RETRY.checker], unavailable: 'checker_failed' }
+    return {
+      ok: false,
+      errors: [`${DECKLIST_RETRY.checker} ${retryWayOut()}`],
+      unavailable: 'checker_failed',
+    }
   }
   const parsed = CheckedDecklistSchema.safeParse(reply)
   if (!parsed.success) {
+    // A table's guest gets here when the host's browser failed, so theirs is not to blame.
     return { ok: false, errors: [DECKLIST_RETRY.checker], unavailable: 'checker_invalid_reply' }
   }
   const deck = parsed.data
@@ -155,10 +168,15 @@ export async function commanderBracket(
   return result.ok ? (result.deck.bracket ?? null) : null
 }
 
-const deckRow = (card: IndexedCard, quantity: number) => ({
+const deckRow = (card: IndexedCard, quantity: number, printing?: Printing | null) => ({
   grpId: card.grpId,
   quantity,
-  card: { ...indexDraftCard(card), grpId: card.grpId, score: null },
+  card: {
+    ...indexDraftCard(card),
+    ...(printing && { printing, ...printing }),
+    grpId: card.grpId,
+    score: null,
+  },
 })
 
 const withCommanders = (deck: ParseDecklistResponse, index: CardIndex, format?: string) =>
@@ -172,12 +190,12 @@ export function plainDecklist(
   index: CardIndex,
   format?: string,
 ): ParseDecklistResponse | HandOver {
-  const read = readPlainDecklist(text, index)
+  const read = readPlainDecklist(text, index, (name, printing) => !!index.printing(name, printing))
   if (typeof read === 'string') {
     return read
   }
   const rows = (entries: typeof read.mainboard) =>
-    entries.map(({ card, quantity }) => deckRow(card, quantity))
+    entries.map(({ card, quantity, printing }) => deckRow(card, quantity, printing))
   return withCommanders(
     {
       mainboard: rows(read.mainboard),
@@ -207,13 +225,13 @@ export async function parseDecklist(
   }
   const missing: string[] = []
   const rows = (entries: CheckedDecklist['mainboard']) =>
-    entries.flatMap(({ name, quantity }) => {
+    entries.flatMap(({ name, quantity, printing }) => {
       const card = index.card(name)
       if (!card) {
         missing.push(name)
         return []
       }
-      return [deckRow(card, quantity)]
+      return [deckRow(card, quantity, printing && index.printing(name, printing) ? printing : null)]
     })
   const deck = {
     mainboard: rows(result.deck.mainboard),

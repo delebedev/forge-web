@@ -1,4 +1,12 @@
-import { useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react'
+import {
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type ReactElement,
+  type ReactNode,
+} from 'react'
+import { pendingStartOffer } from '@engine/runtime/browser-start-gate'
 import type { BoardSnapshot } from '@engine/runtime/snapshot'
 import { finalBoardDetail, tableResult } from '@engine/state/gre-outcome'
 import { discordLinkProps } from '@shared/community'
@@ -79,10 +87,16 @@ export function MatchResult({
   const outcome = board.outcome
   const outcomeDialogRef = useRef<HTMLDialogElement>(null)
   const writingFeedback = useFeedbackOpen()
+  const resumeOfferOpen =
+    useSyncExternalStore(
+      pendingStartOffer.subscribe,
+      pendingStartOffer.snapshot,
+      pendingStartOffer.snapshot,
+    ) != null
   const puzzle = typeof mode === 'object' ? mode : undefined
   useEffect(() => {
     const dialog = outcomeDialogRef.current
-    if (!dialog || writingFeedback) {
+    if (!dialog || writingFeedback || resumeOfferOpen) {
       return
     }
     dialog.showModal()
@@ -91,8 +105,8 @@ export function MatchResult({
         dialog.close()
       }
     }
-  }, [outcome, inspecting, writingFeedback])
-  if (!outcome) {
+  }, [outcome, inspecting, writingFeedback, resumeOfferOpen])
+  if (!outcome || resumeOfferOpen) {
     return null
   }
   if (puzzle && !inspecting) {

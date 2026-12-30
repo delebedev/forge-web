@@ -130,6 +130,9 @@ async function wasmWorker(options: Fixture = {}) {
       : undefined,
     engine: {
       main: (args: unknown[]) => calls.push(['main', args]),
+      setPrintingLookup: (lookup: unknown) => {
+        fake['printingLookup'] = lookup
+      },
       setListener: (listener: unknown, frames: unknown) => {
         fake['listener'] = listener
         fake['frames'] = frames
@@ -1117,4 +1120,13 @@ test('a crash stack that cannot be read leaves the diagnostic as it was', async 
     event: 'failure-diagnostic',
     data: { runtime: 'unavailable' },
   })
+})
+
+test('only pages that scope guest metadata can register selected printings', async () => {
+  const old = await wasmWorker()
+  await old.initialize()
+  expect(old.fake['printingLookup']).toBeUndefined()
+  const current = await wasmWorker()
+  await current.initialize({ scopedGuestPrintings: true })
+  expect(typeof current.fake['printingLookup']).toBe('function')
 })

@@ -2,6 +2,10 @@ package forge.web.browser.cards
 
 import forge.deck.DeckSection
 import forge.web.browser.runtime.BrowserRuntime
+import forge.web.browser.runtime.metadata
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import leyline.bridge.CompanionAction
 import leyline.bridge.bootstrap.DeckLoader
 import leyline.bridge.bootstrap.DeckRealizationException
@@ -21,6 +25,50 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 
 class BrowserDecksTest {
+    @Test
+    fun `selects the first matching printing across sections and registers both faces for play`() {
+        val cards = ForgeCardRepository.open()
+        val catalog =
+            PrintingCatalog { name, set, number ->
+                when {
+                    name != "Delver of Secrets" || set != "ISD" -> -1
+                    number == "51" -> 8
+                    number == "52" -> 9
+                    else -> -1
+                }
+            }
+        val text =
+            "[Deck]\n1 Delver of Secrets (ISD) 999\n1 Delver of Secrets (ISD) 51\n" +
+                "58 Island (ISD) 51\n[Sideboard]\n1 Delver of Secrets (ISD) 52"
+        val checked = BrowserDecks.check(cards, text, null, true, catalog)
+        val selected = Printing("ISD", "51")
+        assertEquals(selected, checked.mainboard.first().printing)
+        assertNull(checked.mainboard.last().printing)
+        assertEquals(selected, checked.sideboard.single().printing)
+        assertNull(BrowserDecks.rejection(listOf(text), false, cards = cards))
+        val source = BrowserDecks.source(text, cards, catalog) as leyline.domain.deck.DeckSource.Cards
+        val front = source.cards.mainDeck.first().grpId
+        assertEquals(selected, catalog[front])
+        val back = cards.findLinkedFaces(front).single()
+        assertEquals(selected, catalog[back])
+        val metadata = Json.parseToJsonElement(cards.metadata("$front,$back", catalog)).jsonObject
+        for (id in listOf(front, back)) {
+            val face = metadata.getValue(id.toString()).jsonObject
+            assertEquals("ISD", face.getValue("setCode").jsonPrimitive.content)
+            assertEquals("51", face.getValue("collectorNumber").jsonPrimitive.content)
+        }
+        assertEquals(front, source.cards.sideboard.single().grpId)
+    }
+
+    @Test
+    fun `partial import retains the edition when a maybeboard prevents line mapping`() {
+        val text = "1 Sol Ring (CMM) 410\n1 Unlisted Example\nMaybeboard\n1 Island"
+        val result = BrowserDecks.check(ForgeCardRepository.open(), text, null, import = true)
+        assertEquals(2, result.partial.size)
+        assertNull(result.partial.first().sourceLine)
+        assertEquals(Printing("CMM", "410"), result.partial.first().printing)
+    }
+
     @BeforeTest
     fun initializeCards() {
         GameBootstrap.initializeCardDatabase(quiet = true, lazyCards = true)

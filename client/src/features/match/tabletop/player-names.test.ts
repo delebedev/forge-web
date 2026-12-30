@@ -56,6 +56,26 @@ test('people and computers go by the names the table gave them', () => {
   expect(turnText(tableBoard({ active: 1 }), false, names)).toBe('Your turn')
 })
 
+test('the same Curse names each enchanted player without becoming a spell target', () => {
+  const { board, names } = named(tableBoard())
+  const curse = createFixture(200).card('Curse of Exhaustion', { type: 'Enchantment — Aura Curse' })
+  for (const [seatId, name] of [
+    [1, 'you'],
+    [2, 'Ada'],
+    [3, 'Bo'],
+    [4, COMPUTER],
+  ] as const) {
+    const attachedTo = { kind: 'player' as const, seatId }
+    const state = { ...board, battlefield: [{ ...curse, attachedTo }] }
+    const scene = project(state, 'priority', '', 0, undefined, false, false, names)
+    expect(scene.playerLinks).toEqual([
+      { from: curse.instanceId, to: seatId, own: true, label: `Attached to ${name}` },
+    ])
+    expect(scene.links).toEqual([])
+    expect(scene.ownSupports[0]?.attachedTo).toBeUndefined()
+  }
+})
+
 test('the log and the targets name the players', () => {
   const { board } = named(tableTargetBoard())
   expect(board.gameLog?.map((entry) => entry.text)).toEqual([

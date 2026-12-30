@@ -39,11 +39,11 @@ A release never stops the site, and one that does not work goes back by itself. 
 sends the archive to the server and answers its questions over one SSH connection:
 
 1. **On a copy.** The server starts the new version on a copy of its data. The copy has no way out to the
-   internet and is reachable only through that connection. The robot plays a guest Commander game, then signs in
+   internet and is reachable only through that connection. The robot pastes a deck and plays a guest Commander game with it, then signs in
    with a code made for this copy, pastes a deck and finds it saved. If it fails twice, the release stops and players notice nothing.
 2. **The switch.** The new pages replace the old ones in place. If the server program changed, the new one starts
    beside the old one and takes over when it answers; otherwise the server is not touched.
-3. **On the live site.** The robot plays one guest Commander game at https://forgeweb.app. If it fails twice, or the
+3. **On the live site.** The robot pastes the same deck and plays one guest Commander game at https://forgeweb.app. If it fails twice, or the
    run is cancelled or loses its connection, the server switches back to the previous version, and the run is red.
    A release that changed the database's schema stays, because the previous server would refuse to start on it: the run is red and says so.
 
@@ -67,16 +67,18 @@ The repository variable `FORGE_WEB_AUTO_RELEASE` decides:
 
 Set it only when the server's release script knows these runs. A run started by hand publishes at any hour, whatever the variable says.
 
-**Start.** Publish Forge Web also runs when `Engine cache` completes on `main`, and on a timer in the train hours: 00, 06, 12
-and 18 UTC. It releases the newest commit on `main`. It ends green, before building anything, when players already have that commit, when
-only docs changed since the live commit (the docs scope [above](#ci-and-publication)), when main's tests did not pass, or after a
-red release (`tools/ci/start-release.mjs`). Self-started runs go one at a time.
+**Start.** Publish Forge Web also runs when `Engine cache` completes on `main`, and on a timer every two hours. The timer is a safety net for
+a release that had to wait: GitHub may start it hours late, or not at all. A run releases the newest commit on `main`. It ends green, before
+building anything, when players already have that commit, when only docs changed since the live commit (the docs scope
+[above](#ci-and-publication)), when main's tests did not pass, or after a red release (`tools/ci/start-release.mjs`). Self-started runs go
+one at a time.
 
 **What may go out when.** After the build the server compares the engine's id and the server program and settings with what players have.
-A release that changes the engine goes out only within a train hour, at most one per train hour. So does one that changes only the server
-while a game of a draft pod is running (`draftGames` in `/api/health`), because a new server ends those games; the server asks again right
-before the switch. Any other goes out at once. One that has
-to wait ends green, and its summary says "Waits for the train" and why. Only releases that start by themselves count for the hour.
+A release that changes the engine goes out only when players got the last new engine at least 6 hours ago, because a returning player downloads
+each of them. Releases by hand count too. An undo does not: the clock stays where it was. If the server does not know when that was, the
+release waits. One that changes only the server waits while a game of a draft pod is running (`draftGames` in `/api/health`), because a new
+server ends those games; the server asks again right before the switch. Any other goes out at once. One that has to wait ends green, and its
+summary says "Waits" and why. Nothing is queued: the next start, whatever starts it, releases the newest commit if it may go out then.
 
 **After a red release** nothing starts by itself until a run started by hand is green. Red is any failed Publish Forge Web run,
 also one that failed before it reached the server. A cancelled run and a rehearsal are never red. The server also holds self-started
@@ -86,10 +88,14 @@ releases after it took a release back, for any reason, until the next release by
 downloads the engine's startup objects from the release manifest and checks each one with the loader's own rule
 (`bodyForm`): HTTP 200, and a body that, after the browser's content decoding, is a form of the object the loader
 accepts; a brotli object that arrives as its stored bytes names the missing `Content-Encoding: br`. It checks that
-the server answers `/api/health` through the site, because a guest's game runs without it. It then starts
-a guest game against the AI with a ready-made Commander deck, waits for the opening hand, keeps it and passes
-priority once, and fails unless the board changes. Failures name their stage: `[release objects]`, `[server]`,
-`[engine start]`, `[board]` or `[account]`. It enters with `?traffic=smoke` and blocks the analytics host, browser
+the server answers `/api/health` through the site, because a guest's game runs without it. It then pastes
+[`pasted-deck.txt`](../e2e/production/pasted-deck.txt), an Arena-style Commander list with an edition and number on
+every line, and fails if the list is refused, a card is not found, or the deck is not Krenko and 99 cards. It starts a
+guest game against the AI with that deck, checks that the game deals 99 cards with Krenko in the command zone, keeps
+the opening hand and passes priority once, and fails unless the board changes. It does not compare the other 99 names.
+A deck that the engine could not check counts as `[engine start]`. Failures name their stage:
+`[release objects]`, `[server]`, `[deck paste]`, `[engine start]`, `[board]` or `[account]`. No robot game starts from
+a ready-made deck, and card pictures are not checked. It enters with `?traffic=smoke` and blocks the analytics host, browser
 error reports and replay uploads, so it adds nothing to player metrics or replay storage.
 
 Run it on demand with the `Production smoke` workflow (optional `release` input: the

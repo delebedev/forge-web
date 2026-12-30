@@ -31,6 +31,16 @@ public final class WasmEngine {
         void accept(String matchId, int seat, byte[] bytes);
     }
 
+    @JSFunctor
+    public interface PrintingLookup extends JSObject {
+        int slot(String name, String setCode, String collectorNumber);
+    }
+
+    @JSExport
+    public static void setPrintingLookup(PrintingLookup lookup) {
+        BrowserRuntime.setPrintingLookup(lookup::slot);
+    }
+
     private static Listener listener;
     private static FrameListener frameListener;
 

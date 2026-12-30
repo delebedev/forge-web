@@ -82,6 +82,10 @@ class FakeEngine implements HostEngine {
     return Promise.resolve({
       matchId,
       source: new RemoteMatchSource(() => undefined) as never,
+      guestCardMeta: (player, ids) => {
+        this.calls.push('catalog ' + player + ' ' + ids.join(','))
+        return Promise.resolve(new Map())
+      },
       receiveGuest: (player, bytes) => {
         this.calls.push(`receive ${player}`)
         this.received.push({ player, bytes })
@@ -244,6 +248,14 @@ test("the host records the whole table's game without a name, and the guests' an
     [1, expect.any(String)],
   ])
   expect(JSON.stringify(journal)).not.toMatch(/Ann|Krenko|Dan/)
+})
+
+test('the host scopes a catalog request to the guest player even when the seat differs', async () => {
+  const { socket, engine } = await hosting()
+  socket.pass(3, { kind: 'catalog', id: 1, ids: [250_000_032] })
+  await settle()
+  expect(engine.calls).toEqual(['catalog 2 250000032'])
+  expect(to(socket, 3).at(-1)).toEqual({ kind: 'cards', id: 1, cards: {} })
 })
 
 test('a guest records nothing', async () => {

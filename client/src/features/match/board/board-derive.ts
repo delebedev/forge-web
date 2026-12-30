@@ -185,25 +185,30 @@ export function viewerHasDecision(
   return board.canPass || board.legalActions.length > 0 || board.prompt != null
 }
 
+export function attachedPermanent(card: CardView) {
+  return card.attachedTo?.kind === 'permanent' ? card.attachedTo.instanceId : undefined
+}
+
 export function attachmentsOf(cards: CardView[]): Map<number, CardView[]> {
   const byId = new Map(cards.map((card) => [card.instanceId, card]))
   const groups = new Map<number, CardView[]>()
   for (const card of cards) {
-    if (!card.attachedTo || !byId.has(card.attachedTo)) {
+    const host = attachedPermanent(card)
+    if (!host || !byId.has(host)) {
       continue
     }
     const seen = new Set([card.instanceId])
-    let parent: CardView | undefined = byId.get(card.attachedTo)
+    let parent: CardView | undefined = byId.get(host)
     while (parent && !seen.has(parent.instanceId)) {
       seen.add(parent.instanceId)
-      parent = byId.get(parent.attachedTo ?? 0)
+      parent = byId.get(attachedPermanent(parent) ?? 0)
     }
     if (parent) {
       continue
     }
-    const group = groups.get(card.attachedTo) ?? []
+    const group = groups.get(host) ?? []
     group.push(card)
-    groups.set(card.attachedTo, group)
+    groups.set(host, group)
   }
   return groups
 }

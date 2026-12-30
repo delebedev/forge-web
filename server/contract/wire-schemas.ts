@@ -61,9 +61,19 @@ export const SaveCourseRecordRequestInputSchema = z.object({
   document: z.string(),
 })
 
+export const PrintingSchema = z.object({
+  setCode: z.string().regex(/^[A-Z0-9]{1,12}$/),
+  collectorNumber: z
+    .string()
+    .max(32)
+    .regex(/^[^\s()]+$/),
+})
+export type Printing = z.infer<typeof PrintingSchema>
+
 const WebDeckCardSchema = z.object({
   cardName: z.string(),
   quantity: int32,
+  printing: PrintingSchema.optional(),
 })
 export type WebDeckCard = z.infer<typeof WebDeckCardSchema>
 

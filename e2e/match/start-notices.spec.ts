@@ -1,4 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
+import { GameStage, MatchScope, ResultType } from '../../client/src/engine/generated/gre'
+import { pageAnswer } from '../../tools/browser-driver/page-answer'
 import { ENGINE_WORKER } from '../support/engine-worker'
 import { stubCardArt } from '../support/card-art'
 
@@ -155,40 +157,263 @@ test('a page the live engine keeps refusing offers a reload, not a retry', async
   await expect(reload).toBeVisible()
 })
 
-async function installSavedMatch(page: Page) {
-  await page.evaluate(async () => {
-    const db = await new Promise<IDBDatabase>((resolve, reject) => {
-      const open = indexedDB.open('forge-saved-match', 1)
-      open.onupgradeneeded = () => {
-        open.result.createObjectStore('meta')
-        open.result.createObjectStore('inputs')
-      }
-      open.onsuccess = () => resolve(open.result)
-      open.onerror = () => reject(open.error)
-    })
-    const write = db.transaction('meta', 'readwrite')
-    const now = Date.now()
-    write.objectStore('meta').put(
-      {
-        attemptId: 'saved-fixture',
-        config: {
-          gameType: 'constructed',
-          execution: 'browser',
-          attemptId: 'saved-fixture',
-          deckId: 'precon:Red Burn',
-          matchId: 'browser-saved-fixture',
+async function installSavedMatch(page: Page, attemptId = 'saved-fixture', turn = 3) {
+  await page.evaluate(
+    async ({ attemptId, turn }) => {
+      const db = await new Promise<IDBDatabase>((resolve, reject) => {
+        const open = indexedDB.open('forge-saved-match', 1)
+        open.onupgradeneeded = () => {
+          open.result.createObjectStore('meta')
+          open.result.createObjectStore('inputs')
+        }
+        open.onsuccess = () => resolve(open.result)
+        open.onerror = () => reject(open.error)
+      })
+      const write = db.transaction('meta', 'readwrite')
+      const now = Date.now()
+      write.objectStore('meta').put(
+        {
+          attemptId,
+          config: {
+            gameType: 'constructed',
+            execution: 'browser',
+            attemptId,
+            deckId: 'precon:Red Burn',
+            matchId: `browser-${attemptId}`,
+          },
+          startedAt: now,
+          savedAt: now,
+          turn,
+          checkpoint: null,
         },
-        startedAt: now,
-        savedAt: now,
-        turn: 3,
-        checkpoint: null,
-      },
-      'current',
-    )
-    await new Promise((resolve) => (write.oncomplete = resolve))
-    db.close()
+        'current',
+      )
+      await new Promise((resolve) => (write.oncomplete = resolve))
+      db.close()
+    },
+    { attemptId, turn },
+  )
+}
+
+async function holdSavedMatchRead(page: Page) {
+  await page.addInitScript(() => {
+    const read = Promise.withResolvers<void>()
+    window.addEventListener('finish-save-read', () => read.resolve(), { once: true })
+    const open = IDBFactory.prototype.open
+    const success = Object.getOwnPropertyDescriptor(IDBRequest.prototype, 'onsuccess')!
+    IDBFactory.prototype.open = function (name, version) {
+      const request = open.call(this, name, version)
+      if (name === 'forge-saved-match') {
+        Object.defineProperty(request, 'onsuccess', {
+          set(callback: (event: Event) => void) {
+            success.set!.call(request, (event: Event) => {
+              void read.promise.then(() => callback.call(request, event))
+            })
+          },
+        })
+      }
+      return request
+    }
   })
 }
+
+test('Start game waits for an unread save and offers the existing choice', async ({ page }) => {
+  await page.route('**/browser-engine/release.json', () => {})
+  await page.goto('/play/game')
+  await installSavedMatch(page)
+  // A tab that was frozen without a pagehide left a marker but cannot answer the ping.
+  await page.evaluate(() =>
+    localStorage.setItem(
+      'forge:gre:liveMatches',
+      JSON.stringify([
+        {
+          attemptId: 'saved-fixture',
+          matchId: 'browser-saved-fixture',
+          gameType: 'constructed',
+          startedAt: Date.now(),
+        },
+      ]),
+    ),
+  )
+  await holdSavedMatchRead(page)
+  await page.reload({ waitUntil: 'domcontentloaded' })
+  await button(page, 'Start game').click()
+  const offer = page.getByRole('dialog', { name: 'Game in progress' })
+  await expect(offer).toHaveCount(0)
+  await expect(page).toHaveURL(/\/play\/game$/)
+
+  await page.evaluate(() => window.dispatchEvent(new Event('finish-save-read')))
+  await expect(offer.getByRole('button', { name: 'Resume', exact: true })).toBeVisible()
+  await expect(offer).toContainText('Turn 3')
+  await expect(page).toHaveURL(/\/play\/game$/)
+  // Another tab can save a different match while the first offer is open.
+  await installSavedMatch(page, 'another-save', 4)
+  await offer.getByRole('button', { name: 'Let it go', exact: true }).click()
+  await expect(offer).toContainText('Turn 4')
+  await expect(page).toHaveURL(/\/play\/game$/)
+  await offer.getByRole('button', { name: 'Let it go', exact: true }).click()
+  await expect(page).toHaveURL(/\/match\/commander$/)
+})
+
+test('changing seats cancels the queued start from the old setup', async ({ page }) => {
+  await page.route('**/browser-engine/release.json', () => {})
+  await page.goto('/play/game')
+  await installSavedMatch(page)
+  await button(page, 'Start game').click()
+  const offer = page.getByRole('dialog', { name: 'Game in progress' })
+  await expect(offer).toBeVisible()
+  await button(page, 'Four players').click()
+  await offer.getByRole('button', { name: 'Let it go', exact: true }).click()
+  await expect(offer).toBeHidden()
+  await expect(page).toHaveURL(/\/play\/game$/)
+  await button(page, 'Start game').click()
+  await expect(page).toHaveURL(/\/match\/commander$/)
+  const config = await page.evaluate(() =>
+    JSON.parse(sessionStorage.getItem('forge:gre:lastMatchConfig') ?? 'null'),
+  )
+  expect(config.additionalAiDecks).toHaveLength(2)
+})
+
+async function submitLimitedDeck(page: Page, mode: 'draft' | 'sealed', eventName: string) {
+  await pageAnswer(
+    page,
+    ({ mode, eventName }) => ({
+      answer: (async () => {
+        const recordsPath = '/src/shared/api/course-records.ts'
+        const draftPath = '/src/features/limited/draft-store.ts'
+        const sealedPath = '/src/features/limited/sealed-store.ts'
+        const coursePath = '/src/features/limited/course.ts'
+        const { saveCourse } = await import(recordsPath)
+        const { emptyCourse } = await import(coursePath)
+        const store =
+          mode === 'draft'
+            ? (await import(draftPath)).draftStore
+            : (await import(sealedPath)).sealedStore
+        const course = await saveCourse({
+          eventName,
+          revision: 0,
+          document: { ...emptyCourse(mode, 'FDN', 1, 'test'), phase: 'deck_build' },
+        })
+        await store.editCourse(course)
+        await store.submitDeck(
+          Array.from({ length: 40 }, () => 'Plains'),
+          [],
+        )
+      })(),
+    }),
+    { mode, eventName },
+  )
+}
+
+test('resuming from a submitted draft deck does not start the draft when going Back', async ({
+  page,
+}) => {
+  let holdRelease = false
+  await page.route('**/browser-engine/release.json', (route) => {
+    if (holdRelease) {
+      return
+    }
+    return route.fulfill({ status: 404 })
+  })
+  await page.goto('/play/game')
+  await installSavedMatch(page)
+  await page.goto('/play/limited')
+  await submitLimitedDeck(page, 'draft', 'QuickDraft_FDN_20260223')
+  holdRelease = true
+  const offer = page.getByRole('dialog', { name: 'Game in progress' })
+  await offer.getByRole('button', { name: 'Resume', exact: true }).click()
+  await expect(page).toHaveURL(/\/match\/constructed$/)
+  await page.goBack()
+  const pool = page.getByRole('group', { name: 'QuickDraft_FDN_20260223' })
+  await expect(pool.getByRole('button', { name: 'Play', exact: true })).toBeEnabled()
+  await expect(page).toHaveURL(/\/play\/limited$/)
+  const saved = await page.evaluate(async () => {
+    const storagePath = '/src/engine/runtime/saved-match.ts'
+    const { savedMatches } = await import(storagePath)
+    return (await savedMatches.load())?.attemptId
+  })
+  expect(saved).toBe('saved-fixture')
+})
+
+test('editing a sealed pool replaces the queued launch with the edited deck', async ({ page }) => {
+  let holdRelease = false
+  await page.route('**/browser-engine/release.json', (route) => {
+    if (holdRelease) {
+      return
+    }
+    return route.fulfill({ status: 404 })
+  })
+  await page.goto('/play/game')
+  await installSavedMatch(page)
+  await page.goto('/play/limited?mode=sealed')
+  const event = 'Sealed_FDN_20260307'
+  await submitLimitedDeck(page, 'sealed', event)
+  const offer = page.getByRole('dialog', { name: 'Game in progress' })
+  await expect(offer).toBeVisible()
+  await page.getByRole('group', { name: event }).getByRole('button', { name: 'Edit' }).click()
+  await button(page, 'Add Plains').click()
+  await button(page, 'Play').click()
+  holdRelease = true
+  await offer.getByRole('button', { name: 'Let it go', exact: true }).click()
+  await expect(page).toHaveURL(/\/match\/sealed$/)
+  const config = await page.evaluate(() =>
+    JSON.parse(sessionStorage.getItem('forge:gre:lastMatchConfig') ?? 'null'),
+  )
+  expect(config.seat1Deck).toBe('[Deck]\n41 Plains')
+})
+
+for (const choice of ['Resume', 'Let it go'] as const) {
+  test(`a bundled puzzle waits for the saved-game choice: ${choice}`, async ({ page }) => {
+    await page.route('**/browser-engine/release.json', () => {})
+    await page.goto('/play/game')
+    await installSavedMatch(page)
+    await page.goto('/challenge/growth-curve-v1')
+    const offer = page.getByRole('dialog', { name: 'Game in progress' })
+    await expect(offer.getByRole('button', { name: 'Resume', exact: true })).toBeVisible()
+    const matchConfig = () =>
+      page.evaluate(() => sessionStorage.getItem('forge:gre:lastMatchConfig'))
+    expect(await matchConfig()).toBeNull()
+    await offer.getByRole('button', { name: choice, exact: true }).click()
+    if (choice === 'Resume') {
+      await expect(page).toHaveURL(/\/match\/constructed$/)
+      expect(await matchConfig()).toContain('browser-saved-fixture')
+    } else {
+      await expect(offer).toBeHidden()
+      await expect.poll(matchConfig).toContain('growth-curve-v1')
+    }
+  })
+}
+
+test('Play Again exposes the saved-game choice above the finished game', async ({ page }) => {
+  await page.route('**/browser-engine/release.json', () => {})
+  await page.goto('/play/game')
+  await page.evaluate(
+    async (gameInfo) => {
+      const sessionPath = '/src/engine/runtime/gre-session.ts'
+      const storePath = '/src/engine/runtime/gre-store.ts'
+      const { greSession } = await import(sessionPath)
+      const { greStore } = await import(storePath)
+      greSession.connectBrowser = async () => 'browser-result'
+      greSession.startBrowser({ gameType: 'constructed' })
+      greStore.applyGsmPayload({
+        gameStateMessage: { type: 1, gameStateId: 1, gameInfo },
+      })
+      greStore.publish()
+    },
+    { stage: GameStage.GameOver, results: [{ scope: MatchScope.Match, result: ResultType.Draw }] },
+  )
+  const playAgain = button(page, 'Play Again')
+  await expect(playAgain).toBeVisible()
+  await installSavedMatch(page)
+  await playAgain.click()
+  const offer = page.getByRole('dialog', { name: 'Game in progress' })
+  const discard = offer.getByRole('button', { name: 'Let it go', exact: true })
+  await expect(discard).toBeVisible()
+  // A visible element behind the native result modal still can't be clicked.
+  await discard.click()
+  await expect(offer).toBeHidden()
+  await expect(playAgain).toBeHidden()
+})
 
 test('a saved match the player lets go is not offered again', async ({ page }) => {
   await page.route('**/browser-engine/release.json', (route) => route.fulfill({ status: 404 }))

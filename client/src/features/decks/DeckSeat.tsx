@@ -33,11 +33,7 @@ export function DeckSeat({
     >
       {cover ? (
         <img
-          src={
-            matchup
-              ? artCropUrl(scryfallUrl({ name: cover.name }))
-              : cardPicture(scryfallUrl(cover))
-          }
+          src={matchup ? artCropUrl(scryfallUrl(cover)) : cardPicture(scryfallUrl(cover))}
           alt=""
         />
       ) : (

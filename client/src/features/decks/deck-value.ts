@@ -100,6 +100,7 @@ export function hydratedCard(row: WebDeckCard, meta?: CardMetadata): LibraryCard
   }
   return {
     ...libraryCard(card, row.quantity),
+    ...(row.printing && { printing: row.printing, ...row.printing }),
     power: meta?.power ?? null,
     toughness: meta?.toughness ?? null,
     metadataAvailable: Boolean(meta?.name && meta.types),
@@ -140,7 +141,13 @@ export function savedDeck(
     mergeCardQuantities(
       rows.map((row) => {
         const card = metadata?.get(row.cardName)
-        return card ? { ...card, quantity: row.quantity } : hydratedCard(row)
+        return card
+          ? {
+              ...card,
+              quantity: row.quantity,
+              ...(row.printing && { printing: row.printing, ...row.printing }),
+            }
+          : hydratedCard(row)
       }),
     )
   const cards = hydrate(deck.mainDeck)
@@ -193,13 +200,15 @@ export function savedDeck(
 }
 
 export function deckSummary(deck: SavedDeck): DeckSummary {
+  const cover = [...deck.commandZone, ...deck.cards].find((card) => card.metadataAvailable)
   return {
     id: deck.id,
     name: deck.name,
     metadataComplete: deck.metadataComplete,
     description: deck.description,
     format: deck.format,
-    coverName: [...deck.commandZone, ...deck.cards].find((card) => card.metadataAvailable)?.name,
+    coverName: cover?.name,
+    ...(cover?.printing && { coverPrinting: cover.printing }),
     set: null,
     colors: deck.colors,
     cardCount: [...deck.cards, ...deck.commandZone].reduce(

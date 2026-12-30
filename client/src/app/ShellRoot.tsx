@@ -79,6 +79,9 @@ export function ShellRoot() {
         <Table code={tableInvite.code} as={tableInvite.as} unavailable={<NotFoundPage />}>
           {route !== 'table' && <ShellRoute />}
         </Table>
+        <div className={noticeStyles.notices}>
+          <ResumeOffer onDemand />
+        </div>
       </Suspense>
     )
   }
@@ -92,9 +95,10 @@ export function ShellRoot() {
       {!friends && route !== 'position' && route !== 'board-review' && (
         <div className={noticeStyles.notices}>
           <ReloadNotice />
-          {router.route !== 'match' && router.route !== 'browser-challenge' && (
-            <ResumeOffer fallback={<InstallSuggestion key={router.path} route={route} />} />
-          )}
+          <ResumeOffer
+            onDemand={route === 'match' || route === 'browser-challenge'}
+            fallback={<InstallSuggestion key={router.path} route={route} />}
+          />
         </div>
       )}
     </>

@@ -57,3 +57,17 @@ test('a saved game only borrows the name of the same deck with the same list', (
     'Ezuri, Renegade Leader',
   )
 })
+
+test('the resume title uses the commander name and its picture uses the saved edition', () => {
+  expect(
+    savedGame(
+      { gameType: 'commander', seat1Deck: '[Commander]\n1 Krenko, Mob Boss (DDN) 52' },
+      2,
+      null,
+    ),
+  ).toMatchObject({
+    title: 'Krenko, Mob Boss',
+    commander: 'Krenko, Mob Boss',
+    printing: { setCode: 'DDN', collectorNumber: '52' },
+  })
+})

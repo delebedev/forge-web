@@ -150,7 +150,7 @@ export function mountSurface(
       world?.request()
     }
   }
-  observeHighlights(byId, signal, () => world?.request())
+  observeHighlights(byId, signal, () => scene, world?.request)
 
   const optionsFor = (id: number) => legalTargets(scene, id)
 

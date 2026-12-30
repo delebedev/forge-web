@@ -106,7 +106,7 @@ export function wasmEngineSupported(
 export type DeviceNavigator = {
   userAgent?: string
   maxTouchPoints?: number
-  userAgentData?: { mobile?: boolean }
+  userAgentData?: { mobile?: boolean; brands?: { brand: string }[] }
 }
 
 function coarsePrimaryPointer(): boolean {

@@ -55,7 +55,18 @@ const inventory: StarterDeckEntry[] = [
   { file: 'commander/Krenko - Goblin Swarm.txt' },
 ]
 
+type Edition = { setCode: string; collectorNumber: string }
+
+/** Read the optional suffix written by the game deck exporter. */
+export function gameCard(written: string): { cardName: string; printing?: Edition } {
+  const match = /^(.+) \(([A-Z0-9]{1,12})\) ([^\s()]{1,32})$/.exec(written)
+  return match
+    ? { cardName: match[1]!, printing: { setCode: match[2]!, collectorNumber: match[3]! } }
+    : { cardName: written }
+}
+
 interface StarterCard {
+  printing?: Edition
   cardName: string
   quantity: number
 }
@@ -70,7 +81,7 @@ export function deckSections(text: string) {
     }
     if (line.startsWith('[') && line.endsWith(']')) {
       section = line.slice(1, -1).toLowerCase()
-      if (!['commander', 'deck', 'sideboard'].includes(section)) {
+      if (!['commander', 'deck', 'sideboard', 'companion'].includes(section)) {
         throw new Error(`Unsupported deck section: ${line}`)
       }
       continue
@@ -79,12 +90,13 @@ export function deckSections(text: string) {
     if (!row) {
       throw new Error(`Invalid deck row: ${line}`)
     }
-    ;(sections[section] ??= []).push({ cardName: row[2]!, quantity: Number(row[1]) })
+    ;(sections[section] ??= []).push({ ...gameCard(row[2]!), quantity: Number(row[1]) })
   }
   return {
     mainDeck: sections['deck'] ?? [],
     sideboard: sections['sideboard'] ?? [],
     commandZone: sections['commander'] ?? [],
+    ...(sections['companion'] && { companions: sections['companion'] }),
   }
 }
 

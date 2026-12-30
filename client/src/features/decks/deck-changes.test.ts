@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { drop, replaceUnknown } from './deck-changes'
+import { lead, chooseCompanion, drop, replaceUnknown, putIn, fillWithLands } from './deck-changes'
 import { deckProblems } from './deck-problems'
 import { hydratedCard, type DeckContent } from './deck-value'
 
@@ -66,4 +66,47 @@ test('a card dropped from the sideboard stays in the main deck', () => {
   }
   expect(drop(deck, 'Lightning Bolt', true)).toMatchObject({ cards: bolts, sideboard: [] })
   expect(drop(deck, 'Lightning Bolt')).toMatchObject({ cards: [], sideboard: [] })
+})
+
+test('new basics use the edition already in the sideboard', () => {
+  const printing = { setCode: 'NEO', collectorNumber: '301' }
+  const forest = { ...card('Forest', 1), typeLine: 'Basic Land — Forest' }
+  const deck = {
+    name: 'Growth',
+    format: 'Timeless',
+    cards: [{ ...card('Giant Growth', 1), manaCost: '{G}', colors: ['G'] }],
+    commandZone: [],
+    sideboard: [{ ...forest, printing }],
+  }
+  expect(putIn(deck, forest).cards.at(-1)?.printing).toEqual(printing)
+  expect(fillWithLands(deck, 4).cards.at(-1)?.printing).toEqual(printing)
+})
+
+test('choosing a companion keeps the sideboard printing', () => {
+  const pick = card('Lurrus of the Dream-Den', 1)
+  const printing = { setCode: 'IKO', collectorNumber: '355' }
+  const deck = {
+    name: 'Cats',
+    format: 'Timeless',
+    cards: [],
+    commandZone: [],
+    sideboard: [{ ...pick, printing }],
+  }
+  expect(chooseCompanion(deck, [pick])).toMatchObject({
+    sideboard: [],
+    companions: [{ ...pick, printing }],
+  })
+})
+
+test('adding the first commander uses the edition in the sideboard', () => {
+  const pick = card('Krenko, Mob Boss', 1)
+  const printing = { setCode: 'DDN', collectorNumber: '52' }
+  const deck = {
+    name: 'Goblins',
+    format: 'Commander',
+    cards: [],
+    commandZone: [],
+    sideboard: [{ ...pick, printing }],
+  }
+  expect(lead(deck, pick).commandZone).toEqual([{ ...pick, printing }])
 })

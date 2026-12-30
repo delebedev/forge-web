@@ -173,6 +173,12 @@
         margin-bottom: 4%;
       }
 
+      /* The short preview has room beside the face, not below it. */
+      #preview:has([data-player-link]:only-child):not(:has([data-mechanic-help])) {
+        #lens { --reading-max-height: 100cqh; }
+        #lens-effects { position: absolute; bottom: 0; }
+      }
+
       #plays {
         max-height: 35%;
       }

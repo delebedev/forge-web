@@ -1,5 +1,6 @@
 import { expect, it, mock, spyOn } from 'bun:test'
-import { GREMessageType } from '@engine/generated/gre'
+import { AnnotationType, GREMessageType, ZoneType } from '@engine/generated/gre'
+import { applyGsm, EMPTY_GAME_STATE } from '@engine/state/gre-accumulator'
 import { openPractice } from '@engine/runtime/practice'
 import {
   buildGreWrapper,
@@ -14,6 +15,7 @@ import { BrowserEngineFailure, BrowserEngine } from './browser-engine'
 import type { BrowserRecoveryReason } from '@shared/observability/analytics'
 import {
   BrowserRecoveryError,
+  fingerprintState,
   journalPayloads,
   journalPlan,
   replayBrowserMatch,
@@ -21,6 +23,29 @@ import {
   type ReplayPlan,
 } from './browser-match-recovery'
 import type { TranscriptBundle } from '@engine/replay/gre-transcript'
+
+it('keeps the numeric attachment targets of checkpoints saved before typed links', () => {
+  const state = applyGsm(EMPTY_GAME_STATE, {
+    players: [{ systemSeatNumber: 1 }, { systemSeatNumber: 2 }],
+    zones: [{ zoneId: 28, type: ZoneType.Battlefield, objectInstanceIds: [101, 102, 103] }],
+    gameObjects: [101, 102, 103].map((instanceId) => ({
+      instanceId,
+      grpId: instanceId,
+      controllerSeatId: 1,
+    })),
+    persistentAnnotations: [101, 2].map((target, i) => ({
+      id: 10 + i,
+      type: [AnnotationType.Attachment],
+      affectorId: 102 + i,
+      affectedIds: [target],
+    })),
+  })
+  expect(JSON.parse(fingerprintState(state)).board.battlefield).toMatchObject([
+    { instanceId: 101 },
+    { instanceId: 102, attachedTo: 101 },
+    { instanceId: 103, attachedTo: 2 },
+  ])
+})
 
 /** Recover game's replay of a page's journal. */
 async function replayJournal(

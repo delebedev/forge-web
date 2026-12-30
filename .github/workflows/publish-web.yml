@@ -8,9 +8,9 @@ on:
     workflows: [Engine cache]
     types: [completed]
     branches: [main]
-  # In the train hours. Several times, because GitHub starts timers late or not at all.
+  # Only a safety net, for a release that had to wait when nothing is merged after it. GitHub starts timers hours late.
   schedule:
-    - cron: '7,22,37 0,6,12,18 * * *'
+    - cron: '7 */2 * * *'
 
 permissions:
   actions: read

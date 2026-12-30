@@ -32,7 +32,11 @@ export interface DeckSessionState {
 }
 
 const rows = (cards: LibraryCard[]) =>
-  cards.map(({ name, quantity }) => ({ cardName: name, quantity }))
+  cards.map(({ name, quantity, printing }) => ({
+    cardName: name,
+    quantity,
+    ...(printing && { printing }),
+  }))
 
 export function storedDeck(deck: DeckContent): StoredDeck {
   return {

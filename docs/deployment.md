@@ -66,8 +66,9 @@ the limits above. [Releases](ci.md#releases) has the steps. Proof: [publish.test
 
 It does not happen after a release that changed the database's schema: the previous server refuses such a database.
 
-**What the robot does not see.** It plays one guest Commander game in desktop Chromium. A fault only in Safari or Firefox, on phones, at friends' tables,
-in drafts or for signed-in players does not undo a release. Somebody has to notice it.
+**What the robot does not see.** It pastes one Commander list and plays one guest game with it in desktop Chromium. A list in another style,
+wrong or missing pictures, or a fault only in Safari or Firefox, on phones, at friends' tables, in drafts or for signed-in players does not undo a release.
+Somebody has to notice it.
 
 ### Known holes
 
@@ -80,9 +81,10 @@ in drafts or for signed-in players does not undo a release. Somebody has to noti
 
 ### When releases go out
 
-By themselves, after a change is merged and tested. A new engine waits for one of four hours of the day, and a new server waits for one too
-while it would end a game of a shared draft. New pages go out at once. [The exact rule](ci.md#releases-that-start-by-themselves) also says what stops them. A
-release started by hand goes out at any hour.
+By themselves, after a change is merged and tested. A new engine goes out at the earliest 6 hours after the last one. A release that changes only the
+server waits while it would end a game of a shared draft; one with a new engine does not, and can end such a game. New pages go out at once. What had
+to wait leaves with the next merge that may go out, or on a timer, which may come hours late. [The exact
+rule](ci.md#releases-that-start-by-themselves) also says what stops them. A release started by hand goes out at any hour.
 
 ## What one server needs
 

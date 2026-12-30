@@ -1,5 +1,11 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { greSession } from '@engine/runtime/gre-session'
+import {
+  cancelBrowserStart,
+  checkSavedGame,
+  letSavedGameGo,
+  pendingStartOffer,
+} from '@engine/runtime/browser-start-gate'
 import { useGreSessionSnapshot } from '@engine/runtime/hooks'
 import type { SavedResumeOffer } from '@engine/runtime/saved-resume-status'
 import { useRouter } from '@shared/router'
@@ -14,14 +20,26 @@ import styles from '@shared/ui/BottomNotice.module.css'
  * Offers the browser match this browser saved when the player arrives anywhere but a match:
  * resume it, or let it go. Letting it go leaves the match, as Leave would.
  */
-export function ResumeOffer({ fallback }: { fallback?: ReactNode }) {
+export function ResumeOffer({
+  fallback,
+  onDemand = false,
+}: {
+  fallback?: ReactNode
+  onDemand?: boolean
+}) {
   const { path } = useRouter()
   const { browserPhase } = useGreSessionSnapshot()
-  const [offer, setOffer] = useState<SavedResumeOffer | null>()
+  const [discovered, setOffer] = useState<SavedResumeOffer | null>()
+  const requested = useSyncExternalStore(
+    pendingStartOffer.subscribe,
+    pendingStartOffer.snapshot,
+    pendingStartOffer.snapshot,
+  )
   const [read, setRead] = useState(0)
   const [readErrorDismissed, dismissReadError] = useState(false)
   const offered = useRef('')
-  const idle = browserPhase === 'idle'
+  const idle = !onDemand && browserPhase === 'idle'
+  const offer = requested ?? (idle ? discovered : undefined)
 
   useEffect(() => {
     if (!idle) {
@@ -29,27 +47,28 @@ export function ResumeOffer({ fallback }: { fallback?: ReactNode }) {
       return
     }
     let current = true
-    void greSession.resumeOffer().then((next) => {
-      if (!current) {
-        return
-      }
-      setOffer(next)
-      const match = next?.saved
-      if (match && offered.current !== match.attemptId) {
-        offered.current = match.attemptId
-        greSession.offerShown(match)
+    void checkSavedGame().then((next) => {
+      if (current) {
+        setOffer(next)
       }
     })
     return () => {
       current = false
     }
   }, [idle, path, read])
+  useEffect(() => {
+    const match = offer?.saved
+    if (match && offered.current !== match.attemptId) {
+      offered.current = match.attemptId
+      greSession.offerShown(match)
+    }
+  }, [offer])
 
   // Wait for the save check before using the same space for a lower-priority action.
   if (idle && offer === null) {
     return fallback ?? null
   }
-  if (!offer || !idle) {
+  if (!offer) {
     return null
   }
   const { saved, status } = offer
@@ -76,7 +95,7 @@ export function ResumeOffer({ fallback }: { fallback?: ReactNode }) {
         <img
           className={styles.portrait}
           alt=""
-          src={artCropUrl(scryfallUrl({ name: game.commander }))}
+          src={artCropUrl(scryfallUrl({ name: game.commander, printing: game.printing }))}
           onError={(event) => {
             event.currentTarget.hidden = true
           }}
@@ -100,9 +119,15 @@ export function ResumeOffer({ fallback }: { fallback?: ReactNode }) {
           size="compact"
           onClick={() => {
             if (status === 'check') {
-              setRead((value) => value + 1)
+              if (requested) {
+                setOffer(undefined)
+                pendingStartOffer.recheck()
+              } else {
+                setRead((value) => value + 1)
+              }
               return
             }
+            cancelBrowserStart()
             setOffer(undefined)
             void greSession.resumeSaved(saved, 'offer')
           }}
@@ -115,7 +140,7 @@ export function ResumeOffer({ fallback }: { fallback?: ReactNode }) {
         variant="secondary"
         onClick={() => {
           setOffer(undefined)
-          void greSession.declineSaved(saved)
+          letSavedGameGo(saved)
         }}
       >
         Let it go

@@ -87,8 +87,18 @@ test('an engine failure becomes a retryable decklist error', async () => {
     }),
   ).toEqual({
     ok: false,
-    errors: ['Could not check this decklist. Try again.'],
+    errors: [
+      'Could not check this decklist. Try again. If this browser keeps failing, update it, or use Chrome.',
+    ],
     unavailable: 'checker_failed',
+  })
+})
+
+test("a guest is not told to change browsers when the host's could not check the list", async () => {
+  expect(await validateDecklist('60 Plains', undefined, async () => null)).toEqual({
+    ok: false,
+    errors: ['Could not check this decklist. Try again.'],
+    unavailable: 'checker_invalid_reply',
   })
 })
 
@@ -178,4 +188,30 @@ test('only a validated Commander report supplies a minimum bracket', async () =>
   ]) {
     expect(await commanderBracket('list', async () => response)).toBeNull()
   }
+})
+
+test('the engine path keeps valid editions and ignores a different name or an older reply', async () => {
+  installCardIndexForTest(
+    testCardIndex(
+      [
+        { grpId: 10, name: 'Forest' },
+        { grpId: 11, name: 'Island' },
+      ],
+      [],
+      { 'p:ABC:1': ['Forest', '1|abcd|Artist'] },
+    ),
+  )
+  const printing = { setCode: 'ABC', collectorNumber: '1' }
+  const result = await parseDecklist('Deck', async () =>
+    checked({
+      mainboard: [
+        { name: 'Forest', quantity: 2, printing },
+        { name: 'Island', quantity: 3, printing },
+      ],
+    }),
+  )
+  expect(result.ok && result.deck.mainboard.map((row) => row.card.printing)).toEqual([
+    printing,
+    undefined,
+  ])
 })

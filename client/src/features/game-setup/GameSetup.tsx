@@ -1,5 +1,5 @@
 import { tableInvite } from '@shared/table-invite'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { DeckBracket } from '@features/decks/DeckBracket'
 import { DeckSeat } from '@features/decks/DeckSeat'
 import { SeatsLayout, SeatsPanel, SurfaceHeader } from '@features/decks/DeckSurface'
@@ -87,6 +87,7 @@ export function GameSetup({
   rememberedOpponent = null,
   onChooseOpponent,
   onStartDefault,
+  onSetupChange,
   onGameTypeChange,
   deckError,
   starting = false,
@@ -103,6 +104,7 @@ export function GameSetup({
   /** Takes the duel opponent's deck, or null when it is not a chosen one. */
   onChooseOpponent?: (deck: DeckDetail | null) => void
   onStartDefault: (config: GameStartConfig) => void
+  onSetupChange?: () => void
   onGameTypeChange?: (type: GameTypeId) => void
   deckError?: string | null
   starting?: boolean
@@ -123,6 +125,9 @@ export function GameSetup({
     scope: accountScope,
     picks: {},
   })
+  useLayoutEffect(() => {
+    onSetupChange?.()
+  }, [accountScope, fourPlayer, gameType, onSetupChange, picked, playerDeck, pod])
   const podPicks = pod.scope === accountScope ? pod.picks : {}
   const opponentPicks = playablePicks(podPicks, library.decks)
   const commander = gameType === 'commander'

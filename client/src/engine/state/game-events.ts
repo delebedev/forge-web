@@ -56,6 +56,7 @@ export type GameEvent =
       card: CardReference | null
     }
   | { kind: 'reveal'; source: CardReference | null; cards: CardReference[] }
+  | { kind: 'look'; card: CardReference }
   | LifeEvent
   | ChoiceEvent
   | { kind: 'chance'; chance: Chance; source: CardReference | null }
@@ -281,6 +282,23 @@ export function projectGameEvents(previous: GameState, state: GameState): GameEv
   for (const annotation of annotations) {
     const affector = annotation.affectorId ?? 0
     const affected = annotation.affectedIds ?? []
+    if (annotationHasType(annotation, AnnotationType.RevealedCardCreated)) {
+      // A private look names a temporary view, not the face-down permanent.
+      for (const id of affected) {
+        const view = state.tables.objects.get(id)
+        if (
+          view?.type === GameObjectType.RevealedCard &&
+          view.visibility === Visibility.Private &&
+          state.tables.zones.get(view.zoneId ?? 0)?.type === ZoneType.Battlefield
+        ) {
+          const card = visibleCard(state, id)
+          if (card) {
+            events.push({ kind: 'look', card })
+          }
+        }
+      }
+      continue
+    }
     if (annotationHasType(annotation, AnnotationType.ChoiceResult)) {
       const seatId = affected[0] ?? 0
       const named = namedChoice(annotation)
