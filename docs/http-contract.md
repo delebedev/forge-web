@@ -62,15 +62,22 @@ browser sends the chunk again.
 
 ## Player letters
 
-An operator can send a signed-in player a short plain-text letter. Every response is `no-store`.
+An operator can send a short plain-text letter to an account or to a browser, named by the random id it sends in
+`X-Device-Id`. Every response is `no-store`. [ADR 023](adr/023-letters-to-an-account-or-a-browser.md) has the reasons.
 
-- `PUT /api/operator/letters/{id}` takes `{ playerId, title, body, flavor }`. It answers 201 for a new letter, 200 when
-  the id was already waiting, whose text it replaces, 409 when it was read or belongs to another player, 404 for an
-  unknown or guest player and 400 for a body it cannot read. The operator picks the id, so sending twice makes one letter.
-- `GET` on the same path tells when it was sent and read. `DELETE` withdraws it: 204, or 409 once read.
-- `GET /api/letters` lists the player's unread letters, oldest first. It answers 401 signed out.
-- `POST /api/letters/{id}/read` answers 204, also when the letter was read before, 404 when it is not the player's
-  and 403 from another origin.
+- `PUT /api/operator/letters/{id}` takes `{ recipient, title, body, flavor, expiresAt? }`, where `recipient` is
+  `{ playerId }` or `{ deviceId }`. It answers 201 for a new letter, 200 when the id was already sent and not read, whose
+  text and expiry it replaces, 409 when it was read or belongs to another recipient, 404 for an unknown or guest player
+  and 400 for a body it cannot read or an expiry in the past. The operator picks the id, so sending twice makes one
+  letter. The server keeps no list of browsers, so any well-formed browser id is accepted.
+- `GET` on the same path answers `{ id, recipient, createdAt, expiresAt, readAt, state }`, with `state` one of `waiting`,
+  `read` and `expired`. `DELETE` withdraws the letter: 204, or 409 once read.
+- `GET /api/letters` lists the unread, unexpired letters of whoever asks, oldest first: the account of the session and
+  the browser of `X-Device-Id` together. Either may be missing. With neither the list is empty.
+- `POST /api/letters/{id}/read` answers 204, also when the letter was read before or has expired since it was fetched, 404
+  when it is not for this account or browser and 403 from another origin.
+
+The last two answer 400 for a malformed browser id and 429 over 240 requests an hour from one address.
 
 Operator routes take the bearer token of the replay export and answer 404 without it.
 
