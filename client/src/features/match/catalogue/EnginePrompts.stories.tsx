@@ -314,10 +314,9 @@ function BlockDragCorrection() {
     blockers: draft.blockers.map((row) => ({
       ...row,
       maxAttackers: 1,
-      attackers: row.attackers.map((option) => ({
-        ...option,
-        selected: option.attackerInstanceId === attacker,
-      })),
+      attackers: row.attackers
+        .filter((option) => !attacker || option.attackerInstanceId === attacker)
+        .map((option) => ({ ...option, selected: option.attackerInstanceId === attacker })),
     })),
   }
   return (
@@ -329,7 +328,9 @@ function BlockDragCorrection() {
         view,
         controls: {
           choose: async (_, id) => {
-            setAttacker(id)
+            // Once the first answer fills this row, the engine stops offering
+            // the other attacker.
+            setAttacker((confirmed) => confirmed || id)
             return true
           },
           clear: async () => false,

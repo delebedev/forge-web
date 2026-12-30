@@ -4,14 +4,22 @@ import { observeStory, render } from './render'
 test.beforeEach(observeStory)
 test.use({ actionTimeout: 10_000 })
 
-async function dragTowards(page: Page, from: Locator, to: Locator) {
-  const target = (await to.boundingBox())!
-  await from.hover()
-  await page.mouse.down()
+async function moveTo(page: Page, card: Locator) {
+  const target = (await card.boundingBox())!
   await page.mouse.move(target.x + target.width / 2, target.y + target.height / 2)
 }
 
-for (const drop of ['before the reply', 'during the first block’s move'] as const) {
+async function dragTowards(page: Page, from: Locator, to: Locator) {
+  await from.hover()
+  await page.mouse.down()
+  await moveTo(page, to)
+}
+
+for (const drop of [
+  'before the reply',
+  'during the first block’s move',
+  'after a press crosses the reply',
+] as const) {
   test(`a second block dropped ${drop} is kept`, async ({ page }) => {
     await render(page, 'engine-prompts--blocking-while-confirming')
     const battlefields = page.locator('[data-zone="battlefield"]')
@@ -33,15 +41,21 @@ for (const drop of ['before the reply', 'during the first block’s move'] as co
     await first.click()
     await attacker.click()
     await expect(board).toHaveAttribute('data-busy', 'true')
-    await dragTowards(page, second, attacker)
-    if (drop === 'before the reply') {
-      await page.mouse.up()
-      await expect(assignments).toContainText('Unblocked')
+    await second.hover()
+    await page.mouse.down()
+    if (drop === 'after a press crosses the reply') {
       await reply(1)
-    } else {
+      await expect(assignments).toContainText('1 blocker')
+    }
+    await moveTo(page, attacker)
+    if (drop === 'during the first block’s move') {
       await reply(1)
       await expect(first).toHaveAttribute('data-moving', '')
-      await page.mouse.up()
+    }
+    await page.mouse.up()
+    if (drop === 'before the reply') {
+      await expect(assignments).toContainText('Unblocked')
+      await reply(1)
     }
     await expect(assignments).toContainText('1 blocker')
     await expect(board).toHaveAttribute('data-busy', 'true')
@@ -61,8 +75,11 @@ test('a later drop replaces an unsent block for the same creature', async ({ pag
   await dragTowards(page, blocker, goblin)
   await page.mouse.up()
   await dragTowards(page, blocker, giant)
+  await page
+    .getByRole('button', { name: 'Finish confirming' })
+    .evaluate((button: HTMLButtonElement) => button.click())
+  await expect(page.locator('[data-phase="block"]')).toHaveAttribute('data-busy', 'false')
   await page.mouse.up()
-  await page.getByRole('button', { name: 'Finish confirming' }).click()
   await expect(assignments).toContainText('Hill Giant · 1 blocker')
   await expect(assignments).toContainText('Raging Goblin · Unblocked')
 })

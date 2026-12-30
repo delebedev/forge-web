@@ -18,6 +18,7 @@ export type Gesture = {
   browsing?: boolean
   committing?: boolean
   blockEdit?: boolean
+  ignoreTap?: boolean
   hover?: HTMLElement | null
   hand?: { el: HTMLElement; x: number }[]
   slot: number
@@ -71,6 +72,14 @@ export function bindGestures(byId: ById, input: Input, signal: AbortSignal) {
     releaseGesture()
   }
 
+  function disarmTap() {
+    if (gesture?.blockEdit) {
+      gesture.ignoreTap = true
+    } else {
+      releaseGesture()
+    }
+  }
+
   function flushBlocks() {
     const { busy, readOnly, blockEditKey } = input.scene
     if (readOnly || !blockEditKey || input.looking || game.inert) {
@@ -83,11 +92,21 @@ export function bindGestures(byId: ById, input: Input, signal: AbortSignal) {
     // The echoed request supplies fresh offers. Keep the intended pair, not
     // the old control or a screen position, and never toggle it off.
     for (const [key, { from, to }] of pendingBlocks) {
+      if (gesture?.blockEdit && gesture.id === from) {
+        continue
+      }
       pendingBlocks.delete(key)
       if (input.optionsFor(from).includes(to)) {
         input.choose(from, to)
         return
       }
+    }
+  }
+
+  function cancelGesture() {
+    if (gesture) {
+      releaseGesture()
+      flushBlocks()
     }
   }
 
@@ -252,7 +271,7 @@ export function bindGestures(byId: ById, input: Input, signal: AbortSignal) {
       return
     }
     if (gesture) {
-      releaseGesture()
+      cancelGesture()
       return
     }
     const target = event.target as Element
@@ -303,7 +322,7 @@ export function bindGestures(byId: ById, input: Input, signal: AbortSignal) {
       input.feedback.touch()
     }
     current.timer = window.setTimeout(() => {
-      releaseGesture()
+      cancelGesture()
       if (current.spell) {
         if (el.isConnected) {
           input.spell(id, false)
@@ -386,20 +405,23 @@ export function bindGestures(byId: ById, input: Input, signal: AbortSignal) {
       ? combatTarget(p, event.clientX, event.clientY)
       : hit(event.clientX, event.clientY)
     releaseGesture()
-    if (!p.drag && dropped === p.el) {
+    if (!p.drag && !p.ignoreTap && dropped === p.el) {
       input.activate(p.id)
     } else if (p.drag && dropped && p.hover === dropped) {
       const to =
         !input.scene.seats.length && dropped.id === 'opponent'
           ? 'opponent'
           : Number(dropped.dataset['playerSeat'] ?? dropped.dataset['id'])
-      if (input.scene.busy && p.blockEdit && typeof to === 'number') {
+      if (p.blockEdit && typeof to === 'number') {
         // Re-aiming a single block replaces the drop that has not been sent yet.
         const key = input.scene.singleBlockers?.includes(p.id) ? p.id : `${p.id}/${to}`
         pendingBlocks.set(key, { from: p.id, to })
       } else {
         input.choose(p.id, to)
       }
+    }
+    if (p.blockEdit) {
+      flushBlocks()
     }
   })
   game.addEventListener('click', (event) => {
@@ -414,16 +436,12 @@ export function bindGestures(byId: ById, input: Input, signal: AbortSignal) {
       input.activate(Number(el.dataset['id']))
     }
   })
-  game.addEventListener('pointercancel', releaseGesture)
-  game.addEventListener('lostpointercapture', releaseGesture)
+  game.addEventListener('pointercancel', cancelGesture)
+  game.addEventListener('lostpointercapture', cancelGesture)
   window.addEventListener('blur', reset, { signal })
   return {
     release: reset,
-    resize() {
-      if (!gesture?.blockEdit || !gesture.drag) {
-        releaseGesture()
-      }
-    },
+    resize: disarmTap,
     transition(next: Scene) {
       const previous = input.scene
       if (
@@ -433,8 +451,8 @@ export function bindGestures(byId: ById, input: Input, signal: AbortSignal) {
         game.inert
       ) {
         reset()
-      } else if (gesture && (!gesture.blockEdit || !gesture.drag)) {
-        releaseGesture()
+      } else {
+        disarmTap()
       }
     },
     flushBlocks,
