@@ -125,7 +125,10 @@ export function observeHighlights(
   function update(event: Event) {
     const scene = current()
     if (scene?.playerLinks.length) {
-      field.toggleAttribute('data-reading-focus', event.type === 'focusin')
+      field.toggleAttribute(
+        'data-reading-focus',
+        event.type === 'focusin' && (event.target as Element).matches('[data-piece]:focus-visible'),
+      )
       drawAttachment(byId, scene)
     }
     const linked = highlightLinks(byId)
