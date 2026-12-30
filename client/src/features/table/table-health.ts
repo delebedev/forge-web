@@ -2,6 +2,7 @@
  * This page's own count of a table's games: every person's page sends its own messages. The board
  * says when a game is ready or over (`GameAnalytics`); the room says when one starts or is lost.
  */
+import { RuntimeHealthDetailSchema, type RuntimeHealthDetail } from '@contract/game-health'
 import {
   gameHealth,
   type FaultReason,
@@ -10,14 +11,36 @@ import {
 } from '@engine/runtime/game-health'
 import { BrowserDeckRejected, BrowserEngineFailure } from '@engine/worker/browser-engine'
 import { statsId } from '@shared/observability/analytics'
+import { browserFailureDetails } from '@shared/observability/browser-failure-details'
 
 /** What stopped the host's engine, or whose deck it refused. */
-export function hostFault(error: unknown): FaultReason | 'deck-rejected' {
-  return error instanceof BrowserDeckRejected
-    ? 'deck-rejected'
-    : error instanceof BrowserEngineFailure
-      ? error.diagnostic.category
-      : 'worker'
+export function hostFault(error: unknown): {
+  reason: FaultReason | 'deck-rejected'
+  runtime?: RuntimeHealthDetail
+} {
+  if (error instanceof BrowserDeckRejected) {
+    return { reason: 'deck-rejected' }
+  }
+  if (!(error instanceof BrowserEngineFailure)) {
+    return { reason: 'worker' }
+  }
+  const { category: reason, operation } = error.diagnostic
+  if (reason !== 'runtime') {
+    return { reason }
+  }
+  const { exceptionClass, crash } = browserFailureDetails(error)
+  const { runtime_operation, error_class, error_message } = RuntimeHealthDetailSchema.shape
+  const knownClass = error_class.safeParse(exceptionClass.split('.').at(-1)).data
+  const message = crash?.slice(exceptionClass.length + 2).replace(/ \(evaluating …\)$/, '')
+  const knownMessage = error_message.safeParse(message).data
+  return {
+    reason,
+    runtime: {
+      runtime_operation: runtime_operation.safeParse(operation).data ?? 'other',
+      ...(knownClass && { error_class: knownClass }),
+      ...(knownMessage && { error_message: knownMessage }),
+    },
+  }
 }
 
 export class TableHealth {
@@ -56,14 +79,14 @@ export class TableHealth {
   }
 
   /** Does nothing without a game, or when this person's game is already over. */
-  failed(reason: FaultReason | 'deck-rejected'): void {
+  failed(reason: FaultReason | 'deck-rejected', runtime?: RuntimeHealthDetail): void {
     if (!this.game) {
       return
     }
     if (reason === 'deck-rejected') {
       gameHealth.refused(this.game, reason)
     } else {
-      gameHealth.failed(this.game, reason)
+      gameHealth.failed(this.game, reason, runtime)
     }
   }
 

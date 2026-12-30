@@ -68,7 +68,7 @@ export class TableHost {
     { game, format, players }: Deal,
     matchId: string,
     attemptId: string,
-  ): Promise<'started' | 'stale' | { player?: number; reason: ReturnType<typeof hostFault> }> {
+  ): Promise<'started' | 'stale' | (ReturnType<typeof hostFault> & { player?: number })> {
     this.reset()
     this.game = game
     this.format = format
@@ -126,8 +126,8 @@ export class TableHost {
         return 'stale'
       }
       this.reset()
-      const reason = hostFault(error)
-      return error instanceof BrowserDeckRejected ? { player: error.seat, reason } : { reason }
+      const fault = hostFault(error)
+      return error instanceof BrowserDeckRejected ? { ...fault, player: error.seat } : fault
     }
   }
 
