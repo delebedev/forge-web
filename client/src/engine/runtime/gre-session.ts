@@ -209,6 +209,8 @@ export class GreSessionStore {
   private recoveryEngine: BrowserEngine | null = null
   /** The engine is one that a later release replaced: only the game that began on it may use it. */
   private earlierEngine = false
+  /** Today's engine for deck checks while the session holds an earlier one. */
+  private deckEngine: BrowserEngine | null = null
   private replayEngine: Pick<
     NonNullable<Parameters<typeof trackGameResume>[2]>,
     'replayEngine' | 'ownEngine'
@@ -460,12 +462,11 @@ export class GreSessionStore {
 
   /**
    * Checks a decklist in the engine the next browser match reuses. An earlier engine stays with
-   * its game, so the check then gets one of its own.
+   * its game, so checks then share one of their own.
    */
   async checkDecklist(text: string, gameType: string | undefined, isImport: boolean) {
-    const separate = this.earlierEngine
-    const engine = separate
-      ? this.browserEngineFactory(() => {})
+    const engine = this.earlierEngine
+      ? (this.deckEngine ??= this.browserEngineFactory(() => {}))
       : (this.browserEngine ??= this.browserEngineFactory(this.onBrowserEvent))
     try {
       return await engine.checkDecklist(text, gameType, isImport)
@@ -478,11 +479,10 @@ export class GreSessionStore {
         engine.dispose()
         void liveRelease.pageFailed()
       }
-      throw error
-    } finally {
-      if (separate) {
-        engine.dispose()
+      if (this.deckEngine === engine && engine.diagnostics().failed) {
+        this.dropDeckEngine()
       }
+      throw error
     }
   }
 
@@ -1662,6 +1662,12 @@ export class GreSessionStore {
       this.browserEngineBuild = ''
     }
     this.dropRecoveryEngine()
+    this.dropDeckEngine()
+  }
+
+  private dropDeckEngine(): void {
+    this.deckEngine?.dispose()
+    this.deckEngine = null
   }
 
   /** A new game runs on today's engine, also after a game that finished on an earlier one. */

@@ -3689,6 +3689,19 @@ describe('resuming a saved browser match', () => {
     }
     const nextGame = { ...config, attemptId: 'next', matchId: 'next-match', engineBuild: undefined }
 
+    it('is offered for four days', async () => {
+      const day = 24 * 60 * 60 * 1000
+      const aged = (days: number) =>
+        savedMatch({
+          savedAt: Date.now() - days * day,
+          config: { ...config, engineBuild: own },
+        })
+      const kept = await page({ original: aged(3.9) })
+      expect(await kept.session.resumeOffer()).toMatchObject({ status: 'ready' })
+      const late = await page({ original: aged(4.1) })
+      expect(await late.session.resumeOffer()).toBeNull()
+    })
+
     it.each(['offer', 'reload'] as const)('runs on that engine (%s)', async (via) => {
       const { session, original, ran, resume, saved } = await page()
       expect(await session.resumeSaved(original, via)).toBe(true)
@@ -3769,9 +3782,11 @@ describe('resuming a saved browser match', () => {
       const { session, original, engines } = await page()
       await session.resumeSaved(original, 'offer')
       await session.checkDecklist('60 Forest', 'constructed', false)
+      await session.checkDecklist('60 Mountain', 'constructed', false)
       expect(engines.map(({ releaseId }) => releaseId)).toEqual([own, today])
       expect(engines[0]!.dispose).not.toHaveBeenCalled()
-      expect(engines[1]!.dispose).toHaveBeenCalledTimes(1)
+      session.startBrowser(nextGame)
+      expect(engines[1]!.dispose).toHaveBeenCalled()
       session.clear()
     })
 
