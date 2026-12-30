@@ -490,8 +490,8 @@ export function mountSurface(
   const releaseGesture = gestures.release
 
   const observeLanes = observeTable(byId, wide, signal, {
-    resize() {
-      gestures.resize()
+    resize(entries) {
+      gestures.resize(entries)
       refresh()
     },
     updateBoard,

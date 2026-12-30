@@ -78,16 +78,15 @@ export function createOpponentFields(byId: ById, open: (seat: SeatBoard) => void
       panels.set(p.seatId, entry)
       const name = seatName(seat)
       const label = 'Seat ' + p.seatId
-      // A commander can leave the game with its owner. Keep the name players saw.
-      if (p.eliminated && pod) {
-        if (!entry.out.parentNode) {
-          const lastName = entry.name.title || name
-          entry.out.textContent = seat.person ?? shortName(lastName)
-          entry.out.title = lastName + ' · ' + label
-          eliminated.append(entry.out)
-        }
-      } else {
+      // Keep the last public label even when the commander leaves with its owner.
+      if (!p.eliminated || !entry.out.textContent) {
+        entry.out.textContent = seat.compactName ?? label
+        entry.out.title = name + ' · ' + label
+      }
+      if (!p.eliminated || !pod) {
         entry.out.remove()
+      } else if (!entry.out.parentNode) {
+        eliminated.append(entry.out)
       }
       entry.name.textContent = crowded && !seat.person ? shortName(name) : name
       entry.name.title = name

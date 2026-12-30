@@ -191,6 +191,9 @@
       border: 0;
     }
 
+    /* A hidden badge still has a box. Remove the endpoint for spells aimed at a departed seat. */
+    .opponent-field[data-eliminated] .opponent-heading { display: none }
+
     @media (prefers-reduced-motion: no-preference) {
       .opponent-field { transition: flex-grow 380ms cubic-bezier(.28,.7,.24,1) }
       #eliminated span { animation: seat-out 250ms 80ms backwards }

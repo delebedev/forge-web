@@ -1,6 +1,10 @@
 import type { ById } from './dom'
 
-type Geometry = { resize(): void; updateBoard(): void; drawLinks(): void }
+type Geometry = {
+  resize(entries?: ResizeObserverEntry[]): void
+  updateBoard(): void
+  drawLinks(): void
+}
 
 /** Track battlefield geometry independently of the timing of game messages. */
 export function observeTable(
@@ -12,7 +16,7 @@ export function observeTable(
   const field = byId('field')
   const resize = new ResizeObserver(view.resize)
   resize.observe(field)
-  wide.addEventListener('change', view.resize, { signal })
+  wide.addEventListener('change', () => view.resize(), { signal })
   field.addEventListener(
     'scroll',
     () => {

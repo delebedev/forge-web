@@ -203,9 +203,55 @@ export const WithoutPeople: Story = {
   args: { people: null, privateTable: undefined },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
-    await waitFor(() => expect(plate(canvasElement, 2)).toHaveTextContent("Kraum, Ludevic's Opus"))
+    const kraum = await canvas.findByText('Kraum', { selector: '[data-seat-name]' })
+    await expect(kraum).toHaveAttribute('title', "Kraum, Ludevic's Opus")
+    await expect(kraum).toHaveTextContent(/^Kraum$/)
     await expect(canvas.getByLabelText('Match status')).toHaveTextContent(
       'Muldrotha, the Gravetide’s turn',
     )
   },
 }
+
+function afterElimination(out: number[]): Story {
+  const board = tableBoard({ active: 4, out })
+  // A spell can still refer to a player who has left while it waits on the stack.
+  const { stack, stackCount, targetArrows } = targeting
+  return {
+    args: {
+      board: {
+        ...board,
+        stack,
+        stackCount,
+        targetArrows: targetArrows.map((a) => ({ ...a, to: '3' })),
+      },
+    },
+    play: async ({ canvasElement }) => {
+      if (!matchMedia('(min-width: 920px) and (min-height: 590px)').matches) {
+        return
+      }
+      await waitFor(async () => {
+        const survivor = plate(canvasElement, 4)!
+        const width = survivor.parentElement!.clientWidth
+        await expect(width).toBeGreaterThan(0)
+        const summary = canvasElement.querySelector('#eliminated')
+        await expect(summary).toBeVisible()
+        for (const id of [2, 3, 4]) {
+          const seat = plate(canvasElement, id)!
+          if (out.includes(id)) {
+            await expect(seat).not.toBeVisible()
+            await expect(summary).toHaveTextContent(tablePeople().names.get(id)!)
+          } else {
+            await expect(Math.abs(seat.offsetWidth - width / (3 - out.length))).toBeLessThan(2)
+          }
+        }
+        await expect(
+          plate(canvasElement, 3)!.querySelector('[data-life]')!.getBoundingClientRect().width,
+        ).toBe(0)
+        await expect(canvasElement.querySelector('[data-kind="spell"]')).toBeNull()
+      })
+    },
+  }
+}
+
+export const OneOpponentOut = afterElimination([3])
+export const TwoOpponentsOut = afterElimination([3, 2])

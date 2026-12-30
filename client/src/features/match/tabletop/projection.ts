@@ -291,7 +291,7 @@ export function project(
     instruction: prompt?.instruction,
     viewerSeatId: board.viewerSeatId,
     opponentSeatId: board.opponentSeatId,
-    seats,
+    seats: seats.map((seat) => ({ ...seat, compactName: nameSeat(seat.player.seatId) })),
     spectator,
     readOnly: false,
     step: board.stepName,
