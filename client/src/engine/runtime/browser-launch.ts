@@ -48,7 +48,8 @@ export async function checkBrowserSetup(
   engine: BrowserEngine,
   config: GreStartConfig,
 ): Promise<void> {
-  if (config.privateMatch && config.gameType === 'puzzle') {
+  // Bundled puzzles use tested Forge syntax. Only positions supplied in a link need this check.
+  if (config.privateMatch && config.challengeId === 'linked-position') {
     const result = await engine.validatePuzzle(config.puzzleText!)
     if (!isRecord(result) || result['status'] !== 'Loaded') {
       throw new PositionRejected('This position is unsupported. Ask for a fresh link.')

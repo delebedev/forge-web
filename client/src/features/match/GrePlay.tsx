@@ -41,7 +41,12 @@ function isAbortError(error: unknown): boolean {
   )
 }
 
+export type EmbedState =
+  | { phase: 'loading'; progress: GreSessionSnapshot['browserProgress']; status: string }
+  | { phase: 'ready' | 'error' }
+
 export function GrePlay({
+  onEmbedState,
   initialConfig = null,
   autoStart = false,
   launchKey = 0,
@@ -70,6 +75,8 @@ export function GrePlay({
   privateTable,
   backLabel,
 }: {
+  /** The host supplies the loading surface, objective and navigation around the board. */
+  onEmbedState?: (state: EmbedState) => void
   initialConfig?: GreStartConfig | null
   autoStart?: boolean
   launchKey?: number
@@ -146,6 +153,25 @@ export function GrePlay({
   const [preflight] = useState(currentBrowserPreflight)
   const unsupported = autoStart ? preflight : null
   const [leaveError, setLeaveError] = useState<string | null>(null)
+  const loadFailed = !!(
+    unsupported ||
+    launchError ||
+    leaveError ||
+    browserPhase === 'failed' ||
+    browserPhase === 'lost'
+  )
+  useEffect(() => {
+    if (!onEmbedState) {
+      return
+    }
+    if (loadFailed) {
+      onEmbedState({ phase: 'error' })
+    } else if (showEmptyPlaymat) {
+      onEmbedState({ phase: 'loading', progress: browserProgress, status: browserStatus ?? '' })
+    } else {
+      onEmbedState({ phase: 'ready' })
+    }
+  }, [onEmbedState, loadFailed, showEmptyPlaymat, browserProgress, browserStatus])
   const [courseResult, setCourseResult] = useState<{ wins: number; losses: number } | null>(null)
   const [courseError, setCourseError] = useState('')
   const [courseRetry, setCourseRetry] = useState(0)
@@ -413,16 +439,21 @@ export function GrePlay({
         )}
 
         {showEmptyPlaymat && privateTable && !privateTable.closed && <TableLoading />}
-        {showEmptyPlaymat && !privateTable && !unsupported && !launchError && !leaveError && (
-          <GameLoading
-            recovering={browserPhase === 'recovering'}
-            position={!!initialConfig?.challengeId && !!initialConfig.privateMatch}
-            puzzle={browserPhase === 'opening-puzzle' || initialConfig?.gameType === 'puzzle'}
-            status={browserStatus}
-            progress={waitingForBrowserState ? undefined : browserProgress}
-            onCancel={onBackToPlay ? leaveGame : undefined}
-          />
-        )}
+        {!onEmbedState &&
+          showEmptyPlaymat &&
+          !privateTable &&
+          !unsupported &&
+          !launchError &&
+          !leaveError && (
+            <GameLoading
+              recovering={browserPhase === 'recovering'}
+              position={!!initialConfig?.challengeId && !!initialConfig.privateMatch}
+              puzzle={browserPhase === 'opening-puzzle' || initialConfig?.gameType === 'puzzle'}
+              status={browserStatus}
+              progress={waitingForBrowserState ? undefined : browserProgress}
+              onCancel={onBackToPlay ? leaveGame : undefined}
+            />
+          )}
 
         {browserPhase === 'failed' && browserError && !launchError && (
           <BrowserStoppedPanel
@@ -502,6 +533,7 @@ export function GrePlay({
         {showEmptyPlaymat && <EmptyPlaymat tableControls={privateTable?.controls} />}
         {!showEmptyPlaymat && (
           <Board
+            showOptions={!onEmbedState}
             board={board}
             interactive={interactive}
             commands={commands}
@@ -516,7 +548,7 @@ export function GrePlay({
             onPlayAgain={onPlayAgain ? restartGame : undefined}
             playAgainDisabled={courseUnsaved}
             context={
-              initialConfig?.label && initialConfig.objective
+              !onEmbedState && initialConfig?.label && initialConfig.objective
                 ? {
                     label: initialConfig.label,
                     objective: initialConfig.objective,
@@ -640,7 +672,7 @@ export function GrePlay({
                 </section>
               )
             }
-            visitor={interactive && <BoardFamiliar board={board} />}
+            visitor={!onEmbedState && interactive && <BoardFamiliar board={board} />}
           />
         )}
       </section>
