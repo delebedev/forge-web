@@ -199,9 +199,11 @@ test('starter decks are complete and can be saved', () => {
   }
 })
 
-test('the starter inventory loads every bundled deck from its declared file', async () => {
+test('the starter inventory loads every seeded deck from its declared file', async () => {
   const directory = new URL('../content/decks/', import.meta.url)
-  const files = Array.from(new Bun.Glob('**/*.txt').scanSync({ cwd: fileURLToPath(directory) }))
+  const files = Array.from(
+    new Bun.Glob('**/*.txt').scanSync({ cwd: fileURLToPath(directory) }),
+  ).filter((file) => !file.startsWith('constructed/'))
   expect(starterDecks.map(({ file }) => file).sort()).toEqual(files.sort())
   for (const { file, text } of starterDecks) {
     expect(text).toBe(await Bun.file(new URL(file, directory)).text())
