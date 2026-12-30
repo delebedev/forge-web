@@ -280,7 +280,6 @@ test.each([
   [9117, 'Copy it?', 'Copy', 'Don’t copy'],
   [13207, 'Exile the top card of your library?', 'Exile', 'Don’t exile'],
   [13399, 'Reveal cards from the top of your library?', 'Reveal', 'Don’t reveal'],
-  [3893, 'Reveal that card?', 'Reveal', 'Don’t reveal'],
   [
     1063,
     'Return the targeted creature card from your graveyard to your hand?',
@@ -321,6 +320,7 @@ test.each([
 )
 
 test.each([
+  [3893, 'Reveal Savannah Lions?', 'Reveal', 'Don’t reveal'],
   [2217, 'Exile Savannah Lions?', 'Exile', 'Don’t exile'],
   [1759, 'Put Savannah Lions into your graveyard?', 'Put in graveyard', 'Don’t move'],
   [12211, 'Sacrifice Savannah Lions?', 'Sacrifice', 'Don’t sacrifice'],
@@ -407,4 +407,37 @@ test('a public ability cannot reveal the hidden parent through its rules text', 
     message: 'Put a +1/+1 counter on Mold Adder?',
     result: 'You may put a +1/+1 counter on Mold Adder.',
   })
+})
+
+test('a visible trigger still describes its effect after the parent token leaves', () => {
+  const { owner, tables, cardMeta } = encodedPromptHarness()
+  tables.objects.set(103, {
+    instanceId: 103,
+    grpId: 2001,
+    type: GameObjectType.Ability,
+    parentId: 101,
+    visibility: Visibility.Public,
+  })
+  tables.objects.delete(101)
+  const text = 'When this creature dies, you may have it deal 1 damage to any target.'
+  cardMeta.set(201, { grpId: 201, name: 'Goblin Arsonist', abilities: { 2001: { text } } })
+  owner.applyFamilyRequest({ ...request(), optionalActionMessage: { sourceId: 103 } })
+  expect(owner.prompt).toMatchObject({ message: 'Optional action', result: text })
+})
+
+test('a reveal names the preview only for the player who can see it', () => {
+  const { owner, tables, setViewer } = encodedPromptHarness()
+  tables.objects.set(102, {
+    instanceId: 102,
+    grpId: 202,
+    visibility: Visibility.Private,
+    viewers: [2],
+  })
+  owner.applyFamilyRequest(effectRequest(3893, 102, [102]))
+  expect(owner.prompt?.message).toBe('Reveal that card?')
+  setViewer(2)
+  owner.refreshPendingPrompts()
+  expect(owner.prompt?.message).toBe('Reveal Savannah Lions?')
+  owner.applyFamilyRequest(effectRequest(3893))
+  expect(owner.prompt).not.toHaveProperty('choiceLabels')
 })

@@ -67,8 +67,10 @@ export function optionalActionPresentation(
   const sourceName = objectName(presentationObject(card, tables), cardMeta) ?? ''
   // A granted ability is described by the card that grants it, not by the card it is on.
   const abilityGrpId = source?.grpId ?? 0
+  // A departed token can leave a visible ability behind. An existing hidden parent stays private.
+  const hiddenParent = source?.parentId && !card && tables.objects.has(source.parentId)
   const ability =
-    source?.type === GameObjectType.Ability && (!source.parentId || card)
+    source?.type === GameObjectType.Ability && !hiddenParent
       ? abilityCard(abilityGrpId, meta, cardMeta)?.abilities?.[abilityGrpId]
       : undefined
   const abilityText = ability?.text

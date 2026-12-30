@@ -194,7 +194,7 @@ const optional = [
   [PROMPT_IDS.OPTIONAL_COPY_IT, { kind: 'copyIt', argument: 'none' }],
   [PROMPT_IDS.OPTIONAL_EXILE_TOP_CARD, { kind: 'exileTopCard', argument: 'none' }],
   [PROMPT_IDS.OPTIONAL_REVEAL_FROM_TOP, { kind: 'revealFromTop', argument: 'none' }],
-  [PROMPT_IDS.OPTIONAL_REVEAL_THAT_CARD, { kind: 'revealThatCard', argument: 'none' }],
+  [PROMPT_IDS.OPTIONAL_REVEAL_THAT_CARD, { kind: 'revealThatCard', argument: 'recipient' }],
   [PROMPT_IDS.OPTIONAL_RETURN_CREATURE_TO_HAND, { kind: 'returnCreatureToHand', argument: 'none' }],
   [PROMPT_IDS.OPTIONAL_RETURN_CARD_TO_HAND, { kind: 'returnCardToHand', argument: 'none' }],
   [PROMPT_IDS.OPTIONAL_RETURN_ARTIFACT_TO_HAND, { kind: 'returnArtifactToHand', argument: 'none' }],

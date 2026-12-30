@@ -84,7 +84,11 @@ export function optionalDecisionQuestion(
     case 'revealFromTop':
       return question('Reveal cards from the top of your library?', 'Reveal', 'Don’t reveal')
     case 'revealThatCard':
-      return question('Reveal that card?', 'Reveal', 'Don’t reveal')
+      return question(
+        `Reveal ${visibleName(decision.recipientId) || 'that card'}?`,
+        'Reveal',
+        'Don’t reveal',
+      )
     case 'returnCreatureToHand':
       return question(
         'Return the targeted creature card from your graveyard to your hand?',
