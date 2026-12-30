@@ -3,14 +3,19 @@ import { createHash } from 'node:crypto'
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { POD_SOCKET, PodStateSchema, type PodCommand, type PodState } from '../../contract/pod-wire.ts'
+import {
+  POD_SOCKET,
+  PodStateSchema,
+  type PodCommand,
+  type PodState,
+} from '../../contract/pod-wire.ts'
 import {
   HOST_GRACE_MS,
   startProblem,
   TableCodeSchema,
   tableCloseReason,
 } from '../../contract/table-wire.ts'
-import { FriendRelay } from '../index.ts'
+import { Multiplayer } from '../index.ts'
 import { Logger } from '../../platform/log.ts'
 import { relayClock } from '../test/relay-clock.ts'
 import {
@@ -24,12 +29,12 @@ import {
 import { testServer } from '../../test/test-support.ts'
 
 const ORIGIN = 'http://127.0.0.1:5173'
-let relay: FriendRelay
+let relay: Multiplayer
 let server: ReturnType<typeof testServer>
 
 function start(tablesFile?: string) {
-  relay = new FriendRelay(ORIGIN, tablesFile)
-  server = testServer({}, { friends: relay })
+  relay = new Multiplayer(ORIGIN, tablesFile)
+  server = testServer({}, { multiplayer: relay })
 }
 
 beforeEach(() => start())
@@ -825,7 +830,7 @@ test('a new server takes the pods over from a running one, and neither calls a p
   )
   expect(refused.status).toBe(503)
   void oldServer.stop()
-  await relay.handover.over
+  await relay.waitForHandover()
   expect(await connect(code, owner).sync()).toMatchObject({ you: 0, view: null })
   expect(await meanwhile.sync()).toMatchObject({ you: 0 })
   expect(await connect('unknown', owner).ended()).toBe('gone')

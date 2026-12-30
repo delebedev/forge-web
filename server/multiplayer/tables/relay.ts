@@ -130,10 +130,6 @@ export class TableRelay {
     }
   }
 
-  matches(url: URL): boolean {
-    return url.pathname.startsWith(TABLE_SOCKET)
-  }
-
   /** Accepts any connection of a known browser: only an open socket can be told why it is closed. */
   upgrade(
     req: Request,

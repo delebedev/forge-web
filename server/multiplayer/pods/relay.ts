@@ -160,10 +160,6 @@ export class PodRelay {
     }
   }
 
-  matches(url: URL): boolean {
-    return url.pathname.startsWith(POD_SOCKET)
-  }
-
   upgrade(req: Request, url: URL, server: Server<PodSocketData>, ip: string): Response | undefined {
     const code = url.pathname.slice(POD_SOCKET.length)
     if (this.handover.refuses(this.pods.has(code))) {

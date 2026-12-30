@@ -1,60 +1,133 @@
-import { FriendAccess, NO_STORE } from './access.ts'
-import { Handover } from './handover.ts'
-import { empty, json, type Routes } from '../platform/http.ts'
+import type { Server, WebSocketHandler } from 'bun'
+import { POD_SOCKET } from '../contract/pod-wire.ts'
+import { TABLE_SOCKET } from '../contract/table-wire.ts'
+import {
+  clientIp,
+  empty,
+  json,
+  serveRoutes,
+  type HttpOptions,
+  type Routes,
+} from '../platform/http.ts'
+import { FriendAccess, NO_STORE, SOCKET_LIMITS } from './access.ts'
+import { HANDOVER_MS, Handover } from './handover.ts'
 import { PodRelay } from './pods/relay.ts'
+import type { PodSocket } from './pods/state.ts'
+import type { TableSocket } from './tables/lobby.ts'
 import { TableRelay } from './tables/relay.ts'
 
-/** The signed-in account behind a request, if any. */
-export type PlayerOf = (req: Request) => string | null
+type RelaySocket = TableSocket | PodSocket
+type RelaySocketData = RelaySocket['data']
 
-export class FriendRelay {
-  readonly tables: TableRelay
-  readonly pods: PodRelay
-  readonly handover: Handover
-  private readonly access: FriendAccess
+// Both kinds of connection carry a place. Only pod connections carry the pod flag.
+function atPod(socket: RelaySocket): socket is PodSocket {
+  return 'pod' in socket.data
+}
 
-  constructor(origin: string, tablesFile: string | null = null) {
-    this.access = new FriendAccess(origin)
-    this.handover = new Handover(tablesFile)
-    this.tables = new TableRelay(this.access, this.handover)
-    this.pods = new PodRelay(this.access, this.tables, this.handover)
-    this.handover.start(({ tables, pods }) => {
-      this.tables.restore(tables)
-      this.pods.restore(pods)
+export class Multiplayer {
+  private readonly relay?: {
+    access: FriendAccess
+    handover: Handover
+    tables: TableRelay
+    pods: PodRelay
+  }
+
+  constructor(origin = '', tablesFile: string | null = null) {
+    if (!origin) {
+      return
+    }
+    const access = new FriendAccess(origin)
+    const handover = new Handover(tablesFile)
+    const tables = new TableRelay(access, handover)
+    const pods = new PodRelay(access, tables, handover)
+    this.relay = { access, handover, tables, pods }
+    handover.start((kept) => {
+      tables.restore(kept.tables)
+      pods.restore(kept.pods)
     })
   }
 
-  available(req: Request, url: URL): boolean {
-    return this.access.available(req, url)
+  /** Product routes with friends discovery and, when enabled, private connections. */
+  serveOptions(product: Routes, options: HttpOptions) {
+    const { relay } = this
+    const http = serveRoutes<RelaySocketData>(
+      {
+        ...product,
+        '/api/friends/availability': {
+          GET: ({ req, url }) =>
+            json({ enabled: relay?.access.available(req, url) ?? false }, 200, NO_STORE),
+        },
+        ...(relay && {
+          '/api/friends/status': {
+            GET: ({ req, url }) => {
+              if (!relay.access.available(req, url)) {
+                return empty(404, NO_STORE)
+              }
+              const headers = new Headers(NO_STORE)
+              if (relay.access.browserId(req) === null) {
+                headers.set('Set-Cookie', relay.access.newSessionCookie())
+              }
+              return json({ enabled: true }, 200, headers)
+            },
+          },
+          ...relay.tables.routes(options.playerOf),
+          ...relay.pods.routes(),
+        }),
+      },
+      options,
+    )
+    if (!relay) {
+      return http
+    }
+
+    const { tables, pods } = relay
+    const websocket: WebSocketHandler<RelaySocketData> = {
+      ...SOCKET_LIMITS,
+      open: (socket: RelaySocket) => (atPod(socket) ? pods.open(socket) : tables.open(socket)),
+      message: (socket: RelaySocket, data) =>
+        atPod(socket) ? pods.message(socket, data) : tables.message(socket, data),
+      pong: (socket) => {
+        socket.data.lastPong = Date.now()
+      },
+      close: (socket: RelaySocket) => (atPod(socket) ? pods.close(socket) : tables.close(socket)),
+    }
+    return {
+      routes: http.routes,
+      fetch: (req: Request, server: Server<RelaySocketData>) => {
+        const url = new URL(req.url)
+        const ip = () => clientIp(req, server, options.trustProxyHeaders)
+        // The upgrade handlers return undefined on success, which Bun uses to consume the request.
+        if (url.pathname.startsWith(POD_SOCKET)) {
+          return pods.upgrade(req, url, server, ip())
+        }
+        if (url.pathname.startsWith(TABLE_SOCKET)) {
+          return tables.upgrade(req, url, server, ip())
+        }
+        return http.fetch(req, server)
+      },
+      websocket,
+    }
   }
 
-  routes(playerOf: PlayerOf = () => null): Routes {
-    return {
-      '/api/friends/status': {
-        GET: ({ req, url }) => {
-          if (!this.available(req, url)) {
-            return empty(404, NO_STORE)
-          }
-          const headers = new Headers(NO_STORE)
-          if (this.access.browserId(req) === null) {
-            headers.set('Set-Cookie', this.access.newSessionCookie())
-          }
-          return json({ enabled: true }, 200, headers)
-        },
-      },
-      ...this.tables.routes(playerOf),
-      ...this.pods.routes(),
-    }
+  health() {
+    return this.relay ? { draftGames: this.relay.tables.draftGames() } : {}
+  }
+
+  /** Wait until the previous server has written its last replays, or the handover window expires. */
+  waitForHandover(): Promise<void> {
+    return this.relay?.handover.over ?? Bun.sleep(HANDOVER_MS)
   }
 
   stop() {
-    if (this.handover.stopping) {
+    const relay = this.relay
+    if (!relay || relay.handover.stopping) {
       return
     }
-    const saved = this.handover.save(() => ({ tables: this.tables.kept(), pods: this.pods.kept() }))
-    const stages = this.pods.stages()
+    const { handover, tables, pods } = relay
+    const saved = handover.save(() => ({ tables: tables.kept(), pods: pods.kept() }))
+    const stages = pods.stages()
     // A game of a pod ends first, so that its players see their pod again before that pauses.
-    this.tables.stop(saved)
-    this.pods.stop(saved, stages)
+    tables.stop(saved)
+    pods.stop(saved, stages)
   }
 }
