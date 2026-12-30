@@ -262,6 +262,13 @@ export function project(
       })),
     promptKind: prompt?.kind,
     recordedPrompt: spectator && phase === 'watch' ? prompt : null,
+    blockEditKey:
+      phase === 'block' && draft && (!draft.waiting || draft.awaitingEdit)
+        ? `${board.motionGeneration}/${draft.interactionKey}`
+        : undefined,
+    singleBlockers: draft?.blockers.flatMap((row) =>
+      row.maxAttackers === 1 ? [row.blockerInstanceId] : [],
+    ),
     decisionKey: [
       board.motionGeneration,
       board.gameStateId,

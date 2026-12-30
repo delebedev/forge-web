@@ -91,7 +91,7 @@ test('Block candidate selector labels blocker assignments', () => {
 
   expect(
     blockCandidateView(
-      { blockerInstanceId: 300, attackerInstanceIds: [400] },
+      { blockerInstanceId: 300, attackerInstanceIds: [400], maxAttackers: 1 },
       new Map([[300, 400]]),
       tables,
       meta,
@@ -100,6 +100,7 @@ test('Block candidate selector labels blocker assignments', () => {
     blockerInstanceId: 300,
     blockerGrpId: 69953,
     blockerName: 'Centaur Courser',
+    maxAttackers: 1,
     attackers: [{ attackerInstanceId: 400, grpId: 93968, name: 'Juggernaut', selected: true }],
   })
 })

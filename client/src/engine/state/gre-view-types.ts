@@ -278,6 +278,7 @@ export type BlockCandidate = {
   blockerInstanceId: number
   blockerName: string
   blockerGrpId: number
+  maxAttackers?: number
   attackers: Array<{
     attackerInstanceId: number
     name: string

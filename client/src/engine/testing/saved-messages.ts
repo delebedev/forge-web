@@ -44,7 +44,8 @@ async function gameMessage(bytes: Uint8Array): Promise<ClientToGREMessage | null
  * `answers()` resolves to what the page has sent since. Nothing replies on its own.
  *
  * With `beforeReply`, the match opens at the last matching message (or the last priority request
- * before the end when true). `reply()` plays the rest into that same match.
+ * before the end when true). `reply()` plays the rest into that same match;
+ * pass a message ID to deliver only through that message.
  */
 export function openSavedMessages(
   store: GreStore,
@@ -85,7 +86,12 @@ export function openSavedMessages(
   const held = beforeReply ? messages.splice(matches.lastIndexOf(true) + 1) : []
   sink?.onBatch({ byteLength: 0, messages })
   return {
-    reply: () => sink?.onBatch({ byteLength: 0, messages: held }),
+    reply: (through?: number) => {
+      const count = through == null ? held.length : held.findIndex((m) => m.msgId === through) + 1
+      if (count) {
+        sink?.onBatch({ byteLength: 0, messages: held.splice(0, count) })
+      }
+    },
     answers: async () =>
       (await Promise.all(sent.map(gameMessage))).filter((message) => message !== null),
   }
