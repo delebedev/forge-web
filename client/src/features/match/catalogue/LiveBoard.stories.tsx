@@ -264,9 +264,11 @@ export const MultipartHand: Story = {
         ['Dead // Gone', 'Dead', 'Gone'],
         ['Surgical Suite // Hospital Room', 'Surgical Suite', 'Hospital Room'],
       ]) {
-        const tile = document.querySelector('[data-hand-face="' + name + '"]')!
-        await expect(tile.firstElementChild).toHaveTextContent(left)
-        await expect(tile.querySelector('.other-pane')).toHaveTextContent(right)
+        await waitFor(async () => {
+          const tile = document.querySelector(`[data-hand-face="${name}"]`)
+          await expect(tile?.firstElementChild).toHaveTextContent(left)
+          await expect(tile?.querySelector('.other-pane')).toHaveTextContent(right)
+        })
       }
     }
     if (document.querySelector<HTMLElement>('#preview')?.offsetWidth) {
