@@ -50,9 +50,25 @@ function retry() {
 export default function LinkedPosition({ hash }: { hash: string }) {
   const embedded = window.parent !== window && hash.startsWith('#puzzle/')
   const session = useGreSessionSnapshot()
-  const outcome = useBoardSnapshot().outcome
+  const { outcome, currentMatchId } = useBoardSnapshot()
   const won = outcome?.viewerResult === 'win'
   const [failed, setFailed] = useState(false)
+
+  // Reveal the board on its first frame, or let the reader see the error controls.
+  useEffect(() => {
+    if (!embedded) {
+      return
+    }
+    const phase = session.browserPhase
+    if (
+      failed ||
+      phase === 'failed' ||
+      phase === 'lost' ||
+      (phase === 'active' && currentMatchId)
+    ) {
+      window.parent.postMessage('show-puzzle', location.origin)
+    }
+  }, [embedded, failed, session.browserPhase, currentMatchId])
 
   useEffect(() => {
     let current = true
