@@ -1,67 +1,66 @@
-import {
-  useEffect,
-  useRef,
-  useState,
-  useSyncExternalStore,
-  type ReactElement,
-  type ReactNode,
-} from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { pendingStartOffer } from '@engine/runtime/browser-start-gate'
 import type { BoardSnapshot } from '@engine/runtime/snapshot'
-import { finalBoardDetail, tableResult } from '@engine/state/gre-outcome'
+import { resultSummary } from './result-summary'
 import { discordLinkProps } from '@shared/community'
 import { useFeedbackOpen } from '@shared/ui/FeedbackDialog'
-import { winnerName, type PlayerNames } from './player-names'
-import styles from './Board.module.css'
+import type { PlayerNames } from './player-names'
+import boardStyles from './Board.module.css'
+import styles from './MatchResult.module.css'
 
-/**
- * Content supplies the match-outcome heading and puzzle actions. A nonempty detail
- * must appear in match-outcome-detail so the dialog can reference its description.
- */
-export type PuzzleOutcome = { content: ReactElement; detail: string }
+export type PuzzleOutcome = {
+  label: string
+  detail: string
+  progress?: string
+  actions: ReactNode
+  embedded?: boolean
+}
 
-export function useWinHold(board: BoardSnapshot, winHoldMs: number) {
+/** One entrance per result. A skip or a return from inspection goes straight to the resting state. */
+export function useResultPresentation(board: BoardSnapshot, winHoldMs: number) {
   const outcome = board.outcome
-  // A win is first seen on the board: the result waits for the last motion, then a short hold, or a tap.
-  const [revealedOutcome, setRevealedOutcome] = useState<typeof outcome>(null)
-  const holdingWin =
-    outcome !== null &&
-    outcome.viewerResult === 'win' &&
-    winHoldMs > 0 &&
-    revealedOutcome !== outcome
-  const presentationLagging = board.presentation?.lagging ?? false
-  // What won is what the held board points at: the opponent's life, their empty library, or the life the
-  // player kept.
-  const winHold = !holdingWin
-    ? undefined
-    : (board.opponent?.lifeTotal ?? 1) <= 0
-      ? 'life'
-      : board.opponent?.libraryCount === 0
-        ? 'library'
-        : 'survived'
+  const [shown, setShown] = useState<{ outcome: typeof outcome; settled: boolean }>()
+  const reduced =
+    outcome &&
+    typeof matchMedia !== 'undefined' &&
+    matchMedia('(prefers-reduced-motion: reduce)').matches
+  const holding = outcome?.viewerResult === 'win' && winHoldMs > 0 && shown?.outcome !== outcome
+  const lagging = board.presentation?.lagging ?? false
+
   useEffect(() => {
-    if (!holdingWin) {
+    if (!holding) {
       return
     }
-    // A board that never catches up still gets its result.
+    // Restart the pause after the last move. A stalled presentation still gets a result.
     const timer = window.setTimeout(
-      () => setRevealedOutcome(outcome),
-      presentationLagging ? winHoldMs * 3 : winHoldMs,
+      () => setShown({ outcome, settled: false }),
+      lagging ? Math.max(3000, winHoldMs * 3) : winHoldMs,
     )
     return () => window.clearTimeout(timer)
-  }, [holdingWin, outcome, presentationLagging, winHoldMs])
-  return { winHold, reveal: () => setRevealedOutcome(outcome) }
+  }, [holding, lagging, outcome, winHoldMs])
+
+  const settled = winHoldMs === 0 || reduced || (shown?.outcome === outcome && shown.settled)
+  return {
+    holding,
+    settled,
+    settle: () => {
+      if (holding || !settled) {
+        setShown({ outcome, settled: true })
+      }
+    },
+  }
 }
 
 export function MatchResult({
   board,
   names,
-  mode,
+  puzzle,
   inspecting,
   canReview,
   onInspect,
   onReturn,
-  turns,
+  presentation,
+  onReport,
   outcomeExtra,
   backLabel,
   playAgainLabel,
@@ -75,8 +74,9 @@ export function MatchResult({
   canReview: boolean
   onInspect?: () => void
   onReturn: () => void
-  mode: 'private' | 'solo' | PuzzleOutcome
-  turns?: number
+  puzzle?: PuzzleOutcome
+  presentation: ReturnType<typeof useResultPresentation>
+  onReport?: () => void
   outcomeExtra?: ReactNode
   backLabel: string
   playAgainLabel: string
@@ -86,6 +86,7 @@ export function MatchResult({
 }) {
   const outcome = board.outcome
   const outcomeDialogRef = useRef<HTMLDialogElement>(null)
+  const { settled, settle } = presentation
   const writingFeedback = useFeedbackOpen()
   const resumeOfferOpen =
     useSyncExternalStore(
@@ -93,10 +94,9 @@ export function MatchResult({
       pendingStartOffer.snapshot,
       pendingStartOffer.snapshot,
     ) != null
-  const puzzle = typeof mode === 'object' ? mode : undefined
   useEffect(() => {
     const dialog = outcomeDialogRef.current
-    if (!dialog || writingFeedback || resumeOfferOpen) {
+    if (!dialog || puzzle || writingFeedback || resumeOfferOpen) {
       return
     }
     dialog.showModal()
@@ -105,96 +105,140 @@ export function MatchResult({
         dialog.close()
       }
     }
-  }, [outcome, inspecting, writingFeedback, resumeOfferOpen])
+  }, [outcome, inspecting, writingFeedback, resumeOfferOpen, puzzle])
   if (!outcome || resumeOfferOpen) {
     return null
   }
-  if (puzzle && !inspecting) {
-    return (
-      <dialog
-        open
-        className={styles.puzzleFinish}
-        aria-labelledby="match-outcome"
-        aria-describedby={puzzle.detail ? 'match-outcome-detail' : undefined}
-      >
-        {puzzle.content}
-      </dialog>
+  const won = outcome.viewerResult === 'win'
+  const { title, detail, totals } = puzzle
+    ? { title: won ? 'Solved' : 'Not solved yet', detail: puzzle.detail, totals: undefined }
+    : resultSummary(board, outcome, names)
+  if (inspecting) {
+    return canReview ? (
+      <section className={boardStyles.finalReview} aria-label="Final position">
+        <strong>
+          {title} · Turn {board.turnNumber}
+        </strong>
+        <span>Pick a turn or a play to look back.</span>
+        <button type="button" autoFocus onClick={onReturn}>
+          Back to result
+        </button>
+      </section>
+    ) : (
+      <button type="button" autoFocus className={boardStyles.result} onClick={onReturn}>
+        Return to result
+      </button>
     )
   }
-  // With two players the heading already says who won; with more, a loss does not.
-  const result =
-    names && board.seatBoards ? tableResult(outcome, winnerName(board, outcome, names)) : undefined
-  const resultDetail =
-    result?.detail ??
-    (mode === 'private'
-      ? undefined
-      : turns && outcome.viewerResult === 'loss'
-        ? 'You did not find the win. Try again.'
-        : finalBoardDetail(outcome, board.viewer.markers))
+  const motion = settled || (puzzle && !won) ? undefined : won ? 'win' : 'quiet'
   return (
-    <>
-      {inspecting &&
-        (canReview ? (
-          <section className={styles.finalReview} aria-label="Final position">
-            <strong>
-              {result?.title ?? outcome.title} · Turn {board.turnNumber}
-            </strong>
-            <span>Pick a turn or a play to look back.</span>
-            <button type="button" autoFocus onClick={onReturn}>
-              Back to result
-            </button>
-          </section>
-        ) : (
-          <button type="button" autoFocus className={styles.result} onClick={onReturn}>
-            Return to result
-          </button>
-        ))}
-      {!inspecting && (
-        <div className={styles.outcomeScrim} data-outcome={outcome.viewerResult} aria-live="polite">
-          <dialog
-            ref={outcomeDialogRef}
-            className={styles.outcomeBanner}
-            onCancel={(event) => {
-              event.preventDefault()
-              onInspect?.()
-            }}
-            aria-labelledby="match-outcome"
-            aria-describedby={resultDetail ? 'match-outcome-detail' : undefined}
-          >
-            <h2 id="match-outcome">{result?.title ?? outcome.title}</h2>
-            {resultDetail !== undefined && <p id="match-outcome-detail">{resultDetail}</p>}
-            {outcomeExtra}
-            {onBackToPlay && onPlayAgain && (
-              <div className={styles.outcomeActions}>
-                <button
-                  autoFocus
-                  className={styles.outcomeSecondary}
-                  type="button"
-                  onClick={onBackToPlay}
-                >
+    <dialog
+      ref={outcomeDialogRef}
+      open={puzzle ? true : undefined}
+      className={styles.result}
+      data-result={puzzle ? 'puzzle' : 'game'}
+      data-outcome={outcome.viewerResult}
+      data-enter={motion}
+      onAnimationEnd={(event) => {
+        if (event.target === event.currentTarget) {
+          settle()
+        }
+      }}
+      onClick={settle}
+      onKeyDown={settle}
+      onCancel={(event) => {
+        event.preventDefault()
+        onInspect?.()
+      }}
+      aria-labelledby="match-outcome"
+      aria-describedby={detail ? 'match-outcome-detail' : undefined}
+    >
+      <div className={styles.body}>
+        <div className={styles.story}>
+          <div className={styles.label}>{puzzle?.label ?? gameLabel(board)}</div>
+          <h2 id="match-outcome">{title}</h2>
+          {detail && <p id="match-outcome-detail">{detail}</p>}
+          {puzzle?.progress && <div className={styles.progress}>{puzzle.progress}</div>}
+          {totals && (
+            <dl className={styles.totals} aria-label="Commander damage">
+              {totals.map(({ seat, name, damage, limit }) => (
+                <div key={seat}>
+                  <dt>{name}</dt>
+                  <dd>
+                    {damage}
+                    <span> / {limit}</span>
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          )}
+        </div>
+      </div>
+      <div className={styles.footer}>
+        <div className={styles.actions}>
+          {puzzle ? (
+            puzzle.actions
+          ) : (
+            <>
+              {outcomeExtra}
+              {onBackToPlay && onPlayAgain && (
+                <button autoFocus type="button" onClick={onBackToPlay}>
                   {backLabel}
                 </button>
+              )}
+              {onInspect && (
+                <button className={styles.inspect} type="button" onClick={onInspect}>
+                  {canReview ? 'Review game' : 'View battlefield'}
+                </button>
+              )}
+              {onBackToPlay && onPlayAgain && (
                 <button
-                  className={styles.outcomePrimary}
+                  data-primary=""
                   type="button"
                   disabled={playAgainDisabled}
                   onClick={onPlayAgain}
                 >
                   {playAgainLabel}
                 </button>
-              </div>
-            )}
-            {onInspect && (
-              <button className={styles.inspect} type="button" onClick={onInspect}>
-                {canReview ? 'Review game' : 'View battlefield'}
+              )}
+            </>
+          )}
+        </div>
+        {!puzzle?.embedded && (
+          <div className={styles.community}>
+            <a {...discordLinkProps('post-game')}>
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 24 24"
+                width="17"
+                height="17"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                strokeLinejoin="round"
+              >
+                <path d="M20.5 11a8 8 0 0 1-8 8H10l-6 3 1.2-5.4A8.2 8.2 0 0 1 3 11a8 8 0 0 1 8-8h1.5a8 8 0 0 1 8 8Z" />
+                <path strokeLinecap="round" strokeWidth="2.3" d="M8 11h.05m3.75 0h.05m3.75 0h.05" />
+              </svg>
+              Join the Discord ↗
+            </a>
+            {onReport && (
+              <button type="button" aria-haspopup="dialog" onClick={onReport}>
+                Give feedback
               </button>
             )}
-            <a className={styles.outcomeCommunity} {...discordLinkProps('post-game')}>
-              Questions or ideas? Join the Discord ↗
-            </a>
-          </dialog>
-        </div>
-      )}
-    </>
+          </div>
+        )}
+      </div>
+    </dialog>
+  )
+}
+
+function gameLabel(board: BoardSnapshot) {
+  const format = board.currentGameType === 'puzzle' ? 'Position' : board.currentGameType
+  return (
+    [format, board.turnNumber > 0 ? `Turn ${board.turnNumber}` : null]
+      .filter(Boolean)
+      .join(' · ') || 'Game over'
   )
 }

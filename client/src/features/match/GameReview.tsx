@@ -232,7 +232,7 @@ function ReviewBoard({
       onFullControl={priority ? (enabled) => void priority.setFullControl(enabled) : undefined}
       onStopPassing={settings?.passing ? () => void priority?.cancelYield() : undefined}
       outcomeExtra={
-        <button className={styles.exit} type="button" onClick={back}>
+        <button data-primary="" type="button" onClick={back}>
           Back to review
         </button>
       }

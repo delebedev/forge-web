@@ -128,6 +128,14 @@ const COUNTERS: ReadonlyMap<string, Pick<MarkerStyle, 'icon' | 'description'>> =
   ['Energy', { icon: 'ms ms-energy', description: 'Energy pays for costs that show {E}.' }],
 ])
 
+function commanderKey(seat: number) {
+  return `commanderDamage:${seat}:`
+}
+
+export function commanderDamageFrom(marker: SeatMarker, seat: number) {
+  return marker.kind === 'commanderDamage' && marker.key.startsWith(commanderKey(seat))
+}
+
 /**
  * Every marker each seat has, from the rows that carry a player's own state: seat `Designation`
  * rows, `AbilityWordActive` rows a seat owns that carry a `value`, `Counter` rows on a seat, and
@@ -153,7 +161,7 @@ export function seatMarkers(
     const commander = meta?.name ?? 'A commander'
     const known = hit.damage != null
     add(hit.recipientSeatId, {
-      key: `commanderDamage:${hit.commanderSeatId}:${hit.grpId}`,
+      key: commanderKey(hit.commanderSeatId) + hit.grpId,
       kind: 'commanderDamage',
       name: `Commander damage from ${commander}`,
       // With art hidden the name stands in for it: before any epithet, and one word on a phone.
