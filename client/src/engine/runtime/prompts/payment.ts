@@ -38,19 +38,12 @@ export function paymentPrompt(message: GREToClientMessage): PromptFamily | null 
   // A payment asked for while an ability resolves ("unless pays", ward, "you may pay"): declining it lets
   // the resolution go on.
   const optional = !gather && message.allowCancel === AllowCancel.Continue
-  // Cancel takes the player's own spell or ability back. Leyline sends Abort for every such payment, but
-  // when no cost is left, or no action is offered and unlisted mana covers the rest, its
-  // MatchManaSourcePaymentRuntime.cancel pays instead. Offer no Cancel there: only Done paying.
-  const canTakeBack =
-    !gather &&
-    message.allowCancel === AllowCancel.Abort &&
-    actions.length > 0 &&
-    (req.manaCost ?? []).some((entry) => (entry.count ?? 0) > 0)
+  // Cancel takes the player's own spell or ability back, or returns to declaring attackers.
+  const canTakeBack = !gather && message.allowCancel === AllowCancel.Abort
   const cost = manaRequirementsText(req.manaCost)
   // An attack tax names the paying seat, rather than a spell/ability instance.
   const paysForAttack = (seatId: number) =>
-    !gather &&
-    message.allowCancel === AllowCancel.Abort &&
+    canTakeBack &&
     seatId > 0 &&
     (req.manaCost ?? []).some((entry) => entry.objectId === seatId)
   const canPayAttack = !cost || (req.autoTapActionsReq?.autoTapSolutions?.length ?? 0) > 0
@@ -123,7 +116,7 @@ export function paymentPrompt(message: GREToClientMessage): PromptFamily | null 
         ...(optional ? { optional: { cost, declineLabel: 'Don’t pay' } } : {}),
         ...(attack ? { attackCost: { remaining: cost } } : {}),
         canSubmit: !attack || canPayAttack,
-        canCancel: attack || canTakeBack,
+        canCancel: canTakeBack,
         payCostCandidates:
           optional || attack
             ? manaCandidates(cost ? actions : [], interactionKey, tables, cardMeta)
@@ -234,7 +227,7 @@ export function paymentPrompt(message: GREToClientMessage): PromptFamily | null 
           cancel: () =>
             gather
               ? scope.continue(() => ({ type: 'CancelActionReq_097b', payload: {} }), 'state')
-              : scope.cancel(() => canTakeBack || paysForAttack(scope.context().viewerSeatId)),
+              : scope.cancel(() => canTakeBack),
           decline: () => scope.cancel(() => optional),
         },
       }
