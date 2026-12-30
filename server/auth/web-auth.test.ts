@@ -149,11 +149,21 @@ describe('WebAuth', () => {
       expect(warn.mock.calls).toEqual([
         [
           'Login email send failed',
-          { status: 422, errorClass: 'EmailSendError', errorCode: undefined },
+          {
+            event: 'sign-in.email-failed',
+            status: 422,
+            errorClass: 'EmailSendError',
+            errorCode: undefined,
+          },
         ],
         [
           'Login email send failed',
-          { status: 'none', errorClass: 'TypeError', errorCode: 'ConnectionRefused' },
+          {
+            event: 'sign-in.email-failed',
+            status: 'none',
+            errorClass: 'TypeError',
+            errorCode: 'ConnectionRefused',
+          },
         ],
       ])
       expect(JSON.stringify(warn.mock.calls)).not.toMatch(/example\.test|re_key|\d{6}/)
@@ -161,6 +171,54 @@ describe('WebAuth', () => {
       fetch.mockRestore()
       warn.mockRestore()
     }
+  })
+
+  test('each outcome writes one line that says nothing about who signs in', async () => {
+    let now = Date.parse('2026-01-01T00:00:00Z')
+    const auth = testAuth({ now: () => now })
+    const info = spyOn(Logger.prototype, 'info').mockImplementation(() => {})
+    try {
+      const verify = (code: string) => auth.verify('player@example.test', code, 'ip', null)
+      await auth.requestCode('player@example.test', 'ip', null)
+      // The page asks to wait: nothing was sent.
+      await auth.requestCode('player@example.test', 'ip', null)
+      verify('000000')
+      verify(TEST_LOGIN_CODE)
+      now += 60_000
+      await auth.requestCode('player@example.test', 'ip', null)
+      verify(TEST_LOGIN_CODE)
+      now += 60_000
+      await auth.requestCode('player@example.test', 'ip', null)
+      for (let attempt = 0; attempt < 6; attempt++) {
+        verify('000000')
+      }
+      expect(info.mock.calls).toEqual(
+        [
+          ...['code-sent', 'wrong-code', 'new-account', 'code-sent', 'returning', 'code-sent'],
+          ...Array<string>(5).fill('wrong-code'),
+          'limited',
+        ].map((outcome) => ['Sign-in', { event: `sign-in.${outcome}` }]),
+      )
+    } finally {
+      info.mockRestore()
+    }
+  })
+
+  test('new accounts are counted for the last seven days and the seven before', async () => {
+    let now = Date.parse('2026-01-01T00:00:00Z')
+    const auth = testAuth({ now: () => now })
+    const join = async (name: string) => {
+      await auth.requestCode(`${name}@example.test`, 'ip', null)
+      auth.verify(`${name}@example.test`, TEST_LOGIN_CODE, 'ip', null)
+    }
+    await join('oldest')
+    now += 2 * DAY_MS
+    await join('older')
+    now += 8 * DAY_MS
+    await join('new')
+    await join('newer')
+    now += 5 * DAY_MS
+    expect(auth.newAccounts()).toEqual({ week: 2, weekBefore: 1 })
   })
 
   test('a failed send still retires its code when logging throws', async () => {

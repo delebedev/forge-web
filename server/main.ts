@@ -90,7 +90,7 @@ const server = startHttpServer(
   },
 )
 new Logger('io.ktor.server.Application').info(`Responding at http://${web.host}:${server.port}`)
-startServerState(config.stateDir)
+startServerState(config.stateDir, () => auth.newAccounts())
 replays.startMaintenance()
 // An older server may still write to the state folder. What it wrote since the start is indexed here, and only
 // then may games be archived: that rewrites their commit records.

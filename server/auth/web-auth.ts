@@ -31,10 +31,27 @@ export const isGuestEmail = (email: string) => email.endsWith(`@${GUEST_EMAIL_DO
 
 const log = new Logger('forge.web.server.auth.WebAuth')
 
+type SignInEvent =
+  | 'sign-in.code-sent'
+  | 'sign-in.new-account'
+  | 'sign-in.returning'
+  | 'sign-in.wrong-code'
+  | 'sign-in.limited'
+
+/** One line for each outcome, with nothing about who signs in. */
+function logSignIn(event: SignInEvent) {
+  try {
+    log.info('Sign-in', { event })
+  } catch {
+    // A failed log write must not change the login answer.
+  }
+}
+
 /** Status and error class only: the address, code and provider message stay out of the log. */
 function logSendFailure(cause: unknown) {
   const code = (cause as { code?: unknown } | null)?.code
   log.warn('Login email send failed', {
+    event: 'sign-in.email-failed',
     status: cause instanceof EmailSendError ? cause.status : 'none',
     errorClass: cause instanceof Error ? cause.constructor.name : typeof cause,
     errorCode: typeof code === 'string' && /^[A-Za-z0-9_]{1,64}$/.test(code) ? code : undefined,
@@ -57,6 +74,7 @@ const GLOBAL_LIMIT = 100
 const HOURLY_IP_LIMIT = 20
 const HOURLY_GLOBAL_LIMIT = 100
 const HOUR_MS = 3_600_000
+const DAY_MS = 24 * HOUR_MS
 
 export function normalizeEmail(value: string): string {
   return value.trim().toLowerCase()
@@ -115,6 +133,7 @@ export class WebAuth {
   ): Promise<StartLoginResult> {
     const normalized = validatedEmail(email)
     if (!this.allow('login', normalized, ip, true)) {
+      logSignIn('sign-in.limited')
       return 'rate_limited'
     }
     const fixed = this.options.fixedLoginCode
@@ -162,6 +181,7 @@ export class WebAuth {
         expiresInMinutes: LOGIN_CODE_MINUTES,
         idempotencyKey: `web-login/${id}`,
       })
+      logSignIn('sign-in.code-sent')
       return 'sent'
     } catch (cause) {
       // Retire this send's own challenge; a later resend may already have replaced it.
@@ -178,6 +198,21 @@ export class WebAuth {
   }
 
   verify(email: string, code: string, ip: string, userAgent: string | null): VerifyLoginResult {
+    const result = this.checkCode(email, code, ip, userAgent)
+    if (result.kind === 'success') {
+      logSignIn(result.created ? 'sign-in.new-account' : 'sign-in.returning')
+    } else {
+      logSignIn(result.kind === 'invalid_or_expired' ? 'sign-in.wrong-code' : 'sign-in.limited')
+    }
+    return result
+  }
+
+  private checkCode(
+    email: string,
+    code: string,
+    ip: string,
+    userAgent: string | null,
+  ): VerifyLoginResult {
     const normalized = validatedEmail(email)
     if (code.length > 32) {
       return { kind: 'invalid_or_expired' }
@@ -261,6 +296,18 @@ export class WebAuth {
     return row && { playerId: row.player_id, email: row.email }
   }
 
+  /** Accounts made in the last seven days and in the seven before. */
+  newAccounts(): { week: number; weekBefore: number } {
+    const since = (days: number) => javaInstant(this.now() - days * DAY_MS)
+    return this.db
+      .query(
+        `SELECT count(*) FILTER (WHERE created_at >= ?1) AS week,
+                count(*) FILTER (WHERE created_at < ?1) AS weekBefore
+         FROM web_players WHERE created_at >= ?2 AND email NOT LIKE '%@${GUEST_EMAIL_DOMAIN}'`,
+      )
+      .get(since(7), since(14)) as { week: number; weekBefore: number }
+  }
+
   logout(token: string | undefined): void {
     if (!token?.trim()) {
       return
@@ -281,7 +328,7 @@ export class WebAuth {
       const player = { playerId: crypto.randomUUID(), email }
       this.db
         .query('INSERT INTO web_players (player_id, email, created_at) VALUES (?, ?, ?)')
-        .run(player.playerId, email, javaInstant(Date.now()))
+        .run(player.playerId, email, javaInstant(this.now()))
       return { player, created: true }
     })
   }
