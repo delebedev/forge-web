@@ -98,6 +98,42 @@ export function getBrowserRelease(): Promise<BrowserRelease> {
   return releasePromise
 }
 
+/**
+ * The files of an earlier release's engine, by its id; null once the site no longer has all that a
+ * start needs. Throws when it cannot find out.
+ */
+export async function getEarlierRelease(releaseId: string): Promise<BrowserRelease | null> {
+  if (!/^[0-9a-f]{64}$/.test(releaseId)) {
+    return null
+  }
+  const ask = async (url: string, method: 'GET' | 'HEAD') => {
+    const response = await fetch(url, { method, cache: 'no-store' })
+    if (!response.ok && response.status !== 404) {
+      throw new Error(`Earlier engine lookup failed (${response.status})`)
+    }
+    return response
+  }
+  const response = await ask(`/browser-engine/releases/${releaseId}.json`, 'GET')
+  // Outside the catch: a connection lost here says nothing about the files.
+  const body = response.ok ? await response.text() : ''
+  let release: unknown = null
+  try {
+    release = JSON.parse(body)
+  } catch {
+    // A host may answer a missing file with its start page.
+  }
+  if (!validRelease(release) || release.releaseId !== releaseId) {
+    return null
+  }
+  const runtimes = knownRuntimes(release.runtimes)
+  const entry = runtimes?.wasm
+  const needed = entry
+    ? release.assets.filter(({ path }) => [entry.worker, ...entry.startupAssets].includes(path))
+    : []
+  const present = await Promise.all(needed.map(async ({ url }) => (await ask(url, 'HEAD')).ok))
+  return needed.length > 0 && present.every(Boolean) ? { ...release, runtimes } : null
+}
+
 async function fetchVerified(asset: BrowserReleaseAsset, signal: AbortSignal): Promise<number> {
   const response = await fetch(asset.url, { signal })
   if (!response.ok) {

@@ -31,6 +31,8 @@ type Failure = {
   attemptId: string
   page: string
   engine?: string
+  /** The match's own engine does not speak this page's protocol. */
+  foreign?: true
   status: 'retry' | 'incompatible'
 }
 
@@ -41,6 +43,7 @@ export function rememberResumeFailure(
   attemptId: string | undefined,
   reason: GameResumeReason,
   engine?: string,
+  foreign?: boolean,
 ): void {
   if (!attemptId || reason === 'not-saved' || reason === 'expired') {
     return
@@ -52,6 +55,7 @@ export function rememberResumeFailure(
       page: ANALYTICS_RELEASE,
       status: incompatibleReasons.has(reason) ? 'incompatible' : 'retry',
       engine,
+      ...(foreign ? { foreign } : {}),
     } satisfies Failure),
   )
 }
@@ -76,7 +80,7 @@ export async function loadSavedResumeOffer(
   storage: SavedMatchStorage | null,
   activeAttempt: string | undefined,
   markers: LiveMatchMarkers,
-  releaseId: () => Promise<string>,
+  engineFor: (engineBuild: string | undefined) => Promise<string>,
 ): Promise<SavedResumeOffer | null> {
   if (!storage) {
     return null
@@ -96,7 +100,7 @@ export async function loadSavedResumeOffer(
     if (await markers.runningElsewhere(saved.attemptId)) {
       return null
     }
-    return { saved, status: await savedResumeStatus(saved, storage, releaseId) }
+    return { saved, status: await savedResumeStatus(saved, storage, engineFor) }
   } catch {
     return { saved, status: 'check' }
   }
@@ -105,7 +109,7 @@ export async function loadSavedResumeOffer(
 async function savedResumeStatus(
   saved: SavedMatch,
   storage: SavedMatchStorage,
-  releaseId: () => Promise<string>,
+  engineFor: (engineBuild: string | undefined) => Promise<string>,
 ): Promise<ResumeStatus> {
   const failure = previousFailure(saved.attemptId)
   const spent = await storage.crossBuildSpent(saved.attemptId).catch(() => undefined)
@@ -119,9 +123,10 @@ async function savedResumeStatus(
     return 'incompatible'
   }
   // A newer engine may open this save, and a spent trial does not bar its original engine.
-  const engine = await untilAborted(releaseId(), AbortSignal.timeout(RELEASE_PROBE_MS)).catch(
-    () => undefined,
-  )
+  const engine = await untilAborted(
+    engineFor(failure?.foreign ? undefined : saved.config.engineBuild),
+    AbortSignal.timeout(RELEASE_PROBE_MS),
+  ).catch(() => undefined)
   if (!engine) {
     return 'check'
   }

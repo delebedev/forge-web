@@ -22,6 +22,9 @@ import type * as reporting from '@shared/observability/reporting'
 import { BrowserReplayCollector } from '@engine/replay/browser-replay-collector'
 import * as recovery from '../worker/browser-match-recovery'
 import { FrameChain } from '../worker/frame-chain'
+import * as browserRelease from '../worker/browser-release'
+import type { BrowserRelease } from '../worker/browser-release'
+import { GameReleases } from './game-releases'
 import { buildBootstrapMessages } from '@engine/wire/gre-bootstrap'
 import { buildGreWrapper } from '@engine/wire/gre-proto'
 import { LiveRelease, liveRelease } from '@shared/release/live-release'
@@ -30,12 +33,17 @@ import { MemorySavedMatches, SAVED_MATCH_TTL_MS, type SavedMatch } from './saved
 let greStore: GreStore
 let reportFailure: ReturnType<typeof mock<typeof reporting.reportBrowserFailure>>
 
+let todaysRelease: ReturnType<typeof spyOn>
 beforeEach(() => {
   greStore = offlineGreStore()
   reportFailure = mock<typeof reporting.reportBrowserFailure>(() => {})
+  todaysRelease = spyOn(browserRelease, 'getBrowserRelease').mockResolvedValue({
+    releaseId: 'engine-a',
+  } as BrowserRelease)
 })
 
 afterEach(() => {
+  todaysRelease.mockRestore()
   greStore.clearSession()
 })
 
@@ -48,6 +56,15 @@ function sessionStore(
     reportFailure,
     release: { reloadBeforeStart: () => false, reload: () => true },
   })
+}
+
+/** Today's engine is `live`; the site still has the files of `earlier`. */
+function releasesWith(live: () => Promise<string>, earlier: string[] = []): GameReleases {
+  return new GameReleases(
+    async () => ({ releaseId: await live() }),
+    async (releaseId) =>
+      earlier.includes(releaseId) ? ({ releaseId } as unknown as BrowserRelease) : null,
+  )
 }
 
 /** Puts the attempt on its automatic restart, so a start failure ends it in the failed panel. */
@@ -2529,7 +2546,7 @@ describe('resuming a saved browser match', () => {
       reportFailure,
       markers: new LiveMatchMarkers(fakeOrigin().page().marker),
       saved,
-      browserReleaseId: async () => releaseId,
+      releases: releasesWith(async () => releaseId),
       crossBuildResume,
       ...(release && { release }),
     })
@@ -3051,7 +3068,7 @@ describe('resuming a saved browser match', () => {
           reportFailure,
           saved,
           crossBuildResume: trial,
-          browserReleaseId: async () => engineBuild,
+          releases: releasesWith(async () => engineBuild),
         },
       )
       expect(await session.resumeSaved(original, 'offer')).toBe(false)
@@ -3536,7 +3553,7 @@ describe('resuming a saved browser match', () => {
         markers: new LiveMatchMarkers(fakeOrigin().page().marker),
         saved,
         crossBuildResume: true,
-        browserReleaseId: async () => destinationEngine,
+        releases: releasesWith(async () => destinationEngine),
       })
       expect(await session.resumeSaved(original, 'offer')).toBe(false)
       expect(session.snapshot().browserPhase).toBe('idle')
@@ -3578,6 +3595,218 @@ describe('resuming a saved browser match', () => {
     expect(await saved.load()).toMatchObject({ config: { matchId: original.config.matchId } })
     expect(connect).toHaveBeenCalledTimes(1)
     session.clear()
+  })
+
+  describe('a save of an engine that a later release replaced', () => {
+    const own = 'a'.repeat(64)
+    const today = 'b'.repeat(64)
+
+    /** A page whose site has `files` and whose engines start unless `foreign` names them. */
+    async function page({
+      files = [own],
+      foreign = [] as string[],
+      offline = false,
+      saved = new MemorySavedMatches(),
+      original = savedMatch({ config: { ...config, engineBuild: own } }),
+      crossBuildResume = false,
+    } = {}) {
+      tab({})
+      saved.saved ??= original
+      greStore = offlineGreStore({ savedMatches: saved })
+      const resume = spyOn(analytics, 'trackGameResume')
+      const replay = spyOn(recovery, 'replayBrowserMatch').mockImplementation(
+        async (engine, _match, _config, plan) => {
+          ran.push(engine.releaseId)
+          plans.push(plan)
+          return replayed()
+        },
+      )
+      spies.push(
+        spyOn(router, 'reactNavigate').mockImplementation(() => {}),
+        spyOn(greStore, 'connectSource').mockImplementation(() => {}),
+        resume,
+        replay,
+      )
+      const ran: string[] = []
+      const plans: recovery.ReplayPlan[] = []
+      const engines: { releaseId: string; dispose: ReturnType<typeof mock> }[] = []
+      const releases = new GameReleases(
+        async () => ({ releaseId: today }),
+        async (releaseId) => {
+          if (offline) {
+            throw new Error('offline')
+          }
+          return files.includes(releaseId) ? ({ releaseId } as unknown as BrowserRelease) : null
+        },
+      )
+      const factory = (_onEvent: unknown, release?: () => Promise<BrowserRelease>) => {
+        const engine = { releaseId: '', dispose: mock(() => {}) }
+        const ready = async () => {
+          engine.releaseId = (await (release?.() ?? releases.releaseFor(undefined))).releaseId
+          if (foreign.includes(engine.releaseId)) {
+            throw new BrowserEngineFailure(STALE_PAGE_REFUSAL, {
+              category: 'runtime',
+              operation: 'initialize',
+              kind: 'stale-page',
+              lastStage: 'worker-created',
+            })
+          }
+          return 'catalog'
+        }
+        engines.push(engine)
+        return Object.assign(engine, {
+          catalogVersion: ready,
+          createMatch: async () => {
+            await ready()
+            return { matchId: config.matchId, source: openSource() }
+          },
+          diagnostics: () => ({ failed: false, disposed: false }),
+          failureCause: () => null,
+          fetchCardMeta: async () => new Map(),
+        }) as unknown as BrowserEngine
+      }
+      const session = new GreSessionStore(null, factory, {
+        store: greStore,
+        reportFailure,
+        markers: new LiveMatchMarkers(fakeOrigin().page().marker),
+        saved,
+        crossBuildResume,
+        releases,
+        release: { reloadBeforeStart: () => false, reload: () => true },
+      })
+      return { session, saved, original, resume, ran, plans, engines }
+    }
+    const nextGame = { ...config, attemptId: 'next', matchId: 'next-match', engineBuild: undefined }
+
+    it.each(['offer', 'reload'] as const)('runs on that engine (%s)', async (via) => {
+      const { session, original, ran, resume, saved } = await page()
+      expect(await session.resumeSaved(original, via)).toBe(true)
+      expect(ran).toEqual([own])
+      expect(resume).toHaveBeenLastCalledWith(
+        'resumed',
+        expect.anything(),
+        expect.objectContaining({ replayEngine: 'earlier' }),
+      )
+      // Reopened once more, it is still that engine's game.
+      expect((await saved.load())?.config.engineBuild).toBe(own)
+      session.clear()
+    })
+
+    it.each([
+      ['on its own engine gets the ordinary replay and its time', [own], undefined],
+      ['without that engine gets one bounded try on the new one', [], today],
+    ] as const)('a game %s', async (_what, files, crossBuildTo) => {
+      const trial = await trialSave()
+      const original = { ...trial, config: { ...trial.config, engineBuild: own } }
+      const { session, ran, plans, resume } = await page({
+        files: [...files],
+        original,
+        crossBuildResume: true,
+      })
+      const limits: number[] = []
+      const timer = globalThis.setTimeout
+      spies.push(
+        spyOn(globalThis, 'setTimeout').mockImplementation(((run: () => void, delay = 0) => {
+          limits.push(delay)
+          return timer(run, delay)
+        }) as unknown as typeof setTimeout),
+      )
+      expect(await session.resumeSaved(original, 'offer')).toBe(true)
+      expect(ran).toEqual([crossBuildTo ?? own])
+      expect(plans[0]!.crossBuildTo).toBe(crossBuildTo)
+      expect(limits.some((delay) => delay > 50_000 && delay <= 60_000)).toBe(!!crossBuildTo)
+      expect('crossBuild' in resume.mock.lastCall![2]!).toBe(!!crossBuildTo)
+      session.clear()
+    })
+
+    it.each([
+      ['starting another game', (session: GreSessionStore) => session.startBrowser(nextGame)],
+      ['Play again', (session: GreSessionStore) => session.playAgain()],
+      ['leaving', (session: GreSessionStore) => session.leave()],
+    ] as const)('leaves that engine behind on %s', async (_how, end) => {
+      const { session, original, engines } = await page()
+      await session.resumeSaved(original, 'offer')
+      await end(session)
+      expect(engines[0]!.dispose).toHaveBeenCalled()
+      session.startBrowser(nextGame)
+      await session.connectBrowser(session.config!)
+      expect(engines.map(({ releaseId }) => releaseId)).toEqual([own, today])
+      expect(session.config?.engineBuild).toBe(today)
+      session.clear()
+    })
+
+    it('runs on that engine again when Recover game rebuilds it', async () => {
+      const { session, original, ran, engines } = await page()
+      await session.resumeSaved(original, 'offer')
+      Object.assign(session, {
+        browserPhase: 'failed',
+        browserRecovery: new BrowserReplayCollector(session.config!).snapshot('failure'),
+      })
+      expect(await session.recoverBrowser()).toBe(true)
+      expect(ran).toEqual([own, own])
+      await session.playAgain()
+      expect(engines.at(-1)!.dispose).toHaveBeenCalled()
+      session.clear()
+    })
+
+    it.each([
+      ['files-gone', { files: [] }],
+      ['protocol-differs', { foreign: [own] }],
+    ] as const)("goes to today's engine when it cannot start: %s", async (ownEngine, site) => {
+      const { session, original, ran, engines, resume } = await page({
+        ...site,
+        files: 'files' in site ? [...site.files] : [own],
+        foreign: 'foreign' in site ? [...site.foreign] : [],
+      })
+      expect(await session.resumeSaved(original, 'offer')).toBe(true)
+      expect(ran).toEqual([today])
+      expect(engines.at(-1)!.dispose).not.toHaveBeenCalled()
+      expect(resume).toHaveBeenLastCalledWith(
+        'resumed',
+        expect.anything(),
+        expect.objectContaining({ replayEngine: 'new', ownEngine }),
+      )
+      session.clear()
+    })
+
+    it.each([
+      ['the same page', 'incompatible'],
+      ['a newer page', 'ready'],
+    ] as const)(
+      'after its engine refused the page and the new one its board, %s finds it %s',
+      async (_page, status) => {
+        const first = await page({ foreign: [own] })
+        spies.push(
+          spyOn(recovery, 'replayBrowserMatch').mockRejectedValue(
+            new recovery.BrowserRecoveryError('Different board', 'state-differs'),
+          ),
+        )
+        expect(await first.session.resumeSaved(first.original, 'offer')).toBe(false)
+        const failure = JSON.parse(localStorage.getItem('forge:gre:lastResumeFailure')!) as object
+        if (status === 'ready') {
+          localStorage.setItem(
+            'forge:gre:lastResumeFailure',
+            JSON.stringify({ ...failure, page: 'another' }),
+          )
+        }
+        // A page load forgets which engines refused it.
+        const again = new GreSessionStore(null, undefined, {
+          store: greStore,
+          saved: first.saved,
+          reportFailure,
+          releases: releasesWith(async () => today, [own]),
+        })
+        expect(await again.resumeOffer()).toMatchObject({ status })
+      },
+    )
+
+    it('stays for another try, on no other engine, when the site cannot be asked', async () => {
+      const { session, original, ran, saved } = await page({ offline: true })
+      expect(await session.resumeSaved(original, 'offer')).toBe(false)
+      expect(ran).toEqual([])
+      expect(await session.resumeOffer()).toMatchObject({ status: 'retry' })
+      expect(saved.saved).toEqual(original)
+    })
   })
 
   describe('when the engine dies under a live match', () => {
@@ -4015,7 +4244,7 @@ describe('resuming a saved browser match', () => {
       markers: new LiveMatchMarkers(fakeOrigin().page().marker),
       saved,
       crossBuildResume: true,
-      browserReleaseId: async () => destinationEngine,
+      releases: releasesWith(async () => destinationEngine),
     })
     const resuming = session.resumeSaved(original, 'offer')
     await queued
@@ -4128,7 +4357,7 @@ describe('resuming a saved browser match', () => {
         markers: new LiveMatchMarkers(fakeOrigin().page().marker),
         saved,
         crossBuildResume: true,
-        browserReleaseId: async () => releaseId,
+        releases: releasesWith(async () => releaseId),
       })
     const rejected = open()
     await settle(rejected)
@@ -4144,9 +4373,9 @@ describe('resuming a saved browser match', () => {
       store: greStore,
       saved,
       reportFailure,
-      browserReleaseId: async () => {
+      releases: releasesWith(async () => {
         throw new Error('offline')
-      },
+      }),
     })
     expect(await offline.resumeOffer()).toMatchObject({
       status: 'check',

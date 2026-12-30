@@ -12,7 +12,7 @@ import type { FrameCheck } from '@engine/worker/frame-chain'
  */
 
 /** How long a saved match can still be resumed. */
-export const SAVED_MATCH_TTL_MS = 24 * 60 * 60 * 1000
+export const SAVED_MATCH_TTL_MS = 4 * 24 * 60 * 60 * 1000
 
 /** The request the player last answered, and the board they answered it on. */
 export type SavedCheckpoint = {

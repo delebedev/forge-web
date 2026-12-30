@@ -30,7 +30,7 @@ import {
   type SavedMatchStorage,
 } from './saved-match'
 import type { TranscriptBundle } from '@engine/replay/gre-transcript'
-import { browserWarmupState, getBrowserRelease } from '../worker/browser-release'
+import { browserWarmupState, type BrowserRelease } from '../worker/browser-release'
 import type { BrowserEngineEvent } from '../worker/browser-match-source'
 import { BrowserProgressWatchdog } from '../worker/browser-progress-watchdog'
 import { greStore, type GreStore } from './gre-store'
@@ -61,6 +61,7 @@ import {
   isCrossBuildSolo,
 } from './cross-build-resume'
 import * as launch from './browser-launch'
+import { GameReleases } from './game-releases'
 import { commitRebuiltSave } from './gre-match-saver'
 import { untilAborted } from './saved-match-idb'
 import { isHandshakeOnly, savedPlan } from './saved-match-plan'
@@ -89,7 +90,11 @@ export interface GreSessionSnapshot {
   browserRecoveryFailed: boolean
 }
 
-type BrowserEngineFactory = (onEvent: (event: BrowserEngineEvent) => void) => BrowserEngine
+type BrowserEngineFactory = (
+  onEvent: (event: BrowserEngineEvent) => void,
+  /** The release to run; today's when left out. */
+  release?: () => Promise<BrowserRelease>,
+) => BrowserEngine
 
 function browserWarmupAnalytics() {
   const value = browserWarmupState()
@@ -202,6 +207,12 @@ export class GreSessionStore {
   private browserEngine: BrowserEngine | null = null
   /** The engine Recover game will use, loading while the stopped panel shows. */
   private recoveryEngine: BrowserEngine | null = null
+  /** The engine is one that a later release replaced: only the game that began on it may use it. */
+  private earlierEngine = false
+  private replayEngine: Pick<
+    NonNullable<Parameters<typeof trackGameResume>[2]>,
+    'replayEngine' | 'ownEngine'
+  > = {}
   private browserWatchdog: BrowserProgressWatchdog | null = null
   private readonly containedFaults = new ContainedFaultReporter()
   private readonly reopenings = new MatchReopenings()
@@ -249,11 +260,12 @@ export class GreSessionStore {
   private readonly release: ReleaseGate
   private readonly saved: SavedMatchStorage | null
   private readonly crossBuildResume: boolean
-  private readonly browserReleaseId: () => Promise<string>
+  private readonly releases: GameReleases
 
   constructor(
     config: GreStartConfig | null | undefined = undefined,
-    browserEngineFactory: BrowserEngineFactory = (onEvent) => new BrowserEngine(onEvent),
+    browserEngineFactory: BrowserEngineFactory = (onEvent, release) =>
+      new BrowserEngine(onEvent, undefined, undefined, release),
     {
       store = greStore,
       reportFailure = reportBrowserFailure,
@@ -264,7 +276,7 @@ export class GreSessionStore {
         import.meta.env.PROD,
         import.meta.env['VITE_CROSS_BUILD_SOLO_RESUME'],
       ),
-      browserReleaseId = async () => (await getBrowserRelease()).releaseId,
+      releases = new GameReleases(),
     }: {
       store?: GreStore
       reportFailure?: typeof reportBrowserFailure
@@ -273,7 +285,7 @@ export class GreSessionStore {
       /** The match saved for resuming; none when the browser has no IndexedDB. */
       saved?: SavedMatchStorage | null
       crossBuildResume?: boolean
-      browserReleaseId?: () => Promise<string>
+      releases?: GameReleases
     } = {},
   ) {
     this.store = store
@@ -282,7 +294,7 @@ export class GreSessionStore {
     this.release = release
     this.saved = saved
     this.crossBuildResume = crossBuildResume
-    this.browserReleaseId = browserReleaseId
+    this.releases = releases
     const restored = config === undefined
     this.config = restored ? loadGreMatchConfig() : config
     this.browserEngineFactory = browserEngineFactory
@@ -386,6 +398,7 @@ export class GreSessionStore {
     this.launchKey++
     saveGreMatchConfig(config)
     this.store.clearSession('interrupted')
+    this.dropEarlierEngine()
     this.notify()
     if (navigate) {
       reactNavigate(this.matchPath(config.gameType ?? this.inferGameType(config)))
@@ -790,7 +803,8 @@ export class GreSessionStore {
         trackBrowserLifecycle(stage, context, {
           durationMs: Math.max(0, Math.round(performance.now() - this.browserStartedAt)),
           ...(Number.isSafeInteger(compileMs) ? { compileMs: compileMs as number } : {}),
-          ...browserWarmupAnalytics(),
+          // The warmup is of today's files.
+          ...(this.earlierEngine ? {} : browserWarmupAnalytics()),
         })
       }
     }
@@ -980,6 +994,7 @@ export class GreSessionStore {
           {
             ...detail,
             ...(trial?.selected ? { crossBuild: true } : {}),
+            ...this.replayEngine,
             durationMs: performance.now() - this.browserStartedAt,
             replayMs: this.browserReplayMs,
             ...this.resumeProgress(),
@@ -1003,6 +1018,7 @@ export class GreSessionStore {
         sequence: outcome.diagnostic.recoverySequence,
         decision: outcome.diagnostic.recoveryDecision,
         ...(trial?.selected ? { crossBuild: true } : {}),
+        ...this.replayEngine,
       },
       outcome.error,
       outcome.committed?.attemptId ?? saved.attemptId,
@@ -1044,7 +1060,7 @@ export class GreSessionStore {
       this.saved,
       this.config?.attemptId,
       this.markers,
-      this.browserReleaseId,
+      async (engineBuild) => (await this.releases.releaseFor(engineBuild)).releaseId,
     )
   }
 
@@ -1117,7 +1133,7 @@ export class GreSessionStore {
       await this.saved?.remove(attemptId).catch(() => {})
     }
     if (this.config === config) {
-      rememberResumeFailure(attemptId, reason, engine)
+      rememberResumeFailure(attemptId, reason, engine, detail.ownEngine === 'protocol-differs')
       this.returnFromResume(config, reason === 'expired' || reason === 'not-saved')
     }
     return false
@@ -1197,11 +1213,17 @@ export class GreSessionStore {
     let committedConfig: typeof config | undefined
     let saveError: string | undefined
     try {
-      const engine = this.recoveryEngine ?? this.browserEngineFactory(this.onBrowserEvent)
+      let engine =
+        this.recoveryEngine ??
+        this.browserEngineFactory(this.onBrowserEvent, () =>
+          this.releases.releaseFor(config.engineBuild),
+        )
       this.recoveryEngine = null
       // The failed engine, or one a deck check left on the page, would sit idle beside it.
       this.browserEngine?.dispose()
       this.browserEngine = engine
+      // Until it is known to be today's.
+      this.earlierEngine = true
       controller.signal.addEventListener(
         'abort',
         () => {
@@ -1213,9 +1235,10 @@ export class GreSessionStore {
         },
         { once: true },
       )
+      engine = await this.withoutForeignProtocol(engine, config.engineBuild, controller.signal)
       const trialPlan = trial
         ? await trial.plan(
-            this.browserReleaseId,
+            async () => (await this.releases.releaseFor(config.engineBuild)).releaseId,
             this.saved,
             controller.signal,
             () => {
@@ -1410,6 +1433,50 @@ export class GreSessionStore {
     }
   }
 
+  /**
+   * `engine`, unless it is an earlier release's that speaks another protocol than this page: only
+   * its worker can tell, before it downloads the rest. Then today's.
+   */
+  private async withoutForeignProtocol(
+    engine: BrowserEngine,
+    engineBuild: string | undefined,
+    signal: AbortSignal,
+  ): Promise<BrowserEngine> {
+    this.replayEngine = {}
+    if (!engineBuild) {
+      return engine
+    }
+    const live = await untilAborted(this.releases.releaseFor(undefined), signal)
+    const own = await untilAborted(this.releases.releaseFor(engineBuild), signal)
+    const lost = () => {
+      const ownEngine = this.releases.lossOf(engineBuild)
+      this.replayEngine = { replayEngine: 'new', ...(ownEngine ? { ownEngine } : {}) }
+    }
+    if (own.releaseId !== engineBuild) {
+      lost()
+      this.earlierEngine = false
+      return engine
+    }
+    this.replayEngine = { replayEngine: own.releaseId === live.releaseId ? 'same' : 'earlier' }
+    if (own.releaseId === live.releaseId) {
+      this.earlierEngine = false
+      return engine
+    }
+    try {
+      await untilAborted(engine.catalogVersion(), signal)
+      return engine
+    } catch (error) {
+      if (!(error instanceof BrowserEngineFailure) || error.diagnostic.kind !== 'stale-page') {
+        throw error
+      }
+    }
+    this.releases.refuse(engineBuild)
+    lost()
+    engine.dispose()
+    this.earlierEngine = false
+    return (this.browserEngine = this.browserEngineFactory(this.onBrowserEvent))
+  }
+
   async browserAdvice(seat = 1): Promise<unknown> {
     if (!this.browserEngine || this.browserPhase !== 'active') {
       throw new Error('No active browser game')
@@ -1498,6 +1565,8 @@ export class GreSessionStore {
       this.browserError = ''
       attemptVisibility.reset()
       this.launchKey++
+      this.browserEngineBuild = ''
+      this.dropEarlierEngine()
       saveGreMatchConfig(config)
       if (config.execution === 'browser') {
         const context = this.browserContext()
@@ -1579,7 +1648,15 @@ export class GreSessionStore {
     this.browserWatchdog = null
     this.browserEngine?.dispose()
     this.browserEngine = null
+    this.earlierEngine = false
     this.dropRecoveryEngine()
+  }
+
+  /** A new game runs on today's engine, also after a game that finished on an earlier one. */
+  private dropEarlierEngine(): void {
+    if (this.earlierEngine) {
+      this.disposeBrowserEngine()
+    }
   }
 
   /** A game that does not recover runs its own engine; the one warmed for Recover would sit idle beside it. */
@@ -1598,11 +1675,15 @@ export class GreSessionStore {
     }
     try {
       let engine: BrowserEngine | null = null
-      engine = this.browserEngineFactory((event) => {
-        if (engine && this.browserEngine === engine) {
-          this.onBrowserEvent(event)
-        }
-      })
+      const engineBuild = this.config?.engineBuild
+      engine = this.browserEngineFactory(
+        (event) => {
+          if (engine && this.browserEngine === engine) {
+            this.onBrowserEvent(event)
+          }
+        },
+        () => this.releases.releaseFor(engineBuild),
+      )
       this.recoveryEngine = engine
       void engine.catalogVersion().catch(() => {})
     } catch {
@@ -1940,6 +2021,7 @@ export class GreSessionStore {
       if (context) {
         trackGameResume('resumed', context, {
           ...detail,
+          ...this.replayEngine,
           durationMs,
           replayMs: this.browserReplayMs,
           ...this.resumeProgress(),
@@ -1951,6 +2033,7 @@ export class GreSessionStore {
     if (context) {
       trackGameResume('failed', context, {
         ...detail,
+        ...this.replayEngine,
         ...reached,
         ...this.resumeProgress(),
         durationMs,
