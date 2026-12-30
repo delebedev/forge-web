@@ -12,13 +12,9 @@ import styles from './TableNotices.module.css'
  * Who a quiet board says is thinking. It never says who has to act, so only the last other player in the game can
  * be named.
  */
-export function thinkingTable(
-  board: BoardSnapshot,
-  friend: boolean,
-  names: PlayerNames | undefined,
-): ThinkingTable {
+export function thinkingTable(board: BoardSnapshot, names: PlayerNames | undefined): ThinkingTable {
   if (!names) {
-    return friend ? 'friend' : board.seatBoards ? 'pod' : 'duel'
+    return board.seatBoards ? 'pod' : 'duel'
   }
   const left = remaining(board)
   const name = left.length === 1 ? names.get(left[0]!) : undefined
@@ -29,14 +25,12 @@ export function thinkingTable(
 export function TableNotices({
   board,
   live,
-  friend,
   people,
   names,
   opening,
 }: {
   board: BoardSnapshot
   live: boolean
-  friend: boolean
   people: TablePeople | null
   names: PlayerNames | undefined
   /** The opening-hand panel already says what the player waits for. */
@@ -44,7 +38,7 @@ export function TableNotices({
 }) {
   const thinking = useOpponentThinking(
     thinkingInputOf(board, live && !opening),
-    thinkingTable(board, friend, names),
+    thinkingTable(board, names),
   )
   const playing = live && !!people && !board.gameOver && !board.outcome
   const away = playing ? awayNotice(board, people) : null

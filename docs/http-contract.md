@@ -10,8 +10,7 @@ running server over HTTP.
 
 Private tables and pods keep their HTTP bodies alongside their socket messages
 in `server/contract/table-wire.ts` and `server/contract/pod-wire.ts` respectively.
-The two-player rooms (`/api/friends/rooms`)
-stay in `wire-schemas.ts`. The body of `POST /api/game-health` is in
+The body of `POST /api/game-health` is in
 `server/contract/game-health.ts`; unlike the others it rejects unknown fields.
 
 `responseSchemas` maps each `METHOD /path` and status to its JSON body schema.
@@ -75,37 +74,19 @@ An operator can send a signed-in player a short plain-text letter. Every respons
 
 Operator routes take the bearer token of the replay export and answer 404 without it.
 
-## Private tables
+## Friends' relay access
 
 Home and Play check `GET /api/friends/availability` without credentials. It
-returns `{ enabled: boolean }` without creating a session. On the origin set by `LEYLINE_WEB_FRIENDS_PREVIEW_ORIGIN`, both browsers first
-request `GET /api/friends/status`. It issues or reuses a session cookie scoped
-to `/api/friends` (HttpOnly, SameSite=Lax, Secure on HTTPS). Neither seat needs
-an account. The host creates a two-player room with an empty `POST /api/friends/rooms`.
-A missing browser cookie returns 401. A 201 response contains a random code and
-`expiresAt` as Unix milliseconds. The server returns 409 if the host already
-has a table, 429 for creation limits and 503 at capacity. An empty setting
-keeps discovery false and leaves the session, room and socket routes unregistered.
-
-`/api/friends/socket/<code>` upgrades the same-origin request using the table
-cookie. Text events have the `FriendRelayEventSchema` shape: who is in the two
-seats, and when the room expires. The server forwards only binary peer packets.
-Kind 0 carries validated JSON for deck selection, catalog lookups and next-game
-choices. Kind 1 carries a big-endian 32-bit round number and the original GRE
-envelope. Only the host answers deck checks and catalog lookups.
-
-The first other browser to open the link claims seat two. Opening it again in the
-same browser within ten minutes asks for a fresh connection to that seat: the old
-one detaches before the new handshake, and the guest rebuilds its board from a full
-projection and the outstanding decision. After ten minutes the host can claim an
-informal win. A finished game's result and the host's next-game vote survive a
-guest reload. A rematch or a deck swap needs matching votes and starts a new match
-and seed. Host departure or a server restart ends the room.
+returns `{ enabled: boolean }` without creating a session. Browsers opening a
+table or a shared draft on the origin set by `LEYLINE_WEB_FRIENDS_PREVIEW_ORIGIN`
+first request `GET /api/friends/status`. It issues or reuses a session cookie scoped
+to `/api/friends` (HttpOnly, SameSite=Lax, Secure on HTTPS). No account is needed.
+An empty setting keeps discovery false and leaves the session, creation and socket
+routes unregistered. Tables and pods share the creation and connection limits.
 
 ## Private tables for up to four people
 
-These run beside the two-player rooms, on the same origin setting, cookie, creation and connection
-limits. [`table-wire.ts`](../server/contract/table-wire.ts) has every shape and says what each command
+[`table-wire.ts`](../server/contract/table-wire.ts) has every shape and says what each command
 needs. `server/table-lobby.ts` holds the rules of a table, `server/tables.ts` its connections.
 
 `POST /api/friends/tables` takes `{ format, name }` and answers 201 with `{ code }`. It answers 400

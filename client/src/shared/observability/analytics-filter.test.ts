@@ -39,14 +39,14 @@ function filter(
 
 describe('production analytics filter', () => {
   it('opts the existing tracker into performance without eagerly loading replay', () => {
-    expect(document).toContain('src="/analytics-filter.js?v=15"')
+    expect(document).toContain('src="/analytics-filter.js?v=16"')
     expect(document).toContain('src="https://a.forgeweb.app/script.js?v=3.3.1"')
     expect(document).toContain('data-performance="true"')
     expect(document).not.toContain('src="https://a.forgeweb.app/recorder.js?v=3.3.1"')
   })
 
   it('counts only page views in a table document, without the invite', () => {
-    for (const path of ['/play/friends', '/play/friend', '/play/table']) {
+    for (const path of ['/play/friends', '/play/table']) {
       const track = filter('forgeweb.app', false, false, false, undefined, path)
       const view = track({
         url: `${path}?as=2#invite`,
@@ -61,6 +61,14 @@ describe('production analytics filter', () => {
         expect(track({ url: '/decks' }, type)).toBe(false)
       }
     }
+  })
+
+  it('counts an old invite as not found without exposing its code', () => {
+    const track = filter('forgeweb.app', false, false, false, undefined, '/play/friend')
+    const view = track({ url: '/play/friend#invite', title: 'invite' })
+    expect(view).toMatchObject({ url: '/not-found', title: 'Forge Web /not-found' })
+    expect(JSON.stringify(view)).not.toContain('invite')
+    expect(track({ url: '/play/friend#invite', name: 'game-start' })).toBe(false)
   })
 
   it('keeps a linked position document out entirely', () => {

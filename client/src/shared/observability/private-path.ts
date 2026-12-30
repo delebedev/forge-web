@@ -2,6 +2,7 @@
  * Private tables and linked positions carry their data in the fragment. They stay out of custom
  * events and error reporting. `public/analytics-filter.js` lets a table send page views;
  * `session-replay.ts` keeps its lobby, and cuts the fragment of every page named here.
+ * Old invites can still reach a 404 with a code in the address.
  */
 export const PRIVATE_PAGES = 'friends?|table|position'
 const PRIVATE_PATH = new RegExp(`^/play/(${PRIVATE_PAGES})(/|$)`)

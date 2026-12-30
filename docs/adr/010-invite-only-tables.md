@@ -99,11 +99,10 @@ adds the saved tables to those opened meanwhile. It keeps looking for a file aft
 server that fails can give its tables back. A host who opens a second table on the new server during
 the change keeps both. [Running the server](../deployment.md#replace-it) has the order and the limits.
 
-The file also holds the [draft pods](016-shared-draft.md). Two-player rooms and the games of a pod end
-with every restart.
+The file also holds the [draft pods](016-shared-draft.md). The games of a pod end with every restart.
 
-Two-player rooms (`/api/friends/rooms`, `/play/friend#<code>`) stay for pages and links from before
-tables had a lobby. They can go a release later.
+Two-player rooms (`/api/friends/rooms`, `/play/friend#<code>`) ended at restart. They stayed briefly
+for pages and links from before tables had a lobby, then were removed.
 
 The [server's settings](../deployment.md#what-one-server-needs) name the one origin that may use the relay. The
 homepage and the app menu offer Play with a friend. The availability check creates no session. Only

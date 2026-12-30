@@ -20,7 +20,6 @@ export const ROUTES: Route[] = [
   { pattern: '/puzzles', component: 'puzzles' },
   { pattern: '/challenge/:challengeId', component: 'browser-challenge' },
   { pattern: '/play/friends', component: 'friends' },
-  { pattern: '/play/friend', component: 'friend' },
   { pattern: '/play/table', component: 'table' },
   { pattern: '/play/position', component: 'position' },
   { pattern: '/play/game', component: 'game' },

@@ -28,7 +28,7 @@ window controls overlay) and `browser` otherwise. Entering fullscreen during a
 match keeps the launch value. Use `visit-start` to compare document loads by
 mode. A load can be a reload and does not count an installation.
 
-Private tables at `/play/friends`, `/play/friend` and `/play/table` send page views, without the
+Private tables at `/play/friends` and `/play/table` send page views, without the
 invite, and session replay of everything but the game. They send no custom events, identity, Web
 Vitals or browser error reports. A linked position at `/play/position` sends nothing. Entering
 private play loads a separate document. Its limits last until the document closes, including visits
@@ -40,35 +40,16 @@ lists the seats people played. It holds every hand, so only the operator routes 
 typed name. Guests upload nothing, and a failed upload neither stops the game nor sends an error report. Everyone's
 board has the game's match id, so a bug report from the host or a guest leads to the file. The table log below has
 no match id. A concession answers no prompt, so one made while the engine is working can land a few
-messages earlier or later when the game is run again. Games at `/play/friend` and `/play/position` are not stored.
+messages earlier or later when the game is run again. Games at `/play/position` are not stored.
 
 Umami's page views show visits to the table pages. Tables, joins and games are
-counted only from the relay's server log. For the
-two-player rooms it writes
-INFO lines when a table is created, a guest joins or rejoins, a table ends (with
-its reason, duration, whether a guest ever joined, and relayed message and byte
-totals) and a creation is refused (busy host, rate limit, capacity). Every ended
-line says where the table was (`stage`: lobby, loading, playing or finished) and
-how many games started there (`games`). When the host's page closes its own
-table, its close reason gives both, plus why (`cause`: `close` for a closed tab,
-reload or navigation, `left` for Leave table, `guest-left`, `claimed`, `away`,
-`failed` for an engine failure, `protocol`), and `stageFrom` is `host`.
-Otherwise `stageFrom` is `relay`: the relay reads only each packet's kind byte,
-a game frame's round and the kind of a `loading`, `start`, `finished`, `vote`
-or `reset` control. It sees a game end only when a player votes for the next
-one or a guest rejoins a finished table, so a quiet table after a game reads
-`playing`.
-A host-left line without `cause` means the host's connection dropped without
-saying, for example a crash or lost network. Each line carries the number of
-open tables and tables with a guest. A table appears as a random id made only
-for these lines. Created, joined and ended lines name the host's browser
-(`host`), and joined and ended lines the guest's (`guest`), by the first 12 hex
-digits of a SHA-256 of its relay cookie, so returning browsers are countable; a
-signed-in player adds the account UUID (`hostAccount`, `guestAccount`). Lines
-never carry invite codes, socket paths, browser session cookies, client
-addresses or game content.
+counted only from the relay's server log. A table appears as a random id made
+only for these lines. Its `host` is the first 12 hex digits of a SHA-256 of its
+relay cookie, so returning browsers are countable. If signed in, the host's
+account UUID appears as `hostAccount`. Lines never carry invite codes, socket
+paths, browser session cookies, client addresses or game content.
 
-Tables for up to four people write one line each, `Table closed`, when they end:
+Tables write one line each, `Table closed`, when they end:
 `reason` (`host-closed`, `host-gone`, `shutdown` or `reservation-ended`), `format`, `stage` (lobby,
 starting or playing), `games`, `guests`, `rejoins`, `durationS`, `messages`,
 `bytes`, `open`, and the host's `host` and `hostAccount` as above. `pod` is true

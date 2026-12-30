@@ -40,9 +40,8 @@ function named(board: BoardSnapshot, who: TablePeople | null = people) {
 test('without a table the board is the very same object and its texts stay general', () => {
   const board = tableTargetBoard()
   expect(nameBoard(board, playerNames(board, null))).toBe(board)
-  expect(turnText(board, false)).toBe('Muldrotha, the Gravetide’s turn')
-  expect(turnText({ ...board, seatBoards: undefined }, false)).toBe('Opponent’s turn')
-  expect(turnText({ ...board, seatBoards: undefined }, true)).toBe('Your friend’s turn')
+  expect(turnText(board)).toBe('Muldrotha, the Gravetide’s turn')
+  expect(turnText({ ...board, seatBoards: undefined })).toBe('Opponent’s turn')
 })
 
 test('people and computers go by the names the table gave them', () => {
@@ -52,8 +51,8 @@ test('people and computers go by the names the table gave them', () => {
     [3, 'Bo'],
     [4, COMPUTER],
   ])
-  expect(turnText(tableBoard({ active: 3 }), false, names)).toBe('Bo’s turn')
-  expect(turnText(tableBoard({ active: 1 }), false, names)).toBe('Your turn')
+  expect(turnText(tableBoard({ active: 3 }), names)).toBe('Bo’s turn')
+  expect(turnText(tableBoard({ active: 1 }), names)).toBe('Your turn')
 })
 
 test('the same Curse names each enchanted player without becoming a spell target', () => {
@@ -67,7 +66,7 @@ test('the same Curse names each enchanted player without becoming a spell target
   ] as const) {
     const attachedTo = { kind: 'player' as const, seatId }
     const state = { ...board, battlefield: [{ ...curse, attachedTo }] }
-    const scene = project(state, 'priority', '', 0, undefined, false, false, names)
+    const scene = project(state, 'priority', '', 0, undefined, false, names)
     expect(scene.playerLinks).toEqual([
       { from: curse.instanceId, to: seatId, own: true, label: `Attached to ${name}` },
     ])
@@ -107,7 +106,7 @@ test('the binding holds the very prompt the named board shows, or it takes no an
 
 test('a spell on the stack says whose it is and whom it aims at', () => {
   const { board, names } = named(tableTargetBoard())
-  const [spell] = project(board, 'target', '', 0, undefined, false, false, names).stack
+  const [spell] = project(board, 'target', '', 0, undefined, false, names).stack
   expect(spell).toMatchObject({ player: 'Bo', seat: undefined })
   expect(spell?.caption).toContain('Ada')
   const [plain] = project(tableTargetBoard(), 'target', '').stack
@@ -135,7 +134,7 @@ test('a creature that must attack a person says their name in full', () => {
   }
   const who = { ...people, names: new Map([...people.names, [2, 'Ada, again']]) }
   const { names, board: shown } = named(board, who)
-  const scene = project(shown, 'attack', '', 0, undefined, false, false, names)
+  const scene = project(shown, 'attack', '', 0, undefined, false, names)
   expect(scene.refusal).toBe('Ox must attack Ada, again.')
   expect(scene.requirements.get(100)?.label).toBe('Attack Ada, again')
 })
@@ -147,7 +146,7 @@ test('a card offered from another hand says whose hand', () => {
   const action = { ...offer('Shock', { card: held }), zoneType: ZoneType.Hand }
   const offered = { ...board, nonHandActionCards: [{ action, card: held }] }
   const zones = (names?: ReadonlyMap<number, string>) =>
-    project(offered, 'priority', '', 0, undefined, false, false, names).outside.map((c) => c.zone)
+    project(offered, 'priority', '', 0, undefined, false, names).outside.map((c) => c.zone)
   expect(zones(named(board).names)).toContain('Bo’s hand')
   expect(zones()).toContain('Opponent hand')
 })
@@ -211,7 +210,7 @@ test('the log leaves the viewer and card names alone', () => {
 
 test('at a table of two the one other person replaces the opponent', () => {
   const { board, names } = named(targetingBoard())
-  expect(turnText({ ...board, activeSeatId: 2 }, false, names)).toBe('Ada’s turn')
+  expect(turnText({ ...board, activeSeatId: 2 }, names)).toBe('Ada’s turn')
   expect(board.prompt?.kind === 'targets' && board.prompt.candidates.map((c) => c.name)).toEqual([
     'Raging Goblin',
     'You',
@@ -242,13 +241,12 @@ test('the away notice names people still in the game', () => {
 
 test('a wait names a player only when one other is left', () => {
   const label = (board: BoardSnapshot) =>
-    thinkingLabelOf(shown, thinkingTable(board, false, named(board).names))
+    thinkingLabelOf(shown, thinkingTable(board, named(board).names))
   expect(label(tableBoard())).toBe('An opponent is thinking')
   expect(label(tableBoard({ out: [3, 4] }))).toBe('Ada is thinking')
 })
 
 test('the opening wait reads right for one, two and three others', () => {
-  expect(openingWaitText(false).heading).toBe('Your friend is choosing their opening hand')
   expect(openingWaitText(false, ['Ada'])).toEqual({
     heading: 'Ada is choosing their opening hand',
     detail: 'You choose yours next.',
@@ -284,7 +282,7 @@ test('a watched game calls every player, the near one too, by their commander', 
   for (const active of [1, 3]) {
     const board = tableBoard({ active })
     const names = commanderNames(board)
-    const scene = project(nameBoard(board, names), 'watch', '', 0, undefined, true, false, names)
+    const scene = project(nameBoard(board, names), 'watch', '', 0, undefined, true, names)
     expect([...names.values()]).toEqual(['Atraxa', 'Kraum', 'Muldrotha', 'Tymna the Weaver'])
     expect(scene.viewerName).toBe('Atraxa')
     expect(JSON.stringify([scene.rival, scene.piles, scene.stack])).not.toMatch(
@@ -297,7 +295,7 @@ test('a watched game counts the near hand it leaves out, and a match counts the 
   const board = tableBoard()
   const dealt = { ...board, hand: [], viewer: { ...board.viewer, handCount: 5 } }
   const watched = commanderNames(dealt)
-  expect(project(dealt, 'watch', '', 0, undefined, true, false, watched).ownHandCount).toBe(5)
+  expect(project(dealt, 'watch', '', 0, undefined, true, watched).ownHandCount).toBe(5)
   expect(project(board, 'priority', '', 0).ownHandCount).toBe(board.hand.length)
 })
 

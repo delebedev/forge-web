@@ -6,7 +6,7 @@ import { liveRelease } from '@shared/release/live-release'
 import * as router from '@shared/router'
 import type { RouteName } from './routes'
 
-// ShellRoot's views read browser globals when they load, and the friend route reads the hash.
+// ShellRoot's views read browser globals when they load, and the table route reads the hash.
 const previous = new Map<string, PropertyDescriptor | undefined>()
 function stub(key: string, value: unknown): void {
   previous.set(key, Object.getOwnPropertyDescriptor(globalThis, key))
@@ -81,7 +81,6 @@ test('an old page that cannot go on shows the reload notice on challenge and gam
 
 test('the reload notice stays off friends routes', () => {
   expect(render('friends', '/play/friends')).not.toContain(NOTICE)
-  expect(render('friend', '/play/friend')).not.toContain(NOTICE)
   expect(render('table', '/play/table')).not.toContain(NOTICE)
 })
 

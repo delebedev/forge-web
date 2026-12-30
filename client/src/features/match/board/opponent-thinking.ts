@@ -26,9 +26,6 @@ export const THINKING_STILL_AFTER_MS = 6000
 
 export const THINKING_LABEL = 'Opponent is thinking'
 export const STILL_THINKING_LABEL = 'Opponent is still thinking'
-/** At a friend table the other player is the viewer's friend. */
-export const FRIEND_THINKING_LABEL = 'Your friend is thinking'
-export const FRIEND_STILL_THINKING_LABEL = 'Your friend is still thinking'
 
 export type ThinkingInput = {
   /** A live match the viewer plays in: connected, started, not failed and not over. */
@@ -110,7 +107,6 @@ export function thinkingDueAt(state: ThinkingState): number | null {
 
 const labels = {
   duel: [THINKING_LABEL, STILL_THINKING_LABEL],
-  friend: [FRIEND_THINKING_LABEL, FRIEND_STILL_THINKING_LABEL],
   pod: ['An opponent is thinking', 'An opponent is still thinking'],
 } as const
 

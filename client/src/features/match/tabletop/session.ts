@@ -26,7 +26,6 @@ export type TableFrame = {
   onStopPassing?: () => void
   replay?: boolean
   spectator?: boolean
-  friend?: boolean
   /** What to call the other players at a private table; absent everywhere else. */
   names?: ReadonlyMap<number, string>
   view: BoardViewSnapshot
