@@ -80,10 +80,10 @@ in drafts or for signed-in players does not undo a release. Somebody has to noti
 
 ### When releases go out
 
-By themselves, after a change is merged and tested. A new engine goes out at the earliest 6 hours after the last one, and
-a new server waits while it would end a game of a shared draft. New pages go out at once. What had to wait leaves with the next merge that may go
-out, or on a timer, which may come hours late. [The exact rule](ci.md#releases-that-start-by-themselves) also says what stops them. A
-release started by hand goes out at any hour.
+By themselves, after a change is merged and tested. A new engine goes out at the earliest 6 hours after the last one. A release that changes only the
+server waits while it would end a game of a shared draft; one with a new engine does not, and can end such a game. New pages go out at once. What had
+to wait leaves with the next merge that may go out, or on a timer, which may come hours late. [The exact
+rule](ci.md#releases-that-start-by-themselves) also says what stops them. A release started by hand goes out at any hour.
 
 ## What one server needs
 
