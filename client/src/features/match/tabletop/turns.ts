@@ -53,20 +53,18 @@ export function turnDecision(board: BoardSnapshot, mode: 'play' | 'replay' | 'wa
   if (
     prompt?.kind === 'selectN' &&
     !prompt.automaticAction &&
+    prompt.selectNCandidates.length > 0 &&
+    prompt.selectNCandidates.every((c) => !c.staticChoice) &&
     ((!prompt.canCancel &&
       board.hand.length <= 7 &&
       prompt.selectNCandidates.every((c) =>
         board.hand.some((h) => h.instanceId === c.instanceId),
       )) ||
-      (prompt.canCancel &&
-        prompt.minSelect === 1 &&
+      (prompt.minSelect === 1 &&
         prompt.maxSelect === 1 &&
-        prompt.selectNCandidates.length > 0 &&
         prompt.selectNCandidates.every(
           (c) =>
-            !c.staticChoice &&
-            (c.weight ?? 1) === 1 &&
-            board.battlefield.some((b) => b.instanceId === c.instanceId),
+            (c.weight ?? 1) === 1 && board.battlefield.some((b) => b.instanceId === c.instanceId),
         )))
   ) {
     return 'select'

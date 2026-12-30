@@ -24,6 +24,8 @@ export type PromptPresentation = {
   interactionKey: number
   message: string
   source?: { instanceId: number; name: string }
+  /** Exact stack ability when the named card owns several effects. */
+  sourceAbilityId?: number
   canSubmit?: boolean
   waiting?: boolean
 }
@@ -94,6 +96,8 @@ export type SelectionPromptView = PromptPresentation & {
   kind: 'selectN'
   selectNCandidates: SelectNCandidate[]
   payingCost?: boolean
+  submitLabel?: string
+  weightUnit?: string
   minSelect?: number
   /** The submit label when an allowed empty answer declines, for example skipping an optional search. */
   declineLabel?: string

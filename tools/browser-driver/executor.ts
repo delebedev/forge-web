@@ -296,10 +296,6 @@ async function cardAction(
   )
 }
 
-/** What the button that submits a card selection can say; Learn names what the pick, or no pick, does. */
-const SUBMIT_SELECTION =
-  /^(?:Confirm(?: \(\d+\))?|Choose none|Done|Submit targets|Don't search|Take Lesson|Discard to draw|Do neither|Don't take a Lesson|Don't discard)$/
-
 async function promptButton(
   page: Page,
   proposal: CopilotProposal,
@@ -343,6 +339,9 @@ async function executePrompt(
   expected: { matchId: string; horizon: DecisionHorizon },
   actions: VisibleInteraction[],
 ): Promise<void> {
+  const selectionSubmit = page.locator('[data-prompt] [data-selection-submit]')
+  const submitSelection = () =>
+    click(page, expected, selectionSubmit, 'selection-submit', proposal.intent, actions)
   const ids =
     proposal.targets.length > 0
       ? proposal.targets.map((target) => target.instanceId)
@@ -419,7 +418,7 @@ async function executePrompt(
         return promptButton(page, proposal, expected, automatic, actions)
       }
       await choicesById(page, proposal, expected, ids, (id) => `[data-choice-id="${id}"]`, actions)
-      return promptButton(page, proposal, expected, SUBMIT_SELECTION, actions)
+      return submitSelection()
     }
     case 'pay_cost':
       await choicesById(
@@ -430,6 +429,9 @@ async function executePrompt(
         (id) => `[data-instance-id="${id}"]`,
         actions,
       )
+      if (await selectionSubmit.isVisible()) {
+        return submitSelection()
+      }
       return promptButton(page, proposal, expected, /^(?:Done paying|Pay cost)$/, actions)
     case 'auto_tap':
       // The page only says to pay: the engine picks the taps, so the proposed solution is not chosen here.

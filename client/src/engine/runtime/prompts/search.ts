@@ -1,3 +1,4 @@
+import { PROMPT_IDS } from '@engine/generated/prompt-catalog'
 import { selectionCountInstruction } from '@engine/state/gre-prompt-view'
 /**
  * Owns flat and grouped search selection under the shared interaction lifetime.
@@ -11,6 +12,17 @@ import { objectIsPhasedOut, requestSource } from '@engine/state/gre-tables'
 import { zoneTypeLabel } from '@engine/state/gre-labels'
 import { GroupingStyle, ZoneType, type Group, type GREToClientMessage } from '@engine/generated/gre'
 import type { PromptContext, PromptResponse, FamilyRequest } from './family'
+
+// A search prompt identifies a broad class. The source can state narrower
+// restrictions. Only the supplied ids determine what can be selected.
+const searchKinds = new Map<number, string>([
+  [PROMPT_IDS.SEARCH_BASIC_LAND, 'basic land'],
+  [PROMPT_IDS.SEARCH_CREATURE, 'creature'],
+  [PROMPT_IDS.SEARCH_ISLAND, 'Island'],
+  [PROMPT_IDS.SEARCH_SWAMP, 'Swamp'],
+  [PROMPT_IDS.SEARCH_MOUNTAIN, 'Mountain'],
+  [PROMPT_IDS.SEARCH_BASIC_PLAINS, 'basic Plains'],
+])
 
 export function searchPrompt(message: GREToClientMessage): FamilyRequest {
   const groupedReq = message.searchFromGroupsReq
@@ -83,12 +95,18 @@ export function searchPrompt(message: GREToClientMessage): FamilyRequest {
         : undefined
     const owner =
       knownOwner == null ? '' : knownOwner === context.viewerSeatId ? 'your ' : "opponent's "
-    const heading = `Search ${owner}${searchedZonesText(zones.map((id) => context.tables.zones.get(id)?.type))}`
+    const location = searchedZonesText(zones.map((id) => context.tables.zones.get(id)?.type))
+    const kind = searchKinds.get(message.prompt?.promptId ?? 0)
+    const soughtKind = kind
+      ? ' for ' +
+        (max === 1 ? (kind === 'Island' ? 'an ' : 'a ') + kind + ' card' : kind + ' cards')
+      : ''
+    const heading = `Search ${owner}${location}${soughtKind}`
     const view: SearchPromptView = {
       kind: 'search',
       interactionKey,
       message: heading,
-      ...requestSource(req?.sourceId, context.tables, context.cardMeta),
+      ...requestSource(req?.sourceId, context.tables, context.cardMeta, context.viewerSeatId),
       searchCandidates,
       minSelect: min,
       maxSelect: max || sought.size,

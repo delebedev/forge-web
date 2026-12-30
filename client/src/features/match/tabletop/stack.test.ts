@@ -421,3 +421,14 @@ test('a modal ability keeps separate lines and names only its proven targeted mo
   })
   expect(labels(retired)).not.toContain('Chosen mode:')
 })
+
+test('a self-trigger keeps its link without using a line to repeat its source', () => {
+  const sourceCard = entry({ instanceId: 41, name: 'Wall of Runes' })
+  const source = { instanceId: 41, name: sourceCard.name }
+  const [ability] = stackEntries(
+    [entry({ objectType: GameObjectType.Ability, sourceCard, triggeredBy: [source] })],
+    1,
+  )
+  expect(ability.cause).toBe('')
+  expect(ability.causes).toEqual([source])
+})

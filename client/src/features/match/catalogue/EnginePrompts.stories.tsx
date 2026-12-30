@@ -569,7 +569,9 @@ export const SearchOpponentLibrary: Story = {
     const request = opponentSearch.messages.at(-1)?.searchReq
     const { prompt, element, answers } = await openPrompt(mount, opponentSearch)
     await expect(
-      await prompt.findByRole('heading', { name: "Search opponent's library" }),
+      await prompt.findByRole('heading', {
+        name: "Search opponent's library for a creature card",
+      }),
     ).toBeVisible()
     const courser = await prompt.findByRole('button', { name: 'Centaur Courser' })
     await expect(courser).toBeEnabled()

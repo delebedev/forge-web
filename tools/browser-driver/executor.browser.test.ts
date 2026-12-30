@@ -382,7 +382,7 @@ void test('completes a local multi-selection before submitting the prompt', asyn
     <section data-prompt="selectN">
       <button id="first" data-choice-id="101" data-instance-id="101">first</button>
       <button id="second" data-choice-id="102" data-instance-id="102">second</button>
-      <button id="submit">Confirm (2)</button>
+      <button id="submit" data-selection-submit>Discard</button>
     </section>
   `,
     promptHorizon,
@@ -418,7 +418,38 @@ void test('completes a local multi-selection before submitting the prompt', asyn
     ),
     ['first', 'second', 'submit'],
   )
-  assert.match(result.actions.at(-1)?.control ?? '', /^button:.*Confirm/)
+  assert.equal(result.actions.at(-1)?.control, 'selection-submit')
+  await page.close()
+})
+
+void test('a sacrifice cost uses the selection control instead of the payment label', async () => {
+  const horizon: DecisionHorizon = {
+    kind: 'selectN',
+    promptKey: '9:12',
+    gameStateId: 9,
+    respId: 12,
+  }
+  const page = await fixture(
+    `<section data-prompt="selectN">
+       <button id="permanent" data-instance-id="101">Token</button>
+       <button id="submit" data-selection-submit>Sacrifice</button>
+     </section>`,
+    horizon,
+  )
+  const result = await executeProposal(
+    page,
+    proposal({
+      intent: 'pay_cost',
+      promptType: 'SelectNreq',
+      promptKey: '9:12',
+      gameStateId: 9,
+      respId: 12,
+      targets: [{ instanceId: 101, kind: 'card' }],
+      responseIds: [101],
+    }),
+    { matchId: 'match-1', horizon },
+  )
+  assert.equal(result.actions.at(-1)?.control, 'selection-submit')
   await page.close()
 })
 
@@ -436,7 +467,7 @@ for (const [label, picks] of [
     const page = await fixture(
       `<section data-prompt="selectN">
       <button id="lesson" data-choice-id="101">Environmental Sciences · Take Lesson</button>
-      <button id="submit">${label}</button>
+      <button id="submit" data-selection-submit>${label}</button>
     </section>`,
       learnHorizon,
     )

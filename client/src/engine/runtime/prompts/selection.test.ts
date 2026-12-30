@@ -16,6 +16,9 @@ import {
   GREMessageType,
   EffectCostType,
   GameObjectType,
+  ParameterType,
+  StaticList,
+  Visibility,
   ZoneType,
 } from '@engine/generated/gre'
 import type { GreTables, Zone } from '@engine/state/gre-tables'
@@ -423,6 +426,143 @@ test('static SelectN rejects candidates retained from a replaced subset', async 
   expect(sent).toHaveLength(0)
 })
 
+test('resolution selections name the consequence of confirming the offered cards', async () => {
+  const cases = [
+    {
+      promptId: 72,
+      sourceId: 15168,
+      picks: [102],
+      heading: 'Choose the legendary permanent to keep',
+      instruction: '1 of 1 permanent selected. The others leave the battlefield.',
+      outcome: 'Keep',
+    },
+    {
+      promptId: 180,
+      sourceId: 300,
+      picks: [102, 101],
+      heading: 'Choose permanents to sacrifice',
+      instruction: '2 of 2 permanents selected.',
+      outcome: 'Sacrifice',
+    },
+    {
+      promptId: 2035,
+      sourceId: 300,
+      picks: [102, 101],
+      heading: 'Put cards into your library',
+      instruction: '2 of 2 cards selected. Order them next.',
+      outcome: 'Order cards',
+    },
+    {
+      promptId: 1965,
+      sourceId: 300,
+      picks: [102],
+      heading: 'Choose a card for the battlefield',
+      instruction: '1 of 1 card selected. The rest go to your hand.',
+      outcome: 'Put onto battlefield',
+    },
+  ]
+  for (const { promptId, sourceId, picks, heading, instruction, outcome } of cases) {
+    const host = encodedPromptHarness()
+    host.tables.objects.set(300, { instanceId: 300, grpId: 600 })
+    // The legend rule's reserved source value does not name a card.
+    host.tables.objects.set(15168, { instanceId: 15168, grpId: 600 })
+    host.cardMeta.set(600, { grpId: 600, name: 'Spell source' })
+    host.owner.applyFamilyRequest({
+      type: GREMessageType.SelectNreq,
+      msgId: 10,
+      prompt: { promptId },
+      selectNReq: {
+        sourceId,
+        listType: 2,
+        idType: 1,
+        minSel: picks.length,
+        maxSel: picks.length,
+        ids: [101, 102],
+      },
+    })
+    const bound = bindingFor(host.owner, 'selectN')
+    expect(promptHeading(bound.view)).toBe(heading)
+    expect(bound.view.source?.name).toBe(promptId === 72 ? undefined : 'Spell source')
+    expect(bound.view.submitLabel).toBe(outcome)
+    expect(bound.view.canSubmit).toBe(false)
+    for (const id of picks) {
+      bound.controls.toggle(
+        bound.view.selectNCandidates.find((candidate) => candidate.instanceId === id)!,
+      )
+    }
+    expect(promptInstruction(viewFor(host.owner, 'selectN'))).toBe(instruction)
+    expect(await bound.controls.submit()).toBe(true)
+    expect(await decodeGre(host.sent[0])).toMatchObject({ selectNResp: { ids: picks } })
+  }
+})
+
+test('sacrifice payments name the card for the asking ability from the outer CardId', () => {
+  const host = promptHarness()
+  host.tables.objects.set(300, { instanceId: 300, grpId: 600 })
+  host.tables.objects.set(301, {
+    instanceId: 301,
+    type: GameObjectType.Ability,
+    parentId: 300,
+  })
+  host.tables.objects.set(302, {
+    instanceId: 302,
+    grpId: 601,
+    visibility: Visibility.Hidden,
+  })
+  host.cardMeta.set(600, { grpId: 600, name: 'Ashnod’s Altar' })
+  host.cardMeta.set(601, { grpId: 601, name: 'Hidden source' })
+  const apply = (msgId: number, sourceId: number) =>
+    host.owner.applyFamilyRequest({
+      type: GREMessageType.PayCostsReq,
+      msgId,
+      allowCancel: AllowCancel.Abort,
+      prompt: {
+        promptId: 1029,
+        parameters: [
+          { parameterName: 'CardId', type: ParameterType.Number, numberValue: sourceId },
+        ],
+      },
+      payCostsReq: {
+        effectCostReq: {
+          effectCostType: EffectCostType.Select,
+          costSelection: { ids: [101, 102], weights: [1, 1], minSel: 1, maxSel: 1 },
+        },
+      },
+    })
+  apply(10, 301)
+  const bound = bindingFor(host.owner, 'selectN')
+  expect(bound.view).toMatchObject({
+    message: 'Sacrifice a permanent to pay the cost',
+    instruction: '0 of 1 permanent selected.',
+    source: { instanceId: 300, name: 'Ashnod’s Altar' },
+    sourceAbilityId: 301,
+    payingCost: true,
+    submitLabel: 'Sacrifice',
+  })
+  apply(11, 302)
+  expect(viewFor(host.owner, 'selectN').source).toBeUndefined()
+})
+
+test('an open color choice uses the color list even when a color ID matches a card', async () => {
+  const host = encodedPromptHarness()
+  host.tables.objects.set(4, { instanceId: 4, grpId: 600, type: GameObjectType.Card })
+  host.cardMeta.set(600, { grpId: 600, name: 'Plains' })
+  host.owner.applyFamilyRequest({
+    type: GREMessageType.SelectNreq,
+    prompt: { promptId: 118 },
+    selectNReq: { minSel: 1, maxSel: 1, listType: 1, staticList: StaticList.Colors },
+  })
+  const view = viewFor(host.owner, 'selectN')
+  expect(promptHeading(view)).toBe('Choose a color')
+  expect(promptInstruction(view)).toBe('0 of 1 color selected.')
+  const red = view.selectNCandidates[3]!
+  expect(red).toMatchObject({ instanceId: 4, name: 'Red', staticChoice: true })
+  const bound = bindingFor(host.owner, 'selectN')
+  expect(bound.controls.toggle(red)).toBe(true)
+  expect(await bound.controls.submit()).toBe(true)
+  expect(await decodeGre(host.sent[0])).toMatchObject({ selectNResp: { ids: [4] } })
+})
+
 test('weighted cost selection validates the aligned candidate total', async () => {
   const sent: { type: string; payload: ClientToGREMessage }[] = []
   const tables: GreTables = {
@@ -487,7 +627,7 @@ test('weighted cost selection validates the aligned candidate total', async () =
   ])
 })
 
-test('Collect Evidence validates cardinality separately from finite weight bounds', async () => {
+test('Collect evidence 6 reports the mana value of cards selected for exile', async () => {
   const sent: { type: string; payload: ClientToGREMessage }[] = []
   const tables: GreTables = {
     objects: new Map([
@@ -511,6 +651,7 @@ test('Collect Evidence validates cardinality separately from finite weight bound
     type: 36,
     msgId: 48,
     gameStateId: 58,
+    prompt: { promptId: 12727 },
     payCostsReq: {
       effectCostReq: {
         effectCostType: 1,
@@ -529,21 +670,24 @@ test('Collect Evidence validates cardinality separately from finite weight bound
 
   expect(dispatch.prompt).toMatchObject({
     canSubmit: false,
-    instruction: '0 selected, 0 total. Reach at least 6 total.',
+    message: 'Collect evidence 6',
+    instruction: '0 of 6 mana value selected. Choose cards to exile from your graveyard.',
+    submitLabel: 'Exile cards',
+    weightUnit: 'mana value',
   })
   bindingFor(dispatch, 'selectN').controls.toggle(
     viewFor(dispatch, 'selectN').selectNCandidates![0]!,
   )
   expect(dispatch.prompt).toMatchObject({
     canSubmit: false,
-    instruction: '1 selected, 4 total. Reach at least 6 total.',
+    instruction: '4 of 6 mana value selected. Choose cards to exile from your graveyard.',
   })
   bindingFor(dispatch, 'selectN').controls.toggle(
     viewFor(dispatch, 'selectN').selectNCandidates![1]!,
   )
   expect(dispatch.prompt).toMatchObject({
     canSubmit: true,
-    instruction: '2 selected, 6 total. Ready to submit.',
+    instruction: '6 mana value selected. Exile the selected cards.',
   })
   await bindingFor(dispatch, 'selectN').controls.submit()
 

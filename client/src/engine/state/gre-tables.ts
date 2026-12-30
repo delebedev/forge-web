@@ -2,6 +2,9 @@ import {
   AnnotationType,
   GameObjectType,
   GameStateType,
+  Visibility,
+  ParameterType,
+  type Prompt,
   ZoneType,
   type GameObjectInfo,
   type GameStateMessage,
@@ -153,22 +156,70 @@ export function abilitySourceName(
     : (cardMeta.get(abilitySourceGrpId(ability, tables) ?? 0)?.name ?? undefined)
 }
 
+export function objectVisibleToViewer(object: GameObject, viewerSeatId: number): boolean {
+  return (
+    object.visibility === Visibility.Public ||
+    (object.visibility === Visibility.Private && object.viewers?.includes(viewerSeatId) === true)
+  )
+}
+
+export function visiblePromptObject(
+  object: GameObject | undefined,
+  tables: GreTables,
+  viewerSeatId: number,
+): GameObject | undefined {
+  if (!object || object.isFacedown) {
+    return undefined
+  }
+  const zoneType =
+    tables.zones.get(object.zoneId ?? 0)?.type ?? objectZoneType(object.instanceId, tables)
+  if (object.visibility == null) {
+    // Older frames may omit visibility for objects in public zones.
+    return zoneType === ZoneType.Hand ||
+      zoneType === ZoneType.Library ||
+      zoneType === ZoneType.Sideboard
+      ? undefined
+      : object
+  }
+  return objectVisibleToViewer(object, viewerSeatId) ? object : undefined
+}
+
+/** Only for questions whose first CardId names the source. Later ones can be counts. */
+export function promptCardId(prompt?: Prompt) {
+  const first = prompt?.parameters?.[0]
+  return first?.parameterName === 'CardId' && first.type === ParameterType.Number
+    ? first.numberValue
+    : undefined
+}
+
 /** The card a request names as its source, or nothing when that card is unknown to the viewer. */
 export function requestSource(
   sourceId: number | undefined,
   tables: GreTables,
   cardMeta: Map<number, CardMeta>,
-): { source?: { instanceId: number; name: string } } {
+  viewerSeatId?: number,
+): { source?: { instanceId: number; name: string }; sourceAbilityId?: number } {
   const object = tables.objects.get(sourceId ?? 0)
   if (!object) {
     return {}
   }
   const ability = object.type === GameObjectType.Ability
+  if (viewerSeatId != null) {
+    const parent = ability && object.parentId ? tables.objects.get(object.parentId) : undefined
+    if (
+      !visiblePromptObject(object, tables, viewerSeatId) ||
+      (parent && !visiblePromptObject(parent, tables, viewerSeatId))
+    ) {
+      return {}
+    }
+  }
   const name = ability
     ? abilitySourceName(object, tables, cardMeta)
     : objectLabel(object.instanceId, tables, cardMeta, '')
   const instanceId = (ability && object.parentId) || object.instanceId
-  return name ? { source: { instanceId, name } } : {}
+  return name
+    ? { source: { instanceId, name }, ...(ability && { sourceAbilityId: object.instanceId }) }
+    : {}
 }
 
 export function objectZoneType(instanceId: number, tables: GreTables): number {

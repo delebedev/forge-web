@@ -96,15 +96,14 @@ export async function selectionButtons(
   prompt: Locator,
   scope: SelectionScope,
   card: string,
+  offers?: Locator,
 ): Promise<Locator> {
   const name = card.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
   // A direct battlefield pick includes combat stats and keywords in the
   // accessible name. Scope to actual offered, toggleable cards by identity.
   const label = new RegExp('^' + name + '(?:$|, | · )', 'i')
-  const named = prompt
-    .getByRole('button', { name: label })
-    .and(page.locator('[aria-pressed]'))
-    .filter({ visible: true })
+  const matching = prompt.getByRole('button', { name: label }).and(page.locator('[aria-pressed]'))
+  const named = (offers ? matching.and(offers) : matching).filter({ visible: true })
   await expect(named.first()).toBeVisible({ timeout: 20_000 })
   const { board, options } = await selectionContext(page, named)
   const ids = selectionInstanceIds(board, scope, card, options)
@@ -141,8 +140,8 @@ async function selectionContext(page: Page, named: Locator) {
 }
 
 // Declining is still a decision about a particular player's zone.
-export async function requireSelectionDomain(page: Page, prompt: Locator, scope: SelectionScope) {
-  const choices = prompt.locator('[data-instance-id]').filter({ visible: true })
+export async function requireSelectionDomain(page: Page, offers: Locator, scope: SelectionScope) {
+  const choices = offers.and(page.locator('[data-instance-id]')).filter({ visible: true })
   const { board, options } = await selectionContext(page, choices)
   if (!selectionInstanceIds(board, scope, null, options).length) {
     throw new Error(`No offered ${scope.side} ${scope.zone} cards to decline`)

@@ -9,6 +9,7 @@ export function Decision({
   family,
   label,
   source,
+  reference,
   kind,
   compare = true,
   besideBoard = false,
@@ -25,6 +26,7 @@ export function Decision({
   family?: string
   label?: string
   source?: string
+  reference?: ReactNode
   kind?: string
   compare?: boolean
   besideBoard?: boolean
@@ -134,6 +136,7 @@ export function Decision({
           </fieldset>
           {compare && viewBoard}
         </div>
+        {!beside && reference}
       </dialog>
     </>
   )

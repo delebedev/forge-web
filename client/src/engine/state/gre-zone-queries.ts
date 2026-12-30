@@ -18,6 +18,7 @@ import {
   abilitySourceName,
   objectIsPhasedOut,
   objectName,
+  objectVisibleToViewer,
   objectZoneType,
   presentationObject,
 } from './gre-tables'
@@ -112,12 +113,7 @@ export function visibleLibraryTop(
     : null
 }
 
-export function objectVisibleToViewer(object: GameObject, viewerSeatId: number): boolean {
-  return (
-    object.visibility === Visibility.Public ||
-    (object.visibility === Visibility.Private && object.viewers?.includes(viewerSeatId) === true)
-  )
-}
+export { objectVisibleToViewer } from './gre-tables'
 
 function objectPrivateToViewer(object: GameObject, viewerSeatId: number): boolean {
   return object.visibility === Visibility.Private && object.viewers?.includes(viewerSeatId) === true
