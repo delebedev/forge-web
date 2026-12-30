@@ -64,11 +64,8 @@ graph TB
   A Leyline pin change therefore ships as a frontend release.
   A tab left open across a release learns of it from `/version.json`, which every build writes
   with its revision (`client/src/shared/release/live-release.ts`) and takes it without asking the
-  player. A move to another page reloads the tab at the chosen address (`client/src/app/page-update.ts`),
-  but not into, out of or during a game, during a draft, at a private table or while the page holds
-  something a reload would lose, such as an unsaved deck change. A game start also reloads the tab
-  before asking for engine files the site may no longer serve; the reloaded page starts the saved setup.
-  A notice asks for a reload only when an API answer or a file already failed on the old page.
+  player. [When a tab reloads itself, and when it never does](deployment.md#open-pages), is a promise to
+  players; `client/src/app/page-update.ts` decides it for a move to another page.
   When that check misses (it failed, timed out or the page is a cached copy), the live engine
   worker refuses a page of an older protocol with a `stalePage` reply, and the start reloads the
   same way. An old tab also reloads when the files of a match, puzzle, friends or table page are gone
