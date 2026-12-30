@@ -22,6 +22,7 @@ import { DeckTile } from './DeckTile'
 import { deckSummary, matchesFilters, type DeckContent } from './deck-value'
 import { useDecksSnapshot } from './decks-hooks'
 import { decksStore } from './decks-store'
+import { MovedDecks } from './MovedDecks'
 import { NEW_DECKS, OwnDeck, OtherDeckScreen } from './SavedDeckScreen'
 import { isReadyMadeDeck, useReadyMadeDecks } from './ready-made-decks'
 import tiles from './DeckTiles.module.css'
@@ -245,6 +246,7 @@ export function DecksView({ initialDeckId: openId }: { initialDeckId?: string })
           {deleted} is deleted.
         </p>
       )}
+      <MovedDecks />
       {!openId && unsaved && (
         <p role="alert">
           The last changes to {unsaved.snapshot().deck.name} are not saved.{' '}

@@ -1,4 +1,5 @@
-import { expect, test } from 'bun:test'
+import { expect, spyOn, test } from 'bun:test'
+import { decksStore } from '@features/decks/decks-store'
 import { savedGame } from './saved-game'
 
 test('a saved starter identifies its own list and turn even before setup picks a deck', () => {
@@ -56,6 +57,15 @@ test('a saved game only borrows the name of the same deck with the same list', (
   expect(savedGame(config, 3, { ...picked, content: '60 Plains' }).title).toBe(
     'Ezuri, Renegade Leader',
   )
+  const moved = spyOn(decksStore, 'currentId').mockImplementation((id) =>
+    id === 'pasted:1' ? 'mine' : id,
+  )
+  try {
+    expect(savedGame({ ...config, deckId: 'pasted:1' }, 3, picked).title).toBe('My elves')
+    expect(savedGame(config, 3, { ...picked, id: 'pasted:1' }).title).toBe('My elves')
+  } finally {
+    moved.mockRestore()
+  }
 })
 
 test('the resume title uses the commander name and its picture uses the saved edition', () => {

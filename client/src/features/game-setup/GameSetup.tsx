@@ -4,6 +4,7 @@ import { DeckBracket } from '@features/decks/DeckBracket'
 import { DeckSeat } from '@features/decks/DeckSeat'
 import { SeatsLayout, SeatsPanel, SurfaceHeader } from '@features/decks/DeckSurface'
 import { DeckTiles } from '@features/decks/DeckTiles'
+import { MovedDecks } from '@features/decks/MovedDecks'
 import { closeSeat, useOpenDeck, type SeatDeck } from '@features/decks/open-seat'
 import { useAccountScope } from '@features/decks/account-scope'
 import { useDecksSnapshot } from '@features/decks/decks-hooks'
@@ -48,7 +49,7 @@ export interface GameStartConfig {
   deck2List?: string
 }
 
-/** A pick remembered from an earlier visit may predate edits made in Decks. */
+/** A pick remembered from an earlier visit may predate edits made in Decks, or a move to the account. */
 function useCurrentList(deck: DeckDetail | null, show: (deck: DeckDetail) => void) {
   const library = useDecksSnapshot()
   const refreshed = useRef<string | null>(null)
@@ -57,6 +58,11 @@ function useCurrentList(deck: DeckDetail | null, show: (deck: DeckDetail) => voi
     latest.current = deck
   }, [deck])
   useEffect(() => {
+    const moved = deck && decksStore.current(deck)
+    if (moved && moved !== deck) {
+      show(moved)
+      return
+    }
     const saved = deck && library.decks.find(({ id }) => id === deck.id)
     const key = saved && JSON.stringify([saved.id, saved.name, saved.content])
     // The library loads one deck at a time.
@@ -111,7 +117,7 @@ export function GameSetup({
   browserAvailability: { status: 'available' } | { status: 'unavailable'; message: string }
 }) {
   const [gameType, setGameType] = useState<GameTypeId>(initialGameType)
-  const [picked, setPicked] = useState<DuelOpponent>(rememberedOpponent ?? 'random')
+  const [chosenOpponent, setPicked] = useState<DuelOpponent>(rememberedOpponent ?? 'random')
   const [checkingBrackets, checkBrackets] = useState(false)
   const session = useGreSessionSnapshot()
   const board = useBoardSnapshot()
@@ -121,14 +127,21 @@ export function GameSetup({
   const [fourPlayer, setFourPlayer] = useState(false)
   const library = useDecksSnapshot()
   const accountScope = useAccountScope(library.accountId)
+  const picked =
+    typeof chosenOpponent === 'string' ? chosenOpponent : decksStore.current(chosenOpponent)
   const [pod, setPod] = useState<{ scope: number; picks: Record<number, DeckDetail> }>({
     scope: accountScope,
     picks: {},
   })
   useLayoutEffect(() => {
     onSetupChange?.()
-  }, [accountScope, fourPlayer, gameType, onSetupChange, picked, playerDeck, pod])
-  const podPicks = pod.scope === accountScope ? pod.picks : {}
+  }, [accountScope, chosenOpponent, fourPlayer, gameType, onSetupChange, playerDeck, pod])
+  const podPicks = Object.fromEntries(
+    Object.entries(pod.scope === accountScope ? pod.picks : {}).map(([seat, deck]) => [
+      seat,
+      decksStore.current(deck),
+    ]),
+  )
   const opponentPicks = playablePicks(podPicks, library.decks)
   const commander = gameType === 'commander'
   const hint = browserHint(fourPlayer ? 'four-player' : 'duel')
@@ -202,7 +215,7 @@ export function GameSetup({
   }
   const formatSelections = useRef<Partial<Record<GameTypeId, DeckDetail>>>({})
   useCurrentList(playerDeck, onShowDeck)
-  useCurrentList(typeof picked === 'string' ? null : picked, rememberDuel)
+  useCurrentList(typeof chosenOpponent === 'string' ? null : chosenOpponent, rememberDuel)
 
   /** The seats, from 1, of decks the player saved, also while the library is loading. */
   const savedSeats = (decks: (DeckDetail | null)[]) =>
@@ -272,14 +285,17 @@ export function GameSetup({
     setFourPlayer(false)
     setPicked((opponent) => (opponent === 'mirror' ? 'random' : opponent))
     onGameTypeChange?.(type)
+    const last = formatSelections.current[type]
     onShowDeck(
-      formatSelections.current[type] ??
-        startersFor(type === 'commander' ? type : 'constructed')[0]!,
+      last
+        ? decksStore.current(last)
+        : startersFor(type === 'commander' ? type : 'constructed')[0]!,
     )
   }
 
   return (
     <div className={styles.lobby}>
+      <MovedDecks />
       <SeatsLayout
         onPlay={(deck) => choose(deck, 'saved')}
         open={open}

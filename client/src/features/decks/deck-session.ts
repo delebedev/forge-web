@@ -60,7 +60,7 @@ export class DeckSession {
   private writing: Promise<void> | null = null
   private timer: ReturnType<typeof setTimeout> | undefined
   private listeners = new Set<() => void>()
-  private readonly keeper: DeckKeeper
+  private keeper: DeckKeeper
   private readonly content: (deck: DeckView) => DeckContent
 
   constructor(
@@ -119,12 +119,9 @@ export class DeckSession {
   private async write(): Promise<void> {
     while (this.changed && !this.newer) {
       this.changed = false
+      const { keeper } = this
       try {
-        const result = await this.keeper.write(
-          this.state.id,
-          storedDeck(this.state.deck),
-          this.base,
-        )
+        const result = await keeper.write(this.state.id, storedDeck(this.state.deck), this.base)
         if ('newer' in result) {
           this.changed = true
           this.newer = result.newer
@@ -134,7 +131,7 @@ export class DeckSession {
           this.base = saved
           this.changed ||= problem !== null
           this.set({
-            id: saved.id,
+            id: keeper === this.keeper ? saved.id : this.state.id,
             save: problem ? 'failed' : this.changed ? 'unsaved' : 'saved',
             error: problem,
           })
@@ -151,6 +148,12 @@ export class DeckSession {
         return
       }
     }
+  }
+
+  /** The deck is kept elsewhere from now on, under another id. */
+  moved(id: string, keeper: DeckKeeper): void {
+    this.keeper = keeper
+    this.set({ id })
   }
 
   /** The deck is being deleted, so nothing of it is saved any more. */

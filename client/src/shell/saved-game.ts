@@ -2,6 +2,7 @@ import { gameCard } from '../../../content/decks/starter-decks'
 import type { GreStartConfig } from '@engine/runtime/start'
 import { deckDetailToGreDeck } from '@engine/runtime/gre-match'
 import type { DeckDetail } from '@shared/api/contracts'
+import { decksStore } from '@features/decks/decks-store'
 
 /** Setup may already show a different deck. Only use a remembered name for the same list. */
 export function savedGame(config: GreStartConfig, turn: number, picked: DeckDetail | null) {
@@ -13,9 +14,12 @@ export function savedGame(config: GreStartConfig, turn: number, picked: DeckDeta
       : 'Game'
   const line = /\[Commander\]\s*\d+\s+([^\r\n]+)/i.exec(seat1Deck ?? '')?.[1]?.trim()
   const { cardName: commander, printing } = gameCard(line ?? '')
+  // Either may still have the id from before the deck moved to the account.
+  const samePick =
+    picked && deckId && decksStore.currentId(picked.id) === decksStore.currentId(deckId)
   const name = deckId?.startsWith('precon:')
     ? deckId.slice(7)
-    : picked && picked.id === deckId && deckDetailToGreDeck(picked) === seat1Deck
+    : samePick && deckDetailToGreDeck(picked) === seat1Deck
       ? picked.name
       : undefined
   const title = challengeId ? label : name || commander

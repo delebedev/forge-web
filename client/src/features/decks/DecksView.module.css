@@ -57,3 +57,8 @@
   border: 1px solid var(--public-line);
   pointer-events: none;
 }
+
+/* Above an open deck, which covers the page. */
+.moved {
+  z-index: 61;
+}

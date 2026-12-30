@@ -198,7 +198,8 @@ then it can't start a game. A link leaves the paste field open.
 - `DeckSurface.tsx` keeps the seats and current choice together while switching views.
 - `ImportDeck.tsx` handles paste, parsing and opening the result.
 - `deck-session.ts` coordinates edits and saves. `decks-store.ts` owns the library and selection.
-- `browser-decks.ts` keeps local decks available in this browser. Account decks use the server.
+- `browser-decks.ts` keeps the decks of players without an account in this browser. Account decks use the server. Once there is
+  an account, `decks-store.ts` moves them there. A deck that cannot move stays, and the next page load tries again.
 
 ## Gameplay boundary
 

@@ -87,6 +87,32 @@ describe('deck routes', () => {
     expect((await put('Second tab', newer)).status).toBe(200)
   })
 
+  test('a deck sent again under the id the page chose is made once', async () => {
+    server = testServer()
+    const ann = await server.signIn()
+    const bob = await server.signIn()
+    const put = (id: string, { cookie, playerId }: typeof ann, body: object) =>
+      server!.request(`/api/decks/${id}`, {
+        method: 'PUT',
+        headers: { Cookie: cookie, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...deck(playerId), ...body }),
+      })
+    const id = crypto.randomUUID()
+    const sent = { replaces: deck(ann.playerId), create: true }
+    expect((await put(id, ann, { replaces: sent.replaces })).status).toBe(404)
+    expect((await put('pasted:0123456789abcdef', ann, sent)).status).toBe(404)
+    for (let time = 0; time < 2; time++) {
+      const saved = await put(id, ann, sent)
+      expect(saved.status).toBe(200)
+      expect(await saved.json()).toMatchObject({ id, playerId: ann.playerId })
+    }
+    expect((await put(id, ann, { ...sent, name: 'Renamed' })).status).toBe(200)
+    expect((await put(id, ann, sent)).status).toBe(409)
+    expect((await put(id, bob, sent)).status).toBe(404)
+    expect(server.services.decks.list(ann.playerId)).toHaveLength(1)
+    expect(server.services.decks.list(bob.playerId)).toEqual([])
+  })
+
   test('decks belong to the signed-in player', async () => {
     server = testServer()
     const { cookie, playerId } = await server.signIn()
@@ -137,7 +163,12 @@ describe('DeckStore', () => {
 
   test('a full library refuses another deck', () => {
     const store = new DeckStore(testDatabase(), 1)
-    store.create('p1', deck('p1'))
+    const { id } = store.create('p1', deck('p1'))
+    const again = deck('p1', { name: 'Again' })
+    expect(() => store.update('p1', crypto.randomUUID(), again, again, true)).toThrow(
+      'Your library is full',
+    )
+    expect(store.update('p1', id, again, deck('p1'), true)).toMatchObject({ name: 'Again' })
     expect(() => store.create('p1', deck('p1'))).toThrow(
       'Your library is full. Delete a deck to save another.',
     )

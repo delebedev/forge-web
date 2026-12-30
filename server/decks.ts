@@ -1,5 +1,5 @@
 import type { Database } from 'bun:sqlite'
-import type { ZodType } from 'zod'
+import { z, type ZodType } from 'zod'
 import { requireOwnedPlayer, requirePlayer } from './auth/routes.ts'
 import { type WebAuth } from './auth/web-auth.ts'
 import { writeTransaction } from './platform/db.ts'
@@ -15,6 +15,7 @@ import {
 import { Logger } from './platform/log.ts'
 import {
   CreateDeckRequestInputSchema,
+  MAX_DECKS,
   MAX_DECK_NAME_LENGTH,
   type CreateDeckRequest,
   type DeckView,
@@ -40,7 +41,6 @@ function withDefaults(request: CreateDeckRequest): DeckRequest {
 
 export const OUT_OF_DATE_DECK_SAVE =
   'This page is out of date. Reload the page, then save your deck again.'
-export const MAX_DECKS = 200
 const MAX_SECTION_CARDS = 250
 const MAX_COMMANDERS = 2
 const MAX_CARD_NAME_LENGTH = 200
@@ -196,46 +196,51 @@ export class DeckStore {
   create(playerId: string, request: DeckRequest): DeckView {
     validateDeck(request)
     const id = crypto.randomUUID()
-    writeTransaction(this.db, () => {
-      const { count } = this.db
-        .query('SELECT COUNT(*) AS count FROM decks WHERE player_id = ?')
-        .get(playerId) as {
-        count: number
-      }
-      if (count >= this.maxDecks) {
-        throw deckRejected(['Your library is full. Delete a deck to save another.'])
-      }
-      this.db
-        .query(
-          'INSERT INTO decks (deck_id, player_id, name, tile_name, format, cards, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
-        )
-        .run(
-          id,
-          playerId,
-          request.name,
-          tileName(request),
-          request.format,
-          encodeCards(
-            request.mainDeck,
-            request.sideboard,
-            request.commandZone,
-            request.companions ?? [],
-          ),
-          new Date().toISOString(),
-        )
-    })
-    return this.find(playerId, id)!
+    return writeTransaction(this.db, () => this.insert(playerId, id, request))!
+  }
+
+  /** Null when the id is another player's. */
+  private insert(playerId: string, id: string, request: DeckRequest): DeckView | null {
+    const { count } = this.db
+      .query('SELECT COUNT(*) AS count FROM decks WHERE player_id = ?')
+      .get(playerId) as {
+      count: number
+    }
+    if (count >= this.maxDecks) {
+      throw deckRejected(['Your library is full. Delete a deck to save another.'])
+    }
+    this.db
+      .query(
+        'INSERT INTO decks (deck_id, player_id, name, tile_name, format, cards, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT (deck_id) DO NOTHING',
+      )
+      .run(
+        id,
+        playerId,
+        request.name,
+        tileName(request),
+        request.format,
+        encodeCards(
+          request.mainDeck,
+          request.sideboard,
+          request.commandZone,
+          request.companions ?? [],
+        ),
+        new Date().toISOString(),
+      )
+    return this.find(playerId, id)
   }
 
   /**
    * Replaces a deck's contents, keeping the choice for older clients that omit it. A deck that is no
-   * longer the one it `replaces` stays as it is and comes back as `newer`.
+   * longer the one it `replaces` stays as it is and comes back as `newer`. With `create` a deck
+   * that is not there is made under this id.
    */
   update(
     playerId: string,
     deckId: string,
     request: DeckRequest,
     replaces?: DeckContents,
+    create = false,
   ): DeckView | { newer: DeckView } | null {
     validateDeck(request)
     return writeTransaction(this.db, () => {
@@ -243,7 +248,7 @@ export class DeckStore {
         .query(`SELECT ${COLUMNS} FROM decks WHERE deck_id = ? AND player_id = ?`)
         .get(deckId, playerId) as DeckRow | null
       if (!row) {
-        return null
+        return create ? this.insert(playerId, deckId, request) : null
       }
       const current = toView(row)
       // An older tab may flush an edit without a comparison on page exit.
@@ -339,15 +344,17 @@ export function deckRoutes(auth: WebAuth, decks: DeckStore): Routes {
         return deck ? json(deck) : empty(404)
       },
       PUT: async (ctx) => {
-        const { replaces, ...request }: UpdateDeckRequest = await readDeckRequest(
+        const { replaces, create, ...request }: UpdateDeckRequest = await readDeckRequest(
           ctx,
           UpdateDeckRequestInputSchema,
         )
+        const deckId = ctx.params['deckId'] ?? ''
         const deck = decks.update(
           requireOwnedPlayer(auth, ctx, request.playerId),
-          ctx.params['deckId'] ?? '',
+          deckId,
           withDefaults(request),
           replaces,
+          create && z.uuid().safeParse(deckId).success,
         )
         if (deck && 'newer' in deck) {
           return json(deck.newer, 409)

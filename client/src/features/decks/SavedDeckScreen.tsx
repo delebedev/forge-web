@@ -1,6 +1,7 @@
 import {
   useCallback,
   useEffect,
+  useRef,
   useState,
   useSyncExternalStore,
   type ComponentProps,
@@ -118,12 +119,12 @@ export function SavedDeckScreen({
   onPlay: (deck: SavedDeck) => void
   onDuplicate: (deck: DeckContent) => void
   onDelete: () => void
-  /** A new deck got its place, so it can be opened again by its id. */
+  /** The deck got its place, or another one, so it can be opened again by this id. */
   onKept?: (id: string) => void
 }) {
   const { id, deck, save, error } = useSyncExternalStore(session.subscribe, session.snapshot)
   const { copy, note } = useCopyAsText(deck)
-  const [isNew] = useState(id === null)
+  const known = useRef(id)
 
   useEffect(() => {
     window.addEventListener('pagehide', session.leavePage)
@@ -133,9 +134,12 @@ export function SavedDeckScreen({
     }
   }, [session])
   useEffect(() => {
-    if (isNew && id) {
-      const { deck } = session.snapshot()
-      trackDeckSaved({ id, format: deck.format, cards: deck.cards }, 'create')
+    if (id && id !== known.current) {
+      if (known.current === null) {
+        const { deck } = session.snapshot()
+        trackDeckSaved({ id, format: deck.format, cards: deck.cards }, 'create')
+      }
+      known.current = id
       onKept?.(id)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- Only the new id matters.
@@ -258,9 +262,13 @@ export function OwnDeck({
   onDelete: (session: DeckSession) => void
 }) {
   const [opened, setOpened] = useState<{ id: string; session?: DeckSession; error?: string }>()
-  const isMade = made !== null && [null, id].includes(made.snapshot().id)
+  const now = decksStore.currentId(id)
+  const isMade = made !== null && [null, now].includes(made.snapshot().id)
+  // A deck that moved to the account stays open under its new id.
+  const own = opened && (opened.id === id || opened.session?.snapshot().id === now) ? opened : null
+  const isOpen = isMade || own?.session !== undefined
   useEffect(() => {
-    if (isMade) {
+    if (isOpen) {
       return
     }
     let active = true
@@ -276,8 +284,7 @@ export function OwnDeck({
     return () => {
       active = false
     }
-  }, [id, isMade])
-  const own = opened?.id === id ? opened : undefined
+  }, [id, isOpen])
   const session = isMade ? made : own?.session
   return session ? (
     <SavedDeckScreen

@@ -20,6 +20,7 @@ import { STORAGE_KEY_GAME_PLAYER } from '@shared/home'
 import type { DeckDetail } from '@shared/api/contracts'
 import { useRouter } from '@shared/router'
 import { COMMANDER_DECKS, PRECONSTRUCTED_DECKS, startersFor } from './preconstructed'
+import { decksStore } from '@features/decks/decks-store'
 import { useAuthSnapshot } from '@shared/auth/hooks'
 import { GameSetup, type GameStartConfig } from './GameSetup'
 import {
@@ -193,9 +194,11 @@ export function GameSetupRoute() {
         onShowDeck={(deck) => {
           selectionRef.current = deck
           setPlayerDeck(deck)
+          // The deck may have moved to the account since it was picked.
+          const same = (id: string | undefined) => !!id && decksStore.currentId(id) === deck.id
           if (
-            loadStoredDeck(STORAGE_KEY_GAME_PLAYER)?.id === deck.id ||
-            (deck.hasCommander && pickedIds.current.has(deck.id))
+            same(loadStoredDeck(STORAGE_KEY_GAME_PLAYER)?.id) ||
+            (deck.hasCommander && [...pickedIds.current].some(same))
           ) {
             saveStoredDeck(STORAGE_KEY_GAME_PLAYER, deck)
           }
