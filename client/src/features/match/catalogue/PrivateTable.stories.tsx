@@ -290,13 +290,15 @@ export const PressAcrossResize: Story = {
       card.setPointerCapture = fn()
       try {
         await fireEvent.pointerDown(card, at)
-        area.style.width = '80%'
+        const before = area.offsetWidth
+        area.style.maxWidth = '80%'
         await frame()
         await frame()
+        await expect(area.offsetWidth).toBeLessThan(before)
         await fireEvent.pointerUp(card, at)
       } finally {
         card.setPointerCapture = capture
-        area.style.removeProperty('width')
+        area.style.removeProperty('max-width')
       }
     }
     await frame()
