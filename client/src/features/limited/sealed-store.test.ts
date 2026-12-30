@@ -2,6 +2,8 @@ import { afterEach, beforeEach, expect, it, spyOn } from 'bun:test'
 import * as reporting from '@shared/observability/reporting'
 import { authStore } from '@shared/auth/auth'
 import { courseRecordServer } from '@shared/api/course-records-test-server'
+import { CourseConflict, deleteCourse, loadCourse, saveCourse } from '@shared/api/course-records'
+import { localStore } from '@shared/browser-storage'
 import { installCardIndexForTest } from '@shared/cards/card-index'
 import { testCardIndex } from '@shared/cards/card-index-test-fixtures'
 import type { LimitedEngine } from './limited-engine'
@@ -117,4 +119,183 @@ it('a failed reload says so and keeps the builder for a retry', async () => {
   expect(store.snapshot().error).toBe(
     'This course changed in another window. Reloading it failed: The course could not be loaded (503).',
   )
+})
+
+const build = (quantity: number) => ({
+  mainDeck: [
+    { cardName: 'Bear', quantity: 1, printing: { setCode: 'FDN', collectorNumber: '3' } },
+    { cardName: 'Forest', quantity },
+  ],
+  sideboard: [{ cardName: 'Elk', quantity: 1 }],
+})
+
+it('leaving and reopening resumes the unsubmitted edit, including its sideboard and printing', async () => {
+  const store = new SealedStore(engine)
+  await store.startSealed('FDN')
+  await store.saveBuild?.(build(3))
+  store.reset()
+  const reopened = new SealedStore(engine)
+  await reopened.tryResume()
+  expect(reopened.snapshot().build).toEqual(build(3))
+  expect(reopened.snapshot().matchLaunch).toBeNull()
+  expect(server.document(EVENT)).toMatchObject({ phase: 'deck_build', deck: null })
+})
+
+it('quick edits survive a page reopen and a delayed response without submitting the deck', async () => {
+  const store = new SealedStore(engine)
+  await store.startSealed('FDN')
+  let release!: () => void
+  const gate = new Promise<void>((resolve) => (release = resolve))
+  let storedLatest!: () => void
+  const latestSaved = new Promise<void>((resolve) => (storedLatest = resolve))
+  let waiting = true
+  globalThis.fetch = (async (input, init) => {
+    const response = await server.fetch(input, init)
+    if (init?.method === 'PUT' && waiting) {
+      waiting = false
+      await gate
+    }
+    if (
+      init?.method === 'PUT' &&
+      server.document(EVENT)?.deckInProgress?.build.mainDeck[1]?.quantity === 4
+    ) {
+      storedLatest()
+    }
+    return response
+  }) as typeof fetch
+  await store.saveBuild?.(build(2))
+  await store.saveBuild?.(build(4))
+  store.reset()
+  const reopened = new SealedStore(engine)
+  try {
+    await reopened.tryResume()
+    expect(reopened.snapshot().build).toEqual(build(4))
+    await latestSaved
+    expect(server.document(EVENT)).toMatchObject({
+      deckInProgress: { build: build(4) },
+      phase: 'deck_build',
+      deck: null,
+    })
+  } finally {
+    release()
+  }
+})
+
+it('saving an edit keeps the submitted deck and never queues the next match', async () => {
+  const store = new SealedStore(engine)
+  await store.startSealed('FDN')
+  await store.submitDeck(['Bear'], ['Elk'])
+  const submitted = (await loadCourse(EVENT))!
+  expect(submitted.document.phase).toBe('games')
+  await store.editCourse(submitted)
+  await store.saveBuild?.(build(39))
+  const reopened = new SealedStore(engine)
+  await reopened.editCourse((await loadCourse(EVENT))!)
+  expect(reopened.snapshot()).toMatchObject({ build: build(39), matchLaunch: null })
+  expect(server.document(EVENT)).toMatchObject({
+    phase: 'games',
+    deck: submitted.document.deck,
+    deckInProgress: { build: build(39) },
+  })
+})
+
+it('a stale tab cannot replace a newer edit or submit it as its own', async () => {
+  const left = new SealedStore(engine)
+  const right = new SealedStore(engine)
+  await left.startSealed('FDN')
+  await right.tryResume()
+  await left.saveBuild?.(build(3))
+  expect(await right.saveBuild?.(build(7))).toBe(false)
+  await right.submitDeck(['Bear'], [])
+  const reopened = new SealedStore(engine)
+  await reopened.tryResume()
+  expect(reopened.snapshot().build).toEqual(build(3))
+  expect(server.document(EVENT)).toMatchObject({ phase: 'deck_build', deck: null })
+})
+
+it('another browser starts a separate edit sequence from an account snapshot', async () => {
+  const store = new SealedStore(engine)
+  await store.startSealed('FDN')
+  const opened = (await loadCourse(EVENT))!
+  server.put(
+    EVENT,
+    {
+      ...opened.document,
+      deckInProgress: { id: 'previous', writer: 'other-browser', version: 7, build: build(2) },
+    },
+    2,
+  )
+  const reopened = new SealedStore(engine)
+  await reopened.tryResume()
+  await reopened.saveBuild?.(build(4))
+  const current = (await loadCourse(EVENT))!.document.deckInProgress
+  expect(current).toMatchObject({ version: 1, build: build(4) })
+  expect(current?.writer).not.toBe('other-browser')
+})
+
+it('a deleted guest pool cannot be restored by an older revision over its replacement', async () => {
+  authStore.clear()
+  const set = 'GUEST'
+  const event = `Sealed_${set}_20260307`
+  const tombstone = `forge:course-deleted:${event}`
+  localStore.removeItem('forge:courses')
+  try {
+    const store = new SealedStore(engine)
+    await store.startSealed(set)
+    const stale = (await loadCourse(event))!
+    await deleteCourse(stale)
+    const replacement = await saveCourse({
+      ...stale,
+      revision: 0,
+      document: { ...stale.document, pool: ['Wolf'] },
+    })
+    expect(replacement.revision).toBeGreaterThan(stale.revision)
+    expect(await saveCourse(stale).catch((error: unknown) => error)).toBeInstanceOf(CourseConflict)
+    expect((await loadCourse(event))!.document.pool).toEqual(['Wolf'])
+  } finally {
+    localStore.removeItem('forge:courses')
+    localStore.removeItem(tombstone)
+  }
+})
+
+it('a failed deck save leaves the pool and the latest edit available', async () => {
+  const store = new SealedStore(engine)
+  await store.startSealed('FDN')
+  globalThis.fetch = (async (input, init) =>
+    init?.method === 'PUT'
+      ? new Response(null, { status: 503 })
+      : server.fetch(input, init)) as typeof fetch
+  const report = spyOn(reporting, 'reportDiagnostic').mockImplementation(() => {})
+  try {
+    await store.saveBuild?.(build(5))
+    const reopened = new SealedStore(engine)
+    await reopened.editCourse((await loadCourse(EVENT))!)
+    expect(reopened.snapshot().build).toEqual(build(5))
+    expect(reopened.snapshot().pool.map((card) => card.name)).toEqual(['Bear', 'Elk'])
+    expect(server.document(EVENT)).toMatchObject({ phase: 'deck_build', deck: null })
+  } finally {
+    report.mockRestore()
+  }
+})
+
+it('a failed initial pool write can reopen the same boosters and retry', async () => {
+  const store = new SealedStore(engine)
+  globalThis.fetch = (async (input, init) =>
+    init?.method === 'PUT'
+      ? new Response(null, { status: 503 })
+      : server.fetch(input, init)) as typeof fetch
+  const report = spyOn(reporting, 'reportDiagnostic').mockImplementation(() => {})
+  try {
+    expect(await store.startSealed('FDN')).toBe(true)
+    const sealed = await loadCourse(EVENT)
+    expect(sealed?.document.pool).toEqual(['Bear', 'Elk'])
+    const reopened = new SealedStore(engine)
+    await reopened.tryResume()
+    expect(reopened.snapshot().pool.map((card) => card.name)).toEqual(['Bear', 'Elk'])
+    globalThis.fetch = server.fetch
+    await reopened.submitDeck(['Bear'], [])
+    expect(server.document(EVENT)).toMatchObject({ seed: sealed?.document.seed, phase: 'games' })
+  } finally {
+    report.mockRestore()
+  }
 })

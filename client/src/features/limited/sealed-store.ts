@@ -1,10 +1,12 @@
 import type { DraftCard } from '@shared/api/contracts'
 import {
   CourseConflict,
+  courseAccount,
   listCourses,
   loadCourse,
-  saveCourse,
+  saveOpenedSealedPool,
   type Course,
+  type CourseBuild,
 } from '@shared/api/course-records'
 
 import { webDraftCards } from '@shared/cards/catalog'
@@ -17,6 +19,7 @@ import {
   type LimitedMatchLaunch,
 } from './course'
 import { limitedEngine, type LimitedEngine } from './limited-engine'
+import { CourseEditor } from './course-build'
 
 export type SealedPhase = 'idle' | 'connecting' | 'deck_build' | 'playing' | 'finished'
 
@@ -27,7 +30,8 @@ export interface SealedSnapshot {
   phase: SealedPhase
   eventName: string | null
   pool: DraftCard[]
-  savedDeck?: string[]
+  build?: CourseBuild
+  editorKey?: string
   matchLaunch: LimitedMatchLaunch | null
   /** A deck save is pending; the builder takes no second submit. */
   submitting: boolean
@@ -47,6 +51,8 @@ export class SealedStore {
   error: string | null = null
 
   private course: Course | null = null
+  private editor: CourseEditor | undefined
+  private editError: string | null = null
   /** Bumped by reset and open, so late work from a left course is ignored. */
   private session = 0
   private subscribers = new Set<() => void>()
@@ -62,12 +68,11 @@ export class SealedStore {
       phase: this.phase,
       eventName: this.eventName,
       pool: this.pool,
-      savedDeck: this.course?.document.deck?.mainDeck.flatMap((row) =>
-        Array<string>(row.quantity).fill(row.cardName),
-      ),
+      build: this.editor?.build,
+      editorKey: this.editor?.key,
       matchLaunch: this.matchLaunch,
       submitting: this.submitting,
-      error: this.error,
+      error: this.error ?? this.editError,
     }
   }
 
@@ -111,6 +116,7 @@ export class SealedStore {
 
   /** Open a sealed pool for a set, or reopen the unfinished one. */
   async startSealed(setCode = DEFAULT_SET): Promise<boolean> {
+    const account = courseAccount()
     this.phase = 'connecting'
     this.error = null
     this.pool = []
@@ -127,13 +133,14 @@ export class SealedStore {
       const seed = newSeed()
       const pool = await this.engine.sealed({ set: setCode, seed, catalogVersion })
       this.engine.release()
-      await this.open(
-        await saveCourse({
-          eventName,
-          revision: existing?.revision ?? 0,
-          document: { ...emptyCourse('sealed', setCode, seed, catalogVersion), pool },
-        }),
-      )
+      const opened = await saveOpenedSealedPool({
+        eventName,
+        account,
+        revision: existing?.revision ?? 0,
+        document: { ...emptyCourse('sealed', setCode, seed, catalogVersion), pool },
+      })
+      await this.open(opened.course)
+      this.editError = opened.warning
       return true
     } catch (err) {
       // Another window opened this event first: open its pool instead.
@@ -153,6 +160,7 @@ export class SealedStore {
   /** Save the built deck to the course, then hand its next game to the route. */
   async submitDeck(mainboard: string[], sideboard: string[]): Promise<void> {
     const course = this.course
+    const editor = this.editor
     const eventName = this.eventName
     if (!course || !eventName || this.submitting) {
       return
@@ -162,7 +170,12 @@ export class SealedStore {
     this.error = null
     this.notify()
     try {
-      const submitted = await submitCourseDeck(course, mainboard, sideboard)
+      const submitted = await submitCourseDeck(
+        editor ? await editor.current() : course,
+        mainboard,
+        sideboard,
+      )
+      await editor?.clear()
       // The player left the builder or opened another course while this saved.
       if (session !== this.session) {
         return
@@ -187,6 +200,10 @@ export class SealedStore {
     }
   }
 
+  async saveBuild(build: CourseBuild, editorKey = this.editor?.key): Promise<boolean> {
+    return !this.submitting && this.editor?.key === editorKey && (this.editor?.save(build) ?? false)
+  }
+
   /** Open a saved course's pool in the deck builder. */
   async editCourse(course: Course): Promise<void> {
     requireEditable(course)
@@ -201,6 +218,8 @@ export class SealedStore {
     this.phase = 'idle'
     this.eventName = null
     this.course = null
+    this.editor = undefined
+    this.editError = null
     this.pool = []
     this.matchLaunch = null
     this.submitting = false
@@ -216,11 +235,24 @@ export class SealedStore {
       return
     }
     this.course = course
+    this.editError = null
+    this.editor = undefined
     this.eventName = course.eventName
     this.pool = pool
     this.submitting = false
-    // A course another window finished takes no more decks.
-    this.phase = course.document.phase === 'finished' ? 'finished' : 'deck_build'
+    if (course.document.phase === 'finished') {
+      this.phase = 'finished'
+      return
+    }
+    const editor = new CourseEditor(course, (error) => {
+      if (this.editor === editor) {
+        this.editError = error
+        this.notify()
+      }
+    })
+    this.editor = editor
+    editor.resume()
+    this.phase = 'deck_build'
   }
 
   /**

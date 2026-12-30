@@ -70,6 +70,40 @@ async function draftTwoPicks(store: DraftStore, set = 'FDN') {
   await store.pickCard(store.snapshot().pack[1]!.name)
 }
 
+for (const account of [false, true]) {
+  it(`restores a ${account ? 'signed-in' : 'guest'} draft's unfinished deck after the last pick`, async () => {
+    if (!account) {
+      authStore.clear()
+      localStore.removeItem('forge:courses')
+    }
+    try {
+      const first = new DraftStore(fakeEngine().engine)
+      await draftTwoPicks(first)
+      await first.pickCard(first.snapshot().pack[0]!.name, true)
+      const [main, ...side] = first.snapshot().pool
+      const build = {
+        mainDeck: [
+          { cardName: main!.name, quantity: 1 },
+          { cardName: 'Island', quantity: 5 },
+        ],
+        sideboard: side.map(({ name }) => ({ cardName: name, quantity: 1 })),
+      }
+      await first.saveBuild?.(build)
+      first.reset()
+      const engine = fakeEngine()
+      const reopened = new DraftStore(engine.engine)
+      await reopened.startDraft('FDN')
+      expect(reopened.snapshot()).toMatchObject({ phase: 'deck_build', build, matchLaunch: null })
+      expect(engine.draftCalls).toHaveLength(0)
+      expect((await loadCourse(EVENT))!.document).toMatchObject({ phase: 'deck_build', deck: null })
+    } finally {
+      if (!account) {
+        localStore.removeItem('forge:courses')
+      }
+    }
+  })
+}
+
 it('saves the course after every pick and resumes the same picks in another browser', async () => {
   const first = new DraftStore(fakeEngine().engine)
   await draftTwoPicks(first)

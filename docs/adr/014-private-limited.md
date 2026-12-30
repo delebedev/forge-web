@@ -17,11 +17,13 @@ a list, opens a Sealed pool or drafts against seven bots. Say that drafts
 are separate where players choose how to get a deck.
 
 Keep the table session mounted. Each browser runs its own preparation in
-Forge. Its lineup, picks, pool and edits belong to the seat in this document
+Forge. Its lineup, picks, pool and edits belong to the seat
 and never write a solo run. Browsing Play or Decks pauses the editor and
 auto-pick while the current command can finish. Returning resumes the editor.
-Discarding a started run, leaving the table or reloading warns about losing
-work. A reload cannot restore it. The builder returns a deck to the seat through the same selection
+In the same browser, a reload with the same seat can reopen the completed pool
+and its deck in progress. Picks before the builder still live in the page
+and warn on reload. Discarding preparation or leaving the table warns about
+losing work. The builder returns a deck to the seat through the same selection
 path as an imported list. Returning to the lobby with a deck keeps the
 main deck and sideboard together.
 

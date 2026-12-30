@@ -59,7 +59,12 @@ test('a signed-in player can bring a finished Sealed deck and only sees courses 
   authStore.setAuthenticated({ id: 'player-1', name: 'Player' })
   const server = courseRecordServer()
   globalThis.fetch = server.fetch
-  server.put('QuickDraft_FDN_20260223', { ...draft, deck: null, phase: 'drafting' })
+  server.put('QuickDraft_FDN_20260223', {
+    ...draft,
+    deck: null,
+    phase: 'deck_build',
+    deckInProgress: { id: 'edit', version: 1, writer: 'browser', build: draft.deck },
+  })
   server.put('Sealed_FDN_20260307', { ...draft, kind: 'sealed', phase: 'finished', wins: 7 })
 
   const decks = (await listTableLimitedCourses()).map((course) => tableCourseDeck(course))

@@ -381,6 +381,7 @@ export function LimitedView({
         </Modal>
         <div className={styles.builderContainer}>
           <LimitedDeckBuilder
+            key={active.editorKey}
             onBack={handleBack}
             actions={
               mode === 'draft' && !draft.packSets && <GuideButton set={draftSet} pool={pool} />
@@ -395,11 +396,12 @@ export function LimitedView({
             }
             pool={pool}
             suggestedDeck={mode === 'draft' ? draft.suggestedDeck : undefined}
-            savedDeck={mode === 'draft' ? draft.savedDeck : sealed.savedDeck}
+            savedRows={active.build}
             sidePicks={mode === 'draft' ? draft.sidePicks : undefined}
             initialSide={cfg.initialSide}
             error={error}
             submitting={submitting}
+            onEdit={(build) => store.saveBuild(build, active.editorKey)}
             onSubmit={(m, s) => void handleSubmitDeck(m, s)}
           />
         </div>

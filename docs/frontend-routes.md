@@ -122,10 +122,12 @@ any seat, from saved and ready-made decks or a pasted list. At a table a player
 opens their own deck and a computer's, never another person's. The table carries deck
 names only, so a computer's deck opens if it is ready-made or was chosen in the same page.
 
-Private Limited preparation belongs to the seated player for this document. Browsing
+Private Limited preparation belongs to the seated player in this browser. Browsing
 pauses the editor and auto-pick. An outstanding worker command can still update the
 pack or pool. Returning shows the same work, even from a fresh history entry.
-Using the deck or discarding the run ends preparation. Reloading loses it.
+Reloading during deck building reopens the pool and its edits; reloading during
+picks still loses the draft. Using the deck returns to the lobby. Discarding
+the run removes it without choosing a deck for the seat.
 
 ### Constructed game
 
@@ -159,6 +161,7 @@ validation explicitly initializes the local engine. Play launches that exact tex
   → draftStore.startDraft() → worker `draft` {set, seed, picks: []} → PUT /api/course-records/{event}
   → pick cards (3 rounds) → worker `draft` with the new pick → PUT per pick
   → complete → worker `draft-complete` → pool + bot decks → deck_build phase → LimitedDeckBuilder
+  → editing saves the deck in progress, without creating a playable deck
   → confirm deck → PUT the deck → {seat1Deck, seat2Deck, courseEvent, courseGame}
   → greSession.startBrowser({seat1Deck, seat2Deck, courseEvent, courseGame, gameType: 'draft'})
   → terminal result → PUT the course's wins/losses
@@ -170,12 +173,14 @@ validation explicitly initializes the local engine. Play launches that exact tex
 /play/limited?mode=sealed → pick set → Open Packs
   → sealedStore.startSealed() → worker `sealed` {set, seed} → PUT /api/course-records/{event}
   → deck_build phase → LimitedDeckBuilder (pool pre-populated)
+  → editing saves the deck in progress, without creating a playable deck
   → confirm deck → PUT the deck → {seat1Deck, seat2Deck, courseEvent, courseGame}
   → greSession.startBrowser({seat1Deck, seat2Deck, courseEvent, courseGame, gameType: 'sealed'})
   → terminal result → PUT the course's wins/losses
 
-Refresh mid-draft or mid-build: {draft,sealed}Store.tryResume() → GET /api/course-records
-→ replay the saved picks or reopen the saved pool.
+Saved Pools opens a completed pool with its edits, whether or not a deck was
+submitted. Draft picks resume from their set; Sealed can reopen its builder
+directly. Guest courses are kept in the browser.
 ```
 
 ### Play saved deck

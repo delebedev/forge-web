@@ -31,6 +31,25 @@ test('a recreated course does not accept a revision read before the delete', () 
   expect(() => records.save('p1', EVENT, 1, '{"stale":1}')).toThrow('changed in another window')
 })
 
+test('an earlier page can record a result without replacing an unfinished deck', () => {
+  const records = store()
+  const deck = { mainDeck: [{ cardName: 'Island', quantity: 40 }], sideboard: [] }
+  const edit = { id: 'unfinished', build: { mainDeck: [], sideboard: [] } }
+  const previous = { seed: 1, phase: 'games', deck, results: [] }
+  records.save('p1', EVENT, 0, JSON.stringify({ ...previous, deckInProgress: edit }))
+  const outcome = { ...previous, results: ['win'] }
+  const saved = records.save('p1', EVENT, 1, JSON.stringify(outcome))
+  expect(JSON.parse(saved.document)).toEqual({ ...outcome, deckInProgress: edit })
+
+  const submitted = records.save(
+    'p1',
+    EVENT,
+    2,
+    JSON.stringify({ ...outcome, deckInProgress: null }),
+  )
+  expect(JSON.parse(submitted.document)).toEqual({ ...outcome, deckInProgress: null })
+})
+
 test('documents must be JSON objects with a valid event name', () => {
   const records = store()
   for (const document of ['[]', '1', 'not json', '']) {

@@ -68,6 +68,12 @@ export function holdsRefusedWrites(): boolean {
 export const localStore = pageStorage(() => globalThis.localStorage)
 export const sessionStore = pageStorage(() => globalThis.sessionStorage)
 
+/** Serializes a storage revision check and write across same-origin tabs. */
+export async function lockStorage<T>(key: string, change: () => T): Promise<T> {
+  const locks = globalThis.navigator?.locks
+  return locks ? await locks.request(key, change) : change()
+}
+
 /** Test seam: forget the writes only this page holds, as a new page load would. */
 export function forgetPageWritesForTest(): void {
   for (const refused of pages) {

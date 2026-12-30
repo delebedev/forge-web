@@ -1,6 +1,7 @@
 import type { DraftCard } from '@shared/api/contracts'
 import {
   CourseConflict,
+  courseAccount,
   deleteCourse,
   draftEventName,
   draftSelectionKey,
@@ -8,8 +9,10 @@ import {
   loadCourse,
   saveCourse,
   type Course,
+  type CourseBuild,
   type DraftPackSets,
 } from '@shared/api/course-records'
+import { CourseEditor } from './course-build'
 
 import { webDraftCards } from '@shared/cards/catalog'
 import {
@@ -33,7 +36,8 @@ export interface DraftSnapshot {
   packSets?: DraftPackSets
   recommendation: string | null
   suggestedDeck?: string[]
-  savedDeck?: string[]
+  build?: CourseBuild
+  editorKey?: string
   sidePicks?: string[]
   phase: DraftPhase
   sessionId: string | null
@@ -67,6 +71,8 @@ export class DraftStore {
 
   private recommendation: string | null = null
   private course: Course | null = null
+  private editor: CourseEditor | undefined
+  private editError: string | null = null
   private discarding = false
   private pickInFlight: Promise<void> = Promise.resolve()
   private subscribers = new Set<() => void>()
@@ -84,9 +90,8 @@ export class DraftStore {
       packSets: this.course?.document.packSets,
       recommendation: this.recommendation,
       suggestedDeck: this.course?.document.suggestedDeck,
-      savedDeck: this.course?.document.deck?.mainDeck.flatMap(({ cardName, quantity }) =>
-        Array<string>(quantity).fill(cardName),
-      ),
+      build: this.editor?.build,
+      editorKey: this.editor?.key,
       sidePicks: this.course?.document.sidePicks,
       sessionId: this.sessionId,
       pack: this.pack,
@@ -95,7 +100,7 @@ export class DraftStore {
       pick: this.pick,
       poolSize: this.poolSize,
       matchLaunch: this.matchLaunch,
-      error: this.error,
+      error: this.error ?? this.editError,
       picking: this.picking,
       submitting: this.submitting,
     }
@@ -136,6 +141,7 @@ export class DraftStore {
 
   /** Start or reopen a draft with the given booster rounds in order. */
   async startDraft(selection: string | DraftPackSets = DEFAULT_SET): Promise<boolean> {
+    const account = courseAccount()
     this.phase = 'connecting'
     this.error = null
     this.pool = []
@@ -156,7 +162,12 @@ export class DraftStore {
         document.packSets = packSets
       }
       const state = await this.engine.draft({ ...this.draftRequest(document), picks: [] })
-      this.course = await saveCourse({ eventName, revision: existing?.revision ?? 0, document })
+      this.course = await saveCourse({
+        eventName,
+        account,
+        revision: existing?.revision ?? 0,
+        document,
+      })
       this.sessionId = eventName
       await this.showPack(state)
       return true
@@ -228,6 +239,7 @@ export class DraftStore {
   /** Save the built deck to the course, then hand its next game to the route. */
   async submitDeck(mainboard: string[], sideboard: string[]): Promise<void> {
     const course = this.course
+    const editor = this.editor
     if (this.submitting || this.discarding || !course) {
       return
     }
@@ -235,17 +247,38 @@ export class DraftStore {
     this.error = null
     this.notify()
     try {
-      const submitted = await submitCourseDeck(course, mainboard, sideboard)
+      const submitted = await submitCourseDeck(
+        editor ? await editor.current() : course,
+        mainboard,
+        sideboard,
+      )
+      await editor?.clear()
+      if (editor !== this.editor || course !== this.course) {
+        return
+      }
       this.course = submitted.course
       this.engine.release()
       this.matchLaunch = submitted.launch
       this.phase = 'playing'
     } catch (err) {
-      await this.recover(err)
+      if (editor === this.editor && course === this.course) {
+        await this.recover(err)
+      }
     } finally {
-      this.submitting = false
+      if (editor === this.editor) {
+        this.submitting = false
+      }
       this.notify()
     }
+  }
+
+  async saveBuild(build: CourseBuild, editorKey = this.editor?.key): Promise<boolean> {
+    return (
+      !this.submitting &&
+      !this.discarding &&
+      this.editor?.key === editorKey &&
+      (this.editor?.save(build) ?? false)
+    )
   }
 
   /** Open a saved course's pool in the deck builder. */
@@ -273,7 +306,8 @@ export class DraftStore {
         this.reset()
         return
       }
-      await deleteCourse(this.course)
+      await deleteCourse(this.editor ? await this.editor.current() : this.course)
+      await this.editor?.clear()
       this.reset()
     } catch (err) {
       this.setError(err instanceof Error ? err.message : 'network_error')
@@ -298,6 +332,8 @@ export class DraftStore {
     this.phase = 'idle'
     this.sessionId = null
     this.course = null
+    this.editor = undefined
+    this.editError = null
     this.pack = []
     this.pool = []
     this.recommendation = null
@@ -353,9 +389,29 @@ export class DraftStore {
   }
 
   private async showDeckBuild(): Promise<void> {
+    const course = this.course
     this.pack = []
-    this.pool = await webDraftCards(this.course?.document.pool ?? [])
-    this.poolSize = this.pool.length
+    const pool = await webDraftCards(course?.document.pool ?? [])
+    if (!course || course !== this.course) {
+      return
+    }
+    this.pool = pool
+    this.editError = null
+    this.editor = undefined
+    this.submitting = false
+    this.poolSize = pool.length
+    if (course.document.phase === 'finished') {
+      this.phase = 'finished'
+      return
+    }
+    const editor = new CourseEditor(course, (error) => {
+      if (this.editor === editor) {
+        this.editError = error
+        this.notify()
+      }
+    })
+    this.editor = editor
+    editor.resume()
     this.phase = 'deck_build'
   }
 
