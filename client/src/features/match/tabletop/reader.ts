@@ -46,11 +46,19 @@ export function sourceNotes(card: Card, scene: Scene, hover = false) {
     stats: 'Changes power or toughness.',
     control: 'Changes control.',
   }
-  for (const { source, changes } of v.permanentEffects ?? []) {
+  const targeting = new Set<number>()
+  for (const { source, changes, targeted } of v.permanentEffects ?? []) {
+    if (targeted) {
+      targeting.add(source.instanceId)
+    }
     const summary = changes.map((change) => descriptions[change]).join(' ')
     add(source, source.text && (!hover || source.text.length <= 120) ? source.text : summary)
   }
-  const elements = [...notes.values()].map((source) => modifierNote(source))
+  const elements = [...notes.values()].map((source) =>
+    modifierNote(
+      targeting.has(source.instanceId) ? { ...source, name: 'Targeted by ' + source.name } : source,
+    ),
+  )
   if (v.temporaryRemoval) {
     const { abilityGrpId, text } = v.temporaryRemoval
     elements.unshift(

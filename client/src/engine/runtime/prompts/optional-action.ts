@@ -29,6 +29,7 @@ export function optionalActionPrompt(message: GREToClientMessage): PromptFamily 
         interactionKey,
         message: presentation.title,
         result: presentation.detail,
+        ...(presentation.untapTargetId && { untapTargetId: presentation.untapTargetId }),
         ...(presentation.paymentCost ? { paymentCost: presentation.paymentCost } : {}),
         ...(presentation.choiceLabels ? { choiceLabels: presentation.choiceLabels } : {}),
         canSubmit: true,
@@ -62,5 +63,7 @@ export function optionalActionPrompt(message: GREToClientMessage): PromptFamily 
 }
 
 export function optionalActionInstruction(prompt: OptionalActionPromptView): string {
-  return prompt.result || 'Choose whether to continue this optional effect.'
+  return prompt.untapTargetId
+    ? prompt.result
+    : prompt.result || 'Choose whether to continue this optional effect.'
 }

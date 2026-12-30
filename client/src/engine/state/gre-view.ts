@@ -25,6 +25,7 @@ import {
   type TargetCandidate,
 } from './gre-view-types'
 import {
+  CardMechanicType,
   CastingTimeOptionType,
   GameObjectType,
   ParameterType,
@@ -42,6 +43,7 @@ import {
 export type OptionalActionPresentation = {
   title: string
   detail: string
+  untapTargetId?: number
   paymentCost?: string
   choiceLabels?: OptionalActionChoiceLabels
 }
@@ -79,6 +81,26 @@ export function optionalActionPresentation(
   const recipientName = recipientId ? name(recipientId) : undefined
   const subject = (recipientId ? recipientName : sourceName) || 'this card'
   const actionTypes: number[] = request.optionalActionTypes ?? []
+  const cardParameter = message.prompt?.parameters?.[0]
+
+  if (
+    recipientId != null &&
+    recipientId === request.sourceId &&
+    request.recipientIds?.length === 1 &&
+    actionTypes.length === 1 &&
+    actionTypes[0] === CardMechanicType.UntapPermanent &&
+    message.prompt?.parameters?.length === 1 &&
+    cardParameter?.parameterName === 'CardId' &&
+    cardParameter.type === ParameterType.Number &&
+    cardParameter.numberValue === recipientId
+  ) {
+    return {
+      title: `Untap ${recipientName || 'this permanent'}?`,
+      detail: '',
+      choiceLabels: { accept: 'Untap', decline: 'Leave tapped' },
+      untapTargetId: recipientId,
+    }
+  }
 
   if (message.prompt?.promptId === PROMPT_IDS.COMMANDER_RETURN_TO_COMMAND) {
     return commanderReturnPresentation(recipientId ?? 0, recipientName, tables)

@@ -127,6 +127,7 @@ export const PermanentEffects: Story = {
             text: 'The target becomes a 4/4 artifact creature for as long as this stays tapped.',
           },
           changes: ['stats' as const],
+          targeted: true as const,
         },
       ],
     }
@@ -170,7 +171,9 @@ export const PermanentEffects: Story = {
     await expect(await inspect(food.instanceId)).toHaveTextContent('Tough Cookie')
     await expect(body.getByRole('dialog')).not.toHaveTextContent('The Blackstaff of Waterdeep')
     await userEvent.click(body.getByRole('button', { name: 'Return to table' }))
-    await expect(await inspect(cookie.instanceId)).toHaveTextContent('The Blackstaff of Waterdeep')
+    await expect(await inspect(cookie.instanceId)).toHaveTextContent(
+      'Targeted by The Blackstaff of Waterdeep',
+    )
   },
 }
 

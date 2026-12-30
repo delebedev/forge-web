@@ -144,7 +144,7 @@ h1 { font-size:var(--decision-size); line-height:1.12; letter-spacing:-.035em; f
 .arrow[data-kind=spell] { color:var(--available) }
 .arrow[data-kind=draft] { color:var(--available); stroke-dasharray:5 4 }
 .arrow[data-kind=draft] .tip { stroke-dasharray:none }
-.arrow[data-kind=cause] { color:#f3b473 }
+.arrow:is([data-kind=cause],[data-kind=retained-target]) { color:#f3b473 }
 .arrow[data-kind=cause] .stem { stroke-dasharray:4 5 }
 .arrow .halo { stroke-width:6; opacity:.55; filter:blur(3.8px) }
 .arrow .stem { stroke:color-mix(in srgb,currentColor 78%,var(--ink)); opacity:.92 }

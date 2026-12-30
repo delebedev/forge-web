@@ -91,10 +91,24 @@ test('standing changes keep their own public source and drop it when they end', 
       effect(24, AnnotationType.ControllerChanged, 107, 104),
       effect(25, AnnotationType.ModifiedType, 106, 104),
       { ...effect(26, AnnotationType.ModifiedType, 101, 104), excludedSeatIds: [1] },
+      {
+        id: 27,
+        type: [AnnotationType.TargetSpec],
+        affectorId: 101,
+        affectedIds: [102],
+        details: [{ key: 'abilityGrpId', valueInt32: [90] }],
+      },
+      {
+        id: 28,
+        type: [AnnotationType.TargetSpec],
+        affectorId: 102,
+        affectedIds: [103],
+        details: [{ key: 'abilityGrpId', valueInt32: [90] }],
+      },
     ],
   })
-  const view = (id: number) =>
-    buildBoardProjection(active, meta, false).battlefield.find((card) => card.instanceId === id)
+  const board = buildBoardProjection(active, meta, false)
+  const view = (id: number) => board.battlefield.find((card) => card.instanceId === id)
   expect(view(102)?.permanentEffects).toMatchObject([
     {
       source: {
@@ -103,8 +117,11 @@ test('standing changes keep their own public source and drop it when they end', 
         text: 'Animate an artifact.',
       },
       changes: ['types', 'stats'],
+      targeted: true,
     },
   ])
+  expect(view(103)?.permanentEffects?.[0]?.targeted).toBeUndefined()
+  expect(board.targetArrows).toEqual([])
   expect(view(103)?.permanentEffects).toMatchObject([
     {
       source: { instanceId: 102, name: 'Tough Cookie', text: 'Animate a Food.' },

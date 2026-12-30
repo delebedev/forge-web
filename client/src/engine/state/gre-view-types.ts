@@ -44,6 +44,8 @@ export type EffectSource = {
 export type PermanentEffect = {
   source: EffectSource
   changes: ('types' | 'stats' | 'control')[]
+  /** The same ability still has this permanent as a confirmed target. */
+  targeted?: true
 }
 
 export type CardView = {

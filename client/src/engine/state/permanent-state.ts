@@ -59,7 +59,9 @@ export function permanentState(
   const counters = counterTotals(persistent)
   const combatRestrictions = new Map<number, Set<string>>()
   const lostAll = new Map<number, EffectSource | null>()
-  const permanentEffects = new Map<number, Map<string, PermanentEffect>>()
+  type SourcedEffect = Omit<PermanentEffect, 'targeted'> & { abilityGrpId: number }
+  const permanentEffects = new Map<number, Map<string, SourcedEffect>>()
+  const retainedTargets = new Set<string>()
   const modified = new Map<number, CardView['modifiedStats']>()
   const grantedAbilities = new Map<number, Set<number>>()
   const grantedRules = new Map<number, NonNullable<CardView['grantedRules']>>()
@@ -81,6 +83,14 @@ export function permanentState(
       ])
     }
     const affected = (annotation.affectedIds ?? []).filter((id) => id > 0)
+    if (annotationHasType(annotation, AnnotationType.TargetSpec) && annotation.affectorId) {
+      const ability = annotationDetailInt(annotation, 'abilityGrpId')
+      if (ability) {
+        for (const id of affected) {
+          retainedTargets.add(`${annotation.affectorId}/${ability}/${id}`)
+        }
+      }
+    }
     // Object lists qualify a particular matchup, not the whole creature.
     if (
       annotationHasType(annotation, AnnotationType.Qualification) &&
@@ -123,10 +133,10 @@ export function permanentState(
       if (source) {
         const key = `${source.instanceId}/${abilityGrpId}`
         for (const id of affected) {
-          const effects = permanentEffects.get(id) ?? new Map<string, PermanentEffect>()
+          const effects = permanentEffects.get(id) ?? new Map<string, SourcedEffect>()
           const previous = effects.get(key)
           const combined = new Set([...(previous?.changes ?? []), ...changes])
-          effects.set(key, { source, changes: [...combined] })
+          effects.set(key, { source, changes: [...combined], abilityGrpId })
           permanentEffects.set(id, effects)
         }
       }
@@ -246,6 +256,7 @@ export function permanentState(
       removal && !card.faceDown && !card.hiddenFace
         ? abilityCard(removal, cardMeta.get(card.grpId), cardMeta)?.abilities?.[removal]?.text
         : undefined
+    const effects = permanentEffects.get(card.instanceId)
     return reconcileEffectiveKeywords(
       {
         ...card,
@@ -258,8 +269,15 @@ export function permanentState(
         ...(removal != null && {
           temporaryRemoval: { abilityGrpId: removal || undefined, text: removalText },
         }),
-        ...(permanentEffects.has(card.instanceId) && {
-          permanentEffects: [...permanentEffects.get(card.instanceId)!.values()],
+        ...(effects && {
+          permanentEffects: [...effects.values()].map(({ abilityGrpId, ...effect }) => ({
+            ...effect,
+            ...(retainedTargets.has(
+              `${effect.source.instanceId}/${abilityGrpId}/${card.instanceId}`,
+            ) && {
+              targeted: true as const,
+            }),
+          })),
         }),
         counters: [...(counters.get(card.instanceId) ?? []), ...(card.counters ?? [])],
         modifiedStats: card.powerToughness ? modified.get(card.instanceId) : undefined,
