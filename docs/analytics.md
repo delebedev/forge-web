@@ -125,9 +125,9 @@ that reaches only that bucket.
   once an [older server](deployment.md#replace-it) has stopped.
 - **Leaving the disk:** only once the archive confirms it holds the game. A chunk that
   arrives during the copy can keep the game on disk until the updated game is due again.
-- **Who played:** the server's disk keeps the device and attempt id while a game uploads, to
-  check who may add to it. The archived file and the operator export hold none of them. They keep what
-  runs the game again: seed, decks, inputs and engine build.
+- **Who played:** the disk journal keeps the device and attempt IDs to check who may add to it.
+  Without an archive, those IDs stay on disk until an operator deletes the game. The archived file
+  and operator export omit both IDs and keep what runs the game again: seed, decks, inputs and engine build.
 - **What:** `<yyyy>/<mm>/<dd>/<match>.jsonl.zst`, dated by the game's first upload. The first line is the header and status, the later lines
   are the uploaded chunks. After a game leaves the disk, a later chunk cannot continue it,
   but a resent start can make a new journal. A shorter copy never replaces a longer one.

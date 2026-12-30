@@ -143,7 +143,9 @@ test('a start sent again cannot replace a longer or finished archived game', asy
   const whole = bucket.files.get(key(1))!
 
   for (const length of [1, 2]) {
-    for (let seq = 1; seq <= length; seq++) await send(store, 1, seq)
+    for (let seq = 1; seq <= length; seq++) {
+      await send(store, 1, seq)
+    }
     clock.now += SIX_HOURS
     await archive.run()
     expect(bucket.files.get(key(1))).toBe(whole)
