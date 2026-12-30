@@ -1,5 +1,4 @@
-import { deviceId, isOperator, sessionPlayer } from '../auth/routes.ts'
-import { type WebAuth } from '../auth/web-auth.ts'
+import { deviceId, isOperator } from '../auth/routes.ts'
 import {
   BadRequest,
   ResponseError,
@@ -52,7 +51,6 @@ const log = new Logger('forge.web.server.match.BrowserReplayRoutes')
 const AFTER_SEQ = /^[+-]?\d{1,18}$/
 
 export function replayRoutes(
-  auth: WebAuth,
   store: MatchReplayStore,
   operatorToken: string,
   admission = new ReplayAdmission(),
@@ -79,11 +77,8 @@ export function replayRoutes(
             reason,
           })
         try {
-          const owner = {
-            deviceId: deviceId(ctx),
-            accountId: sessionPlayer(auth, ctx.req)?.playerId ?? null,
-          }
-          const rejection = admission.admit(owner.deviceId, ctx.ip)
+          const device = deviceId(ctx)
+          const rejection = admission.admit(device, ctx.ip)
           if (rejection !== null) {
             return empty(rejection.unavailable ? 503 : 429, {
               'Retry-After': String(rejection.retryAfterSeconds),
@@ -99,7 +94,7 @@ export function replayRoutes(
           }
           bytes = body.length
           const seq = await storage(() =>
-            store.ingestBrowserChunk(owner, matchId, Number(afterSeq), body),
+            store.ingestBrowserChunk(device, matchId, Number(afterSeq), body),
           )
           return text(200, String(seq))
         } catch (cause) {

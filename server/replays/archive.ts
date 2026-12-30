@@ -251,7 +251,10 @@ export class ReplayArchive {
     }
   }
 
-  /** A game's files: more than one for some older games. Its id does not tell its day, so this looks at each. */
+  /**
+   * A game's files. Its id does not tell its day, so this looks at each. A start sent again on a later day, after
+   * the game left the disk, adds a second file.
+   */
   private async keysOf(matchId: string): Promise<string[]> {
     const days: string[] = []
     for await (const first of this.bucket.keys()) {
@@ -265,7 +268,7 @@ export class ReplayArchive {
       break
     }
     const keys = await Promise.all(
-      days.map((day) => Array.fromAsync(this.bucket.keys(`${day}${matchId}.`))),
+      days.map((day) => Array.fromAsync(this.bucket.keys(`${day}${matchId}${SUFFIX}`))),
     )
     return keys.flat()
   }

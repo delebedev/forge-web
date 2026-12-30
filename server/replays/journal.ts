@@ -34,8 +34,6 @@ const contextSchema = z.object({
   people: z.array(int).max(4).optional(),
   frontendBuild: optionalString,
   engineBuild: optionalString,
-  deviceId: optionalString,
-  accountId: optionalString,
   // The checks where the AI's time limit cut a decision off; absent when not all are known.
   aiCuts: z.array(long).optional(),
   aiCutsAt: z.array(long).optional(),
@@ -95,8 +93,8 @@ const journalSchema = z.object({
   decodedBytes: long,
 })
 export const metadataSchema = z.object({
-  deviceId: optionalString,
-  accountId: optionalString,
+  /** The browser that started the game: only it may add to it. */
+  deviceId: z.string(),
   createdAtMs: long,
   journal: journalSchema,
   /** The archive holds this journal; the next chunk drops the mark. */
@@ -162,12 +160,7 @@ export function headerOf(replay: ReplayBundle): ReplayHeader {
 
 /** A game without who played it: this is how it leaves the disk. */
 export function withoutPlayer(header: ReplayHeader): ReplayHeader {
-  const context = header.context && {
-    ...header.context,
-    deviceId: null,
-    accountId: null,
-    attemptId: null,
-  }
+  const context = header.context && { ...header.context, attemptId: null }
   return { ...header, context }
 }
 
