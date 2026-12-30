@@ -11,10 +11,13 @@ export function PrivacyPage() {
           <h2>Your games</h2>
           <p>
             We keep the games you play against the computer or with friends: the decks, every play
-            and its timing. We may keep them for good: they help us fix bugs and make the game
-            better. We also count when you look back or try a move in practice, which turn you
-            chose, how long it took to open and whether it worked. We may publish totals, such as
-            popular commanders. We never publish who played what.
+            and its timing. When a card does the wrong thing or a game gets stuck, we replay the
+            game to find out why and fix it. We may keep games for good.
+          </p>
+          <p>
+            We don’t keep who played them. Only a bug report, or an automatic report that something
+            went wrong in a game, says which game it is about. We may publish totals, such as
+            popular commanders.
           </p>
           <p>
             A game with friends is kept without the names typed at the table. Separately, we log
@@ -33,8 +36,13 @@ export function PrivacyPage() {
           <p>
             We log visits, what gets used and errors, along with your browser and rough location. We
             also note whether you opened Forge in a browser or as an installed app. A random ID in
-            your browser, and your account if you sign in, tell us which visits and games belong
-            together. A bug report you send carries the same IDs.
+            your browser, and your account if you sign in, tell us which visits belong together. A
+            bug report you send carries the same IDs.
+          </p>
+          <p>
+            We count the games you start and finish, separately from the games we keep. We also
+            count when you look back or try a move in practice, which turn you chose, how long it
+            took to open and whether it worked.
           </p>
           <p>
             Other companies run our sign-in emails, error reports and bug report form, and see what
@@ -65,8 +73,11 @@ export function PrivacyPage() {
           </p>
           <h2>Want it deleted?</h2>
           <p>
-            Write to <a href="mailto:hello@forgeweb.app">hello@forgeweb.app</a>. If you play without
-            an account, tell us when you played and with which decks, so we can find your games.
+            Write to <a href="mailto:hello@forgeweb.app">hello@forgeweb.app</a>. We can delete your
+            account, your visits and your reports, and any game that a bug report or an automatic
+            report names. If you play without an account, tell us when you played and with which
+            decks, so we can find your visits. We keep no link to your other games, so we don’t look
+            those up.
           </p>
         </section>
       </div>

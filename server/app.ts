@@ -51,7 +51,6 @@ export function productRoutes(services: WebServices, friends: FriendRelay | null
     ...browserErrorRoutes({ dsn: services.browserErrorsDsn ?? '' }),
     ...gameHealthRoutes(),
     ...replayRoutes(
-      services.auth,
       services.replays,
       services.operatorToken,
       services.replayAdmission,

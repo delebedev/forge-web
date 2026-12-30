@@ -60,23 +60,6 @@ export class ReplayNotStored extends Error {
   }
 }
 
-export interface ReplayOwner {
-  deviceId: string
-  accountId: string | null
-}
-
-/** Journals written before device ids carry only an account, which keeps owning them. */
-function owns(
-  owner: ReplayOwner,
-  storedDeviceId: string | null,
-  storedAccountId: string | null,
-): boolean {
-  if (storedDeviceId !== null) {
-    return storedDeviceId === owner.deviceId
-  }
-  return storedAccountId === null || storedAccountId === owner.accountId
-}
-
 /** Stored events as a retry must repeat them. `random` can be learnt between the two sends. */
 const eventsKey = (events: readonly ReplayEvent[]) =>
   JSON.stringify(events.map(({ random: _random, ...event }) => event))
@@ -94,12 +77,6 @@ export interface ReplayStoreConfig {
   maxMatchBytes?: number
   /** Whether an archive takes the matches; without one they expire. */
   archived?: boolean
-}
-
-/** Whose games to delete: every game of the device and every game of the account. */
-export interface ReplayPlayer {
-  deviceId?: string | undefined
-  accountId?: string | undefined
 }
 
 /** One journal as committed, for the archive to copy outside the storage queue. */
@@ -120,7 +97,7 @@ export interface ReplayStorageHealth {
  * Where recorded games wait for the archive: a finished one leaves once archived, and nothing leaves for space.
  * Browser replay journals under `<state>/replays`. `<id>.browser-meta.json` is the commit record for
  * `<id>.browser-0.chunks.gz`, a concatenation of gzip members of one JSON line each; bytes past
- * the record were never acknowledged. Operations run one at a time, like the previous server's storage thread.
+ * the record were never acknowledged. Operations run one at a time.
  */
 export class MatchReplayStore {
   private readonly root: string
@@ -186,12 +163,12 @@ export class MatchReplayStore {
   }
 
   ingestBrowserChunk(
-    owner: ReplayOwner,
+    deviceId: string,
     matchId: string,
     afterSeq: number,
     body: Uint8Array,
   ): Promise<number> {
-    return this.submit(() => this.ingestChunk(owner, matchId, afterSeq, body))
+    return this.submit(() => this.ingestChunk(deviceId, matchId, afterSeq, body))
   }
 
   export(matchId: string): Promise<ReplayBundle | null> {
@@ -266,33 +243,6 @@ export class MatchReplayStore {
     })
   }
 
-  /** Removes every journal of a device or an account; `failed` ones could not be checked or removed. */
-  deletePlayer(player: ReplayPlayer): Promise<{ deleted: number; failed: number }> {
-    return this.enqueue(async () => {
-      let deleted = 0
-      let failed = 0
-      for (const matchId of await this.storedMatches()) {
-        try {
-          const metadata = await this.readMetadata(matchId)
-          const context = metadata?.journal.header.context
-          const device = metadata?.deviceId ?? context?.deviceId
-          const account = metadata?.accountId ?? context?.accountId
-          if (
-            (player.deviceId && device === player.deviceId) ||
-            (player.accountId && account === player.accountId)
-          ) {
-            await this.remove(matchId)
-            deleted++
-          }
-        } catch (cause) {
-          failed++
-          log.error(`Replay deletion failed (matchId=${matchId})`, {}, cause)
-        }
-      }
-      return { deleted, failed }
-    })
-  }
-
   /** Queues `action` behind every earlier operation; a full queue rejects instead of buffering bodies. */
   private submit<T>(action: () => Promise<T>): Promise<T> {
     if (this.closed || this.queued >= MAX_QUEUED_OPERATIONS) {
@@ -309,7 +259,7 @@ export class MatchReplayStore {
   }
 
   private async ingestChunk(
-    owner: ReplayOwner,
+    deviceId: string,
     matchId: string,
     afterSeq: number,
     body: Uint8Array,
@@ -340,7 +290,10 @@ export class MatchReplayStore {
     )
     const metadata = await this.readMetadata(matchId)
     const prior = metadata?.journal ?? null
-    const [deviceId, accountId] = this.journalOwner(owner, metadata, prior?.header.context ?? null)
+    requireReplay(
+      metadata === null || metadata.deviceId === deviceId,
+      'Replay belongs to another player',
+    )
     requireReplay(
       prior === null || prior.header.context?.attemptId === context.attemptId,
       'Replay attempt identity mismatch',
@@ -382,7 +335,7 @@ export class MatchReplayStore {
     const decodedBytes = (prior?.decodedBytes ?? 0) + line.length
     const header: ReplayHeader = {
       ...headerOf(chunk),
-      context: withCuts(prior?.header.context ?? { ...context, deviceId, accountId }, context),
+      context: withCuts(prior?.header.context ?? context, context),
     }
     requireReplay(
       decodedBytes + envelopeBytes(header, status) <= this.maxMatchBytes,
@@ -399,36 +352,13 @@ export class MatchReplayStore {
       batches,
       decodedBytes,
     }
-    const base = metadata ?? { deviceId, accountId, createdAtMs: this.now() }
+    const base = metadata ?? { deviceId, createdAtMs: this.now() }
     await this.appendJournal(matchId, prior?.bytes ?? 0, member, {
       ...base,
       journal,
       archived: false,
     })
     return journal.seq
-  }
-
-  /**
-   * The journal's stored device and account. The uploader must own the journal; its own identity sets the owner
-   * only when the journal has none yet, so a later upload cannot change who owns it.
-   */
-  private journalOwner(
-    owner: ReplayOwner,
-    metadata: JournalMetadata | null,
-    context: ReplayContext | null,
-  ): [string | null, string | null] {
-    const stored = [
-      metadata && ([metadata.deviceId, metadata.accountId] as const),
-      context && ([context.deviceId, context.accountId] as const),
-    ].filter(
-      (pair): pair is readonly [string | null, string | null] =>
-        pair !== null && (pair[0] !== null || pair[1] !== null),
-    )
-    for (const [device, account] of stored) {
-      requireReplay(owns(owner, device, account), 'Replay belongs to another player')
-    }
-    const first = stored[0]
-    return first ? [first[0], first[1]] : [owner.deviceId, owner.accountId]
   }
 
   private async appendJournal(
@@ -526,7 +456,7 @@ export class MatchReplayStore {
 
   private async cleanupFiles(): Promise<void> {
     try {
-      await this.cleanupLeftovers()
+      await this.cleanupTemporaryFiles()
       const stored = new Set(await this.storedMatches())
       for (const matchId of stored) {
         try {
@@ -560,7 +490,7 @@ export class MatchReplayStore {
     }
     const { complete } = metadata.journal.status
     const leaves = metadata.archived
-      ? complete || silentMs >= RESUMABLE_MS
+      ? silentMs >= RESUMABLE_MS
       : !this.archived && this.now() >= metadata.createdAtMs + UNARCHIVED_RETENTION_MS
     if (leaves) {
       await this.remove(matchId)
@@ -576,21 +506,22 @@ export class MatchReplayStore {
       .map((name) => name.slice(0, -SEGMENT.length))
   }
 
-  /** Writes that never finished, and the pins of the previous version. */
-  private async cleanupLeftovers() {
+  /** Writes that never finished. */
+  private async cleanupTemporaryFiles() {
     for (const name of await readdir(this.root)) {
-      const temporary = name.startsWith('.') && name.endsWith('.tmp')
-      if (!temporary && !name.endsWith('.pin.json')) {
+      if (!name.startsWith('.') || !name.endsWith('.tmp')) {
         continue
       }
       const file = join(this.root, name)
       const written = (await stat(file).catch(() => null))?.mtimeMs
-      if (written === undefined || (temporary && this.now() - written < UNCOMMITTED_MS)) {
+      if (written === undefined || this.now() - written < UNCOMMITTED_MS) {
         continue
       }
       await this.quota
         .delete(file)
-        .catch((cause) => log.error(`Replay leftover cleanup failed (file=${name})`, {}, cause))
+        .catch((cause) =>
+          log.error(`Replay temporary file cleanup failed (file=${name})`, {}, cause),
+        )
     }
   }
 

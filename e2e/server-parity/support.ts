@@ -36,7 +36,7 @@ export const ExportSchema = z.object({
     reason: z.string(),
     truncated: z.boolean(),
   }),
-  context: z.object({ deviceId: z.string().nullable(), accountId: z.string().nullable() }),
+  context: z.object({ attemptId: z.string().nullable() }),
 })
 
 function client(server: ParityServer, release = PARITY_RELEASE) {

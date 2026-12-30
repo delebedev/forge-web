@@ -2,7 +2,6 @@ import { expect, spyOn, test } from 'bun:test'
 import { mkdtempSync, readFileSync, readdirSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { Logger } from '../platform/log.ts'
 import { OPERATOR_TOKEN, testServer } from '../test/test-support.ts'
 import { ReplayArchive, s3Bucket, unpackReplay, type ArchiveBucket } from './archive.ts'
 import { ReplayStorageCapacityExceeded } from './quota.ts'
@@ -10,10 +9,8 @@ import { MatchReplayStore, ReplayNotStored, type ReplayStoreConfig } from './sto
 
 const MINUTE = 60_000
 const DEVICE = '0bed291b-fb16-49a0-94ad-2c4a97300f90'
-const OTHER_DEVICE = '1bed291b-fb16-49a0-94ad-2c4a97300f90'
 const ACCOUNT = '2bed291b-fb16-49a0-94ad-2c4a97300f90'
 const ATTEMPT = '3bed291b-fb16-49a0-94ad-2c4a97300f90'
-const REPORT = '91c4b7e2-55a0-4d3b-8a53-6f0d2c1b7e94'
 const START = Date.parse('2026-12-27T23:50:00Z')
 const id = (game: number) => `browser-11111111-1111-4111-8111-11111111111${game}`
 
@@ -56,7 +53,7 @@ function send(
   store: MatchReplayStore,
   game: number,
   seq: number,
-  { complete = false, deviceId = DEVICE, accountId = null as string | null, padding = 0 } = {},
+  { complete = false, padding = 0 } = {},
 ) {
   const chunk = {
     version: 2,
@@ -75,14 +72,10 @@ function send(
     context: { execution: 'browser', attemptId: ATTEMPT, matchId: id(game), gameType: 'commander' },
   }
   const body = new TextEncoder().encode(JSON.stringify(chunk))
-  return store.ingestBrowserChunk({ deviceId, accountId }, id(game), seq - 1, body)
+  return store.ingestBrowserChunk(DEVICE, id(game), seq - 1, body)
 }
 
 const key = (game: number) => `2026/12/27/${id(game)}.jsonl.zst`
-
-/** The key of a game archived while keys still named the player. */
-const namedKey = (game: number, device = DEVICE, account = '') =>
-  `2026/12/27/${id(game)}.${device}.${account}.jsonl.zst`
 
 test('a finished game moves to the archive at once and reads the same there', async () => {
   const { root, bucket, store, archive } = fixture()
@@ -201,11 +194,8 @@ test('a game with two archive copies is found by its most complete one, whatever
   clock.now += 31 * MINUTE
   await archive.run()
   const longer = (await store.export(id(1)))!
-  // An older version added an id of its own to the second copy's key.
-  const [[name, bytes]] = [...bucket.files] as [[string, Uint8Array]]
-  bucket.files.delete(name)
-  bucket.files.set(name.replace('.jsonl', `.${crypto.randomUUID()}.jsonl`), bytes)
 
+  // The browser sends the start again the next day, when the disk no longer has the game.
   const other = new MatchReplayStore(
     { root: mkdtempSync(join(tmpdir(), 'replay-archive-')) },
     () => clock.now,
@@ -307,12 +297,7 @@ test('a chunk with only a new status is archived too', async () => {
   const body = { ...chunk, batches: [], cards: {}, responses: [], events: [] }
   body.context = { ...chunk.context!, attemptId: ATTEMPT }
   body.status = { ...chunk.status, truncated: true }
-  await store.ingestBrowserChunk(
-    { deviceId: DEVICE, accountId: null },
-    id(1),
-    1,
-    new TextEncoder().encode(JSON.stringify(body)),
-  )
+  await store.ingestBrowserChunk(DEVICE, id(1), 1, new TextEncoder().encode(JSON.stringify(body)))
   clock.now += 30 * MINUTE
   await archive.run()
   expect((await unpackReplay(bucket.files.get(key(1))!)).status.truncated).toBe(true)
@@ -328,12 +313,7 @@ test('a new status alone starts the six silent hours again', async () => {
 
   const body = { ...played, batches: [], cards: {}, responses: [], events: [] }
   body.context = { ...played.context!, attemptId: ATTEMPT }
-  await store.ingestBrowserChunk(
-    { deviceId: DEVICE, accountId: null },
-    id(1),
-    1,
-    new TextEncoder().encode(JSON.stringify(body)),
-  )
+  await store.ingestBrowserChunk(DEVICE, id(1), 1, new TextEncoder().encode(JSON.stringify(body)))
   clock.now = Date.now() + 31 * MINUTE
   await archive.run()
   expect(archive.health()).toMatchObject({ pending: 0, archived: 1 })
@@ -376,7 +356,7 @@ test('an operator deletes one game by its id, on disk and archived', async () =>
     await send(store, 2, 1)
     clock.now += 31 * MINUTE
     await archive.run()
-    bucket.files.set(namedKey(1), bucket.files.get(key(1))!)
+    bucket.files.set(key(1).replace('/27/', '/28/'), bucket.files.get(key(1))!)
     await send(store, 3, 1)
 
     expect((await server.request(path(1), { method: 'DELETE' })).status).toBe(404)
@@ -455,64 +435,23 @@ test('an archived game says nothing about who played it and keeps all it needs t
       ...run,
     },
   }
-  // A page from before this change still names the player's report.
-  const sent = { ...chunk, status: { ...status, reportId: REPORT } }
+  const sent = {
+    ...chunk,
+    context: { ...chunk.context, deviceId: DEVICE, accountId: ACCOUNT },
+  }
   const body = new TextEncoder().encode(JSON.stringify(sent))
-  await store.ingestBrowserChunk({ deviceId: DEVICE, accountId: ACCOUNT }, id(1), 0, body)
+  await store.ingestBrowserChunk(DEVICE, id(1), 0, body)
   const exported = (await store.export(id(1)))!
   await archive.run()
 
   const [[name, bytes]] = [...bucket.files] as [[string, Uint8Array]]
   const file = name + new TextDecoder().decode(await Bun.zstdDecompress(bytes))
-  for (const player of [DEVICE, ACCOUNT, ATTEMPT, REPORT]) {
+  for (const player of [DEVICE, ACCOUNT, ATTEMPT]) {
     expect(file).not.toContain(player)
   }
   const archived = (await archive.find(id(1)))!
   expect(archived).toEqual(exported)
   expect(archived).toMatchObject({ ...inputs, status, context: { gameType: 'commander', ...run } })
-})
-
-test('an operator deletes the games of one device or account that name it, on disk and archived', async () => {
-  const error = spyOn(Logger.prototype, 'error').mockImplementation(() => {})
-  const { root, bucket, store, archive } = fixture()
-  const server = testServer({ replays: store, replayArchive: archive })
-  try {
-    await send(store, 1, 1, { complete: true })
-    await send(store, 2, 1, { complete: true, deviceId: OTHER_DEVICE, accountId: ACCOUNT })
-    await send(store, 3, 1, { complete: true, deviceId: OTHER_DEVICE })
-    await archive.run()
-    for (const [game, name] of [
-      [1, namedKey(1)],
-      [2, namedKey(2, OTHER_DEVICE, ACCOUNT)],
-      [3, namedKey(3, OTHER_DEVICE)],
-    ] as const) {
-      bucket.files.set(name, bucket.files.get(key(game))!)
-      bucket.files.delete(key(game))
-    }
-    await send(store, 4, 1, { deviceId: OTHER_DEVICE, accountId: ACCOUNT })
-    await send(store, 5, 1)
-    await send(store, 6, 1, { deviceId: OTHER_DEVICE })
-
-    const path = '/api/operator/player-replays/delete'
-    const operator = { Authorization: `Bearer ${OPERATOR_TOKEN}` }
-    expect((await server.post(path, { deviceId: DEVICE })).status).toBe(404)
-    expect((await server.post(path, {}, operator)).ok).toBe(false)
-    expect(bucket.files.size).toBe(3)
-
-    const byAccount = await server.post(path, { accountId: ACCOUNT }, operator)
-    expect(await byAccount.json()).toEqual({ stored: 1, failed: 0, archived: 1 })
-    expect([...bucket.files.keys()]).toEqual([namedKey(1), namedKey(3, OTHER_DEVICE)])
-    // A damaged record is reported and does not stop the rest.
-    writeFileSync(join(root, `${id(6)}.browser-meta.json`), '{')
-    const byDevice = await server.post(path, { deviceId: DEVICE }, operator)
-    expect(await byDevice.json()).toEqual({ stored: 1, failed: 1, archived: 1 })
-    expect([...bucket.files.keys()]).toEqual([namedKey(3, OTHER_DEVICE)])
-    expect(await store.export(id(1))).toBeNull()
-    expect(await store.export(id(5))).toBeNull()
-  } finally {
-    error.mockRestore()
-    await server.stop()
-  }
 })
 
 test('the S3 bucket writes, reads, lists every page and deletes', async () => {

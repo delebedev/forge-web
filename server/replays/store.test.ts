@@ -17,7 +17,7 @@ import { MatchReplayStore, type ReplayStoreConfig } from './store.ts'
 const HOUR = 3_600_000
 const DAY = 24 * HOUR
 const ATTEMPT_ID = '44444444-4444-4444-8444-444444444444'
-const DEVICE = { deviceId: 'device-1', accountId: null }
+const DEVICE = 'device-1'
 const incompressible = (length: number) =>
   Buffer.from(crypto.getRandomValues(new Uint8Array(length)))
     .toString('base64')
@@ -87,7 +87,7 @@ describe('appended journals', () => {
       Array.from({ length: 20 }, (_, i) => i + 1),
     )
     expect(Object.keys(exported.cards)).toHaveLength(20)
-    expect(exported.context).toMatchObject({ deviceId: null, accountId: null, attemptId: null })
+    expect(exported.context!.attemptId).toBeNull()
     expect(store.health().bytesUsed).toBe(stored(root))
   })
 
@@ -201,30 +201,13 @@ describe('appended journals', () => {
     expect((await store.export(matchId()))!.events.map((event) => event.seq)).toEqual([1, 2, 3])
   })
 
-  test('a journal stays with its original device and retains the opening account', async () => {
-    const { root, store } = fixture()
-    await store.ingestBrowserChunk(
-      { deviceId: 'device-1', accountId: 'account-1' },
-      matchId(),
-      0,
-      chunk(1),
+  test('only the browser that started a journal adds to it', async () => {
+    const { store } = fixture()
+    await store.ingestBrowserChunk(DEVICE, matchId(), 0, chunk(1))
+    await expect(store.ingestBrowserChunk('device-2', matchId(), 1, chunk(2))).rejects.toThrow(
+      'Replay belongs to another player',
     )
-    await expect(
-      store.ingestBrowserChunk(
-        { deviceId: 'device-2', accountId: 'account-1' },
-        matchId(),
-        1,
-        chunk(2),
-      ),
-    ).rejects.toThrow('Replay belongs to another player')
-    await store.ingestBrowserChunk(
-      { deviceId: 'device-1', accountId: 'account-2' },
-      matchId(),
-      1,
-      chunk(2),
-    )
-    const record = readFileSync(join(root, `${matchId()}.browser-meta.json`), 'utf8')
-    expect(JSON.parse(record)).toMatchObject({ deviceId: 'device-1', accountId: 'account-1' })
+    expect(await store.ingestBrowserChunk(DEVICE, matchId(), 1, chunk(2))).toBe(2)
   })
 
   test('unsupported formats and oversized matches are refused', async () => {
@@ -261,38 +244,15 @@ test('without an archive a match expires after seven days', async () => {
   expect(store.health()).toEqual({ bytesUsed: 0, maxBytes: 512 * 1024 * 1024 })
 })
 
-describe('files of the previous version', () => {
-  test('pins go at once, and matches stay readable until they leave', async () => {
-    const { root, clock, store } = fixture({ archived: true })
-    await store.ingestBrowserChunk(DEVICE, matchId(), 0, chunk(1, { complete: true }))
-    const record = join(root, `${matchId()}.browser-meta.json`)
-    const metadata = JSON.parse(readFileSync(record, 'utf8'))
-    metadata.artifacts = []
-    metadata.journal.status.pinnedUntilMs = null
-    metadata.journal.restart = { id: ATTEMPT_ID, more: false, archiveId: ATTEMPT_ID }
-    writeFileSync(record, JSON.stringify(metadata))
-    writeFileSync(join(root, `${matchId()}.pin.json`), '{}')
-    await store.cleanup()
-    expect(readdirSync(root)).toHaveLength(2)
-    expect((await store.export(matchId()))!.events).toHaveLength(1)
-
-    writeFileSync(record, JSON.stringify({ ...metadata, archived: true }))
-    clock.now += HOUR
-    await store.cleanup()
-    expect(readdirSync(root)).toEqual([])
-    expect(store.pending).toBe(0)
-  })
-
-  test('maintenance removes idle uncommitted segments and temporary files', async () => {
-    const { root, clock, store } = fixture()
-    writeFileSync(join(root, `${matchId(2)}.browser-0.chunks.gz`), 'uncommitted')
-    writeFileSync(join(root, `.${matchId(1)}.pin.json.1.tmp`), 'partial')
-    await store.cleanup()
-    expect(readdirSync(root)).toHaveLength(2)
-    clock.now += HOUR
-    await store.cleanup()
-    expect(readdirSync(root)).toEqual([])
-  })
+test('maintenance removes idle uncommitted segments and temporary files', async () => {
+  const { root, clock, store } = fixture()
+  writeFileSync(join(root, `${matchId(2)}.browser-0.chunks.gz`), 'uncommitted')
+  writeFileSync(join(root, `.${matchId(1)}.browser-meta.json.1.tmp`), 'partial')
+  await store.cleanup()
+  expect(readdirSync(root)).toHaveLength(2)
+  clock.now += HOUR
+  await store.cleanup()
+  expect(readdirSync(root)).toEqual([])
 })
 
 describe('two servers on one folder', () => {

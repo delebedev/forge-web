@@ -11,7 +11,7 @@ import {
   withoutPlayer,
   type ReplayBundle,
 } from './journal.ts'
-import type { ArchivableReplay, MatchReplayStore, ReplayPlayer } from './store.ts'
+import type { ArchivableReplay, MatchReplayStore } from './store.ts'
 
 const log = new Logger('forge.web.server.replays.ReplayArchive')
 
@@ -119,12 +119,6 @@ const extentOf = (replay: ReplayBundle): Extent => ({
 
 const holdsMore = (a: Extent, b: Extent) =>
   a.seq > b.seq || (a.seq === b.seq && a.complete && !b.complete)
-
-/** Only games archived before the archive stopped keeping players name one in their key. */
-function belongsTo(key: string, { deviceId, accountId }: ReplayPlayer): boolean {
-  const [, device, account] = key.slice(key.lastIndexOf('/') + 1, -SUFFIX.length).split('.')
-  return (!!deviceId && device === deviceId) || (!!accountId && account === accountId)
-}
 
 /**
  * One line with the header, without who played, and the status, then the journal's own lines.
@@ -257,7 +251,10 @@ export class ReplayArchive {
     }
   }
 
-  /** A game's files: more than one for some older games. Its id does not tell its day, so this looks at each. */
+  /**
+   * A game's files. Its id does not tell its day, so this looks at each. A start sent again on a later day, after
+   * the game left the disk, adds a second file.
+   */
   private async keysOf(matchId: string): Promise<string[]> {
     const days: string[] = []
     for await (const first of this.bucket.keys()) {
@@ -271,7 +268,7 @@ export class ReplayArchive {
       break
     }
     const keys = await Promise.all(
-      days.map((day) => Array.fromAsync(this.bucket.keys(`${day}${matchId}.`))),
+      days.map((day) => Array.fromAsync(this.bucket.keys(`${day}${matchId}${SUFFIX}`))),
     )
     return keys.flat()
   }
@@ -298,19 +295,5 @@ export class ReplayArchive {
       await this.bucket.delete(key)
     }
     return keys.length
-  }
-
-  /** Deletes a player's archived games, after the disk store's, and returns how many there were. */
-  async deletePlayer(player: ReplayPlayer): Promise<number> {
-    // A running pass may still hold a game the disk store has just deleted.
-    await this.pass
-    let deleted = 0
-    for await (const key of this.bucket.keys()) {
-      if (key.endsWith(SUFFIX) && belongsTo(key, player)) {
-        await this.bucket.delete(key)
-        deleted++
-      }
-    }
-    return deleted
   }
 }
