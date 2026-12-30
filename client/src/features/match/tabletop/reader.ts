@@ -1,7 +1,9 @@
 import { artCropUrl } from '@shared/cards/scryfall'
 import type { EffectSource } from '@engine/state/gre-view-types'
+import { temporaryRemovalLabel } from '@engine/state/pending-effects'
 import { type Card, exileLabel } from './cards'
 import { opponentName, seatName, type Scene, type ZonePile } from './projection'
+import { controllerLabel } from './stack'
 import { type ById, rulesMarkup } from './dom'
 import { stats, counterLabels } from './pieces'
 import { mayAttack } from './attack-hint'
@@ -17,7 +19,7 @@ export function controllerText(
   return m.mine && !name ? 'You control' : (name ?? 'Opponent') + ' controls'
 }
 
-export function sourceNotes(card: Card, hover?: Pick<Scene, 'names' | 'playerLinks'>) {
+export function sourceNotes(card: Card, scene: Scene, hover = false) {
   const v = card.view
   if (v.faceDown) {
     return []
@@ -39,15 +41,42 @@ export function sourceNotes(card: Card, hover?: Pick<Scene, 'names' | 'playerLin
   if (v.abilityLoss) {
     add(v.abilityLoss, 'Removes printed abilities.')
   }
-  for (const source of v.statSources ?? []) {
-    add(
-      source,
-      source.text && source.text.length <= 120 ? source.text : 'Changes power or toughness.',
-    )
+  const descriptions = {
+    types: 'Changes types.',
+    stats: 'Changes power or toughness.',
+    control: 'Changes control.',
+  }
+  for (const { source, changes } of v.permanentEffects ?? []) {
+    const summary = changes.map((change) => descriptions[change]).join(' ')
+    add(source, source.text && (!hover || source.text.length <= 120) ? source.text : summary)
   }
   const elements = [...notes.values()].map((source) => modifierNote(source))
+  if (v.temporaryRemoval) {
+    const { abilityGrpId, text } = v.temporaryRemoval
+    elements.unshift(
+      modifierNote({ instanceId: card.id, name: temporaryRemovalLabel(abilityGrpId), text }),
+    )
+  }
+  if (v.ownerSeatId) {
+    const label = (id: number) => {
+      if (id === scene.viewerSeatId && !scene.spectator) {
+        return 'you'
+      }
+      const seat = scene.seats.find((s) => s.player.seatId === id)
+      return seat
+        ? seatName(seat)
+        : controllerLabel(id, scene.viewerSeatId, scene.spectator, scene.names ?? new Map())
+    }
+    elements.unshift(
+      modifierNote({
+        instanceId: card.id,
+        name: 'Owned by ' + label(v.ownerSeatId),
+        text: 'Controlled by ' + label(v.controllerSeatId),
+      }),
+    )
+  }
   if (hover) {
-    const link = hover.playerLinks.find((link) => link.from === card.id)
+    const link = scene.playerLinks.find((link) => link.from === card.id)
     if (link) {
       const note = modifierNote({ instanceId: card.id, name: link.label })
       note.dataset['playerLink'] = String(link.to)
@@ -55,7 +84,7 @@ export function sourceNotes(card: Card, hover?: Pick<Scene, 'names' | 'playerLin
     }
     for (const m of card.modifiers ?? []) {
       if (!notes.has(m.source)) {
-        elements.push(modifierNote(m, hover.names))
+        elements.push(modifierNote(m, scene.names))
       }
     }
   }
@@ -165,11 +194,13 @@ export function createReader(
           : 'You protect'
         : '',
       card.identity,
-      yours
-        ? 'You control'
-        : theirs
-          ? (controller ? seatName(controller) : opponentName(scene)) + ' controls'
-          : '',
+      card.view.ownerSeatId && !card.view.faceDown
+        ? ''
+        : yours
+          ? 'You control'
+          : theirs
+            ? (controller ? seatName(controller) : opponentName(scene)) + ' controls'
+            : '',
       ...(yours || theirs
         ? card.keywords.filter((k) => !card.help?.some((h) => h.keyword === k))
         : []),
@@ -192,7 +223,7 @@ export function createReader(
       '<div class="reading"></div><p>' + rulesMarkup(details.join(' · ')) + '</p>'
     const host = byId('detail').firstElementChild as HTMLElement
     clearInspection = render(host, card)
-    byId('detail').append(...sourceNotes(card))
+    byId('detail').append(...sourceNotes(card, scene))
     byId('dismiss').textContent =
       byId('zones').open && byId('zones').dataset['pile'] ? 'Back to pile' : 'Return to table'
     for (const id of [card.heldBy, card.attachedTo, ...(card.attachments ?? [])]) {

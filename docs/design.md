@@ -150,6 +150,8 @@ Single-action cards can click or drag to submit that action. Cards with several 
 - **On the face**, grey only abilities that were removed or explicitly prohibited. A tapped or summoning sick creature keeps its rules text unchanged. Show gained abilities, added types and changed numbers in blue. Put a remembered choice on the permanent that made it.
 - **Beside the face**, name the visible source and what it changes. Use one compact, bordered note per source, aligned with the foot of the preview. Keep keyword help at the top. Let inspection show the full wording, current statistics, marked damage and related cards. Keep a link to an attachment or held card tied to that particular object.
 
+Keep a temporary removal reminder on the affected permanent even when the pending rail groups identical reminders. Show both owner and controller when they differ. Use the exact source ability's text when the engine identifies it.
+
 Hover or keyboard focus opens the desktop preview. On touch, hold to read. Keep the preview anchored until dismissed, respect card art preferences and never commit a play by inspecting. Keep public emblems with their current holder.
 
 Use [the engine's account of the change](architecture.md#gameplay-state-and-explanations). If only the result is known, show it. If the source is known but the affected line is ambiguous, name the source and leave the text intact. When an effect ends, its styling, explanation and links should disappear together.

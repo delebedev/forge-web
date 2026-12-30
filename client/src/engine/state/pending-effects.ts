@@ -1,12 +1,5 @@
-import {
-  AnnotationType,
-  GameObjectType,
-  Visibility,
-  ZoneType,
-  type AnnotationInfo,
-} from '../generated/gre'
+import { GameObjectType, Visibility, ZoneType } from '../generated/gre'
 import { effectView } from './emblem-projection'
-import { annotationDetailInt, annotationHasType } from './gre-records'
 import type { GreTables } from './gre-tables'
 import type { CardMeta, CardView } from './gre-view-types'
 
@@ -14,13 +7,11 @@ export type PendingEffect = { source: CardView; label: string; count: number }
 
 // The browser catalog can omit the text of these built-in ability definitions.
 const WARP_DELAYED_TRIGGER = 372
-const END_STEP_SACRIFICE = 192424
 
 // A holder lives independently of its creator. A live ability can inherit the
 // same annotation when it fires, but then belongs exclusively to the stack.
 export function pendingEffects(
   tables: GreTables,
-  rows: AnnotationInfo[],
   fields: CardView[][],
   metadata: Map<number, CardMeta>,
 ): PendingEffect[] {
@@ -57,37 +48,29 @@ export function pendingEffects(
   // Self-scoped temporary permanents have no holder. Compress matching
   // tokens on the rail only. Their actual game objects stay independent.
   const groups = new Map<string, PendingEffect>()
-  const seen = new Set<number>()
-  let permanents: Map<number, CardView> | undefined
-  for (const row of rows) {
-    if (!annotationHasType(row, AnnotationType.TemporaryPermanent)) {
+  for (const source of fields.flat()) {
+    if (!source.temporaryRemoval) {
       continue
     }
-    const id = row.affectedIds?.[0]
-    if (!id || row.affectorId !== id || seen.has(id)) {
-      continue
-    }
-    permanents ??= new Map(fields.flat().map((c) => [c.instanceId, c]))
-    const source = permanents.get(id)
-    if (!source) {
-      continue
-    }
-    seen.add(id)
-    const ability = annotationDetailInt(row, 'AbilityGrpId')
+    const ability = source.temporaryRemoval.abilityGrpId
     const key =
       source.objectType === GameObjectType.Token
         ? [source.controllerSeatId, source.grpId, source.name, ability].join('/')
-        : String(id)
+        : String(source.instanceId)
     const group = groups.get(key)
     if (group) {
       group.count++
     } else {
       groups.set(key, {
         source,
-        label: ability === END_STEP_SACRIFICE ? 'Sacrifice at end step' : 'Temporary',
+        label: temporaryRemovalLabel(ability),
         count: 1,
       })
     }
   }
   return effects.concat([...groups.values()])
+}
+
+export function temporaryRemovalLabel(abilityGrpId: number | undefined) {
+  return abilityGrpId === 192424 ? 'Sacrifice at end step' : 'Temporary'
 }

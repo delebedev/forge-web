@@ -112,8 +112,8 @@ test('only public holders with ability identity survive until firing', () => {
   expect(buildBoardProjection(fired, metadata, false).pendingEffects).toEqual([])
 })
 
-test('only matching self-scoped temporary tokens share an indicator', () => {
-  const ids = [101, 102, 103, 104]
+test('the rail groups matching temporary tokens without marking an identical permanent', () => {
+  const ids = [101, 102, 103, 104, 105]
   const state = applyGsm(EMPTY_GAME_STATE, {
     ...frame,
     zones: [{ zoneId: 28, type: ZoneType.Battlefield, objectInstanceIds: ids }],
@@ -126,16 +126,38 @@ test('only matching self-scoped temporary tokens share an indicator', () => {
       ownerSeatId: 1,
       controllerSeatId: instanceId === 103 ? 2 : 1,
     })),
-    persistentAnnotations: ids.map((id) => ({
+    persistentAnnotations: ids.slice(0, 4).map((id) => ({
       id,
       type: [AnnotationType.TemporaryPermanent],
       affectorId: id === 104 ? 171 : id,
       affectedIds: [id],
+      details: [{ key: 'AbilityGrpId', valueInt32: [192424] }],
     })),
   })
-  expect(buildBoardProjection(state, metadata, false).pendingEffects.map((e) => e.count)).toEqual([
-    2, 1,
+  const board = buildBoardProjection(state, metadata, false)
+  expect(board.pendingEffects.map(({ count, label }) => [count, label])).toEqual([
+    [2, 'Sacrifice at end step'],
+    [1, 'Sacrifice at end step'],
   ])
+  expect(
+    board.battlefield.map((card) => [card.instanceId, card.temporaryRemoval?.abilityGrpId]),
+  ).toEqual([
+    [101, 192424],
+    [102, 192424],
+    [104, undefined],
+    [105, undefined],
+  ])
+  const expired = applyGsm(state, {
+    type: GameStateType.Diff,
+    gameStateId: 2,
+    diffDeletedPersistentAnnotationIds: [101],
+  })
+  expect(
+    buildBoardProjection(expired, metadata, false).battlefield[0]?.temporaryRemoval,
+  ).toBeUndefined()
+  expect(
+    buildBoardProjection(expired, metadata, false).pendingEffects.map(({ count }) => count),
+  ).toEqual([1, 1])
 })
 
 test('emblems remain distinct and inspectable for both owners without creator characteristics', () => {
