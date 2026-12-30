@@ -360,6 +360,7 @@ function optionalPaymentDispatch(
       [80, { instanceId: 80, grpId: 502, type: 1, zoneId: 28 }],
       [81, { instanceId: 81, grpId: 503, type: 1, zoneId: 28 }],
       [82, { instanceId: 82, grpId: 504, type: 1, zoneId: 28 }],
+      [83, { instanceId: 83, grpId: 505, type: 1, zoneId: 28 }],
       ...(abilityOnStack
         ? [[60, { instanceId: 60, grpId: 900, type: 3, zoneId: 27, parentId: 50 }] as const]
         : []),
@@ -413,6 +414,15 @@ function optionalPaymentDispatch(
             },
           ],
           [504, { grpId: 504, name: 'Island' }],
+          [
+            505,
+            {
+              grpId: 505,
+              name: 'Boros Signet',
+              rulesText: '{1}, {T}: Add {R}{W}.',
+              abilities: { 1012: { text: 'Add {R}{W}.' } },
+            },
+          ],
         ]),
       sendGreResponse: (type, payload) => {
         sent.push({ type, payload })
@@ -568,11 +578,19 @@ test('a mana source that costs mana to use says so, and says whether it taps', (
       manaCost: [{ color: [ManaColor.Generic], count: 2 }],
     },
     { actionType: ActionType.ActivateMana, instanceId: 82, grpId: 504 },
+    {
+      actionType: ActionType.ActivateMana,
+      instanceId: 83,
+      grpId: 505,
+      abilityGrpId: 1012,
+      manaCost: [{ color: [ManaColor.Generic], count: 3 }],
+    },
   ])
   expect(viewFor(dispatch, 'payCosts').payCostCandidates!.map(({ name }) => name)).toEqual([
     'Pay {1} and tap Azorius Signet',
     'Pay {2} to use Prismite',
     'Tap Island',
+    'Pay {3} and tap Boros Signet',
   ])
 })
 

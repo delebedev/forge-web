@@ -1,6 +1,6 @@
 import { artworkFrom } from '@shared/cards/card-artwork'
 import { enumName } from '@engine/wire/gre-proto'
-import { stackAbilityRules } from './ability-text'
+import { printedTapCost, stackAbilityRules } from './ability-text'
 import { forgeCounterTotals } from './counter-state'
 import { emblemCardView } from './emblem-projection'
 import {
@@ -67,13 +67,7 @@ export function cardView(
         return false
       }
       const effect = meta?.abilities?.[action.abilityGrpId]?.text.trim()
-      if (!effect) {
-        return false
-      }
-      const lines = meta?.rulesText
-        ?.split(/\\n|\r?\n/)
-        .filter((line) => line.endsWith(': ' + effect))
-      return lines?.length === 1 && lines[0]!.split(':')[0]!.includes('{T}')
+      return printedTapCost(effect, meta?.rulesText)
     })
   const colors = currentColors(described)
   const ability =
