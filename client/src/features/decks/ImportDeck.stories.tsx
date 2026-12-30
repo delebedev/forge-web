@@ -394,7 +394,9 @@ export const CheckUnavailable: StoryObj = {
     const page = within(canvasElement.ownerDocument.body)
     paste(await page.findByRole('textbox', { name: 'Paste your deck list' }), '60 Forest')
     await expect(await page.findByRole('region', { name: /^Imported deck$/ })).toBeVisible()
-    await expect(await page.findByRole('alert')).toHaveTextContent('Could not check this deck.')
+    await expect(await page.findByRole('alert')).toHaveTextContent(
+      /^Could not check this deck\. Try againIf this browser keeps failing, update it/,
+    )
     await expect(page.getByRole('button', { name: 'Play' })).toBeDisabled()
     const lands = page.getByRole('heading', { name: /^Lands/ })
     const { top } = lands.getBoundingClientRect()

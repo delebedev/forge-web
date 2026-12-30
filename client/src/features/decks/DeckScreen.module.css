@@ -102,12 +102,17 @@ button.name::after {
   display: flex;
   align-items: center;
   gap: 12px;
+  max-width: calc(100% - 48px);
   margin: 0;
   padding: 6px 6px 6px 14px;
   border: 1px solid var(--public-line);
   border-radius: 8px;
   background: var(--public-surface);
   font-size: 13px;
+}
+
+.unchecked > span {
+  padding-right: 8px;
 }
 
 .unchecked ~ .body .piles {

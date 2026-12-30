@@ -1,7 +1,7 @@
 import { printedName } from './printed-name'
 import { PrintingSchema, type Printing } from '@contract/wire-schemas'
 import { z } from 'zod'
-import { browserWayOut, currentBrowserPreflight } from '@engine/worker/browser-support'
+import { currentBrowserPreflight, retryWayOut } from '@engine/worker/browser-support'
 import type { ParseDecklistResponse } from '@shared/api/contracts'
 import { indexDraftCard } from './catalog'
 import { loadCardIndex, type CardIndex, type IndexedCard } from './card-index'
@@ -137,7 +137,7 @@ async function check(
     }
     return {
       ok: false,
-      errors: [`${DECKLIST_RETRY.checker} If this browser keeps failing, ${browserWayOut()}`],
+      errors: [`${DECKLIST_RETRY.checker} ${retryWayOut()}`],
       unavailable: 'checker_failed',
     }
   }

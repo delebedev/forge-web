@@ -1,4 +1,5 @@
 import type { DecklistChecker } from '@shared/cards/parse-decklist'
+import { retryWayOut } from '@engine/worker/browser-support'
 import {
   useEffect,
   useRef,
@@ -336,6 +337,7 @@ export function DeckScreen({
               <Button variant="secondary" size="compact" onClick={problems.retry}>
                 Try again
               </Button>
+              {problems.engineFailed && <span>{retryWayOut()}</span>}
             </p>
           )}
         </>

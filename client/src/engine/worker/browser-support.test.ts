@@ -192,6 +192,14 @@ it.each([
     UPDATE_ONLY,
   ],
   [
+    'Samsung Internet without client hints',
+    {
+      userAgent:
+        'Mozilla/5.0 (Linux; Android 11; SM-G991B) AppleWebKit/537.36 (KHTML, like Gecko) SamsungBrowser/14.0 Chrome/87.0.4280.141 Mobile Safari/537.36',
+    },
+    TO_CHROME,
+  ],
+  [
     'an iPhone',
     { userAgent: `${IPHONE} Version/18.2 Mobile/15E148 Safari/604.1` },
     settings('iOS'),

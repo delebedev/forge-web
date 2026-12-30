@@ -50,7 +50,8 @@ function appleSystem(
 function isChrome({ userAgent = '', userAgentData }: DeviceNavigator): boolean {
   return userAgentData?.brands
     ? userAgentData.brands.some(({ brand }) => brand === 'Google Chrome')
-    : /Chrome\/[\d.]+(?: Mobile)? Safari\/[\d.]+$/.test(userAgent) && !/; wv\)/.test(userAgent)
+    : /Chrome\/[\d.]+(?: Mobile)? Safari\/[\d.]+$/.test(userAgent) &&
+        !/; wv\)|SamsungBrowser\//.test(userAgent)
 }
 
 /**
@@ -67,6 +68,9 @@ export function browserWayOut(
   }
   return isChrome(nav) ? 'update it to the latest version.' : 'update it, or use Chrome.'
 }
+
+/** What follows "Try again" when this browser's engine failed, though it looks able to run it. */
+export const retryWayOut = () => `If this browser keeps failing, ${browserWayOut()}`
 
 /** What to do about it; the match view's panel already says the browser can't run the game. */
 export const UPDATE_BROWSER_STEPS = browserWayOut().replace(/^u/, 'U')
