@@ -125,6 +125,22 @@ test('returning the attachment to hand clears the link even during a held battle
   expect(project(returned).hand[0]!.attachedTo).toBeUndefined()
 })
 
+test('an Aura stays on its displayed host until the removal reaches the board', () => {
+  const before = initial([attachment(103)])
+  const after = applyGsm(before, {
+    diffDeletedPersistentAnnotationIds: [14],
+    zones: [
+      { zoneId: 28, type: ZoneType.Battlefield, objectInstanceIds: [101] },
+      { zoneId: 31, type: ZoneType.Graveyard, objectInstanceIds: [103] },
+    ],
+  })
+  expect(project(before, after).battlefield[0]?.attachedTo).toEqual({
+    kind: 'permanent',
+    instanceId: 103,
+  })
+  expect(project(after).battlefield[0]?.attachedTo).toBeUndefined()
+})
+
 const death = { ...trigger, details: [detail('source_zone', 28)] }
 const movedCause = (
   row = death,

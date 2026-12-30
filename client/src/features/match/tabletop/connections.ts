@@ -33,15 +33,14 @@ function playerTarget(byId: ById, to: number) {
 }
 
 // Keep inspection out of the slot calculations for combat and stack arrows.
-function drawAttachment(byId: ById, scene: Scene, event?: Event) {
+function drawAttachment(byId: ById, scene: Scene) {
   const svg = byId('connections')
   svg.querySelector('[data-kind=attachment]')?.remove()
   const field = byId('field')
-  const source =
-    event?.type === 'focusin'
-      ? field.querySelector<HTMLElement>('[data-piece]:focus-visible')
-      : (field.querySelector<HTMLElement>('[data-piece]:hover') ??
-        field.querySelector<HTMLElement>('[data-piece]:focus-visible'))
+  const source = field.hasAttribute('data-reading-focus')
+    ? field.querySelector<HTMLElement>('[data-piece]:focus-visible')
+    : (field.querySelector<HTMLElement>('[data-piece]:hover') ??
+      field.querySelector<HTMLElement>('[data-piece]:focus-visible'))
   const link = scene.playerLinks.find((link) => link.from === Number(source?.dataset['id']))
   if (!link || !source) {
     return
@@ -126,7 +125,8 @@ export function observeHighlights(
   function update(event: Event) {
     const scene = current()
     if (scene?.playerLinks.length) {
-      drawAttachment(byId, scene, event)
+      field.toggleAttribute('data-reading-focus', event.type === 'focusin')
+      drawAttachment(byId, scene)
     }
     const linked = highlightLinks(byId)
     if (previewGroups(field) || linked) {

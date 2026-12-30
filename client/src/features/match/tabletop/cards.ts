@@ -255,7 +255,7 @@ export function battlefield(
   function tokens(row: CardView[], supports = false) {
     const separate = new Set(supports ? ungrouped : solo)
     for (const c of row) {
-      if (c.objectType !== GameObjectType.Token || c.attachedTo?.kind === 'player') {
+      if (c.objectType !== GameObjectType.Token) {
         separate.add(c.instanceId)
       }
     }

@@ -71,18 +71,21 @@ export function ongoingRelationships(
     const ids = row.affectedIds ?? []
     if (annotationHasType(row, AnnotationType.Attachment)) {
       const target = ids[0]
-      if (
-        !target ||
-        ids.length !== 1 ||
-        !permanent(source, current) ||
-        (shown !== current && !currentRows.includes(row))
-      ) {
+      if (!target || ids.length !== 1) {
         continue
       }
       // As for spell targets, resolve seat IDs before looking up card instances.
-      if (tables.players.has(target) && current.tables.players.has(target)) {
-        attachments.set(source, { kind: 'player', seatId: target })
-      } else if (source !== target && permanent(target, shown) && permanent(target, current)) {
+      if (tables.players.has(target)) {
+        if (
+          shown === current ||
+          (currentRows.includes(row) &&
+            permanent(source, current) &&
+            current.tables.players.has(target))
+        ) {
+          attachments.set(source, { kind: 'player', seatId: target })
+        }
+      } else if (source !== target && permanent(target, shown)) {
+        // The host and its attachments move together when the displayed frame changes.
         attachments.set(source, { kind: 'permanent', instanceId: target })
       }
       continue
