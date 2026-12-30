@@ -1092,7 +1092,7 @@ export class GreStore {
           this.prompt !== null ||
           (this.privateMatch &&
             (this.turnNumber > 0 || this.authoritativeProjection().hand.length > 0))
-        this.events.emit('framesFolded', batch.messages, ready, this.boardReady)
+        this.events.emit('framesFolded', batch.messages, ready, this.boardReady, batch.digest)
       }
     } finally {
       this.cursor.finishArrival(batch.delivery)

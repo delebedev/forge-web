@@ -19,6 +19,8 @@ export type GreConnectionClose = Pick<GreSourceClose, 'code'> & { category: GreC
 export type GreFrameBatch = {
   /** Wire bytes received. Zero for already decoded batches. */
   byteLength: number
+  /** Hash of those bytes (`FrameChain`); absent for already decoded batches. */
+  digest?: string
   /** Decoded messages in arrival order. May be empty. */
   messages: GREToClientMessage[]
   /** True when the batch was an authenticate response rather than game traffic. */
