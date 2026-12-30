@@ -32,7 +32,7 @@ export interface WebServices {
   browserErrorsDsn?: string
 }
 
-export function productRoutes(services: WebServices): Routes {
+export function productRoutes(services: WebServices, friends: FriendRelay | null = null): Routes {
   return {
     '/api/health': {
       GET: () =>
@@ -40,6 +40,7 @@ export function productRoutes(services: WebServices): Routes {
           status: 'ok',
           replay: services.replays.health(),
           ...(services.replayArchive && { replayArchive: services.replayArchive.health() }),
+          ...(friends && { draftGames: friends.tables.draftGames() }),
         }),
     },
     ...authRoutes(services.auth, services.operatorToken),
@@ -81,7 +82,7 @@ export function startHttpServer(
   }
   const { routes, fetch } = serveRoutes<RelaySocketData>(
     {
-      ...productRoutes(services),
+      ...productRoutes(services, friends),
       '/api/friends/availability': {
         GET: ({ req, url }) =>
           json({ enabled: friends?.available(req, url) ?? false }, 200, {
