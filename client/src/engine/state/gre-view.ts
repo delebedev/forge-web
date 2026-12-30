@@ -67,24 +67,18 @@ export function optionalActionPresentation(
   // A granted ability is described by the card that grants it, not by the card it is on.
   const abilityGrpId = source?.grpId ?? 0
   const ability =
-    source?.type === GameObjectType.Ability
+    source?.type === GameObjectType.Ability && (!source.parentId || card)
       ? abilityCard(abilityGrpId, meta, cardMeta)?.abilities?.[abilityGrpId]
       : undefined
   const abilityText = ability?.text
   const name = (id: number) => objectName(presentationObject(visible(id), tables), cardMeta)
-  const recipientName = name(request.recipientIds?.[0] ?? 0)
-  const subject = recipientName || sourceName || 'this card'
+  const recipientId = request.recipientIds?.find((id) => id > 0)
+  const recipientName = recipientId ? name(recipientId) : undefined
+  const subject = (recipientId ? recipientName : sourceName) || 'this card'
   const actionTypes: number[] = request.optionalActionTypes ?? []
 
   if (message.prompt?.promptId === PROMPT_IDS.COMMANDER_RETURN_TO_COMMAND) {
-    return commanderReturnPresentation(request.recipientIds?.[0] ?? 0, recipientName, tables)
-  }
-
-  if (message.prompt?.promptId === PROMPT_IDS.OPTIONAL_SHUFFLE) {
-    return {
-      title: 'Shuffle the library?',
-      detail: 'Accept to shuffle. Decline to keep the chosen order.',
-    }
+    return commanderReturnPresentation(recipientId ?? 0, recipientName, tables)
   }
 
   const paymentCost = nonLocalizedCostText(message.prompt)
@@ -96,12 +90,15 @@ export function optionalActionPresentation(
     }
   }
 
-  const question = optionalDecisionQuestion(message, name)
+  const question = optionalDecisionQuestion(message, name, sourceName)
   if (question) {
-    return { ...question, detail: abilityText || sourceName || 'Optional action' }
+    return {
+      ...question,
+      detail: question.detail || abilityText || sourceName || 'Optional action',
+    }
   }
 
-  const fabricate = fabricatePresentation(ability?.keyword, sourceName)
+  const fabricate = !message.prompt?.promptId && fabricatePresentation(ability?.keyword, sourceName)
   if (fabricate) {
     return fabricate
   }
