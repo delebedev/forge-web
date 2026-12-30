@@ -21,6 +21,7 @@ import {
 } from '@engine/worker/browser-match-recovery'
 import { DECISION_REQUEST_TYPES } from '@engine/wire/gre-decisions'
 import { browserLaunch } from './browser-launch'
+import { GameReleases } from './game-releases'
 import { GreStore } from './gre-store'
 import type { GreStartConfig } from './start'
 
@@ -271,6 +272,7 @@ export async function openPractice(
   signal: AbortSignal,
   progress: (done: number, total: number) => void,
   observer?: { responseSent: () => void; stopped: () => void },
+  releases = new GameReleases(),
 ) {
   if (config.privateMatch || config.execution !== 'browser' || !Number.isSafeInteger(config.seed)) {
     throw Error('Unavailable game')
@@ -281,12 +283,17 @@ export async function openPractice(
     throw Error('Incomplete recording')
   }
   const store = GreStore.practice(observer?.responseSent)
-  const engine = new BrowserEngine((event) => {
-    if (event.event === 'error' && store.connected && !signal.aborted) {
-      store.disconnect()
-      observer?.stopped()
-    }
-  })
+  const engine = new BrowserEngine(
+    (event) => {
+      if (event.event === 'error' && store.connected && !signal.aborted) {
+        store.disconnect()
+        observer?.stopped()
+      }
+    },
+    undefined,
+    undefined,
+    () => releases.releaseFor(plan.engineBuild),
+  )
   const priority = new PriorityController(store)
   const dispose = () => {
     store.clearSession()

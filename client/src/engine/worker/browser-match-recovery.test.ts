@@ -1,6 +1,7 @@
 import { expect, it, mock, spyOn } from 'bun:test'
 import { AnnotationType, GREMessageType, ZoneType } from '@engine/generated/gre'
 import { applyGsm, EMPTY_GAME_STATE } from '@engine/state/gre-accumulator'
+import { GameReleases } from '@engine/runtime/game-releases'
 import { openPractice } from '@engine/runtime/practice'
 import {
   buildGreWrapper,
@@ -15,6 +16,7 @@ import { MemorySavedMatches } from '@engine/runtime/saved-match'
 import { savedPlan } from '@engine/runtime/saved-match-plan'
 import { BrowserMatchSource } from './browser-match-source'
 import { BrowserEngineFailure, BrowserEngine } from './browser-engine'
+import type { BrowserRelease } from './browser-release'
 import type { BrowserRecoveryReason } from '@shared/observability/analytics'
 import {
   BrowserRecoveryError,
@@ -791,7 +793,7 @@ for (const mismatch of ['wrong-id', 'wrong-offers'] as const) {
   })
 }
 
-it('disconnects practice once when its engine fails after the decision reopens', async () => {
+it("practises on the game's own engine, and disconnects once when that fails", async () => {
   const f = await fixture(false, false, 'full', false, 'actions', 'same')
   const answers = f.journal.events!.filter((event) => event.random != null)
   const controller = new AbortController()
@@ -801,7 +803,11 @@ it('disconnects practice once when its engine fails after the decision reopens',
   const launch = spyOn(BrowserEngine.prototype, 'createMatch').mockImplementation(async function (
     this: BrowserEngine,
   ) {
-    engine = Object.assign(this, f.engine)
+    const { releaseProvider } = this as unknown as {
+      releaseProvider: () => Promise<BrowserRelease>
+    }
+    const { releaseId } = await releaseProvider()
+    engine = Object.assign(this, f.engine, { releaseId })
     return f.match
   })
   try {
@@ -812,6 +818,10 @@ it('disconnects practice once when its engine fails after the decision reopens',
       controller.signal,
       () => {},
       { stopped, responseSent() {} },
+      new GameReleases(
+        async () => ({ releaseId: 'today' }),
+        async (releaseId) => ({ releaseId }) as unknown as BrowserRelease,
+      ),
     )
     expect(store.connected).toBe(true)
     await engine.terminateWithFailure('progress stopped', {

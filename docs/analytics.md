@@ -349,7 +349,7 @@ search whose time limit the saved AI cuts do not record) or `replay-threw`
 reports tag it as `failure_recovery_reason`.
 A browser match is saved in IndexedDB as it is played (each input as it is sent,
 and the request each answer replied to), so a page that went away can resume it
-for 24 hours. A reloaded match page checks the live release before reading the
+for four days. A reloaded match page checks the live release before reading the
 save and can refresh once before resuming (`game-resume` `via=reload`);
 any other page offers it once per match (`offered`), and the player resumes it
 (`via=offer`) or lets it go (`declined`, followed by `browser-lifecycle` `left`).
@@ -389,7 +389,13 @@ After two reopenings in a row that failed or whose page died, a reloaded match p
 again: it sends `failed` with `reason=retries-stopped`, keeps the save and shows the saved game
 notice on the setup page, where the player can try again. A reopening that works starts the
 count again; `page-left` does not count.
-Cross-build solo resume is enabled by default in production builds.
+`resumed` and `failed` carry `replay_engine`, the engine the match was rebuilt on: `same` (no
+release changed it), `earlier` (its own, which a later release replaced) or `new` (today's, although
+the match began on another). `new` also carries `own_engine`, why its own could not run: `files-gone`
+or `protocol-differs`. Neither is there when the page could not look the engines up. A match that meets
+another engine is `earlier` or `new`: its refusals are `failed` with a `reason` about the replay.
+Pages from before this field sent neither value.
+Cross-build solo resume is enabled by default in production builds. It runs only with `replay_engine=new`.
 `resumed` and `failed` can carry `cross_build=true`. Count these separately
 from ordinary resume. Older pages used `cross-build-unverified` for all of
 these cases:

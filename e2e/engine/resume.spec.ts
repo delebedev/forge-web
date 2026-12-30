@@ -1,5 +1,6 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page, type Route } from '@playwright/test'
 import { hideCardArt } from '../support/card-art'
+import { engineBuild, serveReplacedEngine } from '../support/engine-release'
 import { horizon, pinSeed, playOne, startGame, state } from '../support/engine-match'
 import { signIn } from '../support/sign-in'
 
@@ -69,6 +70,7 @@ test('a reloaded match page resumes the match (constructed turn 2)', async ({ pa
   await hideCardArt(page)
   await pinSeed(page, 42)
   await signIn(page, 'browser-resume')
+  const engines = await serveReplacedEngine(page)
   await startGame(page, { format: 'Constructed', seed: 42 })
   const keep = page.getByRole('button', { name: 'Keep hand', exact: true })
   if (await keep.isVisible()) {
@@ -91,14 +93,15 @@ test('a reloaded match page resumes the match (constructed turn 2)', async ({ pa
   await expect.poll(async () => (await savedJournal(page))?.checkpoint?.stateId).toBeGreaterThan(0)
   const saved = await savedJournal(page, 'anotherPage')
   const manifest = '**/browser-engine/release.json'
-  await page.route(manifest, (route) => route.abort('failed'))
+  const lost = (route: Route) => route.abort('failed')
+  await page.route(manifest, lost)
   await page.reload()
   const offer = page.getByRole('dialog', { name: 'Game in progress' })
-  await expect(offer).toContainText('Your save is still here.')
+  await expect(offer).toContainText('Your save is still here.', { timeout: 30_000 })
   expect(await savedJournal(page)).toEqual(saved)
   await page.screenshot({ path: testInfo.outputPath('saved-game-retry.png') })
 
-  await page.unroute(manifest)
+  await page.unroute(manifest, lost)
   await offer.getByRole('button', { name: 'Try again', exact: true }).click()
   await expect
     .poll(() => page.evaluate(() => window.__greState?.()?.positionKey), { timeout: 240_000 })
@@ -113,14 +116,17 @@ test('a reloaded match page resumes the match (constructed turn 2)', async ({ pa
   })
   expect(resumed.horizon).not.toBeNull()
 
-  // A second reload before the player makes another decision still verifies a checkpoint.
+  // A second reload before the player makes another decision still verifies a checkpoint. A newer
+  // engine is live by then, and the game stays on its own.
   expect((await savedJournal(page))?.checkpoint).not.toBeNull()
+  engines.replace()
   await page.reload({ waitUntil: 'domcontentloaded' })
   await expect
     .poll(() => page.evaluate(() => window.__greState?.()?.positionKey), { timeout: 120_000 })
     .toBe(resumed.positionKey)
   await horizon(page)
   const continued = await state(page)
+  expect(await engineBuild(page)).toBe(engines.earlier)
 
   await playOne(page)
   const next = await state(page)
