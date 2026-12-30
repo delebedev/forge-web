@@ -90,6 +90,7 @@ export const DeckViewSchema = z.object({
 export type DeckView = z.infer<typeof DeckViewSchema>
 
 export const MAX_DECK_NAME_LENGTH = 200
+export const MAX_DECKS = 200
 
 /** Omitted sections are empty and an omitted format is Standard. */
 export const CreateDeckRequestInputSchema = z.object({
@@ -103,9 +104,14 @@ export const CreateDeckRequestInputSchema = z.object({
 })
 export type CreateDeckRequest = z.infer<typeof CreateDeckRequestInputSchema>
 
-/** `replaces` is the deck the page last saw. A save based on an older one is answered 409. */
+/**
+ * `replaces` is the deck the page last saw. A save based on an older one is answered 409.
+ * With `create` a deck that is not there yet is made under the id in the path, a UUID the page
+ * chose, so a save whose answer was lost can be sent again. Older servers answer that with 404.
+ */
 export const UpdateDeckRequestInputSchema = CreateDeckRequestInputSchema.extend({
   replaces: DeckViewSchema.omit({ id: true, playerId: true }).optional(),
+  create: z.boolean().optional(),
 })
 export type UpdateDeckRequest = z.infer<typeof UpdateDeckRequestInputSchema>
 

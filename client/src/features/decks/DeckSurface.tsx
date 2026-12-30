@@ -181,7 +181,8 @@ function SeatScreen({
   const library = useDecksSnapshot()
   const detail = open.deck!
   const cards = useMemo(() => index && deckCards(detail, index), [detail, index])
-  const mine = onPlay && open.seat === 'mine' && library.decks.some((d) => d.id === detail.id)
+  const id = decksStore.currentId(detail.id)
+  const mine = onPlay && open.seat === 'mine' && library.decks.some((d) => d.id === id)
   if (copy || mine) {
     return (
       <OwnDeck

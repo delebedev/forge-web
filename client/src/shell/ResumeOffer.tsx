@@ -10,6 +10,7 @@ import { useGreSessionSnapshot } from '@engine/runtime/hooks'
 import type { SavedResumeOffer } from '@engine/runtime/saved-resume-status'
 import { useRouter } from '@shared/router'
 import { Button } from '@shared/ui/Button'
+import { decksStore } from '@features/decks/decks-store'
 import { loadStoredDeck } from '@engine/runtime/gre-launch'
 import { STORAGE_KEY_GAME_PLAYER } from '@shared/home'
 import { artCropUrl, scryfallUrl } from '@shared/cards/scryfall'
@@ -88,7 +89,14 @@ export function ResumeOffer({
       </div>
     )
   }
-  const game = savedGame(saved.config, saved.turn, loadStoredDeck(STORAGE_KEY_GAME_PLAYER))
+  const picked = loadStoredDeck(STORAGE_KEY_GAME_PLAYER)
+  const { deckId } = saved.config
+  const game = savedGame(
+    // The picked deck may have moved to the account while the game was saved.
+    { ...saved.config, ...(deckId && { deckId: decksStore.currentId(deckId) }) },
+    saved.turn,
+    picked && decksStore.current(picked),
+  )
   return (
     <div className={styles.notice} role="dialog" aria-label="Game in progress">
       {game.commander && (

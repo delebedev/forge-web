@@ -91,6 +91,7 @@ export function DeckTiles({
       void decksStore.fetchDecks()
     }
   }, [library.accountId, format])
+  const chosenId = chosen && decksStore.currentId(chosen.id)
   const commander = format === 'commander'
   const draft = format === 'draft'
   const bundled = useReadyMadeDecks(undefined).decks
@@ -260,7 +261,7 @@ export function DeckTiles({
                   about={commander ? 'Commander' : `${deck.cardCount} cards`}
                   disabled={library.loadingDetail}
                   chosen={
-                    chosen?.id === deck.id ||
+                    chosenId === deck.id ||
                     (chosen?.userOwned === false && chosen.name === starterName(deck.name))
                   }
                   onChoose={() => void chooseSaved(deck.id)}
