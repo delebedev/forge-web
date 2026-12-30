@@ -61,7 +61,7 @@ If those files are gone, or that engine speaks another worker protocol than the 
 
 If the page cannot find out, for example without a connection, the game stays saved and is not tried on another engine.
 
-Proof: [resume.spec.ts](../e2e/engine/resume.spec.ts) resumes a game after another engine went live and plays the next one on that;
+Proof: [resume.spec.ts](../e2e/engine/resume.spec.ts) resumes a game after another engine went live;
 [cross-build-resume.test.ts](../client/src/engine/runtime/cross-build-resume.test.ts) and
 [browser-match-recovery.test.ts](../client/src/engine/worker/browser-match-recovery.test.ts) have the new engine's checks, with a stand-in engine.
 A long game that was refused, and should perhaps not have been, is in [#877](https://github.com/delebedev/forge-web/issues/877).

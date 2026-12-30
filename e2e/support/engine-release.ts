@@ -44,7 +44,6 @@ export async function serveReplacedEngine(page: Page) {
   }
   return {
     earlier: earlier.releaseId,
-    today: today.releaseId,
     replace: () => {
       live = today
     },

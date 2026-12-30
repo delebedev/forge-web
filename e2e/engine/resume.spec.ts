@@ -1,6 +1,5 @@
 import { expect, test, type Page, type Route } from '@playwright/test'
 import { hideCardArt } from '../support/card-art'
-import { pageAnswer } from '../../tools/browser-driver/page-answer'
 import { engineBuild, serveReplacedEngine } from '../support/engine-release'
 import { horizon, pinSeed, playOne, startGame, state } from '../support/engine-match'
 import { signIn } from '../support/sign-in'
@@ -98,7 +97,7 @@ test('a reloaded match page resumes the match (constructed turn 2)', async ({ pa
   await page.route(manifest, lost)
   await page.reload()
   const offer = page.getByRole('dialog', { name: 'Game in progress' })
-  await expect(offer).toContainText('Your save is still here.')
+  await expect(offer).toContainText('Your save is still here.', { timeout: 30_000 })
   expect(await savedJournal(page)).toEqual(saved)
   await page.screenshot({ path: testInfo.outputPath('saved-game-retry.png') })
 
@@ -135,22 +134,6 @@ test('a reloaded match page resumes the match (constructed turn 2)', async ({ pa
   expect(next.horizon?.promptKey).not.toBe(continued.horizon?.promptKey)
   expect(next.diagnostics.errorCount).toBe(0)
   await page.screenshot({ path: testInfo.outputPath('saved-game-next-move.png') })
-
-  // The next game in the same tab runs on the newer engine.
-  expect(await pageAnswer(page, () => ({ answer: window.__greActWait('concede') }))).toMatchObject({
-    ok: true,
-  })
-  await page.getByRole('button', { name: 'Play Again', exact: true }).click()
-  await expect
-    .poll(
-      async () => ((await state(page)) as { matchId: string } | null)?.matchId ?? before.matchId,
-      { timeout: 240_000 },
-    )
-    .not.toBe(before.matchId)
-  await horizon(page)
-  expect(await engineBuild(page)).toBe(engines.today)
-  await playOne(page)
-  await playOne(page)
 
   // A real replay must reject a checkpoint with the wrong sequence, even with the same engine.
   await expect

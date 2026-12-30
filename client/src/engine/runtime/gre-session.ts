@@ -458,9 +458,15 @@ export class GreSessionStore {
     }
   }
 
-  /** Checks a decklist in the engine the next browser match reuses. */
+  /**
+   * Checks a decklist in the engine the next browser match reuses. An earlier engine stays with
+   * its game, so the check then gets one of its own.
+   */
   async checkDecklist(text: string, gameType: string | undefined, isImport: boolean) {
-    const engine = (this.browserEngine ??= this.browserEngineFactory(this.onBrowserEvent))
+    const separate = this.earlierEngine
+    const engine = separate
+      ? this.browserEngineFactory(() => {})
+      : (this.browserEngine ??= this.browserEngineFactory(this.onBrowserEvent))
     try {
       return await engine.checkDecklist(text, gameType, isImport)
     } catch (error) {
@@ -473,6 +479,10 @@ export class GreSessionStore {
         void liveRelease.pageFailed()
       }
       throw error
+    } finally {
+      if (separate) {
+        engine.dispose()
+      }
     }
   }
 
@@ -1565,7 +1575,6 @@ export class GreSessionStore {
       this.browserError = ''
       attemptVisibility.reset()
       this.launchKey++
-      this.browserEngineBuild = ''
       this.dropEarlierEngine()
       saveGreMatchConfig(config)
       if (config.execution === 'browser') {
@@ -1648,7 +1657,10 @@ export class GreSessionStore {
     this.browserWatchdog = null
     this.browserEngine?.dispose()
     this.browserEngine = null
-    this.earlierEngine = false
+    if (this.earlierEngine) {
+      this.earlierEngine = false
+      this.browserEngineBuild = ''
+    }
     this.dropRecoveryEngine()
   }
 

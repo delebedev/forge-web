@@ -3629,7 +3629,7 @@ describe('resuming a saved browser match', () => {
       )
       const ran: string[] = []
       const plans: recovery.ReplayPlan[] = []
-      const engines: { releaseId: string; dispose: ReturnType<typeof mock> }[] = []
+      const engines: { releaseId: string; failed: boolean; dispose: ReturnType<typeof mock> }[] = []
       const releases = new GameReleases(
         async () => ({ releaseId: today }),
         async (releaseId) => {
@@ -3639,8 +3639,11 @@ describe('resuming a saved browser match', () => {
           return files.includes(releaseId) ? ({ releaseId } as unknown as BrowserRelease) : null
         },
       )
-      const factory = (_onEvent: unknown, release?: () => Promise<BrowserRelease>) => {
-        const engine = { releaseId: '', dispose: mock(() => {}) }
+      const factory = (
+        onEvent: (event: BrowserEngineEvent) => void,
+        release?: () => Promise<BrowserRelease>,
+      ) => {
+        const engine = { releaseId: '', failed: false, dispose: mock(() => {}) }
         const ready = async () => {
           engine.releaseId = (await (release?.() ?? releases.releaseFor(undefined))).releaseId
           if (foreign.includes(engine.releaseId)) {
@@ -3651,16 +3654,24 @@ describe('resuming a saved browser match', () => {
               lastStage: 'worker-created',
             })
           }
+          onEvent({
+            event: 'release-ready',
+            data: { releaseId: engine.releaseId },
+          } as unknown as BrowserEngineEvent)
           return 'catalog'
         }
         engines.push(engine)
         return Object.assign(engine, {
           catalogVersion: ready,
+          checkDecklist: async () => {
+            await ready()
+            return { mainboard: [], sideboard: [], commandZone: [], errors: [] }
+          },
           createMatch: async () => {
             await ready()
             return { matchId: config.matchId, source: openSource() }
           },
-          diagnostics: () => ({ failed: false, disposed: false }),
+          diagnostics: () => ({ failed: engine.failed, disposed: false }),
           failureCause: () => null,
           fetchCardMeta: async () => new Map(),
         }) as unknown as BrowserEngine
@@ -3735,15 +3746,54 @@ describe('resuming a saved browser match', () => {
       session.clear()
     })
 
+    it.each([
+      ["today's engine names", today],
+      ['an earlier engine leaves out', undefined],
+    ] as const)('Play again after a game on %s the engine in its report', async (_which, build) => {
+      const { session, original } = await page()
+      const lifecycle = spyOn(analytics, 'trackBrowserLifecycle')
+      spies.push(lifecycle)
+      if (build) {
+        session.startBrowser(nextGame)
+        await session.connectBrowser(session.config!)
+      } else {
+        await session.resumeSaved(original, 'offer')
+      }
+      await session.playAgain()
+      const [event, context] = lifecycle.mock.lastCall!
+      expect([event, context.engineBuild]).toEqual(['retry', build])
+      session.clear()
+    })
+
+    it("checks decks on today's engine and keeps the game's own", async () => {
+      const { session, original, engines } = await page()
+      await session.resumeSaved(original, 'offer')
+      await session.checkDecklist('60 Forest', 'constructed', false)
+      expect(engines.map(({ releaseId }) => releaseId)).toEqual([own, today])
+      expect(engines[0]!.dispose).not.toHaveBeenCalled()
+      expect(engines[1]!.dispose).toHaveBeenCalledTimes(1)
+      session.clear()
+    })
+
     it('runs on that engine again when Recover game rebuilds it', async () => {
       const { session, original, ran, engines } = await page()
       await session.resumeSaved(original, 'offer')
-      Object.assign(session, {
-        browserPhase: 'failed',
-        browserRecovery: new BrowserReplayCollector(session.config!).snapshot('failure'),
-      })
+      const journal = new BrowserReplayCollector(session.config!)
+      for (const bytes of await buildBootstrapMessages('m', 1)) {
+        journal.outgoing(bytes)
+      }
+      spies.push(
+        spyOn(greStore, 'browserReplaySnapshot').mockReturnValue(journal.snapshot('failure')),
+      )
+      engines[0]!.failed = true
+      await (session as unknown as { failBrowser(error: Error): Promise<void> }).failBrowser(
+        new Error('Playback projection terminated'),
+      )
+      // The stopped panel warms the engine that Recover game takes.
+      expect(engines).toHaveLength(2)
       expect(await session.recoverBrowser()).toBe(true)
       expect(ran).toEqual([own, own])
+      expect(engines).toHaveLength(2)
       await session.playAgain()
       expect(engines.at(-1)!.dispose).toHaveBeenCalled()
       session.clear()
