@@ -89,8 +89,9 @@ accepts; a brotli object that arrives as its stored bytes names the missing `Con
 the server answers `/api/health` through the site, because a guest's game runs without it. It then pastes
 [`pasted-deck.txt`](../e2e/production/pasted-deck.txt), an Arena-style Commander list with an edition and number on
 every line, and fails if the list is refused, a card is not found, or the deck is not Krenko and 99 cards. It starts a
-guest game against the AI with that deck, checks that the game deals those 99 cards with Krenko in the command zone,
-keeps the opening hand and passes priority once, and fails unless the board changes. Failures name their stage:
+guest game against the AI with that deck, checks that the game deals 99 cards with Krenko in the command zone, keeps
+the opening hand and passes priority once, and fails unless the board changes. It does not compare the other 99 names.
+A deck that the engine could not check counts as `[engine start]`. Failures name their stage:
 `[release objects]`, `[server]`, `[deck paste]`, `[engine start]`, `[board]` or `[account]`. No robot game starts from
 a ready-made deck, and card pictures are not checked. It enters with `?traffic=smoke` and blocks the analytics host, browser
 error reports and replay uploads, so it adds nothing to player metrics or replay storage.

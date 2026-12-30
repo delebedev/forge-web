@@ -237,23 +237,35 @@ test('a guest starts a real Commander game against the AI and the engine answers
     if (await refused.count()) {
       fail('deck paste', `the list was refused: ${await alertText()}`)
     }
-    // Play waits for the check of every name; a name the site does not know is listed under Not found.
-    const play = deck.getByRole('button', { name: 'Play', exact: true })
-    const notFound = page.getByText('Not found', { exact: true })
     const count = deck.getByText(/^\d+\/100$/)
+    const problems = async () => {
+      const text = await page.getByRole('complementary', { name: 'Add cards' }).innerText()
+      return `${await count.innerText()} cards; ${text.replace(/\s+/g, ' ').slice(0, 300)}`
+    }
+    await expect(count)
+      .toHaveText('100/100')
+      .catch(async () => fail('deck paste', `the deck is not whole: ${await problems()}`))
+    // Play waits for the engine to start and check the deck. An alert here says that it could not.
+    const play = deck.getByRole('button', { name: 'Play', exact: true })
+    const problem = page.getByText(/^Not (found|allowed)$/)
+    const alert = page.getByRole('alert')
     await expect
-      .poll(async () => (await notFound.count()) > 0 || (await play.isEnabled()), {
-        timeout: ANSWER_TIMEOUT_MS,
+      .poll(async () => (await problem.or(alert).count()) > 0 || (await play.isEnabled()), {
+        timeout: START_TIMEOUT_MS,
       })
       .toBe(true)
-      .catch(async () => {
-        fail('deck paste', `the pasted deck cannot be played, cards: ${await count.innerText()}`)
+      .catch(() => {
+        fail(
+          'engine start',
+          `the deck was not checked in ${START_TIMEOUT_MS / 1000}s; engine requests:\n  ${recent()}`,
+        )
       })
-    if (await notFound.count()) {
-      const listed = await page.getByRole('complementary', { name: 'Add cards' }).innerText()
-      fail('deck paste', `cards were not found: ${listed.replace(/\s+/g, ' ').slice(0, 300)}`)
+    if (await problem.count()) {
+      fail('deck paste', `the deck cannot be played: ${await problems()}`)
     }
-    await expect(count).toHaveText('100/100')
+    if (await alert.count()) {
+      fail('engine start', `${await alertText()}; engine requests:\n  ${recent()}`)
+    }
     await expect(
       deck.getByRole('region', { name: 'Commander', exact: true }).getByRole('listitem'),
     ).toHaveText([new RegExp(COMMANDER)])
