@@ -1,3 +1,4 @@
+import { currentFace, printedFace, hasSideSpell } from '@shared/cards/card-faces'
 import type { CardView } from '@engine/state/gre-view-types'
 import { counterIcon } from '@shared/cards/mana'
 import { CardReading } from '@shared/cards/CardReading'
@@ -54,6 +55,15 @@ export function CardPreview({
     return null
   }
   const { shown, name, body, mechanicHelp } = inspectionModel(card, replay, offers)
+  const related =
+    inline || card.faceDown
+      ? undefined
+      : body.layout === 'two-faced' &&
+          (card.faceLayout === 'Modal' || card.faceLayout === 'Transform')
+        ? body.reverseFace
+        : body.layout === 'split' && hasSideSpell(body.mode)
+          ? body.faces[1]
+          : undefined
   const counters = card.counters?.filter(
     (c) =>
       !(body.layout === 'planeswalker' && c.name === 'Loyalty') &&
@@ -69,7 +79,11 @@ export function CardPreview({
       outerScroll={!inline}
     >
       <div className={styles.face}>
-        <CardPreviewFace body={body} readingSize="readable" hideCardArt={hideCardArt} />
+        <CardPreviewFace
+          body={related ? currentFace(body) : body}
+          readingSize="readable"
+          hideCardArt={hideCardArt}
+        />
         {!card.faceDown && !!counters?.length && (
           <div className={styles.counters}>
             {counters.map((c) => {
@@ -87,6 +101,16 @@ export function CardPreview({
           </div>
         )}
       </div>
+      {related && (
+        <details key={card.instanceId}>
+          <summary>{related.name}</summary>
+          <CardPreviewFace
+            body={printedFace(body, related)}
+            readingSize="readable"
+            hideCardArt={hideCardArt}
+          />
+        </details>
+      )}
     </CardReading>
   )
 }

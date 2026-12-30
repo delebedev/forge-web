@@ -6,7 +6,7 @@ import { parseManaSymbols } from './mana'
 import { cx } from '@shared/react/cx'
 import { artCropUrl } from './scryfall'
 import type { CardArtwork } from './card-artwork'
-import { cardColors } from './card-colors'
+import { cardFrame, hasSideSpell, parsePlaneswalkerRulesText } from './card-faces'
 import { cardTypesLabel } from './card-types'
 import 'keyrune/css/keyrune.css'
 import './card-typography.css'
@@ -15,11 +15,9 @@ import styles from './ComposedCardBody.module.css'
 import { fitCardText } from './card-text-fit'
 import { cardRulesPresentation, normalizeRulesText } from './card-rules'
 
-type CardAffinity = 'white' | 'blue' | 'black' | 'red' | 'green' | 'multicolor' | 'colorless'
-type CardMaterial = 'ordinary' | 'artifact' | 'land'
 type RulesSection = { label: string; text: string; cost?: string; dimmed?: boolean }
 
-interface CardBodyBase {
+interface CardBodyBase extends ReturnType<typeof cardFrame> {
   printedTypeLine?: string
   abilitiesRemoved?: boolean
   blockedLines?: Set<number>
@@ -33,8 +31,6 @@ interface CardBodyBase {
   artwork?: CardArtwork
   setCode?: string
   rarity?: string
-  frame: CardAffinity
-  material: CardMaterial
   stateLabels: string[]
   /** What the permanent remembers choosing, shown above its rules text. */
   chosenValues?: ChosenValue[]
@@ -74,6 +70,7 @@ export interface SplitCardBody extends CardBodyBase {
 }
 
 export interface TwoFacedCardBody extends CardBodyBase {
+  grpId?: number
   layout: 'two-faced'
   rulesText: string
   powerToughness?: string
@@ -295,9 +292,31 @@ function BattleBody({
 }
 
 function SplitBody({ card, decorativeArt }: BodyProps<SplitCardBody>) {
+  const [main, adventure] = card.faces
+  if (hasSideSpell(card.mode) && main && adventure) {
+    return (
+      <>
+        <CardArt card={card} decorative={decorativeArt} compact />
+        <TypeLine card={card} />
+        <div className={styles.adventurePages}>
+          <section>
+            <CardTitle name={adventure.name} cost={adventure.manaCost} />
+            <small>{adventure.typeLine}</small>
+            <RulesBox text={adventure.rulesText}>{renderRulesText(adventure.rulesText)}</RulesBox>
+          </section>
+          <RulesBox text={main.rulesText}>
+            <LiveRules card={{ ...card, rulesText: main.rulesText }} />
+          </RulesBox>
+        </div>
+        {main.powerToughness && (
+          <CreatureBadge pair={main.powerToughness} modified={card.modifiedStats} />
+        )}
+      </>
+    )
+  }
   return (
     <>
-      <div className={styles.splitBody} data-split-mode={card.mode.toLowerCase()}>
+      <div className={styles.splitBody}>
         {card.faces.map((face) => (
           <FacePanel key={face.grpId} face={face} decorative={decorativeArt} />
         ))}
@@ -786,7 +805,7 @@ export function cardBodyFromView(
   if (/^Split$/i.test(card.faceLayout ?? '') && faces.length) {
     return { ...base, layout: 'split', mode: card.faceLayout!, faces }
   }
-  if (/^(Adventure|Omen)$/i.test(card.faceLayout ?? '') && faces.length) {
+  if (hasSideSpell(card.faceLayout) && faces.length) {
     return {
       ...base,
       layout: 'split',
@@ -801,6 +820,7 @@ export function cardBodyFromView(
     return {
       ...base,
       layout: 'two-faced',
+      grpId: card.grpId,
       rulesText,
       powerToughness: card.powerToughness || undefined,
       reverseFace,
@@ -860,21 +880,6 @@ export function parseSagaRulesText(
   return { reminderText: reminder.join(' '), chapters }
 }
 
-export function parsePlaneswalkerRulesText(rulesText: string): RulesSection[] {
-  return normalizeRulesText(rulesText)
-    .split('\n')
-    .flatMap((raw) => {
-      const line = raw.trim()
-      const match = line.match(/^\[?([+−-]?(?:\d+|X))\]?:\s*(.+)$/)
-      // A static or triggered line has no loyalty cost, and keeps its place among the others.
-      return match
-        ? [{ label: match[1]!.replace('-', '−'), text: match[2]! }]
-        : line
-          ? [{ label: '', text: line }]
-          : []
-    })
-}
-
 export function parseProgressionRulesText(
   rulesText: string,
 ): Pick<ProgressionCardBody, 'introText' | 'sections'> {
@@ -905,31 +910,6 @@ export function parseProgressionRulesText(
     }
   }
   return { introText: intro.join('\n'), sections }
-}
-
-const AFFINITIES = { W: 'white', U: 'blue', B: 'black', R: 'red', G: 'green' } as const
-
-/** The frame of a card, or of one of its faces drawn as a card of its own. */
-export function cardFrame(card: CardView | CardFaceView): Pick<CardBodyBase, 'frame' | 'material'> {
-  return { frame: cardAffinity(card), material: cardMaterial(card.typeLine) }
-}
-
-function cardAffinity(card: CardView | CardFaceView): CardAffinity {
-  const [color, ...others] = cardColors(card)
-  if (others.length > 0) {
-    return 'multicolor'
-  }
-  return color ? AFFINITIES[color] : 'colorless'
-}
-
-function cardMaterial(typeLine: string): CardMaterial {
-  if (/\bland\b/i.test(typeLine)) {
-    return 'land'
-  }
-  if (/\bartifact\b/i.test(typeLine)) {
-    return 'artifact'
-  }
-  return 'ordinary'
 }
 
 function cardStateLabels(card: CardView): string[] {

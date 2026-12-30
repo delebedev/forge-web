@@ -1,3 +1,4 @@
+import { WIDE_TABLE_QUERY } from '../tabletop/wide-table'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import type { ReactElement } from 'react'
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test'
@@ -10,7 +11,7 @@ import type { SavedMessages } from '@engine/testing/saved-messages'
 import graveyardExiled from '@engine/testing/saved-messages/graveyard-exiled.json'
 import stackedSpell from '@engine/testing/saved-messages/spell-on-the-stack.json'
 import { boardView } from '@features/match/board/board-view'
-import { layoutViews } from '@shared/cards/ComposedCardBody.stories.fixtures'
+import { layoutViews, otherFaceViews } from '@shared/cards/ComposedCardBody.stories.fixtures'
 import { BoardStory } from './BoardStory'
 import { createFixture } from './fixture-builder'
 import { openingHandBoard } from './fixtures'
@@ -223,8 +224,7 @@ export const MultipartHand: Story = {
       ...multipart,
       fixture.land('Forest'),
       fixture.land('Mountain'),
-      fixture.land('Plains'),
-      fixture.land('Island'),
+      ...otherFaceViews.filter((c) => c.faceLayout === 'Modal' || c.name === 'Delver of Secrets'),
     ]
     const saga = fixture.card('Summon: Valefor', {
       pt: '6/5',
@@ -243,7 +243,7 @@ export const MultipartHand: Story = {
         await expect(types).toHaveLength(halves)
         await expect(
           types.every((type) => {
-            const name = type.parentElement?.querySelector('header strong')
+            const name = type.parentElement?.querySelector('header strong, div > span:first-child')
             const style = getComputedStyle(type)
             return (
               name &&
@@ -254,13 +254,28 @@ export const MultipartHand: Story = {
         ).toBe(true)
       })
     await show(mount, { ...openingHandBoard(), hand })
-    await checkTypes(2 * multipart.length)
+    await checkTypes(5)
     await show(mount, fixture.board({ hand, battlefield: [{ ...saga, counters }] }))
-    await checkTypes(2 * multipart.length)
+    const wide = matchMedia(WIDE_TABLE_QUERY).matches
+    await checkTypes(wide ? 1 : 5)
+    if (wide) {
+      for (const [name, left, right] of [
+        ['Dead // Gone', 'Dead', 'Gone'],
+        ['Delver of Secrets', 'Delver of Secrets', 'Insectile Aberration'],
+        ['Shatterskull Smashing', 'Shatterskull Smashing', 'Shatterskull, the Hammer Pass'],
+        ['Surgical Suite // Hospital Room', 'Surgical Suite', 'Hospital Room'],
+      ]) {
+        await waitFor(async () => {
+          const tile = document.querySelector(`[data-hand-face="${name}"]`)
+          await expect(tile?.firstElementChild).toHaveTextContent(left)
+          await expect(tile?.querySelector('.other-pane')).toHaveTextContent(right)
+        })
+      }
+    }
     if (document.querySelector<HTMLElement>('#preview')?.offsetWidth) {
       const room = await piece('Surgical Suite // Hospital Room')
       room.focus()
-      await checkTypes(2 * multipart.length + 2)
+      await checkTypes(wide ? 3 : 7)
       room.blur()
     }
   },

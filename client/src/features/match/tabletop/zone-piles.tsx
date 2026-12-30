@@ -1,3 +1,4 @@
+import { currentFace } from '@shared/cards/card-faces'
 import { CardPreviewFace } from '../board/CardPreview'
 import type { Card } from './cards'
 import type { ZonePile } from './projection'
@@ -90,7 +91,7 @@ export function PileView({
       <div className="pile-cards">
         {cards.map((c) => (
           <button key={c.id} aria-label={c.name} onClick={() => inspect(c)}>
-            <CardPreviewFace body={c.face} hideCardArt={hideArt} />
+            <CardPreviewFace body={currentFace(c.face)} hideCardArt={hideArt} />
           </button>
         ))}
       </div>

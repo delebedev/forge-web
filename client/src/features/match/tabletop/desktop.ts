@@ -114,9 +114,9 @@ export function desktop(
   const beside = () => game.querySelector<HTMLDialogElement>('.casting[data-beside][open]')
   const reading = () => lens.querySelector<HTMLElement>('[data-card-inspection]')
   function scrollAreas(panel: HTMLElement, event?: WheelEvent) {
-    const rules = panel.querySelector<HTMLElement>('[data-card-rules]')
+    const rules = panel.querySelectorAll<HTMLElement>('[data-card-rules]')
     const help = panel.querySelector<HTMLElement>('[data-mechanic-help]')
-    const areas = event && help && inside(event, help) ? [panel, rules] : [rules, panel]
+    const areas = event && help && inside(event, help) ? [panel, ...rules] : [...rules, panel]
     return areas.filter(
       (area): area is HTMLElement => !!area && area.scrollHeight > area.clientHeight,
     )
