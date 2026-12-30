@@ -7,6 +7,7 @@ data class GreCardMetaDto(
     val grpId: Int,
     val name: String? = null,
     val setCode: String? = null,
+    val collectorNumber: String? = null,
     val rarity: String? = null,
     val titleId: Int? = null,
     val manaCost: String? = null,

@@ -19,13 +19,21 @@ const contents = ({ name, format, mainDeck, sideboard, commandZone, companions }
     name,
     format,
     ...[mainDeck, sideboard, commandZone, companions ?? []].map((rows) =>
-      rows.map(({ cardName, quantity }) => [cardName, quantity]),
+      rows.map(({ cardName, quantity, printing }) => [
+        cardName,
+        quantity,
+        printing?.setCode,
+        printing?.collectorNumber,
+      ]),
     ),
   ])
 
 function listOf(deck: StoredDeck): string {
   const rows = (cards: StoredDeck['mainDeck']) =>
-    cards.map(({ cardName, quantity }) => ({ card: { name: cardName }, quantity }))
+    cards.map(({ cardName, quantity, printing }) => ({
+      card: { name: cardName, printing },
+      quantity,
+    }))
   return formatDecklist({
     mainboard: rows(deck.mainDeck),
     sideboard: rows(deck.sideboard),

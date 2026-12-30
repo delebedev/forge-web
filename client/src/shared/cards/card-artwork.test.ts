@@ -39,3 +39,22 @@ test('an absent reverse image falls back to the front credit, an uncredited reve
   expect(catalogArtwork(images, 'Single', true)).toEqual({ imageUrl: 'front', artist: 'Front' })
   expect(catalogArtwork(images, 'Double', true)).toEqual({ imageUrl: 'back', artist: undefined })
 })
+
+test('worker artwork pairs each printing face with its own credit and leaves tokens alone', () => {
+  const images: CardImages = {
+    'p:ABC:01a': ['Day // Night', '8|01234567-1234-4321-bbbb-123456789abc|Sun|Moon'],
+    '0:day': ['default', null],
+    'token:t': ['token', null],
+  }
+  const card = { name: 'Day', setCode: 'ABC', collectorNumber: '01a' }
+  expect(cardImage(images, card)).toEqual({
+    imageUrl: 'https://cards.scryfall.io/normal/front/0/1/01234567-1234-4321-bbbb-123456789abc.jpg',
+    artist: 'Sun',
+  })
+  expect(cardImage(images, { ...card, name: 'Night' })).toEqual({
+    imageUrl: 'https://cards.scryfall.io/normal/back/0/1/01234567-1234-4321-bbbb-123456789abc.jpg',
+    artist: 'Moon',
+  })
+  expect(cardImage(images, { ...card, tokenScript: 't' }).imageUrl).toBe('token')
+  expect(cardImage(images, { ...card, collectorNumber: '1a' }).imageUrl).toBe('default')
+})

@@ -19,7 +19,7 @@ import {
   type EngineCommandType,
 } from '../engine-commands'
 import { ENGINE_RUNTIME } from '../browser-runtime'
-import { cardImage, type CardImages } from '../../../shared/cards/card-artwork'
+import { cardImage, printedFace, type CardImages } from '../../../shared/cards/card-artwork'
 import { assetMatches } from '../release-asset'
 import { instantiateEngine, type EngineFrame, type EngineModule } from './engine-module'
 
@@ -468,7 +468,12 @@ async function loadEngine(data: CommandMessage): Promise<EngineModule> {
     MODULE_COMPILE_TICK_MS,
   )
   const module = await Promise.race([
-    instantiateEngine(moduleBytes, runtimeEvent, runtimeFrame),
+    instantiateEngine(
+      moduleBytes,
+      runtimeEvent,
+      runtimeFrame,
+      (name, set, number) => printedFace(cardImages, name, set, number)?.slot ?? -1,
+    ),
     new Promise<never>((_, reject) => {
       limit = setTimeout(
         () =>

@@ -1,7 +1,7 @@
 # Card images
 
-Artwork is resolved locally. The repository ships one name-keyed image index, and
-both the product server and the browser engine read it; neither asks
+Artwork is resolved locally. The product server and the browser engine both read
+the name index. The browser also loads the available printings. Neither asks
 `api.scryfall.com` at request time. Image bytes themselves still load from
 `cards.scryfall.io` — this is not an offline image bundle.
 
@@ -30,6 +30,31 @@ leaves the composed card footer blank.
 Scryfall's newest printing of a name wins. Face names are indexed alongside the
 combined `Front // Back` name, and a card whose top-level `image_uris` is absent
 gets a combined-name row pointing at its first face.
+
+## Imported editions
+
+The browser accepts `1 Sol Ring (CMM) 410`. The first valid set and collector
+number for a name apply across that deck's sections. The collector number
+stays a string. A missing number, unknown set or different card keeps the
+name index's default. Deck rows save the optional `printing` pair. Neither
+a catalog slot nor a game ID belongs in a saved deck.
+
+`content/card-printings.json.gz` holds the non-token entries with artwork from
+Scryfall Default Cards. The browser build adds `p:SET:number` keys to the image
+map. Each value is a pair so older pages still read the map. The first field
+is the full card name. The second packs the release slot, Scryfall UUID, front
+artist and optional back artist with pipes. The back field is present only for
+a separate image. The worker reconstructs the two CDN paths from the UUID.
+Existing name and token entries still contain full URLs.
+
+Refresh this file alongside the name index when new printings appear.
+Use the gzip-compressed JSON Lines file from the `jsonl_download_uri` in
+[Scryfall Default Cards](https://api.scryfall.com/bulk-data/default-cards).
+
+```sh
+python3 content/tools/build-printings.py /path/default-cards-20261229220647.jsonl.gz
+bun run browser:assets
+```
 
 ## Where it is used
 

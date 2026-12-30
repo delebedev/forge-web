@@ -139,6 +139,7 @@ test(
       'browser-engine',
       'browser-engine/tools/build-browser-catalog.py',
       'content/card-images.sqlite',
+      'content/card-printings.json.gz',
       'content/draft-guides',
       'jdk',
       'python',

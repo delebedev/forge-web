@@ -124,6 +124,15 @@ gets the match id, seat, and a fresh `Int8Array`. Use `Int8Array` for file
 writes and GRE messages sent into the module because TeaVM bulk-copies that
 type. Other typed arrays cross element by element.
 
+The worker also supplies `setPrintingLookup`. This synchronous callback checks
+a canonical name, set and collector number against the release image map.
+It returns a slot or -1. On match start only selected rows and their linked
+faces are registered with Leyline. The worker uses the resulting metadata
+to pair the visible face with its picture and credit. Each guest may look
+up registered printings already present in that seat's frames, including
+their linked faces. Reconnecting keeps this history until the match ends.
+Ordinary catalog definitions remain public.
+
 Command exports return promises of strings. A handled failure emits
 `error` and resolves to `""`. A Wasm trap rejects the call and makes the
 adapter fail subsequent commands with the same cause. Those replies carry

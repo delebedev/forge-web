@@ -254,6 +254,7 @@ export function DeckTiles({
                   key={deck.id}
                   name={deck.name}
                   cover={deck.coverName}
+                  printing={deck.coverPrinting}
                   colors={deck.colors}
                   cardCount={deck.cardCount}
                   about={commander ? 'Commander' : `${deck.cardCount} cards`}
@@ -270,6 +271,7 @@ export function DeckTiles({
                   key={deck.id}
                   name={deck.name}
                   cover={deck.coverName}
+                  printing={deck.coverPrinting}
                   colors={deck.colors}
                   cardCount={deck.cardCount}
                   unfinished

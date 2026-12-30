@@ -82,6 +82,7 @@ class FakeEngine implements HostEngine {
     return Promise.resolve({
       matchId,
       source: new RemoteMatchSource(() => undefined) as never,
+      guestCardMeta: this.fetchCardMeta,
       receiveGuest: (player, bytes) => {
         this.calls.push(`receive ${player}`)
         this.received.push({ player, bytes })

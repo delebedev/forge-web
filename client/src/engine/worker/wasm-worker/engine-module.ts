@@ -13,6 +13,7 @@
 /** The module's exports the worker calls, as `WasmEngine.java` declares them. */
 export type EngineExports = {
   main(args: string[]): void
+  setPrintingLookup?(lookup: (name: string, set: string, number: string) => number): void
   setListener(
     events: (event: string, data: string) => void,
     frames: (matchId: string, seat: number, bytes: Int8Array) => void,
@@ -60,7 +61,7 @@ export type EngineExports = {
 }
 
 type CommandExport = {
-  [N in keyof EngineExports]: EngineExports[N] extends (...args: never[]) => Promise<string>
+  [N in keyof EngineExports]-?: EngineExports[N] extends (...args: never[]) => Promise<string>
     ? N
     : never
 }[keyof EngineExports]
@@ -95,12 +96,16 @@ export async function instantiateEngine(
   moduleBytes: Uint8Array,
   onEvent: (event: string, data: string) => void,
   onFrame: (frame: EngineFrame) => void,
+  printingLookup?: (name: string, set: string, number: string) => number,
 ): Promise<EngineModule> {
   if (typeof globalThis.TeaVM?.wasmGC?.load !== 'function') {
     throw new Error('The Wasm engine loader did not define TeaVM')
   }
   const { exports: engine } = await globalThis.TeaVM.wasmGC.load(moduleBytes)
   engine.main([])
+  if (printingLookup) {
+    engine.setPrintingLookup?.(printingLookup)
+  }
   engine.setListener(
     (event, data) => onEvent(event, data),
     (matchId, seat, bytes) =>

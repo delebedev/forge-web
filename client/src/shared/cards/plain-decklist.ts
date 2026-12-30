@@ -3,6 +3,7 @@
  * small part of Leyline's `parseDecklist`; plain-decklists.json keeps the two in agreement. Any
  * other list is the engine's to read, whole and as it was pasted.
  */
+import type { Printing } from '@contract/wire-schemas'
 import type { CardIndex, IndexedCard } from './card-index'
 
 /** Why a list is left to the engine. The first that applies, never any of the text. */
@@ -10,7 +11,8 @@ export type HandOver =
   'size' | 'layout' | 'companion' | 'blank_line' | 'no_cards' | 'unknown_name' | 'shared_name'
 
 type Section = 'mainboard' | 'sideboard' | 'commandZone'
-type Row<Card> = { card: Card; quantity: number }
+type Row<Card> = { card: Card; quantity: number; printing?: Printing }
+type InputRow = Row<string> & { line: number }
 export type PlainDeck = Record<Section, Row<IndexedCard>[]>
 
 /** The engine refuses a longer text. */
@@ -27,20 +29,21 @@ const SECTIONS: Partial<Record<string, Section>> = {
 const DECORATION = /[[\]^*#|]|^["“”„]/
 const CLOSING_QUOTE = /["“”„]$/
 const CARD = /^([1-9]\d{0,3})x? (.+)$/i
-const PRINTING = /\s*\([A-Za-z0-9]+\)\s*[^\s()]*$/
+const PRINTING = /\s*\(([A-Za-z0-9]+)\)\s*([^\s()]*)$/
 /** With a comma, the engine may take such a deck name for the header of a CSV export. */
 const CSV_COLUMN = /,.*\b(?:count|quantity|qty|amount)\b/i
 
-function plainRows(text: string): Record<Section, Row<string>[]> | HandOver {
+function plainRows(text: string): Record<Section, InputRow[]> | HandOver {
   if (text.length > MAX_LENGTH) {
     return 'size'
   }
-  const rows: Record<Section, Row<string>[]> = { mainboard: [], sideboard: [], commandZone: [] }
+  const rows: Record<Section, InputRow[]> = { mainboard: [], sideboard: [], commandZone: [] }
   let section: Section = 'mainboard'
   let cardsInSection = 0
   let about = false
   let headed = false
   let broken = false
+  let position = 0
   for (const raw of text.trim().split(/\r\n?|\n/)) {
     const line = raw.replace(INVISIBLE, '').replace(SPACES, ' ').trim()
     const header = HEADER.exec(line)?.[1]!.toLowerCase()
@@ -71,7 +74,11 @@ function plainRows(text: string): Record<Section, Row<string>[]> | HandOver {
       if (!name || DECORATION.test(written!) || CLOSING_QUOTE.test(name)) {
         return 'layout'
       }
-      rows[section].push({ card: name, quantity: Number(quantity) })
+      const match = PRINTING.exec(written!)
+      const printing = match?.[2]
+        ? { setCode: match[1].toUpperCase(), collectorNumber: match[2] }
+        : undefined
+      rows[section].push({ card: name, quantity: Number(quantity), line: position++, printing })
       cardsInSection++
     }
   }
@@ -83,25 +90,43 @@ function plainRows(text: string): Record<Section, Row<string>[]> | HandOver {
 }
 
 /** The deck a plain list describes, or why the engine has to read it. */
-export function readPlainDecklist(text: string, index: CardIndex): PlainDeck | HandOver {
+export function readPlainDecklist(
+  text: string,
+  index: CardIndex,
+  hasPrinting?: (name: string, p: Printing) => boolean,
+): PlainDeck | HandOver {
   const rows = plainRows(text)
   if (typeof rows === 'string') {
     return rows
   }
   let problem: HandOver | undefined
-  const found = (cards: Row<string>[]) =>
-    cards.flatMap(({ card: name, quantity }) => {
+  const selected = new Map<string, { line: number; printing: Printing }>()
+  const found = (cards: InputRow[]) =>
+    cards.flatMap(({ card: name, quantity, printing, line }) => {
       const card = index.named(name)
       if (typeof card === 'string') {
         problem ??= card
         return []
       }
+      if (
+        printing &&
+        line < (selected.get(card.name)?.line ?? Infinity) &&
+        hasPrinting?.(card.name, printing)
+      ) {
+        selected.set(card.name, { line, printing })
+      }
       return [{ card, quantity }]
     })
-  const deck = {
+  const deck: PlainDeck = {
     mainboard: found(rows.mainboard),
     sideboard: found(rows.sideboard),
     commandZone: found(rows.commandZone),
+  }
+  for (const row of Object.values(deck).flat()) {
+    const choice = selected.get(row.card.name)
+    if (choice) {
+      row.printing = choice.printing
+    }
   }
   return problem ?? deck
 }

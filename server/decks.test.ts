@@ -249,3 +249,21 @@ test('legacy saves preserve an unknown companion without suppressing current-cli
   ).toHaveProperty('newer')
   expect(store.find('p1', start.id)).toMatchObject({ name: 'Renamed', companions })
 })
+
+test('a saved edition survives account storage and an older tab cannot silently replace it', () => {
+  const store = new DeckStore(testDatabase())
+  const printed = deck('p1', {
+    mainDeck: [
+      { cardName: 'Mountain', quantity: 99, printing: { setCode: 'ABC', collectorNumber: '01a' } },
+    ],
+  })
+  const created = store.create('p1', printed)
+  expect(store.find('p1', created.id)?.mainDeck).toEqual(printed.mainDeck)
+  expect(store.update('p1', created.id, deck('p1', { name: 'New' }), deck('p1'))).toEqual({
+    newer: created,
+  })
+  expect(store.update('p1', created.id, { ...printed, name: 'New' }, printed)).toMatchObject({
+    name: 'New',
+    mainDeck: printed.mainDeck,
+  })
+})

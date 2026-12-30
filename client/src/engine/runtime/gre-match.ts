@@ -1,3 +1,4 @@
+import { printedName } from '@shared/cards/printed-name'
 import type { DeckDetail } from '@shared/api/contracts'
 import { sessionStore } from '@shared/browser-storage'
 import { withoutPastedName } from '@shared/cards/pasted-deck-id'
@@ -17,7 +18,7 @@ export function deckDetailToGreDeck(deck: DeckDetail | null | undefined): string
   if (cards.length === 0) {
     return null
   }
-  return cards.map((card) => `${card.quantity} ${card.name}`).join('\n')
+  return cards.map((card) => `${card.quantity} ${printedName(card)}`).join('\n')
 }
 
 export function saveGreMatchConfig(config: GreStartConfig): void {

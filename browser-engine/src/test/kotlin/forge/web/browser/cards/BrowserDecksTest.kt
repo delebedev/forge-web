@@ -21,6 +21,34 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 
 class BrowserDecksTest {
+    @Test
+    fun `selects the first matching printing across sections and registers both faces for play`() {
+        val cards = ForgeCardRepository.open()
+        val catalog =
+            PrintingCatalog { name, set, number ->
+                when {
+                    name != "Delver of Secrets" || set != "ISD" -> -1
+                    number == "51" -> 8
+                    number == "52" -> 9
+                    else -> -1
+                }
+            }
+        val text =
+            "[Deck]\n1 Delver of Secrets (ISD) 999\n1 Delver of Secrets (ISD) 51\n" +
+                "58 Island (ISD) 51\n[Sideboard]\n1 Delver of Secrets (ISD) 52"
+        val checked = BrowserDecks.check(cards, text, null, true, catalog)
+        val selected = Printing("ISD", "51")
+        assertEquals(selected, checked.mainboard.first().printing)
+        assertNull(checked.mainboard.last().printing)
+        assertEquals(selected, checked.sideboard.single().printing)
+        assertNull(BrowserDecks.rejection(listOf(text), false, cards = cards))
+        val source = BrowserDecks.source(text, cards, catalog) as leyline.domain.deck.DeckSource.Cards
+        val front = source.cards.mainDeck.first().grpId
+        assertEquals(selected, catalog[front])
+        assertEquals(selected, catalog[cards.findLinkedFaces(front).single()])
+        assertEquals(front, source.cards.sideboard.single().grpId)
+    }
+
     @BeforeTest
     fun initializeCards() {
         GameBootstrap.initializeCardDatabase(quiet = true, lazyCards = true)

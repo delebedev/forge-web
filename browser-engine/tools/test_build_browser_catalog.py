@@ -80,6 +80,18 @@ class CoreCatalogFilesTest(unittest.TestCase):
 
 
 class BrowserImageIndexTest(unittest.TestCase):
+    def test_printing_slots_leave_name_and_artist_rows_readable_by_older_pages(self):
+        with tempfile.TemporaryDirectory() as directory:
+            source, output = write_images(directory, "INSERT INTO card_images VALUES ('forest', 0, 'default', NULL, 'Artist', NULL);")
+            printings = Path(directory, "card-printings.json.gz")
+            printings.write_bytes(gzip.compress(b'{"p:ABC:01a":["Forest","uuid|Painter"],"p:DEF:3":["Day // Night","other|A|B"]}'))
+            write_image_index(source, output, ["A-Forest"], printings=printings)
+            rows = json.loads(gzip.decompress(output.read_bytes()))
+            self.assertEqual(rows["0:forest"], ["default", None])
+            self.assertEqual(rows["artist:0:forest"], ["Artist", None])
+            self.assertEqual(rows["p:ABC:01a"], ["Forest", "0|uuid|Painter"])
+            self.assertEqual(rows["p:DEF:3"], ["Day // Night", "1|other|A|B"])
+
     def test_exports_token_pictures_by_script_and_fails_on_a_script_the_index_never_saw(self):
         with tempfile.TemporaryDirectory() as directory:
             source, output = write_images(

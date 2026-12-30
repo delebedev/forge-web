@@ -1,3 +1,9 @@
+import { deckDetailToGreDeck } from '@engine/runtime/gre-match'
+import { testCardIndex } from '@shared/cards/card-index-test-fixtures'
+import { plainDecklist } from '@shared/cards/parse-decklist'
+import { changeCardQuantity } from './deck-editing'
+import { importedContent, cardMetadata, savedDeck } from './deck-value'
+import { storedDeck } from './deck-session'
 import { expect, test } from 'bun:test'
 import type { PageStorage } from '@shared/browser-storage'
 import { BROWSER_DECKS_KEY, BrowserDecks, NOT_KEPT, isBrowserDeck } from './browser-decks'
@@ -88,4 +94,43 @@ test('a companion survives reload and clearing it changes the saved version', as
   await saved(decks, first.id, { ...choice, companions: [] }, choice)
   expect(decks.find(first.id)?.companions ?? []).toEqual([])
   expect(await decks.write(first.id, choice, choice)).toHaveProperty('newer')
+})
+
+test('the first valid printing survives merging, save, reopen, edit, export and launch', async () => {
+  const index = testCardIndex(
+    [
+      { grpId: 3, name: 'Forest', types: 'Land' },
+      { grpId: 4, name: 'Plains', types: 'Land' },
+    ],
+    [],
+    {
+      'p:ABC:01a': ['Forest', '1|ffeeddcc-1234-5678-9abc-000000000000|Painter'],
+      'p:DEF:2': ['Forest', '2|ff40|Other'],
+    },
+  )
+  const read = plainDecklist(
+    '1 Forest (ABC) 7\n1 Forest (abc) 01a\n2 Forest (DEF) 2\n1 Plains (ABC) 01a\nSideboard\n1 Forest',
+    index,
+  )
+  if (typeof read === 'string') {
+    throw new Error(read)
+  }
+  const draft = importedContent('Groves', read, 'Timeless')
+  const ref = { setCode: 'ABC', collectorNumber: '01a' }
+  expect(draft.cards[0]).toMatchObject({ printing: ref, quantity: 4 })
+  expect(draft.cards[1]?.printing).toBeUndefined()
+  const storage = memory()
+  const first = (await saved(new BrowserDecks(storage), null, storedDeck(draft), null)).saved
+  const row = new BrowserDecks(storage).find(first.id)!
+  const deck = savedDeck(row, cardMetadata([row], index))
+  expect(deck.sideboard[0]?.printing).toEqual(ref)
+  expect(deckDetailToGreDeck(deck)).toBe(
+    '[Deck]\n4 Forest (ABC) 01a\n1 Plains\n[Sideboard]\n1 Forest (ABC) 01a',
+  )
+  const cards = changeCardQuantity(deck.cards, deck.cards[0]!, 1)
+  expect(storedDeck({ ...deck, cards }).mainDeck[0]).toEqual({
+    cardName: 'Forest',
+    quantity: 5,
+    printing: ref,
+  })
 })

@@ -1,3 +1,4 @@
+import { PrintingSchema } from '@contract/wire-schemas'
 import { z } from 'zod'
 
 export { ParseDecklistErrorResponseSchema } from '@contract/wire-schemas'
@@ -42,6 +43,7 @@ export const GreCardMetaDtoSchema = z.object({
 export type GreCardMetaDto = z.output<typeof GreCardMetaDtoSchema>
 
 export const DraftCardSchema = z.object({
+  printing: PrintingSchema.optional(),
   name: z.string(),
   grpId: int32.nullable(),
   manaCost: z.string().nullable(),
@@ -103,6 +105,7 @@ export const DeckSummarySchema = z.object({
   id: z.string(),
   name: z.string(),
   coverName: z.string().optional(),
+  coverPrinting: PrintingSchema.optional(),
   description: z.string().nullable().optional(),
   set: z.string().nullable().optional(),
   colors: z.array(z.string()),
@@ -113,6 +116,7 @@ export const DeckSummarySchema = z.object({
 })
 
 export const DeckCardSchema = z.object({
+  printing: PrintingSchema.optional(),
   name: z.string(),
   quantity: z.number(),
   manaCost: z.string().nullable().optional(),

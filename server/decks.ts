@@ -125,7 +125,7 @@ function encodeCards(
 ) {
   const blob: CardsBlob = {}
   const rows = (cards: DeckCard[]) =>
-    cards.map(({ cardName, quantity }) => ({ cardName, quantity }))
+    cards.map(({ cardName, quantity, printing }) => ({ cardName, quantity, printing }))
   if (mainDeck.length) {
     blob.MainDeck = rows(mainDeck)
   }
