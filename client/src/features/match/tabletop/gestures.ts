@@ -44,7 +44,7 @@ type Input = {
 // to the active decision owner by visible identity, never by screen slot.
 export function bindGestures(byId: ById, input: Input, signal: AbortSignal) {
   let gesture: Gesture | null = null
-  const pendingBlocks: { from: number; to: number }[] = []
+  const pendingBlocks = new Map<number | string, { from: number; to: number }>()
   const body = byId('game').parentElement!,
     field = byId('field')
   function releaseGesture() {
@@ -67,14 +67,14 @@ export function bindGestures(byId: ById, input: Input, signal: AbortSignal) {
     gesture = null
   }
   function reset() {
-    pendingBlocks.length = 0
+    pendingBlocks.clear()
     releaseGesture()
   }
 
   function flushBlocks() {
     const { busy, readOnly, blockEditKey } = input.scene
     if (readOnly || !blockEditKey || input.looking || game.inert) {
-      pendingBlocks.length = 0
+      pendingBlocks.clear()
       return
     }
     if (busy) {
@@ -82,8 +82,8 @@ export function bindGestures(byId: ById, input: Input, signal: AbortSignal) {
     }
     // The echoed request supplies fresh offers. Keep the intended pair, not
     // the old control or a screen position, and never toggle it off.
-    while (pendingBlocks.length) {
-      const { from, to } = pendingBlocks.shift()!
+    for (const [key, { from, to }] of pendingBlocks) {
+      pendingBlocks.delete(key)
       if (input.optionsFor(from).includes(to)) {
         input.choose(from, to)
         return
@@ -394,7 +394,9 @@ export function bindGestures(byId: ById, input: Input, signal: AbortSignal) {
           ? 'opponent'
           : Number(dropped.dataset['playerSeat'] ?? dropped.dataset['id'])
       if (input.scene.busy && p.blockEdit && typeof to === 'number') {
-        pendingBlocks.push({ from: p.id, to })
+        // Re-aiming a single block replaces the drop that has not been sent yet.
+        const key = input.scene.singleBlockers?.includes(p.id) ? p.id : `${p.id}/${to}`
+        pendingBlocks.set(key, { from: p.id, to })
       } else {
         input.choose(p.id, to)
       }
@@ -418,7 +420,7 @@ export function bindGestures(byId: ById, input: Input, signal: AbortSignal) {
   return {
     release: reset,
     resize() {
-      if (!gesture?.blockEdit) {
+      if (!gesture?.blockEdit || !gesture.drag) {
         releaseGesture()
       }
     },
@@ -431,7 +433,7 @@ export function bindGestures(byId: ById, input: Input, signal: AbortSignal) {
         game.inert
       ) {
         reset()
-      } else if (gesture && !gesture.blockEdit) {
+      } else if (gesture && (!gesture.blockEdit || !gesture.drag)) {
         releaseGesture()
       }
     },

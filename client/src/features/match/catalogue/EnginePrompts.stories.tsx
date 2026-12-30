@@ -29,7 +29,8 @@ import trample from '@engine/testing/saved-messages/trample-damage.json'
 import orchard from '@engine/testing/saved-messages/unpayable-orchard-cast.json'
 import waterbendLands from '@engine/testing/saved-messages/waterbend-only-lands-left.json'
 import { openSavedMatch, SavedMatchBoard } from './SavedMessagesStory'
-import { FixtureControls } from './BoardStory'
+import { BoardStory, FixtureControls } from './BoardStory'
+import { blockersBoard } from './prompt-kinds-fixture'
 
 const meta = {
   title: 'Gameplay/Engine prompts',
@@ -296,6 +297,58 @@ function BlockingReplies() {
 
 export const BlockingWhileConfirming: Story = {
   render: () => <BlockingReplies />,
+}
+
+function BlockDragCorrection() {
+  const [board] = useState(blockersBoard)
+  const [waiting, setWaiting] = useState(true)
+  const [attacker, setAttacker] = useState(0)
+  const draft = board.prompt
+  if (draft?.kind !== 'blockers') {
+    return null
+  }
+  const view = {
+    ...draft,
+    waiting,
+    awaitingEdit: waiting,
+    blockers: draft.blockers.map((row) => ({
+      ...row,
+      maxAttackers: 1,
+      attackers: row.attackers.map((option) => ({
+        ...option,
+        selected: option.attackerInstanceId === attacker,
+      })),
+    })),
+  }
+  return (
+    <BoardStory
+      board={{ ...board, prompt: view }}
+      onLegalAction={() => {}}
+      promptBinding={{
+        kind: 'blockers',
+        view,
+        controls: {
+          choose: async (_, id) => {
+            setAttacker(id)
+            return true
+          },
+          clear: async () => false,
+          submit: async () => false,
+        },
+      }}
+      visitor={
+        <FixtureControls>
+          <button type="button" onClick={() => setWaiting(false)}>
+            Finish confirming
+          </button>
+        </FixtureControls>
+      }
+    />
+  )
+}
+
+export const CorrectingPendingBlock: Story = {
+  render: () => <BlockDragCorrection />,
 }
 
 export const OpenColorChoice: Story = {

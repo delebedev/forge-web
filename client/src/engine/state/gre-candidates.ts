@@ -107,6 +107,7 @@ export function blockCandidateView(
     blockerInstanceId,
     blockerGrpId,
     blockerName: objectLabel(blockerInstanceId, tables, cardMeta, 'Creature'),
+    maxAttackers: blocker.maxAttackers,
     attackers: Array.from(attackerIds).map((attackerInstanceId) => {
       const grpId = objectGrpId(attackerInstanceId, tables)
       return {

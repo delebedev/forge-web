@@ -1,8 +1,15 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 import { observeStory, render } from './render'
 
 test.beforeEach(observeStory)
 test.use({ actionTimeout: 10_000 })
+
+async function dragTowards(page: Page, from: Locator, to: Locator) {
+  const target = (await to.boundingBox())!
+  await from.hover()
+  await page.mouse.down()
+  await page.mouse.move(target.x + target.width / 2, target.y + target.height / 2)
+}
 
 for (const drop of ['before the reply', 'during the first block’s move'] as const) {
   test(`a second block dropped ${drop} is kept`, async ({ page }) => {
@@ -26,10 +33,7 @@ for (const drop of ['before the reply', 'during the first block’s move'] as co
     await first.click()
     await attacker.click()
     await expect(board).toHaveAttribute('data-busy', 'true')
-    const target = (await attacker.boundingBox())!
-    await second.hover()
-    await page.mouse.down()
-    await page.mouse.move(target.x + target.width / 2, target.y + target.height / 2)
+    await dragTowards(page, second, attacker)
     if (drop === 'before the reply') {
       await page.mouse.up()
       await expect(assignments).toContainText('Unblocked')
@@ -45,6 +49,50 @@ for (const drop of ['before the reply', 'during the first block’s move'] as co
     await expect(assignments).toContainText('2 blockers')
   })
 }
+
+test('a later drop replaces an unsent block for the same creature', async ({ page }) => {
+  await render(page, 'engine-prompts--correcting-pending-block')
+  const battlefields = page.locator('[data-zone="battlefield"]')
+  const blocker = battlefields.getByRole('button', { name: /^Grizzly Bears/ })
+  const goblin = battlefields.getByRole('button', { name: /^Raging Goblin/ })
+  const giant = battlefields.getByRole('button', { name: /^Hill Giant/ })
+  const assignments = page.getByRole('complementary', { name: 'Combat assignments' })
+  await expect(assignments).toContainText('Hill Giant · Unblocked')
+  await dragTowards(page, blocker, goblin)
+  await page.mouse.up()
+  await dragTowards(page, blocker, giant)
+  await page.mouse.up()
+  await page.getByRole('button', { name: 'Finish confirming' }).click()
+  await expect(assignments).toContainText('Hill Giant · 1 blocker')
+  await expect(assignments).toContainText('Raging Goblin · Unblocked')
+})
+
+test('releasing a press started during confirmation does not undo that block', async ({ page }) => {
+  await render(page, 'engine-prompts--blocking-while-confirming')
+  const battlefields = page.locator('[data-zone="battlefield"]')
+  const blocker = battlefields.getByRole('button', { name: /^Walking Corpse/ })
+  const attacker = battlefields.getByRole('button', { name: /^Phyrexian Fleshgorger/ })
+  const board = page.locator('[data-phase="block"]')
+  const assignments = page.getByRole('complementary', { name: 'Combat assignments' })
+  await expect(assignments).toContainText('Unblocked')
+  await page.locator('[data-tabletop]').evaluate((table: HTMLElement) => {
+    table.style.setProperty('--speed', '2s')
+  })
+  await blocker.click()
+  await attacker.click()
+  await expect(board).toHaveAttribute('data-busy', 'true')
+  await blocker.hover()
+  await page.mouse.down()
+  await page
+    .getByRole('button', { name: 'Deliver block 1' })
+    .evaluate((button: HTMLButtonElement) => button.click())
+  await expect(assignments).toContainText('1 blocker')
+  await page.mouse.up()
+  await page.evaluate(
+    () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+  )
+  await expect(board).toHaveAttribute('data-busy', 'false')
+})
 
 // Only a fresh page proves the guest editor kept the changes outside its live session.
 test('an unfinished guest deck survives reload and waits for fresh validation', async ({

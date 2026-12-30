@@ -266,6 +266,9 @@ export function project(
       phase === 'block' && draft && (!draft.waiting || draft.awaitingEdit)
         ? `${board.motionGeneration}/${draft.interactionKey}`
         : undefined,
+    singleBlockers: draft?.blockers.flatMap((row) =>
+      row.maxAttackers === 1 ? [row.blockerInstanceId] : [],
+    ),
     decisionKey: [
       board.motionGeneration,
       board.gameStateId,
