@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'bun:test'
-import { FriendRelay } from './friends.ts'
-import { testServer } from './test/test-support.ts'
+import { Multiplayer } from './index.ts'
+import { testServer } from '../test/test-support.ts'
 
 const ORIGIN = 'http://127.0.0.1:5173'
 const STATUS_PATH = '/api/friends/status'
@@ -11,7 +11,7 @@ afterEach(() => {
 })
 
 function start(origin = ORIGIN) {
-  server = testServer({}, { friends: new FriendRelay(origin) })
+  server = testServer({}, { multiplayer: new Multiplayer(origin) })
 }
 
 test('discovery is origin-specific and never starts a browser session', async () => {
@@ -37,6 +37,7 @@ test('the relay is disabled by default', async () => {
   const status = await server.request(STATUS_PATH, { headers: { Origin: ORIGIN } })
   expect(status.status).toBe(404)
   expect(status.headers.has('Set-Cookie')).toBe(false)
+  expect(await (await server.request('/api/health')).json()).not.toHaveProperty('draftGames')
 })
 
 test('status issues a stable browser cookie and only the preview origin can use it', async () => {

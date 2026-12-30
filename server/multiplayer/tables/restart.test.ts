@@ -2,11 +2,11 @@ import { afterEach, expect, spyOn, test } from 'bun:test'
 import { existsSync, mkdtempSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { HOST_GRACE_MS, TABLE_CLOSE, TABLE_FRAME, TABLE_SOCKET } from './contract/table-wire.ts'
-import { HANDOVER_MS } from './handover.ts'
-import { Logger } from './platform/log.ts'
-import { TABLE_FILE_MAX_AGE_MS } from './table-file.ts'
-import { relayClock, type RelayClock } from './test/relay-clock.ts'
+import { HOST_GRACE_MS, TABLE_CLOSE, TABLE_FRAME, TABLE_SOCKET } from '../../contract/table-wire.ts'
+import { HANDOVER_MS } from '../handover.ts'
+import { Logger } from '../../platform/log.ts'
+import * as disk from '../handover-file.ts'
+import { relayClock, type RelayClock } from '../test/relay-clock.ts'
 import {
   browser,
   connect,
@@ -19,7 +19,7 @@ import {
   server,
   start,
   stop,
-} from './test/table-pages.ts'
+} from '../test/table-pages.ts'
 
 let clock: RelayClock | undefined
 
@@ -117,7 +117,7 @@ test('a new server takes the tables over from a running one, beside its own', as
 
   stopOld()
   expect(await host.ended()).toBe(1012)
-  await relay.handover.over
+  await relay.waitForHandover()
   expect(existsSync(file)).toBe(false)
   const back = connect(code, cookies[0]!, { page: hostPage, game: 1 })
   expect(await back.sync()).toMatchObject({ you: 1, stage: 'playing', game: 1, last: null })
@@ -145,14 +145,15 @@ test('a server that stops never replaces the file of another one', async () => {
   const first = await seated(1)
   const stopOld = startBeside(file)
   const second = await seated(1)
-  // The old server finishes its file between the last look of the new one and its save.
-  const { save: write } = relay.handover
-  relay.handover.save = (kept) =>
-    write.call(relay.handover, () => {
-      stopOld()
-      return kept()
-    })
+  // The old server publishes its file just before the new one tries to publish.
+  const { saveTables } = disk
+  using _publish = spyOn(disk, 'saveTables').mockImplementationOnce((...args) => {
+    stopOld()
+    return saveTables(...args)
+  })
   save()
+  const saved = JSON.parse(readFileSync(file, 'utf8')) as { tables: unknown[] }
+  expect(saved.tables.length).toBe(2)
   start(file)
   for (const { code, cookies } of [first, second]) {
     expect(await connect(code, cookies[1]!).sync()).toMatchObject({ stage: 'lobby' })
@@ -166,7 +167,7 @@ test('a server without tables also says that it is done', async () => {
   const stopOld = startBeside(file)
   expect(await unknown()).toBe(503)
   stopOld()
-  await relay.handover.over
+  await relay.waitForHandover()
   expect(await connect('0'.repeat(32), cookie).ended()).toBe('gone')
 })
 
@@ -241,7 +242,7 @@ test('a file that is too old, damaged or from a newer server is dropped', async 
   const saved = JSON.parse(content) as { savedAt: number; tables: object[] }
   using warn = spyOn(Logger.prototype, 'warn').mockImplementation(() => {})
   for (const [text, reason] of [
-    [JSON.stringify({ ...saved, savedAt: Date.now() - TABLE_FILE_MAX_AGE_MS - 1 }), 'too-old'],
+    [JSON.stringify({ ...saved, savedAt: Date.now() - disk.TABLE_FILE_MAX_AGE_MS - 1 }), 'too-old'],
     [content.slice(0, -20), 'not-understood'],
     [JSON.stringify({ ...saved, tables: [{ ...saved.tables[0], seats: [] }] }), 'not-understood'],
     [JSON.stringify({ ...saved, version: 2 }), 'not-understood'],

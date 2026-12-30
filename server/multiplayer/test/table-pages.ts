@@ -9,19 +9,19 @@ import {
   type TableCommand,
   type TableEvent,
   type TableState,
-} from '../contract/table-wire.ts'
-import { FriendRelay } from '../friends.ts'
+} from '../../contract/table-wire.ts'
+import { Multiplayer } from '../index.ts'
 import type { RelayClock } from './relay-clock.ts'
-import { testServer } from './test-support.ts'
+import { testServer } from '../../test/test-support.ts'
 
 const ORIGIN = 'http://127.0.0.1:5173'
 export let server: ReturnType<typeof testServer>
-export let relay: FriendRelay
+export let relay: Multiplayer
 
 /** With `tablesFile`, a relay that keeps its tables over a restart. */
 export function start(tablesFile?: string) {
-  relay = new FriendRelay(ORIGIN, tablesFile)
-  server = testServer({}, { friends: relay })
+  relay = new Multiplayer(ORIGIN, tablesFile)
+  server = testServer({}, { multiplayer: relay })
 }
 
 export async function browser() {

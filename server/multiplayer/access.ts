@@ -2,9 +2,9 @@
 import type { ServerWebSocket } from 'bun'
 import { createHash, randomBytes } from 'node:crypto'
 import type { z } from 'zod'
-import { TableNameSchema } from './contract/table-wire.ts'
-import { cookie } from './platform/http.ts'
-import { InMemoryRateLimiter } from './platform/rate-limit.ts'
+import { TableNameSchema } from '../contract/table-wire.ts'
+import { cookie } from '../platform/http.ts'
+import { InMemoryRateLimiter } from '../platform/rate-limit.ts'
 
 export const PING_MS = 30_000
 export const NO_STORE = { 'Cache-Control': 'no-store' }

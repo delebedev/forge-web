@@ -1,6 +1,6 @@
 /** How a server passes its tables and draft pods to the next one on the same state folder, which may already be running. */
-import { HOST_GRACE_MS } from './contract/table-wire.ts'
-import { saveTables, takeTables, type Kept } from './table-file.ts'
+import { HOST_GRACE_MS } from '../contract/table-wire.ts'
+import { saveTables, takeTables, type Kept } from './handover-file.ts'
 
 /** A new server waits this long for the old one to stop. */
 export const HANDOVER_MS = 60_000

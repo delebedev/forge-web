@@ -12,9 +12,8 @@ import {
 } from './platform/config.ts'
 import { openPlayerDatabase } from './platform/db.ts'
 import { DeckStore } from './decks.ts'
-import { FriendRelay } from './friends.ts'
+import { Multiplayer } from './multiplayer/index.ts'
 import { startServerState } from './game-health.ts'
-import { HANDOVER_MS } from './handover.ts'
 import { backendRelease } from './platform/http.ts'
 import { Logger, configureLogging } from './platform/log.ts'
 import { ReplayArchive, s3Bucket } from './replays/archive.ts'
@@ -65,9 +64,7 @@ const auth = new WebAuth({
   },
   fixedLoginCode: web.loginCode.trim() || null,
 })
-const friends = web.friendsPreviewOrigin
-  ? new FriendRelay(web.friendsPreviewOrigin, join(config.stateDir, 'tables.json'))
-  : null
+const multiplayer = new Multiplayer(web.friendsPreviewOrigin, join(config.stateDir, 'tables.json'))
 const server = startHttpServer(
   {
     db,
@@ -83,7 +80,7 @@ const server = startHttpServer(
   {
     hostname: web.host,
     port: web.port,
-    friends,
+    multiplayer,
     release: backendRelease(env),
     // Enable only when the backend accepts connections exclusively from its edge proxy.
     trustProxyHeaders: env['FORGE_WEB_TRUST_PROXY_HEADERS'] === 'true',
@@ -94,7 +91,7 @@ startServerState(config.stateDir, () => auth.newAccounts())
 replays.startMaintenance()
 // An older server may still write to the state folder. What it wrote since the start is indexed here, and only
 // then may games be archived: that rewrites their commit records.
-void (friends?.handover.over ?? Bun.sleep(HANDOVER_MS)).then(() => {
+void multiplayer.waitForHandover().then(() => {
   replays.startMaintenance()
   archive?.start()
 })
@@ -103,7 +100,7 @@ const stop = async () => {
   archive?.close()
   // A server that takes over reads the state folder once the relay has written its file.
   await replays.close()
-  friends?.stop()
+  multiplayer.stop()
   await server.stop()
   db.close()
   await closeErrorReporting()

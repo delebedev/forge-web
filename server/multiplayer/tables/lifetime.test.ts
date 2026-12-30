@@ -1,8 +1,8 @@
 import { afterEach, expect, spyOn, test } from 'bun:test'
 import { createHash } from 'node:crypto'
-import { HOST_GRACE_MS, TABLE_CLOSE, TABLE_FRAME } from './contract/table-wire.ts'
-import { Logger } from './platform/log.ts'
-import { relayClock, type RelayClock } from './test/relay-clock.ts'
+import { HOST_GRACE_MS, TABLE_CLOSE, TABLE_FRAME } from '../../contract/table-wire.ts'
+import { Logger } from '../../platform/log.ts'
+import { relayClock, type RelayClock } from '../test/relay-clock.ts'
 import {
   CLOSE,
   connect,
@@ -16,7 +16,7 @@ import {
   seated,
   start,
   stop,
-} from './test/table-pages.ts'
+} from '../test/table-pages.ts'
 
 let clock: RelayClock | undefined
 

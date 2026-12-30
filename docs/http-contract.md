@@ -87,7 +87,8 @@ routes unregistered. Tables and pods share the creation and connection limits.
 ## Private tables for up to four people
 
 [`table-wire.ts`](../server/contract/table-wire.ts) has every shape and says what each command
-needs. `server/table-lobby.ts` holds the rules of a table, `server/tables.ts` its connections.
+needs. The [table lobby](../server/multiplayer/tables/lobby.ts) holds the rules of a table.
+The [table relay](../server/multiplayer/tables/relay.ts) manages its connections.
 
 `POST /api/friends/tables` takes `{ format, name }` and answers 201 with `{ code }`. It answers 400
 for a body it cannot read, 401 without the cookie, 403 from another origin, 429 over the creation
