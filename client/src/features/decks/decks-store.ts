@@ -48,6 +48,7 @@ export class DecksStore {
   private fetching: Promise<void> = Promise.resolve()
   /** The browser deck on its way to the account. */
   private moving: { id: string; done: Promise<unknown> } | null = null
+  private deleting: string | null = null
 
   private account: Pick<typeof authStore, 'snapshot' | 'subscribe'>
   private request: typeof apiFetch
@@ -291,6 +292,9 @@ export class DecksStore {
           if (!here() || !this.state.loaded) {
             return
           }
+          if (id === this.deleting) {
+            continue
+          }
           const done = moveDeck(this.browser, id, playerId, {
             here,
             hasRoom: (deckId) =>
@@ -327,6 +331,9 @@ export class DecksStore {
       this.accountDecks = [...this.accountDecks.filter((deck) => deck.id !== saved.id), summary!]
       this.browserList = this.browserList.filter((deck) => deck.id !== id)
       this.commit({ decks: this.allDecks(), loading: false })
+    } else {
+      // The list read since may still hold it.
+      await this.listBrowserDecks()
     }
   }
 
@@ -481,24 +488,31 @@ export class DecksStore {
     }
     const generation = this.generation
     this.commit({ mutating: true, error: null })
+    this.deleting = id
     try {
       if (this.moving?.id === id) {
         // It would come back in the account.
         await this.moving.done
       }
       id = this.currentId(id)
-      if (isBrowserDeck(id)) {
-        this.browser.delete(id)
-      } else {
-        const response = await this.request(`/api/decks/${encodeURIComponent(id)}`, {
+      const here = isBrowserDeck(id)
+      const { accountId } = this.state
+      const move = here && accountId ? this.browser.move(id, accountId) : null
+      // The account may have a deck of this browser too, when the answer to its move was lost.
+      const inAccount = here ? move?.sent.length && move.deckId : id
+      if (inAccount) {
+        const response = await this.request(`/api/decks/${encodeURIComponent(inAccount)}`, {
           method: 'DELETE',
         })
-        if (!response.ok) {
+        if (!response.ok && !(here && response.status === 404)) {
           throw new Error('Could not delete your deck. Try again.')
         }
       }
       if (generation !== this.generation) {
         return false
+      }
+      if (here) {
+        this.browser.delete(id)
       }
       this.listVersion++
       if (this.selectedId === id) {
@@ -506,7 +520,7 @@ export class DecksStore {
         this.selectedId = null
         this.commit({ loadingDetail: false })
       }
-      this.accountDecks = this.accountDecks.filter((deck) => deck.id !== id)
+      this.accountDecks = this.accountDecks.filter((deck) => deck.id !== inAccount)
       this.browserList = this.browserList.filter((deck) => deck.id !== id)
       this.commit({ decks: this.allDecks(), loading: false })
       if (!this.state.loaded) {
@@ -521,6 +535,7 @@ export class DecksStore {
       }
       return false
     } finally {
+      this.deleting = null
       if (generation === this.generation) {
         this.commit({ mutating: false })
       }

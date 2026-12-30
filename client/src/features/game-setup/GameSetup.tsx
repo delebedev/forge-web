@@ -295,7 +295,8 @@ export function GameSetup({
 
   return (
     <div className={styles.lobby}>
-      <MovedDecks />
+      {/* An open deck covers the page, so the notice waits. */}
+      {open?.view !== 'deck' && <MovedDecks />}
       <SeatsLayout
         onPlay={(deck) => choose(deck, 'saved')}
         open={open}

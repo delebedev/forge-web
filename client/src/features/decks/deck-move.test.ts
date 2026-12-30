@@ -318,12 +318,17 @@ test('signing out during the move leaves the other decks usable here', async () 
   await keep(elves(5))
   const page = tab(
     null,
-    afterFirstSave(() => page.signIn(null)),
+    afterFirstSave(async () => {
+      page.signIn(null)
+      await page.store.fetchDecks()
+      expect(page.store.snapshot().decks).toHaveLength(2)
+    }),
   )
   page.signIn(ann)
   await settled()
   const [left] = decks.list()
   expect(decks.list()).toHaveLength(1)
+  expect(page.store.snapshot().decks.map(({ id }) => id)).toEqual([left!.id])
   const session = await page.store.open(left!.id)
   session.change(forests(6))
   await session.flush()
@@ -386,6 +391,25 @@ test('a deck deleted while it moves is gone from both places', async () => {
   expect(inAccount(ann)).toEqual([])
   expect(decks.list()).toEqual([])
   expect(store.snapshot().decks).toEqual([])
+})
+
+test('a deck deleted after a lost answer does not come back from the account', async () => {
+  const { keep, tab, decks, settled } = browser()
+  const id = await keep(elves(4))
+  const { store } = tab(ann, lostAnswer)
+  await settled()
+  expect(inAccount(ann)).toEqual([elves(4)])
+  expect(await store.deleteDeck(id)).toBe(true)
+  expect(inAccount(ann)).toEqual([])
+  expect(decks.list()).toEqual([])
+  // One that never arrived is only here.
+  const other = await keep(elves(5))
+  const offline = tab(ann, (send, _path, init) =>
+    isSave(init) ? Promise.reject(new TypeError()) : send(),
+  ).store
+  await settled()
+  expect(await offline.deleteDeck(other)).toBe(true)
+  expect(decks.list()).toEqual([])
 })
 
 test('a list pasted again after its deck moved is another deck', async () => {
