@@ -149,12 +149,12 @@ export function GrePlay({
   const [courseResult, setCourseResult] = useState<{ wins: number; losses: number } | null>(null)
   const [courseError, setCourseError] = useState('')
   const [courseRetry, setCourseRetry] = useState(0)
+  const outcome = board.gameOver ? board.outcome?.viewerResult : undefined
   useEffect(() => {
     const event = initialConfig?.courseEvent
     const game = initialConfig?.courseGame
     const seed = initialConfig?.courseSeed ?? null
-    const outcome = board.outcome?.viewerResult
-    if (!event || game == null || !board.gameOver || !outcome || outcome === 'unknown') {
+    if (!event || game == null || (outcome !== 'win' && outcome !== 'loss')) {
       return
     }
     let active = true
@@ -179,13 +179,12 @@ export function GrePlay({
     initialConfig?.courseEvent,
     initialConfig?.courseGame,
     initialConfig?.courseSeed,
-    board.gameOver,
-    board.outcome?.viewerResult,
+    outcome,
     courseRetry,
   ])
-  const courseUnsaved = !!initialConfig?.courseEvent && board.gameOver && !courseResult
-  const courseOutcomeUnknown =
-    courseUnsaved && (!board.outcome?.viewerResult || board.outcome.viewerResult === 'unknown')
+  const hasCourseResult = !!initialConfig?.courseEvent && board.gameOver && outcome !== 'draw'
+  const courseUnsaved = hasCourseResult && !courseResult
+  const courseOutcomeUnknown = !outcome || outcome === 'unknown'
   const autoStartSent = useRef<number | null>(null)
   const puzzle = initialConfig?.puzzleText ?? ''
   const reportBug = useBoardReport(board)
@@ -540,7 +539,7 @@ export function GrePlay({
             winHoldMs={winHoldMs}
             outcomeExtra={
               <>
-                {initialConfig?.courseEvent && board.gameOver && (
+                {hasCourseResult && (
                   <section role={courseError ? 'alert' : 'status'}>
                     {courseResult ? (
                       <p>

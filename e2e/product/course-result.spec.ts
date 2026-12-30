@@ -1,6 +1,8 @@
 import { expect, test, type Page } from '@playwright/test'
+import { ResultType } from '../../client/src/engine/generated/gre'
+import { hideCardArt } from '../support/card-art'
 
-async function terminalCourse(page: Page, unknown = false) {
+async function terminalCourse(page: Page, result: ResultType = ResultType.WinLoss, game = 0) {
   await page.route('**/api/auth/me', (route) =>
     route.fulfill({ json: { playerId: 'course-player', guest: false } }),
   )
@@ -9,7 +11,7 @@ async function terminalCourse(page: Page, unknown = false) {
   )
   await page.goto('/play/game')
   await page.evaluate(
-    async ({ unknown }) => {
+    async ({ result, game, winningTeamId }) => {
       const sessionPath = '/src/engine/runtime/gre-session.ts'
       const storePath = '/src/engine/runtime/gre-store.ts'
       const { greSession } = await import(sessionPath)
@@ -18,7 +20,7 @@ async function terminalCourse(page: Page, unknown = false) {
       greSession.startBrowser({
         courseEvent: 'QuickDraft_FDN_20260223',
         courseSeed: 1,
-        courseGame: 0,
+        courseGame: game,
         gameType: 'draft',
         seat1Deck: '40 Plains',
         seat2Deck: '40 Forest',
@@ -43,13 +45,13 @@ async function terminalCourse(page: Page, unknown = false) {
           ],
           gameInfo: {
             stage: 3,
-            results: [{ scope: 2, result: unknown ? 0 : 3, winningTeamId: 1, reason: 1 }],
+            results: [{ scope: 2, result, winningTeamId, reason: 1 }],
           },
         },
       })
       greStore.publish()
     },
-    { unknown },
+    { result, game, winningTeamId: result === ResultType.WinLoss ? 1 : 0 },
   )
   await expect(page).toHaveURL(/\/match\/draft$/)
 }
@@ -110,7 +112,7 @@ test('unknown local course outcome is explicit and does not invent a report', as
       reports.push(request.url())
     }
   })
-  await terminalCourse(page, true)
+  await terminalCourse(page, ResultType.None)
   await expect(
     page.getByText(
       'Course result is unavailable because the game outcome is unknown. No result has been saved.',
@@ -120,4 +122,57 @@ test('unknown local course outcome is explicit and does not invent a report', as
   await expect(page.getByText('Saving course result…', { exact: true })).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Play Again', exact: true })).toBeDisabled()
   expect(reports).toEqual([])
+})
+
+test('a draw at two losses keeps the saved draft deck available for another game', async ({
+  page,
+}) => {
+  await hideCardArt(page)
+  const event = 'QuickDraft_FDN_20260223'
+  const document = {
+    kind: 'draft',
+    set: 'FDN',
+    seed: 1,
+    picks: [],
+    catalogVersion: 'catalog',
+    pool: [],
+    deck: { mainDeck: [{ cardName: 'Plains', quantity: 40 }], sideboard: [] },
+    botDecks: [],
+    wins: 0,
+    losses: 2,
+    results: ['loss', 'loss'],
+    phase: 'games',
+  }
+  let record = { eventName: event, revision: 3, document: JSON.stringify(document) }
+  const writes: string[] = []
+  await page.route('**/api/course-records', (route) => route.fulfill({ json: [record] }))
+  await page.route(`**/api/course-records/${event}`, (route) => {
+    if (route.request().method() === 'PUT') {
+      const body = route.request().postDataJSON() as { document: string }
+      writes.push(body.document)
+      record = { ...record, revision: record.revision + 1, document: body.document }
+    }
+    return route.fulfill({ json: record })
+  })
+  await terminalCourse(page, ResultType.Draw, 2)
+  const result = page.locator('[data-outcome="draw"]')
+  await expect(result).toBeVisible()
+  const playAgain = page.getByRole('button', { name: 'Play Again', exact: true })
+  await expect(playAgain).toBeEnabled()
+  await playAgain.click()
+
+  const pool = page.getByRole('group', { name: event })
+  await expect(pool.getByText('0-2', { exact: true })).toBeVisible()
+  const play = pool.getByRole('button', { name: 'Play', exact: true })
+  await expect(play).toBeEnabled()
+  await play.click()
+  await expect(page).toHaveURL(/\/match\/draft$/)
+  expect(
+    await page.evaluate(async () => {
+      const sessionPath = '/src/engine/runtime/gre-session.ts'
+      const { greSession } = await import(sessionPath)
+      return greSession.snapshot().config
+    }),
+  ).toMatchObject({ seat1Deck: '[Deck]\n40 Plains', courseGame: 2, courseSeed: 1 })
+  expect(writes).toEqual([])
 })
