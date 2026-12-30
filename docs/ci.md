@@ -52,7 +52,8 @@ Which files stay for open pages, and in what order to switch, is the same on any
 The server takes one release at a time (a run started by hand waits up to 30 minutes for a running one) and refuses a commit older than the live one, whatever GitHub starts, late or twice.
 
 Only a release that stayed is recorded (`deployed-release`), gets release notes and is reported to error tracking, under the
-name its browser errors carry: the date and short id of its commit, `2026-12-30 0f8e77f`.
+name its browser errors carry: the date and short id of its commit, `2026-12-30 0f8e77f`. A red release whose database change keeps it live is not reported;
+error tracking learns of it from its first browser error.
 
 ### Releases that start by themselves
 
