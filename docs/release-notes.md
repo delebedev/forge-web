@@ -75,9 +75,28 @@ to pass. So `model_candidate` asks twice:
    become internal. A contributor's change cannot be left out.
 
 Code does what needs no taste: it keeps published lines, restores card marks that a line lost, and
-checks sources, credits and faults nobody saw. Before adding a rule for how a line should read, add an
-example. To see what a change to the prompts or examples does to a published day, run this with
-`OPEN_ROUTER_API_KEY` set. It publishes nothing and collects the evidence once per folder:
+checks sources, credits and faults nobody saw.
+
+## Teaching the writer
+
+The notes once turned dry because every bad line had become a rule: a word limit, a fixed "place: fault"
+shape, banned phrases. The model obeyed them all and stopped writing for a reader. What works:
+
+- **Show, don't rule.** Teach voice, length and detail with examples in `taste.json`. Add a sentence to `write.md` only
+  for what an example cannot show, such as who the reader is. When examples teach something, delete its rule.
+- **Show the real input.** A `rewrite` turns one of our lines into a better one. A `fact` turns a full fact into a line,
+  and it is what stopped the model from copying every number and step. The `reason` says what to take from the pair.
+- **Examples teach what you did not mean too.** The model copies their habits: when most of them said "now", so did
+  every line. Read them as a set, and vary openings, sizes and kinds of change.
+- **Fix the step that failed.** A vague or wrong line usually has a poor fact, so look there first. A clumsy line with
+  a good fact needs an example.
+- **Keep checks for truth.** Code may refuse a line for its sources, credits or claims, never for its style: the
+  retry then writes to satisfy the check.
+- **Judge several whole days.** Wording differs between runs, so one good line proves little. Preview a small, a
+  normal and a very large day, take examples from other days than the ones you judge, and let a person who plays decide.
+
+To see what a change does to a published day, run this with `OPEN_ROUTER_API_KEY` set. It publishes nothing
+and collects the evidence once per folder; each run lands in its own `run-<n>`:
 
 ```sh
 python3 tools/release/release_notes.py preview --tag deploy-<run id> --output <folder>
@@ -205,7 +224,7 @@ python3 tools/release/release_notes.py feedback dislike --text 'Rejected wording
 ```
 
 The writing step reads those examples on future deployments. Keep only examples that
-teach distinct preferences. Stylistic feedback guides wording. Factual corrections
+teach distinct preferences ([how to teach the writer](#teaching-the-writer)). Stylistic feedback guides wording. Factual corrections
 constrain claims.
 
 ## Recovery
