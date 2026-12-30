@@ -73,7 +73,7 @@ export function LimitedDeckBuilder({
       savedBuild ??
       (savedRows
         ? restoreLimitedBuild(pool, savedRows, name)
-        : build(startingDeck(pool, draft, undefined, sidePicks))),
+        : build(startingDeck(pool, draft, sidePicks))),
   )
   const latest = useRef(deck)
   const edits = useRef(Promise.resolve())

@@ -6,19 +6,23 @@ const rows = {
   sideboard: [{ cardName: 'Elk', quantity: 1 }],
 }
 
-it('reopens a private pool with its edits without changing a stale tab or another seat', async () => {
+it('reopens both private pools independently without accepting a stale tab', async () => {
   const key = crypto.randomUUID()
-  const first = tableBuild(key)
-  const stale = tableBuild(key)
-  const saved = { mode: 'sealed' as const, pool: ['Elk'], savedRows: rows }
-  await first.save(saved)
+  const sealed = tableBuild(key, 'sealed')
+  const draft = tableBuild(key, 'draft')
+  const stale = tableBuild(key, 'sealed')
+  const saved = { pool: ['Elk'], savedRows: rows }
+  await sealed.save(saved)
   try {
-    expect(tableBuild(key).value()).toEqual(saved)
-    expect(await stale.save({ mode: 'draft', pool: ['Bear'] })).toBe('conflict')
-    expect(tableBuild(key).value()).toEqual(saved)
-    expect(tableBuild(`${key}:other`).value()).toBeUndefined()
+    await draft.save({ pool: ['Bear'] })
+    expect(tableBuild(key, 'sealed').value()).toEqual(saved)
+    expect(tableBuild(key, 'draft').value()).toEqual({ pool: ['Bear'] })
+    expect(await stale.save({ pool: ['Stale'] })).toBe('conflict')
+    expect(tableBuild(`${key}:other`, 'sealed').value()).toBeUndefined()
+    await draft.clear()
+    expect(tableBuild(key, 'sealed').value()).toEqual(saved)
   } finally {
-    await first.clear()
+    await sealed.clear()
   }
 })
 
@@ -32,7 +36,7 @@ it('a pod submission reply cannot clear an edit made after the submit', async ()
   try {
     await first.clear(submitted)
     expect(podBuild(code).value()).toEqual(newer)
-    expect(tableBuild(code).value()).toBeUndefined()
+    expect(tableBuild(code, 'draft').value()).toBeUndefined()
   } finally {
     await first.clear()
   }

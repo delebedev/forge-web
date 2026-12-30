@@ -16,6 +16,7 @@ const JournalSchema = z.object({
   revision: z.number(),
   games: z.number(),
   submitted: z.string(),
+  fromEdit: z.string().nullable(),
   edit: CourseEditSchema,
 })
 type Journal = z.infer<typeof JournalSchema>
@@ -48,7 +49,7 @@ export class CourseEditor {
       (course.revision <= journal.revision ||
         sameEdit(journal.edit, remote) ||
         (journal.edit.writer === remote?.writer && journal.edit.version > remote.version) ||
-        this.isResultAdvance(journal))
+        resultAdvanced(course, journal))
     this.edit = local ? journal.edit : (remote ?? undefined)
     // Only inherit a writer from this browser's own journal, never from an account load.
     this.writer = local ? journal.edit.writer : this.key
@@ -79,6 +80,7 @@ export class CourseEditor {
         revision: this.course.revision,
         games: wins + losses,
         submitted: JSON.stringify(deck),
+        fromEdit: this.course.document.deckInProgress?.id ?? null,
         edit,
       }
       this.durable = localStore.setItem(this.storageKey, JSON.stringify(this.journal))
@@ -126,17 +128,6 @@ export class CourseEditor {
     }
   }
 
-  private isResultAdvance(journal: Journal): boolean {
-    const { deck, deckInProgress, phase, wins, losses } = this.course.document
-    // An earlier page can record a result through a server that doesn't keep this field.
-    return (
-      deckInProgress === undefined &&
-      phase === 'games' &&
-      wins + losses > journal.games &&
-      JSON.stringify(deck) === journal.submitted
-    )
-  }
-
   private requireCurrent(): void {
     if (courseAccount() !== this.account) {
       throw new Error('The account changed. Reopen the pool to continue editing.')
@@ -181,13 +172,16 @@ export class CourseEditor {
           // Only an earlier snapshot in this exact edit sequence can be rebased.
           const latest = await loadCourse(this.course.eventName)
           const prior = latest?.document.deckInProgress
+          const previous = this.course.document.deckInProgress
+          const earlierEdit =
+            prior?.writer === edit.writer &&
+            (previous?.writer !== edit.writer || prior.version >= previous.version) &&
+            (prior.version < edit.version || sameEdit(prior, edit))
           if (
             !latest ||
             latest.document.seed !== this.course.document.seed ||
             latest.document.phase !== this.course.document.phase ||
-            prior?.writer !== edit.writer ||
-            prior.version < (this.course.document.deckInProgress?.version ?? 0) ||
-            (prior.version >= edit.version && !sameEdit(prior, edit))
+            (!earlierEdit && !(this.journal && resultAdvanced(latest, this.journal)))
           ) {
             throw error
           }
@@ -222,4 +216,15 @@ export class CourseEditor {
       true,
     )
   }
+}
+
+function resultAdvanced(course: Course, journal: Journal): boolean {
+  const { deck, deckInProgress, phase, wins, losses } = course.document
+  return (
+    phase === 'games' &&
+    wins + losses > journal.games &&
+    JSON.stringify(deck) === journal.submitted &&
+    // An earlier page can record a result through a server that doesn't keep this field.
+    (deckInProgress === undefined || (deckInProgress?.id ?? null) === journal.fromEdit)
+  )
 }

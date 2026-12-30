@@ -108,7 +108,7 @@ export function PodPage({ code }: { code: string }) {
           {...props}
           keeper={keeper}
           onCancel={
-            editing
+            deck && editing
               ? () => {
                   void keeper.clear()
                   setEditing(false)

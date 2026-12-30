@@ -2,12 +2,19 @@ import { afterEach, beforeEach, expect, it, spyOn } from 'bun:test'
 import * as reporting from '@shared/observability/reporting'
 import { authStore } from '@shared/auth/auth'
 import { courseRecordServer } from '@shared/api/course-records-test-server'
-import { CourseConflict, deleteCourse, loadCourse, saveCourse } from '@shared/api/course-records'
+import {
+  CourseConflict,
+  deleteCourse,
+  loadCourse,
+  recordCourseResult,
+  saveCourse,
+} from '@shared/api/course-records'
 import { localStore } from '@shared/browser-storage'
 import { installCardIndexForTest } from '@shared/cards/card-index'
 import { testCardIndex } from '@shared/cards/card-index-test-fixtures'
 import type { LimitedEngine } from './limited-engine'
 import { SealedStore } from './sealed-store'
+import { CourseEditor } from './course-build'
 
 const EVENT = 'Sealed_FDN_20260307'
 const originalFetch = globalThis.fetch
@@ -144,22 +151,28 @@ it('leaving and reopening resumes the unsubmitted edit, including its sideboard 
 it('quick edits survive a page reopen and a delayed response without submitting the deck', async () => {
   const store = new SealedStore(engine)
   await store.startSealed('FDN')
-  let release!: () => void
-  const gate = new Promise<void>((resolve) => (release = resolve))
-  let storedLatest!: () => void
-  const latestSaved = new Promise<void>((resolve) => (storedLatest = resolve))
-  let waiting = true
+  const firstSend = Promise.withResolvers<void>()
+  const firstSaved = Promise.withResolvers<void>()
+  const firstReply = Promise.withResolvers<void>()
+  const firstReturned = Promise.withResolvers<void>()
+  const latestSaved = Promise.withResolvers<void>()
+  let puts = 0
   globalThis.fetch = (async (input, init) => {
-    const response = await server.fetch(input, init)
-    if (init?.method === 'PUT' && waiting) {
-      waiting = false
-      await gate
+    if (init?.method !== 'PUT') {
+      return server.fetch(input, init)
     }
-    if (
-      init?.method === 'PUT' &&
-      server.document(EVENT)?.deckInProgress?.build.mainDeck[1]?.quantity === 4
-    ) {
-      storedLatest()
+    if (++puts === 1) {
+      await firstSend.promise
+      const response = await server.fetch(input, init)
+      firstSaved.resolve()
+      await firstReply.promise
+      firstReturned.resolve()
+      return response
+    }
+    await firstSaved.promise
+    const response = await server.fetch(input, init)
+    if (response.ok && server.document(EVENT)?.deckInProgress?.build.mainDeck[1]?.quantity === 4) {
+      latestSaved.resolve()
     }
     return response
   }) as typeof fetch
@@ -170,16 +183,47 @@ it('quick edits survive a page reopen and a delayed response without submitting 
   try {
     await reopened.tryResume()
     expect(reopened.snapshot().build).toEqual(build(4))
-    await latestSaved
+    firstSend.resolve()
+    await latestSaved.promise
+    firstReply.resolve()
+    await firstReturned.promise
+    expect((await loadCourse(EVENT))?.document.deckInProgress?.build).toEqual(build(4))
+    expect(reopened.snapshot().error).toBeNull()
     expect(server.document(EVENT)).toMatchObject({
       deckInProgress: { build: build(4) },
       phase: 'deck_build',
       deck: null,
     })
   } finally {
-    release()
+    firstSend.resolve()
+    firstReply.resolve()
   }
 })
+
+for (const priorEdit of [null, { id: 'prior', writer: 'elsewhere', version: 1, build: build(2) }]) {
+  it(`a result from another tab keeps the current edit ${priorEdit ? 'over an earlier edit' : 'after submission'}`, async () => {
+    const store = new SealedStore(engine)
+    await store.startSealed('FDN')
+    await store.submitDeck(['Bear'], [])
+    const submitted = (await loadCourse(EVENT))!
+    server.put(EVENT, { ...submitted.document, deckInProgress: priorEdit }, submitted.revision)
+    const opened = (await loadCourse(EVENT))!
+    const editor = new CourseEditor(opened, () => {})
+
+    await recordCourseResult(EVENT, opened.document.seed, 0, true)
+    await editor.save(build(6))
+    const saved = await editor.current()
+    expect(saved.document).toMatchObject({
+      deck: opened.document.deck,
+      deckInProgress: { build: build(6) },
+      phase: 'games',
+      wins: 1,
+    })
+    const reopened = new SealedStore(engine)
+    await reopened.editCourse((await loadCourse(EVENT))!)
+    expect(reopened.snapshot().build).toEqual(build(6))
+  })
+}
 
 it('saving an edit keeps the submitted deck and never queues the next match', async () => {
   const store = new SealedStore(engine)

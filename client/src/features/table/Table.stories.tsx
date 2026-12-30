@@ -120,11 +120,16 @@ export const GuestLobby: Story = {
 
 function BrowsingTable({ room }: { room: Session }) {
   const [away, setAway] = useState(false)
+  const [preparationKey] = useState(() => crypto.randomUUID())
   return (
     <RouterProvider>
       <WhatsNewProvider>
         <button onClick={() => setAway(!away)}>{away ? 'Return' : 'Browse'}</button>
-        <TablePage session={room} away={away && <p>Browsing decks</p>} />
+        <TablePage
+          session={room}
+          preparationKey={preparationKey}
+          away={away && <p>Browsing decks</p>}
+        />
       </WhatsNewProvider>
     </RouterProvider>
   )
@@ -161,6 +166,16 @@ export const PausedBuilder: Story = {
     await press('Leave table')
     await expect(screen.getByRole('dialog')).toHaveTextContent('Sealed pool')
     await press('Stay')
+    await press('← Back to table')
+    await userEvent.click(await screen.findByRole('button', { name: 'Choose: Your deck' }))
+    await press('Booster Draft')
+    await press('Back to table')
+    await userEvent.click(await screen.findByRole('button', { name: 'Choose: Your deck' }))
+    await press('Sealed')
+    await expect(await screen.findByRole('region', { name: 'Sealed deck' })).toHaveTextContent(
+      '1/40',
+    )
+    await expect(session.pickDeck).not.toHaveBeenCalled()
   },
 }
 

@@ -16,8 +16,7 @@ test('restore two physical copies and count unlimited basics separately', () => 
 })
 test('a side pick sets aside one copy until the player saves their own deck', () => {
   expect(mainPickIndices(pool, ['Bear'])).toEqual(new Set([1, 2, 3]))
-  expect(startingDeck(pool, true, undefined, ['Bear']).indices).toEqual(new Set([1, 2, 3]))
-  expect(startingDeck(pool, true, ['Bear', 'Bear'], ['Bear']).indices).toEqual(new Set([0, 1]))
+  expect(startingDeck(pool, true, ['Bear']).indices).toEqual(new Set([1, 2, 3]))
 })
 test('search by year or mechanic and show an archetype only once its colors appear', () => {
   expect(matchingSets(limitedSets, '2025').map((set) => set.code)).toEqual(['TDM'])

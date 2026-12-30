@@ -7,7 +7,7 @@ import { Button } from '@shared/ui/Button'
 import { AppShell } from '@shell/AppShell'
 import { closeSeat } from '@features/decks/open-seat'
 import { TableLimitedPreparation } from '@features/limited/TableLimitedPreparation'
-import { tableBuild } from '@features/limited/private-limited-build'
+import { activeTableBuild, clearTableBuilds } from '@features/limited/private-limited-build'
 import { chooseDeck } from './TableSeat'
 import { Lobby } from './Lobby'
 import { askHolds, askNow, TableDialog, type Ask, type AskFor } from './TableDialog'
@@ -82,13 +82,12 @@ function Gathering({
   preparationKey?: string
 }) {
   const { link, table, screen } = view
-  const [preparing, setPreparing] = useState<'draft' | 'sealed' | undefined>(() => {
-    const saved = preparationKey ? tableBuild(preparationKey).value() : undefined
-    return saved?.parked ? undefined : saved?.mode
-  })
+  const [preparing, setPreparing] = useState(() =>
+    preparationKey ? activeTableBuild(preparationKey) : undefined,
+  )
   useEffect(() => {
     if (preparationKey && link === 'over' && (view.end === 'left' || view.end === 'hostLeft')) {
-      void tableBuild(preparationKey).clear()
+      void clearTableBuilds(preparationKey)
     }
   }, [link, preparationKey, view.end])
   if (preparing && (link === 'over' || (table && table.stage !== 'lobby'))) {

@@ -113,9 +113,10 @@ graph TB
 - `server/course-records.ts` keeps one JSON course document per
   account and event in `course_records` (`/api/course-records`). A save names
   the revision it read; a stale revision gets 409 and the browser reloads the
-  record. The server checks only that the document is a JSON object, its event
-  name, and size caps per document and per account; it does not read the
-  contents. Migration V9 copied existing draft and sealed courses with a pool,
+  record. The server checks the JSON object, event name, and size caps per
+  document and account. When an earlier page records a result without the
+  in-progress field, the server retains that field if the run and submitted
+  deck still match. Migration V9 copied existing draft and sealed courses with a pool,
   and their completed draft's bot decks, into documents without a seed.
 - `runtime/gre-launch.ts` builds GRE start payloads for constructed, puzzle, and saved-deck entries.
 - When the engine dies under a running solo game, `greSession` first replays the IndexedDB save in a fresh worker, through the last answer, and play continues. The save records that the retry ran (`crashRetried`), and only the next answer clears it, so a second death at the same answer, also after a reload, shows the stopped panel with Recover game.

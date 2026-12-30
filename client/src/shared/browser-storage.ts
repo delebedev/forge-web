@@ -70,8 +70,23 @@ export const sessionStore = pageStorage(() => globalThis.sessionStorage)
 
 /** Serializes a storage revision check and write across same-origin tabs. */
 export async function lockStorage<T>(key: string, change: () => T): Promise<T> {
-  const locks = globalThis.navigator?.locks
-  return locks ? await locks.request(key, change) : change()
+  let started = false
+  try {
+    const locks = globalThis.navigator?.locks
+    if (locks) {
+      return await locks.request(key, () => {
+        started = true
+        return change()
+      })
+    }
+  } catch (error) {
+    if (started) {
+      throw error
+    }
+    // A browser that blocks site data can reject the lock before the callback.
+    // The storage wrapper still keeps the result in this page.
+  }
+  return change()
 }
 
 /** Test seam: forget the writes only this page holds, as a new page load would. */
