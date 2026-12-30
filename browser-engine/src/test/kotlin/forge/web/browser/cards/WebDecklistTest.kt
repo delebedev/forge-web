@@ -182,6 +182,7 @@ class WebDecklistTest {
         val mainboard: List<JsonArray>,
         val sideboard: List<JsonArray>,
         val commandZone: List<JsonArray>,
+        val printings: Map<String, String>? = null,
     )
 
     @Serializable
@@ -208,6 +209,15 @@ class WebDecklistTest {
             assertEquals(written(list.mainboard), rows(deck.mainDeck), list.name)
             assertEquals(written(list.sideboard), rows(deck.sideboard), list.name)
             assertEquals(written(list.commandZone), rows(deck.commandZone), list.name)
+            list.printings?.let { expected ->
+                val parsed = checkNotNull(catalog.importWebDecklist(list.text, { true }) { null }.parsed)
+                val chosen = PrintingCatalog { _, _, _ -> 1 }.resolve(catalog, parsed)
+                val found =
+                    chosen.entries.associate { (id, printing) ->
+                        checkNotNull(catalog.findNameByGrpId(id)) to "${printing.setCode} ${printing.collectorNumber}"
+                    }
+                assertEquals(expected, found, list.name)
+            }
         }
     }
 

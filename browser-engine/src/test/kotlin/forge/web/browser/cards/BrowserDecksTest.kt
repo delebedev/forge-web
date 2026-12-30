@@ -338,15 +338,12 @@ class BrowserDecksTest {
     }
 
     @Test
-    fun `partial headerless import identifies source rows before sideboard inference`() {
+    fun `an unknown name still counts when a headerless list is split into sections`() {
         val cards = ForgeCardRepository.open()
-        val known = "60 Forest\n\n15 Naturalize"
-        val partial = BrowserDecks.check(cards, "$known\n1 Unlisted Example", null, import = true)
-        assertEquals(listOf(0, 2, 3), partial.partial.map { it.sourceLine })
-        assertEquals(listOf("main", "main", "main"), partial.partial.map { it.section })
-        val repaired = BrowserDecks.check(cards, known, null, import = true)
-        assertEquals(listOf(BrowserDecks.Row("Forest", 60)), repaired.mainboard)
-        assertEquals(listOf(BrowserDecks.Row("Naturalize", 15)), repaired.sideboard)
+
+        fun rows(text: String) = BrowserDecks.check(cards, text, null, import = true).partial.map { it.sourceLine to it.section }
+        assertEquals(listOf(0 to "main", 1 to "main", 3 to "sideboard"), rows("56 Forest\n4 Unlisted Example\n\n15 Naturalize"))
+        assertEquals(listOf(0 to "main", 2 to "main", 3 to "main"), rows("60 Forest\n\n15 Naturalize\n1 Unlisted Example"))
     }
 
     @Test

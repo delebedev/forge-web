@@ -7,8 +7,7 @@ import type { Printing } from '@contract/wire-schemas'
 import type { CardIndex, IndexedCard } from './card-index'
 
 /** Why a list is left to the engine. The first that applies, never any of the text. */
-export type HandOver =
-  'size' | 'layout' | 'companion' | 'blank_line' | 'no_cards' | 'unknown_name' | 'shared_name'
+export type HandOver = 'size' | 'layout' | 'companion' | 'no_cards' | 'unknown_name' | 'shared_name'
 
 type Section = 'mainboard' | 'sideboard' | 'commandZone'
 type Row<Card> = { card: Card; quantity: number; printing?: Printing }
@@ -25,13 +24,51 @@ const SECTIONS: Partial<Record<string, Section>> = {
   sideboard: 'sideboard',
   commander: 'commandZone',
 }
-/** Marks of tags, labels, foils, comments and Forge `.dck` fields, or a quote around the name. */
+/** What an export writes after a card: a `[Category]`, a `^label^`, or a foil or commander mark. */
+const MARK = /\s*(?:\[([^[\]^]*)\]|\^[^[\]^]*\^|\*(?:[FE]|(CMDR))\*)$/i
+/** The categories that place their card. The engine only drops any other, `Mainboard` included. */
+const PLACES = new Map<string, Section | 'companion' | 'maybeboard'>([
+  ['side', 'sideboard'],
+  ['sideboard', 'sideboard'],
+  ['commander', 'commandZone'],
+  ['commanders', 'commandZone'],
+  ['companion', 'companion'],
+  ['companions', 'companion'],
+  ['maybeboard', 'maybeboard'],
+])
+/** Any other mark, a comment or a Forge `.dck` field, or a quote around the name. */
 const DECORATION = /[[\]^*#|]|^["“”„]/
 const CLOSING_QUOTE = /["“”„]$/
 const CARD = /^([1-9]\d{0,3})x? (.+)$/i
 const PRINTING = /\s*\(([A-Za-z0-9]+)\)\s*([^\s()]*)$/
 /** With a comma, the engine may take such a deck name for the header of a CSV export. */
 const CSV_COLUMN = /,.*\b(?:count|quantity|qty|amount)\b/i
+/** An MTGO export has no headers: at least 60 cards, a blank line, at most 15 sideboard cards. */
+const MTGO_MIN_MAIN = 60
+const MTGO_MAX_SIDEBOARD = 15
+
+/** Takes the marks off the end of a card line, and says where they place it: the last one decides. */
+function readMarks(written: string) {
+  let card = written
+  const categories: string[] = []
+  for (let mark = MARK.exec(card); mark; mark = MARK.exec(card)) {
+    categories.push(...(mark[2] ? 'commander' : (mark[1] ?? '')).split(','))
+    card = card.slice(0, mark.index)
+  }
+  const place = categories
+    .map((category) =>
+      PLACES.get(
+        category
+          .replace(/\{[^}]*\}/g, '')
+          .trim()
+          .toLowerCase(),
+      ),
+    )
+    .find((found) => found)
+  return { card, place }
+}
+
+const copies = (rows: Row<string>[]) => rows.reduce((sum, { quantity }) => sum + quantity, 0)
 
 function plainRows(text: string): Record<Section, InputRow[]> | HandOver {
   if (text.length > MAX_LENGTH) {
@@ -41,9 +78,12 @@ function plainRows(text: string): Record<Section, InputRow[]> | HandOver {
   let section: Section = 'mainboard'
   let cardsInSection = 0
   let about = false
-  let headed = false
-  let broken = false
   let position = 0
+  // A header or a mark that places a card: blank lines then say nothing about the sideboard.
+  let sectioned = false
+  let blank = false
+  /** The main-deck rows that follow a blank line. */
+  const breaks: number[] = []
   for (const raw of text.trim().split(/\r\n?|\n/)) {
     const line = raw.replace(INVISIBLE, '').replace(SPACES, ' ').trim()
     const header = HEADER.exec(line)?.[1]!.toLowerCase()
@@ -51,14 +91,14 @@ function plainRows(text: string): Record<Section, InputRow[]> | HandOver {
       return 'companion'
     }
     if (!line) {
-      broken = true
+      blank = true
       // A commander block holds only its own cards; what follows it is the main deck.
       if (section === 'commandZone' && cardsInSection) {
         section = 'mainboard'
         cardsInSection = 0
       }
     } else if (header) {
-      headed = true
+      sectioned = true
       about = header === 'about'
       if (!about) {
         section = SECTIONS[header]!
@@ -70,21 +110,39 @@ function plainRows(text: string): Record<Section, InputRow[]> | HandOver {
       }
     } else {
       const [, quantity, written] = CARD.exec(line) ?? []
-      const name = written?.replace(PRINTING, '').trim()
-      if (!name || DECORATION.test(written!) || CLOSING_QUOTE.test(name)) {
+      const { card, place } = readMarks(written ?? '')
+      const name = card.replace(PRINTING, '').trim()
+      if (!name || DECORATION.test(card) || CLOSING_QUOTE.test(name)) {
         return 'layout'
       }
-      const match = PRINTING.exec(written!)
-      const printing = match?.[2]
-        ? { setCode: match[1].toUpperCase(), collectorNumber: match[2] }
-        : undefined
-      rows[section].push({ card: name, quantity: Number(quantity), line: position++, printing })
+      if (place === 'companion') {
+        return 'companion'
+      }
+      sectioned ||= !!place
+      if (place === 'maybeboard') {
+        continue
+      }
+      if (blank && rows.mainboard.length) {
+        breaks.push(rows.mainboard.length)
+      }
+      blank = false
+      const [, set, number] = PRINTING.exec(card) ?? []
+      const printing = number ? { setCode: set!.toUpperCase(), collectorNumber: number } : undefined
+      rows[place ?? section].push({
+        card: name,
+        quantity: Number(quantity),
+        line: position++,
+        printing,
+      })
       cardsInSection++
     }
   }
-  if (broken && !headed) {
-    // An MTGO sideboard can start here.
-    return 'blank_line'
+  if (!sectioned && breaks.length === 1) {
+    const sideboard = rows.mainboard.slice(breaks[0])
+    const mainboard = rows.mainboard.slice(0, breaks[0])
+    if (copies(mainboard) >= MTGO_MIN_MAIN && copies(sideboard) <= MTGO_MAX_SIDEBOARD) {
+      return { mainboard, sideboard, commandZone: [] }
+    }
   }
   return Object.values(rows).some((cards) => cards.length) ? rows : 'no_cards'
 }

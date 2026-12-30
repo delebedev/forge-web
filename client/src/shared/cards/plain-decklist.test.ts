@@ -5,6 +5,22 @@ import { readPlainDecklist } from './plain-decklist'
 
 const index = testCardIndex(plain.cards.map((card, grpId) => ({ ...card, grpId })))
 
+test.each(plain.lists.filter(({ printings }) => printings))(
+  '$name: every row',
+  ({ text, printings }) => {
+    const read = readPlainDecklist(text, index, () => true)
+    if (typeof read === 'string') {
+      throw new Error(`Left to the engine: ${read}`)
+    }
+    for (const { card, printing } of Object.values(read).flat()) {
+      expect([card.name, `${printing?.setCode} ${printing?.collectorNumber}`]).toEqual([
+        card.name,
+        (printings as Record<string, string>)[card.name]!,
+      ])
+    }
+  },
+)
+
 // WebDecklistTest.kt reads the same lists with the engine's import.
 test.each(plain.lists)('$name', ({ text, mainboard, sideboard, commandZone }) => {
   const read = readPlainDecklist(text, index)
@@ -21,8 +37,16 @@ test.each(plain.lists)('$name', ({ text, mainboard, sideboard, commandZone }) =>
 })
 
 test.each([
-  ['60 Mountain [Land]', 'layout'],
-  ['1 Mountain ^Have,#37d67a^', 'layout'],
+  ['60 Mountain *Z*', 'layout'],
+  ['60 Mountain *F* (FDN) 279', 'layout'],
+  ['60 Mountain [Land] # basics', 'layout'],
+  ['60 "Mountain" [Land]', 'layout'],
+  ['1 [FDN] Mountain', 'layout'],
+  ['[Commander] 1 Mountain', 'layout'],
+  ['1 [Land]', 'layout'],
+  ['60 Mountain\n\nSB: 1 Mountain', 'layout'],
+  ['60 Mountain\n1 Mountain [Companion]', 'companion'],
+  ['1 Mountain [Maybeboard]', 'no_cards'],
   ['60 Mountain # basics', 'layout'],
   ['60 Mountain|FDN|1', 'layout'],
   ['60 "Mountain"', 'layout'],
@@ -37,7 +61,6 @@ test.each([
   ['Name Goblins\nDeck\n60 Mountain', 'layout'],
   ['About\nName Goblins, Quantity\n\nDeck\n60 Mountain', 'layout'],
   ['About\nName Goblins\n60 Mountain', 'layout'],
-  ['60 Mountain\n\n4 Lightning Bolt', 'blank_line'],
   ['Deck\n\nSideboard', 'no_cards'],
   ['1 Lightning Bolt // Missing Face', 'unknown_name'],
 ] as const)('leaves %j to the engine: %s', (text, reason) => {
