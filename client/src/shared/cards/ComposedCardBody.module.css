@@ -675,8 +675,36 @@
   background: #dedbd2;
 }
 
-.splitBody[data-split-mode='adventure'] {
-  grid-template-columns: 58% 42%;
+.adventurePages {
+  display: grid;
+  grid-template-columns: 54% 46%;
+  flex: 1 1 45%;
+  min-height: 0;
+  background: #dedbd2;
+  & > section {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    border-right: 1px solid #54453166;
+  }
+  & small {
+    padding: 1.2cqi;
+    background: #c8c2b6;
+    font: 600 3.3cqi var(--card-rules);
+  }
+  & .titleBar {
+    --covered-title-width: 0%;
+    flex: none;
+    padding: 1.4cqi;
+  }
+  & .rulesBox {
+    flex: 1;
+    padding: 2cqi;
+    font-size: 4cqi;
+  }
+  & > .rulesBox {
+    padding-bottom: 10cqi;
+  }
 }
 
 .facePanel {

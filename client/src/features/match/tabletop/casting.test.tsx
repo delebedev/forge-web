@@ -4,7 +4,7 @@ import { ActionType, CastingTimeOptionType as Option } from '@engine/generated/g
 import type { CastingPromptView } from '@engine/state/gre-prompt-types'
 import { legalActionKey, type CardView, type LegalAction } from '@engine/state/gre-view-types'
 import { midgameBoard } from '../catalogue/fixtures'
-import { card, type Card } from './cards'
+import { handFace, card, type Card } from './cards'
 import { requiresMenu } from './pieces'
 import type { Scene } from './projection'
 import { CastSheet, loyaltyVersions, offeredVersions, offerOf } from './casting'
@@ -235,11 +235,13 @@ test('each face in the casting menu is drawn in its own colour', () => {
         label: `Cast ${source.name}`,
       } as LegalAction),
     )
-    return offeredVersions({ card: source, offers, close: () => {} }).map(({ face }) => [
-      face.name,
-      face.frame,
-      face.material,
-    ])
+    const chosen: (string | undefined)[] = []
+    const versions = offeredVersions({ card: source, offers, close: (key) => chosen.push(key) })
+    for (const version of versions) {
+      version.choose()
+    }
+    expect(chosen).toEqual(versions.map((v) => v.offer!.key))
+    return versions.map(({ face }) => [face.name, face.frame, face.material])
   }
   const { Cast, CastMdfc, PlayMdfc } = ActionType
   const blue: Partial<CardView> = {
@@ -251,7 +253,7 @@ test('each face in the casting menu is drawn in its own colour', () => {
 
   const sonata = face(2, 'Flamethrower Sonata', 'Sorcery', '{1}{R}')
   const sculptor = { ...blue, name: 'Torrent Sculptor', linkedFaces: [sonata] }
-  expect(frames(sculptor, [Cast], [CastMdfc])).toEqual([
+  expect(frames(sculptor, [CastMdfc], [Cast])).toEqual([
     ['Torrent Sculptor', 'blue', 'ordinary'],
     ['Flamethrower Sonata', 'red', 'ordinary'],
   ])
@@ -259,7 +261,7 @@ test('each face in the casting menu is drawn in its own colour', () => {
   // A land back face has no colour and takes the land frame, as it does once played.
   const skyfalls = face(2, 'Umara Skyfalls', 'Land', '')
   const wizard = { ...blue, name: 'Umara Wizard', linkedFaces: [skyfalls] }
-  expect(frames(wizard, [Cast], [PlayMdfc])).toEqual([
+  expect(frames(wizard, [PlayMdfc], [Cast])).toEqual([
     ['Umara Wizard', 'blue', 'ordinary'],
     ['Umara Skyfalls', 'colorless', 'land'],
   ])
@@ -274,11 +276,16 @@ test('each face in the casting menu is drawn in its own colour', () => {
     faceLayout: 'Split',
     linkedFaces: halves,
   }
-  expect(frames(split, [Cast, 2], [Cast, 3], [Cast])).toEqual([
+  expect(frames(split, [Cast], [Cast, 3], [Cast, 2])).toEqual([
     ['Alive', 'green', 'ordinary'],
     ['Well', 'white', 'ordinary'],
     ['Alive // Well', 'multicolor', 'ordinary'],
   ])
+
+  const room = { ...split, typeLine: 'Enchantment — Room' }
+  expect(
+    frames(room, [ActionType.CastRightRoom], [ActionType.CastLeftRoom]).map(([name]) => name),
+  ).toEqual(['Alive', 'Well'])
 
   // The face the object shows keeps the object's current colour, here changed to black.
   const quest = face(2, 'Fetch Quest', 'Sorcery — Adventure', '{5}{G}{G}')
@@ -290,6 +297,16 @@ test('each face in the casting menu is drawn in its own colour', () => {
     faceLayout: 'Adventure',
     linkedFaces: [quest],
   }
+  const dragon = {
+    ...familiar,
+    name: 'Dragon',
+    faceLayout: 'Omen',
+    linkedFaces: [face(2, 'Storm', 'Instant — Omen', '{U}')],
+  }
+  expect(frames(dragon, [Cast], [ActionType.CastOmen]).map(([name]) => name)).toEqual([
+    'Storm',
+    'Dragon',
+  ])
   expect(frames(familiar, [Cast])).toEqual([['Bramble Familiar', 'black', 'ordinary']])
 })
 
@@ -394,19 +411,22 @@ function splitCardChoices(actions: LegalAction[]) {
     close: () => {},
   }
   const html = renderToStaticMarkup(<CastSheet source={source} menu={menu} />)
-  return [...html.matchAll(/<button type="button" class="cast-version"(.*?)<\/button>/gs)]
-    .map(([, row]) => ({
+  return [...html.matchAll(/<button type="button" class="cast-version"(.*?)<\/button>/gs)].map(
+    ([, row]) => ({
       name: /aria-label="([^"]*)"/.exec(row!)![1]!,
       key: /data-action-key="([^"]*)"/.exec(row!)![1]!,
       seen: /class="cast-label"><span>(.*?)<\/span>/.exec(row!)![1]!,
       reason: /data-cast-reason="">(.*?)<\/span>/.exec(row!)?.[1],
-    }))
-    .sort((a, b) => a.name.localeCompare(b.name))
+    }),
+  )
 }
 
 test('each way to cast a split card beside Omniscience reads differently, in any order', () => {
   const offers = splitCardOffers()
-  for (const actions of [offers, [...offers].reverse()]) {
+  for (const actions of [offers, [...offers.slice(2), ...offers.slice(0, 2)]]) {
+    expect(splitCardChoices(actions).map((row) => row.key)).toEqual(
+      offers.map((a) => legalActionKey(a)),
+    )
     expect(splitCardChoices(actions).map(({ name, seen, reason }) => [name, seen, reason])).toEqual(
       [
         ['Cast Dead · {R}', 'Dead', undefined],
@@ -568,4 +588,60 @@ test('a cast uses the reverse illustration as a unit or borrows the entire front
   }
   expect(reverse()).toEqual(front)
   expect(reverse({ imageUrl: 'back.jpg' })).toEqual({ imageUrl: 'back.jpg' })
+})
+
+test('outside tiles and choices match the cast with a projected face or a parent id', () => {
+  const view = midgameBoard().battlefield[0]!
+  const side = (name: string, typeLine: string, grpId: number) => ({
+    name,
+    typeLine,
+    grpId,
+    rulesText: name + ' rules',
+    manaCost: '',
+    powerToughness: '',
+  })
+  const dragon = side('Riling Dawnbreaker', 'Creature — Dragon', 1)
+  const roar = side('Signaling Roar', 'Sorcery — Omen', 2)
+  const fury = side("Kazuul's Fury", 'Instant', 3)
+  const cliffs = side("Kazuul's Cliffs", 'Land', 4)
+  const halvar = side('Halvar, God of Battle', 'Legendary Creature — God', 5)
+  const sword = side('Sword of the Realms', 'Legendary Artifact — Equipment', 6)
+  const sent: (string | undefined)[] = []
+  for (const [faceLayout, front, back, actionType] of [
+    ['Modal', halvar, sword, ActionType.CastMdfc],
+    ['Modal', fury, cliffs, ActionType.PlayMdfc],
+    ['Omen', dragon, roar, ActionType.CastOmen],
+  ] as const) {
+    const main = card({ ...view, ...front, faceLayout, linkedFaces: [back] })
+    const make = (c: Card, type: ActionType) =>
+      offerOf(
+        {
+          actionType: type,
+          grpId: c.view.grpId,
+          instanceId: c.id,
+          cardName: c.name,
+          label: c.name,
+        } as LegalAction,
+        c.face,
+      )
+    const commander = actionType === ActionType.CastMdfc
+    const projected = commander
+      ? main
+      : card({ ...view, ...back, faceLayout, linkedFaces: [front] })
+    const offer = make(projected, actionType)
+    const source = {
+      ...projected,
+      outsideActions: [offer.action],
+      zone: commander ? 'Command zone' : 'Exile',
+    }
+    expect(handFace(source)).toMatchObject({ name: back.name, rulesText: back.rulesText })
+    const offers = [offer, make(main, ActionType.Cast)]
+    const versions = offeredVersions({ card: source, offers, close: (key) => sent.push(key) })
+    const ordered = faceLayout === 'Modal' ? [offers[1]!, offer] : offers
+    expect(versions.map((v) => v.face.name)).toEqual(
+      faceLayout === 'Modal' ? [front.name, back.name] : [back.name, front.name],
+    )
+    versions.forEach((v) => v.choose())
+    expect(sent.splice(0)).toEqual(ordered.map((o) => o.key))
+  }
 })
