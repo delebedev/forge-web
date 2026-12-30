@@ -358,6 +358,8 @@ test('a player signs in, pastes a deck and finds it saved', async ({ page }) => 
   const code = process.env['FORGE_WEB_TRIAL_CODE']
   test.skip(!code, 'only the trial copy of a release accepts a code that was not emailed')
   await isolate(page, [], [])
+  // Opens by itself for a new account as soon as its text is in, which on a slow line is over the deck list.
+  await page.route('**/whats-new.md', (route) => route.abort('blockedbyclient'))
   await stage('account', async () => {
     await open(page, '/login?traffic=smoke')
     await signInWithCode(page, uniqueEmail('release'), code!)
