@@ -11,6 +11,46 @@ const CARD_NAME_FIT_STEP = 0.25
 const names = new Set<HTMLElement>()
 const rules = new Map<HTMLElement, 'rules' | 'sections'>()
 
+// Search whole pixel sizes in batches. Stop at 70% of usable height, or just
+// before another line would overflow. Leave the normal shrink path intact.
+function growRules(
+  boxes: { box: HTMLElement; style: CSSStyleDeclaration; base: number; max: number }[],
+) {
+  let pending = boxes.flatMap(({ box, style, base, max }) => {
+    const text = box.firstElementChild as HTMLElement
+    const height = box.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom)
+    if (!text.offsetHeight || text.offsetHeight >= height * 0.7) return []
+    return [{ box, text, height, base, best: base, max, size: base }]
+  })
+  while (pending.length) {
+    for (const item of pending) {
+      item.size = Math.ceil((item.best + item.max) / 2)
+      item.box.style.fontSize = item.size + 'px'
+    }
+    const restore: typeof pending = []
+    pending = pending.filter((item) => {
+      const { box, text, height, size } = item
+      const used = text.offsetHeight
+      if (
+        used > height ||
+        box.scrollWidth > box.clientWidth ||
+        box.scrollHeight > box.clientHeight
+      ) {
+        item.max = size - 1
+      } else {
+        item.best = size
+        if (used >= height * 0.7) return false
+      }
+      if (item.max > item.best) return true
+      if (item.best !== size) restore.push(item)
+      return false
+    })
+    for (const { box, best, base } of restore) {
+      box.style.fontSize = best === base ? '' : best + 'px'
+    }
+  }
+}
+
 function fitText() {
   const titles = Array.from(names).filter((e) => e.isConnected)
   const boxes = Array.from(rules).filter(([e]) => e.isConnected)
@@ -41,6 +81,12 @@ function fitText() {
     .filter(([box]) => box.clientHeight > 0)
     .map(([box, kind]) => {
       const readable = box.parentElement?.closest('[data-reading-size="readable"]')
+      const style = getComputedStyle(box)
+      const base = parseFloat(style.fontSize)
+      const max =
+        kind === 'rules' && !readable && box.childElementCount === 1
+          ? parseInt(style.getPropertyValue('--card-rules-max'), 10)
+          : 0
       return {
         box,
         kind,
@@ -49,10 +95,13 @@ function fitText() {
           : kind === 'rules'
             ? RULES_FONT_SCALES
             : SECTION_FONT_SCALES,
-        base: parseFloat(getComputedStyle(box).fontSize),
+        style,
+        base,
+        max,
         minimum: readable ? 12 : MIN_RULES_FONT_SIZE,
       }
     })
+  growRules(overflowing.filter(({ max, base }) => max > base))
   // Cards in piles share two sizes, so their names line up. Other names shrink until they fit.
   for (const t of tooWide.filter(({ small }) => small)) {
     t.title.style.fontSize = t.small
