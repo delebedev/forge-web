@@ -39,7 +39,7 @@ Do I need to install anything? No game installation is required to use the
 website. A web app manifest is supplied for browsers that support adding the
 site to a home screen. Gameplay requires an internet connection.
 
-How do I contact the project? Use the contact form linked from
+How do I contact the project? Email hello@forgeweb.app or join Discord through
 https://forgeweb.app/about.
 
 ## Links and attribution

@@ -60,7 +60,6 @@
 .site-header-links { margin-left: auto; display: flex; align-items: center; gap: 30px; }
 .site-header-links a, .site-header-links button { padding: 10px 0; border: 0; background: none; color: var(--public-text); font: 14px var(--public-body); text-decoration: none; cursor: pointer; }
 .site-header-links a:hover, .site-header-links button:hover { color: var(--public-accent); }
-.site-header-links .site-contact { color: var(--public-accent); }
 .site-header .nav-link-with-badge { display: inline-flex; align-items: center; gap: 8px; }
 .nav-badge { padding: 2px 5px; border: 1px solid var(--public-line); border-radius: 3px; color: var(--public-muted); font-size: 10px; font-weight: 700; line-height: 1; letter-spacing: .08em; text-transform: uppercase; }
 @media (max-width: 700px) { .site-header { height: auto; min-height: var(--public-header-height); flex-wrap: wrap; gap: 0 20px; padding-block: calc(8px + var(--public-safe-top)) 8px; } .site-brand span { display: none; } .site-header-links { flex: 1 1 0; min-width: 0; flex-wrap: wrap; justify-content: flex-end; gap: 0 16px; } .site-header-links > * { white-space: nowrap; } }

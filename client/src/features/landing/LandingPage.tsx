@@ -7,7 +7,6 @@ import '@shell/public-theme.css'
 import { cx } from '@shared/react/cx'
 import { LandingIntro } from './LandingIntro'
 import styles from './LandingPage.module.css'
-import { productionFeedbackEnabled } from '@shared/feedback'
 import { trackFriendClick, trackPlayWithoutAccount } from '@shared/observability/analytics'
 import { useFriendAvailability } from '@features/friends/use-friend-availability'
 
@@ -60,18 +59,6 @@ export function LandingPage({
           {screen === 'landing' && (
             <a href="/puzzles" onClick={follow}>
               Puzzles
-            </a>
-          )}
-          {showingAbout && (
-            <a
-              className="site-contact"
-              href={
-                productionFeedbackEnabled() ? 'https://tally.so/r/obMXDX' : '/about#contact-title'
-              }
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Get in touch
             </a>
           )}
           <a

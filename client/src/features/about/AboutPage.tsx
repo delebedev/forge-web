@@ -3,6 +3,7 @@ import { useRouter } from '@shared/router'
 import { AboutArticle } from './AboutArticle'
 import styles from './AboutPage.module.css'
 import { productionFeedbackEnabled } from '@shared/feedback'
+import { discordLinkProps } from '@shared/community'
 
 /** Content for the shared public page shell. */
 export function AboutPage() {
@@ -17,35 +18,20 @@ export function AboutPage() {
   }
   return (
     <AboutArticle styles={styles} follow={follow}>
-      <section className={styles.contact} aria-labelledby="contact-title">
-        <div>
-          <h2 id="contact-title">Get in touch</h2>
-          {productionFeedback ? (
-            <>
-              <p>Found a bug, or have an idea? Tell us here.</p>
-              <a href="https://tally.so/r/obMXDX" target="_blank" rel="noopener noreferrer">
-                Open form separately
-              </a>
-            </>
-          ) : (
-            <p>
-              This copy does not send reports to Forge Web. Report local issues to the person
-              running it. For the maintained project, use{' '}
-              <a href="https://forgeweb.app/about" target="_blank" rel="noopener noreferrer">
-                Forge Web’s contact page
-              </a>{' '}
-              or <a href="mailto:hello@forgeweb.app">email the maintainer</a>. No GitHub account
-              needed.
-            </p>
-          )}
-        </div>
-        {productionFeedback && (
-          <iframe
-            title="Contact Forge Web"
-            src="https://tally.so/embed/obMXDX?alignLeft=1&hideTitle=1&transparentBackground=1&dynamicHeight=1"
-            loading="lazy"
-          />
+      <section aria-labelledby="contact-title">
+        <h2 id="contact-title" tabIndex={-1}>
+          Contact
+        </h2>
+        {!productionFeedback && (
+          <p>
+            This copy does not send reports to Forge Web. Report local issues to the person running
+            it.
+          </p>
         )}
+        <p>
+          Email <a href="mailto:hello@forgeweb.app">hello@forgeweb.app</a> or{' '}
+          <a {...discordLinkProps('about')}>join the Forge Web Discord</a>.
+        </p>
       </section>
     </AboutArticle>
   )

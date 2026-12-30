@@ -3,7 +3,7 @@
 `bun run build` produces route-specific HTML for the public pages (including the changelog), login and
 constructed and limited setup, plus `private.html`, `404.html`, `sitemap.xml` and
 `seo-routes.conf`. `client/src/app/seo.ts` owns metadata for both initial HTML and
-client navigation. Home and About share their introduction and article with React. The host-specific contact form loads only in the app. The content inside `#app` is readable without
+client navigation. Home and About share their introduction and article with React. The contact section loads only in the app. The content inside `#app` is readable without
 JavaScript. An inline script in `<head>` marks the document before first paint,
 so a visitor running JavaScript sees the plain background, not the introduction,
 until React replaces it. The 404
