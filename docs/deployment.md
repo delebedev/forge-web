@@ -50,7 +50,7 @@ A release that changes no engine file keeps the engine's id
 
 With another engine, a saved game **may not open again**:
 
-- Constructed and Commander games against the computer are tried once on each new engine, for at most a minute. The new engine plays the
+- Constructed and Commander games against the computer get one try on a new engine. Each replayed move restarts the one-minute timeout. The new engine plays the
   saved answers again and has to arrive at the same board, choice and random numbers. A game in which the computer had to cut a search short is not tried.
 - Draft, sealed and puzzle games are refused. The run or the puzzle stays, and the game can be started again.
 - A refused game is not deleted: the player reads "This version can’t open your saved game", and it opens if its own engine comes back within the 24 hours.
