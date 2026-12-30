@@ -253,5 +253,12 @@ function afterElimination(out: number[]): Story {
   }
 }
 
-export const OneOpponentOut = afterElimination([3])
-export const TwoOpponentsOut = afterElimination([3, 2])
+export const OneOpponentOut: Story = {
+  ...afterElimination([3]),
+  tags: ['check-render'],
+}
+
+export const TwoOpponentsOut: Story = {
+  ...afterElimination([3, 2]),
+  tags: ['check-render'],
+}
