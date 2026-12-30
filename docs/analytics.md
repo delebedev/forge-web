@@ -251,9 +251,10 @@ the misspelled names fixed and `namesLeftOut` the names no card matched, which w
 deck screen. The names are never sent.
 `reader` says who read the list: the `page` itself, for a plain list, or the `engine`. With
 `engine`, `engine_reason` is the first thing the page left to it, from the closed set in
-`client/src/shared/cards/plain-decklist.ts`: `size`, `layout`, `companion`, `blank_line`,
-`no_cards`, `unknown_name` or `shared_name`. `duration_ms` runs from the submitted text to the
-open deck or the refusal, without the browser's question about the clipboard.
+`client/src/shared/cards/plain-decklist.ts`: `size`, `layout`, `companion`, `no_cards`,
+`unknown_name` or `shared_name`. The first release with a page reader also sent `blank_line`.
+`duration_ms` runs from the submitted text to the open deck or the refusal, without the browser's
+question about the clipboard.
 A readable list whose commanders break a rule (an ineligible commander, more than one copy, an
 illegal pair, cards outside their colors) opens too, and no `deck-import-rejected` is sent.
 When the engine read it, its `deck-paste` carries `cause` and the `cause_<category>` counts of a

@@ -42,8 +42,8 @@ export default {
   parameters: { layout: 'fullscreen' },
 } satisfies Meta
 
-/** The page leaves a list with foil marks to the engine. */
-const FOIL_LIST = '60 Forest *F*'
+/** The page leaves a list with comments to the engine. */
+const COMMENTED_LIST = '60 Forest # basics'
 
 export const Retry: StoryObj = {
   beforeEach: () => {
@@ -65,7 +65,7 @@ export const Retry: StoryObj = {
     const page = within(canvasElement.ownerDocument.body)
     const { reply, checker } = loaded
     const field = await page.findByRole('textbox', { name: 'Paste your deck list' })
-    await userEvent.type(field, FOIL_LIST)
+    await userEvent.type(field, COMMENTED_LIST)
 
     // Dispatch in one turn: the second event must not depend on React painting the busy state.
     for (const modifier of [{ ctrlKey: true }, { metaKey: true }]) {
@@ -79,8 +79,8 @@ export const Retry: StoryObj = {
 
     await waitFor(() => expect(checker).toHaveBeenCalled())
     await expect(checker).toHaveBeenCalledTimes(1)
-    await expect(checker).toHaveBeenCalledWith(FOIL_LIST, undefined, true)
-    await expect(field).toHaveValue(FOIL_LIST)
+    await expect(checker).toHaveBeenCalledWith(COMMENTED_LIST, undefined, true)
+    await expect(field).toHaveValue(COMMENTED_LIST)
     await expect(page.getByRole('button', { name: 'Opening…' })).toBeDisabled()
 
     reply.reject(new Error('Check interrupted'))
@@ -90,8 +90,8 @@ export const Retry: StoryObj = {
     await expect(
       checker.mock.calls.filter(([, , importing]: Parameters<DecklistChecker>) => importing),
     ).toEqual([
-      [FOIL_LIST, undefined, true],
-      [FOIL_LIST, undefined, true],
+      [COMMENTED_LIST, undefined, true],
+      [COMMENTED_LIST, undefined, true],
     ])
   },
 }
@@ -170,7 +170,7 @@ export const CancelPending: StoryObj = {
     window.umami = { track, identify: fn() }
     try {
       const field = await page.findByRole('textbox', { name: 'Paste your deck list' })
-      await userEvent.type(field, FOIL_LIST)
+      await userEvent.type(field, COMMENTED_LIST)
       await userEvent.click(page.getByRole('button', { name: 'Open' }))
       await waitFor(() => expect(checker).toHaveBeenCalledTimes(1))
       // The check settles in the gap between the Cancel click and the future popstate.

@@ -78,7 +78,8 @@ export function drop(deck: DeckContent, name: string, sideboardOnly = false): De
 
 /**
  * Puts a card in the place of a name that no card has, in every section that lists it. A sideboard
- * that then holds only the commanders of a Commander deck leads it, as when the list spells it right.
+ * it completes to only the commanders of a Commander deck leads it, as when the list spells it right.
+ * One without that name does not: the name may be the commander.
  */
 export function replaceUnknown(
   deck: DeckContent,
@@ -95,6 +96,7 @@ export function replaceUnknown(
   const sideboard = place(deck.sideboard)
   return deckKind(deck) === 'commander' &&
     !deck.commandZone.length &&
+    sideboard !== deck.sideboard &&
     sideboardLeads(cards, sideboard, canLead)
     ? { ...deck, cards, sideboard: [], commandZone: sideboard }
     : { ...deck, cards, sideboard }

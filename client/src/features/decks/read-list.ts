@@ -1,5 +1,6 @@
 /** Turns a pasted deck list into a deck, fixing what it can and leaving the rest to the player. */
 import type { deckImportHealth } from '@engine/runtime/game-health'
+import { printedName } from '@shared/cards/printed-name'
 import { loadCardIndex, type CardIndex } from '@shared/cards/card-index'
 import {
   pastedDeckLink,
@@ -13,11 +14,10 @@ import {
   type DecklistUnavailable,
 } from '@shared/cards/decklist-rejection'
 import {
-  formatDecklist,
   parseDecklist,
   plainDecklist,
+  sideboardLeads,
   type DecklistChecker,
-  type DecklistRow,
   type ParseDecklistResult,
   type ParsedImportRow,
 } from '@shared/cards/parse-decklist'
@@ -82,48 +82,48 @@ function rowResolution(rows: ParsedImportRow[] | undefined): DecklistRowResoluti
 /** A row no card matches, kept where the list had it for the player to settle. */
 type MissingRow = { card: LibraryCard; section?: ParsedImportRow['section'] }
 
+/**
+ * The list to ask about again: every row as it was pasted, under the section the engine first read
+ * it in, because the shorter list alone could read as another deck. A close name is corrected, any
+ * other row left out.
+ */
 function repairParsedRows(text: string, rows: ParsedImportRow[], index: CardIndex) {
-  // Keep the source layout when the parser can identify each row independently.
-  const lines: (string | null)[] | undefined = rows.every(({ sourceLine }) => sourceLine != null)
+  // The parser says which line a row came from only when each line reads the same on its own.
+  const lines = rows.every(({ sourceLine }) => sourceLine != null)
     ? text.split(/\r\n?|\n/)
     : undefined
-  const sections: Record<ParsedImportRow['section'], DecklistRow[]> = {
-    main: [],
-    sideboard: [],
-    commander: [],
-    companion: [],
+  const sections: Record<ParsedImportRow['section'], string[]> = {
+    commander: ['[Commander]'],
+    companion: ['[Companion]'],
+    main: ['[Deck]'],
+    sideboard: ['[Sideboard]'],
   }
   const fixed = new Map<string, string>()
   const missing: MissingRow[] = []
   for (const { name: was, quantity, section, resolved, sourceLine, printing } of rows) {
-    let name = resolved ? was : suggestedName(index, was)
-    if (!resolved && lines && sourceLine != null) {
-      const original = lines[sourceLine]!
-      const rewritten = name && replaceCardName(original, was, name)
-      // Do not claim a spelling fix when it cannot be made in this exact source row.
-      if (rewritten === original) {
-        name = null
-      }
-      lines[sourceLine] = name ? rewritten : null
-    }
-    if (name) {
-      if (!resolved) {
-        fixed.set(was, name)
-      }
-      sections[section].push({ card: { name, printing: printing ?? undefined }, quantity })
-    } else {
+    const original = sourceLine == null ? undefined : lines?.[sourceLine]
+    const name = resolved ? was : suggestedName(index, was)
+    const line =
+      original === undefined
+        ? name && `${quantity} ${printedName({ name, printing: printing ?? undefined })}`
+        : resolved
+          ? original
+          : name && replaceCardName(original, was, name)
+    // Do not claim a spelling fix when it cannot be made in this exact source row.
+    if (!name || !line || (!resolved && line === original)) {
       missing.push({ card: hydratedCard({ cardName: was, quantity }), section })
+      continue
     }
+    if (!resolved) {
+      fixed.set(was, name)
+    }
+    sections[section].push(line)
   }
   return {
-    text:
-      lines?.filter((line) => line !== null).join('\n') ??
-      formatDecklist({
-        mainboard: sections.main,
-        sideboard: sections.sideboard,
-        commandZone: sections.commander,
-        companions: sections.companion,
-      }),
+    text: Object.values(sections)
+      .filter((section) => section.length > 1)
+      .flat()
+      .join('\n'),
     fixed: [...fixed].map(([was, name]) => ({ was, name })),
     missing,
   }
@@ -232,6 +232,18 @@ export async function readList(input: string, format?: string, checker?: Decklis
     const place = section === 'sideboard' ? 'sideboard' : 'cards'
     deck[place] = changeCardQuantity(deck[place], card, card.quantity)
   }
+  // An unknown name in the command zone is for the player to settle; no other card takes its place.
+  const leaderUnknown = missing.some(({ section }) => section === 'commander')
+  // With the unknown names back in place, a lone sideboard commander may complete the 100.
+  if (
+    missing.length &&
+    !leaderUnknown &&
+    format !== 'Limited' &&
+    !deck.commandZone.length &&
+    sideboardLeads(deck.cards, deck.sideboard, (name) => !!index.card(name)?.canBeCommander)
+  ) {
+    deck = { ...deck, commandZone: deck.sideboard, sideboard: [] }
+  }
   const count = deck.cards.reduce((n, c) => n + c.quantity, 0)
   const legends = deck.cards.filter((c) => index.card(c.name)?.canBeCommander)
   const first = listedName(input.trim().split('\n')[0]!)
@@ -244,7 +256,7 @@ export async function readList(input: string, format?: string, checker?: Decklis
   ) {
     deck.format = 'Commander'
     const candidate = leader ?? (legends.length === 1 ? legends[0] : undefined)
-    if (!deck.commandZone.length && candidate) {
+    if (!deck.commandZone.length && !leaderUnknown && candidate) {
       deck = lead(deck, candidate)
     }
     deck.name = deck.commandZone[0]?.name ?? 'Imported Commander deck'

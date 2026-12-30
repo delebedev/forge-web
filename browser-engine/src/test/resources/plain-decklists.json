@@ -147,6 +147,166 @@
       ],
       "sideboard": [[1, "Mountain"]],
       "commandZone": []
+    },
+    {
+      "name": "60 cards, a blank line and 15 more are a deck and its sideboard",
+      "text": "56 Mountain\n4 Lightning Bolt\n\n12 Mountain\n3 Lightning Bolt",
+      "mainboard": [
+        [56, "Mountain"],
+        [4, "Lightning Bolt"]
+      ],
+      "sideboard": [
+        [12, "Mountain"],
+        [3, "Lightning Bolt"]
+      ],
+      "commandZone": []
+    },
+    {
+      "name": "59 cards before the blank line are too few for a sideboard after it",
+      "text": "59 Mountain\n\n15 Lightning Bolt",
+      "mainboard": [
+        [59, "Mountain"],
+        [15, "Lightning Bolt"]
+      ],
+      "sideboard": [],
+      "commandZone": []
+    },
+    {
+      "name": "16 cards after the blank line are too many for a sideboard",
+      "text": "60 Mountain\n\n16 Lightning Bolt",
+      "mainboard": [
+        [60, "Mountain"],
+        [16, "Lightning Bolt"]
+      ],
+      "sideboard": [],
+      "commandZone": []
+    },
+    {
+      "name": "a run of blank lines is one break, blank lines around the list are none",
+      "text": "\n60 Mountain\r\n\r\n \r\n\t\r\n4 Lightning Bolt\r\n\r\n",
+      "mainboard": [[60, "Mountain"]],
+      "sideboard": [[4, "Lightning Bolt"]],
+      "commandZone": []
+    },
+    {
+      "name": "blank lines only at the end",
+      "text": "60 Mountain\n4 Lightning Bolt\n\n\n",
+      "mainboard": [
+        [60, "Mountain"],
+        [4, "Lightning Bolt"]
+      ],
+      "sideboard": [],
+      "commandZone": []
+    },
+    {
+      "name": "two breaks separate groups of the deck",
+      "text": "60 Mountain\n\n4 Lightning Bolt\n\n4 Urza's Saga",
+      "mainboard": [
+        [60, "Mountain"],
+        [4, "Lightning Bolt"],
+        [4, "Urza's Saga"]
+      ],
+      "sideboard": [],
+      "commandZone": []
+    },
+    {
+      "name": "a Commander list with its commander after the break",
+      "text": "99 Mountain\n\n1 Krenko, Mob Boss",
+      "mainboard": [[99, "Mountain"]],
+      "sideboard": [[1, "Krenko, Mob Boss"]],
+      "commandZone": []
+    },
+    {
+      "name": "a Commander list with its commander before the break",
+      "text": "1 Krenko, Mob Boss\n\n99 Mountain",
+      "mainboard": [
+        [1, "Krenko, Mob Boss"],
+        [99, "Mountain"]
+      ],
+      "sideboard": [],
+      "commandZone": []
+    },
+    {
+      "name": "categories, labels and foil marks only decorate",
+      "text": "1x Lightning Bolt (2x2) 117 *F* [Removal,Burn{noDeck}] ^Have,#37d67a^\n1 Lightning Bolt ^Foil^ *e*\n1 Henzie \"Toolbox\" Torre [Creature]\n1 B.O.B. (Bevy of Beebles) [Fun]\n57 Mountain[]\n\n2 Lightning Bolt (2X2) 117 *F*",
+      "mainboard": [
+        [1, "Lightning Bolt"],
+        [1, "Lightning Bolt"],
+        [1, "Henzie \"Toolbox\" Torre"],
+        [1, "B.O.B. (Bevy of Beebles)"],
+        [57, "Mountain"]
+      ],
+      "sideboard": [[2, "Lightning Bolt"]],
+      "commandZone": []
+    },
+    {
+      "name": "marks that place a card, with an unknown card left out by its mark",
+      "text": "1x Krenko, Mob Boss (fdn) 204 [Commander{top}]\n99x Mountain (fdn) 279 [Land]\n2x Lightning Bolt (m10) 146 [sideboard, Removal]\n1x No Such Card [Maybeboard{noDeck}{noPrice},Burn]",
+      "mainboard": [[99, "Mountain"]],
+      "sideboard": [[2, "Lightning Bolt"]],
+      "commandZone": [[1, "Krenko, Mob Boss"]]
+    },
+    {
+      "name": "a commander mark, with the rest of the deck after a blank line",
+      "text": "1 Krenko, Mob Boss (FDN) 204 *CMDR* *F*\n\n99 Mountain",
+      "mainboard": [[99, "Mountain"]],
+      "sideboard": [],
+      "commandZone": [[1, "Krenko, Mob Boss"]]
+    },
+    {
+      "name": "one placing mark anywhere makes a blank line mean nothing",
+      "text": "1 Lightning Bolt [Sideboard]\n60 Mountain\n\n4 Lightning Bolt",
+      "mainboard": [
+        [60, "Mountain"],
+        [4, "Lightning Bolt"]
+      ],
+      "sideboard": [[1, "Lightning Bolt"]],
+      "commandZone": []
+    },
+    {
+      "name": "a card left out by its mark makes a blank line mean nothing",
+      "text": "60 Mountain\n\n4 Lightning Bolt\n1 Mountain [Maybeboard]",
+      "mainboard": [
+        [60, "Mountain"],
+        [4, "Lightning Bolt"]
+      ],
+      "sideboard": [],
+      "commandZone": []
+    },
+    {
+      "name": "a main-deck mark places nothing",
+      "text": "60 Mountain [Mainboard]\n\n4 Lightning Bolt [Deck]",
+      "mainboard": [[60, "Mountain"]],
+      "sideboard": [[4, "Lightning Bolt"]],
+      "commandZone": []
+    },
+    {
+      "name": "a card's own mark comes before its block, and the last mark before the others",
+      "text": "Sideboard\n1 Krenko, Mob Boss [Commander]\n1 Lightning Bolt [Commander] [Sideboard]\n1 Mountain [Land]\n\nDeck\n99 Mountain",
+      "mainboard": [[99, "Mountain"]],
+      "sideboard": [
+        [1, "Lightning Bolt"],
+        [1, "Mountain"]
+      ],
+      "commandZone": [[1, "Krenko, Mob Boss"]]
+    },
+    {
+      "name": "a printing stays with its card, beside a mark and after a blank line; the first of two wins",
+      "text": "4 Lightning Bolt (M10) 146 [Removal]\n56 Mountain (fdn) 279 *F*\n\n2 Lightning Bolt (2X2) 117\n1 Krenko, Mob Boss (RVR) 114",
+      "mainboard": [
+        [4, "Lightning Bolt"],
+        [56, "Mountain"]
+      ],
+      "sideboard": [
+        [2, "Lightning Bolt"],
+        [1, "Krenko, Mob Boss"]
+      ],
+      "commandZone": [],
+      "printings": {
+        "Lightning Bolt": "M10 146",
+        "Mountain": "FDN 279",
+        "Krenko, Mob Boss": "RVR 114"
+      }
     }
   ]
 }
