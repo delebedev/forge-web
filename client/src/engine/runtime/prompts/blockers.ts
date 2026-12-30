@@ -150,6 +150,7 @@ export function blockersPrompt(message: GREToClientMessage): PromptFamily | null
       const view: BlockersPromptView = {
         kind: 'blockers',
         interactionKey,
+        awaitingEdit: context.waitingFor === 'request' || undefined,
         message: context.waitingFor
           ? 'Confirming blockers…'
           : `Declare blockers (${offered.filter((blocker) => blocker.attackers.some((attacker) => attacker.selected)).length} assigned)`,

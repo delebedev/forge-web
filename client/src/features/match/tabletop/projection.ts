@@ -262,6 +262,10 @@ export function project(
       })),
     promptKind: prompt?.kind,
     recordedPrompt: spectator && phase === 'watch' ? prompt : null,
+    blockEditKey:
+      phase === 'block' && draft && (!draft.waiting || draft.awaitingEdit)
+        ? `${board.motionGeneration}/${draft.interactionKey}`
+        : undefined,
     decisionKey: [
       board.motionGeneration,
       board.gameStateId,

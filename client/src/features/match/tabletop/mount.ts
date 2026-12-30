@@ -258,7 +258,7 @@ export function mountSurface(
     }
     const prev = scene
     if (prev?.decisionKey !== next.decisionKey || prev.busy !== next.busy) {
-      releaseGesture()
+      gestures.transition(next)
     }
     if (prev?.phase !== next.phase) {
       viewingBoard = false
@@ -283,6 +283,9 @@ export function mountSurface(
     updateOpening()
     pieces.render(scene)
     refresh()
+    if (prev?.busy && !scene.busy) {
+      gestures.flushBlocks()
+    }
     if (
       !scene.readOnly &&
       !scene.busy &&
@@ -488,7 +491,7 @@ export function mountSurface(
 
   const observeLanes = observeTable(byId, wide, signal, {
     resize() {
-      releaseGesture()
+      gestures.resize()
       refresh()
     },
     updateBoard,

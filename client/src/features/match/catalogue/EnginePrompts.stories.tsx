@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
-import type { ReactElement } from 'react'
+import { useState, type ReactElement } from 'react'
 import { expect, userEvent, waitFor, within } from 'storybook/test'
 import { ActionType, ManaColor, OptionResponse } from '@engine/generated/gre'
 import type { SavedMessages } from '@engine/testing/saved-messages'
@@ -29,6 +29,7 @@ import trample from '@engine/testing/saved-messages/trample-damage.json'
 import orchard from '@engine/testing/saved-messages/unpayable-orchard-cast.json'
 import waterbendLands from '@engine/testing/saved-messages/waterbend-only-lands-left.json'
 import { openSavedMatch, SavedMatchBoard } from './SavedMessagesStory'
+import { FixtureControls } from './BoardStory'
 
 const meta = {
   title: 'Gameplay/Engine prompts',
@@ -240,6 +241,61 @@ export const ShortMenaceBlock: Story = {
     )
     await expect(enough.element).not.toHaveTextContent('needs more blockers')
   },
+}
+
+const blockRequests = (menaceTwoBlockers as SavedMessages).messages.filter(
+  (message) => message.declareBlockersReq,
+)
+
+function BlockingReplies() {
+  const [match] = useState(() =>
+    openSavedMatch(menaceTwoBlockers as SavedMessages, {
+      beforeReply: (message) => message.msgId === blockRequests[0]!.msgId,
+    }),
+  )
+  const [delivered, setDelivered] = useState(0)
+  async function deliverReply() {
+    const request = blockRequests[delivered]
+    const next = blockRequests[delivered + 1]
+    const offer = request?.declareBlockersReq?.blockers?.find(
+      (blocker) => !blocker.selectedAttackerInstanceIds?.length,
+    )
+    if (!request || !next || !offer) {
+      return
+    }
+    await waitFor(async () => {
+      const answer = (await match.answers())[delivered]
+      await expect(answer).toMatchObject({
+        respId: request.msgId,
+        declareBlockersResp: {
+          selectedBlockers: [
+            {
+              blockerInstanceId: offer.blockerInstanceId,
+              selectedAttackerInstanceIds: offer.attackerInstanceIds,
+            },
+          ],
+        },
+      })
+    })
+    match.reply(next.msgId)
+    setDelivered(delivered + 1)
+  }
+  return (
+    <SavedMatchBoard
+      match={match}
+      visitor={() => (
+        <FixtureControls>
+          <button type="button" onClick={() => void deliverReply()}>
+            Deliver block {delivered + 1}
+          </button>
+        </FixtureControls>
+      )}
+    />
+  )
+}
+
+export const BlockingWhileConfirming: Story = {
+  render: () => <BlockingReplies />,
 }
 
 export const OpenColorChoice: Story = {

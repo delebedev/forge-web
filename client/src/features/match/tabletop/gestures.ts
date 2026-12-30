@@ -17,6 +17,7 @@ export type Gesture = {
   lift?: boolean
   browsing?: boolean
   committing?: boolean
+  blockEdit?: boolean
   hover?: HTMLElement | null
   hand?: { el: HTMLElement; x: number }[]
   slot: number
@@ -43,6 +44,7 @@ type Input = {
 // to the active decision owner by visible identity, never by screen slot.
 export function bindGestures(byId: ById, input: Input, signal: AbortSignal) {
   let gesture: Gesture | null = null
+  const pendingBlocks: { from: number; to: number }[] = []
   const body = byId('game').parentElement!,
     field = byId('field')
   function releaseGesture() {
@@ -63,6 +65,30 @@ export function bindGestures(byId: ById, input: Input, signal: AbortSignal) {
       input.drawLinks()
     }
     gesture = null
+  }
+  function reset() {
+    pendingBlocks.length = 0
+    releaseGesture()
+  }
+
+  function flushBlocks() {
+    const { busy, readOnly, blockEditKey } = input.scene
+    if (readOnly || !blockEditKey || input.looking || game.inert) {
+      pendingBlocks.length = 0
+      return
+    }
+    if (busy) {
+      return
+    }
+    // The echoed request supplies fresh offers. Keep the intended pair, not
+    // the old control or a screen position, and never toggle it off.
+    while (pendingBlocks.length) {
+      const { from, to } = pendingBlocks.shift()!
+      if (input.optionsFor(from).includes(to)) {
+        input.choose(from, to)
+        return
+      }
+    }
   }
 
   // WebKit may retarget the compatibility click to the dialog or command
@@ -254,6 +280,9 @@ export function bindGestures(byId: ById, input: Input, signal: AbortSignal) {
       startY: event.clientY,
     }
     const current = gesture
+    if (input.scene.blockEditKey && input.optionsFor(id).length) {
+      current.blockEdit = true
+    }
     if (
       input.world &&
       !input.scene.busy &&
@@ -302,7 +331,7 @@ export function bindGestures(byId: ById, input: Input, signal: AbortSignal) {
     }
     if (
       input.looking ||
-      input.scene.busy ||
+      (input.scene.busy && !p.blockEdit) ||
       input.scene.readOnly ||
       input.assigned(p.id) ||
       (!input.optionsFor(p.id).length && !playerTargets(p.id).length)
@@ -360,12 +389,15 @@ export function bindGestures(byId: ById, input: Input, signal: AbortSignal) {
     if (!p.drag && dropped === p.el) {
       input.activate(p.id)
     } else if (p.drag && dropped && p.hover === dropped) {
-      input.choose(
-        p.id,
+      const to =
         !input.scene.seats.length && dropped.id === 'opponent'
           ? 'opponent'
-          : Number(dropped.dataset['playerSeat'] ?? dropped.dataset['id']),
-      )
+          : Number(dropped.dataset['playerSeat'] ?? dropped.dataset['id'])
+      if (input.scene.busy && p.blockEdit && typeof to === 'number') {
+        pendingBlocks.push({ from: p.id, to })
+      } else {
+        input.choose(p.id, to)
+      }
     }
   })
   game.addEventListener('click', (event) => {
@@ -382,9 +414,28 @@ export function bindGestures(byId: ById, input: Input, signal: AbortSignal) {
   })
   game.addEventListener('pointercancel', releaseGesture)
   game.addEventListener('lostpointercapture', releaseGesture)
-  window.addEventListener('blur', releaseGesture, { signal })
+  window.addEventListener('blur', reset, { signal })
   return {
-    release: releaseGesture,
+    release: reset,
+    resize() {
+      if (!gesture?.blockEdit) {
+        releaseGesture()
+      }
+    },
+    transition(next: Scene) {
+      const previous = input.scene
+      if (
+        !next.blockEditKey ||
+        next.blockEditKey !== previous?.blockEditKey ||
+        next.readOnly ||
+        game.inert
+      ) {
+        reset()
+      } else if (gesture && !gesture.blockEdit) {
+        releaseGesture()
+      }
+    },
+    flushBlocks,
     get active() {
       return !!gesture
     },

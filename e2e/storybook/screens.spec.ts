@@ -4,6 +4,48 @@ import { observeStory, render } from './render'
 test.beforeEach(observeStory)
 test.use({ actionTimeout: 10_000 })
 
+for (const drop of ['before the reply', 'during the first block’s move'] as const) {
+  test(`a second block dropped ${drop} is kept`, async ({ page }) => {
+    await render(page, 'engine-prompts--blocking-while-confirming')
+    const battlefields = page.locator('[data-zone="battlefield"]')
+    const first = battlefields.getByRole('button', { name: /^Walking Corpse/ })
+    const second = battlefields.getByRole('button', { name: /^Grizzly Bears/ })
+    const attacker = battlefields.getByRole('button', { name: /^Phyrexian Fleshgorger/ })
+    const board = page.locator('[data-phase="block"]')
+    const assignments = page.getByRole('complementary', { name: 'Combat assignments' })
+    const reply = (index: number) =>
+      page
+        .getByRole('button', { name: `Deliver block ${index}` })
+        .evaluate((button: HTMLButtonElement) => button.click())
+
+    await expect(assignments).toContainText('Unblocked')
+    // Hold the normal movement open so one frame suffices on a loaded runner.
+    await page.locator('[data-tabletop]').evaluate((table: HTMLElement) => {
+      table.style.setProperty('--speed', '2s')
+    })
+    await first.click()
+    await attacker.click()
+    await expect(board).toHaveAttribute('data-busy', 'true')
+    const target = (await attacker.boundingBox())!
+    await second.hover()
+    await page.mouse.down()
+    await page.mouse.move(target.x + target.width / 2, target.y + target.height / 2)
+    if (drop === 'before the reply') {
+      await page.mouse.up()
+      await expect(assignments).toContainText('Unblocked')
+      await reply(1)
+    } else {
+      await reply(1)
+      await expect(first).toHaveAttribute('data-moving', '')
+      await page.mouse.up()
+    }
+    await expect(assignments).toContainText('1 blocker')
+    await expect(board).toHaveAttribute('data-busy', 'true')
+    await reply(2)
+    await expect(assignments).toContainText('2 blockers')
+  })
+}
+
 // Only a fresh page proves the guest editor kept the changes outside its live session.
 test('an unfinished guest deck survives reload and waits for fresh validation', async ({
   page,
