@@ -49,9 +49,9 @@ jobs:
       cancel-in-progress: false
     runs-on: ubuntu-latest
     environment: production-release
-    # Two model attempts at REQUEST_TIMEOUT (300 s, release_notes.py) take at most 10 minutes;
-    # checkout with submodules, the unit tests, the inventory and publication get the other 10.
-    timeout-minutes: 20
+    # Two model steps with two attempts each at REQUEST_TIMEOUT (300 s, release_notes.py) take at most
+    # 20 minutes for up to 80 changes; checkout, the unit tests, the inventory and publication get the rest.
+    timeout-minutes: 30
     env:
       DEPLOY_HOST: ${{ secrets.FORGE_WEB_DEPLOY_HOST }}
       DEPLOY_USER: ${{ secrets.FORGE_WEB_DEPLOY_USER }}
