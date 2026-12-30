@@ -396,14 +396,14 @@ export async function replayBrowserMatch(
   let checkpoint: SavedCheckpoint | null = null
   if (target) {
     const check = frames.check()
-    // The engine's own bytes only say something about the same engine.
-    const checked = !crossBuild && target.check?.version === 1 ? target.check : undefined
-    const request = checked
+    // The same engine sent the same bytes. Other bytes can still be the same game: a settings reply
+    // at another point of a computer turn renumbers the messages after it. The board then decides.
+    const same = !crossBuild && target.check?.version === 1 && target.check.frames === check?.frames
+    const request = same
       ? history.find((message) => message.msgId === target.request.msgId)
       : plan.verifyReopened
         ? latestDecision(history)
         : [...history].reverse().find((message) => message.type === target.request.type)
-    const same = checked != null && checked.frames === check?.frames
     if (
       !request ||
       (!same &&
@@ -426,7 +426,7 @@ export async function replayBrowserMatch(
       })
     }
     const fingerprint = stateFingerprint(history)
-    if (checked ? !same : target.fingerprint !== fingerprint) {
+    if (!same && target.fingerprint !== fingerprint) {
       throw differs('state-differs')
     }
     // The board shows the visible zones only: a shuffle or an AI's random pick can differ with
