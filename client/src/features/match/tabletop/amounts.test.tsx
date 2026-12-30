@@ -1,3 +1,5 @@
+import { GameObjectType } from '@engine/generated/gre'
+import { createFixture } from '../catalogue/fixture-builder'
 import type { PromptBinding } from '@engine/runtime/prompts/family'
 import { buttons } from '../prompts/prompt-renderer-test-helpers'
 import { expect, test } from 'bun:test'
@@ -78,4 +80,57 @@ test('the tabletop count dialog names its controls by what the ability divides',
   expect(html).toContain('aria-label="+1/+1 counters is 2"')
   expect(html).toContain('>Choose 2</button>')
   expect(html).not.toContain(' X')
+})
+
+test('the printed X cost keeps the offered range and never borrows another card’s cost', () => {
+  const { card } = createFixture(76)
+  const blaze = card('Blaze', { mana: '{X}{R}' })
+  const binding = {
+    kind: 'numericInput',
+    view: {
+      kind: 'numericInput',
+      interactionKey: 18,
+      message: 'Choose X for Blaze',
+      source: { instanceId: blaze.instanceId, name: blaze.name },
+      numericValue: 1,
+      numericMin: 0,
+      numericMax: 3,
+      decrementEnabled: true,
+      incrementEnabled: true,
+      canSubmit: true,
+      instruction: 'Choose X from 0 to 3.',
+    },
+    controls: null,
+  } as const
+  const draw = (
+    source: typeof blaze,
+    zone: 'hand' | 'stack' | 'battlefield',
+    id = source.instanceId,
+  ) => {
+    const view = { ...binding.view, source: { instanceId: id, name: source.name } }
+    const hand = zone === 'hand' ? [source] : []
+    const stack = zone === 'stack' ? [source] : []
+    const battlefield = zone === 'battlefield' ? [source] : []
+    return renderToStaticMarkup(
+      <Amounts
+        binding={{ ...binding, view }}
+        cards={[...battlefield, ...hand, ...stack]}
+        battlefield={battlefield}
+        inspect={() => {}}
+      />,
+    )
+  }
+  for (const zone of ['hand', 'stack'] as const) {
+    const html = draw(blaze, zone)
+    expect(html).toMatch(/Printed cost .*aria-label="X".*aria-label="R".*Choose X from 0 to 3\./)
+  }
+  const sentry = card('Chamber Sentry', { mana: '{X}' })
+  expect(draw(sentry, 'battlefield')).not.toContain('Printed cost')
+  expect(draw(sentry, 'battlefield')).toContain('Choose X from 0 to 3.')
+  expect(draw({ ...blaze, objectType: GameObjectType.Ability }, 'stack')).not.toContain(
+    'Printed cost',
+  )
+  expect(draw(card('Fireball', { mana: '{X}{R}' }), 'hand', blaze.instanceId)).not.toContain(
+    'Printed cost',
+  )
 })

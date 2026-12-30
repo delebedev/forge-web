@@ -5,6 +5,7 @@ import type {
   GreFrameSource,
 } from './gre-frame-source'
 import { decodeMessage } from '@engine/wire/gre-proto'
+import { frameDigest } from '@engine/worker/frame-chain'
 
 /** A single connection carrying the match service's GRE byte stream. */
 export class RemoteMatchSource implements GreFrameSource {
@@ -102,6 +103,7 @@ export class RemoteMatchSource implements GreFrameSource {
       const wrapper = await decodeMessage('MatchServiceToClientMessage', bytes)
       batch = {
         byteLength: bytes.byteLength,
+        digest: frameDigest(bytes),
         authenticated: wrapper.authenticateResponse != null,
         messages: wrapper.greToClientEvent?.greToClientMessages ?? [],
       }

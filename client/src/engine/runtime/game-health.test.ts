@@ -16,6 +16,8 @@ import {
   type BrowserEngine,
 } from '../worker/browser-engine'
 import * as recovery from '../worker/browser-match-recovery'
+import * as browserRelease from '../worker/browser-release'
+import { FrameChain } from '../worker/frame-chain'
 import { LiveMatchMarkers } from './browser-match-marker'
 import {
   deckImportHealth,
@@ -101,11 +103,15 @@ beforeEach(() => {
   saved = new MemorySavedMatches()
   store = offlineGreStore({ savedMatches: saved })
   spies = [
+    spyOn(browserRelease, 'getBrowserRelease').mockResolvedValue({
+      releaseId: 'engine-a',
+    } as browserRelease.BrowserRelease),
     spyOn(router, 'reactNavigate').mockImplementation(() => {}),
     spyOn(gameHealth, 'send').mockImplementation((message) => void sent.push({ ...message })),
     spyOn(recovery, 'replayBrowserMatch').mockImplementation(async (_engine, _match, config) => ({
       collector: new BrowserReplayCollector(config),
       batches: [],
+      frames: new FrameChain(),
       request: null,
       history: [],
       checkpoint: null,

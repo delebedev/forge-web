@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Deployment evidence, a release-note draft, and one public entry per day."""
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime, timedelta
 import hashlib
 from html import escape
@@ -39,7 +40,6 @@ SECTIONS = {'Highlights': ('New', 'big'), 'New': ('New', 'normal'), 'Fixed': ('F
             'More new': ('New', 'small'), 'More fixed': ('Fixed', 'small')}
 # Days of published lines the model sees, so that it does not tell a fix again.
 REPEAT_DAYS = 7
-LINE_WORDS = 12
 CARD_MARK = re.compile(r'\*\*(.+?)\*\*')
 GITHUB_LOGIN = r'[A-Za-z0-9-]{1,39}'
 CREDIT_LINK = re.compile(rf'\[@({GITHUB_LOGIN})\]\(https://github\.com/\1\)')
@@ -342,7 +342,8 @@ def backfill_credit(day, block):
     return block
 
 
-def collect(deployment, base=None):
+def collect(deployment, base=None, whole_day=False):
+    """The evidence for one deployment. `whole_day` ignores the day's earlier entries, as if it had one release."""
     # Python 3.8 runners use the system timezone database.
     previous_timezone = os.environ.get('TZ')
     try:
@@ -366,7 +367,7 @@ def collect(deployment, base=None):
             previous.append(manifest)
             body = published_entry(manifest['day'], manifest['run_id'], release['body'])
             told[manifest['day']] = max(told.get(manifest['day'], (0, '')), (manifest['run_id'], body))
-        elif manifest['day'] == day:
+        elif manifest['day'] == day and not whole_day:
             body = published_entry(day, manifest['run_id'], release['body'])
             same_day.append((manifest['run_id'], body, release['tag_name'], manifest))
     baseline = max(previous, key=lambda m: (m['day'], m['run_id'])) if previous else bootstrap
@@ -455,7 +456,7 @@ def validate_candidate(candidate, manifest):
         raise ValueError(f'Unexpected candidate fields: missing {sorted(CANDIDATE_FIELDS - set(candidate))}, '
                          f'extra {sorted(set(candidate) - CANDIDATE_FIELDS)}')
     problems = []
-    def text(value, field, optional=False):
+    def text(value, field, optional=False, limit=TEXT_LIMIT):
         if not isinstance(value, str):
             problem = 'is not a string'
         elif not value.strip():
@@ -464,8 +465,8 @@ def validate_candidate(candidate, manifest):
             problem = 'is empty'
         elif '\n' in value:
             problem = 'contains a newline'
-        elif len(value) > TEXT_LIMIT:
-            problem = f'is {len(value)} characters, over the {TEXT_LIMIT} limit'
+        elif len(value) > limit:
+            problem = f'is {len(value)} characters, over the {limit} limit'
         else:
             return
         problems.append(f'{field} {problem}')
@@ -478,7 +479,7 @@ def validate_candidate(candidate, manifest):
     for row in coverage:
         if row['audience'] not in ('player', 'internal', 'uncertain'):
             problems.append(f"coverage {row['id']} has an invalid audience")
-        text(row['fact'], f"coverage {row['id']} fact"); text(row['reason'], f"coverage {row['id']} reason")
+        text(row['fact'], f"coverage {row['id']} fact", limit=FACT_LIMIT); text(row['reason'], f"coverage {row['id']} reason", limit=FACT_LIMIT)
         audiences[row['id']] = row['audience']
     for number, bullet in enumerate(candidate['bullets'], 1):
         text(bullet['text'], f'bullet {number} text')
@@ -509,20 +510,16 @@ def validate_candidate(candidate, manifest):
         raise ValueError('; '.join(problems))
 
 
-def word_count(text):
-    """Words in a line, leaving out marked card names."""
-    return sum(any(map(str.isalnum, word)) for word in CARD_MARK.sub('', re.sub(r"\*\*['’]s\b", '**', text)).split())
-
-
 def validate_style(candidate, manifest):
-    """Refuse long lines and needless rewording, naming every such line at once: a draft has one retry.
+    """Refuse needless rewording, credits and fixes nobody needed, naming every such line at once: a draft has one retry.
 
-    Lines published earlier today are exempt from the limit. A name that lost its mark counts as words."""
+    How a line reads is left to the examples in taste.json."""
     carried = {item['id']: item for item in manifest['changes'] if item['id'].startswith('carried:')}
     settled = {(item['group'], item['title']) for item in carried.values() if item.get('group')}
     # Changes an earlier deployment today announced are listed again, but they are not news.
     newer = {item['id'] for item in manifest['changes'] if item['id'] not in carried and not item.get('announced_in')}
     unsure = {item['id']: ', '.join(item['same_release']) for item in manifest['changes'] if item.get('same_release')}
+    credited = {item['id'] for item in manifest['changes'] if item.get('contributors')}
     verdicts = {row['id']: row.get('fault_was_live') for row in candidate.get('coverage', [])}
     problems = []
     for field, text in [('headline', candidate['headline']), *((f'bullet {i}', b['text']) for i, b in enumerate(candidate['bullets'], 1))]:
@@ -538,12 +535,10 @@ def validate_style(candidate, manifest):
             alone = all(source in unsure and verdicts.get(source) != 'yes' for source in bullet['sources'])
             for source in bullet['sources']:
                 if source in unsure and (alone or verdicts.get(source) not in ('yes', 'none')):
+                    remedy = 'tell what it brings under New' if source in credited else 'drop the line and put the change in left_out'
                     problems.append(f'bullet {number} "{bullet["text"]}" is a fix, but {source} came with {unsure[source]} and its '
-                                    'fault_was_live is not "yes": drop the line and classify the change internal, or correct the verdict')
-        words = word_count(bullet['text'])
-        if words > LINE_WORDS:
-            problems.append(f'bullet {number} "{bullet["text"]}" is {words} words, over the {LINE_WORDS}-word limit')
-        if not words:
+                                    f'fault_was_live is not "yes": {remedy}')
+        if not re.search(r'\w', CARD_MARK.sub('', bullet['text'])):
             problems.append(f'bullet {number} "{bullet["text"]}" says nothing besides a card name')
     for carried_id, item in carried.items():
         if not item.get('group') or (item['group'], item['title']) in kept:
@@ -594,6 +589,15 @@ def check_card_marks(candidate, manifest):
         bullet['text'] = CARD_MARK.sub(lambda match: match[1] if match[1] in unknown else match[0], bullet['text'])
 
 
+def mark_cards(text, names):
+    """`text` with the marks its writer forgot: `names` are the cards its facts mark."""
+    if not names:
+        return text
+    name = re.compile(r'(?<!\w)(?:' + '|'.join(re.escape(name) for name in sorted(names, key=len, reverse=True)) + r')(?!\w)')
+    # Split on the marks that are there; every second part is a marked name.
+    return ''.join(f'**{part}**' if index % 2 else name.sub(r'**\g<0>**', part) for index, part in enumerate(CARD_MARK.split(text)))
+
+
 def normalize_candidate(candidate):
     # Surrounding whitespace, such as a trailing newline, is harmless model noise;
     # strip it rather than spend the retry. Inner newlines and length still fail.
@@ -604,7 +608,8 @@ def normalize_candidate(candidate):
     for bullet in candidate.get('bullets', []):
         bullet['text'] = strip(bullet.get('text'))
     for row in candidate.get('coverage', []):
-        row['fact'], row['reason'] = strip(row.get('fact')), strip(row.get('reason'))
+        for key in ('fact', 'reason'):
+            row[key] = ' '.join(row[key].split()) if isinstance(row.get(key), str) else row.get(key)
     return candidate
 
 
@@ -638,13 +643,11 @@ def arrange(candidate, manifest):
         bullet['size'] = 'big' if big else 'normal'
 
 
-RETRY_GUIDANCE = ('Correct the complete JSON. Every carried change stays in a public bullet that cites its carried ID. '
-                  'Every change classified player is cited by a public bullet, unless its announced_in lists the '
-                  'carried bullets that already announce it. '
-                  'When a newer change in the evidence made a carried statement outdated, rewrite that bullet to the '
-                  'current state and cite both the carried ID and the newer change ID; never drop it. '
-                  f'Every line has a group and at most {LINE_WORDS} words: cut the explanation, not the result.')
+RETRY_GUIDANCE = 'Answer again with the complete JSON.'
 TEXT_LIMIT = 600
+FACT_LIMIT = 4000
+# Asked about a hundred changes at once, the model hands their titles back as facts.
+FACT_BATCH = 20
 EVIDENCE_BUDGET = 600000
 
 
@@ -673,23 +676,31 @@ def model_evidence(manifest):
     return packet
 
 
-def response_schema(manifest):
-    items = [item for item in manifest['changes'] if 'internal' not in item]
-    ids = [item['id'] for item in items]
-    def obj(properties):
-        return {'type': 'object', 'properties': properties, 'required': list(properties), 'additionalProperties': False}
-    string = {'type': 'string'}
-    identifier = {'type': 'string', 'enum': ids}
-    bullet = obj({'group': {'type': 'string', 'enum': list(GROUPS)}, 'size': {'type': 'string', 'enum': list(SIZES)},
-                  'text': string, 'sources': {'type': 'array', 'items': identifier}})
-    def coverage(item):
+def json_schema(name, properties):
+    return {'type': 'json_schema', 'json_schema': {'name': name, 'strict': True, 'schema': closed_object(properties)}}
+
+
+def closed_object(properties):
+    return {'type': 'object', 'properties': properties, 'required': list(properties), 'additionalProperties': False}
+
+
+STRING = {'type': 'string'}
+
+
+def facts_schema(items):
+    def row(item):
         verdict = {'fault_was_live': {'type': 'string', 'enum': ['yes', 'no', 'none']}} if item.get('same_release') else {}
-        return obj({**verdict, 'audience': {'type': 'string', 'enum': ['player', 'internal', 'uncertain']},
-                    'fact': string, 'reason': string})
-    return {'type': 'json_schema', 'json_schema': {'name': 'release_notes', 'strict': True,
-            # In this order: the model lists the results of every change before it writes the lines.
-            'schema': obj({'coverage': obj({item['id']: coverage(item) for item in items}),
-                           'bullets': {'type': 'array', 'items': bullet}})}}
+        return closed_object({**verdict, 'fact': STRING, 'audience': {'type': 'string', 'enum': ['player', 'internal', 'uncertain']},
+                              'reason': STRING})
+    return json_schema('facts', {item['id']: row(item) for item in items})
+
+
+def lines_schema(ids):
+    identifier = {'type': 'string', 'enum': ids}
+    bullet = closed_object({'group': {'type': 'string', 'enum': list(GROUPS)}, 'size': {'type': 'string', 'enum': list(SIZES)},
+                            'text': STRING, 'sources': {'type': 'array', 'items': identifier}})
+    return json_schema('lines', {'bullets': {'type': 'array', 'items': bullet},
+                                 'left_out': {'type': 'array', 'items': closed_object({'id': identifier, 'reason': STRING})}})
 
 
 def request_error(error):
@@ -711,22 +722,27 @@ def internal_rows(manifest):
             for item in manifest['changes'] if 'internal' in item]
 
 
-def model_candidate(model, manifest):
-    started = time.monotonic()
-    result, candidate, attempts = {}, None, []
+class Rejected(Exception):
+    """A model request that gave no usable answer, with what was tried."""
+    def __init__(self, attempts, reply):
+        super().__init__('; '.join(f"attempt {n}: {a['error']}" for n, a in enumerate(attempts, 1) if 'error' in a))
+        self.attempts, self.reply = attempts, reply
+
+
+def ask(model, prompt, packet, schema, check):
+    """(what `check` makes of the reply, the attempts). A reply that `check` refuses gets one retry naming the problem."""
+    attempts, reply = [], None
+    payload = {'model': model, 'messages': [{'role': 'system', 'content': (DATA / prompt).read_text()},
+                                            {'role': 'user', 'content': json.dumps(packet, ensure_ascii=False)}],
+               # Reasoning tokens count against max_tokens; the budget leaves room for the JSON after them.
+               'response_format': schema, 'max_tokens': MAX_TOKENS, 'reasoning': {'effort': REASONING_EFFORT},
+               'provider': {'require_parameters': True}}
     try:
-        payload = {'model': model, 'messages': [
-            {'role': 'system', 'content': (DATA / 'prompt.md').read_text()},
-            {'role': 'user', 'content': json.dumps({'evidence': model_evidence(manifest), 'editorial_examples': json.loads((DATA / 'taste.json').read_text())})}],
-            # Reasoning tokens count against max_tokens; the budget leaves room for the JSON after them.
-            'response_format': response_schema(manifest), 'max_tokens': MAX_TOKENS,
-            'reasoning': {'effort': REASONING_EFFORT},
-            'provider': {'require_parameters': True}}
-        for attempt in range(2):
+        for last in (False, True):
             request = urllib.request.Request('https://openrouter.ai/api/v1/chat/completions',
                 data=json.dumps(payload).encode(), headers={'Authorization': 'Bearer ' + os.environ['OPEN_ROUTER_API_KEY'],
                 'Content-Type': 'application/json', 'HTTP-Referer': 'https://forgeweb.app', 'X-Title': 'Forge Web release notes'})
-            # Two attempts at REQUEST_TIMEOUT fit the notes job's timeout-minutes (release-notes.yml).
+            # The attempts of both steps at REQUEST_TIMEOUT fit the notes job's timeout-minutes (release-notes.yml).
             try:
                 with urllib.request.urlopen(request, timeout=REQUEST_TIMEOUT) as response:
                     result = json.load(response)
@@ -735,56 +751,158 @@ def model_candidate(model, manifest):
             attempts.append({'usage': result.get('usage', {}), 'response': result.get('choices', [])})
             content = result['choices'][0]['message']['content']
             if not content:
-                raise ValueError(f"Empty reply (finish_reason {result['choices'][0].get('finish_reason')})")
-            candidate = json.loads(content)
+                raise RuntimeError(f"Empty reply (finish_reason {result['choices'][0].get('finish_reason')})")
             try:
-                # A reply of the wrong shape (a bare list, a bullet without sources) is the
+                # A reply of the wrong shape (a bare list, a line without sources) is the
                 # model's mistake like any other: it goes to the retry, not out as a crash.
-                if not isinstance(candidate, dict):
-                    raise ValueError(f'The reply must be one JSON object, not a {type(candidate).__name__}')
+                reply = json.loads(content)
+                if not isinstance(reply, dict):
+                    raise ValueError(f'The reply must be one JSON object, not a {type(reply).__name__}')
                 try:
-                    if isinstance(candidate.get('coverage'), dict):
-                        candidate['coverage'] = [{'id': key, **value} for key, value in candidate['coverage'].items()]
-                    decided = internal_rows(manifest)
-                    if 'coverage' in candidate:
-                        settled = {row['id'] for row in decided}
-                        candidate['coverage'] = [row for row in candidate['coverage'] if row['id'] not in settled] + decided
-                    # Highlights replaced the headline; a day that already has one keeps it.
-                    candidate['headline'] = manifest.get('carried_headline', '')
-                    normalize_candidate(candidate)
-                    problems, crash = [], None
-                    for step in (arrange, validate_candidate, validate_style):
-                        try:
-                            step(candidate, manifest)
-                        except ValueError as error:
-                            problems.append(str(error))
-                        except (KeyError, TypeError, AttributeError) as error:
-                            crash = crash or error
-                    if problems:
-                        # All at once: there is one retry, and a problem it does not name would fail it.
-                        raise ValueError('; '.join(problems))
-                    if crash:
-                        raise crash
+                    return check(reply, last), attempts
                 except (KeyError, TypeError, AttributeError) as error:
-                    raise ValueError(f'Malformed candidate: {type(error).__name__} {error}') from error
-                return {'model': model, 'candidate': candidate, 'usage': result.get('usage', {}),
-                        'total_cost': sum(a['usage'].get('cost', 0) for a in attempts), 'attempts': attempts,
-                        'seconds': round(time.monotonic() - started, 2)}
+                    raise ValueError(f'Malformed reply: {type(error).__name__} {error}') from error
             except ValueError as error:
                 attempts[-1]['error'] = str(error)
-                if attempt:
-                    raise
                 payload['messages'] += [{'role': 'assistant', 'content': content},
-                    {'role': 'user', 'content': f'Validation failed: {error}. {RETRY_GUIDANCE}'}]
+                                        {'role': 'user', 'content': f'Validation failed: {error}. {RETRY_GUIDANCE}'}]
     except Exception as error:
-        # Name every attempt's failure in the error; generate() prints it with the rejected candidate.
-        if not attempts or 'error' in attempts[-1] and attempts[-1]['error'] != str(error):
+        if not attempts or 'error' in attempts[-1]:
             attempts.append({'usage': {}})  # The request itself failed.
-        attempts[-1].setdefault('error', str(error))
-        reasons = [f"attempt {n}: {a['error']}" for n, a in enumerate(attempts, 1) if 'error' in a]
-        return {'model': model, 'error': '; '.join(reasons), 'usage': result.get('usage', {}),
-                'total_cost': sum(a['usage'].get('cost', 0) for a in attempts), 'attempts': attempts,
-                'raw_candidate': candidate, 'seconds': round(time.monotonic() - started, 2)}
+        attempts[-1]['error'] = str(error)
+    raise Rejected(attempts, reply)
+
+
+def ask_facts(model, manifest, batch):
+    """What a batch of changes means for players, as coverage rows."""
+    chosen = {item['id'] for item in batch}
+    packet = {**model_evidence({**manifest, 'changes': batch}),
+              'elsewhere': [{'id': item['id'], 'title': item.get('title')} for item in manifest['changes']
+                            if item['id'] not in chosen and not item['id'].startswith('carried:')],
+              'rejected': [example for example in json.loads((DATA / 'taste.json').read_text()) if example['kind'] == 'bs']}
+
+    def check(reply, last):
+        problems = []
+        if last:
+            # A fix for a fault nobody saw is no news. Asked twice, settle it here: the writer could place it nowhere.
+            for value in reply.values():
+                if value['audience'] == 'player' and value.get('fault_was_live') == 'no':
+                    value['audience'] = 'internal'
+        if set(reply) != chosen:
+            problems.append(f'Answer for exactly these IDs: {sorted(chosen)}')
+        rows = [{'id': key, **value} for key, value in reply.items()]
+        def plain(text):
+            return re.sub(r'\(#\d+\)|\W+', ' ', text).strip().lower()
+        titles = {item['id']: plain(item.get('title') or '') for item in batch}
+        for row in rows:
+            if row['audience'] not in ('player', 'internal', 'uncertain') or not row['fact'].strip() or not row['reason'].strip():
+                problems.append(f"{row['id']} needs an audience, a fact and a reason")
+            elif max(len(row['fact']), len(row['reason'])) > FACT_LIMIT:
+                problems.append(f"the fact and the reason of {row['id']} must each stay under {FACT_LIMIT} characters")
+            elif row['audience'] == 'player' and row.get('fault_was_live') == 'no':
+                problems.append(f"{row['id']} fixes a fault players never saw, so it is internal; if it also brings them something, "
+                                'its fault_was_live is none and the fact tells only that')
+            elif not last and row['audience'] == 'player' and plain(row['fact']) == titles.get(row['id']):
+                problems.append(f"the fact of {row['id']} repeats its title; say what a player met before and meets now")
+        if problems:
+            raise ValueError('; '.join(problems))
+        return rows
+    return ask(model, 'facts.md', packet, facts_schema(batch), check)
+
+
+def ask_lines(model, manifest, rows):
+    """The day's entry from the facts, with the lines published earlier today kept."""
+    carried = [item for item in manifest['changes'] if item['id'].startswith('carried:')]
+    changes = {item['id']: item for item in manifest['changes']}
+    told = [row for row in rows if row['audience'] == 'player' and not changes[row['id']].get('announced_in')]
+    credited = {row['id'] for row in told if changes[row['id']].get('contributors')}
+    packet = {'day': manifest['day'],
+              'changes': [{'id': row['id'], 'fact': row['fact'],
+                           **{key: row[key] for key in ('fault_was_live',) if row.get(key)},
+                           **{key: changes[row['id']][key] for key in ('same_fix',) if changes[row['id']].get(key)},
+                           **({'credited': True} if row['id'] in credited else {})} for row in told],
+              'published_today': [{'id': item['id'], 'text': item['title'],
+                                   **{key: item[key] for key in ('group', 'size', 'rewrite') if item.get(key)}} for item in carried],
+              'examples': json.loads((DATA / 'taste.json').read_text())}
+
+    published = {item['title'] for item in carried}
+    cards = {row['id']: set(CARD_MARK.findall(row['fact'])) for row in told}
+
+    def check(reply, last):
+        bullets = [{**bullet, 'sources': list(bullet['sources'])} for bullet in reply['bullets']]
+        for bullet in bullets:
+            if bullet['text'] not in published:
+                bullet['text'] = mark_cards(bullet['text'], set().union(*(cards.get(source, ()) for source in bullet['sources'])))
+        # A published line repeated word for word is that line, whatever it cites.
+        cited = {source for _, sources in bullet_sources(bullets, manifest['changes']) for source in sources}
+        left_out = {row['id']: row['reason'] for row in reply['left_out'] if row['id'] not in cited}
+        # A published line stays unless a new line cites it. The model never has to copy one.
+        bullets += [{'group': item['group'], 'size': item.get('size', 'normal'), 'text': item['title'], 'sources': [item['id']]}
+                    for item in carried if item['id'] not in cited and item.get('group')]
+        candidate = normalize_candidate({
+            # Highlights replaced the headline; a day that already has one keeps it.
+            'headline': manifest.get('carried_headline', ''), 'bullets': bullets,
+            'coverage': [{**row, 'audience': 'internal', 'reason': left_out[row['id']]} if row['id'] in left_out else dict(row) for row in rows]
+                        + [{'id': item['id'], 'audience': 'player', 'fact': item['title'], 'reason': 'Published earlier today.'} for item in carried]
+                        + internal_rows(manifest)})
+        problems, crash = [], None
+        if credited & set(left_out):
+            problems.append(f'A contributed change gets a line: {sorted(credited & set(left_out))}')
+        for step in (arrange, validate_candidate, validate_style):
+            try:
+                step(candidate, manifest)
+            except ValueError as error:
+                problems.append(str(error))
+            except (KeyError, TypeError, AttributeError) as error:
+                crash = crash or error
+        if problems:
+            # All at once: there is one retry, and a problem it does not name would fail it.
+            raise ValueError('; '.join(problems))
+        if crash:
+            raise crash
+        return candidate
+    if not told and not any(item.get('rewrite') for item in carried):
+        return check({'bullets': [], 'left_out': []}, True), []  # Nothing to write.
+    return ask(model, 'write.md', packet, lines_schema([row['id'] for row in told] + [item['id'] for item in carried]), check)
+
+
+def model_candidate(model, manifest):
+    """Draft the entry in two steps, so that writing is not done with the accounting in mind:
+    find what each change means for players, then write the lines from those facts alone."""
+    started = time.monotonic()
+    open_items = [item for item in manifest['changes'] if not item['id'].startswith('carried:') and 'internal' not in item]
+    # A change that a published line already tells is settled.
+    rows = [{'id': item['id'], 'audience': 'player', 'fact': item.get('title') or item['id'], 'reason': 'Announced earlier today.'}
+            for item in open_items if item.get('announced_in')]
+    fresh = [item for item in open_items if not item.get('announced_in')]
+    batches = [fresh[start:start + FACT_BATCH] for start in range(0, len(fresh), FACT_BATCH)]
+    attempts, reply, errors, candidate = [], None, [], None
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        jobs = [pool.submit(ask_facts, model, manifest, batch) for batch in batches]
+        for job in jobs:
+            try:
+                found, tried = job.result()
+                rows += found
+                attempts += tried
+            except Rejected as error:
+                attempts += error.attempts
+                reply = error.reply
+                errors.append(f'facts: {error}')
+    if not errors:
+        try:
+            candidate, tried = ask_lines(model, manifest, rows)
+            attempts += tried
+        except Rejected as error:
+            attempts += error.attempts
+            reply = error.reply
+            errors.append(f'lines: {error}')
+    result = {'model': model, 'usage': {key: sum(a['usage'].get(key, 0) for a in attempts) for key in ('prompt_tokens', 'completion_tokens')},
+              'total_cost': sum(a['usage'].get('cost', 0) for a in attempts), 'attempts': attempts,
+              'seconds': round(time.monotonic() - started, 2)}
+    if errors:
+        # Name every attempt's failure in the error; generate() prints it with the rejected reply.
+        return {**result, 'error': '; '.join(errors), 'raw_candidate': reply}
+    return {**result, 'candidate': candidate}
 
 
 def bullet_sources(bullets, changes):
@@ -811,7 +929,7 @@ def entry(day, candidate, changes=()):
     return '\n\n'.join(parts) + '\n'
 
 
-def generate(manifest, output):
+def generate(manifest, output, model=MODEL):
     output.mkdir(parents=True, exist_ok=True)
     write_json(output / 'manifest.json', manifest)
     evidence = model_evidence(manifest)
@@ -819,7 +937,7 @@ def generate(manifest, output):
     if len(json.dumps(evidence)) > EVIDENCE_BUDGET:
         raise ValueError('Evidence exceeds draft budget; publish the backlog in smaller verified bundles')
     if any(item.get('rewrite') or not item['id'].startswith('carried:') and 'internal' not in item for item in manifest['changes']):
-        result = model_candidate(MODEL, manifest)
+        result = model_candidate(model, manifest)
     else:
         carried = [item for item in manifest['changes'] if 'internal' not in item]
         candidate = {'headline': manifest.get('carried_headline', ''),
@@ -841,6 +959,27 @@ def generate(manifest, output):
     validate_candidate(result['candidate'], manifest)
     (output / 'draft.md').write_text(entry(manifest['day'], result['candidate'], manifest['changes']))
     return result
+
+
+def preview(tag, output, model=MODEL):
+    """Write a published day again from the working tree's prompt and examples. Publishes nothing.
+
+    The evidence is collected once and kept in `output`, so each run compares only the wording."""
+    evidence = output / 'evidence.json'
+    if not evidence.exists():
+        output.mkdir(parents=True, exist_ok=True)
+        deployed = asset(tag, 'manifest.json')
+        deployment = {key: deployed[key] for key in ('frontend', 'backend', 'run_id', 'deployed_at', 'kind')}
+        body = next(release['body'] for release in releases() if release['tag_name'] == tag)
+        (output / 'published.md').write_text(published_entry(deployed['day'], deployed['run_id'], body))
+        write_json(evidence, collect(deployment, whole_day=True))
+    manifest = json.loads(evidence.read_text())
+    if manifest['run_id'] != int(tag.split('-')[1]):
+        raise ValueError(f"{output} holds the evidence of deploy-{manifest['run_id']}")
+    target = output / f"run-{len(list(output.glob('run-*'))) + 1}"
+    result = generate(manifest, target, model)
+    print(f"{target / 'draft.md'}: {model}, {result['seconds']} s, ${result['total_cost']:.4f}. "
+          f"Published text: {output / 'published.md'}")
 
 
 def publication_snapshot(manifest, candidate):
@@ -987,6 +1126,12 @@ def amend(tag, output, change):
           f"-f mode=publish -f run_id={manifest['run_id']}")
 
 
+def remember(example):
+    """Add an example to the ones the writer reads. It counts once the change to taste.json is merged."""
+    path = DATA / 'taste.json'
+    path.write_text(json.dumps([*json.loads(path.read_text()), example], indent=2, ensure_ascii=False) + '\n')
+
+
 # The server's `notes` command refuses a larger payload.
 FEED_LIMIT = 65536
 
@@ -1109,6 +1254,10 @@ def main():
     draft_parser.add_argument('--base')
     draft_parser.add_argument('--reuse-existing', action='store_true')
     draft_parser.add_argument('--output', type=Path, required=True)
+    preview_parser = sub.add_parser('preview', help='Try the current prompt on a published day; publishes nothing')
+    preview_parser.add_argument('--tag', required=True)
+    preview_parser.add_argument('--model', default=MODEL)
+    preview_parser.add_argument('--output', type=Path, required=True)
     feed_parser = sub.add_parser('feed')
     feed_parser.add_argument('--tag', required=True)
     feed_parser.add_argument('--output', type=Path, required=True)
@@ -1120,6 +1269,7 @@ def main():
     correct_parser.add_argument('--tag', required=True)
     correct_parser.add_argument('--line', required=True, help='The published line, word for word')
     correct_parser.add_argument('--text', help='Its new wording')
+    correct_parser.add_argument('--reason', help='Why --text reads better; saves the pair as an example for the writer')
     correct_parser.add_argument('--size', choices=SIZES)
     correct_parser.add_argument('--position', type=int, help='Its new place under its heading, 1 for the top')
     correct_parser.add_argument('--output', type=Path, required=True)
@@ -1137,6 +1287,8 @@ def main():
         if set(deployment) != required:
             raise ValueError('Unexpected deployment fields')
         draft(deployment, args.output.resolve(), args.base, args.reuse_existing)
+    elif args.command == 'preview':
+        preview(args.tag, args.output.resolve(), args.model)
     elif args.command == 'feed':
         feed(args.tag, args.output.resolve())
     elif args.command == 'retract':
@@ -1146,12 +1298,13 @@ def main():
             parser.error('correct needs --text, --size or --position')
         amend(args.tag, args.output.resolve(), lambda manifest, candidate:
               corrected_line(manifest, candidate, args.line, args.text, args.size, args.position))
+        if args.text is not None and args.reason:
+            remember({'kind': 'rewrite', 'text': args.line, 'better': args.text, 'reason': args.reason})
+            print('Saved the rewording to taste.json. Merge it to teach the writer.')
     elif args.command == 'changelog':
         changelog(args.source, args.current, args.output)
     else:
-        examples = json.loads((DATA / 'taste.json').read_text())
-        examples.append({'kind': args.kind, 'text': args.text, 'reason': args.reason})
-        write_json(DATA / 'taste.json', examples)
+        remember({'kind': args.kind, 'text': args.text, 'reason': args.reason})
 
 
 if __name__ == '__main__':

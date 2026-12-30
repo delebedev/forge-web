@@ -1,3 +1,4 @@
+import { PROMPT_IDS } from '@engine/generated/prompt-catalog'
 import { selectionCountInstruction, selectionCountRequirement } from '@engine/state/gre-prompt-view'
 import type { SelectionPromptView } from '@engine/state/gre-prompt-types'
 import { selectNCandidateView } from '@engine/state/gre-candidates'
@@ -7,9 +8,9 @@ import {
   EffectCostType,
   IdType,
   OptionContext,
+  SelectionContext,
   OrderingType,
   ParameterType,
-  SelectionContext,
   SelectionListType,
   StaticList,
   ZoneType,
@@ -21,18 +22,23 @@ import {
   abilitySourceGrpId,
   abilitySourceName,
   objectZoneType,
+  promptCardId,
   requestSource,
   type GreTables,
 } from '@engine/state/gre-tables'
 import type { CardMeta } from '@engine/state/gre-view-types'
 import type { PromptFamily } from './family'
+import { countedInstruction, selectionWording } from './selection-copy'
 
-const SELECT_ZONES_TO_SEARCH_PROMPT = 111
 /**
  * Learn's prompts: 147 offers a Lesson or a discard, 148 a Lesson alone, 149 a discard alone. The wording
  * comes from the zones of the offered cards.
  */
-const LEARN_PROMPTS = new Set([147, 148, 149])
+const LEARN_PROMPTS = new Set<number>([
+  PROMPT_IDS.LEARN_LESSON_OR_DISCARD,
+  PROMPT_IDS.LEARN_LESSON_ONLY,
+  PROMPT_IDS.LEARN_DISCARD_ONLY,
+])
 const UNBOUNDED_MIN_WEIGHT = -2_147_483_648
 const UNBOUNDED_MAX_WEIGHT = 2_147_483_647
 
@@ -96,6 +102,16 @@ export function selectionPrompt(message: GREToClientMessage): PromptFamily | nul
       : openStaticChoiceIds(staticList).map((id) => ({ id, weight: undefined }))
   const offered = new Set(domain.map(({ id }) => id))
   const bounds = selectionBounds(limits, weighted)
+  const wording = selectionWording(outerPrompt, isCost, req, minSel, maxSel, bounds.weightMin)
+  const sourceId =
+    outerPrompt === PROMPT_IDS.SELECT_N_LEGEND_RULE
+      ? undefined
+      : req.sourceId || (isCost ? promptCardId(message.prompt) : undefined)
+  // Static enum IDs are values even when the same number identifies a visible object.
+  const candidateListType =
+    listType === SelectionListType.Static && staticList !== StaticList.None
+      ? SelectionListType.StaticSubset
+      : listType
   const selected = new Set<number>()
   const facts = () =>
     selectionFacts(
@@ -118,26 +134,26 @@ export function selectionPrompt(message: GREToClientMessage): PromptFamily | nul
       const view: SelectionPromptView = {
         kind: 'selectN',
         ...(isCost && { payingCost: true }),
-        ...requestSource(req.sourceId, tables, cardMeta),
+        ...(wording.outcome && { submitLabel: wording.outcome }),
+        ...(wording.manaValue && { weightUnit: 'mana value' }),
+        ...requestSource(sourceId, tables, cardMeta, viewerSeatId),
         interactionKey,
         message: triggerOrder
           ? 'Order your triggered abilities'
           : zones
-            ? outerPrompt === SELECT_ZONES_TO_SEARCH_PROMPT
+            ? outerPrompt === PROMPT_IDS.SELECT_ZONES_TO_SEARCH
               ? 'Choose zones to search'
               : 'Choose zones'
             : learning
               ? learning.message
-              : !isCost && req.context === SelectionContext.Discard
-                ? discardHeading(minSel, maxSel)
-                : `${isCost ? 'PayCostsReq' : 'SelectNReq'} (${selected.size}/${maxSel || minSel} selected)`,
+              : wording.message,
         minSelect: minSel,
         maxSelect: maxSel,
         canSubmit: valid(),
         canCancel,
         ...(triggerOrder && { automaticAction: 'Let the game order them' }),
         ...(zones &&
-          outerPrompt === SELECT_ZONES_TO_SEARCH_PROMPT && { declineLabel: "Don't search" }),
+          outerPrompt === PROMPT_IDS.SELECT_ZONES_TO_SEARCH && { declineLabel: "Don't search" }),
         ...(learning && { declineLabel: learning.declineLabel }),
         selectNCandidates: domain.map(({ id, weight }) => {
           const parameter = parameters[id - 1]
@@ -171,15 +187,16 @@ export function selectionPrompt(message: GREToClientMessage): PromptFamily | nul
                   selected,
                   tables,
                   cardMeta,
-                  listType,
+                  candidateListType,
                   staticList,
                   interactionKey,
                   req.idType ?? 0,
                 )!
+          const outcome = learn ? (inHand(id) ? 'Discard to draw' : 'Take Lesson') : undefined
           return {
             ...candidate,
             ...(weight != null && { weight }),
-            ...(learn && { outcome: inHand(id) ? 'Discard to draw' : 'Take Lesson' }),
+            ...(outcome && { outcome }),
           }
         }),
       }
@@ -187,7 +204,10 @@ export function selectionPrompt(message: GREToClientMessage): PromptFamily | nul
         ...view,
         instruction: triggerOrder
           ? 'Choose the ability to put on the stack next. It resolves after the abilities still to be ordered.'
-          : (learning?.instruction ?? selectionInstruction(view, bounds)),
+          : (learning?.instruction ??
+            (wording.unit
+              ? countedInstruction(selected.size, minSel, maxSel, wording.unit, wording.detail)
+              : selectionInstruction(view, bounds, wording.manaValue))),
       }
     },
     bind(view, scope) {
@@ -338,17 +358,10 @@ function learnWording(inHand: boolean[]): {
     : { message: 'Take a Lesson?', declineLabel: "Don't take a Lesson" }
 }
 
-/** What a discard asks for, in the words a card would use. */
-function discardHeading(min: number, max: number): string {
-  if (max <= 1) {
-    return min === 0 ? 'Discard up to one card' : 'Discard a card'
-  }
-  return min === max ? `Discard ${max} cards` : `Discard up to ${max} cards`
-}
-
 export function selectionInstruction(
   prompt: SelectionPromptView,
   constraints?: SelectionBounds,
+  manaValue = false,
 ): string {
   const candidates = prompt.selectNCandidates
   const selected = candidates.filter((candidate) => candidate.selected)
@@ -360,6 +373,20 @@ export function selectionInstruction(
     selected.reduce((sum, candidate) => sum + (candidate.weight ?? 1), 0),
     bounds,
   )
+  if (manaValue && weighted) {
+    const progress =
+      !weightValid && bounds.weightMin != null && total < bounds.weightMin
+        ? `${total} of ${bounds.weightMin} mana value selected.`
+        : `${total} mana value selected.`
+    const action =
+      countValid && weightValid
+        ? 'Exile the selected cards.'
+        : 'Choose cards to exile from your graveyard.'
+    const countRequirement = !countValid
+      ? ` ${selectionCountRequirement(bounds.countMin, bounds.countMax ?? 0)}`
+      : ''
+    return `${progress} ${action}${countRequirement}`
+  }
   if (!weighted) {
     return selectionCountInstruction(count, bounds.countMin, bounds.countMax ?? 0)
   }

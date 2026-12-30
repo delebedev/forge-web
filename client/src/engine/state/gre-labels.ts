@@ -1,3 +1,4 @@
+import { PROMPT_IDS } from '@engine/generated/prompt-catalog'
 import type { LegalActionIdentity } from './gre-view-types'
 import {
   ActionType,
@@ -122,19 +123,19 @@ export function castingOptionLabel(optionType: number): string {
 
 export function costChoiceLabel(promptId: number): string {
   switch (promptId) {
-    case 1024:
+    case PROMPT_IDS.CHOOSE_OR_COST_PAY_DISCARD:
       return 'Discard a card'
-    case 1523:
+    case PROMPT_IDS.CHOOSE_OR_COST_PAY_SACRIFICE_ARTIFACT:
       return 'Sacrifice an artifact'
-    case 1029:
+    case PROMPT_IDS.CHOOSE_OR_COST_PAY_SACRIFICE:
       return 'Sacrifice cost'
-    case 4275:
+    case PROMPT_IDS.CHOOSE_OR_COST_PAY_THREE_LIFE:
       return 'Pay 3 life'
-    case 4160:
+    case PROMPT_IDS.CHOOSE_OR_COST_PAY_MANA:
       return 'Mana cost'
-    case 5500:
+    case PROMPT_IDS.EXILE_FIVE_OTHER_CARDS:
       return 'Exile graveyard cost'
-    case 15008:
+    case PROMPT_IDS.CHOOSE_OR_COST_PAY_BLIGHT:
       return 'Blight cost'
     default:
       return 'Choose this cost option'

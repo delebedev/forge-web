@@ -227,6 +227,11 @@ function content({ owner, repo, path, ref }) {
     if (path === 'proto/rename-map.sed') {
       return file(RENAME_MAP)
     }
+    if (path === 'engine/prompts.json') {
+      return file(
+        JSON.stringify({ ids: { SAC: 42 }, optionalAction: { sacrifice: { recipient: 'SAC' } } }),
+      )
+    }
     if (path === 'engine/src/main/kotlin/leyline/game/codes/KeywordGrpIds.kt') {
       return file(KEYWORD_TABLE)
     }
@@ -275,16 +280,19 @@ test('a newer Leyline main opens one pull request from a fresh pin commit and di
     ref: 'automation/leyline-pin',
     inputs: { 'fresh-engine': 'false' },
   })
-  const [pin, descriptor, types, keywords] = calls[0][1].tree
+  const [pin, descriptor, types, prompts, keywords] = calls[0][1].tree
   assert.deepEqual(pin, { path: 'leyline', mode: '160000', type: 'commit', sha: sha('b') })
   assert.equal(descriptor.path, 'client/src/engine/generated/messages.json')
   assert.equal(types.path, 'client/src/engine/generated/gre.ts')
+  assert.equal(prompts.path, 'client/src/engine/generated/prompt-catalog.ts')
+  assert.match(prompts.content, /SAC: 42/)
+  assert.match(prompts.content, /PROMPT_IDS.SAC, .*kind: 'sacrifice', argument: 'recipient'/)
   assert.equal(keywords.path, 'client/src/engine/generated/granted-keywords.ts')
   assert.deepEqual(
-    [descriptor, types, keywords].map(({ path, content }) => ({ path, content })),
+    [descriptor, types, prompts, keywords].map(({ path, content }) => ({ path, content })),
     await leylineGeneratedFiles(github, protobuf, sha('b')),
   )
-  assert.equal(calls[0][1].tree.length, 4)
+  assert.equal(calls[0][1].tree.length, 5)
   assert.deepEqual(calls[1][1].parents, [sha('c')])
   assert.equal(calls[3][1].title, 'Pin Leyline main bbbbbbb')
   assert.equal(calls[4][1].ref, PIN_BRANCH)

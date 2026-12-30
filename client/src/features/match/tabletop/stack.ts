@@ -100,9 +100,11 @@ export function stackEntries(
       const causes = (c.triggeredBy ?? []).filter(
         (item, _, all) => all.length === 1 || item.instanceId !== c.sourceCard?.instanceId,
       )
-      const cause = causes.length
-        ? 'Triggered by ' + causes.map((item) => item.name).join(', ')
-        : ''
+      // Keep a self-trigger's arrow without repeating its own name on the face.
+      const cause =
+        causes.length && causes[0]?.instanceId !== c.sourceCard?.instanceId
+          ? 'Triggered by ' + causes.map((item) => item.name).join(', ')
+          : ''
       const damage = c.predictedDamage == null ? '' : 'Estimated damage: ' + c.predictedDamage
       const detail = [...modes, damage, cause, target].filter(Boolean).join(' · ')
       const label = ability ? c.rulesText || 'Ability' : c.name

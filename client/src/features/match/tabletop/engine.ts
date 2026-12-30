@@ -78,7 +78,6 @@ export function createTable() {
         ? actions.paymentHint()
         : undefined,
       next.spectator || next.replay,
-      next.friend,
       next.names,
     )
     scene.readOnly = !commands

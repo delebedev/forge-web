@@ -97,8 +97,6 @@ export const metadataSchema = z.object({
   deviceId: z.string(),
   createdAtMs: long,
   journal: journalSchema,
-  /** The archive holds this journal; the next chunk drops the mark. */
-  archived: z.boolean().optional(),
 })
 
 export type ReplayDelta = z.infer<typeof deltaSchema>

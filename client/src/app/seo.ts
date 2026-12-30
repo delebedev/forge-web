@@ -106,7 +106,7 @@ export function pageMeta(routeName: string, params: Record<string, string> = {})
     if (challenge) {
       return {
         title: `${challenge.name} | ${SITE_NAME}`,
-        description: `${challenge.objective} A short puzzle you play in your browser.`,
+        description: `${challenge.mission}. A short puzzle you play in your browser.`,
         robots: NOINDEX_ROBOTS,
       }
     }
@@ -117,7 +117,7 @@ export function pageMeta(routeName: string, params: Record<string, string> = {})
     }
   }
   // Unlisted routes, including dev and parked modes, must not inherit public metadata.
-  if (['friends', 'friend', 'table', 'position'].includes(routeName)) {
+  if (['friends', 'table', 'position'].includes(routeName)) {
     return ROUTE_META['private']!
   }
   return ROUTE_META[routeName] ?? ROUTE_META['not-found']!

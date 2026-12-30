@@ -84,7 +84,6 @@ export function project(
   mulligans = 0,
   paymentHint?: string,
   spectator = false,
-  friend = false,
   names?: PlayerNames,
 ) {
   const seats: NamedSeat[] = (board.seatBoards ?? []).map((seat) => {
@@ -228,7 +227,7 @@ export function project(
   const top = stack[0]
   const rival = activeOpponent
     ? seatName(activeOpponent)
-    : (names?.get(board.opponentSeatId) ?? (friend ? 'Your friend' : 'Opponent'))
+    : (names?.get(board.opponentSeatId) ?? 'Opponent')
   const myTurn = board.activeSeatId === board.viewerSeatId
   const ready = phase === 'mulligan' && prompt?.kind === 'mulligan' && !prompt.waiting
   return {
@@ -285,6 +284,7 @@ export function project(
     message,
     paymentHint,
     payingCost: prompt?.kind === 'selectN' && prompt.payingCost,
+    selectionHeading: prompt?.kind === 'selectN' ? prompt.message : undefined,
     notice: board.actionNotice,
     manaHints: board.manaSourceHints ?? [],
     instruction: prompt?.instruction,
@@ -352,7 +352,7 @@ export function project(
     freeCast: actions.filter((o) => board.freeCastOffers?.includes(legalActionKey(o.action))),
     otherActions: actions.filter((o) => !visible.has(o.id)),
     outcome: board.outcome,
-    source: prompt?.source?.name || top?.source.name,
+    source: prompt?.source?.name || (prompt?.kind === 'selectN' ? undefined : top?.source.name),
     damage: prompt?.kind === 'assignDamage' ? prompt.damageAssigners : [],
     mulligans,
     // The optional request can name a different face or ability than the
@@ -368,7 +368,7 @@ export function project(
         : choices.filter((c) => c.selectedGroup === bottom?.index).map((c) => c.instanceId),
     selectionOutcome:
       prompt?.kind === 'selectN'
-        ? prompt.selectNCandidates.find((c) => c.selected)?.outcome
+        ? (prompt.selectNCandidates.find((c) => c.selected)?.outcome ?? prompt.submitLabel)
         : undefined,
     declineSelection:
       phase === 'select' && prompt?.kind === 'selectN' && prompt.minSelect === 0

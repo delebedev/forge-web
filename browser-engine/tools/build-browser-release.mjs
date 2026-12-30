@@ -26,6 +26,7 @@ const WASM_LOADER = 'wasm/engine-wasm-runtime.js'
 rmSync(objects, { recursive: true, force: true })
 rmSync(join(output, 'wasm'), { recursive: true, force: true })
 rmSync(join(output, 'web'), { recursive: true, force: true })
+rmSync(join(output, 'releases'), { recursive: true, force: true })
 // Earlier releases shipped the engine as jars; a checkout that built one still has them.
 rmSync(join(output, 'lib'), { recursive: true, force: true })
 
@@ -117,8 +118,9 @@ const release = {
   },
 }
 const releaseId = engineId(release)
-writeFileSync(
-  join(output, 'release.json'),
-  `${JSON.stringify({ ...release, releaseId }, null, 2)}\n`,
-)
+const manifest = `${JSON.stringify({ ...release, releaseId }, null, 2)}\n`
+writeFileSync(join(output, 'release.json'), manifest)
+// The same list under the engine's id, for a page of a later build that needs this engine.
+mkdirSync(join(output, 'releases'), { recursive: true })
+writeFileSync(join(output, 'releases', `${releaseId}.json`), manifest)
 console.log(releaseId)

@@ -48,7 +48,7 @@ export class TableHealth {
     gameHealth.table = this.game
   }
 
-  /** The stored game's id, once this page knows it. Two-player rooms store none. */
+  /** The stored game's id, once this page knows it. */
   stored(matchId: string): void {
     if (this.game && matchId.startsWith('browser-')) {
       this.game.matchId = matchId

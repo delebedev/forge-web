@@ -86,6 +86,7 @@ export function drawControls(
 ) {
   const desktop = layout === 'table'
   const confirmButton = byId('confirm')
+  confirmButton.toggleAttribute('data-selection-submit', scene.phase === 'select')
   const secondary = byId('decline')
   if (scene.optional) {
     confirmButton.dataset['optionalResponse'] = 'yes'
@@ -254,17 +255,15 @@ export function drawControls(
         alternative('Cancel')
       }
       display(
-        scene.paymentHint
-          ? 'Pay cost'
-          : scene.step === 'Cleanup'
-            ? 'Discard'
-            : scene.source || 'Choose cards',
-        scene.paymentHint ?? scene.message,
-        scene.payingCost
-          ? 'Pay cost'
-          : scene.selected.length
-            ? (scene.selectionOutcome ?? 'Confirm (' + scene.selected.length + ')')
-            : scene.declineSelection || 'Confirm',
+        scene.paymentHint || scene.selectionHeading || 'Choose cards',
+        [scene.source, scene.message].filter(Boolean).join(' · '),
+        (!scene.selected.length && scene.declineSelection) ||
+          scene.selectionOutcome ||
+          (scene.payingCost
+            ? 'Pay cost'
+            : scene.selected.length
+              ? 'Confirm (' + scene.selected.length + ')'
+              : 'Confirm'),
         'check',
         scene.canSubmit,
       )

@@ -43,7 +43,7 @@ class CiScopeTest(unittest.TestCase):
         for path, kind in {'client/src/ui/Board.module.css': 'web', 'docs/diagram.svg': 'web',
                            'client/src/ui/Board.stories.tsx': 'web', 'client/src/new-feature.ts': 'full',
                            'client/public/README.md': 'full', 'client/tools/fixtures/changelog.md': 'full',
-                           'tools/release/notes/prompt.md': 'web'}.items():
+                           'tools/release/notes/write.md': 'web'}.items():
             with self.subTest(path=path):
                 self.assertEqual(kind, ci_scope.classify_paths([*docs, path]))
 

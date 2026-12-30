@@ -41,6 +41,7 @@ export async function savedPlan(saved: SavedMatch, signal?: AbortSignal): Promis
           request: checkpoint.request,
           stateId: checkpoint.stateId,
           fingerprint: checkpoint.fingerprint,
+          check: checkpoint.check,
           random: checkpoint.random ?? null,
         }
       : null,

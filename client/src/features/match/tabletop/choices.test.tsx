@@ -1,3 +1,6 @@
+import { createFixture } from '../catalogue/fixture-builder'
+import { GameObjectType } from '@engine/generated/gre'
+import { stackEntries } from './stack'
 import { expect, test } from 'bun:test'
 import { renderToStaticMarkup } from 'react-dom/server'
 import type { PromptBinding } from '@engine/runtime/prompts/family'
@@ -86,4 +89,29 @@ test('a Learn card picked from the hand names the discard on the button', () => 
   }
   expect(button()).toContain('Do neither')
   expect(button(102)).toContain('Discard to draw')
+})
+
+test('a decision shows the requesting ability even when the same card has another trigger above it', () => {
+  const { card } = createFixture(201)
+  const parent = card('Wall of Runes')
+  const trigger = (id: number, rulesText: string) => ({
+    ...parent,
+    instanceId: id,
+    objectType: GameObjectType.Ability,
+    rulesText,
+    sourceCard: parent,
+  })
+  const stack = stackEntries([trigger(310, 'Draw two cards.'), trigger(311, 'Scry 1.')], 1)
+  const binding = learn()
+  binding.view.source = { instanceId: parent.instanceId, name: parent.name }
+  binding.view.sourceAbilityId = 311
+  const render = () =>
+    renderToStaticMarkup(
+      <Choices binding={binding} cards={[parent]} stack={stack} inspect={() => {}} />,
+    )
+  expect(render()).toContain('Inspect source Wall of Runes')
+  expect(render()).toContain('Scry 1.')
+  expect(render()).not.toContain('Draw two cards.')
+  delete binding.view.source
+  expect(render()).not.toContain('Inspect source')
 })

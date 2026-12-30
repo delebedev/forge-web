@@ -25,16 +25,24 @@ function release(files: Record<string, Buffer>, path = 'catalog/card-images.json
     bytes: bytes.byteLength,
     sha256: hash,
   }
-  writeFileSync(
-    join(root, 'browser-engine/release.json'),
-    JSON.stringify({ schemaVersion: 2, assets: [asset] }),
-  )
+  const manifest = JSON.stringify({ schemaVersion: 2, assets: [asset], releaseId: 'engine' })
+  writeFileSync(join(root, 'browser-engine/release.json'), manifest)
+  mkdirSync(join(root, 'browser-engine/releases'))
+  writeFileSync(join(root, 'browser-engine/releases/engine.json'), manifest)
   return root
 }
 
 describe('releaseAssetProblems', () => {
   test('an asset at its plain path with the manifest size and hash passes', () => {
     expect(releaseAssetProblems(release({ 'catalog/card-images.json.br': bytes }))).toEqual([])
+  })
+
+  test('a release that later pages cannot find by its engine is refused', () => {
+    const root = release({ 'catalog/card-images.json.br': bytes })
+    rmSync(join(root, 'browser-engine/releases/engine.json'))
+    expect(releaseAssetProblems(root)).toEqual([
+      'releases/engine.json: missing or not the same as release.json',
+    ])
   })
 
   test('an asset only under objects/ is missing', () => {

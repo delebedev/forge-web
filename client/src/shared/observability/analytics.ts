@@ -193,6 +193,12 @@ export type RecoveryStateSequence = {
 /** `decision-differs`: whether the replay lacked the saved request or had it changed, and its type name. */
 export type RecoveryDecision = { found: 'absent' | 'changed'; request: string }
 
+/** The engine a saved game was replayed on: its own, still today's or replaced since, or another. */
+export type ReplayEngine = 'same' | 'earlier' | 'new'
+
+/** Why a saved game could not run on its own engine. */
+export type OwnEngineLoss = 'files-gone' | 'protocol-differs'
+
 /** How far a reopening got: starting the engine and match, replaying the inputs, or saving. */
 export type ReopeningStep = 'start' | 'replay' | 'save'
 
@@ -349,6 +355,9 @@ export function trackGameResume(
     turn?: number
     ageMs?: number
     crossBuild?: true
+    replayEngine?: ReplayEngine
+    /** Only with `replayEngine` `new`. */
+    ownEngine?: OwnEngineLoss
     sequence?: RecoveryStateSequence
     decision?: RecoveryDecision
     /** Players and battlefield objects at the saved decision. */
@@ -358,9 +367,13 @@ export function trackGameResume(
     reopened?: number
     /** The browser killed the page that held the match. */
     pageDied?: true
-    /** `failed` and `unfinished`: how far it got. */
+    /** `failed` and `unfinished`: which stage it reached. */
     step?: ReopeningStep
     inputsDone?: number
+    inputsTotal?: number
+    sinceMoveMs?: number
+    hidden?: boolean
+    hiddenMs?: number
   } = {},
 ): void {
   track(EVENTS.GAME_RESUME, {
@@ -378,12 +391,20 @@ export function trackGameResume(
     ...(detail.turn != null ? { turn: detail.turn } : {}),
     ...(detail.ageMs != null ? { age_ms: Math.max(0, Math.round(detail.ageMs)) } : {}),
     ...(detail.crossBuild ? { cross_build: true } : {}),
+    ...(detail.replayEngine ? { replay_engine: detail.replayEngine } : {}),
+    ...(detail.ownEngine ? { own_engine: detail.ownEngine } : {}),
     ...(detail.players != null ? { players: detail.players } : {}),
     ...(detail.boardObjects != null ? { board_objects: detail.boardObjects } : {}),
     ...(detail.reopened != null ? { reopened: detail.reopened } : {}),
     ...(detail.pageDied ? { page_died: true } : {}),
     ...(detail.step ? { step: detail.step } : {}),
     ...(detail.inputsDone != null ? { inputs_done: detail.inputsDone } : {}),
+    ...(detail.inputsTotal != null ? { inputs_total: detail.inputsTotal } : {}),
+    ...(detail.sinceMoveMs != null
+      ? { since_move_ms: Math.max(0, Math.round(detail.sinceMoveMs)) }
+      : {}),
+    ...(detail.hidden != null ? { hidden: detail.hidden } : {}),
+    ...(detail.hiddenMs != null ? { hidden_ms: detail.hiddenMs } : {}),
     ...recoverySequenceData(detail.sequence),
     ...recoveryDecisionData(detail.decision),
   })

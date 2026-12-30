@@ -1,3 +1,4 @@
+import { PROMPT_IDS } from '@engine/generated/prompt-catalog'
 /**
  * Owns the staged sequence; choosing an unplaced ID appends it and choosing a
  * placed ID removes it. Submission requires each offered ID exactly once.
@@ -5,6 +6,7 @@
  */
 import { orderCandidateView, orderContextLabel } from '@engine/state/gre-candidates'
 import type { OrderPromptView } from '@engine/state/gre-prompt-types'
+import { promptCardId, requestSource } from '@engine/state/gre-tables'
 import { OrderingType, type GREToClientMessage } from '@engine/generated/gre'
 import type { PromptContext, PromptFamily } from './family'
 
@@ -15,6 +17,9 @@ export function orderPrompt(message: GREToClientMessage): PromptFamily | null {
   }
   const ids = req.ids ?? []
   const orderingContext = req.orderingContext ?? 0
+  const top = message.prompt?.promptId === PROMPT_IDS.ORDER_LIBRARY_TOP
+  const bottom = message.prompt?.promptId === PROMPT_IDS.ORDER_LIBRARY_BOTTOM
+  const sourceId = top || bottom ? promptCardId(message.prompt) : undefined
   const offered = new Set(ids)
   let selected: number[] = []
   const valid = () =>
@@ -28,12 +33,19 @@ export function orderPrompt(message: GREToClientMessage): PromptFamily | null {
     const view: OrderPromptView = {
       kind: 'order',
       interactionKey,
-      message: 'OrderReq',
+      ...requestSource(sourceId, context.tables, context.cardMeta, context.viewerSeatId),
+      message: top
+        ? 'Order cards on top of the library'
+        : bottom
+          ? 'Order cards on the bottom of the library'
+          : 'OrderReq',
       orderCandidates: ids.flatMap((id) => {
         const candidate = orderCandidateView(id, selected, context.tables, context.cardMeta)
         return candidate ? [candidate] : []
       }),
-      orderContextLabel: orderContextLabel(orderingContext),
+      orderContextLabel: top
+        ? 'Choose the card to be drawn first, then the rest in order.'
+        : orderContextLabel(orderingContext),
       canSubmit: valid(),
     }
     return { ...view, instruction: orderInstruction({ ...view, waiting: context.waiting }) }

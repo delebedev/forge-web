@@ -65,6 +65,32 @@ test('puzzles and recovery also start on a bare playmat', () => {
   }
 })
 
+test('an embedded puzzle leaves loading, the objective and options to its host', () => {
+  const render = (hosted: boolean) =>
+    renderToStaticMarkup(
+      <GrePlay
+        browserPhase="active"
+        initialConfig={{ gameType: 'puzzle', label: 'Open Mana', objective: 'Win this turn' }}
+        onEmbedState={hosted ? () => {} : undefined}
+      />,
+    )
+  expect(render(true)).not.toContain('Opening puzzle')
+  const snapshot = spyOn(greStore, 'snapshot').mockReturnValue(outcomeBoard())
+  try {
+    greStore['publish']()
+    const hosted = render(true)
+    const standalone = render(false)
+    for (const label of ['Puzzle objective', 'Board options', 'Report a bug']) {
+      expect(hosted).not.toContain(label)
+      expect(standalone).toContain(label)
+    }
+    expect(hosted).toContain('Battlefield')
+  } finally {
+    snapshot.mockRestore()
+    greStore['publish']()
+  }
+})
+
 test('a private table keeps its options available before the deal', () => {
   const html = renderToStaticMarkup(
     <GrePlay browserPhase="active" privateTable={{ controls: <button>Leave table</button> }} />,

@@ -1,7 +1,7 @@
 /** The tables and draft pods a planned stop leaves for the next start, in one file. It holds browser ids: never log its content. */
 import { linkSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { z } from 'zod'
-import { PodCheckpointSchema, PodStateSchema, PodViewSchema } from './contract/pod-wire.ts'
+import { PodCheckpointSchema, PodStateSchema, PodViewSchema } from '../contract/pod-wire.ts'
 import {
   RelayPageSchema,
   TABLE_SEATS,
@@ -10,10 +10,10 @@ import {
   TableNameSchema,
   TableSeatSchema,
   TableStateSchema,
-} from './contract/table-wire.ts'
-import { Logger } from './platform/log.ts'
-import { personAt, type Pod } from './pod-state.ts'
-import type { Table } from './table-lobby.ts'
+} from '../contract/table-wire.ts'
+import { Logger } from '../platform/log.ts'
+import { personAt, type Pod } from './pods/state.ts'
+import type { Table } from './tables/lobby.ts'
 
 /** Raise it when an older server would misread the file. */
 const VERSION = 1

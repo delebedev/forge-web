@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test'
 import { readFileSync } from 'node:fs'
 import { metaTags, pageMeta, PUBLIC_META } from './seo'
 import { initialPageMeta, nginxRoutes, renderHtml, sitemap, STATIC_META } from '../../tools/seo'
+import { BROWSER_CHALLENGES } from '../features/challenges/browser-challenges'
 import { CHANGELOG_FOCUS } from '../features/changelog/ChangelogPage'
 
 test('public HTML and sitemap agree on canonical URLs without stale metadata', () => {
@@ -27,6 +28,14 @@ test('public HTML and sitemap agree on canonical URLs without stale metadata', (
   expect(pageMeta('decks').description).not.toContain('Arena card catalog')
 })
 
+test('a puzzle preview describes the mission without giving away the hint', () => {
+  for (const puzzle of BROWSER_CHALLENGES) {
+    const meta = pageMeta('browser-challenge', { challengeId: puzzle.id })
+    expect(meta.description).toContain(puzzle.mission)
+    expect(meta.description).not.toContain(puzzle.objective)
+  }
+})
+
 test('challenge and utility routes are noindex', () => {
   for (const challengeId of ['bolt-face', 'random', 'missing', 'toString', '__proto__']) {
     expect(pageMeta('challenges', { challengeId }).robots).toContain('noindex')
@@ -37,7 +46,6 @@ test('challenge and utility routes are noindex', () => {
     'decks',
     'game',
     'match',
-    'friend',
     'friends',
     'table',
     'dev',
@@ -77,7 +85,6 @@ test('valid initial routes never flash a not-found page before JavaScript mounts
     '/decks',
     '/decks/my-deck',
     '/match/constructed',
-    '/play/friend',
     '/play/friends',
     '/play/table',
   ]) {
@@ -95,6 +102,7 @@ test('valid initial routes never flash a not-found page before JavaScript mounts
     '/roadmap',
     '/dev/board',
     '/challenges',
+    '/play/friend',
     '/play/replay',
     '/toString',
   ]) {

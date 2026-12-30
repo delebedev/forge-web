@@ -14,6 +14,7 @@ import { DECISION_REQUEST_TYPES } from '@engine/wire/gre-decisions'
 import { BrowserReplayCollector } from '@engine/replay/browser-replay-collector'
 import type { TranscriptBundle } from '@engine/replay/gre-transcript'
 import type { BrowserEngine, BrowserMatch } from './browser-engine'
+import { FrameChain, type FrameCheck } from './frame-chain'
 import type { GreFrameBatch } from '../runtime/gre-frame-source'
 import type { GreStartConfig } from '../runtime/start'
 import type { SavedCheckpoint } from '../runtime/saved-match'
@@ -23,6 +24,7 @@ import type {
   RecoveryStateSequence,
 } from '@shared/observability/analytics'
 
+/** Time to start recovery, then time without a completed replay move. */
 export const BROWSER_RECOVERY_TIMEOUT_MS = 240_000
 
 /** A recovery replay that cannot continue the saved match, with why. */
@@ -141,6 +143,8 @@ export type ReplayPlan = {
     request: GREToClientMessage
     stateId: number
     fingerprint: string
+    /** Set by a save: on its own engine this replaces every comparison the page makes itself. */
+    check?: FrameCheck
     /**
      * Where the engine's random stream stood when the answer arrived, null when unknown: a stream
      * that moved elsewhere is another game, also while the board still looks the same.
@@ -222,6 +226,9 @@ export async function journalPlan(
   }
 }
 
+/** The opening handshake counts as one move, as does each later resync. */
+export const replayMoveCount = (plan: ReplayPlan) => 1 + plan.prefix.length + plan.tail.length
+
 /** Every request a save can stand at, for telling which one a replay reached. */
 const SAVED_REQUEST_TYPES = new Set<number>([
   ...DECISION_REQUEST_TYPES,
@@ -235,7 +242,8 @@ const SAVED_REQUEST_TYPES = new Set<number>([
  * Rebuild through the plan's target, check it, send the tail, and hand back the board for the
  * store. `history` is every GRE message the replay delivered before the resync, so the client can
  * rebuild what it sums over a game (commander damage, the game log); `batches` are the resync and
- * the tail's frames; `request` is the target request when there is no tail to answer it.
+ * the tail's frames; `frames` counts every frame of both; `request` is the target request when there
+ * is no tail to answer it.
  */
 export async function replayBrowserMatch(
   engine: BrowserEngine,
@@ -295,6 +303,7 @@ export async function replayBrowserMatch(
   let sentCount = 0
   const history: GREToClientMessage[] = []
   const batches: GreFrameBatch[] = []
+  const frames = new FrameChain()
   let failure: Error | null = null
   match.source.start({
     onOpen() {},
@@ -319,6 +328,7 @@ export async function replayBrowserMatch(
         failure = differs('decision-differs')
       }
       collector.incoming(batch.messages)
+      frames.add(batch)
       if (hydrating) {
         batches.push(batch)
       } else {
@@ -342,7 +352,7 @@ export async function replayBrowserMatch(
     return random
   }
   const bootstrap = await buildBootstrapMessages(match.matchId, plan.viewerSeatId)
-  const total = 1 + plan.prefix.length + plan.tail.length
+  const total = replayMoveCount(plan)
   let done = 0
   const latestDecision = (messages: GREToClientMessage[], types = DECISION_REQUEST_TYPES) => {
     for (let i = messages.length - 1; i >= 0; i--) {
@@ -389,15 +399,22 @@ export async function replayBrowserMatch(
   // answer the requests they were given.
   let checkpoint: SavedCheckpoint | null = null
   if (target) {
-    const request = plan.verifyReopened
-      ? latestDecision(history)
-      : [...history].reverse().find((message) => message.type === target.request.type)
+    const check = frames.check()
+    // The same engine sent the same bytes. Other bytes can still be the same game: a settings reply
+    // at another point of a computer turn renumbers the messages after it. The board then decides.
+    const same = !crossBuild && target.check?.version === 1 && target.check.frames === check?.frames
+    const request = same
+      ? history.find((message) => message.msgId === target.request.msgId)
+      : plan.verifyReopened
+        ? latestDecision(history)
+        : [...history].reverse().find((message) => message.type === target.request.type)
     if (
       !request ||
-      ((crossBuild || plan.verifyReopened) &&
-        (request.msgId !== target.request.msgId ||
-          request.gameStateId !== target.request.gameStateId)) ||
-      JSON.stringify(decision(request)) !== JSON.stringify(decision(target.request))
+      (!same &&
+        (((crossBuild || plan.verifyReopened) &&
+          (request.msgId !== target.request.msgId ||
+            request.gameStateId !== target.request.gameStateId)) ||
+          JSON.stringify(decision(request)) !== JSON.stringify(decision(target.request))))
     ) {
       throw requestDiffers(target.request.type, history)
     }
@@ -412,7 +429,8 @@ export async function replayBrowserMatch(
         actual: stateId,
       })
     }
-    if (target.fingerprint !== stateFingerprint(history)) {
+    const fingerprint = stateFingerprint(history)
+    if (!same && target.fingerprint !== fingerprint) {
       throw differs('state-differs')
     }
     // The board shows the visible zones only: a shuffle or an AI's random pick can differ with
@@ -421,8 +439,12 @@ export async function replayBrowserMatch(
     if (target.random != null && (await engine.randomPosition()) !== target.random) {
       throw differs('random-differs')
     }
+    // As this page and this engine see it, for the next resume.
     checkpoint = {
-      ...target,
+      request,
+      stateId,
+      fingerprint,
+      check,
       random: target.random ?? undefined,
       inputCount: sentCount,
     }
@@ -492,7 +514,7 @@ export async function replayBrowserMatch(
   ) {
     throw requestDiffers(target?.request.type, resync)
   }
-  return { collector, history, batches, request, checkpoint }
+  return { collector, history, batches, frames, request, checkpoint }
 }
 
 /** Journal messages are stored decoded GRE messages; the journal itself is untyped JSON. */

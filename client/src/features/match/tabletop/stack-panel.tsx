@@ -5,7 +5,7 @@ import type { Scene } from './projection'
 
 type Entries = Scene['stack']
 
-function StackFace({ entry }: { entry: Entries[number] }) {
+export function StackFace({ entry }: { entry: Entries[number] }) {
   const { source, ability, effect, damage, cause, target } = entry
   return (
     <ComposedCardBody

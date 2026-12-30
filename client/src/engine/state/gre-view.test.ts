@@ -209,6 +209,13 @@ test('optional actions prefer localized ability text and retain source context',
     title: 'Optional action for Arabella',
     detail: 'Choose whether to move Target card.',
   })
+  expect(
+    optionalActionPresentation(
+      { optionalActionMessage: { sourceId: 100, recipientIds: [102], optionalActionTypes: [22] } },
+      optionalTables,
+      new Map(),
+    ).detail,
+  ).toBe('Choose whether to move this card.')
 })
 
 test('the command-zone choice names the commander, the command zone and where it stays', () => {

@@ -189,7 +189,9 @@ older tab cannot bring it back. A same-engine resume rotates the writer but
 carries over any spent trial.
 
 Once the destination build is confirmed, the trial's deadline is 60 seconds
-from rebuild start. Each saved attempt can try cross-build resume only once,
+from rebuild start. Each completed replay move restarts those 60 seconds.
+Same-engine recovery uses 240 seconds and also restarts on each completed move.
+Each saved attempt can try cross-build resume only once,
 even after another release. Cancellation before the trial claim commits does
 not spend it. A timeout or worker close before promotion commits leaves the
 original in place. If the worker closes after commit, the destination save

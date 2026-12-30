@@ -10,6 +10,8 @@ import {
 } from '@features/match/prompts/ChoiceLabel'
 import { ComposedCardBody } from '@shared/cards/ComposedCardBody'
 import { matchesCardName } from '@shared/cards/card-search'
+import { StackFace } from './stack-panel'
+import type { Scene } from './projection'
 import { Decision } from './decision'
 import { card, type Card } from './cards'
 
@@ -149,6 +151,7 @@ export function Choices({
   inspect,
   notice,
   source: proposedSource,
+  stack = [],
 }: {
   binding: PickBinding
   context?: GroupingContext
@@ -156,12 +159,38 @@ export function Choices({
   inspect: (c: Card) => void
   notice?: string
   source?: string
+  stack?: Scene['stack']
 }) {
   const [query, setQuery] = useState('')
   const [all, setAll] = useState(false)
   const { view } = b
   // Pending triggers have separate sources. The stack top may be unrelated.
-  const source = b.kind === 'selectN' && b.view.automaticAction ? undefined : proposedSource
+  const orderingTriggers = b.kind === 'selectN' && b.view.automaticAction
+  const source = orderingTriggers ? undefined : (proposedSource ?? view.source?.name)
+  const sourceId = orderingTriggers ? undefined : view.source?.instanceId
+  const entry = sourceId && stack.find((s) => s.id === (view.sourceAbilityId ?? sourceId))
+  const model = sourceId && cards.find((c) => c.instanceId === sourceId)
+  const origin = entry ? entry.source : model ? card(model) : undefined
+  const reference = origin && !origin.view.faceDown && (
+    <button
+      type="button"
+      className="decision-source"
+      aria-label={'Inspect source ' + origin.name}
+      onClick={() => inspect(origin)}
+    >
+      <span className="decision-face">
+        {entry ? (
+          <StackFace entry={entry} />
+        ) : (
+          <ComposedCardBody card={origin.face} showFaceRules />
+        )}
+      </span>
+      <span>
+        {entry ? entry.owner + ' · ' : ''}
+        {origin.name}
+      </span>
+    </button>
+  )
   const search = b.kind === 'search' ? b.view : undefined
   const group = b.kind === 'group' ? b.view : undefined
   const rows: Pick[] =
@@ -181,7 +210,9 @@ export function Choices({
               }))
             : b.view.selectNCandidates
   const chosen = rows.filter((c) => c.selected || c.position != null).length
-  const outcome = rows.find((c) => c.selected)?.outcome
+  const outcome =
+    rows.find((c) => c.selected)?.outcome ?? (b.kind === 'selectN' ? b.view.submitLabel : undefined)
+  const unit = b.kind === 'selectN' ? b.view.weightUnit : undefined
   const textChoices = rows.every((c) => c.staticChoice && c.name.trim())
   const hasOthers = rows.some((c) => c.sought === false)
   const visible = rows.filter(
@@ -241,14 +272,12 @@ export function Choices({
   const skip = b.kind === 'search' && b.view.canFail && !chosen
   const label =
     b.kind === 'selectN' && b.view.payingCost
-      ? 'Pay cost'
+      ? (outcome ?? 'Pay cost')
       : empty
         ? (b.view.declineLabel ?? 'Choose none')
         : b.kind === 'order'
           ? 'Confirm order'
-          : chosen
-            ? (outcome ?? 'Confirm (' + chosen + ')')
-            : 'Done'
+          : (outcome ?? (chosen ? 'Confirm (' + chosen + ')' : 'Done'))
   function toggle({ instanceId: id, targetIndex }: Pick) {
     if (b.kind === 'targets') {
       if (targetIndex != null) {
@@ -278,7 +307,7 @@ export function Choices({
         ? 'Selection ' + b.view.candidates[c.targetIndex].targetIdx
         : '',
 
-      c.weight != null && c.weight !== 1 ? c.weight + ' toward total' : '',
+      c.weight != null && (unit || c.weight !== 1) ? c.weight + ' ' + (unit ?? 'toward total') : '',
     ]
       .filter(Boolean)
       .join(' · ')
@@ -346,6 +375,7 @@ export function Choices({
       kind={b.kind}
       heading={heading}
       source={source}
+      reference={reference}
       notice={notice}
       hint={[source && !heading.includes(source) ? source : '', detail].filter(Boolean).join(' · ')}
       disabled={!b.controls || !!view.waiting}
@@ -369,6 +399,7 @@ export function Choices({
           ) : (
             <button
               className="cast-submit"
+              data-selection-submit={b.kind === 'selectN' ? '' : undefined}
               disabled={!view.canSubmit}
               onClick={() => void b.controls?.submit()}
             >

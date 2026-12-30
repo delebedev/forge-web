@@ -2,6 +2,7 @@ import type { GREToClientMessage } from '@engine/generated/gre'
 import { withoutPastedName } from '@shared/cards/pasted-deck-id'
 import { done, request, untilAborted } from './saved-match-idb'
 import type { GreStartConfig } from './start'
+import type { FrameCheck } from '@engine/worker/frame-chain'
 
 /**
  * The browser match this browser was last playing, kept in IndexedDB as it is played so a reload,
@@ -11,7 +12,7 @@ import type { GreStartConfig } from './start'
  */
 
 /** How long a saved match can still be resumed. */
-export const SAVED_MATCH_TTL_MS = 24 * 60 * 60 * 1000
+export const SAVED_MATCH_TTL_MS = 4 * 24 * 60 * 60 * 1000
 
 /** The request the player last answered, and the board they answered it on. */
 export type SavedCheckpoint = {
@@ -20,7 +21,10 @@ export type SavedCheckpoint = {
   request: GREToClientMessage
   /** The highest game state id the player had seen. */
   stateId: number
+  /** The board as the page that saved it projected it: all a replay on another engine can compare. */
   fingerprint: string
+  /** What the engine had sent, for a replay on the same engine; absent in older saves. */
+  check?: FrameCheck
   /** Where the engine's random stream stood when the answer arrived, when known. */
   random?: number
 }

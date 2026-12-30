@@ -28,7 +28,7 @@ window controls overlay) and `browser` otherwise. Entering fullscreen during a
 match keeps the launch value. Use `visit-start` to compare document loads by
 mode. A load can be a reload and does not count an installation.
 
-Private tables at `/play/friends`, `/play/friend` and `/play/table` send page views, without the
+Private tables at `/play/friends` and `/play/table` send page views, without the
 invite, and session replay of everything but the game. They send no custom events, identity, Web
 Vitals or browser error reports. A linked position at `/play/position` sends nothing. Entering
 private play loads a separate document. Its limits last until the document closes, including visits
@@ -40,35 +40,16 @@ lists the seats people played. It holds every hand, so only the operator routes 
 typed name. Guests upload nothing, and a failed upload neither stops the game nor sends an error report. Everyone's
 board has the game's match id, so a bug report from the host or a guest leads to the file. The table log below has
 no match id. A concession answers no prompt, so one made while the engine is working can land a few
-messages earlier or later when the game is run again. Games at `/play/friend` and `/play/position` are not stored.
+messages earlier or later when the game is run again. Games at `/play/position` are not stored.
 
 Umami's page views show visits to the table pages. Tables, joins and games are
-counted only from the relay's server log. For the
-two-player rooms it writes
-INFO lines when a table is created, a guest joins or rejoins, a table ends (with
-its reason, duration, whether a guest ever joined, and relayed message and byte
-totals) and a creation is refused (busy host, rate limit, capacity). Every ended
-line says where the table was (`stage`: lobby, loading, playing or finished) and
-how many games started there (`games`). When the host's page closes its own
-table, its close reason gives both, plus why (`cause`: `close` for a closed tab,
-reload or navigation, `left` for Leave table, `guest-left`, `claimed`, `away`,
-`failed` for an engine failure, `protocol`), and `stageFrom` is `host`.
-Otherwise `stageFrom` is `relay`: the relay reads only each packet's kind byte,
-a game frame's round and the kind of a `loading`, `start`, `finished`, `vote`
-or `reset` control. It sees a game end only when a player votes for the next
-one or a guest rejoins a finished table, so a quiet table after a game reads
-`playing`.
-A host-left line without `cause` means the host's connection dropped without
-saying, for example a crash or lost network. Each line carries the number of
-open tables and tables with a guest. A table appears as a random id made only
-for these lines. Created, joined and ended lines name the host's browser
-(`host`), and joined and ended lines the guest's (`guest`), by the first 12 hex
-digits of a SHA-256 of its relay cookie, so returning browsers are countable; a
-signed-in player adds the account UUID (`hostAccount`, `guestAccount`). Lines
-never carry invite codes, socket paths, browser session cookies, client
-addresses or game content.
+counted only from the relay's server log. A table appears as a random id made
+only for these lines. Its `host` is the first 12 hex digits of a SHA-256 of its
+relay cookie, so returning browsers are countable. If signed in, the host's
+account UUID appears as `hostAccount`. Lines never carry invite codes, socket
+paths, browser session cookies, client addresses or game content.
 
-Tables for up to four people write one line each, `Table closed`, when they end:
+Tables write one line each, `Table closed`, when they end:
 `reason` (`host-closed`, `host-gone`, `shutdown` or `reservation-ended`), `format`, `stage` (lobby,
 starting or playing), `games`, `guests`, `rejoins`, `durationS`, `messages`,
 `bytes`, `open`, and the host's `host` and `hostAccount` as above. `pod` is true
@@ -127,39 +108,36 @@ tabs never load it. `client/src/shared/observability/session-replay.ts` is the w
   problem it shows, and heatmap rows (clicks, scrolls and mouse moves) after seven days.
 
 Match replay journals are separate product diagnostics. They contain one
-player seat's match traffic and every message the people in the game sent to the engine. The server's disk only holds a game until the replay archive
-has it, and is read through the operator routes; anyone with the bucket's key reads
-the archive. Both limits, 512 MiB in total and 32 MiB per match, are server-configurable.
+player seat's match traffic and every message the people in the game sent to the engine.
+Operator routes read the disk and archive; anyone with the bucket's key can read the archive.
+Both limits, 512 MiB in total and 32 MiB per match, are server-configurable.
 
 ### Replay archive
 
 With a bucket configured, the archive keeps every uploaded game for good
-(`server/replays/archive.ts`). Without one, games are deleted from the disk after 7 days.
+(`server/replays/archive.ts`). Without one, games stay on disk until deleted by an operator;
+the size limit still refuses uploads that do not fit.
 [Four settings](deployment.md#what-one-server-needs)
 name it. Any S3-compatible bucket works; keep it private, with a key
 that reaches only that bucket.
 
-- **When:** each minute, one at a time, games that ended and games silent for 30
-  minutes, once an [older server](deployment.md#replace-it) has
-  stopped.
-- **Leaving the disk:** a finished game as soon as the archive has it, an unfinished one when
-  the archive has it and 6 hours passed since its last chunk. A chunk that arrives during the
-  copy keeps the game on disk until it is copied again.
-- **Who played:** the server's disk keeps the device and attempt id while a game uploads, to
-  check who may add to it. The archived file and the operator export hold none of them. They keep what
-  runs the game again: seed, decks, inputs and engine build.
+- **When:** each minute, one at a time, games that ended and games silent for six hours,
+  once an [older server](deployment.md#replace-it) has stopped.
+- **Leaving the disk:** only once the archive confirms it holds the game. A chunk that
+  arrives during the copy can keep the game on disk until the updated game is due again.
+- **Who played:** the disk journal keeps the device and attempt IDs to check who may add to it.
+  Without an archive, those IDs stay on disk until an operator deletes the game. The archived file
+  and operator export omit both IDs and keep what runs the game again: seed, decks, inputs and engine build.
 - **What:** `<yyyy>/<mm>/<dd>/<match>.jsonl.zst`, dated by the game's first upload. The first line is the header and status, the later lines
-  are the uploaded chunks. A game that goes on replaces its file; a shorter copy never
-  replaces a longer one.
+  are the uploaded chunks. After a game leaves the disk, a later chunk cannot continue it,
+  but a resent start can make a new journal. A shorter copy never replaces a longer one.
 - **Reading a game:** `GET /api/operator/replays/<match>` with the operator token looks on disk, then
   for the most complete file in the archive, under each day since its first game.
   `bun tools/dev/open-archived-replay.ts <file>` writes the `.greplay.json` the operator
   export would give.
-- **Failures:** the journal's commit record says which state the archive holds, so a failed
-  upload or a restart leaves the game due; a game that failed is tried again after the
-  others. `/api/health` reports `replayArchive`: the games `pending`; since the start, the
-  games archived (`archived`, a resumed game again) and the failed attempts (`failures`, a game that
-  keeps failing each time).
+- **Failures:** a failed upload leaves the journal on disk and is retried after other due games.
+  `/api/health` reports `replayArchive`: due games still on disk (`pending`), games confirmed
+  by the archive since startup (`archived`), and failed attempts since startup (`failures`).
 - **Load:** a journal is parsed only when the archive already has a copy to compare with, and decompression and compression run off the
   main thread.
 - **Deleting a game:** `DELETE /api/operator/replays/<match>` with the operator token removes it from disk
@@ -171,7 +149,7 @@ that reaches only that bucket.
 Replay storage runs one operation at a time, with at most eight admitted requests waiting.
 Beyond that it answers HTTP 503 with `Retry-After: 10`. A chunk that would exceed the
 total limit gets 503 with `Retry-After: 60`: nothing is deleted to make room, so uploads
-wait until the archive has taken games off the disk. The browser keeps what it could not
+wait for the archive or an operator to remove a game. The browser keeps what it could not
 send and tries again; the match is not affected.
 A browser journal is append-only: each chunk is stored as one gzip member, so an
 upload costs the chunk's size rather than the journal's. The journal's metadata
@@ -179,8 +157,8 @@ holds its header, merged status and committed length; it is the commit record,
 and bytes past that length are discarded by the next append. Export merges the members into
 ordinary JSON. The per-match limit applies to decoded JSON, while the total
 counts stored bytes including metadata.
-Maintenance runs at startup and hourly. It deletes the games that may leave, removes
-writes that never finished and counts the bytes in use again. It keeps a journal whose
+Maintenance runs at startup and hourly. It removes writes that never finished
+and counts the bytes in use again. It keeps a journal whose
 commit record it cannot read. The replay directory is exclusively server-owned.
 
 Browser-local replay journals use the same viewer format but originate in the
@@ -279,8 +257,9 @@ an invalid checker reply (`checker_invalid_reply`), and a browser that cannot ru
 ### Which game an event is about
 
 `match_id` is made for statistics: `stats-` and the id of the game's first attempt. A reload, a resume,
-"Recover game" and a lost page keep it, so the events of one game share it. The stored game has no attempt id, and no
-event carries the game's seed, so ordinary statistics never lead to a stored game.
+"Recover game" and a lost page keep it, so the events of one game share it. The disk journal can be
+matched to statistics by its attempt ID while it remains on disk. Archived games and operator exports
+omit the attempt ID, and no event carries the game's seed.
 
 Events that report a fault also carry `stored_match_id`, the id the game is stored and exported under:
 
@@ -373,7 +352,7 @@ search whose time limit the saved AI cuts do not record) or `replay-threw`
 reports tag it as `failure_recovery_reason`.
 A browser match is saved in IndexedDB as it is played (each input as it is sent,
 and the request each answer replied to), so a page that went away can resume it
-for 24 hours. A reloaded match page checks the live release before reading the
+for four days. A reloaded match page checks the live release before reading the
 save and can refresh once before resuming (`game-resume` `via=reload`);
 any other page offers it once per match (`offered`), and the player resumes it
 (`via=offer`) or lets it go (`declined`, followed by `browser-lifecycle` `left`).
@@ -404,11 +383,22 @@ When a page goes away during a reopening, the next page load that reopens the ma
 `unfinished` for it, with `step` (`start`: starting the engine and match, `replay`, `save`),
 `inputs_done` (moves replayed, up to a second old) and `reason`: `page-died`, or `page-left`
 when the player closed or reloaded the page. `failed` carries the same `step` and `inputs_done`.
+For a rebuild that ended (`resumed` or `failed`), `duration_ms` covers the whole attempt.
+`inputs_done` and `inputs_total` count moves as shown during replay once the plan is known
+(each handshake counts once, unlike `inputs`, which counts saved messages). `since_move_ms`
+measures time since the last completed move, absent before the first. `hidden` says whether
+the page was hidden at the end; `hidden_ms` counts time hidden during the attempt.
 After two reopenings in a row that failed or whose page died, a reloaded match page does not try
 again: it sends `failed` with `reason=retries-stopped`, keeps the save and shows the saved game
 notice on the setup page, where the player can try again. A reopening that works starts the
 count again; `page-left` does not count.
-Cross-build solo resume is enabled by default in production builds.
+`resumed` and `failed` carry `replay_engine`, the engine the match was rebuilt on: `same` (no
+release changed it), `earlier` (its own, which a later release replaced) or `new` (today's, although
+the match began on another). `new` also carries `own_engine`, why its own could not run: `files-gone`
+or `protocol-differs`. Neither is there when the page could not look the engines up. A match that meets
+another engine is `earlier` or `new`: its refusals are `failed` with a `reason` about the replay.
+Pages from before this field sent neither value.
+Cross-build solo resume is enabled by default in production builds. It runs only with `replay_engine=new`.
 `resumed` and `failed` can carry `cross_build=true`. Count these separately
 from ordinary resume. Older pages used `cross-build-unverified` for all of
 these cases:

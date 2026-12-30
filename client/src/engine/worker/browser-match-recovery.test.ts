@@ -1,6 +1,7 @@
 import { expect, it, mock, spyOn } from 'bun:test'
 import { AnnotationType, GREMessageType, ZoneType } from '@engine/generated/gre'
 import { applyGsm, EMPTY_GAME_STATE } from '@engine/state/gre-accumulator'
+import { GameReleases } from '@engine/runtime/game-releases'
 import { openPractice } from '@engine/runtime/practice'
 import {
   buildGreWrapper,
@@ -10,8 +11,12 @@ import {
 } from '@engine/wire/gre-proto'
 import { buildBootstrapMessages } from '@engine/wire/gre-bootstrap'
 import { BrowserReplayCollector } from '@engine/replay/browser-replay-collector'
+import { commitRebuiltSave, GreMatchSaver } from '@engine/runtime/gre-match-saver'
+import { MemorySavedMatches } from '@engine/runtime/saved-match'
+import { savedPlan } from '@engine/runtime/saved-match-plan'
 import { BrowserMatchSource } from './browser-match-source'
 import { BrowserEngineFailure, BrowserEngine } from './browser-engine'
+import type { BrowserRelease } from './browser-release'
 import type { BrowserRecoveryReason } from '@shared/observability/analytics'
 import {
   BrowserRecoveryError,
@@ -516,7 +521,9 @@ it('indexes the verified checkpoint into the rebuilt inputs for another reload',
     plan,
     AbortSignal.timeout(1000),
   )
-  expect(result.checkpoint).toEqual({ ...plan.target!, inputCount: 3, random: 40 })
+  expect(result.checkpoint).toMatchObject({ ...plan.target!, inputCount: 3, random: 40 })
+  // Recover game compares boards; the save it leaves can be checked on its engine from now on.
+  expect(result.checkpoint?.check).toEqual({ version: 1, frames: expect.any(String) })
   expect(journalPayloads(result.collector.snapshot('saved'))).toEqual(f.sent)
 })
 
@@ -786,7 +793,7 @@ for (const mismatch of ['wrong-id', 'wrong-offers'] as const) {
   })
 }
 
-it('disconnects practice once when its engine fails after the decision reopens', async () => {
+it("practises on the game's own engine, and disconnects once when that fails", async () => {
   const f = await fixture(false, false, 'full', false, 'actions', 'same')
   const answers = f.journal.events!.filter((event) => event.random != null)
   const controller = new AbortController()
@@ -796,7 +803,11 @@ it('disconnects practice once when its engine fails after the decision reopens',
   const launch = spyOn(BrowserEngine.prototype, 'createMatch').mockImplementation(async function (
     this: BrowserEngine,
   ) {
-    engine = Object.assign(this, f.engine)
+    const { releaseProvider } = this as unknown as {
+      releaseProvider: () => Promise<BrowserRelease>
+    }
+    const { releaseId } = await releaseProvider()
+    engine = Object.assign(this, f.engine, { releaseId })
     return f.match
   })
   try {
@@ -807,6 +818,10 @@ it('disconnects practice once when its engine fails after the decision reopens',
       controller.signal,
       () => {},
       { stopped, responseSent() {} },
+      new GameReleases(
+        async () => ({ releaseId: 'today' }),
+        async (releaseId) => ({ releaseId }) as unknown as BrowserRelease,
+      ),
     )
     expect(store.connected).toBe(true)
     await engine.terminateWithFailure('progress stopped', {
@@ -823,4 +838,237 @@ it('disconnects practice once when its engine fails after the decision reopens',
     launch.mockRestore()
     controller.abort()
   }
+})
+
+/**
+ * Plays to an answer with the saver attached, as a page does, and replays the save on an engine
+ * that sends `replayed` instead. With `playedOn` the resumed game gets one more answer, and what
+ * returns is the replay of that second save.
+ */
+async function savedAndReplayed(options: {
+  replayed?: (messages: ProtoObject[]) => void
+  save?: (plan: ReplayPlan) => void
+  settingsReply?: 'before' | 'after' | 'mid-turn'
+  playedOn?: boolean
+}) {
+  const position = (): ProtoObject[] => [
+    {
+      type: 1,
+      gameStateId: 3,
+      gameStateMessage: {
+        type: 1,
+        gameStateId: 3,
+        players: [{ systemSeatNumber: 1, lifeTotal: 20 }],
+        turnInfo: { turnNumber: 2, activePlayer: 1, priorityPlayer: 1 },
+        zones: [
+          { zoneId: 28, type: ZoneType.Battlefield, objectInstanceIds: [101] },
+          { zoneId: 33, type: ZoneType.Graveyard, ownerSeatId: 1, objectInstanceIds: [102] },
+        ],
+        gameObjects: [101, 102].map((instanceId) => ({
+          instanceId,
+          grpId: instanceId,
+          zoneId: instanceId === 101 ? 28 : 33,
+          controllerSeatId: 1,
+          ownerSeatId: 1,
+        })),
+        persistentAnnotations: [
+          {
+            id: 10,
+            type: [AnnotationType.Counter],
+            affectedIds: [101],
+            details: [
+              { key: 'counter_type', type: 1, valueInt32: [1] },
+              { key: 'count', type: 1, valueInt32: [2] },
+            ],
+          },
+        ],
+      },
+    },
+    request(3, 7),
+  ]
+  const settings = await frame([
+    { type: GREMessageType.SetSettingsResp, msgId: 6, setSettingsResp: {} },
+  ])
+  const answerTo = (respId: number, gameStateId: number) =>
+    buildGreWrapper({
+      type: 15,
+      gameStateId,
+      respId,
+      performActionResp: { actions: [{ actionType: 5 }] },
+    })
+  const answer = await answerTo(7, 3)
+  const storage = new MemorySavedMatches()
+  const saver = new GreMatchSaver(storage)
+  saver.sourceAttached({ ...config, attemptId: 'attempt' })
+  const live = new BrowserMatchSource({ send() {} }, 'new-match')
+  live.start({
+    onOpen() {},
+    onReset() {},
+    onClose() {},
+    onError() {},
+    onBatch: ({ messages, digest }) => saver.framesFolded(messages, true, true, digest),
+  })
+  // A settings reply takes a message number: before the board on one side, after it on the other.
+  const numbered = (messages: ProtoObject[], msgId: number) => {
+    if (options.settingsReply === 'mid-turn') {
+      messages[0]!['msgId'] = msgId
+    }
+    return messages
+  }
+  if (options.settingsReply === 'mid-turn') {
+    live.receiveFrame(
+      (await frame([{ type: GREMessageType.SetSettingsResp, msgId: 5, setSettingsResp: {} }]))
+        .payload,
+    )
+  }
+  const opening = await frame(numbered(position(), 6))
+  for (const bytes of await buildBootstrapMessages('new-match', 1)) {
+    saver.framesSent(bytes)
+  }
+  live.receiveFrame(opening.payload)
+  if (options.settingsReply === 'before') {
+    live.receiveFrame(settings.payload)
+  }
+  await live.flush()
+  saver.framesSent(answer)
+  saver.inputArrived(answer, 40)
+  await saver.settled()
+  const plan = await savedPlan((await storage.load())!)
+  options.save?.(plan)
+
+  const changed = numbered(position(), 5)
+  options.replayed?.(changed)
+  const first = [
+    ...(options.settingsReply === 'mid-turn'
+      ? [await frame(changed.slice(0, 1)), settings, await frame(changed.slice(1))]
+      : [await frame(changed), ...(options.settingsReply ? [settings] : [])]),
+  ]
+  const board = (gameStateId: number, msgId: number) =>
+    frame([
+      { type: 7, msgId, connectResp: {} },
+      { type: 1, gameStateId, gameStateMessage: { type: 1, gameStateId } },
+      request(gameStateId, msgId + 1),
+    ])
+  const resync = await board(4, 9)
+  /** Replays `saved` on an engine that sends `script[n]` when the nth message reaches it. */
+  const replay = (saved: ReplayPlan, script: Record<number, { payload: Uint8Array }[]>) => {
+    const source = new BrowserMatchSource({ send() {} }, 'new-match')
+    let sent = 0
+    const engine = {
+      releaseId: 'same-engine',
+      liveAiClock: async () => {},
+      randomPosition: async () => 40,
+      sendAndWait: async () => {
+        for (const { payload } of script[++sent] ?? []) {
+          source.receiveFrame(payload)
+        }
+        return undefined
+      },
+    } as unknown as BrowserEngine
+    return replayBrowserMatch(
+      engine,
+      { source, matchId: 'new-match' },
+      config,
+      saved,
+      AbortSignal.timeout(1000),
+    )
+  }
+  const recovered = await replay(plan, { 2: first, 5: [resync] })
+  if (!options.playedOn) {
+    return recovered
+  }
+  const next = await frame([
+    { type: 1, gameStateId: 5, gameStateMessage: { type: 2, gameStateId: 5, prevGameStateId: 4 } },
+    request(5, 12),
+  ])
+  const original = (await storage.load())!
+  const rebuilt = await commitRebuiltSave(
+    storage,
+    { ...original.config, attemptId: 'resumed' },
+    recovered,
+    original,
+    AbortSignal.timeout(1000),
+  )
+  saver.sourceAttached({ ...config, attemptId: 'resumed' }, undefined, rebuilt)
+  live.receiveFrame(next.payload)
+  await live.flush()
+  const second = await answerTo(12, 5)
+  saver.framesSent(second)
+  saver.inputArrived(second, 40)
+  await saver.settled()
+  const secondPlan = await savedPlan((await storage.load())!)
+  // The engine check alone has to accept it.
+  secondPlan.target!.fingerprint = 'another page'
+  return replay(secondPlan, { 2: first, 5: [resync, next], 8: [await board(6, 14)] })
+}
+const gsm = (messages: ProtoObject[]) =>
+  messages[0]!['gameStateMessage'] as Record<string, ProtoObject[]>
+
+it.each([
+  ['life total', 'state-differs', (m) => (gsm(m)['players']![0]!['lifeTotal'] = 19)],
+  [
+    'zone',
+    'state-differs',
+    (m) => {
+      gsm(m)['zones']![0]!['objectInstanceIds'] = [101, 102]
+      gsm(m)['zones']![1]!['objectInstanceIds'] = []
+      gsm(m)['gameObjects']![1]!['zoneId'] = 28
+    },
+  ],
+  [
+    'counter',
+    'state-differs',
+    (m) =>
+      ((gsm(m)['persistentAnnotations']![0]!['details'] as ProtoObject[])[1]!['valueInt32'] = [3]),
+  ],
+  ['tapped state', 'state-differs', (m) => (gsm(m)['gameObjects']![0]!['isTapped'] = true)],
+  [
+    'pending request',
+    'decision-differs',
+    (m) => (m[1]!['actionsAvailableReq'] = { actions: [{ actionType: 4 }] }),
+  ],
+] as [string, BrowserRecoveryReason, (messages: ProtoObject[]) => void][])(
+  'refuses a save whose replay has another %s, with the engine check and without it',
+  async (_what, reason, replayed) => {
+    await expectFailure(savedAndReplayed({ replayed }), 'differs', reason)
+    const old = (plan: ReplayPlan) => delete plan.target!.check
+    await expectFailure(savedAndReplayed({ replayed, save: old }), 'differs', reason)
+  },
+)
+
+it('resumes on its engine a save whose page drew the same game differently', async () => {
+  const otherPage = (plan: ReplayPlan) => {
+    plan.target!.fingerprint = '{"board":{"fieldOfAnotherPage":1}}'
+  }
+  const { checkpoint } = await savedAndReplayed({ save: otherPage })
+  // The next checkpoint is this page's own.
+  expect(JSON.parse(checkpoint!.fingerprint).board.players).toHaveLength(1)
+  // A save from before the engine check, or with one this page does not know, keeps the old check.
+  for (const check of [undefined, { version: 2, frames: 'x' } as never]) {
+    const save = (plan: ReplayPlan) => {
+      otherPage(plan)
+      plan.target!.check = check
+    }
+    await expectFailure(savedAndReplayed({ save }), 'differs', 'state-differs')
+  }
+})
+
+it('resumes again after a resumed game was played on', async () => {
+  expect((await savedAndReplayed({ playedOn: true })).checkpoint).toMatchObject({ stateId: 5 })
+})
+
+it.each(['before', 'after'] as const)(
+  'resumes when the reply to a settings change came %s the answer, by the engine check alone',
+  async (settingsReply) => {
+    const save = (plan: ReplayPlan) => {
+      plan.target!.fingerprint = 'another page'
+    }
+    const { checkpoint } = await savedAndReplayed({ settingsReply, save })
+    expect(checkpoint).toMatchObject({ stateId: 3 })
+  },
+)
+
+it('resumes by the board when a settings reply renumbered a computer turn', async () => {
+  const { checkpoint } = await savedAndReplayed({ settingsReply: 'mid-turn' })
+  expect(checkpoint).toMatchObject({ stateId: 3 })
 })

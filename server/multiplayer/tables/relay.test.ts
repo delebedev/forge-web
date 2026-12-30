@@ -1,5 +1,5 @@
 import { afterEach, expect, test } from 'bun:test'
-import { startProblem, TABLE_FRAME, type TableCommand } from './contract/table-wire.ts'
+import { startProblem, TABLE_FRAME, type TableCommand } from '../../contract/table-wire.ts'
 import {
   LEAVE,
   connect,
@@ -16,7 +16,7 @@ import {
   stop,
   until,
   type Page,
-} from './test/table-pages.ts'
+} from '../test/table-pages.ts'
 
 afterEach(stop)
 
@@ -35,6 +35,14 @@ test('only a known browser on this origin creates a table, one at a time', async
   expect((await post(host, wanted)).status).toBe(409)
   expect((await post(host, wanted)).status).toBe(429)
   expect(await connect(code, null).ended()).toBe(1002)
+})
+
+test('caps table creation by address across browser sessions', async () => {
+  start()
+  for (let count = 0; count < 30; count++) {
+    await create(await browser())
+  }
+  expect((await post(await browser(), { format: 'commander', name: 'Ann' })).status).toBe(429)
 })
 
 test('one link seats three guests in the lowest open seats and everyone sees the whole table', async () => {
@@ -361,6 +369,15 @@ test('one host connection carries the game of four, and a flood closes the conne
   }
   expect(await guests[0]!.ended()).toBe(1008)
   await until(async () => !(await host.seat(2)).connected)
+})
+
+test('rejects a message over the relay payload cap', async () => {
+  start()
+  const cookie = await browser()
+  const host = connect(await create(cookie), cookie)
+  await host.sync()
+  host.ws.send(new Uint8Array(1024 * 1024 + 1))
+  expect(await host.ended()).toBe(1006)
 })
 
 test('a reload gives a guest their own seat back, in the lobby and in a game', async () => {

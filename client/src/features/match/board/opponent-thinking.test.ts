@@ -2,8 +2,6 @@ import { expect, test } from 'bun:test'
 import type { BoardSnapshot } from '@engine/runtime/snapshot'
 import { midgameBoard, targetingBoard } from '../catalogue/fixtures'
 import {
-  FRIEND_STILL_THINKING_LABEL,
-  FRIEND_THINKING_LABEL,
   nextThinking,
   STILL_THINKING_LABEL,
   THINKING_IDLE,
@@ -229,13 +227,6 @@ test('a lagging presentation counts as presenting', () => {
       true,
     ).presenting,
   ).toBe(false)
-})
-
-test('at a friend table the wait is named as the friend’s', () => {
-  const shown: ThinkingState = { phase: 'shown', since: 0, still: false }
-  expect(thinkingLabelOf(shown, 'friend')).toBe(FRIEND_THINKING_LABEL)
-  expect(thinkingLabelOf({ ...shown, still: true }, 'friend')).toBe(FRIEND_STILL_THINKING_LABEL)
-  expect(thinkingLabelOf(shown)).toBe(THINKING_LABEL)
 })
 
 test('a pod wait names no particular opponent before or after the extended delay', () => {

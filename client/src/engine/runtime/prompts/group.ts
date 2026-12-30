@@ -52,7 +52,7 @@ export function groupPrompt(message: GREToClientMessage): PromptFamily | null {
       kind: 'group',
       interactionKey,
       ...(grouping != null && { context: grouping }),
-      ...requestSource(req?.sourceId, context.tables, context.cardMeta),
+      ...requestSource(req?.sourceId, context.tables, context.cardMeta, context.viewerSeatId),
       message: piles
         ? specs.length === 2
           ? 'Separate into two piles'

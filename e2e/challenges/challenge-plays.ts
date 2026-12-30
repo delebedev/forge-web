@@ -1,4 +1,4 @@
-import { expect, type Locator, type Page } from '@playwright/test'
+import { expect, type Frame, type Locator, type Page } from '@playwright/test'
 
 /**
  * One gesture through the visible board controls. `click` presses the button with that exact
@@ -147,7 +147,7 @@ export const CHALLENGE_PLAYS: Record<string, ChallengePlay> = {
       cast('Fling'),
       choose('Target opponent'),
       choose('Colossal Dreadmaw'),
-      choose('Pay cost'),
+      choose('Sacrifice'),
     ],
     miss: [
       cast('Act of Treason'),
@@ -172,11 +172,11 @@ export const CHALLENGE_PLAYS: Record<string, ChallengePlay> = {
   },
 }
 
-function result(page: Page): Locator {
+function result(page: Page | Frame): Locator {
   return page.getByRole('dialog').getByRole('heading', { name: /^(Solved|Not solved yet)$/ })
 }
 
-async function press(scope: Page | Locator, name: string): Promise<void> {
+async function press(scope: Page | Frame | Locator, name: string): Promise<void> {
   const button = scope.getByRole('button', { name, exact: true }).first()
   await expect(button).toBeEnabled({ timeout: 60_000 })
   await expect(button).not.toHaveAttribute('data-moving', '')
@@ -197,7 +197,7 @@ async function pick(prompt: Locator, name: string): Promise<void> {
 }
 
 /** Presses Pass until the declaration prompt shows; the opponent's turn can take a while to reach it. */
-async function passUntil(page: Page, declare: Locator): Promise<void> {
+async function passUntil(page: Page | Frame, declare: Locator): Promise<void> {
   await expect(async () => {
     if (!(await declare.isVisible())) {
       const pass = page.getByRole('button', { name: /^(?:Pass|Next|End turn)$/ })
@@ -211,7 +211,7 @@ async function passUntil(page: Page, declare: Locator): Promise<void> {
 
 /** Plays `steps`, then passes until the puzzle ends; returns the result heading. */
 export async function playChallenge(
-  page: Page,
+  page: Page | Frame,
   steps: PlayStep[],
   log?: (step: PlayStep) => void | Promise<void>,
 ): Promise<string> {

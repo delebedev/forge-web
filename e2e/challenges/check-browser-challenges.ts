@@ -4,6 +4,7 @@ import { launchEngineBrowser } from '../../tools/lib/engine-browser'
 import { preview } from 'vite'
 import { browserSmokeDiagnostics } from '../../tools/dev/browser-smoke-diagnostics'
 import { CHALLENGE_PLAYS, playChallenge } from './challenge-plays'
+import { openPuzzleEmbed } from '../support/puzzle-embed'
 import {
   BROWSER_CHALLENGES,
   browserChallengePath,
@@ -199,6 +200,45 @@ async function qualify(): Promise<void> {
   )
 }
 
+async function qualifyEmbed(): Promise<void> {
+  const context = await browser.newContext()
+  try {
+    const page = await context.newPage()
+    let workers = 0
+    page.on('worker', () => workers++)
+    const id = 'open-mana-v1'
+    const iframe = await openPuzzleEmbed(page, id, base)
+    await expect(iframe).toHaveAttribute('data-phase', 'ready', { timeout: 90_000 })
+    await expect(iframe).toHaveAttribute('data-loading', 'true')
+    const frame = (await iframe.elementHandle())!
+    const position = (await frame.contentFrame())!
+    const firstOffer = position
+      .getByRole('button', { name: 'Cast Defense Grid', exact: true })
+      .first()
+    await expect(position.getByRole('button', { name: 'Board options' })).toHaveCount(0)
+    await firstOffer.click()
+    await expect(firstOffer).toBeHidden()
+    await page.getByRole('button', { name: 'Start over' }).click()
+    await expect(firstOffer).toBeVisible()
+    await expect(iframe).toHaveAttribute('data-phase', 'ready')
+    assert.equal(workers, 1, 'restart uses the existing worker')
+    assert.equal(await playChallenge(position, CHALLENGE_PLAYS[id]!.solution), 'Solved')
+    await position.getByRole('button', { name: 'Back to article' }).click()
+    await expect(iframe).toHaveCount(0)
+
+    const flagged = await context.newPage()
+    const bundled = await openPuzzleEmbed(flagged, 'lead-from-the-front-v1', base)
+    // The shared-link validator rejects this bundled puzzle's opening counters.
+    await expect(bundled).toHaveAttribute('data-phase', 'ready', { timeout: 90_000 })
+    await expect(
+      bundled.contentFrame().getByRole('button', { name: 'Cast Scale Up' }).first(),
+    ).toBeVisible()
+    console.log('Embedded board loads, reuses its worker on restart, ends and returns to its host.')
+  } finally {
+    await context.close()
+  }
+}
+
 try {
   if (process.argv.includes('--smoke')) {
     const context = await browser.newContext()
@@ -210,6 +250,8 @@ try {
     await context.close()
     diagnostics?.stage('complete')
     console.log('Browser-local cast, creature target, combat, and victory passed.')
+  } else if (process.argv.includes('--embed')) {
+    await qualifyEmbed()
   } else if (process.argv.includes('--plays')) {
     await playEvery()
   } else {

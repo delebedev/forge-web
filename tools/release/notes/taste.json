@@ -1,42 +1,165 @@
 [
   {
-    "kind": "like",
-    "text": "**Goldspan Dragon**: using a Treasure with two in play stalled the game",
-    "reason": "Card first, then what went wrong. No word about the fix."
+    "kind": "fact",
+    "text": "Attack requirements with a mana cost, such as **Propaganda** and **Ghostly Prison**, used to charge each attacker separately, one prompt per creature. The board now adds the taxes up while you choose attackers, shows the total, such as {2} for one creature and {6} for three, and charges it once when you confirm. Taking an attacker back lowers the total.",
+    "better": "When attacking costs mana, you see the total before you attack and pay it once.",
+    "reason": "The numbers and the steps explain the change to you. A player needs the result."
   },
   {
-    "kind": "like",
-    "text": "Time travel: jump back to any solo turn and play it differently",
-    "reason": "A big line. It leads with what players could never do before, not with the review screen around it."
+    "kind": "fact",
+    "text": "Reloading the page or closing the tab during a draft used to restart it: the pack was dealt again and earlier picks were gone. The server now stores the offered pack, the picks made and the pick number after every pick, and the page restores them on load, for solo drafts and for pods.",
+    "better": "Reloading the page during a draft no longer loses your picks.",
+    "reason": "Nobody asks where it is stored."
+  },
+  {
+    "kind": "fact",
+    "text": "Between 701 and 1100 pixels wide, the deck page put its footer over the Start game button, so it could not be clicked on a tablet or in a narrow window. The footer now sits below the button at every width. The Import button on the same page was also partly covered at 720 pixels.",
+    "better": "Start game is no longer hidden behind the footer on tablets.",
+    "reason": "One line tells the worst of it. The half-covered button is not worth a second sentence."
+  },
+  {
+    "kind": "fact",
+    "text": "On boards with more than about 30 creatures the AI tried every combination of attackers, which took up to 40 seconds a turn on a laptop and 2 minutes on a phone. It now stops after the best attack it finds within 5 seconds.",
+    "better": "The AI attacks much sooner when the board is crowded.",
+    "reason": "A measurement belongs in the line only when it is the news."
+  },
+  {
+    "kind": "fact",
+    "text": "**Bonecrusher Giant**, **Brazen Borrower** and other Adventure cards were cast as the creature when you chose the Adventure from the menu, because the menu sent the first action for the card. Each choice now sends its own action.",
+    "better": "Choosing the Adventure half of a card such as **Bonecrusher Giant** no longer casts the creature.",
+    "reason": "One card is enough to recognise the fault. Why it happened is ours to know."
+  },
+  {
+    "kind": "fact",
+    "text": "Private tables are open to everyone. The host picks a mode (two players, or Commander for up to four), gets an invite link and a six-letter code, and fills empty seats with AI opponents. Guests open the link without an account, choose a saved deck or paste a list, and mark themselves ready; the host starts. Seats, names and decks survive a reload, and the table closes an hour after the last player leaves.",
+    "better": "You can play with friends at a private table. Send them the link; they don't need an account.",
+    "reason": "However big the feature, say what it is and stop. Players find the rest when they open it."
+  },
+  {
+    "kind": "fact",
+    "text": "The deck editor saves a change 400 ms after the last edit instead of 2 seconds, and pressing Back right after an edit no longer drops it. The Save button, which did the same by hand, is gone. A failed save shows a red dot beside the deck name and is retried when the connection returns.",
+    "better": "Pressing Back right after editing a deck no longer loses the edit.",
+    "reason": "One change held four results. This is the one that hurt someone."
+  },
+  {
+    "kind": "rewrite",
+    "text": "Draft reload: keeps the offered pack, picks and pick number",
+    "better": "Reloading the page during a draft no longer loses your pack or your picks.",
+    "reason": "A sentence about what the player gets."
+  },
+  {
+    "kind": "rewrite",
+    "text": "Draft: 170 sets to choose from, up from 17",
+    "better": "You can now draft 170 sets, up from 17.",
+    "reason": "Say it the way you would tell a player."
+  },
+  {
+    "kind": "rewrite",
+    "text": "Attack taxes: see the cost before you attack, then pay once",
+    "better": "When attacking costs mana, you see the total first and pay it once.",
+    "reason": "No label. \"Attack taxes\" is explained by the sentence."
+  },
+  {
+    "kind": "rewrite",
+    "text": "Monarch: the emblem stays with its displayed holder",
+    "better": "The monarch emblem stays next to the player who holds it.",
+    "reason": "\"Displayed holder\" is our word, not a player's."
+  },
+  {
+    "kind": "rewrite",
+    "text": "Mana creatures: an action cue shows mana is available",
+    "better": "Creatures that can tap for mana are marked on the board.",
+    "reason": "Name what the player sees, not the interface part."
+  },
+  {
+    "kind": "rewrite",
+    "text": "Tokens show their own picture; **Wurmcoil Engine** leaves two different Wurms",
+    "better": "Tokens have their own art, so the two Wurms from **Wurmcoil Engine** look different.",
+    "reason": "The card shows what the change means."
+  },
+  {
+    "kind": "rewrite",
+    "text": "Settings open from Home, Play and the board",
+    "better": "You can open Settings from Home, Play or during a game.",
+    "reason": "A full sentence is as short."
+  },
+  {
+    "kind": "rewrite",
+    "text": "Start game: unreachable between 701 and 1100 px wide",
+    "better": "You can reach Start game again on tablets and narrow windows.",
+    "reason": "Players do not measure pixels."
+  },
+  {
+    "kind": "rewrite",
+    "text": "Signing in: dropped after 30 days for daily players",
+    "better": "You stay signed in if you play regularly, instead of being signed out after 30 days.",
+    "reason": "Two short sentences when players need both halves."
+  },
+  {
+    "kind": "rewrite",
+    "text": "**Bonecrusher Giant**: choosing Stomp cast the creature instead",
+    "better": "Choosing Stomp on **Bonecrusher Giant** casts Stomp, not the creature.",
+    "reason": "What works now, with the fault inside it."
+  },
+  {
+    "kind": "rewrite",
+    "text": "**Misfortune**, **Fatal Lore**, **Library of Lat-Nam**: Cancel at the opponent choice ended the game",
+    "better": "Pressing Cancel while choosing an opponent for **Misfortune**, **Fatal Lore** or **Library of Lat-Nam** no longer ends the game.",
+    "reason": "Cards with one fault share a sentence."
+  },
+  {
+    "kind": "rewrite",
+    "text": "**Incubation Druid**: tapping it with **Flooded Grove** out froze the game",
+    "better": "Tapping **Incubation Druid** with **Flooded Grove** on the battlefield no longer freezes the game.",
+    "reason": "A bare fault reads as if it is still broken."
+  },
+  {
+    "kind": "rewrite",
+    "text": "Large boards: the AI took long to decide its attacks",
+    "better": "The AI decides its attacks faster on crowded boards.",
+    "reason": "Players notice the shorter wait."
+  },
+  {
+    "kind": "rewrite",
+    "text": "**Cloudshift**: the returning creature kept the old counter row",
+    "better": "A creature returned by **Cloudshift** no longer shows the counters it had before.",
+    "reason": "\"Counter row\" is our word."
+  },
+  {
+    "kind": "rewrite",
+    "text": "Pasted deck list: one unknown name hid every recognised card",
+    "better": "A pasted deck list with one unknown card still shows all the cards we do recognise.",
+    "reason": "What the player gets, in order."
+  },
+  {
+    "kind": "rewrite",
+    "text": "Discover and Cascade: the opponent could learn the new bottom order",
+    "better": "With Discover and Cascade, your opponent no longer sees the order of the cards you put on the bottom.",
+    "reason": "Say who saw what."
   },
   {
     "kind": "dislike",
-    "text": "Private tables: a planned restart keeps everyone seated",
-    "reason": "A Fixed line that tells the game after the fix. Write the fault: Private tables: a planned server restart ended the game"
+    "text": "Changed your mind while paying? Cancel now takes the spell back.",
+    "reason": "A question to the reader sounds like an advert. Write: Cancel now takes back a spell you were paying for."
+  },
+  {
+    "kind": "dislike",
+    "text": "Block as fast as you like: a quick second block no longer disappears.",
+    "reason": "An invitation in front of the fact. Write only the fact."
+  },
+  {
+    "kind": "dislike",
+    "text": "Have a look around Play or Decks. Your picks will be there when you come back.",
+    "reason": "Chatty. Write: You can visit Play or Decks during a draft and keep your picks."
+  },
+  {
+    "kind": "dislike",
+    "text": "Quick second blocks stay put",
+    "reason": "Clipped and cute. Write the whole sentence."
   },
   {
     "kind": "bs",
     "text": "More reliable Browser Local games thanks to improved diagnostics.",
     "reason": "Diagnostics report failures. They do not change gameplay or prevent failures."
-  },
-  {
-    "kind": "dislike",
-    "text": "Implemented receive-phase lifecycle diagnostics and mana ability identity preservation.",
-    "reason": "Describe what a player can do. Keep technical details in the coverage inventory."
-  },
-  {
-    "kind": "dislike",
-    "text": "Keyword icons stay retired and modal choices repeat",
-    "reason": "This draft omitted shipped Siege mechanics even though a Forge Web browser acceptance journey proves defeat and transformed casting through the updated Leyline runtime. Audit both trees together and include major mechanics before narrow fixes."
-  },
-  {
-    "kind": "bs",
-    "text": "When one player concedes at a table of three or four, the others keep playing.",
-    "reason": "The engine supports it, but the site cannot seat three or four people yet. Announce a change only when a player can reach it on the site today; otherwise classify it internal."
-  },
-  {
-    "kind": "dislike",
-    "text": "On tables of three or four, the waiting text no longer overlaps the combat marker.",
-    "reason": "A sentence about the fix. Write: Commander: waiting text overlapped the combat marker"
   }
 ]

@@ -94,7 +94,16 @@ function brotliReleaseObjects(): Plugin {
   return {
     name: 'forge-web-brotli-release-objects',
     configureServer: (server) => void server.middlewares.use(headers),
-    configurePreviewServer: (server) => void server.middlewares.use(headers),
+    configurePreviewServer(server) {
+      server.middlewares.use(headers)
+      // Only built assets and content-addressed engine objects survive a new build.
+      server.middlewares.use((req, res, next) => {
+        if (/^\/(assets|browser-engine\/objects)\//.test(req.url ?? '')) {
+          res.setHeader('Cache-Control', 'private, max-age=31536000, immutable')
+        }
+        next()
+      })
+    },
   }
 }
 

@@ -3,6 +3,7 @@ import type { CardView } from '@engine/state/gre-view-types'
 import { promptHeading } from '@engine/state/gre-prompt-view'
 import { card, type Card } from './cards'
 import { Decision, Stepper } from './decision'
+import { isRenderableStackCard } from './stack'
 import { Cost } from './mana'
 import { manaChoices } from '../board/board-derive'
 
@@ -11,11 +12,13 @@ type AmountBinding = Extract<PromptBinding, { kind: 'numericInput' | 'distributi
 export function Amounts({
   binding: b,
   cards,
+  battlefield = [],
   inspect,
   notice,
 }: {
   binding: AmountBinding
   cards: CardView[]
+  battlefield?: CardView[]
   inspect: (c: Card) => void
   notice?: string
 }) {
@@ -41,11 +44,33 @@ export function Amounts({
             ? `Pay ${attack.remaining}`.trim()
             : 'Done paying'
       : 'Confirm split'
+  // X can be announced while a spell is still in hand. A permanent may be paying
+  // for an ability before the stack has an ID for it, so its own cost is unrelated.
+  const printed =
+    numeric &&
+    !numeric.numericAmount &&
+    !numeric.unit &&
+    !numeric.sourceAbilityId &&
+    !battlefield.some((c) => c.instanceId === numeric.source?.instanceId)
+      ? cards.find(
+          (c) =>
+            c.instanceId === numeric.source?.instanceId && !c.faceDown && isRenderableStackCard(c),
+        )?.manaCost
+      : undefined
   const hint = rows
     ? [view.source?.name, total + ' / ' + limit + (costs ? ' counters' : distributed(b))]
         .filter(Boolean)
         .join(' · ')
-    : view.instruction
+    : printed?.includes('{X}') && !view.waiting
+      ? [
+          'Printed cost ' + printed,
+          numeric &&
+            (numeric.numericMin > 0 || numeric.numericMax < 2_147_483_647) &&
+            numeric.instruction,
+        ]
+          .filter(Boolean)
+          .join(' · ')
+      : view.instruction
   return (
     <Decision
       besideBoard

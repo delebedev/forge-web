@@ -63,6 +63,9 @@ export type EngineCommandType = keyof EngineCommandMessages
  * new release's worker, which refuses a page of another format instead of misreading it. Protocol 3
  * carries the seat on match frames and sends.
  *
+ * It also works the other way: a newer page starts an earlier release's worker for a game saved on
+ * it. So a page that needs something earlier workers lack needs a new number too.
+ *
  * The refusal is the `initialize` reply with `stalePage: true` and {@link STALE_PAGE_REFUSAL} as its
  * error. Every later worker keeps both: the page reloads on the flag, and a page from before the
  * flag shows the text as it is.
