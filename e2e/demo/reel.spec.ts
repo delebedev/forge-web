@@ -555,7 +555,7 @@ const scenes: SceneDef[] = [
         read: 3500,
       })
       await snapshot(scene, 'picked')
-      await press(scene, prompt.getByRole('button', { name: /^Confirm(?: \(1\))?$/ }))
+      await press(scene, prompt.locator('[data-selection-submit]'))
       await showsResult(scene, 'Discarding the Mountain', handNamed(scene, 'Mountain'), 'hidden')
       await beat(scene, 1500)
     },

@@ -1,3 +1,4 @@
+import { GameObjectType } from '@engine/generated/gre'
 import { createFixture } from '../catalogue/fixture-builder'
 import type { PromptBinding } from '@engine/runtime/prompts/family'
 import { buttons } from '../prompts/prompt-renderer-test-helpers'
@@ -101,8 +102,13 @@ test('the printed X cost keeps the offered range and never borrows another cardâ
     },
     controls: null,
   } as const
-  const draw = (source: typeof blaze) =>
-    renderToStaticMarkup(<Amounts binding={binding} cards={[source]} inspect={() => {}} />)
+  const draw = (...stack: (typeof blaze)[]) =>
+    renderToStaticMarkup(
+      <Amounts binding={binding} cards={[blaze]} stack={stack} inspect={() => {}} />,
+    )
+  expect(draw()).not.toContain('Printed cost')
+  expect(draw()).toContain('Choose X from 0 to 3.')
+  expect(draw({ ...blaze, objectType: GameObjectType.Ability })).not.toContain('Printed cost')
   expect(draw(blaze)).toContain('Printed cost')
   expect(draw(blaze)).toContain('Choose X from 0 to 3.')
   expect(draw(card('Fireball', { mana: '{X}{R}' }))).not.toContain('Printed cost')

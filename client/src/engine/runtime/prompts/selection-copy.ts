@@ -55,7 +55,7 @@ export function selectionWording(
       }
     case PROMPT_IDS.SELECT_N_LIBRARY_PUTBACK:
       return {
-        message: `Put ${max === 1 ? 'a card' : 'cards'} on top of your library`,
+        message: `Put ${max === 1 ? 'a card' : 'cards'} into your library`,
         outcome: min > 1 ? 'Order cards' : max === 1 ? 'Put back' : undefined,
         unit: 'card',
         detail: min > 1 ? 'Order them next.' : undefined,

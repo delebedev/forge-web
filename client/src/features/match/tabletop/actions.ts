@@ -177,6 +177,7 @@ export function controls(frame: () => TableFrame, current: () => Scene) {
             key: live.view.interactionKey,
             binding: live,
             cards,
+            stack: board?.stack,
             inspect,
             notice: board?.actionNotice ?? undefined,
           }),

@@ -448,7 +448,7 @@ test('resolution selections name the consequence of confirming the offered cards
       promptId: 2035,
       sourceId: 300,
       picks: [102, 101],
-      heading: 'Put cards on top of your library',
+      heading: 'Put cards into your library',
       instruction: '2 of 2 cards selected. Order them next.',
       outcome: 'Order cards',
     },
@@ -535,6 +535,7 @@ test('sacrifice payments name the card for the asking ability from the outer Car
     message: 'Sacrifice a permanent to pay the cost',
     instruction: '0 of 1 permanent selected.',
     source: { instanceId: 300, name: 'Ashnod’s Altar' },
+    sourceAbilityId: 301,
     payingCost: true,
     submitLabel: 'Sacrifice',
   })

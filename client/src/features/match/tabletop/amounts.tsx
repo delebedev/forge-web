@@ -3,6 +3,7 @@ import type { CardView } from '@engine/state/gre-view-types'
 import { promptHeading } from '@engine/state/gre-prompt-view'
 import { card, type Card } from './cards'
 import { Decision, Stepper } from './decision'
+import { isRenderableStackCard } from './stack'
 import { Cost } from './mana'
 import { manaChoices } from '../board/board-derive'
 
@@ -11,11 +12,13 @@ type AmountBinding = Extract<PromptBinding, { kind: 'numericInput' | 'distributi
 export function Amounts({
   binding: b,
   cards,
+  stack = [],
   inspect,
   notice,
 }: {
   binding: AmountBinding
   cards: CardView[]
+  stack?: CardView[]
   inspect: (c: Card) => void
   notice?: string
 }) {
@@ -44,7 +47,10 @@ export function Amounts({
   // An X on the spell is a printed cost. It says nothing about the payable range.
   const printed =
     numeric && !numeric.numericAmount && !numeric.unit && !numeric.sourceAbilityId
-      ? cards.find((c) => c.instanceId === numeric.source?.instanceId && !c.faceDown)?.manaCost
+      ? stack.find(
+          (c) =>
+            c.instanceId === numeric.source?.instanceId && !c.faceDown && isRenderableStackCard(c),
+        )?.manaCost
       : undefined
   const hint = rows
     ? [view.source?.name, total + ' / ' + limit + (costs ? ' counters' : distributed(b))]
