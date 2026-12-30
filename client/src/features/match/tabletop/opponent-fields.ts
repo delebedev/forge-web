@@ -1,12 +1,14 @@
 import { artCropUrl } from '@shared/cards/scryfall'
 import type { SeatBoard } from '@engine/state/gre-projection'
 import type { ById } from './dom'
+import { shortName } from './player-names'
 import { seatName, type Scene } from './projection'
 
 // The DOM lanes are both the semantic battlefield and the geometry measured
 // by the card renderer. Keep them mounted when a seat leaves the game.
 export function createOpponentFields(byId: ById, open: (seat: SeatBoard) => void) {
   const host = byId('opponent-fields')
+  const eliminated = byId('eliminated')
   const panels = new Map<number, ReturnType<typeof column>>()
   function column(id: number) {
     const prefix = 'opponent-' + id + '-'
@@ -39,6 +41,7 @@ export function createOpponentFields(byId: ById, open: (seat: SeatBoard) => void
     host.append(el)
     return {
       el,
+      out: document.createElement('span'),
       plate: el.querySelector<HTMLButtonElement>('.seat')!,
       life: el.querySelector<HTMLElement>('[data-life]')!,
       name: el.querySelector<HTMLElement>('[data-seat-name]')!,
@@ -52,6 +55,7 @@ export function createOpponentFields(byId: ById, open: (seat: SeatBoard) => void
     for (const [id, panel] of panels) {
       if (!opponents.some((s) => s.player.seatId === id)) {
         panel.el.remove()
+        panel.out.remove()
         panels.delete(id)
       }
     }
@@ -67,13 +71,25 @@ export function createOpponentFields(byId: ById, open: (seat: SeatBoard) => void
     } else {
       duelSeat.dataset['playerSeat'] = String(scene.opponentSeatId)
     }
+    const crowded = opponents.filter((s) => !s.player.eliminated).length > 2
     for (const seat of opponents) {
       const p = seat.player
       const entry = panels.get(p.seatId) ?? column(p.seatId)
       panels.set(p.seatId, entry)
       const name = seatName(seat)
       const label = 'Seat ' + p.seatId
-      entry.name.textContent = name
+      // A commander can leave the game with its owner. Keep the name players saw.
+      if (p.eliminated && pod) {
+        if (!entry.out.parentNode) {
+          const lastName = entry.name.title || name
+          entry.out.textContent = seat.person ?? shortName(lastName)
+          entry.out.title = lastName + ' · ' + label
+          eliminated.append(entry.out)
+        }
+      } else {
+        entry.out.remove()
+      }
+      entry.name.textContent = crowded && !seat.person ? shortName(name) : name
       entry.name.title = name
       entry.el.setAttribute('aria-label', label + ', ' + name)
       entry.plate.dataset['seatName'] = name
