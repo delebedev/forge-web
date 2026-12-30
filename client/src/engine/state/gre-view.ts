@@ -73,7 +73,7 @@ export function optionalActionPresentation(
   const abilityText = ability?.text
   const name = (id: number) => objectName(presentationObject(visible(id), tables), cardMeta)
   const recipientName = name(request.recipientIds?.[0] ?? 0)
-  const subject = optionalActionSubject(recipientName || sourceName)
+  const subject = recipientName || sourceName || 'this card'
   const actionTypes: number[] = request.optionalActionTypes ?? []
 
   if (message.prompt?.promptId === PROMPT_IDS.COMMANDER_RETURN_TO_COMMAND) {
@@ -150,7 +150,7 @@ function commanderReturnPresentation(
   recipientName: string | undefined,
   tables: GreTables,
 ): OptionalActionPresentation {
-  const commander = recipientName && recipientName !== 'Card' ? recipientName : 'your commander'
+  const commander = recipientName || 'your commander'
   const zoneType = objectZoneType(recipientId, tables)
   const current = COMMANDER_RETURN_ZONES[zoneType]
   return {
@@ -185,16 +185,6 @@ function optionalActionTypeText(actionTypes: number[], subject: string): string 
     return `Choose whether to put ${subject} on top or bottom.`
   }
   return ''
-}
-
-function optionalActionSubject(label: string): string {
-  if (!label || label === 'Card') {
-    return 'this card'
-  }
-  if (label === 'Ability') {
-    return 'this ability'
-  }
-  return label
 }
 
 export function targetCandidateView(
