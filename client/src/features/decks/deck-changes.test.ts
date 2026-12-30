@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { chooseCompanion, drop, replaceUnknown, putIn, fillWithLands } from './deck-changes'
+import { lead, chooseCompanion, drop, replaceUnknown, putIn, fillWithLands } from './deck-changes'
 import { deckProblems } from './deck-problems'
 import { hydratedCard, type DeckContent } from './deck-value'
 
@@ -96,4 +96,17 @@ test('choosing a companion keeps the sideboard printing', () => {
     sideboard: [],
     companions: [{ ...pick, printing }],
   })
+})
+
+test('adding the first commander uses the edition in the sideboard', () => {
+  const pick = card('Krenko, Mob Boss', 1)
+  const printing = { setCode: 'DDN', collectorNumber: '52' }
+  const deck = {
+    name: 'Goblins',
+    format: 'Commander',
+    cards: [],
+    commandZone: [],
+    sideboard: [{ ...pick, printing }],
+  }
+  expect(lead(deck, pick).commandZone).toEqual([{ ...pick, printing }])
 })

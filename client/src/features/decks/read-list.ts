@@ -15,6 +15,7 @@ import {
   parseDecklist,
   plainDecklist,
   type DecklistChecker,
+  type DecklistRow,
   type ParseDecklistResult,
   type ParsedImportRow,
 } from '@shared/cards/parse-decklist'
@@ -84,13 +85,15 @@ function repairParsedRows(text: string, rows: ParsedImportRow[], index: CardInde
   const lines: (string | null)[] | undefined = rows.every(({ sourceLine }) => sourceLine != null)
     ? text.split(/\r\n?|\n/)
     : undefined
-  const sections: Record<
-    ParsedImportRow['section'],
-    { card: { name: string }; quantity: number }[]
-  > = { main: [], sideboard: [], commander: [], companion: [] }
+  const sections: Record<ParsedImportRow['section'], DecklistRow[]> = {
+    main: [],
+    sideboard: [],
+    commander: [],
+    companion: [],
+  }
   const fixed = new Map<string, string>()
   const missing: MissingRow[] = []
-  for (const { name: was, quantity, section, resolved, sourceLine } of rows) {
+  for (const { name: was, quantity, section, resolved, sourceLine, printing } of rows) {
     let name = resolved ? was : suggestedName(index, was)
     if (!resolved && lines && sourceLine != null) {
       const original = lines[sourceLine]!
@@ -105,7 +108,7 @@ function repairParsedRows(text: string, rows: ParsedImportRow[], index: CardInde
       if (!resolved) {
         fixed.set(was, name)
       }
-      sections[section].push({ card: { name }, quantity })
+      sections[section].push({ card: { name, printing: printing ?? undefined }, quantity })
     } else {
       missing.push({ card: hydratedCard({ cardName: was, quantity }), section })
     }

@@ -2,6 +2,10 @@ package forge.web.browser.cards
 
 import forge.deck.DeckSection
 import forge.web.browser.runtime.BrowserRuntime
+import forge.web.browser.runtime.metadata
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import leyline.bridge.CompanionAction
 import leyline.bridge.bootstrap.DeckLoader
 import leyline.bridge.bootstrap.DeckRealizationException
@@ -45,8 +49,24 @@ class BrowserDecksTest {
         val source = BrowserDecks.source(text, cards, catalog) as leyline.domain.deck.DeckSource.Cards
         val front = source.cards.mainDeck.first().grpId
         assertEquals(selected, catalog[front])
-        assertEquals(selected, catalog[cards.findLinkedFaces(front).single()])
+        val back = cards.findLinkedFaces(front).single()
+        assertEquals(selected, catalog[back])
+        val metadata = Json.parseToJsonElement(cards.metadata("$front,$back", catalog)).jsonObject
+        for (id in listOf(front, back)) {
+            val face = metadata.getValue(id.toString()).jsonObject
+            assertEquals("ISD", face.getValue("setCode").jsonPrimitive.content)
+            assertEquals("51", face.getValue("collectorNumber").jsonPrimitive.content)
+        }
         assertEquals(front, source.cards.sideboard.single().grpId)
+    }
+
+    @Test
+    fun `partial import retains the edition when a maybeboard prevents line mapping`() {
+        val text = "1 Sol Ring (CMM) 410\n1 Unlisted Example\nMaybeboard\n1 Island"
+        val result = BrowserDecks.check(ForgeCardRepository.open(), text, null, import = true)
+        assertEquals(2, result.partial.size)
+        assertNull(result.partial.first().sourceLine)
+        assertEquals(Printing("CMM", "410"), result.partial.first().printing)
     }
 
     @BeforeTest

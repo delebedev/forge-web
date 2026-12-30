@@ -1,3 +1,4 @@
+import { gameCard } from '../../../content/decks/starter-decks'
 import type { GreStartConfig } from '@engine/runtime/start'
 import { deckDetailToGreDeck } from '@engine/runtime/gre-match'
 import type { DeckDetail } from '@shared/api/contracts'
@@ -10,7 +11,8 @@ export function savedGame(config: GreStartConfig, turn: number, picked: DeckDeta
     : gameType
       ? gameType[0]!.toUpperCase() + gameType.slice(1)
       : 'Game'
-  const commander = /\[Commander\]\s*\d+\s+([^\r\n]+)/i.exec(seat1Deck ?? '')?.[1]?.trim()
+  const line = /\[Commander\]\s*\d+\s+([^\r\n]+)/i.exec(seat1Deck ?? '')?.[1]?.trim()
+  const { cardName: commander, printing } = gameCard(line ?? '')
   const name = deckId?.startsWith('precon:')
     ? deckId.slice(7)
     : picked && picked.id === deckId && deckDetailToGreDeck(picked) === seat1Deck
@@ -22,6 +24,7 @@ export function savedGame(config: GreStartConfig, turn: number, picked: DeckDeta
     detail: [title ? format : '', turn > 0 ? 'Turn ' + turn : 'In progress']
       .filter(Boolean)
       .join(' · '),
-    commander: challengeId ? undefined : commander,
+    commander: challengeId ? undefined : commander || undefined,
+    ...(!challengeId && printing && { printing }),
   }
 }

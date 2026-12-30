@@ -47,7 +47,7 @@ export function commandersFromSideboard(
     : deck
 }
 
-type DecklistRow = { card: { name: string; printing?: Printing }; quantity: number }
+export type DecklistRow = { card: { name: string; printing?: Printing }; quantity: number }
 
 export function formatDecklist(deck: {
   mainboard: DecklistRow[]
@@ -71,6 +71,8 @@ const CheckedRowSchema = z.object({
   quantity: z.number().int().positive(),
 })
 const ParsedRowSchema = CheckedRowSchema.extend({
+  // A partial row can still carry an arbitrary, unvalidated suffix from the pasted text.
+  printing: PrintingSchema.nullish().catch(undefined),
   section: z.enum(['main', 'sideboard', 'commander', 'companion']),
   resolved: z.boolean(),
   sourceLine: z.number().int().nonnegative().nullish(),

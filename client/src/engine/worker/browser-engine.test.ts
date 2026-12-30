@@ -426,7 +426,7 @@ describe('BrowserEngine', () => {
     try {
       const matchId = '38a3b49f-0751-4490-a844-386a166c5a07'
       const match = await engine.createFriendMatch(
-        ['host', 'two', 'computer', 'four'],
+        ['host', '60 Forest (NEO) 301', 'computer', 'four'],
         [1, 2, 4],
         42,
         'commander',
@@ -443,11 +443,15 @@ describe('BrowserEngine', () => {
       const host = sink()
       match.source.start(host.value)
       const hostFrame = await encodeMessage('MatchServiceToClientMessage', {})
-      const guestFrame = Uint8Array.of(2)
+      const guestFrame = await encodeMessage('MatchServiceToClientMessage', {
+        greToClientEvent: {
+          greToClientMessages: [{ gameStateMessage: { gameObjects: [{ grpId: 250_000_032 }] } }],
+        },
+      })
       for (const seat of [4, 2]) {
         worker.emit({
           event: 'frame',
-          data: { matchId: match.matchId, seat, payload: guestFrame },
+          data: { matchId: match.matchId, seat, payload: seat === 2 ? guestFrame : hostFrame },
           at: 0,
         })
       }
@@ -458,11 +462,20 @@ describe('BrowserEngine', () => {
       })
       await match.source.flush()
       expect(guestFrames).toEqual([
-        [4, guestFrame],
+        [4, hostFrame],
         [2, guestFrame],
       ])
       expect(host.batches).toHaveLength(1)
       expect(host.errors()).toBe(0)
+
+      const ids = [18, 250_000_032, 250_000_048]
+      await match.guestCardMeta(2, ids)
+      await match.guestCardMeta(4, ids)
+      expect(
+        worker.commands
+          .filter((command) => command.type === 'metadata')
+          .map((command) => command['ids']),
+      ).toEqual([[18, 250_000_032], [18]])
 
       match.source.send(Uint8Array.of(1))
       await match.receiveGuest(4, Uint8Array.of(2))

@@ -30,6 +30,7 @@ internal object BrowserDecks {
         val section: String,
         val resolved: Boolean,
         val sourceLine: Int? = null,
+        val printing: Printing? = null,
     )
 
     @Serializable
@@ -107,6 +108,7 @@ internal object BrowserDecks {
                             entry.section.name.lowercase(),
                             name != null,
                             partial.sourceLines?.get(index),
+                            entry.setCode?.let { set -> entry.collectorNumber?.let { number -> Printing(set, number) } },
                         )
                     },
             )

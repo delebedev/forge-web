@@ -76,7 +76,7 @@ export function ResumeOffer({ fallback }: { fallback?: ReactNode }) {
         <img
           className={styles.portrait}
           alt=""
-          src={artCropUrl(scryfallUrl({ name: game.commander }))}
+          src={artCropUrl(scryfallUrl({ name: game.commander, printing: game.printing }))}
           onError={(event) => {
             event.currentTarget.hidden = true
           }}

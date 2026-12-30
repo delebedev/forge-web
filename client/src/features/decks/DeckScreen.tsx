@@ -159,7 +159,7 @@ export function DeckScreen({
       }
       // The first card that can lead a deck still without one is the reason it was looked up.
       return problems.commanders?.length === 0 && canLead(card.name)
-        ? { ...now, commandZone: [card] }
+        ? lead(now, card)
         : putIn(now, card)
     })
     setOut((now) => now.filter((other) => other.name !== card.name))

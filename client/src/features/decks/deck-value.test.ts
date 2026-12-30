@@ -1,3 +1,6 @@
+import { deckSections } from '../../../../content/decks/starter-decks'
+import { storedDeck } from './deck-session'
+import { testCardIndex } from '@shared/cards/card-index-test-fixtures'
 import { expect, test } from 'bun:test'
 import {
   cardMetadata,
@@ -116,4 +119,17 @@ test('an imported companion takes one sideboard slot and stays outside the start
   expect(deck.cards).toMatchObject([{ name: 'Card 1', quantity: 60 }])
   expect(deck.companions).toMatchObject([{ name: 'Card 2', quantity: 1 }])
   expect(deck.sideboard).toMatchObject([{ name: 'Card 3', quantity: 1 }])
+})
+
+test('opening and copying another seat counts the card and keeps its edition separate from the name', () => {
+  const text = '[Deck]\n4 Forest (NEO) 301'
+  const view = { id: 'other', name: 'Seat two', format: 'Timeless', ...deckSections(text) }
+  const index = testCardIndex([{ grpId: 1, name: 'Forest', types: 'Basic Land' }])
+  const opened = savedDeck(view, cardMetadata([view], index))
+  expect(opened.metadataComplete).toBe(true)
+  expect(opened.stats.totalCards).toBe(4)
+  expect(opened.content).toBe(text)
+  expect(storedDeck(opened).mainDeck).toEqual([
+    { cardName: 'Forest', quantity: 4, printing: { setCode: 'NEO', collectorNumber: '301' } },
+  ])
 })
