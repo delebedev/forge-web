@@ -14,6 +14,19 @@ import type { Gesture } from './gestures'
 type Images = Map<string, HTMLImageElement | null | undefined>
 export type World = ReturnType<typeof createBoard>
 
+/**
+ * Frees the graphics memory of a board that is leaving the page. Playwright's WebKit keeps the
+ * canvas of a played game alive, with its buffers: about 220 MB on a desktop screen. Shrinking the
+ * canvas frees them, but only while its context still works, so shrink it before losing the context.
+ */
+export function freeRenderer(
+  renderer: Pick<WebGLRenderer, 'dispose' | 'domElement' | 'forceContextLoss'>,
+) {
+  renderer.dispose()
+  renderer.domElement.width = renderer.domElement.height = 1
+  renderer.forceContextLoss()
+}
+
 export function createBoard(
   game: HTMLElement,
   reduced: MediaQueryList,
@@ -480,9 +493,8 @@ export function createBoard(
       release(n)
     }
     disposeMeshes()
-    renderer.dispose()
-    renderer.forceContextLoss()
     canvas.remove()
+    freeRenderer(renderer)
     handLayer.domElement.remove()
   }
   return {
