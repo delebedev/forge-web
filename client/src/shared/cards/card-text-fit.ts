@@ -22,7 +22,11 @@ function growRules(
     if (!text.offsetHeight || text.offsetHeight >= height * 0.7) {
       return []
     }
-    return [{ box, text, height, base, best: base, max, size: base }]
+    // The next sibling can be a badge painted over the box. Compare offsets
+    // in the card frame so the hand's tilt doesn't change which size fits.
+    const next = box.nextElementSibling as HTMLElement | null
+    const bottom = next?.offsetHeight ? next.offsetTop : Infinity
+    return [{ box, text, height, bottom, base, best: base, max, size: base }]
   })
   let pending = candidates
   while (pending.length) {
@@ -35,6 +39,7 @@ function growRules(
       const used = text.offsetHeight
       if (
         used > height ||
+        text.offsetTop + used > item.bottom ||
         box.scrollWidth > box.clientWidth ||
         box.scrollHeight > box.clientHeight
       ) {

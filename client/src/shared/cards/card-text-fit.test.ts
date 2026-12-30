@@ -105,3 +105,13 @@ test('other miniature faces keep their base size', async () => {
   expect(box.style.fontSize).toBe('')
   stop()
 })
+
+test('grown rules stay above the power and toughness badge even without scroll overflow', async () => {
+  const { box, element } = miniatureRules((size) => size * 6)
+  Object.assign(element.firstElementChild!, { offsetTop: 20 })
+  Object.assign(box, { nextElementSibling: { offsetTop: 75, offsetHeight: 13 } })
+  const stop = fitCardText(element, 'rules')
+  await Promise.resolve()
+  expect(box.style.fontSize).toBe('9px')
+  stop()
+})
