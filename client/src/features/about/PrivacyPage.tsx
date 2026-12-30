@@ -48,7 +48,9 @@ export function PrivacyPage() {
             don’t say who played, with which deck or from where. If a game breaks, its ID goes along
             so we can open that game, and whether it was the first to break in that browser tab.
             They also get counts of sign-ins: that a code was sent, worked or failed, and how many
-            accounts are new, but not whose.
+            accounts are new, but not whose. And they get counts of deck imports, that a list
+            opened, was refused or failed, never what was in it, and of browsers that can’t run the
+            game.
           </p>
           <h2>How you use the site</h2>
           <p>

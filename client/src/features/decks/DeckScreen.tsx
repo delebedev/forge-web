@@ -325,7 +325,12 @@ export function DeckScreen({
               </Button>
             </p>
           )}
-          {problems.unavailable && (
+          {problems.unsupported && (
+            <p role="alert" className={styles.unchecked}>
+              {problems.unsupported}
+            </p>
+          )}
+          {problems.unavailable && !problems.unsupported && (
             <p role="alert" className={styles.unchecked}>
               Could not check this deck.{' '}
               <Button variant="secondary" size="compact" onClick={problems.retry}>

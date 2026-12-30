@@ -59,13 +59,18 @@ test('each message is one INFO line with its own fields', async () => {
   const server = testServer()
   stop = server.stop
   info.mockClear()
-  for (const message of [READY, FAILED, ENDED]) {
+  const { game_type: _type, ...browser } = PAGE
+  const deck = { ...browser, event: 'deck.import', result: 'broke', reason: 'checker_failed' }
+  const unsupported = { ...browser, event: 'browser.unsupported', capability: 'wasm-gc' }
+  for (const message of [READY, FAILED, ENDED, deck, unsupported]) {
     expect((await server.post('/api/game-health', message)).status).toBe(204)
   }
   expect(info.mock.calls).toEqual([
     ['Game ready', READY],
     ['Game failed', FAILED],
     ['Game ended', ENDED],
+    ['Deck import', deck],
+    ['Browser unsupported', unsupported],
   ])
 })
 

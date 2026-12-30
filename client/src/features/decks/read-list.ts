@@ -1,4 +1,5 @@
 /** Turns a pasted deck list into a deck, fixing what it can and leaving the rest to the player. */
+import type { deckImportHealth } from '@engine/runtime/game-health'
 import { loadCardIndex, type CardIndex } from '@shared/cards/card-index'
 import {
   pastedDeckLink,
@@ -7,6 +8,7 @@ import {
 } from '@shared/cards/decklist-dialect'
 import {
   DECKLIST_RETRY,
+  decklistRejectionCauses,
   type DecklistRowResolution,
   type DecklistUnavailable,
 } from '@shared/cards/decklist-rejection'
@@ -263,4 +265,22 @@ export async function readList(input: string, format?: string, checker?: Decklis
     /** Why the engine read the list. Without it the page did, and no commander rule was checked. */
     handOver,
   }
+}
+
+/** What a failed import is on the health page. An unsupported browser sends its own message. */
+export function importFailure(error: unknown): Parameters<typeof deckImportHealth> | null {
+  if (!(error instanceof ListRefused)) {
+    return ['broke', 'exception']
+  }
+  const { linkHost, unavailable } = error.details
+  if (linkHost) {
+    return ['link']
+  }
+  if (unavailable) {
+    return unavailable === 'browser_unsupported' ? null : ['broke', unavailable]
+  }
+  // The engine knows the card and the page does not.
+  return decklistRejectionCauses(error.errors).card_details_missing
+    ? ['broke', 'card_details_missing']
+    : ['refused']
 }

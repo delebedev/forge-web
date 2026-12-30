@@ -28,6 +28,7 @@ export const EVENTS = {
   LOGIN: 'login',
   DECK_PASTE: 'deck-paste',
   DECK_IMPORT_REJECTED: 'deck-import-rejected',
+  DECK_LINK_PASTED: 'deck-link-pasted',
   DECK_SEARCH: 'deck-search',
   DECK_SAVED: 'deck-saved',
   DECK_DELETED: 'deck-deleted',

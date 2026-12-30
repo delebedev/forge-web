@@ -13,6 +13,8 @@ const TITLES: Record<GameHealthMessage['event'], string> = {
   'game.ready': 'Game ready',
   'game.failed': 'Game failed',
   'game.ended': 'Game ended',
+  'deck.import': 'Deck import',
+  'browser.unsupported': 'Browser unsupported',
 }
 
 const log = new Logger('forge.web.server.GameHealth')

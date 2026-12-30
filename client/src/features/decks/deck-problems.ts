@@ -20,6 +20,7 @@ export function useLegality(deck: DeckContent, wanted: boolean, checker?: Deckli
     gameType?: string
     errors: string[]
     unavailable: boolean
+    unsupported: string | undefined
   }>()
   const [attempt, setAttempt] = useState(0)
   const found = (cards: LibraryCard[]) => cards.filter((card) => !isUnknown(card))
@@ -40,6 +41,10 @@ export function useLegality(deck: DeckContent, wanted: boolean, checker?: Deckli
             gameType,
             errors: result.ok || unavailable ? [] : legalityErrors(result.errors),
             unavailable,
+            unsupported:
+              !result.ok && result.unavailable === 'browser_unsupported'
+                ? result.errors[0]
+                : undefined,
           })
         }
       })
@@ -55,6 +60,8 @@ export function useLegality(deck: DeckContent, wanted: boolean, checker?: Deckli
     pending,
     /** The engine could not be asked last time, so nothing says that the deck may start a game. */
     unavailable: asks && !!answer?.unavailable,
+    /** What to tell a player whose browser cannot run the engine; asking again cannot help. */
+    unsupported: asks ? answer?.unsupported : undefined,
     retry: () => {
       setAnswer(undefined)
       setAttempt((now) => now + 1)

@@ -20,8 +20,9 @@ Take the first answer that fits:
 3. It shows how people use the site over weeks: Umami.
 4. It is about the course of one game: it belongs in the stored game, and is probably there already.
 
-A signal goes to one place. Game start and ending, and sign-ins, are the exception: Better Stack and
-Umami each need their own total. Do not copy anything else to a second place.
+A signal goes to one place. Game start and ending, sign-ins, deck imports and unsupported browsers are
+the exception: Better Stack needs a total that shows a bad release, once per page load for the last
+two, and Umami needs one that shows how people get on over weeks, attempt by attempt for imports. Do not copy anything else to a second place.
 
 ## Rules for all of them
 
@@ -64,6 +65,22 @@ failed email also has the mail company's status and the class and code of the er
 Many codes sent and nobody signing in means the emails do not arrive. The state line's
 `new_accounts_week` and `new_accounts_week_before` count the accounts made in the last seven days and
 in the seven before, so a comparison needs no history.
+
+## Deck import and browser messages
+
+`deck.import` says what came of a list pasted into the import box, private tables included. Each
+result is sent once per page load, so these count pages, not attempts.
+
+- `result=opened`: the list became a deck, perhaps with cards left to settle.
+- `result=refused`: something in the list itself, such as an unknown card.
+- `result=broke`: our fault, with `reason`: card details did not load (`catalog_load_failed`), the
+  check stopped (`checker_failed`) or answered nonsense (`checker_invalid_reply`), the page lacks a
+  card that the engine knows (`card_details_missing`), or `exception`.
+- `result=link`: a link instead of a list. Not a failure; Umami's `deck-link-pasted` has the site.
+
+`browser.unsupported` is a browser that cannot run the engine, once per page load, with the first
+missing `capability`. A deck import it stops sends no `deck.import`. A jump after a release means
+that we locked somebody out.
 
 ## Game health messages
 

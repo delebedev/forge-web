@@ -1,6 +1,7 @@
 import { printedName } from './printed-name'
 import { PrintingSchema, type Printing } from '@contract/wire-schemas'
 import { z } from 'zod'
+import { currentBrowserPreflight } from '@engine/worker/browser-support'
 import type { ParseDecklistResponse } from '@shared/api/contracts'
 import { indexDraftCard } from './catalog'
 import { loadCardIndex, type CardIndex, type IndexedCard } from './card-index'
@@ -129,6 +130,11 @@ async function check(
   try {
     reply = await checker(text, gameType, isImport)
   } catch {
+    // Trying again cannot help a browser that cannot run the engine; the message says what can.
+    const unsupported = typeof window === 'undefined' ? null : currentBrowserPreflight()
+    if (unsupported) {
+      return { ok: false, errors: [unsupported.message], unavailable: 'browser_unsupported' }
+    }
     return { ok: false, errors: [DECKLIST_RETRY.checker], unavailable: 'checker_failed' }
   }
   const parsed = CheckedDecklistSchema.safeParse(reply)
