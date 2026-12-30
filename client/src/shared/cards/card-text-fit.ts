@@ -19,7 +19,9 @@ function growRules(
   let pending = boxes.flatMap(({ box, style, base, max }) => {
     const text = box.firstElementChild as HTMLElement
     const height = box.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom)
-    if (!text.offsetHeight || text.offsetHeight >= height * 0.7) return []
+    if (!text.offsetHeight || text.offsetHeight >= height * 0.7) {
+      return []
+    }
     return [{ box, text, height, base, best: base, max, size: base }]
   })
   while (pending.length) {
@@ -39,10 +41,16 @@ function growRules(
         item.max = size - 1
       } else {
         item.best = size
-        if (used >= height * 0.7) return false
+        if (used >= height * 0.7) {
+          return false
+        }
       }
-      if (item.max > item.best) return true
-      if (item.best !== size) restore.push(item)
+      if (item.max > item.best) {
+        return true
+      }
+      if (item.best !== size) {
+        restore.push(item)
+      }
       return false
     })
     for (const { box, best, base } of restore) {
