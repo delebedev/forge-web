@@ -1,3 +1,4 @@
+import { UPDATE_BROWSER, resetUnsupportedReportForTest } from '@engine/worker/browser-support'
 import { afterEach, expect, test } from 'bun:test'
 import { installCardIndexForTest } from './card-index'
 import { testCardIndex } from './card-index-test-fixtures'
@@ -89,6 +90,34 @@ test('an engine failure becomes a retryable decklist error', async () => {
     errors: ['Could not check this decklist. Try again.'],
     unavailable: 'checker_failed',
   })
+})
+
+test('a browser that cannot run the engine is told to update, not to try again', async () => {
+  const names = ['window', 'location', 'Worker', 'WebAssembly'] as const
+  const before = names.map((name) => Object.getOwnPropertyDescriptor(globalThis, name))
+  const set = (name: string, value: unknown) =>
+    Object.defineProperty(globalThis, name, { configurable: true, writable: true, value })
+  try {
+    set('window', { isSecureContext: true, location: { href: 'https://forgeweb.app/' } })
+    set('location', { hostname: 'forgeweb.app' })
+    set('Worker', class {})
+    set('WebAssembly', undefined)
+    expect(await validateDecklist('60 Plains')).toEqual({
+      ok: false,
+      errors: [UPDATE_BROWSER],
+      unavailable: 'browser_unsupported',
+    })
+  } finally {
+    names.forEach((name, i) => {
+      const old = before[i]
+      if (old) {
+        Object.defineProperty(globalThis, name, old)
+      } else {
+        Reflect.deleteProperty(globalThis, name)
+      }
+    })
+    resetUnsupportedReportForTest()
+  }
 })
 
 test('a lone commander-capable sideboard of a 100-card list becomes the command zone', () => {

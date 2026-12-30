@@ -1,6 +1,10 @@
 import { afterEach, describe, expect, it } from 'bun:test'
 import { setAnalyticsAccountId, trackDeckImportOpened, trackSetupDeckSelected } from './analytics'
-import { trackDeckImportRejected, trackDeckPaste } from './analytics-deck-import'
+import {
+  trackDeckImportRejected,
+  trackDeckLinkPasted,
+  trackDeckPaste,
+} from './analytics-deck-import'
 
 let restoreWindow: (() => void) | null = null
 
@@ -71,7 +75,7 @@ describe('deck import rejection analytics', () => {
     ])
   })
 
-  it('reports only the allowed link label or the text checker reason', () => {
+  it('reports a pasted link by its site alone, apart from refused lists', () => {
     const events = capture()
     const basics = {
       source: 'decks',
@@ -81,7 +85,7 @@ describe('deck import rejection analytics', () => {
       inputLength: 30,
       durationMs: 1,
     } as const
-    trackDeckImportRejected({ ...basics, causes: { link: 1 }, linkHost: 'moxfield' })
+    trackDeckLinkPasted('decks', 'moxfield')
     trackDeckImportRejected({
       ...basics,
       causes: { unavailable: 1 },
@@ -89,8 +93,12 @@ describe('deck import rejection analytics', () => {
       unavailable: 'catalog_load_failed',
     })
     expect(events).toHaveLength(2)
-    expect(events[0]?.data).toMatchObject({ source: 'decks', cause: 'link', link_host: 'moxfield' })
-    expect(events[0]?.data).not.toHaveProperty('format')
+    expect(events[0]?.name).toBe('deck-link-pasted')
+    expect(events[0]?.data).toMatchObject({ source: 'decks', link_host: 'moxfield' })
+    for (const key of ['cause', 'format', 'inputLength', 'errorCount']) {
+      expect(events[0]?.data).not.toHaveProperty(key)
+    }
+    expect(events[1]?.name).toBe('deck-import-rejected')
     expect(events[1]?.data).toMatchObject({
       source: 'decks',
       cause: 'unavailable',

@@ -18,14 +18,13 @@ export const DECKLIST_REJECTION_CAUSES = [
   'copy_limit',
   'deck_size',
   'unavailable',
-  // A pasted link instead of a list; the check reports it without asking the engine.
-  'link',
   'other',
 ] as const
 
 export type DecklistRejectionCause = (typeof DECKLIST_REJECTION_CAUSES)[number]
 
-export type DecklistUnavailable = 'catalog_load_failed' | 'checker_failed' | 'checker_invalid_reply'
+export type DecklistUnavailable =
+  'catalog_load_failed' | 'checker_failed' | 'checker_invalid_reply' | 'browser_unsupported'
 
 /** How many of the rows the checker actually reported resolved to a card. */
 export type DecklistRowResolution = 'none_resolved' | 'some_resolved' | 'all_resolved'

@@ -98,6 +98,9 @@ export type DecklistChecker = (
   isImport: boolean,
 ) => Promise<unknown>
 
+/** This browser cannot run the engine, so trying again cannot help; the message says what can. */
+export class CheckerUnsupported extends Error {}
+
 /**
  * Checks run in the session's browser engine, which the next match reuses, so
  * importing, editing and launching a deck start at most one engine.
@@ -107,6 +110,13 @@ async function checkInEngine(
   gameType: string | undefined,
   isImport: boolean,
 ): Promise<unknown> {
+  const { currentBrowserPreflight, reportUnsupportedBrowser } =
+    await import('@engine/worker/browser-support')
+  const unsupported = currentBrowserPreflight()
+  if (unsupported) {
+    reportUnsupportedBrowser(unsupported)
+    throw new CheckerUnsupported(unsupported.message)
+  }
   const { greSession } = await import('@engine/runtime/gre-session')
   return greSession.checkDecklist(text, gameType, isImport)
 }
@@ -120,7 +130,10 @@ async function check(
   let reply: unknown
   try {
     reply = await checker(text, gameType, isImport)
-  } catch {
+  } catch (error) {
+    if (error instanceof CheckerUnsupported) {
+      return { ok: false, errors: [error.message], unavailable: 'browser_unsupported' }
+    }
     return { ok: false, errors: [DECKLIST_RETRY.checker], unavailable: 'checker_failed' }
   }
   const parsed = CheckedDecklistSchema.safeParse(reply)

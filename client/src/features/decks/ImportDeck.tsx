@@ -2,6 +2,7 @@ import { Popover } from '@base-ui/react/popover'
 import { trackDeckImportOpened } from '@shared/observability/analytics'
 import {
   trackDeckImportRejected,
+  trackDeckLinkPasted,
   trackDeckPaste,
   type DeckListSource,
 } from '@shared/observability/analytics-deck-import'
@@ -90,7 +91,11 @@ export function ImportDeck({
   checker?: DecklistChecker
 }) {
   const [text, setText] = useState(initial)
-  const [message, setMessage] = useState<{ text: string; select?: boolean } | null>(null)
+  const [message, setMessage] = useState<{
+    text: string
+    select?: boolean
+    hint?: boolean
+  } | null>(null)
   const [busy, setBusy] = useState(false)
   const [opened, setOpened] = useState<
     Awaited<ReturnType<typeof readList>> & { session?: DeckSession }
@@ -160,24 +165,22 @@ export function ImportDeck({
       }
       const refused = error instanceof ListRefused ? error : new ListRefused()
       const { linkHost, rowResolution, unavailable } = refused.details
-      if (source) {
+      if (source && linkHost) {
+        trackDeckLinkPasted(source, linkHost)
+      } else if (source) {
         trackDeckImportRejected({
           source,
           stage: 'parse',
-          causes: linkHost
-            ? { link: 1 }
-            : unavailable
-              ? { unavailable: 1 }
-              : decklistRejectionCauses(refused.errors),
+          causes: unavailable ? { unavailable: 1 } : decklistRejectionCauses(refused.errors),
           errorCount: Math.max(1, refused.errors.length),
           ...size(value),
           durationMs: Math.round(performance.now() - pastedAt),
-          ...(linkHost
-            ? { linkHost }
-            : { format: decklistDialect(value), rowResolution, unavailable }),
+          format: decklistDialect(value),
+          rowResolution,
+          unavailable,
         })
       }
-      setMessage({ text: refused.message, select: true })
+      setMessage({ text: refused.message, select: true, hint: !!linkHost })
     } finally {
       submitting.current = false
       if (active.current) {
@@ -289,7 +292,11 @@ export function ImportDeck({
               style={{
                 fontSize: 14,
                 overflowWrap: 'anywhere',
-                color: message ? 'var(--public-error)' : 'var(--public-muted)',
+                color: !message
+                  ? 'var(--public-muted)'
+                  : message.hint
+                    ? 'var(--public-text)'
+                    : 'var(--public-error)',
               }}
             >
               {message?.text ?? 'Copy it as text from Moxfield, Archidekt, Arena or MTGO.'}
