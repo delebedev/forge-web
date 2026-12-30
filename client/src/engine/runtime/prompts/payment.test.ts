@@ -670,7 +670,7 @@ test('a payment that abandons the spell on cancel is not optional and cannot be 
 test.each<[string, PayCostsReq]>([
   ['no cost is left', { manaCost: [], paymentActions: { actions: [{ actionType: 4 }] } }],
   ['no action is offered', { manaCost: [{ color: [7], count: 1 }], paymentActions: {} }],
-])('a payment offers no Cancel when %s, as the engine would pay on it', async (_, payCostsReq) => {
+])('a payment can be taken back when %s', async (_, payCostsReq) => {
   const sent: string[] = []
   const dispatch = new GreDispatch(
     dispatchHost({ sendGreResponse: (type) => (sent.push(type), Promise.resolve(true)) }),
@@ -682,10 +682,9 @@ test.each<[string, PayCostsReq]>([
     allowCancel: AllowCancel.Abort,
     payCostsReq,
   })
-  expect(viewFor(dispatch, 'payCosts')).toMatchObject({ canCancel: false, canSubmit: true })
-  expect(await bindingFor(dispatch, 'payCosts').controls.cancel()).toBe(false)
-  expect(await bindingFor(dispatch, 'payCosts').controls.finish()).toBe(true)
-  expect(sent).toEqual(['PerformActionResp_097b'])
+  expect(viewFor(dispatch, 'payCosts')).toMatchObject({ canCancel: true, canSubmit: true })
+  expect(await bindingFor(dispatch, 'payCosts').controls.cancel()).toBe(true)
+  expect(sent).toEqual(['CancelActionReq_097b'])
 })
 
 test('an optional payment without its ability on the stack falls back to a generic explanation', () => {

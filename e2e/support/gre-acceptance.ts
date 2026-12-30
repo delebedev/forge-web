@@ -1254,16 +1254,21 @@ async function selectCost(page: Page, spec: SelectionSpec): Promise<void> {
   const kind = await prompt.getAttribute('data-prompt')
   if (kind === 'payCosts') {
     for (const card of spec.cards) {
-      const choice = await selectionButtons(page, prompt, scope, card)
+      const choice = prompt.getByRole('button', { name: card, exact: true })
       const previousCount = await choice.count()
       await choice.first().click()
       await expect.poll(() => choice.count(), { timeout: 20_000 }).toBeLessThan(previousCount)
     }
+    // A payment the last card completes closes by itself.
     const done = page
       .locator('[data-prompt="payCosts"]')
       .getByRole('button', { name: 'Done paying', exact: true })
-    await expect(done).toBeEnabled({ timeout: 20_000 })
-    await done.click()
+    await expect
+      .poll(async () => !(await done.isVisible()) || (await done.isEnabled()), { timeout: 20_000 })
+      .toBe(true)
+    if (await done.isVisible()) {
+      await done.click()
+    }
     return
   }
   if (kind === 'selectN') {
