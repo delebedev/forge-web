@@ -34,8 +34,8 @@ in `e2e/fixtures`, `client/public/challenges`, and `leyline/data/puzzles`.
 It compares puzzle validation, a sealed pool, and a complete draft answer
 for answer. The
 [semantics canary](src/main/java/forge/web/browser/runtime/SemanticsCanary.java)
-compares Java exceptions, regex replacement, and accent folding for card names
-and deck entry. The [monitor canary](src/main/java/forge/web/browser/runtime/MonitorCanary.java)
+compares Java exceptions, regex replacement, list rotation, and accent folding for
+card names and deck entry. The [monitor canary](src/main/java/forge/web/browser/runtime/MonitorCanary.java)
 checks that a thread can acquire a released monitor while preserving a pending
 interrupt, and that a future's timeout fires only when nothing completed it first.
 

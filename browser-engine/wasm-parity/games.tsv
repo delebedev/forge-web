@@ -11,6 +11,9 @@
 # column; it holds the loop 0.1 to 0.4 s with that yield and about 4 s without it.
 # late-ai: a puzzle the module replays with its first AI decision held 16 s, past Leyline's 15 s priority wait, so
 # the AI answers after the player's receive has returned; its updates must still reach the page, frame for frame.
+# puzzle-drawn-game, puzzle-drawn-table, friends-drawn-game: every player loses at the same moment, against the AI,
+# at a table of four and between two people. Each must end as a draw. In the puzzles the effect that makes them lose
+# then goes on to change life totals, with no player left in the game.
 # An optional sixth column sets a row's event-loop limit in ms (default 10000).
 # Games run in this order in one engine on each side, so a game may depend on the ones before it.
 allies-vs-lifegain	1000	25-12-20-5-color-allies-jacob-goudie-793478.txt	ANB Lifegain.txt	ai-vs-ai
@@ -45,3 +48,6 @@ puzzle-leeches	3004	../../../browser-engine/wasm-parity/leeches-poison.pzl	-	puz
 puzzle-crowded-attack	3005	../../../browser-engine/wasm-parity/crowded-attack.pzl	-	puzzle	2000
 late-ai-attack	3006	../../../browser-engine/wasm-parity/late-ai.pzl	-	late-ai
 friends-burn-vs-curve	7	mono-r-burn.txt	mono-g-curve.txt	human-vs-human
+puzzle-drawn-game	3007	../../../browser-engine/wasm-parity/drawn-game.pzl	-	puzzle
+puzzle-drawn-table	3008	../../../browser-engine/wasm-parity/drawn-table.pzl	-	puzzle
+friends-drawn-game	8	../../../browser-engine/wasm-parity/flame-rift.txt	../../../browser-engine/wasm-parity/flame-rift.txt	human-vs-human

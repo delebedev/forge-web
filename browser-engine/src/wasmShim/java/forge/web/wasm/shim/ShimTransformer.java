@@ -9,6 +9,7 @@ public class ShimTransformer implements ResourceTransformer {
         MAP.put("java/lang/Runtime.maxMemory()J", new String[]{"maxMemory", "(Ljava/lang/Runtime;)J"});
         MAP.put("java/io/File.toPath()Ljava/nio/file/Path;", new String[]{"toPath", "(Ljava/io/File;)Ljava/nio/file/Path;"});
         MAP.put("java/util/Collections.emptyNavigableMap()Ljava/util/NavigableMap;", new String[]{"emptyNavigableMap", "()Ljava/util/NavigableMap;"});
+        MAP.put("java/util/Collections.rotate(Ljava/util/List;I)V", new String[]{"rotate", "(Ljava/util/List;I)V"});
         MAP.put("java/lang/Package.getImplementationVersion()Ljava/lang/String;", new String[]{"getImplementationVersion", "(Ljava/lang/Package;)Ljava/lang/String;"});
         MAP.put("java/lang/Class.isAnonymousClass()Z", new String[]{"isAnonymousClass", "(Ljava/lang/Class;)Z"});
         MAP.put("java/lang/Thread.join(J)V", new String[]{"join", "(Ljava/lang/Thread;J)V"});
