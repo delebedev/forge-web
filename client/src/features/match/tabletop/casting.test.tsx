@@ -235,11 +235,11 @@ test('each face in the casting menu is drawn in its own colour', () => {
         label: `Cast ${source.name}`,
       } as LegalAction),
     )
-    return offeredVersions({ card: source, offers, close: () => {} }).map(({ face }) => [
-      face.name,
-      face.frame,
-      face.material,
-    ])
+    const chosen: (string | undefined)[] = []
+    const versions = offeredVersions({ card: source, offers, close: (key) => chosen.push(key) })
+    for (const version of versions) version.choose()
+    expect(chosen).toEqual(versions.map((v) => v.offer!.key))
+    return versions.map(({ face }) => [face.name, face.frame, face.material])
   }
   const { Cast, CastMdfc, PlayMdfc } = ActionType
   const blue: Partial<CardView> = {
@@ -251,7 +251,7 @@ test('each face in the casting menu is drawn in its own colour', () => {
 
   const sonata = face(2, 'Flamethrower Sonata', 'Sorcery', '{1}{R}')
   const sculptor = { ...blue, name: 'Torrent Sculptor', linkedFaces: [sonata] }
-  expect(frames(sculptor, [Cast], [CastMdfc])).toEqual([
+  expect(frames(sculptor, [CastMdfc], [Cast])).toEqual([
     ['Torrent Sculptor', 'blue', 'ordinary'],
     ['Flamethrower Sonata', 'red', 'ordinary'],
   ])
@@ -259,7 +259,7 @@ test('each face in the casting menu is drawn in its own colour', () => {
   // A land back face has no colour and takes the land frame, as it does once played.
   const skyfalls = face(2, 'Umara Skyfalls', 'Land', '')
   const wizard = { ...blue, name: 'Umara Wizard', linkedFaces: [skyfalls] }
-  expect(frames(wizard, [Cast], [PlayMdfc])).toEqual([
+  expect(frames(wizard, [PlayMdfc], [Cast])).toEqual([
     ['Umara Wizard', 'blue', 'ordinary'],
     ['Umara Skyfalls', 'colorless', 'land'],
   ])
@@ -274,11 +274,16 @@ test('each face in the casting menu is drawn in its own colour', () => {
     faceLayout: 'Split',
     linkedFaces: halves,
   }
-  expect(frames(split, [Cast, 2], [Cast, 3], [Cast])).toEqual([
+  expect(frames(split, [Cast], [Cast, 3], [Cast, 2])).toEqual([
     ['Alive', 'green', 'ordinary'],
     ['Well', 'white', 'ordinary'],
     ['Alive // Well', 'multicolor', 'ordinary'],
   ])
+
+  const room = { ...split, typeLine: 'Enchantment — Room' }
+  expect(
+    frames(room, [ActionType.CastRightRoom], [ActionType.CastLeftRoom]).map(([name]) => name),
+  ).toEqual(['Alive', 'Well'])
 
   // The face the object shows keeps the object's current colour, here changed to black.
   const quest = face(2, 'Fetch Quest', 'Sorcery — Adventure', '{5}{G}{G}')
@@ -394,19 +399,22 @@ function splitCardChoices(actions: LegalAction[]) {
     close: () => {},
   }
   const html = renderToStaticMarkup(<CastSheet source={source} menu={menu} />)
-  return [...html.matchAll(/<button type="button" class="cast-version"(.*?)<\/button>/gs)]
-    .map(([, row]) => ({
+  return [...html.matchAll(/<button type="button" class="cast-version"(.*?)<\/button>/gs)].map(
+    ([, row]) => ({
       name: /aria-label="([^"]*)"/.exec(row!)![1]!,
       key: /data-action-key="([^"]*)"/.exec(row!)![1]!,
       seen: /class="cast-label"><span>(.*?)<\/span>/.exec(row!)![1]!,
       reason: /data-cast-reason="">(.*?)<\/span>/.exec(row!)?.[1],
-    }))
-    .sort((a, b) => a.name.localeCompare(b.name))
+    }),
+  )
 }
 
 test('each way to cast a split card beside Omniscience reads differently, in any order', () => {
   const offers = splitCardOffers()
-  for (const actions of [offers, [...offers].reverse()]) {
+  for (const actions of [offers, [...offers.slice(2), ...offers.slice(0, 2)]]) {
+    expect(splitCardChoices(actions).map((row) => row.key)).toEqual(
+      offers.map((a) => legalActionKey(a)),
+    )
     expect(splitCardChoices(actions).map(({ name, seen, reason }) => [name, seen, reason])).toEqual(
       [
         ['Cast Dead · {R}', 'Dead', undefined],

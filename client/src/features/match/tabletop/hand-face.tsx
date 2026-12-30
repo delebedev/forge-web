@@ -1,20 +1,13 @@
+import { currentFace, printedFace } from '@shared/cards/card-faces'
 import { createRoot } from 'react-dom/client'
 import { CSS3DObject } from 'three/addons/renderers/CSS3DRenderer.js'
-import { CardPreviewFace, currentFace } from '../board/CardPreview'
+import { CardPreviewFace } from '../board/CardPreview'
 import type { Piece } from './meshes'
 import { handFace, unpricedTax } from './cards'
 
-import { cardFrame, type ComposedCardBodyModel } from '@shared/cards/ComposedCardBody'
-import type { CardFaceView } from '@engine/state/gre-view-types'
+import { type ComposedCardBodyModel } from '@shared/cards/ComposedCardBody'
 
 function pair(body: ComposedCardBodyModel, layout?: string) {
-  const pane = (part: CardFaceView) => ({
-    ...part,
-    ...cardFrame(part),
-    layout: 'ordinary' as const,
-    stateLabels: [],
-    artwork: part.artwork ?? body.artwork,
-  })
   if (
     body.layout === 'two-faced' &&
     body.reverseFace &&
@@ -22,7 +15,7 @@ function pair(body: ComposedCardBodyModel, layout?: string) {
   ) {
     return {
       first: { ...body, layout: 'ordinary' as const },
-      second: pane(body.reverseFace),
+      second: printedFace(body, body.reverseFace),
       label:
         layout === 'Modal'
           ? 'Other side'
@@ -35,8 +28,8 @@ function pair(body: ComposedCardBodyModel, layout?: string) {
   const parts = body.layout === 'split' ? body.faces : body.layout === 'room' ? body.doors : []
   if (parts.length !== 2) return
   return {
-    first: pane(parts[0]),
-    second: pane(parts[1]),
+    first: printedFace(body, parts[0]),
+    second: printedFace(body, parts[1]),
     label: body.layout === 'room' ? 'Other door' : 'Other half',
   }
 }
@@ -55,7 +48,7 @@ export function addHandFace(piece: Piece) {
   let rendered = ''
   return {
     host,
-    update({ card, base }: Piece) {
+    update({ card, base }: Piece, wide: boolean) {
       host.dataset['origin'] = card.zone
       host.style.width = base.w + 'px'
       host.style.height = base.h + 'px'
@@ -66,10 +59,8 @@ export function addHandFace(piece: Piece) {
       const printed = handFace(card)
       const body = card.zone ? currentFace(printed) : printed
       const linked =
-        window.innerWidth > 850 && !card.zone && !card.view.faceDown
-          ? pair(body, card.view.faceLayout)
-          : undefined
-      host.toggleAttribute('data-pair-left', base.x > window.innerWidth / 2)
+        wide && !card.zone && !card.view.faceDown ? pair(body, card.view.faceLayout) : undefined
+      host.toggleAttribute('data-paired', !!linked)
       const tax = unpricedTax(card)
       const key = JSON.stringify([body, tax, linked?.label, card.zone])
       if (key !== rendered) {
@@ -79,12 +70,10 @@ export function addHandFace(piece: Piece) {
           <>
             <CardPreviewFace body={linked?.first ?? body} />
             {linked && (
-              <>
-                <div className="other-pane" aria-hidden="true">
-                  <span>{linked.label}</span>
-                  <CardPreviewFace body={linked.second} />
-                </div>
-              </>
+              <div className="other-pane" aria-hidden="true">
+                <span>{linked.label}</span>
+                <CardPreviewFace body={linked.second} />
+              </div>
             )}
             {tax > 0 && <span className="hand-tax">+{tax}</span>}
           </>,

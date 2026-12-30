@@ -43,6 +43,10 @@ export function inHand(
   if (held && fan) {
     target = {
       ...base,
+      // Keep the printed order at the right edge without moving the picking slots.
+      x: node.handFace?.host.hasAttribute('data-paired')
+        ? Math.min(base.x, rect.right - height * (base.w / base.h) * 1.6 - 12)
+        : base.x,
       y: rect.bottom - height / 2 - 12,
       z: 118,
       yaw: 0,

@@ -1,7 +1,9 @@
+import { midgameBoard } from '../catalogue/fixtures'
+import { currentFace } from '@shared/cards/card-faces'
 import { expect, test } from 'bun:test'
 import { renderToStaticMarkup } from 'react-dom/server'
 import type { ComposedCardBodyModel } from '@shared/cards/ComposedCardBody'
-import { CardPreviewFace, currentFace } from './CardPreview'
+import { CardPreviewFace, CardPreview } from './CardPreview'
 
 const front = {
   grpId: 1,
@@ -59,4 +61,21 @@ test('either face can be current without printing the linked rules or replacing 
     expect(print(shown)).toContain(active.rulesText)
     expect(print(shown)).not.toContain(linked.rulesText)
   }
+})
+
+test('inline inspection keeps linked rules and the full reader only expands a unique reverse', () => {
+  const card = {
+    ...midgameBoard().battlefield[0]!,
+    ...front,
+    faceLayout: 'Transform',
+    linkedFaces: [other],
+  }
+  expect(renderToStaticMarkup(<CardPreview card={card} inline replay />)).toContain(other.rulesText)
+  expect(renderToStaticMarkup(<CardPreview card={card} />)).toContain('<summary>Journey</summary>')
+  const many = {
+    ...card,
+    faceLayout: 'Specialize',
+    linkedFaces: [other, { ...other, grpId: 3, name: 'Return' }],
+  }
+  expect(renderToStaticMarkup(<CardPreview card={many} />)).not.toContain(other.rulesText)
 })

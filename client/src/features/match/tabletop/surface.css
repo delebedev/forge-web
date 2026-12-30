@@ -677,10 +677,8 @@ dialog p { font-size:var(--body-size); line-height:1.32; margin:12px 0 15px; whi
   position:absolute; top:0; left:104%; width:100%; pointer-events:none;
   border-radius:5px; box-shadow:0 5px 25px #000b; outline:1px solid #ede6d698;
 }
-[data-pair-left] .other-pane { left:auto; right:104% }
 .other-pane>span {
   position:absolute; bottom:100%; left:50%; transform:translateX(-50%);
   background:#171717; border-radius:5px 5px 0 0; color:#fff4db; white-space:nowrap;
   padding:4px 9px; font:600 11px var(--public-body,sans-serif)
 }
-@media(max-width:850px){.other-pane {display:none}}

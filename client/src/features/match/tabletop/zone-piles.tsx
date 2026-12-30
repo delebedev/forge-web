@@ -1,4 +1,5 @@
-import { CardPreviewFace, currentFace } from '../board/CardPreview'
+import { currentFace } from '@shared/cards/card-faces'
+import { CardPreviewFace } from '../board/CardPreview'
 import type { Card } from './cards'
 import type { ZonePile } from './projection'
 

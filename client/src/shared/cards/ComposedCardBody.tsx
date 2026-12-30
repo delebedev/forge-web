@@ -6,7 +6,7 @@ import { parseManaSymbols } from './mana'
 import { cx } from '@shared/react/cx'
 import { artCropUrl } from './scryfall'
 import type { CardArtwork } from './card-artwork'
-import { cardColors } from './card-colors'
+import { cardFrame } from './card-faces'
 import { cardTypesLabel } from './card-types'
 import 'keyrune/css/keyrune.css'
 import './card-typography.css'
@@ -15,11 +15,9 @@ import styles from './ComposedCardBody.module.css'
 import { fitCardText } from './card-text-fit'
 import { cardRulesPresentation, normalizeRulesText } from './card-rules'
 
-type CardAffinity = 'white' | 'blue' | 'black' | 'red' | 'green' | 'multicolor' | 'colorless'
-type CardMaterial = 'ordinary' | 'artifact' | 'land'
 type RulesSection = { label: string; text: string; cost?: string; dimmed?: boolean }
 
-interface CardBodyBase {
+interface CardBodyBase extends ReturnType<typeof cardFrame> {
   printedTypeLine?: string
   abilitiesRemoved?: boolean
   blockedLines?: Set<number>
@@ -33,8 +31,6 @@ interface CardBodyBase {
   artwork?: CardArtwork
   setCode?: string
   rarity?: string
-  frame: CardAffinity
-  material: CardMaterial
   stateLabels: string[]
   /** What the permanent remembers choosing, shown above its rules text. */
   chosenValues?: ChosenValue[]
@@ -927,31 +923,6 @@ export function parseProgressionRulesText(
     }
   }
   return { introText: intro.join('\n'), sections }
-}
-
-const AFFINITIES = { W: 'white', U: 'blue', B: 'black', R: 'red', G: 'green' } as const
-
-/** The frame of a card, or of one of its faces drawn as a card of its own. */
-export function cardFrame(card: CardView | CardFaceView): Pick<CardBodyBase, 'frame' | 'material'> {
-  return { frame: cardAffinity(card), material: cardMaterial(card.typeLine) }
-}
-
-function cardAffinity(card: CardView | CardFaceView): CardAffinity {
-  const [color, ...others] = cardColors(card)
-  if (others.length > 0) {
-    return 'multicolor'
-  }
-  return color ? AFFINITIES[color] : 'colorless'
-}
-
-function cardMaterial(typeLine: string): CardMaterial {
-  if (/\bland\b/i.test(typeLine)) {
-    return 'land'
-  }
-  if (/\bartifact\b/i.test(typeLine)) {
-    return 'artifact'
-  }
-  return 'ordinary'
 }
 
 function cardStateLabels(card: CardView): string[] {

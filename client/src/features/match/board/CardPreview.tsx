@@ -1,27 +1,15 @@
+import { currentFace, printedFace } from '@shared/cards/card-faces'
 import type { CardView } from '@engine/state/gre-view-types'
 import { counterIcon } from '@shared/cards/mana'
 import { CardReading } from '@shared/cards/CardReading'
 import { cardPicture } from '@shared/cards/card-picture'
 import {
   ComposedCardBody,
-  cardFrame,
   type CardReadingSize,
   type ComposedCardBodyModel,
 } from '@shared/cards/ComposedCardBody'
 import { inspectionModel } from './inspection'
 import styles from './CardPreview.module.css'
-
-// Keep the cost and live state of the displayed object. A linked face has its own text.
-export function currentFace(body: ComposedCardBodyModel): ComposedCardBodyModel {
-  if (body.layout === 'two-faced' && body.reverseFace) {
-    return { ...body, layout: 'ordinary' }
-  }
-  if (body.layout === 'split' && body.mode === 'Adventure' && body.faces[0]) {
-    const { rulesText, powerToughness } = body.faces[0]
-    return { ...body, layout: 'ordinary', rulesText, powerToughness }
-  }
-  return body
-}
 
 /** The printed face used for both inspection and a fully exposed card in hand. */
 export function CardPreviewFace({
@@ -68,7 +56,7 @@ export function CardPreview({
   }
   const { shown, name, body, mechanicHelp } = inspectionModel(card, replay, offers)
   const related =
-    body.layout === 'two-faced'
+    body.layout === 'two-faced' && (card.faceLayout === 'Modal' || card.faceLayout === 'Transform')
       ? body.reverseFace
       : body.layout === 'split' && body.mode === 'Adventure'
         ? body.faces[1]
@@ -89,7 +77,7 @@ export function CardPreview({
     >
       <div className={styles.face}>
         <CardPreviewFace
-          body={currentFace(body)}
+          body={!inline && related ? currentFace(body) : body}
           readingSize="readable"
           hideCardArt={hideCardArt}
         />
@@ -114,13 +102,7 @@ export function CardPreview({
         <details key={card.instanceId}>
           <summary>{related.name}</summary>
           <CardPreviewFace
-            body={{
-              ...related,
-              ...cardFrame(related),
-              artwork: related.artwork ?? body.artwork,
-              layout: 'ordinary',
-              stateLabels: [],
-            }}
+            body={printedFace(body, related)}
             readingSize="readable"
             hideCardArt={hideCardArt}
           />

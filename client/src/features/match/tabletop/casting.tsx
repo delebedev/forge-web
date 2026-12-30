@@ -1,3 +1,5 @@
+import { currentFace, printedFace } from '@shared/cards/card-faces'
+import { castFace } from './cast-face'
 import { Decision, Stepper } from './decision'
 import { ActionType as Action, CastingTimeOptionType as Option } from '@engine/generated/gre'
 import {
@@ -12,11 +14,7 @@ import type { CastingControls } from '@engine/runtime/prompts/family'
 import { isMana } from '@features/match/board/board-derive'
 import { CastingPrompt } from '@features/match/prompts/CastingPrompt'
 import { castEffectLabel } from '@features/match/prompts/cast-effect'
-import {
-  ComposedCardBody,
-  cardFrame,
-  parsePlaneswalkerRulesText,
-} from '@shared/cards/ComposedCardBody'
+import { ComposedCardBody, parsePlaneswalkerRulesText } from '@shared/cards/ComposedCardBody'
 import { cardRulesPresentation } from '@shared/cards/card-rules'
 import { Cost, Payments, ManaAbilities, offerAttributes } from './mana'
 import type { Card } from './cards'
@@ -140,13 +138,10 @@ export function loyaltyVersions({ card: { face }, offers, close }: OfferMenu): V
 }
 
 export function offeredVersions({ card, offers, close }: OfferMenu): Version[] {
-  const ordered = [...offers].sort(
-    (a, b) =>
-      Number(b.actionType === Action.CastAdventure) - Number(a.actionType === Action.CastAdventure),
-  )
-  return ordered
-    .map((offer): Version => {
-      const face = offer.face ?? card.face
+  return offers
+    .map((offer) => castFace(card, offer))
+    .sort((a, b) => a.order - b.order)
+    .map(({ offer, face, part }): Version => {
       const { title, cost, key, reason, actionType: type } = offer
       const choose = () => close(key)
       const spoken = (cardName = offer.action.cardName) =>
@@ -160,6 +155,7 @@ export function offeredVersions({ card, offers, close }: OfferMenu): Version[] {
         const explicit = lines.length === 1 && lines[0].label ? lines[0] : undefined
         const loyalty = explicit?.label ?? (printed.length === 1 ? printed[0].label : undefined)
         return {
+          offer,
           title: loyalty || 'Activate',
           label: spoken(),
           cost,
@@ -167,24 +163,9 @@ export function offeredVersions({ card, offers, close }: OfferMenu): Version[] {
           face: withRules(face, explicit?.text ?? ability),
         }
       }
-      const other =
-        type === Action.CastAdventure || type === Action.CastOmen || type === Action.CastRight
-      // Split casts use the group; CastAdventure selects its face by type.
-      const faces = face.layout === 'split' ? face.faces : face.layout === 'room' ? face.doors : []
-      const group = type === Action.CastAdventure ? undefined : offer.action.grpId
-      const offered = group && faces.find((f) => f.grpId === group)
-      const part =
-        offered ||
-        (face.layout === 'split' && (other || type === Action.CastLeft)
-          ? face.faces[other ? 1 : 0]
-          : face.layout === 'room' &&
-              (type === Action.CastLeftRoom || type === Action.CastRightRoom)
-            ? face.doors[type === Action.CastRightRoom ? 1 : 0]
-            : face.layout === 'two-faced' && (type === Action.CastMdfc || type === Action.PlayMdfc)
-              ? face.reverseFace
-              : undefined)
       if (part) {
         return {
+          offer,
           title: [type === Action.PlayMdfc ? 'Play land' : part.name, castHeading(offer.action)]
             .filter(Boolean)
             .join(' · '),
@@ -192,28 +173,21 @@ export function offeredVersions({ card, offers, close }: OfferMenu): Version[] {
           cost,
           reason,
           choose,
-          face: {
-            ...face,
-            ...part,
-            ...cardFrame(part),
-            artwork: part.artwork ?? face.artwork,
-            layout: 'ordinary',
-          },
+          face: printedFace(face, part),
         }
       }
-      if (face.layout === 'two-faced' && card.view.faceLayout === 'Modal' && type === Action.Cast) {
-        return {
-          title,
-          label: spoken(),
-          cost,
-          reason,
-          choose,
-          face: { ...face, layout: 'ordinary' },
-        }
+      const front =
+        card.view.faceLayout === 'Modal' && (type === Action.Cast || type === Action.Play)
+      return {
+        offer,
+        title,
+        label: spoken(),
+        cost,
+        reason,
+        choose,
+        face: front ? currentFace(face) : face,
       }
-      return { title, label: spoken(), cost, reason, choose, face }
     })
-    .map((v, i) => ({ ...v, offer: ordered[i] }))
 }
 
 function spellVersions(source: Card, { view, controls, note }: CastProps): Version[] {
