@@ -90,7 +90,7 @@ export function PuzzleHome() {
         </div>
         <div className={styles.story}>
           <h1>{today.name}</h1>
-          <p>{today.objective}</p>
+          <p>{today.mission}</p>
           <a
             className="public-primary"
             onClick={follow}
