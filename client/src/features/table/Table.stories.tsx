@@ -156,7 +156,7 @@ export const PausedBuilder: Story = {
     await userEvent.click(await screen.findByRole('button', { name: 'Open Packs' }))
     await userEvent.click(await screen.findByRole('button', { name: 'Add Plains' }))
     const builder = screen.getByRole('region', { name: 'Sealed deck' })
-    await expect(builder).toHaveTextContent('1/40')
+    await waitFor(() => expect(builder).toHaveTextContent('1/40'))
     await press('Browse')
     await expect(builder).not.toBeVisible()
     await expect(screen.getByText('Browsing decks')).toBeVisible()

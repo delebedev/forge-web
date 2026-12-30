@@ -240,7 +240,10 @@ it('a synced edit cleared by a submission elsewhere stays cleared after a result
   await recordCourseResult(EVENT, synced.document.seed, 0, true)
   const reopened = new SealedStore(engine)
   await reopened.editCourse((await loadCourse(EVENT))!)
-  expect(reopened.snapshot().build).toEqual(opened.document.deck)
+  expect(reopened.snapshot().build).toEqual({
+    mainDeck: [{ cardName: 'Bear', quantity: 1 }],
+    sideboard: [],
+  })
   expect((await loadCourse(EVENT))!.document).toMatchObject({ deckInProgress: null, wins: 1 })
 })
 
