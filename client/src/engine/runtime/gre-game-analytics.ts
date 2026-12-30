@@ -217,7 +217,7 @@ export class GameAnalytics implements Required<
     if (continued) {
       return
     }
-    if (context.gameType === 'constructed') {
+    if (context.gameType === 'constructed' && context.opponentPreconId) {
       rememberConstructedOpponent(context.opponentPreconId)
     }
     this.startAt = Date.now()
