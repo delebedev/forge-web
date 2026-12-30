@@ -11,9 +11,9 @@ import { offlineGreStore } from '../testing/offline-match'
 import { LiveMatchMarkers } from './browser-match-marker'
 import { attemptVisibility } from './page-visibility'
 import { fakeOrigin } from '../testing/live-match-origin'
-import type { GreFrameSink, GreFrameSource } from './gre-frame-source'
-import { fullGameState } from '../testing/gre-test-frames'
-import { GameObjectType, GREMessageType, ZoneType } from '@engine/generated/gre'
+import type { GreFrameBatch, GreFrameSink, GreFrameSource } from './gre-frame-source'
+import { availableActions, fullGameState } from '../testing/gre-test-frames'
+import { ActionType, GameObjectType, GREMessageType, ZoneType } from '@engine/generated/gre'
 import { applyGsmToTables, type GreTables } from '@engine/state/gre-tables'
 import { parseGreCardMeta } from './gre-card-meta'
 import * as router from '@shared/router'
@@ -3151,25 +3151,91 @@ describe('resuming a saved browser match', () => {
     expect((await session.resumeOffer())?.saved?.attemptId).toBe('attempt-saved')
   })
 
-  it('does not offer a match another open tab is still playing', async () => {
+  it('replaces the save of a game still playing in another tab without stopping that game', async () => {
     path = '/play/game'
+    spies.push(spyOn(router, 'reactNavigate').mockImplementation(() => {}))
     const origin = fakeOrigin()
-    // The other tab started this match and still answers for it.
-    new LiveMatchMarkers(origin.page().marker).set({
-      attemptId: 'attempt-saved',
-      matchId: 'browser-saved',
-      gameType: 'constructed',
-    })
     const saved = new MemorySavedMatches()
-    saved.saved = savedMatch()
-    const session = new GreSessionStore(undefined, undefined, {
-      store: greStore,
-      reportFailure,
-      markers: new LiveMatchMarkers(origin.page().marker),
-      saved,
-    })
-    expect(await session.resumeOffer()).toBeNull()
-    expect(saved.saved).not.toBeNull()
+    function openTab() {
+      const store = offlineGreStore({ savedMatches: saved })
+      const send = mock(() => {})
+      let sink: GreFrameSink | undefined
+      const source: GreFrameSource = {
+        isOpen: true,
+        canSend: true,
+        start: (next) => {
+          sink = next
+        },
+        stop() {},
+        send,
+      }
+      const session = new GreSessionStore(
+        null,
+        () =>
+          ({
+            releaseId: 'engine-a',
+            createMatch: async (
+              ...[, , , , matchId]: Parameters<BrowserEngine['createMatch']>
+            ) => ({
+              matchId,
+              source,
+            }),
+            dispose() {},
+            fetchCardMeta: async () => new Map(),
+          }) as unknown as BrowserEngine,
+        {
+          store,
+          reportFailure,
+          markers: new LiveMatchMarkers(origin.page().marker),
+          saved,
+          release: { reloadBeforeStart: () => false, reload: () => true },
+        },
+      )
+      return {
+        session,
+        store,
+        send,
+        receive: (...messages: GreFrameBatch['messages']) =>
+          sink!.onBatch({ messages, byteLength: 0 }),
+      }
+    }
+    const first = openTab()
+    const second = openTab()
+    try {
+      const decks = {
+        gameType: 'constructed' as const,
+        seat1Deck: '60 Forest',
+        seat2Deck: '60 Plains',
+      }
+      first.session.startBrowser(decks, false)
+      const firstMatch = await first.session.connectBrowser(first.session.config!)
+      await first.store.saver.settled()
+      expect(await saved.load()).toMatchObject({ config: { matchId: firstMatch } })
+      expect(await second.session.resumeOffer()).toBeNull()
+
+      second.session.startBrowser(decks, false)
+      const secondMatch = await second.session.connectBrowser(second.session.config!)
+      await second.store.saver.settled()
+      const replacement = await saved.load()
+      expect(replacement).toMatchObject({ config: { matchId: secondMatch } })
+      expect(secondMatch).not.toBe(firstMatch)
+
+      first.receive(fullGameState(1, {}), availableActions(1, 1, [{ actionType: ActionType.Pass }]))
+      const sent = first.send.mock.calls.length
+      await first.store.passPriority()
+      expect(first.send).toHaveBeenCalledTimes(sent + 1)
+      first.receive(fullGameState(2, { turnInfo: { turnNumber: 2 } }))
+      expect(first.store.gameStateId).toBe(2)
+      expect(first.session.snapshot().browserPhase).toBe('active')
+      await first.store.saver.settled()
+      expect(await saved.load()).toEqual(replacement)
+      await first.session.leave()
+      await first.store.saver.settled()
+      expect(await saved.load()).toEqual(replacement)
+    } finally {
+      first.session.clear()
+      second.session.clear()
+    }
   })
 
   it('a rebuild disposes the engine it replaces', async () => {

@@ -6,7 +6,7 @@
 
 import { useEffect, useState } from 'react'
 import { devDefaultGreStartConfig, puzzleToGreStartConfig } from '@engine/runtime/gre-launch'
-import { greSession } from '@engine/runtime/gre-session'
+import { requestBrowserStart } from '@engine/runtime/browser-start-gate'
 import { fetchDevPuzzle } from '@features/challenges/model/challenge'
 import styles from './DevLoader.module.css'
 
@@ -41,14 +41,16 @@ export function DevLoader({
           if (!puzzle) {
             throw new Error('Puzzle content is unavailable')
           }
-          greSession.startBrowser({
-            ...puzzleToGreStartConfig(puzzleId, puzzle.challenge),
-            ...review,
-            puzzleText: puzzle.text,
-          })
+          if (!cancelled) {
+            await requestBrowserStart({
+              ...puzzleToGreStartConfig(puzzleId, puzzle.challenge),
+              ...review,
+              puzzleText: puzzle.text,
+            })
+          }
         } else {
           setStatus('Starting constructed game…')
-          greSession.startBrowser({ ...devDefaultGreStartConfig(deckQuery), ...review })
+          await requestBrowserStart({ ...devDefaultGreStartConfig(deckQuery), ...review })
         }
       } catch (e: unknown) {
         if (!cancelled) {

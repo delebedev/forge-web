@@ -1,7 +1,7 @@
 import { useEffect, useState, type MouseEvent } from 'react'
 import { useRouter } from '@shared/router'
 import { challengeToGreStartConfig } from '@engine/runtime/gre-launch'
-import { greSession } from '@engine/runtime/gre-session'
+import { requestBrowserStart } from '@engine/runtime/browser-start-gate'
 import { challengesStore, type Challenge } from './challenges-store'
 import { fetchDevPuzzle } from './model/challenge'
 import { useChallengesSnapshot } from './challenges-hooks'
@@ -81,7 +81,7 @@ export function ChallengesView({ challengeId }: { challengeId?: string }) {
         throw new Error('Puzzle content is unavailable')
       }
       if (active) {
-        greSession.startBrowser({
+        await requestBrowserStart({
           ...challengeToGreStartConfig(challenge),
           puzzleText: puzzle.text,
         })

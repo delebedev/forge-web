@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useRouter } from '@shared/router'
 import {
   useBoardSnapshot,
@@ -6,6 +6,7 @@ import {
   usePreviousGameNotice,
 } from '@engine/runtime/hooks'
 import { greSession } from '@engine/runtime/gre-session'
+import { startAfterSaveCheck } from '@engine/runtime/browser-start-gate'
 import { useBoardView } from '@features/match/board/BoardSettings'
 import { GrePlay } from '@features/match/GrePlay'
 import { Button } from '@shared/ui/Button'
@@ -59,17 +60,21 @@ export function BrowserChallenge({ challengeId }: { challengeId: string }) {
   const [position, setPosition] = useState<ReturnType<typeof browserChallenge> | null>(null)
   const [failure, setFailure] = useState('')
   const [loadAttempt, setLoadAttempt] = useState(0)
+  const puzzleAttempt = useRef<string>(undefined)
   // A puzzle starts itself, so one whose start keeps dying with its page waits for the player.
   const notice = usePreviousGameNotice()
   const [stoppedId, setStoppedId] = useState(notice ? challengeId : null)
   useEffect(() => {
+    if (session.config?.challengeId === challengeId) {
+      puzzleAttempt.current = session.config?.attemptId
+    }
     if (session.browserPhase === 'active' && session.config?.challengeId === challengeId) {
       const { resumePuzzle, ...entry } = history.state ?? {}
       if (resumePuzzle) {
         history.replaceState(entry, '')
       }
     }
-  }, [challengeId, session.browserPhase, session.config?.challengeId])
+  }, [challengeId, session.browserPhase, session.config?.challengeId, session.config?.attemptId])
   useLayoutEffect(() => {
     // Safari clips fixed layers at its toolbars. Leave real page content on
     // both sides of the viewport while the board stays exactly one screen.
@@ -96,7 +101,9 @@ export function BrowserChallenge({ challengeId }: { challengeId: string }) {
     document.body.classList.add('match-route')
     return () => {
       document.body.classList.remove('match-route')
-      greSession.clear()
+      if (puzzleAttempt.current && greSession.config?.attemptId === puzzleAttempt.current) {
+        greSession.clear()
+      }
     }
   }, [])
 
@@ -143,20 +150,22 @@ export function BrowserChallenge({ challengeId }: { challengeId: string }) {
         // A reloaded or resumed puzzle is coming back; starting it again would replace it.
         return
       }
-      recordPuzzleStart(fixed.id)
-      telemetry.track('challenge_opened', challengeId)
-      greSession.startBrowser(
-        {
-          gameType: 'puzzle',
-          challengeId: fixed.id,
-          puzzleText: text,
-          label: fixed.name,
-          objective: fixed.mission,
-          turnLimit: fixed.turns,
-          returnPath: browserChallengePath('random'),
-        },
-        false,
-      )
+      await startAfterSaveCheck(() => {
+        recordPuzzleStart(fixed.id)
+        telemetry.track('challenge_opened', challengeId)
+        greSession.startBrowser(
+          {
+            gameType: 'puzzle',
+            challengeId: fixed.id,
+            puzzleText: text,
+            label: fixed.name,
+            objective: fixed.mission,
+            turnLimit: fixed.turns,
+            returnPath: browserChallengePath('random'),
+          },
+          false,
+        )
+      }, controller.signal)
     }
 
     void openPosition().catch((cause: unknown) => {
@@ -199,9 +208,11 @@ export function BrowserChallenge({ challengeId }: { challengeId: string }) {
   const detail = outcome === 'win' ? (position?.solution ?? '') : ''
 
   function retry() {
-    recordPuzzleStart(challengeId)
-    telemetry.track('challenge_restart', challengeId)
-    return greSession.playAgain()
+    return startAfterSaveCheck(() => {
+      recordPuzzleStart(challengeId)
+      telemetry.track('challenge_restart', challengeId)
+      return greSession.playAgain()
+    })
   }
 
   if (failure) {
