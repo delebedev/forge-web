@@ -20,6 +20,10 @@ export function ongoingRelationships(
   const damage = new Map<number, number>()
   const exile = new Map<number, ExileLink[]>()
   const heldBy = new Map<number, Set<number>>()
+  const attachments = new Map<number, CardView['attachedTo']>()
+  function permanent(id: number, state: GameState) {
+    return state.tables.objects.has(id) && objectZoneType(id, state.tables) === ZoneType.Battlefield
+  }
   function visible(id: number, authority = current) {
     const obj = tables.objects.get(id)
     const live = authority.tables.objects.get(id)
@@ -65,6 +69,24 @@ export function ongoingRelationships(
   for (const row of active) {
     const source = row.affectorId ?? 0
     const ids = row.affectedIds ?? []
+    if (annotationHasType(row, AnnotationType.Attachment)) {
+      const target = ids[0]
+      if (
+        !target ||
+        ids.length !== 1 ||
+        !permanent(source, current) ||
+        (shown !== current && !currentRows.includes(row))
+      ) {
+        continue
+      }
+      // As for spell targets, resolve seat IDs before looking up card instances.
+      if (tables.players.has(target) && current.tables.players.has(target)) {
+        attachments.set(source, { kind: 'player', seatId: target })
+      } else if (source !== target && permanent(target, shown) && permanent(target, current)) {
+        attachments.set(source, { kind: 'permanent', instanceId: target })
+      }
+      continue
+    }
     if (annotationHasType(row, AnnotationType.PredictedDirectDamage)) {
       const value = annotationDetail(row, 'value')?.valueInt32?.[0]
       if (
@@ -193,9 +215,12 @@ export function ongoingRelationships(
     }
     return card
   }
-  /** Attaches the cards each permanent holds, as `exiled` already shows them. */
-  function withHeldCards(exiled: CardView[]) {
+  function withPermanentLinks(exiled: CardView[]) {
     return (card: CardView): CardView => {
+      const attachedTo = attachments.get(card.instanceId)
+      if (attachedTo) {
+        card = { ...card, attachedTo }
+      }
       const ids = heldBy.get(card.instanceId)
       const cards = exiled
         .filter((c) => ids?.has(c.instanceId))
@@ -204,5 +229,5 @@ export function ongoingRelationships(
     }
   }
   const isHeld = (card: CardView) => [...heldBy.values()].some((ids) => ids.has(card.instanceId))
-  return { withRelationships, withHeldCards, isHeld }
+  return { withRelationships, withPermanentLinks, isHeld }
 }

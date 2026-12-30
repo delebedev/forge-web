@@ -6,7 +6,7 @@ const piece = (byId: ById, id: number) =>
   byId('game').querySelector<HTMLElement>('[data-piece][data-id="' + id + '"]')
 
 type Link = {
-  kind: 'block' | 'attack' | 'spell' | 'cause' | 'draft'
+  kind: 'block' | 'attack' | 'spell' | 'cause' | 'draft' | 'attachment'
   from: number
   to: Scene['links'][number]['to']
   own: boolean
@@ -20,13 +20,41 @@ export function linkTarget(byId: ById, to: Link['to']) {
   if (to === 'self') {
     return byId('human-life')
   }
-  const seat = byId('game').querySelector<HTMLElement>(`button[data-player-seat="${to}"]`)
   return (
-    seat?.querySelector<HTMLElement>('b') ??
-    seat ??
+    playerTarget(byId, to) ??
     piece(byId, to) ??
     byId('stack').querySelector<HTMLElement>(`[data-stack-id="${to}"]`)
   )
+}
+
+function playerTarget(byId: ById, to: number) {
+  const seat = byId('game').querySelector<HTMLElement>(`button[data-player-seat="${to}"]`)
+  return seat?.querySelector<HTMLElement>('b') ?? seat
+}
+
+// Keep inspection out of the slot calculations for combat and stack arrows.
+function drawAttachment(byId: ById, scene: Scene, event?: Event) {
+  const svg = byId('connections')
+  svg.querySelector('[data-kind=attachment]')?.remove()
+  const field = byId('field')
+  const source =
+    event?.type === 'focusin'
+      ? field.querySelector<HTMLElement>('[data-piece]:focus-visible')
+      : (field.querySelector<HTMLElement>('[data-piece]:hover') ??
+        field.querySelector<HTMLElement>('[data-piece]:focus-visible'))
+  const link = scene.playerLinks.find((link) => link.from === Number(source?.dataset['id']))
+  if (!link || !source) {
+    return
+  }
+  const target = playerTarget(byId, link.to)?.getBoundingClientRect()
+  const box = source.getBoundingClientRect()
+  if (target?.width && box.width) {
+    const origin = field.getBoundingClientRect()
+    svg.insertAdjacentHTML(
+      'beforeend',
+      arrow({ ...link, kind: 'attachment' }, origin, box, target, 0, 1, false),
+    )
+  }
 }
 
 // Use the settled stack slot, even while the spell is flying towards it.
@@ -88,12 +116,21 @@ function arrow(
   </g>`
 }
 
-export function observeHighlights(byId: ById, signal: AbortSignal, request: () => void) {
+export function observeHighlights(
+  byId: ById,
+  signal: AbortSignal,
+  current: () => Scene,
+  request?: () => void,
+) {
   const field = byId('field')
-  function update() {
+  function update(event: Event) {
+    const scene = current()
+    if (scene?.playerLinks.length) {
+      drawAttachment(byId, scene, event)
+    }
     const linked = highlightLinks(byId)
     if (previewGroups(field) || linked) {
-      request()
+      request?.()
     }
   }
   for (const event of ['pointerover', 'pointerleave', 'focusin', 'focusout']) {
@@ -228,6 +265,9 @@ export function drawConnections(byId: ById, scene: Scene, pointer?: Gesture, pre
     svg += `<path class="drag-guide" d="M${x},${y} L${pointer.x - origin.left},${pointer.y - origin.top}"/>`
   }
   byId('connections').innerHTML = svg
+  if (scene.playerLinks.length) {
+    drawAttachment(byId, scene)
+  }
   byId('crossing').style.opacity = svg || pointer || scene.phase === 'done' ? '0' : '1'
   return highlightLinks(byId)
 }

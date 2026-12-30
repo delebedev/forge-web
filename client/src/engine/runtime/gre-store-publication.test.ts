@@ -640,6 +640,6 @@ test('an annotation-only update publishes new counters and detaches without muta
   expect(after).not.toBe(before)
   expect(before.battlefield[0]?.counters?.[0]?.count).toBe(3)
   expect(after.battlefield[0]?.counters?.[0]?.count).toBe(4)
-  expect(before.opponentBattlefield[0]?.attachedTo).toBe(101)
+  expect(before.opponentBattlefield[0]?.attachedTo).toEqual({ kind: 'permanent', instanceId: 101 })
   expect(after.opponentBattlefield[0]?.attachedTo).toBeUndefined()
 })

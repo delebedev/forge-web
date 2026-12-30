@@ -17,7 +17,7 @@ export function controllerText(
   return m.mine && !name ? 'You control' : (name ?? 'Opponent') + ' controls'
 }
 
-export function sourceNotes(card: Card, hover?: Pick<Scene, 'names'>) {
+export function sourceNotes(card: Card, hover?: Pick<Scene, 'names' | 'playerLinks'>) {
   const v = card.view
   if (v.faceDown) {
     return []
@@ -47,6 +47,10 @@ export function sourceNotes(card: Card, hover?: Pick<Scene, 'names'>) {
   }
   const elements = [...notes.values()].map((source) => modifierNote(source))
   if (hover) {
+    const link = hover.playerLinks.find((link) => link.from === card.id)
+    if (link) {
+      elements.push(modifierNote({ instanceId: card.id, name: link.label }))
+    }
     for (const m of card.modifiers ?? []) {
       if (!notes.has(m.source)) {
         elements.push(modifierNote(m, hover.names))
@@ -176,7 +180,7 @@ export function createReader(
       card.sick ? 'Summoning sickness' : '',
       ...counterLabels(card),
       card.attackTarget ? 'Attacking ' + card.attackTarget : '',
-      card.attachedTo && !lookup(card.attachedTo) ? 'Attached to a player' : '',
+      scene.playerLinks.find((link) => link.from === card.id)?.label,
       card.damage ? stats(card) + ' · ' + card.damage + ' damage marked' : '',
       defenders.length ? 'Blocked by ' + defenders.join(', ') : '',
       blocking.length ? 'Blocking ' + blocking.join(', ') : '',

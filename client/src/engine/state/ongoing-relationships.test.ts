@@ -84,6 +84,47 @@ const initial = (persistentAnnotations: AnnotationInfo[]) =>
 const project = (shown: ReturnType<typeof initial>, current = shown, inspection = current) =>
   buildBoardProjection(shown, meta, false, current, [], inspection)
 
+const attachment = (target: number): AnnotationInfo => ({
+  id: 14,
+  type: [A.Attachment],
+  affectorId: 101,
+  affectedIds: [target],
+})
+
+test('a player attachment follows the live row, including a move to yourself and retirement', () => {
+  const before = initial([attachment(2)])
+  const after = applyGsm(before, { persistentAnnotations: [attachment(1)] })
+  const detached = applyGsm(after, { diffDeletedPersistentAnnotationIds: [14] })
+  expect(project(before).battlefield[0]?.attachedTo).toEqual({ kind: 'player', seatId: 2 })
+  expect(project(after).battlefield[0]?.attachedTo).toEqual({ kind: 'player', seatId: 1 })
+  expect(project(detached).battlefield[0]?.attachedTo).toBeUndefined()
+  expect(project(after, detached).battlefield[0]?.attachedTo).toBeUndefined()
+})
+
+test('seats take precedence over matching object IDs; missing and off-board targets have no link', () => {
+  const state = applyGsm(initial([attachment(2)]), {
+    zones: [{ zoneId: 28, type: ZoneType.Battlefield, objectInstanceIds: [101, 103, 2] }],
+    gameObjects: [{ instanceId: 2, grpId: 502, controllerSeatId: 1, zoneId: 28 }],
+  })
+  expect(project(state).battlefield[0]?.attachedTo).toEqual({ kind: 'player', seatId: 2 })
+  expect(project(initial([attachment(999)])).battlefield[0]?.attachedTo).toBeUndefined()
+  expect(project(initial([attachment(102)])).battlefield[0]?.attachedTo).toBeUndefined()
+})
+
+test('returning the attachment to hand clears the link even during a held battlefield frame', () => {
+  const before = initial([attachment(2)])
+  const returned = applyGsm(before, {
+    zones: [
+      { zoneId: 28, type: ZoneType.Battlefield, objectInstanceIds: [103] },
+      { zoneId: 31, ownerSeatId: 1, type: ZoneType.Hand, objectInstanceIds: [101] },
+    ],
+    gameObjects: [{ instanceId: 101, grpId: 501, ownerSeatId: 1, zoneId: 31 }],
+  })
+  expect(project(before, returned).battlefield[0]?.attachedTo).toBeUndefined()
+  expect(project(returned).hand[0]!.instanceId).toBe(101)
+  expect(project(returned).hand[0]!.attachedTo).toBeUndefined()
+})
+
 const death = { ...trigger, details: [detail('source_zone', 28)] }
 const movedCause = (
   row = death,

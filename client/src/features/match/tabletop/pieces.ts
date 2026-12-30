@@ -328,7 +328,8 @@ export function createPieces(
     }
     if (kind === 'support') {
       const slots = cards.reduce(
-        (n, c) => n + heldWidth(c) + (c.attachedTo ? 0 : c.face.layout === 'battle' ? 1.45 : 1),
+        (n, c) =>
+          n + heldWidth(c) + (c.view.attachedTo ? 0 : c.face.layout === 'battle' ? 1.45 : 1),
         0,
       )
       container.style.setProperty('--slots', String(slots || 1))
