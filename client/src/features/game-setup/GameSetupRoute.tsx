@@ -156,7 +156,7 @@ export function GameSetupRoute() {
     }
   }, [auth.isAuthenticated, auth.player?.id, recentDecksLoaded])
 
-  function handleDefaultGameStart(config: GameStartConfig): void {
+  function handleDefaultGameStart(config: GameStartConfig, deck: DeckDetail | null): void {
     setDeckSelectionError(null)
     const unsupported = currentBrowserPreflight()
     if (unsupported) {
@@ -164,7 +164,7 @@ export function GameSetupRoute() {
       return
     }
     setBrowserAvailability({ status: 'available' })
-    const result = startBrowserGame({ ...config, ...(seed == null ? {} : { seed }) }, playerDeck)
+    const result = startBrowserGame({ ...config, ...(seed == null ? {} : { seed }) }, deck)
     if (result && !result.ok) {
       setDeckSelectionError(result.error)
     }

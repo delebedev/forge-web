@@ -233,6 +233,9 @@ events carry `match_id`, a [statistics id](#which-game-an-event-is-about), and `
 ready-made or pasted deck launched the match. Every pasted deck is
 sent as `pasted`: its id is a hash of its cards, which would lead to the stored game with that deck.
 Releases before this sent the hash, and before 26 December 2026 the deck's name.
+Solo Constructed `game-start` and `game-complete` also carry `opponent_deck_id`
+when the computer uses a built-in deck. It is the public `precon:<name>` ID.
+Saved and pasted opponent decks have no such field.
 Deck events use IDs, formats, counts, and operation names rather than deck or
 card names. Import rejection causes are the bounded categories in
 `client/src/shared/cards/decklist-rejection.ts`; the error text, which quotes card names

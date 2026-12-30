@@ -32,6 +32,8 @@ export type GreStartConfig = {
   gameType?: GreGameType
   matchId?: string
   deckId?: string
+  /** The bundled Constructed deck the computer plays, if any. */
+  opponentPreconId?: string
   returnPath?: string
   label?: string
   objective?: string

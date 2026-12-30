@@ -16,6 +16,7 @@ export type GreLaunchGameStartConfig = {
   seed?: number
   deckList?: string
   opponentDeckList?: string
+  opponentPreconId?: string
   additionalAiDecks?: string[]
   savedDecks?: number[]
   deck1List?: string
@@ -52,6 +53,7 @@ export function gameSetupToGreStartConfig(
   return {
     ...(seat1Deck ? { seat1Deck } : {}),
     ...(seat2Deck ? { seat2Deck } : {}),
+    ...(config.opponentPreconId ? { opponentPreconId: config.opponentPreconId } : {}),
     ...(config.additionalAiDecks ? { additionalAiDecks: config.additionalAiDecks } : {}),
     ...(config.savedDecks?.length ? { savedDecks: config.savedDecks } : {}),
     ...(!config.deckList?.trim() && playerDeck?.id ? { deckId: playerDeck.id } : {}),

@@ -663,6 +663,12 @@ export function track(name: string, data: AnalyticsProps = {}): void {
   }
 }
 
+type OpponentAnalytics = { opponentPreconId?: string }
+
+function opponentAnalyticsData({ opponentPreconId }: OpponentAnalytics): AnalyticsProps {
+  return opponentPreconId?.startsWith('precon:') ? { opponent_deck_id: opponentPreconId } : {}
+}
+
 export function trackGameStart(
   props: {
     format?: string
@@ -670,7 +676,8 @@ export function trackGameStart(
     mode: GameMode
     gameType: string
     deckId?: string
-  } & ExecutionAnalyticsContext,
+  } & ExecutionAnalyticsContext &
+    OpponentAnalytics,
 ): void {
   const data: AnalyticsProps = {
     mode: props.mode,
@@ -683,7 +690,7 @@ export function trackGameStart(
   if (props.deckId) {
     data['deck_id'] = props.deckId
   }
-  Object.assign(data, browserContextData(props))
+  Object.assign(data, browserContextData(props), opponentAnalyticsData(props))
   track(EVENTS.GAME_START, data)
 }
 
@@ -705,7 +712,8 @@ export function trackGameComplete(
     /** The page was hidden when the game ended. */
     hidden?: boolean
     board?: BoardWeightAnalytics
-  } & ExecutionAnalyticsContext,
+  } & ExecutionAnalyticsContext &
+    OpponentAnalytics,
 ): void {
   const data: AnalyticsProps = {
     mode: props.mode,
@@ -735,7 +743,12 @@ export function trackGameComplete(
   if (props.hidden != null) {
     data['hidden'] = props.hidden
   }
-  Object.assign(data, boardWeightData(props.board), browserContextData(props))
+  Object.assign(
+    data,
+    boardWeightData(props.board),
+    browserContextData(props),
+    opponentAnalyticsData(props),
+  )
   track(EVENTS.GAME_COMPLETE, data)
 }
 

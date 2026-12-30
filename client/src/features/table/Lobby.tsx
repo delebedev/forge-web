@@ -6,6 +6,7 @@ import { SeatsLayout } from '@features/decks/DeckSurface'
 import { DeckTiles } from '@features/decks/DeckTiles'
 import { useDecksSnapshot } from '@features/decks/decks-hooks'
 import { closeSeat, useOpenDeck } from '@features/decks/open-seat'
+import { useConstructedDecks } from '@features/game-setup/use-constructed-decks'
 import { chooseDeck, seatDeck, TableSeat } from './TableSeat'
 import { awayPlayers, hostName, isHost, seatAt, seatsShown, FORMAT_NAMES } from './TableFrame'
 import type { AskFor } from './TableDialog'
@@ -97,7 +98,9 @@ export function Lobby({
   const running = table.stage !== 'lobby'
   const title = host ? 'Your table' : `${hostName(table)}’s table`
   const seats = seatsShown(table)
-  const open = useOpenDeck(seats.map((seat) => seatDeck(seat, table, session)))
+  const challenges = useConstructedDecks(table.format === 'constructed')
+  const challengeDecks = challenges.status === 'ready' ? challenges.decks : undefined
+  const open = useOpenDeck(seats.map((seat) => seatDeck(seat, table, session, challengeDecks)))
   const choosing =
     open?.view === 'choice' && seats.find((seat) => `seat-${seat.seat}` === open.seat)
   return (
@@ -138,7 +141,7 @@ export function Lobby({
             onChecking={setChecking}
             onChoose={(deck) => {
               if (connected) {
-                chooseDeck(choosing, table, session, deck)
+                chooseDeck(choosing, table, session, deck, challengeDecks)
                 closeSeat()
               }
               return connected
@@ -173,6 +176,7 @@ export function Lobby({
             seat={seat}
             table={table}
             session={session}
+            challengeDecks={challengeDecks}
             onAsk={onAsk}
             viewing={open !== null}
           />

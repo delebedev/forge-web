@@ -82,6 +82,21 @@ test('solo game events carry the table size through the production analytics ada
   }
 })
 
+test('Constructed starts and results identify only a built-in computer deck', () => {
+  const { events } = captureAnalytics()
+  const match = { mode: 'play' as const, gameType: 'constructed', deckId: 'player-deck' }
+  const opponentPreconId = 'precon:Equipment'
+  trackGameStart({ ...match, opponentPreconId })
+  trackGameComplete({ ...match, opponentPreconId, result: 'win', puzzle: false })
+  trackGameStart({ ...match, opponentPreconId: 'pasted:example' })
+  expect(events.map(({ data }) => data?.['opponent_deck_id'])).toEqual([
+    opponentPreconId,
+    opponentPreconId,
+    undefined,
+  ])
+  expect(events[0]?.data?.['deck_id']).toBe('player-deck')
+})
+
 test('custom events add smoke attribution and never surface Umami failures', () => {
   const { events } = captureAnalytics(true)
   trackGameStart({
