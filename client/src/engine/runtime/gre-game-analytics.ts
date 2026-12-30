@@ -153,7 +153,6 @@ export class GameAnalytics implements Required<
     this.game = null
     this.challengeId = ''
     this.completed = false
-    this.conceded = false
     if (this.lastResponseAt > this.lastDecisionAt) {
       this.openAnswerAt = this.lastResponseAt
     }
@@ -197,6 +196,7 @@ export class GameAnalytics implements Required<
     if (!continued && !(this.table && id && id === this.waitedOn)) {
       this.longestWaitMs = 0
       this.openAnswerAt = 0
+      this.conceded = false
     }
     this.waitedOn = id
     this.matchId = matchId

@@ -96,7 +96,8 @@ every field; the server drops a message with anything else in it.
   game that others still play has a `loss`.
 - **Left unfinished:** `game.ready` - `game.ended` - `game.failed` with `phase=play`, `saved=false`.
   No message says so, because a closed page may come back and finish its saved game. Read it over a
-  day or more: games still being played are in it too.
+  day or more: games still being played are in it too. It is a little low: a game that broke, was
+  recovered by hand and then ended is subtracted twice.
 
 Leave the reasons `deck-rejected`, `stale-release` and `unsupported` out of all three: the game was
 refused, nothing broke. A failure that an automatic retry fixed has `saved=true`; if the player leaves
