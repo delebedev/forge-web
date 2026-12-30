@@ -54,6 +54,23 @@ export default function LinkedPosition({ hash }: { hash: string }) {
   const won = outcome?.viewerResult === 'win'
   const [failed, setFailed] = useState(false)
 
+  useEffect(() => {
+    if (!embedded) {
+      return
+    }
+    function restart(event: MessageEvent) {
+      if (
+        event.origin === location.origin &&
+        event.source === window.parent &&
+        event.data === 'restart-puzzle'
+      ) {
+        void retry()
+      }
+    }
+    window.addEventListener('message', restart)
+    return () => window.removeEventListener('message', restart)
+  }, [embedded])
+
   // Reveal the board on its first frame, or let the reader see the error controls.
   useEffect(() => {
     if (!embedded) {
@@ -66,7 +83,10 @@ export default function LinkedPosition({ hash }: { hash: string }) {
       phase === 'lost' ||
       (phase === 'active' && currentMatchId)
     ) {
-      window.parent.postMessage('show-puzzle', location.origin)
+      window.parent.postMessage(
+        phase === 'active' && !failed ? 'show-puzzle' : 'puzzle-error',
+        location.origin,
+      )
     }
   }, [embedded, failed, session.browserPhase, currentMatchId])
 

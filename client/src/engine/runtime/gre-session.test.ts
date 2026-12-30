@@ -1,3 +1,4 @@
+import { checkBrowserSetup, PositionRejected } from './browser-launch'
 import { browserContext } from './browser-context'
 import { afterEach, beforeEach, describe, expect, it, mock, spyOn } from 'bun:test'
 import { GreSessionStore, playerFailureText } from './gre-session'
@@ -326,6 +327,25 @@ it('routes native start rejection through browser failure recovery', async () =>
     retained.mockRestore()
     navigate.mockRestore()
   }
+})
+
+it('reuses a validated opening only for an identical retry on the same engine', async () => {
+  const engine = new BrowserEngine(() => {})
+  const check = spyOn(engine, 'validatePuzzle')
+    .mockResolvedValueOnce({ status: 'Loaded' })
+    .mockResolvedValue({ status: 'Invalid' })
+  const config = { gameType: 'puzzle', privateMatch: true, puzzleText: 'opening' } as const
+  await checkBrowserSetup(engine, config)
+  await checkBrowserSetup(engine, { ...config })
+  expect(check).toHaveBeenCalledTimes(1)
+  const changed = await checkBrowserSetup(engine, { ...config, puzzleText: 'other' }).catch(
+    (error: unknown) => error,
+  )
+  expect(changed).toBeInstanceOf(PositionRejected)
+  const fresh = new BrowserEngine(() => {})
+  spyOn(fresh, 'validatePuzzle').mockResolvedValue({ status: 'Invalid' })
+  const rejected = await checkBrowserSetup(fresh, config).catch((error: unknown) => error)
+  expect(rejected).toBeInstanceOf(PositionRejected)
 })
 
 it('refuses an unsupported position before Forge can silently skip a card', async () => {
