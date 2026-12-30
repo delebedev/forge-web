@@ -310,6 +310,8 @@ export class GameAnalytics implements Required<
   }
 
   responseSent(): void {
+    // Still playing, so an earlier concession never reached the engine.
+    this.conceded = false
     this.lastResponseAt = this.now()
   }
 

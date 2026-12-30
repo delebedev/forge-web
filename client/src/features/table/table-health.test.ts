@@ -447,6 +447,17 @@ test('a player who concedes while the others play on has conceded', async () => 
   expect(sent[1]).toMatchObject({ event: 'game.ended', result: 'conceded' })
 })
 
+test('a concession that never arrived does not count once the player plays on', async () => {
+  guestPlaying()
+  await greStore.concede()
+  Socket.last.play(1)
+  hand(GUEST)
+  const { events } = greStore as unknown as { events: { emit(...event: unknown[]): void } }
+  events.emit('responseSent', {})
+  hand(GUEST, PlayerStatus.Removed)
+  expect(sent[1]).toMatchObject({ event: 'game.ended', result: 'loss' })
+})
+
 test('a game that takes everybody out at once is a draw', () => {
   guestPlaying()
   fold(
