@@ -145,7 +145,7 @@ export function MatchResult({
           settle()
         }
       }}
-      onPointerDown={settle}
+      onClick={settle}
       onKeyDown={settle}
       onCancel={(event) => {
         event.preventDefault()
