@@ -1,18 +1,19 @@
 /**
  * Production smoke: a real Commander game against the AI on the deployed site, through the same edge
- * players reach. It checks the engine's startup objects against the release manifest, starts a guest
- * game with a ready-made deck, waits for the opening hand, keeps it and passes priority once.
- * On the trial copy of a release (`FORGE_WEB_TRIAL_CODE`) it also signs in and pastes a deck.
+ * players reach. It checks the engine's startup objects against the release manifest, pastes
+ * `pasted-deck.txt` as a guest, starts a game with it, waits for the opening hand, keeps it and passes
+ * priority once. On the trial copy of a release (`FORGE_WEB_TRIAL_CODE`) it also signs in and pastes a deck.
  *
  * Isolation from player traffic: the tab enters with `?traffic=smoke` (no session replay, events
  * tagged smoke), and the analytics host, browser error reports and replay uploads are blocked, so
  * the guest game leaves nothing beyond its own tab. The account test saves a player and a deck, so it runs
  * only on the trial copy, whose data is thrown away.
  *
- * Each failure message starts with the stage that failed: `release objects`, `server`, `engine start`,
- * `board` or `account`. Only network failures are retried, once.
+ * Each failure message starts with the stage that failed: `release objects`, `server`, `deck paste`,
+ * `engine start`, `board` or `account`. Only network failures are retried, once.
  */
 import { expect, test, type Page } from '@playwright/test'
+import { readFileSync } from 'node:fs'
 import type { BrowserReleaseAsset } from '../../client/src/engine/worker/browser-release'
 import { pageAnswer } from '../../tools/browser-driver/page-answer'
 import { signInWithCode, uniqueEmail } from '../support/sign-in'
@@ -27,9 +28,13 @@ import {
 const START_TIMEOUT_MS = 150_000
 const ANSWER_TIMEOUT_MS = 60_000
 
+/** An Arena-style Commander list: every line carries its edition, as players paste them. */
+const PASTED_DECK = readFileSync(new URL('pasted-deck.txt', import.meta.url), 'utf8')
+const COMMANDER = 'Krenko, Mob Boss'
+
 test.use({ serviceWorkers: 'block' })
 
-type Stage = 'release objects' | 'server' | 'engine start' | 'board' | 'account'
+type Stage = 'release objects' | 'server' | 'deck paste' | 'engine start' | 'board' | 'account'
 
 /** Fails the test with the stage that broke, so a red publish says where to look. */
 function fail(stage: Stage, detail: string): never {
@@ -43,7 +48,7 @@ function stage(name: Stage, body: () => Promise<void>): Promise<void> {
       await body()
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error)
-      throw message.startsWith(`[${name}]`) ? error : new Error(`[${name}] ${message}`)
+      throw /^\[[a-z ]+\] /.test(message) ? error : new Error(`[${name}] ${message}`)
     }
   })
 }
@@ -220,12 +225,46 @@ test('a guest starts a real Commander game against the AI and the engine answers
     expect(status, `/api/health answered ${status}`).toBe(200)
   })
 
-  await stage('engine start', async () => {
+  await stage('deck paste', async () => {
+    const started = Date.now()
     await page.getByRole('button', { name: 'Commander', exact: true }).click()
-    await page
-      .getByRole('button', { name: /\b100 cards$/ })
-      .first()
-      .click()
+    await page.getByRole('button', { name: 'Import deck', exact: true }).click()
+    await page.getByRole('textbox', { name: 'Paste your deck list' }).fill(PASTED_DECK)
+    await page.getByRole('button', { name: 'Open', exact: true }).click()
+    const deck = page.getByRole('region', { name: COMMANDER, exact: true })
+    const refused = page.getByRole('alert')
+    await expect(deck.or(refused).first()).toBeVisible({ timeout: ANSWER_TIMEOUT_MS })
+    if (await refused.count()) {
+      fail('deck paste', `the list was refused: ${await alertText()}`)
+    }
+    // Play waits for the check of every name; a name the site does not know is listed under Not found.
+    const play = deck.getByRole('button', { name: 'Play', exact: true })
+    const notFound = page.getByText('Not found', { exact: true })
+    const count = deck.getByText(/^\d+\/100$/)
+    await expect
+      .poll(async () => (await notFound.count()) > 0 || (await play.isEnabled()), {
+        timeout: ANSWER_TIMEOUT_MS,
+      })
+      .toBe(true)
+      .catch(async () => {
+        fail('deck paste', `the pasted deck cannot be played, cards: ${await count.innerText()}`)
+      })
+    if (await notFound.count()) {
+      const listed = await page.getByRole('complementary', { name: 'Add cards' }).innerText()
+      fail('deck paste', `cards were not found: ${listed.replace(/\s+/g, ' ').slice(0, 300)}`)
+    }
+    await expect(count).toHaveText('100/100')
+    await expect(
+      deck.getByRole('region', { name: 'Commander', exact: true }).getByRole('listitem'),
+    ).toHaveText([new RegExp(COMMANDER)])
+    await play.click()
+    await expect(page.getByRole('group', { name: 'Your deck' }).getByRole('heading')).toHaveText(
+      COMMANDER,
+    )
+    console.log(`pasted deck ready after ${((Date.now() - started) / 1000).toFixed(1)}s`)
+  })
+
+  await stage('engine start', async () => {
     await page.getByRole('button', { name: 'Start game', exact: true }).click()
     await page.waitForURL(/\/match\/commander$/)
     const keep = page.getByRole('button', { name: 'Keep hand', exact: true })
@@ -248,6 +287,11 @@ test('a guest starts a real Commander game against the AI and the engine answers
     const hand = page.locator('[data-zone="hand"][data-owner="self"] [data-card]')
     if ((await hand.count()) === 0) {
       fail('engine start', 'the opening hand prompt shows no cards in hand')
+    }
+    const zones = (await page.locator('#own-zones').getAttribute('aria-label')) ?? ''
+    const cards = [...zones.matchAll(/\d+/g)].reduce((sum, [count]) => sum + Number(count), 0)
+    if (cards !== 99) {
+      fail('deck paste', `the game deals ${cards} of the 99 cards pasted: ${zones}`)
     }
     console.log(`opening hand after ${Math.round((Date.now() - started) / 1000)}s`)
   })
@@ -276,6 +320,15 @@ test('a guest starts a real Commander game against the AI and the engine answers
         (await page.getByRole('alert').count()) > 0 ||
         pass.isEnabled({ timeout: 500 }).catch(() => false),
     )
+    // The game is played with the pasted deck.
+    await page.getByRole('button', { name: /^Your zones/ }).click()
+    const commanders = await page
+      .locator('[data-zone="command"][data-owner="self"] [data-card]')
+      .evaluateAll((cards) => cards.map((card) => card.getAttribute('data-card')))
+    if (commanders.join() !== COMMANDER) {
+      fail('deck paste', `the game's commander is ${commanders.join(' and ') || 'missing'}`)
+    }
+    await page.keyboard.press('Escape')
     const before = await boardState(page)
     await pass.click()
     await answered(

@@ -39,11 +39,11 @@ A release never stops the site, and one that does not work goes back by itself. 
 sends the archive to the server and answers its questions over one SSH connection:
 
 1. **On a copy.** The server starts the new version on a copy of its data. The copy has no way out to the
-   internet and is reachable only through that connection. The robot plays a guest Commander game, then signs in
+   internet and is reachable only through that connection. The robot pastes a deck and plays a guest Commander game with it, then signs in
    with a code made for this copy, pastes a deck and finds it saved. If it fails twice, the release stops and players notice nothing.
 2. **The switch.** The new pages replace the old ones in place. If the server program changed, the new one starts
    beside the old one and takes over when it answers; otherwise the server is not touched.
-3. **On the live site.** The robot plays one guest Commander game at https://forgeweb.app. If it fails twice, or the
+3. **On the live site.** The robot pastes the same deck and plays one guest Commander game at https://forgeweb.app. If it fails twice, or the
    run is cancelled or loses its connection, the server switches back to the previous version, and the run is red.
    A release that changed the database's schema stays, because the previous server would refuse to start on it: the run is red and says so.
 
@@ -86,10 +86,13 @@ releases after it took a release back, for any reason, until the next release by
 downloads the engine's startup objects from the release manifest and checks each one with the loader's own rule
 (`bodyForm`): HTTP 200, and a body that, after the browser's content decoding, is a form of the object the loader
 accepts; a brotli object that arrives as its stored bytes names the missing `Content-Encoding: br`. It checks that
-the server answers `/api/health` through the site, because a guest's game runs without it. It then starts
-a guest game against the AI with a ready-made Commander deck, waits for the opening hand, keeps it and passes
-priority once, and fails unless the board changes. Failures name their stage: `[release objects]`, `[server]`,
-`[engine start]`, `[board]` or `[account]`. It enters with `?traffic=smoke` and blocks the analytics host, browser
+the server answers `/api/health` through the site, because a guest's game runs without it. It then pastes
+[`pasted-deck.txt`](../e2e/production/pasted-deck.txt), an Arena-style Commander list with an edition and number on
+every line, and fails if the list is refused, a card is not found, or the deck is not Krenko and 99 cards. It starts a
+guest game against the AI with that deck, checks that the game deals those 99 cards with Krenko in the command zone,
+keeps the opening hand and passes priority once, and fails unless the board changes. Failures name their stage:
+`[release objects]`, `[server]`, `[deck paste]`, `[engine start]`, `[board]` or `[account]`. No robot game starts from
+a ready-made deck, and card pictures are not checked. It enters with `?traffic=smoke` and blocks the analytics host, browser
 error reports and replay uploads, so it adds nothing to player metrics or replay storage.
 
 Run it on demand with the `Production smoke` workflow (optional `release` input: the
