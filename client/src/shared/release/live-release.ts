@@ -80,9 +80,11 @@ export class LiveRelease {
     return this.stale
   }
 
-  /** A different writer is inconclusive even when a rollback made this page live again. */
+  /** A stale page, or a different writer while offline, cannot conclude the save is gone. */
   mayReadSaveFrom(writer?: string): boolean {
-    return !this.stale && !isOlderRelease(this.deps.revision, writer ?? null)
+    return (
+      !this.stale && (this.live !== null || !isOlderRelease(this.deps.revision, writer ?? null))
+    )
   }
 
   /** The tab never reloads itself while [keeps] says it holds something a reload would lose. */

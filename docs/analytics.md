@@ -387,7 +387,8 @@ committed prefix is kept. A page checks the live release before it sends `starte
 can reload once before trying. An offer taken on such a page has sent `offered` with `via=offer`; the reloaded match
 page then sends `started` and the result with `via=reload` for the same attempt, so join on the
 attempt to count offers taken. A save with only the handshake is not offered or
-counted as a refusal. An older page that cannot read the save does not report
+counted as a resume attempt, but a reload can still reopen its opening decision.
+An older page that cannot read the save does not report
 it lost or record a resume failure. A match page reloaded after its match ended
 sends no `game-resume`. One reloaded
 before its match existed, while loading or after a failed start, starts the same setup as a new

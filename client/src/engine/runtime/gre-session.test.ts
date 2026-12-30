@@ -2816,7 +2816,7 @@ describe('resuming a saved browser match', () => {
       page.session.clear()
     })
 
-    it.each(['bbbbbbb', 'aaaaaaa', null])(
+    it.each(['bbbbbbb', null])(
       'an unreadable save from another build is not reported lost or failed when live is %s',
       async (live) => {
         const values = tab(start)
@@ -2838,6 +2838,20 @@ describe('resuming a saved browser match', () => {
       },
     )
 
+    it('the verified live page can report a missing save from an earlier release', async () => {
+      const values = tab({ ...start, frontendBuild: 'aaaaaaa' })
+      const page = load(new MemorySavedMatches(), 'bbbbbbb', 'bbbbbbb')
+      await settle(page.session)
+      expect(page.reloads()).toBe(0)
+      expect(page.started).toEqual(['failed'])
+      expect(values.get('forge:gre:unavailable')).toBe('unavailable')
+      expect(analytics.trackGameResume).toHaveBeenLastCalledWith(
+        'failed',
+        expect.objectContaining({ attemptId: start.attemptId }),
+        expect.objectContaining({ reason: 'not-saved' }),
+      )
+    })
+
     it('does not reload or look up the match after Back during the release probe', async () => {
       tab(start)
       const saved = new MemorySavedMatches()
@@ -2855,21 +2869,37 @@ describe('resuming a saved browser match', () => {
     })
   })
 
-  it('a handshake-only save is not offered or counted as a refusal', async () => {
-    const saved = new MemorySavedMatches()
-    saved.saved = savedMatch({ inputs: await buildBootstrapMessages(config.matchId, 1) })
-    const resume = spyOn(analytics, 'trackGameResume')
-    const navigate = spyOn(router, 'reactNavigate').mockImplementation(() => {})
-    spies.push(resume, navigate)
-    const page = new GreSessionStore(null, undefined, { saved })
-    expect(await page.resumeOffer()).toBeNull()
+  it.each([true, false])(
+    'a handshake-only save is not offered or counted (replay succeeds: %s)',
+    async (works) => {
+      const saved = new MemorySavedMatches()
+      saved.saved = savedMatch({ inputs: await buildBootstrapMessages(config.matchId, 1) })
+      const resume = spyOn(analytics, 'trackGameResume')
+      const navigate = spyOn(router, 'reactNavigate').mockImplementation(() => {})
+      const replay = spyOn(recovery, 'replayBrowserMatch')
+      if (works) {
+        replay.mockResolvedValue(replayed())
+      } else {
+        replay.mockRejectedValue(
+          new recovery.BrowserRecoveryError('Changed engine', 'engine-changed'),
+        )
+      }
+      const connect = spyOn(greStore, 'connectSource').mockImplementation(() => {})
+      spies.push(resume, navigate, replay, connect)
+      const page = new GreSessionStore(null, undefined, { saved })
+      expect(await page.resumeOffer()).toBeNull()
 
-    tab(config)
-    const reloading = reloaded(saved)
-    await settle(reloading)
-    expect(reloading.snapshot().browserPhase).toBe('idle')
-    expect(resume).not.toHaveBeenCalled()
-  })
+      tab(config)
+      const reloading = reloaded(saved)
+      await settle(reloading)
+      expect(replay).toHaveBeenCalledTimes(1)
+      expect(connect).toHaveBeenCalledTimes(works ? 1 : 0)
+      expect(reloading.snapshot().browserPhase).toBe(works ? 'active' : 'idle')
+      expect(resume).not.toHaveBeenCalled()
+      expect(localStorage.getItem('forge:gre:lastResumeFailure')).toBeNull()
+      reloading.clear()
+    },
+  )
 
   it.each<[string, () => SavedMatch | null, string]>([
     ['not-saved', () => null, 'engine-a'],

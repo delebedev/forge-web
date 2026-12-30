@@ -872,6 +872,14 @@ export class GreSessionStore {
    * start screen.
    */
   async resumeSaved(saved: SavedMatch, via: 'reload' | 'offer'): Promise<boolean> {
+    return this.resumeMatch(saved, via)
+  }
+
+  private async resumeMatch(
+    saved: SavedMatch,
+    via: 'reload' | 'offer',
+    unplayed = false,
+  ): Promise<boolean> {
     const config: GreStartConfig = saved.config
     const context = this.browserContext(config)
     this.crashRetry = false
@@ -910,6 +918,7 @@ export class GreSessionStore {
     const size = savedMatchSize(saved)
     const detail = {
       via,
+      ...(unplayed && { unplayed }),
       ...size,
       ageMs: Date.now() - saved.savedAt,
       reopened: this.reopenings.times(matchId),
@@ -917,7 +926,7 @@ export class GreSessionStore {
         ? { pageDied: true as const }
         : {}),
     }
-    if (context && unfinished) {
+    if (context && unfinished && !unplayed) {
       const { attemptId, step, inputsDone } = unfinished
       trackGameResume(
         'unfinished',
@@ -940,7 +949,7 @@ export class GreSessionStore {
     ) {
       return this.endResume(config, 'retries-stopped', detail)
     }
-    if (context) {
+    if (context && !unplayed) {
       this.browserTerminalAttemptId = ''
       trackBrowserLifecycle('retry', context, { reason: 'resume', cold: true })
       trackGameResume('started', context, detail)
@@ -961,7 +970,7 @@ export class GreSessionStore {
     }
     if (outcome === 'rebuilt') {
       endReopening('resumed')
-      if (context) {
+      if (context && !unplayed) {
         const destination = this.browserContext()
         trackGameResume(
           'resumed',
@@ -1056,9 +1065,9 @@ export class GreSessionStore {
     if (!this.stillOnResumePage(config)) {
       return
     }
-    if (matching && !empty) {
-      await this.resumeSaved(matching, 'reload')
-    } else if (empty || this.release.mayReadSaveFrom?.(config.frontendBuild) === false) {
+    if (matching) {
+      await this.resumeMatch(matching, 'reload', empty === true)
+    } else if (this.release.mayReadSaveFrom?.(config.frontendBuild) === false) {
       this.returnFromResume(config, false)
     } else {
       await this.endResume(config, reason, { via: 'reload' }, undefined, config.attemptId)
@@ -1079,11 +1088,17 @@ export class GreSessionStore {
   private async endResume(
     config: GreStartConfig,
     reason: GameResumeReason,
-    detail: Parameters<typeof trackGameResume>[2],
+    detail: Parameters<typeof trackGameResume>[2] & { unplayed?: boolean },
     error?: unknown,
     attemptId = config.attemptId,
     engine?: string,
   ): Promise<false> {
+    if (detail.unplayed) {
+      if (this.config === config) {
+        this.returnFromResume(config, false)
+      }
+      return false
+    }
     const context = this.browserContext(config)
     if (context) {
       trackGameResume('failed', context, {
