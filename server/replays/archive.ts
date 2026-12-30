@@ -142,9 +142,9 @@ export async function unpackReplay(bytes: Uint8Array): Promise<ReplayBundle> {
 }
 
 export interface ReplayArchiveHealth {
-  /** Games waiting, whether due yet or not. */
+  /** Finished or abandoned games still waiting for confirmation. */
   pending: number
-  /** Uploads since the start; a resumed game counts again. */
+  /** Confirmations since startup, including copies the archive already held. */
   archived: number
   /** Failed attempts since the start; one game can fail many times. */
   failures: number
@@ -187,7 +187,7 @@ export class ReplayArchive {
 
   health(): ReplayArchiveHealth {
     return {
-      pending: this.store.pending,
+      pending: this.store.dueForArchive().length,
       archived: this.archived,
       failures: this.failures,
       ...(this.lastArchivedAt === null
@@ -220,7 +220,7 @@ export class ReplayArchive {
         const packed = await packReplay(game)
         read = true
         await this.putUnlessShorter(game, packed)
-        await this.store.markArchived(game)
+        await this.store.removeArchived(game)
       } catch (cause) {
         this.failures++
         this.failed.delete(matchId)

@@ -48,7 +48,6 @@ const replays = new MatchReplayStore({
   root: join(config.stateDir, 'replays'),
   maxBytes: web.replayMaxBytes,
   maxMatchBytes: web.replayMaxMatchBytes,
-  archived: web.replayArchive !== null,
 })
 const archive = web.replayArchive && new ReplayArchive(replays, s3Bucket(web.replayArchive))
 const auth = new WebAuth({
@@ -90,7 +89,7 @@ new Logger('io.ktor.server.Application').info(`Responding at http://${web.host}:
 startServerState(config.stateDir, () => auth.newAccounts())
 replays.startMaintenance()
 // An older server may still write to the state folder. What it wrote since the start is indexed here, and only
-// then may games be archived: that rewrites their commit records.
+// then may games be archived and removed.
 void multiplayer.waitForHandover().then(() => {
   replays.startMaintenance()
   archive?.start()

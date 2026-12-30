@@ -115,32 +115,29 @@ the archive. Both limits, 512 MiB in total and 32 MiB per match, are server-conf
 ### Replay archive
 
 With a bucket configured, the archive keeps every uploaded game for good
-(`server/replays/archive.ts`). Without one, games are deleted from the disk after 7 days.
+(`server/replays/archive.ts`). Without one, games stay on disk until deleted by an operator;
+the size limit still refuses uploads that do not fit.
 [Four settings](deployment.md#what-one-server-needs)
 name it. Any S3-compatible bucket works; keep it private, with a key
 that reaches only that bucket.
 
-- **When:** each minute, one at a time, games that ended and games silent for 30
-  minutes, once an [older server](deployment.md#replace-it) has
-  stopped.
-- **Leaving the disk:** a finished game as soon as the archive has it, an unfinished one when
-  the archive has it and 6 hours passed since its last chunk. A chunk that arrives during the
-  copy keeps the game on disk until it is copied again.
+- **When:** each minute, one at a time, games that ended and games silent for six hours,
+  once an [older server](deployment.md#replace-it) has stopped.
+- **Leaving the disk:** only once the archive confirms it holds the game. A chunk that
+  arrives during the copy can keep the game on disk until the updated game is due again.
 - **Who played:** the server's disk keeps the device and attempt id while a game uploads, to
   check who may add to it. The archived file and the operator export hold none of them. They keep what
   runs the game again: seed, decks, inputs and engine build.
 - **What:** `<yyyy>/<mm>/<dd>/<match>.jsonl.zst`, dated by the game's first upload. The first line is the header and status, the later lines
-  are the uploaded chunks. A game that goes on replaces its file; a shorter copy never
-  replaces a longer one.
+  are the uploaded chunks. After a game leaves the disk, a later chunk cannot continue it,
+  but a resent start can make a new journal. A shorter copy never replaces a longer one.
 - **Reading a game:** `GET /api/operator/replays/<match>` with the operator token looks on disk, then
   for the most complete file in the archive, under each day since its first game.
   `bun tools/dev/open-archived-replay.ts <file>` writes the `.greplay.json` the operator
   export would give.
-- **Failures:** the journal's commit record says which state the archive holds, so a failed
-  upload or a restart leaves the game due; a game that failed is tried again after the
-  others. `/api/health` reports `replayArchive`: the games `pending`; since the start, the
-  games archived (`archived`, a resumed game again) and the failed attempts (`failures`, a game that
-  keeps failing each time).
+- **Failures:** a failed upload leaves the journal on disk and is retried after other due games.
+  `/api/health` reports `replayArchive`: due games still on disk (`pending`), games confirmed
+  by the archive since startup (`archived`), and failed attempts since startup (`failures`).
 - **Load:** a journal is parsed only when the archive already has a copy to compare with, and decompression and compression run off the
   main thread.
 - **Deleting a game:** `DELETE /api/operator/replays/<match>` with the operator token removes it from disk

@@ -232,16 +232,12 @@ describe('appended journals', () => {
   })
 })
 
-test('without an archive a match expires after seven days', async () => {
-  const { root, clock, store } = fixture()
+test('without an archive maintenance does not expire recordings', async () => {
+  const { clock, store } = fixture()
   await store.ingestBrowserChunk(DEVICE, matchId(), 0, chunk(1, { complete: true }))
-  clock.now += 7 * DAY - 1
+  clock.now += 30 * DAY
   await store.cleanup()
-  expect(readdirSync(root)).toHaveLength(2)
-  clock.now += 1
-  await store.cleanup()
-  expect(readdirSync(root)).toEqual([])
-  expect(store.health()).toEqual({ bytesUsed: 0, maxBytes: 512 * 1024 * 1024 })
+  expect((await store.export(matchId()))?.events).toHaveLength(1)
 })
 
 test('maintenance removes idle uncommitted segments and temporary files', async () => {
@@ -261,17 +257,19 @@ describe('two servers on one folder', () => {
     const next = open()
     next.startMaintenance()
     await next.ingestBrowserChunk(DEVICE, matchId(1), 0, chunk(1))
+    const meta = join(root, `${matchId(1)}.browser-meta.json`)
+    const commit = JSON.parse(readFileSync(meta, 'utf8'))
+    expect(commit).toMatchObject({ journal: { generation: 0 } })
+    expect(commit).not.toHaveProperty('archived')
     expect(await old.ingestBrowserChunk(DEVICE, matchId(1), 1, chunk(2))).toBe(2)
     expect(await next.ingestBrowserChunk(DEVICE, matchId(1), 2, chunk(3))).toBe(3)
     // An answer lost with the old server: the page sends the chunk again.
     expect(await next.ingestBrowserChunk(DEVICE, matchId(1), 1, chunk(2))).toBe(3)
     await old.ingestBrowserChunk(DEVICE, matchId(2), 0, chunk(1, { index: 2, complete: true }))
     await old.close()
-    expect(next.pending).toBe(1)
-
+    expect(next.dueForArchive()).toEqual([])
     next.startMaintenance()
     expect((await next.export(matchId(1)))!.events.map(({ seq }) => seq)).toEqual([1, 2, 3])
-    expect(next.pending).toBe(2)
     expect(next.dueForArchive()).toEqual([matchId(2)])
     expect(next.health().bytesUsed).toBe(stored(root))
     await next.close()
@@ -287,9 +285,9 @@ describe('two servers on one folder', () => {
     expect(readdirSync(root).some((name) => name.startsWith(matchId(2)))).toBe(true)
     const next = open()
     expect((await next.export(matchId(2)))!.events).toHaveLength(1)
-    await store.markArchived(archiving)
+    await store.removeArchived(archiving)
     await next.cleanup()
-    expect(next.pending).toBe(2)
+    expect(next.dueForArchive()).toEqual([matchId(1)])
   })
 })
 
@@ -300,7 +298,7 @@ test('maintenance forgets a due match that another server removed', async () => 
     rmSync(join(root, name))
   }
   await store.cleanup()
-  expect(store.pending).toBe(0)
+  expect(store.dueForArchive()).toEqual([])
   await store.close()
 })
 

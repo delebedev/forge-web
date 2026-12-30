@@ -1,5 +1,12 @@
 import { expect, spyOn, test } from 'bun:test'
-import { mkdtempSync, readFileSync, readdirSync, utimesSync, writeFileSync } from 'node:fs'
+import {
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  statSync,
+  utimesSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { OPERATOR_TOKEN, testServer } from '../test/test-support.ts'
@@ -8,6 +15,7 @@ import { ReplayStorageCapacityExceeded } from './quota.ts'
 import { MatchReplayStore, ReplayNotStored, type ReplayStoreConfig } from './store.ts'
 
 const MINUTE = 60_000
+const SIX_HOURS = 360 * MINUTE
 const DEVICE = '0bed291b-fb16-49a0-94ad-2c4a97300f90'
 const ACCOUNT = '2bed291b-fb16-49a0-94ad-2c4a97300f90'
 const ATTEMPT = '3bed291b-fb16-49a0-94ad-2c4a97300f90'
@@ -43,7 +51,7 @@ function fixture(config: Partial<ReplayStoreConfig> = {}) {
   const clock = { now: START }
   const bucket = new MemoryBucket()
   const open = () => {
-    const store = new MatchReplayStore({ root, archived: true, ...config }, () => clock.now)
+    const store = new MatchReplayStore({ root, ...config }, () => clock.now)
     return { store, archive: new ReplayArchive(store, bucket, () => clock.now) }
   }
   return { root, clock, bucket, open, ...open() }
@@ -97,74 +105,53 @@ test('a finished game moves to the archive at once and reads the same there', as
   expect(archive.health()).toMatchObject({ pending: 0, archived: 1, failures: 1 })
 })
 
-test('a silent game is archived, and going on the next day replaces its copy', async () => {
-  const { bucket, clock, store, archive } = fixture()
+test('a returning player extends the same recording; after six silent hours it leaves once confirmed', async () => {
+  const { root, bucket, clock, store, archive } = fixture()
   await send(store, 1, 1)
-  clock.now += 29 * MINUTE
+  clock.now += SIX_HOURS - 1
   await archive.run()
   expect(bucket.files.size).toBe(0)
-  clock.now += MINUTE
+  expect(archive.health().pending).toBe(0)
+  expect(await send(store, 1, 2)).toBe(2)
+  const continued = await store.export(id(1))
+  clock.now += SIX_HOURS - 1
+  await archive.run()
+  expect(bucket.files.size).toBe(0)
+  clock.now++
+  expect(archive.health().pending).toBe(1)
+  bucket.refused = key(1)
+  await archive.run()
+  expect(bucket.files.size).toBe(0)
+  expect(await store.export(id(1))).toEqual(continued)
+  bucket.refused = ''
   await archive.run()
   await archive.run()
-  expect(archive.health().archived).toBe(1)
-
-  clock.now += 20 * 60 * MINUTE
-  await send(store, 1, 2, { complete: true })
-  await archive.run()
-  expect([...bucket.files.keys()]).toEqual([key(1)])
-  expect((await unpackReplay(bucket.files.get(key(1))!)).events).toHaveLength(2)
-})
-
-test('an unfinished game stays for the player to go on with, and leaves after six silent hours', async () => {
-  const { root, bucket, clock, store, archive } = fixture()
-  await send(store, 1, 1)
-  const lastWrite = Date.now()
-  clock.now = lastWrite + 31 * MINUTE
-  await archive.run()
-  const before = (await store.export(id(1)))!
-  clock.now = lastWrite + 355 * MINUTE
-  await store.cleanup()
-  expect(await store.export(id(1))).toEqual(before)
-
-  clock.now = lastWrite + 361 * MINUTE
-  await store.cleanup()
   expect(readdirSync(root)).toEqual([])
-  expect(await store.export(id(1))).toBeNull()
-  expect(await archive.find(id(1))).toEqual(before)
-  await expect(send(store, 1, 2)).rejects.toBeInstanceOf(ReplayNotStored)
-  expect(bucket.files.size).toBe(1)
-})
-
-test('an unfinished game waits for its archive copy however long that takes', async () => {
-  const { root, bucket, clock, store, archive } = fixture()
-  await send(store, 1, 1)
-  bucket.down = true
-  clock.now += 30 * 24 * 60 * MINUTE
-  await archive.run()
-  await store.cleanup()
-  expect(readdirSync(root)).toHaveLength(2)
+  expect(continued?.events.map(({ seq }) => seq)).toEqual([1, 2])
+  expect(await archive.find(id(1))).toEqual(continued)
+  expect(archive.health()).toMatchObject({ pending: 0, archived: 1, failures: 1 })
+  await expect(send(store, 1, 3)).rejects.toBeInstanceOf(ReplayNotStored)
 })
 
 test('a start sent again cannot replace a longer or finished archived game', async () => {
   const { root, bucket, clock, store, archive } = fixture()
+  // Leave room on the same UTC day to exercise a write under the same archive key.
+  clock.now -= 18 * 60 * MINUTE
   await send(store, 1, 1)
   await send(store, 1, 2, { complete: true })
   await archive.run()
   const whole = bucket.files.get(key(1))!
 
+  for (const length of [1, 2]) {
+    for (let seq = 1; seq <= length; seq++) await send(store, 1, seq)
+    clock.now += SIX_HOURS
+    await archive.run()
+    expect(bucket.files.get(key(1))).toBe(whole)
+    expect(readdirSync(root)).toEqual([])
+  }
+
   await send(store, 1, 1)
-  clock.now += 31 * MINUTE
-  await archive.run()
-  expect(bucket.files.get(key(1))).toBe(whole)
-  expect(archive.health().pending).toBe(0)
-
-  // The same end, without the result.
   await send(store, 1, 2)
-  clock.now += 31 * MINUTE
-  await archive.run()
-  expect(bucket.files.get(key(1))).toBe(whole)
-
-  // The whole game again leaves the disk like any finished one.
   await send(store, 1, 3, { complete: true })
   await archive.run()
   expect((await archive.find(id(1)))!.events).toHaveLength(3)
@@ -191,18 +178,14 @@ test('a game with two archive copies is found by its most complete one, whatever
   const { bucket, clock, store, archive } = fixture()
   await send(store, 1, 1)
   await send(store, 1, 2)
-  clock.now += 31 * MINUTE
+  const longer = await store.export(id(1))
+  clock.now += SIX_HOURS
   await archive.run()
-  const longer = (await store.export(id(1)))!
 
   // The browser sends the start again the next day, when the disk no longer has the game.
-  const other = new MatchReplayStore(
-    { root: mkdtempSync(join(tmpdir(), 'replay-archive-')) },
-    () => clock.now,
-  )
-  await send(other, 1, 1, { complete: true })
-  await send(other, 2, 1, { complete: true })
-  await new ReplayArchive(other, bucket).run()
+  await send(store, 1, 1, { complete: true })
+  await send(store, 2, 1, { complete: true })
+  await archive.run()
   expect(bucket.files.size).toBe(3)
   expect(await archive.find(id(1))).toEqual(longer)
   expect(await archive.find(id(3))).toBeNull()
@@ -236,20 +219,22 @@ test('a full disk with the archive down refuses parts and deletes nothing, until
 test('a game that goes on during its upload is archived again', async () => {
   const { bucket, clock, store, archive } = fixture()
   await send(store, 1, 1)
-  clock.now += 30 * MINUTE
-  const put = spyOn(bucket, 'put').mockImplementationOnce(async () => {
+  clock.now += SIX_HOURS
+  const put = bucket.put.bind(bucket)
+  const uploads = spyOn(bucket, 'put').mockImplementationOnce(async (key, bytes) => {
     await send(store, 1, 2, { complete: true })
+    await put(key, bytes)
   })
   await archive.run()
   expect((await store.export(id(1)))!.events).toHaveLength(2)
   expect(archive.health().pending).toBe(1)
   await archive.run()
-  expect(put).toHaveBeenCalledTimes(2)
+  expect(uploads).toHaveBeenCalledTimes(2)
   expect((await unpackReplay(bucket.files.get(key(1))!)).events).toHaveLength(2)
 })
 
-test('failed uploads are retried, also after a restart, and archived games are not sent again', async () => {
-  const { bucket, store, archive, open } = fixture()
+test('failed uploads are retried after a restart', async () => {
+  const { root, bucket, store, archive, open } = fixture()
   await send(store, 1, 1, { complete: true })
   await send(store, 2, 1, { complete: true })
   bucket.down = true
@@ -257,14 +242,12 @@ test('failed uploads are retried, also after a restart, and archived games are n
   expect(archive.health()).toMatchObject({ pending: 2, archived: 0, failures: 1 })
 
   bucket.down = false
+  await store.close()
   const restarted = open()
   await restarted.store.cleanup()
   await restarted.archive.run()
   expect([...bucket.files.keys()].sort()).toEqual([key(1), key(2)])
-
-  const again = open()
-  await again.store.cleanup()
-  expect(again.archive.health().pending).toBe(0)
+  expect(readdirSync(root)).toEqual([])
 })
 
 test('a game that cannot be read or uploaded does not hold up the others', async () => {
@@ -288,37 +271,47 @@ test('a game that cannot be read or uploaded does not hold up the others', async
   expect(archive.health().pending).toBe(0)
 })
 
-test('a chunk with only a new status is archived too', async () => {
-  const { bucket, clock, store, archive } = fixture()
+test('a new status alone starts the six silent hours again', async () => {
+  const { root, bucket, clock, store, open } = fixture()
   await send(store, 1, 1)
-  clock.now += 30 * MINUTE
-  await archive.run()
-  const chunk = (await store.export(id(1)))!
-  const body = { ...chunk, batches: [], cards: {}, responses: [], events: [] }
-  body.context = { ...chunk.context!, attemptId: ATTEMPT }
-  body.status = { ...chunk.status, truncated: true }
+  const played = (await store.export(id(1)))!
+  const segment = join(root, `${id(1)}.browser-0.chunks.gz`)
+  const oldWrite = new Date(Date.now() - SIX_HOURS)
+  utimesSync(segment, oldWrite, oldWrite)
+  const body = { ...played, batches: [], cards: {}, responses: [], events: [] }
+  body.context = { ...played.context!, attemptId: ATTEMPT }
+  body.status = { ...played.status, truncated: true }
   await store.ingestBrowserChunk(DEVICE, id(1), 1, new TextEncoder().encode(JSON.stringify(body)))
-  clock.now += 30 * MINUTE
+  expect(statSync(segment).mtimeMs).toBeGreaterThan(oldWrite.getTime())
+  await store.close()
+  const { store: restarted, archive } = open()
+  clock.now = statSync(segment).mtimeMs + SIX_HOURS - 1
+  await restarted.cleanup()
+  await archive.run()
+  expect(bucket.files.size).toBe(0)
+  clock.now++
   await archive.run()
   expect((await unpackReplay(bucket.files.get(key(1))!)).status.truncated).toBe(true)
 })
 
-test('a new status alone starts the six silent hours again', async () => {
-  const { root, clock, store, archive } = fixture()
+test('a legacy disk journal marked archived still opens and drains under its original key', async () => {
+  const { root, bucket, clock, store, open } = fixture()
   await send(store, 1, 1)
-  const played = (await store.export(id(1)))!
-  const segment = readdirSync(root).find((file) => !file.endsWith('.json'))!
-  const longAgo = new Date(Date.now() - 7 * 60 * MINUTE)
-  utimesSync(join(root, segment), longAgo, longAgo)
-
-  const body = { ...played, batches: [], cards: {}, responses: [], events: [] }
-  body.context = { ...played.context!, attemptId: ATTEMPT }
-  await store.ingestBrowserChunk(DEVICE, id(1), 1, new TextEncoder().encode(JSON.stringify(body)))
-  clock.now = Date.now() + 31 * MINUTE
-  await archive.run()
-  expect(archive.health()).toMatchObject({ pending: 0, archived: 1 })
-  await store.cleanup()
-  expect(await send(store, 1, 2)).toBe(2)
+  const before = await store.export(id(1))
+  const meta = join(root, `${id(1)}.browser-meta.json`)
+  writeFileSync(meta, JSON.stringify({ ...JSON.parse(readFileSync(meta, 'utf8')), archived: true }))
+  const written = new Date(clock.now)
+  const segment = join(root, `${id(1)}.browser-0.chunks.gz`)
+  utimesSync(segment, written, written)
+  await store.close()
+  const next = open()
+  await next.store.cleanup()
+  expect(await next.store.export(id(1))).toEqual(before)
+  clock.now += SIX_HOURS
+  await next.archive.run()
+  expect(readdirSync(root)).toEqual([])
+  expect([...bucket.files.keys()]).toEqual([key(1)])
+  expect(await next.archive.find(id(1))).toEqual(before)
 })
 
 test('an operator reads the same game before and after it leaves the disk', async () => {
@@ -351,12 +344,13 @@ test('an operator deletes one game by its id, on disk and archived', async () =>
   const remove = async (game: number) =>
     (await server.request(path(game), { method: 'DELETE', headers: operator })).json()
   try {
-    // An archived copy stays on disk while the player can go on with the game.
-    await send(store, 1, 1)
-    await send(store, 2, 1)
-    clock.now += 31 * MINUTE
+    await send(store, 1, 1, { complete: true })
+    await send(store, 2, 1, { complete: true })
     await archive.run()
+    clock.now += 31 * MINUTE
     bucket.files.set(key(1).replace('/27/', '/28/'), bucket.files.get(key(1))!)
+    // A browser resends a game whose start it thinks was lost.
+    await send(store, 1, 1)
     await send(store, 3, 1)
 
     expect((await server.request(path(1), { method: 'DELETE' })).status).toBe(404)
