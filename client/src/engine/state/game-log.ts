@@ -148,7 +148,7 @@ function logParts(event: GameEvent, viewer: number, seats: number): LogPart[][] 
         ],
       ]
     case 'look':
-      return [['You look at ', event.card, '.']]
+      return [['You see ', event.card, '.']]
     case 'reveal': {
       const cards = listParts(event.cards)
       return [

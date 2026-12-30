@@ -8,6 +8,7 @@ import {
   AttackState,
   CardColor,
   GameObjectType,
+  PlayerStatus,
   StaticList,
   SubType,
   Visibility,
@@ -798,12 +799,14 @@ test('a public reveal remains readable after the temporary views retire for eith
 })
 
 test('only the player who looked learns the chosen face-down attacker, even after the view retires', () => {
-  for (const viewerSeatId of [1, 2]) {
+  for (const viewerSeatId of [1, 2, 3]) {
     const log = new GameLog()
     const before = applyGsm(
       { ...initial, viewerSeatId },
       {
         gameStateId: 2,
+        // With one opponent left, a table reveal can have the same view as a private look.
+        players: [{ systemSeatNumber: 3, status: PlayerStatus.Removed }],
         zones: [{ zoneId: 28, type: ZoneType.Battlefield, objectInstanceIds: [101, 102] }],
         gameObjects: [101, 102].map((instanceId) => ({
           instanceId,
@@ -836,10 +839,10 @@ test('only the player who looked learns the chosen face-down attacker, even afte
     })
     log.append(before, shown, false)
     const board = buildBoardProjection(shown, meta, false)
-    const attackers = viewerSeatId === 1 ? board.opponentBattlefield : board.battlefield
+    const attackers = board.seatBoards?.find((seat) => seat.player.seatId === 2)?.battlefield ?? []
     expect(attackers.map((card) => card.faceDown && card.attacking)).toEqual([true, true])
     expect(attackers.some((card) => card.name === 'Soul Warden' || card.hiddenFace)).toBe(false)
-    if (viewerSeatId === 2) {
+    if (viewerSeatId !== 1) {
       expect(board.inspectableCards.some((card) => card.grpId === 902)).toBe(false)
     }
     const retired = applyGsm(shown, {
@@ -848,10 +851,10 @@ test('only the player who looked learns the chosen face-down attacker, even afte
     })
     log.append(shown, retired, false)
     expect(log.snapshot(new Map()).map((entry) => entry.text)).toEqual(
-      viewerSeatId === 1 ? ['You look at a card.'] : [],
+      viewerSeatId === 1 ? ['You see a card.'] : [],
     )
     expect(log.snapshot(meta).map((entry) => entry.text)).toEqual(
-      viewerSeatId === 1 ? ['You look at Soul Warden.'] : [],
+      viewerSeatId === 1 ? ['You see Soul Warden.'] : [],
     )
   }
 })
