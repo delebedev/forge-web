@@ -44,8 +44,10 @@ jobs:
     outputs:
       mode: ${{ steps.start.outputs.mode }}
     steps:
+      # With history: what changed since the live commit decides too.
       - uses: actions/checkout@v4
         with:
+          fetch-depth: 0
           persist-credentials: false
       - name: Decide whether to start
         id: start
