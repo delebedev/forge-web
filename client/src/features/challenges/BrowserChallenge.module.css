@@ -32,8 +32,9 @@
       transform:translate(-50%,-50%) rotate(90deg);
       background:var(--table-background,radial-gradient(ellipse,#31302d,#171716));
     }
-    .matchRoom > main, .matchRoom > main > section,
-    .matchRoom :global([data-playmat]:has(> .tabletop-surface)), .matchRoom :global([data-playmat] > .tabletop-surface) { background:transparent }
-    .matchRoom :global([data-playmat] > .tabletop-surface)::before { content:none }
+    /* Only clear the default playmat when the full-page Safari backdrop is present. */
+    .backdrop + .matchRoom > main, .backdrop + .matchRoom > main > section,
+    .backdrop + .matchRoom :global([data-playmat]:has(> .tabletop-surface)), .backdrop + .matchRoom :global([data-playmat] > .tabletop-surface) { background:transparent }
+    .backdrop + .matchRoom :global([data-playmat] > .tabletop-surface)::before { content:none }
   }
 }
