@@ -49,7 +49,9 @@ export function sourceNotes(card: Card, hover?: Pick<Scene, 'names' | 'playerLin
   if (hover) {
     const link = hover.playerLinks.find((link) => link.from === card.id)
     if (link) {
-      elements.push(modifierNote({ instanceId: card.id, name: link.label }))
+      const note = modifierNote({ instanceId: card.id, name: link.label })
+      note.dataset['playerLink'] = String(link.to)
+      elements.push(note)
     }
     for (const m of card.modifiers ?? []) {
       if (!notes.has(m.source)) {
