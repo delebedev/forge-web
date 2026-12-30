@@ -139,11 +139,11 @@ test('fetching the puzzle and starting the engine share the same loading screen'
 test('the result has a single battlefield action and keeps the fallback without history', () => {
   const board = outcomeBoard()
   const solo = renderToStaticMarkup(
-    <Board board={board} interactive onHistory={() => {}} timeline={<nav />} />,
+    <Board board={board} winHoldMs={0} interactive onHistory={() => {}} timeline={<nav />} />,
   )
   expect(solo.match(/Review game/g)).toHaveLength(1)
   expect(solo).not.toContain('View battlefield')
-  const ordinary = renderToStaticMarkup(<Board board={board} interactive />)
+  const ordinary = renderToStaticMarkup(<Board board={board} winHoldMs={0} interactive />)
   expect(ordinary).toContain('View battlefield')
   expect(ordinary).not.toContain('Review game')
 })
@@ -201,7 +201,7 @@ test('a result or closed connection before the first choice ends loading', () =>
       greStore['publish']()
       const html = renderToStaticMarkup(<GrePlay browserPhase="active" />)
       expect(html).not.toContain('role="progressbar"')
-      expect(html).toContain(board.gameOver ? 'Victory' : 'Battlefield')
+      expect(html).toContain(board.gameOver ? 'Show the result' : 'Battlefield')
     }
   } finally {
     snapshot.mockRestore()
@@ -221,13 +221,8 @@ test('a puzzle win holds the last position before showing its own result and act
         onBackToPlay={() => {}}
         puzzleResult={{
           detail,
-          content: (
-            <>
-              <h2 id="match-outcome">Solved</h2>
-              {detail && <p id="match-outcome-detail">{detail}</p>}
-              <button>Next puzzle</button>
-            </>
-          ),
+          label: 'Daily puzzle',
+          actions: <button>Next puzzle</button>,
         }}
       />,
     )

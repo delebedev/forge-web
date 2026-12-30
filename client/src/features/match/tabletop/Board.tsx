@@ -208,7 +208,7 @@ export function Board({
   playAgainLabel = 'Play Again',
   outcomeExtra,
   puzzleResult,
-  winHoldMs = 0,
+  winHoldMs = 420,
   extraSettings,
   privateTable,
   onHistory,
@@ -236,7 +236,7 @@ export function Board({
   const canReview = Boolean(onHistory && timeline)
   const canInspect = !privateTable && (!puzzleResult || canReview)
   const inspecting = !!outcome && canInspect && inspectedResult === outcome
-  const { winHold, reveal } = useWinHold(board, winHoldMs)
+  const { winHold, reveal, skipped } = useWinHold(board, winHoldMs)
   const canReset = context || board.currentGameType === 'puzzle'
   const canEndMatch =
     interactive &&
@@ -535,7 +535,8 @@ export function Board({
           }
           onReturn={() => inspectResult(null)}
           mode={privateTable ? 'private' : (puzzleResult ?? 'solo')}
-          turns={context?.turns}
+          settled={skipped}
+          onReport={showOptions ? onReportBug : undefined}
           outcomeExtra={outcomeExtra}
           backLabel={backLabel}
           playAgainLabel={playAgainLabel}

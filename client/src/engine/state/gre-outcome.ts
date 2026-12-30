@@ -19,19 +19,24 @@ export type GameOutcome = {
   detail: string
 }
 
-/** The result decides who lost. A known final total can explain a generic game action. */
+export function reachedLimit(
+  marker: SeatMarker,
+): marker is SeatMarker & { value: number; threshold: number } {
+  return (
+    marker.kind === 'commanderDamage' &&
+    !marker.unknown &&
+    marker.value != null &&
+    marker.threshold != null &&
+    marker.value >= marker.threshold
+  )
+}
+
+/** Only a known total can explain a generic loss. */
 export function finalBoardDetail(outcome: GameOutcome, markers: readonly SeatMarker[] = []) {
   if (outcome.viewerResult === 'loss' && outcome.reason === ResultReason.Game) {
-    for (const { kind, value, threshold, unknown, name } of markers) {
-      if (
-        kind === 'commanderDamage' &&
-        !unknown &&
-        value != null &&
-        threshold != null &&
-        value >= threshold
-      ) {
-        return `${name} reached the limit of ${threshold}.`
-      }
+    const marker = markers.find(reachedLimit)
+    if (marker) {
+      return `${marker.name} reached the limit of ${marker.threshold}.`
     }
   }
   return outcome.detail

@@ -1,4 +1,5 @@
 import { Popover } from '@base-ui/react/popover'
+import { reachedLimit } from '@engine/state/gre-outcome'
 import type { SeatMarker } from '@engine/state/seat-state'
 import { renderRulesText } from '@shared/cards/ComposedCardBody'
 import { artCropUrl } from '@shared/cards/scryfall'
@@ -40,6 +41,7 @@ export function SeatMarkers({
             delay={150}
             className={styles.seatMarker}
             data-marker={marker.kind}
+            data-limit-reached={reachedLimit(marker) || undefined}
             data-monarch={marker.icon === 'crown' ? '' : undefined}
             data-wide={wide(marker, hideCardArt) ? '' : undefined}
             aria-label={

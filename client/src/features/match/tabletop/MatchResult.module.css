@@ -1,0 +1,116 @@
+.result {
+  --gutter:clamp(28px,5.3vw,104px);
+  position:fixed; inset:0; box-sizing:border-box; margin:0; padding:0;
+  width:100%; height:100%; max-width:none; max-height:none; border:none;
+  color:#f8f2e6; font:500 15px/1.45 var(--public-body); overflow:auto;
+  background:
+    radial-gradient(ellipse 53% 54% at 0% 43%,#080d17fc 12%,#080d17b8 56%,transparent 100%),
+    linear-gradient(0deg,#080d17fc,#080d17c9 10%,transparent 35%),
+    radial-gradient(ellipse at 51% 53%,transparent 28%,#060b153b 75%);
+}
+.result[open] {display:flex;flex-direction:column}
+.result::backdrop {background:transparent}
+/* Puzzle objectives and the board menu remain available between attempts. */
+.result[data-result=puzzle] {position:absolute;z-index:24;pointer-events:none}
+.result[data-result=puzzle] .footer {pointer-events:auto}
+.body {
+  display:flex; flex:1 0 auto; align-items:center; box-sizing:border-box;
+  padding:max(var(--safe-top),44px) var(--gutter) max(10vh,44px);
+}
+.story {width:clamp(300px,28vw,540px);max-width:100%;text-shadow:0 2px 10px #060b15;overflow-wrap:anywhere}
+.label {
+  color:#ebc992;font-weight:700;letter-spacing:.16em;font-size:clamp(12px,.9vw,16px);
+  text-transform:uppercase;display:flex;align-items:center;gap:14px;
+}
+.label::before {content:"";background:currentColor;height:1px;width:clamp(32px,2.7vw,54px);transform-origin:left}
+.story h2 {
+  font:700 clamp(50px,4.65vw,90px)/1.25 "Libre Baskerville",Georgia,serif;
+  margin:.16em 0;letter-spacing:-.05em;text-wrap:balance;transform-origin:0 60%;
+}
+.story p {font-size:clamp(17px,1.35vw,25px);line-height:1.5;max-width:35ch;text-wrap:pretty;margin:0;color:#eeeef0}
+.totals {display:flex;margin:clamp(20px,2vw,36px) 0 0;flex-wrap:wrap;row-gap:12px}
+.totals div {display:flex;flex-direction:column;min-width:0;max-width:32%;padding-right:1.45vw}
+.totals div + div {padding-left:1.55vw;border-left:1px solid #e9d8ba36}
+.totals div:last-child {padding-right:0}
+.totals dt {flex:1;font-size:clamp(14px,1vw,18px);color:#c6c9d0}
+.totals dd {font:700 clamp(23px,1.9vw,36px)/1.55 "Libre Baskerville",Georgia,serif;color:#ffdc9f;margin:0;white-space:nowrap}
+.totals dd span {font:500 .56em var(--public-body);color:#bbbdc4}
+.progress {color:#ffdc9f;margin-top:18px;font-size:clamp(15px,1.1vw,20px)}
+.footer {
+  display:flex;flex:none;flex-direction:row-reverse;align-items:center;gap:12px 24px;flex-wrap:wrap;
+  padding:clamp(16px,3vh,32px) max(3vw,env(safe-area-inset-right)) max(clamp(16px,3vh,32px),var(--safe-bottom)) var(--gutter);
+  background:linear-gradient(0deg,#090e18ed,#090e18ab);border-top:1px solid #c3cce01c;
+}
+.community,.actions {display:flex;align-items:center;flex-wrap:wrap;gap:10px;min-width:0}
+.actions {margin-left:auto;justify-content:flex-end}
+.footer :is(button,a) {
+  box-sizing:border-box;background:transparent;border:1px solid transparent;
+  border-radius:5px;display:inline-flex;align-items:center;justify-content:center;
+  font:600 15px/1.35 var(--public-body);min-height:46px;padding:9px 15px;max-width:100%;
+  color:#e6e9f0;cursor:pointer;text-decoration:none;text-align:center;overflow-wrap:anywhere;
+}
+.community :is(button,a) {font-size:14px;padding-inline:0;gap:8px}
+.community button::before {content:"";height:16px;width:1px;background:#ffffff36;margin:0 10px}
+.footer .inspect {min-width:132px;background:#ffffff08;border-color:#ffffff52}
+.actions [data-primary],.actions > div:only-child button {
+  background:var(--public-accent);border-color:transparent;color:#251915;min-width:132px;
+}
+.actions section {max-width:36ch;font-size:14px}
+.actions section p {margin:0}
+.footer :is(button,a):focus-visible {outline:2px solid #ffdc9f;outline-offset:2px}
+.footer :is(button,a):not(:disabled):hover {filter:brightness(1.13);text-decoration:underline;text-underline-offset:3px}
+.footer button:disabled {cursor:default;opacity:.55}
+
+.result[data-result=puzzle]:not([data-outcome=win]) h2 {font-size:clamp(32px,3.35vw,70px)}
+@media (max-width:920px), (max-height:560px) {
+  .result {--gutter:max(22px,env(safe-area-inset-left))}
+  .body {padding-block:max(34px,var(--safe-top)) 22px}
+  .story h2 {font-size:clamp(34px,5vw,46px)}
+  .story p {font-size:16px}
+  .footer {padding:8px max(16px,env(safe-area-inset-right)) max(8px,var(--safe-bottom)) var(--gutter);gap:2px 12px}
+  .footer :is(button,a) {font-size:14px;padding:8px;min-height:44px;min-width:0}
+  .community {gap:0}
+  .community button::before {margin:0 8px 0 0}
+  .actions {gap:3px}
+  .actions .inspect,.actions [data-primary] {padding-inline:14px}
+  .totals,.progress {margin-top:12px}
+}
+@media (max-width:700px), (orientation:portrait) {
+  .result {
+    background:linear-gradient(0deg,#080d17 12%,#080d17ec 32%,#080d17c7 46%,transparent 72%);
+  }
+  .body {align-items:flex-end;padding-block:max(24px,var(--safe-top)) 24px}
+  .story {width:min(100%,480px)}
+  .story h2 {font-size:clamp(36px,10vw,62px)}
+  .totals div {padding-right:3vw}
+  .totals div + div {padding-left:3vw}
+  .footer {flex-direction:column;align-items:stretch;padding-inline:12px}
+  .community,.actions {justify-content:center;margin:0}
+  .actions {gap:6px}
+  .footer .actions :is(button,a) {padding-inline:10px;font-size:14px}
+  .actions [data-primary] {flex:1 1 auto}
+  .actions section {flex-basis:100%;text-align:center}
+}
+@media(max-height:460px) {
+  .body {padding-block:16px}
+  .story h2 {font-size:32px}
+  .story p,.progress {font-size:14px}
+  .totals dd {font-size:20px}
+}
+@media(prefers-reduced-motion:no-preference) {
+  .result[data-enter=win] {animation:settle 1040ms both}
+  .result[data-enter=win] .label {animation:appear 300ms 70ms backwards}
+  .result[data-enter=win] .label::before {animation:draw 460ms 80ms ease-out backwards}
+  .result[data-enter=win] h2 {animation:title 520ms 110ms cubic-bezier(.2,.8,.2,1) backwards}
+  .result[data-enter=win] p {animation:rise 410ms 330ms ease-out backwards}
+  .result[data-enter=win] :is(.totals div,.progress) {animation:rise 360ms 510ms ease-out backwards}
+  .result[data-enter=win] .totals div:nth-child(2) {animation-delay:585ms}
+  .result[data-enter=win] .totals div:nth-child(3) {animation-delay:660ms}
+  .result[data-enter=win] .footer {animation:appear 370ms 610ms backwards}
+  .result[data-enter=quiet] {animation:appear 240ms backwards}
+}
+@keyframes appear {from {opacity:0}}
+@keyframes settle {from {opacity:0} 48%,100% {opacity:1}}
+@keyframes draw {from {transform:scaleX(0)}}
+@keyframes title {from {opacity:0;transform:translateY(12px) scale(1.023)}}
+@keyframes rise {from {opacity:0;transform:translateY(.55em)}}

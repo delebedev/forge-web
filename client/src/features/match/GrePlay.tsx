@@ -279,6 +279,7 @@ export function GrePlay({
     greSession.startBrowser({ seat1Deck, seat2Deck, gameType: 'constructed' })
   }
 
+  const [reviewed, setReviewed] = useState<typeof board.outcome>(null)
   const [review, setReview] = useState<{
     journal: NonNullable<ReturnType<typeof greStore.browserReplaySnapshot>>
     initialTurn?: number
@@ -324,6 +325,7 @@ export function GrePlay({
       session.report('failed')
       return
     }
+    setReviewed(board.outcome)
     setReview({ journal: structuredClone(snapshot), initialTurn, historyEvent, events: session })
   }
   if (canReview && review && review.journal.matchId === board.currentMatchId) {
@@ -568,7 +570,7 @@ export function GrePlay({
               playAgainLabel ?? (initialConfig?.gameType === 'puzzle' ? 'Restart' : undefined)
             }
             puzzleResult={puzzleResult}
-            winHoldMs={winHoldMs}
+            winHoldMs={board.outcome && reviewed === board.outcome ? 0 : winHoldMs}
             outcomeExtra={
               <>
                 {hasCourseResult && (
