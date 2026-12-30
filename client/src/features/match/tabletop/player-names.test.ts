@@ -1,6 +1,5 @@
 import { expect, test } from 'bun:test'
 import type { BoardSnapshot } from '@engine/runtime/snapshot'
-import { tableResult } from '@engine/state/gre-outcome'
 import type { TablePeople } from '@features/match/people'
 import { openingWaitText } from '@features/match/board/FriendOpeningWait'
 import { thinkingTable } from '@features/match/board/TableNotices'
@@ -10,13 +9,7 @@ import { GameLog } from '@engine/state/game-log'
 import { ZoneType } from '@engine/generated/gre'
 import { targetingBoard } from '../catalogue/fixtures'
 import { createFixture } from '../catalogue/fixture-builder'
-import {
-  COMPUTER,
-  tableBoard,
-  tablePeople,
-  tableResultBoard,
-  tableTargetBoard,
-} from '../catalogue/table-fixtures'
+import { COMPUTER, tableBoard, tablePeople, tableTargetBoard } from '../catalogue/table-fixtures'
 import {
   awayNotice,
   commanderNames,
@@ -24,7 +17,6 @@ import {
   nameBoard,
   playerNames,
   turnText,
-  winnerName,
 } from './player-names'
 import { project } from './projection'
 import { controllerText } from './reader'
@@ -260,22 +252,6 @@ test('the opening wait reads right for one, two and three others', () => {
       detail: 'The game starts when everyone is done.',
     })
   }
-})
-
-test('the result names the winner for everyone who did not win', () => {
-  const result = (board: BoardSnapshot) =>
-    tableResult(board.outcome!, winnerName(board, board.outcome!, named(board).names))
-  const lost = tableResultBoard()
-  expect(result(lost)).toEqual({ title: 'Defeat', detail: 'Ada won the game.' })
-  expect(result(tableResultBoard(true))).toEqual({ title: 'Victory', detail: 'You won the game.' })
-  // No winning team in the result: the last player left won, but only once the viewer is out.
-  const teamless = { ...lost, outcome: { ...lost.outcome!, winningTeamId: 0 } }
-  expect(result(teamless).detail).toBe('Ada won the game.')
-  const outlasted = { ...tableBoard({ out: [1, 2] }), outcome: teamless.outcome }
-  expect(result(outlasted).detail).toBe('The computers won the game.')
-  const unknown = { ...teamless.outcome, viewerResult: 'unknown' as const }
-  const playing = { ...tableBoard({ out: [3, 4] }), outcome: unknown }
-  expect(result(playing)).toEqual({ title: 'Game over', detail: 'The game has ended.' })
 })
 
 test('a watched game calls every player, the near one too, by their commander', () => {

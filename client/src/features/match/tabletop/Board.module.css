@@ -29,11 +29,9 @@
 }
 .stopReplay { background:var(--stock,var(--public-bg)); color:var(--accent); border:1px solid currentColor; border-radius:4px; padding:10px 12px; font:500 var(--board-body) var(--public-body); cursor:pointer }
 .report { font:500 var(--board-body) var(--public-body); color:var(--muted); padding:12px 6px; text-decoration:none }
-:is(.report,.inspect) { border:none; background:none; cursor:pointer }
-.inspect { color:var(--accent) }
-.inspect { display:block; margin:12px auto 0; padding:10px; font:500 15px var(--public-body) }
+.report { border:none; background:none; cursor:pointer }
 .result { position:absolute; bottom:max(16px,var(--safe-bottom,0px)); right:20px; z-index:27; background:var(--accent); color:var(--public-bg); padding:12px 18px; font:500 15px var(--public-body); cursor:pointer; border:0; border-radius:4px }
-:is(.report,.inspect):is(:hover,:focus-visible) { color:var(--ink); text-decoration:underline }
+.report:is(:hover,:focus-visible) { color:var(--ink); text-decoration:underline }
 .mobileReport { display:none; border:0; background:none; cursor:pointer; text-align:left; color:var(--accent); font:500 14px var(--public-body); padding:12px 0 }
 .options {
   display:flex;
@@ -92,24 +90,7 @@
  .board:has(.matchContext) :global(#game) {padding-top:0}
 }
 .outcomeHold { position: absolute; inset: 0; z-index: 200; padding: 0; border: 0; background: transparent; cursor: pointer; }
-.outcomeScrim { position: absolute; inset: 0; z-index: 200; display: grid; place-items: center; animation: outcome-in 240ms ease; }
-.outcomeBanner { margin: auto; border: 0; width: min(460px, calc(100% - 40px)); max-height: calc(100dvh - 40px); overflow-y: auto; padding: 40px; border-radius: 4px; text-align: center; background: var(--public-surface); color: var(--ink); font-family: var(--public-body); box-shadow: 0 24px 70px #0008; }
-.outcomeBanner::backdrop { background: #11120fbe; }
-.outcomeBanner h2, .outcomeBanner p { margin: 0; }
-.outcomeBanner h2 { font: 500 clamp(32px, 4vw, 48px)/1.1 var(--public-body); letter-spacing: -.04em; text-wrap: balance; }
-.outcomeBanner p { margin-top: 16px; color: var(--muted); font-size: 15px; line-height: 1.6; }
-.outcomeActions { display: flex; justify-content: center; gap: 12px; margin-top: 28px; }
-.outcomeActions button, .outcomeActions a { box-sizing: border-box; min-width: 142px; min-height: 44px; padding: 11px 18px; border: 1px solid var(--public-line); border-radius: 3px; font: 500 14px/1.4 var(--public-body); cursor: pointer; text-decoration: none; }
-.outcomeActions .outcomePrimary { border-color: transparent; background: var(--accent); color: var(--public-bg); }
-.outcomePrimary:hover { background: var(--accent-hover); }
-.outcomeSecondary { background: transparent; color: var(--ink); }
-.outcomeSecondary:hover { border-color: var(--ink); }
-.outcomeCommunity { display: inline-block; margin-top: 20px; color: var(--muted); font-size: 13px; text-decoration: none; }
-.outcomeCommunity:hover { color: var(--accent-hover); text-decoration: underline; text-underline-offset: 3px; }
 
-@keyframes outcome-in { from { opacity:0 } }
-.outcomeActions { flex-wrap:wrap }
-@media(prefers-reduced-motion:reduce){ .outcomeScrim {animation:none} }
 
 
 @media (min-width: 920px) and (min-height: 590px) {
@@ -198,14 +179,20 @@
   .board[data-has-stack=false]:has(:global(#plays:not([data-combat]) #play-lines:not(:empty))) .logFallback { display:none }
 }
 
-.puzzleFinish {
-  position:absolute; inset:auto 0 0; width:100%; box-sizing:border-box; max-height:65%; overflow:auto;
-  margin:0; padding:38px 0 max(8px,var(--safe-bottom)); border:none; z-index:24;
-  background:linear-gradient(transparent, #121419f7 38px, #151515 100%);
+/* Narrow opponent columns have room for the name and life total during the result.
+   The full controls return with the battlefield. */
+@media(max-width:700px) {
+  .board:is([data-win-hold],:has([data-result])) :global(.opponent-heading > :not(.seat)),
+  .board:is([data-win-hold],:has([data-result])) :global(.opponent-heading .seat-identity small) {display:none}
+  .board:is([data-win-hold],:has([data-result])) :global(.opponent-heading .seat) {gap:4px}
 }
-.board:has(.puzzleFinish) :global(#game footer) { visibility:hidden }
+.board:has([data-result]) :global(#decision),
+.board:has([data-result]) :global(#game footer) { visibility:hidden }
 @media(prefers-reduced-motion:no-preference) {
-  .puzzleFinish { animation:outcome-in 220ms ease-out }
+  .board[data-win-hold] [data-limit-reached] { animation:highlight-total 720ms ease-out }
+  @keyframes highlight-total {
+    30%,65% { box-shadow:0 0 0 2px #ffdc9f,0 0 18px #ffb76280,inset 0 0 12px #ffc97233 }
+  }
 }
 .brief {
   position:absolute; z-index:7; top:86px; right:clamp(18px,2vw,40px); width:clamp(192px,20%,318px);

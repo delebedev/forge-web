@@ -71,7 +71,14 @@ export function BoardStory({
           onStopPassing={onStopPassing}
           fullControl={fullControl}
           onFullControl={() => {}}
-          onBackToPlay={() => {}}
+          outcomeExtra={
+            privateTable && (
+              <button type="button" data-primary="">
+                Back to the table
+              </button>
+            )
+          }
+          onBackToPlay={privateTable ? undefined : () => {}}
           onReportBug={() => {}}
           onPlayAgain={() => {}}
           privateTable={privateTable}

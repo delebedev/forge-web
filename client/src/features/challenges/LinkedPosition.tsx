@@ -4,7 +4,6 @@ import { useBoardSnapshot, useGreSessionSnapshot } from '@engine/runtime/hooks'
 import { GrePlay, type EmbedState } from '@features/match/GrePlay'
 import { browserChallenge } from './browser-challenges'
 import { positionConfig } from './position-link'
-import resultStyles from './PuzzleResult.module.css'
 import styles from './BrowserChallenge.module.css'
 
 // Let an article play a catalogue puzzle without taking over a saved game or daily progress.
@@ -147,18 +146,17 @@ export default function LinkedPosition({ hash }: { hash: string }) {
           embedded && outcome
             ? {
                 detail: '',
-                content: (
-                  <div className={resultStyles.result}>
-                    <h2 id="match-outcome">{won ? 'Solved' : 'Not solved yet'}</h2>
-                    <button
-                      type="button"
-                      className={resultStyles.primary}
-                      autoFocus
-                      onClick={won ? backToArticle : retry}
-                    >
-                      {won ? 'Back to article' : 'Retry'}
-                    </button>
-                  </div>
+                embedded: true,
+                label: 'Puzzle',
+                actions: (
+                  <button
+                    type="button"
+                    data-primary=""
+                    autoFocus
+                    onClick={won ? backToArticle : retry}
+                  >
+                    {won ? 'Back to article' : 'Retry'}
+                  </button>
                 ),
               }
             : undefined

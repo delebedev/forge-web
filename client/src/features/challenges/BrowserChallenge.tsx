@@ -25,7 +25,7 @@ import {
   recordPuzzleSolved,
   recordPuzzleStart,
 } from './puzzle-progress'
-import { PuzzleResult, type PuzzleSolve } from './PuzzleResult'
+import { PuzzleActions, puzzleProgressLine, type PuzzleSolve } from './PuzzleResult'
 import styles from './BrowserChallenge.module.css'
 
 /** Long enough to read the last damage and the life total land; a tap shows the result sooner. */
@@ -277,11 +277,11 @@ export function BrowserChallenge({ challengeId }: { challengeId: string }) {
             gameOutcome && next
               ? {
                   detail,
-                  content: (
-                    <PuzzleResult
+                  label: isDailyChallenge ? 'Daily puzzle' : 'Puzzle',
+                  progress: puzzleProgressLine(solve?.outcome === gameOutcome ? solve.value : null),
+                  actions: (
+                    <PuzzleActions
                       solved={outcome === 'win'}
-                      how={detail}
-                      solve={solve?.outcome === gameOutcome ? solve.value : null}
                       next={next}
                       onNext={nextChallenge}
                       onRetry={() => void retry()}

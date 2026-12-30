@@ -1,3 +1,4 @@
+import { commanderFinishBoard } from './table-fixtures'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test'
 import { useState } from 'react'
@@ -74,6 +75,10 @@ export const MatchOutcome: Story = {
     const canvas = within(canvasElement)
     const dialog = within(await canvas.findByRole('dialog'))
     await waitFor(() => expect(dialog.getByRole('button', { name: 'Back to Play' })).toHaveFocus())
+    await userEvent.tab()
+    await waitFor(() =>
+      expect(dialog.getByRole('button', { name: 'View battlefield' })).toHaveFocus(),
+    )
     await userEvent.tab()
     await waitFor(() => expect(dialog.getByRole('button', { name: 'Play Again' })).toHaveFocus())
   },
@@ -334,5 +339,16 @@ export const OpeningWaitAgainstAi: Story = {
     await expect(canvas.queryByRole('heading', { name: FRIEND_OPENING_HEADING })).toBeNull()
     await userEvent.click(canvas.getByRole('button', { name: 'Friend keeps' }))
     await expect(canvas.getByLabelText('Match status')).toHaveTextContent('Opponent’s turn')
+  },
+}
+
+export const CommanderFinish: Story = {
+  args: { board: commanderFinishBoard() },
+  play: async ({ canvasElement }) => {
+    const result = await within(canvasElement).findByRole('dialog', { name: 'Victory' })
+    await expect(result).toHaveTextContent(
+      'Atraxa dealt at least 21 commander damage to each opponent.',
+    )
+    await expect(within(result).getAllByRole('definition')).toHaveLength(3)
   },
 }

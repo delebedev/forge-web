@@ -139,11 +139,11 @@ test('fetching the puzzle and starting the engine share the same loading screen'
 test('the result has a single battlefield action and keeps the fallback without history', () => {
   const board = outcomeBoard()
   const solo = renderToStaticMarkup(
-    <Board board={board} interactive onHistory={() => {}} timeline={<nav />} />,
+    <Board board={board} winHoldMs={0} interactive onHistory={() => {}} timeline={<nav />} />,
   )
   expect(solo.match(/Review game/g)).toHaveLength(1)
   expect(solo).not.toContain('View battlefield')
-  const ordinary = renderToStaticMarkup(<Board board={board} interactive />)
+  const ordinary = renderToStaticMarkup(<Board board={board} winHoldMs={0} interactive />)
   expect(ordinary).toContain('View battlefield')
   expect(ordinary).not.toContain('Review game')
 })
@@ -199,7 +199,7 @@ test('a result or closed connection before the first choice ends loading', () =>
     ]) {
       snapshot.mockReturnValue(board)
       greStore['publish']()
-      const html = renderToStaticMarkup(<GrePlay browserPhase="active" />)
+      const html = renderToStaticMarkup(<GrePlay browserPhase="active" winHoldMs={0} />)
       expect(html).not.toContain('role="progressbar"')
       expect(html).toContain(board.gameOver ? 'Victory' : 'Battlefield')
     }
@@ -221,13 +221,8 @@ test('a puzzle win holds the last position before showing its own result and act
         onBackToPlay={() => {}}
         puzzleResult={{
           detail,
-          content: (
-            <>
-              <h2 id="match-outcome">Solved</h2>
-              {detail && <p id="match-outcome-detail">{detail}</p>}
-              <button>Next puzzle</button>
-            </>
-          ),
+          label: 'Daily puzzle',
+          actions: <button>Next puzzle</button>,
         }}
       />,
     )
@@ -241,4 +236,28 @@ test('a puzzle win holds the last position before showing its own result and act
   expect(result).not.toContain('Play Again')
   expect(result).not.toContain('View battlefield')
   expect(render(0, '')).not.toContain('aria-describedby="match-outcome-detail"')
+})
+
+test('only a player waits for a win, and a puzzle miss offers an immediate retry', () => {
+  const board = outcomeBoard()
+  const render = (interactive: boolean) =>
+    renderToStaticMarkup(<Board board={board} interactive={interactive} />)
+  expect(render(true)).toContain('Show the result')
+  expect(render(false)).not.toContain('Show the result')
+  expect(render(false)).not.toContain('match-outcome')
+  const lost = {
+    ...board,
+    outcome: { ...board.outcome!, viewerResult: 'loss' as const, title: 'Defeat' },
+  }
+  const miss = renderToStaticMarkup(
+    <Board
+      board={lost}
+      interactive
+      puzzleResult={{ label: 'Puzzle', detail: '', actions: <button>Retry</button> }}
+    />,
+  )
+  expect(miss).toContain('Not solved yet')
+  expect(miss).toContain('Retry')
+  expect(miss).not.toContain('data-enter=')
+  expect(miss).not.toContain('Show the result')
 })

@@ -280,7 +280,7 @@ export class TableRoom implements TableSession {
       return
     }
     if (outcome !== 'started') {
-      this.health.failed(outcome.reason)
+      this.health.failed(outcome.reason, outcome.runtime)
       this.report({ type: 'failed', game, player: outcome.player ?? null })
       return
     }
@@ -405,7 +405,8 @@ export class TableRoom implements TableSession {
       return
     }
     this.reported = game
-    this.health.failed(hostFault(error))
+    const { reason, runtime } = hostFault(error)
+    this.health.failed(reason, runtime)
     this.host.dispose()
     this.update({ screen: 'dealing', people: nobody })
     this.report({ type: 'failed', game, player: null })

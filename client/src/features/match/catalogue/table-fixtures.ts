@@ -1,3 +1,4 @@
+import { seatMarkers } from '@engine/state/seat-state'
 /** A private table of four: Ada and Bo are people, the last player is the computer. The viewer is player 1. */
 import type { BoardSnapshot } from '@engine/runtime/snapshot'
 import type { PromptView } from '@engine/state/gre-prompt-types'
@@ -165,6 +166,7 @@ export function tableResultBoard(viewerWon = false): BoardSnapshot {
   const winner = viewerWon ? 1 : 2
   return {
     ...tableBoard({ active: winner, out: SEATS.filter((seat) => seat !== winner) }),
+    currentGameType: 'commander',
     gameOver: true,
     outcome: {
       resultType: 3,
@@ -176,4 +178,25 @@ export function tableResultBoard(viewerWon = false): BoardSnapshot {
       detail: '',
     },
   }
+}
+
+/** A commander reached the limit against every opponent. */
+export function commanderFinishBoard(): BoardSnapshot {
+  const board = tableResultBoard(true)
+  const markers = seatMarkers(
+    [],
+    META,
+    [31, 26, 28].map((damage, index) => ({
+      commanderSeatId: 1,
+      grpId: 701,
+      recipientSeatId: index + 2,
+      damage,
+    })),
+    SEATS,
+  )
+  const seatBoards = board.seatBoards!.map((seat) => ({
+    ...seat,
+    player: { ...seat.player, markers: markers.get(seat.player.seatId) },
+  }))
+  return { ...board, currentGameType: 'commander', seatBoards, opponent: seatBoards[1]!.player }
 }

@@ -111,6 +111,26 @@ test('an unknown field or value, a missing field or an oversized body writes no 
   expect(info).not.toHaveBeenCalled()
 })
 
+test('a runtime fault can log a known exception and command, but never free text', async () => {
+  const post = serve()
+  const runtime = {
+    ...FAILED,
+    runtime_operation: 'start',
+    error_class: 'RuntimeError',
+    error_message: 'null pointer dereference',
+  }
+  expect(await post(runtime)).toBe(204)
+  expect(info).toHaveBeenCalledWith('Game failed', runtime)
+  for (const message of [
+    { ...runtime, reason: 'host' },
+    { ...runtime, error_class: 'PrivateDeckError' },
+    { ...runtime, error_message: 'name="someone" deck="private"\nextra line' },
+  ]) {
+    expect(await post(message)).toBe(400)
+  }
+  expect(info).toHaveBeenCalledTimes(1)
+})
+
 test('one address is limited per hour', async () => {
   let now = 0
   const post = serve(new InMemoryRateLimiter(() => now))
