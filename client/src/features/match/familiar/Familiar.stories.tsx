@@ -415,17 +415,23 @@ export const SignedOut: Story = {
     await phase('waiting')
     await expectNothingCovered()
     const sheet = await takeLetter()
+    // Signing in elsewhere meanwhile does not take the browser's letter away.
+    authStore.setAuthenticated({ id: 'player-1', name: 'Player' })
     await userEvent.click(within(sheet).getByRole('button', { name: 'Feed it to him' }))
     await gone()
     await expect(asked).toEqual(['GET /api/letters', 'POST /api/letters/letter-1/read'])
     const sent = new Set(devices)
     await expect([...sent]).toEqual([localStorage.getItem('forge.deviceId')])
 
-    // An anonymous session is no account; its browser still gets letters.
-    await authStore.refresh()
-    await expect(authStore.guest).toBe(true)
-    await openBoard(mount, fleshgorger)
+    // A page opened at a challenge link asks only now who is there. A guest is no account; the browser still gets letters.
+    authStore.player = null
+    authStore.ready = false
+    authStore['notify']()
+    asked = []
+    await openBoard(mount, fleshgorger, 'game-2')
     await phase('waiting')
+    await expect(authStore.guest).toBe(true)
+    await expect(asked).toEqual(['GET /api/letters'])
   },
 }
 

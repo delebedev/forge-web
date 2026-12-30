@@ -1,5 +1,5 @@
 import { readFileSync, statfsSync } from 'node:fs'
-import { GameHealthInputSchema, type GameHealthMessage } from './contract/game-health.ts'
+import { GameHealthInputSchema, REFUSALS, type GameHealthMessage } from './contract/game-health.ts'
 import { Logger } from './platform/log.ts'
 import { InMemoryRateLimiter } from './platform/rate-limit.ts'
 import { empty, readBounded, type Context, type Routes } from './platform/http.ts'
@@ -27,9 +27,12 @@ function parse(body: Uint8Array): GameHealthMessage | null {
   }
 }
 
+const broke = (message: GameHealthMessage) =>
+  message.event === 'game.failed' && !REFUSALS.some((reason) => reason === message.reason)
+
 /**
- * `POST /api/game-health`: writes a browser's health message as one log line, or nothing. A failure
- * also says whose game it was: `accountOf` reads the account from the session, never from the message.
+ * `POST /api/game-health`: writes a browser's health message as one log line, or nothing. A game
+ * that broke also says whose it was: `accountOf` reads the account from the session, never from the message.
  */
 export function gameHealthRoutes(
   accountOf: (req: Context['req']) => string | null,
@@ -54,7 +57,7 @@ export function gameHealthRoutes(
         if (!message) {
           return empty(400)
         }
-        const account = message.event === 'game.failed' ? accountOf(ctx.req) : null
+        const account = broke(message) ? accountOf(ctx.req) : null
         log.info(TITLES[message.event], {
           ...message,
           ...(account !== null && { account_id: account }),

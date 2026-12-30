@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, spyOn, test } from 'bun:test'
-import { GameHealthInputSchema } from '@contract/game-health'
+import { GameHealthInputSchema, REFUSALS } from '@contract/game-health'
 import { ActionType, ZoneType } from '@engine/generated/gre'
 import { BrowserReplayCollector } from '@engine/replay/browser-replay-collector'
 import type { BrowserFailureDiagnostic } from '@shared/observability/analytics'
@@ -129,7 +129,9 @@ afterEach(() => {
   spies.forEach((spy) => spy.mockRestore())
   // Whatever a test sent carries the listed fields, all of them and no other, and the server takes it.
   for (const message of sent) {
-    expect(Object.keys(message).sort()).toEqual(FIELDS[String(message['event'])]!.sort())
+    const refused = REFUSALS.some((reason) => reason === message['reason'])
+    const fields = FIELDS[String(message['event'])]!.filter((f) => !refused || f !== 'device_id')
+    expect(Object.keys(message).sort()).toEqual(fields.sort())
     const checked = GameHealthInputSchema.safeParse({ ...message, page_release: 'abcdef1' })
     expect(checked.error?.issues).toBeUndefined()
   }

@@ -84,7 +84,7 @@ test('a failure from a page of an older release, which names no browser, is stil
   expect(info).toHaveBeenCalledWith('Game failed', older)
 })
 
-test('only a failure names the account, and only one that is signed in', async () => {
+test('only a broken game names the account, and only one that is signed in', async () => {
   const server = testServer()
   stop = server.stop
   const { cookie, playerId } = await server.signIn()
@@ -96,6 +96,8 @@ test('only a failure names the account, and only one that is signed in', async (
   expect(await logged(FAILED, { Cookie: cookie })).toEqual({ ...FAILED, account_id: playerId })
   expect(await logged(FAILED)).toEqual(FAILED)
   expect(await logged(READY, { Cookie: cookie })).toEqual(READY)
+  const refused = { ...FAILED, phase: 'start', reason: 'stale-release' }
+  expect(await logged(refused, { Cookie: cookie })).toEqual(refused)
 
   server.services.db.run("UPDATE web_players SET email = 'guest-1@guest.local'")
   expect(await logged(FAILED, { Cookie: cookie })).toEqual(FAILED)
