@@ -7,6 +7,7 @@ import { Button } from '@shared/ui/Button'
 import { AppShell } from '@shell/AppShell'
 import { closeSeat } from '@features/decks/open-seat'
 import { TableLimitedPreparation } from '@features/limited/TableLimitedPreparation'
+import { activeTableBuild, clearTableBuilds } from '@features/limited/private-limited-build'
 import { chooseDeck } from './TableSeat'
 import { Lobby } from './Lobby'
 import { askHolds, askNow, TableDialog, type Ask, type AskFor } from './TableDialog'
@@ -20,9 +21,11 @@ export function TablePage({
   session,
   returnToPod,
   away,
+  preparationKey,
 }: {
   session: TableSession
   away?: ReactNode
+  preparationKey?: string
   returnToPod?: () => void
 }) {
   const view = useSyncExternalStore(session.subscribe, session.snapshot, session.snapshot)
@@ -37,7 +40,13 @@ export function TablePage({
       {screen === 'game' ? (
         <Game view={view} session={session} onAsk={onAsk} returnToPod={returnToPod} />
       ) : (
-        <Gathering away={away} view={view} session={session} onAsk={onAsk} />
+        <Gathering
+          away={away}
+          view={view}
+          session={session}
+          onAsk={onAsk}
+          preparationKey={preparationKey}
+        />
       )}
       {ask && table && (
         <TableDialog
@@ -62,10 +71,26 @@ function leaveLabel(view: TableView): string {
   return isHost(view.table) ? 'Close table' : 'Leave table'
 }
 
-function Gathering({ view, session, onAsk, away }: ScreenProps & { away?: ReactNode }) {
+function Gathering({
+  view,
+  session,
+  onAsk,
+  away,
+  preparationKey,
+}: ScreenProps & {
+  away?: ReactNode
+  preparationKey?: string
+}) {
   const { link, table, screen } = view
-  const [preparing, setPreparing] = useState<'draft' | 'sealed'>()
-  if (preparing && (link === 'over' || table?.stage !== 'lobby')) {
+  const [preparing, setPreparing] = useState(() =>
+    preparationKey ? activeTableBuild(preparationKey) : undefined,
+  )
+  useEffect(() => {
+    if (preparationKey && link === 'over' && (view.end === 'left' || view.end === 'hostLeft')) {
+      void clearTableBuilds(preparationKey)
+    }
+  }, [link, preparationKey, view.end])
+  if (preparing && (link === 'over' || (table && table.stage !== 'lobby'))) {
     setPreparing(undefined)
   }
   if (link === 'over') {
@@ -99,6 +124,7 @@ function Gathering({ view, session, onAsk, away }: ScreenProps & { away?: ReactN
     return (
       <TableLimitedPreparation
         mode={preparing}
+        seatKey={preparationKey}
         away={away}
         frame={(content, discard) => (
           <AppShell tableAction={<span className={styles.tableAction}>{leave(discard)}</span>}>

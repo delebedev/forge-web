@@ -1,5 +1,5 @@
 /**
- * Leaf-ish container: lists saved draft and sealed courses that have a deck,
+ * Leaf-ish container: lists completed pools, with or without a submitted deck,
  * with play, edit and delete actions keyed by the course's event name.
  */
 
@@ -8,9 +8,10 @@ import { CourseConflict, deleteCourse, listCourses, type Course } from '@shared/
 import type { SealedSet } from '@shared/api/contracts'
 import styles from './SavedPools.module.css'
 
-/** Saved courses the list shows: those with a deck. */
 async function savedCourses(): Promise<Course[]> {
-  return (await listCourses()).filter((course) => course.document.deck != null)
+  return (await listCourses()).filter(
+    ({ document }) => document.phase === 'deck_build' || document.deck != null,
+  )
 }
 
 /**
@@ -66,7 +67,7 @@ export function SavedPools({
     setLoading(true)
     setError(null)
     try {
-      // Keep every course with a deck and narrow by format at render time.
+      // Keep both formats and narrow at render time.
       // `formats` follows the draft/sealed tab, which switches without
       // remounting this component, so filtering here would freeze the list
       // to whichever tab happened to be open when the fetch ran.
@@ -145,19 +146,23 @@ export function SavedPools({
                   .join(' / ')}
               </span>
               <span className={styles.savedRecord}>
-                {course.document.wins}-{course.document.losses}
+                {course.document.deck
+                  ? `${course.document.wins}-${course.document.losses}`
+                  : 'Deck in progress'}
               </span>
               <span className={styles.savedPool}>{course.document.pool.length} card pool</span>
             </div>
             <div className={styles.savedActions}>
-              <button
-                className={styles.playBtn}
-                type="button"
-                disabled={busyEvent != null || course.document.phase !== 'games'}
-                onClick={() => void handlePlay(course.eventName)}
-              >
-                {busyEvent === course.eventName ? 'Starting...' : 'Play'}
-              </button>
+              {course.document.deck && (
+                <button
+                  className={styles.playBtn}
+                  type="button"
+                  disabled={busyEvent != null || course.document.phase !== 'games'}
+                  onClick={() => void handlePlay(course.eventName)}
+                >
+                  {busyEvent === course.eventName ? 'Starting...' : 'Play'}
+                </button>
+              )}
               <button
                 className={styles.editBtn}
                 type="button"
@@ -171,7 +176,7 @@ export function SavedPools({
                 type="button"
                 disabled={busyEvent != null}
                 onClick={() => void handleDelete(course)}
-                title="Delete saved deck"
+                title="Delete saved pool"
               >
                 {busyEvent === course.eventName ? '...' : '×'}
               </button>

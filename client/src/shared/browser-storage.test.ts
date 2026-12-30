@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { pageStorage } from './browser-storage'
+import { lockStorage, pageStorage } from './browser-storage'
 import { memoryStorage, STORAGE_FAILURES } from './testing/storage-failures'
 
 describe('pageStorage', () => {
@@ -38,4 +38,41 @@ describe('pageStorage', () => {
     browser.setItem('deck', 'from another tab')
     expect(storage.getItem('deck')).toBe('from another tab')
   })
+})
+
+it('a blocked storage lock falls back without retrying a write that already ran', async () => {
+  const previous = Object.getOwnPropertyDescriptor(navigator, 'locks')
+  let allowed = false
+  let writes = 0
+  const refused = new DOMException('blocked', 'SecurityError')
+  Object.defineProperty(navigator, 'locks', {
+    configurable: true,
+    value: {
+      request: async (_key: string, callback: () => unknown) => {
+        if (!allowed) {
+          throw refused
+        }
+        return callback()
+      },
+    },
+  })
+  try {
+    const storage = pageStorage(() => null)
+    await lockStorage('deck', () => storage.setItem('deck', 'mono red'))
+    expect(storage.getItem('deck')).toBe('mono red')
+
+    allowed = true
+    const result = await lockStorage('deck', () => {
+      writes++
+      throw refused
+    }).catch((error: unknown) => error)
+    expect(result).toBe(refused)
+    expect(writes).toBe(1)
+  } finally {
+    if (previous) {
+      Object.defineProperty(navigator, 'locks', previous)
+    } else {
+      Reflect.deleteProperty(navigator, 'locks')
+    }
+  }
 })

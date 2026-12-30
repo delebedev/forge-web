@@ -1,9 +1,9 @@
 import { authStore } from '@shared/auth/auth'
-import { localStore } from '@shared/browser-storage'
+import { localStore, lockStorage } from '@shared/browser-storage'
 import { z } from 'zod'
 import { apiFetch } from './client'
 import { readJson } from './decoding'
-import { CourseRecordSchema } from '@contract/wire-schemas'
+import { CourseRecordSchema, PrintingSchema } from '@contract/wire-schemas'
 
 export type DraftPackSets = [string, string, string]
 
@@ -18,7 +18,23 @@ export function draftSelectionKey(selection: string | DraftPackSets): string {
 export const draftEventName = (selection: string | DraftPackSets) =>
   `QuickDraft_${draftSelectionKey(selection)}_20260223`
 
-const DeckRowSchema = z.object({ cardName: z.string(), quantity: z.number().int().positive() })
+const DeckRowSchema = z.object({
+  cardName: z.string(),
+  quantity: z.number().int().positive(),
+  printing: PrintingSchema.optional(),
+})
+export const CourseBuildSchema = z.object({
+  mainDeck: z.array(DeckRowSchema),
+  sideboard: z.array(DeckRowSchema),
+})
+export const CourseEditSchema = z.object({
+  id: z.string(),
+  writer: z.string(),
+  version: z.number().int().positive(),
+  build: CourseBuildSchema,
+})
+export type CourseBuild = z.infer<typeof CourseBuildSchema>
+export type CourseEdit = z.infer<typeof CourseEditSchema>
 
 /**
  * The browser's limited course, saved whole on the server. A draft replays from
@@ -33,9 +49,9 @@ export const CourseDocumentSchema = z.object({
   sidePicks: z.array(z.string()).optional(),
   catalogVersion: z.string().nullable(),
   pool: z.array(z.string()),
-  deck: z
-    .object({ mainDeck: z.array(DeckRowSchema), sideboard: z.array(DeckRowSchema) })
-    .nullable(),
+  deck: CourseBuildSchema.nullable(),
+  /** An editor snapshot, never a submitted deck or a change of phase. */
+  deckInProgress: CourseEditSchema.nullable().optional(),
   botDecks: z.array(z.array(z.string())),
   suggestedDeck: z.array(z.string()).optional(),
   wins: z.number().int().nonnegative(),
@@ -47,7 +63,13 @@ export const CourseDocumentSchema = z.object({
 
 export type CourseDocument = z.output<typeof CourseDocumentSchema>
 export type CourseDeckRow = z.output<typeof DeckRowSchema>
-export type Course = { eventName: string; revision: number; document: CourseDocument }
+export type Course = {
+  eventName: string
+  revision: number
+  document: CourseDocument
+  /** The browser storage scope or account that supplied this record. Not sent over HTTP. */
+  account?: string | null
+}
 
 /** A course ends after this many wins or losses. */
 export const COURSE_MAX_WINS = 7
@@ -110,7 +132,14 @@ function requireReadable(record: StoredCourse): Course {
   return course
 }
 
-const local = () => !authStore.player?.id || authStore.guest
+export const courseAccount = () => (authStore.guest ? null : (authStore.player?.id ?? null))
+function checkAccount(course: Pick<Course, 'account'>): string | null {
+  const account = courseAccount()
+  if (course.account !== undefined && course.account !== account) {
+    throw new Error('The account changed. Reopen the pool to continue.')
+  }
+  return account
+}
 const key = 'forge:courses'
 
 /** Keep unrelated records opaque when writing one guest course. */
@@ -123,55 +152,157 @@ function updateLocal(
   { eventName, revision }: Pick<Course, 'eventName' | 'revision'>,
   document?: CourseDocument,
 ) {
-  const all = courses()
-  if ((all.find((c) => c.eventName === eventName)?.revision ?? 0) !== revision) {
-    throw new CourseConflict()
-  }
-  const next = all.filter((c) => c.eventName !== eventName)
-  if (document) {
-    next.unshift({ eventName, revision: revision + 1, document })
-  }
-  localStore.setItem(key, JSON.stringify(next))
+  return lockStorage(key, () => {
+    const all = courses()
+    if ((all.find((c) => c.eventName === eventName)?.revision ?? 0) !== revision) {
+      throw new CourseConflict()
+    }
+    const deleted = `forge:course-deleted:${eventName}`
+    const nextRevision = Math.max(revision, Number(localStore.getItem(deleted)) || 0) + 1
+    const next = all.filter((c) => c.eventName !== eventName)
+    if (document) {
+      next.unshift({ eventName, revision: nextRevision, document })
+    } else if (revision) {
+      // A recreated guest pool must not accept saves from the one that was deleted.
+      localStore.setItem(deleted, String(nextRevision))
+    }
+    return { revision: nextRevision, durable: localStore.setItem(key, JSON.stringify(next)) }
+  })
 }
 
 const path = (eventName: string) => `/api/course-records/${encodeURIComponent(eventName)}`
 
+// Keep newly opened boosters before the first account write. At that point the server
+// has no copy of the pool, unlike a failed write of an edit to an existing pool.
+const openingKey = (account: string) => `forge:sealed-opening:${account}`
+const openingSchema = z
+  .object({ eventName: z.string(), revision: z.number(), document: CourseDocumentSchema })
+  .array()
+function openings(account: string): Course[] {
+  try {
+    return openingSchema.parse(JSON.parse(localStore.getItem(openingKey(account)) ?? '[]'))
+  } catch {
+    return []
+  }
+}
+
+function clearOpening(account: string, match: (course: Course) => boolean): void {
+  const previous = openings(account)
+  const next = previous.filter((course) => !match(course))
+  if (next.length === previous.length) {
+    return
+  }
+  if (!next.length) {
+    localStore.removeItem(openingKey(account))
+  } else {
+    localStore.setItem(openingKey(account), JSON.stringify(next))
+  }
+}
+
+function withOpenings(account: string, saved: Course[]): Course[] {
+  const pending = openings(account).filter(
+    ({ eventName, revision }) =>
+      revision === (saved.find((course) => course.eventName === eventName)?.revision ?? 0),
+  )
+  return [
+    ...pending,
+    ...saved.filter((course) => !pending.some(({ eventName }) => eventName === course.eventName)),
+  ]
+}
+
+export async function saveOpenedSealedPool(
+  course: Course,
+): Promise<{ course: Course; warning: string | null }> {
+  const account = checkAccount(course)
+  const onlyHere = 'This browser could not keep your pool. Keep this page open to finish your deck.'
+  if (!account) {
+    const saved = await updateLocal(course, course.document)
+    return {
+      course: { ...course, revision: saved.revision },
+      warning: saved.durable ? null : onlyHere,
+    }
+  }
+  const durable = localStore.setItem(
+    openingKey(account),
+    JSON.stringify([
+      course,
+      ...openings(account).filter(({ eventName }) => eventName !== course.eventName),
+    ]),
+  )
+  try {
+    return { course: await saveCourse(course), warning: null }
+  } catch (error) {
+    if (error instanceof CourseConflict) {
+      clearOpening(
+        account,
+        ({ eventName, document }) =>
+          eventName === course.eventName && document.seed === course.document.seed,
+      )
+      throw error
+    }
+    return {
+      course,
+      warning: durable
+        ? 'Your pool is kept in this browser. It could not be saved to your account yet.'
+        : onlyHere,
+    }
+  }
+}
+
 /** The account's readable courses; a document this release cannot read is skipped. */
 export async function listCourses(): Promise<Course[]> {
-  if (local()) {
-    return readableCourses(courses())
+  const account = courseAccount()
+  if (!account) {
+    return readableCourses(courses()).map((course) => ({ ...course, account }))
   }
   const response = await apiFetch('/api/course-records')
   if (!response.ok) {
     throw new Error(`Saved courses could not be loaded (${response.status}).`)
   }
-  return readableCourses(await readJson(response, CourseRecordSchema.array()))
+  const saved = withOpenings(
+    account,
+    readableCourses(await readJson(response, CourseRecordSchema.array())),
+  )
+  checkAccount({ account })
+  return saved.map((course) => ({ ...course, account }))
 }
 
 /** The saved course, or null when there is none. A course this release cannot read is an error, so it is never replaced. */
 export async function loadCourse(eventName: string): Promise<Course | null> {
-  if (local()) {
+  const account = courseAccount()
+  if (!account) {
     const record = courses().find((c) => c.eventName === eventName)
-    return record ? requireReadable(record) : null
+    return record ? { ...requireReadable(record), account } : null
   }
   const response = await apiFetch(path(eventName))
   if (response.status === 404) {
-    return null
+    checkAccount({ account })
+    const pending = openings(account).find(
+      (course) => course.eventName === eventName && course.revision === 0,
+    )
+    return pending ? { ...pending, account } : null
   }
   if (!response.ok) {
     throw new Error(`The course could not be loaded (${response.status}).`)
   }
-  return requireReadable(await readJson(response, CourseRecordSchema))
+  const saved = requireReadable(await readJson(response, CourseRecordSchema))
+  checkAccount({ account })
+  const pending = openings(account).find(
+    (course) => course.eventName === eventName && course.revision === saved.revision,
+  )
+  return { ...(pending ?? saved), account }
 }
 
 /** Saves against the revision the course was read at; revision 0 creates it. */
-export async function saveCourse(course: Course): Promise<Course> {
-  if (local()) {
-    updateLocal(course, course.document)
-    return { ...course, revision: course.revision + 1 }
+export async function saveCourse(course: Course, keepalive = false): Promise<Course> {
+  const account = checkAccount(course)
+  if (!account) {
+    const { revision } = await updateLocal(course, course.document)
+    return { ...course, revision }
   }
   const response = await apiFetch(path(course.eventName), {
     method: 'PUT',
+    keepalive,
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
       revision: course.revision,
@@ -185,13 +316,22 @@ export async function saveCourse(course: Course): Promise<Course> {
     throw new Error(`The course could not be saved (${response.status}).`)
   }
   const saved = await readJson(response, CourseRecordSchema)
+  clearOpening(
+    account,
+    ({ eventName, document }) =>
+      eventName === course.eventName && document.seed === course.document.seed,
+  )
   return { ...course, revision: saved.revision }
 }
 
 /** Deletes the course as it was read; a course changed since then conflicts and stays. */
-export async function deleteCourse(course: Pick<Course, 'eventName' | 'revision'>): Promise<void> {
-  if (local()) {
-    return updateLocal(course)
+export async function deleteCourse(
+  course: Pick<Course, 'eventName' | 'revision' | 'account'>,
+): Promise<void> {
+  const account = checkAccount(course)
+  if (!account) {
+    await updateLocal(course)
+    return
   }
   const response = await apiFetch(`${path(course.eventName)}?revision=${course.revision}`, {
     method: 'DELETE',
@@ -202,6 +342,10 @@ export async function deleteCourse(course: Pick<Course, 'eventName' | 'revision'
   if (!response.ok && response.status !== 404) {
     throw new Error(`The course could not be deleted (${response.status}).`)
   }
+  clearOpening(
+    account,
+    ({ eventName, revision }) => eventName === course.eventName && revision === course.revision,
+  )
 }
 
 /**

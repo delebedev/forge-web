@@ -110,5 +110,5 @@ function Seated({ code, as, children }: { code: string; as: number; children?: R
       navigate(tableInvite.path, true)
     }
   }, [returnNow, navigate])
-  return <TablePage session={room} away={!returnNow && children} />
+  return <TablePage session={room} preparationKey={`${code}:${as}`} away={!returnNow && children} />
 }

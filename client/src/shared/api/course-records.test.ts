@@ -48,6 +48,17 @@ it('records a game once, however often it is reported', async () => {
   expect(server.document(EVENT)).toMatchObject({ revision: 2, wins: 2, losses: 0, phase: 'games' })
 })
 
+it('a course read under one account cannot save or delete under another', async () => {
+  server.put(EVENT, course(0, 0))
+  const previous = (await loadCourse(EVENT))!
+  authStore.setAuthenticated({ id: 'player-2', name: 'Other player' })
+  const save = await saveCourse(previous).catch((error: unknown) => error)
+  const removal = await deleteCourse(previous).catch((error: unknown) => error)
+  expect(save).toBeInstanceOf(Error)
+  expect(removal).toBeInstanceOf(Error)
+  expect(server.requests).toEqual([`GET /api/course-records/${EVENT}`])
+})
+
 it('a result from an earlier run of the event does not advance the new course', async () => {
   server.put(EVENT, { ...course(0, 0), seed: 2 })
   const refused = await recordCourseResult(EVENT, 1, 0, false).then(

@@ -34,16 +34,7 @@ export function mainPickIndices(pool: DraftCard[], sidePicks: string[]) {
   return indices
 }
 
-export function startingDeck(
-  pool: DraftCard[],
-  main: boolean,
-  saved?: string[],
-  sidePicks: string[] = [],
-) {
-  const restored = saved && deckSelection(pool, saved)
-  if (restored) {
-    return restored
-  }
+export function startingDeck(pool: DraftCard[], main: boolean, sidePicks: string[] = []) {
   return {
     indices: main ? mainPickIndices(pool, sidePicks) : new Set<number>(),
     lands: emptyLandCounts(),

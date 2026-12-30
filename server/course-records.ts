@@ -39,6 +39,30 @@ function isJsonObject(document: string): boolean {
   }
 }
 
+/** An older page records its result without knowing about the separate editor snapshot. */
+function keepCourseEdit(previous: string, incoming: string): string {
+  if (previous === DELETED) {
+    return incoming
+  }
+  const before = JSON.parse(previous) as Record<string, unknown>
+  const after = JSON.parse(incoming) as Record<string, unknown>
+  if (
+    before['deckInProgress'] == null ||
+    'deckInProgress' in after ||
+    before['phase'] !== 'games' ||
+    (after['phase'] !== 'games' && after['phase'] !== 'finished') ||
+    before['seed'] !== after['seed'] ||
+    before['deck'] == null ||
+    JSON.stringify(before['deck']) !== JSON.stringify(after['deck']) ||
+    !Array.isArray(before['results']) ||
+    !Array.isArray(after['results']) ||
+    after['results'].length !== before['results'].length + 1
+  ) {
+    return incoming
+  }
+  return JSON.stringify({ ...after, deckInProgress: before['deckInProgress'] })
+}
+
 interface Row {
   event_name: string
   revision: number
@@ -94,11 +118,21 @@ export class CourseRecordStore {
   ): CourseRecord {
     requireEvent(eventName)
     requireRequest(isJsonObject(document), 'A course document must be a JSON object')
-    const size = Buffer.byteLength(document)
-    if (size > this.maxDocumentBytes) {
+    if (Buffer.byteLength(document) > this.maxDocumentBytes) {
       throw tooLarge(`A course document is limited to ${this.maxDocumentBytes} bytes`)
     }
     return writeTransaction(this.db, () => {
+      const row = this.row(playerId, eventName)
+      const current = row?.revision ?? 0
+      const live = row !== null && row.document !== DELETED
+      if ((live ? current : 0) !== expectedRevision) {
+        throw conflict()
+      }
+      const saved = row ? keepCourseEdit(row.document, document) : document
+      const size = Buffer.byteLength(saved)
+      if (size > this.maxDocumentBytes) {
+        throw tooLarge(`A course document is limited to ${this.maxDocumentBytes} bytes`)
+      }
       const others = (
         this.db
           .query('SELECT document FROM course_records WHERE player_id = ? AND event_name <> ?')
@@ -107,27 +141,21 @@ export class CourseRecordStore {
       if (others + size > this.maxAccountBytes) {
         throw tooLarge(`Saved courses are limited to ${this.maxAccountBytes} bytes per account`)
       }
-      const row = this.row(playerId, eventName)
-      const current = row?.revision ?? 0
-      const live = row !== null && row.document !== DELETED
-      if ((live ? current : 0) !== expectedRevision) {
-        throw conflict()
-      }
       const now = javaInstant(Date.now())
       if (row === null) {
         this.db
           .query(
             'INSERT INTO course_records (player_id, event_name, revision, document, updated_at) VALUES (?, ?, 1, ?, ?)',
           )
-          .run(playerId, eventName, document, now)
+          .run(playerId, eventName, saved, now)
       } else {
         this.db
           .query(
             'UPDATE course_records SET revision = ?, document = ?, updated_at = ? WHERE player_id = ? AND event_name = ?',
           )
-          .run(current + 1, document, now, playerId, eventName)
+          .run(current + 1, saved, now, playerId, eventName)
       }
-      return { eventName, revision: current + 1, document }
+      return { eventName, revision: current + 1, document: saved }
     })
   }
 

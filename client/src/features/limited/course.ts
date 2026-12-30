@@ -107,6 +107,7 @@ export async function submitCourseDeck(
     document: {
       ...course.document,
       deck: { mainDeck: toWebDeckCards(mainboard), sideboard: toWebDeckCards(sideboard) },
+      deckInProgress: null,
       phase: 'games',
     },
   })

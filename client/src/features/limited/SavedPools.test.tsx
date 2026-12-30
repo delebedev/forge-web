@@ -46,3 +46,18 @@ it('a delete over a newer save keeps the course and refreshes the list for a ret
   expect(await deleteSavedCourse(conflict.courses![0]!)).toEqual({ courses: null, error: null })
   expect(server.document(EVENT)).toBeUndefined()
 })
+
+it('refreshing Saved pools includes a completed pool without a submitted deck, not an active draft', async () => {
+  server.put(EVENT, { ...document(0), deck: null, phase: 'deck_build' }, 2)
+  server.put('QuickDraft_FDN_20260223', {
+    ...document(0),
+    kind: 'draft',
+    deck: null,
+    phase: 'drafting',
+  })
+  const result = await deleteSavedCourse({
+    ...(await listCourses()).find(({ eventName }) => eventName === EVENT)!,
+    revision: 1,
+  })
+  expect(result.courses?.map(({ eventName }) => eventName)).toEqual([EVENT])
+})

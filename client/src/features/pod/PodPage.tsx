@@ -3,6 +3,7 @@ import { LoadingStatus } from '@shared/ui/LoadingStatus'
 import { Button } from '@shared/ui/Button'
 import { ConfirmDialog } from '@shared/ui/ConfirmDialog'
 import { TableEnd } from '@features/table/TableEnd'
+import { podBuild } from '@features/limited/private-limited-build'
 import { TableFrame, TableMessage } from '@features/table/TableFrame'
 import styles from '@features/table/Table.module.css'
 import { PodRoom } from './pod-room'
@@ -14,6 +15,7 @@ import { PodDuel } from './PodDuel'
 
 export function PodPage({ code }: { code: string }) {
   const [room] = useState(() => new PodRoom(code))
+  const [keeper] = useState(() => podBuild(code))
   const { state, end, connected, busy, error } = useSyncExternalStore(
     room.subscribe,
     room.snapshot,
@@ -21,10 +23,21 @@ export function PodPage({ code }: { code: string }) {
   )
   const [leaving, setLeaving] = useState(false)
   // Keep the builder mounted until the relay echoes the changed list, even across a disconnect.
-  const [editing, setEditing] = useState<string>()
-  if (editing && state?.deck?.list !== editing) {
-    setEditing(undefined)
-  }
+  const [editing, setEditing] = useState(() => keeper.value() !== undefined)
+  const [sent, setSent] = useState<{ list: string; edit?: string }>()
+  const submitted = state?.deck?.list
+  useEffect(() => {
+    if (sent && submitted === sent.list) {
+      if (keeper.id() === sent.edit) {
+        void keeper.clear(sent.edit)
+        setEditing(false)
+      } else {
+        // This confirms only the snapshot the player submitted, not edits since then.
+        setEditing(true)
+      }
+      setSent(undefined)
+    }
+  }, [keeper, sent, submitted])
   useEffect(() => {
     const restored = (event: PageTransitionEvent) => {
       if (event.persisted) {
@@ -93,11 +106,21 @@ export function PodPage({ code }: { code: string }) {
       return (
         <PodBuilder
           {...props}
-          onCancel={editing ? () => setEditing(undefined) : undefined}
+          keeper={keeper}
+          onCancel={
+            deck && editing
+              ? () => {
+                  void keeper.clear()
+                  setEditing(false)
+                }
+              : undefined
+          }
           onSubmit={(next) => {
             if (next.list === deck?.list) {
-              setEditing(undefined)
+              void keeper.clear()
+              setEditing(false)
             } else {
+              setSent({ list: next.list, edit: keeper.id() })
               room.send({ type: 'deck', deck: next })
             }
           }}
@@ -109,7 +132,7 @@ export function PodPage({ code }: { code: string }) {
         {...props}
         onEdit={() => {
           room.send({ type: 'challenge', seat: null })
-          setEditing(deck.list)
+          setEditing(true)
         }}
       />
     )

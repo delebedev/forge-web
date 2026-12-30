@@ -1,9 +1,10 @@
 import { Activity, type ReactNode, useEffectEvent, useEffect, useRef, useState } from 'react'
 import { currentSeat } from '@features/decks/open-seat'
 import { ConfirmDialog } from '@shared/ui/ConfirmDialog'
+import { LoadingStatus } from '@shared/ui/LoadingStatus'
 import { useCardIndex } from '@features/decks/use-card-index'
 import type { DeckDetail } from '@shared/api/contracts'
-import { toWebDeckCards } from '@shared/cards/catalog'
+import { indexDraftCard, toWebDeckCards, webDraftCard } from '@shared/cards/catalog'
 import { Button } from '@shared/ui/Button'
 import { DraftPickControls } from '@features/limited/draft/DraftPickControls'
 import { LimitedDeckBuilder } from './LimitedDeckBuilder'
@@ -12,10 +13,12 @@ import { SetPicker } from './SetPicker'
 import { createLimitedEngine } from './limited-engine'
 import { limitedDeckDetail } from './limited-deck-detail'
 import { tableLimitedRun, type TableLimitedRun } from './table-limited-run'
+import { privateBuildError, tableBuild } from './private-limited-build'
 import styles from './LimitedView.module.css'
 
 type Props = {
   mode: 'draft' | 'sealed'
+  seatKey?: string
   away?: ReactNode
   createEngine?: typeof createLimitedEngine
   frame: (content: ReactNode, discard?: string) => ReactNode
@@ -29,6 +32,7 @@ export function TableLimitedPreparation(props: Props) {
 
 function Preparation({
   mode,
+  seatKey,
   away,
   frame,
   onBack,
@@ -37,9 +41,13 @@ function Preparation({
 }: Props) {
   const { index, failed, retry } = useCardIndex()
   const [engine] = useState(createEngine)
+  const [keeper] = useState(() => (seatKey ? tableBuild(seatKey, mode) : undefined))
+  const [saved] = useState(() => keeper?.value())
   const [run, setRun] = useState<TableLimitedRun>()
   const [error, setError] = useState<string | null>(null)
+  const [storageError, setStorageError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const parked = useRef(false)
   const pending = useRef(false)
   const mounted = useRef(false)
   const draft = mode === 'draft'
@@ -48,6 +56,18 @@ function Preparation({
   const defaultCode = sets.find(({ code }) => code === (draft ? 'FDN' : 'NEO'))?.code
   const { packSets, chooseSet } = useBoosterLineup(defaultCode ?? sets[0]?.code ?? '')
   const [selectedCode] = packSets
+  const resumed: TableLimitedRun | undefined = saved
+    ? {
+        phase: 'building',
+        pool: saved.pool.map((name) => {
+          const card = index?.card(name)
+          return card ? indexDraftCard(card) : webDraftCard(name)
+        }),
+        suggestedDeck: saved.suggestedDeck,
+        sidePicks: saved.sidePicks,
+      }
+    : undefined
+  const active = run ?? resumed
 
   useEffect(() => {
     mounted.current = true
@@ -56,6 +76,12 @@ function Preparation({
       engine.release()
     }
   }, [engine])
+
+  useEffect(() => {
+    if (keeper && saved?.parked) {
+      void keeper.update((kept) => kept && { ...kept, parked: false })
+    }
+  }, [keeper, saved?.parked])
 
   async function advance(
     step: (session: ReturnType<typeof tableLimitedRun>) => Promise<TableLimitedRun>,
@@ -72,6 +98,17 @@ function Preparation({
         engine.release()
       }
       if (mounted.current) {
+        if (next.phase === 'building' && keeper) {
+          const result = await keeper.save({
+            pool: next.pool.map(({ name }) => name),
+            suggestedDeck: next.suggestedDeck,
+            sidePicks: next.sidePicks,
+          })
+          setStorageError(privateBuildError(result))
+          if (result === 'conflict') {
+            return
+          }
+        }
         setRun(next)
       }
     } catch (err) {
@@ -90,7 +127,7 @@ function Preparation({
 
   const [confirm, setConfirm] = useState(false)
   const loss =
-    run || busy
+    active || busy
       ? draft
         ? 'You lose your draft picks and deck edits.'
         : 'You lose your Sealed pool and deck edits.'
@@ -99,7 +136,10 @@ function Preparation({
     setConfirm(false)
   }
   function back() {
-    if (loss) {
+    if (active?.phase === 'building' && keeper && !storageError) {
+      parked.current = true
+      void keeper.update((kept) => kept && { ...kept, parked: true }).then(onBack)
+    } else if (loss) {
       setConfirm(true)
     } else {
       onBack()
@@ -123,13 +163,13 @@ function Preparation({
     return () => window.removeEventListener('popstate', pop)
   }, [away])
   useEffect(() => {
-    if (!loss) {
+    if (!loss || (keeper && active?.phase === 'building' && !storageError)) {
       return
     }
     const warn = (event: BeforeUnloadEvent) => event.preventDefault()
     window.addEventListener('beforeunload', warn)
     return () => window.removeEventListener('beforeunload', warn)
-  }, [loss])
+  }, [loss, keeper, active?.phase, storageError])
 
   function show(content: ReactNode) {
     // Hide only the editor. Its effects (including auto-pick) pause, while
@@ -145,7 +185,12 @@ function Preparation({
               cancel="Keep working"
               confirm={draft ? 'Discard draft' : 'Discard pool'}
               onClose={() => setConfirm(false)}
-              onConfirm={onBack}
+              onConfirm={() => {
+                void (async () => {
+                  await keeper?.clear()
+                  onBack()
+                })()
+              }}
             />
           )}
         </Activity>
@@ -159,7 +204,7 @@ function Preparation({
       <DraftPickControls
         {...run}
         set={sets.find(({ code }) => code === run.request.packSets?.[run.round])}
-        error={error}
+        error={storageError ?? error}
         picking={busy}
         onPick={(card, toSideboard) => {
           if (run.pack.some(({ name }) => name === card)) {
@@ -173,20 +218,48 @@ function Preparation({
     )
   }
 
-  if (run?.phase === 'building') {
+  if (active?.phase === 'building') {
+    if (resumed && !index && !failed) {
+      return show(<LoadingStatus title="Loading your pool" />)
+    }
+    const pool = {
+      pool: active.pool.map(({ name }) => name),
+      suggestedDeck: active.suggestedDeck,
+      sidePicks: active.sidePicks,
+    }
     return show(
       <div className={styles.buildScreen}>
         <div className={styles.builderContainer}>
           <LimitedDeckBuilder
-            pool={run.pool}
+            pool={active.pool}
             initialSide={draft ? 'mainboard' : 'sideboard'}
-            suggestedDeck={run.suggestedDeck}
-            sidePicks={run.sidePicks}
-            error={error}
+            suggestedDeck={active.suggestedDeck}
+            sidePicks={active.sidePicks}
+            savedRows={saved?.savedRows}
+            error={storageError ?? error}
             onBack={back}
             backLabel="Back to table"
+            menu={
+              keeper && (
+                <button type="button" onClick={() => setConfirm(true)}>
+                  {draft ? 'Discard draft' : 'Discard pool'}
+                </button>
+              )
+            }
             submitLabel="Use this deck"
+            onEdit={async (savedRows) => {
+              if (!keeper) {
+                return true
+              }
+              const result = await keeper.save({ ...pool, savedRows, parked: parked.current })
+              setStorageError(privateBuildError(result))
+              return result !== 'conflict'
+            }}
             onSubmit={(mainboard, sideboard) => {
+              if (keeper && !keeper.isCurrent()) {
+                setError(privateBuildError('conflict'))
+                return
+              }
               const deck = limitedDeckDetail(
                 `table-limited:${crypto.randomUUID()}`,
                 name,
@@ -194,7 +267,14 @@ function Preparation({
                 toWebDeckCards(sideboard),
                 index,
               )
-              setError(onChoose(deck) ?? null)
+              const problem = onChoose(deck)
+              if (!problem && keeper) {
+                // The relay echoes only the deck name, not a list or a submit ID.
+                // Keep the pool available even if this send never reaches the relay.
+                parked.current = true
+                void keeper.update((kept) => kept && { ...kept, parked: true })
+              }
+              setError(problem ?? null)
             }}
           />
         </div>
@@ -248,9 +328,9 @@ function Preparation({
           </Button>
         </SetPicker>
       )}
-      {error && (
+      {(storageError ?? error) && (
         <p role="alert" className={styles.errorMsg}>
-          {error}
+          {storageError ?? error}
         </p>
       )}
     </div>,

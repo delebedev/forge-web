@@ -113,9 +113,10 @@ graph TB
 - `server/course-records.ts` keeps one JSON course document per
   account and event in `course_records` (`/api/course-records`). A save names
   the revision it read; a stale revision gets 409 and the browser reloads the
-  record. The server checks only that the document is a JSON object, its event
-  name, and size caps per document and per account; it does not read the
-  contents. Migration V9 copied existing draft and sealed courses with a pool,
+  record. The server checks the JSON object, event name, and size caps per
+  document and account. When an earlier page records a result without the
+  in-progress field, the server retains that field if the run and submitted
+  deck still match. Migration V9 copied existing draft and sealed courses with a pool,
   and their completed draft's bot decks, into documents without a seed.
 - `runtime/gre-launch.ts` builds GRE start payloads for constructed, puzzle, and saved-deck entries.
 - When the engine dies under a running solo game, `greSession` first replays the IndexedDB save in a fresh worker, through the last answer, and play continues. The save records that the retry ran (`crashRetried`), and only the next answer clears it, so a second death at the same answer, also after a reload, shows the stopped panel with Recover game.
@@ -199,6 +200,6 @@ History keeps the visible card definitions for later name lookup. It grants no a
    Forge Web builds its set list in `BrowserCardIndex`. The catalog and worker both use `BrowserLimited.isSupported` to check Forge's draft boosters and rankings. Commander and Conspiracy need additional draft interactions. The catalog validates the color groups and signpost cards in [draft guides](../content/draft-guides/README.md) against the selected editions. For other sets it lists early commons and uncommons from Forge's rankings.
 2. The course document is saved under `/api/course-records/{eventName}` after every pick, the completed draft's pool and bot decks, the submitted deck, and every game result. A save names the revision it read; a 409 reloads the saved document. A reload or another browser on the same account resumes from the document.
 3. A draft whose catalog version differs from the loaded worker cannot replay its picks; the player discards it and starts again. Courses copied from the old schema have no seed and open at deck building or games.
-4. The worker ranks each pack against the player's picks. Auto-pick uses the same save path as a manual pick. The course keeps picks set aside for the sideboard, the suggested build from Forge and the submitted deck separately. The deck_build phase builds a deck client-side in `LimitedDeckBuilder.tsx`. `greSession.startBrowser` launches the course's next game locally: draft opponents take the pod's bot decks in seat order, and a sealed opponent plays a copy of the player's deck. Limited games use the constructed rules runtime while retaining draft/sealed product context.
+4. The worker ranks each pack against the player's picks. Auto-pick uses the same save path as a manual pick. `LimitedDeckBuilder.tsx` keeps the deck in progress separate from the submitted deck. Edits are saved in the browser before being sent to the account. They don't change the course phase or what may play; only submission changes the deck used by `greSession.startBrowser`. Draft opponents take the pod's bot decks in seat order; a sealed opponent plays a copy of the submitted deck. Private tables and pods keep builder edits in the browser, not in solo courses or on the relay.
 5. A terminal local outcome adds the win or loss to the course document. The launch names the number of games already recorded, so a repeated report saves nothing. Seven wins or three losses finish the course. This solo progression trusts the browser outcome.
 6. The next game is unavailable until the result is saved. A failed save stays visible with retry. Leaving before saving requires confirmation. Reload resumes a live local game from its save.
