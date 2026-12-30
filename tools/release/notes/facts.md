@@ -25,7 +25,7 @@ results, and give them all. Titles are written for developers, so never hand one
   It now names the mana you get."
 
 Say only what the evidence shows. Better error reports do not make games more reliable, and a fix for one
-case is not a fix for all.
+case is not a fix for all. `rejected` holds claims we once published that were false: do not make them again.
 
 Players know only the release before this one. A change with `same_release` came out together with the
 changes it names. Its `fault_was_live` is `no` when it fixes a fault one of those brought, which nobody

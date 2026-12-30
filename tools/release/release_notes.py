@@ -519,6 +519,7 @@ def validate_style(candidate, manifest):
     # Changes an earlier deployment today announced are listed again, but they are not news.
     newer = {item['id'] for item in manifest['changes'] if item['id'] not in carried and not item.get('announced_in')}
     unsure = {item['id']: ', '.join(item['same_release']) for item in manifest['changes'] if item.get('same_release')}
+    credited = {item['id'] for item in manifest['changes'] if item.get('contributors')}
     verdicts = {row['id']: row.get('fault_was_live') for row in candidate.get('coverage', [])}
     problems = []
     for field, text in [('headline', candidate['headline']), *((f'bullet {i}', b['text']) for i, b in enumerate(candidate['bullets'], 1))]:
@@ -534,8 +535,9 @@ def validate_style(candidate, manifest):
             alone = all(source in unsure and verdicts.get(source) != 'yes' for source in bullet['sources'])
             for source in bullet['sources']:
                 if source in unsure and (alone or verdicts.get(source) not in ('yes', 'none')):
+                    remedy = 'tell what it brings under New' if source in credited else 'drop the line and put the change in left_out'
                     problems.append(f'bullet {number} "{bullet["text"]}" is a fix, but {source} came with {unsure[source]} and its '
-                                    'fault_was_live is not "yes": drop the line and put the change in left_out')
+                                    f'fault_was_live is not "yes": {remedy}')
         if not re.search(r'\w', CARD_MARK.sub('', bullet['text'])):
             problems.append(f'bullet {number} "{bullet["text"]}" says nothing besides a card name')
     for carried_id, item in carried.items():
@@ -781,6 +783,11 @@ def ask_facts(model, manifest, batch):
 
     def check(reply, last):
         problems = []
+        if last:
+            # A fix for a fault nobody saw is no news. Asked twice, settle it here: the writer could place it nowhere.
+            for value in reply.values():
+                if value['audience'] == 'player' and value.get('fault_was_live') == 'no':
+                    value['audience'] = 'internal'
         if set(reply) != chosen:
             problems.append(f'Answer for exactly these IDs: {sorted(chosen)}')
         rows = [{'id': key, **value} for key, value in reply.items()]
@@ -790,6 +797,11 @@ def ask_facts(model, manifest, batch):
         for row in rows:
             if row['audience'] not in ('player', 'internal', 'uncertain') or not row['fact'].strip() or not row['reason'].strip():
                 problems.append(f"{row['id']} needs an audience, a fact and a reason")
+            elif max(len(row['fact']), len(row['reason'])) > FACT_LIMIT:
+                problems.append(f"the fact and the reason of {row['id']} must each stay under {FACT_LIMIT} characters")
+            elif row['audience'] == 'player' and row.get('fault_was_live') == 'no':
+                problems.append(f"{row['id']} fixes a fault players never saw, so it is internal; if it also brings them something, "
+                                'its fault_was_live is none and the fact tells only that')
             elif not last and row['audience'] == 'player' and plain(row['fact']) == titles.get(row['id']):
                 problems.append(f"the fact of {row['id']} repeats its title; say what a player met before and meets now")
         if problems:
@@ -821,7 +833,8 @@ def ask_lines(model, manifest, rows):
         for bullet in bullets:
             if bullet['text'] not in published:
                 bullet['text'] = mark_cards(bullet['text'], set().union(*(cards.get(source, ()) for source in bullet['sources'])))
-        cited = {source for bullet in bullets for source in bullet['sources']}
+        # A published line repeated word for word is that line, whatever it cites.
+        cited = {source for _, sources in bullet_sources(bullets, manifest['changes']) for source in sources}
         left_out = {row['id']: row['reason'] for row in reply['left_out'] if row['id'] not in cited}
         # A published line stays unless a new line cites it. The model never has to copy one.
         bullets += [{'group': item['group'], 'size': item.get('size', 'normal'), 'text': item['title'], 'sources': [item['id']]}
@@ -848,6 +861,8 @@ def ask_lines(model, manifest, rows):
         if crash:
             raise crash
         return candidate
+    if not told and not any(item.get('rewrite') for item in carried):
+        return check({'bullets': [], 'left_out': []}, True), []  # Nothing to write.
     return ask(model, 'write.md', packet, lines_schema([row['id'] for row in told] + [item['id'] for item in carried]), check)
 
 

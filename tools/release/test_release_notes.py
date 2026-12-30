@@ -624,6 +624,36 @@ class ReleaseNotesTest(unittest.TestCase):
         result, _ = self.ask_model(self.FACT, {'bullets': [{**self.LINE, 'text': 'Ponder works.'}], 'left_out': []})
         self.assertEqual(result['candidate']['bullets'][0]['text'], '**Ponder** works.')
 
+    def test_a_published_line_repeated_without_its_id_appears_once(self):
+        manifest = {'day': '2026-12-12', 'changes': [{'id': 'web:b', 'title': 'Wasm'},
+                    {'id': 'carried:0', 'title': self.LINE['text'], 'group': 'New', 'size': 'normal'}]}
+        result, _ = self.ask_model(self.FACT, {'bullets': [{**self.LINE, 'sources': ['web:b']}], 'left_out': []}, manifest=manifest)
+        self.assertEqual([bullet['text'] for bullet in result['candidate']['bullets']], [self.LINE['text']])
+
+    def test_nothing_is_asked_of_the_writer_without_a_player_change(self):
+        internal = {'web:b': {**self.FACT['web:b'], 'audience': 'internal'}}
+        for carried in ([], [{'id': 'carried:0', 'title': 'Out already.', 'group': 'New', 'size': 'normal'}]):
+            result, _ = self.ask_model(internal, manifest={'day': '2026-12-12', 'changes': [{'id': 'web:b', 'title': 'Wasm'}, *carried]})
+            self.assertEqual([bullet['text'] for bullet in result['candidate']['bullets']], [item['title'] for item in carried])
+
+    def test_facts_the_writer_could_not_use_are_refused_in_the_facts_step(self):
+        manifest = {'day': '2026-12-12', 'changes': [{'id': 'web:a', 'title': 'Wasm', 'internal': 'Decided.'},
+                    {'id': 'web:b', 'title': 'Again', 'same_release': ['web:a'], 'contributors': ['someone']}]}
+        told = {'bullets': [{**self.LINE, 'sources': ['web:b']}], 'left_out': []}
+        def fact(**changed):
+            return {'web:b': {**self.FACT['web:b'], 'fault_was_live': 'none', **changed}}
+        for bad, expected in ((fact(fault_was_live='no'), 'players never saw'), (fact(fact='x' * 4001), 'under 4000 characters')):
+            result, requests = self.ask_model(bad, fact(), told, manifest=manifest)
+            self.assertIn(expected, requests[1]['messages'][-1]['content'])
+            self.assertEqual(len(result['candidate']['bullets']), 1)
+        # Insisting settles it as internal, so there is nothing to write.
+        result, _ = self.ask_model(fact(fault_was_live='no'), fact(fault_was_live='no'), manifest=manifest)
+        self.assertEqual(result['candidate']['bullets'], [])
+        # A contributor's change that fixes nothing belongs under New, and the retry says so.
+        result, requests = self.ask_model(fact(), {**told, 'bullets': [{**told['bullets'][0], 'group': 'Fixed'}]}, told, manifest=manifest)
+        self.assertIn('tell what it brings under New', requests[-1]['messages'][-1]['content'])
+        self.assertEqual(result['candidate']['bullets'][0]['group'], 'New')
+
     def test_many_changes_are_read_in_batches(self):
         ids = [f'web:{number}' for number in range(notes.FACT_BATCH + 1)]
         manifest = {'day': '2026-12-12', 'changes': [{'id': i, 'title': i} for i in ids]}
