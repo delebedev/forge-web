@@ -73,6 +73,34 @@ it('reports a match whose page went away as lost, once, with its ids, age and bu
   expect(next.read()).toEqual([])
 })
 
+it('leaves a newer page’s match marker for a page that can read the save', async () => {
+  const origin = fakeOrigin()
+  playing(origin).close()
+  const old = new LiveMatchMarkers(origin.page().marker)
+  const canJudgeSave = async (writer?: string) => writer === 'web-old'
+  await old.reportLost({}, engineA, canJudgeSave)
+  expect(lifecycle).not.toHaveBeenCalled()
+  expect(old.read()).toHaveLength(1)
+
+  const live = new LiveMatchMarkers(origin.page().marker)
+  await live.reportLost({}, engineA)
+  expect(lifecycle).toHaveBeenCalledTimes(1)
+  expect(live.read()).toEqual([])
+})
+
+it('does not consume the marker of a tab restored during the release probe', async () => {
+  const origin = fakeOrigin()
+  const match = playing(origin)
+  match.hide(true)
+  const other = new LiveMatchMarkers(origin.page().marker)
+  await other.reportLost({}, engineA, async () => {
+    match.show(true)
+    return true
+  })
+  expect(lifecycle).not.toHaveBeenCalled()
+  expect(other.read()[0]).not.toHaveProperty('gone')
+})
+
 it('names a different engine release, and omits the comparison when the release is unknown', async () => {
   const origin = fakeOrigin()
   playing(origin).close()

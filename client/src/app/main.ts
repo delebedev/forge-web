@@ -7,6 +7,7 @@ import { liveMatchMarkers, pageArrival } from '@engine/runtime/browser-match-mar
 import { guardTranslatedDom } from '@shared/react/translated-dom-guard'
 import { trackVisitStart } from '@shared/observability/analytics'
 import { settleHome } from '@shared/home'
+import { liveRelease } from '@shared/release/live-release'
 import type { mountApp as MountApp } from './mount'
 
 initReporting()
@@ -22,10 +23,16 @@ reportLostMatchesAfterLoad()
 function reportLostMatchesAfterLoad(): void {
   const arrival = pageArrival()
   const report = () =>
-    void liveMatchMarkers.reportLost(arrival, () =>
-      import('@engine/worker/browser-release')
-        .then(({ getBrowserRelease }) => getBrowserRelease())
-        .then((release) => release.releaseId),
+    void liveMatchMarkers.reportLost(
+      arrival,
+      () =>
+        import('@engine/worker/browser-release')
+          .then(({ getBrowserRelease }) => getBrowserRelease())
+          .then((release) => release.releaseId),
+      async (writer) => {
+        await liveRelease.check()
+        return liveRelease.mayReadSaveFrom(writer)
+      },
     )
   if (document.readyState === 'complete') {
     report()

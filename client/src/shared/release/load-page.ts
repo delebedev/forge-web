@@ -8,12 +8,13 @@ import { liveRelease } from './live-release'
  */
 export async function loadPage<T>(
   load: () => Promise<T>,
-  release: Pick<typeof liveRelease, 'reloadBeforeStart' | 'reload'> = liveRelease,
+  release: Pick<typeof liveRelease, 'reloadBeforeStart' | 'reload' | 'reloading'> = liveRelease,
 ): Promise<T> {
   try {
     return await load()
   } catch (error) {
-    if ((await release.reloadBeforeStart()) && release.reload()) {
+    const reload = release.reloading || (await release.reloadBeforeStart())
+    if (reload && (release.reloading || release.reload())) {
       return new Promise<never>(() => {})
     }
     reportDiagnostic(error, 'Page did not load', { failure_category: 'page-load' })

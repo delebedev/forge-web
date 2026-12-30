@@ -62,7 +62,7 @@ import {
 import * as launch from './browser-launch'
 import { commitRebuiltSave } from './gre-match-saver'
 import { untilAborted } from './saved-match-idb'
-import { savedPlan } from './saved-match-plan'
+import { isHandshakeOnly, savedPlan } from './saved-match-plan'
 import { readSavedMatch, retireSavedMatch } from './saved-match-retirement'
 import type { RebuiltSave } from './gre-store-events'
 import {
@@ -188,6 +188,8 @@ export function startAutoRetryable(diagnostic: BrowserFailureDiagnostic): boolea
 type ReleaseGate = {
   reloadBeforeStart(): Promise<boolean> | boolean
   reload(asked?: boolean): boolean
+  readonly reloading?: boolean
+  mayReadSaveFrom?(writer?: string): boolean
 }
 
 export class GreSessionStore {
@@ -893,6 +895,7 @@ export class GreSessionStore {
       }
     }
     if (
+      via === 'offer' &&
       (await this.release.reloadBeforeStart()) &&
       this.config === config &&
       this.release.reload()
@@ -1034,6 +1037,13 @@ export class GreSessionStore {
 
   /** A reloaded match page resumes its saved match, or ends on the start screen. */
   private async resumeReloaded(config: GreStartConfig): Promise<void> {
+    const reload = await this.release.reloadBeforeStart()
+    if (
+      !this.stillOnResumePage(config) ||
+      (reload && (this.release.reloading || this.release.reload()))
+    ) {
+      return
+    }
     let saved: SavedMatch | null = null
     let reason: GameResumeReason = 'not-saved'
     try {
@@ -1041,14 +1051,29 @@ export class GreSessionStore {
     } catch {
       reason = 'load-failed'
     }
-    if (this.config !== config) {
+    const matching = saved?.attemptId === config.attemptId ? saved : null
+    const empty = matching && (await isHandshakeOnly(matching))
+    if (!this.stillOnResumePage(config)) {
       return
     }
-    if (saved && saved.attemptId === config.attemptId) {
-      await this.resumeSaved(saved, 'reload')
+    if (matching && !empty) {
+      await this.resumeSaved(matching, 'reload')
+    } else if (empty || this.release.mayReadSaveFrom?.(config.frontendBuild) === false) {
+      this.returnFromResume(config, false)
     } else {
       await this.endResume(config, reason, { via: 'reload' }, undefined, config.attemptId)
     }
+  }
+
+  private stillOnResumePage(config: GreStartConfig): boolean {
+    if (this.config !== config) {
+      return false
+    }
+    if (this.onMatchPage(config)) {
+      return true
+    }
+    this.clear('interrupted')
+    return false
   }
 
   private async endResume(
@@ -1074,17 +1099,18 @@ export class GreSessionStore {
     }
     if (this.config === config) {
       rememberResumeFailure(attemptId, reason, engine)
-      this.clear('interrupted')
-      const setupPath = this.returnAfterResume(config)
-      if (
-        (reason === 'expired' || reason === 'not-saved') &&
-        globalThis.location?.pathname !== setupPath.split('?')[0]
-      ) {
-        savePreviousGameNotice('unavailable')
-      }
-      reactNavigate(setupPath, true)
+      this.returnFromResume(config, reason === 'expired' || reason === 'not-saved')
     }
     return false
+  }
+
+  private returnFromResume(config: GreStartConfig, unavailable: boolean): void {
+    this.clear('interrupted')
+    const setupPath = this.returnAfterResume(config)
+    if (unavailable && globalThis.location?.pathname !== setupPath.split('?')[0]) {
+      savePreviousGameNotice('unavailable')
+    }
+    reactNavigate(setupPath, true)
   }
 
   /**

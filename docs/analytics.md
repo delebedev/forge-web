@@ -374,7 +374,8 @@ search whose time limit the saved AI cuts do not record) or `replay-threw`
 reports tag it as `failure_recovery_reason`.
 A browser match is saved in IndexedDB as it is played (each input as it is sent,
 and the request each answer replied to), so a page that went away can resume it
-for 24 hours. A reloaded match page resumes straight in (`game-resume` `via=reload`);
+for 24 hours. A reloaded match page checks the live release before reading the
+save and can refresh once before resuming (`game-resume` `via=reload`);
 any other page offers it once per match (`offered`), and the player resumes it
 (`via=offer`) or lets it go (`declined`, followed by `browser-lifecycle` `left`).
 The page that went away is still reported `lost`; a `game-resume` `resumed` for
@@ -385,7 +386,10 @@ mid-match (`reason=save-failed`, `error`), after one retry on a new storage conn
 committed prefix is kept. A page checks the live release before it sends `started` and
 can reload once before trying. An offer taken on such a page has sent `offered` with `via=offer`; the reloaded match
 page then sends `started` and the result with `via=reload` for the same attempt, so join on the
-attempt to count offers taken. A match page reloaded after its match ended sends no `game-resume`. One reloaded
+attempt to count offers taken. A save with only the handshake is not offered or
+counted as a refusal. An older page that cannot read the save does not report
+it lost or record a resume failure. A match page reloaded after its match ended
+sends no `game-resume`. One reloaded
 before its match existed, while loading or after a failed start, starts the same setup as a new
 attempt that begins with `retry` and `reason=reload`. That happens once per launch: when the page
 goes away again before a match exists, the next load sends `retry-stopped` with `reason=reload` for
@@ -406,8 +410,20 @@ notice on the setup page, where the player can try again. A reopening that works
 count again; `page-left` does not count.
 Cross-build solo resume is enabled by default in production builds.
 `resumed` and `failed` can carry `cross_build=true`. Count these separately
-from ordinary resume. `cross-build-unverified` means the save lacked the
-required evidence or the replay did not verify the next decision;
+from ordinary resume. Older pages used `cross-build-unverified` for all of
+these cases:
+
+| Reason                                 | Check that refused the resume                                                    |
+| -------------------------------------- | -------------------------------------------------------------------------------- |
+| `cross-build-engine-unknown`           | The source or destination engine ID is unknown.                                  |
+| `cross-build-ineligible`               | The match setup does not qualify for a trial.                                    |
+| `cross-build-checkpoint-missing`       | The saved request or board checkpoint is missing or invalid.                     |
+| `cross-build-rng-missing`              | The saved answer has no valid random-stream position.                            |
+| `cross-build-ai-cuts-missing`          | The save has no AI cut schedule.                                                 |
+| `cross-build-ai-cut-recorded`          | The schedule records an AI time cut.                                             |
+| `cross-build-tail-unverified`          | The inputs after the checkpoint are not exactly one answer to its request.       |
+| `cross-build-next-decision-unverified` | The replay could not verify its next decision after the saved answer and resync. |
+
 `cross-build-already-tried` means this save did not get a new trial claim.
 `cross-build-save-changed` means the original save changed or disappeared
 before the destination could commit it (`save-changed` outside a trial).

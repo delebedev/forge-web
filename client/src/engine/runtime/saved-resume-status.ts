@@ -1,9 +1,14 @@
 import { localStore } from '@shared/browser-storage'
-import { ANALYTICS_RELEASE, type GameResumeReason } from '@shared/observability/analytics'
+import {
+  ANALYTICS_RELEASE,
+  CROSS_BUILD_VERIFICATION_FAILURES,
+  type GameResumeReason,
+} from '@shared/observability/analytics'
 import { SAVED_MATCH_TTL_MS, type SavedMatch, type SavedMatchStorage } from './saved-match'
 import type { LiveMatchMarkers } from './browser-match-marker'
 import { untilAborted } from './saved-match-idb'
 import { readSavedMatch } from './saved-match-retirement'
+import { isHandshakeOnly } from './saved-match-plan'
 
 const LAST_FAILURE = 'forge:gre:lastResumeFailure'
 const RELEASE_PROBE_MS = 3000
@@ -16,7 +21,7 @@ const incompatibleReasons = new Set<GameResumeReason>([
   'random-differs',
   'ai-search-unrepeatable',
   'engine-changed',
-  'cross-build-unverified',
+  ...CROSS_BUILD_VERIFICATION_FAILURES,
   'cross-build-already-tried',
   'journal-truncated',
 ])
@@ -80,7 +85,7 @@ export async function loadSavedResumeOffer(
   if (saved === undefined) {
     return previousFailure() ? { saved: null, status: 'storage-unavailable' } : null
   }
-  if (!saved || saved.attemptId === activeAttempt) {
+  if (!saved || saved.attemptId === activeAttempt || (await isHandshakeOnly(saved))) {
     return null
   }
   try {

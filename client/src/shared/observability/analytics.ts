@@ -149,6 +149,18 @@ export type BrowserFailureStage =
   | 'catalog-ready'
   | 'match-started'
 
+export const CROSS_BUILD_VERIFICATION_FAILURES = [
+  'cross-build-engine-unknown',
+  'cross-build-ineligible',
+  'cross-build-checkpoint-missing',
+  'cross-build-rng-missing',
+  'cross-build-ai-cuts-missing',
+  'cross-build-ai-cut-recorded',
+  'cross-build-tail-unverified',
+  'cross-build-next-decision-unverified',
+] as const
+export type CrossBuildVerificationFailure = (typeof CROSS_BUILD_VERIFICATION_FAILURES)[number]
+
 /** Why a recovery's replay of the saved match could not continue it. */
 export type BrowserRecoveryReason =
   | 'decision-differs'
@@ -163,7 +175,7 @@ export type BrowserRecoveryReason =
   | 'replayed-match-failed'
   | 'journal-truncated'
   | 'engine-changed'
-  | 'cross-build-unverified'
+  | CrossBuildVerificationFailure
   | 'cross-build-already-tried'
   | 'cross-build-save-changed'
   | 'save-changed'

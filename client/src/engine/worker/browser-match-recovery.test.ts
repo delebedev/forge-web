@@ -254,7 +254,7 @@ it('reopens the next decision after a verified cross-build replay and accepts it
 
 it.each([
   ['rejected', 'decision-differs'],
-  ['missing-next', 'cross-build-unverified'],
+  ['missing-next', 'cross-build-next-decision-unverified'],
   ['wrong-random', 'random-differs'],
 ] as const)(
   'does not publish a cross-build replay with a %s saved answer',

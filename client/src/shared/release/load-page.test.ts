@@ -2,9 +2,10 @@ import { afterEach, beforeEach, expect, spyOn, test, type Mock } from 'bun:test'
 import * as Sentry from '@sentry/react'
 import { loadPage } from './load-page'
 
-function tab(older: boolean) {
+function tab(older: boolean, reloading = false) {
   let reloads = 0
   const release = {
+    reloading,
     reloadBeforeStart: () => Promise.resolve(older),
     reload: () => {
       reloads += 1
@@ -31,6 +32,14 @@ test('a tab from before a release reloads when a page is gone, and neither shows
   await Bun.sleep(5)
   expect(reloads()).toBe(1)
   expect(settled).toBe(false)
+  expect(reported).not.toHaveBeenCalled()
+})
+
+test('a missing route chunk joins the match page’s in-flight reload', async () => {
+  const { release, reloads } = tab(true, true)
+  void loadPage(missing, release)
+  await Bun.sleep(5)
+  expect(reloads()).toBe(0)
   expect(reported).not.toHaveBeenCalled()
 })
 
