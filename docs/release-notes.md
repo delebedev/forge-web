@@ -2,8 +2,8 @@
 
 Every release that stayed (a **Publish Forge Web** run with a `deployed-release` artifact) automatically
 triggers **Daily release notes**. It inventories the shipped Forge Web and Leyline changes,
-generates one entry with DeepSeek V4.1 Flash (`deepseek/deepseek-v4.1-flash`, medium
-reasoning effort), validates it and publishes it to
+writes one entry with DeepSeek V4.1 Flash (`deepseek/deepseek-v4.1-flash`, medium
+reasoning effort) in [two steps](#two-steps), validates it and publishes it to
 `https://forgeweb.app/whats-new.md`. No review or approval blocks publication.
 Forge upstream history is not included. The frontend and backend are inventoried
 from their own baseline, and a change already shipped on either side of the
@@ -24,8 +24,8 @@ The UI fetches the feed when the app loads. Already-open tabs need a reload.
 
 ## What an entry looks like
 
-One line per fix or feature, under **New** or **Fixed**, at most 12 words not counting card names.
-The model writes the lines and decides what is big. Pull requests carry no release-note text or size, and
+One plain sentence per fix or feature, under **New** or **Fixed**. Nothing checks its length or tone: the
+examples in `tools/release/notes/taste.json` teach both. The model writes the lines and decides what is big. Pull requests carry no release-note text or size, and
 the maintainer changes a published line with [`correct`](#correcting-a-published-entry). `entry` places a line by its size. `**Name**` marks a card:
 
 ```md
@@ -33,19 +33,19 @@ the maintainer changes a published line with [`correct`](#correcting-a-published
 
 #### Highlights
 
-- Shared draft: draft with friends, then play each other
+- You can draft with friends and then play each other.
 
 #### New
 
-- Attack and block buttons tell you what's missing
+- Attack and block buttons tell you what's missing.
 
 #### Fixed
 
-- Private tables: a planned server restart ended the game
+- A site update no longer ends the game at a private table.
 
 #### More fixed
 
-- **Herigast, Erupting Nullkite**: froze when you exiled your hand
+- Exiling your hand to **Herigast, Erupting Nullkite** no longer freezes the game.
 ```
 
 - **Big** lines lead the day as Highlights: a new way to play, or something players could never do
@@ -63,6 +63,45 @@ A later deployment of the day keeps the published lines, their order and their s
 lines after them. A new highlight never pushes out a published one: when three are taken, it becomes
 normal. Use `correct` below to choose differently.
 
+## Two steps
+
+One request that judged every change and wrote every line gave notes that read like the checks it had
+to pass. So `model_candidate` asks twice:
+
+1. **Facts** (`facts.md`). The model reads descriptions and diffs, in batches of `FACT_BATCH`, and says for each
+   change who notices it and what they meet. One batch for a hundred changes returned their titles.
+2. **Lines** (`write.md`). The model sees the facts, the lines already published today and the examples,
+   and nothing else. It returns lines and `left_out`: changes not worth a line, each with a reason, which
+   become internal. A contributor's change cannot be left out.
+
+Code does what needs no taste: it keeps published lines, restores card marks that a line lost, and
+checks sources, credits and faults nobody saw.
+
+## Teaching the writer
+
+The notes once turned dry because every bad line had become a rule: a word limit, a fixed "place: fault"
+shape, banned phrases. The model obeyed them all and stopped writing for a reader. What works:
+
+- **Show, don't rule.** Teach voice, length and detail with examples in `taste.json`. Add a sentence to `write.md` only
+  for what an example cannot show, such as who the reader is. When examples teach something, delete its rule.
+- **Show the real input.** A `rewrite` turns one of our lines into a better one. A `fact` turns a full fact into a line,
+  and it is what stopped the model from copying every number and step. The `reason` says what to take from the pair.
+- **Examples teach what you did not mean too.** The model copies their habits: when most of them said "now", so did
+  every line. Read them as a set, and vary openings, sizes and kinds of change.
+- **Fix the step that failed.** A vague or wrong line usually has a poor fact, so look there first. A clumsy line with
+  a good fact needs an example.
+- **Keep checks for truth.** Code may refuse a line for its sources, credits or claims, never for its style: the
+  retry then writes to satisfy the check.
+- **Judge several whole days.** Wording differs between runs, so one good line proves little. Preview a small, a
+  normal and a very large day, take examples from other days than the ones you judge, and let a person who plays decide.
+
+To see what a change does to a published day, run this with `OPEN_ROUTER_API_KEY` set. It publishes nothing
+and collects the evidence once per folder; each run lands in its own `run-<n>`:
+
+```sh
+python3 tools/release/release_notes.py preview --tag deploy-<run id> --output <folder>
+```
+
 ## One fix, one line
 
 - `mark_same_fix` gives changes that link the same issue one `same_fix`, across Forge Web and Leyline.
@@ -72,7 +111,7 @@ normal. Use `correct` below to choose differently.
 - Most changes link nothing, so the prompt also asks the model to merge lines that describe one fix.
 - The model sees the lines of the last seven days (`published_lines`) and must not tell them again.
 
-A draft with a longer line or a line without a group is refused, and the error names the line
+A draft with a line without a group is refused, and the error names the line
 (`validate_style`, `validate_candidate`). Earlier lines of the day that already have a group are
 kept word for word unless a newer change made them outdated; lines from before the groups are
 rewritten. Card names are checked with Scryfall: a name it does not know, or every new name when
@@ -82,7 +121,7 @@ bold, with our card preview for the ones our card index has.
 Both surfaces show an inline `by @username` credit linked to GitHub. The publisher takes the
 authors of the cited Forge Web and Leyline pull requests from GitHub, never the model. It excludes
 the maintainer and bots, lists each contributor once per line, and carries the credit when the day
-is regenerated. Credits do not count toward the 12 words.
+is regenerated.
 
 If a maintainer pull request carries an outside contribution instead of merging the original,
 end its body with a blank line followed by `Contributor-PR: delebedev/forge-web#123`
@@ -171,7 +210,8 @@ gh workflow run release-notes.yml -R delebedev/forge-web -f mode=publish -f run_
 ```
 
 Give any of `--text`, `--size` (`big`, `normal`, `small`) and `--position`, which counts from 1 under
-the line's heading after a new size. Later entries of the day keep the correction.
+the line's heading after a new size. Later entries of the day keep the correction. Add `--reason 'Why
+it reads better'` to a `--text` to save the pair in `taste.json`; the writer learns from it once that change is merged.
 
 ## Feedback afterward
 
@@ -183,8 +223,8 @@ CI inputs or gates. Record useful preferences and factual corrections in
 python3 tools/release/release_notes.py feedback dislike --text 'Rejected wording' --reason 'Why it misses'
 ```
 
-The prompt uses those examples on future deployments. Keep only examples that
-teach distinct preferences. Stylistic feedback guides wording. Factual corrections
+The writing step reads those examples on future deployments. Keep only examples that
+teach distinct preferences ([how to teach the writer](#teaching-the-writer)). Stylistic feedback guides wording. Factual corrections
 constrain claims.
 
 ## Recovery

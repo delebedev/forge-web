@@ -28,7 +28,7 @@ class ReleaseNotesTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 notes.validate_candidate(invalid, manifest)
 
-    SUPERSEDED = {'changes': [{'id': 'web:b', 'title': 'Wasm engine for every device'},
+    SUPERSEDED = {'day': '2026-12-12', 'changes': [{'id': 'web:b', 'title': 'Wasm engine for every device'},
                               {'id': 'carried:0', 'title': 'The Wasm engine runs for a share of desktop browsers.'}]}
 
     def superseding_candidate(self, sources):
@@ -47,7 +47,7 @@ class ReleaseNotesTest(unittest.TestCase):
         cases = ((lambda c: c['bullets'].append({'group': 'New', 'text': 'One\ntwo', 'sources': ['web:b']}), 'bullet 2 text contains a newline'),
                  (lambda c: c['bullets'][0].update(text=' '), 'bullet 1 text is empty'),
                  (lambda c: c['bullets'][0].update(text=None), 'bullet 1 text is not a string'),
-                 (lambda c: c['coverage'][1].update(fact='x' * 601), 'coverage carried:0 fact is 601 characters, over the 600 limit'),
+                 (lambda c: c['coverage'][1].update(fact='x' * 4001), 'coverage carried:0 fact is 4001 characters, over the 4000 limit'),
                  (lambda c: c['coverage'][0].update(reason=None), 'coverage web:b reason is not a string'))
         for mutate, message in cases:
             invalid = copy.deepcopy(base); mutate(invalid)
@@ -77,14 +77,9 @@ class ReleaseNotesTest(unittest.TestCase):
         except ValueError as error:
             return str(error)
 
-    def test_a_line_over_the_limit_or_without_a_group_is_refused_by_name(self):
+    def test_a_line_without_words_or_a_group_is_refused_by_name(self):
         change = [{'id': 'web:a'}]
-        name = '**Herigast, Erupting Nullkite**'
-        twelve = 'one two three four five six seven eight nine ten eleven twelve'
-        self.assertIsNone(self.style_errors([('Fixed', f'{name}: {twelve}', ['web:a']), ('New', f"{name}'s {twelve}", ['web:a'])], change))
-        self.assertEqual(self.style_errors([('New', 'Fine', ['web:a']), ('Fixed', f'{name}: {twelve} more', ['web:a'])], change),
-                         f'bullet 2 "{name}: {twelve} more" is 13 words, over the 12-word limit')
-        self.assertIn('says nothing besides a card name', self.style_errors([('Fixed', name, ['web:a'])], change))
+        self.assertIn('says nothing besides a card name', self.style_errors([('Fixed', '**Herigast, Erupting Nullkite**', ['web:a'])], change))
         candidate = self.superseding_candidate(['carried:0', 'web:b'])
         for group in ('', 'Improved', None):
             candidate['bullets'][0]['group'] = group
@@ -105,9 +100,8 @@ class ReleaseNotesTest(unittest.TestCase):
     def test_carried_text_is_rewritten_once_and_then_left_alone(self):
         long = 'A line from before the current style, ' + 'which explains far too much ' * 5
         old = {'id': 'carried:0', 'title': long, 'rewrite': True}
-        self.assertIn('over the 12-word limit', self.style_errors([('New', long, ['carried:0'])], [old]))
         self.assertIsNone(self.style_errors([('New', 'The short version', ['carried:0'])], [old]))
-        # A line that follows the style stays word for word, even one over the limit because a name lost its mark.
+        # A line that follows the style stays word for word.
         settled = {'id': 'carried:0', 'title': 'Names lost: ' + 'word ' * 12, 'group': 'New'}
         self.assertIsNone(self.style_errors([('New', settled['title'], ['carried:0', 'web:a'])], [settled, {'id': 'web:a'}]))
         for group, text in (('New', 'Reworded'), ('Fixed', settled['title'])):
@@ -375,7 +369,7 @@ class ReleaseNotesTest(unittest.TestCase):
         # The unclear change is judged again and the new one for the first time; the one taken back is settled.
         after = self.collect_second(notes.entry('2026-12-12', corrected), corrected, public, found)
         self.assertEqual(undecided(after), ['web:d', 'web:e', 'carried:0'])
-        self.assertNotIn('web:c', notes.response_schema(after)['json_schema']['schema']['properties']['coverage']['properties'])
+        self.assertIn('internal', next(i for i in after['changes'] if i['id'] == 'web:c'))
         # The same when somebody only edited the release body.
         after = self.collect_second('## 2026-12-12\n\n#### New\n\n- Stays\n', candidate, manifest, found)
         self.assertEqual(undecided(after), ['web:d', 'web:e', 'carried:0'])
@@ -414,7 +408,7 @@ class ReleaseNotesTest(unittest.TestCase):
     def test_a_fix_of_a_same_release_change_is_published_only_when_players_had_the_fault(self):
         # forge-web#660 (web:a) shipped the AI's card lists. #665 (web:b) left one out again, which had made turns slow.
         manifest = {'day': '2026-12-12', 'changes': [{'id': 'web:a'}, {'id': 'web:b', 'same_release': ['web:a']}]}
-        coverage = notes.response_schema(manifest)['json_schema']['schema']['properties']['coverage']['properties']
+        coverage = notes.facts_schema(manifest['changes'])['json_schema']['schema']['properties']
         self.assertEqual(['fault_was_live' in coverage[i]['required'] for i in ('web:a', 'web:b')], [False, True])
         def error(group, verdict, *beside):
             row = {'id': 'web:b', 'audience': 'player', 'fact': 'Fact.', 'reason': 'Reason.', **verdict}
@@ -573,15 +567,104 @@ class ReleaseNotesTest(unittest.TestCase):
         self.assertIn('<li>One</li></ul><details class="changelog-more"><summary>Show more (1)</summary><h4>Fixed</h4>', html)
         self.assertNotIn('<details', notes.changelog_day('## 2026-12-12\n\n#### More fixed\n\n- Two\n')[1])
 
-    def test_the_model_is_not_asked_about_internal_changes(self):
-        manifest = {**self.SUPERSEDED, 'changes': [*self.SUPERSEDED['changes'], {'id': 'web:z', 'title': 'Hidden', 'internal': 'Decided.', 'diff': 'x'}]}
-        cited = self.superseding_candidate(['carried:0', 'web:b'])
-        response = MagicMock()
-        response.__enter__.return_value = io.BytesIO(notes.json.dumps({'choices': [{'message': {'content': notes.json.dumps(cited)}}]}).encode())
+    FACT = {'web:b': {'audience': 'player', 'fact': 'Wasm runs **Ponder** for all.', 'reason': 'Visible.'}}
+    LINE = {'group': 'New', 'size': 'normal', 'text': 'The Wasm engine runs on every device.', 'sources': ['carried:0', 'web:b']}
+
+    def ask_model(self, *replies, manifest=None):
+        """model_candidate against canned replies: (its result, the user message of each request)."""
+        def response(reply):
+            if isinstance(reply, Exception):
+                return reply
+            body = reply if isinstance(reply, dict) and 'choices' in reply else {'choices': [{'message': {'content': notes.json.dumps(reply)}}]}
+            answer = MagicMock()
+            answer.__enter__.return_value = io.BytesIO(notes.json.dumps(body).encode())
+            return answer
         with patch.dict(notes.os.environ, {'OPEN_ROUTER_API_KEY': 'test'}), patch.object(notes, 'model_evidence', return_value={}), \
-                patch.object(notes.urllib.request, 'urlopen', return_value=response):
+                patch.object(notes.urllib.request, 'urlopen', side_effect=[response(reply) for reply in replies]) as urlopen:
+            result = notes.model_candidate(notes.MODEL, manifest or self.SUPERSEDED)
+        self.assertEqual(urlopen.call_count, len(replies))
+        return result, [notes.json.loads(call.args[0].data) for call in urlopen.call_args_list]
+
+    def test_the_writer_sees_facts_and_no_evidence_or_internal_changes(self):
+        manifest = {'day': '2026-12-12', 'changes': [
+            {'id': 'web:b', 'title': 'Wasm', 'diff': 'secret diff'}, {'id': 'web:c', 'title': 'Logs'},
+            {'id': 'web:z', 'title': 'Hidden', 'internal': 'Decided.', 'diff': 'x'}]}
+        facts = {**self.FACT, 'web:c': {'audience': 'internal', 'fact': 'Logs more.', 'reason': 'Logs.'}}
+        result, (first, second) = self.ask_model(facts, {'bullets': [{**self.LINE, 'sources': ['web:b']}], 'left_out': []}, manifest=manifest)
+        self.assertEqual(set(first['response_format']['json_schema']['schema']['properties']), {'web:b', 'web:c'})
+        packet = notes.json.loads(second['messages'][1]['content'])
+        self.assertEqual(packet['changes'], [{'id': 'web:b', 'fact': 'Wasm runs **Ponder** for all.'}])
+        self.assertEqual({row['id']: row['audience'] for row in result['candidate']['coverage']},
+                         {'web:b': 'player', 'web:c': 'internal', 'web:z': 'internal'})
+
+    def test_a_change_the_writer_leaves_out_is_internal_unless_a_contributor_made_it(self):
+        manifest = {'day': '2026-12-12', 'changes': [{'id': 'web:b', 'title': 'Wasm'}]}
+        silent = {'bullets': [], 'left_out': [{'id': 'web:b', 'reason': 'Too small.'}]}
+        result, _ = self.ask_model(self.FACT, silent, manifest=manifest)
+        self.assertEqual(result['candidate']['bullets'], [])
+        self.assertEqual(result['candidate']['coverage'], [{'id': 'web:b', 'audience': 'internal', 'fact': self.FACT['web:b']['fact'], 'reason': 'Too small.'}])
+        manifest['changes'][0]['contributors'] = ['someone']
+        told = {'bullets': [{**self.LINE, 'sources': ['web:b']}], 'left_out': []}
+        result, requests = self.ask_model(self.FACT, silent, told, manifest=manifest)
+        self.assertIn('A contributed change gets a line', requests[-1]['messages'][-1]['content'])
+        self.assertEqual(len(result['candidate']['bullets']), 1)
+
+    def test_a_published_line_stays_unless_a_new_line_cites_it(self):
+        manifest = {'day': '2026-12-12', 'changes': [{'id': 'web:b', 'title': 'Wasm'},
+                    {'id': 'carried:0', 'title': 'Out **already**.', 'group': 'Fixed', 'size': 'small'}]}
+        result, _ = self.ask_model(self.FACT, {'bullets': [{**self.LINE, 'sources': ['web:b']}], 'left_out': []}, manifest=manifest)
+        self.assertIn({'group': 'Fixed', 'size': 'small', 'text': 'Out **already**.', 'sources': ['carried:0']}, result['candidate']['bullets'])
+        result, _ = self.ask_model(self.FACT, {'bullets': [self.LINE], 'left_out': []}, manifest=manifest)
+        self.assertEqual([bullet['text'] for bullet in result['candidate']['bullets']], [self.LINE['text']])
+
+    def test_a_card_marked_in_the_facts_is_marked_in_the_line(self):
+        self.assertEqual(notes.mark_cards("Sol Ring, **Sol Ring** and Sol Ringer; Fire // Ice's cost", {'Sol Ring', 'Fire // Ice', 'Ice'}),
+                         "**Sol Ring**, **Sol Ring** and Sol Ringer; **Fire // Ice**'s cost")
+        self.assertEqual(notes.mark_cards('Plain', set()), 'Plain')
+        result, _ = self.ask_model(self.FACT, {'bullets': [{**self.LINE, 'text': 'Ponder works.'}], 'left_out': []})
+        self.assertEqual(result['candidate']['bullets'][0]['text'], '**Ponder** works.')
+
+    def test_a_published_line_repeated_without_its_id_appears_once(self):
+        manifest = {'day': '2026-12-12', 'changes': [{'id': 'web:b', 'title': 'Wasm'},
+                    {'id': 'carried:0', 'title': self.LINE['text'], 'group': 'New', 'size': 'normal'}]}
+        result, _ = self.ask_model(self.FACT, {'bullets': [{**self.LINE, 'sources': ['web:b']}], 'left_out': []}, manifest=manifest)
+        self.assertEqual([bullet['text'] for bullet in result['candidate']['bullets']], [self.LINE['text']])
+
+    def test_nothing_is_asked_of_the_writer_without_a_player_change(self):
+        internal = {'web:b': {**self.FACT['web:b'], 'audience': 'internal'}}
+        for carried in ([], [{'id': 'carried:0', 'title': 'Out already.', 'group': 'New', 'size': 'normal'}]):
+            result, _ = self.ask_model(internal, manifest={'day': '2026-12-12', 'changes': [{'id': 'web:b', 'title': 'Wasm'}, *carried]})
+            self.assertEqual([bullet['text'] for bullet in result['candidate']['bullets']], [item['title'] for item in carried])
+
+    def test_facts_the_writer_could_not_use_are_refused_in_the_facts_step(self):
+        manifest = {'day': '2026-12-12', 'changes': [{'id': 'web:a', 'title': 'Wasm', 'internal': 'Decided.'},
+                    {'id': 'web:b', 'title': 'Again', 'same_release': ['web:a'], 'contributors': ['someone']}]}
+        told = {'bullets': [{**self.LINE, 'sources': ['web:b']}], 'left_out': []}
+        def fact(**changed):
+            return {'web:b': {**self.FACT['web:b'], 'fault_was_live': 'none', **changed}}
+        for bad, expected in ((fact(fault_was_live='no'), 'players never saw'), (fact(fact='x' * 4001), 'under 4000 characters')):
+            result, requests = self.ask_model(bad, fact(), told, manifest=manifest)
+            self.assertIn(expected, requests[1]['messages'][-1]['content'])
+            self.assertEqual(len(result['candidate']['bullets']), 1)
+        # Insisting settles it as internal, so there is nothing to write.
+        result, _ = self.ask_model(fact(fault_was_live='no'), fact(fault_was_live='no'), manifest=manifest)
+        self.assertEqual(result['candidate']['bullets'], [])
+        # A contributor's change that fixes nothing belongs under New, and the retry says so.
+        result, requests = self.ask_model(fact(), {**told, 'bullets': [{**told['bullets'][0], 'group': 'Fixed'}]}, told, manifest=manifest)
+        self.assertIn('tell what it brings under New', requests[-1]['messages'][-1]['content'])
+        self.assertEqual(result['candidate']['bullets'][0]['group'], 'New')
+
+    def test_many_changes_are_read_in_batches(self):
+        ids = [f'web:{number}' for number in range(notes.FACT_BATCH + 1)]
+        manifest = {'day': '2026-12-12', 'changes': [{'id': i, 'title': i} for i in ids]}
+        seen = []
+        def facts(model, manifest, batch):
+            seen.append([item['id'] for item in batch])
+            return [{'id': item['id'], **self.FACT['web:b']} for item in batch], []
+        with patch.object(notes, 'ask_facts', side_effect=facts), patch.object(notes, 'ask_lines', side_effect=lambda model, manifest, rows: (rows, [])):
             result = notes.model_candidate('model', manifest)
-        self.assertEqual(result['candidate']['coverage'][-1], {'id': 'web:z', 'audience': 'internal', 'fact': 'Hidden', 'reason': 'Decided.'})
+        self.assertEqual(sorted(seen, key=len), [ids[notes.FACT_BATCH:], ids[:notes.FACT_BATCH]])
+        self.assertEqual([row['id'] for row in result['candidate']], ids)
 
     def test_surrounding_whitespace_is_stripped_before_validation(self):
         candidate = self.superseding_candidate(['carried:0', 'web:b'])
@@ -590,80 +673,66 @@ class ReleaseNotesTest(unittest.TestCase):
         notes.validate_candidate(notes.normalize_candidate(candidate), self.SUPERSEDED)
         self.assertEqual(candidate['bullets'][0]['text'], 'The Wasm engine now runs on every device.')
 
-    def test_retry_explains_rewriting_a_superseded_carried_bullet_and_failure_names_each_attempt(self):
-        def reply(candidate):
-            content = {**candidate, 'coverage': {row['id']: {k: v for k, v in row.items() if k != 'id'} for row in candidate['coverage']}}
-            response = MagicMock()
-            response.__enter__.return_value = io.BytesIO(notes.json.dumps({'choices': [{'message': {'content': notes.json.dumps(content)}}]}).encode())
-            return response
-        def draft(*replies):
-            with patch.dict(notes.os.environ, {'OPEN_ROUTER_API_KEY': 'test'}), patch.object(notes, 'model_evidence', return_value={}), \
-                    patch.object(notes.urllib.request, 'urlopen', side_effect=replies) as urlopen:
-                return notes.model_candidate('model', self.SUPERSEDED), urlopen
-        dropped, cited = self.superseding_candidate(['web:b']), self.superseding_candidate(['carried:0', 'web:b'])
-        padded = copy.deepcopy(cited)
-        padded['bullets'][0]['text'] += '\n'
-        result, urlopen = draft(reply(dropped), reply(padded))
-        self.assertEqual(result['candidate']['bullets'], [{**bullet, 'size': 'normal'} for bullet in cited['bullets']])
-        retry = notes.json.loads(urlopen.call_args.args[0].data)['messages'][-1]['content']
-        self.assertIn('cite both the carried ID and the newer change ID', retry)
-        result, _ = draft(reply(dropped), reply(dropped))
-        self.assertRegex(result['error'], r"^attempt 1: .*carried:0.*; attempt 2: .*carried:0[^;]*$")
-        result, _ = draft(reply(dropped), OSError('connection reset'))
-        self.assertRegex(result['error'], r"^attempt 1: .*carried:0.*; attempt 2: connection reset$")
-        long = copy.deepcopy(cited)
-        long['bullets'][0]['text'] = ' '.join(['word'] * 13)
-        result, urlopen = draft(reply(long), reply(cited))
-        self.assertEqual(result['candidate']['bullets'], [{**bullet, 'size': 'normal'} for bullet in cited['bullets']])
-        retry = notes.json.loads(urlopen.call_args.args[0].data)['messages'][-1]['content']
-        self.assertIn(f'"{long["bullets"][0]["text"]}" is 13 words, over the 12-word limit', retry)
+    def test_a_refused_reply_is_retried_once_with_every_problem_named(self):
+        good, bare = {'bullets': [self.LINE], 'left_out': []}, {**self.LINE, 'text': '**Ponder**'}
+        title = {'web:b': {**self.FACT['web:b'], 'fact': 'Wasm engine for every device.'}}
+        result, requests = self.ask_model(title, self.FACT, good)
+        self.assertIn('the fact of web:b repeats its title', requests[1]['messages'][-1]['content'])
+        self.assertEqual(result['candidate']['bullets'], [self.LINE])
+        # A title that comes back twice is poor, but no reason to publish nothing.
+        self.assertIn('candidate', self.ask_model(title, title, good)[0])
         # Every problem at once: the only retry cannot fix one it was not told about.
-        both = copy.deepcopy(long)
-        both['bullets'][0]['sources'] = ['web:b']
-        _, urlopen = draft(reply(both), reply(cited))
-        retry = notes.json.loads(urlopen.call_args.args[0].data)['messages'][-1]['content']
-        self.assertRegex(retry, 'carried:0.*over the 12-word limit')
-        result, _ = draft(reply(long), reply(long))
-        self.assertEqual(result['error'].count('over the 12-word limit'), 2)
-        no_coverage = MagicMock()
-        no_coverage.__enter__.return_value = io.BytesIO(notes.json.dumps({'choices': [{'message': {'content': notes.json.dumps(
-            {'headline': cited['headline'], 'bullets': cited['bullets']})}}]}).encode())
-        result, urlopen = draft(no_coverage, reply(cited))
-        self.assertEqual(result['candidate']['bullets'], [{**bullet, 'size': 'normal'} for bullet in cited['bullets']])
-        retry = notes.json.loads(urlopen.call_args.args[0].data)['messages'][-1]['content']
-        self.assertIn("Unexpected candidate fields: missing ['coverage'], extra []", retry)
-        for bad, expected in (([], 'one JSON object, not a list'),
-                              ({**cited, 'bullets': [{'group': 'New', 'text': cited['bullets'][0]['text']}]}, 'Malformed candidate: KeyError'),
-                              ({**cited, 'bullets': [{'text': 'x', 'sources': ['carried:0', 'web:b']}]}, 'has no group; use New or Fixed'),
-                              ({**cited, 'coverage': {'web:b': 'player'}}, 'Malformed candidate: TypeError'),
-                              ({**cited, 'bullets': [cited['bullets'][0]['text']]}, 'Malformed candidate: AttributeError')):
-            malformed = MagicMock()
-            malformed.__enter__.return_value = io.BytesIO(notes.json.dumps({'choices': [{'message': {'content': notes.json.dumps(bad)}}]}).encode())
-            result, urlopen = draft(malformed, reply(cited))
-            self.assertEqual(result['candidate']['bullets'], [{**bullet, 'size': 'normal'} for bullet in cited['bullets']])
-            retry = notes.json.loads(urlopen.call_args.args[0].data)['messages'][-1]['content']
-            self.assertIn(expected, retry)
+        both = {'bullets': [{**bare, 'sources': ['carried:0']}], 'left_out': []}
+        _, requests = self.ask_model(self.FACT, both, good)
+        self.assertRegex(requests[-1]['messages'][-1]['content'], r"uncited player IDs: \['web:b'\].*says nothing besides a card name")
+        for bad, expected in (([], 'one JSON object, not a list'), ({'left_out': []}, "Malformed reply: KeyError 'bullets'"),
+                              ({'bullets': [{'group': 'New', 'text': 'x'}], 'left_out': []}, "Malformed reply: KeyError 'sources'"),
+                              ({'bullets': ['x'], 'left_out': []}, 'Malformed reply: TypeError'),
+                              ({'bullets': [{**self.LINE, 'group': ''}], 'left_out': []}, 'has no group; use New or Fixed')):
+            result, requests = self.ask_model(self.FACT, bad, good)
+            self.assertIn(expected, requests[-1]['messages'][-1]['content'])
+            self.assertEqual(result['candidate']['bullets'], [self.LINE])
+
+    def test_a_failure_names_the_step_and_each_attempt(self):
+        bare = {'bullets': [{**self.LINE, 'text': '**Ponder**'}], 'left_out': []}
+        result, _ = self.ask_model(self.FACT, bare, bare)
+        self.assertRegex(result['error'], r'^lines: attempt 1: .*besides a card name.*; attempt 2: .*besides a card name')
+        self.assertEqual(result['raw_candidate'], bare)
+        result, _ = self.ask_model(self.FACT, bare, OSError('connection reset'))
+        self.assertRegex(result['error'], r'^lines: attempt 1: .*; attempt 2: connection reset$')
 
     def test_request_reasons_with_room_for_the_answer_and_names_a_starved_reply(self):
-        def respond(body):
-            response = MagicMock()
-            response.__enter__.return_value = io.BytesIO(notes.json.dumps(body).encode())
-            return response
-        cited = self.superseding_candidate(['carried:0', 'web:b'])
-        with patch.dict(notes.os.environ, {'OPEN_ROUTER_API_KEY': 'test'}), patch.object(notes, 'model_evidence', return_value={}), \
-                patch.object(notes.urllib.request, 'urlopen', side_effect=[
-                    respond({'choices': [{'message': {'content': notes.json.dumps(cited)}}]}),
-                    respond({'choices': [{'message': {'content': ''}, 'finish_reason': 'length'}]})]) as urlopen:
-            notes.model_candidate(notes.MODEL, self.SUPERSEDED)
-            starved = notes.model_candidate(notes.MODEL, self.SUPERSEDED)
-        payload = notes.json.loads(urlopen.call_args_list[0].args[0].data)
+        starved, (payload,) = self.ask_model({'choices': [{'message': {'content': ''}, 'finish_reason': 'length'}]})
         self.assertEqual(payload['model'], 'deepseek/deepseek-v4.1-flash')
         self.assertEqual(payload['reasoning'], {'effort': 'medium'})
         self.assertEqual(payload['provider'], {'require_parameters': True})
         self.assertTrue(payload['response_format']['json_schema']['strict'])
         # Reasoning tokens count against max_tokens, so the budget must leave room for the JSON.
         self.assertGreaterEqual(payload['max_tokens'], 32000)
-        self.assertEqual(starved['error'], 'attempt 1: Empty reply (finish_reason length)')
+        self.assertEqual(starved['error'], 'facts: attempt 1: Empty reply (finish_reason length)')
+
+    def test_an_example_is_added_to_the_taste_file_as_readable_text(self):
+        with tempfile.TemporaryDirectory() as directory, patch.object(notes, 'DATA', Path(directory)):
+            path = Path(directory) / 'taste.json'
+            path.write_text('[]')
+            notes.remember({'kind': 'rewrite', 'text': 'Old', 'better': 'Café', 'reason': 'Clear.'})
+            self.assertIn('Café', path.read_text())
+            self.assertEqual(notes.json.loads(path.read_text())[0]['better'], 'Café')
+
+    def test_preview_collects_the_day_once_and_numbers_its_runs(self):
+        manifest = {'day': '2026-12-12', 'run_id': 7, 'frontend': 'f', 'backend': 'b', 'deployed_at': 'now', 'kind': 'full', 'changes': []}
+        with tempfile.TemporaryDirectory() as directory, patch.object(notes, 'asset', return_value=manifest), \
+                patch.object(notes, 'releases', return_value=[{'tag_name': 'deploy-7', 'body': '## 2026-12-12\n\n#### New\n\n- Line\n'}]), \
+                patch.object(notes, 'collect', return_value=manifest) as collect, \
+                patch.object(notes, 'generate', return_value={'seconds': 1, 'total_cost': 0}) as generate, patch('sys.stdout', new_callable=io.StringIO):
+            output = Path(directory)
+            generate.side_effect = lambda manifest, target, model: target.mkdir() or {'seconds': 1, 'total_cost': 0}
+            notes.preview('deploy-7', output)
+            notes.preview('deploy-7', output)
+            self.assertEqual(sorted(path.name for path in output.glob('run-*')), ['run-1', 'run-2'])
+            collect.assert_called_once()
+            with self.assertRaisesRegex(ValueError, 'holds the evidence of deploy-7'):
+                notes.preview('deploy-8', output)
 
     def test_refused_model_request_reports_only_the_replys_message(self):
         def refusal(body):
@@ -674,7 +743,7 @@ class ReleaseNotesTest(unittest.TestCase):
                 result = notes.model_candidate('model', self.SUPERSEDED)
             urlopen.assert_called_once()
             return result['error']
-        status = 'attempt 1: HTTP Error 402: Payment Required'
+        status = 'facts: attempt 1: HTTP Error 402: Payment Required'
         body = {'error': {'message': 'You can only afford\n20000 tokens.', 'metadata': {'id': 'account-secret'}},
                 'user_id': 'account-secret'}
         self.assertEqual(draft(notes.json.dumps(body).encode()), status + ': You can only afford 20000 tokens.')
