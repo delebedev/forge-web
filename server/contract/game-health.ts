@@ -27,8 +27,51 @@ const page = {
   people: z.number().int().min(1).max(8).optional(),
 }
 
+/** The server accepts only fixed exception labels, not runtime-provided text. */
+export const RuntimeHealthDetailSchema = z
+  .object({
+    runtime_operation: z.enum([
+      'initialize',
+      'start',
+      'close',
+      'send',
+      'match',
+      'detach-guest',
+      'other',
+    ]),
+    error_class: z.enum([
+      'RuntimeError',
+      'InternalError',
+      'RangeError',
+      'TypeError',
+      'CompileError',
+      'LinkError',
+      'IllegalStateException',
+      'IllegalArgumentException',
+      'IllegalMonitorStateException',
+      'NullPointerException',
+      'IndexOutOfBoundsException',
+      'UnsupportedOperationException',
+      'StackOverflowError',
+      'OutOfMemoryError',
+    ]),
+    error_message: z.enum([
+      'null pointer dereference',
+      'access to a null reference',
+      'dereferencing null pointer',
+      'unreachable executed',
+      'unreachable',
+      'ref.cast failed',
+      'too much recursion',
+      'Maximum call stack size exceeded',
+      'A match is already running',
+    ]),
+  })
+  .partial()
+export type RuntimeHealthDetail = z.infer<typeof RuntimeHealthDetailSchema>
+
 /** Every field is a number, a value from a fixed list, or an id of a fixed shape. */
-export const GameHealthInputSchema = z.discriminatedUnion('event', [
+const gameHealthInputs = z.discriminatedUnion('event', [
   /** The board can be played, once per game; a resumed game sends none. */
   z.strictObject({ event: z.literal('game.ready'), ...page, load_ms: ms }),
   z.strictObject({
@@ -51,6 +94,7 @@ export const GameHealthInputSchema = z.discriminatedUnion('event', [
       'stale-release',
       'unsupported',
     ]),
+    ...RuntimeHealthDetailSchema.shape,
     /** An automatic retry carried the game on. */
     saved: z.boolean(),
     /**
@@ -104,4 +148,10 @@ export const GameHealthInputSchema = z.discriminatedUnion('event', [
     capability: z.enum(['worker', 'wasm', 'wasm-gc', 'wasm-cast', 'subtle-crypto']),
   }),
 ])
+export const GameHealthInputSchema = gameHealthInputs.refine(
+  (message) =>
+    message.event !== 'game.failed' ||
+    message.reason === 'runtime' ||
+    !(message.runtime_operation || message.error_class || message.error_message),
+)
 export type GameHealthMessage = z.infer<typeof GameHealthInputSchema>

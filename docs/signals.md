@@ -88,6 +88,9 @@ Every kind of game on the live site, friends' tables and linked positions includ
 `game.ready`, `game.failed` and `game.ended`. The [contract](../server/contract/game-health.ts) lists
 every field; the server drops a message with anything else in it.
 
+A table host's runtime failure can include the engine command and a known exception class and
+message. The server accepts only predefined values for these fields, never a raw message or stack.
+
 - **Starts:** `game.ready` + `game.failed` with `phase=start`, `saved=false`.
 - **Failed share:** `game.failed` with `phase=start`, `saved=false` / starts.
 - **Crashed share:** `game.failed` with `phase=play`, `saved=false` / `game.ready`.

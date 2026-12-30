@@ -1,4 +1,9 @@
-import { MAX_HEALTH_MS, MAX_HEALTH_TURN, type GameHealthMessage } from '@contract/game-health'
+import {
+  MAX_HEALTH_MS,
+  MAX_HEALTH_TURN,
+  type GameHealthMessage,
+  type RuntimeHealthDetail,
+} from '@contract/game-health'
 import {
   ANALYTICS_RELEASE,
   analyticsTraffic,
@@ -165,8 +170,8 @@ export class GameHealth {
     }
   }
 
-  failed(game: HealthGame, reason: FaultReason): void {
-    this.fail(game, reason, false)
+  failed(game: HealthGame, reason: FaultReason, runtime?: RuntimeHealthDetail): void {
+    this.fail(game, reason, false, runtime)
   }
 
   /** The player gave up on the game; a failure being retried is final then. */
@@ -222,7 +227,12 @@ export class GameHealth {
     }
   }
 
-  private fail(game: HealthGame, reason: Failed['reason'], saved: boolean): void {
+  private fail(
+    game: HealthGame,
+    reason: Failed['reason'],
+    saved: boolean,
+    runtime?: RuntimeHealthDetail,
+  ): void {
     const phase = this.launch?.game === game.statsId ? 'start' : 'play'
     const once = `${phase} ${game.statsId}`
     if (this.finished.has(game.statsId) || (saved && this.savedFailures.has(once))) {
@@ -247,6 +257,7 @@ export class GameHealth {
       saved,
       first_in_tab: firstInTab(reason, saved),
       ...(game.matchId ? { match_id: game.matchId } : {}),
+      ...(reason === 'runtime' ? runtime : undefined),
     })
   }
 

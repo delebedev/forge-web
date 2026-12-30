@@ -308,6 +308,43 @@ test('a game that never began is a failed start, and a refused deck is named as 
   }
 })
 
+test('the host reports the runtime command and a safe exception for a failed deal', async () => {
+  await hostPlaying(
+    new BrowserEngineFailure('RuntimeError: null pointer dereference\nprivate stack', {
+      category: 'runtime',
+      operation: 'start',
+      kind: 'command-error',
+      lastStage: 'catalog-ready',
+    }),
+  )
+  Socket.last.say(lobby(HOST, { how: 'failed', game: 1, refused: null }))
+  expect(outcomes()).toEqual([failed('start', 'runtime')])
+  expect(sent[0]).toMatchObject({
+    error_class: 'RuntimeError',
+    error_message: 'null pointer dereference',
+    runtime_operation: 'start',
+  })
+  expect(JSON.stringify(sent)).not.toContain('private stack')
+})
+
+test('an engine error that contains free text names its class without sending the text', async () => {
+  await hostPlaying(
+    new BrowserEngineFailure('java.lang.IllegalArgumentException: a private deck list', {
+      category: 'runtime',
+      operation: 'start',
+      kind: 'command-error',
+      lastStage: 'catalog-ready',
+    }),
+  )
+  expect(sent[0]).toMatchObject({
+    reason: 'runtime',
+    error_class: 'IllegalArgumentException',
+    runtime_operation: 'start',
+  })
+  expect(sent[0]).not.toHaveProperty('error_message')
+  expect(JSON.stringify(sent)).not.toContain('a private deck list')
+})
+
 test('a table that dies under a player is a failure; one that is closed or stopped is not', () => {
   const fates: [() => void, unknown[]][] = [
     [() => Socket.last.drop('restart'), [failed('play', 'connection')]],
