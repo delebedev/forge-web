@@ -69,6 +69,8 @@ jobs:
     runs-on: ubuntu-latest
     environment: production-release
     timeout-minutes: 60
+    outputs:
+      version: ${{ steps.version.outputs.name }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -125,10 +127,15 @@ jobs:
         if: steps.engine-cache.outputs.hit == 'true'
         run: node browser-engine/tools/build-browser-release.mjs
 
+      # What browser errors call this version, and what is reported once players have it: `2026-12-30 0f8e77f`.
+      - name: Name the version
+        id: version
+        run: echo "name=$(TZ=UTC git show -s --format=%cd --date=format-local:%Y-%m-%d) ${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+
       - name: Build production web
         env:
           GIT_SHA: ${{ github.sha }}
-          VITE_SENTRY_RELEASE: ${{ github.sha }}
+          VITE_SENTRY_RELEASE: ${{ steps.version.outputs.name }}
           VITE_SENTRY_ENVIRONMENT: production
           VITE_SENTRY_DSN: ${{ secrets.FORGE_WEB_BROWSER_SENTRY_DSN }}
           FORGE_WEB_PRIVATE_SOURCEMAPS: 'true'
@@ -147,8 +154,8 @@ jobs:
         run: |
           test -n "$SENTRY_AUTH_TOKEN" && test -n "$SENTRY_URL" && test -n "$SENTRY_ORG" && test -n "$SENTRY_PROJECT"
           bunx @sentry/cli@3.8.0 sourcemaps inject dist/assets
-          bunx @sentry/cli@3.8.0 releases new "$GITHUB_SHA"
-          bunx @sentry/cli@3.8.0 sourcemaps upload --release "$GITHUB_SHA" dist
+          # Matched to errors by the ids just injected. Naming a version here could register one that never goes out.
+          bunx @sentry/cli@3.8.0 sourcemaps upload dist
 
       - name: Build and package the release
         run: |
@@ -237,6 +244,19 @@ jobs:
           name: deployed-release
           path: ${{ runner.temp }}/deployment.json
           retention-days: 90
+
+      # Draws the release on the health charts. The release is out, so a failure here changes nothing.
+      - name: Report the version players have
+        if: steps.release.outputs.stayed == 'true'
+        continue-on-error: true
+        timeout-minutes: 2
+        env:
+          SENTRY_AUTH_TOKEN: ${{ secrets.FORGE_WEB_SOURCEMAP_TOKEN }}
+          SENTRY_URL: ${{ vars.FORGE_WEB_SENTRY_URL }}
+          SENTRY_ORG: ${{ vars.FORGE_WEB_SENTRY_ORG }}
+          SENTRY_PROJECT: ${{ vars.FORGE_WEB_SENTRY_PROJECT }}
+          VERSION: ${{ needs.build.outputs.version }}
+        run: bunx @sentry/cli@3.8.0 releases new "$VERSION"
 
       - name: Upload the robot's failure
         if: failure()
