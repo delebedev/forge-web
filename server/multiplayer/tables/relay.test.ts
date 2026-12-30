@@ -1,5 +1,5 @@
 import { afterEach, expect, test } from 'bun:test'
-import { startProblem, TABLE_FRAME, type TableCommand } from './contract/table-wire.ts'
+import { startProblem, TABLE_FRAME, type TableCommand } from '../../contract/table-wire.ts'
 import {
   LEAVE,
   connect,
@@ -16,7 +16,7 @@ import {
   stop,
   until,
   type Page,
-} from './test/table-pages.ts'
+} from '../test/table-pages.ts'
 
 afterEach(stop)
 

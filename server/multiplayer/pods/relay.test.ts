@@ -3,16 +3,16 @@ import { createHash } from 'node:crypto'
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { POD_SOCKET, PodStateSchema, type PodCommand, type PodState } from './contract/pod-wire.ts'
+import { POD_SOCKET, PodStateSchema, type PodCommand, type PodState } from '../../contract/pod-wire.ts'
 import {
   HOST_GRACE_MS,
   startProblem,
   TableCodeSchema,
   tableCloseReason,
-} from './contract/table-wire.ts'
-import { FriendRelay } from './friends.ts'
-import { Logger } from './platform/log.ts'
-import { relayClock } from './test/relay-clock.ts'
+} from '../../contract/table-wire.ts'
+import { FriendRelay } from '../index.ts'
+import { Logger } from '../../platform/log.ts'
+import { relayClock } from '../test/relay-clock.ts'
 import {
   connect as connectTable,
   deck,
@@ -20,8 +20,8 @@ import {
   newPage,
   pass,
   until,
-} from './test/table-pages.ts'
-import { testServer } from './test/test-support.ts'
+} from '../test/table-pages.ts'
+import { testServer } from '../../test/test-support.ts'
 
 const ORIGIN = 'http://127.0.0.1:5173'
 let relay: FriendRelay

@@ -18,8 +18,8 @@ import {
   type TableSeat,
   type TableSocketQuerySchema,
   type TableState,
-} from './contract/table-wire.ts'
-import { sendOrClose, uniquePlayerName, type SocketUse } from './friend-access.ts'
+} from '../../contract/table-wire.ts'
+import { sendOrClose, uniquePlayerName, type SocketUse } from '../access.ts'
 
 export const HOST_SEAT = 1
 

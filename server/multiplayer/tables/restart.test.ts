@@ -2,11 +2,11 @@ import { afterEach, expect, spyOn, test } from 'bun:test'
 import { existsSync, mkdtempSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { HOST_GRACE_MS, TABLE_CLOSE, TABLE_FRAME, TABLE_SOCKET } from './contract/table-wire.ts'
-import { HANDOVER_MS } from './handover.ts'
-import { Logger } from './platform/log.ts'
-import { TABLE_FILE_MAX_AGE_MS } from './table-file.ts'
-import { relayClock, type RelayClock } from './test/relay-clock.ts'
+import { HOST_GRACE_MS, TABLE_CLOSE, TABLE_FRAME, TABLE_SOCKET } from '../../contract/table-wire.ts'
+import { HANDOVER_MS } from '../handover.ts'
+import { Logger } from '../../platform/log.ts'
+import { TABLE_FILE_MAX_AGE_MS } from '../handover-file.ts'
+import { relayClock, type RelayClock } from '../test/relay-clock.ts'
 import {
   browser,
   connect,
@@ -19,7 +19,7 @@ import {
   server,
   start,
   stop,
-} from './test/table-pages.ts'
+} from '../test/table-pages.ts'
 
 let clock: RelayClock | undefined
 

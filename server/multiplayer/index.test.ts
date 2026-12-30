@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'bun:test'
-import { FriendRelay } from './friends.ts'
-import { testServer } from './test/test-support.ts'
+import { FriendRelay } from './index.ts'
+import { testServer } from '../test/test-support.ts'
 
 const ORIGIN = 'http://127.0.0.1:5173'
 const STATUS_PATH = '/api/friends/status'

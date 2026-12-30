@@ -7,7 +7,7 @@ import { CardImageIndex } from '../card-images.ts'
 import { CourseRecordStore } from '../course-records.ts'
 import { openPlayerDatabase } from '../platform/db.ts'
 import { DeckStore } from '../decks.ts'
-import type { FriendRelay } from '../friends.ts'
+import type { FriendRelay } from '../multiplayer/index.ts'
 import { MatchReplayStore } from '../replays/store.ts'
 
 export const TEST_SECRET = 'a-32-char-secret-for-tests-0123456789'

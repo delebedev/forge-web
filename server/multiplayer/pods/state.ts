@@ -1,9 +1,9 @@
 import type { ServerWebSocket } from 'bun'
-import type { PodState } from './contract/pod-wire.ts'
-import type { TableDeck } from './contract/table-wire.ts'
-import { sendOrClose, type SocketUse } from './friend-access.ts'
-import type { Draft } from './pod-draft.ts'
-import type { ReservedDuel } from './tables.ts'
+import type { PodState } from '../../contract/pod-wire.ts'
+import type { TableDeck } from '../../contract/table-wire.ts'
+import { sendOrClose, type SocketUse } from '../access.ts'
+import type { Draft } from './draft.ts'
+import type { ReservedDuel } from '../tables/relay.ts'
 
 export type PodSocket = ServerWebSocket<PodSocketData>
 

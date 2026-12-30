@@ -9,10 +9,10 @@ import {
   type TableCommand,
   type TableEvent,
   type TableState,
-} from '../contract/table-wire.ts'
-import { FriendRelay } from '../friends.ts'
+} from '../../contract/table-wire.ts'
+import { FriendRelay } from '../index.ts'
 import type { RelayClock } from './relay-clock.ts'
-import { testServer } from './test-support.ts'
+import { testServer } from '../../test/test-support.ts'
 
 const ORIGIN = 'http://127.0.0.1:5173'
 export let server: ReturnType<typeof testServer>

@@ -12,7 +12,7 @@ import {
   type TableCloseReason,
   type TableCode,
   type TableDeck,
-} from './contract/table-wire.ts'
+} from '../../contract/table-wire.ts'
 import {
   acceptFrame,
   browserLogId,
@@ -24,8 +24,8 @@ import {
   sendOrClose,
   socketUse,
   type FriendAccess,
-} from './friend-access.ts'
-import { pauseSocket, RESTART_GRACE_MS, type Handover } from './handover.ts'
+} from '../access.ts'
+import { pauseSocket, RESTART_GRACE_MS, type Handover } from '../handover.ts'
 import {
   apply,
   blank,
@@ -41,9 +41,9 @@ import {
   type Table,
   type TableSocket,
   type TableSocketData,
-} from './table-lobby.ts'
-import { empty, json, readBounded, type Routes } from './platform/http.ts'
-import { Logger } from './platform/log.ts'
+} from './lobby.ts'
+import { empty, json, readBounded, type Routes } from '../../platform/http.ts'
+import { Logger } from '../../platform/log.ts'
 
 const MAX_TABLES = 64
 const MAX_CREATE_BYTES = 4096

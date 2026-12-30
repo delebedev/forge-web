@@ -1,6 +1,6 @@
 import type { Server } from 'bun'
 import { randomBytes } from 'node:crypto'
-import { readPodDeck } from './contract/limited-deck.ts'
+import { readPodDeck } from '../../contract/limited-deck.ts'
 import {
   CreatePodSchema,
   POD_SIZE,
@@ -8,14 +8,14 @@ import {
   POD_VERSION,
   PodCommandSchema,
   type PodCommand,
-} from './contract/pod-wire.ts'
+} from '../../contract/pod-wire.ts'
 import {
   HOST_GRACE_MS,
   RelayPageSchema,
   TABLE_CLOSE,
   type TableCloseReason,
   type TableCode,
-} from './contract/table-wire.ts'
+} from '../../contract/table-wire.ts'
 import {
   acceptFrame,
   browserLogId,
@@ -27,11 +27,11 @@ import {
   socketUse,
   uniquePlayerName,
   type FriendAccess,
-} from './friend-access.ts'
-import { pauseSocket, RESTART_GRACE_MS, type Handover } from './handover.ts'
-import { empty, json, readBounded, type Routes } from './platform/http.ts'
-import { Logger } from './platform/log.ts'
-import { acceptCheckpoint, recordPick } from './pod-draft.ts'
+} from '../access.ts'
+import { pauseSocket, RESTART_GRACE_MS, type Handover } from '../handover.ts'
+import { empty, json, readBounded, type Routes } from '../../platform/http.ts'
+import { Logger } from '../../platform/log.ts'
+import { acceptCheckpoint, recordPick } from './draft.ts'
 import {
   personAt,
   publish,
@@ -41,8 +41,8 @@ import {
   type Pod,
   type PodSocket,
   type PodSocketData,
-} from './pod-state.ts'
-import type { ReservedDuel, TableRelay } from './tables.ts'
+} from './state.ts'
+import type { ReservedDuel, TableRelay } from '../tables/relay.ts'
 
 const MAX_PODS = 64
 const MAX_CREATE_BYTES = 4096

@@ -1,8 +1,8 @@
-import { FriendAccess, NO_STORE } from './friend-access.ts'
+import { FriendAccess, NO_STORE } from './access.ts'
 import { Handover } from './handover.ts'
-import { empty, json, type Routes } from './platform/http.ts'
-import { PodRelay } from './pods.ts'
-import { TableRelay } from './tables.ts'
+import { empty, json, type Routes } from '../platform/http.ts'
+import { PodRelay } from './pods/relay.ts'
+import { TableRelay } from './tables/relay.ts'
 
 /** The signed-in account behind a request, if any. */
 export type PlayerOf = (req: Request) => string | null

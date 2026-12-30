@@ -1,5 +1,5 @@
 import { isDeepStrictEqual } from 'node:util'
-import type { PodCheckpoint, PodChoice, PodCommand, PodPick, PodView } from './contract/pod-wire.ts'
+import type { PodCheckpoint, PodChoice, PodCommand, PodPick, PodView } from '../../contract/pod-wire.ts'
 
 export interface Draft {
   checkpoint: PodCheckpoint
