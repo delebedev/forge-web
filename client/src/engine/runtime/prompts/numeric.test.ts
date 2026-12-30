@@ -7,7 +7,12 @@ import {
   bindingFor,
   decodeGre,
 } from '../../testing/prompt-test-harness'
-import { ClientMessageType, type GREToClientMessage } from '@engine/generated/gre'
+import {
+  ClientMessageType,
+  NumericInputType,
+  ParameterType,
+  type GREToClientMessage,
+} from '@engine/generated/gre'
 import { type ClientToGREMessage } from '@engine/generated/gre'
 import type { GreTables } from '@engine/state/gre-tables'
 const numeric = (msgId = 1): GREToClientMessage => ({
@@ -126,6 +131,29 @@ test('numeric input encodes the nested protocol default body for X equals zero',
     numericInputResp: {},
   })
   expect(owner.prompt).toBeNull()
+})
+
+test('an X cost reduction appears in the existing instruction line', () => {
+  const { owner } = promptHarness()
+  owner.applyFamilyRequest({
+    ...numeric(),
+    numericInputReq: { numericInputType: NumericInputType.ChooseX, maxValue: 6, stepSize: 1 },
+    prompt: {
+      promptId: 51,
+      parameters: [
+        {
+          parameterName: 'instruction',
+          type: ParameterType.NonLocalizedString,
+          stringValue: 'Cost reduction covers 3 generic mana of the X cost.',
+        },
+      ],
+    },
+  })
+  expect(bindingFor(owner, 'numericInput').view).toMatchObject({
+    message: 'Choose X',
+    instruction:
+      'Choose X from 0 to 6. Cost reduction covers 3 generic mana of the X cost. Use minus and plus to change the amount.',
+  })
 })
 
 test('an effect amount shows the engine instruction and submits the chosen amount', async () => {
