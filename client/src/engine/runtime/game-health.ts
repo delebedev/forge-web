@@ -36,7 +36,10 @@ function firstInTab(reason: Failed['reason'], saved: boolean): boolean {
   if (saved || NOT_THIS_PAGE.has(reason) || sessionStore.getItem(LOST_ON) === ANALYTICS_RELEASE) {
     return false
   }
-  sessionStore.setItem(LOST_ON, ANALYTICS_RELEASE)
+  // Offline the message is lost, and the tab's next one has to count instead.
+  if (globalThis.navigator?.onLine !== false) {
+    sessionStore.setItem(LOST_ON, ANALYTICS_RELEASE)
+  }
   return true
 }
 

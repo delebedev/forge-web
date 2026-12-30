@@ -219,6 +219,29 @@ test('only the first game a tab loses is marked, whatever was saved, refused or 
   ).toEqual([false, false, false, true, false, true])
 })
 
+test('a game lost while offline leaves the mark to the next one', () => {
+  const online = Object.getOwnPropertyDescriptor(navigator, 'onLine')
+  const connect = (value: boolean) =>
+    Object.defineProperty(navigator, 'onLine', { value, configurable: true })
+  spies.push({
+    mockRestore: () =>
+      online
+        ? Object.defineProperty(navigator, 'onLine', online)
+        : Reflect.deleteProperty(navigator, 'onLine'),
+  })
+  connect(false)
+  const lose = (reason: FaultReason) =>
+    gameHealth.failed(
+      { statsId: crypto.randomUUID(), matchId: MATCH, gameType: 'constructed' },
+      reason,
+    )
+  lose('connection')
+  connect(true)
+  lose('runtime')
+  lose('runtime')
+  expect(sent.map((message) => message['first_in_tab'])).toEqual([true, true, false])
+})
+
 test('a start cancelled after its retry connected is a failed start', async () => {
   deaths = [death({ operation: 'start', category: 'asset' })]
   await start()
