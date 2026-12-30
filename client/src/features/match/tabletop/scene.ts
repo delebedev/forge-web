@@ -350,7 +350,7 @@ export function createBoard(
         Object.assign(node, { card, el, kind, base, unit })
         if (kind === 'hand') {
           node.handFace ??= addHandFace(node)
-          node.handFace.update(node, options.wide)
+          node.handFace.update(node, !!options.wide)
           node.face.material.visible = false
         }
         // Alpha blending must not depend on which card was re-created last.
