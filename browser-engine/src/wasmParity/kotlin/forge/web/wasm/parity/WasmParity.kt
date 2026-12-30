@@ -23,6 +23,7 @@ import wotc.mtgo.gre.external.messaging.Messages.ClientToMatchServiceMessageType
 import wotc.mtgo.gre.external.messaging.Messages.GREToClientMessage
 import wotc.mtgo.gre.external.messaging.Messages.MatchGameRoomStateType
 import wotc.mtgo.gre.external.messaging.Messages.MatchServiceToClientMessage
+import wotc.mtgo.gre.external.messaging.Messages.ResultType
 import java.io.File
 import java.util.Base64
 import java.util.zip.GZIPInputStream
@@ -77,6 +78,9 @@ fun readGames(file: File): List<ParityGame> =
         }
 
 private const val FRIENDS = "human-vs-human"
+
+/** A row with this in its name must end as a draw, for both people in a friends game. */
+private const val DRAWN = "-drawn-"
 
 /**
  * A puzzle that both sides start and play only up to the first prompt for seat 1, then compare. The recorder adds
@@ -316,6 +320,9 @@ private fun recordGame(
     println("jvm ${game.name}: $outcome, ${recorded.size} frames, ${System.currentTimeMillis() - started} ms")
     File(out, "${game.name}.outcome").writeText("$outcome\n")
     check(outcome == "completed") { "${game.name}: $outcome" }
+    if (!startOnly && DRAWN in game.name) {
+        check(drawn(frames.bytes()) && (!friends || drawn(frames.guestBytes()))) { "${game.name}: did not end as a draw" }
+    }
 }
 
 // Must match wasm-parity.ts: each puzzle's validation, one sealed pool and one whole draft, picking each pack's first card.
@@ -388,6 +395,13 @@ private fun completed(frames: List<ByteArray>): Boolean {
     val message = MatchServiceToClientMessage.parseFrom(last)
     return message.hasMatchGameRoomStateChangedEvent() &&
         message.matchGameRoomStateChangedEvent.gameRoomInfo.stateType == MatchGameRoomStateType.MatchCompleted
+}
+
+/** Whether the closing message reports a draw at every scope. */
+private fun drawn(frames: List<ByteArray>): Boolean {
+    val room = MatchServiceToClientMessage.parseFrom(frames.last()).matchGameRoomStateChangedEvent.gameRoomInfo
+    val results = room.finalMatchResult.resultListList
+    return results.isNotEmpty() && results.all { it.result == ResultType.Draw_a544 }
 }
 
 /** The client's authenticate message, as `client/src/engine/wire/gre-bootstrap.ts` builds it. */

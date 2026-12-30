@@ -12,8 +12,8 @@
 # late-ai: a puzzle the module replays with its first AI decision held 16 s, past Leyline's 15 s priority wait, so
 # the AI answers after the player's receive has returned; its updates must still reach the page, frame for frame.
 # puzzle-drawn-game, puzzle-drawn-table, friends-drawn-game: every player loses at the same moment, against the AI,
-# at a table of four and between two people. Each must end as a draw. In the puzzles the effect that makes them lose
-# then goes on to change life totals, with no player left in the game.
+# at a table of four and between two people. A row with "-drawn-" in its name must end as a draw. In the puzzles the
+# effect that makes them lose then goes on to change life totals, with no player left in the game.
 # An optional sixth column sets a row's event-loop limit in ms (default 10000).
 # Games run in this order in one engine on each side, so a game may depend on the ones before it.
 allies-vs-lifegain	1000	25-12-20-5-color-allies-jacob-goudie-793478.txt	ANB Lifegain.txt	ai-vs-ai
