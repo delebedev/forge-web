@@ -7,6 +7,7 @@ import {
   type Action,
   type GREToClientMessage,
 } from '@engine/generated/gre'
+import { printedTapCost } from '@engine/state/ability-text'
 import { manaColorLabel, manaRequirementsText } from '@engine/state/gre-labels'
 import { manaActionColors, selectManaAction } from '@engine/state/gre-legal-actions'
 import {
@@ -269,10 +270,16 @@ function manaCandidates(
       color && offers.some((other) => other.cardName === cardName && other.color !== color)
     const abilityGrpId = action.abilityGrpId ?? 0
     const source = cardMeta.get(presentationGrpId(tables.objects.get(instanceId), tables))
-    const text = abilityCard(abilityGrpId, source, cardMeta)?.abilities?.[abilityGrpId]?.text ?? ''
+    const card = abilityCard(abilityGrpId, source, cardMeta)
+    const text = card?.abilities?.[abilityGrpId]?.text.trim() ?? ''
     // The game pays the ability's own mana, such as a Signet's {1}, from other sources.
-    const price = /^(?:\{(?![TQ]\})[^}]+\})+/.exec(text)?.[0]
-    const taps = !price || text.split(':', 1)[0]!.includes('{T}')
+    const price = manaRequirementsText(action.manaCost)
+    // Check the card's own activation separately from quoted abilities it grants.
+    const taps =
+      !text ||
+      text.split(':', 1)[0]!.includes('{T}') ||
+      printedTapCost(text, card?.rulesText) ||
+      printedTapCost(text, card?.rulesText?.replace(/["“”]/g, '\n'))
     return {
       interactionKey,
       actionIndex,

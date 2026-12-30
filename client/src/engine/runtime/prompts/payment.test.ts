@@ -359,6 +359,10 @@ function optionalPaymentDispatch(
       [61, { instanceId: 61, grpId: 501, type: 1, zoneId: 27 }],
       [80, { instanceId: 80, grpId: 502, type: 1, zoneId: 28 }],
       [81, { instanceId: 81, grpId: 503, type: 1, zoneId: 28 }],
+      [82, { instanceId: 82, grpId: 504, type: 1, zoneId: 28 }],
+      [83, { instanceId: 83, grpId: 505, type: 1, zoneId: 28 }],
+      [84, { instanceId: 84, grpId: 506, type: 1, zoneId: 28 }],
+      [85, { instanceId: 85, grpId: 508, type: 1, zoneId: 28 }],
       ...(abilityOnStack
         ? [[60, { instanceId: 60, grpId: 900, type: 3, zoneId: 27, parentId: 50 }] as const]
         : []),
@@ -409,6 +413,36 @@ function optionalPaymentDispatch(
               grpId: 503,
               name: 'Prismite',
               abilities: { 1011: { text: '{2}: Add one mana of any color.' } },
+            },
+          ],
+          [504, { grpId: 504, name: 'Island' }],
+          [
+            505,
+            {
+              grpId: 505,
+              name: 'Boros Signet',
+              rulesText: '{1}, {T}: Add {R}{W}.',
+              abilities: { 1012: { text: 'Add {R}{W}.' } },
+            },
+          ],
+          [506, { grpId: 506, name: 'Syndic of Tithes' }],
+          [
+            507,
+            {
+              grpId: 507,
+              name: 'Cryptolith Rite',
+              rulesText: 'Creatures you control have "{T}: Add one mana of any color."',
+              abilities: { 1013: { text: 'Add one mana of any color.' } },
+            },
+          ],
+          [
+            508,
+            {
+              grpId: 508,
+              name: 'Chromatic Lantern',
+              rulesText:
+                'Lands you control have "{T}: Add one mana of any color."\n{T}: Add one mana of any color.',
+              abilities: { 1014: { text: 'Add one mana of any color.' } },
             },
           ],
         ]),
@@ -538,14 +572,70 @@ test('an optional payment for a resolving spell shows the text of the spell', ()
   })
 })
 
+const signet: Action = {
+  actionType: ActionType.ActivateMana,
+  instanceId: 80,
+  grpId: 502,
+  abilityGrpId: 1010,
+}
+
+test('a Signet shows the offered price instead of its printed {1}, even when made free', () => {
+  const taxed = { ...signet, manaCost: [{ color: [ManaColor.Generic], count: 3 }] }
+  const { dispatch } = optionalPaymentDispatch(AllowCancel.Continue, true, 60, [taxed])
+  expect(viewFor(dispatch, 'payCosts').payCostCandidates![0]!.name).toBe(
+    'Pay {3} and tap Azorius Signet',
+  )
+  const free = optionalPaymentDispatch(AllowCancel.Continue, true, 60, [signet])
+  expect(viewFor(free.dispatch, 'payCosts').payCostCandidates![0]!.name).toBe('Tap Azorius Signet')
+})
+
 test('a mana source that costs mana to use says so, and says whether it taps', () => {
   const { dispatch } = optionalPaymentDispatch(AllowCancel.Continue, true, 60, [
-    { actionType: 4, instanceId: 80, grpId: 502, abilityGrpId: 1010 },
-    { actionType: 4, instanceId: 81, grpId: 503, abilityGrpId: 1011 },
+    { ...signet, manaCost: [{ color: [ManaColor.Generic], count: 1 }] },
+    {
+      actionType: ActionType.ActivateMana,
+      instanceId: 81,
+      grpId: 503,
+      abilityGrpId: 1011,
+      manaCost: [{ color: [ManaColor.Generic], count: 2 }],
+    },
+    { actionType: ActionType.ActivateMana, instanceId: 82, grpId: 504 },
+    {
+      actionType: ActionType.ActivateMana,
+      instanceId: 83,
+      grpId: 505,
+      abilityGrpId: 1012,
+      manaCost: [{ color: [ManaColor.Generic], count: 3 }],
+    },
   ])
   expect(viewFor(dispatch, 'payCosts').payCostCandidates!.map(({ name }) => name)).toEqual([
     'Pay {1} and tap Azorius Signet',
     'Pay {2} to use Prismite',
+    'Tap Island',
+    'Pay {3} and tap Boros Signet',
+  ])
+})
+
+test('quoted mana abilities do not hide the tap cost of a granted or printed ability', () => {
+  const { dispatch } = optionalPaymentDispatch(AllowCancel.Continue, true, 60, [
+    {
+      actionType: ActionType.ActivateMana,
+      instanceId: 84,
+      grpId: 506,
+      abilityGrpId: 1013,
+      manaCost: [{ color: [ManaColor.Generic], count: 2 }],
+    },
+    {
+      actionType: ActionType.ActivateMana,
+      instanceId: 85,
+      grpId: 508,
+      abilityGrpId: 1014,
+      manaCost: [{ color: [ManaColor.Generic], count: 2 }],
+    },
+  ])
+  expect(viewFor(dispatch, 'payCosts').payCostCandidates!.map(({ name }) => name)).toEqual([
+    'Pay {2} and tap Syndic of Tithes',
+    'Pay {2} and tap Chromatic Lantern',
   ])
 })
 
