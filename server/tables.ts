@@ -309,7 +309,7 @@ export class TableRelay {
     return [...this.tables.values()].filter(({ code }) => !this.reservations.has(code))
   }
 
-  /** Running games of draft pods, the only games a restart ends. A release that starts by itself asks before the switch. */
+  /** Running games of draft pods. A restart ends them, and no other game at a table. A release that starts by itself asks before the switch. */
   draftGames(): number {
     return [...this.tables.values()].filter(
       ({ code, stage }) => this.reservations.has(code) && stage !== 'lobby',

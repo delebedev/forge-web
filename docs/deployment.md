@@ -37,8 +37,9 @@ A page on an older version reloads itself, once for each version it was on, and 
 - before a game starts or a saved one resumes, and then goes on with that game;
 - when a file it needs is gone.
 
-It never reloads itself while a game runs, during a draft or a sealed opening, at a friends' table, or while it holds an unsaved deck change
-or an unsent report. A page nobody touches does not reload. If something fails on an old page, it asks the player to reload.
+It never reloads itself at a friends' table, or while it holds an unsaved deck change or an unsent report. A move to another page also never
+reloads it while a game runs, or during a draft or a sealed opening. Starting another game does reload it: a solo draft left open then falls under
+the draft line above. A page nobody touches does not reload. If something fails on an old page, it asks the player to reload.
 Proof: [page-update.test.ts](../client/src/app/page-update.test.ts), [live-release.test.ts](../client/src/shared/release/live-release.test.ts) and
 [page-update.spec.ts](../e2e/match/page-update.spec.ts). Not tested: friends at one table whose pages are of different versions.
 
