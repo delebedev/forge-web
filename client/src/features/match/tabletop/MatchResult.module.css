@@ -77,7 +77,10 @@
 }
 @media (max-width:700px), (orientation:portrait) {
   .result {
-    background:linear-gradient(0deg,#080d17 12%,#080d17ec 32%,#080d17c7 46%,transparent 72%);
+    background:linear-gradient(0deg,#080d17 12%,#080d17ef 32%,transparent 55%);
+  }
+  .result:has(.totals),.result[data-result=puzzle] {
+    background:linear-gradient(0deg,#080d17 12%,#080d17ef 35%,#080d17c7 46%,transparent 65%);
   }
   .body {align-items:flex-end;padding-block:max(24px,var(--safe-top)) 24px}
   .story {width:min(100%,480px)}

@@ -172,6 +172,13 @@
   .board[data-has-stack=false]:has(:global(#plays:not([data-combat]) #play-lines:not(:empty))) .logFallback { display:none }
 }
 
+/* Narrow opponent columns have room for the name and life total during the result.
+   The full controls return with the battlefield. */
+@media(max-width:700px) {
+  .board:is([data-win-hold],:has([data-result])) :global(.opponent-heading > :not(.seat)),
+  .board:is([data-win-hold],:has([data-result])) :global(.opponent-heading .seat-identity small) {display:none}
+  .board:is([data-win-hold],:has([data-result])) :global(.opponent-heading .seat) {gap:4px}
+}
 .board:has([data-result]) :global(#decision),
 .board:has([data-result]) :global(#game footer) { visibility:hidden }
 @media(prefers-reduced-motion:no-preference) {
