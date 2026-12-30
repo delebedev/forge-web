@@ -175,6 +175,17 @@ test('publication plays on the release and records only one that stayed', () => 
     steps[release].run,
     /\nif test -f "\$RUNNER_TEMP\/deployment\.json"; then echo 'stayed=true' >> "\$GITHUB_OUTPUT"; fi\n$/,
   )
+  // Errors and the report use one name, and nothing is reported before the release stayed.
+  const report = steps.findIndex((step) => /releases new "\$VERSION"/.test(step.run ?? ''))
+  assert.ok(report > release)
+  assert.equal(steps[report].if, record.if)
+  assert.equal(steps[report]['continue-on-error'], true)
+  assert.equal(steps[report].env.VERSION, '${{ needs.build.outputs.version }}')
+  const { build } = publish.jobs
+  assert.equal(build.outputs.version, '${{ steps.version.outputs.name }}')
+  const web = build.steps.find((step) => step.name === 'Build production web')
+  assert.equal(web.env.VITE_SENTRY_RELEASE, build.outputs.version)
+  assert.ok(build.steps.every((step) => !/releases new|--release/.test(step.run ?? '')))
   const smoke = YAML.parse(readFileSync('.github/workflows/production-smoke.yml', 'utf8'))
   assert.equal(smoke.jobs.smoke['runs-on'], 'ubuntu-24.04')
 })
