@@ -20,9 +20,6 @@ import styles from './DeckTiles.module.css'
 
 const LONGEST_LIST = 100_000
 
-/** Saved copies of the older starters carry this word in front of the name. */
-const starterName = (name: string) => name.replace(/^Pauper /, '')
-
 /** Every way to choose a seat's deck: saved and ready-made decks, and a pasted list. */
 export function DeckTiles({
   format,
@@ -96,13 +93,13 @@ export function DeckTiles({
   const draft = format === 'draft'
   const bundled = useReadyMadeDecks(undefined).decks
   const starters = startersFor(format)
-  const isStarter = (name: string) => starters.some((deck) => deck.name === starterName(name))
+  const isStarter = (name: string) => commander && starters.some((deck) => deck.name === name)
   const { playable, unplayable } = partitionByDeckSize(
     draft ? [] : library.decks.filter((deck) => commanderFormat(deck) === commander),
   )
   const saved = playable.sort((a, b) => Number(isStarter(a.name)) - Number(isStarter(b.name)))
   const readyMade = starters.filter(
-    (deck) => !saved.some(({ name }) => starterName(name) === deck.name),
+    (deck) => !commander || !saved.some(({ name }) => name === deck.name),
   )
 
   function startImport(method: 'button' | 'tile') {
@@ -262,7 +259,7 @@ export function DeckTiles({
                   disabled={library.loadingDetail}
                   chosen={
                     chosenId === deck.id ||
-                    (chosen?.userOwned === false && chosen.name === starterName(deck.name))
+                    (commander && chosen?.userOwned === false && chosen.name === deck.name)
                   }
                   onChoose={() => void chooseSaved(deck.id)}
                 />
@@ -322,8 +319,12 @@ export function DeckTiles({
                     name={deck.name}
                     cardCount={deck.stats.totalCards}
                     colors={full?.colors ?? deck.colors}
-                    cover={(deck.commandZone?.[0] ?? full?.cards[0] ?? deck.cards[0])?.name}
-                    about={commander ? 'Commander' : `${deck.stats.totalCards} cards`}
+                    cover={(deck.cards[0] ?? deck.commandZone?.[0] ?? full?.cards[0])?.name}
+                    about={
+                      commander
+                        ? 'Commander'
+                        : (deck.description ?? `${deck.stats.totalCards} cards`)
+                    }
                     chosen={chosen?.id === deck.id}
                     onChoose={() => choose(deck, 'starter')}
                   />

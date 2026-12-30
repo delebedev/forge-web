@@ -40,9 +40,10 @@ export function PrivacyPage() {
             bug report you send carries the same IDs.
           </p>
           <p>
-            We count the games you start and finish, separately from the games we keep. We also
-            count when you look back or try a move in practice, which turn you chose, how long it
-            took to open and whether it worked.
+            We count the games you start and finish, separately from the games we keep. For
+            Constructed, those counts identify a built-in deck the computer used, never a list you
+            supplied for the computer. We also count when you look back or try a move in practice,
+            which turn you chose, how long it took to open and whether it worked.
           </p>
           <p>
             Other companies run our sign-in emails, error reports and bug report form, and see what

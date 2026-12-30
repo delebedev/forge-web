@@ -9,10 +9,9 @@ const lists = import.meta.glob<string>('./**/*.txt', {
 })
 
 const starterDecks: DeckDetail[] = loadStarterDecks((file) => lists[`./${file}`]).map(
-  ({ request, preview, text, totalCards }) => {
-    const name = preview ? request.name.replace(/^Pauper /, '') : request.name
-    const commander = request.commandZone[0]
-    const colors = preview ? [preview.color] : []
+  ({ request: { name, commandZone }, preview, text, totalCards }) => {
+    const commander = commandZone[0]
+    const colors = preview?.colors ?? []
     return {
       id: `precon:${name}`,
       name,

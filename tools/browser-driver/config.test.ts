@@ -78,7 +78,7 @@ test('configures Browser Local ordinary play', () => {
     '--ordinary',
     '--browser-local',
     '--opponent-deck',
-    'Red Burn',
+    'Boros Burn',
     '--seed',
     '42',
   ])
@@ -86,7 +86,7 @@ test('configures Browser Local ordinary play', () => {
     {
       kind: 'ordinary',
       format: 'constructed',
-      opponentDeck: 'Red Burn',
+      opponentDeck: 'Boros Burn',
       seed: 42,
       execution: 'browser',
     },

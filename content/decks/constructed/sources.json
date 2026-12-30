@@ -1,0 +1,123 @@
+[
+  {
+    "name": "Boros Burn",
+    "source": "https://www.mtgtop8.com/event?e=95957&d=927704&f=MO",
+    "sourceTitle": "Red Deck Wins",
+    "sourceFormat": "Modern",
+    "event": "MTGO Challenge 32",
+    "eventDate": "2026-12-27",
+    "importedAt": "2026-12-30",
+    "sourceMainSha256": "1e64cb98a5b412a1e86813694d7482640e96e01b560faa40bdd125798dc90a83",
+    "sha256": "1e64cb98a5b412a1e86813694d7482640e96e01b560faa40bdd125798dc90a83"
+  },
+  {
+    "name": "Human Battalion",
+    "source": "https://www.mtgtop8.com/event?e=63109&d=676624&f=PI",
+    "sourceTitle": "Humans",
+    "sourceFormat": "Pioneer",
+    "event": "MTGO Challenge 32",
+    "eventDate": "2024-12-29",
+    "importedAt": "2026-12-30",
+    "sourceMainSha256": "d5180f91f9a9dd02000203576f9f90f56eb5ea044473b93792d74afd3da21fb1",
+    "sha256": "d5180f91f9a9dd02000203576f9f90f56eb5ea044473b93792d74afd3da21fb1"
+  },
+  {
+    "name": "Temur Energy",
+    "source": "https://www.mtgtop8.com/event?e=16987&d=305062&f=ST",
+    "sourceTitle": "Temur Energy",
+    "sourceFormat": "Historical Standard",
+    "event": "MTGO Competitive Standard League",
+    "eventDate": "2017-09-25",
+    "importedAt": "2026-12-30",
+    "sourceMainSha256": "ceb3bca5240e696f6b64936bbe6800e2e0260ae0491d70435a5832966313a29c",
+    "sha256": "ceb3bca5240e696f6b64936bbe6800e2e0260ae0491d70435a5832966313a29c"
+  },
+  {
+    "name": "Gruul Devotion",
+    "source": "https://www.mtgtop8.com/event?e=10384&d=259385&f=ST",
+    "sourceTitle": "Devotion to Green",
+    "sourceFormat": "Historical Standard",
+    "event": "MTGO Standard Champs (#8654170)",
+    "eventDate": "2015-08-29",
+    "importedAt": "2026-12-30",
+    "sourceMainSha256": "bf1bc4ce23f52132c79daec6ca4bdd639c02584c20af8b19546ea5313f04fbd3",
+    "sha256": "bf1bc4ce23f52132c79daec6ca4bdd639c02584c20af8b19546ea5313f04fbd3"
+  },
+  {
+    "name": "Elven Rally",
+    "source": "https://www.mtgtop8.com/event?e=1890&d=213677&f=ST",
+    "sourceTitle": "Elves",
+    "sourceFormat": "Historical Standard",
+    "event": "Nationals 2011 - Slovakia",
+    "eventDate": "2011-07-31",
+    "importedAt": "2026-12-30",
+    "sourceMainSha256": "daaa862daf8350cf3733cac82c1373987508edb741ebe4f5dbf8d6d4d9b5078e",
+    "sha256": "daaa862daf8350cf3733cac82c1373987508edb741ebe4f5dbf8d6d4d9b5078e"
+  },
+  {
+    "name": "Merfolk School",
+    "source": "https://www.mtgtop8.com/event?e=20006&d=329764&f=ST",
+    "sourceTitle": "Merfolk",
+    "sourceFormat": "Historical Standard",
+    "event": "Core '19 - Masters",
+    "eventDate": "2018-09-01",
+    "importedAt": "2026-12-30",
+    "sourceMainSha256": "9c2d09d6d599b396fb7726a5bf3bb58f7f6e1ba6a1ff69ecdc7aae8ccdcc6cf1",
+    "sha256": "9c2d09d6d599b396fb7726a5bf3bb58f7f6e1ba6a1ff69ecdc7aae8ccdcc6cf1"
+  },
+  {
+    "name": "Zombie Horde",
+    "source": "https://www.mtgtop8.com/event?e=16929&d=304706&f=ST",
+    "sourceTitle": "Mono Black Zombies",
+    "sourceFormat": "Historical Standard",
+    "event": "Nationals - England 2017",
+    "eventDate": "2017-09-16",
+    "importedAt": "2026-12-30",
+    "sourceMainSha256": "cee88904fc5e94a7472857dfd8ea5353f5309d79c7b6f8536a8809023cc8ae9d",
+    "sha256": "cee88904fc5e94a7472857dfd8ea5353f5309d79c7b6f8536a8809023cc8ae9d"
+  },
+  {
+    "name": "Orzhov Vampires",
+    "source": "https://www.mtgtop8.com/event?e=23156&d=359135&f=ST",
+    "sourceTitle": "Orzhov Vampire",
+    "sourceFormat": "Historical Standard",
+    "event": "Win a Box @ Manafull (Caen, France)",
+    "eventDate": "2019-09-22",
+    "importedAt": "2026-12-30",
+    "sourceMainSha256": "21933cc3df0b928a70d07bda86db9f76e2d1452b61a86e75d4c5bd54241e518d",
+    "sha256": "21933cc3df0b928a70d07bda86db9f76e2d1452b61a86e75d4c5bd54241e518d"
+  },
+  {
+    "name": "Classic Jund",
+    "source": "https://www.mtgtop8.com/event?e=18008&d=311750&f=MO",
+    "sourceTitle": "Jund",
+    "sourceFormat": "Modern",
+    "event": "December Titanium Challenge",
+    "eventDate": "2017-12-30",
+    "importedAt": "2026-12-30",
+    "sourceMainSha256": "0d8c63ea466fa8775b28a8497d8fa15c359cbbc65e39d7b4401dd3ece0f5ef81",
+    "sha256": "0d8c63ea466fa8775b28a8497d8fa15c359cbbc65e39d7b4401dd3ece0f5ef81"
+  },
+  {
+    "name": "Izzet Ensoul",
+    "source": "https://www.mtgtop8.com/event?e=90011&d=883227&f=PI",
+    "sourceTitle": "UR Ensoul",
+    "sourceFormat": "Pioneer",
+    "event": "Summer Sun's Zenith Qualifier @ TC (Tokyo, Japan)",
+    "eventDate": "2026-08-23",
+    "importedAt": "2026-12-30",
+    "sourceMainSha256": "360454eb1886d9830e1c07f6796f3d06dd756ee7eba2bb71ed1611b46acc3edb",
+    "sha256": "360454eb1886d9830e1c07f6796f3d06dd756ee7eba2bb71ed1611b46acc3edb"
+  },
+  {
+    "name": "Zur Domain",
+    "source": "https://www.mtgtop8.com/event?e=63154&d=676951&f=ST",
+    "sourceTitle": "Zur, Eternal Schemer",
+    "sourceFormat": "Historical Standard",
+    "event": "MTGO Challenge 64",
+    "eventDate": "2024-12-30",
+    "importedAt": "2026-12-30",
+    "sourceMainSha256": "2a76f2270f7588b18373ad5ff0b0ae00ef8d7b9672b3cf8b90bc71ff27b334d2",
+    "sha256": "2a76f2270f7588b18373ad5ff0b0ae00ef8d7b9672b3cf8b90bc71ff27b334d2"
+  }
+]

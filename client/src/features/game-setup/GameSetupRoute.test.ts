@@ -2,7 +2,7 @@ import { describe, expect, it } from 'bun:test'
 import type { GreStartConfig } from '@engine/runtime/start'
 import type { DeckDetail } from '@shared/api/contracts'
 import { asRecentUserDeck, recentDeckToDetail, isUnavailableDeck } from './recent-decks'
-import { createGameSetupStarter, pickedDeckPlayable } from './setup-game-start'
+import { createGameSetupStarter, pickedDeckPlayable, restoredSetupDeck } from './setup-game-start'
 
 function selectedDeck(name: string): DeckDetail {
   return {
@@ -37,6 +37,18 @@ function selectedDeck(name: string): DeckDetail {
 }
 
 describe('recent constructed decks', () => {
+  it('uses the first installed deck for retired ready-made picks, not account copies', () => {
+    const first = { ...selectedDeck('Elven Rally'), id: 'precon:Elven Rally', content: '60 Forest' }
+    const retired = ['Green Stompy', 'Red Burn', 'Blue Tempo', 'White Lifegain', 'Black Sacrifice']
+    for (const name of retired) {
+      const stored = { ...selectedDeck(name), id: `precon:${name}`, content: '60 Mountain' }
+      expect(restoredSetupDeck(stored, [first])).toBe(first)
+      const copy = { ...stored, name: `Pauper ${name}`, id: 'my-deck', userOwned: true }
+      expect(restoredSetupDeck(copy, [first])).toBe(copy)
+      expect(pickedDeckPlayable(copy, 'constructed', [])).toBe(true)
+    }
+  })
+
   it('hydrates grouped cards into the deck text sent to GRE', async () => {
     const summary = asRecentUserDeck({
       id: 'deck-1',

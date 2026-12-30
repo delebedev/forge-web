@@ -14,6 +14,7 @@ import {
   type GameMode,
 } from '@shared/observability/analytics'
 import { telemetry } from '@shared/observability/telemetry'
+import { rememberConstructedOpponent } from '@shared/cards/previous-constructed-opponent'
 import { gameHealth, type GameResult, type HealthGame } from './game-health'
 import { liveMatchMarkers, type LiveMatchMarkers } from './browser-match-marker'
 import type { GreStoreObserver } from './gre-store-events'
@@ -28,6 +29,7 @@ export type GameAnalyticsContext = {
   tableSize?: number
   format?: string
   deckId?: string
+  opponentPreconId?: string
   execution?: 'browser'
   attemptId?: string
   frontendBuild?: string
@@ -45,6 +47,7 @@ function gameAnalyticsContext(config: GreStartConfig): GameAnalyticsContext {
     format,
     tableSize: gameType === 'puzzle' ? undefined : 2 + (config.additionalAiDecks?.length ?? 0),
     deckId: config.deckId,
+    opponentPreconId: config.opponentPreconId,
     execution: config.execution ?? 'browser',
     attemptId: config.attemptId,
     frontendBuild: config.frontendBuild,
@@ -213,6 +216,9 @@ export class GameAnalytics implements Required<
     this.challengeId = config.execution === 'browser' ? (config.challengeId ?? '') : ''
     if (continued) {
       return
+    }
+    if (context.gameType === 'constructed' && context.opponentPreconId) {
+      rememberConstructedOpponent(context.opponentPreconId)
     }
     this.startAt = Date.now()
     trackGameStart(this.gameContext)

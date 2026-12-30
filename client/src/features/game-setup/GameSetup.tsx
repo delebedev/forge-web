@@ -15,6 +15,7 @@ import { deckDetailToGreDeck } from '@engine/runtime/gre-match'
 import { browserHint } from '@engine/worker/browser-support'
 import type { GameTypeId } from './game-types'
 import { COMMANDER_DECKS, startersFor } from './preconstructed'
+import { pickDuelOpponent, type DuelOpponent } from './random-opponent'
 import { playablePicks, podLineup } from './pod-lineup'
 import { pickedDeckPlayable } from './setup-game-start'
 import { canWarmEngine } from './warm-engine'
@@ -30,9 +31,6 @@ import {
 } from '@shared/observability/analytics'
 import styles from './GameSetup.module.css'
 
-/** What the computer plays in a duel: a deck chosen for it, or one of these. */
-type DuelOpponent = 'random' | 'mirror' | DeckDetail
-
 const MIRROR = 'The same deck as yours'
 const RANDOM = 'A random deck'
 
@@ -43,6 +41,7 @@ export interface GameStartConfig {
   mode: 'play'
   deckList?: string
   opponentDeckList?: string
+  opponentPreconId?: string
   additionalAiDecks?: string[]
   savedDecks?: number[]
   deck1List?: string
@@ -231,16 +230,12 @@ export function GameSetup({
         savedDecks: savedSeats([playerDeck, ...podDecks]),
       }
     }
-    const opponent =
-      duel === 'random'
-        ? starters[Math.floor(Math.random() * starters.length)]!
-        : duel === 'mirror'
-          ? playerDeck
-          : duel
+    const { opponent, opponentPreconId } = pickDuelOpponent(duel, playerDeck, starters, !commander)
     return {
       gameType,
       mode: 'play',
       opponentDeckList: deckDetailToGreDeck(opponent)!,
+      ...(opponentPreconId && { opponentPreconId }),
       savedDecks: savedSeats([playerDeck, opponent]),
     }
   }

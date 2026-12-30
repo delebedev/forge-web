@@ -1,10 +1,38 @@
 import { expect, it, spyOn } from 'bun:test'
 import { ActionType } from '@engine/generated/gre'
+import {
+  previousConstructedOpponent,
+  rememberConstructedOpponent,
+} from '@shared/cards/previous-constructed-opponent'
 import * as analyticsEvents from '@shared/observability/analytics'
 import { GameAnalytics } from './gre-game-analytics'
 import { LiveMatchMarkers } from './browser-match-marker'
 import { fakeOrigin } from '../testing/live-match-origin'
 import type { GreStartConfig } from './start'
+
+it('only an actual new solo Constructed game with a ready-made opponent updates the prior pick', () => {
+  const analytics = new GameAnalytics(new LiveMatchMarkers(fakeOrigin().page().marker))
+  const start = (opponentPreconId?: string, continued = false, privateMatch = false) => {
+    analytics.sessionBegun(continued)
+    analytics.gameStarted(
+      { gameType: 'constructed', opponentPreconId, privateMatch },
+      'match',
+      continued,
+    )
+  }
+  try {
+    start('precon:Green Stompy')
+    expect(previousConstructedOpponent()).toBe('precon:Green Stompy')
+    start('precon:Blue Tempo', true)
+    start('precon:Black Sacrifice', false, true)
+    start()
+    expect(previousConstructedOpponent()).toBe('precon:Green Stompy')
+    start('precon:White Lifegain')
+    expect(previousConstructedOpponent()).toBe('precon:White Lifegain')
+  } finally {
+    rememberConstructedOpponent(undefined)
+  }
+})
 
 it('a page exit reads an unanswered response and the time since the last one', () => {
   const clock = { now: 0 }

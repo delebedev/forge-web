@@ -24,7 +24,7 @@ class CiScopeTest(unittest.TestCase):
                      'client/src/new-feature.ts', 'client/public/challenges/bolt.pzl',
                      'client/public/browser-engine/release.json', 'browser-engine/worker/engine-worker.js',
                      'server/app.ts', 'content/card-images.sqlite',
-                     'content/decks/Pauper Red Burn.txt', 'leyline', 'package.json', 'bunfig.toml',
+                     'content/decks/constructed/Boros Burn.txt', 'leyline', 'package.json', 'bunfig.toml',
                      'tools/ci/ci_scope.py', 'client/index.html', 'unknown-input',
                      'client/public/whats-new.md', 'client/public/README.md', '.github/workflows/web-ci.yml',
                       '.github/actions/playwright-browsers/action.yml',

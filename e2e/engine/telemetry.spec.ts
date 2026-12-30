@@ -83,7 +83,7 @@ test('browser failure reaches actual Umami and Better Stack sinks', async ({ pag
   await page.goto(`${origin}/play/game?traffic=smoke`, { waitUntil: 'domcontentloaded' })
   await expect.poll(() => page.evaluate(() => Boolean(window.umami))).toBe(true)
   await page.getByRole('button', { name: 'Constructed', exact: true }).click()
-  await page.getByRole('button', { name: 'Red Burn 60 cards' }).click()
+  await page.getByRole('button', { name: 'Boros Burn 60 cards' }).click()
   await mirrorDeck(page)
   await page.getByRole('button', { name: 'Start game', exact: true }).click()
   await expect

@@ -102,7 +102,7 @@ export async function startGame(page: Page, game: GameStart): Promise<void> {
     await page.goto('/play/game?traffic=smoke')
     await page.getByRole('button', { name: game.format, exact: true }).click()
     if (game.format === 'Constructed') {
-      await page.getByRole('button', { name: 'Red Burn 60 cards' }).click()
+      await page.getByRole('button', { name: 'Boros Burn 60 cards' }).click()
       await mirrorDeck(page)
     }
     await page.getByRole('button', { name: 'Start game', exact: true }).click()

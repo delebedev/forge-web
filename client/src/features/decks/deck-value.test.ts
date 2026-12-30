@@ -105,6 +105,32 @@ test('a raw recovered row cannot become a deck-cover image lookup', () => {
   expect(deckSummary(deck).coverName).toBe('Card 7')
 })
 
+test('a declared cover takes precedence without changing the fallback for player decks', () => {
+  const list = {
+    id: 'saved',
+    name: 'Elves',
+    format: 'Timeless',
+    mainDeck: [
+      { cardName: 'Forest', quantity: 59, printing: { setCode: 'M21', collectorNumber: '274' } },
+      { cardName: 'Elvish Mystic', quantity: 1 },
+    ],
+    sideboard: [],
+    commandZone: [],
+  }
+  const index = testCardIndex([
+    { grpId: 1, name: 'Forest', types: 'Basic Land' },
+    { grpId: 2, name: 'Elvish Mystic', types: 'Creature' },
+  ])
+  const deck = savedDeck(list, cardMetadata([list], index))
+  expect(deckSummary(deck)).toMatchObject({
+    coverName: 'Forest',
+    coverPrinting: { setCode: 'M21', collectorNumber: '274' },
+  })
+  const declared = deckSummary({ ...deck, coverName: 'Elvish Mystic', userOwned: false })
+  expect(declared.coverName).toBe('Elvish Mystic')
+  expect(declared.coverPrinting).toBeUndefined()
+})
+
 test('an imported companion takes one sideboard slot and stays outside the starting deck', () => {
   const deck = importedContent(
     'Constructed',

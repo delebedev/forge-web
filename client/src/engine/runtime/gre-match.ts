@@ -174,6 +174,12 @@ export function parseGreMatchConfig(raw: string): GreStartConfig | null {
     if (typeof parsed['deckId'] === 'string') {
       config.deckId = withoutPastedName(parsed['deckId'], config.seat1Deck ?? '')
     }
+    if (
+      typeof parsed['opponentPreconId'] === 'string' &&
+      parsed['opponentPreconId'].startsWith('precon:')
+    ) {
+      config.opponentPreconId = parsed['opponentPreconId']
+    }
     if (typeof parsed['returnPath'] === 'string') {
       config.returnPath = parsed['returnPath']
     }

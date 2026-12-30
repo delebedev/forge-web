@@ -1513,8 +1513,8 @@ void test('ordinary launch chooses a ready-made opponent directly from the setup
         <button id="change">Choose: Opponent&rsquo;s deck</button>
         <section id="tiles" hidden>
           <h2>Choose a deck</h2>
-          <button>Green Stompy 60 cards</button>
-          <button>Red Burn 60 cards</button>
+          <button>Elven Rally 60 cards</button>
+          <button>Boros Burn 60 cards</button>
         </section>
         <button id="start">Start game</button>
         <script>
@@ -1537,13 +1537,13 @@ void test('ordinary launch chooses a ready-made opponent directly from the setup
     {
       kind: 'ordinary',
       format: 'constructed',
-      opponentDeck: 'Red Burn',
+      opponentDeck: 'Boros Burn',
     },
     Date.now() + 2000,
   )
   assert.equal(
     await page.evaluate(() => window.__greState?.()?.matchId),
-    'browser-Red Burn 60 cards',
+    'browser-Boros Burn 60 cards',
   )
   await page.close()
 })

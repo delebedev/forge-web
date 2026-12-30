@@ -25,6 +25,17 @@ export function setupPath(deck: DeckDetail): string {
   return commanderFormat(deck) ? '/play/game' : '/play/game?format=constructed'
 }
 
+/** Replaces a retired ready-made pick, never an account or pasted deck. */
+export function restoredSetupDeck(
+  stored: DeckDetail,
+  installed: readonly DeckDetail[],
+): DeckDetail | null {
+  if (stored.userOwned || !stored.id.startsWith('precon:')) {
+    return stored
+  }
+  return installed.find(({ id }) => id === stored.id) ?? installed[0] ?? null
+}
+
 /**
  * The picked deck can start a game of this type. A pick remembered from an earlier visit
  * may predate edits in Decks, so the library's current count wins when it holds the deck.

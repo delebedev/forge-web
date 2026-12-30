@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, setSystemTime, test } from 'bun:test'
 import { fileURLToPath } from 'node:url'
 import { starterDecks } from '../content/decks/bun-starter-decks.ts'
+import { constructedDeckInfo } from '../content/decks/constructed/inventory.ts'
 import { parseStarterDeck } from '../content/decks/starter-decks.ts'
 import { DeckStore, OUT_OF_DATE_DECK_SAVE, validateDeck, type DeckRequest } from './decks.ts'
 import { TEST_LOGIN_CODE, testDatabase, testServer } from './test/test-support.ts'
@@ -178,11 +179,7 @@ describe('DeckStore', () => {
 test('starter decks are complete and can be saved', () => {
   const starters = starterDecks.map(({ request }) => request)
   expect(starters.map((starter) => [starter.name, starter.format])).toEqual([
-    ['Pauper Green Stompy', 'Timeless'],
-    ['Pauper Red Burn', 'Timeless'],
-    ['Pauper Blue Tempo', 'Timeless'],
-    ['Pauper White Lifegain', 'Timeless'],
-    ['Pauper Black Sacrifice', 'Timeless'],
+    ...constructedDeckInfo.map(({ name }) => [name, 'Timeless']),
     ['Atraxa - Counter Growth', 'Commander'],
     ['Giada - Angel Tribal', 'Commander'],
     ['Teval - Graveyard Lands', 'Commander'],
@@ -199,7 +196,7 @@ test('starter decks are complete and can be saved', () => {
   }
 })
 
-test('the starter inventory loads every bundled deck from its declared file', async () => {
+test('the starter inventory loads every seeded deck from its declared file', async () => {
   const directory = new URL('../content/decks/', import.meta.url)
   const files = Array.from(new Bun.Glob('**/*.txt').scanSync({ cwd: fileURLToPath(directory) }))
   expect(starterDecks.map(({ file }) => file).sort()).toEqual(files.sort())
@@ -213,7 +210,7 @@ test('the dev seeder backfills missing decks without replacing existing ones', a
   const email = 'dev-seed-test@example.test'
   const { playerId } = await server.signIn(email)
   const store = server.services.decks
-  const existing = store.create(playerId, deck(playerId, { name: 'Pauper Green Stompy' }))
+  const existing = store.create(playerId, deck(playerId, { name: 'Elven Rally' }))
 
   async function seed() {
     const child = Bun.spawn(
