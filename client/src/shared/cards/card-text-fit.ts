@@ -16,7 +16,7 @@ const rules = new Map<HTMLElement, 'rules' | 'sections'>()
 function growRules(
   boxes: { box: HTMLElement; style: CSSStyleDeclaration; base: number; max: number }[],
 ) {
-  let pending = boxes.flatMap(({ box, style, base, max }) => {
+  const candidates = boxes.flatMap(({ box, style, base, max }) => {
     const text = box.firstElementChild as HTMLElement
     const height = box.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom)
     if (!text.offsetHeight || text.offsetHeight >= height * 0.7) {
@@ -24,12 +24,12 @@ function growRules(
     }
     return [{ box, text, height, base, best: base, max, size: base }]
   })
+  let pending = candidates
   while (pending.length) {
     for (const item of pending) {
       item.size = Math.ceil((item.best + item.max) / 2)
       item.box.style.fontSize = item.size + 'px'
     }
-    const restore: typeof pending = []
     pending = pending.filter((item) => {
       const { box, text, height, size } = item
       const used = text.offsetHeight
@@ -39,21 +39,14 @@ function growRules(
         box.scrollHeight > box.clientHeight
       ) {
         item.max = size - 1
-      } else {
-        item.best = size
-        if (used >= height * 0.7) {
-          return false
-        }
+        return item.max > item.best
       }
-      if (item.max > item.best) {
-        return true
-      }
-      if (item.best !== size) {
-        restore.push(item)
-      }
-      return false
+      item.best = size
+      return used < height * 0.7 && item.max > size
     })
-    for (const { box, best, base } of restore) {
+  }
+  for (const { box, best, base, size } of candidates) {
+    if (size !== best) {
       box.style.fontSize = best === base ? '' : best + 'px'
     }
   }
