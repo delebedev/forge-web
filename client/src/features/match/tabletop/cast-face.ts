@@ -19,7 +19,8 @@ export function linkedCastFace(face: Card['face'], action: LegalAction, projecte
     if (face.layout !== 'two-faced' || !face.reverseFace) {
       return face
     }
-    return projected && grpId && face.grpId === grpId
+    // CastMdfc inherits the front id. Only a land play can already identify the back.
+    return type === Action.PlayMdfc && projected && grpId && face.grpId === grpId
       ? currentFace(face)
       : printedFace(face, face.reverseFace)
   }

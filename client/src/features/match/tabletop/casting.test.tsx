@@ -590,7 +590,7 @@ test('a cast uses the reverse illustration as a unit or borrows the entire front
   expect(reverse({ imageUrl: 'back.jpg' })).toEqual({ imageUrl: 'back.jpg' })
 })
 
-test('outside tiles and choices keep an already projected land or Omen face', () => {
+test('outside tiles and choices match the cast with a projected face or a parent id', () => {
   const view = midgameBoard().battlefield[0]!
   const side = (name: string, typeLine: string, grpId: number) => ({
     name,
@@ -604,12 +604,14 @@ test('outside tiles and choices keep an already projected land or Omen face', ()
   const roar = side('Signaling Roar', 'Sorcery — Omen', 2)
   const fury = side("Kazuul's Fury", 'Instant', 3)
   const cliffs = side("Kazuul's Cliffs", 'Land', 4)
+  const halvar = side('Halvar, God of Battle', 'Legendary Creature — God', 5)
+  const sword = side('Sword of the Realms', 'Legendary Artifact — Equipment', 6)
   const sent: (string | undefined)[] = []
   for (const [faceLayout, front, back, actionType] of [
+    ['Modal', halvar, sword, ActionType.CastMdfc],
     ['Modal', fury, cliffs, ActionType.PlayMdfc],
     ['Omen', dragon, roar, ActionType.CastOmen],
   ] as const) {
-    const projected = card({ ...view, ...back, faceLayout, linkedFaces: [front] })
     const main = card({ ...view, ...front, faceLayout, linkedFaces: [back] })
     const make = (c: Card, type: ActionType) =>
       offerOf(
@@ -622,13 +624,23 @@ test('outside tiles and choices keep an already projected land or Omen face', ()
         } as LegalAction,
         c.face,
       )
+    const commander = actionType === ActionType.CastMdfc
+    const projected = commander
+      ? main
+      : card({ ...view, ...back, faceLayout, linkedFaces: [front] })
     const offer = make(projected, actionType)
-    const source = { ...projected, outsideActions: [offer.action], zone: 'Exile' }
+    const source = {
+      ...projected,
+      outsideActions: [offer.action],
+      zone: commander ? 'Command zone' : 'Exile',
+    }
     expect(handFace(source)).toMatchObject({ name: back.name, rulesText: back.rulesText })
     const offers = [offer, make(main, ActionType.Cast)]
     const versions = offeredVersions({ card: source, offers, close: (key) => sent.push(key) })
     const ordered = faceLayout === 'Modal' ? [offers[1]!, offer] : offers
-    expect(versions.map((v) => v.face.name)).toEqual(ordered.map((o) => o.action.cardName))
+    expect(versions.map((v) => v.face.name)).toEqual(
+      faceLayout === 'Modal' ? [front.name, back.name] : [back.name, front.name],
+    )
     versions.forEach((v) => v.choose())
     expect(sent.splice(0)).toEqual(ordered.map((o) => o.key))
   }
