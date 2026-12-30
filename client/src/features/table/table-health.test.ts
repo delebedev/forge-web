@@ -12,6 +12,7 @@ import { RemoteMatchSource } from '@engine/runtime/remote-match-source'
 import { PlayerStatus, ZoneType } from '@engine/generated/gre'
 import { fullGameState } from '@engine/testing/gre-test-frames'
 import { BrowserDeckRejected, BrowserEngineFailure } from '@engine/worker/browser-engine'
+import { TableHealth } from './table-health'
 import type { HostEngine } from './table-host'
 import { tablePacketBytes } from './table-link'
 import { TableRoom } from './table-room'
@@ -329,6 +330,25 @@ test('a table that dies under a player is a failure; one that is closed or stopp
   }
 })
 
+test('a duel called off while it is dealt is no failure', () => {
+  open()
+  Socket.last.say(table(GUEST, 'starting'))
+  Socket.last.say(lobby(GUEST, { how: 'stopped', game: 1 }))
+  Socket.last.drop('gone')
+  expect(sent).toEqual([])
+})
+
+test('a deal tried again under the same number is a new start', () => {
+  open()
+  const health = new TableHealth()
+  for (let deal = 0; deal < 2; deal++) {
+    health.open(1, 'constructed', true)
+    health.failed('host')
+    health.close()
+  }
+  expect(outcomes()).toEqual([failed('start', 'host'), failed('start', 'host')])
+})
+
 test('a table that never answers is a failed start; an old invite or a full table is not', () => {
   const now = spyOn(Date, 'now')
   clock = now
@@ -362,6 +382,24 @@ test('a player who is out has ended their game, while the others play on', () =>
   finish()
   Socket.last.drop('restart')
   expect(sent).toHaveLength(2)
+  room.dispose()
+
+  // Reopened, the page finds them out: that game's end was told already.
+  sent = []
+  open()
+  Socket.last.say(table(GUEST, 'playing'))
+  Socket.last.play(1)
+  hand(GUEST, PlayerStatus.Removed)
+  finish()
+  Socket.last.drop('restart')
+  expect(sent).toEqual([])
+  room.dispose()
+
+  // Out while the connection was gone: this page has not told it yet.
+  guestPlaying()
+  Socket.last.play(1)
+  hand(GUEST, PlayerStatus.Removed)
+  expect(outcomes()).toEqual(['game.ready', 'game.ended'])
 })
 
 test("a wait at a table ends with the game's next message, and lasts over a rejoin", () => {

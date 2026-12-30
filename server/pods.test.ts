@@ -614,6 +614,21 @@ test('a cancelled or expired reservation releases both players and keeps their d
     expect((await host!.sync()).duel).toBeNull()
     expect(await guestTable.ended()).toBe('gone')
 
+    // Called off while it is dealt: the other page must not take the closed table for a fault.
+    await guest!.say({ type: 'challenge', seat: 0 })
+    const dealt = (await host!.say({ type: 'challenge', seat: 1 })).duel!.code
+    const dealing = connectTable(dealt, cookies[0]!, {}, server.base)
+    const leaver = connectTable(dealt, cookies[1]!, {}, server.base)
+    await leaver.sync()
+    expect(await dealing.say({ type: 'start' })).toMatchObject({ stage: 'starting' })
+    leaver.ws.send(JSON.stringify({ type: 'leave' }))
+    expect(await dealing.ended()).toBe('gone')
+    expect(dealing.events.at(-1)).toMatchObject({
+      type: 'table',
+      table: { stage: 'lobby', last: { how: 'stopped', game: 1 } },
+    })
+    await guest!.sync()
+
     await guest!.say({ type: 'challenge', seat: 0 })
     const second = (await host!.say({ type: 'challenge', seat: 1 })).duel!.code
     const tableHost = connectTable(second, cookies[0]!, {}, server.base)

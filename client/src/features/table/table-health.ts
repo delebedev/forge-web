@@ -73,5 +73,6 @@ export class TableHealth {
   /** The table is a lobby again: what happens to it now loses no game. */
   close(): void {
     this.game = null
+    this.number = 0
   }
 }

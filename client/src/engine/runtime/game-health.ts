@@ -59,6 +59,7 @@ export class GameHealth {
   private retry: { game: HealthGame; reason: FaultReason } | null = null
   private readonly finished = new Set<string | undefined>()
   private readonly over = new Set<string | undefined>()
+  private readonly shown = new Set<string | undefined>()
   private readonly savedFailures = new Set<string>()
 
   send(message: object): void {
@@ -90,6 +91,7 @@ export class GameHealth {
   /** The board can be played: for the first time, or again after a retry, resume or recovery. */
   ready(game: HealthGame): void {
     this.settleRetry(game, true)
+    this.shown.add(game.statsId)
     if (this.launch && this.launch.game === game.statsId) {
       const loadMs = bounded(performance.now() - this.launch.at, MAX_HEALTH_MS)
       this.launch = null
@@ -130,6 +132,19 @@ export class GameHealth {
       turn: bounded(turn, MAX_HEALTH_TURN),
       max_wait_ms: bounded(maxWaitMs, MAX_HEALTH_MS),
     })
+  }
+
+  /**
+   * The board came back with this player out. A page that never showed them playing is a reopened
+   * one, and the page before it told the end.
+   */
+  foundOut(game: HealthGame, turn: number, maxWaitMs: number): void {
+    if (this.shown.has(game.statsId)) {
+      this.ended(game, turn, maxWaitMs)
+    } else {
+      this.over.add(game.statsId)
+      this.finished.add(game.statsId)
+    }
   }
 
   private settleRetry(game: HealthGame, saved: boolean): void {

@@ -63,6 +63,7 @@ export class GameAnalytics implements Required<
     | 'sessionBegun'
     | 'gameStarted'
     | 'gameEnded'
+    | 'foundOut'
     | 'actionSent'
     | 'turnReached'
     | 'framesFolded'
@@ -210,6 +211,13 @@ export class GameAnalytics implements Required<
     }
     this.startAt = Date.now()
     trackGameStart(this.gameContext)
+  }
+
+  foundOut(turn: number): void {
+    if (this.game) {
+      this.completed = true
+      gameHealth.foundOut(this.game, turn, this.longestWaitMs)
+    }
   }
 
   gameEnded(outcome: GameOutcome | null, turn: number): void {

@@ -1316,11 +1316,10 @@ export class GreStore {
     this.events.emit('turnReached', this.turnNumber)
     // Whoever is out of a private game is done with it, also while the others play on.
     const wasOut = this.privateMatch && this.isOut(previousState)
-    const isOut =
-      this.privateMatch &&
-      previousState.tables.players.has(this.viewerSeatId) &&
-      this.isOut(this.state)
-    if (!wasOut && (this.state.gameOver || isOut)) {
+    const isOut = this.privateMatch && this.isOut(this.state)
+    if (isOut && !previousState.tables.players.has(this.viewerSeatId)) {
+      this.events.emit('foundOut', this.turnNumber)
+    } else if (!wasOut && (this.state.gameOver || isOut)) {
       this.events.emit('gameEnded', this.outcome, this.turnNumber)
     }
   }
