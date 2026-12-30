@@ -225,6 +225,25 @@ for (const priorEdit of [null, { id: 'prior', writer: 'elsewhere', version: 1, b
   })
 }
 
+it('a synced edit cleared by a submission elsewhere stays cleared after a result', async () => {
+  const store = new SealedStore(engine)
+  await store.startSealed('FDN')
+  await store.submitDeck(['Bear'], [])
+  const opened = (await loadCourse(EVENT))!
+  const editor = new CourseEditor(opened, () => {})
+  await editor.save(build(6))
+  const synced = await editor.current()
+  expect(synced.document.deckInProgress?.build).toEqual(build(6))
+
+  // Another browser submitted the original deck without the in-progress changes.
+  await saveCourse({ ...synced, document: { ...synced.document, deckInProgress: null } })
+  await recordCourseResult(EVENT, synced.document.seed, 0, true)
+  const reopened = new SealedStore(engine)
+  await reopened.editCourse((await loadCourse(EVENT))!)
+  expect(reopened.snapshot().build).toEqual(opened.document.deck)
+  expect((await loadCourse(EVENT))!.document).toMatchObject({ deckInProgress: null, wins: 1 })
+})
+
 it('saving an edit keeps the submitted deck and never queues the next match', async () => {
   const store = new SealedStore(engine)
   await store.startSealed('FDN')

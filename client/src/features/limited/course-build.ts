@@ -197,6 +197,7 @@ export class CourseEditor {
             }
           }
         }
+        await this.acknowledge(edit)
         this.status(
           this.account || this.durable ? null : 'Edits are kept only while this page is open.',
         )
@@ -215,6 +216,23 @@ export class CourseEditor {
       },
       true,
     )
+  }
+
+  private acknowledge(edit: CourseEdit): Promise<void> {
+    return lockStorage(this.storageKey, () => {
+      const kept = this.read()
+      if (!kept || !sameEdit(kept.edit, edit) || kept.revision > this.course.revision) {
+        return
+      }
+      const { wins, losses } = this.course.document
+      this.journal = {
+        ...kept,
+        revision: this.course.revision,
+        games: wins + losses,
+        fromEdit: edit.id,
+      }
+      this.durable = localStore.setItem(this.storageKey, JSON.stringify(this.journal))
+    })
   }
 }
 
