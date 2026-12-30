@@ -11,6 +11,7 @@ import {
   type TrafficPage,
 } from '@shared/observability/analytics'
 import { sessionStore } from '@shared/browser-storage'
+import { deviceId, deviceIdOrigin } from '@shared/device-id'
 import { browserEnvironment } from '@shared/observability/browser-environment'
 import { engineDeviceClass } from '../worker/browser-runtime'
 
@@ -258,6 +259,8 @@ export class GameHealth {
       first_in_tab: firstInTab(reason, saved),
       ...(game.matchId ? { match_id: game.matchId } : {}),
       ...(reason === 'runtime' ? runtime : undefined),
+      // An id that ends with the page can be sent no letter.
+      ...(deviceIdOrigin().storage === 'persistent' ? { device_id: deviceId() } : {}),
     })
   }
 

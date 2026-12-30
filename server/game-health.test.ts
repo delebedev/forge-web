@@ -40,11 +40,14 @@ afterEach(() => {
 })
 
 function serve(limiter?: InMemoryRateLimiter) {
-  const { routes, fetch: fallback } = serveRoutes(gameHealthRoutes(limiter), {
-    release: 'abcdef1',
-    trustProxyHeaders: false,
-    playerOf: () => null,
-  })
+  const { routes, fetch: fallback } = serveRoutes(
+    gameHealthRoutes(() => null, limiter),
+    {
+      release: 'abcdef1',
+      trustProxyHeaders: false,
+      playerOf: () => null,
+    },
+  )
   const server = Bun.serve({ hostname: '127.0.0.1', port: 0, routes, fetch: fallback })
   stop = () => void server.stop(true)
   return async (body: unknown) => {
@@ -79,6 +82,23 @@ test('a failure from a page of an older release, which names no browser, is stil
   const { device_id: _device, ...older } = FAILED
   expect(await serve()(older)).toBe(204)
   expect(info).toHaveBeenCalledWith('Game failed', older)
+})
+
+test('only a failure names the account, and only one that is signed in', async () => {
+  const server = testServer()
+  stop = server.stop
+  const { cookie, playerId } = await server.signIn()
+  const logged = async (message: object, headers = {}) => {
+    info.mockClear()
+    expect((await server.post('/api/game-health', message, headers)).status).toBe(204)
+    return info.mock.calls[0]?.[1]
+  }
+  expect(await logged(FAILED, { Cookie: cookie })).toEqual({ ...FAILED, account_id: playerId })
+  expect(await logged(FAILED)).toEqual(FAILED)
+  expect(await logged(READY, { Cookie: cookie })).toEqual(READY)
+
+  server.services.db.run("UPDATE web_players SET email = 'guest-1@guest.local'")
+  expect(await logged(FAILED, { Cookie: cookie })).toEqual(FAILED)
 })
 
 test('an unknown field or value, a missing field or an oversized body writes no line', async () => {

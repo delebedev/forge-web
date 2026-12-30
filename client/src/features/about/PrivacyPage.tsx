@@ -30,6 +30,11 @@ export function PrivacyPage() {
             You can play without one. If you sign in, we keep your email, decks, draft and sealed
             runs, and when you signed in.
           </p>
+          <p>
+            We may leave you a short letter in the game, for example when something you ran into is
+            fixed. It’s addressed to your account or to your browser’s random ID, and we keep when
+            you opened it.
+          </p>
         </section>
         <section>
           <h2>Your visits</h2>
@@ -54,9 +59,11 @@ export function PrivacyPage() {
             computer or with friends: that a game loaded, broke or ended, how long loading and the
             longest wait took, whether it was won, lost or conceded and on which turn, the kind of
             game, how many played and how many of them were people, and the browser, system and
-            version of our site it ran on. They don’t say who played, with which deck or from where.
-            If a game breaks, its ID goes along so we can open that game, and whether it was the
-            first to break in that browser tab. They also get counts of sign-ins: that a code was
+            version of our site it ran on. They don’t say which deck was played or from where. Only
+            the report of a broken game says who was playing. If a game breaks, the report carries
+            the game’s ID, so we can open that game, and whether it was the first to break in that
+            browser tab. It also carries your browser’s random ID, and your account if you’re signed
+            in, so we can write to you about it. They also get counts of sign-ins: that a code was
             sent, worked or failed, and how many accounts are new, but not whose. And they get
             counts of deck imports, that a list opened, was refused or failed, never what was in it,
             and of browsers that can’t run the game.

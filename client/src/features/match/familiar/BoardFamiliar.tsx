@@ -14,29 +14,35 @@ const Visit = lazy<ComponentType<VisitProps>>(() =>
 const isCalm = (board: BoardSnapshot) =>
   board.stack.length === 0 && !board.presentation?.lagging && board.phaseName !== 'Combat'
 
-/** Brings a signed-in player's oldest unread letter to their own board, once in a game. */
+/** Brings the oldest unread letter to this browser or its account to the player's own board, once in a game. */
 export function BoardFamiliar({ board }: { board: BoardSnapshot }) {
   const auth = useAuthSnapshot()
-  const playerId = auth.guest ? undefined : auth.player?.id
+  // Until it is known who is signed in, a letter to them would be missed.
+  const reader = auth.ready ? (auth.player?.id ?? 'signed out') : null
   const matchId = board.currentMatchId
   const playing =
     board.turnNumber > 0 && board.prompt?.kind !== 'mulligan' && !board.gameOver && !board.outcome
-  const [found, setFound] = useState<{ matchId: string; letter: PlayerLetter } | null>(null)
+  const [found, setFound] = useState<{
+    matchId: string
+    reader: string
+    letter: PlayerLetter
+  } | null>(null)
 
   useEffect(() => {
-    if (!playerId || !matchId || !playing || hasVisited(matchId)) {
+    if (!reader || !matchId || !playing || hasVisited(matchId)) {
       return
     }
     const request = new AbortController()
     void oldestLetter(request.signal).then((letter) => {
       if (letter && !request.signal.aborted) {
-        setFound({ matchId, letter })
+        setFound({ matchId, reader, letter })
       }
     })
     return () => request.abort()
-  }, [playerId, matchId, playing])
+  }, [reader, matchId, playing])
 
-  if (!playerId || found?.matchId !== matchId) {
+  // A letter to one account is not shown to the next.
+  if (found?.matchId !== matchId || found.reader !== reader) {
     return null
   }
   return (

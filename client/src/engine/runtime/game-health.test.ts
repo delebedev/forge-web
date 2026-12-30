@@ -5,6 +5,8 @@ import { BrowserReplayCollector } from '@engine/replay/browser-replay-collector'
 import type { BrowserFailureDiagnostic } from '@shared/observability/analytics'
 import * as analytics from '@shared/observability/analytics'
 import { sessionStore } from '@shared/browser-storage'
+import * as device from '@shared/device-id'
+import { deviceId } from '@shared/device-id'
 import * as router from '@shared/router'
 import { FakeSource } from '../testing/fake-source'
 import { availableActions, fullGameState } from '../testing/gre-test-frames'
@@ -37,7 +39,7 @@ const COMMON = [
 ]
 const FIELDS: Record<string, string[]> = {
   'game.ready': [...COMMON, 'load_ms'],
-  'game.failed': [...COMMON, 'phase', 'reason', 'saved', 'first_in_tab', 'match_id'],
+  'game.failed': [...COMMON, 'phase', 'reason', 'saved', 'first_in_tab', 'match_id', 'device_id'],
   'game.ended': [...COMMON, 'result', 'turn', 'max_wait_ms'],
 }
 
@@ -106,6 +108,7 @@ beforeEach(() => {
     spyOn(browserRelease, 'getBrowserRelease').mockResolvedValue({
       releaseId: 'engine-a',
     } as browserRelease.BrowserRelease),
+    spyOn(device, 'deviceIdOrigin').mockReturnValue({ created: false, storage: 'persistent' }),
     spyOn(router, 'reactNavigate').mockImplementation(() => {}),
     spyOn(gameHealth, 'send').mockImplementation((message) => void sent.push({ ...message })),
     spyOn(recovery, 'replayBrowserMatch').mockImplementation(async (_engine, _match, config) => ({
@@ -235,6 +238,19 @@ test('a start that fails twice sends one failure', async () => {
   await start()
   expect(outcomes()).toEqual([['game.failed', 'start', 'asset', false]])
   expect(sent[0]!['match_id']).toBe(session.config!.matchId)
+})
+
+test('a failure names the browser only when its id outlives the page', () => {
+  const lose = () => {
+    const game = { statsId: crypto.randomUUID(), matchId: MATCH, gameType: 'constructed', size }
+    gameHealth.failed(game, 'runtime')
+    return sent.at(-1)!
+  }
+  expect(lose()['device_id']).toBe(deviceId())
+
+  spies.push(spyOn(device, 'deviceIdOrigin').mockReturnValue({ created: true, storage: 'memory' }))
+  expect(lose()).not.toHaveProperty('device_id')
+  sent.pop()
 })
 
 test('a start its automatic retry saved sends the failure, marked saved, and ready', async () => {

@@ -20,6 +20,7 @@ const letter = {
 type Reply = () => Response | Promise<Response>
 let letters: Reply
 let asked: string[]
+let devices: (string | null)[]
 
 const meta = {
   title: 'Gameplay/Familiar',
@@ -37,6 +38,7 @@ const meta = {
   beforeEach: async () => {
     letters = () => Response.json([letter])
     asked = []
+    devices = []
     sessionStorage.removeItem('forgeweb:familiar:visited')
     const fetch = window.fetch
     window.fetch = Object.assign(
@@ -52,6 +54,7 @@ const meta = {
           return fetch.call(window, input, init)
         }
         asked.push(`${init?.method ?? 'GET'} ${pathname}`)
+        devices.push(new Headers(init?.headers).get('X-Device-Id'))
         return pathname === '/api/letters' ? letters() : new Response(null, { status: 204 })
       },
       { preconnect: () => {} },
@@ -401,18 +404,38 @@ export const NoLetter: Story = {
       await expect(familiar()).toBeNull()
       await expect(authStore.isAuthenticated).toBe(true)
     }
-    // Nobody signed in: not even a request.
-    authStore.clear()
-    asked = []
-    const { answers } = await openBoard(mount, fleshgorger)
-    await passWithSpace(answers)
-    await expect(asked).toEqual([])
+  },
+}
 
-    // A guest has a player id, but no letters.
+export const SignedOut: Story = {
+  name: 'Signed out, a letter to the browser',
+  play: async ({ mount }) => {
+    authStore.clear()
+    await openBoard(mount, fleshgorger)
+    await phase('waiting')
+    await expectNothingCovered()
+    const sheet = await takeLetter()
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Feed it to him' }))
+    await gone()
+    await expect(asked).toEqual(['GET /api/letters', 'POST /api/letters/letter-1/read'])
+    const sent = new Set(devices)
+    await expect([...sent]).toEqual([localStorage.getItem('forge.deviceId')])
+
+    // An anonymous session is no account; its browser still gets letters.
     await authStore.refresh()
     await expect(authStore.guest).toBe(true)
-    const guest = await openBoard(mount, fleshgorger)
-    await passWithSpace(guest.answers)
-    await expect(asked).toEqual([])
+    await openBoard(mount, fleshgorger)
+    await phase('waiting')
+  },
+}
+
+export const AnotherAccount: Story = {
+  name: 'Another account signs in while he waits',
+  play: async ({ mount }) => {
+    await openBoard(mount, fleshgorger)
+    await phase('waiting')
+    letters = () => Response.json([])
+    authStore.setAuthenticated({ id: 'player-2', name: 'Player' })
+    await waitFor(() => expect(familiar()).toBeNull())
   },
 }
