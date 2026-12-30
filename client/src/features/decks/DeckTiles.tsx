@@ -319,7 +319,7 @@ export function DeckTiles({
                     name={deck.name}
                     cardCount={deck.stats.totalCards}
                     colors={full?.colors ?? deck.colors}
-                    cover={(deck.commandZone?.[0] ?? full?.cards[0] ?? deck.cards[0])?.name}
+                    cover={(deck.cards[0] ?? deck.commandZone?.[0] ?? full?.cards[0])?.name}
                     about={
                       commander
                         ? 'Commander'

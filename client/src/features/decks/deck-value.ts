@@ -28,7 +28,7 @@ export type DeckContent = {
   companions?: LibraryCard[]
   commandZone: LibraryCard[]
 }
-export type SavedDeck = DeckDetail & DeckContent
+export type SavedDeck = DeckDetail & DeckContent & { coverName?: string }
 /** The draft keeps the account that authorized its edit, even across a later sign-in. */
 
 export function libraryCard(card: DraftCard, quantity: number): LibraryCard {
@@ -200,14 +200,16 @@ export function savedDeck(
 }
 
 export function deckSummary(deck: SavedDeck): DeckSummary {
-  const cover = [...deck.commandZone, ...deck.cards].find((card) => card.metadataAvailable)
+  const cover = deck.coverName
+    ? undefined
+    : [...deck.commandZone, ...deck.cards].find((card) => card.metadataAvailable)
   return {
     id: deck.id,
     name: deck.name,
     metadataComplete: deck.metadataComplete,
     description: deck.description,
     format: deck.format,
-    coverName: cover?.name,
+    coverName: deck.coverName ?? cover?.name,
     ...(cover?.printing && { coverPrinting: cover.printing }),
     set: null,
     colors: deck.colors,

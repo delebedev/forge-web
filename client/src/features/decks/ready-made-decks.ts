@@ -13,10 +13,15 @@ export function isReadyMadeDeck(id: string | undefined): boolean {
 }
 
 function readyMadeDecks(index: CardIndex | null): SavedDeck[] {
-  return BUNDLED.map(({ id, name, content, description }) => {
+  return BUNDLED.map(({ id, name, content, description, cards: [cover] }) => {
     const list = { id, playerId: '', ...parseStarterDeck(name, content ?? '').request }
     const deck = savedDeck(list, cardMetadata([list], index))
-    return { ...deck, description: description ?? deck.description, userOwned: false }
+    return {
+      ...deck,
+      description: description ?? deck.description,
+      ...(cover && { coverName: cover.name }),
+      userOwned: false,
+    }
   })
 }
 
