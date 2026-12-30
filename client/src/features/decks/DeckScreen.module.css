@@ -93,7 +93,8 @@ button.name::after {
   font-size: 13px;
 }
 
-/* Comes and goes while the player works on the deck, so it lies over the end of the piles. */
+/* Comes and goes while the player works on the deck, so it lies over the end of the
+ * piles and, on a narrow screen, of the cards to add. Both lists scroll clear of it. */
 .unchecked {
   position: absolute;
   bottom: max(12px, env(safe-area-inset-bottom));
@@ -102,12 +103,21 @@ button.name::after {
   display: flex;
   align-items: center;
   gap: 12px;
+  max-width: calc(100% - 48px);
   margin: 0;
   padding: 6px 6px 6px 14px;
   border: 1px solid var(--public-line);
   border-radius: 8px;
   background: var(--public-surface);
   font-size: 13px;
+}
+
+.unchecked > span {
+  padding-right: 8px;
+}
+
+.unchecked ~ .body {
+  --note-space: 72px;
 }
 
 .unchecked ~ .body .piles {

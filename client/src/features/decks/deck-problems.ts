@@ -21,6 +21,7 @@ export function useLegality(deck: DeckContent, wanted: boolean, checker?: Deckli
     errors: string[]
     unavailable: boolean
     unsupported: string | undefined
+    engineFailed: boolean
   }>()
   const [attempt, setAttempt] = useState(0)
   const found = (cards: LibraryCard[]) => cards.filter((card) => !isUnknown(card))
@@ -45,6 +46,7 @@ export function useLegality(deck: DeckContent, wanted: boolean, checker?: Deckli
               !result.ok && result.unavailable === 'browser_unsupported'
                 ? result.errors[0]
                 : undefined,
+            engineFailed: !result.ok && result.unavailable === 'checker_failed',
           })
         }
       })
@@ -62,6 +64,8 @@ export function useLegality(deck: DeckContent, wanted: boolean, checker?: Deckli
     unavailable: asks && !!answer?.unavailable,
     /** What to tell a player whose browser cannot run the engine; asking again cannot help. */
     unsupported: asks ? answer?.unsupported : undefined,
+    /** This browser's own engine failed, not the one of a table's host. */
+    engineFailed: asks && !!answer?.engineFailed,
     retry: () => {
       setAnswer(undefined)
       setAttempt((now) => now + 1)
