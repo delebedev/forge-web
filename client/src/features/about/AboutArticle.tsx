@@ -1,7 +1,7 @@
 import type { MouseEventHandler, ReactNode } from 'react'
 import type articleStyles from './AboutPage.module.css'
 
-/** The build renders the same article without the host-specific contact form. */
+/** The build renders the same article without the app’s contact section. */
 export function AboutArticle({
   styles = {},
   follow,
