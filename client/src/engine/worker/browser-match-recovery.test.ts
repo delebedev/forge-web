@@ -1047,9 +1047,18 @@ it('resumes again after a resumed game was played on', async () => {
   expect((await savedAndReplayed({ playedOn: true })).checkpoint).toMatchObject({ stateId: 5 })
 })
 
-it.each(['before', 'after', 'mid-turn'] as const)(
-  'resumes when the reply to a settings change came %s, and the replay gets it after the board',
+it.each(['before', 'after'] as const)(
+  'resumes when the reply to a settings change came %s the answer, by the engine check alone',
   async (settingsReply) => {
-    expect((await savedAndReplayed({ settingsReply })).checkpoint).toMatchObject({ stateId: 3 })
+    const save = (plan: ReplayPlan) => {
+      plan.target!.fingerprint = 'another page'
+    }
+    const { checkpoint } = await savedAndReplayed({ settingsReply, save })
+    expect(checkpoint).toMatchObject({ stateId: 3 })
   },
 )
+
+it('resumes by the board when a settings reply renumbered a computer turn', async () => {
+  const { checkpoint } = await savedAndReplayed({ settingsReply: 'mid-turn' })
+  expect(checkpoint).toMatchObject({ stateId: 3 })
+})
