@@ -371,7 +371,7 @@ test('rebuilding partial rows without line numbers keeps the edition for the sec
   const checked: string[] = []
   await readList(text, undefined, async (list) => {
     checked.push(list)
-    if (list === text)
+    if (list === text) {
       return {
         mainboard: [],
         sideboard: [],
@@ -388,6 +388,7 @@ test('rebuilding partial rows without line numbers keeps the edition for the sec
           { name: 'Unlisted Example', quantity: 1, section: 'main', resolved: false },
         ],
       }
+    }
     return {
       mainboard: [{ name: 'Forest', quantity: 1 }],
       sideboard: [],
