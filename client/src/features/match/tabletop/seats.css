@@ -39,6 +39,8 @@
 }
 
 .tabletop-surface {
+  #eliminated { display: none }
+
   #opponent-fields:not([hidden]) {
     grid-area: 1 / 1 / 3 / 2;
     display: grid;
@@ -156,12 +158,58 @@
   }
 
   @media (min-width: 920px) and (min-height: 590px) {
+    #eliminated:has(span) {
+      position: absolute;
+      z-index: 7;
+      top: 40px;
+      left: var(--edge);
+      display: flex;
+      gap: 8px;
+      max-width: min(32%, calc(48% - 210px));
+      white-space: nowrap;
+      font: 500 var(--caption-size)/1.35 var(--public-body);
+      color: var(--secondary);
+    }
+
+    #eliminated span {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      color: var(--ink);
+      opacity: .8;
+    }
+
+    #eliminated span + span::before { content: '·'; margin-right: 8px }
+
+    .opponent-field { flex: 1 1 0px }
+    .opponent-field + .opponent-field { border-left: 0 }
+    .opponent-field:not([data-eliminated]) ~ .opponent-field:not([data-eliminated]) { border-left: 1px solid var(--line) }
+    .opponent-field[data-eliminated] {
+      flex-grow: 0;
+      visibility: hidden;
+      overflow: hidden;
+      padding: 0;
+      border: 0;
+    }
+
+    /* A hidden badge still has a box. Remove the endpoint for spells aimed at a departed seat. */
+    .opponent-field[data-eliminated] .opponent-heading { display: none }
+
+    @media (prefers-reduced-motion: no-preference) {
+      .opponent-field { transition: flex-grow 380ms cubic-bezier(.28,.7,.24,1) }
+      #eliminated span { animation: seat-out 250ms 80ms backwards }
+    }
+
     #game[data-tabletop=pod] {
       --rail: clamp(164px, 16cqw, 252px);
 
-      #opponent-fields {
-        margin-inline: calc(0px - var(--rail));
+      #opponent-fields:not([hidden]) {
+        display: flex;
+        margin-left: calc(0px - var(--rail));
+        margin-right: calc(var(--turn-clearance, 0px) - var(--rail));
       }
+
+      .seat-identity strong { font-size: var(--body-size) }
+      .opponent-markers { padding-inline: 2px }
 
       #field {
         grid-template-rows: 22% 29% 7% 25% 17%;
@@ -185,3 +233,5 @@
     }
   }
 }
+
+@keyframes seat-out { from { opacity: 0; transform: translateY(4px) } }

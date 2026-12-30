@@ -106,6 +106,13 @@
   .board:is([data-player-count="3"], [data-player-count="4"]) .matchState {
     left:clamp(18px,2vw,40px); top:30px; transform:none; max-width:24%;
   }
+  .board:has(:global(#eliminated span)) .matchState {
+    top:17px;
+    max-width:min(32%, calc(48% - 210px));
+  }
+  @media (prefers-reduced-motion:no-preference) {
+    .matchState { transition:top 250ms ease }
+  }
   .board:has(:global(.tabletop-surface[data-deal=front])) .matchState,
   .board[data-player-count="4"]:has(.matchContext) .matchState { clip-path:inset(50%) }
   .board:not([data-turn="0"]) :global(#timing) { display:none }

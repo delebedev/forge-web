@@ -1,7 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
-import { expect, fn, userEvent, waitFor, within } from 'storybook/test'
+import { expect, fireEvent, fn, userEvent, waitFor, within } from 'storybook/test'
 import type { PromptBinding } from '@engine/runtime/prompts/family'
 import { TablePeopleContext, type TablePeople } from '@features/match/people'
+import { createFixture } from './fixture-builder'
 import { BoardStory, type BoardStoryProps } from './BoardStory'
 import {
   COMPUTER,
@@ -203,9 +204,111 @@ export const WithoutPeople: Story = {
   args: { people: null, privateTable: undefined },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
-    await waitFor(() => expect(plate(canvasElement, 2)).toHaveTextContent("Kraum, Ludevic's Opus"))
+    const kraum = await canvas.findByText('Kraum', { selector: '[data-seat-name]' })
+    await expect(kraum).toHaveAttribute('title', "Kraum, Ludevic's Opus")
+    await expect(kraum).toHaveTextContent(/^Kraum$/)
     await expect(canvas.getByLabelText('Match status')).toHaveTextContent(
       'Muldrotha, the Gravetide’s turn',
     )
+  },
+}
+
+function afterElimination(out: number[]): Story {
+  const board = tableBoard({ active: 4, out })
+  // A spell can still refer to a player who has left while it waits on the stack.
+  const { stack, stackCount, targetArrows } = targeting
+  return {
+    args: {
+      board: {
+        ...board,
+        stack,
+        stackCount,
+        targetArrows: targetArrows.map((a) => ({ ...a, to: '3' })),
+      },
+    },
+    play: async ({ canvasElement }) => {
+      if (!matchMedia('(min-width: 920px) and (min-height: 590px)').matches) {
+        return
+      }
+      await waitFor(async () => {
+        const survivor = plate(canvasElement, 4)!
+        const width = survivor.parentElement!.clientWidth
+        await expect(width).toBeGreaterThan(0)
+        const summary = canvasElement.querySelector('#eliminated')
+        await expect(summary).toBeVisible()
+        for (const id of [2, 3, 4]) {
+          const seat = plate(canvasElement, id)!
+          if (out.includes(id)) {
+            await expect(seat).not.toBeVisible()
+            await expect(summary).toHaveTextContent(tablePeople().names.get(id)!)
+          } else {
+            await expect(Math.abs(seat.offsetWidth - width / (3 - out.length))).toBeLessThan(2)
+          }
+        }
+        await expect(
+          plate(canvasElement, 3)!.querySelector('[data-life]')!.getBoundingClientRect().width,
+        ).toBe(0)
+        await expect(canvasElement.querySelector('[data-kind="spell"]')).toBeNull()
+      })
+    },
+  }
+}
+
+export const OneOpponentOut: Story = {
+  ...afterElimination([3]),
+  tags: ['check-render'],
+}
+
+export const TwoOpponentsOut: Story = {
+  ...afterElimination([3, 2]),
+  tags: ['check-render'],
+}
+
+const fixture = createFixture(4000)
+const bolt = fixture.card('Lightning Bolt', { mana: '{R}', type: 'Instant', playable: true })
+const cast = fixture.action('Cast Lightning Bolt', { card: bolt })
+
+export const PressAcrossResize: Story = {
+  args: {
+    board: { ...tableBoard({ active: 1 }), hand: [bolt], canPass: true, legalActions: [cast] },
+    onLegalAction: fn(),
+  },
+  play: async ({ canvasElement: root, args }) => {
+    const card = await within(root).findByRole('button', { name: 'Cast Lightning Bolt' })
+    const frame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))
+    const pressAcross = async (area: HTMLElement) => {
+      const box = card.getBoundingClientRect()
+      const at = {
+        clientX: box.left + box.width / 2,
+        clientY: Math.min(box.top + box.height / 2, innerHeight - 20),
+        button: 0,
+        isPrimary: true,
+        pointerId: 1,
+      }
+      // Synthetic pointer events cannot request native capture.
+      const capture = card.setPointerCapture
+      card.setPointerCapture = fn()
+      try {
+        await fireEvent.pointerDown(card, at)
+        const before = area.offsetWidth
+        area.style.maxWidth = '80%'
+        await frame()
+        await frame()
+        await expect(area.offsetWidth).toBeLessThan(before)
+        await fireEvent.pointerUp(card, at)
+      } finally {
+        card.setPointerCapture = capture
+        area.style.removeProperty('max-width')
+      }
+    }
+    await frame()
+    await frame()
+    await pressAcross(root.querySelector<HTMLElement>('#field')!)
+    await expect(args.onLegalAction).not.toHaveBeenCalled()
+    await frame()
+    await frame()
+    await pressAcross(plate(root, 3)!.querySelector<HTMLElement>('.row')!)
+    await expect(args.onLegalAction).toHaveBeenCalledTimes(1)
+    await expect(args.onLegalAction).toHaveBeenCalledWith(cast)
   },
 }

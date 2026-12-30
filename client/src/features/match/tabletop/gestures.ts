@@ -441,7 +441,17 @@ export function bindGestures(byId: ById, input: Input, signal: AbortSignal) {
   window.addEventListener('blur', reset, { signal })
   return {
     release: reset,
-    resize: disarmTap,
+    resize(entries?: ResizeObserverEntry[]) {
+      // A departing seat resizes the far lanes on every animation frame.
+      // Only cancel a press if its own lane or the whole battlefield moved.
+      const pressed = gesture?.el
+      if (
+        pressed &&
+        (!entries || entries.some(({ target }) => target === field || target.contains(pressed)))
+      ) {
+        disarmTap()
+      }
+    },
     transition(next: Scene) {
       const previous = input.scene
       if (

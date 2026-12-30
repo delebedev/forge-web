@@ -282,3 +282,23 @@ test('an attachment on a watched board names the near player, who is "You" in a 
   expect(controllerText(near)).toBe('You control')
   expect(controllerText({ mine: false, controller: 2 })).toBe('Opponent controls')
 })
+
+test('compact plate labels distinguish commanders with the same short name', () => {
+  const board = tableBoard({ out: [2] })
+  const seatBoards = board.seatBoards!.map((seat) => {
+    if (seat.player.seatId === 2) {
+      return { ...seat, commanderNames: ["Atraxa, Praetors' Voice"] }
+    }
+    if (seat.player.seatId === 3) {
+      return { ...seat, commanderNames: ['Atraxa, Grand Unifier'] }
+    }
+    return seat
+  })
+  const scene = project({ ...board, seatBoards }, 'priority', '')
+  expect(scene.seats.map((s) => s.compactName)).toEqual([
+    'You',
+    'Seat 2',
+    'Seat 3',
+    'Tymna the Weaver',
+  ])
+})
