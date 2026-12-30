@@ -106,12 +106,12 @@ export function formatWait(seconds: number): string {
 }
 
 /** Players answer one at a time and the board does not say whose turn it is, so only a single other player is named. */
-export function openingWaitText(kept: boolean, others?: readonly string[]) {
-  const many = !!others && others.length > 1
+export function openingWaitText(kept: boolean, others: readonly string[]) {
+  const many = others.length > 1
   return {
     heading: many
       ? 'The other players are choosing their opening hands'
-      : `${others?.[0] ?? 'Your friend'} is choosing their opening hand`,
+      : `${others[0]} is choosing their opening hand`,
     detail: kept
       ? many
         ? 'The game starts when everyone is done.'
@@ -128,7 +128,7 @@ export function FriendOpeningWait({
 }: {
   kept: boolean
   /** The other people at a private table, by name. */
-  others?: readonly string[]
+  others: readonly string[]
 }) {
   const { heading, detail } = openingWaitText(kept, others)
   const seconds = useElapsedSeconds()

@@ -7,7 +7,7 @@ import { cardImageRoutes, type CardImageIndex } from './card-images.ts'
 import { courseRecordRoutes, type CourseRecordStore } from './course-records.ts'
 import { deckRoutes, type DeckStore } from './decks.ts'
 import { SOCKET_LIMITS } from './friend-access.ts'
-import type { FriendRelay, FriendSocketData } from './friends.ts'
+import type { FriendRelay } from './friends.ts'
 import { gameHealthRoutes } from './game-health.ts'
 import { clientIp, json, serveRoutes, type HttpOptions, type Routes } from './platform/http.ts'
 import { replayRoutes } from './replays/routes.ts'
@@ -60,7 +60,7 @@ export function productRoutes(services: WebServices, friends: FriendRelay | null
   }
 }
 
-type RelaySocketData = FriendSocketData | TableSocketData | PodSocketData
+type RelaySocketData = TableSocketData | PodSocketData
 type RelaySocket = ServerWebSocket<RelaySocketData>
 
 export function startHttpServer(
@@ -96,12 +96,11 @@ export function startHttpServer(
   if (friends === null) {
     return Bun.serve<RelaySocketData>({ hostname, port, routes, fetch })
   }
-  const { pods, tables, websocket: rooms } = friends
+  const { pods, tables } = friends
   const atTable = (socket: RelaySocket): socket is ServerWebSocket<TableSocketData> =>
     'place' in socket.data
   const atPod = (socket: RelaySocket): socket is ServerWebSocket<PodSocketData> =>
     'pod' in socket.data
-  const inRoom = (socket: RelaySocket) => socket as ServerWebSocket<FriendSocketData>
   return Bun.serve<RelaySocketData>({
     hostname,
     port,
@@ -115,9 +114,6 @@ export function startHttpServer(
       if (tables.matches(url)) {
         return tables.upgrade(req, url, server, ip())
       }
-      if (friends.matches(url)) {
-        return friends.upgrade(req, url, server, ip(), playerOf(req))
-      }
       return fetch(req, server)
     },
     websocket: {
@@ -129,7 +125,6 @@ export function startHttpServer(
         if (atTable(socket)) {
           return tables.open(socket)
         }
-        rooms.open?.(inRoom(socket))
       },
       message: (socket, data) => {
         if (atPod(socket)) {
@@ -138,19 +133,17 @@ export function startHttpServer(
         if (atTable(socket)) {
           return tables.message(socket, data)
         }
-        rooms.message(inRoom(socket), data)
       },
       pong: (socket) => {
         socket.data.lastPong = Date.now()
       },
-      close: (socket, code, reason) => {
+      close: (socket) => {
         if (atPod(socket)) {
           return pods.close(socket)
         }
         if (atTable(socket)) {
           return tables.close(socket)
         }
-        rooms.close?.(inRoom(socket), code, reason)
       },
     },
   })

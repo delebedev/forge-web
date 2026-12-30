@@ -4,12 +4,9 @@ import { useState } from 'react'
 import type { BoardSnapshot } from '@engine/runtime/snapshot'
 import type { LegalAction } from '@engine/state/gre-view-types'
 import type { PromptBinding } from '@engine/runtime/prompts/family'
-import {
-  FRIEND_THINKING_LABEL,
-  THINKING_LABEL,
-  THINKING_SHOW_AFTER_MS,
-} from '@features/match/board/opponent-thinking'
+import { THINKING_LABEL, THINKING_SHOW_AFTER_MS } from '@features/match/board/opponent-thinking'
 import { keptOpeningIn } from '@features/match/board/FriendOpeningWait'
+import { TablePeopleContext } from '@features/match/people'
 import { Board } from '@features/match/tabletop/Board'
 import { BoardStory, FixtureControls } from './BoardStory'
 import {
@@ -228,13 +225,25 @@ function FriendOpeningFixture({ friend }: { friend: boolean }) {
       : null
   return (
     <>
-      <BoardStory
-        key={mount}
-        board={board}
-        promptBinding={binding}
-        onLegalAction={() => {}}
-        privateTable={friend ? {} : undefined}
-      />
+      <TablePeopleContext.Provider
+        value={
+          friend
+            ? {
+                names: new Map([[board.opponentSeatId, 'Ada']]),
+                computers: new Set(),
+                away: new Set(),
+              }
+            : null
+        }
+      >
+        <BoardStory
+          key={mount}
+          board={board}
+          promptBinding={binding}
+          onLegalAction={() => {}}
+          privateTable={friend ? {} : undefined}
+        />
+      </TablePeopleContext.Provider>
       <FixtureControls>
         <button type="button" onClick={() => setStage('your hand')}>
           Friend decides
@@ -256,7 +265,7 @@ function FriendOpeningFixture({ friend }: { friend: boolean }) {
   )
 }
 
-const FRIEND_OPENING_HEADING = 'Your friend is choosing their opening hand'
+const FRIEND_OPENING_HEADING = 'Ada is choosing their opening hand'
 
 export const FriendOpeningWait: Story = {
   name: 'Friend opening wait',
@@ -279,7 +288,7 @@ export const FriendOpeningWait: Story = {
     await canvas.findByText('0:01', undefined, { timeout: 2500 })
     // A second of quiet is past the thinking line's delay: the panel replaces it.
     await expect(canvas.queryByText(THINKING_LABEL)).toBeNull()
-    await expect(canvas.queryByText(FRIEND_THINKING_LABEL)).toBeNull()
+    await expect(canvas.queryByText('Ada is thinking')).toBeNull()
 
     await userEvent.click(canvas.getByRole('button', { name: 'Friend decides' }))
     await expect(canvas.queryByRole('heading', { name: FRIEND_OPENING_HEADING })).toBeNull()
@@ -301,12 +310,7 @@ export const FriendOpeningWait: Story = {
     await waitFor(() =>
       expect(canvas.queryByRole('heading', { name: FRIEND_OPENING_HEADING })).toBeNull(),
     )
-    // The game names the other player as the friend, never as the opponent.
-    await expect(canvas.getByRole('navigation', { name: 'Turn phases' })).toHaveAttribute(
-      'data-friend',
-      'true',
-    )
-    await expect(canvas.getByLabelText('Match status')).toHaveTextContent('Your friend’s turn')
+    await expect(canvas.getByLabelText('Match status')).toHaveTextContent('Ada’s turn')
     await expect(canvas.queryByText('Opponent’s turn')).toBeNull()
     // Play started: the stored keep is gone, so a later remount cannot claim it.
     await expect(keptOpeningIn()).toBeNull()
@@ -329,9 +333,6 @@ export const OpeningWaitAgainstAi: Story = {
     await canvas.findByText(THINKING_LABEL, undefined, { timeout: 4000 })
     await expect(canvas.queryByRole('heading', { name: FRIEND_OPENING_HEADING })).toBeNull()
     await userEvent.click(canvas.getByRole('button', { name: 'Friend keeps' }))
-    await expect(canvas.getByRole('navigation', { name: 'Turn phases' })).not.toHaveAttribute(
-      'data-friend',
-    )
     await expect(canvas.getByLabelText('Match status')).toHaveTextContent('Opponent’s turn')
   },
 }

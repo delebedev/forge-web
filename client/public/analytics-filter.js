@@ -18,7 +18,6 @@ const ROUTE_PATTERNS = [
   '/play/game',
   '/play/limited',
   '/play/friends',
-  '/play/friend',
   '/play/table',
   '/play/replay',
   '/decks/:deckId',
@@ -46,6 +45,7 @@ const forgeWebDisplayMode =
 
 const positionPath = /^\/play\/position(\/|$)/
 const positionDocument = positionPath.test(window.location.pathname)
+// An old invite may still open a 404 with the code in its address.
 const tableDocument = /^\/play\/(friends?|table)(\/|$)/.test(window.location.pathname)
 
 // Runs before the external tracker so the first pageview follows the same policy.

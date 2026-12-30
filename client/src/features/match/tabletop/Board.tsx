@@ -239,10 +239,8 @@ export function Board({
     !board.gameOver &&
     board.currentGameType !== 'puzzle' &&
     (!board.connectionClose || board.connectionClose.category === 'transient')
-  // A table's names replace every "Your friend"; computer players answer their opening hands at once.
-  const friend = !!privateTable && !people
-  const others = people ? otherPeople(board, people) : undefined
-  const awaitsPeople = friend || !!others?.length
+  const others = people ? otherPeople(board, people) : []
+  const awaitsPeople = others.length > 0
   const friendOpening = awaitsPeople && interactive && !replay && waitingForFriendOpening(board)
   const [binding, keptHand] = useKeptHand(
     awaitsPeople ? (commands?.binding ?? null) : null,
@@ -252,7 +250,6 @@ export function Board({
   const phases = (
     <PhaseRail
       seat={yourTurn ? 'self' : 'opponent'}
-      friend={friend}
       taking={!!board.turnNumber}
       phaseName={board.phaseName}
       stepName={board.stepName}
@@ -286,7 +283,6 @@ export function Board({
     replay,
     spectator: !interactive,
     view,
-    friend,
     names,
   }
   return (
@@ -476,7 +472,6 @@ export function Board({
       <TableNotices
         board={board}
         live={interactive && !replay}
-        friend={friend}
         people={people}
         names={names}
         opening={friendOpening}
@@ -494,7 +489,7 @@ export function Board({
             {board.turnNumber === 0
               ? ''
               : interactive || soloReview || (board.seatBoards && !yourTurn)
-                ? turnText(board, friend, names)
+                ? turnText(board, names)
                 : yourTurn
                   ? 'Near side'
                   : 'Far side'}

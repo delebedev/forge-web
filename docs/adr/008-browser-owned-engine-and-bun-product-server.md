@@ -25,8 +25,8 @@ server fallback. Replays reuse the same board through a read-only frame source.
 The product server is TypeScript on Bun under `server/`. It imports nothing from
 Leyline, constructs no games and serves only product HTTP routes. The Zod
 schemas in `server/contract/wire-schemas.ts` are the single HTTP contract, except
-for tables of up to four people (`/api/friends/tables`), which keep theirs beside their
-socket messages in `table-wire.ts`. The
+for friends' tables and shared draft pods, which keep theirs beside their
+socket messages in `table-wire.ts` and `pod-wire.ts`. The
 server keeps the Flyway-compatible migration history of the database it
 inherited.
 
@@ -39,4 +39,4 @@ inherited.
   the browser lifecycle analytics and the browser support preflight.
 - Rule enforcement is not authoritative against a modified client. Solo play,
   puzzles and limited progression trust the browser outcome.
-- Gameplay has no WebSocket transport and no server-side match state.
+- The server holds no engine state. Friends' tables relay game messages over a WebSocket.

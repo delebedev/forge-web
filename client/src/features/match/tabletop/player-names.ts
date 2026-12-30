@@ -67,13 +67,13 @@ export function commanderLabel(seat: SeatBoard) {
 }
 
 /** Match the name on the active player's plate, including at a computer table. */
-export function turnText(board: BoardSnapshot, friend: boolean, names?: PlayerNames): string {
+export function turnText(board: BoardSnapshot, names?: PlayerNames): string {
   const id = board.activeSeatId
   if (id === board.viewerSeatId) {
     return 'Your turn'
   }
   const seat = board.seatBoards?.find((s) => s.player.seatId === id)
-  const name = names?.get(id) ?? (friend ? 'Your friend' : seat ? commanderLabel(seat) : 'Opponent')
+  const name = names?.get(id) ?? (seat ? commanderLabel(seat) : 'Opponent')
   return name + '’s turn'
 }
 

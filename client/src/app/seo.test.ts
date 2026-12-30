@@ -37,7 +37,6 @@ test('challenge and utility routes are noindex', () => {
     'decks',
     'game',
     'match',
-    'friend',
     'friends',
     'table',
     'dev',
@@ -77,7 +76,6 @@ test('valid initial routes never flash a not-found page before JavaScript mounts
     '/decks',
     '/decks/my-deck',
     '/match/constructed',
-    '/play/friend',
     '/play/friends',
     '/play/table',
   ]) {
@@ -95,6 +93,7 @@ test('valid initial routes never flash a not-found page before JavaScript mounts
     '/roadmap',
     '/dev/board',
     '/challenges',
+    '/play/friend',
     '/play/replay',
     '/toString',
   ]) {

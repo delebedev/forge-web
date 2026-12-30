@@ -114,87 +114,11 @@ export type ParseDecklistErrorResponse = z.infer<typeof ParseDecklistErrorRespon
 
 export const FriendAvailabilitySchema = z.object({ enabled: z.boolean() })
 export const FriendStatusSchema = z.object({ enabled: z.literal(true) })
-export const FriendRoomSchema = z.object({
-  code: z.string().regex(/^[0-9a-f]{32}$/),
-  expiresAt: z.number().int().positive(),
-})
-export type FriendRoom = z.infer<typeof FriendRoomSchema>
-
-export const FriendRelayEventSchema = z.discriminatedUnion('type', [
-  z.object({ type: z.literal('ready'), role: z.enum(['host', 'guest']) }),
-  z.object({ type: z.literal('peer-joined') }),
-  z.object({ type: z.literal('peer-left') }),
-  z.object({ type: z.literal('guest-expired') }),
-])
-export type FriendRelayEvent = z.infer<typeof FriendRelayEventSchema>
-
-/**
- * The close code a host browser uses when it closes its own table. The close reason reads
- * `<stage> <cause> <games>`: where the table was, why the host closed it, and how many games
- * started there. The relay logs these three fields and nothing else from the close.
- */
-export const FRIEND_HOST_CLOSE = 4000
-export const FriendHostCloseSchema = z.object({
-  stage: z.enum(['lobby', 'loading', 'playing', 'finished']),
-  cause: z.enum(['close', 'left', 'guest-left', 'claimed', 'away', 'failed', 'protocol']),
-  games: z.number().int().min(0).max(999),
-})
-export type FriendHostClose = z.infer<typeof FriendHostCloseSchema>
-
-/**
- * Peer packets between the two browsers: a kind byte, then a JSON control (0) or a GRE frame
- * after its big-endian 32-bit round (1).
- */
-export const FRIEND_CONTROL_PACKET = 0
-export const FRIEND_FRAME_PACKET = 1
-export const FRIEND_FRAME_HEADER = 5
-
-type FriendStage = FriendHostClose['stage']
-const STAGE_CONTROL = /^\0\{"kind":"(loading|start|finished|vote|reset)"/
-const STAGE_OF_CONTROL: Record<string, FriendStage> = {
-  loading: 'loading',
-  start: 'playing',
-  finished: 'finished',
-  vote: 'finished',
-  reset: 'lobby',
-}
-
-/**
- * What one peer packet says about where its table is, for the relay's log: a game frame's round,
- * or the stage a `loading`, `start`, `finished`, `vote` or `reset` control moves the table to.
- * It reads the kind byte, the round and a control's leading `kind`, never more.
- */
-export function friendPacketStage(bytes: Uint8Array): { round?: number; stage?: FriendStage } {
-  if (bytes[0] === FRIEND_FRAME_PACKET && bytes.byteLength >= FRIEND_FRAME_HEADER) {
-    return { round: new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength).getUint32(1) }
-  }
-  if (bytes[0] !== FRIEND_CONTROL_PACKET) {
-    return {}
-  }
-  const head = String.fromCharCode(...bytes.subarray(0, 24))
-  const kind = STAGE_CONTROL.exec(head)?.[1]
-  return kind === undefined ? {} : { stage: STAGE_OF_CONTROL[kind] }
-}
-
-export function hostCloseReason({ stage, cause, games }: FriendHostClose): string {
-  return `${stage} ${cause} ${games}`
-}
-
-/** The host's own account of where its table was when it closed, if it said. */
-export function readHostClose(code: number, reason: string): FriendHostClose | undefined {
-  const [stage, cause, games, ...rest] = reason.split(' ')
-  if (code !== FRIEND_HOST_CLOSE || rest.length > 0 || !/^\d{1,3}$/.test(games ?? '')) {
-    return undefined
-  }
-  const parsed = FriendHostCloseSchema.safeParse({ stage, cause, games: Number(games) })
-  return parsed.success ? parsed.data : undefined
-}
 
 /** JSON response bodies by endpoint and status. Empty and text responses have no entry. */
 export const responseSchemas = {
   'GET /api/friends/availability': { '200': FriendAvailabilitySchema },
   'GET /api/friends/status': { '200': FriendStatusSchema },
-  'POST /api/friends/rooms': { '201': FriendRoomSchema },
   'GET /api/auth/me': { '200': AuthViewSchema },
   'POST /api/auth/request-code': {},
   'POST /api/auth/verify': { '200': LoginResponseSchema },

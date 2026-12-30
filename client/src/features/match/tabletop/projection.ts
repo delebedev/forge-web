@@ -84,7 +84,6 @@ export function project(
   mulligans = 0,
   paymentHint?: string,
   spectator = false,
-  friend = false,
   names?: PlayerNames,
 ) {
   const seats: NamedSeat[] = (board.seatBoards ?? []).map((seat) => {
@@ -228,7 +227,7 @@ export function project(
   const top = stack[0]
   const rival = activeOpponent
     ? seatName(activeOpponent)
-    : (names?.get(board.opponentSeatId) ?? (friend ? 'Your friend' : 'Opponent'))
+    : (names?.get(board.opponentSeatId) ?? 'Opponent')
   const myTurn = board.activeSeatId === board.viewerSeatId
   const ready = phase === 'mulligan' && prompt?.kind === 'mulligan' && !prompt.waiting
   return {
