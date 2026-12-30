@@ -31,7 +31,8 @@ export function hostFault(error: unknown): {
   const { exceptionClass, crash } = browserFailureDetails(error)
   const { runtime_operation, error_class, error_message } = RuntimeHealthDetailSchema.shape
   const knownClass = error_class.safeParse(exceptionClass.split('.').at(-1)).data
-  const knownMessage = error_message.safeParse(crash?.slice(exceptionClass.length + 2)).data
+  const message = crash?.slice(exceptionClass.length + 2).replace(/ \(evaluating …\)$/, '')
+  const knownMessage = error_message.safeParse(message).data
   return {
     reason,
     runtime: {

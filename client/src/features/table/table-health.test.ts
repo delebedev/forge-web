@@ -345,6 +345,26 @@ test('an engine error that contains free text names its class without sending th
   expect(JSON.stringify(sent)).not.toContain('a private deck list')
 })
 
+test('a running table reports the known trap but not its Safari expression', async () => {
+  const crash = await hostPlaying()
+  Socket.last.say(table(HOST, 'playing'))
+  hand(HOST)
+  const trap = new BrowserEngineFailure("RuntimeError: ref.cast failed (evaluating 'e(t,n)')", {
+    category: 'runtime',
+    operation: 'match',
+    kind: 'engine-error',
+    lastStage: 'match-started',
+  })
+  crash(trap)
+  expect(outcomes()).toEqual(['game.ready', failed('play', 'runtime')])
+  expect(sent[1]).toMatchObject({
+    runtime_operation: 'match',
+    error_class: 'RuntimeError',
+    error_message: 'ref.cast failed',
+  })
+  expect(JSON.stringify(sent)).not.toContain('e(t,n)')
+})
+
 test('a table that dies under a player is a failure; one that is closed or stopped is not', () => {
   const fates: [() => void, unknown[]][] = [
     [() => Socket.last.drop('restart'), [failed('play', 'connection')]],
