@@ -1,3 +1,5 @@
+import { PileView } from '../tabletop/zone-piles'
+import { project } from '../tabletop/projection'
 import { midgameBoard } from '../catalogue/fixtures'
 import { currentFace, printedFace } from '@shared/cards/card-faces'
 import { expect, test } from 'bun:test'
@@ -92,4 +94,16 @@ test('a linked planeswalker keeps its starting loyalty', () => {
   const face = printedFace({ ...base, stateLabels: [], layout: 'ordinary' }, walker)
   expect(print(face)).toContain('Loyalty')
   expect(face).toMatchObject({ layout: 'planeswalker', loyalty: '4' })
+})
+
+test('the graveyard drawer prints only the current face', () => {
+  const board = midgameBoard()
+  const card = { ...board.battlefield[0]!, ...front, faceLayout: 'Transform', linkedFaces: [other] }
+  const { piles } = project({ ...board, graveyard: [card] }, 'priority', '')
+  const pile = piles.find((p) => p.own && p.name === 'Graveyard')!
+  const html = renderToStaticMarkup(
+    <PileView pile={pile} piles={piles} inspect={() => {}} open={() => {}} hideArt />,
+  )
+  expect(html).toContain(front.rulesText)
+  expect(html).not.toContain(other.rulesText)
 })

@@ -1,4 +1,5 @@
-import { currentFace, printedFace } from '@shared/cards/card-faces'
+import { linkedCastFace } from './cast-face'
+import { currentFace } from '@shared/cards/card-faces'
 import {
   actionCardIds,
   attachedPermanent,
@@ -11,7 +12,7 @@ import {
   pilesOf,
   promptCandidateIds,
 } from '@features/match/board/board-derive'
-import { ActionType, GameObjectType } from '@engine/generated/gre'
+import { GameObjectType } from '@engine/generated/gre'
 import { sharedAttackChoices } from './turns'
 import type { TableBoard } from './session'
 import type { CardView, ExileLink, LegalAction } from '@engine/state/gre-view-types'
@@ -158,23 +159,13 @@ function playableFace({ face, outsideActions, view }: Card) {
   if (!outsideActions || view.faceDown) {
     return face
   }
-  const linked = outsideActions.some(
-    ({ actionType: type }) =>
-      type === ActionType.CastAdventure ||
-      type === ActionType.CastOmen ||
-      type === ActionType.CastMdfc ||
-      type === ActionType.PlayMdfc,
-  )
-  if (!linked) {
-    return currentFace(face)
+  for (const action of outsideActions) {
+    const linked = linkedCastFace(face, action, true)
+    if (linked) {
+      return outsideActions.length === 1 ? linked : face
+    }
   }
-  const part =
-    face.layout === 'two-faced'
-      ? face.reverseFace
-      : face.layout === 'split'
-        ? face.faces[1]
-        : undefined
-  return outsideActions.length === 1 && part ? printedFace(face, part) : face
+  return currentFace(face)
 }
 
 /** Only the playable face uses the offer. Inspection keeps the printed cost. */

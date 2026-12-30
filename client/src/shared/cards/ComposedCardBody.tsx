@@ -70,6 +70,7 @@ export interface SplitCardBody extends CardBodyBase {
 }
 
 export interface TwoFacedCardBody extends CardBodyBase {
+  grpId?: number
   layout: 'two-faced'
   rulesText: string
   powerToughness?: string
@@ -819,6 +820,7 @@ export function cardBodyFromView(
     return {
       ...base,
       layout: 'two-faced',
+      grpId: card.grpId,
       rulesText,
       powerToughness: card.powerToughness || undefined,
       reverseFace,

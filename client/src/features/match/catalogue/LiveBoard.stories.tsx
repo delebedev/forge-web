@@ -11,7 +11,7 @@ import type { SavedMessages } from '@engine/testing/saved-messages'
 import graveyardExiled from '@engine/testing/saved-messages/graveyard-exiled.json'
 import stackedSpell from '@engine/testing/saved-messages/spell-on-the-stack.json'
 import { boardView } from '@features/match/board/board-view'
-import { layoutViews } from '@shared/cards/ComposedCardBody.stories.fixtures'
+import { layoutViews, otherFaceViews } from '@shared/cards/ComposedCardBody.stories.fixtures'
 import { BoardStory } from './BoardStory'
 import { createFixture } from './fixture-builder'
 import { openingHandBoard } from './fixtures'
@@ -224,8 +224,7 @@ export const MultipartHand: Story = {
       ...multipart,
       fixture.land('Forest'),
       fixture.land('Mountain'),
-      fixture.land('Plains'),
-      fixture.land('Island'),
+      ...otherFaceViews.filter((c) => c.faceLayout === 'Modal' || c.name === 'Delver of Secrets'),
     ]
     const saga = fixture.card('Summon: Valefor', {
       pt: '6/5',
@@ -262,6 +261,8 @@ export const MultipartHand: Story = {
     if (wide) {
       for (const [name, left, right] of [
         ['Dead // Gone', 'Dead', 'Gone'],
+        ['Delver of Secrets', 'Delver of Secrets', 'Insectile Aberration'],
+        ['Shatterskull Smashing', 'Shatterskull Smashing', 'Shatterskull, the Hammer Pass'],
         ['Surgical Suite // Hospital Room', 'Surgical Suite', 'Hospital Room'],
       ]) {
         await waitFor(async () => {

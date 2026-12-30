@@ -4,7 +4,7 @@ import { ActionType, CastingTimeOptionType as Option } from '@engine/generated/g
 import type { CastingPromptView } from '@engine/state/gre-prompt-types'
 import { legalActionKey, type CardView, type LegalAction } from '@engine/state/gre-view-types'
 import { midgameBoard } from '../catalogue/fixtures'
-import { card, type Card } from './cards'
+import { handFace, card, type Card } from './cards'
 import { requiresMenu } from './pieces'
 import type { Scene } from './projection'
 import { CastSheet, loyaltyVersions, offeredVersions, offerOf } from './casting'
@@ -588,4 +588,48 @@ test('a cast uses the reverse illustration as a unit or borrows the entire front
   }
   expect(reverse()).toEqual(front)
   expect(reverse({ imageUrl: 'back.jpg' })).toEqual({ imageUrl: 'back.jpg' })
+})
+
+test('outside tiles and choices keep an already projected land or Omen face', () => {
+  const view = midgameBoard().battlefield[0]!
+  const side = (name: string, typeLine: string, grpId: number) => ({
+    name,
+    typeLine,
+    grpId,
+    rulesText: name + ' rules',
+    manaCost: '',
+    powerToughness: '',
+  })
+  const dragon = side('Riling Dawnbreaker', 'Creature — Dragon', 1)
+  const roar = side('Signaling Roar', 'Sorcery — Omen', 2)
+  const fury = side("Kazuul's Fury", 'Instant', 3)
+  const cliffs = side("Kazuul's Cliffs", 'Land', 4)
+  const sent: (string | undefined)[] = []
+  for (const [faceLayout, front, back, actionType] of [
+    ['Modal', fury, cliffs, ActionType.PlayMdfc],
+    ['Omen', dragon, roar, ActionType.CastOmen],
+  ] as const) {
+    const projected = card({ ...view, ...back, faceLayout, linkedFaces: [front] })
+    const main = card({ ...view, ...front, faceLayout, linkedFaces: [back] })
+    const make = (c: Card, type: ActionType) =>
+      offerOf(
+        {
+          actionType: type,
+          grpId: c.view.grpId,
+          instanceId: c.id,
+          cardName: c.name,
+          label: c.name,
+        } as LegalAction,
+        c.face,
+      )
+    const offer = make(projected, actionType)
+    const source = { ...projected, outsideActions: [offer.action], zone: 'Exile' }
+    expect(handFace(source)).toMatchObject({ name: back.name, rulesText: back.rulesText })
+    const offers = [offer, make(main, ActionType.Cast)]
+    const versions = offeredVersions({ card: source, offers, close: (key) => sent.push(key) })
+    const ordered = faceLayout === 'Modal' ? [offers[1]!, offer] : offers
+    expect(versions.map((v) => v.face.name)).toEqual(ordered.map((o) => o.action.cardName))
+    versions.forEach((v) => v.choose())
+    expect(sent.splice(0)).toEqual(ordered.map((o) => o.key))
+  }
 })

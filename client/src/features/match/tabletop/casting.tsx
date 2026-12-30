@@ -1,4 +1,4 @@
-import { currentFace, printedFace, parsePlaneswalkerRulesText } from '@shared/cards/card-faces'
+import { currentFace, parsePlaneswalkerRulesText } from '@shared/cards/card-faces'
 import { castFace } from './cast-face'
 import { Decision, Stepper } from './decision'
 import { ActionType as Action, CastingTimeOptionType as Option } from '@engine/generated/gre'
@@ -171,7 +171,7 @@ export function offeredVersions({ card, offers, close }: OfferMenu): Version[] {
           cost,
           reason,
           choose,
-          face: printedFace(face, part),
+          face: part,
         }
       }
       const front =
