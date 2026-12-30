@@ -271,8 +271,8 @@ function manaCandidates(
     const source = cardMeta.get(presentationGrpId(tables.objects.get(instanceId), tables))
     const text = abilityCard(abilityGrpId, source, cardMeta)?.abilities?.[abilityGrpId]?.text ?? ''
     // The game pays the ability's own mana, such as a Signet's {1}, from other sources.
-    const price = /^(?:\{(?![TQ]\})[^}]+\})+/.exec(text)?.[0]
-    const taps = !price || text.split(':', 1)[0]!.includes('{T}')
+    const price = manaRequirementsText(action.manaCost)
+    const taps = text.split(':', 1)[0]!.includes('{T}')
     return {
       interactionKey,
       actionIndex,

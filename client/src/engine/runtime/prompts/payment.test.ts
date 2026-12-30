@@ -359,6 +359,7 @@ function optionalPaymentDispatch(
       [61, { instanceId: 61, grpId: 501, type: 1, zoneId: 27 }],
       [80, { instanceId: 80, grpId: 502, type: 1, zoneId: 28 }],
       [81, { instanceId: 81, grpId: 503, type: 1, zoneId: 28 }],
+      [82, { instanceId: 82, grpId: 504, type: 1, zoneId: 28 }],
       ...(abilityOnStack
         ? [[60, { instanceId: 60, grpId: 900, type: 3, zoneId: 27, parentId: 50 }] as const]
         : []),
@@ -411,6 +412,7 @@ function optionalPaymentDispatch(
               abilities: { 1011: { text: '{2}: Add one mana of any color.' } },
             },
           ],
+          [504, { grpId: 504, name: 'Island' }],
         ]),
       sendGreResponse: (type, payload) => {
         sent.push({ type, payload })
@@ -538,14 +540,39 @@ test('an optional payment for a resolving spell shows the text of the spell', ()
   })
 })
 
+const signet: Action = {
+  actionType: ActionType.ActivateMana,
+  instanceId: 80,
+  grpId: 502,
+  abilityGrpId: 1010,
+}
+
+test('a Signet shows the offered price instead of its printed {1}, even when made free', () => {
+  const taxed = { ...signet, manaCost: [{ color: [ManaColor.Generic], count: 3 }] }
+  const { dispatch } = optionalPaymentDispatch(AllowCancel.Continue, true, 60, [taxed])
+  expect(viewFor(dispatch, 'payCosts').payCostCandidates![0]!.name).toBe(
+    'Pay {3} and tap Azorius Signet',
+  )
+  const free = optionalPaymentDispatch(AllowCancel.Continue, true, 60, [signet])
+  expect(viewFor(free.dispatch, 'payCosts').payCostCandidates![0]!.name).toBe('Tap Azorius Signet')
+})
+
 test('a mana source that costs mana to use says so, and says whether it taps', () => {
   const { dispatch } = optionalPaymentDispatch(AllowCancel.Continue, true, 60, [
-    { actionType: 4, instanceId: 80, grpId: 502, abilityGrpId: 1010 },
-    { actionType: 4, instanceId: 81, grpId: 503, abilityGrpId: 1011 },
+    { ...signet, manaCost: [{ color: [ManaColor.Generic], count: 1 }] },
+    {
+      actionType: ActionType.ActivateMana,
+      instanceId: 81,
+      grpId: 503,
+      abilityGrpId: 1011,
+      manaCost: [{ color: [ManaColor.Generic], count: 2 }],
+    },
+    { actionType: ActionType.ActivateMana, instanceId: 82, grpId: 504 },
   ])
   expect(viewFor(dispatch, 'payCosts').payCostCandidates!.map(({ name }) => name)).toEqual([
     'Pay {1} and tap Azorius Signet',
     'Pay {2} to use Prismite',
+    'Tap Island',
   ])
 })
 
