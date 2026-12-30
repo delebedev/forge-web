@@ -52,9 +52,9 @@ once their alerts read Better Stack.
 
 ## Game health messages
 
-Solo games on the live site send `game.ready`, `game.failed` and `game.ended`. The
-[contract](../server/contract/game-health.ts) lists every field; the server drops a message with
-anything else in it.
+Every kind of game on the live site, friends' tables and linked positions included, sends
+`game.ready`, `game.failed` and `game.ended`. The [contract](../server/contract/game-health.ts) lists
+every field; the server drops a message with anything else in it.
 
 - **Starts:** `game.ready` + `game.failed` with `phase=start`, `saved=false`.
 - **Failed share:** `game.failed` with `phase=start`, `saved=false` / starts.
@@ -62,6 +62,17 @@ anything else in it.
 
 Leave the reasons `deck-rejected`, `stale-release` and `unsupported` out of all three: the game was
 refused, nothing broke. A failure that an automatic retry fixed has `saved=true`; if the player leaves
-before the retry is done, it counts as not saved. A resumed game sends no second `game.ready`, and a
-page reports a game lost at most once. Not counted: a player who leaves or reloads while the game
-loads without a fault, and a saved game that cannot be reopened.
+before the retry is done, it counts as not saved. A resumed or rejoined game sends no second
+`game.ready`, and a page reports a game lost at most once. Not counted: a player who leaves or
+reloads while the game loads without a fault, a game over before the player's first look at it, and
+a saved game that cannot be reopened.
+
+At a table each person's page sends its own messages, so four people at one table are four games.
+
+- `reason=host`: the page that runs the game broke, reloaded or stayed away. That page itself names
+  what broke, unless it closed or reloaded.
+- `reason=connection`: this page never reached the table, or lost it for good. `game_type=unknown`
+  when it never learned the kind of game. Giving up on a game that is cut off counts too.
+- No failure: a connection that comes back, a restart the table survives, a table its host closes, a
+  game its host stops, an old invite, a full table, and anything that happens in the lobby.
+- `max_wait_ms` ends with the game's next message, since the next decision may be another person's.

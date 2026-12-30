@@ -3,6 +3,7 @@ import { GameHealthInputSchema } from '@contract/game-health'
 import { ActionType, ZoneType } from '@engine/generated/gre'
 import { BrowserReplayCollector } from '@engine/replay/browser-replay-collector'
 import type { BrowserFailureDiagnostic } from '@shared/observability/analytics'
+import * as analytics from '@shared/observability/analytics'
 import * as router from '@shared/router'
 import { FakeSource } from '../testing/fake-source'
 import { availableActions, fullGameState } from '../testing/gre-test-frames'
@@ -68,6 +69,7 @@ function newSession(config: GreStartConfig | null = null) {
         failureCause: () => null,
         fetchCardMeta: async () => new Map(),
         catalogVersion: async () => 'catalog',
+        validatePuzzle: async () => ({ status: 'Loaded' }),
       }) as unknown as BrowserEngine,
     {
       store,
@@ -264,7 +266,7 @@ test('a crash whose retry the player does not wait for is a lost game', async ()
   await start()
   decide(1)
   void crash()
-  ;(session as unknown as { browserExitHandler(): void }).browserExitHandler()
+  dispatchEvent(new Event('pagehide'))
   const lost = ['game.ready', ['game.failed', 'play', 'runtime', false]]
   expect(outcomes()).toEqual(lost)
 
@@ -311,13 +313,40 @@ test('a start refused before play sends its reason once', async () => {
   ])
 })
 
-test("a friends' table sends nothing", async () => {
-  await start({ privateMatch: true })
+test('a linked position counts like any other game, and reaches no other statistics', async () => {
+  const position = {
+    privateMatch: true,
+    gameType: 'puzzle',
+    challengeId: 'position',
+    puzzleText: '[state]',
+  } as const
+  const umami = spyOn(analytics, 'trackBrowserLifecycle')
+  spies.push(umami)
+  await start(position)
   decide(1)
   end()
-  deaths = [death()]
-  await start({ privateMatch: true })
+  expect(outcomes()).toEqual(['game.ready', 'game.ended'])
+  expect(sent[0]).toMatchObject({ game_type: 'puzzle' })
+
+  sent = []
+  deaths = [death({ operation: 'start', category: 'asset' })]
+  await start(position)
+  dispatchEvent(new Event('pagehide'))
+  await start(position)
+  decide(1)
   await crash()
+  await crash()
+  expect(outcomes()).toEqual([
+    ['game.failed', 'start', 'asset', false],
+    'game.ready',
+    ['game.failed', 'play', 'runtime', false],
+  ])
+  expect(umami.mock.calls.filter(([, { gameType }]) => gameType === 'puzzle')).toEqual([])
+})
+
+test('a game over before its first decision is no start', async () => {
+  await start()
+  end()
   expect(sent).toEqual([])
 })
 

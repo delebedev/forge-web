@@ -14,7 +14,7 @@ import {
   type GameMode,
 } from '@shared/observability/analytics'
 import { telemetry } from '@shared/observability/telemetry'
-import { gameHealth } from './game-health'
+import { gameHealth, type HealthGame } from './game-health'
 import { liveMatchMarkers, type LiveMatchMarkers } from './browser-match-marker'
 import type { GreStoreObserver } from './gre-store-events'
 import { attemptVisibility } from './page-visibility'
@@ -73,6 +73,10 @@ export class GameAnalytics implements Required<
 > {
   private matchId = ''
   private gameContext: GameAnalyticsContext | null = null
+  /** For health messages, which count private games as well; those have no `gameContext`. */
+  private game: HealthGame | null = null
+  /** A game with other people, whose turns are no wait for our engine. */
+  private table = false
   private challengeId = ''
   private startAt = 0
   private completed = false
@@ -95,6 +99,7 @@ export class GameAnalytics implements Required<
   // For `game.ended`: the longest wait of the whole game, and the answer a crash left open.
   private longestWaitMs = 0
   private openAnswerAt = 0
+  private waitedOn: string | undefined
   private readonly now: () => number
   private readonly liveMatches: LiveMatchMarkers
   private readonly readBoard: () => BoardWeight | null
@@ -142,15 +147,13 @@ export class GameAnalytics implements Required<
   sessionBegun(continued = false): void {
     this.matchId = ''
     this.gameContext = null
+    this.game = null
     this.challengeId = ''
     this.completed = false
-    if (continued) {
-      if (this.lastResponseAt > this.lastDecisionAt) {
-        this.openAnswerAt = this.lastResponseAt
-      }
-    } else {
-      this.longestWaitMs = 0
-      this.openAnswerAt = 0
+    if (this.lastResponseAt > this.lastDecisionAt) {
+      this.openAnswerAt = this.lastResponseAt
+    }
+    if (!continued) {
       this.startAt = 0
       this.firstAction = false
       this.turnMilestones.clear()
@@ -184,11 +187,23 @@ export class GameAnalytics implements Required<
   }
 
   gameStarted(config: GreStartConfig, matchId: string, continued = false): void {
+    const id = statsId(config)
+    this.table = config.privateMatch === true && config.execution !== 'browser'
+    // A table's guest rejoins the same game over a new source.
+    if (!continued && !(this.table && id && id === this.waitedOn)) {
+      this.longestWaitMs = 0
+      this.openAnswerAt = 0
+    }
+    this.waitedOn = id
+    this.matchId = matchId
+    const context = gameAnalyticsContext(config)
+    // Recorded messages opened as a private match have no attempt, and count nowhere.
+    this.game =
+      id || !config.privateMatch ? { statsId: id, matchId, gameType: context.gameType } : null
     if (config.privateMatch) {
       return
     }
-    this.matchId = matchId
-    this.gameContext = gameAnalyticsContext(config)
+    this.gameContext = context
     this.challengeId = config.execution === 'browser' ? (config.challengeId ?? '') : ''
     if (continued) {
       return
@@ -198,13 +213,19 @@ export class GameAnalytics implements Required<
   }
 
   gameEnded(outcome: GameOutcome | null, turn: number): void {
-    if (!this.gameContext || !this.matchId || this.completed) {
+    if (!this.matchId || this.completed) {
       return
     }
     this.completed = true
     // The game-over batch is folded after this: weigh it now, and let the end close an open wait.
     this.weighBoard(true, this.now())
     this.closeCrashWait(this.now())
+    if (this.game) {
+      gameHealth.ended(this.game, turn, this.longestWaitMs)
+    }
+    if (!this.gameContext) {
+      return
+    }
     const durationSec =
       this.startAt > 0 ? Math.max(0, Math.round((Date.now() - this.startAt) / 1000)) : undefined
     trackGameComplete({
@@ -218,7 +239,6 @@ export class GameAnalytics implements Required<
         : {}),
       board: this.boardWeight,
     })
-    gameHealth.ended({ ...this.gameContext, matchId: this.matchId }, turn, this.longestWaitMs)
     this.liveMatches.clear(this.gameContext.attemptId)
     if (this.challengeId) {
       telemetry.track(
@@ -270,32 +290,28 @@ export class GameAnalytics implements Required<
     this.lastResponseAt = this.now()
   }
 
-  framesFolded(_messages: GREToClientMessage[], ready: boolean): void {
+  framesFolded(_messages: GREToClientMessage[], ready: boolean, shown = ready): void {
     this.lastFoldedAt = this.now()
     if (this.browserBoardReady && !this.completed) {
-      this.weighBoard(ready, this.lastFoldedAt)
+      this.weighBoard(ready || this.table, this.lastFoldedAt)
     }
-    if (
-      ready &&
-      !this.browserBoardReady &&
-      this.gameContext?.execution === 'browser' &&
-      this.gameContext.attemptId &&
-      this.matchId
-    ) {
+    if ((this.table ? shown : ready) && !this.browserBoardReady && this.game?.statsId) {
       this.browserBoardReady = true
       this.boardReadyAt = this.lastFoldedAt
-      trackBrowserLifecycle('board-ready', {
-        execution: 'browser',
-        attemptId: this.gameContext.attemptId,
-        matchId: this.matchId,
-        gameType: this.gameContext.gameType,
-        deckId: this.gameContext.deckId,
-        frontendBuild: this.gameContext.frontendBuild,
-        engineBuild: this.gameContext.engineBuild,
-        statsId: this.gameContext.statsId,
-        ...(this.gameContext.autoRetry ? { autoRetry: true } : {}),
-      })
-      gameHealth.ready({ ...this.gameContext, matchId: this.matchId })
+      if (this.gameContext?.execution === 'browser' && this.gameContext.attemptId) {
+        trackBrowserLifecycle('board-ready', {
+          execution: 'browser',
+          attemptId: this.gameContext.attemptId,
+          matchId: this.matchId,
+          gameType: this.gameContext.gameType,
+          deckId: this.gameContext.deckId,
+          frontendBuild: this.gameContext.frontendBuild,
+          engineBuild: this.gameContext.engineBuild,
+          statsId: this.gameContext.statsId,
+          ...(this.gameContext.autoRetry ? { autoRetry: true } : {}),
+        })
+      }
+      gameHealth.ready(this.game)
       this.lastDecisionAt = this.boardReadyAt
       this.closeCrashWait(this.boardReadyAt)
       this.board = {

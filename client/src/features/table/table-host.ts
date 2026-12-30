@@ -7,6 +7,7 @@ import { ClientMessageType } from '@engine/generated/gre'
 import { BrowserDeckRejected, BrowserEngine } from '@engine/worker/browser-engine'
 import type { BrowserFriendMatch } from '@engine/worker/friend-match'
 import { ANALYTICS_RELEASE } from '@shared/observability/analytics'
+import { hostFault } from './table-health'
 import type { TablePacket } from './table-link'
 
 export type Deal = Extract<TableEvent, { type: 'deal' }>
@@ -28,8 +29,8 @@ const STALE_LINK = -1
 
 export class TableHost {
   private readonly send: (seat: number, packet: TablePacket) => void
-  private readonly crashed: () => void
-  private readonly makeEngine: (crashed: () => void) => HostEngine
+  private readonly crashed: (error?: unknown) => void
+  private readonly makeEngine: (crashed: (error?: unknown) => void) => HostEngine
   private engine?: HostEngine
   private match?: BrowserFriendMatch
   private format: Deal['format'] = 'commander'
@@ -41,7 +42,7 @@ export class TableHost {
 
   constructor(
     send: (seat: number, packet: TablePacket) => void,
-    crashed: () => void,
+    crashed: (error?: unknown) => void,
     makeEngine = browserEngine,
   ) {
     this.send = send
@@ -50,10 +51,10 @@ export class TableHost {
   }
 
   private getEngine(): HostEngine {
-    return (this.engine ??= this.makeEngine(() => {
+    return (this.engine ??= this.makeEngine((error) => {
       // While a game is still being dealt, `start` reports the failure.
       if (this.match) {
-        this.crashed()
+        this.crashed(error)
       }
     }))
   }
@@ -62,8 +63,12 @@ export class TableHost {
     return this.getEngine().checkDecklist(text, undefined, importing)
   }
 
-  /** Resolves to whether this game now runs, or to whose deck the engine refused. */
-  async start({ game, format, players }: Deal): Promise<'started' | 'stale' | { player?: number }> {
+  /** Resolves to whether this game now runs, or to why not and whose deck the engine refused. */
+  async start(
+    { game, format, players }: Deal,
+    matchId: string,
+    attemptId: string,
+  ): Promise<'started' | 'stale' | { player?: number; reason: ReturnType<typeof hostFault> }> {
     this.reset()
     this.game = game
     this.format = format
@@ -93,7 +98,7 @@ export class TableHost {
             this.send(seat, { kind: 'frame', game, bytes })
           }
         },
-        `browser-${crypto.randomUUID()}`,
+        matchId,
       )
       if (this.game !== game) {
         return 'stale'
@@ -104,7 +109,7 @@ export class TableHost {
         matchId: match.matchId,
         gameType: format,
         privateMatch: true,
-        attemptId: crypto.randomUUID(),
+        attemptId,
         people,
         seed,
         seat1Deck: decks[0],
@@ -121,7 +126,8 @@ export class TableHost {
         return 'stale'
       }
       this.reset()
-      return error instanceof BrowserDeckRejected ? { player: error.seat } : {}
+      const reason = hostFault(error)
+      return error instanceof BrowserDeckRejected ? { player: error.seat, reason } : { reason }
     }
   }
 
@@ -240,10 +246,10 @@ export class TableHost {
   }
 }
 
-function browserEngine(crashed: () => void): HostEngine {
+function browserEngine(crashed: (error?: unknown) => void): HostEngine {
   return new BrowserEngine(({ event, data }) => {
     if (event === 'error') {
-      crashed()
+      crashed(data)
     } else if (event === 'ai-cut') {
       const { matchId, ordinal } = data as { matchId: string; ordinal: number }
       greStore.recordAiCut(matchId, ordinal)

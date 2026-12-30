@@ -41,11 +41,11 @@ export function PrivacyPage() {
             passes through them. We don’t sell your data.
           </p>
           <p>
-            The company that runs our error reports also gets counts of how games against the
-            computer run: that a game loaded, broke or ended, how long loading and the longest wait
-            took, the turn it ended on, the kind of game, and the browser, system and version of our
-            site it ran on. They don’t say who played, with which deck or from where. If a game
-            breaks, its ID goes along so we can open that game.
+            The company that runs our error reports also gets counts of how games run, against the
+            computer or with friends: that a game loaded, broke or ended, how long loading and the
+            longest wait took, the turn it ended on, the kind of game, and the browser, system and
+            version of our site it ran on. They don’t say who played, with which deck or from where.
+            If a game breaks, its ID goes along so we can open that game.
           </p>
           <h2>How you use the site</h2>
           <p>

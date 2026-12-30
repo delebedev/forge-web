@@ -18,6 +18,9 @@ without Leyline and never runs a match.
 - Work on a feature branch. `just ws <branch>` creates a ready worktree.
   Run `just ws-rm <branch>` from another checkout.
 
+A game is a game: a change, count or message covers every kind, friends' tables included, unless the
+code makes that impossible. Then the PR says why.
+
 ## Where to work
 
 Read only the relevant guides. A folder gets a `README.md` if its name misleads,

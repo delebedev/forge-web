@@ -3,18 +3,23 @@ import {
   ANALYTICS_RELEASE,
   analyticsTraffic,
   productionAudience,
-  type BrowserAnalyticsContext,
   type TrafficPage,
 } from '@shared/observability/analytics'
 import { browserEnvironment } from '@shared/observability/browser-environment'
-import { privateDocument } from '@shared/observability/private-path'
 import { engineDeviceClass } from '../worker/browser-runtime'
 
 type Failed = Extract<GameHealthMessage, { event: 'game.failed' }>
 type Refusal = 'deck-rejected' | 'stale-release' | 'unsupported'
-type FaultReason = Exclude<Failed['reason'], Refusal>
-/** `statsId` stays on the page: it is the same game's through a retry, a resume and Recover game. */
-type HealthGame = Pick<BrowserAnalyticsContext, 'statsId' | 'matchId' | 'gameType'>
+export type FaultReason = Exclude<Failed['reason'], Refusal>
+/**
+ * `statsId` stays on the page: it is the same game's through a retry, a resume, a rejoin and
+ * Recover game. A guest learns the stored game's id only once the host deals them in.
+ */
+export type HealthGame = {
+  statsId?: string | undefined
+  matchId?: string | undefined
+  gameType: string
+}
 
 const bounded = (value: number, max: number) => Math.min(max, Math.max(0, Math.round(value)))
 
@@ -33,7 +38,7 @@ export function sendGameHealth(
   try {
     const { hostname } = page.location
     const smoke = analyticsTraffic(page) === 'smoke'
-    if (!privateDocument && productionAudience({ production, hostname, smoke })) {
+    if (productionAudience({ production, hostname, smoke })) {
       page.navigator.sendBeacon('/api/game-health', JSON.stringify(message))
     }
   } catch {
@@ -42,16 +47,18 @@ export function sendGameHealth(
 }
 
 /**
- * Tells our server how solo games run, one message per outcome, so that they add up:
- * starts are `game.ready` plus unsaved `start` failures, and every unsaved `play` failure is a
- * game that was ready once. A game is lost at most once, also when Recover game brings it back.
+ * Tells our server how games run, one message per outcome, so that they add up: starts are
+ * `game.ready` plus unsaved `start` failures, and every unsaved `play` failure is a game that was
+ * ready once. A game is lost at most once, also when Recover game brings it back. At a table every
+ * person's page counts its own game (`features/table/table-health.ts`).
  */
 export class GameHealth {
   /** The start whose board is not ready yet. A resume launches nothing, so it is no start. */
   private launch: { game: string | undefined; at: number } | null = null
   /** The failure an automatic retry is working on. */
-  private retry: { game: string | undefined; reason: FaultReason } | null = null
+  private retry: { game: HealthGame; reason: FaultReason } | null = null
   private readonly finished = new Set<string | undefined>()
+  private readonly over = new Set<string | undefined>()
   private readonly savedFailures = new Set<string>()
 
   send(message: object): void {
@@ -69,7 +76,15 @@ export class GameHealth {
   }
 
   retrying(game: HealthGame, reason: FaultReason): void {
-    this.retry = { game: game.statsId, reason }
+    this.retry = { game, reason }
+    globalThis.addEventListener?.('pagehide', this.closing)
+  }
+
+  /** A failure being retried as the page closes is final. */
+  private readonly closing = () => {
+    if (this.retry) {
+      this.left(this.retry.game)
+    }
   }
 
   /** The board can be played: for the first time, or again after a retry, resume or recovery. */
@@ -86,7 +101,7 @@ export class GameHealth {
     this.fail(game, reason, false)
   }
 
-  /** The player gave up on the game, or closed the page; a failure being retried is final then. */
+  /** The player gave up on the game; a failure being retried is final then. */
   left(game: HealthGame): void {
     this.settleRetry(game, false)
   }
@@ -100,7 +115,16 @@ export class GameHealth {
   ended(game: HealthGame, turn: number, maxWaitMs: number): void {
     // The retry can replay the answer that ends the game, with no decision after it.
     this.settleRetry(game, true)
+    if (this.over.has(game.statsId)) {
+      return
+    }
+    this.over.add(game.statsId)
     this.finished.add(game.statsId)
+    // Over before this player could do anything, so it never was a start either.
+    if (this.launch?.game === game.statsId) {
+      this.launch = null
+      return
+    }
     this.report(game, {
       event: 'game.ended',
       turn: bounded(turn, MAX_HEALTH_TURN),
@@ -109,7 +133,7 @@ export class GameHealth {
   }
 
   private settleRetry(game: HealthGame, saved: boolean): void {
-    if (this.retry && this.retry.game === game.statsId) {
+    if (this.retry && this.retry.game.statsId === game.statsId) {
       const { reason } = this.retry
       this.retry = null
       this.fail(game, reason, saved)
@@ -130,11 +154,17 @@ export class GameHealth {
       if (phase === 'start') {
         this.launch = null
       }
-      if (this.retry?.game === game.statsId) {
+      if (this.retry?.game.statsId === game.statsId) {
         this.retry = null
       }
     }
-    this.report(game, { event: 'game.failed', phase, reason, saved, match_id: game.matchId })
+    this.report(game, {
+      event: 'game.failed',
+      phase,
+      reason,
+      saved,
+      ...(game.matchId ? { match_id: game.matchId } : {}),
+    })
   }
 
   private report(game: HealthGame, outcome: object): void {

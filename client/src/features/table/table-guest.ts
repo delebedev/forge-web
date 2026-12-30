@@ -44,7 +44,10 @@ export class TableGuest {
       : this.ask((id) => ({ kind: 'check', id, text, importing }), CHECK_WAIT_MS)
   }
 
-  join({ game, player, format, matchId }: Extract<TablePeer, { kind: 'play' }>): void {
+  join(
+    { game, player, format, matchId }: Extract<TablePeer, { kind: 'play' }>,
+    attemptId: string,
+  ): void {
     this.reset()
     this.game = game
     const source = new RemoteMatchSource((bytes) => this.send({ kind: 'frame', game, bytes }))
@@ -52,6 +55,7 @@ export class TableGuest {
     greStore.connectSource(source, {
       matchId,
       gameType: format,
+      attemptId,
       privateMatch: true,
       viewerSeat: player,
       fetchCardMeta: async (ids) => {

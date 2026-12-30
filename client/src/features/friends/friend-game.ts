@@ -81,13 +81,14 @@ export class FriendGame {
     }
   }
 
-  join(round: number, gameType: Format, matchId: string) {
+  join(round: number, gameType: Format, matchId: string, attemptId: string) {
     this.reset()
     this.round = round
     this.guest = new RemoteMatchSource((bytes) => this.send({ kind: 'frame', round, bytes }))
     greStore.connectSource(this.guest, {
       matchId,
       gameType,
+      attemptId,
       privateMatch: true,
       viewerSeat: 2,
       fetchCardMeta: (ids) => this.catalog(round, ids),
