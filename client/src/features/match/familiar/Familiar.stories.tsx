@@ -418,6 +418,7 @@ export const SignedOut: Story = {
     // Signing in elsewhere meanwhile does not take the browser's letter away.
     authStore.setAuthenticated({ id: 'player-1', name: 'Player' })
     await userEvent.click(within(sheet).getByRole('button', { name: 'Feed it to him' }))
+    await phase('leaving')
     await gone()
     await expect(asked).toEqual(['GET /api/letters', 'POST /api/letters/letter-1/read'])
     const sent = new Set(devices)
