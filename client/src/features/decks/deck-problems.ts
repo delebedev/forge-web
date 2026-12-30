@@ -13,12 +13,20 @@ const CHECK_AFTER_MS = 600
 /** More cards than this outside the commander's colors point at the commander instead. */
 const WRONG_COLOR_ROWS = 3
 
-/** Why the engine would refuse the deck. It keeps the last answer while a new one is on its way. */
+const isColorError = (error: string) => decklistRejectionCause(error) === 'color_identity'
+
+/**
+ * Why the engine would refuse the deck. It keeps the last answer while a new one is on its way, but
+ * not what that answer says of colors once other commanders lead the deck.
+ */
 export function useLegality(deck: DeckContent, wanted: boolean, checker?: DecklistChecker) {
   const [answer, setAnswer] = useState<{
     text: string
     gameType?: string
+    leaders: string
     errors: string[]
+    /** The errors that do not depend on who leads the deck. */
+    otherErrors: string[]
     unavailable: boolean
     unsupported: string | undefined
     engineFailed: boolean
@@ -27,6 +35,7 @@ export function useLegality(deck: DeckContent, wanted: boolean, checker?: Deckli
   const found = (cards: LibraryCard[]) => cards.filter((card) => !isUnknown(card))
   const known = { ...deck, cards: found(deck.cards), sideboard: found(deck.sideboard) }
   const { text, gameType } = checkedDeck(known)
+  const leaders = known.commandZone.map((card) => card.name).join('\n')
   const asks = wanted && known.cards.length + known.commandZone.length > 0
   useEffect(() => {
     if (!asks) {
@@ -37,10 +46,13 @@ export function useLegality(deck: DeckContent, wanted: boolean, checker?: Deckli
       void validateDecklist(text, gameType, checker).then((result) => {
         if (active) {
           const unavailable = !result.ok && !!result.unavailable
+          const errors = result.ok || unavailable ? [] : legalityErrors(result.errors)
           setAnswer({
             text,
             gameType,
-            errors: result.ok || unavailable ? [] : legalityErrors(result.errors),
+            leaders,
+            errors,
+            otherErrors: errors.filter((error) => !isColorError(error)),
             unavailable,
             unsupported:
               !result.ok && result.unavailable === 'browser_unsupported'
@@ -55,10 +67,10 @@ export function useLegality(deck: DeckContent, wanted: boolean, checker?: Deckli
       active = false
       clearTimeout(wait)
     }
-  }, [text, gameType, asks, checker, attempt])
+  }, [text, gameType, leaders, asks, checker, attempt])
   const pending = asks && (answer?.text !== text || answer?.gameType !== gameType)
   return {
-    errors: asks ? (answer?.errors ?? []) : [],
+    errors: (asks && (answer?.leaders === leaders ? answer.errors : answer?.otherErrors)) || [],
     pending,
     /** The engine could not be asked last time, so nothing says that the deck may start a game. */
     unavailable: asks && !!answer?.unavailable,
@@ -122,7 +134,7 @@ export function deckProblems(
     (error) => !['commander_missing', 'card_not_found'].includes(decklistRejectionCause(error)),
   )
   // Colors are the engine's to judge: a color indicator shows in nothing the page knows of a card.
-  const offColor = ruled.filter((error) => decklistRejectionCause(error) === 'color_identity')
+  const offColor = ruled.filter(isColorError)
   const rest = ruled.filter((error) => !offColor.includes(error))
   const cards = cardProblems(rest, written)
   const outside = cardProblems(offColor, written)
