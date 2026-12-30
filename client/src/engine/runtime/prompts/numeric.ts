@@ -66,6 +66,7 @@ export function numericPrompt(message: GREToClientMessage): PromptFamily | null 
   const instruction = message.prompt?.parameters?.find(
     (parameter) => parameter.parameterName === 'instruction',
   )?.stringValue
+  const isAmount = req.numericInputType === NumericInputType.ChooseAnyAmount
   const min = req.minValue ?? 0
   let value = allowed(req, min) ? min : (next(req, min, 1) ?? min)
   return {
@@ -84,18 +85,24 @@ export function numericPrompt(message: GREToClientMessage): PromptFamily | null 
       const view: NumericPromptView = {
         kind: 'numericInput',
         interactionKey,
-        message: (unit ? undefined : instruction) ?? numericLabel(req, source, unit),
+        message: (isAmount && !unit ? instruction : undefined) ?? numericLabel(req, source, unit),
         numericValue: value,
         numericMin: min,
         numericMax: req.maxValue ?? 0,
         numericStep: Math.max(1, req.stepSize ?? 0),
-        ...(req.numericInputType === NumericInputType.ChooseAnyAmount && { numericAmount: true }),
+        ...(isAmount && { numericAmount: true }),
         ...(unit && { unit }),
         decrementEnabled: next(req, value, -1) != null,
         incrementEnabled: next(req, value, 1) != null,
         canSubmit: allowed(req, value),
       }
-      return { ...view, instruction: numericInstruction({ ...view, waiting: context.waiting }) }
+      return {
+        ...view,
+        instruction: numericInstruction(
+          { ...view, waiting: context.waiting },
+          isAmount ? undefined : instruction,
+        ),
+      }
     },
     bind(view, scope) {
       if (view.kind !== 'numericInput') {
@@ -129,7 +136,7 @@ export function numericPrompt(message: GREToClientMessage): PromptFamily | null 
   }
 }
 
-export function numericInstruction(prompt: NumericPromptView): string {
+export function numericInstruction(prompt: NumericPromptView, detail?: string): string {
   if (prompt.waiting) {
     return prompt.unit
       ? 'Waiting for the game to confirm the number.'
@@ -142,5 +149,6 @@ export function numericInstruction(prompt: NumericPromptView): string {
     return `Choose from ${prompt.numericMin} ${upperBound} ${prompt.unit}. Use minus and plus to change the number.`
   }
   const what = prompt.numericAmount ? 'an amount' : 'X'
-  return `Choose ${what} from ${prompt.numericMin} ${upperBound}. Use minus and plus to change the amount.`
+  const explanation = detail ? ` ${detail}` : ''
+  return `Choose ${what} from ${prompt.numericMin} ${upperBound}.${explanation} Use minus and plus to change the amount.`
 }
