@@ -24,9 +24,13 @@ function pair(body: ComposedCardBodyModel, layout?: string) {
             : 'Transforms into',
     }
   }
-  if (layout === 'Adventure') return
+  if (layout === 'Adventure') {
+    return
+  }
   const parts = body.layout === 'split' ? body.faces : body.layout === 'room' ? body.doors : []
-  if (parts.length !== 2) return
+  if (parts.length !== 2) {
+    return
+  }
   return {
     first: printedFace(body, parts[0]),
     second: printedFace(body, parts[1]),

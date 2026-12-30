@@ -237,7 +237,9 @@ test('each face in the casting menu is drawn in its own colour', () => {
     )
     const chosen: (string | undefined)[] = []
     const versions = offeredVersions({ card: source, offers, close: (key) => chosen.push(key) })
-    for (const version of versions) version.choose()
+    for (const version of versions) {
+      version.choose()
+    }
     expect(chosen).toEqual(versions.map((v) => v.offer!.key))
     return versions.map(({ face }) => [face.name, face.frame, face.material])
   }
