@@ -207,7 +207,7 @@ function Game({ view, session, onAsk, returnToPod }: ScreenProps & { returnToPod
       : 'Back to the table'
   const goBack = returnToPod ?? session.backToTable
   const back = (
-    <Button size="compact" onClick={goBack}>
+    <Button size="compact" data-primary="" onClick={goBack}>
       {returnLabel}
     </Button>
   )

@@ -16,57 +16,51 @@ export type PuzzleOutcome = {
   embedded?: boolean
 }
 
-export function useWinHold(board: BoardSnapshot, winHoldMs: number) {
+/** One entrance per result. A skip or a return from inspection goes straight to the resting state. */
+export function useResultPresentation(board: BoardSnapshot, winHoldMs: number) {
   const outcome = board.outcome
-  // A win is first seen on the board: the result waits for the last motion, then a short hold, or a tap.
-  const [revealed, setRevealed] = useState<{ outcome: typeof outcome; skipped: boolean }>()
+  const [shown, setShown] = useState<{ outcome: typeof outcome; settled: boolean }>()
   const reduced =
-    outcome?.viewerResult === 'win' &&
+    outcome &&
     typeof matchMedia !== 'undefined' &&
     matchMedia('(prefers-reduced-motion: reduce)').matches
-  const holdingWin =
-    outcome !== null &&
-    outcome.viewerResult === 'win' &&
-    winHoldMs > 0 &&
-    !reduced &&
-    revealed?.outcome !== outcome
-  const presentationLagging = board.presentation?.lagging ?? false
-  // What won is what the held board points at: the opponent's life, their empty library, or the life the
-  // player kept.
-  const winHold = !holdingWin
-    ? undefined
-    : (board.opponent?.lifeTotal ?? 1) <= 0
-      ? 'life'
-      : board.opponent?.libraryCount === 0
-        ? 'library'
-        : 'survived'
+  const immediate = winHoldMs === 0 || reduced
+  const holding = outcome?.viewerResult === 'win' && !immediate && shown?.outcome !== outcome
+  const lagging = board.presentation?.lagging ?? false
+
   useEffect(() => {
-    if (!holdingWin) {
+    if (!holding) {
       return
     }
-    // A board that never catches up still gets its result.
+    // Restart the pause after the last move. A stalled presentation still gets a result.
     const timer = window.setTimeout(
-      () => setRevealed({ outcome, skipped: false }),
-      presentationLagging ? winHoldMs * 3 : winHoldMs,
+      () => setShown({ outcome, settled: false }),
+      lagging ? Math.max(3000, winHoldMs * 3) : winHoldMs,
     )
     return () => window.clearTimeout(timer)
-  }, [holdingWin, outcome, presentationLagging, winHoldMs])
+  }, [holding, lagging, outcome, winHoldMs])
+
+  const settled = immediate || (shown?.outcome === outcome && shown.settled)
   return {
-    winHold,
-    reveal: () => setRevealed({ outcome, skipped: true }),
-    skipped: winHoldMs === 0 || reduced || (revealed?.outcome === outcome && revealed.skipped),
+    holding,
+    settled,
+    settle: () => {
+      if (!settled) {
+        setShown({ outcome, settled: true })
+      }
+    },
   }
 }
 
 export function MatchResult({
   board,
   names,
-  mode,
+  puzzle,
   inspecting,
   canReview,
   onInspect,
   onReturn,
-  settled,
+  presentation,
   onReport,
   outcomeExtra,
   backLabel,
@@ -81,8 +75,8 @@ export function MatchResult({
   canReview: boolean
   onInspect?: () => void
   onReturn: () => void
-  mode: 'private' | 'solo' | PuzzleOutcome
-  settled: boolean
+  puzzle?: PuzzleOutcome
+  presentation: ReturnType<typeof useResultPresentation>
   onReport?: () => void
   outcomeExtra?: ReactNode
   backLabel: string
@@ -93,7 +87,7 @@ export function MatchResult({
 }) {
   const outcome = board.outcome
   const outcomeDialogRef = useRef<HTMLDialogElement>(null)
-  const [finished, finish] = useState<typeof outcome>(null)
+  const { settled, settle } = presentation
   const writingFeedback = useFeedbackOpen()
   const resumeOfferOpen =
     useSyncExternalStore(
@@ -101,10 +95,9 @@ export function MatchResult({
       pendingStartOffer.snapshot,
       pendingStartOffer.snapshot,
     ) != null
-  const puzzle = typeof mode === 'object' ? mode : undefined
   useEffect(() => {
     const dialog = outcomeDialogRef.current
-    if (!dialog || typeof mode === 'object' || writingFeedback || resumeOfferOpen) {
+    if (!dialog || puzzle || writingFeedback || resumeOfferOpen) {
       return
     }
     dialog.showModal()
@@ -113,18 +106,19 @@ export function MatchResult({
         dialog.close()
       }
     }
-  }, [outcome, inspecting, writingFeedback, resumeOfferOpen, mode])
+  }, [outcome, inspecting, writingFeedback, resumeOfferOpen, puzzle])
   if (!outcome || resumeOfferOpen) {
     return null
   }
-  const summary = resultSummary(board, outcome, names)
   const won = outcome.viewerResult === 'win'
-  const heading = puzzle ? (won ? 'Solved' : 'Not solved yet') : summary.title
+  const { title, detail, totals } = puzzle
+    ? { title: won ? 'Solved' : 'Not solved yet', detail: puzzle.detail, totals: undefined }
+    : resultSummary(board, outcome, names)
   if (inspecting) {
     return canReview ? (
       <section className={boardStyles.finalReview} aria-label="Final position">
         <strong>
-          {heading} · Turn {board.turnNumber}
+          {title} · Turn {board.turnNumber}
         </strong>
         <span>Pick a turn or a play to look back.</span>
         <button type="button" autoFocus onClick={onReturn}>
@@ -137,9 +131,7 @@ export function MatchResult({
       </button>
     )
   }
-  const detail = puzzle ? puzzle.detail : summary.detail
-  const motion =
-    settled || finished === outcome || (puzzle && !won) ? undefined : won ? 'win' : 'quiet'
+  const motion = settled || (puzzle && !won) ? undefined : won ? 'win' : 'quiet'
   return (
     <dialog
       ref={outcomeDialogRef}
@@ -150,14 +142,13 @@ export function MatchResult({
       data-enter={motion}
       onAnimationEnd={(event) => {
         if (event.target === event.currentTarget) {
-          finish(outcome)
+          settle()
         }
       }}
-      onPointerDown={() => finish(outcome)}
-      onKeyDown={() => finish(outcome)}
+      onPointerDown={settle}
+      onKeyDown={settle}
       onCancel={(event) => {
         event.preventDefault()
-        finish(outcome)
         onInspect?.()
       }}
       aria-labelledby="match-outcome"
@@ -166,12 +157,12 @@ export function MatchResult({
       <div className={styles.body}>
         <div className={styles.story}>
           <div className={styles.label}>{puzzle?.label ?? gameLabel(board)}</div>
-          <h2 id="match-outcome">{heading}</h2>
+          <h2 id="match-outcome">{title}</h2>
           {detail && <p id="match-outcome-detail">{detail}</p>}
           {puzzle?.progress && <div className={styles.progress}>{puzzle.progress}</div>}
-          {!puzzle && summary.totals && (
+          {totals && (
             <dl className={styles.totals} aria-label="Commander damage">
-              {summary.totals.map(({ seat, name, damage, limit }) => (
+              {totals.map(({ seat, name, damage, limit }) => (
                 <div key={seat}>
                   <dt>{name}</dt>
                   <dd>

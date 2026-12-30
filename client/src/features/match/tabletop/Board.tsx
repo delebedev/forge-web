@@ -1,7 +1,7 @@
 import type { RecapLabel } from './playback'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { BoardSnapshot } from '@engine/runtime/snapshot'
-import { MatchResult, useWinHold, type PuzzleOutcome } from './MatchResult'
+import { MatchResult, useResultPresentation, type PuzzleOutcome } from './MatchResult'
 import { discordLinkProps } from '@shared/community'
 import {
   FriendOpeningWait,
@@ -236,7 +236,14 @@ export function Board({
   const canReview = Boolean(onHistory && timeline)
   const canInspect = !privateTable && (!puzzleResult || canReview)
   const inspecting = !!outcome && canInspect && inspectedResult === outcome
-  const { winHold, reveal, skipped } = useWinHold(board, winHoldMs)
+  const presentation = useResultPresentation(board, interactive ? winHoldMs : 0)
+  function inspectFinalBoard() {
+    presentation.settle()
+    if (canReview) {
+      onReviewResult?.()
+    }
+    inspectResult(outcome)
+  }
   const canReset = context || board.currentGameType === 'puzzle'
   const canEndMatch =
     interactive &&
@@ -311,7 +318,7 @@ export function Board({
       data-playmat={view.playmat}
       data-card-art={view.hideCardArt ? 'off' : 'on'}
       data-presentation-seq={board.presentation?.seq}
-      data-win-hold={winHold}
+      data-win-hold={presentation.holding || undefined}
     >
       <Surface
         key={board.currentMatchId}
@@ -409,14 +416,7 @@ export function Board({
                     Game log
                   </button>
                   {puzzleResult && canReview && outcome && !inspecting && (
-                    <button
-                      type="button"
-                      data-close-options
-                      onClick={() => {
-                        onReviewResult?.()
-                        inspectResult(outcome)
-                      }}
-                    >
+                    <button type="button" data-close-options onClick={inspectFinalBoard}>
                       View final board
                     </button>
                   )}
@@ -509,33 +509,24 @@ export function Board({
       )}
       {/* Only for someone who played the game. A spectator has no "victory", and
           the surface hosting the feed names the decks instead. */}
-      {outcome && interactive && winHold && (
+      {outcome && interactive && presentation.holding && (
         <button
           className={styles.outcomeHold}
           type="button"
           aria-label="Show the result"
-          onClick={reveal}
+          onClick={presentation.settle}
         />
       )}
-      {outcome && interactive && !winHold && (
+      {outcome && interactive && !presentation.holding && (
         <MatchResult
           board={board}
           names={names}
           canReview={canReview}
           inspecting={inspecting}
-          onInspect={
-            canInspect
-              ? () => {
-                  if (canReview) {
-                    onReviewResult?.()
-                  }
-                  inspectResult(outcome)
-                }
-              : undefined
-          }
+          onInspect={canInspect ? inspectFinalBoard : undefined}
           onReturn={() => inspectResult(null)}
-          mode={privateTable ? 'private' : (puzzleResult ?? 'solo')}
-          settled={skipped}
+          puzzle={puzzleResult}
+          presentation={presentation}
           onReport={showOptions ? onReportBug : undefined}
           outcomeExtra={outcomeExtra}
           backLabel={backLabel}

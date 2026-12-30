@@ -52,7 +52,7 @@
 .community :is(button,a) {font-size:14px;padding-inline:0;gap:8px}
 .community button::before {content:"";height:16px;width:1px;background:#ffffff36;margin:0 10px}
 .footer .inspect {min-width:132px;background:#ffffff08;border-color:#ffffff52}
-.actions [data-primary],.actions > div:only-child button {
+.actions [data-primary] {
   background:var(--public-accent);border-color:transparent;color:#251915;min-width:132px;
 }
 .actions section {max-width:36ch;font-size:14px}
@@ -110,8 +110,11 @@
   .result[data-enter=win] .totals div:nth-child(2) {animation-delay:585ms}
   .result[data-enter=win] .totals div:nth-child(3) {animation-delay:660ms}
   .result[data-enter=win] .footer {animation:appear 370ms 610ms backwards}
+  /* A tap during the entrance may skip it, never start another game by accident. */
+  .result[data-enter=win] .footer > div {animation:wait-for-actions 710ms step-end}
   .result[data-enter=quiet] {animation:appear 240ms backwards}
 }
+@keyframes wait-for-actions {from {pointer-events:none} to {pointer-events:auto}}
 @keyframes appear {from {opacity:0}}
 @keyframes settle {from {opacity:0} 48%,100% {opacity:1}}
 @keyframes draw {from {transform:scaleX(0)}}
