@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { greSession } from '@engine/runtime/gre-session'
 import { useBoardSnapshot, useGreSessionSnapshot } from '@engine/runtime/hooks'
-import { GrePlay } from '@features/match/GrePlay'
+import { GrePlay, type EmbedState } from '@features/match/GrePlay'
 import { browserChallenge } from './browser-challenges'
 import { positionConfig } from './position-link'
 import resultStyles from './PuzzleResult.module.css'
@@ -39,6 +39,10 @@ async function opening(hash: string) {
   }
 }
 
+function notifyHost(state: EmbedState) {
+  window.parent.postMessage({ type: 'puzzle-state', ...state }, location.origin)
+}
+
 function backToArticle() {
   window.parent.postMessage('close-puzzle', location.origin)
 }
@@ -50,7 +54,7 @@ function retry() {
 export default function LinkedPosition({ hash }: { hash: string }) {
   const embedded = window.parent !== window && hash.startsWith('#puzzle/')
   const session = useGreSessionSnapshot()
-  const { outcome, currentMatchId } = useBoardSnapshot()
+  const { outcome } = useBoardSnapshot()
   const won = outcome?.viewerResult === 'win'
   const [failed, setFailed] = useState(false)
 
@@ -71,25 +75,6 @@ export default function LinkedPosition({ hash }: { hash: string }) {
     return () => window.removeEventListener('message', restart)
   }, [embedded])
 
-  // Reveal the board on its first frame, or let the reader see the error controls.
-  useEffect(() => {
-    if (!embedded) {
-      return
-    }
-    const phase = session.browserPhase
-    if (
-      failed ||
-      phase === 'failed' ||
-      phase === 'lost' ||
-      (phase === 'active' && currentMatchId)
-    ) {
-      window.parent.postMessage(
-        phase === 'active' && !failed ? 'show-puzzle' : 'puzzle-error',
-        location.origin,
-      )
-    }
-  }, [embedded, failed, session.browserPhase, currentMatchId])
-
   useEffect(() => {
     let current = true
     document.body.classList.add('match-route')
@@ -102,6 +87,9 @@ export default function LinkedPosition({ hash }: { hash: string }) {
       .catch(() => {
         if (current) {
           setFailed(true)
+          if (embedded) {
+            notifyHost({ phase: 'error' })
+          }
         }
       })
     return () => {
@@ -109,7 +97,7 @@ export default function LinkedPosition({ hash }: { hash: string }) {
       document.body.classList.remove('match-route')
       greSession.clear()
     }
-  }, [hash])
+  }, [hash, embedded])
 
   if (failed || !session.config) {
     return (
@@ -132,6 +120,7 @@ export default function LinkedPosition({ hash }: { hash: string }) {
   return (
     <div className={styles.matchRoom}>
       <GrePlay
+        onEmbedState={embedded ? notifyHost : undefined}
         initialConfig={session.config}
         autoStart={session.browserPhase !== 'lost'}
         launchKey={session.launchKey}

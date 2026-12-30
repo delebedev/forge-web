@@ -44,6 +44,7 @@ export type BoardProps = {
    * takes no focus or keys; pointing at a card still shows it. With three or more players, each goes by their commander.
    */
   watchOnly?: boolean
+  showOptions?: boolean
   onStopPassing?: () => void
   stops?: Set<string>
   fullControl?: boolean
@@ -193,6 +194,7 @@ export function Board({
   soloReview,
   replay = false,
   watchOnly = false,
+  showOptions = true,
   onStopPassing,
   stops,
   fullControl,
@@ -348,7 +350,7 @@ export function Board({
             {recap.label}
           </button>
         )}
-        {onReportBug && (
+        {showOptions && onReportBug && (
           <button
             className={styles.report}
             type="button"
@@ -358,7 +360,7 @@ export function Board({
             Report a bug
           </button>
         )}
-        {!watchOnly && (
+        {showOptions && !watchOnly && (
           <BoardSettings
             links={
               <>
