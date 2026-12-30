@@ -25,6 +25,7 @@ const FAILED = {
   saved: true,
   first_in_tab: false,
   match_id: 'browser-01234567-89ab-cdef-0123-456789abcdef',
+  device_id: '01234567-89ab-4def-8123-456789abcdef',
 }
 const ENDED = { event: 'game.ended', ...PAGE, result: 'conceded', turn: 9, max_wait_ms: 1500 }
 
@@ -74,12 +75,21 @@ test('each message is one INFO line with its own fields', async () => {
   ])
 })
 
+test('a failure from a page of an older release, which names no browser, is still written', async () => {
+  const { device_id: _device, ...older } = FAILED
+  expect(await serve()(older)).toBe(204)
+  expect(info).toHaveBeenCalledWith('Game failed', older)
+})
+
 test('an unknown field or value, a missing field or an oversized body writes no line', async () => {
   const post = serve()
   const { load_ms: _loadMs, ...incomplete } = READY
   for (const body of [
     { ...READY, account_id: 'p1' },
     { ...READY, match_id: FAILED.match_id },
+    { ...READY, device_id: FAILED.device_id },
+    { ...FAILED, account_id: 'p1' },
+    { ...FAILED, device_id: 'p1' },
     { ...READY, event: 'game.left' },
     { ...READY, browser: 'Netscape' },
     { ...READY, browser_version: '18" event="x' },

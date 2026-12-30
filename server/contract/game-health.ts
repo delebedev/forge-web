@@ -1,5 +1,6 @@
 // The browser's health messages, one per outcome of a game or a deck import. See docs/signals.md.
 import { z } from 'zod'
+import { DeviceIdSchema } from './device-id.ts'
 
 /** Longer times are sent as this: a page can sleep for days. */
 export const MAX_HEALTH_MS = 60 * 60 * 1000
@@ -63,6 +64,8 @@ export const GameHealthInputSchema = z.discriminatedUnion('event', [
       .string()
       .regex(/^browser-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/)
       .optional(),
+    /** Whom to write to about it. Left out when the browser cannot keep an id, and by an older page. */
+    device_id: DeviceIdSchema.optional(),
   }),
   z.strictObject({
     event: z.literal('game.ended'),

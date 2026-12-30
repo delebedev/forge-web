@@ -14,6 +14,7 @@ import {
   type Context,
   type Routes,
 } from '../platform/http.ts'
+import { DeviceIdSchema } from '../contract/device-id.ts'
 import {
   SESSION_MAX_AGE_SECONDS,
   equalHashes,
@@ -52,15 +53,13 @@ export function requireOwnedPlayer(
   return playerId
 }
 
-const DEVICE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
-
 /** The browser's random device id. It identifies uploads from players without an account. */
 export function deviceId(ctx: Context): string {
-  const value = ctx.req.headers.get('X-Device-Id')
-  if (value === null || !DEVICE_ID.test(value)) {
+  const id = DeviceIdSchema.safeParse(ctx.req.headers.get('X-Device-Id'))
+  if (!id.success) {
     throw new BadRequest('Invalid device identity')
   }
-  return value.toLowerCase()
+  return id.data
 }
 
 /** Bearer-token check for operator routes; a blank configured token disables them. */
