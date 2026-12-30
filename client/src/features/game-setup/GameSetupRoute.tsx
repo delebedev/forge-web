@@ -19,7 +19,7 @@ import { localStore } from '@shared/browser-storage'
 import { STORAGE_KEY_GAME_PLAYER } from '@shared/home'
 import type { DeckDetail } from '@shared/api/contracts'
 import { useRouter } from '@shared/router'
-import { COMMANDER_DECKS, PRECONSTRUCTED_DECKS, startersFor } from './preconstructed'
+import { startersFor } from './preconstructed'
 import { decksStore } from '@features/decks/decks-store'
 import { useAuthSnapshot } from '@shared/auth/hooks'
 import { GameSetup, type GameStartConfig } from './GameSetup'
@@ -29,7 +29,7 @@ import {
   type RecentUserDeck,
   recentDeckToDetail,
 } from './recent-decks'
-import { createGameSetupStarter } from './setup-game-start'
+import { createGameSetupStarter, restoredSetupDeck } from './setup-game-start'
 import { commanderFormat, deckSizeProblem } from './deck-size'
 import {
   currentBrowserPreflight,
@@ -48,14 +48,9 @@ type BrowserAvailability =
 /** Saved and imported decks keep their contents; a bundled selection follows the installed list. */
 function rememberedDeck(key: string): DeckDetail | null {
   const stored = loadStoredDeck(key)
-  if (!stored || stored.userOwned) {
-    return stored
-  }
-  return (
-    COMMANDER_DECKS.find((deck) => deck.id === stored.id) ??
-    PRECONSTRUCTED_DECKS.find((deck) => deck.id === stored.id) ??
-    stored
-  )
+  return stored
+    ? restoredSetupDeck(stored, startersFor(commanderFormat(stored) ? 'commander' : 'constructed'))
+    : null
 }
 
 export function GameSetupRoute() {
@@ -156,7 +151,7 @@ export function GameSetupRoute() {
     }
   }, [auth.isAuthenticated, auth.player?.id, recentDecksLoaded])
 
-  function handleDefaultGameStart(config: GameStartConfig, deck: DeckDetail | null): void {
+  function handleDefaultGameStart(config: GameStartConfig): void {
     setDeckSelectionError(null)
     const unsupported = currentBrowserPreflight()
     if (unsupported) {
@@ -164,7 +159,7 @@ export function GameSetupRoute() {
       return
     }
     setBrowserAvailability({ status: 'available' })
-    const result = startBrowserGame({ ...config, ...(seed == null ? {} : { seed }) }, deck)
+    const result = startBrowserGame({ ...config, ...(seed == null ? {} : { seed }) }, playerDeck)
     if (result && !result.ok) {
       setDeckSelectionError(result.error)
     }

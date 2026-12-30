@@ -2,6 +2,12 @@ type ConstructedDeck = { name: string; colors: string[]; cover: string; descript
 
 export const constructedDeckInfo: ConstructedDeck[] = [
   {
+    name: 'Elven Rally',
+    colors: ['G'],
+    cover: 'Ezuri, Renegade Leader',
+    description: 'Mana Elves become an army.',
+  },
+  {
     name: 'Boros Burn',
     colors: ['R', 'W'],
     cover: 'Goblin Guide',
@@ -14,22 +20,10 @@ export const constructedDeckInfo: ConstructedDeck[] = [
     description: 'Humans grow the whole team.',
   },
   {
-    name: 'Temur Energy',
-    colors: ['U', 'B', 'R', 'G'],
-    cover: 'Bristling Hydra',
-    description: 'Bank energy, build threats.',
-  },
-  {
     name: 'Gruul Devotion',
     colors: ['G', 'R'],
     cover: 'Dragonlord Atarka',
     description: 'Ramp into hydras and dragons.',
-  },
-  {
-    name: 'Elven Rally',
-    colors: ['G'],
-    cover: 'Ezuri, Renegade Leader',
-    description: 'Mana Elves become an army.',
   },
   {
     name: 'Merfolk School',
@@ -60,6 +54,12 @@ export const constructedDeckInfo: ConstructedDeck[] = [
     colors: ['U', 'R'],
     cover: 'Ensoul Artifact',
     description: 'Turn artifacts into attackers.',
+  },
+  {
+    name: 'Temur Energy',
+    colors: ['U', 'B', 'R', 'G'],
+    cover: 'Bristling Hydra',
+    description: 'Bank energy, build threats.',
   },
   {
     name: 'Zur Domain',

@@ -27,6 +27,20 @@ test('an unknown list keeps the format and never exposes a deck id', () => {
   })
 })
 
+test('a saved Constructed game keeps the name of a retired ready-made deck', () => {
+  expect(
+    savedGame(
+      {
+        gameType: 'constructed',
+        deckId: 'precon:Red Burn',
+        seat1Deck: '4 Lightning Bolt\n56 Mountain',
+      },
+      7,
+      null,
+    ),
+  ).toMatchObject({ title: 'Red Burn', detail: 'Constructed · Turn 7' })
+})
+
 test('a puzzle keeps its title', () => {
   expect(savedGame({ challengeId: 'test', label: 'One last shot' }, 2, null)).toMatchObject({
     title: 'One last shot',

@@ -1,6 +1,8 @@
+import { constructedDeckInfo } from './constructed/inventory'
+
 interface StarterDeckEntry {
   file: string
-  preview?: { color: string; cover: string; description: string }
+  preview?: { colors: string[]; cover: string; description: string }
 }
 
 /**
@@ -8,42 +10,10 @@ interface StarterDeckEntry {
  * its Goblin tokens flood the board.
  */
 const inventory: StarterDeckEntry[] = [
-  {
-    file: 'Pauper Green Stompy.txt',
-    preview: { color: 'G', cover: 'Llanowar Elves', description: 'Mana elves and big creatures.' },
-  },
-  {
-    file: 'Pauper Red Burn.txt',
-    preview: {
-      color: 'R',
-      cover: 'Lightning Bolt',
-      description: 'Fast threats and direct damage.',
-    },
-  },
-  {
-    file: 'Pauper Blue Tempo.txt',
-    preview: {
-      color: 'U',
-      cover: 'Delver of Secrets',
-      description: 'Stay ahead with evasive threats and answers.',
-    },
-  },
-  {
-    file: 'Pauper White Lifegain.txt',
-    preview: {
-      color: 'W',
-      cover: 'Soul Warden',
-      description: 'Grow your board and your life total.',
-    },
-  },
-  {
-    file: 'Pauper Black Sacrifice.txt',
-    preview: {
-      color: 'B',
-      cover: 'Carrion Feeder',
-      description: 'Turn small creatures into lasting advantage.',
-    },
-  },
+  ...constructedDeckInfo.map(({ name, ...preview }) => ({
+    file: `constructed/${name}.txt`,
+    preview,
+  })),
   { file: 'commander/Atraxa - Counter Growth.txt' },
   { file: 'commander/Giada - Angel Tribal.txt' },
   { file: 'commander/Teval - Graveyard Lands.txt' },

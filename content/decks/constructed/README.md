@@ -1,4 +1,4 @@
-# Constructed challenge decks
+# Constructed ready-made decks
 
 These 60-card decks are available to either seat in the Constructed picker.
 Each started as a publicly published tournament main deck. The events span
@@ -10,7 +10,6 @@ not the ban lists of their source formats. No sideboards are bundled.
 over the normalized `count Name` lines with LF line endings and a final newline;
 the bundled hash is over the exact bytes of the packaged list.
 
-The card lists load only when opening a Constructed picker. New players still see
-the Pauper starters first. A random opponent uses the starter pool against a
-starter and the challenge pool otherwise. It skips the last built-in opponent
-when picking a new game from setup. Play Again is a rematch against the same deck.
+Elven Rally is the first Constructed deck. A random opponent uses the same pool
+regardless of what the player brings and skips the last built-in opponent when
+picking a new game from setup. Play Again is a rematch against the same deck.

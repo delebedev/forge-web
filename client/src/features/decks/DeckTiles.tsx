@@ -3,7 +3,6 @@ import { deckDetailToGreDeck } from '@engine/runtime/gre-match'
 import { commanderFormat, deckSizeError, partitionByDeckSize } from '@features/game-setup/deck-size'
 import { startersFor } from '@features/game-setup/preconstructed'
 import { deckFitsGameType } from '@features/game-setup/setup-game-start'
-import { useConstructedDecks } from '@features/game-setup/use-constructed-decks'
 import { DECK_SIZES } from './deck-changes'
 import type { DeckDetail } from '@shared/api/contracts'
 import { ImportDeck, useImport } from './ImportDeck'
@@ -20,9 +19,6 @@ import { decksStore } from './decks-store'
 import styles from './DeckTiles.module.css'
 
 const LONGEST_LIST = 100_000
-
-/** Saved copies of the older starters carry this word in front of the name. */
-const starterName = (name: string) => name.replace(/^Pauper /, '')
 
 /** Every way to choose a seat's deck: saved and ready-made decks, and a pasted list. */
 export function DeckTiles({
@@ -97,14 +93,13 @@ export function DeckTiles({
   const draft = format === 'draft'
   const bundled = useReadyMadeDecks(undefined).decks
   const starters = startersFor(format)
-  const challenges = useConstructedDecks(format === 'constructed')
-  const isStarter = (name: string) => starters.some((deck) => deck.name === starterName(name))
+  const isStarter = (name: string) => commander && starters.some((deck) => deck.name === name)
   const { playable, unplayable } = partitionByDeckSize(
     draft ? [] : library.decks.filter((deck) => commanderFormat(deck) === commander),
   )
   const saved = playable.sort((a, b) => Number(isStarter(a.name)) - Number(isStarter(b.name)))
   const readyMade = starters.filter(
-    (deck) => !saved.some(({ name }) => starterName(name) === deck.name),
+    (deck) => !commander || !saved.some(({ name }) => name === deck.name),
   )
 
   function startImport(method: 'button' | 'tile') {
@@ -147,35 +142,6 @@ export function DeckTiles({
     const wrong = problem(deck) ?? take.current(deck, source) ?? null
     setError(wrong)
     setNotice(wrong ? null : says)
-  }
-
-  function readyMadeGroup(title: string, decks: DeckDetail[], descriptions = false) {
-    return decks.length ? (
-      <>
-        <h2 className={styles.group}>{title}</h2>
-        <div className={styles.deckGrid}>
-          {decks.map((deck) => {
-            const full = bundled.find((d) => d.id === deck.id)
-            return (
-              <DeckTile
-                key={deck.id}
-                name={deck.name}
-                cardCount={deck.stats.totalCards}
-                colors={full?.colors ?? deck.colors}
-                cover={(deck.commandZone?.[0] ?? full?.cards[0] ?? deck.cards[0])?.name}
-                about={
-                  commander
-                    ? 'Commander'
-                    : (descriptions && deck.description) || `${deck.stats.totalCards} cards`
-                }
-                chosen={chosen?.id === deck.id}
-                onChoose={() => choose(deck, 'starter')}
-              />
-            )
-          })}
-        </div>
-      </>
-    ) : null
   }
 
   async function chooseSaved(id: string): Promise<void> {
@@ -293,7 +259,7 @@ export function DeckTiles({
                   disabled={library.loadingDetail}
                   chosen={
                     chosenId === deck.id ||
-                    (chosen?.userOwned === false && chosen.name === starterName(deck.name))
+                    (commander && chosen?.userOwned === false && chosen.name === deck.name)
                   }
                   onChoose={() => void chooseSaved(deck.id)}
                 />
@@ -341,8 +307,32 @@ export function DeckTiles({
             </div>
           </>
         )}
-        {readyMadeGroup('Ready-made decks', readyMade)}
-        {challenges.status === 'ready' && readyMadeGroup('Challenge decks', challenges.decks, true)}
+        {readyMade.length > 0 && (
+          <>
+            <h2 className={styles.group}>Ready-made decks</h2>
+            <div className={styles.deckGrid}>
+              {readyMade.map((deck) => {
+                const full = bundled.find((d) => d.id === deck.id)
+                return (
+                  <DeckTile
+                    key={deck.id}
+                    name={deck.name}
+                    cardCount={deck.stats.totalCards}
+                    colors={full?.colors ?? deck.colors}
+                    cover={(deck.commandZone?.[0] ?? full?.cards[0] ?? deck.cards[0])?.name}
+                    about={
+                      commander
+                        ? 'Commander'
+                        : (deck.description ?? `${deck.stats.totalCards} cards`)
+                    }
+                    chosen={chosen?.id === deck.id}
+                    onChoose={() => choose(deck, 'starter')}
+                  />
+                )
+              })}
+            </div>
+          </>
+        )}
       </div>
       {paste !== null && (
         <ImportDeck

@@ -25,19 +25,12 @@ type SeatProps = {
   onAsk: (what: AskFor) => void
   /** Beside an open deck a seat keeps to its deck and whether it is ready. */
   viewing: boolean
-  challengeDecks?: readonly DeckDetail[]
 }
 
 /** Someone's own list may carry a starter's name; the table must still tell the two apart. */
-function packForTable(
-  deck: DeckDetail,
-  format: TableFormat,
-  challengeDecks: readonly DeckDetail[],
-) {
+function packForTable(deck: DeckDetail, format: TableFormat) {
   const packed = pack(deck)
-  const alike = [...startersFor(format), ...challengeDecks].some(
-    ({ id, name }) => name === packed.name && id !== deck.id,
-  )
+  const alike = startersFor(format).some(({ id, name }) => name === packed.name && id !== deck.id)
   return alike ? { ...packed, name: `${packed.name} (custom)` } : packed
 }
 
@@ -48,21 +41,14 @@ const chosen = new WeakMap<TableSession, Map<string, DeckDetail>>()
  * A seat's deck where this player may look at it: their own or a computer's, if this page has its
  * list. Another person's deck stays closed, a starter too.
  */
-export function seatDeck(
-  seat: Seat,
-  table: TableState,
-  session: TableSession,
-  challengeDecks: readonly DeckDetail[] = [],
-): SeatDeck {
+export function seatDeck(seat: Seat, table: TableState, session: TableSession): SeatDeck {
   const mine = seat.seat === table.you
-  const builtIn = [...startersFor(table.format), ...challengeDecks].find(
-    (deck) => deck.name === seat.deck,
-  )
+  const starter = startersFor(table.format).find((deck) => deck.name === seat.deck)
   const picked = chosen.get(session)?.get(`${seat.seat} ${seat.deck}`)
   return {
     seat: `seat-${seat.seat}`,
     owner: mine ? 'Your deck' : `${seat.name ?? `Seat ${seat.seat}`}’s deck`,
-    deck: mine || seat.kind === 'computer' ? (picked ?? builtIn ?? null) : null,
+    deck: mine || seat.kind === 'computer' ? (starter ?? picked ?? null) : null,
     change:
       table.stage === 'lobby' && (mine || (seat.kind === 'computer' && isHost(table)))
         ? 'tiles'
@@ -76,9 +62,8 @@ export function chooseDeck(
   table: TableState,
   session: TableSession,
   deck: DeckDetail,
-  challengeDecks: readonly DeckDetail[] = [],
 ): void {
-  const packed = packForTable(deck, table.format, challengeDecks)
+  const packed = packForTable(deck, table.format)
   const lists = chosen.get(session) ?? new Map<string, DeckDetail>()
   chosen.set(session, lists.set(`${seat.seat} ${packed.name}`, { ...deck, name: packed.name }))
   if (seat.seat === table.you) {
@@ -206,7 +191,7 @@ function HostControls({ seat, table, session, onAsk }: Omit<SeatProps, 'viewing'
   )
 }
 
-export function TableSeat({ seat, table, session, onAsk, viewing, challengeDecks }: SeatProps) {
+export function TableSeat({ seat, table, session, onAsk, viewing }: SeatProps) {
   const heading = useRef<HTMLHeadingElement>(null)
   const focused = useRef(false)
   // A seat that changes hands swaps its controls. Focus that was on one of them stays in the seat.
@@ -218,7 +203,7 @@ export function TableSeat({ seat, table, session, onAsk, viewing, challengeDecks
   const mine = seat.seat === table.you
   const host = isHost(table)
   const lobby = table.stage === 'lobby'
-  const view = seatDeck(seat, table, session, challengeDecks)
+  const view = seatDeck(seat, table, session)
   return (
     <section
       className={cx(styles.seat, (seat.kind === 'open' || seat.kind === 'closed') && styles.empty)}

@@ -1,7 +1,6 @@
 package forge.web.browser.catalog
 
 import forge.web.browser.cards.cardPresentation
-import forge.web.browser.cards.validateWebDecklist
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.int
@@ -24,19 +23,6 @@ class BrowserCardIndexTest {
     @BeforeTest
     fun initializeCards() {
         GameBootstrap.initializeCardDatabase(quiet = true, lazyCards = true)
-    }
-
-    @Test
-    fun `every Constructed challenge deck resolves and is legal in the browser catalog`() {
-        val directory = File(System.getProperty("forge.web.test.root"), "content/decks/constructed")
-        val lists = directory.listFiles { file -> file.extension == "txt" }.orEmpty()
-        assertTrue(lists.isNotEmpty())
-        val cards = ForgeCardRepository.open()
-        for (list in lists) {
-            val deck = cards.validateWebDecklist(list.readText(), "constructed")
-            assertEquals(60, deck.mainDeck.sumOf { it.quantity }, list.name)
-            assertTrue(deck.sideboard.isEmpty() && deck.companions.isEmpty(), list.name)
-        }
     }
 
     @Test

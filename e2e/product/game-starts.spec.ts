@@ -12,7 +12,7 @@ test('a guest starts with a starter deck, plays a land, and returns to Play', as
   await page.getByRole('link', { name: 'Play a game', exact: true }).click()
   const decks = page.getByRole('region', { name: 'Choose your deck' })
   await page.getByRole('button', { name: 'Constructed', exact: true }).click()
-  await decks.getByRole('button', { name: 'Green Stompy 60 cards', exact: true }).click()
+  await decks.getByRole('button', { name: 'Elven Rally 60 cards', exact: true }).click()
   await page.getByRole('button', { name: 'Start game', exact: true }).click()
   await expect(page).toHaveURL(/\/match\/constructed$/)
   await page.getByRole('button', { name: 'Keep hand', exact: true }).click({ timeout: 120_000 })

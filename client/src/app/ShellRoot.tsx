@@ -108,6 +108,16 @@ export function ShellRoot() {
 function ShellRoute() {
   const router = useRouter()
   const auth = useAuthSnapshot()
+  const { navigate } = router
+  const deckId = router.params['deckId']
+  const retiredDeck =
+    router.route === 'decks' && deckId?.startsWith('precon:') && !isReadyMadeDeck(deckId)
+
+  useEffect(() => {
+    if (retiredDeck) {
+      navigate('/decks', true)
+    }
+  }, [navigate, retiredDeck])
 
   // A game starts from setup, so the board is there before it is needed.
   useEffect(() => {
@@ -194,10 +204,9 @@ function ShellRoute() {
   // Routes that depend on the account wait for the session to resolve. Limited reads the
   // player id on mount and does not retry, and Decks would first show a player the guest page.
   if (router.route === 'decks' || router.route === 'limited') {
-    if (!auth.ready && !auth.isAuthenticated) {
+    if (retiredDeck || (!auth.ready && !auth.isAuthenticated)) {
       return null
     }
-    const deckId = router.params['deckId']
     const needsSignIn =
       deckId && !opensWithoutAccount(deckId) && (!auth.isAuthenticated || auth.guest)
     if (needsSignIn) {

@@ -8,6 +8,7 @@ import sources from '../decks/constructed/sources.json'
 const directory = new URL('../decks/constructed/', import.meta.url)
 
 test('every challenge deck has a list, source fingerprint, and cover from the list', () => {
+  expect(constructedDeckInfo[0]?.name).toBe('Elven Rally')
   const names = constructedDeckInfo.map(({ name }) => name).sort()
   expect(new Set(names).size).toBe(names.length)
   expect(sources.map(({ name }) => name).sort()).toEqual(names)

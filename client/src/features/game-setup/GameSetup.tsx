@@ -12,16 +12,10 @@ import { decksStore } from '@features/decks/decks-store'
 
 import type { DeckDetail } from '@shared/api/contracts'
 import { deckDetailToGreDeck } from '@engine/runtime/gre-match'
-import type { GreLaunchGameStartConfig } from '@engine/runtime/gre-launch'
 import { browserHint } from '@engine/worker/browser-support'
 import type { GameTypeId } from './game-types'
 import { COMMANDER_DECKS, startersFor } from './preconstructed'
-import { needsChallengeOpponent, pickDuelOpponent, type DuelOpponent } from './random-opponent'
-import {
-  installedChallengeDeck,
-  isChallengeDeck,
-  useConstructedDecks,
-} from './use-constructed-decks'
+import { pickDuelOpponent, type DuelOpponent } from './random-opponent'
 import { playablePicks, podLineup } from './pod-lineup'
 import { pickedDeckPlayable } from './setup-game-start'
 import { canWarmEngine } from './warm-engine'
@@ -40,9 +34,18 @@ import styles from './GameSetup.module.css'
 const MIRROR = 'The same deck as yours'
 const RANDOM = 'A random deck'
 
-export interface GameStartConfig extends GreLaunchGameStartConfig {
+export interface GameStartConfig {
   gameType: GameTypeId
+  seed?: number
   format?: string
+  mode: 'play'
+  deckList?: string
+  opponentDeckList?: string
+  opponentPreconId?: string
+  additionalAiDecks?: string[]
+  savedDecks?: number[]
+  deck1List?: string
+  deck2List?: string
 }
 
 /** A pick remembered from an earlier visit may predate edits made in Decks, or a move to the account. */
@@ -83,7 +86,7 @@ function useCurrentList(deck: DeckDetail | null, show: (deck: DeckDetail) => voi
 export function GameSetup({
   initialGameType = 'commander',
   onRetryBrowser,
-  playerDeck: selectedDeck,
+  playerDeck,
   onChooseDeck,
   onShowDeck,
   rememberedOpponent = null,
@@ -105,7 +108,7 @@ export function GameSetup({
   rememberedOpponent?: DeckDetail | null
   /** Takes the duel opponent's deck, or null when it is not a chosen one. */
   onChooseOpponent?: (deck: DeckDetail | null) => void
-  onStartDefault: (config: GameStartConfig, deck: DeckDetail | null) => void
+  onStartDefault: (config: GameStartConfig) => void
   onSetupChange?: () => void
   onGameTypeChange?: (type: GameTypeId) => void
   deckError?: string | null
@@ -123,15 +126,8 @@ export function GameSetup({
   const [fourPlayer, setFourPlayer] = useState(false)
   const library = useDecksSnapshot()
   const accountScope = useAccountScope(library.accountId)
-  const commander = gameType === 'commander'
-  const format = commander ? 'commander' : 'constructed'
-  const starters = startersFor(format)
-  const challenges = useConstructedDecks(!commander)
-  const playerDeck = installedChallengeDeck(selectedDeck, starters, challenges)
   const picked =
-    typeof chosenOpponent === 'string'
-      ? chosenOpponent
-      : installedChallengeDeck(decksStore.current(chosenOpponent), starters, challenges)
+    typeof chosenOpponent === 'string' ? chosenOpponent : decksStore.current(chosenOpponent)
   const [pod, setPod] = useState<{ scope: number; picks: Record<number, DeckDetail> }>({
     scope: accountScope,
     picks: {},
@@ -146,25 +142,20 @@ export function GameSetup({
     ]),
   )
   const opponentPicks = playablePicks(podPicks, library.decks)
+  const commander = gameType === 'commander'
   const hint = browserHint(fourPlayer ? 'four-player' : 'duel')
+  const format = commander ? 'commander' : 'constructed'
+  const starters = startersFor(format)
   const playerCommander = playerDeck?.commandZone?.[0]?.name
   const podDecks = podLineup(COMMANDER_DECKS, playerCommander, opponentPicks)
   const usable = pickedDeckPlayable(playerDeck, gameType, library.decks)
   // A deck of the other format waits for its own; one deleted in Decks is gone.
   const duel: DuelOpponent =
     typeof picked === 'string' ||
-    (picked &&
-      pickedDeckPlayable(picked, gameType, library.decks) &&
+    (pickedDeckPlayable(picked, gameType, library.decks) &&
       !(picked.userOwned && library.loaded && !library.decks.some(({ id }) => id === picked.id)))
       ? picked
       : 'random'
-  const challengePending =
-    usable &&
-    !commander &&
-    challenges.status !== 'ready' &&
-    ((duel === 'random' && needsChallengeOpponent(playerDeck, starters)) ||
-      isChallengeDeck(playerDeck, starters) ||
-      (typeof duel !== 'string' && isChallengeDeck(duel, starters)))
   const selectedStarter =
     commander && playerDeck?.userOwned
       ? COMMANDER_DECKS.find((deck) => deck.name === playerDeck.name)
@@ -239,12 +230,7 @@ export function GameSetup({
         savedDecks: savedSeats([playerDeck, ...podDecks]),
       }
     }
-    const { opponent, opponentPreconId } = pickDuelOpponent(
-      duel,
-      playerDeck,
-      starters,
-      commander ? undefined : challenges.status === 'ready' ? challenges.decks : [],
-    )
+    const { opponent, opponentPreconId } = pickDuelOpponent(duel, playerDeck, starters, !commander)
     return {
       gameType,
       mode: 'play',
@@ -414,11 +400,6 @@ export function GameSetup({
                 {deckError}
               </p>
             )}
-            {challengePending && challenges.status === 'failed' && (
-              <p role="alert" className={styles.error}>
-                Could not load challenge decks. Reload the page or choose other decks.
-              </p>
-            )}
             {fourPlayer && (
               <div className={styles.phonePod}>
                 <p role="status">Open Forge Web on a desktop to play four-player Commander.</p>
@@ -441,7 +422,6 @@ export function GameSetup({
                 !!tableInvite ||
                 browserAvailability.status === 'unavailable' ||
                 !usable ||
-                challengePending ||
                 (fourPlayer && podDecks.length !== 3) ||
                 starting ||
                 library.loadingDetail
@@ -451,18 +431,16 @@ export function GameSetup({
               }
               onClick={() => {
                 trackSetupAction('start', { format, players: fourPlayer ? 4 : 2 })
-                onStartDefault(startConfig(), playerDeck)
+                onStartDefault(startConfig())
               }}
             >
               {tableInvite
                 ? 'Leave the table to start a solo game'
                 : starting
                   ? 'Preparing game…'
-                  : challengePending && challenges.status === 'loading'
-                    ? 'Loading challenge decks…'
-                    : browserAvailability.status === 'unavailable'
-                      ? 'Browser unavailable'
-                      : 'Start game'}
+                  : browserAvailability.status === 'unavailable'
+                    ? 'Browser unavailable'
+                    : 'Start game'}
             </button>
             {browserAvailability.status === 'unavailable' && (
               <p id="browser-availability" className={styles.browserAvailability} role="status">
