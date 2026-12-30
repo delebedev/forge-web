@@ -1,5 +1,6 @@
 // Product HTTP contract shared by the product server and the browser. See docs/http-contract.md.
 import { z } from 'zod'
+import { DeviceIdSchema } from './device-id.ts'
 
 const int32 = z.number().int().min(-2147483648).max(2147483647)
 
@@ -33,19 +34,30 @@ export type PlayerLetter = z.infer<typeof PlayerLetterSchema>
 const letterText = (max: number) => z.string().trim().min(1).max(max)
 /** The limits keep the letter readable on the smallest phone without scrolling. */
 export const SendLetterRequestInputSchema = z.object({
-  playerId: z.string(),
+  recipient: z.union([
+    z.strictObject({ playerId: z.string() }),
+    z.strictObject({ deviceId: DeviceIdSchema }),
+  ]),
   title: letterText(40),
   body: letterText(240),
   flavor: letterText(100),
+  /** From then on the letter is not delivered. Without it the letter waits until it is read. */
+  expiresAt: z.iso.datetime().optional(),
 })
 export type SendLetterRequest = z.infer<typeof SendLetterRequestInputSchema>
 
 /** What an operator sees of a letter that was sent. */
 export const LetterReceiptSchema = z.object({
   id: z.string(),
-  playerId: z.string(),
+  recipient: z.union([
+    z.strictObject({ playerId: z.string() }),
+    z.strictObject({ deviceId: z.string() }),
+  ]),
   createdAt: z.string(),
+  expiresAt: z.string().nullable(),
   readAt: z.string().nullable(),
+  /** `read` also when the letter has expired since. */
+  state: z.enum(['waiting', 'read', 'expired']),
 })
 export type LetterReceipt = z.infer<typeof LetterReceiptSchema>
 

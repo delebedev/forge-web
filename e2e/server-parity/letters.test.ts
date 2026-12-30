@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import { PARITY_OPERATOR_TOKEN } from './server'
-import { expectEmpty, readJson, useServer } from './support'
+import { deviceId, expectEmpty, readJson, useServer } from './support'
 
 const { api, signIn, server } = useServer()
 
@@ -8,13 +8,23 @@ const operator = { Authorization: `Bearer ${PARITY_OPERATOR_TOKEN}` }
 const text = { title: 'Good news', body: 'Your report is fixed.', flavor: 'Nobody caught me.' }
 const sent = (id: string) => `/api/operator/letters/${id}`
 
+type Reader = { session?: string; device?: string }
+
+const sendTo = (id: string, recipient: object, changes: Record<string, unknown> = {}) =>
+  api(sent(id), { method: 'PUT', headers: operator, json: { recipient, ...text, ...changes } })
 const send = (id: string, playerId: string, changes: Record<string, unknown> = {}) =>
-  api(sent(id), { method: 'PUT', headers: operator, json: { playerId, ...text, ...changes } })
+  sendTo(id, { playerId }, changes)
 const withdraw = (id: string) => api(sent(id), { method: 'DELETE', headers: operator })
-const read = (id: string, session?: string) =>
-  api(`/api/letters/${id}/read`, { method: 'POST', session })
-async function unread(session: string) {
-  const response = await api('/api/letters', { session })
+const as = ({ session, device }: Reader) => ({
+  session,
+  headers: new Headers(device ? { 'X-Device-Id': device } : {}),
+})
+const readAs = (id: string, reader: Reader) =>
+  api(`/api/letters/${id}/read`, { method: 'POST', ...as(reader) })
+const read = (id: string, session?: string) => readAs(id, { session })
+const unread = (session: string) => inbox({ session })
+async function inbox(reader: Reader) {
+  const response = await api('/api/letters', as(reader))
   expect(response.headers.get('Cache-Control')).toBe('no-store')
   return readJson(response, 'GET /api/letters', '200')
 }
@@ -34,7 +44,13 @@ describe('letters', () => {
       { id: 'zFirst', ...text },
       { id: 'aSecond', ...text, title: 'Second' },
     ])
-    expect(await receipt('zFirst')).toMatchObject({ id: 'zFirst', playerId, readAt: null })
+    expect(await receipt('zFirst')).toMatchObject({
+      id: 'zFirst',
+      recipient: { playerId },
+      expiresAt: null,
+      readAt: null,
+      state: 'waiting',
+    })
 
     await expectEmpty(await read('zFirst', token), 204)
     const { readAt } = await receipt('zFirst')
@@ -80,8 +96,8 @@ describe('letters', () => {
       expect(await unread(token)).toEqual([])
       await expectEmpty(await read('private', token), 404)
     }
-    await expectEmpty(await api('/api/letters'), 401)
-    await expectEmpty(await read('private'), 401)
+    expect(await inbox({})).toEqual([])
+    await expectEmpty(await read('private'), 404)
     for (const origin of ['https://evil.example', 'not a url']) {
       const marked = await api('/api/letters/private/read', {
         method: 'POST',
@@ -103,7 +119,7 @@ describe('letters', () => {
     const { token, playerId } = await signIn('letters-operator@example.com')
     await expectEmpty(await send('waiting', playerId), 201)
     for (const headers of [new Headers(), new Headers({ Authorization: 'Bearer wrong' })]) {
-      const json = { playerId, ...text, title: 'Changed' }
+      const json = { recipient: { playerId }, ...text, title: 'Changed' }
       await expectEmpty(await api(sent('waiting'), { method: 'PUT', headers, json }), 404)
       await expectEmpty(await api(sent('waiting'), { method: 'DELETE', headers }), 404)
       await expectEmpty(await api(sent('waiting'), { headers }), 404)
@@ -117,6 +133,12 @@ describe('letters', () => {
       { flavor: 'x'.repeat(101) },
       { body: '   ' },
       { flavor: undefined },
+      { recipient: undefined, playerId },
+      { recipient: {} },
+      { recipient: { playerId, deviceId: deviceId() } },
+      { recipient: { deviceId: 'not-an-id' } },
+      { expiresAt: 'tomorrow' },
+      { expiresAt: '2026-01-01T00:00:00Z' },
     ]) {
       expect((await send('refused', playerId, changes)).status).toBe(400)
     }
@@ -124,11 +146,68 @@ describe('letters', () => {
     const untyped = {
       method: 'PUT',
       headers: operator,
-      body: JSON.stringify({ playerId, ...text }),
+      body: JSON.stringify({ recipient: { playerId }, ...text }),
     }
     expect((await api(sent('refused'), untyped)).status).toBe(400)
     expect(await unread(token)).toEqual([{ id: 'waiting', ...text }])
     const longest = { title: 'x'.repeat(40), body: 'x'.repeat(240), flavor: 'x'.repeat(100) }
     await expectEmpty(await send('longest', playerId, longest), 201)
+  })
+
+  test('a browser gets its own letters signed out, and nobody else does', async () => {
+    const [device, stranger] = [deviceId(), deviceId()]
+    await expectEmpty(await sendTo('browser', { deviceId: device.toUpperCase() }), 201)
+    expect(await inbox({ device })).toEqual([{ id: 'browser', ...text }])
+    expect(await receipt('browser')).toMatchObject({ recipient: { deviceId: device } })
+    await expectEmpty(await sendTo('browser', { deviceId: stranger }), 409)
+
+    const { token } = await signIn('letters-stranger@example.com')
+    for (const reader of [{ device: stranger }, { session: token }, {}]) {
+      expect(await inbox(reader)).toEqual([])
+      await expectEmpty(await readAs('browser', reader), 404)
+    }
+    expect((await api('/api/letters', as({ device: 'not-an-id' }))).status).toBe(400)
+
+    await expectEmpty(await readAs('browser', { device }), 204)
+    expect(await inbox({ device })).toEqual([])
+    expect((await receipt('browser')).state).toBe('read')
+  })
+
+  test("signing in adds the account's letters to the browser's, signing out takes them away", async () => {
+    const device = deviceId()
+    const first = await signIn('letters-first@example.com')
+    const second = await signIn('letters-second@example.com')
+    await expectEmpty(await send('zAccount', first.playerId), 201)
+    await expectEmpty(await sendTo('yBrowser', { deviceId: device }), 201)
+    await expectEmpty(await send('xAccount', first.playerId), 201)
+    const ids = async (reader: Reader) => (await inbox(reader)).map((letter) => letter.id)
+
+    expect(await ids({ device })).toEqual(['yBrowser'])
+    expect(await ids({ device, session: first.token })).toEqual([
+      'zAccount',
+      'yBrowser',
+      'xAccount',
+    ])
+    expect(await ids({ device, session: second.token })).toEqual(['yBrowser'])
+    expect(await ids({ device: deviceId(), session: first.token })).toEqual([
+      'zAccount',
+      'xAccount',
+    ])
+
+    // Signed out between getting the letter and opening it.
+    await expectEmpty(await readAs('zAccount', { device }), 404)
+    await expectEmpty(await readAs('yBrowser', { device, session: second.token }), 204)
+    expect(await ids({ device, session: first.token })).toEqual(['zAccount', 'xAccount'])
+  })
+
+  test('an expired letter is not delivered', async () => {
+    const device = deviceId()
+    const expiresAt = new Date(Date.now() + 1_000).toISOString()
+    await expectEmpty(await sendTo('expiring', { deviceId: device }, { expiresAt }), 201)
+    expect((await receipt('expiring')).state).toBe('waiting')
+    await Bun.sleep(1_100)
+    expect(await inbox({ device })).toEqual([])
+    expect(await receipt('expiring')).toMatchObject({ state: 'expired', readAt: null })
+    await expectEmpty(await withdraw('expiring'), 204)
   })
 })

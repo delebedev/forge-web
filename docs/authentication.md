@@ -1,12 +1,14 @@
 # Authentication boundaries
 
 The product API issues opaque cookie sessions after an emailed one-time code.
-Only saved decks, draft and sealed, and player letters need an account. Play,
+Only saved decks, draft and sealed need an account. Play,
 challenges and replay uploads work without one; the
-browser identifies itself to replay uploads with a random device id.
+browser identifies itself to replay uploads with a random device id. A player
+letter goes to an account or to such a browser. The id proves nothing: whoever
+knows it can read that browser's waiting letters, so a letter holds nothing personal.
 
 The server no longer creates guest identities. Existing guest sessions keep
-working, and guest accounts cannot be sent letters.
+working. A guest account cannot be sent letters, its browser can.
 
 Login codes expire after ten minutes, allow five incorrect attempts, and have a
 30-second resend cooldown. Sessions expire after 30 idle days or 90 absolute days.
