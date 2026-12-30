@@ -110,14 +110,6 @@ export const scenarios: Record<string, Scenario> = {
       await player.passUntil('payCosts')
     },
   },
-  'convoke-nothing-left-to-pay': {
-    puzzle: 'e2e/fixtures/convoke-cancel.pzl',
-    prompt: 'payCosts',
-    play: async (player) => {
-      await player.cast('Siege Wurm')
-      await player.payWithEveryHelper()
-    },
-  },
   'waterbend-only-lands-left': {
     puzzle: 'e2e/fixtures/waterbend-lands-left.pzl',
     prompt: 'payCosts',

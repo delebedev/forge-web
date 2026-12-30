@@ -43,9 +43,7 @@ export function paymentPrompt(message: GREToClientMessage): PromptFamily | null 
   const cost = manaRequirementsText(req.manaCost)
   // An attack tax names the paying seat, rather than a spell/ability instance.
   const paysForAttack = (seatId: number) =>
-    canTakeBack &&
-    seatId > 0 &&
-    (req.manaCost ?? []).some((entry) => entry.objectId === seatId)
+    canTakeBack && seatId > 0 && (req.manaCost ?? []).some((entry) => entry.objectId === seatId)
   const canPayAttack = !cost || (req.autoTapActionsReq?.autoTapSolutions?.length ?? 0) > 0
   const costObject = req.manaCost?.find((entry) => (entry.objectId ?? 0) > 0)?.objectId ?? 0
   const sources = (gather?.sources ?? []).flatMap((source) => {

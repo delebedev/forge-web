@@ -1,7 +1,7 @@
 # Mechanic: a waterbend payment with every helper chosen and mana still owed.
 # Forcing: two creatures pay two of the three; only an Island can pay the rest.
 # Card roles: Giant Koi has the waterbend ability; Giant Koi and Coral Merfolk help pay.
-# Protocol path: PayCostsReq, Make_Payment twice, PayCostsReq that offers no action.
+# Protocol path: PayCostsReq, Make_Payment twice, PayCostsReq that offers only the Islands.
 [metadata]
 Name:Waterbend with only lands left
 Goal:Survive
