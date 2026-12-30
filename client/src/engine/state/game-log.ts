@@ -147,6 +147,8 @@ function logParts(event: GameEvent, viewer: number, seats: number): LogPart[][] 
           event.seatId === viewer ? ' become the monarch.' : ' becomes the monarch.',
         ],
       ]
+    case 'look':
+      return [['You see ', event.card, '.']]
     case 'reveal': {
       const cards = listParts(event.cards)
       return [
