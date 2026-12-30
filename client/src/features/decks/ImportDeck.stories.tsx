@@ -101,33 +101,45 @@ export const LinkRefusal: StoryObj = {
   render: (_, { loaded }) => <Import checker={loaded['checker']} />,
   play: async ({ canvasElement, loaded }) => {
     const page = within(canvasElement.ownerDocument.body)
-    const field = (await page.findByRole('textbox', {
-      name: 'Paste your deck list',
-    })) as HTMLTextAreaElement
-    const paste = (text: string) => {
-      const clipboardData = new DataTransfer()
-      clipboardData.setData('text/plain', text)
-      field.dispatchEvent(new ClipboardEvent('paste', { bubbles: true, clipboardData }))
+    const umami = window.umami
+    const track = fn()
+    window.umami = { track, identify: fn() }
+    try {
+      const field = (await page.findByRole('textbox', {
+        name: 'Paste your deck list',
+      })) as HTMLTextAreaElement
+      const paste = (text: string) => {
+        const clipboardData = new DataTransfer()
+        clipboardData.setData('text/plain', text)
+        field.dispatchEvent(new ClipboardEvent('paste', { bubbles: true, clipboardData }))
+      }
+      paste('https://moxfield.com/decks/example')
+      await expect(await page.findByRole('alert')).toHaveTextContent(
+        'Moxfield’s terms don’t allow link imports. Paste the list as text.',
+      )
+      await expect(track).toHaveBeenCalledWith(
+        'deck-link-pasted',
+        expect.objectContaining({ source: 'setup', link_host: 'moxfield' }),
+      )
+      await expect(field).toHaveFocus()
+      await expect(field.value.slice(field.selectionStart, field.selectionEnd)).toBe(
+        'https://moxfield.com/decks/example',
+      )
+      paste('https://www.lists.example/decks/example?view=private')
+      const alert = page.getByRole('alert')
+      await waitFor(() =>
+        expect(alert).toHaveTextContent(
+          'lists.example links aren’t supported. Paste the list as text.',
+        ),
+      )
+      await expect(alert).toHaveClass('rr-mask')
+      await expect(loaded['checker']).not.toHaveBeenCalled()
+      await expect(track).not.toHaveBeenCalledWith('deck-import-rejected', expect.anything())
+      paste('60 Forest')
+      await expect(await page.findByRole('region', { name: /^Imported deck$/ })).toBeVisible()
+    } finally {
+      window.umami = umami
     }
-    paste('https://moxfield.com/decks/example')
-    await expect(await page.findByRole('alert')).toHaveTextContent(
-      'Moxfield’s terms don’t allow link imports. Paste the list as text.',
-    )
-    await expect(field).toHaveFocus()
-    await expect(field.value.slice(field.selectionStart, field.selectionEnd)).toBe(
-      'https://moxfield.com/decks/example',
-    )
-    paste('https://www.lists.example/decks/example?view=private')
-    const alert = page.getByRole('alert')
-    await waitFor(() =>
-      expect(alert).toHaveTextContent(
-        'lists.example links aren’t supported. Paste the list as text.',
-      ),
-    )
-    await expect(alert).toHaveClass('rr-mask')
-    await expect(loaded['checker']).not.toHaveBeenCalled()
-    paste('60 Forest')
-    await expect(await page.findByRole('region', { name: /^Imported deck$/ })).toBeVisible()
   },
 }
 

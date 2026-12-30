@@ -1,4 +1,4 @@
-import { UPDATE_BROWSER, resetUnsupportedReportForTest } from '@engine/worker/browser-support'
+import { UPDATE_BROWSER } from '@engine/worker/browser-support'
 import { afterEach, expect, test } from 'bun:test'
 import { installCardIndexForTest } from './card-index'
 import { testCardIndex } from './card-index-test-fixtures'
@@ -102,7 +102,10 @@ test('a browser that cannot run the engine is told to update, not to try again',
     set('location', { hostname: 'forgeweb.app' })
     set('Worker', class {})
     set('WebAssembly', undefined)
-    expect(await validateDecklist('60 Plains')).toEqual({
+    const stopped = async () => {
+      throw new Error('worker failed')
+    }
+    expect(await validateDecklist('60 Plains', undefined, stopped)).toEqual({
       ok: false,
       errors: [UPDATE_BROWSER],
       unavailable: 'browser_unsupported',
@@ -116,7 +119,6 @@ test('a browser that cannot run the engine is told to update, not to try again',
         Reflect.deleteProperty(globalThis, name)
       }
     })
-    resetUnsupportedReportForTest()
   }
 })
 

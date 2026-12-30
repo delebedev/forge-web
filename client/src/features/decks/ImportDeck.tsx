@@ -1,4 +1,5 @@
 import { Popover } from '@base-ui/react/popover'
+import { deckImportHealth } from '@engine/runtime/game-health'
 import { trackDeckImportOpened } from '@shared/observability/analytics'
 import {
   trackDeckImportRejected,
@@ -154,6 +155,7 @@ export function ImportDeck({
           durationMs: Math.round(performance.now() - pastedAt),
         })
       }
+      deckImportHealth('opened')
       setOpened({ ...list, session })
     } catch (error) {
       if (!active.current) {
@@ -165,6 +167,16 @@ export function ImportDeck({
       }
       const refused = error instanceof ListRefused ? error : new ListRefused()
       const { linkHost, rowResolution, unavailable } = refused.details
+      if (linkHost) {
+        deckImportHealth('link')
+      } else if (!(error instanceof ListRefused)) {
+        deckImportHealth('broke', 'exception')
+      } else if (!unavailable) {
+        deckImportHealth('refused')
+      } else if (unavailable !== 'browser_unsupported') {
+        // An unsupported browser sends its own message.
+        deckImportHealth('broke', unavailable)
+      }
       if (source && linkHost) {
         trackDeckLinkPasted(source, linkHost)
       } else if (source) {

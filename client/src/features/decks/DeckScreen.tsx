@@ -1,3 +1,4 @@
+import { UPDATE_BROWSER } from '@engine/worker/browser-support'
 import type { DecklistChecker } from '@shared/cards/parse-decklist'
 import {
   useEffect,
@@ -305,7 +306,7 @@ export function DeckScreen({
           {onPlay && (
             <Button
               size="compact"
-              disabled={!fits || problems.count > 0 || problems.pending || problems.unavailable}
+              disabled={!fits || problems.count > 0 || problems.pending || !!problems.unavailable}
               onClick={onPlay}
             >
               {playLabel}
@@ -324,7 +325,12 @@ export function DeckScreen({
               </Button>
             </p>
           )}
-          {problems.unavailable && (
+          {problems.unavailable === 'browser_unsupported' && (
+            <p role="alert" className={styles.unchecked}>
+              {UPDATE_BROWSER}
+            </p>
+          )}
+          {problems.unavailable && problems.unavailable !== 'browser_unsupported' && (
             <p role="alert" className={styles.unchecked}>
               Could not check this deck.{' '}
               <Button variant="secondary" size="compact" onClick={problems.retry}>

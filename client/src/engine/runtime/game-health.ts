@@ -71,6 +71,41 @@ export function sendGameHealth(
   }
 }
 
+function browserFields() {
+  const { browser_family, browser_version, os_family } = browserEnvironment()
+  return {
+    page_release: ANALYTICS_RELEASE,
+    browser: browser_family,
+    browser_version,
+    os: os_family,
+    device: engineDeviceClass(),
+  }
+}
+
+type DeckImport = Extract<GameHealthMessage, { event: 'deck.import' }>
+type Unsupported = Extract<GameHealthMessage, { event: 'browser.unsupported' }>
+const importsTold = new Set<DeckImport['result']>()
+
+/** Each result once per page load, so that one person retrying counts once. */
+export function deckImportHealth(
+  result: DeckImport['result'],
+  reason?: DeckImport['reason'],
+  send: (message: object) => void = sendGameHealth,
+): void {
+  if (!importsTold.has(result)) {
+    importsTold.add(result)
+    send({ event: 'deck.import', ...browserFields(), result, ...(reason && { reason }) })
+  }
+}
+
+export function resetDeckImportHealthForTest(): void {
+  importsTold.clear()
+}
+
+export function unsupportedBrowserHealth(capability: Unsupported['capability']): void {
+  sendGameHealth({ event: 'browser.unsupported', ...browserFields(), capability })
+}
+
 /**
  * Tells our server how games run, one message per outcome, so that they add up: starts are
  * `game.ready` plus unsaved `start` failures, and every unsaved `play` failure is a game that was
@@ -211,15 +246,10 @@ export class GameHealth {
   }
 
   private report(game: HealthGame, outcome: object): void {
-    const { browser_family, browser_version, os_family } = browserEnvironment()
     const { size } = this.table && this.table.statsId === game.statsId ? this.table : game
     this.send({
       ...outcome,
-      page_release: ANALYTICS_RELEASE,
-      browser: browser_family,
-      browser_version,
-      os: os_family,
-      device: engineDeviceClass(),
+      ...browserFields(),
       game_type: game.gameType,
       ...size,
     })

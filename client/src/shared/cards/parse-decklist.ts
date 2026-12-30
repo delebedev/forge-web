@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { currentBrowserPreflight } from '@engine/worker/browser-support'
 import type { ParseDecklistResponse } from '@shared/api/contracts'
 import { indexDraftCard } from './catalog'
 import { loadCardIndex, type CardIndex, type IndexedCard } from './card-index'
@@ -98,9 +99,6 @@ export type DecklistChecker = (
   isImport: boolean,
 ) => Promise<unknown>
 
-/** This browser cannot run the engine, so trying again cannot help; the message says what can. */
-export class CheckerUnsupported extends Error {}
-
 /**
  * Checks run in the session's browser engine, which the next match reuses, so
  * importing, editing and launching a deck start at most one engine.
@@ -110,13 +108,6 @@ async function checkInEngine(
   gameType: string | undefined,
   isImport: boolean,
 ): Promise<unknown> {
-  const { currentBrowserPreflight, reportUnsupportedBrowser } =
-    await import('@engine/worker/browser-support')
-  const unsupported = currentBrowserPreflight()
-  if (unsupported) {
-    reportUnsupportedBrowser(unsupported)
-    throw new CheckerUnsupported(unsupported.message)
-  }
   const { greSession } = await import('@engine/runtime/gre-session')
   return greSession.checkDecklist(text, gameType, isImport)
 }
@@ -130,9 +121,11 @@ async function check(
   let reply: unknown
   try {
     reply = await checker(text, gameType, isImport)
-  } catch (error) {
-    if (error instanceof CheckerUnsupported) {
-      return { ok: false, errors: [error.message], unavailable: 'browser_unsupported' }
+  } catch {
+    // Trying again cannot help a browser that cannot run the engine; the message says what can.
+    const unsupported = typeof window === 'undefined' ? null : currentBrowserPreflight()
+    if (unsupported) {
+      return { ok: false, errors: [unsupported.message], unavailable: 'browser_unsupported' }
     }
     return { ok: false, errors: [DECKLIST_RETRY.checker], unavailable: 'checker_failed' }
   }
