@@ -20,14 +20,6 @@ async function opening(hash: string) {
   if (!response.ok) {
     throw new Error('Puzzle unavailable')
   }
-  // Keep the full position and its win condition. Catalogue labels and hints belong to the page.
-  const [metadata, state] = (await response.text()).split('[state]')
-  if (!metadata || !state) {
-    throw new Error('Missing puzzle state')
-  }
-  const rules = metadata
-    .split('\n')
-    .filter((line) => /^(Name|Goal|Turns|Difficulty|Description):/.test(line))
   return {
     gameType: 'puzzle' as const,
     privateMatch: true,
@@ -35,7 +27,7 @@ async function opening(hash: string) {
     label: puzzle.name,
     objective: puzzle.mission,
     turnLimit: puzzle.turns,
-    puzzleText: `[metadata]\n${rules.join('\n')}\n[state]${state}`,
+    puzzleText: await response.text(),
   }
 }
 
@@ -68,12 +60,16 @@ export default function LinkedPosition({ hash }: { hash: string }) {
         event.source === window.parent &&
         event.data === 'restart-puzzle'
       ) {
-        void retry()
+        if (failed) {
+          location.reload()
+        } else {
+          void retry()
+        }
       }
     }
     window.addEventListener('message', restart)
     return () => window.removeEventListener('message', restart)
-  }, [embedded])
+  }, [embedded, failed])
 
   useEffect(() => {
     let current = true
@@ -105,10 +101,23 @@ export default function LinkedPosition({ hash }: { hash: string }) {
         {failed ? (
           <div role="alert">
             <h1>This position couldn’t be opened</h1>
-            <p>Ask for a fresh link and try again.</p>
-            <a className="public-primary" href="/">
-              Home
-            </a>
+            {embedded ? (
+              <>
+                <button type="button" className="public-primary" onClick={() => location.reload()}>
+                  Try again
+                </button>
+                <button type="button" className="public-secondary" onClick={backToArticle}>
+                  Back to article
+                </button>
+              </>
+            ) : (
+              <>
+                <p>Ask for a fresh link and try again.</p>
+                <a className="public-primary" href="/">
+                  Home
+                </a>
+              </>
+            )}
           </div>
         ) : (
           <p role="status">Preparing the position…</p>

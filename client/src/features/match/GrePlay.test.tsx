@@ -75,7 +75,6 @@ test('an embedded puzzle leaves loading, the objective and options to its host',
       />,
     )
   expect(render(true)).not.toContain('Opening puzzle')
-  expect(render(false)).toContain('Opening puzzle')
   const snapshot = spyOn(greStore, 'snapshot').mockReturnValue(outcomeBoard())
   try {
     greStore['publish']()

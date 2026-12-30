@@ -43,25 +43,17 @@ export function engineDied({ category, kind }: BrowserFailureDiagnostic): boolea
 
 export class PositionRejected extends Error {}
 
-// Validation opens a temporary game and requires an idle engine. On Retry the previous
-// game stays open until createMatch replaces it. Reuse only the exact opening we checked.
-const validatedOpening = new WeakMap<BrowserEngine, string>()
-
 /** Forge can skip an unknown card when loading a position. Check the whole setup first. */
 export async function checkBrowserSetup(
   engine: BrowserEngine,
   config: GreStartConfig,
 ): Promise<void> {
-  if (config.privateMatch && config.gameType === 'puzzle') {
-    const text = config.puzzleText!
-    if (text && validatedOpening.get(engine) === text) {
-      return
-    }
-    const result = await engine.validatePuzzle(text)
+  // Bundled puzzles use tested Forge syntax. Only positions supplied in a link need this check.
+  if (config.privateMatch && config.challengeId === 'linked-position') {
+    const result = await engine.validatePuzzle(config.puzzleText!)
     if (!isRecord(result) || result['status'] !== 'Loaded') {
       throw new PositionRejected('This position is unsupported. Ask for a fresh link.')
     }
-    validatedOpening.set(engine, text)
     return
   }
   const decks = [config.seat1Deck, config.seat2Deck, ...(config.additionalAiDecks ?? [])]

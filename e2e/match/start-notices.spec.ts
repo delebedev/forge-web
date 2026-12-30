@@ -8,6 +8,7 @@ import {
 import { pageAnswer } from '../../tools/browser-driver/page-answer'
 import { ENGINE_WORKER } from '../support/engine-worker'
 import { stubCardArt } from '../support/card-art'
+import { openPuzzleEmbed } from '../support/puzzle-embed'
 
 /**
  * What the start screen and the match page offer when no engine runs: a browser that cannot run
@@ -94,6 +95,21 @@ test('a release that cannot be fetched offers a retry and a way back', async ({ 
   await alert.getByRole('button', { name: 'Back to Play', exact: true }).click()
   await expect(page).toHaveURL(/\/play\/game$/)
   expect(await page.evaluate(() => sessionStorage.getItem('forge:gre:lastMatchConfig'))).toBeNull()
+})
+
+test('an embedded puzzle can retry a fixture download and return to its host', async ({ page }) => {
+  const fixture = '**/challenges/open-mana-v1.pzl'
+  await page.route(fixture, (route) => route.fulfill({ status: 503 }))
+  const iframe = await openPuzzleEmbed(page, 'open-mana-v1')
+  const frame = iframe.contentFrame()
+  const alert = frame.getByRole('alert')
+  await expect(iframe).toHaveAttribute('data-phase', 'error')
+  await expect(alert).toContainText('This position couldn’t be opened')
+  const secondDownload = page.waitForRequest(fixture)
+  await alert.getByRole('button', { name: 'Try again' }).click()
+  await secondDownload
+  await alert.getByRole('button', { name: 'Back to article' }).click()
+  await expect(iframe).toHaveCount(0)
 })
 
 test('a puzzle whose reloaded start also died waits for the player', async ({ page }) => {

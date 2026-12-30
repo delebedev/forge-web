@@ -106,6 +106,22 @@ Challenges has no separate card renderer, stack, target controls, or gameplay
 action adapter. Every prompt family available on the normal board is available
 to a puzzle fixture.
 
+## Embed a bundled puzzle
+
+Point a same-origin iframe at `/play/position#puzzle/<catalogue-id>`. The host
+provides the question, loading surface and navigation. The frame posts
+`{ type: 'puzzle-state', phase: 'loading' | 'ready' | 'error' }`, including
+`progress` and `status` when loading. Send `restart-puzzle` to replay the
+opening. The board sends `close-puzzle` when the player chooses Back to article.
+Check the sending window as well as the origin on both sides.
+
+The iframe opens the bundled fixture outside saved games and daily progress.
+The standalone `/challenge/<id>` page provides the full board controls.
+
+Run `bun run challenge:browser:check --embed` after building the frontend and
+browser assets. It checks loading, restart on the same worker, an embedded win
+and the return to the host.
+
 ## Verification
 
 The development journey selects a launcher entry, reaches the standard board,
