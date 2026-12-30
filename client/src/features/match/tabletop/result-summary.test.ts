@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test'
 import type { BoardSnapshot } from '@engine/runtime/snapshot'
 import { ResultReason } from '@engine/generated/gre'
+import { LossReason } from '@engine/state/gre-outcome'
 import { seatMarkers } from '@engine/state/seat-state'
 import { outcomeBoard } from '../catalogue/fixtures'
 import {
@@ -83,5 +84,43 @@ test('a generic win leaves out the boilerplate and reports only known facts', ()
   })
   expect(resultSummary(board, { ...win, reason: ResultReason.Concede }).detail).toBe(
     'Your opponent conceded.',
+  )
+})
+
+test('poison explains victory at positive life, while concession keeps its own explanation', () => {
+  const board = outcomeBoard()
+  const win = board.outcome!
+  board.lossReasons = { [board.opponentSeatId]: LossReason.Poison }
+  expect(resultSummary(board, win).detail).toBe('Your opponent lost to poison.')
+  expect(resultSummary(board, { ...win, reason: ResultReason.Concede }).detail).toBe(
+    'Your opponent conceded.',
+  )
+  expect(resultSummary(board, { ...win, reason: ResultReason.Timeout }).detail).toBe(
+    'Your opponent ran out of time.',
+  )
+})
+
+test('a loss at a friends’ table explains only the viewer’s cause', () => {
+  const board = tableResultBoard()
+  const names = tablePeople().names
+  const loss = board.outcome!
+  board.lossReasons = { 3: LossReason.Poison }
+  expect(resultSummary(board, loss, names)).toEqual({
+    title: 'Defeat',
+    detail: 'Ada won the game.',
+  })
+  board.lossReasons = { ...board.lossReasons, 1: LossReason.DrawFromEmptyLibrary }
+  expect(resultSummary(board, loss, names)).toEqual({
+    title: 'Defeat',
+    detail: 'Ada won the game. You lost after trying to draw from an empty library.',
+    lossDetail: 'You lost after trying to draw from an empty library.',
+  })
+})
+
+test('victory attributes different losses to the affected seats', () => {
+  const board = tableResultBoard(true)
+  board.lossReasons = { 2: LossReason.Poison, 4: LossReason.DrawFromEmptyLibrary }
+  expect(resultSummary(board, board.outcome!, tablePeople().names).detail).toBe(
+    'Ada lost to poison. Tymna lost after trying to draw from an empty library.',
   )
 })

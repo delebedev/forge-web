@@ -1,6 +1,13 @@
 import { expect, test } from 'bun:test'
-import { ResultReason, ResultType } from '../generated/gre'
-import { finalBoardDetail, outcomeFromResults } from './gre-outcome'
+import {
+  AnnotationType,
+  GameStage,
+  GameStateType,
+  ResultReason,
+  ResultType,
+} from '../generated/gre'
+import { applyGsm, EMPTY_GAME_STATE } from './gre-accumulator'
+import { finalBoardDetail, LossReason, outcomeFromResults } from './gre-outcome'
 import { seatMarkers } from './seat-state'
 
 const loss = outcomeFromResults(
@@ -39,4 +46,42 @@ test('a generic loss names only the commander whose own damage reached the limit
   expect(finalBoardDetail(loss, undefined)).toBe(loss.detail)
   const concession = { ...loss, reason: ResultReason.Concede, detail: 'You lost by concession' }
   expect(finalBoardDetail(concession, markers)).toBe(concession.detail)
+})
+
+test('each seat keeps its loss reason through later frames, including a full state', () => {
+  const seatLost = applyGsm(EMPTY_GAME_STATE, {
+    gameStateId: 1,
+    persistentAnnotations: [
+      {
+        id: 1,
+        type: [AnnotationType.LossOfGame],
+        affectedIds: [3, 4],
+        details: [{ key: 'reason', valueString: [LossReason.Poison] }],
+      },
+    ],
+  })
+  expect(seatLost.outcome).toBeNull()
+  const end = applyGsm(seatLost, {
+    gameStateId: 2,
+    type: GameStateType.Full,
+    gameInfo: {
+      stage: GameStage.GameOver,
+      results: [{ result: ResultType.WinLoss, reason: ResultReason.Game, winningTeamId: 2 }],
+    },
+    persistentAnnotations: [
+      { id: 2, type: [AnnotationType.LossOfGame], affectedIds: [3] },
+      {
+        id: 3,
+        type: [AnnotationType.LossOfGame],
+        affectedIds: [1],
+        details: [{ key: 'reason', valueString: [LossReason.DrawFromEmptyLibrary] }],
+      },
+    ],
+  })
+  expect(end.lossReasons).toEqual({
+    1: LossReason.DrawFromEmptyLibrary,
+    3: LossReason.Poison,
+    4: LossReason.Poison,
+  })
+  expect(seatLost.lossReasons).toEqual({ 3: LossReason.Poison, 4: LossReason.Poison })
 })

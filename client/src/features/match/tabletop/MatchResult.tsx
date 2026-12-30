@@ -110,8 +110,8 @@ export function MatchResult({
     return null
   }
   const won = outcome.viewerResult === 'win'
-  const { title, detail, totals } = puzzle
-    ? { title: won ? 'Solved' : 'Not solved yet', detail: puzzle.detail, totals: undefined }
+  const { title, detail, lossDetail, totals } = puzzle
+    ? { title: won ? 'Solved' : 'Not solved yet', detail: puzzle.detail }
     : resultSummary(board, outcome, names)
   if (inspecting) {
     return canReview ? (
@@ -119,6 +119,7 @@ export function MatchResult({
         <strong>
           {title} · Turn {board.turnNumber}
         </strong>
+        {lossDetail && <div>{lossDetail}</div>}
         <span>Pick a turn or a play to look back.</span>
         <button type="button" autoFocus onClick={onReturn}>
           Back to result

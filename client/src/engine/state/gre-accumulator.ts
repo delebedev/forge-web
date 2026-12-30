@@ -13,7 +13,12 @@
 import { stackAbilityChange } from './gre-zone-queries'
 import { EMPTY_ID_CHAIN, processIdChanges, type IdChain } from './gre-id-chain'
 import { foldCommanderDamage, type CommanderDamage } from './commander-damage'
-import { outcomeFromResults, type GameOutcome } from './gre-outcome'
+import {
+  foldLossReasons,
+  outcomeFromResults,
+  type GameOutcome,
+  type SeatLossReasons,
+} from './gre-outcome'
 import { phaseLabel, stepLabel } from './gre-labels'
 import { isLiveTargetSpec } from './target-spec'
 import { annotationDetailInt, annotationHasType, annotationVisibleToViewer } from './gre-records'
@@ -59,6 +64,7 @@ export type GameState = {
   actionsPromptId: number
   gameOver: boolean
   outcome: GameOutcome | null
+  lossReasons: SeatLossReasons
   viewerSeatId: number
 }
 
@@ -92,6 +98,7 @@ export const EMPTY_GAME_STATE: GameState = {
   actionsPromptId: 0,
   gameOver: false,
   outcome: null,
+  lossReasons: {},
   viewerSeatId: 1,
 }
 
@@ -166,6 +173,7 @@ export function applyGsm(state: GameState, gsm: GameStateMessage): GameState {
     commanderDamage,
     gameOver: state.gameOver || gameOverNow,
     outcome,
+    lossReasons: foldLossReasons(state.lossReasons, gsm, state.viewerSeatId),
   }
 }
 
