@@ -7,7 +7,12 @@ import {
   decodeGre,
 } from '@engine/testing/prompt-test-harness'
 import { enumValue } from '@engine/wire/gre-proto'
-import { type ClientToGREMessage, type GREToClientMessage } from '@engine/generated/gre'
+import {
+  ParameterType,
+  Visibility,
+  type ClientToGREMessage,
+  type GREToClientMessage,
+} from '@engine/generated/gre'
 import type { GreTables } from '@engine/state/gre-tables'
 
 const request = (msgId = 7): GREToClientMessage => ({
@@ -80,6 +85,45 @@ test('optional action presentation hydrates without changing response identity',
 })
 
 for (const accept of [true, false]) {
+  test(`seat two answers a catalog question with its original request ID (${accept})`, async () => {
+    const { owner, sent } = encodedPromptHarness({
+      viewerSeatId: () => 2,
+      tables: () => ({
+        objects: new Map([
+          [5, { instanceId: 5, grpId: 42, visibility: Visibility.Private, viewers: [2] }],
+        ]),
+        players: new Map(),
+        zones: new Map(),
+      }),
+      cardMeta: () => new Map([[42, { grpId: 42, name: 'Dreamcatcher' }]]),
+    })
+    owner.applyFamilyRequest({
+      ...request(),
+      optionalActionMessage: { sourceId: 101, recipientIds: [5] },
+      prompt: {
+        promptId: 12211,
+        parameters: [101, 5].map((numberValue) => ({
+          parameterName: 'CardId',
+          type: ParameterType.Number,
+          numberValue,
+        })),
+      },
+    })
+    expect(owner.prompt).toMatchObject({
+      message: 'Sacrifice Dreamcatcher?',
+      choiceLabels: { accept: 'Sacrifice', decline: 'Don’t sacrifice' },
+    })
+    expect(await bindingFor(owner, 'optionalAction').controls.respond(accept)).toBe(true)
+    expect(await decodeGre(sent[0]!)).toMatchObject({
+      gameStateId: 40,
+      respId: 7,
+      optionalResp: {
+        response: await enumValue('OptionResponse', accept ? 'AllowYes' : 'CancelNo'),
+      },
+    })
+    expect(owner.prompt).toBeNull()
+  })
+
   test(`optional shuffle ${accept} labels the branch and sends the matching outcome`, async () => {
     const { owner, sent } = encodedPromptHarness()
     owner.applyFamilyRequest({ ...request(), prompt: { promptId: 7221 } })

@@ -17,7 +17,12 @@ export function optionalActionPrompt(message: GREToClientMessage): PromptFamily 
     project(context, interactionKey) {
       const { tables, cardMeta } = context
 
-      const presentation = optionalActionPresentation(message, tables, cardMeta)
+      const presentation = optionalActionPresentation(
+        message,
+        tables,
+        cardMeta,
+        context.viewerSeatId,
+      )
 
       const view: OptionalActionPromptView = {
         kind: 'optionalAction',

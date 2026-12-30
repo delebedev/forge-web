@@ -1,3 +1,4 @@
+import { optionalDecisionQuestion, visibleDecisionObject } from './optional-decision'
 import { playerLabel } from './gre-constants'
 import { abilityLead } from './ability-text'
 import { castingOptionLabel, costChoiceLabel, zoneTypeLabel } from './gre-labels'
@@ -56,10 +57,12 @@ export function optionalActionPresentation(
   message: GREToClientMessage,
   tables: GreTables,
   cardMeta: Map<number, CardMeta>,
+  viewerSeatId = 1,
 ): OptionalActionPresentation {
   const request = message.optionalActionMessage ?? {}
-  const source = tables.objects.get(request.sourceId ?? 0)
-  const card = source?.parentId ? tables.objects.get(source.parentId) : source
+  const visible = (id: number) => visibleDecisionObject(id, tables, viewerSeatId)
+  const source = visible(request.sourceId ?? 0)
+  const card = source?.parentId ? visible(source.parentId) : source
   const meta = cardMeta.get(presentationGrpId(card, tables))
   const sourceName = objectName(presentationObject(card, tables), cardMeta) ?? ''
   // A granted ability is described by the card that grants it, not by the card it is on.
@@ -69,9 +72,8 @@ export function optionalActionPresentation(
       ? abilityCard(abilityGrpId, meta, cardMeta)?.abilities?.[abilityGrpId]
       : undefined
   const abilityText = ability?.text
-  const recipientName = (request.recipientIds ?? [])
-    .filter((id) => id > 0)
-    .map((id) => objectLabel(id, tables, cardMeta, 'Card'))[0]
+  const name = (id: number) => objectName(presentationObject(visible(id), tables), cardMeta)
+  const recipientName = name(request.recipientIds?.[0] ?? 0)
   const subject = optionalActionSubject(recipientName || sourceName)
   const actionTypes: number[] = request.optionalActionTypes ?? []
 
@@ -95,7 +97,12 @@ export function optionalActionPresentation(
     }
   }
 
-  const cost = costPromptPresentation(message.prompt, tables, cardMeta)
+  const question = optionalDecisionQuestion(message, name)
+  if (question) {
+    return { ...question, detail: abilityText || sourceName || 'Optional action' }
+  }
+
+  const cost = costPromptPresentation(message.prompt)
   if (cost) {
     return {
       ...cost,
@@ -146,7 +153,6 @@ const COST_PROMPTS: Record<number, CostPrompt> = {
   14697: { kind: 'mill', amount: 0 },
 }
 const OPTIONAL_DISCARD_HAND_PROMPT = 8606
-const OPTIONAL_SACRIFICE_PROMPT = 12211
 
 /**
  * An optional action asked by what accepting it costs, such as Gix's "Pay 1 life?". Null for a
@@ -154,8 +160,6 @@ const OPTIONAL_SACRIFICE_PROMPT = 12211
  */
 function costPromptPresentation(
   prompt: Prompt | undefined,
-  tables: GreTables,
-  cardMeta: Map<number, CardMeta>,
 ): Omit<OptionalActionPresentation, 'detail'> | null {
   const promptId = prompt?.promptId ?? 0
   const second = prompt?.parameters?.[1]?.numberValue ?? 0
@@ -164,15 +168,6 @@ function costPromptPresentation(
       title: 'Discard your hand?',
       choiceLabels: { accept: 'Discard hand', decline: 'Keep hand' },
     }
-  }
-  if (promptId === OPTIONAL_SACRIFICE_PROMPT) {
-    const name = second > 0 ? objectLabel(second, tables, cardMeta, '') : ''
-    return name
-      ? {
-          title: `Sacrifice ${name}?`,
-          choiceLabels: { accept: 'Sacrifice', decline: 'Don’t sacrifice' },
-        }
-      : null
   }
   const cost = COST_PROMPTS[promptId]
   const amount = cost?.amount || second
