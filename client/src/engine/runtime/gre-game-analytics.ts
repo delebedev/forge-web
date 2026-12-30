@@ -14,7 +14,7 @@ import {
   type GameMode,
 } from '@shared/observability/analytics'
 import { telemetry } from '@shared/observability/telemetry'
-import { gameHealth, type HealthGame } from './game-health'
+import { gameHealth, type GameResult, type HealthGame } from './game-health'
 import { liveMatchMarkers, type LiveMatchMarkers } from './browser-match-marker'
 import type { GreStoreObserver } from './gre-store-events'
 import { attemptVisibility } from './page-visibility'
@@ -62,6 +62,7 @@ export class GameAnalytics implements Required<
     GreStoreObserver,
     | 'sessionBegun'
     | 'gameStarted'
+    | 'conceding'
     | 'gameEnded'
     | 'foundOut'
     | 'actionSent'
@@ -81,6 +82,7 @@ export class GameAnalytics implements Required<
   private challengeId = ''
   private startAt = 0
   private completed = false
+  private conceded = false
   private firstAction = false
   private turnMilestones = new Set<number>()
   // AI expiries belong to a match id, not to the analytics context: the engine can report them
@@ -194,6 +196,7 @@ export class GameAnalytics implements Required<
     if (!continued && !(this.table && id && id === this.waitedOn)) {
       this.longestWaitMs = 0
       this.openAnswerAt = 0
+      this.conceded = false
     }
     this.waitedOn = id
     this.matchId = matchId
@@ -218,11 +221,21 @@ export class GameAnalytics implements Required<
   foundOut(turn: number): void {
     if (this.game) {
       this.completed = true
-      gameHealth.foundOut(this.game, turn, this.longestWaitMs)
+      gameHealth.foundOut(this.game, this.result(null, true), turn, this.longestWaitMs)
     }
   }
 
-  gameEnded(outcome: GameOutcome | null, turn: number): void {
+  conceding(): void {
+    this.conceded = true
+  }
+
+  /** Whoever is out of a game that others still play has lost it, though it has no result yet. */
+  private result(outcome: GameOutcome | null, out: boolean): GameResult {
+    const result = outcome?.viewerResult ?? (out ? 'loss' : 'unknown')
+    return this.conceded && (result === 'loss' || result === 'unknown') ? 'conceded' : result
+  }
+
+  gameEnded(outcome: GameOutcome | null, turn: number, out = false): void {
     if (!this.matchId || this.completed) {
       return
     }
@@ -231,7 +244,7 @@ export class GameAnalytics implements Required<
     this.weighBoard(true, this.now())
     this.closeCrashWait(this.now())
     if (this.game) {
-      gameHealth.ended(this.game, turn, this.longestWaitMs)
+      gameHealth.ended(this.game, this.result(outcome, out), turn, this.longestWaitMs)
     }
     if (!this.gameContext) {
       return
@@ -297,6 +310,8 @@ export class GameAnalytics implements Required<
   }
 
   responseSent(): void {
+    // Still playing, so an earlier concession never reached the engine.
+    this.conceded = false
     this.lastResponseAt = this.now()
   }
 

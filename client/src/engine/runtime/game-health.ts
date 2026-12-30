@@ -11,6 +11,7 @@ import { engineDeviceClass } from '../worker/browser-runtime'
 
 type Failed = Extract<GameHealthMessage, { event: 'game.failed' }>
 type Refusal = 'deck-rejected' | 'stale-release' | 'unsupported'
+export type GameResult = NonNullable<Extract<GameHealthMessage, { event: 'game.ended' }>['result']>
 export type FaultReason = Exclude<Failed['reason'], Refusal>
 /** Players in the game, the computer's included, and how many of them are people. */
 export type GameSize = { seats: number; people: number }
@@ -179,7 +180,7 @@ export class GameHealth {
     this.fail(game, reason, false)
   }
 
-  ended(game: HealthGame, turn: number, maxWaitMs: number): void {
+  ended(game: HealthGame, result: GameResult, turn: number, maxWaitMs: number): void {
     // The retry can replay the answer that ends the game, with no decision after it.
     this.settleRetry(game, true)
     if (this.over.has(game.statsId)) {
@@ -194,6 +195,7 @@ export class GameHealth {
     }
     this.report(game, {
       event: 'game.ended',
+      result,
       turn: bounded(turn, MAX_HEALTH_TURN),
       max_wait_ms: bounded(maxWaitMs, MAX_HEALTH_MS),
     })
@@ -203,9 +205,9 @@ export class GameHealth {
    * The board came back with this player out. A page that never showed them playing is a reopened
    * one, and the page before it told the end.
    */
-  foundOut(game: HealthGame, turn: number, maxWaitMs: number): void {
+  foundOut(game: HealthGame, result: GameResult, turn: number, maxWaitMs: number): void {
     if (this.shown.has(game.statsId)) {
-      this.ended(game, turn, maxWaitMs)
+      this.ended(game, result, turn, maxWaitMs)
     } else {
       this.over.add(game.statsId)
       this.finished.add(game.statsId)

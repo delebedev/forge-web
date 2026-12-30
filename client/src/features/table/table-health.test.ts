@@ -9,7 +9,14 @@ import {
 import { gameHealth } from '@engine/runtime/game-health'
 import { greStore } from '@engine/runtime/gre-store'
 import { RemoteMatchSource } from '@engine/runtime/remote-match-source'
-import { PlayerStatus, ZoneType } from '@engine/generated/gre'
+import {
+  GREMessageType,
+  MatchScope,
+  PlayerStatus,
+  ResultType,
+  type GREToClientMessage,
+  ZoneType,
+} from '@engine/generated/gre'
 import { fullGameState } from '@engine/testing/gre-test-frames'
 import { BrowserDeckRejected, BrowserEngineFailure } from '@engine/worker/browser-engine'
 import { TableHealth } from './table-health'
@@ -144,10 +151,10 @@ function open(makeHost?: ConstructorParameters<typeof TableRoom>[2]) {
 }
 
 /** The board this page shows, from the messages its engine or its host sends. */
-const fold = (message: ReturnType<typeof fullGameState>) =>
+const fold = (...messages: GREToClientMessage[]) =>
   (greStore as unknown as { applyBatch(batch: object): void }).applyBatch({
     byteLength: 0,
-    messages: [message],
+    messages,
   })
 const hand = (viewer: number, status: PlayerStatus = PlayerStatus.InGame) =>
   fold(
@@ -397,6 +404,7 @@ test('a player who is out has ended their game, while the others play on', () =>
   guestPlaying()
   hand(GUEST, PlayerStatus.Removed)
   expect(outcomes()).toEqual(['game.ready', 'game.ended'])
+  expect(sent[1]).toMatchObject({ result: 'loss' })
   Socket.last.play(1)
   hand(GUEST, PlayerStatus.Removed)
   finish()
@@ -420,6 +428,52 @@ test('a player who is out has ended their game, while the others play on', () =>
   Socket.last.play(1)
   hand(GUEST, PlayerStatus.Removed)
   expect(outcomes()).toEqual(['game.ready', 'game.ended'])
+  expect(sent[1]).toMatchObject({ result: 'loss' })
+})
+
+test('a player who concedes while the others play on has conceded', async () => {
+  guestPlaying()
+  await greStore.concede()
+  hand(GUEST, PlayerStatus.Removed)
+  expect(sent[1]).toMatchObject({ event: 'game.ended', result: 'conceded' })
+  room.dispose()
+
+  // The connection drops before the board shows it.
+  sent = []
+  guestPlaying()
+  await greStore.concede()
+  Socket.last.play(1)
+  hand(GUEST, PlayerStatus.Removed)
+  expect(sent[1]).toMatchObject({ event: 'game.ended', result: 'conceded' })
+})
+
+test('a concession that never arrived does not count once the player plays on', async () => {
+  guestPlaying()
+  await greStore.concede()
+  Socket.last.play(1)
+  hand(GUEST)
+  const { events } = greStore as unknown as { events: { emit(...event: unknown[]): void } }
+  events.emit('responseSent', {})
+  hand(GUEST, PlayerStatus.Removed)
+  expect(sent[1]).toMatchObject({ event: 'game.ended', result: 'loss' })
+})
+
+test('a game that takes everybody out at once is a draw', () => {
+  guestPlaying()
+  fold(
+    fullGameState(2, {
+      players: [HOST, GUEST].map((systemSeatNumber) => ({
+        systemSeatNumber,
+        status: PlayerStatus.Removed,
+      })),
+    }),
+    {
+      type: GREMessageType.IntermissionReq,
+      intermissionReq: { result: { scope: MatchScope.Match, result: ResultType.Draw } },
+    },
+  )
+  expect(outcomes()).toEqual(['game.ready', 'game.ended'])
+  expect(sent[1]).toMatchObject({ result: 'draw' })
 })
 
 test("a wait at a table ends with the game's next message, and lasts over a rejoin", () => {

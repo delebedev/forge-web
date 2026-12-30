@@ -43,14 +43,14 @@ export function PrivacyPage() {
           <p>
             The company that runs our error reports also gets counts of how games run, against the
             computer or with friends: that a game loaded, broke or ended, how long loading and the
-            longest wait took, the turn it ended on, the kind of game, how many played and how many
-            of them were people, and the browser, system and version of our site it ran on. They
-            don’t say who played, with which deck or from where. If a game breaks, its ID goes along
-            so we can open that game, and whether it was the first to break in that browser tab.
-            They also get counts of sign-ins: that a code was sent, worked or failed, and how many
-            accounts are new, but not whose. And they get counts of deck imports, that a list
-            opened, was refused or failed, never what was in it, and of browsers that can’t run the
-            game.
+            longest wait took, whether it was won, lost or conceded and on which turn, the kind of
+            game, how many played and how many of them were people, and the browser, system and
+            version of our site it ran on. They don’t say who played, with which deck or from where.
+            If a game breaks, its ID goes along so we can open that game, and whether it was the
+            first to break in that browser tab. They also get counts of sign-ins: that a code was
+            sent, worked or failed, and how many accounts are new, but not whose. And they get
+            counts of deck imports, that a list opened, was refused or failed, never what was in it,
+            and of browsers that can’t run the game.
           </p>
           <h2>How you use the site</h2>
           <p>

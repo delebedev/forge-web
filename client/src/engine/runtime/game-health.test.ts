@@ -36,7 +36,7 @@ const COMMON = [
 const FIELDS: Record<string, string[]> = {
   'game.ready': [...COMMON, 'load_ms'],
   'game.failed': [...COMMON, 'phase', 'reason', 'saved', 'first_in_tab', 'match_id'],
-  'game.ended': [...COMMON, 'turn', 'max_wait_ms'],
+  'game.ended': [...COMMON, 'result', 'turn', 'max_wait_ms'],
 }
 
 const size = { seats: 2, people: 1 }
@@ -188,6 +188,32 @@ test('a game that plays through sends ready and ended once each', async () => {
   await crash()
   expect(outcomes()).toEqual(['game.ready', 'game.ended'])
   expect(sent[1]).toMatchObject({ turn: 9, game_type: 'constructed', ...size })
+})
+
+test('a game that ended says how, and a player who gave up conceded', async () => {
+  const over = (viewerResult?: string, conceding = false) => {
+    const { events } = store as unknown as { events: { emit(...event: unknown[]): void } }
+    if (conceding) {
+      events.emit('conceding')
+    }
+    events.emit('gameEnded', viewerResult ? { viewerResult } : null, 9)
+  }
+  const ends: [Parameters<typeof over>, string][] = [
+    [['loss', true], 'conceded'],
+    // The last game's concession says nothing about this one.
+    [['loss'], 'loss'],
+    [['win'], 'win'],
+    // The other side was dead before the concession reached the engine.
+    [['win', true], 'win'],
+    [['draw'], 'draw'],
+    [[], 'unknown'],
+  ]
+  for (const [ending, result] of ends) {
+    await start()
+    decide(1)
+    over(...ending)
+    expect(sent.at(-1)).toMatchObject({ event: 'game.ended', result })
+  }
 })
 
 test('a Commander game against three computers says how many play', async () => {

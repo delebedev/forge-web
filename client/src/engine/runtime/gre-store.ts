@@ -169,6 +169,8 @@ export class GreStore {
   private readonly actionNotice = new ActionNotices()
 
   private motionGeneration = 0
+  /** This batch showed the viewer out of a private game; a later message in it may say it was a draw. */
+  private wentOut = false
   private openingBatch = false
   private boardReady = false
   private lastingSteps: { seq: number; hints: ReturnType<typeof presentationHints> }[] = []
@@ -803,6 +805,7 @@ export class GreStore {
     })
     if (this.send(bytes, generation)) {
       this.log('ConcedeReq')
+      this.events.emit('conceding')
     }
   }
 
@@ -1077,6 +1080,10 @@ export class GreStore {
         this.applyGreMessage(message, batch.delivery, index + 1)
         ready = this.isReadyMessage(message.type ?? 0) || ready
       }
+      if (this.wentOut) {
+        this.wentOut = false
+        this.events.emit('gameEnded', this.outcome, this.turnNumber, true)
+      }
       if (batch.messages.length > 0) {
         // A visible prompt can precede the first lifecycle decision (for example, a replacement).
         // Private games also show a dealt hand while another seat decides first.
@@ -1319,7 +1326,9 @@ export class GreStore {
     const isOut = this.privateMatch && this.isOut(this.state)
     if (isOut && !previousState.tables.players.has(this.viewerSeatId)) {
       this.events.emit('foundOut', this.turnNumber)
-    } else if (!wasOut && (this.state.gameOver || isOut)) {
+    } else if (!wasOut && isOut) {
+      this.wentOut = true
+    } else if (!wasOut && this.state.gameOver) {
       this.events.emit('gameEnded', this.outcome, this.turnNumber)
     }
   }
