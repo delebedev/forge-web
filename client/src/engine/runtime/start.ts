@@ -36,3 +36,8 @@ export type GreStartConfig = {
   label?: string
   objective?: string
 }
+
+/** Everyone in the game a config starts, and the people among them. */
+export function gameSize({ additionalAiDecks, people }: GreStartConfig) {
+  return { seats: 2 + (additionalAiDecks?.length ?? 0), people: people?.length ?? 1 }
+}

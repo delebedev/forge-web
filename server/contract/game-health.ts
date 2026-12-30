@@ -15,6 +15,12 @@ const page = {
   device: z.enum(['desktop', 'mobile']),
   /** `unknown`: the page never reached the table it was opened for. */
   game_type: z.enum(['constructed', 'commander', 'puzzle', 'draft', 'sealed', 'unknown']),
+  /**
+   * Players in the game, the computer's included, and how many of them are people. A page of an
+   * older release, or one that never reached its table, sends neither.
+   */
+  seats: z.number().int().min(2).max(8).optional(),
+  people: z.number().int().min(1).max(8).optional(),
 }
 
 /** Every field is a number, a value from a fixed list, or an id of a fixed shape. */

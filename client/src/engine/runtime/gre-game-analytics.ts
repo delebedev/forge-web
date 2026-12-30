@@ -18,7 +18,7 @@ import { gameHealth, type HealthGame } from './game-health'
 import { liveMatchMarkers, type LiveMatchMarkers } from './browser-match-marker'
 import type { GreStoreObserver } from './gre-store-events'
 import { attemptVisibility } from './page-visibility'
-import type { GreGameType, GreStartConfig } from './start'
+import { gameSize, type GreGameType, type GreStartConfig } from './start'
 
 const TURN_MILESTONES = new Set([1, 5, 10, 20])
 
@@ -200,7 +200,9 @@ export class GameAnalytics implements Required<
     const context = gameAnalyticsContext(config)
     // Recorded messages opened as a private match have no attempt, and count nowhere.
     this.game =
-      id || !config.privateMatch ? { statsId: id, matchId, gameType: context.gameType } : null
+      id || !config.privateMatch
+        ? { statsId: id, matchId, gameType: context.gameType, size: gameSize(config) }
+        : null
     if (config.privateMatch) {
       return
     }

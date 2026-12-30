@@ -55,6 +55,13 @@ export const createTable: CreateTableFn = async (format, name) => {
   }
 }
 
+/** Who holds a player in the running game; a lobby has none yet. */
+function sizeOf(table: TableState | null) {
+  const players = table?.seats.filter(({ player }) => player !== null) ?? []
+  const people = players.filter(({ kind }) => kind === 'person')
+  return people.length ? { seats: players.length, people: people.length } : undefined
+}
+
 const nobody: TablePeople = { names: new Map(), computers: new Set(), away: new Set() }
 
 export class TableRoom implements TableSession {
@@ -181,7 +188,7 @@ export class TableRoom implements TableSession {
       this.countLast(table)
     } else if (mine?.player && !mine.left) {
       const starts = table.stage === 'starting' || this.view.table !== null
-      this.health.open(table.game, table.format, starts)
+      this.health.open(table.game, table.format, starts, sizeOf(table))
     }
     this.update({
       link: 'open',
@@ -266,7 +273,7 @@ export class TableRoom implements TableSession {
     this.update({ screen: 'dealing' })
     const { game } = deal
     const matchId = `browser-${crypto.randomUUID()}`
-    this.health.open(game, deal.format, true)
+    this.health.open(game, deal.format, true, sizeOf(this.view.table))
     this.health.stored(matchId)
     const outcome = await this.host.start(deal, matchId, this.health.attemptId)
     if (outcome === 'stale') {
@@ -293,7 +300,7 @@ export class TableRoom implements TableSession {
     } else if (packet.kind === 'play') {
       clearTimeout(this.finalBoard)
       this.finalBoard = undefined
-      this.health.open(packet.game, packet.format, false)
+      this.health.open(packet.game, packet.format, false, sizeOf(this.view.table))
       this.health.stored(packet.matchId)
       this.guest.join(packet, this.health.attemptId)
       this.enterGame(packet.game)

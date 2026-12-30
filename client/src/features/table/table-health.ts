@@ -2,7 +2,12 @@
  * This page's own count of a table's games: every person's page sends its own messages. The board
  * says when a game is ready or over (`GameAnalytics`); the room says when one starts or is lost.
  */
-import { gameHealth, type FaultReason, type HealthGame } from '@engine/runtime/game-health'
+import {
+  gameHealth,
+  type FaultReason,
+  type GameSize,
+  type HealthGame,
+} from '@engine/runtime/game-health'
 import { BrowserDeckRejected, BrowserEngineFailure } from '@engine/worker/browser-engine'
 import { statsId } from '@shared/observability/analytics'
 
@@ -26,20 +31,21 @@ export class TableHealth {
    * The table deals or plays game `number`. `starts` unless this page came to a game already
    * running, which is a rejoin.
    */
-  open(number: number, gameType: string, starts: boolean): void {
+  open(number: number, gameType: string, starts: boolean, size?: GameSize): void {
     if (number === this.number) {
       return
     }
     this.number = number
-    this.begin(gameType)
+    this.begin(gameType, size)
     if (starts && this.game) {
       gameHealth.launching(this.game)
     }
   }
 
-  private begin(gameType: string): void {
+  private begin(gameType: string, size?: GameSize): void {
     this.attemptId = crypto.randomUUID()
-    this.game = { statsId: statsId({ attemptId: this.attemptId }), gameType }
+    this.game = { statsId: statsId({ attemptId: this.attemptId }), gameType, size }
+    gameHealth.table = this.game
   }
 
   /** The stored game's id, once this page knows it. Two-player rooms store none. */
