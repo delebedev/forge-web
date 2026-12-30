@@ -19,6 +19,7 @@ import {
   BrowserRecoveryError,
   journalPlan,
   replayBrowserMatch,
+  replayMoveCount,
   type ReplayPlan,
   BROWSER_RECOVERY_TIMEOUT_MS,
 } from '../worker/browser-match-recovery'
@@ -222,6 +223,7 @@ export class GreSessionStore {
   private stopFreezeListeners: (() => void) | null = null
   /** How long the last rebuild's replay took, once its engine was running. */
   private browserReplayMs = 0
+  private replayMoves: { done: number; total: number; lastAt?: number } | undefined
   /** `page-exit` events this page sent for its latest match: capped `hidden`, one `pagehide`. */
   private pageExits = { matchId: '', hidden: 0, pagehide: false }
   private browserRecovery: TranscriptBundle | null = null
@@ -980,6 +982,7 @@ export class GreSessionStore {
             ...(trial?.selected ? { crossBuild: true } : {}),
             durationMs: performance.now() - this.browserStartedAt,
             replayMs: this.browserReplayMs,
+            ...this.resumeProgress(),
           },
         )
       }
@@ -996,6 +999,7 @@ export class GreSessionStore {
       {
         ...detail,
         ...endReopening('failed'),
+        ...this.resumeProgress(),
         sequence: outcome.diagnostic.recoverySequence,
         decision: outcome.diagnostic.recoveryDecision,
         ...(trial?.selected ? { crossBuild: true } : {}),
@@ -1128,6 +1132,16 @@ export class GreSessionStore {
     reactNavigate(setupPath, true)
   }
 
+  private resumeProgress() {
+    const moves = this.replayMoves
+    return {
+      ...attemptVisibility.snapshot(),
+      inputsDone: moves?.done ?? 0,
+      inputsTotal: moves?.total,
+      ...(moves?.lastAt != null ? { sinceMoveMs: performance.now() - moves.lastAt } : {}),
+    }
+  }
+
   /**
    * Starts `config`'s game on a fresh engine and replays the plan into it. `rebuilt` leaves the
    * match active; a failure comes back for the caller to report.
@@ -1150,6 +1164,7 @@ export class GreSessionStore {
       }
   > {
     const recoveringAttempt = previous?.attemptId
+    this.replayMoves = undefined
     this.browserProgress = undefined
     this.browserPhase = 'recovering'
     this.browserError = ''
@@ -1220,6 +1235,7 @@ export class GreSessionStore {
       // The plan comes first: the match starts with the recorded AI cuts.
       const signal = controller.signal
       const plan = trialPlan ?? (await untilAborted(makePlan(signal), signal))
+      this.replayMoves = { done: 0, total: replayMoveCount(plan) }
       const prior =
         recoveringAttempt && this.saved
           ? await untilAborted(
@@ -1251,6 +1267,16 @@ export class GreSessionStore {
       const replayFrom = performance.now()
       const recovered = await untilAborted(
         replayBrowserMatch(engine, match, active, plan, controller.signal, (done, total) => {
+          signal.throwIfAborted()
+          const now = performance.now()
+          // A delayed timer must not let a late reply revive an expired attempt.
+          if (now >= clock.deadlineAt) {
+            clock.abort()
+            return
+          }
+          clock.deadlineAt = now + (trialPlan ? CROSS_BUILD_RESUME_MS : BROWSER_RECOVERY_TIMEOUT_MS)
+          clock.arm()
+          this.replayMoves = { done, total, lastAt: now }
           this.browserProgress = { kind: 'moves', done, total }
           this.reopenings.reached('replay', done)
           this.browserStatus = ''
@@ -1916,6 +1942,7 @@ export class GreSessionStore {
           ...detail,
           durationMs,
           replayMs: this.browserReplayMs,
+          ...this.resumeProgress(),
         })
       }
       this.notify()
@@ -1925,6 +1952,7 @@ export class GreSessionStore {
       trackGameResume('failed', context, {
         ...detail,
         ...reached,
+        ...this.resumeProgress(),
         durationMs,
         reason: launch.resumeFailureReason(outcome.diagnostic),
         sequence: outcome.diagnostic.recoverySequence,

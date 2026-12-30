@@ -401,6 +401,11 @@ When a page goes away during a reopening, the next page load that reopens the ma
 `unfinished` for it, with `step` (`start`: starting the engine and match, `replay`, `save`),
 `inputs_done` (moves replayed, up to a second old) and `reason`: `page-died`, or `page-left`
 when the player closed or reloaded the page. `failed` carries the same `step` and `inputs_done`.
+For a rebuild that ended (`resumed` or `failed`), `duration_ms` covers the whole attempt.
+`inputs_done` and `inputs_total` count moves as shown during replay once the plan is known
+(each handshake counts once, unlike `inputs`, which counts saved messages). `since_move_ms`
+measures time since the last completed move, absent before the first. `hidden` says whether
+the page was hidden at the end; `hidden_ms` counts time hidden during the attempt.
 After two reopenings in a row that failed or whose page died, a reloaded match page does not try
 again: it sends `failed` with `reason=retries-stopped`, keeps the save and shows the saved game
 notice on the setup page, where the player can try again. A reopening that works starts the
