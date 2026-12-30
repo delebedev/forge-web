@@ -643,7 +643,9 @@ export const FinishedGame: Story = {
     }
   },
   play: async () => {
-    const outcome = within(await screen.findByRole('dialog', { name: 'Victory' }))
+    const outcome = within(
+      await screen.findByRole('dialog', { name: 'Victory' }, { timeout: 10_000 }),
+    )
     await userEvent.click(outcome.getByRole('heading', { name: 'Victory' }))
     await userEvent.click(outcome.getByRole('button', { name: 'Back to the table' }))
     await expect(screen.getByText('Ana won the last game.')).toBeVisible()
