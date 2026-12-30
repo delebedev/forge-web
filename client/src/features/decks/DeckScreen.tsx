@@ -17,6 +17,7 @@ import { AddCards, type SpellingFix } from './AddCards'
 import { CompanionPicker } from './CompanionPicker'
 import { CardRow, useCardPreview } from './CardRow'
 import {
+  chooseCompanion,
   DECK_SIZES,
   deckKind,
   drop,
@@ -33,7 +34,7 @@ import { cardCount, columnsFor, deckPiles, GAP, pileColumns, type Pile } from '.
 import { ListBracket } from './DeckBracket'
 import { checkedDeck } from './deck-editing'
 import { useDeckProblems } from './deck-problems'
-import { companionSections, type DeckContent, type LibraryCard } from './deck-value'
+import type { DeckContent, LibraryCard } from './deck-value'
 import { useCardIndex } from './use-card-index'
 import styles from './DeckScreen.module.css'
 
@@ -158,7 +159,7 @@ export function DeckScreen({
       }
       // The first card that can lead a deck still without one is the reason it was looked up.
       return problems.commanders?.length === 0 && canLead(card.name)
-        ? { ...now, commandZone: [card] }
+        ? lead(now, card)
         : putIn(now, card)
     })
     setOut((now) => now.filter((other) => other.name !== card.name))
@@ -360,9 +361,7 @@ export function DeckScreen({
                     index={index}
                     choice={deck.companions?.[0]}
                     problem={problems.cards.get(deck.companions?.[0]?.name ?? '')}
-                    onChoose={(companions) =>
-                      change((now) => ({ ...now, ...companionSections(now.sideboard, companions) }))
-                    }
+                    onChoose={(companions) => change((now) => chooseCompanion(now, companions))}
                   />
                 )}
                 {deck.companions?.length

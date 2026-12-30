@@ -53,10 +53,61 @@ export function catalogArtwork(images: CardImages, name: string, back = false) {
 /** Composed engine faces can borrow rebalanced art. A script identifies one exact token. */
 export function cardImage(
   images: CardImages,
-  { name, tokenScript }: { name: string; tokenScript?: string | null },
+  {
+    name,
+    tokenScript,
+    setCode,
+    collectorNumber,
+  }: {
+    name: string
+    tokenScript?: string | null
+    setCode?: string | null
+    collectorNumber?: string | null
+  },
 ) {
+  if (!tokenScript && setCode && collectorNumber) {
+    const selected = printedFace(images, name, setCode, collectorNumber, false, true)
+    if (selected) {
+      return selected.artwork
+    }
+  }
   const artwork = tokenScript
     ? indexedArtwork(images, `token:${tokenScript}`)
     : namedArtwork(images, name.trim().toLowerCase(), false)
   return artworkFields(artwork)
+}
+
+/** Release-local slot and the art of one Scryfall printing. Only the parent can select it. */
+export function printedFace(
+  images: CardImages,
+  name: string,
+  setCode: string,
+  number: string,
+  back = false,
+  linked = false,
+) {
+  const [label, data] = images[`p:${setCode}:${number}`] ?? []
+  if (!label || !data) {
+    return undefined
+  }
+  const split = label.startsWith('split:')
+  const title = split ? label.slice(6) : label
+  if (split && !linked && title !== name) {
+    return undefined
+  }
+  const [front, reverse] = title.split(' // ')
+  const other = linked && reverse === name && front !== name
+  if (title !== name && front !== name && !other) {
+    return undefined
+  }
+  const [slot, id, artist, backArtist] = data.split('|')
+  if (!id) {
+    return undefined
+  }
+  const side = (back || other) && backArtist !== undefined ? 'back' : 'front'
+  const imageUrl = `https://cards.scryfall.io/normal/${side}/${id[0]}/${id[1]}/${id}.jpg`
+  return {
+    slot: Number(slot),
+    artwork: { imageUrl, artist: (side === 'back' ? backArtist : artist) || undefined },
+  }
 }

@@ -11,7 +11,9 @@ import leyline.bridge.bootstrap.DeckRealizationException
 import leyline.domain.DeckCard
 import leyline.domain.deck.DeckSource
 import leyline.domain.deck.DecklistException
+import leyline.domain.deck.parseDecklist
 import leyline.game.data.CardRepository
+import leyline.game.data.ForgeCardRepository
 import java.io.File
 
 internal object BrowserDecks {
@@ -19,7 +21,7 @@ internal object BrowserDecks {
     const val MAX_CARDS = 500L
 
     @Serializable
-    data class Row(val name: String, val quantity: Int)
+    data class Row(val name: String, val quantity: Int, val printing: Printing? = null)
 
     @Serializable
     data class ParsedRow(
@@ -28,6 +30,7 @@ internal object BrowserDecks {
         val section: String,
         val resolved: Boolean,
         val sourceLine: Int? = null,
+        val printing: Printing? = null,
     )
 
     @Serializable
@@ -71,9 +74,10 @@ internal object BrowserDecks {
         text: String,
         gameType: String?,
         import: Boolean,
+        printings: PrintingCatalog? = null,
     ): Checked =
         try {
-            val (deck, problems) =
+            val (deck, problems, parsed) =
                 if (import) cards.importWebDecklist(text) else ImportedWebDeck(cards.validateWebDecklist(text, gameType), emptyList())
             val minimum =
                 if (!import && gameType == "commander") {
@@ -82,7 +86,16 @@ internal object BrowserDecks {
                     null
                 }
 
-            fun rows(entries: List<DeckCard>) = entries.map { Row(checkNotNull(cards.findNameByGrpId(it.grpId)), it.quantity) }
+            val selected = parsed?.let { printings?.resolve(cards, it) }.orEmpty()
+
+            fun rows(entries: List<DeckCard>) =
+                entries.map {
+                    Row(
+                        checkNotNull(cards.findNameByGrpId(it.grpId)),
+                        it.quantity,
+                        selected[it.grpId],
+                    )
+                }
             Checked(rows(deck.mainDeck), rows(deck.sideboard), rows(deck.commandZone), rows(deck.companions), problems, minimum)
         } catch (partial: PartialWebDeck) {
             Checked(
@@ -95,6 +108,7 @@ internal object BrowserDecks {
                             entry.section.name.lowercase(),
                             name != null,
                             partial.sourceLines?.get(index),
+                            entry.setCode?.let { set -> entry.collectorNumber?.let { number -> Printing(set, number) } },
                         )
                     },
             )
@@ -133,7 +147,7 @@ internal object BrowserDecks {
                             require(main >= minimum) { "Constructed needs at least $minimum main-deck cards." }
                         }
                     } else {
-                        validate(text, commander, draft)
+                        validate(text, commander, draft, cards)
                     }
                     null
                 } catch (error: IllegalArgumentException) {
@@ -153,12 +167,21 @@ internal object BrowserDecks {
     fun source(
         text: String,
         cards: CardRepository?,
-    ): DeckSource =
-        if (hasCompanion(text)) {
-            DeckSource.Cards(checkNotNull(cards).resolveWebDecklist(leyline.domain.deck.parseDecklist(text)))
-        } else {
-            DeckSource.ForgeText(text)
-        }
+        printings: PrintingCatalog? = null,
+    ): DeckSource {
+        // The Web exporter writes Arena suffixes, which Forge text treats as part of the name.
+        if (!hasCompanion(text) && !printingSuffix.containsMatchIn(text)) return DeckSource.ForgeText(text)
+        val list = parseDecklist(text)
+        val deck =
+            if (printings != null && cards is ForgeCardRepository) {
+                printings.forMatch(cards, list)
+            } else {
+                checkNotNull(cards).resolveWebDecklist(list)
+            }
+        return DeckSource.Cards(deck)
+    }
+
+    private val printingSuffix = Regex("""\([A-Za-z0-9]+\) [^\s()]+\s*$""", RegexOption.MULTILINE)
 
     private const val NO_COMMANDER = "Commander section is empty"
 
@@ -166,11 +189,12 @@ internal object BrowserDecks {
         text: String,
         commander: Boolean = false,
         draft: Boolean = false,
+        repository: CardRepository? = null,
     ): Deck {
         require(text.isNotBlank()) { "Decklist is blank" }
         require(text.length <= MAX_TEXT_LENGTH) { "Decklist exceeds $MAX_TEXT_LENGTH characters" }
 
-        val deck = DeckLoader.load(DeckSource.ForgeText(text))
+        val deck = DeckLoader.load(source(text, repository)) { repository?.findNameByGrpId(it) }
         var mainCards = 0L
         var commanderCards = 0L
         var totalCards = 0L

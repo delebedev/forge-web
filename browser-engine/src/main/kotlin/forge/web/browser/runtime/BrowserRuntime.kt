@@ -4,6 +4,8 @@ import forge.StaticData
 import forge.util.AITimeoutTracker
 import forge.util.MyRandom
 import forge.web.browser.cards.BrowserDecks
+import forge.web.browser.cards.PrintingCatalog
+import forge.web.browser.cards.PrintingLookup
 import forge.web.browser.limited.BrowserLimited
 import forge.web.browser.limited.DraftPod
 import forge.web.browser.limited.DraftRequest
@@ -35,6 +37,12 @@ import java.util.zip.ZipInputStream
 object BrowserRuntime {
     private val json = Json { encodeDefaults = true }
     private var cards: ForgeCardRepository? = null
+    private var printings: PrintingCatalog? = null
+
+    @JvmStatic
+    fun setPrintingLookup(lookup: PrintingLookup) {
+        printings = PrintingCatalog(lookup)
+    }
 
     @Volatile private var handle: MatchRuntimeHandle? = null
     private var matchSerial = 0
@@ -300,9 +308,9 @@ object BrowserRuntime {
         additionalDecks: List<String> = emptyList(),
     ) = RuntimeMatchConfig(
         matchId = matchId,
-        seat1 = deck1.takeIf { gameType != "puzzle" }?.let { BrowserDecks.source(it, cards) },
-        seat2 = deck2.takeIf { gameType != "puzzle" }?.let { BrowserDecks.source(it, cards) },
-        additionalAiDecks = additionalDecks.map { BrowserDecks.source(it, cards) },
+        seat1 = deck1.takeIf { gameType != "puzzle" }?.let { BrowserDecks.source(it, cards, printings) },
+        seat2 = deck2.takeIf { gameType != "puzzle" }?.let { BrowserDecks.source(it, cards, printings) },
+        additionalAiDecks = additionalDecks.map { BrowserDecks.source(it, cards, printings) },
         gameVariant = gameType.takeIf { it == "commander" || it == "draft" },
         puzzleDefinition = puzzleId.takeIf { gameType == "puzzle" }?.let { PuzzleDefinition(it, puzzleText) },
         people = people,
@@ -348,7 +356,7 @@ object BrowserRuntime {
         }
 
     @JvmStatic
-    fun metadata(ids: String): String = guarded { checkNotNull(cards).metadata(ids) }
+    fun metadata(ids: String): String = guarded { checkNotNull(cards).metadata(ids, printings) }
 
     @JvmStatic
     fun decklist(
@@ -357,7 +365,7 @@ object BrowserRuntime {
         import: Boolean,
     ): String =
         guarded {
-            json.encodeToString(BrowserDecks.check(checkNotNull(cards), text, gameType.ifEmpty { null }, import))
+            json.encodeToString(BrowserDecks.check(checkNotNull(cards), text, gameType.ifEmpty { null }, import, printings))
         }
 
     @JvmStatic

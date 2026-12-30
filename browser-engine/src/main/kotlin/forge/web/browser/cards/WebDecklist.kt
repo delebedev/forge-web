@@ -26,6 +26,7 @@ internal class PartialWebDeck(
 internal data class ImportedWebDeck(
     val deck: DeckCards,
     val problems: List<String>,
+    val parsed: Decklist? = null,
 )
 
 /**
@@ -60,7 +61,7 @@ internal fun CardRepository.importWebDecklist(
         } catch (error: DecklistException) {
             error.errors
         }
-    return ImportedWebDeck(resolved, problems)
+    return ImportedWebDeck(resolved, problems, decklist)
 }
 
 /**

@@ -49,6 +49,7 @@ export function asRecentUserDeck(value: unknown): RecentUserDeck | null {
 export function recentDeckToDetail(deck: RecentUserDeck): DeckDetail {
   const cards: DeckCard[] = deck.mainDeck.map((card) => ({
     name: card.cardName,
+    ...(card.printing && { printing: card.printing }),
     quantity: card.quantity,
     manaCost: null,
     typeLine: null,

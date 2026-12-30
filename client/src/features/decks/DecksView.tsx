@@ -134,6 +134,7 @@ export function DecksView({ initialDeckId: openId }: { initialDeckId?: string })
             name={deck.name}
             cardCount={deck.cardCount}
             cover={deck.coverName}
+            printing={deck.coverPrinting}
             colors={deck.colors}
             about={problem ?? (deck.hasCommander ? 'Commander' : `${deck.cardCount} cards`)}
             unfinished={problem !== null}

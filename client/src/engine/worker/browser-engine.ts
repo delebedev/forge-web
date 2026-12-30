@@ -1,3 +1,4 @@
+import { GuestPrintings } from './guest-printings'
 import type { BrowserFriendMatch, FriendMatchState } from './friend-match'
 import { isRecord } from '@engine/state/gre-records'
 import type {
@@ -279,6 +280,8 @@ export class BrowserEngine implements BrowserMatchHost {
   ): Promise<BrowserFriendMatch> {
     return this.scheduleMatch(async () => {
       const [deck1 = '', deck2 = '', ...rest] = decks
+      const visible = new Map(people.map((seat) => [seat, new GuestPrintings()]))
+      const printed = decks.some((deck) => deck.includes(') '))
       const match = await this.launch(
         deck1,
         deck2,
@@ -286,12 +289,24 @@ export class BrowserEngine implements BrowserMatchHost {
         gameType,
         matchId,
         undefined,
-        { people, onGuestFrame },
+        {
+          people,
+          onGuestFrame: (seat, frame) => {
+            if (printed) {
+              visible.get(seat)?.observe(frame)
+            }
+            onGuestFrame(seat, frame)
+          },
+        },
         undefined,
         rest.length ? rest : undefined,
       )
       return {
         ...match,
+        guestCardMeta: async (seat, ids) => {
+          const allowed = await visible.get(seat)?.visible(ids)
+          return allowed?.length ? this.fetchCardMeta(allowed) : new Map()
+        },
         receiveGuest: async (seat, frame) => {
           await this.sendForSeat(match.source, frame, seat)
         },
@@ -539,6 +554,7 @@ export class BrowserEngine implements BrowserMatchHost {
           generation: this.generation,
           protocol: WORKER_PROTOCOL,
           moduleCompileLimitMs: this.moduleCompileLimitMs(),
+          scopedGuestPrintings: true,
         })
       })
       .then((version) => {

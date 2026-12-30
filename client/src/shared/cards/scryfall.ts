@@ -1,8 +1,10 @@
+import type { Printing } from '@contract/wire-schemas'
 import { artworkFrom, type CardArtwork, type ArtworkFields } from './card-artwork'
 import { loadedCardIndex } from './card-index'
 import { cardPicture } from './card-picture'
 
 type ScryfallCard = {
+  printing?: Printing
   name: string
   setCode?: string | null
   collectorNumber?: string | null
@@ -49,7 +51,8 @@ export function cardArtwork(card: ScryfallCard): CardArtwork {
   }
   const index = loadedCardIndex()
   if (index) {
-    return index.artwork(card.name, card.isTransformed) ?? { imageUrl: CARD_BACK_URL }
+    const selected = card.printing && index.printing(card.name, card.printing, card.isTransformed)
+    return selected ?? index.artwork(card.name, card.isTransformed) ?? { imageUrl: CARD_BACK_URL }
   }
   const face = card.isTransformed ? '&face=back' : ''
   return {

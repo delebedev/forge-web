@@ -5,7 +5,7 @@
  * belongs to the catalog build that produced the index; callers must not persist it.
  */
 
-import { catalogArtwork, type CardImages } from './card-artwork'
+import { printedFace, catalogArtwork, type CardImages } from './card-artwork'
 import { z } from 'zod'
 import { liveRelease } from '@shared/release/live-release'
 import { releaseAssetBytes } from '@engine/worker/browser-release'
@@ -265,6 +265,22 @@ export class CardIndex {
       this.keysByLength = byLength
     }
     return this.keysByLength
+  }
+
+  printing(
+    name: string,
+    reference: { setCode: string; collectorNumber: string },
+    back = false,
+    linkedName?: string,
+  ) {
+    return printedFace(
+      this.images,
+      linkedName ?? name,
+      reference.setCode,
+      reference.collectorNumber,
+      back,
+      !!linkedName,
+    )?.artwork
   }
 
   artwork(name: string, back = false) {

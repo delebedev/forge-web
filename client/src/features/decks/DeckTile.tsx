@@ -1,3 +1,4 @@
+import type { Printing } from '@contract/wire-schemas'
 import { useId, type ReactNode } from 'react'
 import { artCropUrl, CARD_BACK_URL, scryfallUrl } from '@shared/cards/scryfall'
 import { cx } from '@shared/react/cx'
@@ -9,6 +10,7 @@ export function DeckTile({
   name,
   cardCount,
   cover,
+  printing,
   colors,
   about,
   unfinished = false,
@@ -19,6 +21,7 @@ export function DeckTile({
   name: string
   cardCount: number
   cover: string | undefined
+  printing?: Printing
   colors?: string[]
   about?: ReactNode
   /** It cannot start a game yet. */
@@ -42,7 +45,10 @@ export function DeckTile({
       aria-pressed={chosen}
       onClick={onChoose}
     >
-      <img src={artCropUrl(cover ? scryfallUrl({ name: cover }) : CARD_BACK_URL)} alt="" />
+      <img
+        src={artCropUrl(cover ? scryfallUrl({ name: cover, printing }) : CARD_BACK_URL)}
+        alt=""
+      />
       <div>
         <span className={styles.deckName}>{title}</span>
         <span className={styles.about}>

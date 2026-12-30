@@ -366,6 +366,39 @@ test('a text without a single card is not a deck list', async () => {
   expect(result).toMatchObject({ message: 'That does not look like a deck list.' })
 })
 
+test('rebuilding partial rows without line numbers keeps the edition for the second check', async () => {
+  const text = '1 Forest (NEO) 301\n1 Unlisted Example\nMaybeboard\n1 Island'
+  const checked: string[] = []
+  await readList(text, undefined, async (list) => {
+    checked.push(list)
+    if (list === text) {
+      return {
+        mainboard: [],
+        sideboard: [],
+        commandZone: [],
+        errors: ['Card not found: Unlisted Example'],
+        partial: [
+          {
+            name: 'Forest',
+            quantity: 1,
+            section: 'main',
+            resolved: true,
+            printing: { setCode: 'NEO', collectorNumber: '301' },
+          },
+          { name: 'Unlisted Example', quantity: 1, section: 'main', resolved: false },
+        ],
+      }
+    }
+    return {
+      mainboard: [{ name: 'Forest', quantity: 1 }],
+      sideboard: [],
+      commandZone: [],
+      errors: [],
+    }
+  })
+  expect(checked[1]).toBe('[Deck]\n1 Forest (NEO) 301')
+})
+
 test('a failed import is the list’s fault, ours, a link, or an unsupported browser’s own message', () => {
   const refused = (errors: string[], details = {}) =>
     importFailure(new ListRefused(undefined, errors, details))

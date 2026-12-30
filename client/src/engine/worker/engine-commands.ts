@@ -15,6 +15,8 @@ export type EngineCommandMessages = {
      * protocol 3: a page from before it sends none, and the worker uses ENGINE_RUNTIME's.
      */
     moduleCompileLimitMs?: number
+    /** A host capable of limiting printing metadata to each guest's cards. */
+    scopedGuestPrintings?: true
   }
   start: {
     deck1: string

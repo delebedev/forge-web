@@ -131,7 +131,7 @@ export class FriendGame {
         break
       case 'catalog':
         if (this.host && this.engine && this.attached) {
-          const cards = Object.fromEntries(await this.engine.fetchCardMeta(packet.ids))
+          const cards = Object.fromEntries(await this.host.guestCardMeta(2, packet.ids))
           this.send({ kind: 'cards', round: packet.round, id: packet.id, cards })
         }
         break

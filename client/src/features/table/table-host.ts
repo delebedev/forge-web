@@ -224,7 +224,11 @@ export class TableHost {
         break
       }
       case 'catalog': {
-        const cards = await this.getEngine().fetchCardMeta(packet.ids)
+        const guest = this.guests.get(seat)
+        if (!guest?.attached || !this.match) {
+          return
+        }
+        const cards = await this.match.guestCardMeta(guest.player, packet.ids)
         this.send(seat, { kind: 'cards', id: packet.id, cards: Object.fromEntries(cards) })
       }
     }

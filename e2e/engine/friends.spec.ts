@@ -40,6 +40,7 @@ function readGuestFrames(guest: Page) {
 async function expectPrivateHand(frames: readonly Uint8Array[], guestSeat: number) {
   const zones = new Map<number, ZoneInfo>()
   const guestHand = new Set<number>()
+  const editions = new Set<number>()
   const leaked: number[] = []
   for (const bytes of frames) {
     const wrapper = await decodeMessage('MatchServiceToClientMessage', bytes)
@@ -49,6 +50,9 @@ async function expectPrivateHand(frames: readonly Uint8Array[], guestSeat: numbe
       }
       for (const { grpId, instanceId, zoneId } of gameStateMessage?.gameObjects ?? []) {
         const zone = zones.get(zoneId ?? 0)
+        if (grpId && zone?.type === ZoneType.Battlefield) {
+          editions.add(grpId)
+        }
         if (grpId && zone?.type === ZoneType.Hand && zone.ownerSeatId === guestSeat && instanceId) {
           guestHand.add(instanceId)
         }
@@ -65,6 +69,12 @@ async function expectPrivateHand(frames: readonly Uint8Array[], guestSeat: numbe
   // The guest's actual hand is in the same stream. An empty stream cannot pass.
   expect(guestHand.size).toBeGreaterThanOrEqual(7)
   expect(leaked).toEqual([])
+  // Both Forests have the same rules name. The guest must see two printing IDs.
+  expect(editions.size).toBe(2)
+  for (const id of editions) {
+    expect(id).toBeGreaterThanOrEqual(250_000_000)
+    expect(id).toBeLessThan(300_000_000)
+  }
 }
 
 /** Asks the server to stop, as a deployment does. The suite then starts it again. */
@@ -99,13 +109,13 @@ test('two friends exchange moves over a server restart without exposing the host
     await host.getByLabel('Your name').fill('Ann')
     await button(host, 'Open table').click()
     await host.waitForURL(/\/play\/table#/)
-    await chooseDeck(host, 'Mountain')
+    await chooseDeck(host, 'Forest (NEO) 301')
 
     await guest.goto(host.url())
     await button(guest, 'Change name in seat 2').click()
     await guest.getByLabel('Your name in seat 2').fill('Ben')
     await button(guest, 'Save name in seat 2').click()
-    await chooseDeck(guest, 'Forest')
+    await chooseDeck(guest, 'Forest (UNH) 140')
     await button(guest, 'I’m ready, seat 2').click()
 
     // Browsing preserves both connections and the guest's readiness. A deal
@@ -151,13 +161,13 @@ test('two friends exchange moves over a server restart without exposing the host
     await expect.poll(() => guestFrames.length, { timeout: 30_000 }).toBeGreaterThan(received)
     await button(guest, 'Keep hand').click()
     await hostKeeps
-    await expect(handZone(host).and(host.locator('[data-card="Mountain"]'))).toHaveCount(7)
+    await expect(handZone(host).and(host.locator('[data-card="Forest"]'))).toHaveCount(7)
     await expect(handZone(guest).and(guest.locator('[data-card="Forest"]'))).toHaveCount(7)
 
     // With these decks, once the land is played, default priority advances to the other player.
     await Promise.all(
       [
-        { actor: host, observer: guest, region: 'Ann lands', land: 'Mountain' },
+        { actor: host, observer: guest, region: 'Ann lands', land: 'Forest' },
         { actor: guest, observer: host, region: 'Ben lands', land: 'Forest' },
       ].map(async ({ actor, observer, region, land }) => {
         const played = observer
