@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, expect, spyOn, test } from 'bun:test'
 import { installCardIndexForTest, loadedCardIndex } from '@shared/cards/card-index'
 import { testCardIndex } from '@shared/cards/card-index-test-fixtures'
-import { readList } from './read-list'
+import { importFailure, ListRefused, readList } from './read-list'
 
 const legend = { types: 'Legendary Creature', canBeCommander: true }
 beforeAll(() =>
@@ -364,4 +364,18 @@ test('a text without a single card is not a deck list', async () => {
     (error: unknown) => error,
   )
   expect(result).toMatchObject({ message: 'That does not look like a deck list.' })
+})
+
+test('a failed import is the list’s fault, ours, a link, or an unsupported browser’s own message', () => {
+  const refused = (errors: string[], details = {}) =>
+    importFailure(new ListRefused(undefined, errors, details))
+  expect(importFailure(new Error('unexpected'))).toEqual(['broke', 'exception'])
+  expect(refused([], { linkHost: 'moxfield' })).toEqual(['link'])
+  expect(refused(['Card not found: Nope'])).toEqual(['refused'])
+  expect(refused(['Card details are unavailable: Forest'])).toEqual([
+    'broke',
+    'card_details_missing',
+  ])
+  expect(refused([], { unavailable: 'checker_failed' })).toEqual(['broke', 'checker_failed'])
+  expect(refused([], { unavailable: 'browser_unsupported' })).toBeNull()
 })

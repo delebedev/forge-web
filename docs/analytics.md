@@ -259,20 +259,23 @@ illegal pair, cards outside their colors) opens too, and no `deck-import-rejecte
 When the engine read it, its `deck-paste` carries `cause` and the `cause_<category>` counts of a
 rejection. The page checks no rule, so a list it read never has them: count causes only over
 `reader=engine`. Deck size, a missing commander and copy limits are not reported either, so a
-`deck-paste` without `cause` may still be a deck that cannot start. A pasted link is refused before the engine sees it,
-with cause `link` and `link_host`, the deck site from the same file's closed set
+`deck-paste` without `cause` may still be a deck that cannot start. A pasted link is no failed
+import: it sends `deck-link-pasted` with `link_host`, the deck site from the same file's closed set
 (`archidekt`, `moxfield`, `mtggoldfish`, `tappedout`, `scryfall`, `deckstats`,
 `aetherhub`, `mtgtop8`, `manabox` or `other`); the URL is never sent or fetched. The
 popup can display the hostname for an unsupported site, but keeps it out of analytics
 and masks the popup status text in session replay. Deck recovery excludes raw
 unresolved rows and original spellings from it. Resolved catalog card names
 still appear in the deck screen.
-For a non-link rejection, `format` uses the same dialect labels as `deck-paste`.
+Releases before 31 December 2026 sent it as a `deck-import-rejected` with cause `link`; leave those
+out when comparing refusals.
+For a rejection, `format` uses the same dialect labels as `deck-paste`.
 `row_resolution` (`none_resolved`, `some_resolved`, `all_resolved`) refers only to the
 rows the checker explicitly reported on its first pass; an absent field means the checker
 reported no row details, not that it recognized nothing. `unavailable_reason` distinguishes
 a failed catalog load (`catalog_load_failed`), a failed checker request (`checker_failed`),
-and an invalid checker reply (`checker_invalid_reply`). No exception message is included.
+an invalid checker reply (`checker_invalid_reply`), and a browser that cannot run the engine
+(`browser_unsupported`), whose player is told to update it instead of to try again. No exception message is included.
 
 ### Which game an event is about
 
@@ -303,7 +306,8 @@ whose address holds the id, and the connection details, which show it.
 | `engine-unsupported`                                                                                      | `capability` (the first missing browser feature), `device_class`                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | `board-graphics`                                                                                          | bounded `case`: `unavailable` (no WebGL context; once per page), `lost` (a mid-game context loss), `restored` (the browser restored it and the 3D board draws again) or `fallback` (no restore within 3 seconds; the simple card layout takes over)                                                                                                                                                                                                                                                             |
 | `deck-paste`                                                                                              | `source`, `format`, `cardCount`, `inputLength`, `lineCount`, `reader` (`page` or `engine`), `engine_reason` when the engine read it, `duration_ms`, optional `suggestionsAccepted` and `namesLeftOut` counts, `cause` and `cause_<category>` counts when its commanders break a rule                                                                                                                                                                                                                            |
-| `deck-import-rejected`                                                                                    | `source`, `stage` (`parse`), `errorCount`, `inputLength`, `lineCount`, `duration_ms`, `cause` (the most frequent cause), one `cause_<category>` count per cause present, and either `link_host` for links or `format` and optional `row_resolution`, `unavailable_reason` for text                                                                                                                                                                                                                              |
+| `deck-import-rejected`                                                                                    | `source`, `stage` (`parse`), `errorCount`, `inputLength`, `lineCount`, `duration_ms`, `cause` (the most frequent cause), one `cause_<category>` count per cause present, `format`, and optional `row_resolution`, `unavailable_reason`                                                                                                                                                                                                                                                                          |
+| `deck-link-pasted`                                                                                        | `source`, `link_host`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | `deck-search`                                                                                             | `queryLength`, bounded `outcome` (`network` when the card index cannot load), optional `resultCount`                                                                                                                                                                                                                                                                                                                                                                                                            |
 | `deck-saved`                                                                                              | `deck_id`, `operation`, `format`, `cardCount`                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | `deck-deleted`                                                                                            | `deck_id`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
@@ -455,7 +459,7 @@ gone. Before that, releases also sent `reason` and `wasm_share`, and
 `engine-unsupported` is sent once per page when a browser that cannot run the
 engine is told to update: on Play (`GameSetupRoute`), in a match view such as a
 challenge link (`GrePlay`), or when Draft, Sealed or a deck check would start
-the engine (a deck check still shows its generic check error). `capability` names the first missing feature (`worker`, `wasm`,
+the engine. `capability` names the first missing feature (`worker`, `wasm`,
 `wasm-gc`, `wasm-cast` or `subtle-crypto`; `wasm-cast` is iOS 18.4 or 18.5,
 whose WebKit fails the engine's casts and is told to update iOS); the browser and OS
 fields every event carries give their versions. `device_class` (`desktopBrowser` in
@@ -648,7 +652,8 @@ zero count in the current release.
 | Historical event                    | Disposition                      | Current caller                                                                        | Product question                                               |
 | ----------------------------------- | -------------------------------- | ------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
 | `deck-paste`                        | Keep                             | The paste box when a list opens as a deck                                             | Does pasted-deck import reach a usable deck?                   |
-| `deck-import-rejected`              | New                              | The paste box when it refuses a link or a list                                        | Why does pasted-deck import fail?                              |
+| `deck-import-rejected`              | New                              | The paste box when it refuses a list                                                  | Why does pasted-deck import fail?                              |
+| `deck-link-pasted`                  | New                              | The paste box when a link is pasted instead of a list                                 | Which deck sites do players want to import from?               |
 | `deck-box-ready-made`               | Remove                           | The deck box, removed with the entry split                                            | Do visitors without a deck list start a game from the box?     |
 | `format-select`                     | Remove                           | Format remains on `game-start` and `deck-saved`                                       | Which formats produce saved decks and launched games?          |
 | `game-start`                        | Keep                             | `GameAnalytics.gameStarted` after match creation                                      | Which player matches launch?                                   |

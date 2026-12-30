@@ -72,15 +72,22 @@ it('tells iOS 18.4 and 18.5 to update iOS rather than the browser', () => {
 
 it('reports an unsupported browser once per page, and never an insecure context', () => {
   const events = captureEvents()
+  const sent: object[] = []
+  const send = (message: object) => void sent.push(message)
   reportUnsupportedBrowser(
     browserPreflight({ ...capable, secureContext: false, wasmEngine: false }),
+    send,
   )
-  reportUnsupportedBrowser(null)
+  reportUnsupportedBrowser(null, send)
   expect(events).toEqual([])
+  expect(sent).toEqual([])
 
   const failure = browserPreflight({ ...capable, wasmEngine: false })
-  reportUnsupportedBrowser(failure)
-  reportUnsupportedBrowser(failure)
+  reportUnsupportedBrowser(failure, send)
+  reportUnsupportedBrowser(failure, send)
+  expect(sent).toEqual([
+    expect.objectContaining({ event: 'browser.unsupported', capability: 'wasm-gc' }),
+  ])
   expect(events).toEqual([
     {
       name: 'engine-unsupported',

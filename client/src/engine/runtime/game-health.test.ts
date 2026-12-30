@@ -17,7 +17,13 @@ import {
 } from '../worker/browser-engine'
 import * as recovery from '../worker/browser-match-recovery'
 import { LiveMatchMarkers } from './browser-match-marker'
-import { gameHealth, sendGameHealth, type FaultReason } from './game-health'
+import {
+  deckImportHealth,
+  gameHealth,
+  resetDeckImportHealthForTest,
+  sendGameHealth,
+  type FaultReason,
+} from './game-health'
 import { GreSessionStore } from './gre-session'
 import type { GreStore } from './gre-store'
 import { MemorySavedMatches } from './saved-match'
@@ -437,4 +443,28 @@ test('only a production visit that is no smoke test sends, as one beacon', () =>
   expect(visit('https://forgeweb.app/match/constructed?traffic=smoke')).toEqual([])
   expect(visit('https://preview.forgeweb.app/match/constructed')).toEqual([])
   expect(visit('https://forgeweb.app/match/constructed', false)).toEqual([])
+})
+
+test('each deck import result is told once per page, with nothing about the list', () => {
+  resetDeckImportHealthForTest()
+  const told: Message[] = []
+  const send = (message: object) => void told.push(message as Message)
+  deckImportHealth('broke', 'checker_failed', send)
+  deckImportHealth('broke', 'checker_failed', send)
+  deckImportHealth('refused', undefined, send)
+  deckImportHealth('link', undefined, send)
+  deckImportHealth('opened', undefined, send)
+  resetDeckImportHealthForTest()
+  expect(told.map(({ result, reason }) => [result, reason])).toEqual([
+    ['broke', 'checker_failed'],
+    ['refused', undefined],
+    ['link', undefined],
+    ['opened', undefined],
+  ])
+  const common = ['event', 'page_release', 'browser', 'browser_version', 'os', 'device', 'result']
+  for (const message of told) {
+    const known = { ...message, page_release: 'abcdef1' }
+    expect(GameHealthInputSchema.safeParse(known).success).toBe(true)
+    expect(Object.keys(message).filter((key) => key !== 'reason')).toEqual(common)
+  }
 })

@@ -1,7 +1,9 @@
 import { Popover } from '@base-ui/react/popover'
+import { deckImportHealth } from '@engine/runtime/game-health'
 import { trackDeckImportOpened } from '@shared/observability/analytics'
 import {
   trackDeckImportRejected,
+  trackDeckLinkPasted,
   trackDeckPaste,
   type DeckListSource,
 } from '@shared/observability/analytics-deck-import'
@@ -11,7 +13,7 @@ import { decklistDialect } from '@shared/cards/decklist-dialect'
 import { decklistRejectionCauses } from '@shared/cards/decklist-rejection'
 import type { DecklistChecker } from '@shared/cards/parse-decklist'
 import { cardCount } from './deck-piles'
-import { ListRefused, readList } from './read-list'
+import { ListRefused, importFailure, readList } from './read-list'
 import { TextArea } from '@shared/ui/Field'
 import { Button } from '@shared/ui/Button'
 import { DeckScreen } from './DeckScreen'
@@ -80,6 +82,7 @@ export function ImportDeck({
   onPlay,
   format,
   checker,
+  report = deckImportHealth,
 }: {
   anchor: RefObject<HTMLButtonElement | null>
   initial: string
@@ -88,9 +91,15 @@ export function ImportDeck({
   onPlay: (deck: SavedDeck) => void
   format?: string
   checker?: DecklistChecker
+  /** Where the result of each paste goes. */
+  report?: typeof deckImportHealth
 }) {
   const [text, setText] = useState(initial)
-  const [message, setMessage] = useState<{ text: string; select?: boolean } | null>(null)
+  const [message, setMessage] = useState<{
+    text: string
+    select?: boolean
+    hint?: boolean
+  } | null>(null)
   const [busy, setBusy] = useState(false)
   const [opened, setOpened] = useState<
     Awaited<ReturnType<typeof readList>> & { session?: DeckSession }
@@ -149,6 +158,7 @@ export function ImportDeck({
           durationMs: Math.round(performance.now() - pastedAt),
         })
       }
+      report('opened')
       setOpened({ ...list, session })
     } catch (error) {
       if (!active.current) {
@@ -160,24 +170,26 @@ export function ImportDeck({
       }
       const refused = error instanceof ListRefused ? error : new ListRefused()
       const { linkHost, rowResolution, unavailable } = refused.details
-      if (source) {
+      const outcome = importFailure(error)
+      if (outcome) {
+        report(...outcome)
+      }
+      if (source && linkHost) {
+        trackDeckLinkPasted(source, linkHost)
+      } else if (source) {
         trackDeckImportRejected({
           source,
           stage: 'parse',
-          causes: linkHost
-            ? { link: 1 }
-            : unavailable
-              ? { unavailable: 1 }
-              : decklistRejectionCauses(refused.errors),
+          causes: unavailable ? { unavailable: 1 } : decklistRejectionCauses(refused.errors),
           errorCount: Math.max(1, refused.errors.length),
           ...size(value),
           durationMs: Math.round(performance.now() - pastedAt),
-          ...(linkHost
-            ? { linkHost }
-            : { format: decklistDialect(value), rowResolution, unavailable }),
+          format: decklistDialect(value),
+          rowResolution,
+          unavailable,
         })
       }
-      setMessage({ text: refused.message, select: true })
+      setMessage({ text: refused.message, select: true, hint: !!linkHost })
     } finally {
       submitting.current = false
       if (active.current) {
@@ -289,7 +301,11 @@ export function ImportDeck({
               style={{
                 fontSize: 14,
                 overflowWrap: 'anywhere',
-                color: message ? 'var(--public-error)' : 'var(--public-muted)',
+                color: !message
+                  ? 'var(--public-muted)'
+                  : message.hint
+                    ? 'var(--public-text)'
+                    : 'var(--public-error)',
               }}
             >
               {message?.text ?? 'Copy it as text from Moxfield, Archidekt, Arena or MTGO.'}

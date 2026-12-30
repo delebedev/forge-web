@@ -1,4 +1,4 @@
-/** Pasted-decklist events: a list that opened as a deck, and one that was refused. */
+/** Pasted-decklist events: a list that opened as a deck, one that was refused, and a link. */
 
 import {
   DECKLIST_REJECTION_CAUSES,
@@ -84,8 +84,7 @@ export function trackDeckPaste(props: {
 
 /**
  * A pasted decklist the check refused. Carries the step that refused it and a count per
- * bounded cause; never the decklist, card names or error text. A pasted link carries
- * its bounded deck site as `link_host`, never the URL.
+ * bounded cause; never the decklist, card names or error text.
  */
 export function trackDeckImportRejected(props: {
   source: DeckListSource
@@ -94,7 +93,6 @@ export function trackDeckImportRejected(props: {
   errorCount: number
   inputLength: number
   lineCount: number
-  linkHost?: DeckLinkHost
   format?: DecklistDialect
   rowResolution?: DecklistRowResolution
   unavailable?: DecklistUnavailable
@@ -110,18 +108,19 @@ export function trackDeckImportRejected(props: {
   }
   const { primary, counts } = causeProps(props.causes)
   Object.assign(data, counts, { cause: primary ?? 'other' })
-  if (props.linkHost) {
-    data['link_host'] = props.linkHost
-  } else {
-    if (props.format) {
-      data['format'] = props.format
-    }
-    if (props.rowResolution) {
-      data['row_resolution'] = props.rowResolution
-    }
-    if (props.unavailable) {
-      data['unavailable_reason'] = props.unavailable
-    }
+  if (props.format) {
+    data['format'] = props.format
+  }
+  if (props.rowResolution) {
+    data['row_resolution'] = props.rowResolution
+  }
+  if (props.unavailable) {
+    data['unavailable_reason'] = props.unavailable
   }
   track(EVENTS.DECK_IMPORT_REJECTED, data)
+}
+
+/** A link was pasted where a list goes: a wish, not a failed import. Its deck site, never the URL. */
+export function trackDeckLinkPasted(source: DeckListSource, linkHost: DeckLinkHost): void {
+  track(EVENTS.DECK_LINK_PASTED, { source, link_host: linkHost })
 }

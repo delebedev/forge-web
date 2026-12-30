@@ -1,4 +1,5 @@
 import { trackEngineUnsupported } from '@shared/observability/analytics'
+import { unsupportedBrowserHealth } from '../runtime/game-health'
 import {
   desktopBrowser,
   desktopModeIpad,
@@ -128,12 +129,16 @@ let unsupportedReported = false
  * Sends `engine-unsupported` once per page for a browser that lacks what the engine needs. An
  * insecure context is a deployment fault, not the player's browser, so it is not counted.
  */
-export function reportUnsupportedBrowser(failure: BrowserPreflightFailure | null): void {
-  if (!failure || failure.reason === 'insecure-context' || unsupportedReported) {
+export function reportUnsupportedBrowser(
+  failure: BrowserPreflightFailure | null,
+  send?: (message: object) => void,
+): void {
+  if (!failure || failure.capability === 'secure-context' || unsupportedReported) {
     return
   }
   unsupportedReported = true
   trackEngineUnsupported({ capability: failure.capability, device: engineDeviceClass() })
+  unsupportedBrowserHealth(failure.capability, send)
 }
 
 export function resetUnsupportedReportForTest(): void {

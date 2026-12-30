@@ -1,4 +1,4 @@
-// The browser's health messages, one per outcome of a game. See docs/signals.md.
+// The browser's health messages, one per outcome of a game or a deck import. See docs/signals.md.
 import { z } from 'zod'
 
 /** Longer times are sent as this: a page can sleep for days. */
@@ -7,12 +7,16 @@ export const MAX_HEALTH_TURN = 1000
 
 const ms = z.number().int().min(0).max(MAX_HEALTH_MS)
 
-const page = {
+const browser = {
   page_release: z.string().regex(/^[0-9a-f]{7,40}$/),
   browser: z.enum(['Edge', 'Opera', 'Firefox', 'Chrome', 'Safari', 'unknown']),
   browser_version: z.string().regex(/^(\d{1,4}|unknown)$/),
   os: z.enum(['Android', 'iOS', 'macOS', 'Windows', 'ChromeOS', 'Linux', 'unknown']),
   device: z.enum(['desktop', 'mobile']),
+}
+
+const page = {
+  ...browser,
   /** `unknown`: the page never reached the table it was opened for. */
   game_type: z.enum(['constructed', 'commander', 'puzzle', 'draft', 'sealed', 'unknown']),
   /**
@@ -70,6 +74,29 @@ export const GameHealthInputSchema = z.discriminatedUnion('event', [
      * may be another person's, so there the wait ends with the game's next message.
      */
     max_wait_ms: ms,
+  }),
+  /** What came of a deck list pasted into the import box, each result once per page load. */
+  z.strictObject({
+    event: z.literal('deck.import'),
+    ...browser,
+    /** `refused`: the list was at fault. `broke`: we were. `link`: no list at all. */
+    result: z.enum(['opened', 'refused', 'broke', 'link']),
+    /** Only with `broke`. */
+    reason: z
+      .enum([
+        'catalog_load_failed',
+        'checker_failed',
+        'checker_invalid_reply',
+        'card_details_missing',
+        'exception',
+      ])
+      .optional(),
+  }),
+  /** This browser cannot run the engine, once per page load. */
+  z.strictObject({
+    event: z.literal('browser.unsupported'),
+    ...browser,
+    capability: z.enum(['worker', 'wasm', 'wasm-gc', 'wasm-cast', 'subtle-crypto']),
   }),
 ])
 export type GameHealthMessage = z.infer<typeof GameHealthInputSchema>
