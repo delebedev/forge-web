@@ -3,7 +3,8 @@ import { hideCardArt } from '../support/card-art'
 import { horizon, pinSeed, playOne, startGame, state } from '../support/engine-match'
 import { signIn } from '../support/sign-in'
 
-function savedJournal(page: Page, incompatible = false) {
+/** `anotherPage` leaves the board as a page of another release would have projected it. */
+function savedJournal(page: Page, change?: 'incompatible' | 'anotherPage') {
   return page.evaluate(
     (changeCheckpoint) =>
       new Promise<{
@@ -29,7 +30,11 @@ function savedJournal(page: Page, incompatible = false) {
                 return
               }
               if (changeCheckpoint && save.checkpoint) {
-                save.checkpoint.stateId++
+                if (changeCheckpoint === 'incompatible') {
+                  save.checkpoint.stateId++
+                } else {
+                  save.checkpoint.fingerprint = '{"board":{"fieldOfAnotherPage":1}}'
+                }
                 meta.put(key === 'promoted' ? row : save, key)
               }
               const inputs = (key === 'promoted' ? meta : tx.objectStore('inputs')).getAll(
@@ -54,7 +59,7 @@ function savedJournal(page: Page, incompatible = false) {
           read('promoted')
         }
       }),
-    incompatible,
+    change,
   )
 }
 
@@ -84,7 +89,7 @@ test('a reloaded match page resumes the match (constructed turn 2)', async ({ pa
   const url = page.url()
 
   await expect.poll(async () => (await savedJournal(page))?.checkpoint?.stateId).toBeGreaterThan(0)
-  const saved = await savedJournal(page)
+  const saved = await savedJournal(page, 'anotherPage')
   const manifest = '**/browser-engine/release.json'
   await page.route(manifest, (route) => route.abort('failed'))
   await page.reload()
@@ -128,7 +133,7 @@ test('a reloaded match page resumes the match (constructed turn 2)', async ({ pa
   await expect
     .poll(async () => (await savedJournal(page))?.checkpoint?.stateId, { timeout: 10_000 })
     .toBeGreaterThan(0)
-  const incompatible = await savedJournal(page, true)
+  const incompatible = await savedJournal(page, 'incompatible')
   await page.reload({ waitUntil: 'domcontentloaded' })
   await expect(offer).toContainText('This version can’t open your saved game.', {
     timeout: 120_000,

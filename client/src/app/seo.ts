@@ -106,7 +106,7 @@ export function pageMeta(routeName: string, params: Record<string, string> = {})
     if (challenge) {
       return {
         title: `${challenge.name} | ${SITE_NAME}`,
-        description: `${challenge.objective} A short puzzle you play in your browser.`,
+        description: `${challenge.mission}. A short puzzle you play in your browser.`,
         robots: NOINDEX_ROBOTS,
       }
     }

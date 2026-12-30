@@ -92,7 +92,10 @@ function PuzzleBrief({ context }: { context: NonNullable<BoardProps['context']> 
   return (
     <section ref={ref} className={styles.brief} aria-label="Puzzle objective">
       <details open={context.brief?.expanded}>
-        <summary>{context.objective}</summary>
+        <summary>
+          {context.objective}
+          <small>{context.brief?.expanded ? 'Details' : 'Hint'}</small>
+        </summary>
         <div>
           <strong>{context.label}</strong> {context.brief?.description}
         </div>

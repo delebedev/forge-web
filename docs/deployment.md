@@ -196,8 +196,8 @@ To fill the [changelog](seo.md#changelog), also mount a directory with `changelo
 
 ### Putting a new build live
 
-A page that is open keeps the names of its own build and loads more of its files later. So the hashed files of earlier builds stay
-beside the new ones. Remove one [four days](#open-pages) after the last build that has it stopped being live.
+A page that is open keeps the names of its own build and loads more of its files later. So the hashed files of earlier builds, and
+their engine lists in `/browser-engine/releases/`, stay beside the new ones. Remove one [four days](#open-pages) after the last build that has it stopped being live.
 
 Add the new hashed files first; nobody asks for them yet. Then [replace the server](#replace-it), and serve the new HTML and
 `release.json` in the same step that sends requests to it. The new server understands pages of the build before it, but an older

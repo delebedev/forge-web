@@ -7,6 +7,7 @@ import type { GREToClientMessage } from '@engine/generated/gre'
 import { commitRebuiltSave, GreMatchSaver } from './gre-match-saver'
 import { BrowserReplayCollector } from '@engine/replay/browser-replay-collector'
 import { RESYNC } from '@engine/worker/browser-match-recovery'
+import { FrameChain } from '@engine/worker/frame-chain'
 import { MemorySavedMatches } from './saved-match'
 import { savedPlan } from './saved-match-plan'
 
@@ -40,7 +41,7 @@ it('commits the full input stream after the replay collector runs out of room fo
   const rebuilt = await commitRebuiltSave(
     storage,
     destination,
-    { collector, checkpoint: null, history: [request], batches: [] },
+    { collector, checkpoint: null, history: [request], batches: [], frames: new FrameChain() },
     original,
     new AbortController().signal,
   )

@@ -373,6 +373,7 @@ dialog p { font-size:var(--body-size); line-height:1.32; margin:12px 0 15px; whi
 
 /* A spell can end passing and switch footers. Keep the Resolve slot clear in both. */
 @media (max-width:919px), (max-height:589px) {
+  .printed-hand-face { --card-rules-max:12px }
   &:is([data-phase=priority],[data-phase=watch]) #confirm { min-width:88px }
 }
 /* On a quiet main phase the land row can use the full width. */

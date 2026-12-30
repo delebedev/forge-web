@@ -19,6 +19,9 @@ releases with the same engine files share it. `frontendCommit`, `leylineCommit` 
 `forgeCommit` say what a release was built from. Analytics and replays carry the id as
 `engine_build` or `engineBuild`, and the web release as `frontend_build` or `frontendBuild`.
 
+The same manifest is at `browser-engine/releases/<releaseId>.json`. Hosting keeps it beside the hashed files of
+earlier builds, so an engine can be found by its id after a newer one went live.
+
 The [object builder](tools/browser-release-objects.mjs) Brotli-encodes the
 module, image map, indexes, and catalog archive. Both the outer catalog ZIP and
 its inner `cardsfolder.zip` use stored entries so Brotli can compress repeated

@@ -52,3 +52,66 @@ test('leaves card text alone after it is gone', async () => {
   await Promise.resolve()
   expect(box.style.fontSize).toBe('')
 })
+
+function miniatureRules(height: (size: number) => number, limit = '12px') {
+  const { box, fonts, element } = rulesBox()
+  const style = {
+    fontSize: '6px',
+    paddingTop: '10px',
+    paddingBottom: '10px',
+    getPropertyValue: (name: string) => (name === '--card-rules-max' ? limit : ''),
+  }
+  Object.defineProperty(globalThis, 'getComputedStyle', { value: () => style })
+  Object.assign(box, {
+    childElementCount: 1,
+    firstElementChild: {
+      get offsetHeight() {
+        return height(parseFloat(box.style.fontSize || style.fontSize))
+      },
+    },
+  })
+  return { box, fonts, element }
+}
+
+test('a hand face grows to the limit, then refits when wrapping changes', async () => {
+  let lines = 1
+  const { box, fonts, element } = miniatureRules((size) => size * lines)
+  const stop = fitCardText(element, 'rules')
+  await Promise.resolve()
+  expect(box.style.fontSize).toBe('12px')
+  lines = 7
+  fonts.dispatchEvent(new Event('loadingdone'))
+  await Promise.resolve()
+  expect(parseFloat(box.style.fontSize) * lines).toBeWithin(56, 81)
+  lines = 13
+  fonts.dispatchEvent(new Event('loadingdone'))
+  await Promise.resolve()
+  expect(box.style.fontSize).toBe('')
+  stop()
+})
+
+test('a wrap that exceeds the padded box keeps the last fitting size', async () => {
+  const { box, element } = miniatureRules((size) => (size <= 8 ? 48 : 85))
+  const stop = fitCardText(element, 'rules')
+  await Promise.resolve()
+  expect(box.style.fontSize).toBe('8px')
+  stop()
+})
+
+test('other miniature faces keep their base size', async () => {
+  const { box, element } = miniatureRules(() => 12, '')
+  const stop = fitCardText(element, 'rules')
+  await Promise.resolve()
+  expect(box.style.fontSize).toBe('')
+  stop()
+})
+
+test('grown rules stay above the power and toughness badge even without scroll overflow', async () => {
+  const { box, element } = miniatureRules((size) => size * 6)
+  Object.assign(element.firstElementChild!, { offsetTop: 20 })
+  Object.assign(box, { nextElementSibling: { offsetTop: 75, offsetHeight: 13 } })
+  const stop = fitCardText(element, 'rules')
+  await Promise.resolve()
+  expect(box.style.fontSize).toBe('9px')
+  stop()
+})
