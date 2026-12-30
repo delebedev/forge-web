@@ -23,6 +23,7 @@ const FAILED = {
   phase: 'play',
   reason: 'runtime',
   saved: true,
+  first_in_tab: false,
   match_id: 'browser-01234567-89ab-cdef-0123-456789abcdef',
 }
 const ENDED = { event: 'game.ended', ...PAGE, turn: 9, max_wait_ms: 1500 }

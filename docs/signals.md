@@ -67,6 +67,10 @@ before the retry is done, it counts as not saved. A resumed or rejoined game sen
 reloads while the game loads without a fault, a game over before the player's first look at it, and
 a saved game that cannot be reopened.
 
+`first_in_tab=true` marks the first game a browser tab loses on a release, reloads included. It tells
+several people's failures from one person's retries without saying who failed: count these to see how
+many tabs were hit. It is `false` for a saved or refused game and for `reason=host`.
+
 At a table each person's page sends its own messages, so four people at one table are four games.
 
 - `reason=host`: the page that runs the game broke, reloaded or stayed away. That page itself names

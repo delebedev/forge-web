@@ -5,6 +5,7 @@ import {
   productionAudience,
   type TrafficPage,
 } from '@shared/observability/analytics'
+import { sessionStore } from '@shared/browser-storage'
 import { browserEnvironment } from '@shared/observability/browser-environment'
 import { engineDeviceClass } from '../worker/browser-runtime'
 
@@ -19,6 +20,24 @@ export type HealthGame = {
   statsId?: string | undefined
   matchId?: string | undefined
   gameType: string
+}
+
+/** The release on which this tab last lost a game; a reload keeps it. */
+const LOST_ON = 'forgeweb:health:lost-on'
+/** Nothing broke, or, at a table, what broke is told by the page that runs the game. */
+const NOT_THIS_PAGE = new Set<Failed['reason']>([
+  'deck-rejected',
+  'stale-release',
+  'unsupported',
+  'host',
+])
+
+function firstInTab(reason: Failed['reason'], saved: boolean): boolean {
+  if (saved || NOT_THIS_PAGE.has(reason) || sessionStore.getItem(LOST_ON) === ANALYTICS_RELEASE) {
+    return false
+  }
+  sessionStore.setItem(LOST_ON, ANALYTICS_RELEASE)
+  return true
 }
 
 const bounded = (value: number, max: number) => Math.min(max, Math.max(0, Math.round(value)))
@@ -178,6 +197,7 @@ export class GameHealth {
       phase,
       reason,
       saved,
+      first_in_tab: firstInTab(reason, saved),
       ...(game.matchId ? { match_id: game.matchId } : {}),
     })
   }

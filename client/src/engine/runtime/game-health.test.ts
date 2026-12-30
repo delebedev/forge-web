@@ -4,6 +4,7 @@ import { ActionType, ZoneType } from '@engine/generated/gre'
 import { BrowserReplayCollector } from '@engine/replay/browser-replay-collector'
 import type { BrowserFailureDiagnostic } from '@shared/observability/analytics'
 import * as analytics from '@shared/observability/analytics'
+import { sessionStore } from '@shared/browser-storage'
 import * as router from '@shared/router'
 import { FakeSource } from '../testing/fake-source'
 import { availableActions, fullGameState } from '../testing/gre-test-frames'
@@ -16,7 +17,7 @@ import {
 } from '../worker/browser-engine'
 import * as recovery from '../worker/browser-match-recovery'
 import { LiveMatchMarkers } from './browser-match-marker'
-import { gameHealth, sendGameHealth } from './game-health'
+import { gameHealth, sendGameHealth, type FaultReason } from './game-health'
 import { GreSessionStore } from './gre-session'
 import type { GreStore } from './gre-store'
 import { MemorySavedMatches } from './saved-match'
@@ -25,9 +26,11 @@ import type { GreStartConfig } from './start'
 const COMMON = ['event', 'page_release', 'browser', 'browser_version', 'os', 'device', 'game_type']
 const FIELDS: Record<string, string[]> = {
   'game.ready': [...COMMON, 'load_ms'],
-  'game.failed': [...COMMON, 'phase', 'reason', 'saved', 'match_id'],
+  'game.failed': [...COMMON, 'phase', 'reason', 'saved', 'first_in_tab', 'match_id'],
   'game.ended': [...COMMON, 'turn', 'max_wait_ms'],
 }
+
+const MATCH = 'browser-00000000-0000-4000-8000-000000000000'
 
 type Message = Record<string, unknown>
 let sent: Message[]
@@ -84,6 +87,7 @@ function newSession(config: GreStartConfig | null = null) {
 beforeEach(() => {
   sent = []
   deaths = []
+  sessionStore.removeItem('forgeweb:health:lost-on')
   saved = new MemorySavedMatches()
   store = offlineGreStore({ savedMatches: saved })
   spies = [
@@ -189,6 +193,30 @@ test('a start its automatic retry saved sends the failure, marked saved, and rea
   expect(sent).toEqual([])
   decide(1)
   expect(outcomes()).toEqual([['game.failed', 'start', 'asset', true], 'game.ready'])
+})
+
+test('only the first game a tab loses is marked, whatever was saved, refused or the host’s before', () => {
+  const fail = (reason: FaultReason) => {
+    const game = { statsId: crypto.randomUUID(), matchId: MATCH, gameType: 'constructed' }
+    gameHealth.launching(game)
+    gameHealth.failed(game, reason)
+  }
+  const rescued = { statsId: crypto.randomUUID(), matchId: MATCH, gameType: 'constructed' }
+  gameHealth.launching(rescued)
+  gameHealth.retrying(rescued, 'asset')
+  gameHealth.ready(rescued)
+  gameHealth.refused({ ...rescued, statsId: crypto.randomUUID() }, 'stale-release')
+  fail('host')
+  fail('runtime')
+  fail('runtime')
+  // The tab lost its last game on another release.
+  sessionStore.setItem('forgeweb:health:lost-on', 'before')
+  fail('asset')
+  expect(
+    sent
+      .filter((message) => message['event'] === 'game.failed')
+      .map((message) => message['first_in_tab']),
+  ).toEqual([false, false, false, true, false, true])
 })
 
 test('a start cancelled after its retry connected is a failed start', async () => {
