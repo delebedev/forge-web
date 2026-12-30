@@ -2,8 +2,8 @@
  * Tells a tab whether the site moved to a newer release since the tab loaded. A release
  * replaces the site's files and can change the API and engine files an old tab still
  * asks for, so a tab on an older release reloads itself where the player loses nothing: at a
- * move to another page (app/page-update.ts), before a game start, before resuming a match the
- * live release saved, and when a page's files are gone (load-page.ts). The player is asked to
+ * move to another page (app/page-update.ts), before a game start, before reading a match-page
+ * save, and when a page's files are gone (load-page.ts). The player is asked to
  * reload only when something already failed on the old page.
  *
  * The build writes its revision into the bundle (`__GIT_SHA__`) and into `/version.json`
@@ -78,6 +78,13 @@ export class LiveRelease {
   /** The last answered check named a newer release. */
   get older(): boolean {
     return this.stale
+  }
+
+  /** A stale page, or a different writer while offline, cannot conclude the save is gone. */
+  mayReadSaveFrom(writer?: string): boolean {
+    return (
+      !this.stale && (this.live !== null || !isOlderRelease(this.deps.revision, writer ?? null))
+    )
   }
 
   /** The tab never reloads itself while [keeps] says it holds something a reload would lose. */

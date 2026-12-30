@@ -271,11 +271,22 @@ export async function replayBrowserMatch(
       found: latestDecision(replayed, SAVED_REQUEST_TYPES)?.type === type ? 'changed' : 'absent',
       request: Object.entries(GREMessageType).find(([, value]) => value === type)?.[0] ?? 'unknown',
     })
-  if (
-    crossBuild &&
-    (target?.random == null || plan.aiCuts?.length !== 0 || plan.tail.length !== 1)
-  ) {
-    throw differs('cross-build-unverified')
+  if (crossBuild) {
+    if (!target) {
+      throw differs('cross-build-checkpoint-missing')
+    }
+    if (target.random == null) {
+      throw differs('cross-build-rng-missing')
+    }
+    if (!plan.aiCuts) {
+      throw differs('cross-build-ai-cuts-missing')
+    }
+    if (plan.aiCuts.length !== 0) {
+      throw differs('cross-build-ai-cut-recorded')
+    }
+    if (plan.tail.length !== 1) {
+      throw differs('cross-build-tail-unverified')
+    }
   }
   const collector = new BrowserReplayCollector(
     crossBuild ? { ...config, engineBuild: engine.releaseId } : config,
@@ -461,7 +472,7 @@ export async function replayBrowserMatch(
       (next.msgId ?? 0) <= (target?.request.msgId ?? 0) ||
       JSON.stringify(decision(next)) !== JSON.stringify(decision(reopened))
     ) {
-      throw differs('cross-build-unverified')
+      throw differs('cross-build-next-decision-unverified')
     }
     if (collector.snapshot('saved').status?.truncated) {
       throw differs('journal-truncated')

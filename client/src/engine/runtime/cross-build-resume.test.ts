@@ -69,56 +69,71 @@ it('only tries supported solo modes', async () => {
   ).toBe(false)
 })
 
-it.each<[string, (saved: SavedMatch) => void]>([
+it.each<[string, (saved: SavedMatch) => void, string]>([
   [
     'an unknown source engine',
     (s) => {
       s.config.engineBuild = 'unknown'
     },
+    'cross-build-engine-unknown',
+  ],
+  [
+    'an unsupported game',
+    (s) => {
+      s.config.privateMatch = true
+    },
+    'cross-build-ineligible',
   ],
   [
     'no checkpoint',
     (s) => {
       s.checkpoint = null
     },
+    'cross-build-checkpoint-missing',
   ],
   [
     'no RNG marker',
     (s) => {
       delete s.checkpoint!.random
     },
+    'cross-build-rng-missing',
   ],
   [
     'no AI cut field',
     (s) => {
       delete s.aiCuts
     },
+    'cross-build-ai-cuts-missing',
   ],
   [
     'nonempty AI cuts',
     (s) => {
       s.aiCuts = [18]
     },
+    'cross-build-ai-cut-recorded',
   ],
   [
     'missing answer',
     (s) => {
       s.inputs.pop()
     },
+    'cross-build-tail-unverified',
   ],
   [
     'unchecked tail',
     (s) => {
       s.inputs.push(s.inputs.at(-1)!)
     },
+    'cross-build-tail-unverified',
   ],
   [
     'unbound answer',
     (s) => {
       s.checkpoint!.request.msgId = 51
     },
+    'cross-build-tail-unverified',
   ],
-])('does not admit or consume the trial for %s', async (_name, invalidate) => {
+])('does not admit or consume the trial for %s', async (_name, invalidate, reason) => {
   const storage = new MemorySavedMatches()
   storage.saved = await eligible()
   const invalid = structuredClone(storage.saved)
@@ -128,7 +143,7 @@ it.each<[string, (saved: SavedMatch) => void]>([
       (error: unknown) => error,
     ),
   ).toMatchObject({
-    reason: 'cross-build-unverified',
+    reason,
   })
   expect(await storage.claimCrossBuild(storage.saved, signal)).toBe(true)
 })
@@ -140,7 +155,9 @@ it('tries a different destination once and never promotes over a newer save', as
   for (const unknown of ['', 'unknown', sourceEngine]) {
     expect(
       await crossBuildPlan(saved, unknown, storage, signal).catch((error: unknown) => error),
-    ).toMatchObject({ reason: 'cross-build-unverified' })
+    ).toMatchObject({
+      reason: unknown === sourceEngine ? 'cross-build-ineligible' : 'cross-build-engine-unknown',
+    })
   }
   const plan = await crossBuildPlan(saved, candidateEngine, storage, signal)
   expect(plan).toMatchObject({ crossBuildTo: candidateEngine, engineBuild: sourceEngine })
@@ -174,7 +191,7 @@ it('does not fall back to ordinary resume when identical release IDs are malform
     await trial
       .plan(async () => 'invalid', null, signal, startTrial, startTrial)
       .catch((error: unknown) => error),
-  ).toMatchObject({ reason: 'cross-build-unverified' })
+  ).toMatchObject({ reason: 'cross-build-engine-unknown' })
   expect(trial.selected).toBeNull()
 })
 
