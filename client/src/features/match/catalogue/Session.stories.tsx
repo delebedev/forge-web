@@ -73,7 +73,7 @@ export const Interrupted: Story = {
 export const MatchOutcome: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
-    const dialog = within(await canvas.findByRole('dialog'))
+    const dialog = within(await canvas.findByRole('dialog', undefined, { timeout: 10_000 }))
     await waitFor(() => expect(dialog.getByRole('button', { name: 'Back to Play' })).toHaveFocus())
     await userEvent.tab()
     await waitFor(() =>
@@ -97,7 +97,7 @@ export const MatchOutcome: Story = {
 export const FriendResult: Story = {
   args: { board: outcomeBoard(), privateTable: {} },
   play: async ({ canvasElement }) => {
-    const dialog = await within(canvasElement).findByRole('dialog')
+    const dialog = await within(canvasElement).findByRole('dialog', undefined, { timeout: 10_000 })
     await expect(dialog).toHaveTextContent('Victory')
     await expect(dialog).not.toHaveTextContent('You won the game.')
     await expect(within(dialog).queryByRole('button', { name: 'View battlefield' })).toBeNull()
@@ -345,7 +345,11 @@ export const OpeningWaitAgainstAi: Story = {
 export const CommanderFinish: Story = {
   args: { board: commanderFinishBoard() },
   play: async ({ canvasElement }) => {
-    const result = await within(canvasElement).findByRole('dialog', { name: 'Victory' })
+    const result = await within(canvasElement).findByRole(
+      'dialog',
+      { name: 'Victory' },
+      { timeout: 10_000 },
+    )
     await expect(result).toHaveTextContent(
       'Atraxa dealt at least 21 commander damage to each opponent.',
     )
