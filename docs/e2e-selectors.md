@@ -77,6 +77,7 @@ so they survive restyling and recomposition.
 | `data-alternative-cost` | Exact action control | `true` when the action carries an alternative cost |
 | `data-prompt` | Prompt container | Prompt kind, e.g. `targets`, `attackers` |
 | `data-choice-id` | Selectable answer | Prompt's choice id or card instance id |
+| `data-selection-submit` | Confirm a card selection on the board or in a dialog | Present on the submit button for a selectN decision |
 | `data-choice` | Block assignment | Offered attacker repeated within reach of the hand |
 | `data-target-index` | Target | Target group index |
 | `data-blocking` | Assigned blocker | Attacker instance id |

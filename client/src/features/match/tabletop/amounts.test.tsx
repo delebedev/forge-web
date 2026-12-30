@@ -1,3 +1,4 @@
+import { createFixture } from '../catalogue/fixture-builder'
 import type { PromptBinding } from '@engine/runtime/prompts/family'
 import { buttons } from '../prompts/prompt-renderer-test-helpers'
 import { expect, test } from 'bun:test'
@@ -78,4 +79,31 @@ test('the tabletop count dialog names its controls by what the ability divides',
   expect(html).toContain('aria-label="+1/+1 counters is 2"')
   expect(html).toContain('>Choose 2</button>')
   expect(html).not.toContain(' X')
+})
+
+test('the printed X cost keeps the offered range and never borrows another card’s cost', () => {
+  const { card } = createFixture(76)
+  const blaze = card('Blaze', { mana: '{X}{R}' })
+  const binding = {
+    kind: 'numericInput',
+    view: {
+      kind: 'numericInput',
+      interactionKey: 18,
+      message: 'Choose X for Blaze',
+      source: { instanceId: blaze.instanceId, name: blaze.name },
+      numericValue: 1,
+      numericMin: 0,
+      numericMax: 3,
+      decrementEnabled: true,
+      incrementEnabled: true,
+      canSubmit: true,
+      instruction: 'Choose X from 0 to 3.',
+    },
+    controls: null,
+  } as const
+  const draw = (source: typeof blaze) =>
+    renderToStaticMarkup(<Amounts binding={binding} cards={[source]} inspect={() => {}} />)
+  expect(draw(blaze)).toContain('Printed cost')
+  expect(draw(blaze)).toContain('Choose X from 0 to 3.')
+  expect(draw(card('Fireball', { mana: '{X}{R}' }))).not.toContain('Printed cost')
 })

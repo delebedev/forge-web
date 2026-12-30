@@ -355,7 +355,7 @@ const castEffectScenes: SceneDef[] = ['kicker', 'bargain'].flatMap((mechanic) =>
 
       const targetPrompt = page.locator('[data-prompt="targets"]')
       const payPrompt = page.locator('[data-prompt="selectN"]').filter({
-        has: page.getByRole('button', { name: 'Pay cost', exact: true }),
+        has: page.locator('[data-selection-submit]'),
       })
       const artifact = onBattlefield(scene, 'Ornithopter', 'self')
       const victim = onBattlefield(scene, 'Centaur Courser', 'opponent')
@@ -363,7 +363,7 @@ const castEffectScenes: SceneDef[] = ['kicker', 'bargain'].flatMap((mechanic) =>
       async function payArtifact() {
         await setCaption(scene, 'Bargain pays with the offered artifact')
         await press(scene, artifact)
-        await press(scene, payPrompt.getByRole('button', { name: 'Pay cost', exact: true }))
+        await press(scene, payPrompt.locator('[data-selection-submit]'))
       }
       await expect(targetPrompt.or(payPrompt).first()).toBeVisible()
       if (!kicker && paid && (await payPrompt.isVisible())) {

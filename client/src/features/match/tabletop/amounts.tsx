@@ -41,11 +41,25 @@ export function Amounts({
             ? `Pay ${attack.remaining}`.trim()
             : 'Done paying'
       : 'Confirm split'
+  // An X on the spell is a printed cost. It says nothing about the payable range.
+  const printed =
+    numeric && !numeric.numericAmount && !numeric.unit && !numeric.sourceAbilityId
+      ? cards.find((c) => c.instanceId === numeric.source?.instanceId && !c.faceDown)?.manaCost
+      : undefined
   const hint = rows
     ? [view.source?.name, total + ' / ' + limit + (costs ? ' counters' : distributed(b))]
         .filter(Boolean)
         .join(' · ')
-    : view.instruction
+    : printed?.includes('{X}') && !view.waiting
+      ? [
+          'Printed cost ' + printed,
+          numeric &&
+            (numeric.numericMin > 0 || numeric.numericMax < 2_147_483_647) &&
+            numeric.instruction,
+        ]
+          .filter(Boolean)
+          .join(' · ')
+      : view.instruction
   return (
     <Decision
       besideBoard

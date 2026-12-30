@@ -808,10 +808,6 @@ function terminalOutcome(page: Page, kind: 'winner' | 'loser', value: unknown) {
   return page.getByRole('dialog', { name: viewerWon ? 'Victory' : 'Defeat', exact: true })
 }
 
-// A selection's submit button; an optional one answered empty reads "Choose none" or names the skip.
-const SUBMIT_SELECTION =
-  /^(?:Confirm(?: \(\d+\))?|Submit (?:selection|cost)|Pay cost|Take Lesson|Discard to draw|Choose none|Don't search|Do neither|Don't take a Lesson|Don't discard)$/
-
 async function playLand(page: Page, card: string): Promise<void> {
   const locator = actionLocator(page, 'play_land', card).first()
   await expect(locator).toBeVisible({ timeout: 20_000 })
@@ -987,7 +983,7 @@ async function staticChoice(page: Page, spec: StaticChoiceSpec): Promise<void> {
     timeout: 20_000,
   })
   await choice.click()
-  const submit = prompt.getByRole('button', { name: SUBMIT_SELECTION })
+  const submit = prompt.locator('[data-selection-submit]')
   await expect(submit).toBeEnabled({ timeout: 5_000 })
   await submit.click()
   settledStaticChoice.set(page, true)
@@ -1236,9 +1232,10 @@ async function selectCost(page: Page, spec: SelectionSpec): Promise<void> {
           return 'pending'
         }
         for (const card of spec.cards) {
+          const named = prompt.getByRole('button', { name: card })
+          const choices = kind === 'selectN' ? named.and(prompt.locator('[data-choice-id]')) : named
           if (
-            !(await prompt
-              .getByRole('button', { name: card })
+            !(await choices
               .first()
               .isVisible()
               .catch(() => false))
@@ -1272,7 +1269,7 @@ async function selectCost(page: Page, spec: SelectionSpec): Promise<void> {
     return
   }
   if (kind === 'selectN') {
-    await submitSelectN(page, spec.cards, scope)
+    await selectN(page, spec.cards, scope)
     return
   }
   const targets: Locator[] = []
@@ -1317,16 +1314,6 @@ async function selectCost(page: Page, spec: SelectionSpec): Promise<void> {
   }
 }
 
-async function selectN(
-  page: Page,
-  cards: string[],
-  scope?: ReturnType<typeof selectionScope>,
-): Promise<void> {
-  const prompt = promptLocator(page, 'SelectNReq')
-  await expect(prompt).toBeVisible({ timeout: 20_000 })
-  await submitSelectN(page, cards, scope)
-}
-
 async function searchCards(
   page: Page,
   { side, cards }: { side: string; cards: string[] },
@@ -1335,9 +1322,9 @@ async function searchCards(
   await expect(prompt).toBeVisible({ timeout: 20_000 })
   const heading =
     acceptanceSide(side, 'search_cards') === 'ours'
-      ? 'Search your library'
-      : "Search opponent's library"
-  await expect(prompt.getByRole('heading', { name: heading, exact: true })).toBeVisible()
+      ? /^Search your library(?: for .+)?$/
+      : /^Search opponent's library(?: for .+)?$/
+  await expect(prompt.getByRole('heading', { name: heading })).toBeVisible()
   for (const card of cards) {
     await prompt
       .getByRole('button', { name: card, exact: true })
@@ -1350,20 +1337,22 @@ async function searchCards(
   await submit.click()
 }
 
-async function submitSelectN(
+async function selectN(
   page: Page,
   cards: string[],
   scope?: ReturnType<typeof selectionScope>,
 ): Promise<void> {
-  const prompt = page.locator('[data-prompt="selectN"]')
+  const prompt = promptLocator(page, 'SelectNReq')
+  await expect(prompt).toBeVisible({ timeout: 20_000 })
+  const offers = prompt.locator('[data-choice-id]')
   const selected: Locator[] = []
   if (scope && cards.length === 0) {
-    await requireSelectionDomain(page, prompt, scope)
+    await requireSelectionDomain(page, offers, scope)
   }
   for (const card of cards) {
     const choices = scope
-      ? await selectionButtons(page, prompt, scope, card)
-      : prompt.getByRole('button', { name: card })
+      ? await selectionButtons(page, prompt, scope, card, offers)
+      : prompt.getByRole('button', { name: card }).and(offers)
     const locator = choices.and(page.locator('[aria-pressed="false"]')).first()
     await expect(locator).toBeVisible({ timeout: 20_000 })
     if (scope) {
@@ -1371,7 +1360,7 @@ async function submitSelectN(
       if (id == null) {
         throw new Error(`Card choice has no instance id: ${card}`)
       }
-      selected.push(prompt.locator(`[data-instance-id="${id}"][aria-pressed="true"]`))
+      selected.push(offers.and(page.locator(`[data-instance-id="${id}"][aria-pressed="true"]`)))
       await locator.and(page.locator(`[data-instance-id="${id}"]`)).click()
     } else {
       await locator.click()
@@ -1381,14 +1370,16 @@ async function submitSelectN(
     await expect(choice).toBeVisible()
   }
   if (scope) {
-    await expect(prompt.getByRole('button', { pressed: true })).toHaveCount(cards.length)
+    await expect(offers.and(prompt.getByRole('button', { pressed: true }))).toHaveCount(
+      cards.length,
+    )
   }
-  const submit = prompt.getByRole('button', {
-    name:
-      scope && cards.length === 0
-        ? /^(?:Choose none|Don't search|Do neither|Don't take a Lesson|Don't discard)$/
-        : SUBMIT_SELECTION,
-  })
+  const submit = prompt.locator('[data-selection-submit]')
+  if (scope && cards.length === 0) {
+    await expect(submit).toHaveAccessibleName(
+      /^(?:Choose none|Don't search|Do neither|Don't take a Lesson|Don't discard)$/,
+    )
+  }
   await expect(submit).toBeEnabled({ timeout: 20_000 })
   await submit.click()
 }

@@ -299,3 +299,19 @@ test('a search that may not fail to find sends nothing when asked to', async () 
   expect(await controls.fail()).toBe(false)
   expect(sent).toEqual([])
 })
+
+test('the search names the requested kind while only the supplied ids can be chosen', () => {
+  const { owner, tables } = promptHarness()
+  tables.zones.set(22, { zoneId: 22, type: 1, ownerSeatId: 1, objectInstanceIds: [101, 102] })
+  owner.applyFamilyRequest({
+    type: GREMessageType.SearchReq,
+    msgId: 1,
+    gameStateId: 10,
+    prompt: { promptId: 1065 },
+    searchReq: { zonesToSearch: [22], itemsToSearch: [101, 102], itemsSought: [101], maxFind: 2 },
+  })
+  const { view, controls } = bindingFor(owner, 'search')
+  expect(view.message).toBe('Search your library for basic land cards')
+  expect(controls.toggle(102)).toBe(false)
+  expect(controls.toggle(101)).toBe(true)
+})

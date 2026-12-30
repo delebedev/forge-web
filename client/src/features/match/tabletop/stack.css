@@ -170,7 +170,7 @@
   .resolving-card:has([data-stack-face]) {
     container:stack-face / size; border:none; overflow:visible; box-shadow:none;
   }
-  :is(.stack-face,.resolving-card) {
+  :is(.stack-face,.resolving-card,.decision-face) {
     .face-target { color:#155067 }
     .face-cause { color:#763b10 }
     .face-target,.face-cause {

@@ -10,7 +10,7 @@ import {
   type NumericInputReq,
 } from '@engine/generated/gre'
 import { distributedUnit } from '@engine/state/ability-text'
-import { objectLabel } from '@engine/state/gre-tables'
+import { requestSource } from '@engine/state/gre-tables'
 import type { PromptFamily } from './family'
 import { promptAbilityText } from './targeting'
 
@@ -75,15 +75,14 @@ export function numericPrompt(message: GREToClientMessage): PromptFamily | null 
       const { tables, cardMeta } = context
 
       const sourceId = req.sourceId ?? 0
-      const source =
-        sourceId > 0
-          ? objectLabel(tables.objects.get(sourceId)?.parentId || sourceId, tables, cardMeta)
-          : ''
+      const origin = requestSource(sourceId, tables, cardMeta, context.viewerSeatId)
+      const source = origin.source?.name ?? ''
       // Only an ability object names what it counts; a card source keeps X.
       const unit = distributedUnit(promptAbilityText(context, sourceId))
 
       const view: NumericPromptView = {
         kind: 'numericInput',
+        ...origin,
         interactionKey,
         message: (isAmount && !unit ? instruction : undefined) ?? numericLabel(req, source, unit),
         numericValue: value,

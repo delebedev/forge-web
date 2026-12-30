@@ -1,23 +1,5 @@
-import { ParameterType, ZoneType, type GREToClientMessage } from '../generated/gre'
+import { ParameterType, type GREToClientMessage } from '../generated/gre'
 import { OPTIONAL_PROMPTS } from '../generated/prompt-catalog'
-import { objectVisibleToViewer } from './gre-zone-queries'
-import { objectZoneType, type GreTables } from './gre-tables'
-
-export function visibleDecisionObject(id: number, tables: GreTables, viewerSeatId: number) {
-  const card = tables.objects.get(id)
-  if (!card || card.isFacedown) {
-    return
-  }
-  if (card.visibility != null) {
-    return objectVisibleToViewer(card, viewerSeatId) ? card : undefined
-  }
-  // Older messages omit visibility on public objects.
-  const zone = tables.zones.get(card.zoneId ?? 0)?.type ?? objectZoneType(id, tables)
-  if (zone === ZoneType.Library || zone === ZoneType.Hand || zone === ZoneType.Sideboard) {
-    return
-  }
-  return card
-}
 
 /** Both a count and a card arrive as a numeric CardId in slot two. Only a card can be a recipient. */
 export function decodeOptionalDecision(message: GREToClientMessage) {

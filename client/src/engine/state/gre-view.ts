@@ -1,5 +1,5 @@
 import { PROMPT_IDS } from '@engine/generated/prompt-catalog'
-import { optionalDecisionQuestion, visibleDecisionObject } from './optional-decision'
+import { optionalDecisionQuestion } from './optional-decision'
 import { playerLabel } from './gre-constants'
 import { abilityLead } from './ability-text'
 import { castingOptionLabel, costChoiceLabel, zoneTypeLabel } from './gre-labels'
@@ -11,6 +11,7 @@ import {
   objectZoneType,
   presentationGrpId,
   presentationObject,
+  visiblePromptObject,
   type GreTables,
 } from './gre-tables'
 import {
@@ -59,7 +60,7 @@ export function optionalActionPresentation(
   viewerSeatId = 1,
 ): OptionalActionPresentation {
   const request = message.optionalActionMessage ?? {}
-  const visible = (id: number) => visibleDecisionObject(id, tables, viewerSeatId)
+  const visible = (id: number) => visiblePromptObject(tables.objects.get(id), tables, viewerSeatId)
   const source = visible(request.sourceId ?? 0)
   const card = source?.parentId ? visible(source.parentId) : source
   const meta = cardMeta.get(presentationGrpId(card, tables))

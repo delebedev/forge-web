@@ -147,7 +147,7 @@ export const CHALLENGE_PLAYS: Record<string, ChallengePlay> = {
       cast('Fling'),
       choose('Target opponent'),
       choose('Colossal Dreadmaw'),
-      choose('Pay cost'),
+      choose('Sacrifice'),
     ],
     miss: [
       cast('Act of Treason'),

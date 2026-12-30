@@ -281,3 +281,11 @@ for (const kind of ['group', 'order'] as const) {
     }
   })
 }
+
+test('putting cards back explains the next draw before the first pick', () => {
+  const { owner } = harness()
+  owner.applyFamilyRequest({ ...order(), prompt: { promptId: 86 } })
+  const { view } = bindingFor(owner, 'order')
+  expect(view.message).toBe('Order cards on top of the library')
+  expect(view.orderContextLabel).toContain('drawn first')
+})

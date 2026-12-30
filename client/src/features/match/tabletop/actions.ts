@@ -205,11 +205,8 @@ export function controls(frame: () => TableFrame, current: () => Scene) {
               retarget.generation === frame().board.motionGeneration &&
               live.view.selectNCandidates.every((c) => c.staticChoice && /^\d+$/.test(c.name))
                 ? retarget.name + ' copy · ' + Array.from(retarget.targets.values()).join(' → ')
-                : (displayed.source ??
-                  (cast && cast.generation === frame().board.motionGeneration
-                    ? ([...displayed.hand, ...displayed.outside].find((c) => c.id === cast?.id)
-                        ?.name ?? cards.find((c) => c.instanceId === cast?.id)?.name)
-                    : undefined)),
+                : live.view.source?.name,
+            stack: displayed.stack,
             notice: board.actionNotice ?? undefined,
           }),
         )
