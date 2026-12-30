@@ -46,13 +46,12 @@ export function createTimeline(
       return
     }
     for (const arrow of prior?.links.filter((link) => link.from === top.id) ?? []) {
-      const target = linkTarget(byId, arrow.to)
+      const to = linkTarget(byId, arrow.to)?.getBoundingClientRect()
       const item = stackPanel.querySelector<HTMLElement>(`[data-stack-id="${top.id}"]`)
-      if (!item || !target) {
+      if (!item || !to?.width) {
         continue
       }
       const from = item.getBoundingClientRect(),
-        to = target.getBoundingClientRect(),
         bounds = field.getBoundingClientRect()
       const ghost = document.createElement('div')
       ghost.className = 'resolving-card'
