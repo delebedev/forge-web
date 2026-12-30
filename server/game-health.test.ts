@@ -119,13 +119,14 @@ test('the state line has the free disk and what the host can still give out', ()
     new_accounts_week: 7,
     new_accounts_week_before: 5,
   })
-  logServerState(directory, () => {
+  const locked = () => {
     throw new Error('database is locked')
-  })
+  }
+  logServerState(directory, locked, meminfo)
   expect(info).toHaveBeenLastCalledWith('Server state', {
     event: 'server.state',
     disk_free_mb: expect.any(Number),
-    memory_free_mb: freeMemoryMb(),
+    memory_free_mb: 6265,
   })
   expect(freeMemoryMb(join(directory, 'absent'))).toBeUndefined()
 })

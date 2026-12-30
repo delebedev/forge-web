@@ -52,10 +52,12 @@ once their alerts read Better Stack.
 
 ## Sign-in messages
 
-The server writes one line for each outcome, with only `event` in it: no address, account or device.
+The server writes one line for each outcome, with only `event` in it: no address, account or device. A
+failed email also has the mail company's status and the class and code of the error.
 
 - `sign-in.code-sent`: the mail company took the email. Whether it arrived is not known.
 - `sign-in.email-failed`: the mail company refused it or could not be reached.
+- `sign-in.email-off`: the server has no mail key, so nothing was sent.
 - `sign-in.new-account`, `sign-in.returning`: the code was right.
 - `sign-in.wrong-code`: a wrong or old code. `sign-in.limited`: too many tries.
 

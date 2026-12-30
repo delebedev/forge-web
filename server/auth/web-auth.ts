@@ -4,7 +4,7 @@ import { javaInstant, parseInstant, writeTransaction } from '../platform/db.ts'
 import { BadRequest } from '../platform/http.ts'
 import { Logger } from '../platform/log.ts'
 import { InMemoryRateLimiter, type RateBudget } from '../platform/rate-limit.ts'
-import { EmailSendError, type EmailSender } from './email.ts'
+import { EmailSendError, devEmailSender, type EmailSender } from './email.ts'
 
 export const SESSION_MAX_AGE_SECONDS = 30 * 24 * 60 * 60
 const SESSION_IDLE_MS = SESSION_MAX_AGE_SECONDS * 1000
@@ -33,6 +33,7 @@ const log = new Logger('forge.web.server.auth.WebAuth')
 
 type SignInEvent =
   | 'sign-in.code-sent'
+  | 'sign-in.email-off'
   | 'sign-in.new-account'
   | 'sign-in.returning'
   | 'sign-in.wrong-code'
@@ -181,7 +182,8 @@ export class WebAuth {
         expiresInMinutes: LOGIN_CODE_MINUTES,
         idempotencyKey: `web-login/${id}`,
       })
-      logSignIn('sign-in.code-sent')
+      const off = this.options.sendEmail === devEmailSender
+      logSignIn(off ? 'sign-in.email-off' : 'sign-in.code-sent')
       return 'sent'
     } catch (cause) {
       // Retire this send's own challenge; a later resend may already have replaced it.

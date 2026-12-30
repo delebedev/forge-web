@@ -1,6 +1,6 @@
 import { describe, expect, spyOn, test } from 'bun:test'
 import { createHmac } from 'node:crypto'
-import { resendEmailSender, type LoginCodeEmail } from './email.ts'
+import { devEmailSender, resendEmailSender, type LoginCodeEmail } from './email.ts'
 import { javaInstant } from '../platform/db.ts'
 import { Logger } from '../platform/log.ts'
 import { InMemoryRateLimiter } from '../platform/rate-limit.ts'
@@ -199,6 +199,10 @@ describe('WebAuth', () => {
           'limited',
         ].map((outcome) => ['Sign-in', { event: `sign-in.${outcome}` }]),
       )
+      const keyless = testAuth({ sendEmail: devEmailSender })
+      info.mockClear()
+      await keyless.requestCode('player@example.test', 'ip', null)
+      expect(info.mock.calls).toEqual([['Sign-in', { event: 'sign-in.email-off' }]])
     } finally {
       info.mockRestore()
     }
