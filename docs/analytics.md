@@ -108,9 +108,9 @@ tabs never load it. `client/src/shared/observability/session-replay.ts` is the w
   problem it shows, and heatmap rows (clicks, scrolls and mouse moves) after seven days.
 
 Match replay journals are separate product diagnostics. They contain one
-player seat's match traffic and every message the people in the game sent to the engine. The server's disk only holds a game until the replay archive
-has it, and is read through the operator routes; anyone with the bucket's key reads
-the archive. Both limits, 512 MiB in total and 32 MiB per match, are server-configurable.
+player seat's match traffic and every message the people in the game sent to the engine.
+Operator routes read the disk and archive; anyone with the bucket's key can read the archive.
+Both limits, 512 MiB in total and 32 MiB per match, are server-configurable.
 
 ### Replay archive
 
@@ -149,7 +149,7 @@ that reaches only that bucket.
 Replay storage runs one operation at a time, with at most eight admitted requests waiting.
 Beyond that it answers HTTP 503 with `Retry-After: 10`. A chunk that would exceed the
 total limit gets 503 with `Retry-After: 60`: nothing is deleted to make room, so uploads
-wait until the archive has taken games off the disk. The browser keeps what it could not
+wait for the archive or an operator to remove a game. The browser keeps what it could not
 send and tries again; the match is not affected.
 A browser journal is append-only: each chunk is stored as one gzip member, so an
 upload costs the chunk's size rather than the journal's. The journal's metadata
@@ -157,8 +157,8 @@ holds its header, merged status and committed length; it is the commit record,
 and bytes past that length are discarded by the next append. Export merges the members into
 ordinary JSON. The per-match limit applies to decoded JSON, while the total
 counts stored bytes including metadata.
-Maintenance runs at startup and hourly. It deletes the games that may leave, removes
-writes that never finished and counts the bytes in use again. It keeps a journal whose
+Maintenance runs at startup and hourly. It removes writes that never finished
+and counts the bytes in use again. It keeps a journal whose
 commit record it cannot read. The replay directory is exclusively server-owned.
 
 Browser-local replay journals use the same viewer format but originate in the
@@ -254,8 +254,9 @@ an invalid checker reply (`checker_invalid_reply`), and a browser that cannot ru
 ### Which game an event is about
 
 `match_id` is made for statistics: `stats-` and the id of the game's first attempt. A reload, a resume,
-"Recover game" and a lost page keep it, so the events of one game share it. The stored game has no attempt id, and no
-event carries the game's seed, so ordinary statistics never lead to a stored game.
+"Recover game" and a lost page keep it, so the events of one game share it. The disk journal can be
+matched to statistics by its attempt ID while it remains on disk. Archived games and operator exports
+omit the attempt ID, and no event carries the game's seed.
 
 Events that report a fault also carry `stored_match_id`, the id the game is stored and exported under:
 
