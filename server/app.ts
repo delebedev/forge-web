@@ -8,6 +8,7 @@ import { courseRecordRoutes, type CourseRecordStore } from './course-records.ts'
 import { deckRoutes, type DeckStore } from './decks.ts'
 import { SOCKET_LIMITS } from './friend-access.ts'
 import type { FriendRelay, FriendSocketData } from './friends.ts'
+import { gameHealthRoutes } from './game-health.ts'
 import { clientIp, json, serveRoutes, type HttpOptions, type Routes } from './platform/http.ts'
 import { replayRoutes } from './replays/routes.ts'
 import type { ReplayArchive } from './replays/archive.ts'
@@ -47,6 +48,7 @@ export function productRoutes(services: WebServices): Routes {
     ...courseRecordRoutes(services.auth, services.courseRecords),
     ...deckRoutes(services.auth, services.decks),
     ...browserErrorRoutes({ dsn: services.browserErrorsDsn ?? '' }),
+    ...gameHealthRoutes(),
     ...replayRoutes(
       services.auth,
       services.replays,

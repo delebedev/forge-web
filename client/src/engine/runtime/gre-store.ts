@@ -29,6 +29,7 @@ import {
   type GREToClientMessage,
   type SettingsMessage,
   type Action,
+  PlayerStatus,
 } from '@engine/generated/gre'
 import {
   EMPTY_GAME_STATE,
@@ -1084,7 +1085,7 @@ export class GreStore {
           this.prompt !== null ||
           (this.privateMatch &&
             (this.turnNumber > 0 || this.authoritativeProjection().hand.length > 0))
-        this.events.emit('framesFolded', batch.messages, ready)
+        this.events.emit('framesFolded', batch.messages, ready, this.boardReady)
       }
     } finally {
       this.cursor.finishArrival(batch.delivery)
@@ -1313,9 +1314,23 @@ export class GreStore {
       `GSM gsId=${this.gameStateId} objects=${this.state.tables.objects.size} zones=${this.state.tables.zones.size}`,
     )
     this.events.emit('turnReached', this.turnNumber)
-    if (this.state.gameOver) {
+    // Whoever is out of a private game is done with it, also while the others play on.
+    const wasOut = this.privateMatch && this.isOut(previousState)
+    const isOut = this.privateMatch && this.isOut(this.state)
+    if (isOut && !previousState.tables.players.has(this.viewerSeatId)) {
+      this.events.emit('foundOut', this.turnNumber)
+    } else if (!wasOut && (this.state.gameOver || isOut)) {
       this.events.emit('gameEnded', this.outcome, this.turnNumber)
     }
+  }
+
+  private isOut({ tables }: GameState): boolean {
+    return tables.players.get(this.viewerSeatId)?.status === PlayerStatus.Removed
+  }
+
+  /** The table says its game is over, but the last frames never came. */
+  endUnseen(): void {
+    this.events.emit('gameEnded', null, this.turnNumber)
   }
 
   zoneCount(zoneType: number, seatId = this.viewerSeatId): number {

@@ -1,6 +1,7 @@
 /** `TableSession` over the relay: the table as the relay says it is, and this page's side of the game. */
 import {
   TableCodeSchema,
+  type TableCloseReason,
   type TableCommand,
   type TableDeck,
   type TableEvent,
@@ -14,6 +15,7 @@ import { localStore } from '@shared/browser-storage'
 import type { CreateTableFn, TableEnd, TableSession, TableView } from './session'
 import { markPlayed } from '@shared/home'
 import { TableGuest } from './table-guest'
+import { hostFault, TableHealth } from './table-health'
 import { TableHost, type Deal } from './table-host'
 import { TableLink, type TablePacket } from './table-link'
 
@@ -67,6 +69,7 @@ export class TableRoom implements TableSession {
   private readonly link: TableLink
   private readonly host: TableHost
   private readonly guest: TableGuest
+  private readonly health = new TableHealth()
   private joins = 0
   private named = false
   private reported = 0
@@ -84,7 +87,7 @@ export class TableRoom implements TableSession {
     page?: string,
   ) {
     const send = (seat: number, packet: TablePacket) => this.link.send(seat, packet)
-    this.host = new TableHost(send, () => this.crash(), makeHost)
+    this.host = new TableHost(send, (error) => this.crash(error), makeHost)
     this.guest = new TableGuest(send)
     // A result the relay has not heard still belongs to the game it ended.
     this.link = new TableLink(
@@ -95,7 +98,10 @@ export class TableRoom implements TableSession {
         event: (event) => this.hear(event),
         packet: (seat, packet) => this.receive(seat, packet),
         retrying: () => this.retrying(),
-        over: (reason) => this.end(reason),
+        over: (reason) => {
+          this.countLost(reason)
+          this.end(reason)
+        },
       },
       page,
     )
@@ -171,6 +177,12 @@ export class TableRoom implements TableSession {
     if (link === 'retrying') {
       this.repeatNews(table)
     }
+    if (table.stage === 'lobby') {
+      this.countLast(table)
+    } else if (mine?.player && !mine.left) {
+      const starts = table.stage === 'starting' || this.view.table !== null
+      this.health.open(table.game, table.format, starts)
+    }
     this.update({
       link: 'open',
       table,
@@ -187,10 +199,46 @@ export class TableRoom implements TableSession {
       }
     }
     if (mine?.host) {
-      void this.host.follow(table.seats).catch(() => this.crash())
+      void this.host.follow(table.seats).catch((error) => this.crash(error))
     }
     if (table.stage === 'lobby') {
       this.gameEnded(table)
+    }
+  }
+
+  /** How this person's game ended, when their own board did not say. */
+  private countLast({ last }: TableState): void {
+    if (last && last.game === this.health.number) {
+      if (last.how === 'failed') {
+        this.health.failed(last.refused ? 'deck-rejected' : 'host')
+      } else if (last.how === 'host-reloaded') {
+        this.health.failed('host')
+      } else if (last.how !== 'stopped' && this.view.screen !== 'game') {
+        // Played to its end without this page, unless its board was over already.
+        this.health.failed('connection')
+      }
+    }
+    this.health.close()
+  }
+
+  /** The connection is gone for good. A table that was closed, or a seat given up, is no fault. */
+  private countLost(reason: TableCloseReason | 'lost'): void {
+    const broken = reason === 'lost' || reason === 'restart' || reason === 'protocol'
+    if (broken && !this.view.table) {
+      this.health.unreachable()
+    } else if (broken || reason === 'gone' || (reason === 'hostLeft' && this.isHost)) {
+      this.health.failed('connection')
+    } else if (reason === 'hostLeft' && !this.hostLink) {
+      this.health.failed('host')
+    }
+  }
+
+  /** Leaving a game that is cut off gives up on it. */
+  private countLeft(): void {
+    if (this.view.link === 'retrying') {
+      this.countLost('lost')
+    } else if (this.view.link === 'open' && !this.hostLink) {
+      this.health.failed('host')
     }
   }
 
@@ -203,6 +251,7 @@ export class TableRoom implements TableSession {
       this.finalBoard ??= setTimeout(() => {
         this.finalBoard = undefined
         if (!greStore.gameOver && this.view.table?.stage === 'lobby') {
+          greStore.endUnseen()
           this.backToTable()
         }
       }, FINAL_BOARD_MS)
@@ -215,18 +264,22 @@ export class TableRoom implements TableSession {
     clearTimeout(this.finalBoard)
     this.finalBoard = undefined
     this.update({ screen: 'dealing' })
-    const outcome = await this.host.start(deal)
     const { game } = deal
+    const matchId = `browser-${crypto.randomUUID()}`
+    this.health.open(game, deal.format, true)
+    this.health.stored(matchId)
+    const outcome = await this.host.start(deal, matchId, this.health.attemptId)
     if (outcome === 'stale') {
       return
     }
     if (outcome !== 'started') {
+      this.health.failed(outcome.reason)
       this.report({ type: 'failed', game, player: outcome.player ?? null })
       return
     }
     this.report({ type: 'started', game })
     this.enterGame(game)
-    await this.host.follow(this.view.table?.seats ?? []).catch(() => this.crash())
+    await this.host.follow(this.view.table?.seats ?? []).catch((error) => this.crash(error))
   }
 
   private enterGame(game: number): void {
@@ -240,7 +293,9 @@ export class TableRoom implements TableSession {
     } else if (packet.kind === 'play') {
       clearTimeout(this.finalBoard)
       this.finalBoard = undefined
-      this.guest.join(packet)
+      this.health.open(packet.game, packet.format, false)
+      this.health.stored(packet.matchId)
+      this.guest.join(packet, this.health.attemptId)
       this.enterGame(packet.game)
     } else {
       this.guest.receive(packet)
@@ -319,6 +374,7 @@ export class TableRoom implements TableSession {
   }
 
   leave = () => {
+    this.countLeft()
     if (this.view.link === 'open') {
       this.sayGoodbye()
       return
@@ -336,12 +392,13 @@ export class TableRoom implements TableSession {
   }
 
   /** The running game cannot go on. The relay takes everybody back to the lobby and says why. */
-  private crash(): void {
+  private crash(error?: unknown): void {
     const { game } = this.host
     if (!game || this.reported === game) {
       return
     }
     this.reported = game
+    this.health.failed(hostFault(error))
     this.host.dispose()
     this.update({ screen: 'dealing', people: nobody })
     this.report({ type: 'failed', game, player: null })

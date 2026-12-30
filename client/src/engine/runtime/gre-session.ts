@@ -34,7 +34,7 @@ import type { BrowserEngineEvent } from '../worker/browser-match-source'
 import { BrowserProgressWatchdog } from '../worker/browser-progress-watchdog'
 import { greStore, type GreStore } from './gre-store'
 import { liveMatchMarkers, type LiveMatchMarkers } from './browser-match-marker'
-import { browserContext } from './browser-context'
+import { browserContext, browserHealthGame } from './browser-context'
 import { attemptVisibility } from './page-visibility'
 import { reactNavigate } from '@shared/router'
 import {
@@ -51,6 +51,7 @@ import { reportBrowserFailure } from '@shared/observability/reporting'
 import { browserFailureDetails } from '@shared/observability/browser-failure-details'
 import { liveRelease } from '@shared/release/live-release'
 import { markPlayed } from '@shared/home'
+import { gameHealth } from './game-health'
 import type { GreGameType, GreStartConfig } from './start'
 import {
   CROSS_BUILD_RESUME_MS,
@@ -505,6 +506,10 @@ export class GreSessionStore {
         this.armBrowserExit(context)
       }
     }
+    const launched = browserHealthGame(config)
+    if (launched) {
+      gameHealth.launching(launched)
+    }
     this.browserProgress = undefined
     this.browserPhase = 'preparing'
     this.browserStartedAt = performance.now()
@@ -523,6 +528,9 @@ export class GreSessionStore {
       const context = this.browserContext(config)
       if (context && (this.browserPhase !== 'active' || !this.store.isBrowserBoardReady)) {
         this.trackBrowserCancellation(context, 'route-unmount')
+      }
+      if (launched) {
+        gameHealth.left(launched)
       }
       // The match ends with the route; the next page load does not report it lost.
       this.markers.clear(config.attemptId)
@@ -1472,6 +1480,10 @@ export class GreSessionStore {
     this.markers.clear(config.attemptId)
     if (config.execution === 'browser') {
       const context = this.browserContext(config)
+      const game = browserHealthGame(config)
+      if (game && trackLeave) {
+        gameHealth.left(game)
+      }
       if (context && trackLeave) {
         if (this.browserPhase === 'preparing' || this.browserPhase === 'recovering') {
           this.trackBrowserCancellation(context, 'leave')
@@ -1572,13 +1584,18 @@ export class GreSessionStore {
     kind?: 'stale-page',
   ): void {
     const context = this.browserContext(config)
-    if (context && this.markBrowserTerminal(context)) {
+    const first = !context || this.markBrowserTerminal(context)
+    if (context && first) {
       trackBrowserLifecycle('failed', context, {
         reason,
         operation: 'start',
         lastStage: this.browserLastStage,
         ...(kind && { kind }),
       })
+    }
+    const game = browserHealthGame(config ?? this.config)
+    if (game && first) {
+      gameHealth.refused(game, reason)
     }
   }
 
@@ -1655,7 +1672,8 @@ export class GreSessionStore {
     const replayContext = this.store.reportingContext()
     // Retire streaming before its final failure upload so teardown cannot replace the reason.
     this.store.disconnect('interrupted')
-    if (context && this.markBrowserTerminal(context)) {
+    const first = !context || this.markBrowserTerminal(context)
+    if (context && first) {
       if (this.browserPhase === 'recovering' && !this.crashRetry) {
         trackGameRecovery(
           'failed',
@@ -1678,6 +1696,10 @@ export class GreSessionStore {
         replayContext,
       )
       void this.uploadBrowserReplay(diagnostic.category)
+    }
+    const game = browserHealthGame(this.config)
+    if (game && first) {
+      gameHealth.failed(game, diagnostic.category)
     }
     this.browserPhase = 'failed'
     this.browserError = playerFailureText(message)
@@ -1744,6 +1766,10 @@ export class GreSessionStore {
         this.store.reportingContext(),
       )
     }
+    const game = browserHealthGame(this.config)
+    if (game) {
+      gameHealth.retrying(game, diagnostic.category)
+    }
     this.store.disconnect()
     this.disposeBrowserEngine()
     const config = { ...this.config!, autoRetry: true }
@@ -1787,6 +1813,14 @@ export class GreSessionStore {
         this.reportFailure(crash, diagnostic, context, reporting)
       }
     }
+    const lost = () => {
+      if (context) {
+        gameHealth.failed(context, diagnostic.category)
+      }
+    }
+    if (context) {
+      gameHealth.retrying(context, diagnostic.category)
+    }
     this.browserWatchdog?.stop()
     const saved = await untilAborted(
       this.store.saver.claimCrashRetry(),
@@ -1795,6 +1829,7 @@ export class GreSessionStore {
     if (!config || this.config !== config || generation !== this.browserLaunchGeneration) {
       // The player left first; the crash still happened.
       report()
+      lost()
       return true
     }
     if (!saved) {
@@ -1826,6 +1861,7 @@ export class GreSessionStore {
     })
     if (outcome === 'superseded') {
       endReopening('left')
+      lost()
       return true
     }
     const reached = endReopening(outcome === 'rebuilt' ? 'resumed' : 'failed')
@@ -1883,8 +1919,13 @@ export class GreSessionStore {
    */
   rejectUnsupportedBrowser(): void {
     const context = this.browserContext()
-    if (context && this.markBrowserTerminal(context)) {
+    const first = !context || this.markBrowserTerminal(context)
+    if (context && first) {
       trackBrowserLifecycle('failed', context, { reason: 'unsupported' })
+    }
+    const game = browserHealthGame(this.config)
+    if (game && first) {
+      gameHealth.refused(game, 'unsupported')
     }
   }
 
@@ -1993,6 +2034,7 @@ export class GreSessionStore {
   }
 
   private trackBrowserCancellation(context: BrowserAnalyticsContext, reason: string): void {
+    gameHealth.left(context)
     if (this.markBrowserTerminal(context)) {
       if (this.browserPhase === 'recovering' && !this.crashRetry) {
         trackGameRecovery('cancelled', context, performance.now() - this.browserStartedAt)

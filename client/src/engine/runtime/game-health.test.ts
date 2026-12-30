@@ -1,0 +1,377 @@
+import { afterEach, beforeEach, expect, spyOn, test } from 'bun:test'
+import { GameHealthInputSchema } from '@contract/game-health'
+import { ActionType, ZoneType } from '@engine/generated/gre'
+import { BrowserReplayCollector } from '@engine/replay/browser-replay-collector'
+import type { BrowserFailureDiagnostic } from '@shared/observability/analytics'
+import * as analytics from '@shared/observability/analytics'
+import * as router from '@shared/router'
+import { FakeSource } from '../testing/fake-source'
+import { availableActions, fullGameState } from '../testing/gre-test-frames'
+import { fakeOrigin } from '../testing/live-match-origin'
+import { offlineGreStore } from '../testing/offline-match'
+import {
+  BrowserDeckRejected,
+  BrowserEngineFailure,
+  type BrowserEngine,
+} from '../worker/browser-engine'
+import * as recovery from '../worker/browser-match-recovery'
+import { LiveMatchMarkers } from './browser-match-marker'
+import { gameHealth, sendGameHealth } from './game-health'
+import { GreSessionStore } from './gre-session'
+import type { GreStore } from './gre-store'
+import { MemorySavedMatches } from './saved-match'
+import type { GreStartConfig } from './start'
+
+const COMMON = ['event', 'page_release', 'browser', 'browser_version', 'os', 'device', 'game_type']
+const FIELDS: Record<string, string[]> = {
+  'game.ready': [...COMMON, 'load_ms'],
+  'game.failed': [...COMMON, 'phase', 'reason', 'saved', 'match_id'],
+  'game.ended': [...COMMON, 'turn', 'max_wait_ms'],
+}
+
+type Message = Record<string, unknown>
+let sent: Message[]
+let store: GreStore
+let saved: MemorySavedMatches
+let source: FakeSource
+let session: GreSessionStore
+/** What the next engines do instead of making or replaying a match. */
+let deaths: Error[]
+let spies: { mockRestore(): void }[]
+
+const death = (detail: Partial<BrowserFailureDiagnostic> = {}) =>
+  new BrowserEngineFailure('The engine stopped', {
+    category: 'runtime',
+    operation: 'send',
+    kind: 'command-error',
+    lastStage: 'match-started',
+    ...detail,
+  })
+
+function newSession(config: GreStartConfig | null = null) {
+  return new GreSessionStore(
+    config,
+    () =>
+      ({
+        releaseId: 'engine-a',
+        createMatch: async (...[, , , , matchId]: Parameters<BrowserEngine['createMatch']>) => {
+          const failure = deaths.shift()
+          if (failure) {
+            throw failure
+          }
+          source = new FakeSource()
+          source.canSend = true
+          Object.assign(source, { interrupted: new AbortController().signal })
+          return { matchId, source }
+        },
+        dispose() {},
+        diagnostics: () => ({ failed: true, disposed: false }),
+        failureCause: () => null,
+        fetchCardMeta: async () => new Map(),
+        catalogVersion: async () => 'catalog',
+        validatePuzzle: async () => ({ status: 'Loaded' }),
+      }) as unknown as BrowserEngine,
+    {
+      store,
+      saved,
+      reportFailure: () => {},
+      markers: new LiveMatchMarkers(fakeOrigin().page().marker),
+      release: { reloadBeforeStart: () => false, reload: () => true },
+    },
+  )
+}
+
+beforeEach(() => {
+  sent = []
+  deaths = []
+  saved = new MemorySavedMatches()
+  store = offlineGreStore({ savedMatches: saved })
+  spies = [
+    spyOn(router, 'reactNavigate').mockImplementation(() => {}),
+    spyOn(gameHealth, 'send').mockImplementation((message) => void sent.push({ ...message })),
+    spyOn(recovery, 'replayBrowserMatch').mockImplementation(async (_engine, _match, config) => ({
+      collector: new BrowserReplayCollector(config),
+      batches: [],
+      request: null,
+      history: [],
+      checkpoint: null,
+    })),
+  ]
+  session = newSession()
+})
+
+afterEach(() => {
+  session.clear()
+  store.clearSession()
+  spies.forEach((spy) => spy.mockRestore())
+  // Whatever a test sent carries the listed fields, all of them and no other, and the server takes it.
+  for (const message of sent) {
+    expect(Object.keys(message).sort()).toEqual(FIELDS[String(message['event'])]!.sort())
+    const checked = GameHealthInputSchema.safeParse({ ...message, page_release: 'abcdef1' })
+    expect(checked.error?.issues).toBeUndefined()
+  }
+})
+
+const outcomes = () =>
+  sent.map(({ event, phase, reason, saved }) =>
+    event === 'game.failed' ? [event, phase, reason, saved] : event,
+  )
+
+async function start(config: GreStartConfig = {}) {
+  session.startBrowser(
+    { gameType: 'constructed', seat1Deck: '60 Forest', seat2Deck: '60 Mountain', ...config },
+    false,
+  )
+  await connect()
+}
+
+/** Launches the session's match the way the match view does, its automatic restart included. */
+async function connect() {
+  const config = session.config!
+  try {
+    await session.connectBrowser(config)
+  } catch {
+    const restart = session.restartOf(config)
+    if (restart) {
+      await session.connectBrowser(restart).catch(() => {})
+    }
+  }
+}
+
+/** The engine puts a decision to the player. */
+function decide(turnNumber: number) {
+  source.sink!.onBatch({
+    byteLength: 0,
+    messages: [
+      fullGameState(turnNumber, {
+        turnInfo: { turnNumber },
+        zones: [{ zoneId: 31, type: ZoneType.Hand, ownerSeatId: 1, objectInstanceIds: [100] }],
+        gameObjects: [{ instanceId: 100, grpId: 10, ownerSeatId: 1, controllerSeatId: 1 }],
+      }),
+      availableActions(turnNumber, turnNumber, [{ actionType: ActionType.Pass }]),
+    ],
+  })
+}
+
+const crash = (failure: Error = death()) =>
+  (session as unknown as { failBrowser(error: Error): Promise<void> }).failBrowser(failure)
+
+const end = () =>
+  (store as unknown as { events: { emit(...event: unknown[]): void } }).events.emit(
+    'gameEnded',
+    null,
+    9,
+  )
+
+test('a game that plays through sends ready and ended once each', async () => {
+  await start()
+  expect(sent).toEqual([])
+  decide(1)
+  decide(2)
+  end()
+  end()
+  // The engine may still fall over behind the result: that game is over, not lost.
+  await crash()
+  expect(outcomes()).toEqual(['game.ready', 'game.ended'])
+  expect(sent[1]).toMatchObject({ turn: 9, game_type: 'constructed' })
+})
+
+test('a start that fails twice sends one failure', async () => {
+  deaths = [death({ operation: 'start' }), death({ operation: 'start', category: 'asset' })]
+  await start()
+  expect(outcomes()).toEqual([['game.failed', 'start', 'asset', false]])
+  expect(sent[0]!['match_id']).toBe(session.config!.matchId)
+})
+
+test('a start its automatic retry saved sends the failure, marked saved, and ready', async () => {
+  deaths = [death({ operation: 'start', category: 'asset' })]
+  await start()
+  expect(sent).toEqual([])
+  decide(1)
+  expect(outcomes()).toEqual([['game.failed', 'start', 'asset', true], 'game.ready'])
+})
+
+test('a start cancelled after its retry connected is a failed start', async () => {
+  deaths = [death({ operation: 'start', category: 'asset' })]
+  await start()
+  await session.leave()
+  expect(outcomes()).toEqual([['game.failed', 'start', 'asset', false]])
+})
+
+test('the longest wait includes the crash that interrupted it', async () => {
+  const clock = spyOn(performance, 'now').mockReturnValue(1000)
+  spies.push(clock)
+  const answer = () =>
+    (store as unknown as { events: { emit(event: string): void } }).events.emit('responseSent')
+  const crashedGame = async (back: () => void) => {
+    clock.mockReturnValue(1000)
+    await start()
+    decide(1)
+    clock.mockReturnValue(2000)
+    answer()
+    clock.mockReturnValue(20_000)
+    await crash()
+    clock.mockReturnValue(32_000)
+    back()
+    end()
+    return sent.at(-1)
+  }
+  expect(await crashedGame(() => decide(2))).toMatchObject({ max_wait_ms: 30_000 })
+  // The replayed answer ends the game.
+  expect(await crashedGame(() => {})).toMatchObject({ max_wait_ms: 30_000 })
+  // The next game starts from nothing.
+  await start()
+  decide(1)
+  end()
+  expect(sent.at(-1)).toMatchObject({ max_wait_ms: 0 })
+})
+
+test('a crash the retry saved is one failure, and the game that goes on is no new start', async () => {
+  await start()
+  decide(1)
+  await crash()
+  expect(outcomes()).toEqual(['game.ready'])
+  decide(1)
+  decide(2)
+  expect(outcomes()).toEqual(['game.ready', ['game.failed', 'play', 'runtime', true]])
+  end()
+  expect(outcomes().at(-1)).toBe('game.ended')
+  expect(sent).toHaveLength(3)
+})
+
+test('a game is lost once, also when Recover game brings it back', async () => {
+  await start()
+  decide(1)
+  deaths = [death({ category: 'worker' })]
+  await crash()
+  const lost = ['game.ready', ['game.failed', 'play', expect.any(String), false]]
+  expect(outcomes()).toEqual(lost)
+
+  expect(session.snapshot().browserRecoveryAvailable).toBe(true)
+  expect(await session.recoverBrowser()).toBe(true)
+  decide(1)
+  await crash()
+  expect(outcomes()).toEqual(lost)
+})
+
+test('a crash on the answer that ends the game is still reported when the retry finishes it', async () => {
+  await start()
+  decide(1)
+  await crash()
+  end()
+  expect(outcomes()).toEqual(['game.ready', ['game.failed', 'play', 'runtime', true], 'game.ended'])
+})
+
+test('a crash whose retry the player does not wait for is a lost game', async () => {
+  await start()
+  decide(1)
+  void crash()
+  dispatchEvent(new Event('pagehide'))
+  const lost = ['game.ready', ['game.failed', 'play', 'runtime', false]]
+  expect(outcomes()).toEqual(lost)
+
+  // Another game starts while the crashed one still waits for its save.
+  sent = []
+  const claim = Promise.withResolvers<null>()
+  await start()
+  decide(1)
+  spies.push(spyOn(store.saver, 'claimCrashRetry').mockReturnValue(claim.promise))
+  const crashed = crash()
+  await start()
+  claim.resolve(null)
+  await crashed
+  decide(1)
+  expect(outcomes()).toEqual([...lost, 'game.ready'])
+})
+
+test('a game resumed on a new page is no new start, and its crash still counts', async () => {
+  await start()
+  decide(1)
+  await store.saver.settled()
+  sent = []
+  store.clearSession('interrupted')
+  store = offlineGreStore({ savedMatches: saved })
+  session = newSession()
+  expect(await session.resumeSaved(saved.saved!, 'reload')).toBe(true)
+  decide(1)
+  expect(sent).toEqual([])
+
+  deaths = [death()]
+  await crash()
+  expect(outcomes()).toEqual([['game.failed', 'play', expect.any(String), false]])
+})
+
+test('a start refused before play sends its reason once', async () => {
+  deaths = [new BrowserDeckRejected(1, 'invalid', 'Not a deck')]
+  await start()
+  session.startBrowser({ gameType: 'constructed', seat1Deck: 'a', seat2Deck: 'b' }, false)
+  session.rejectUnsupportedBrowser()
+  session.rejectUnsupportedBrowser()
+  expect(outcomes()).toEqual([
+    ['game.failed', 'start', 'deck-rejected', false],
+    ['game.failed', 'start', 'unsupported', false],
+  ])
+})
+
+test('a linked position counts like any other game, and reaches no other statistics', async () => {
+  const position = {
+    privateMatch: true,
+    gameType: 'puzzle',
+    challengeId: 'position',
+    puzzleText: '[state]',
+  } as const
+  const umami = spyOn(analytics, 'trackBrowserLifecycle')
+  spies.push(umami)
+  await start(position)
+  decide(1)
+  end()
+  expect(outcomes()).toEqual(['game.ready', 'game.ended'])
+  expect(sent[0]).toMatchObject({ game_type: 'puzzle' })
+
+  sent = []
+  deaths = [death({ operation: 'start', category: 'asset' })]
+  await start(position)
+  dispatchEvent(new Event('pagehide'))
+  await start(position)
+  decide(1)
+  await crash()
+  await crash()
+  expect(outcomes()).toEqual([
+    ['game.failed', 'start', 'asset', false],
+    'game.ready',
+    ['game.failed', 'play', 'runtime', false],
+  ])
+  expect(umami.mock.calls.filter(([, { gameType }]) => gameType === 'puzzle')).toEqual([])
+})
+
+test('a game over before its first decision is no start', async () => {
+  await start()
+  end()
+  expect(sent).toEqual([])
+})
+
+test('only a production visit that is no smoke test sends, as one beacon', () => {
+  const visit = (href: string, production = true) => {
+    const beacons: unknown[][] = []
+    const items = new Map<string, string>()
+    sendGameHealth(
+      { event: 'game.ready' },
+      {
+        location: { href, hostname: new URL(href).hostname },
+        sessionStorage: {
+          getItem: (key) => items.get(key) ?? null,
+          setItem: (key, value) => void items.set(key, value),
+        },
+        navigator: { sendBeacon: (...call) => beacons.push(call) > 0 },
+      },
+      production,
+    )
+    return beacons
+  }
+  expect(visit('https://forgeweb.app/match/constructed')).toEqual([
+    ['/api/game-health', '{"event":"game.ready"}'],
+  ])
+  expect(visit('https://forgeweb.app/match/constructed?traffic=smoke')).toEqual([])
+  expect(visit('https://preview.forgeweb.app/match/constructed')).toEqual([])
+  expect(visit('https://forgeweb.app/match/constructed', false)).toEqual([])
+})

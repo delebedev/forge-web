@@ -7,6 +7,7 @@ import {
 import { greStore } from '@engine/runtime/gre-store'
 import { readJson } from '@shared/api/decoding'
 import { markPlayed } from '@shared/home'
+import { TableHealth } from '@features/table/table-health'
 import { FriendGame } from './friend-game'
 import {
   FriendLink,
@@ -46,9 +47,17 @@ export class FriendRoom {
   private listeners = new Set<() => void>()
   private link = new FriendLink(
     (message) => this.receive(message),
-    (error) => this.end(error),
+    (error) => {
+      // `unavailable` is as often an old invite, and `host-left` a friend who closed the room.
+      if (error !== 'unavailable' && error !== 'host-left') {
+        this.health.failed('connection')
+      }
+      this.end(error)
+    },
   )
   private game = new FriendGame(this.link.send, () => this.end('failed'))
+  /** Only a guest's: nothing on the live site hosts a two-player room any more. */
+  private health = new TableHealth()
   private checkId = 0
   private check?: (result: unknown) => void
   private decks?: [string, string]
@@ -272,12 +281,14 @@ export class FriendRoom {
         break
       case 'loading':
         if (!host && phase !== 'playing') {
+          this.health.open(round + 1, this.state.format, true)
           this.update({ phase: 'loading' })
         }
         break
       case 'start':
         if (!host && message.round > round && (phase === 'loading' || phase === 'connecting')) {
-          this.game.join(message.round, message.format, message.matchId)
+          this.health.open(message.round, message.format, phase === 'loading')
+          this.game.join(message.round, message.format, message.matchId, this.health.attemptId)
           markPlayed()
           this.update({
             phase: 'playing',
@@ -319,6 +330,7 @@ export class FriendRoom {
         break
       case 'reset':
         if (!host) {
+          this.health.close()
           this.game.reset()
           this.update({ phase: 'waiting', ...noVotes })
         }

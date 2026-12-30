@@ -30,8 +30,13 @@ export interface GreStoreObserver {
     recovered?: BrowserReplayCollector,
     rebuilt?: RebuiltSave,
   ): void
-  /** One arrival event was folded. `ready` is true when the board became playable. */
-  framesFolded?(messages: GREToClientMessage[], ready: boolean): void
+  /** The first board shows this player out of a private game that others still play. */
+  foundOut?(turn: number): void
+  /**
+   * One arrival event was folded. `ready` is true when it brought a decision, `shown` once the
+   * board can be seen: at a table that can come first, while another person decides.
+   */
+  framesFolded?(messages: GREToClientMessage[], ready: boolean, shown: boolean): void
   /** Bytes the client sent to the source. */
   framesSent?(bytes: Uint8Array): void
   /**

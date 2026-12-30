@@ -1,0 +1,120 @@
+import { afterEach, beforeEach, expect, spyOn, test } from 'bun:test'
+import { mkdtempSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { MAX_HEALTH_BYTES, freeMemoryMb, gameHealthRoutes, logServerState } from './game-health.ts'
+import { serveRoutes } from './platform/http.ts'
+import { Logger } from './platform/log.ts'
+import { InMemoryRateLimiter } from './platform/rate-limit.ts'
+import { testServer } from './test/test-support.ts'
+
+const PAGE = {
+  page_release: 'abcdef1',
+  browser: 'Safari',
+  browser_version: '18',
+  os: 'iOS',
+  device: 'mobile',
+  game_type: 'commander',
+}
+const READY = { event: 'game.ready', ...PAGE, load_ms: 4200 }
+const FAILED = {
+  event: 'game.failed',
+  ...PAGE,
+  phase: 'play',
+  reason: 'runtime',
+  saved: true,
+  match_id: 'browser-01234567-89ab-cdef-0123-456789abcdef',
+}
+const ENDED = { event: 'game.ended', ...PAGE, turn: 9, max_wait_ms: 1500 }
+
+let info: ReturnType<typeof spyOn<Logger, 'info'>>
+let stop: () => void
+beforeEach(() => {
+  info = spyOn(Logger.prototype, 'info').mockImplementation(() => {})
+})
+afterEach(() => {
+  info.mockRestore()
+  stop?.()
+})
+
+function serve(limiter?: InMemoryRateLimiter) {
+  const { routes, fetch: fallback } = serveRoutes(gameHealthRoutes(limiter), {
+    release: 'abcdef1',
+    trustProxyHeaders: false,
+    playerOf: () => null,
+  })
+  const server = Bun.serve({ hostname: '127.0.0.1', port: 0, routes, fetch: fallback })
+  stop = () => void server.stop(true)
+  return async (body: unknown) => {
+    const response = await fetch(`http://127.0.0.1:${server.port}/api/game-health`, {
+      method: 'POST',
+      body: typeof body === 'string' ? body : JSON.stringify(body),
+    })
+    return response.status
+  }
+}
+
+test('each message is one INFO line with its own fields', async () => {
+  const server = testServer()
+  stop = server.stop
+  info.mockClear()
+  for (const message of [READY, FAILED, ENDED]) {
+    expect((await server.post('/api/game-health', message)).status).toBe(204)
+  }
+  expect(info.mock.calls).toEqual([
+    ['Game ready', READY],
+    ['Game failed', FAILED],
+    ['Game ended', ENDED],
+  ])
+})
+
+test('an unknown field or value, a missing field or an oversized body writes no line', async () => {
+  const post = serve()
+  const { load_ms: _loadMs, ...incomplete } = READY
+  for (const body of [
+    { ...READY, account_id: 'p1' },
+    { ...READY, match_id: FAILED.match_id },
+    { ...READY, event: 'game.left' },
+    { ...READY, browser: 'Netscape' },
+    { ...READY, browser_version: '18" event="x' },
+    { ...READY, page_release: 'abcdef1\nforged' },
+    { ...READY, load_ms: -1 },
+    { ...READY, load_ms: '4200' },
+    { ...FAILED, reason: 'TypeError: x is undefined' },
+    { ...FAILED, match_id: 'web-1' },
+    { ...ENDED, turn: 1.5 },
+    incomplete,
+    [READY],
+    'not json',
+    '',
+  ]) {
+    expect([body, await post(body)]).toEqual([body, 400])
+  }
+  expect(await post(JSON.stringify(READY) + ' '.repeat(MAX_HEALTH_BYTES))).toBe(413)
+  expect(info).not.toHaveBeenCalled()
+})
+
+test('one address is limited per hour', async () => {
+  let now = 0
+  const post = serve(new InMemoryRateLimiter(() => now))
+  for (let i = 0; i < 240; i++) {
+    await post(READY)
+  }
+  expect(await post(READY)).toBe(429)
+  expect(info).toHaveBeenCalledTimes(240)
+  now += 60 * 60 * 1000
+  expect(await post(READY)).toBe(204)
+})
+
+test('the state line has the free disk and what the host can still give out', () => {
+  const directory = mkdtempSync(join(tmpdir(), 'forge-web-state-'))
+  const meminfo = join(directory, 'meminfo')
+  writeFileSync(meminfo, 'MemTotal:  7915012 kB\nMemFree:  1258640 kB\nMemAvailable:  6416196 kB\n')
+  logServerState(directory, meminfo)
+  expect(info).toHaveBeenCalledWith('Server state', {
+    event: 'server.state',
+    disk_free_mb: expect.any(Number),
+    memory_free_mb: 6265,
+  })
+  expect(freeMemoryMb(join(directory, 'absent'))).toBeUndefined()
+})

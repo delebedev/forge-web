@@ -256,7 +256,7 @@ export class TableRelay {
             !reservation.played &&
             (command.type === 'leave' || command.type === 'remove')
           ) {
-            this.end(table, 'reservation-ended', 'gone')
+            this.callOff(table)
             return
           }
         }
@@ -363,10 +363,20 @@ export class TableRelay {
         if (reservation.played) {
           reservation.ended = null
         } else {
-          close()
+          this.callOff(table)
         }
       },
     }
+  }
+
+  /** A person ended a reserved game before it was dealt, so nobody's page may take it for a fault. */
+  private callOff(table: Table) {
+    if (table.stage !== 'lobby') {
+      this.logGame('Table game ended', table, 'reservation-ended')
+      toLobby(table, { how: 'stopped', game: table.game })
+      publish(table)
+    }
+    this.end(table, 'reservation-ended', 'gone')
   }
 
   private create(wanted: CreateTable, browserId: string, account: string | null): Table {

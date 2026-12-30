@@ -1,0 +1,422 @@
+import { afterEach, beforeEach, expect, spyOn, test } from 'bun:test'
+import { GameHealthInputSchema } from '@contract/game-health'
+import {
+  TABLE_CLOSE,
+  type TableCloseReason,
+  type TableSeat,
+  type TableState,
+} from '@contract/table-wire'
+import { gameHealth } from '@engine/runtime/game-health'
+import { greStore } from '@engine/runtime/gre-store'
+import { RemoteMatchSource } from '@engine/runtime/remote-match-source'
+import { PlayerStatus, ZoneType } from '@engine/generated/gre'
+import { fullGameState } from '@engine/testing/gre-test-frames'
+import { BrowserDeckRejected, BrowserEngineFailure } from '@engine/worker/browser-engine'
+import { TableHealth } from './table-health'
+import type { HostEngine } from './table-host'
+import { tablePacketBytes } from './table-link'
+import { TableRoom } from './table-room'
+
+const HOST: number = 1
+const GUEST: number = 2
+
+class Socket {
+  static readonly OPEN = 1
+  static last: Socket
+  readyState = Socket.OPEN
+  onmessage?: (event: { data: unknown }) => void
+  onclose?: (event: { code: number }) => void
+  constructor() {
+    Socket.last = this
+  }
+  send() {}
+  close() {}
+  say(table: TableState) {
+    this.onmessage?.({ data: JSON.stringify({ type: 'table', table }) })
+  }
+  deal(game: number) {
+    const players = [HOST, GUEST].map((seat) => ({
+      seat,
+      person: true,
+      deck: { name: 'Goblins', list: '60 Mountain' },
+    }))
+    this.onmessage?.({
+      data: JSON.stringify({ type: 'deal', game, format: 'constructed', players }),
+    })
+  }
+  /** The host deals this guest in. */
+  play(game: number, matchId = 'browser-01234567-89ab-4def-8123-456789abcdef') {
+    const packet = { kind: 'play', game, player: 2, format: 'constructed', matchId } as const
+    this.onmessage?.({ data: tablePacketBytes(HOST, packet).buffer })
+  }
+  drop(reason?: TableCloseReason) {
+    this.onclose?.({ code: reason ? TABLE_CLOSE[reason] : 1012 })
+  }
+}
+
+const seat = (number: number, patch: Partial<TableSeat> = {}): TableSeat => ({
+  seat: number,
+  kind: 'person',
+  name: `Seat ${number}`,
+  host: number === HOST,
+  deck: 'Goblins',
+  ready: true,
+  connected: true,
+  link: 1,
+  left: false,
+  player: number,
+  ...patch,
+})
+const empty = (number: number) =>
+  seat(number, { kind: 'closed', name: null, deck: null, connected: false, player: null })
+const table = (
+  you: number,
+  stage: TableState['stage'],
+  game = 1,
+  patch: Partial<TableState> = {},
+): TableState => ({
+  format: 'constructed',
+  stage,
+  game,
+  you,
+  seats: [seat(HOST), seat(GUEST), empty(3), empty(4)],
+  last: null,
+  ...patch,
+})
+const lobby = (you: number, last: TableState['last'] = null) =>
+  table(you, 'lobby', last?.game ?? 0, { last })
+const hostAway = (you = GUEST) =>
+  table(you, 'playing', 1, {
+    seats: [seat(HOST, { connected: false }), seat(GUEST), empty(3), empty(4)],
+  })
+
+let sent: Record<string, unknown>[]
+let room: TableRoom
+let clock: { mockRestore(): void; mockReturnValue(now: number): unknown } | undefined
+let send: { mockRestore(): void }
+const globals = ['location', 'window', 'WebSocket'] as const
+let previous: (PropertyDescriptor | undefined)[]
+
+beforeEach(() => {
+  previous = globals.map((key) => Object.getOwnPropertyDescriptor(globalThis, key))
+  const values = {
+    location: new URL('https://forge.test/play/table'),
+    window: globalThis,
+    WebSocket: Socket,
+  }
+  for (const key of globals) {
+    Object.defineProperty(globalThis, key, { configurable: true, value: values[key] })
+  }
+  sent = []
+  send = spyOn(gameHealth, 'send').mockImplementation((message) => void sent.push({ ...message }))
+})
+
+afterEach(() => {
+  room.dispose()
+  clock?.mockRestore()
+  clock = undefined
+  send.mockRestore()
+  globals.forEach((key, index) => {
+    const descriptor = previous[index]
+    if (descriptor) {
+      Object.defineProperty(globalThis, key, descriptor)
+    } else {
+      Reflect.deleteProperty(globalThis, key)
+    }
+  })
+  for (const message of sent) {
+    const checked = GameHealthInputSchema.safeParse({ ...message, page_release: 'abcdef1' })
+    expect(checked.error?.issues).toBeUndefined()
+  }
+})
+
+const outcomes = () =>
+  sent.map(({ event, phase, reason, saved }) =>
+    event === 'game.failed' ? [event, phase, reason, saved] : event,
+  )
+const failed = (phase: string, reason: string) => ['game.failed', phase, reason, false]
+const settle = () => new Promise((resolve) => setTimeout(resolve, 5))
+const later = () => new Promise((resolve) => setTimeout(resolve, 350))
+
+function open(makeHost?: ConstructorParameters<typeof TableRoom>[2]) {
+  room = new TableRoom('a'.repeat(32), 1, makeHost)
+  room.open()
+}
+
+/** The board this page shows, from the messages its engine or its host sends. */
+const fold = (message: ReturnType<typeof fullGameState>) =>
+  (greStore as unknown as { applyBatch(batch: object): void }).applyBatch({
+    byteLength: 0,
+    messages: [message],
+  })
+const hand = (viewer: number, status: PlayerStatus = PlayerStatus.InGame) =>
+  fold(
+    fullGameState(1, {
+      players: [HOST, GUEST].map((systemSeatNumber) => ({
+        systemSeatNumber,
+        status: systemSeatNumber === viewer ? status : PlayerStatus.InGame,
+      })),
+      zones: [{ zoneId: 31, type: ZoneType.Hand, ownerSeatId: viewer, objectInstanceIds: [100] }],
+      gameObjects: [{ instanceId: 100, grpId: 1, ownerSeatId: viewer, controllerSeatId: viewer }],
+    }),
+  )
+const finish = () =>
+  (greStore as unknown as { events: { emit(...event: unknown[]): void } }).events.emit(
+    'gameEnded',
+    null,
+    7,
+  )
+
+/** A guest at a table whose game 1 has been dealt to them. */
+function guestPlaying() {
+  open()
+  Socket.last.say(lobby(GUEST))
+  Socket.last.say(table(GUEST, 'starting'))
+  Socket.last.play(1)
+  Socket.last.say(table(GUEST, 'playing'))
+  hand(GUEST)
+}
+
+async function hostPlaying(refuse?: Error) {
+  let broken: (error?: unknown) => void = () => undefined
+  open((crashed) => {
+    broken = crashed
+    return {
+      releaseId: 'engine',
+      checkDecklist: () => Promise.resolve(null),
+      fetchCardMeta: () => Promise.resolve(new Map()),
+      dispose: () => undefined,
+      createFriendMatch: (
+        ...[, , , , , matchId = '']: Parameters<HostEngine['createFriendMatch']>
+      ) =>
+        refuse
+          ? Promise.reject(refuse)
+          : Promise.resolve({
+              matchId,
+              source: new RemoteMatchSource(() => undefined),
+              receiveGuest: () => Promise.resolve(),
+              detachGuest: () => Promise.resolve(),
+            }),
+    } as unknown as HostEngine
+  })
+  Socket.last.say(lobby(HOST))
+  Socket.last.say(table(HOST, 'starting'))
+  Socket.last.deal(1)
+  await settle()
+  return (error?: unknown) => broken(error)
+}
+const engineDeath = new BrowserEngineFailure('The engine stopped', {
+  category: 'heartbeat',
+  operation: 'send',
+  kind: 'command-error',
+  lastStage: 'match-started',
+})
+
+test("the host's page and a guest's page each send ready and ended for their own game", async () => {
+  await hostPlaying()
+  Socket.last.say(table(HOST, 'playing'))
+  expect(sent).toEqual([])
+  hand(HOST)
+  finish()
+  Socket.last.say(lobby(HOST, { how: 'won', game: 1, name: 'Seat 1' }))
+  expect(outcomes()).toEqual(['game.ready', 'game.ended'])
+  room.dispose()
+
+  sent = []
+  guestPlaying()
+  finish()
+  Socket.last.say(lobby(GUEST, { how: 'won', game: 1, name: 'Seat 1' }))
+  expect(outcomes()).toEqual(['game.ready', 'game.ended'])
+  expect(sent[1]).toMatchObject({ game_type: 'constructed', turn: 7 })
+
+  // The next game at the same table is another one.
+  Socket.last.say(table(GUEST, 'starting', 2))
+  Socket.last.play(2)
+  hand(GUEST)
+  expect(outcomes()).toEqual(['game.ready', 'game.ended', 'game.ready'])
+})
+
+test('a dropped connection or a restarting server that comes back is no failure and no new start', async () => {
+  guestPlaying()
+  Socket.last.drop()
+  await later()
+  Socket.last.say(table(GUEST, 'playing'))
+  Socket.last.play(1)
+  hand(GUEST)
+  finish()
+  expect(outcomes()).toEqual(['game.ready', 'game.ended'])
+})
+
+test('a page that comes back to a running game rejoins it, and can still lose it', () => {
+  open()
+  Socket.last.say(table(GUEST, 'playing'))
+  Socket.last.play(1)
+  hand(GUEST)
+  expect(sent).toEqual([])
+  Socket.last.drop('restart')
+  expect(outcomes()).toEqual([failed('play', 'connection')])
+})
+
+test("a host's engine that breaks is a failure on every page", async () => {
+  const crash = await hostPlaying()
+  Socket.last.say(table(HOST, 'playing'))
+  hand(HOST)
+  crash(engineDeath)
+  crash(engineDeath)
+  const last = { how: 'failed', game: 1, begun: true, refused: null } as const
+  Socket.last.say(lobby(HOST, last))
+  expect(outcomes()).toEqual(['game.ready', failed('play', 'heartbeat')])
+  expect(sent[1]!['match_id']).toMatch(/^browser-/)
+  room.dispose()
+
+  sent = []
+  guestPlaying()
+  Socket.last.say(lobby(GUEST, last))
+  expect(outcomes()).toEqual(['game.ready', failed('play', 'host')])
+})
+
+test('a game that never began is a failed start, and a refused deck is named as one', async () => {
+  await hostPlaying(engineDeath)
+  Socket.last.say(lobby(HOST, { how: 'failed', game: 1, refused: null }))
+  expect(outcomes()).toEqual([failed('start', 'heartbeat')])
+  room.dispose()
+
+  sent = []
+  await hostPlaying(new BrowserDeckRejected(2, 'invalid', ''))
+  expect(outcomes()).toEqual([failed('start', 'deck-rejected')])
+  room.dispose()
+
+  for (const [refused, reason] of [
+    [null, 'host'],
+    [{ name: 'Seat 2', deck: 'Goblins' }, 'deck-rejected'],
+  ] as const) {
+    sent = []
+    open()
+    Socket.last.say(table(GUEST, 'starting'))
+    Socket.last.say(lobby(GUEST, { how: 'failed', game: 1, refused }))
+    expect(outcomes()).toEqual([failed('start', reason)])
+    // The host's page had not said which game this is.
+    expect(sent[0]).not.toHaveProperty('match_id')
+    room.dispose()
+  }
+})
+
+test('a table that dies under a player is a failure; one that is closed or stopped is not', () => {
+  const fates: [() => void, unknown[]][] = [
+    [() => Socket.last.drop('restart'), [failed('play', 'connection')]],
+    [() => Socket.last.drop('gone'), [failed('play', 'connection')]],
+    [() => Socket.last.drop('hostLeft'), []],
+    [() => (Socket.last.say(hostAway()), Socket.last.drop('hostLeft')), [failed('play', 'host')]],
+    [() => (Socket.last.say(hostAway()), room.leave()), [failed('play', 'host')]],
+    [() => (Socket.last.drop(), room.leave()), [failed('play', 'connection')]],
+    [
+      () => Socket.last.say(lobby(GUEST, { how: 'host-reloaded', game: 1 })),
+      [failed('play', 'host')],
+    ],
+    [() => Socket.last.say(lobby(GUEST, { how: 'stopped', game: 1 })), []],
+    [() => room.leave(), []],
+    [() => room.dispose(), []],
+    [() => Socket.last.drop('removed'), []],
+    [() => Socket.last.drop('elsewhere'), []],
+    // Over for this player already.
+    [() => (finish(), Socket.last.drop('restart')), ['game.ended']],
+  ]
+  for (const [fate, expected] of fates) {
+    sent = []
+    guestPlaying()
+    fate()
+    expect(outcomes()).toEqual(['game.ready', ...expected])
+    room.dispose()
+  }
+})
+
+test('a duel called off while it is dealt is no failure', () => {
+  open()
+  Socket.last.say(table(GUEST, 'starting'))
+  Socket.last.say(lobby(GUEST, { how: 'stopped', game: 1 }))
+  Socket.last.drop('gone')
+  expect(sent).toEqual([])
+})
+
+test('a deal tried again under the same number is a new start', () => {
+  open()
+  const health = new TableHealth()
+  for (let deal = 0; deal < 2; deal++) {
+    health.open(1, 'constructed', true)
+    health.failed('host')
+    health.close()
+  }
+  expect(outcomes()).toEqual([failed('start', 'host'), failed('start', 'host')])
+})
+
+test('a table that never answers is a failed start; an old invite or a full table is not', () => {
+  const now = spyOn(Date, 'now')
+  clock = now
+  now.mockReturnValue(0)
+  open()
+  Socket.last.drop()
+  now.mockReturnValue(200_000)
+  Socket.last.drop()
+  expect(outcomes()).toEqual([failed('start', 'connection')])
+  expect(sent[0]).toMatchObject({ game_type: 'unknown' })
+
+  sent = []
+  for (const reason of ['gone', 'full', 'started', 'hosting'] as const) {
+    open()
+    Socket.last.drop(reason)
+    room.dispose()
+  }
+  // Nor does a lobby lose a game.
+  open()
+  Socket.last.say(lobby(GUEST))
+  Socket.last.drop('restart')
+  expect(sent).toEqual([])
+})
+
+test('a player who is out has ended their game, while the others play on', () => {
+  guestPlaying()
+  hand(GUEST, PlayerStatus.Removed)
+  expect(outcomes()).toEqual(['game.ready', 'game.ended'])
+  Socket.last.play(1)
+  hand(GUEST, PlayerStatus.Removed)
+  finish()
+  Socket.last.drop('restart')
+  expect(sent).toHaveLength(2)
+  room.dispose()
+
+  // Reopened, the page finds them out: that game's end was told already.
+  sent = []
+  open()
+  Socket.last.say(table(GUEST, 'playing'))
+  Socket.last.play(1)
+  hand(GUEST, PlayerStatus.Removed)
+  finish()
+  Socket.last.drop('restart')
+  expect(sent).toEqual([])
+  room.dispose()
+
+  // Out while the connection was gone: this page has not told it yet.
+  guestPlaying()
+  Socket.last.play(1)
+  hand(GUEST, PlayerStatus.Removed)
+  expect(outcomes()).toEqual(['game.ready', 'game.ended'])
+})
+
+test("a wait at a table ends with the game's next message, and lasts over a rejoin", () => {
+  clock = spyOn(performance, 'now')
+  const answer = () =>
+    (greStore as unknown as { events: { emit(event: string): void } }).events.emit('responseSent')
+  clock.mockReturnValue(500)
+  guestPlaying()
+  clock.mockReturnValue(1000)
+  answer()
+  clock.mockReturnValue(3000)
+  hand(GUEST)
+  // Another person thinks for a minute.
+  clock.mockReturnValue(63_000)
+  hand(GUEST)
+  Socket.last.play(1)
+  hand(GUEST)
+  finish()
+  expect(sent.at(-1)).toMatchObject({ event: 'game.ended', max_wait_ms: 2000 })
+})
