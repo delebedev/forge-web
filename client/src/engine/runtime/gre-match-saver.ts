@@ -9,6 +9,7 @@ import {
   greInput,
   journalPayloads,
 } from '@engine/worker/browser-match-recovery'
+import { FrameChain } from '@engine/worker/frame-chain'
 import { browserContext } from './browser-context'
 import { clearGreMatchConfig, loadGreMatchConfig } from './gre-match'
 import type { GreStoreObserver, RebuiltSave } from './gre-store-events'
@@ -57,6 +58,7 @@ export async function commitRebuiltSave(
     checkpoint: SavedCheckpoint | null
     history: readonly GREToClientMessage[]
     batches: GreFrameBatch[]
+    frames: FrameChain
   },
   original: SavedMatch,
   signal: AbortSignal,
@@ -78,7 +80,12 @@ export async function commitRebuiltSave(
     meta.crashRetried = true
   }
   await storage.promote(original, { ...meta, inputs }, signal)
-  return { meta, inputCount: inputs.length, messages: replayedMessages(recovered) }
+  return {
+    meta,
+    inputCount: inputs.length,
+    messages: replayedMessages(recovered),
+    frames: recovered.frames,
+  }
 }
 
 function* replayedMessages(recovered: {
@@ -109,6 +116,7 @@ export class GreMatchSaver implements Required<
   private inputCount = 0
   private state: GameState = EMPTY_GAME_STATE
   private stateId = 0
+  private frames = new FrameChain()
   /** Where the engine's random stream stood as each sent message arrived. */
   private readonly arrived = new WeakMap<Uint8Array, number>()
   private answer: { bytes: Uint8Array; checkpoint: SavedCheckpoint } | null = null
@@ -129,6 +137,7 @@ export class GreMatchSaver implements Required<
     this.priorAttempt = rebuilt && 'priorAttempt' in rebuilt ? rebuilt.priorAttempt : undefined
     this.state = EMPTY_GAME_STATE
     this.stateId = 0
+    this.frames = new FrameChain()
     this.answer = null
     this.requests.clear()
     if (config.execution !== 'browser' || config.privateMatch || !config.attemptId) {
@@ -141,6 +150,7 @@ export class GreMatchSaver implements Required<
     if (recovered || rebuilt) {
       if (rebuilt && 'meta' in rebuilt) {
         this.fold(rebuilt.messages)
+        this.frames = rebuilt.frames
         this.inputCount = rebuilt.inputCount
         this.meta = rebuilt.meta
       }
@@ -152,13 +162,19 @@ export class GreMatchSaver implements Required<
     this.enqueue(meta, () => this.storage!.begin(meta, []))
   }
 
-  framesFolded(messages: GREToClientMessage[]): void {
+  framesFolded(
+    messages: GREToClientMessage[],
+    _ready?: boolean,
+    _shown?: boolean,
+    digest?: string,
+  ): void {
     const meta = this.meta
     if (!meta) {
       return
     }
     const previous = this.state.turn?.turnNumber
     this.fold(messages)
+    this.frames.add({ messages, digest })
     const turn = this.state.turn?.turnNumber
     // The computer may play several turns before we send another answer.
     if (turn && turn !== previous) {
@@ -177,6 +193,7 @@ export class GreMatchSaver implements Required<
     const index = this.inputCount++
     const state = this.state
     const stateId = this.stateId
+    const check = this.frames.check()
     const requests = new Map(this.requests)
     this.enqueue(meta, async () => {
       await this.storage!.append(meta.attemptId, index, bytes)
@@ -191,6 +208,7 @@ export class GreMatchSaver implements Required<
         request,
         stateId,
         fingerprint: fingerprintState(state),
+        ...(check ? { check } : {}),
         ...(random != null ? { random } : {}),
       }
       this.answer = { bytes, checkpoint: meta.checkpoint }

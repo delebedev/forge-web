@@ -13,6 +13,14 @@ export function releaseAssetProblems(root) {
   if (manifest.schemaVersion !== 2) {
     return [`release.json: schemaVersion ${manifest.schemaVersion}, expected 2`]
   }
+  // A later page finds this engine by its id.
+  const own = join(engine, 'releases', `${manifest.releaseId}.json`)
+  if (
+    !existsSync(own) ||
+    readFileSync(own, 'utf8') !== readFileSync(join(engine, 'release.json'), 'utf8')
+  ) {
+    return [`releases/${manifest.releaseId}.json: missing or not the same as release.json`]
+  }
   return manifest.assets.flatMap(({ path, bytes, sha256 }) => {
     if (isAbsolute(path) || path.split('/').includes('..')) {
       return [`${path}: invalid asset path`]

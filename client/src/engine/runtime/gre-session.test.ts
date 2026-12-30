@@ -21,6 +21,7 @@ import * as analytics from '@shared/observability/analytics'
 import type * as reporting from '@shared/observability/reporting'
 import { BrowserReplayCollector } from '@engine/replay/browser-replay-collector'
 import * as recovery from '../worker/browser-match-recovery'
+import { FrameChain } from '../worker/frame-chain'
 import { buildBootstrapMessages } from '@engine/wire/gre-bootstrap'
 import { buildGreWrapper } from '@engine/wire/gre-proto'
 import { LiveRelease, liveRelease } from '@shared/release/live-release'
@@ -2488,6 +2489,7 @@ describe('resuming a saved browser match', () => {
   const replayed = () => ({
     collector: new BrowserReplayCollector(config),
     batches: [],
+    frames: new FrameChain(),
     request: null,
     history: [],
     checkpoint: null,
@@ -3110,6 +3112,7 @@ describe('resuming a saved browser match', () => {
       meta: original,
       inputCount: 0,
       messages: [],
+      frames: new FrameChain(),
     })
     spies.push(
       spyOn(saved, 'remove').mockRejectedValueOnce(new DOMException('busy', 'UnknownError')),
@@ -3155,6 +3158,7 @@ describe('resuming a saved browser match', () => {
         meta: original,
         inputCount: 0,
         messages: [],
+        frames: new FrameChain(),
       })
       const closed = new AbortController()
       const engine = {
@@ -3420,7 +3424,14 @@ describe('resuming a saved browser match', () => {
         } else {
           await saved.begin(newer, newer.inputs)
         }
-        return { collector, history: [], batches: [], request: null, checkpoint: null }
+        return {
+          collector,
+          history: [],
+          batches: [],
+          frames: new FrameChain(),
+          request: null,
+          checkpoint: null,
+        }
       })
       spies.push(resume, connect, navigate, replay)
       const dispose = mock(() => {})
@@ -3876,6 +3887,7 @@ describe('resuming a saved browser match', () => {
           collector,
           history: [],
           batches: [],
+          frames: new FrameChain(),
           request: null,
           checkpoint: original.checkpoint,
         }

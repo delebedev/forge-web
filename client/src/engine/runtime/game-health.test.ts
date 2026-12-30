@@ -16,6 +16,7 @@ import {
   type BrowserEngine,
 } from '../worker/browser-engine'
 import * as recovery from '../worker/browser-match-recovery'
+import { FrameChain } from '../worker/frame-chain'
 import { LiveMatchMarkers } from './browser-match-marker'
 import {
   deckImportHealth,
@@ -106,6 +107,7 @@ beforeEach(() => {
     spyOn(recovery, 'replayBrowserMatch').mockImplementation(async (_engine, _match, config) => ({
       collector: new BrowserReplayCollector(config),
       batches: [],
+      frames: new FrameChain(),
       request: null,
       history: [],
       checkpoint: null,

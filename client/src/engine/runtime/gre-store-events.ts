@@ -5,10 +5,17 @@ import type { BrowserFailureSnapshot } from '@shared/observability/browser-failu
 import type { CardMeta } from '@engine/state/gre-view-types'
 import type { GreStartConfig } from './start'
 import type { SavedMatchMeta } from './saved-match'
+import type { FrameChain } from '@engine/worker/frame-chain'
 
 /** Durable state for a replay that passed verification, independent of its bounded upload. */
 export type RebuiltSave =
-  | { meta: SavedMatchMeta; inputCount: number; messages: Iterable<GREToClientMessage> }
+  | {
+      meta: SavedMatchMeta
+      inputCount: number
+      messages: Iterable<GREToClientMessage>
+      /** Every frame those messages came in. */
+      frames: FrameChain
+    }
   | { priorAttempt: string }
 
 /**
@@ -34,9 +41,15 @@ export interface GreStoreObserver {
   foundOut?(turn: number): void
   /**
    * One arrival event was folded. `ready` is true when it brought a decision, `shown` once the
-   * board can be seen: at a table that can come first, while another person decides.
+   * board can be seen: at a table that can come first, while another person decides. `digest` is
+   * the hash of its bytes.
    */
-  framesFolded?(messages: GREToClientMessage[], ready: boolean, shown: boolean): void
+  framesFolded?(
+    messages: GREToClientMessage[],
+    ready: boolean,
+    shown: boolean,
+    digest?: string,
+  ): void
   /** Bytes the client sent to the source. */
   framesSent?(bytes: Uint8Array): void
   /**
