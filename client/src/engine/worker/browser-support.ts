@@ -1,5 +1,12 @@
 import { trackEngineUnsupported } from '@shared/observability/analytics'
-import { engineDeviceClass, faultyWasmCastVersion, wasmEngineSupported } from './browser-runtime'
+import {
+  desktopBrowser,
+  desktopModeIpad,
+  engineDeviceClass,
+  faultyWasmCastVersion,
+  wasmEngineSupported,
+  type DeviceNavigator,
+} from './browser-runtime'
 
 export type BrowserCapabilities = {
   secureContext: boolean
@@ -81,6 +88,38 @@ export function currentBrowserPreflight(): BrowserPreflightFailure | null {
     faultyWasmCasts: faultyWasmCastVersion(),
     subtleCrypto: typeof crypto !== 'undefined' && crypto.subtle != null,
   })
+}
+
+// Safari's own user agent, to its end: other iOS browsers add or swap in a name of their own. The
+// OS version in it stays at 18 from Safari 26 on, so only `Version` tells.
+const SAFARI_26 = /Version\/26[\d.]* (?:Mobile\/\w+ )?Safari\/[\d.]+$/
+
+/**
+ * A line for a browser that runs the game but is known to do worse at what the player is setting
+ * up, or null. Several iPads on iPadOS 26 cannot get 27; every iPhone on iOS 26 can.
+ */
+export function browserHint(
+  place: 'duel' | 'four-player' | 'four-player-table',
+  nav: DeviceNavigator = globalThis.navigator,
+  screen: { width: number; height: number } | undefined = globalThis.screen,
+): string | null {
+  const agent = nav.userAgent ?? ''
+  // An iPhone asking for desktop sites looks like an iPad doing the same, except for its screen.
+  const desktopMode = desktopModeIpad(nav)
+  const phoneScreen = !!screen && Math.min(screen.width, screen.height) < 600
+  const ipad = /iPad/.test(agent) || (desktopMode && !phoneScreen)
+  const ios = desktopMode || /iPhone|iPad/.test(agent)
+  if (place !== 'four-player-table' && ios && SAFARI_26.test(agent)) {
+    return `Safari 26 often closes games before they end. ${
+      ipad ? 'If your iPad can update to iPadOS 27, that helps.' : 'Updating to iOS 27 helps.'
+    }`
+  }
+  if (place !== 'duel' && /Firefox\//.test(agent) && desktopBrowser(nav)) {
+    return place === 'four-player'
+      ? 'Four-player games run slower in Firefox. Chrome or Edge is faster.'
+      : "You're hosting in Firefox, where four-player games run slower. Chrome or Edge is faster."
+  }
+  return null
 }
 
 let unsupportedReported = false

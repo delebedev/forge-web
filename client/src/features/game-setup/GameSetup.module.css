@@ -8,6 +8,7 @@
   .phonePod ~ :global(.public-primary) { display: none; }
 }
 .browserAvailability { margin: 9px 0 0; color: var(--public-muted); font-size: 11px; line-height: 1.45; }
+.browserAvailability.hint { margin: 0; text-align: center; text-wrap: balance; }
 .error { color: var(--public-error); font-size: 13px; }
 /* The seats and Start game stay on screen while the decks scroll. Narrower windows otherwise let
    the app grow with its content, which a tablet cannot scroll. */
