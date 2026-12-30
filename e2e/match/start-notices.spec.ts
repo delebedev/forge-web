@@ -274,6 +274,37 @@ test('changing seats cancels the queued start from the old setup', async ({ page
   expect(config.additionalAiDecks).toHaveLength(2)
 })
 
+async function submitLimitedDeck(page: Page, mode: 'draft' | 'sealed', eventName: string) {
+  await pageAnswer(
+    page,
+    ({ mode, eventName }) => ({
+      answer: (async () => {
+        const recordsPath = '/src/shared/api/course-records.ts'
+        const draftPath = '/src/features/limited/draft-store.ts'
+        const sealedPath = '/src/features/limited/sealed-store.ts'
+        const coursePath = '/src/features/limited/course.ts'
+        const { saveCourse } = await import(recordsPath)
+        const { emptyCourse } = await import(coursePath)
+        const store =
+          mode === 'draft'
+            ? (await import(draftPath)).draftStore
+            : (await import(sealedPath)).sealedStore
+        const course = await saveCourse({
+          eventName,
+          revision: 0,
+          document: { ...emptyCourse(mode, 'FDN', 1, 'test'), phase: 'deck_build' },
+        })
+        await store.editCourse(course)
+        await store.submitDeck(
+          Array.from({ length: 40 }, () => 'Plains'),
+          [],
+        )
+      })(),
+    }),
+    { mode, eventName },
+  )
+}
+
 test('resuming from a submitted draft deck does not start the draft when going Back', async ({
   page,
 }) => {
@@ -287,26 +318,7 @@ test('resuming from a submitted draft deck does not start the draft when going B
   await page.goto('/play/game')
   await installSavedMatch(page)
   await page.goto('/play/limited')
-  await pageAnswer(page, () => ({
-    answer: (async () => {
-      const recordsPath = '/src/shared/api/course-records.ts'
-      const draftPath = '/src/features/limited/draft-store.ts'
-      const coursePath = '/src/features/limited/course.ts'
-      const { saveCourse } = await import(recordsPath)
-      const { draftStore } = await import(draftPath)
-      const { emptyCourse } = await import(coursePath)
-      const course = await saveCourse({
-        eventName: 'QuickDraft_FDN_20260223',
-        revision: 0,
-        document: { ...emptyCourse('draft', 'FDN', 1, 'test'), phase: 'deck_build' },
-      })
-      await draftStore.editCourse(course)
-      await draftStore.submitDeck(
-        Array.from({ length: 40 }, () => 'Plains'),
-        [],
-      )
-    })(),
-  }))
+  await submitLimitedDeck(page, 'draft', 'QuickDraft_FDN_20260223')
   holdRelease = true
   const offer = page.getByRole('dialog', { name: 'Game in progress' })
   await offer.getByRole('button', { name: 'Resume', exact: true }).click()
@@ -321,6 +333,33 @@ test('resuming from a submitted draft deck does not start the draft when going B
     return (await savedMatches.load())?.attemptId
   })
   expect(saved).toBe('saved-fixture')
+})
+
+test('editing a sealed pool replaces the queued launch with the edited deck', async ({ page }) => {
+  let holdRelease = false
+  await page.route('**/browser-engine/release.json', (route) => {
+    if (holdRelease) {
+      return
+    }
+    return route.fulfill({ status: 404 })
+  })
+  await page.goto('/play/game')
+  await installSavedMatch(page)
+  await page.goto('/play/limited?mode=sealed')
+  const event = 'Sealed_FDN_20260307'
+  await submitLimitedDeck(page, 'sealed', event)
+  const offer = page.getByRole('dialog', { name: 'Game in progress' })
+  await expect(offer).toBeVisible()
+  await page.getByRole('group', { name: event }).getByRole('button', { name: 'Edit' }).click()
+  await button(page, 'Add Plains').click()
+  await button(page, 'Play').click()
+  holdRelease = true
+  await offer.getByRole('button', { name: 'Let it go', exact: true }).click()
+  await expect(page).toHaveURL(/\/match\/sealed$/)
+  const config = await page.evaluate(() =>
+    JSON.parse(sessionStorage.getItem('forge:gre:lastMatchConfig') ?? 'null'),
+  )
+  expect(config.seat1Deck).toBe('[Deck]\n41 Plains')
 })
 
 for (const choice of ['Resume', 'Let it go'] as const) {

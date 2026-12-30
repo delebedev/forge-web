@@ -40,6 +40,7 @@ export function SavedPools({
   formats,
   onplay,
   onedit,
+  onDelete,
   onDeleted,
 }: {
   sets?: SealedSet[]
@@ -47,6 +48,7 @@ export function SavedPools({
   formats: string[]
   onplay: (eventName: string) => Promise<void>
   onedit: (eventName: string) => void
+  onDelete?: () => void
   onDeleted?: () => void
 }) {
   const [courses, setCourses] = useState<Course[]>([])
@@ -95,6 +97,7 @@ export function SavedPools({
     if (busyEvent) {
       return
     }
+    onDelete?.()
     setBusyEvent(course.eventName)
     setActionError(null)
     try {

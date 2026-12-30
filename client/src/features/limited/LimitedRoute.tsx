@@ -8,7 +8,7 @@ import { loadCourse } from '@shared/api/course-records'
 import { draftStore } from '@features/limited/draft-store'
 import { sealedStore } from '@features/limited/sealed-store'
 import { greSession } from '@engine/runtime/gre-session'
-import { startAfterSaveCheck } from '@engine/runtime/browser-start-gate'
+import { cancelBrowserStart, startAfterSaveCheck } from '@engine/runtime/browser-start-gate'
 import { usePreviousGameNotice } from '@engine/runtime/hooks'
 import { useRouter } from '@shared/router'
 import { courseMatch, type LimitedMatchLaunch } from './course'
@@ -46,6 +46,7 @@ export function LimitedRoute() {
   const mode = router.query.get('mode') === 'sealed' ? 'sealed' : 'draft'
 
   async function handlePlaySaved(eventName: string): Promise<void> {
+    cancelBrowserStart()
     const course = await savedCourse(eventName)
     if (course.document.phase !== 'games') {
       throw new Error('This course has no game to play.')
@@ -54,6 +55,7 @@ export function LimitedRoute() {
   }
 
   async function handleEditSaved(eventName: string): Promise<void> {
+    cancelBrowserStart()
     const course = await savedCourse(eventName)
     const store = course.document.kind === 'sealed' ? sealedStore : draftStore
     await store.editCourse(course)
@@ -64,6 +66,7 @@ export function LimitedRoute() {
     <LimitedView
       mode={mode}
       previousGameNotice={previousGameNotice}
+      onSetupChange={cancelBrowserStart}
       onPlaySaved={handlePlaySaved}
       onPlayMatch={handlePlayMatch}
       onEditSaved={(eventName) =>
