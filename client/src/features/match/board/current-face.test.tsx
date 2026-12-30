@@ -72,6 +72,8 @@ test('inline inspection keeps linked rules and the full reader only expands a un
   }
   expect(renderToStaticMarkup(<CardPreview card={card} inline replay />)).toContain(other.rulesText)
   expect(renderToStaticMarkup(<CardPreview card={card} />)).toContain('<summary>Journey</summary>')
+  const known = { ...card, faceDown: true, hiddenFace: { ...card, faceLayout: 'Adventure' } }
+  expect(renderToStaticMarkup(<CardPreview card={known} />)).toContain(other.rulesText)
   const many = {
     ...card,
     faceLayout: 'Specialize',

@@ -56,11 +56,14 @@ export function CardPreview({
   }
   const { shown, name, body, mechanicHelp } = inspectionModel(card, replay, offers)
   const related =
-    body.layout === 'two-faced' && (card.faceLayout === 'Modal' || card.faceLayout === 'Transform')
-      ? body.reverseFace
-      : body.layout === 'split' && body.mode === 'Adventure'
-        ? body.faces[1]
-        : undefined
+    inline || card.faceDown
+      ? undefined
+      : body.layout === 'two-faced' &&
+          (card.faceLayout === 'Modal' || card.faceLayout === 'Transform')
+        ? body.reverseFace
+        : body.layout === 'split' && body.mode === 'Adventure'
+          ? body.faces[1]
+          : undefined
   const counters = card.counters?.filter(
     (c) =>
       !(body.layout === 'planeswalker' && c.name === 'Loyalty') &&
@@ -77,7 +80,7 @@ export function CardPreview({
     >
       <div className={styles.face}>
         <CardPreviewFace
-          body={!inline && related ? currentFace(body) : body}
+          body={related ? currentFace(body) : body}
           readingSize="readable"
           hideCardArt={hideCardArt}
         />
@@ -98,7 +101,7 @@ export function CardPreview({
           </div>
         )}
       </div>
-      {!inline && related && !card.faceDown && (
+      {related && (
         <details key={card.instanceId}>
           <summary>{related.name}</summary>
           <CardPreviewFace
