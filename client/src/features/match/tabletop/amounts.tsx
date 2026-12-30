@@ -12,13 +12,13 @@ type AmountBinding = Extract<PromptBinding, { kind: 'numericInput' | 'distributi
 export function Amounts({
   binding: b,
   cards,
-  stack = [],
+  battlefield = [],
   inspect,
   notice,
 }: {
   binding: AmountBinding
   cards: CardView[]
-  stack?: CardView[]
+  battlefield?: CardView[]
   inspect: (c: Card) => void
   notice?: string
 }) {
@@ -44,10 +44,15 @@ export function Amounts({
             ? `Pay ${attack.remaining}`.trim()
             : 'Done paying'
       : 'Confirm split'
-  // An X on the spell is a printed cost. It says nothing about the payable range.
+  // X can be announced while a spell is still in hand. A permanent may be paying
+  // for an ability before the stack has an ID for it, so its own cost is unrelated.
   const printed =
-    numeric && !numeric.numericAmount && !numeric.unit && !numeric.sourceAbilityId
-      ? stack.find(
+    numeric &&
+    !numeric.numericAmount &&
+    !numeric.unit &&
+    !numeric.sourceAbilityId &&
+    !battlefield.some((c) => c.instanceId === numeric.source?.instanceId)
+      ? cards.find(
           (c) =>
             c.instanceId === numeric.source?.instanceId && !c.faceDown && isRenderableStackCard(c),
         )?.manaCost

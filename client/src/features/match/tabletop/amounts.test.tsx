@@ -102,14 +102,35 @@ test('the printed X cost keeps the offered range and never borrows another cardâ
     },
     controls: null,
   } as const
-  const draw = (...stack: (typeof blaze)[]) =>
-    renderToStaticMarkup(
-      <Amounts binding={binding} cards={[blaze]} stack={stack} inspect={() => {}} />,
+  const draw = (
+    source: typeof blaze,
+    zone: 'hand' | 'stack' | 'battlefield',
+    id = source.instanceId,
+  ) => {
+    const view = { ...binding.view, source: { instanceId: id, name: source.name } }
+    const hand = zone === 'hand' ? [source] : []
+    const stack = zone === 'stack' ? [source] : []
+    const battlefield = zone === 'battlefield' ? [source] : []
+    return renderToStaticMarkup(
+      <Amounts
+        binding={{ ...binding, view }}
+        cards={[...battlefield, ...hand, ...stack]}
+        battlefield={battlefield}
+        inspect={() => {}}
+      />,
     )
-  expect(draw()).not.toContain('Printed cost')
-  expect(draw()).toContain('Choose X from 0 to 3.')
-  expect(draw({ ...blaze, objectType: GameObjectType.Ability })).not.toContain('Printed cost')
-  expect(draw(blaze)).toContain('Printed cost')
-  expect(draw(blaze)).toContain('Choose X from 0 to 3.')
-  expect(draw(card('Fireball', { mana: '{X}{R}' }))).not.toContain('Printed cost')
+  }
+  for (const zone of ['hand', 'stack'] as const) {
+    const html = draw(blaze, zone)
+    expect(html).toMatch(/Printed cost .*aria-label="X".*aria-label="R".*Choose X from 0 to 3\./)
+  }
+  const sentry = card('Chamber Sentry', { mana: '{X}' })
+  expect(draw(sentry, 'battlefield')).not.toContain('Printed cost')
+  expect(draw(sentry, 'battlefield')).toContain('Choose X from 0 to 3.')
+  expect(draw({ ...blaze, objectType: GameObjectType.Ability }, 'stack')).not.toContain(
+    'Printed cost',
+  )
+  expect(draw(card('Fireball', { mana: '{X}{R}' }), 'hand', blaze.instanceId)).not.toContain(
+    'Printed cost',
+  )
 })
