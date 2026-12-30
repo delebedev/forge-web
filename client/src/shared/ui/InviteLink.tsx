@@ -2,13 +2,7 @@ import { useState } from 'react'
 import { Button } from './Button'
 import { TextField } from './Field'
 
-export function InviteLink({
-  link,
-  variant = 'secondary',
-}: {
-  link: string
-  variant?: 'primary' | 'secondary'
-}) {
+export function InviteLink({ link }: { link: string }) {
   const [status, setStatus] = useState<'ready' | 'copied' | 'manual'>('ready')
 
   async function copy() {
@@ -31,7 +25,7 @@ export function InviteLink({
           onFocus={(event) => event.currentTarget.select()}
         />
       )}
-      <Button variant={variant} onClick={() => void copy()}>
+      <Button variant="secondary" onClick={() => void copy()}>
         {status === 'copied' ? 'Link copied' : 'Copy invite link'}
       </Button>
     </>
