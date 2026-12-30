@@ -115,7 +115,11 @@ export function MatchResult({
     : resultSummary(board, outcome, names)
   if (inspecting) {
     return canReview ? (
-      <section className={boardStyles.finalReview} aria-label="Final position">
+      <section
+        className={boardStyles.finalReview}
+        aria-label="Final position"
+        data-loss-review={lossDetail ? '' : undefined}
+      >
         <strong>
           {title} · Turn {board.turnNumber}
         </strong>
