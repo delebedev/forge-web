@@ -23,6 +23,7 @@ import type {
   RecoveryStateSequence,
 } from '@shared/observability/analytics'
 
+/** Time to start recovery, then time without a completed replay move. */
 export const BROWSER_RECOVERY_TIMEOUT_MS = 240_000
 
 /** A recovery replay that cannot continue the saved match, with why. */
@@ -222,6 +223,9 @@ export async function journalPlan(
   }
 }
 
+/** The opening handshake counts as one move, as does each later resync. */
+export const replayMoveCount = (plan: ReplayPlan) => 1 + plan.prefix.length + plan.tail.length
+
 /** Every request a save can stand at, for telling which one a replay reached. */
 const SAVED_REQUEST_TYPES = new Set<number>([
   ...DECISION_REQUEST_TYPES,
@@ -342,7 +346,7 @@ export async function replayBrowserMatch(
     return random
   }
   const bootstrap = await buildBootstrapMessages(match.matchId, plan.viewerSeatId)
-  const total = 1 + plan.prefix.length + plan.tail.length
+  const total = replayMoveCount(plan)
   let done = 0
   const latestDecision = (messages: GREToClientMessage[], types = DECISION_REQUEST_TYPES) => {
     for (let i = messages.length - 1; i >= 0; i--) {

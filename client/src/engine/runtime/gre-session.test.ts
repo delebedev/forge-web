@@ -1127,19 +1127,16 @@ it('shows Wasm module progress and reports AI expiries only on their own match',
   }
 })
 
-it('a recovery whose engine compiles slowly keeps its budget for the rest', async () => {
-  const navigate = spyOn(router, 'reactNavigate').mockImplementation(() => {})
+function recoveryClock() {
   let now = 0
-  let disposed = false
   const clock = spyOn(performance, 'now').mockImplementation(() => now)
-  // Timers are recorded, not run: the test fires the recovery's abort itself.
-  const timers: Array<{ id: number; handler: () => void; delay: number; cleared: boolean }> = []
+  const timers: Array<{ id: number; handler: () => void; at: number; cleared: boolean }> = []
   const set = spyOn(globalThis, 'setTimeout').mockImplementation(((
     handler: () => void,
     delay = 0,
   ) => {
     const id = 1_000 + timers.length
-    timers.push({ id, handler, delay, cleared: false })
+    timers.push({ id, handler, at: now + delay, cleared: false })
     return id
   }) as unknown as typeof setTimeout)
   const clear = spyOn(globalThis, 'clearTimeout').mockImplementation(((id: number) => {
@@ -1148,7 +1145,28 @@ it('a recovery whose engine compiles slowly keeps its budget for the rest', asyn
       timer.cleared = true
     }
   }) as unknown as typeof clearTimeout)
-  const live = () => timers.filter((timer) => !timer.cleared && timer.delay >= 100_000)
+  return {
+    advance(ms: number) {
+      now += ms
+      for (const timer of timers.slice()) {
+        if (!timer.cleared && timer.at <= now) {
+          timer.cleared = true
+          timer.handler()
+        }
+      }
+    },
+    restore() {
+      clear.mockRestore()
+      set.mockRestore()
+      clock.mockRestore()
+    },
+  }
+}
+
+it('a recovery whose engine compiles slowly keeps its budget for the rest', async () => {
+  const navigate = spyOn(router, 'reactNavigate').mockImplementation(() => {})
+  const clock = recoveryClock()
+  let disposed = false
   let rejectLaunch: (error: Error) => void = () => {}
   const engine = {
     createMatch: () =>
@@ -1177,24 +1195,22 @@ it('a recovery whose engine compiles slowly keeps its budget for the rest', asyn
     pending.browserPhase = 'failed'
     pending.browserRecovery = new BrowserReplayCollector(session.config!).snapshot('failure')
     const recovery = session.recoverBrowser()
-    expect(live().map((timer) => timer.delay)).toEqual([240_000])
-    now = 5_000
+    clock.advance(5_000)
     pending.onBrowserEvent({ event: 'module-verified', at: 0 })
-    for (now = 15_000; now <= 205_000; now += 10_000) {
+    for (let now = 15_000; now <= 205_000; now += 10_000) {
+      clock.advance(10_000)
       pending.onBrowserEvent({ event: 'module-compiling', data: { elapsedMs: now }, at: 0 })
     }
     // 200 s of compiling moved the abort from 240 s to 440 s: the one armed timer, set at
     // 205 s, fires 235 s later, and the 240 s one is gone.
-    expect(live().map((timer) => timer.delay)).toEqual([235_000])
-    now = 440_000
-    live()[0]!.handler()
+    clock.advance(234_999)
+    expect(disposed).toBe(false)
+    clock.advance(1)
     expect(await recovery).toBe(false)
     expect(session.snapshot().browserError).toBe('Recovery took too long.')
   } finally {
     session.clear()
-    clear.mockRestore()
-    set.mockRestore()
-    clock.mockRestore()
+    clock.restore()
     navigate.mockRestore()
   }
 })
@@ -2493,7 +2509,12 @@ describe('resuming a saved browser match', () => {
     checkpoint: null,
   })
 
-  function reloaded(saved: MemorySavedMatches, releaseId = 'engine-a', release?: LiveRelease) {
+  function reloaded(
+    saved: MemorySavedMatches,
+    releaseId = 'engine-a',
+    release?: LiveRelease,
+    crossBuildResume = false,
+  ) {
     const engine = {
       releaseId,
       createMatch: () => Promise.resolve({ matchId: config.matchId, source: openSource() }),
@@ -2507,6 +2528,7 @@ describe('resuming a saved browser match', () => {
       markers: new LiveMatchMarkers(fakeOrigin().page().marker),
       saved,
       browserReleaseId: async () => releaseId,
+      crossBuildResume,
       ...(release && { release }),
     })
   }
@@ -3200,6 +3222,71 @@ describe('resuming a saved browser match', () => {
       expect(await session.resumeOffer()).toMatchObject({
         saved: { attemptId: original.attemptId },
       })
+    },
+  )
+
+  it.each(['finish', 'stall', 'cancel', 'cross-build', 'cross-build stall'] as const)(
+    'measures the replay timeout from the last completed move: %s',
+    async (outcome) => {
+      tab({})
+      const saved = new MemorySavedMatches()
+      const original = await trialSave()
+      saved.saved = original
+      const cross = outcome.startsWith('cross-build')
+      const limit = cross ? 60_000 : 240_000
+      const session = reloaded(saved, cross ? destinationEngine : sourceEngine, undefined, cross)
+      const resume = spyOn(analytics, 'trackGameResume')
+      const connect = spyOn(greStore, 'connectSource').mockImplementation(() => {})
+      const clock = recoveryClock()
+      spies.push(
+        resume,
+        connect,
+        { mockRestore: clock.restore },
+        spyOn(LiveMatchMarkers.prototype, 'runningElsewhere').mockResolvedValue(false),
+        spyOn(router, 'reactNavigate').mockImplementation(() => {}),
+        spyOn(recovery, 'replayBrowserMatch').mockImplementation(
+          async (_, _match, _config, _plan, signal, progress) => {
+            clock.advance(limit - 1)
+            progress!(1, 2)
+            clock.advance(limit - 1)
+            expect(signal.aborted).toBe(false)
+            if (outcome === 'cancel') {
+              await session.leave()
+            } else if (outcome.endsWith('stall')) {
+              clock.advance(1)
+            } else {
+              progress!(2, 2)
+            }
+            signal.throwIfAborted()
+            return replayed()
+          },
+        ),
+      )
+      const finished = outcome === 'finish' || outcome === 'cross-build'
+      expect(await session.resumeSaved(original, 'offer')).toBe(finished)
+      expect(connect).toHaveBeenCalledTimes(finished ? 1 : 0)
+      if (!finished) {
+        expect(saved.saved).toEqual(original)
+      }
+      if (outcome === 'cancel') {
+        expect(session.snapshot().browserPhase).toBe('idle')
+        expect(resume.mock.calls.map(([event]) => event)).toEqual(['started'])
+      } else {
+        expect(resume).toHaveBeenLastCalledWith(
+          finished ? 'resumed' : 'failed',
+          expect.anything(),
+          expect.objectContaining({
+            durationMs: finished ? 2 * (limit - 1) : 2 * limit - 1,
+            inputsDone: finished ? 2 : 1,
+            inputsTotal: 2,
+            sinceMoveMs: finished ? 0 : limit,
+            hidden: false,
+            ...(cross ? { crossBuild: true } : {}),
+            ...(finished ? {} : { reason: 'replay-timeout' }),
+          }),
+        )
+      }
+      session.clear()
     },
   )
 

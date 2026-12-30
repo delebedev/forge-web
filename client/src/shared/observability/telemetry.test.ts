@@ -338,6 +338,10 @@ test('a failed reopening names the match size, how far it got and the saved requ
     pageDied: true,
     step: 'replay',
     inputsDone: 7,
+    inputsTotal: 18,
+    sinceMoveMs: 812.6,
+    hidden: false,
+    hiddenMs: 200,
   })
 
   const request = { saved_request: 'absent', request_type: 'GroupReq' }
@@ -350,6 +354,10 @@ test('a failed reopening names the match size, how far it got and the saved requ
     page_died: true,
     step: 'replay',
     inputs_done: 7,
+    inputs_total: 18,
+    since_move_ms: 813,
+    hidden: false,
+    hidden_ms: 200,
   })
 })
 

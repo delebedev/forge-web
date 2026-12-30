@@ -358,9 +358,13 @@ export function trackGameResume(
     reopened?: number
     /** The browser killed the page that held the match. */
     pageDied?: true
-    /** `failed` and `unfinished`: how far it got. */
+    /** `failed` and `unfinished`: which stage it reached. */
     step?: ReopeningStep
     inputsDone?: number
+    inputsTotal?: number
+    sinceMoveMs?: number
+    hidden?: boolean
+    hiddenMs?: number
   } = {},
 ): void {
   track(EVENTS.GAME_RESUME, {
@@ -384,6 +388,12 @@ export function trackGameResume(
     ...(detail.pageDied ? { page_died: true } : {}),
     ...(detail.step ? { step: detail.step } : {}),
     ...(detail.inputsDone != null ? { inputs_done: detail.inputsDone } : {}),
+    ...(detail.inputsTotal != null ? { inputs_total: detail.inputsTotal } : {}),
+    ...(detail.sinceMoveMs != null
+      ? { since_move_ms: Math.max(0, Math.round(detail.sinceMoveMs)) }
+      : {}),
+    ...(detail.hidden != null ? { hidden: detail.hidden } : {}),
+    ...(detail.hiddenMs != null ? { hidden_ms: detail.hiddenMs } : {}),
     ...recoverySequenceData(detail.sequence),
     ...recoveryDecisionData(detail.decision),
   })
