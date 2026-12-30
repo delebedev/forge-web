@@ -1,0 +1,62 @@
+import { expect, test } from 'bun:test'
+import { renderToStaticMarkup } from 'react-dom/server'
+import type { ComposedCardBodyModel } from '@shared/cards/ComposedCardBody'
+import { CardPreviewFace, currentFace } from './CardPreview'
+
+const front = {
+  grpId: 1,
+  name: 'Traveler',
+  manaCost: '{W}',
+  typeLine: 'Creature',
+  powerToughness: '1/1',
+  rulesText: 'First strike',
+  artwork: { imageUrl: 'https://cards.scryfall.io/normal/front/a/b/card.jpg' },
+}
+const other = {
+  ...front,
+  grpId: 2,
+  name: 'Journey',
+  typeLine: 'Instant',
+  powerToughness: '',
+  rulesText: 'Draw a card.',
+}
+const base = { ...front, frame: 'white', material: 'ordinary', stateLabels: [] } as const
+const print = (body: ComposedCardBodyModel) => renderToStaticMarkup(<CardPreviewFace body={body} />)
+
+test('Adventure shares art in hand and presents only the creature for a later cast', () => {
+  const body: ComposedCardBodyModel = {
+    ...base,
+    stateLabels: [],
+    layout: 'split',
+    mode: 'Adventure',
+    faces: [front, other],
+  }
+  const hand = print(body)
+  expect(hand.match(/<img /g)).toHaveLength(1)
+  expect(hand).toContain('Draw a card.')
+  expect(hand).toContain('First strike')
+  const exile = print(currentFace(body))
+  expect(exile).toContain('First strike')
+  expect(exile).not.toContain('Draw a card.')
+})
+
+test('either face can be current without printing the linked rules or replacing the offered price', () => {
+  for (const [active, linked] of [
+    [front, other],
+    [other, front],
+  ]) {
+    const body: ComposedCardBodyModel = {
+      ...base,
+      ...active,
+      stateLabels: [],
+      layout: 'two-faced',
+      manaCost: '{1}{W}',
+      reverseFace: linked,
+      reverseFaceRules: linked.rulesText,
+    }
+    const shown = currentFace(body)
+    expect(shown.manaCost).toBe('{1}{W}')
+    expect(print(shown)).toContain(active.rulesText)
+    expect(print(shown)).not.toContain(linked.rulesText)
+  }
+})

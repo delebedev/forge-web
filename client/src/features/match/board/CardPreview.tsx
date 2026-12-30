@@ -4,11 +4,24 @@ import { CardReading } from '@shared/cards/CardReading'
 import { cardPicture } from '@shared/cards/card-picture'
 import {
   ComposedCardBody,
+  cardFrame,
   type CardReadingSize,
   type ComposedCardBodyModel,
 } from '@shared/cards/ComposedCardBody'
 import { inspectionModel } from './inspection'
 import styles from './CardPreview.module.css'
+
+// Keep the cost and live state of the displayed object. A linked face has its own text.
+export function currentFace(body: ComposedCardBodyModel): ComposedCardBodyModel {
+  if (body.layout === 'two-faced' && body.reverseFace) {
+    return { ...body, layout: 'ordinary' }
+  }
+  if (body.layout === 'split' && body.mode === 'Adventure' && body.faces[0]) {
+    const { rulesText, powerToughness } = body.faces[0]
+    return { ...body, layout: 'ordinary', rulesText, powerToughness }
+  }
+  return body
+}
 
 /** The printed face used for both inspection and a fully exposed card in hand. */
 export function CardPreviewFace({
@@ -54,6 +67,12 @@ export function CardPreview({
     return null
   }
   const { shown, name, body, mechanicHelp } = inspectionModel(card, replay, offers)
+  const related =
+    body.layout === 'two-faced'
+      ? body.reverseFace
+      : body.layout === 'split' && body.mode === 'Adventure'
+        ? body.faces[1]
+        : undefined
   const counters = card.counters?.filter(
     (c) =>
       !(body.layout === 'planeswalker' && c.name === 'Loyalty') &&
@@ -69,7 +88,11 @@ export function CardPreview({
       outerScroll={!inline}
     >
       <div className={styles.face}>
-        <CardPreviewFace body={body} readingSize="readable" hideCardArt={hideCardArt} />
+        <CardPreviewFace
+          body={currentFace(body)}
+          readingSize="readable"
+          hideCardArt={hideCardArt}
+        />
         {!card.faceDown && !!counters?.length && (
           <div className={styles.counters}>
             {counters.map((c) => {
@@ -87,6 +110,22 @@ export function CardPreview({
           </div>
         )}
       </div>
+      {!inline && related && !card.faceDown && (
+        <details key={card.instanceId}>
+          <summary>{related.name}</summary>
+          <CardPreviewFace
+            body={{
+              ...related,
+              ...cardFrame(related),
+              artwork: related.artwork ?? body.artwork,
+              layout: 'ordinary',
+              stateLabels: [],
+            }}
+            readingSize="readable"
+            hideCardArt={hideCardArt}
+          />
+        </details>
+      )}
     </CardReading>
   )
 }

@@ -185,7 +185,9 @@ export function offeredVersions({ card, offers, close }: OfferMenu): Version[] {
               : undefined)
       if (part) {
         return {
-          title: [part.name, castHeading(offer.action)].filter(Boolean).join(' · '),
+          title: [type === Action.PlayMdfc ? 'Play land' : part.name, castHeading(offer.action)]
+            .filter(Boolean)
+            .join(' · '),
           label: spoken(part.name),
           cost,
           reason,
@@ -197,6 +199,16 @@ export function offeredVersions({ card, offers, close }: OfferMenu): Version[] {
             artwork: part.artwork ?? face.artwork,
             layout: 'ordinary',
           },
+        }
+      }
+      if (face.layout === 'two-faced' && card.view.faceLayout === 'Modal' && type === Action.Cast) {
+        return {
+          title,
+          label: spoken(),
+          cost,
+          reason,
+          choose,
+          face: { ...face, layout: 'ordinary' },
         }
       }
       return { title, label: spoken(), cost, reason, choose, face }

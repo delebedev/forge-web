@@ -295,6 +295,28 @@ function BattleBody({
 }
 
 function SplitBody({ card, decorativeArt }: BodyProps<SplitCardBody>) {
+  const [main, adventure] = card.faces
+  if (card.mode === 'Adventure' && main && adventure) {
+    return (
+      <>
+        <CardArt card={card} decorative={decorativeArt} compact />
+        <TypeLine card={card} />
+        <div className={styles.adventurePages}>
+          <section>
+            <CardTitle name={adventure.name} cost={adventure.manaCost} />
+            <small>{adventure.typeLine}</small>
+            <RulesBox text={adventure.rulesText}>{renderRulesText(adventure.rulesText)}</RulesBox>
+          </section>
+          <RulesBox text={main.rulesText}>
+            <LiveRules card={{ ...card, rulesText: main.rulesText }} />
+          </RulesBox>
+        </div>
+        {main.powerToughness && (
+          <CreatureBadge pair={main.powerToughness} modified={card.modifiedStats} />
+        )}
+      </>
+    )
+  }
   return (
     <>
       <div className={styles.splitBody} data-split-mode={card.mode.toLowerCase()}>
