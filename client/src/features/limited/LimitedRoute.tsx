@@ -27,11 +27,17 @@ async function handlePlayMatch(
   launch: LimitedMatchLaunch,
   mode: 'draft' | 'sealed',
 ): Promise<void> {
-  await startAfterSaveCheck(() => {
-    const store = mode === 'draft' ? draftStore : sealedStore
-    store.reset()
-    greSession.startBrowser({ ...launch, gameType: mode, returnPath: `/play/limited?mode=${mode}` })
-  })
+  // The submitted deck is already saved. Consume the automatic launch before offering Resume,
+  // so returning to Limited cannot launch it again.
+  const store = mode === 'draft' ? draftStore : sealedStore
+  store.reset()
+  await startAfterSaveCheck(() =>
+    greSession.startBrowser({
+      ...launch,
+      gameType: mode,
+      returnPath: `/play/limited?mode=${mode}`,
+    }),
+  )
 }
 
 export function LimitedRoute() {

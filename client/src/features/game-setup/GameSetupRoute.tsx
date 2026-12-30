@@ -13,7 +13,7 @@ import {
   saveStoredDeck,
   STORAGE_KEY_GAME_OPPONENT,
 } from '@engine/runtime/gre-launch'
-import { requestBrowserStart } from '@engine/runtime/browser-start-gate'
+import { cancelBrowserStart, requestBrowserStart } from '@engine/runtime/browser-start-gate'
 import { usePreviousGameNotice } from '@engine/runtime/hooks'
 import { localStore } from '@shared/browser-storage'
 import { STORAGE_KEY_GAME_PLAYER } from '@shared/home'
@@ -209,6 +209,7 @@ export function GameSetupRoute() {
           }
         }}
         onStartDefault={handleDefaultGameStart}
+        onSetupChange={cancelBrowserStart}
         onGameTypeChange={(type) => {
           setDeckSelectionError(null)
           // A reload opens the format on screen with the deck remembered for it.

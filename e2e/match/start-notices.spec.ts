@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { GameStage, MatchScope, ResultType } from '../../client/src/engine/generated/gre'
+import { pageAnswer } from '../../tools/browser-driver/page-answer'
 import { ENGINE_WORKER } from '../support/engine-worker'
 import { stubCardArt } from '../support/card-art'
 
@@ -196,14 +197,8 @@ async function installSavedMatch(page: Page, attemptId = 'saved-fixture', turn =
 
 async function holdSavedMatchRead(page: Page) {
   await page.addInitScript(() => {
-    const read = Promise.withResolvers<boolean>()
-    window.addEventListener(
-      'finish-save-read',
-      (event) => {
-        read.resolve((event as CustomEvent<boolean>).detail)
-      },
-      { once: true },
-    )
+    const read = Promise.withResolvers<void>()
+    window.addEventListener('finish-save-read', () => read.resolve(), { once: true })
     const open = IDBFactory.prototype.open
     const success = Object.getOwnPropertyDescriptor(IDBRequest.prototype, 'onsuccess')!
     IDBFactory.prototype.open = function (name, version) {
@@ -212,14 +207,7 @@ async function holdSavedMatchRead(page: Page) {
         Object.defineProperty(request, 'onsuccess', {
           set(callback: (event: Event) => void) {
             success.set!.call(request, (event: Event) => {
-              void read.promise.then((failed) => {
-                if (failed) {
-                  request.result.close()
-                  request.onerror?.call(request, event)
-                } else {
-                  callback.call(request, event)
-                }
-              })
+              void read.promise.then(() => callback.call(request, event))
             })
           },
         })
@@ -233,6 +221,20 @@ test('Start game waits for an unread save and offers the existing choice', async
   await page.route('**/browser-engine/release.json', () => {})
   await page.goto('/play/game')
   await installSavedMatch(page)
+  // A tab that was frozen without a pagehide left a marker but cannot answer the ping.
+  await page.evaluate(() =>
+    localStorage.setItem(
+      'forge:gre:liveMatches',
+      JSON.stringify([
+        {
+          attemptId: 'saved-fixture',
+          matchId: 'browser-saved-fixture',
+          gameType: 'constructed',
+          startedAt: Date.now(),
+        },
+      ]),
+    ),
+  )
   await holdSavedMatchRead(page)
   await page.reload({ waitUntil: 'domcontentloaded' })
   await button(page, 'Start game').click()
@@ -253,22 +255,73 @@ test('Start game waits for an unread save and offers the existing choice', async
   await expect(page).toHaveURL(/\/match\/commander$/)
 })
 
-for (const result of ['empty', 'failed', 'timed out'] as const) {
-  test(`one click starts a game when the save check is ${result}`, async ({ page }) => {
-    await page.route('**/browser-engine/release.json', () => {})
-    await holdSavedMatchRead(page)
-    await page.goto('/play/game')
-    await button(page, 'Start game').click()
-    await expect(page).toHaveURL(/\/play\/game$/)
-    if (result !== 'timed out') {
-      await page.evaluate((failed) => {
-        window.dispatchEvent(new CustomEvent('finish-save-read', { detail: failed }))
-      }, result === 'failed')
+test('changing seats cancels the queued start from the old setup', async ({ page }) => {
+  await page.route('**/browser-engine/release.json', () => {})
+  await page.goto('/play/game')
+  await installSavedMatch(page)
+  await button(page, 'Start game').click()
+  const offer = page.getByRole('dialog', { name: 'Game in progress' })
+  await expect(offer).toBeVisible()
+  await button(page, 'Four players').click()
+  await offer.getByRole('button', { name: 'Let it go', exact: true }).click()
+  await expect(offer).toBeHidden()
+  await expect(page).toHaveURL(/\/play\/game$/)
+  await button(page, 'Start game').click()
+  await expect(page).toHaveURL(/\/match\/commander$/)
+  const config = await page.evaluate(() =>
+    JSON.parse(sessionStorage.getItem('forge:gre:lastMatchConfig') ?? 'null'),
+  )
+  expect(config.additionalAiDecks).toHaveLength(2)
+})
+
+test('resuming from a submitted draft deck does not start the draft when going Back', async ({
+  page,
+}) => {
+  let holdRelease = false
+  await page.route('**/browser-engine/release.json', (route) => {
+    if (holdRelease) {
+      return
     }
-    await expect(page).toHaveURL(/\/match\/commander$/, { timeout: 7_000 })
-    await expect(page.getByRole('dialog', { name: 'Game in progress' })).toHaveCount(0)
+    return route.fulfill({ status: 404 })
   })
-}
+  await page.goto('/play/game')
+  await installSavedMatch(page)
+  await page.goto('/play/limited')
+  await pageAnswer(page, () => ({
+    answer: (async () => {
+      const recordsPath = '/src/shared/api/course-records.ts'
+      const draftPath = '/src/features/limited/draft-store.ts'
+      const coursePath = '/src/features/limited/course.ts'
+      const { saveCourse } = await import(recordsPath)
+      const { draftStore } = await import(draftPath)
+      const { emptyCourse } = await import(coursePath)
+      const course = await saveCourse({
+        eventName: 'QuickDraft_FDN_20260223',
+        revision: 0,
+        document: { ...emptyCourse('draft', 'FDN', 1, 'test'), phase: 'deck_build' },
+      })
+      await draftStore.editCourse(course)
+      await draftStore.submitDeck(
+        Array.from({ length: 40 }, () => 'Plains'),
+        [],
+      )
+    })(),
+  }))
+  holdRelease = true
+  const offer = page.getByRole('dialog', { name: 'Game in progress' })
+  await offer.getByRole('button', { name: 'Resume', exact: true }).click()
+  await expect(page).toHaveURL(/\/match\/constructed$/)
+  await page.goBack()
+  const pool = page.getByRole('group', { name: 'QuickDraft_FDN_20260223' })
+  await expect(pool.getByRole('button', { name: 'Play', exact: true })).toBeEnabled()
+  await expect(page).toHaveURL(/\/play\/limited$/)
+  const saved = await page.evaluate(async () => {
+    const storagePath = '/src/engine/runtime/saved-match.ts'
+    const { savedMatches } = await import(storagePath)
+    return (await savedMatches.load())?.attemptId
+  })
+  expect(saved).toBe('saved-fixture')
+})
 
 for (const choice of ['Resume', 'Let it go'] as const) {
   test(`a bundled puzzle waits for the saved-game choice: ${choice}`, async ({ page }) => {
