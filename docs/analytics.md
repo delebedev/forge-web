@@ -108,39 +108,36 @@ tabs never load it. `client/src/shared/observability/session-replay.ts` is the w
   problem it shows, and heatmap rows (clicks, scrolls and mouse moves) after seven days.
 
 Match replay journals are separate product diagnostics. They contain one
-player seat's match traffic and every message the people in the game sent to the engine. The server's disk only holds a game until the replay archive
-has it, and is read through the operator routes; anyone with the bucket's key reads
-the archive. Both limits, 512 MiB in total and 32 MiB per match, are server-configurable.
+player seat's match traffic and every message the people in the game sent to the engine.
+Operator routes read the disk and archive; anyone with the bucket's key can read the archive.
+Both limits, 512 MiB in total and 32 MiB per match, are server-configurable.
 
 ### Replay archive
 
 With a bucket configured, the archive keeps every uploaded game for good
-(`server/replays/archive.ts`). Without one, games are deleted from the disk after 7 days.
+(`server/replays/archive.ts`). Without one, games stay on disk until deleted by an operator;
+the size limit still refuses uploads that do not fit.
 [Four settings](deployment.md#what-one-server-needs)
 name it. Any S3-compatible bucket works; keep it private, with a key
 that reaches only that bucket.
 
-- **When:** each minute, one at a time, games that ended and games silent for 30
-  minutes, once an [older server](deployment.md#replace-it) has
-  stopped.
-- **Leaving the disk:** a finished game as soon as the archive has it, an unfinished one when
-  the archive has it and 6 hours passed since its last chunk. A chunk that arrives during the
-  copy keeps the game on disk until it is copied again.
-- **Who played:** the server's disk keeps the device and attempt id while a game uploads, to
-  check who may add to it. The archived file and the operator export hold none of them. They keep what
-  runs the game again: seed, decks, inputs and engine build.
+- **When:** each minute, one at a time, games that ended and games silent for six hours,
+  once an [older server](deployment.md#replace-it) has stopped.
+- **Leaving the disk:** only once the archive confirms it holds the game. A chunk that
+  arrives during the copy can keep the game on disk until the updated game is due again.
+- **Who played:** the disk journal keeps the device and attempt IDs to check who may add to it.
+  Without an archive, those IDs stay on disk until an operator deletes the game. The archived file
+  and operator export omit both IDs and keep what runs the game again: seed, decks, inputs and engine build.
 - **What:** `<yyyy>/<mm>/<dd>/<match>.jsonl.zst`, dated by the game's first upload. The first line is the header and status, the later lines
-  are the uploaded chunks. A game that goes on replaces its file; a shorter copy never
-  replaces a longer one.
+  are the uploaded chunks. After a game leaves the disk, a later chunk cannot continue it,
+  but a resent start can make a new journal. A shorter copy never replaces a longer one.
 - **Reading a game:** `GET /api/operator/replays/<match>` with the operator token looks on disk, then
   for the most complete file in the archive, under each day since its first game.
   `bun tools/dev/open-archived-replay.ts <file>` writes the `.greplay.json` the operator
   export would give.
-- **Failures:** the journal's commit record says which state the archive holds, so a failed
-  upload or a restart leaves the game due; a game that failed is tried again after the
-  others. `/api/health` reports `replayArchive`: the games `pending`; since the start, the
-  games archived (`archived`, a resumed game again) and the failed attempts (`failures`, a game that
-  keeps failing each time).
+- **Failures:** a failed upload leaves the journal on disk and is retried after other due games.
+  `/api/health` reports `replayArchive`: due games still on disk (`pending`), games confirmed
+  by the archive since startup (`archived`), and failed attempts since startup (`failures`).
 - **Load:** a journal is parsed only when the archive already has a copy to compare with, and decompression and compression run off the
   main thread.
 - **Deleting a game:** `DELETE /api/operator/replays/<match>` with the operator token removes it from disk
@@ -152,7 +149,7 @@ that reaches only that bucket.
 Replay storage runs one operation at a time, with at most eight admitted requests waiting.
 Beyond that it answers HTTP 503 with `Retry-After: 10`. A chunk that would exceed the
 total limit gets 503 with `Retry-After: 60`: nothing is deleted to make room, so uploads
-wait until the archive has taken games off the disk. The browser keeps what it could not
+wait for the archive or an operator to remove a game. The browser keeps what it could not
 send and tries again; the match is not affected.
 A browser journal is append-only: each chunk is stored as one gzip member, so an
 upload costs the chunk's size rather than the journal's. The journal's metadata
@@ -160,8 +157,8 @@ holds its header, merged status and committed length; it is the commit record,
 and bytes past that length are discarded by the next append. Export merges the members into
 ordinary JSON. The per-match limit applies to decoded JSON, while the total
 counts stored bytes including metadata.
-Maintenance runs at startup and hourly. It deletes the games that may leave, removes
-writes that never finished and counts the bytes in use again. It keeps a journal whose
+Maintenance runs at startup and hourly. It removes writes that never finished
+and counts the bytes in use again. It keeps a journal whose
 commit record it cannot read. The replay directory is exclusively server-owned.
 
 Browser-local replay journals use the same viewer format but originate in the
@@ -257,8 +254,9 @@ an invalid checker reply (`checker_invalid_reply`), and a browser that cannot ru
 ### Which game an event is about
 
 `match_id` is made for statistics: `stats-` and the id of the game's first attempt. A reload, a resume,
-"Recover game" and a lost page keep it, so the events of one game share it. The stored game has no attempt id, and no
-event carries the game's seed, so ordinary statistics never lead to a stored game.
+"Recover game" and a lost page keep it, so the events of one game share it. The disk journal can be
+matched to statistics by its attempt ID while it remains on disk. Archived games and operator exports
+omit the attempt ID, and no event carries the game's seed.
 
 Events that report a fault also carry `stored_match_id`, the id the game is stored and exported under:
 

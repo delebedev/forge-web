@@ -38,12 +38,8 @@ const SEGMENT = '.browser-0.chunks.gz'
 const HOUR_MS = 60 * 60_000
 const MIN_REPLAY_BYTES = 64 * 1024
 const MAX_QUEUED_OPERATIONS = 8
-/** A match without an end is archived once it has been silent this long. */
-const ABANDONED_MS = 30 * 60_000
-/** An archived match without an end stays this long after its last chunk, for the player to go on with it. */
-const RESUMABLE_MS = 6 * HOUR_MS
-/** How long matches stay when no archive takes them. */
-const UNARCHIVED_RETENTION_MS = 7 * 24 * HOUR_MS
+/** A match without an end can continue until it has been silent this long. */
+const ABANDONED_MS = 6 * HOUR_MS
 /** A younger uncommitted file may be one that another server, about to stop, is still writing. */
 const UNCOMMITTED_MS = 15 * 60_000
 
@@ -75,9 +71,11 @@ export interface ReplayStoreConfig {
   root: string
   maxBytes?: number
   maxMatchBytes?: number
-  /** Whether an archive takes the matches; without one they expire. */
-  archived?: boolean
 }
+
+type ReplayActivity = { complete: boolean; lastWriteMs: number }
+const isDue = (activity: ReplayActivity | undefined, now: number) =>
+  activity !== undefined && (activity.complete || now - activity.lastWriteMs >= ABANDONED_MS)
 
 /** One journal as committed, for the archive to copy outside the storage queue. */
 export interface ArchivableReplay {
@@ -102,21 +100,18 @@ export interface ReplayStorageHealth {
 export class MatchReplayStore {
   private readonly root: string
   private readonly maxMatchBytes: number
-  private readonly archived: boolean
   private readonly now: () => number
   private readonly quota: ReplayQuota
   private queue: Promise<unknown> = Promise.resolve()
   private queued = 0
   private closed = false
-  /** Matches the archive does not hold as stored. */
-  private readonly unarchived = new Map<string, { complete: boolean; lastWriteMs: number }>()
+  private readonly activity = new Map<string, ReplayActivity>()
   private maintenance: ReturnType<typeof setInterval> | null = null
 
   constructor(config: ReplayStoreConfig, now: () => number = Date.now) {
     this.root = config.root
     const maxBytes = config.maxBytes ?? 512 * 1024 * 1024
     this.maxMatchBytes = config.maxMatchBytes ?? 32 * 1024 * 1024
-    this.archived = config.archived ?? false
     this.now = now
     if (maxBytes < MIN_REPLAY_BYTES) {
       throw new Error(`Replay storage quota must be at least ${MIN_REPLAY_BYTES} bytes`)
@@ -179,25 +174,23 @@ export class MatchReplayStore {
     return this.submit(() => this.cleanupFiles())
   }
 
-  /** Matches waiting to be archived. */
-  get pending(): number {
-    return this.unarchived.size
-  }
-
   dueForArchive(): string[] {
-    const silentSince = this.now() - ABANDONED_MS
-    return [...this.unarchived]
-      .filter(([, { complete, lastWriteMs }]) => complete || lastWriteMs <= silentSince)
+    const now = this.now()
+    return [...this.activity]
+      .filter(([, activity]) => isDue(activity, now))
       .map(([matchId]) => matchId)
   }
 
-  /** Null when the match was removed. */
+  /** Null when the match was removed or is no longer due. */
   readForArchive(matchId: string): Promise<ArchivableReplay | null> {
     return this.enqueue(async () => {
+      if (!isDue(this.activity.get(matchId), this.now())) {
+        return null
+      }
       const metadata = await this.readMetadata(matchId)
       if (!metadata) {
         // Another server on this folder removed it.
-        this.unarchived.delete(matchId)
+        this.activity.delete(matchId)
         return null
       }
       const { journal } = metadata
@@ -210,24 +203,21 @@ export class MatchReplayStore {
     })
   }
 
-  /** The archive holds this version: a finished match leaves the disk. One that went on meanwhile stays due. */
-  markArchived({ matchId, journal }: ArchivableReplay): Promise<void> {
+  /** The archive holds this version. A match that went on during the copy stays on disk. */
+  removeArchived({ matchId, createdAtMs, journal }: ArchivableReplay): Promise<void> {
     return this.enqueue(async () => {
       if (this.closed) {
         // The next server may be writing this journal. It archives the match again under the same key.
         return
       }
       const metadata = await this.readMetadata(matchId)
-      if (!metadata || JSON.stringify(metadata.journal) !== JSON.stringify(journal)) {
-        return
-      }
-      if (journal.status.complete) {
+      if (
+        metadata?.createdAtMs === createdAtMs &&
+        JSON.stringify(metadata.journal) === JSON.stringify(journal) &&
+        isDue(this.activity.get(matchId), this.now())
+      ) {
         await this.remove(matchId)
-        return
       }
-      const next: JournalMetadata = { ...metadata, archived: true }
-      await this.quota.write(this.metadataFile(matchId), utf8(JSON.stringify(next)))
-      this.unarchived.delete(matchId)
     })
   }
 
@@ -353,11 +343,7 @@ export class MatchReplayStore {
       decodedBytes,
     }
     const base = metadata ?? { deviceId, createdAtMs: this.now() }
-    await this.appendJournal(matchId, prior?.bytes ?? 0, member, {
-      ...base,
-      journal,
-      archived: false,
-    })
+    await this.appendJournal(matchId, prior?.bytes ?? 0, member, { ...base, journal })
     return journal.seq
   }
 
@@ -385,7 +371,7 @@ export class MatchReplayStore {
     }
     // The metadata write commits the appended member; the acknowledgement follows it.
     await this.quota.write(this.metadataFile(matchId), metadataBytes)
-    this.unarchived.set(matchId, {
+    this.activity.set(matchId, {
       complete: metadata.journal.status.complete,
       lastWriteMs: this.now(),
     })
@@ -451,7 +437,7 @@ export class MatchReplayStore {
   private async remove(matchId: string) {
     await this.quota.delete(this.metadataFile(matchId))
     await this.quota.delete(this.segmentFile(matchId))
-    this.unarchived.delete(matchId)
+    this.activity.delete(matchId)
   }
 
   private async cleanupFiles(): Promise<void> {
@@ -465,10 +451,10 @@ export class MatchReplayStore {
           log.error(`Replay cleanup failed (matchId=${matchId})`, {}, cause)
         }
       }
-      for (const matchId of this.unarchived.keys()) {
+      for (const matchId of this.activity.keys()) {
         // Another server on this folder removed it.
         if (!stored.has(matchId)) {
-          this.unarchived.delete(matchId)
+          this.activity.delete(matchId)
         }
       }
     } finally {
@@ -479,25 +465,19 @@ export class MatchReplayStore {
   private async cleanupMatch(matchId: string) {
     const segment = this.segmentFile(matchId)
     const lastWriteMs = (await stat(segment)).mtimeMs
-    const silentMs = this.now() - lastWriteMs
     const metadata = await this.readMetadata(matchId)
     if (metadata === null) {
       // A segment without a commit record holds no acknowledged chunk.
-      if (silentMs >= UNCOMMITTED_MS) {
+      if (this.now() - lastWriteMs >= UNCOMMITTED_MS) {
         await this.quota.delete(segment)
       }
       return
     }
-    const { complete } = metadata.journal.status
-    const leaves = metadata.archived
-      ? silentMs >= RESUMABLE_MS
-      : !this.archived && this.now() >= metadata.createdAtMs + UNARCHIVED_RETENTION_MS
-    if (leaves) {
-      await this.remove(matchId)
-    } else if (!metadata.archived) {
-      const known = this.unarchived.get(matchId)?.lastWriteMs ?? 0
-      this.unarchived.set(matchId, { complete, lastWriteMs: Math.max(known, lastWriteMs) })
-    }
+    const known = this.activity.get(matchId)?.lastWriteMs ?? 0
+    this.activity.set(matchId, {
+      complete: metadata.journal.status.complete,
+      lastWriteMs: Math.max(known, lastWriteMs),
+    })
   }
 
   private async storedMatches(): Promise<string[]> {
