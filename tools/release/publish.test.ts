@@ -46,7 +46,7 @@ test.each([
   ['on', 'send', 'release abc 1700000000 SIZE CLAIM', 0, 'Released abc'],
   [
     'on',
-    'ends Waits for the train: changes the server',
+    'ends Waits: changes the server while a shared-draft game runs',
     'release abc 1700000000 SIZE CLAIM',
     0,
     '',
