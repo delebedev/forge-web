@@ -306,6 +306,7 @@ export const PressAcrossResize: Story = {
     await frame()
     await frame()
     await pressAcross(plate(root, 3)!.querySelector<HTMLElement>('.row')!)
-    await expect(args.onLegalAction).toHaveBeenCalledExactlyOnceWith(cast)
+    await expect(args.onLegalAction).toHaveBeenCalledTimes(1)
+    await expect(args.onLegalAction).toHaveBeenCalledWith(cast)
   },
 }
