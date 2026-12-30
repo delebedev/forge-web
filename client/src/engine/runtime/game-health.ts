@@ -12,6 +12,8 @@ import { engineDeviceClass } from '../worker/browser-runtime'
 type Failed = Extract<GameHealthMessage, { event: 'game.failed' }>
 type Refusal = 'deck-rejected' | 'stale-release' | 'unsupported'
 export type FaultReason = Exclude<Failed['reason'], Refusal>
+/** Players in the game, the computer's included, and how many of them are people. */
+export type GameSize = { seats: number; people: number }
 /**
  * `statsId` stays on the page: it is the same game's through a retry, a resume, a rejoin and
  * Recover game. A guest learns the stored game's id only once the host deals them in.
@@ -20,6 +22,7 @@ export type HealthGame = {
   statsId?: string | undefined
   matchId?: string | undefined
   gameType: string
+  size: GameSize | undefined
 }
 
 /** The release on which this tab last lost a game; a reload keeps it. */
@@ -79,6 +82,8 @@ export class GameHealth {
   private launch: { game: string | undefined; at: number } | null = null
   /** The failure an automatic retry is working on. */
   private retry: { game: HealthGame; reason: FaultReason } | null = null
+  /** The table's latest game: a guest's board cannot tell who plays, so its size comes from here. */
+  table: HealthGame | null = null
   private readonly finished = new Set<string | undefined>()
   private readonly over = new Set<string | undefined>()
   private readonly shown = new Set<string | undefined>()
@@ -126,7 +131,7 @@ export class GameHealth {
   }
 
   /** The player gave up on the game; a failure being retried is final then. */
-  left(game: HealthGame): void {
+  left(game: Pick<HealthGame, 'statsId'>): void {
     this.settleRetry(game, false)
   }
 
@@ -169,11 +174,11 @@ export class GameHealth {
     }
   }
 
-  private settleRetry(game: HealthGame, saved: boolean): void {
+  private settleRetry(game: Pick<HealthGame, 'statsId'>, saved: boolean): void {
     if (this.retry && this.retry.game.statsId === game.statsId) {
-      const { reason } = this.retry
+      const { reason, game: lost } = this.retry
       this.retry = null
-      this.fail(game, reason, saved)
+      this.fail(lost, reason, saved)
     }
   }
 
@@ -207,6 +212,7 @@ export class GameHealth {
 
   private report(game: HealthGame, outcome: object): void {
     const { browser_family, browser_version, os_family } = browserEnvironment()
+    const { size } = this.table && this.table.statsId === game.statsId ? this.table : game
     this.send({
       ...outcome,
       page_release: ANALYTICS_RELEASE,
@@ -215,6 +221,7 @@ export class GameHealth {
       os: os_family,
       device: engineDeviceClass(),
       game_type: game.gameType,
+      ...size,
     })
   }
 }

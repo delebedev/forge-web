@@ -1813,13 +1813,14 @@ export class GreSessionStore {
         this.reportFailure(crash, diagnostic, context, reporting)
       }
     }
+    const game = context && browserHealthGame(config)
     const lost = () => {
-      if (context) {
-        gameHealth.failed(context, diagnostic.category)
+      if (game) {
+        gameHealth.failed(game, diagnostic.category)
       }
     }
-    if (context) {
-      gameHealth.retrying(context, diagnostic.category)
+    if (game) {
+      gameHealth.retrying(game, diagnostic.category)
     }
     this.browserWatchdog?.stop()
     const saved = await untilAborted(

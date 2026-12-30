@@ -23,13 +23,17 @@ import type { GreStore } from './gre-store'
 import { MemorySavedMatches } from './saved-match'
 import type { GreStartConfig } from './start'
 
-const COMMON = ['event', 'page_release', 'browser', 'browser_version', 'os', 'device', 'game_type']
+const COMMON = [
+  ...['event', 'page_release', 'browser', 'browser_version', 'os', 'device'],
+  ...['game_type', 'seats', 'people'],
+]
 const FIELDS: Record<string, string[]> = {
   'game.ready': [...COMMON, 'load_ms'],
   'game.failed': [...COMMON, 'phase', 'reason', 'saved', 'first_in_tab', 'match_id'],
   'game.ended': [...COMMON, 'turn', 'max_wait_ms'],
 }
 
+const size = { seats: 2, people: 1 }
 const MATCH = 'browser-00000000-0000-4000-8000-000000000000'
 
 type Message = Record<string, unknown>
@@ -177,7 +181,15 @@ test('a game that plays through sends ready and ended once each', async () => {
   // The engine may still fall over behind the result: that game is over, not lost.
   await crash()
   expect(outcomes()).toEqual(['game.ready', 'game.ended'])
-  expect(sent[1]).toMatchObject({ turn: 9, game_type: 'constructed' })
+  expect(sent[1]).toMatchObject({ turn: 9, game_type: 'constructed', ...size })
+})
+
+test('a Commander game against three computers says how many play', async () => {
+  await start({ gameType: 'commander', additionalAiDecks: ['60 Swamp', '60 Island'] })
+  decide(1)
+  end()
+  const four = { game_type: 'commander', seats: 4, people: 1 }
+  expect(sent).toMatchObject([four, four])
 })
 
 test('a start that fails twice sends one failure', async () => {
@@ -197,11 +209,11 @@ test('a start its automatic retry saved sends the failure, marked saved, and rea
 
 test('only the first game a tab loses is marked, whatever was saved, refused or the host’s before', () => {
   const fail = (reason: FaultReason) => {
-    const game = { statsId: crypto.randomUUID(), matchId: MATCH, gameType: 'constructed' }
+    const game = { statsId: crypto.randomUUID(), matchId: MATCH, gameType: 'constructed', size }
     gameHealth.launching(game)
     gameHealth.failed(game, reason)
   }
-  const rescued = { statsId: crypto.randomUUID(), matchId: MATCH, gameType: 'constructed' }
+  const rescued = { statsId: crypto.randomUUID(), matchId: MATCH, gameType: 'constructed', size }
   gameHealth.launching(rescued)
   gameHealth.retrying(rescued, 'asset')
   gameHealth.ready(rescued)
@@ -232,7 +244,7 @@ test('a game lost while offline leaves the mark to the next one', () => {
   connect(false)
   const lose = (reason: FaultReason) =>
     gameHealth.failed(
-      { statsId: crypto.randomUUID(), matchId: MATCH, gameType: 'constructed' },
+      { statsId: crypto.randomUUID(), matchId: MATCH, gameType: 'constructed', size },
       reason,
     )
   lose('connection')

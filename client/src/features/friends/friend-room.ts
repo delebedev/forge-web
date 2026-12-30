@@ -42,6 +42,8 @@ const noVotes = { mine: null, theirs: null }
 const selectionError =
   'We couldn’t start the game with those decks. Check your list or try a starter deck.'
 
+const TWO = { seats: 2, people: 2 }
+
 export class FriendRoom {
   private state: RoomState
   private listeners = new Set<() => void>()
@@ -281,13 +283,13 @@ export class FriendRoom {
         break
       case 'loading':
         if (!host && phase !== 'playing') {
-          this.health.open(round + 1, this.state.format, true)
+          this.health.open(round + 1, this.state.format, true, TWO)
           this.update({ phase: 'loading' })
         }
         break
       case 'start':
         if (!host && message.round > round && (phase === 'loading' || phase === 'connecting')) {
-          this.health.open(message.round, message.format, phase === 'loading')
+          this.health.open(message.round, message.format, phase === 'loading', TWO)
           this.game.join(message.round, message.format, message.matchId, this.health.attemptId)
           markPlayed()
           this.update({

@@ -72,6 +72,10 @@ several people's failures from one person's retries without saying who failed: c
 many tabs were hit. It is `false` for a saved or refused game and for `reason=host`. The count is a
 lower bound: a message that is lost takes the mark with it, unless the browser knew it was offline.
 
+`seats` is how many play, the computer's players included, and `people` how many of those are people:
+2 and 1 for a game against one computer, 4 and 3 for three friends and a computer. Both are missing
+when the page never reached its table.
+
 At a table each person's page sends its own messages, so four people at one table are four games.
 
 - `reason=host`: the page that runs the game broke, reloaded or stayed away. That page itself names

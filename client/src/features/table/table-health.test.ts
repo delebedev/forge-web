@@ -349,6 +349,25 @@ test('a deal tried again under the same number is a new start', () => {
   expect(outcomes()).toEqual([failed('start', 'host'), failed('start', 'host')])
 })
 
+test('two friends and a computer are three players, two of them people, to the end of the game', () => {
+  open()
+  const seats = [seat(HOST), seat(GUEST), seat(3, { kind: 'computer' }), empty(4)]
+  Socket.last.say(lobby(GUEST))
+  Socket.last.say(table(GUEST, 'starting', 1, { seats }))
+  Socket.last.play(1)
+  hand(GUEST)
+  // Somebody new took the free seat meanwhile.
+  Socket.last.say(
+    table(GUEST, 'playing', 1, { seats: [...seats.slice(0, 3), seat(4, { player: null })] }),
+  )
+  finish()
+  expect(outcomes()).toEqual(['game.ready', 'game.ended'])
+  expect(sent).toMatchObject([
+    { seats: 3, people: 2 },
+    { seats: 3, people: 2 },
+  ])
+})
+
 test('a table that never answers is a failed start; an old invite or a full table is not', () => {
   const now = spyOn(Date, 'now')
   clock = now
@@ -359,6 +378,7 @@ test('a table that never answers is a failed start; an old invite or a full tabl
   Socket.last.drop()
   expect(outcomes()).toEqual([failed('start', 'connection')])
   expect(sent[0]).toMatchObject({ game_type: 'unknown' })
+  expect(sent[0]).not.toHaveProperty('seats')
 
   sent = []
   for (const reason of ['gone', 'full', 'started', 'hosting'] as const) {
