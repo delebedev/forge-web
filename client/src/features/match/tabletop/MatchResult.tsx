@@ -24,8 +24,7 @@ export function useResultPresentation(board: BoardSnapshot, winHoldMs: number) {
     outcome &&
     typeof matchMedia !== 'undefined' &&
     matchMedia('(prefers-reduced-motion: reduce)').matches
-  const immediate = winHoldMs === 0 || reduced
-  const holding = outcome?.viewerResult === 'win' && !immediate && shown?.outcome !== outcome
+  const holding = outcome?.viewerResult === 'win' && winHoldMs > 0 && shown?.outcome !== outcome
   const lagging = board.presentation?.lagging ?? false
 
   useEffect(() => {
@@ -40,12 +39,12 @@ export function useResultPresentation(board: BoardSnapshot, winHoldMs: number) {
     return () => window.clearTimeout(timer)
   }, [holding, lagging, outcome, winHoldMs])
 
-  const settled = immediate || (shown?.outcome === outcome && shown.settled)
+  const settled = winHoldMs === 0 || reduced || (shown?.outcome === outcome && shown.settled)
   return {
     holding,
     settled,
     settle: () => {
-      if (!settled) {
+      if (holding || !settled) {
         setShown({ outcome, settled: true })
       }
     },

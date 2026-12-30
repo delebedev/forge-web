@@ -1,11 +1,6 @@
 import { ResultReason } from '@engine/generated/gre'
 import type { BoardSnapshot } from '@engine/runtime/snapshot'
-import {
-  finalBoardDetail,
-  reachedLimit,
-  tableResult,
-  type GameOutcome,
-} from '@engine/state/gre-outcome'
+import { finalBoardDetail, reachedLimit, type GameOutcome } from '@engine/state/gre-outcome'
 import { commanderDamageFrom } from '@engine/state/seat-state'
 import { commanderNames, winnerName, type PlayerNames } from './player-names'
 
@@ -52,16 +47,22 @@ export function resultSummary(
 ): Summary {
   const { title, reason, viewerResult } = outcome
   const labels = names ?? commanderNames(board)
-  const table = board.seatBoards && tableResult(outcome, winnerName(board, outcome, labels))
+  const table = board.seatBoards
+  const winner = table && winnerName(board, outcome, labels)
   if (viewerResult === 'unknown') {
-    return { title: table?.title ?? title }
+    return { title: winner ? `${winner} wins` : table ? 'Game over' : title }
   }
   if (viewerResult === 'draw') {
     return { title, detail: reason === ResultReason.Loop ? 'The game ended in a loop.' : undefined }
   }
   const won = viewerResult === 'win'
-  if (!won && table) {
-    return table
+  if (winner) {
+    return { title, detail: `${winner} won the game.` }
+  }
+  const fallback = !won && table ? { title, detail: 'The computers won the game.' } : { title }
+  // At a private table the last player out may have lost for a different reason.
+  if (!won && table && names) {
+    return fallback
   }
   if (reason === ResultReason.Concede) {
     return {
@@ -77,7 +78,7 @@ export function resultSummary(
     return { title, detail: won ? 'Your opponent ran out of time.' : 'You ran out of time.' }
   }
   if (reason !== ResultReason.Game) {
-    return { title }
+    return fallback
   }
   if (won) {
     const finish = commanderFinish(board, labels)
@@ -99,5 +100,5 @@ export function resultSummary(
       return { title, detail: `${names.get(board.opponentSeatId)} won the game.` }
     }
   }
-  return { title }
+  return fallback
 }

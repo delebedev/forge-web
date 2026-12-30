@@ -11,7 +11,8 @@
 .result[open] {display:flex;flex-direction:column}
 .result::backdrop {background:transparent}
 /* Puzzle objectives and the board menu remain available between attempts. */
-.result[data-result=puzzle] {position:absolute;z-index:24;pointer-events:none}
+.result[data-result=puzzle] {position:absolute;z-index:24}
+.result[data-result=puzzle]:not([data-enter]) {pointer-events:none}
 .result[data-result=puzzle] .footer {pointer-events:auto}
 .body {
   display:flex; flex:1 0 auto; align-items:center; box-sizing:border-box;
