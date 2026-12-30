@@ -66,8 +66,8 @@ internal fun CardRepository.importWebDecklist(
 
 /**
  * A source line is safe to edit when reading each line on its own yields the same ordered
- * entries as reading the whole list, ignoring sections set by context. In particular, this
- * lets the retry keep MTGO's blank line without deciding what section it means here.
+ * entries as reading the whole list, ignoring sections set by context. The retry keeps such a
+ * line as it was pasted and writes it under the section this first reading gave it.
  */
 private fun Decklist.independentSourceLines(text: String): List<Int>? {
     val lines = mutableListOf<Int>()

@@ -1,5 +1,10 @@
 import { expect, test, type Page } from '@playwright/test'
-import { GameStage, MatchScope, ResultType } from '../../client/src/engine/generated/gre'
+import {
+  ClientMessageType,
+  GameStage,
+  MatchScope,
+  ResultType,
+} from '../../client/src/engine/generated/gre'
 import { pageAnswer } from '../../tools/browser-driver/page-answer'
 import { ENGINE_WORKER } from '../support/engine-worker'
 import { stubCardArt } from '../support/card-art'
@@ -158,40 +163,48 @@ test('a page the live engine keeps refusing offers a reload, not a retry', async
 })
 
 async function installSavedMatch(page: Page, attemptId = 'saved-fixture', turn = 3) {
-  await page.evaluate(
-    async ({ attemptId, turn }) => {
-      const db = await new Promise<IDBDatabase>((resolve, reject) => {
-        const open = indexedDB.open('forge-saved-match', 1)
-        open.onupgradeneeded = () => {
-          open.result.createObjectStore('meta')
-          open.result.createObjectStore('inputs')
-        }
-        open.onsuccess = () => resolve(open.result)
-        open.onerror = () => reject(open.error)
-      })
-      const write = db.transaction('meta', 'readwrite')
-      const now = Date.now()
-      write.objectStore('meta').put(
-        {
-          attemptId,
-          config: {
-            gameType: 'constructed',
-            execution: 'browser',
+  await pageAnswer(
+    page,
+    ({ attemptId, turn, type }) => ({
+      answer: (async () => {
+        const wirePath = '/src/engine/wire/gre-proto.ts'
+        const { buildGreWrapper } = await import(wirePath)
+        // This fixture represents a game with a recorded answer, not just a handshake.
+        const input = await buildGreWrapper({ type, respId: 2, gameStateId: 1 })
+        const db = await new Promise<IDBDatabase>((resolve, reject) => {
+          const open = indexedDB.open('forge-saved-match', 1)
+          open.onupgradeneeded = () => {
+            open.result.createObjectStore('meta')
+            open.result.createObjectStore('inputs')
+          }
+          open.onsuccess = () => resolve(open.result)
+          open.onerror = () => reject(open.error)
+        })
+        const write = db.transaction(['meta', 'inputs'], 'readwrite')
+        const now = Date.now()
+        write.objectStore('meta').put(
+          {
             attemptId,
-            deckId: 'precon:Red Burn',
-            matchId: `browser-${attemptId}`,
+            config: {
+              gameType: 'constructed',
+              execution: 'browser',
+              attemptId,
+              deckId: 'precon:Red Burn',
+              matchId: `browser-${attemptId}`,
+            },
+            startedAt: now,
+            savedAt: now,
+            turn,
+            checkpoint: null,
           },
-          startedAt: now,
-          savedAt: now,
-          turn,
-          checkpoint: null,
-        },
-        'current',
-      )
-      await new Promise((resolve) => (write.oncomplete = resolve))
-      db.close()
-    },
-    { attemptId, turn },
+          'current',
+        )
+        write.objectStore('inputs').put(input, [attemptId, 0])
+        await new Promise((resolve) => (write.oncomplete = resolve))
+        db.close()
+      })(),
+    }),
+    { attemptId, turn, type: ClientMessageType.PerformActionResp },
   )
 }
 

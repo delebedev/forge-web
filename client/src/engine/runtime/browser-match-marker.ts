@@ -221,8 +221,23 @@ export class LiveMatchMarkers {
   async reportLost(
     arrival: PageArrival,
     currentEngineBuild: () => Promise<string | undefined>,
+    canJudgeSave?: (writer?: string) => Promise<boolean>,
   ): Promise<void> {
-    const found = this.read().filter((marker) => !this.live.has(marker.attemptId))
+    let found = this.read().filter((marker) => !this.live.has(marker.attemptId))
+    if (canJudgeSave && found.length) {
+      const reportable = await Promise.all(
+        found.map((marker) => canJudgeSave(marker.frontendBuild)),
+      )
+      const writers = new Map(
+        found.flatMap((marker, index) =>
+          reportable[index] ? [[marker.attemptId, marker.frontendBuild] as const] : [],
+        ),
+      )
+      found = this.read().filter(
+        (marker) =>
+          writers.has(marker.attemptId) && writers.get(marker.attemptId) === marker.frontendBuild,
+      )
+    }
     const unclaimed = found.filter((marker) => !marker.gone).map((marker) => marker.attemptId)
     const claimed = new Set<string>()
     if (unclaimed.length > 0 && this.page.channel) {
@@ -234,13 +249,16 @@ export class LiveMatchMarkers {
       this.page.channel.post({ type: 'ping', attemptIds: unclaimed })
       await this.page.wait(PING_MS)
     }
-    const stored = new Set(this.read().map((marker) => marker.attemptId))
-    const lost = found.filter(
-      (marker) =>
-        stored.has(marker.attemptId) &&
+    const stored = new Map(this.read().map((marker) => [marker.attemptId, marker]))
+    const lost = found.filter((marker) => {
+      const current = stored.get(marker.attemptId)
+      return (
+        current?.startedAt === marker.startedAt &&
+        current.gone === marker.gone &&
         !claimed.has(marker.attemptId) &&
-        !this.live.has(marker.attemptId),
-    )
+        !this.live.has(marker.attemptId)
+      )
+    })
     if (lost.length === 0) {
       return
     }

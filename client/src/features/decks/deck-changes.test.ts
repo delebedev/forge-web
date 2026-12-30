@@ -55,6 +55,21 @@ test.each([
   expect(rows.map((row) => row.name).sort()).toEqual([...side.slice(0, -1), name].sort())
 })
 
+test('a name settled in the main deck leaves a sideboard legend where it is', () => {
+  const deck: DeckContent = {
+    name: 'Imported Commander deck',
+    format: 'Commander',
+    cards: [card('Mountain', 98), card('Krenko, Mob Bos', 1, false)],
+    sideboard: [card('Tymna the Weaver', 1)],
+    commandZone: [],
+  }
+  const canLead = (name: string) => LEGENDS.includes(name)
+  const found = replaceUnknown(deck, 'Krenko, Mob Bos', card('Krenko, Mob Boss', 1), canLead)
+  expect(found.commandZone).toEqual([])
+  expect(found.cards.map(({ name }) => name).sort()).toEqual(['Krenko, Mob Boss', 'Mountain'])
+  expect(found.sideboard).toMatchObject([{ name: 'Tymna the Weaver', quantity: 1 }])
+})
+
 test('a card dropped from the sideboard stays in the main deck', () => {
   const bolts = [card('Lightning Bolt', 4)]
   const deck: DeckContent = {

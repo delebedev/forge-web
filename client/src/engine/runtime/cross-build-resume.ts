@@ -6,6 +6,7 @@ import {
 import type { SavedMatch, SavedMatchStorage } from './saved-match'
 import { savedPlan } from './saved-match-plan'
 import { untilAborted } from './saved-match-idb'
+import type { CrossBuildVerificationFailure } from '@shared/observability/analytics'
 
 export const CROSS_BUILD_RESUME_MS = 60_000
 
@@ -26,11 +27,8 @@ export function isCrossBuildSolo(saved: SavedMatch): boolean {
 }
 
 const knownEngineId = (id: unknown) => typeof id === 'string' && /^[0-9a-f]{64}$/.test(id)
-const unverified = () =>
-  new BrowserRecoveryError(
-    'The save does not have a verifiable cross-build checkpoint.',
-    'cross-build-unverified',
-  )
+const unverified = (reason: CrossBuildVerificationFailure) =>
+  new BrowserRecoveryError('The save does not have a verifiable cross-build checkpoint.', reason)
 
 export class ResumeTrial {
   selected: boolean | null = null
@@ -52,7 +50,7 @@ export class ResumeTrial {
     // Keep the ordinary budget until the manifest actually identifies the destination.
     const destination = (this.destination = await untilAborted(releaseId(), signal))
     if (!knownEngineId(destination) || !knownEngineId(this.saved.config.engineBuild)) {
-      throw unverified()
+      throw unverified('cross-build-engine-unknown')
     }
     this.selected = destination !== this.saved.config.engineBuild
     if (!this.selected) {
@@ -76,37 +74,54 @@ export async function crossBuildPlan(
 ) {
   signal.throwIfAborted()
   const { config, checkpoint, aiCuts } = saved
+  if (!knownEngineId(config.engineBuild) || !knownEngineId(to)) {
+    throw unverified('cross-build-engine-unknown')
+  }
   if (
     !isCrossBuildSolo(saved) ||
-    !knownEngineId(config.engineBuild) ||
-    !knownEngineId(to) ||
     to === config.engineBuild ||
     !Number.isSafeInteger(config.seed) ||
     !config.seat1Deck ||
-    !config.seat2Deck ||
+    !config.seat2Deck
+  ) {
+    throw unverified('cross-build-ineligible')
+  }
+  if (
     !checkpoint ||
     !checkpoint.request?.msgId ||
     !Number.isSafeInteger(checkpoint.stateId) ||
     checkpoint.stateId <= 0 ||
     typeof checkpoint.fingerprint !== 'string' ||
-    !checkpoint.fingerprint ||
+    !checkpoint.fingerprint
+  ) {
+    throw unverified('cross-build-checkpoint-missing')
+  }
+  if (
     checkpoint.random == null ||
     !Number.isSafeInteger(checkpoint.random) ||
-    checkpoint.random < 0 ||
+    checkpoint.random < 0
+  ) {
+    throw unverified('cross-build-rng-missing')
+  }
+  if (!Array.isArray(aiCuts)) {
+    throw unverified('cross-build-ai-cuts-missing')
+  }
+  if (aiCuts.length !== 0) {
+    throw unverified('cross-build-ai-cut-recorded')
+  }
+  if (
     !Number.isSafeInteger(checkpoint.inputCount) ||
     checkpoint.inputCount < 1 ||
-    checkpoint.inputCount !== saved.inputs.length - 1 ||
-    !Array.isArray(aiCuts) ||
-    aiCuts.length !== 0
+    checkpoint.inputCount !== saved.inputs.length - 1
   ) {
-    throw unverified()
+    throw unverified('cross-build-tail-unverified')
   }
   const plan = await savedPlan(saved, signal)
   signal.throwIfAborted()
   const answer = await greInput(saved.inputs[checkpoint.inputCount]!)
   signal.throwIfAborted()
   if (!answer?.respId || answer.respId !== checkpoint.request.msgId || plan.tail.length !== 1) {
-    throw unverified()
+    throw unverified('cross-build-tail-unverified')
   }
   if (!(await storage?.claimCrossBuild(saved, signal))) {
     throw new BrowserRecoveryError(

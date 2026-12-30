@@ -82,7 +82,7 @@ test('distinguishes a checker failure from an invalid reply without keeping eith
     ],
     [async () => ({ detail: 'checker detail' }), 'checker_invalid_reply'],
   ] as const) {
-    const result = await readList('60 Forest *F*', undefined, checker).catch(
+    const result = await readList('60 Forest # basics', undefined, checker).catch(
       (error: unknown) => error,
     )
     expect(result).toMatchObject({
@@ -220,40 +220,128 @@ test('parsed rows keep every repair and unresolved name in its section', async (
   expect(read.leftOut).toBe(1)
 })
 
-test('the checker can infer a headerless sideboard after removing an unresolved row', async () => {
-  const main = { name: 'Forest', quantity: 60 }
-  const side = { name: 'Llanowar Elves', quantity: 15 }
-  const known = '60 Forest\n\n15 Llanowar Elves'
-  const input = `${known}\n1 Unlisted Example`
-  const read = await readList(input, undefined, async (list) =>
-    list === input
-      ? {
-          mainboard: [],
-          sideboard: [],
-          commandZone: [],
-          errors: ['Card not found: Unlisted Example'],
-          partial: [
-            { ...main, section: 'main', resolved: true, sourceLine: 0 },
-            { ...side, section: 'main', resolved: true, sourceLine: 2 },
-            {
-              name: 'Unlisted Example',
-              quantity: 1,
-              section: 'main',
-              resolved: false,
-              sourceLine: 3,
-            },
-          ],
-        }
-      : {
-          mainboard: list === known ? [main] : [main, side],
-          sideboard: list === known ? [side] : [],
-          commandZone: [],
-          errors: [],
-        },
+type Rows = { name: string; quantity: number }[]
+
+/** The engine's reply to a list with an unknown name, and then to the repaired list by its headers. */
+const engineWithUnknown =
+  (partial: ({ section: string; resolved: boolean; sourceLine: number } & Rows[number])[]) =>
+  async (list: string) => {
+    const deck: Record<string, Rows> = { Commander: [], Deck: [], Sideboard: [] }
+    let rows = deck['Deck']!
+    if (!list.startsWith('[')) {
+      return { mainboard: [], sideboard: [], commandZone: [], errors: ['refused'], partial }
+    }
+    for (const line of list.split('\n')) {
+      const [, header, quantity, name] = /^(?:\[(\w+)\]|(\d+) (.+))$/.exec(line)!
+      if (header) {
+        rows = deck[header]!
+      } else {
+        rows.push({ name: name!, quantity: Number(quantity) })
+      }
+    }
+    return {
+      mainboard: deck['Deck'],
+      sideboard: deck['Sideboard'],
+      commandZone: deck['Commander'],
+      errors: [],
+    }
+  }
+
+test.each([
+  ['an unknown name', 'Unlisted Example', 'Unlisted Example', 1, 0],
+  ['a corrected name', 'Llanowar Elfs', 'Llanowar Elves', 0, 1],
+])(
+  '%s in the deck leaves a headerless sideboard where it was',
+  async (_, was, name, out, fixed) => {
+    const read = await readList(
+      `56 Forest\n4 ${was}\n\n15 Vorinclex`,
+      undefined,
+      engineWithUnknown([
+        { name: 'Forest', quantity: 56, section: 'main', resolved: true, sourceLine: 0 },
+        { name: was, quantity: 4, section: 'main', resolved: false, sourceLine: 1 },
+        { name: 'Vorinclex', quantity: 15, section: 'sideboard', resolved: true, sourceLine: 3 },
+      ]),
+    )
+    expect(read.deck.cards).toMatchObject([
+      { name: 'Forest', quantity: 56 },
+      { name, quantity: 4 },
+    ])
+    expect(read.deck.sideboard).toMatchObject([{ name: 'Vorinclex', quantity: 15 }])
+    expect([read.leftOut, read.fixed.length]).toEqual([out, fixed])
+  },
+)
+
+test('a repaired list keeps the printing and marks of every row', async () => {
+  const asked: string[] = []
+  const reply = engineWithUnknown([
+    { name: 'Forest', quantity: 59, section: 'main', resolved: true, sourceLine: 0 },
+    { name: 'Llanowar Elfs', quantity: 1, section: 'main', resolved: false, sourceLine: 1 },
+    { name: 'Vorinclex', quantity: 1, section: 'sideboard', resolved: true, sourceLine: 3 },
+  ])
+  await readList(
+    '59 Forest (FDN) 280 *F*\r\n1 Llanowar Elfs (FDN) 227 [Ramp]\r\n\r\n1 Vorinclex (MOM) 213',
+    undefined,
+    (list) => {
+      asked.push(list)
+      return reply(asked.length === 1 ? list : '[Deck]\n60 Forest')
+    },
   )
-  expect(read.deck.cards).toMatchObject([main, { name: 'Unlisted Example', quantity: 1 }])
-  expect(read.deck.sideboard).toMatchObject([side])
+  expect(asked[1]).toBe(
+    '[Deck]\n59 Forest (FDN) 280 *F*\n1 Llanowar Elves (FDN) 227 [Ramp]\n[Sideboard]\n1 Vorinclex (MOM) 213',
+  )
+})
+
+test('leaving out an unknown name does not turn the end of the deck into a sideboard', async () => {
+  const read = await readList(
+    '60 Forest\n\n15 Llanowar Elves\n1 Unlisted Example',
+    undefined,
+    engineWithUnknown([
+      { name: 'Forest', quantity: 60, section: 'main', resolved: true, sourceLine: 0 },
+      { name: 'Llanowar Elves', quantity: 15, section: 'main', resolved: true, sourceLine: 2 },
+      { name: 'Unlisted Example', quantity: 1, section: 'main', resolved: false, sourceLine: 3 },
+    ]),
+  )
+  expect(read.deck.cards.map(({ quantity }) => quantity)).toEqual([60, 15, 1])
+  expect(read.deck.sideboard).toEqual([])
+})
+
+test.each([
+  ['deck', 'main'],
+  ['sideboard', 'sideboard'],
+])('no legend from the %s replaces a commander with an unknown name', async (_, section) => {
+  const read = await readList(
+    'Commander\n1 Unlisted Example\n\nDeck\n98 Forest\n1 Vorinclex',
+    undefined,
+    engineWithUnknown([
+      {
+        name: 'Unlisted Example',
+        quantity: 1,
+        section: 'commander',
+        resolved: false,
+        sourceLine: 1,
+      },
+      { name: 'Forest', quantity: 98, section: 'main', resolved: true, sourceLine: 4 },
+      { name: 'Vorinclex', quantity: 1, section, resolved: true, sourceLine: 5 },
+    ]),
+  )
+  expect(read.deck.commandZone).toEqual([])
+  expect(read.deck.format).toBe('Commander')
   expect(read.leftOut).toBe(1)
+})
+
+test('an unknown name does not keep a commander in the sideboard', async () => {
+  const read = await readList(
+    '98 Forest\n1 Unlisted Example\n\n1 Vorinclex',
+    undefined,
+    engineWithUnknown([
+      { name: 'Forest', quantity: 98, section: 'main', resolved: true, sourceLine: 0 },
+      { name: 'Unlisted Example', quantity: 1, section: 'main', resolved: false, sourceLine: 1 },
+      { name: 'Vorinclex', quantity: 1, section: 'sideboard', resolved: true, sourceLine: 3 },
+    ]),
+  )
+  expect(read.deck.commandZone).toMatchObject([{ name: 'Vorinclex', quantity: 1 }])
+  expect(read.deck.sideboard).toEqual([])
+  expect(read.deck.format).toBe('Commander')
 })
 
 test('the only card that can lead is the commander, and the first line settles two', async () => {
@@ -312,9 +400,8 @@ test('a readable list its commander makes illegal opens whole, with what is wron
 })
 
 test.each([
-  ['60 Forest *F*', 'layout'],
+  ['60 Forest # basics', 'layout'],
   ['Companion\n1 Vorinclex\n\nDeck\n60 Forest', 'companion'],
-  ['60 Forest\n\n4 Llanowar Elves', 'blank_line'],
   ['60 Forest\n1 Llanowar Elfs', 'unknown_name'],
   ['60 Forest\n1 Shared Face', 'shared_name'],
 ] as const)('hands %j to the engine as it was pasted: %s', async (input, handOver) => {

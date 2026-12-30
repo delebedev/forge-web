@@ -1,5 +1,6 @@
 import { afterAll, afterEach, expect, it, spyOn } from 'bun:test'
 import * as analytics from '@shared/observability/analytics'
+import { LiveRelease } from '@shared/release/live-release'
 import { LiveMatchMarkers, lostCause, type LiveMatchMarker } from './browser-match-marker'
 import { fakeOrigin } from '../testing/live-match-origin'
 
@@ -71,6 +72,46 @@ it('reports a match whose page went away as lost, once, with its ids, age and bu
     { cause: 'reload', ageMs: 42_000, sameBuild: true },
   )
   expect(next.read()).toEqual([])
+})
+
+it('leaves a newer page’s match marker for a page that can read the save', async () => {
+  const origin = fakeOrigin()
+  playing(origin).close()
+  const old = new LiveMatchMarkers(origin.page().marker)
+  function canJudgeSave(revision: string, current: string) {
+    const release = new LiveRelease({
+      revision,
+      fetchVersion: async () => ({ revision: current }),
+      now: () => 0,
+      storage: () => null,
+      reload: () => {},
+    })
+    return async (writer?: string) => {
+      await release.check()
+      return release.mayReadSaveFrom(writer)
+    }
+  }
+  await old.reportLost({}, engineA, canJudgeSave('web-old', 'web-live'))
+  expect(lifecycle).not.toHaveBeenCalled()
+  expect(old.read()).toHaveLength(1)
+
+  const live = new LiveMatchMarkers(origin.page().marker)
+  await live.reportLost({}, engineA, canJudgeSave('web-live', 'web-live'))
+  expect(lifecycle).toHaveBeenCalledTimes(1)
+  expect(live.read()).toEqual([])
+})
+
+it('does not consume the marker of a tab restored during the release probe', async () => {
+  const origin = fakeOrigin()
+  const match = playing(origin)
+  match.hide(true)
+  const other = new LiveMatchMarkers(origin.page().marker)
+  await other.reportLost({}, engineA, async () => {
+    match.show(true)
+    return true
+  })
+  expect(lifecycle).not.toHaveBeenCalled()
+  expect(other.read()[0]).not.toHaveProperty('gone')
 })
 
 it('names a different engine release, and omits the comparison when the release is unknown', async () => {
