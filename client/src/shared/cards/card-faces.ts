@@ -1,5 +1,6 @@
+import { normalizeRulesText } from './card-rules'
 import type { CardFaceView, CardView } from '@engine/state/gre-view-types'
-import type { ComposedCardBodyModel, OrdinaryCardBody } from './ComposedCardBody'
+import type { ComposedCardBodyModel, PlaneswalkerCardBody } from './ComposedCardBody'
 import { cardColors } from './card-colors'
 
 type CardAffinity = 'white' | 'blue' | 'black' | 'red' | 'green' | 'multicolor' | 'colorless'
@@ -37,19 +38,43 @@ export function currentFace(body: ComposedCardBodyModel): ComposedCardBodyModel 
   if (body.layout === 'two-faced' && body.reverseFace) {
     return { ...body, layout: 'ordinary' }
   }
-  if (body.layout === 'split' && body.mode === 'Adventure' && body.faces[0]) {
+  if (body.layout === 'split' && hasSideSpell(body.mode) && body.faces[0]) {
     const { rulesText, powerToughness } = body.faces[0]
     return { ...body, layout: 'ordinary', rulesText, powerToughness }
   }
   return body
 }
 
-export function printedFace(body: ComposedCardBodyModel, part: CardFaceView): OrdinaryCardBody {
-  return {
+export function printedFace(
+  body: ComposedCardBodyModel,
+  part: CardFaceView,
+): ComposedCardBodyModel {
+  const base = {
     ...part,
     ...cardFrame(part),
-    layout: 'ordinary',
     stateLabels: [],
     artwork: part.artwork ?? body.artwork,
   }
+  return /\bPlaneswalker\b/i.test(part.typeLine)
+    ? { ...base, layout: 'planeswalker', abilities: parsePlaneswalkerRulesText(part.rulesText) }
+    : { ...base, layout: 'ordinary' }
+}
+
+export function hasSideSpell(layout?: string | null) {
+  return /^(Adventure|Omen)$/i.test(layout ?? '')
+}
+
+export function parsePlaneswalkerRulesText(rulesText: string): PlaneswalkerCardBody['abilities'] {
+  return normalizeRulesText(rulesText)
+    .split('\n')
+    .flatMap((raw) => {
+      const line = raw.trim()
+      const match = line.match(/^\[?([+−-]?(?:\d+|X))\]?:\s*(.+)$/)
+      // A static or triggered line has no loyalty cost, and keeps its place among the others.
+      return match
+        ? [{ label: match[1]!.replace('-', '−'), text: match[2]! }]
+        : line
+          ? [{ label: '', text: line }]
+          : []
+    })
 }

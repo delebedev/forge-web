@@ -1,5 +1,5 @@
 import { midgameBoard } from '../catalogue/fixtures'
-import { currentFace } from '@shared/cards/card-faces'
+import { currentFace, printedFace } from '@shared/cards/card-faces'
 import { expect, test } from 'bun:test'
 import { renderToStaticMarkup } from 'react-dom/server'
 import type { ComposedCardBodyModel } from '@shared/cards/ComposedCardBody'
@@ -80,4 +80,16 @@ test('inline inspection keeps linked rules and the full reader only expands a un
     linkedFaces: [other, { ...other, grpId: 3, name: 'Return' }],
   }
   expect(renderToStaticMarkup(<CardPreview card={many} />)).not.toContain(other.rulesText)
+})
+
+test('a linked planeswalker keeps its starting loyalty', () => {
+  const walker = {
+    ...other,
+    typeLine: 'Legendary Planeswalker',
+    loyalty: '4',
+    rulesText: '+1: Draw a card.',
+  }
+  const face = printedFace({ ...base, stateLabels: [], layout: 'ordinary' }, walker)
+  expect(print(face)).toContain('Loyalty')
+  expect(face).toMatchObject({ layout: 'planeswalker', loyalty: '4' })
 })

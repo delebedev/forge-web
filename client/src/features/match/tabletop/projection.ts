@@ -134,6 +134,7 @@ export function project(
       ...heldCard(
         board.commandZone?.find((c) => c.instanceId === entry.card.instanceId) ?? entry.card,
       ),
+      outsideActions: entry.actions,
       outsideOffer: entry.actions.length === 1 ? outsideOffer(entry.actions[0]) : undefined,
       zone:
         entry.zone === 'Opponent hand' && names?.has(entry.card.controllerSeatId)

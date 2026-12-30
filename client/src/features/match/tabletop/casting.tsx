@@ -1,4 +1,4 @@
-import { currentFace, printedFace } from '@shared/cards/card-faces'
+import { currentFace, printedFace, parsePlaneswalkerRulesText } from '@shared/cards/card-faces'
 import { castFace } from './cast-face'
 import { Decision, Stepper } from './decision'
 import { ActionType as Action, CastingTimeOptionType as Option } from '@engine/generated/gre'
@@ -14,7 +14,7 @@ import type { CastingControls } from '@engine/runtime/prompts/family'
 import { isMana } from '@features/match/board/board-derive'
 import { CastingPrompt } from '@features/match/prompts/CastingPrompt'
 import { castEffectLabel } from '@features/match/prompts/cast-effect'
-import { ComposedCardBody, parsePlaneswalkerRulesText } from '@shared/cards/ComposedCardBody'
+import { ComposedCardBody } from '@shared/cards/ComposedCardBody'
 import { cardRulesPresentation } from '@shared/cards/card-rules'
 import { Cost, Payments, ManaAbilities, offerAttributes } from './mana'
 import type { Card } from './cards'
@@ -166,9 +166,7 @@ export function offeredVersions({ card, offers, close }: OfferMenu): Version[] {
       if (part) {
         return {
           offer,
-          title: [type === Action.PlayMdfc ? 'Play land' : part.name, castHeading(offer.action)]
-            .filter(Boolean)
-            .join(' · '),
+          title: [part.name, castHeading(offer.action)].filter(Boolean).join(' · '),
           label: spoken(part.name),
           cost,
           reason,

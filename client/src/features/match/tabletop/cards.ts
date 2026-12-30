@@ -1,3 +1,4 @@
+import { currentFace, printedFace } from '@shared/cards/card-faces'
 import {
   actionCardIds,
   attachedPermanent,
@@ -10,10 +11,10 @@ import {
   pilesOf,
   promptCandidateIds,
 } from '@features/match/board/board-derive'
-import { GameObjectType } from '@engine/generated/gre'
+import { ActionType, GameObjectType } from '@engine/generated/gre'
 import { sharedAttackChoices } from './turns'
 import type { TableBoard } from './session'
-import type { CardView, ExileLink } from '@engine/state/gre-view-types'
+import type { CardView, ExileLink, LegalAction } from '@engine/state/gre-view-types'
 import { cardBodyFromView } from '@shared/cards/ComposedCardBody'
 import { cardRulesPresentation } from '@shared/cards/card-rules'
 import { objectIdentityLabel } from '@features/match/prompts/ChoiceLabel'
@@ -132,6 +133,7 @@ export type Card = ReturnType<typeof card> & {
   offeredCost?: string
   pileIds?: number[]
   held?: Card[]
+  outsideActions?: LegalAction[]
   outsideOffer?: { cast: boolean; name: string; label: string; cost: string }
 }
 
@@ -150,10 +152,36 @@ export function changedCost(card: Card) {
 /** The tax a commander's face cannot show in its price, because there is no single price now. */
 export const unpricedTax = (card: Card) => (castPrice(card) ? 0 : card.tax)
 
+// A single outside action fires directly. Show its face before applying its price.
+// Keep both choices when the player can still select the linked spell.
+function playableFace({ face, outsideActions, view }: Card) {
+  if (!outsideActions || view.faceDown) {
+    return face
+  }
+  const linked = outsideActions.some(
+    ({ actionType: type }) =>
+      type === ActionType.CastAdventure ||
+      type === ActionType.CastOmen ||
+      type === ActionType.CastMdfc ||
+      type === ActionType.PlayMdfc,
+  )
+  if (!linked) {
+    return currentFace(face)
+  }
+  const part =
+    face.layout === 'two-faced'
+      ? face.reverseFace
+      : face.layout === 'split'
+        ? face.faces[1]
+        : undefined
+  return outsideActions.length === 1 && part ? printedFace(face, part) : face
+}
+
 /** Only the playable face uses the offer. Inspection keeps the printed cost. */
 export function handFace(card: Card) {
-  const manaCost = castPrice(card) || card.face.manaCost
-  const name = (card.view.faceDown && card.outsideOffer?.name) || card.face.name
+  const face = playableFace(card)
+  const manaCost = castPrice(card) || face.manaCost
+  const name = (card.view.faceDown && card.outsideOffer?.name) || face.name
   // Offers can list the same colored pips in a different order than the printing.
   const symbols = (cost: string) =>
     cost
@@ -161,10 +189,8 @@ export function handFace(card: Card) {
       ?.sort()
       .join('')
   const modifiedCost =
-    !!manaCost &&
-    manaCost !== card.face.manaCost &&
-    symbols(manaCost) !== symbols(card.face.manaCost)
-  return { ...card.face, name, manaCost, modifiedCost }
+    !!manaCost && manaCost !== face.manaCost && symbols(manaCost) !== symbols(face.manaCost)
+  return { ...face, name, manaCost, modifiedCost }
 }
 
 // These are the faces the viewer knows, even on the opponent's turn.

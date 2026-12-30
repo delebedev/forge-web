@@ -6,11 +6,11 @@ import type { Card } from './cards'
 export function castFace(card: Card, offer: OfferMenu['offers'][number]) {
   const face = offer.face ?? card.face
   const type = offer.actionType
-  const other =
-    type === Action.CastAdventure || type === Action.CastOmen || type === Action.CastRight
-  // Split casts use the group; CastAdventure selects its face by type.
+  const spell = type === Action.CastAdventure || type === Action.CastOmen
+  const other = spell || type === Action.CastRight
+  // Split casts use the group; Adventure and Omen can carry the parent id.
   const faces = face.layout === 'split' ? face.faces : face.layout === 'room' ? face.doors : []
-  const group = type === Action.CastAdventure ? undefined : offer.action.grpId
+  const group = spell ? undefined : offer.action.grpId
   const offered = group && faces.find((f) => f.grpId === group)
   const part =
     offered ||
@@ -22,15 +22,14 @@ export function castFace(card: Card, offer: OfferMenu['offers'][number]) {
           ? face.reverseFace
           : undefined)
   // A fused spell follows both halves. Preserve engine order within each side.
-  const order =
-    type === Action.CastAdventure
-      ? -1
-      : type === Action.CastMdfc || type === Action.PlayMdfc
-        ? 1
-        : part
-          ? faces.indexOf(part)
-          : face.layout === 'split' && face.mode === 'Split'
-            ? faces.length
-            : 0
+  const order = spell
+    ? -1
+    : type === Action.CastMdfc || type === Action.PlayMdfc
+      ? 1
+      : part
+        ? faces.indexOf(part)
+        : face.layout === 'split' && face.mode === 'Split'
+          ? faces.length
+          : 0
   return { offer, face, part, order }
 }

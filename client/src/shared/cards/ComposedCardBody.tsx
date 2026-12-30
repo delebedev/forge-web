@@ -6,7 +6,7 @@ import { parseManaSymbols } from './mana'
 import { cx } from '@shared/react/cx'
 import { artCropUrl } from './scryfall'
 import type { CardArtwork } from './card-artwork'
-import { cardFrame } from './card-faces'
+import { cardFrame, hasSideSpell, parsePlaneswalkerRulesText } from './card-faces'
 import { cardTypesLabel } from './card-types'
 import 'keyrune/css/keyrune.css'
 import './card-typography.css'
@@ -292,7 +292,7 @@ function BattleBody({
 
 function SplitBody({ card, decorativeArt }: BodyProps<SplitCardBody>) {
   const [main, adventure] = card.faces
-  if (card.mode === 'Adventure' && main && adventure) {
+  if (hasSideSpell(card.mode) && main && adventure) {
     return (
       <>
         <CardArt card={card} decorative={decorativeArt} compact />
@@ -315,7 +315,7 @@ function SplitBody({ card, decorativeArt }: BodyProps<SplitCardBody>) {
   }
   return (
     <>
-      <div className={styles.splitBody} data-split-mode={card.mode.toLowerCase()}>
+      <div className={styles.splitBody}>
         {card.faces.map((face) => (
           <FacePanel key={face.grpId} face={face} decorative={decorativeArt} />
         ))}
@@ -804,7 +804,7 @@ export function cardBodyFromView(
   if (/^Split$/i.test(card.faceLayout ?? '') && faces.length) {
     return { ...base, layout: 'split', mode: card.faceLayout!, faces }
   }
-  if (/^(Adventure|Omen)$/i.test(card.faceLayout ?? '') && faces.length) {
+  if (hasSideSpell(card.faceLayout) && faces.length) {
     return {
       ...base,
       layout: 'split',
@@ -876,21 +876,6 @@ export function parseSagaRulesText(
     }
   }
   return { reminderText: reminder.join(' '), chapters }
-}
-
-export function parsePlaneswalkerRulesText(rulesText: string): RulesSection[] {
-  return normalizeRulesText(rulesText)
-    .split('\n')
-    .flatMap((raw) => {
-      const line = raw.trim()
-      const match = line.match(/^\[?([+−-]?(?:\d+|X))\]?:\s*(.+)$/)
-      // A static or triggered line has no loyalty cost, and keeps its place among the others.
-      return match
-        ? [{ label: match[1]!.replace('-', '−'), text: match[2]! }]
-        : line
-          ? [{ label: '', text: line }]
-          : []
-    })
 }
 
 export function parseProgressionRulesText(

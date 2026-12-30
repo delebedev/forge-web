@@ -1,4 +1,4 @@
-import { currentFace, printedFace } from '@shared/cards/card-faces'
+import { hasSideSpell, printedFace } from '@shared/cards/card-faces'
 import { createRoot } from 'react-dom/client'
 import { CSS3DObject } from 'three/addons/renderers/CSS3DRenderer.js'
 import { CardPreviewFace } from '../board/CardPreview'
@@ -24,7 +24,7 @@ function pair(body: ComposedCardBodyModel, layout?: string) {
             : 'Transforms into',
     }
   }
-  if (layout === 'Adventure') {
+  if (hasSideSpell(layout)) {
     return
   }
   const parts = body.layout === 'split' ? body.faces : body.layout === 'room' ? body.doors : []
@@ -60,8 +60,7 @@ export function addHandFace(piece: Piece) {
       host.toggleAttribute('data-crowded', exposed < 1 && exposed * base.w < inlineCostWidth)
       host.style.setProperty('--hand-overlap', (1 - exposed) * 100 + '%')
       object.scale.set(1 / base.w, 1 / base.h, 1)
-      const printed = handFace(card)
-      const body = card.zone ? currentFace(printed) : printed
+      const body = handFace(card)
       const linked =
         wide && !card.zone && !card.view.faceDown ? pair(body, card.view.faceLayout) : undefined
       host.toggleAttribute('data-paired', !!linked)

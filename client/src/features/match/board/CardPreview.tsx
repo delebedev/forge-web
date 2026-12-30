@@ -1,4 +1,4 @@
-import { currentFace, printedFace } from '@shared/cards/card-faces'
+import { currentFace, printedFace, hasSideSpell } from '@shared/cards/card-faces'
 import type { CardView } from '@engine/state/gre-view-types'
 import { counterIcon } from '@shared/cards/mana'
 import { CardReading } from '@shared/cards/CardReading'
@@ -61,7 +61,7 @@ export function CardPreview({
       : body.layout === 'two-faced' &&
           (card.faceLayout === 'Modal' || card.faceLayout === 'Transform')
         ? body.reverseFace
-        : body.layout === 'split' && body.mode === 'Adventure'
+        : body.layout === 'split' && hasSideSpell(body.mode)
           ? body.faces[1]
           : undefined
   const counters = card.counters?.filter(

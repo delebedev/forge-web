@@ -297,6 +297,16 @@ test('each face in the casting menu is drawn in its own colour', () => {
     faceLayout: 'Adventure',
     linkedFaces: [quest],
   }
+  const dragon = {
+    ...familiar,
+    name: 'Dragon',
+    faceLayout: 'Omen',
+    linkedFaces: [face(2, 'Storm', 'Instant — Omen', '{U}')],
+  }
+  expect(frames(dragon, [Cast], [ActionType.CastOmen]).map(([name]) => name)).toEqual([
+    'Storm',
+    'Dragon',
+  ])
   expect(frames(familiar, [Cast])).toEqual([['Bramble Familiar', 'black', 'ordinary']])
 })
 

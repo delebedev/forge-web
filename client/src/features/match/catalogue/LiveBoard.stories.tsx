@@ -1,3 +1,4 @@
+import { WIDE_TABLE_QUERY } from '../tabletop/wide-table'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import type { ReactElement } from 'react'
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test'
@@ -243,7 +244,7 @@ export const MultipartHand: Story = {
         await expect(types).toHaveLength(halves)
         await expect(
           types.every((type) => {
-            const name = type.parentElement?.querySelector('header strong')
+            const name = type.parentElement?.querySelector('header strong, div > span:first-child')
             const style = getComputedStyle(type)
             return (
               name &&
@@ -254,13 +255,24 @@ export const MultipartHand: Story = {
         ).toBe(true)
       })
     await show(mount, { ...openingHandBoard(), hand })
-    await checkTypes(2 * multipart.length)
+    await checkTypes(5)
     await show(mount, fixture.board({ hand, battlefield: [{ ...saga, counters }] }))
-    await checkTypes(2 * multipart.length)
+    const wide = matchMedia(WIDE_TABLE_QUERY).matches
+    await checkTypes(wide ? 1 : 5)
+    if (wide) {
+      for (const [name, left, right] of [
+        ['Dead // Gone', 'Dead', 'Gone'],
+        ['Surgical Suite // Hospital Room', 'Surgical Suite', 'Hospital Room'],
+      ]) {
+        const tile = document.querySelector('[data-hand-face="' + name + '"]')!
+        await expect(tile.firstElementChild).toHaveTextContent(left)
+        await expect(tile.querySelector('.other-pane')).toHaveTextContent(right)
+      }
+    }
     if (document.querySelector<HTMLElement>('#preview')?.offsetWidth) {
       const room = await piece('Surgical Suite // Hospital Room')
       room.focus()
-      await checkTypes(2 * multipart.length + 2)
+      await checkTypes(wide ? 3 : 7)
       room.blur()
     }
   },

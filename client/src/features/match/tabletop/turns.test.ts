@@ -1,3 +1,5 @@
+import { ActionType, ZoneType } from '@engine/generated/gre'
+import { layoutViews } from '@shared/cards/ComposedCardBody.stories.fixtures'
 import { expect, test } from 'bun:test'
 import { openingHandBoard } from '../catalogue/fixtures'
 import { createFixture } from '../catalogue/fixture-builder'
@@ -361,4 +363,37 @@ test('a required block reaches the table as a reason and a mark on each creature
   expect(scene.requirements.get(103)).toMatchObject(lions)
   expect(scene.requirements.get(100)).toMatchObject(dreadmaw)
   expect(scene.requirements.get(101)).toMatchObject(bears)
+})
+
+test('an outside Adventure tile shows the spell its single click casts, or both choices', () => {
+  const { board, action } = createFixture(400)
+  const giant = layoutViews.find((c) => c.faceLayout === 'Adventure')!
+  const tile = (...types: ActionType[]) => {
+    const legalActions = types.map((actionType) => ({
+      ...action('Cast', { card: giant }),
+      actionType,
+      zoneType: ZoneType.Exile,
+      manaCost: actionType === ActionType.CastAdventure ? '{1}{G}' : '{6}{G}',
+    }))
+    const state = {
+      ...board({ legalActions }),
+      nonHandActionCards: legalActions.map((action) => ({ action, card: giant })),
+    }
+    return handFace(project(state, 'priority', '').outside[0]!)
+  }
+  expect(tile(ActionType.CastAdventure)).toMatchObject({
+    layout: 'ordinary',
+    name: 'Fertile Footsteps',
+    manaCost: '{1}{G}',
+    modifiedCost: true,
+  })
+  expect(tile(ActionType.CastAdventure, ActionType.Cast)).toMatchObject({
+    layout: 'split',
+    mode: 'Adventure',
+  })
+  expect(tile(ActionType.Cast)).toMatchObject({
+    layout: 'ordinary',
+    name: 'Beanstalk Giant',
+    rulesText: giant.rulesText,
+  })
 })
