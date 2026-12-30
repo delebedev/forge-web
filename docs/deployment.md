@@ -1,7 +1,88 @@
 # Running the server
 
-What the product server expects from whatever runs it, and what it does in return. Then what its
+What players keep when a new version goes live, what the product server expects from whatever runs it, and what its
 [pages, engine files and proxy](#pages-engine-files-and-proxy) need. The host, service manager and proxy are your choice.
+
+## What a release guarantees
+
+This is what players of https://forgeweb.app can count on when a new version goes live, and what any host gets that follows this
+page. Each line names the test that proves it. "Not tested" means that this repository has no test for it. No test kills a server, so the crash
+column is what the code says.
+
+| What a player has                                    | A release, or another planned restart                                                                               | A crash or kill                             | Proof                                                                                                      |
+| ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- | ------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| The site                                             | Always answers: the new version runs before the old one goes                                                        | Pages answer, `/api` fails until it is back | Not tested                                                                                                 |
+| Account, sign-in, saved decks, draft and sealed runs | Kept                                                                                                                | Kept                                        | Not tested                                                                                                 |
+| Recorded games the server confirmed                  | Kept                                                                                                                | Kept                                        | [store.test.ts](../server/replays/store.test.ts)                                                           |
+| A solo game in an open page                          | Goes on. It runs in the page                                                                                        | Goes on                                     | Not tested                                                                                                 |
+| A solo game closed and opened again                  | Goes on for 24 hours if the engine is the same. [Not guaranteed](#a-saved-solo-game-and-a-new-engine) if it changed | Goes on                                     | [resume.spec.ts](../e2e/engine/resume.spec.ts), without a release in between                               |
+| A solo draft with picks to make                      | Goes on, **but starts over once its page is reloaded onto a release that changed the card catalog**                 | Goes on                                     | [draft-store.test.ts](../client/src/features/limited/draft-store.test.ts)                                  |
+| A friends' table and its game                        | Paused, then goes on, if a server is back within two minutes                                                        | Ended                                       | [friends.spec.ts](../e2e/engine/friends.spec.ts), [table-restart.test.ts](../server/table-restart.test.ts) |
+| A shared draft: people, picks and decks              | Paused, then goes on, if a server is back within two minutes                                                        | Ended                                       | [pods.test.ts](../server/pods.test.ts)                                                                     |
+| A game of a shared draft                             | **Ended**, if the server changed. Both players are back in the draft with their decks                               | Ended                                       | [pods.test.ts](../server/pods.test.ts)                                                                     |
+| Rate limit counters                                  | Start from zero, if the server changed                                                                              | Start from zero                             | Not tested                                                                                                 |
+
+A release that leaves the server program and its settings as they were does not touch the server: it pauses and ends nothing. A machine restart is planned
+if the service manager sends SIGTERM and waits, otherwise it is a crash. Why tables end where they do is in
+[ADR 010](adr/010-invite-only-tables.md#consequences).
+
+### Open pages
+
+An open page keeps working on the version it came from. Its files stay on the site for four days after that version was last live
+(not tested here; [how a host does it](#putting-a-new-build-live)). A page open for longer has to be reloaded.
+
+A page on an older version reloads itself, once for each version it was on, and only at these moments:
+
+- when the player moves to another page of the site;
+- before a game starts or a saved one resumes, and then goes on with that game;
+- when a file it needs is gone.
+
+It never reloads itself at a friends' table, or while it holds an unsaved deck change or an unsent report. A move to another page also never
+reloads it while a game runs, or during a draft or a sealed opening. Starting another game does reload it: a solo draft left open then falls under
+the draft line above. A page nobody touches does not reload. If something fails on an old page, it asks the player to reload.
+Proof: [page-update.test.ts](../client/src/app/page-update.test.ts), [live-release.test.ts](../client/src/shared/release/live-release.test.ts) and
+[page-update.spec.ts](../e2e/match/page-update.spec.ts). Not tested: friends at one table whose pages are of different versions.
+
+### A saved solo game and a new engine
+
+A release that changes no engine file keeps the engine's id
+([browser-release-objects.test.ts](../browser-engine/tools/browser-release-objects.test.ts)), and a saved game resumes as after any reload.
+
+With another engine, a saved game **may not open again**:
+
+- Constructed and Commander games against the computer are tried once on each new engine, for at most a minute. The new engine plays the
+  saved answers again and has to arrive at the same board, choice and random numbers. A game in which the computer had to cut a search short is not tried.
+- Draft, sealed and puzzle games are refused. The run or the puzzle stays, and the game can be started again.
+- A refused game is not deleted: the player reads "This version can’t open your saved game", and it opens if its own engine comes back within the 24 hours.
+
+Proof: [cross-build-resume.test.ts](../client/src/engine/runtime/cross-build-resume.test.ts) and
+[browser-match-recovery.test.ts](../client/src/engine/worker/browser-match-recovery.test.ts), with a stand-in engine. Not tested: two real engines.
+A long game that was refused, and should perhaps not have been, is in [#877](https://github.com/delebedev/forge-web/issues/877).
+
+### Undo
+
+If the robot's game on the live site fails twice, the previous version comes back by itself. For players that is one more release, with
+the limits above. [Releases](ci.md#releases) has the steps. Proof: [publish.test.ts](../tools/release/publish.test.ts) for the decision; the switch back is not tested here.
+
+It does not happen after a release that changed the database's schema: the previous server refuses such a database.
+
+**What the robot does not see.** It plays one guest Commander game in desktop Chromium. A fault only in Safari or Firefox, on phones, at friends' tables,
+in drafts or for signed-in players does not undo a release. Somebody has to notice it.
+
+### Known holes
+
+- **Tables and drafts are lost if the new server dies in its first moments.** It deletes `tables.json` as it reads it, and until it stops it has the only copy.
+  Stopped with SIGTERM it gives them back. Not tested.
+- **They are also lost if the old server cannot write the file**, for example on a full disk ([table-restart.test.ts](../server/table-restart.test.ts)).
+- **A release that raises `TABLE_VERSION` or `POD_VERSION`** ends the tables or drafts of pages opened before it. Both have always been 1.
+- **A shared draft ends for everybody** if its host reloads onto an engine that deals other packs for the same picks
+  ([pod-host.test.ts](../client/src/features/pod/pod-host.test.ts)).
+
+### When releases go out
+
+By themselves, after a change is merged and tested. A new engine waits for one of four hours of the day, and a new server waits for one too
+while it would end a game of a shared draft. New pages go out at once. [The exact rule](ci.md#releases-that-start-by-themselves) also says what stops them. A
+release started by hand goes out at any hour.
 
 ## What one server needs
 
@@ -81,22 +162,6 @@ requests back to it and stop the newer one at once: it gives its tables and pods
 While two servers run, the older one also works on the migrated database. A migration that removes or
 renames what it uses needs stop, then start.
 
-## What survives
-
-|                                                 | Planned restart                                            | Crash or kill |
-| ----------------------------------------------- | ---------------------------------------------------------- | ------------- |
-| Accounts, sessions, saved decks, course records | yes                                                        | yes           |
-| Replay chunks the server confirmed              | yes                                                        | yes           |
-| Solo games, which run in the page               | yes                                                        | yes           |
-| Tables of friends and their games               | yes, if a server is back within two minutes                | no            |
-| Draft pods: people, picks and decks             | yes, if a server is back within two minutes                | no            |
-| Games of a draft pod                            | no, but their players are back in the pod with their decks | no            |
-| Two-player rooms                                | no                                                         | no            |
-| Rate limit counters                             | no                                                         | no            |
-
-A machine restart is a planned restart if the service manager sends SIGTERM and waits, otherwise a crash.
-The reasons are in [ADR 010](adr/010-invite-only-tables.md#consequences).
-
 ## One server
 
 Running more than one server for good is not supported. Tables, their connections and the rate limits
@@ -130,8 +195,7 @@ To fill the [changelog](seo.md#changelog), also mount a directory with `changelo
 ### Putting a new build live
 
 A page that is open keeps the names of its own build and loads more of its files later. So the hashed files of earlier builds stay
-beside the new ones. Remove one when the last build that has it stopped being live some days ago; the public site waits four. A page open for
-longer has to be reloaded.
+beside the new ones. Remove one [four days](#open-pages) after the last build that has it stopped being live.
 
 Add the new hashed files first; nobody asks for them yet. Then [replace the server](#replace-it), and serve the new HTML and
 `release.json` in the same step that sends requests to it. The new server understands pages of the build before it, but an older

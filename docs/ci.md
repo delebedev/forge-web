@@ -71,7 +71,9 @@ only docs changed since the live commit (the docs scope [above](#ci-and-publicat
 red release (`tools/ci/start-release.mjs`). Self-started runs go one at a time.
 
 **What may go out when.** After the build the server compares the engine's id and the server program and settings with what players have.
-A release that changes either goes out only within a train hour, at most one per train hour. Any other goes out at once. One that has
+A release that changes the engine goes out only within a train hour, at most one per train hour. So does one that changes only the server
+while a game of a draft pod is running (`draftGames` in `/api/health`), because a new server ends those games; the server asks again right
+before the switch. Any other goes out at once. One that has
 to wait ends green, and its summary says "Waits for the train" and why. Only releases that start by themselves count for the hour.
 
 **After a red release** nothing starts by itself until a run started by hand is green. Red is any failed Publish Forge Web run,

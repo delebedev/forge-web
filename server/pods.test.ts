@@ -643,6 +643,9 @@ test('a cancelled or expired reservation releases both players and keeps their d
   }
 })
 
+const draftGames = async () =>
+  ((await (await server.request('/api/health')).json()) as { draftGames: number }).draftGames
+
 test('closing a pod leaves its active game to the ordinary table lifecycle', async () => {
   const clock = relayClock()
   try {
@@ -653,16 +656,20 @@ test('closing a pod leaves its active game to the ordinary table lifecycle', asy
     const tableHost = connectTable(code, cookies[0]!, {}, server.base)
     const tableGuest = connectTable(code, cookies[1]!, {}, server.base)
     await tableGuest.sync()
+    expect(await draftGames()).toBe(0)
     await tableHost.say({ type: 'start' }, { type: 'started', game: 1 })
 
     host!.ws.send(JSON.stringify({ type: 'close' }))
     expect(await guest!.ended()).toBe('hostLeft')
     await pass(clock, HOST_GRACE_MS, tableHost, tableGuest)
     expect(await tableGuest.sync()).toMatchObject({ stage: 'playing', game: 1 })
+    // A restart would end this game, also without its pod.
+    expect(await draftGames()).toBe(1)
     expect(await tableHost.say({ type: 'finished', game: 1, winner: 2 })).toMatchObject({
       stage: 'lobby',
       last: { how: 'won' },
     })
+    expect(await draftGames()).toBe(0)
   } finally {
     clock.restore()
   }
