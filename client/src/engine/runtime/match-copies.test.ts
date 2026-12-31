@@ -14,6 +14,7 @@ import {
   MatchCopier,
   packCopy,
   unpackCopy,
+  whileLoadingCopy,
 } from './match-copies'
 import type { SavedMatch } from './saved-match'
 
@@ -27,8 +28,8 @@ const copy: EngineCopy = {
 const saved = (inputs: Uint8Array[], engineBuild = 'engine-a') =>
   ({ config: { engineBuild }, inputs }) as unknown as SavedMatch
 
-it('copies a match whose gate is on, by the answer it started with, and no friends’ game yet', () => {
-  const on = new GateAnswers<GateName>(new Map([['match_copies', { on: true, sent: 'on' }]]))
+it('the solo copier respects the gate at game start and leaves private games to their host', () => {
+  const on = new GateAnswers<GateName>(new Map([['match_copies_2', { on: true, sent: 'on' }]]))
   const next = spyOn(featureGates, 'nextGame').mockReturnValue(on)
   const game = spyOn(featureGates, 'forGame').mockImplementation((id) =>
     id === 'stats-a' ? on : new GateAnswers(),
@@ -214,4 +215,40 @@ it('leaves the end of copies standing when a copy under way finishes after it', 
   await calm()
   expect(copiesOver('match-a')).toBe(true)
   localStore.removeItem('forge:gre:copying')
+})
+
+it('takes no more copies of a game after one that stopped the engine for over 3 seconds', async () => {
+  const clock = spyOn(performance, 'now')
+  try {
+    const take = mock(async () => {
+      const now = performance.now()
+      clock.mockReturnValue(now + 3_001)
+      return copy
+    })
+    const { made, keep } = copier(take, undefined, 'match-slow')
+    made.received(1, true)
+    await calm()
+    made.sent()
+    made.received(2, true)
+    await calm()
+    expect(take).toHaveBeenCalledTimes(1)
+    expect(keep).not.toHaveBeenCalled()
+    expect(copyFields('match-slow')).toMatchObject({ copies: 1, copies_ended: 'too-slow' })
+    // Also for the page that takes the game over.
+    expect(copiesOver('match-slow')).toBe(true)
+    expect(copyCutShort('match-slow')).toBe(false)
+  } finally {
+    clock.mockRestore()
+    localStore.removeItem('forge:gre:copying')
+  }
+})
+
+it('marks an image load for the next page and clears the mark on a handled failure', async () => {
+  const load = whileLoadingCopy('table-load', async () => {
+    expect(copiesOver('table-load')).toBe(true)
+    expect(copiesOver('another-game')).toBe(false)
+    throw new Error('rejected copy')
+  })
+  expect(await load.catch((error: Error) => error.message)).toBe('rejected copy')
+  expect(copiesOver('table-load')).toBe(false)
 })

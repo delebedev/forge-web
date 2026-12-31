@@ -1,4 +1,13 @@
 import { TableCodeSchema } from '@contract/table-wire'
+import { ForwardCodeSchema } from '@contract/forward-wire'
+
+/** A pod and its reserved duels always use the original invitation format. */
+export function validInviteCode(code: string, pod: boolean): boolean {
+  return (
+    TableCodeSchema.shape.code.safeParse(code).success ||
+    (!pod && ForwardCodeSchema.safeParse(code).success)
+  )
+}
 
 /** A manually pasted invite can open only this site's private table or draft lobby. */
 export function pastedTableInvite(text: string, origin: string): string | null {
@@ -14,7 +23,7 @@ export function pastedTableInvite(text: string, origin: string): string | null {
     url.password ||
     !/^\/play\/table\/?$/.test(url.pathname) ||
     (url.search !== '' && url.search !== '?pod') ||
-    !TableCodeSchema.shape.code.safeParse(url.hash.slice(1)).success
+    !validInviteCode(url.hash.slice(1), url.search === '?pod')
   ) {
     return null
   }

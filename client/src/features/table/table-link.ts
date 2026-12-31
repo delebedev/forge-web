@@ -1,52 +1,22 @@
-/** One page's connection to its table on the relay: text to and from the relay, packets to and from the other pages. */
+/** Socket for draft pod duels and tables opened by older pages. */
 import { deviceClass } from '@engine/worker/browser-runtime'
 import {
-  TABLE_CONTROL,
-  TABLE_FRAME,
-  TABLE_FRAME_HEADER,
-  TABLE_PACKET_HEADER,
   TABLE_SOCKET,
   TABLE_VERSION,
   TableEventSchema,
   tableCloseReason,
-  TablePeerSchema,
   type TableCloseReason,
   type TableCommand,
-  type TableEvent,
-  type TablePeer,
 } from '@contract/table-wire'
 import { ReturnCheck, triesEvery } from './relay-return'
-
-export type TablePacket = TablePeer | { kind: 'frame'; game: number; bytes: Uint8Array }
-
-export function tablePacketBytes(seat: number, packet: TablePacket): Uint8Array<ArrayBuffer> {
-  if (packet.kind === 'frame') {
-    const data = new Uint8Array(TABLE_FRAME_HEADER + packet.bytes.length)
-    data.set([seat, TABLE_FRAME])
-    new DataView(data.buffer).setUint32(TABLE_PACKET_HEADER, packet.game)
-    data.set(packet.bytes, TABLE_FRAME_HEADER)
-    return data
-  }
-  const body = new TextEncoder().encode(JSON.stringify(packet))
-  const data = new Uint8Array(TABLE_PACKET_HEADER + body.length)
-  data.set([seat, TABLE_CONTROL])
-  data.set(body, TABLE_PACKET_HEADER)
-  return data
-}
-
-export function readTablePacket(data: ArrayBuffer): { seat: number; packet: TablePacket } {
-  const bytes = new Uint8Array(data)
-  const seat = bytes[0] ?? 0
-  if (bytes[1] === TABLE_FRAME && bytes.length > TABLE_FRAME_HEADER) {
-    const game = new DataView(data).getUint32(TABLE_PACKET_HEADER)
-    return { seat, packet: { kind: 'frame', game, bytes: bytes.subarray(TABLE_FRAME_HEADER) } }
-  }
-  if (bytes[1] !== TABLE_CONTROL) {
-    throw new Error('Unsupported table packet')
-  }
-  const body = new TextDecoder().decode(bytes.subarray(TABLE_PACKET_HEADER))
-  return { seat, packet: TablePeerSchema.parse(JSON.parse(body)) }
-}
+import {
+  newRelayPageId,
+  readTablePacket,
+  tablePacketBytes,
+  type TableLinkHandlers,
+  type TablePacket,
+} from './table-packet'
+export { newRelayPageId, readTablePacket, tablePacketBytes, type TablePacket } from './table-packet'
 
 const RETRY_EVERY_MS = 2_000
 const MAX_TRIES = triesEvery(RETRY_EVERY_MS)
@@ -54,19 +24,6 @@ const MAX_TRIES = triesEvery(RETRY_EVERY_MS)
 const ASK: TableCommand = { type: 'stop', game: 0xffffffff }
 /** A reloaded host page can arrive before the relay has seen the old one go. */
 const HOSTING_RETRIES = 3
-
-export interface TableLinkHandlers {
-  event: (event: TableEvent) => void
-  packet: (seat: number, packet: TablePacket) => void
-  retrying: () => void
-  over: (reason: TableCloseReason | 'lost') => void
-}
-
-export function newRelayPageId(): string {
-  return Array.from(crypto.getRandomValues(new Uint8Array(8)), (byte) =>
-    byte.toString(16).padStart(2, '0'),
-  ).join('')
-}
 
 export class TableLink {
   private readonly url: URL

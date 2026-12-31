@@ -309,9 +309,10 @@ ready, and the host fills or closes empty seats and starts. The game uses the re
 board, and each person answers only their own decisions. Anyone can concede and keep watching, or leave.
 After a game everybody is back in the lobby with their seats and decks.
 
-A person who reloads or loses the connection gets their seat back, in the lobby and in a game. A host who
-reloads loses the running game, and the table goes back to the lobby. It closes when the host closes it or
-stays away for a minute during a game, or ten minutes before or between games. A phone or tablet can host and join; its host, and
+For new tables, the host can reopen the invitation or choose **Resume table** on Play with Friends.
+Guests reopen the same invitation in their original browser. A second tab cannot take over the host.
+The host restores a running game before any returning guest can act. Closing the table explicitly
+ends it for everyone. Older tables and draft duels keep the relay's time limits. A phone or tablet can host and join; its host, and
 anyone choosing an opponent after a shared draft, is told to keep the page open and the screen on. Tables have no public listing, spectator, replay, course or
 coaching controls.
 

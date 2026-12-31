@@ -1,0 +1,204 @@
+import { afterEach, beforeEach, expect, test } from 'bun:test'
+import { TableStateSchema, type TableCloseReason, type TableEvent } from '@contract/table-wire'
+import { OwnedLobby, lobbyBytes, readLobby } from './owned-lobby'
+import {
+  confirmSeat,
+  createHost,
+  forgetHost,
+  forgetSeat,
+  guestTicket,
+  loadHost,
+  ownedHostCode,
+  storeHost,
+} from './owned-save'
+import { readTablePacket, tablePacketBytes, type TablePacket } from './table-packet'
+
+const identity = { code: 'a'.repeat(40), secret: 'b'.repeat(64) }
+const deck = { name: 'Test deck', list: '60 Forest' }
+const original = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
+beforeEach(() => {
+  const items = new Map<string, string>()
+  Object.defineProperty(globalThis, 'localStorage', {
+    configurable: true,
+    value: {
+      getItem: (key: string) => items.get(key) ?? null,
+      setItem: (key: string, value: string) => items.set(key, value),
+      removeItem: (key: string) => items.delete(key),
+    },
+  })
+})
+afterEach(() => {
+  if (original) {
+    Object.defineProperty(globalThis, 'localStorage', original)
+  } else {
+    Reflect.deleteProperty(globalThis, 'localStorage')
+  }
+})
+
+function open() {
+  const saved = loadHost()!
+  const events: TableEvent[] = []
+  const packets: { seat: number; packet: TablePacket }[] = []
+  const dropped: { peer: number; reason: TableCloseReason }[] = []
+  const sent: { peer: number; data: Uint8Array<ArrayBuffer> }[] = []
+  let cleared = 0
+  const room = new OwnedLobby(
+    saved.lobby,
+    {
+      drop: (peer, reason) => {
+        dropped.push({ peer, reason })
+      },
+      send: (peer, data) => {
+        sent.push({ peer, data })
+        return true
+      },
+    },
+    {
+      event: (event) => {
+        events.push(event)
+      },
+      packet: (seat, packet) => {
+        packets.push({ seat, packet })
+      },
+      save: () => storeHost(saved),
+      forgetGame: () => {
+        cleared++
+      },
+    },
+  )
+  room.ready()
+  return {
+    room,
+    events,
+    packets,
+    dropped,
+    sent,
+    host: () => events.filter((e) => e.type === 'table').at(-1)!.table,
+    guest: (route: number) =>
+      TableStateSchema.parse(readLobby(sent.filter((p) => p.peer === route).at(-1)!.data)),
+    cleared: () => cleared,
+    join: (peer: number, credential: string, confirmed = false) => {
+      room.joined(peer)
+      room.receive(peer, lobbyBytes({ credential, confirmed }))
+    },
+  }
+}
+
+test('the host saves the seat map and deal while guests see no deck lists or return tickets', async () => {
+  await createHost(identity, { name: 'Ann', format: 'commander' })
+  const first = open()
+  const ticket = await guestTicket(identity.code, 2)
+  first.join(11, ticket.credential)
+  confirmSeat(identity.code, 2, ticket)
+  first.room.command({ type: 'deck', deck })
+  first.room.receive(11, lobbyBytes({ type: 'deck', deck }))
+  first.room.receive(11, lobbyBytes({ type: 'ready', ready: true }))
+  const displayed = first.host().groupStart
+  first.join(12, 'd'.repeat(32))
+  first.room.command({ type: 'start', groupStart: displayed })
+  expect(first.host()).toMatchObject({ startChanged: true, stage: 'lobby' })
+  first.room.command({ type: 'remove', seat: 3 })
+  first.room.command({ type: 'start', groupStart: first.host().groupStart })
+  expect(first.events.at(-1)).toMatchObject({
+    type: 'deal',
+    game: 1,
+    players: [
+      { seat: 1, deck },
+      { seat: 2, deck },
+    ],
+  })
+  first.room.command({ type: 'started', game: 1 })
+  expect(first.guest(11)).toMatchObject({ you: 2, game: 1, stage: 'playing' })
+  for (const { data } of first.sent) {
+    const text = new TextDecoder().decode(data)
+    for (const hidden of [ticket.credential, identity.secret, deck.list]) {
+      expect(text.includes(hidden)).toBe(false)
+    }
+  }
+  first.room.close(false)
+  const next = open()
+  expect(next.events.at(-1)).toMatchObject({ type: 'deal', game: 1, resume: true })
+  expect(next.host().seats[1]?.connected).toBe(false)
+  const returning = await guestTicket(identity.code, 2)
+  expect(returning).toEqual({ ...ticket, confirmed: true })
+  next.join(1, returning.credential, true)
+  next.join(2, 'e'.repeat(32), true)
+  next.join(3, 'f'.repeat(32))
+  expect(next.sent).toHaveLength(0)
+  next.room.command({ type: 'started', game: 1 })
+  expect(next.guest(1)).toMatchObject({ you: 2, game: 1, stage: 'playing' })
+  expect(next.dropped).toEqual([
+    { peer: 2, reason: 'removed' },
+    { peer: 3, reason: 'started' },
+  ])
+  next.room.command({ type: 'finished', game: 1, winner: 2 })
+  expect(next.cleared()).toBe(1)
+  expect(loadHost()!.lobby.stage).toBe('lobby')
+  expect(next.guest(1).seats[1]?.ready).toBe(false)
+  next.room.close(true)
+  expect(next.dropped.at(-1)).toEqual({ peer: 1, reason: 'hostLeft' })
+})
+
+test('the attached connection owns the seat and async answers stay on that connection', async () => {
+  await createHost(identity, { name: 'Ann', format: 'constructed' })
+  const { room, guest, join, sent, dropped, packets } = open()
+  join(27, 'a'.repeat(32))
+  room.receive(27, lobbyBytes({ type: 'remove', seat: 2 }))
+  expect(guest(27).you).toBe(2)
+  room.receive(27, tablePacketBytes(4, { kind: 'check', id: 9, text: deck.list, importing: true }))
+  const { seat, packet } = packets[0]!
+  expect(seat).toBe(2)
+  if (packet.kind !== 'check') {
+    throw new Error('Expected a deck check')
+  }
+  join(41, 'a'.repeat(32), true)
+  expect(dropped).toEqual([{ peer: 27, reason: 'elsewhere' }])
+  sent.length = 0
+  room.send(2, { kind: 'checked', id: packet.id, result: {} })
+  expect(sent).toEqual([])
+  room.receive(27, tablePacketBytes(2, { kind: 'frame', game: 1, bytes: new Uint8Array([4]) }))
+  expect(packets).toHaveLength(1)
+  room.receive(41, tablePacketBytes(1, { kind: 'check', id: 9, text: deck.list, importing: true }))
+  const current = packets[1]!.packet
+  if (current.kind !== 'check') {
+    throw new Error('Expected another deck check')
+  }
+  room.send(2, { kind: 'checked', id: current.id, result: {} })
+  expect(sent[0]?.peer).toBe(41)
+  expect(readTablePacket(sent[0]!.data.buffer).packet).toMatchObject({ kind: 'checked', id: 9 })
+  room.close(false)
+})
+
+test('one host save, independent seats per table and browser alias, no duplicate deal on reconnect', async () => {
+  const settings = { name: 'Ana', format: 'draft' } as const
+  const other = { ...identity, code: 'f'.repeat(40) }
+  await createHost(identity, settings)
+  expect(await createHost(other, settings)).toEqual({ problem: 'busy', code: identity.code })
+  const ticket = await guestTicket(identity.code, 2)
+  expect((await guestTicket(identity.code, 3)).credential).not.toBe(ticket.credential)
+  expect((await guestTicket(other.code, 2)).credential).not.toBe(ticket.credential)
+  const { room, join, host } = open()
+  join(2, ticket.credential)
+  room.command({ type: 'computer', seat: 3, deck })
+  expect(host().seats[2]?.kind).toBe('closed')
+  room.command({ type: 'deck', deck })
+  room.receive(2, lobbyBytes({ type: 'deck', deck }))
+  room.receive(2, lobbyBytes({ type: 'ready', ready: true }))
+  room.command({ type: 'start' })
+  room.command({ type: 'started', game: 1 })
+  room.close(false)
+  const restored = open()
+  restored.room.ready()
+  expect(restored.events.filter((e) => e.type === 'deal')).toHaveLength(1)
+  restored.join(1, ticket.credential, true)
+  restored.room.command({ type: 'stop', game: 1 })
+  expect(restored.guest(1)).toMatchObject({ stage: 'lobby', you: 2, last: { how: 'stopped' } })
+  expect(restored.cleared()).toBe(1)
+  restored.room.close(true)
+  forgetSeat(identity.code, 2, ticket)
+  expect((await guestTicket(identity.code, 2)).credential).not.toBe(ticket.credential)
+  forgetHost(other.code)
+  expect(ownedHostCode()).toBe(identity.code)
+  forgetHost(identity.code)
+  expect(ownedHostCode()).toBeUndefined()
+})

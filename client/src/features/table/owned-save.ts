@@ -1,0 +1,136 @@
+/** Only the host keeps the table. Each guest keeps a private ticket for one seat. */
+import { z } from 'zod'
+import { localStore, lockStorage } from '@shared/browser-storage'
+import { ForwardCodeSchema } from '@contract/forward-wire'
+import { createLobby, type Lobby, type LobbySeat } from '@contract/table-lobby'
+import {
+  LastGameSchema,
+  TABLE_SEATS,
+  TableDeckSchema,
+  TableFormatSchema,
+  TableNameSchema,
+  TableSeatSchema,
+  type CreateTable,
+} from '@contract/table-wire'
+
+const HOST = 'forge-table-host-v1'
+const ticketKey = (code: string, as: number) => `forge-table-seat-v1:${code}:${as}`
+const Credential = z.string().regex(/^[0-9a-f]{32}$/)
+export const Ticket = z.object({ credential: Credential, confirmed: z.boolean() })
+export type GuestTicket = z.infer<typeof Ticket>
+export type Seat = LobbySeat<string, number>
+export interface OwnedTable {
+  code: string
+  secret: string
+  lobby: Lobby<Seat>
+}
+
+const HostRecord = z.object({
+  code: ForwardCodeSchema,
+  secret: z.string().regex(/^[0-9a-f]{64}$/),
+  lobby: z.object({
+    format: TableFormatSchema,
+    stage: z.enum(['lobby', 'starting', 'playing']),
+    game: z.number().int().min(0),
+    last: LastGameSchema.nullable(),
+    seats: z
+      .array(
+        TableSeatSchema.pick({
+          kind: true,
+          ready: true,
+          left: true,
+          player: true,
+          link: true,
+        }).extend({
+          number: TableSeatSchema.shape.seat,
+          name: TableNameSchema.nullable(),
+          owner: Credential.nullable(),
+          deck: TableDeckSchema.nullable(),
+        }),
+      )
+      .length(TABLE_SEATS),
+  }),
+})
+
+function read(key: string): unknown {
+  try {
+    return JSON.parse(localStore.getItem(key) ?? 'null')
+  } catch {
+    return null
+  }
+}
+
+export function loadHost(): OwnedTable | undefined {
+  const saved = HostRecord.safeParse(read(HOST)).data
+  if (!saved || !saved.lobby.seats.every((seat, i) => seat.number === i + 1)) {
+    return undefined
+  }
+  // A new browser document cannot inherit the previous page's connections.
+  return {
+    ...saved,
+    lobby: {
+      ...saved.lobby,
+      seats: saved.lobby.seats.map((seat) => ({ ...seat, page: '', socket: null })),
+    },
+  }
+}
+
+export function ownedHostCode(): string | undefined {
+  return loadHost()?.code
+}
+
+export function storeHost(table: OwnedTable): boolean {
+  return localStore.setItem(HOST, JSON.stringify(table))
+}
+
+export function forgetHost(code: string): void {
+  if (ownedHostCode() === code) {
+    localStore.removeItem(HOST)
+  }
+}
+
+export function createHost(identity: { code: string; secret: string }, settings: CreateTable) {
+  return lockStorage(HOST, () => {
+    const existing = ownedHostCode()
+    if (existing) {
+      return { problem: 'busy', code: existing } as const
+    }
+    const table = { ...identity, lobby: createLobby<string, number>(settings, null) }
+    if (!storeHost(table)) {
+      localStore.removeItem(HOST)
+      return { problem: 'cookies' } as const
+    }
+    return { code: identity.code }
+  })
+}
+
+export function guestTicket(code: string, as: number): Promise<GuestTicket> {
+  const key = ticketKey(code, as)
+  return lockStorage(key, () => {
+    const saved = Ticket.safeParse(read(key)).data
+    if (saved) {
+      return saved
+    }
+    const ticket = { credential: crypto.randomUUID().replaceAll('-', ''), confirmed: false }
+    if (!localStore.setItem(key, JSON.stringify(ticket))) {
+      localStore.removeItem(key)
+      throw new Error('Could not save the seat.')
+    }
+    return ticket
+  })
+}
+
+export function confirmSeat(code: string, as: number, ticket: GuestTicket) {
+  if (ticket.confirmed) {
+    return
+  }
+  ticket.confirmed = true
+  localStore.setItem(ticketKey(code, as), JSON.stringify(ticket))
+}
+
+export function forgetSeat(code: string, as: number, ticket: GuestTicket) {
+  const key = ticketKey(code, as)
+  if (Ticket.safeParse(read(key)).data?.credential === ticket.credential) {
+    localStore.removeItem(key)
+  }
+}

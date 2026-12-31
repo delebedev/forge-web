@@ -214,7 +214,21 @@ test.each([
   ['a phone asking for desktop sites', 'Macintosh; Intel Mac OS X 10_15_7', 5, [393, 852], false],
   ['an Android phone on its side', 'Linux; Android 16; Pixel 9', 5, [915, 412], false],
   ['an iPad', 'Macintosh; Intel Mac OS X 10_15_7', 5, [820, 1180], true],
-  ['a desktop', 'Windows NT 10.0; Win64; x64', 0, [1920, 1080], true],
+  [
+    'a desktop',
+    'Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko',
+    0,
+    [1920, 1080],
+    true,
+  ],
+  ['Firefox', 'Windows NT 10.0; rv:146.0) Gecko/20100101 Firefox/146.0 (', 0, [1920, 1080], false],
+  [
+    'Firefox on an iPad',
+    'iPad; CPU OS 18_7) AppleWebKit/605.1.15 (KHTML, like Gecko) FxiOS/146.0 (',
+    5,
+    [820, 1180],
+    true,
+  ],
 ] as const)(
   'who may have engine copies: %s',
   async (_name, system, touch, [width, height], may) => {
@@ -235,11 +249,11 @@ test.each([
         storage: pageStorage(() => visitor.native),
         device: () => DEVICE,
         smoke: () => false,
-        fetchShares: async () => '{"match_copies":100}',
+        fetchShares: async () => '{"match_copies_2":100}',
       })
       gates.start()
       await Bun.sleep(0)
-      expect(gates.isOn('match_copies')).toBe(may)
+      expect(gates.isOn('match_copies_2')).toBe(may)
     } finally {
       for (const [name, descriptor] of real) {
         if (descriptor) {

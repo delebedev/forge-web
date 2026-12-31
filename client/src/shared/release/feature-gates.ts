@@ -4,7 +4,7 @@
  * picks. The page answers once, at its first draw. After that a gate can only be stopped. A game needs no
  * first draw: a gate that was not on goes by the server's first answer for the games after it.
  */
-import { deviceClass } from '@engine/worker/browser-runtime'
+import { deviceClass, geckoBrowser } from '@engine/worker/browser-runtime'
 import { GATES, type Gate, type GateAnswer, type GateName } from '@contract/feature-gates'
 import { localStore, type PageStorage } from '@shared/browser-storage'
 import { deviceId, deviceIdOrigin } from '@shared/device-id'
@@ -21,8 +21,8 @@ const GAME_WAIT_MS = 3000
 
 /** Which browsers may have a gate at all. A gate without a rule is open to every browser. */
 const ALLOWED: Partial<Record<GateName, () => boolean>> = {
-  // For the first rollout; delete it to include phones, where the memory a copy takes is unmeasured.
-  match_copies: () => deviceClass() !== 'phone',
+  // Phones: the memory a copy takes is unmeasured there. Firefox stands still for seconds at each copy.
+  match_copies_2: () => deviceClass() !== 'phone' && !geckoBrowser(),
 }
 
 /** The shares as they came. An entry that is no share counts as a missing one. */

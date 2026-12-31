@@ -160,6 +160,10 @@ export function deviceClass(
   return phoneScreen(screen) ? 'phone' : 'tablet'
 }
 
+/** Firefox and its relatives, by engine: Firefox on iOS runs WebKit and says only `like Gecko`. */
+export const geckoBrowser = (nav: DeviceNavigator = globalThis.navigator) =>
+  /Gecko\//.test(nav?.userAgent ?? '')
+
 /** Whether this is iPadOS asking for desktop sites: a Macintosh user agent with touch points. */
 export function desktopModeIpad(nav: DeviceNavigator): boolean {
   return /Macintosh/.test(nav.userAgent ?? '') && (nav.maxTouchPoints ?? 0) > 1

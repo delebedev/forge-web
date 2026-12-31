@@ -14,7 +14,6 @@ import { browserContext } from './browser-context'
 import { statsId } from '@shared/observability/analytics'
 import { clearGreMatchConfig, loadGreMatchConfig } from './gre-match'
 import type { SavedCopy } from './match-copies'
-import { stopCopyCheck } from './copy-check'
 import type { EngineCopy } from '@engine/worker/engine-tape'
 import type { GreStoreObserver, RebuiltSave } from './gre-store-events'
 import { copiesOver, endCopies, MatchCopier, packCopy, trackResume } from './match-copies'
@@ -31,7 +30,7 @@ import { markSaveShort, readSavedMatch, retireSavedMatch } from './saved-match-r
 /** Requests kept by message id for the next answer's checkpoint; answers name a recent one. */
 const KEPT_REQUESTS = 64
 
-type FinishedCopy = (copy: Promise<SavedCopy | null>, aiCuts: number[]) => void
+type FinishedCopy = (copy: Promise<SavedCopy | null>, aiCuts: number[] | null) => void
 
 function initialMeta(
   config: SavedMatchMeta['config'],
@@ -147,7 +146,6 @@ export class GreMatchSaver implements Required<
     recovered?: BrowserReplayCollector,
     rebuilt?: RebuiltSave,
   ): void {
-    stopCopyCheck('next-game')
     this.meta = null
     this.dropCopier()
     this.attemptId = ''
@@ -329,7 +327,11 @@ export class GreMatchSaver implements Required<
     this.priorAttempt = undefined
     this.attemptId = ''
     const { meta, storage } = this
-    const finished = reason === 'completed' && this.copier ? this.finished : null
+    // A game whose copies ended has at most an old one, and a machine that was slow to make it.
+    const finished =
+      reason === 'completed' && this.copier && meta && !copiesOver(statsId(meta.config))
+        ? this.finished
+        : null
     this.meta = null
     this.dropCopier()
     if (finished && meta && storage) {
@@ -340,7 +342,7 @@ export class GreMatchSaver implements Required<
       )
       finished(
         copy.catch(() => null),
-        meta.aiCuts ?? [],
+        meta.aiCuts ?? null,
       )
     }
     if (reason === 'interrupted') {

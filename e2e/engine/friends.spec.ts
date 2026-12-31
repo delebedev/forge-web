@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 import { ActionType, ZoneType, type ZoneInfo } from '../../client/src/engine/generated/gre'
 import type { TranscriptBundle } from '../../client/src/engine/replay/gre-transcript'
 import { decodeMessage } from '../../client/src/engine/wire/gre-proto'
+import { FORWARD_SOCKET, readForwardPacket } from '../../server/contract/forward-wire'
 import { readTablePacket } from '../../client/src/features/table/table-link'
 import { hideCardArt } from '../support/card-art'
 import { signIn } from '../support/sign-in'
@@ -23,10 +24,14 @@ async function chooseDeck(page: Page, land: string) {
 function readGuestFrames(guest: Page) {
   const frames: Uint8Array[] = []
   guest.on('websocket', (socket) => {
-    if (new URL(socket.url()).pathname.startsWith('/api/friends/socket/table/')) {
+    if (new URL(socket.url()).pathname === FORWARD_SOCKET) {
       socket.on('framereceived', ({ payload }) => {
         if (typeof payload !== 'string') {
-          const { packet } = readTablePacket(Uint8Array.from(payload).buffer)
+          const { data } = readForwardPacket(Uint8Array.from(payload))
+          if (data[0] === 0) {
+            return
+          }
+          const { packet } = readTablePacket(data.slice().buffer)
           if (packet.kind === 'frame') {
             frames.push(packet.bytes)
           }
@@ -112,6 +117,10 @@ test('two friends exchange moves over a server restart without exposing the host
     await chooseDeck(host, 'Forest (NEO) 301')
 
     const invite = host.url()
+    const secondHost = await host.context().newPage()
+    await secondHost.goto(invite)
+    await expect(secondHost.getByRole('heading', { name: 'This is your own table' })).toBeVisible()
+    await secondHost.close()
     await guest.goto('/play/friends')
     const beforeJoin = guest.url()
     const field = guest.getByRole('textbox', { name: 'Join with an invite link' })
@@ -136,7 +145,7 @@ test('two friends exchange moves over a server restart without exposing the host
     const reconnects: string[] = []
     for (const player of [host, guest]) {
       player.on('websocket', (socket) => {
-        if (new URL(socket.url()).pathname.startsWith('/api/friends/socket/table/')) {
+        if (new URL(socket.url()).pathname === FORWARD_SOCKET) {
           reconnects.push('reconnected')
         }
       })
@@ -212,6 +221,36 @@ test('two friends exchange moves over a server restart without exposing the host
     }).toPass({ timeout: 60_000 })
     expect(uploads).toBeGreaterThan(1)
     expect(guestUploads).toEqual([])
+
+    // Reopen the host after both players have made a move. The guest must receive a fresh
+    // board for this game and the next land must resolve once.
+    const land = (page: Page) =>
+      handZone(page)
+        .and(page.locator(`[data-action-tuples~="${ActionType.Play}:0"]`))
+        .first()
+    await expect
+      .poll(async () => (await land(host).isVisible()) || (await land(guest).isVisible()))
+      .toBe(true)
+    const next = (await land(host).isVisible()) ? host : guest
+    const before = guestFrames.length
+    const previous = await handZone(guest).first().elementHandle()
+    await host.goto('/play/friends')
+    await button(host, 'Resume table').click()
+    await expect.poll(() => guestFrames.length, { timeout: 60_000 }).toBeGreaterThan(before)
+    await previous!.waitForElementState('hidden')
+    await expect(land(next)).toBeVisible({ timeout: 30_000 })
+    for (const player of [host, guest]) {
+      await expect.poll(() => player.evaluate(() => window.__greState?.()?.matchId)).toBe(matchId)
+    }
+    await land(next).click()
+    const other = next === guest ? host : guest
+    const name = next === guest ? 'Ben lands' : 'Ann lands'
+    await expect(
+      other
+        .getByRole('region', { name, exact: true })
+        .getByRole('button', { name: 'Forest, 2 lands', exact: true }),
+    ).toBeVisible({ timeout: 15_000 })
+    await expectPrivateHand(guestFrames, 2)
   } finally {
     await guestContext.close()
   }

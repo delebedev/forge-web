@@ -26,19 +26,48 @@ export type SavedCopy = {
 }
 
 /**
- * The game a copy is being made of, or `over` and the game that gets no more. By its `statsId`, which
+ * The game whose copy is being made or loaded, or `over` and the game that gets no more. By its `statsId`, which
  * a resume and Recover game keep.
  */
 const COPYING_KEY = 'forge:gre:copying'
 const over = (game: string) => `over ${game}`
 
-/** The page or the engine died while it made a copy of this game. */
+/** The page or the engine died while making or loading a copy of this game. */
 export const copyCutShort = (game: string | undefined) =>
   game !== undefined && localStore.getItem(COPYING_KEY) === game
 
+function markCopy(game: string) {
+  localStore.setItem(COPYING_KEY, game)
+  const ended = () => {
+    if (copyCutShort(game)) {
+      localStore.removeItem(COPYING_KEY)
+    }
+  }
+  // A page that is left did not die over the copy.
+  globalThis.addEventListener?.('pagehide', ended)
+  return ended
+}
+
+/** If the tab dies during loading, the next page can replay inputs without trying the image again. */
+export async function whileLoadingCopy<T>(game: string, load: () => Promise<T>): Promise<T> {
+  const ended = markCopy(game)
+  try {
+    return await load()
+  } finally {
+    globalThis.removeEventListener?.('pagehide', ended)
+    ended()
+  }
+}
+
 /** Why a game got no more copies. `earlier`: something ended them before this page took the game. */
 type CopiesEnd =
-  'page-died' | 'engine-stopped' | 'not-kept' | 'save-needs-room' | 'return-failed' | 'earlier'
+  | 'page-died'
+  | 'engine-stopped'
+  | 'too-slow'
+  | 'not-kept'
+  | 'save-needs-room'
+  | 'return-failed'
+  | 'earlier'
 
 /** What copying did in one game while this page ran it. */
 type CopyTally = {
@@ -100,17 +129,17 @@ export function endCopies(game: string, why: CopiesEnd): void {
  * without one: the match then replaces an engine of the other kind.
  */
 export function copiesMatch(match?: GreStartConfig): boolean {
-  // Nothing saves a friends' game or brings it back yet: a copy would cost its host for nothing.
+  // A table host owns a separate multi-seat journal. Never put it in the solo save.
   if (match?.privateMatch) {
     return false
   }
   const answers = match ? featureGates.forGame(statsId(match)) : featureGates.nextGame()
-  return answers.isOn('match_copies')
+  return answers.isOn('match_copies_2')
 }
 
 /** What an event says of the gate this game started with. */
 export const copiesGate = (game: string | undefined) =>
-  featureGates.forGame(game).field('match_copies')
+  featureGates.forGame(game).field('match_copies_2')
 
 export const trackResume: typeof trackGameResume = (outcome, context, detail) =>
   trackGameResume(outcome, context, { gate: copiesGate(context.statsId), ...detail })
@@ -160,6 +189,9 @@ export async function unpackCopy(
 
 /** How long nothing may move before a copy: an engine still at work cannot be copied, or not exactly. */
 const CALM_MS = 300
+
+/** A copy that stops the engine for longer is the last of its game: the player waits for each one. */
+const SLOW_MS = 3_000
 
 /** Takes a copy while the player thinks: at the first decision of each turn that leaves the time. */
 export class MatchCopier {
@@ -222,14 +254,7 @@ export class MatchCopier {
     this.copying = true
     this.sentAt = undefined
     const turn = this.turn
-    localStore.setItem(COPYING_KEY, this.game)
-    const ended = () => {
-      if (copyCutShort(this.game)) {
-        localStore.removeItem(COPYING_KEY)
-      }
-    }
-    // A page that is left did not die over the copy.
-    globalThis.addEventListener?.('pagehide', ended)
+    const ended = markCopy(this.game)
     let taken = false
     const count = tallyOf(this.game)
     const startedAt = performance.now()
@@ -252,6 +277,10 @@ export class MatchCopier {
         count.refusal = copy.refused
       } else {
         count.taken++
+      }
+      if (ms > SLOW_MS) {
+        this.stop()
+        endCopies(this.game, 'too-slow')
       }
       if ('image' in copy && !this.stopped) {
         await this.keep(copy)

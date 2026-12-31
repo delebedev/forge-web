@@ -11,8 +11,26 @@ type Ending = {
   open?: boolean
 }
 
+const hostUnavailable = {
+  title: 'Host unavailable',
+  text: 'The host may be away or may have closed the table.',
+}
+
+export function WaitingForHost() {
+  return (
+    <>
+      <p role="status">{hostUnavailable.text} Forge will keep trying.</p>
+      <a className="public-primary" href="/play/friends">
+        Play with friends
+      </a>
+    </>
+  )
+}
+
 export function ending(end: End, host: boolean): Ending {
   switch (end) {
+    case 'hostUnavailable':
+      return { ...hostUnavailable, again: 'Try again', open: true }
     case 'hostLeft':
       return host
         ? {
@@ -102,7 +120,7 @@ export function TableEnd({ end, host }: { end: End; host: boolean }) {
       {again && <Button onClick={() => location.reload()}>{again}</Button>}
       {open && (
         <a className="public-primary" href="/play/friends">
-          Open a new table
+          {end === 'hostUnavailable' ? 'Play with friends' : 'Open a new table'}
         </a>
       )}
     </TableMessage>

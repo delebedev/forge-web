@@ -1,0 +1,23 @@
+.note {
+  display: grid;
+  gap: 4px;
+  overflow-wrap: anywhere;
+}
+
+.note summary {
+  width: fit-content;
+  color: var(--public-text);
+  font-size: 14px;
+  cursor: pointer;
+  padding-block: 4px;
+}
+
+.note summary:hover {
+  color: var(--public-accent);
+}
+
+.note details p {
+  max-width: 58ch;
+  font-size: 14px;
+  line-height: 1.5;
+}

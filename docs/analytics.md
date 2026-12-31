@@ -261,7 +261,9 @@ table sends no launch or board-weight event.
 - `game-complete` is sent once per player: at the end, or when that player is out while others play on.
 - A guest's game counts at its first board. The browser remembers its latest seat, so a guest who rejoins,
   reloads or takes the seat back in another tab sends nothing again; after that the game stays unfinished for them.
-- The relay's `Table game started` counts the same games. Never add the two.
+- A host resuming a saved game also skips these events. The original start stays unfinished.
+- Only games on the older relay emit its `Table game started` log. The forwarder does not see game starts.
+  Use the browser count across all tables. Never add the two.
 - A first game at a table can create the browser's device id, so a later public visit there does not say `new_device`.
 
 ### Which game an event is about
@@ -417,21 +419,21 @@ failed, or a copy of this match went wrong before), `load-failed`, `replay-faile
 last three a second engine started, and `duration_ms` covers both. On `failed`, `used` means that the match stopped
 after the copy was picked and before a replay without it could end. For the time to a playable board take `duration_ms` of `resumed`.
 `copy_cut_short=true` means that the page or its engine died while a copy was being made, so the match gets no more copies.
-`gate_match_copies` (`on`, `off` or `late`) is the [feature gate](feature-gates.md#what-we-record) of engine copies, on `game-resume` and
+`gate_match_copies_2` (`on`, `off` or `late`) is the [feature gate](feature-gates.md#what-we-record) of engine copies, on `game-resume` and
 `game-first-action` while it is being rolled out: what the game was given as it started or resumed. `unfinished` brings the answer of the page that died.
 
 A game whose engine was to be copied also says in `game-complete` how that went, since the page that ends it took the game over:
 `copies` (taken), `copies_refused` and `copy_refusal` (how often the engine could not be copied where it stood, and its last reason),
 `copy_ms` and `copy_longest_ms` (how long the engine stood still for copies, in total and at most), `copy_longest_turn` (the turn of the longest),
 `copy_waits` and `copy_wait_ms` (copies during which the player sent something, and how long those messages waited in all), `device_class`, and `copies_ended` when the rest of the
-game went without: `page-died` or `engine-stopped` (over a copy), `not-kept` (the browser could not pack or store one), `save-needs-room`
+game went without: `page-died` or `engine-stopped` (over a copy), `too-slow` (one stopped the engine for over 3 seconds), `not-kept` (the browser could not pack or store one), `save-needs-room`
 (a move needed the room), `return-failed` (the match did not go on from its copy) or `earlier` (one of these on an earlier page).
 
 After such a game was played to its end, `copy-check` says once what its last copy was worth. On a computer the page opens the copy
 in a second engine, gives it the inputs that came later, and compares the end with the game's own. `outcome` is `same`, `different` with the `part` that
 was (`random`, `board`, `turn`, `persistentAnnotations`, `gameOver` or `outcome`), `failed` or `skipped`. `inputs` counts the later inputs, `duration_ms`
-the time with the second engine, `copy_bytes` the copy as stored. `skipped` has a `reason`: `next-game`, `hidden` or `page-left` (these stop it at once), `device` (not a computer),
-`memory` (the browser reports less than 8 GB) or `nothing-after` (no input came after the copy). `failed` means that nothing was compared: `timeout` (a minute), `input-timing` (a message that
+the time with the second engine, `copy_bytes` the copy as stored. `skipped` has a `reason`: `next-game` (any other engine was asked for something), `hidden` or `page-left` (these stop it at once), `device` (not a computer),
+`memory` (the browser reports less than 8 GB), `ai-cuts-unknown` (a rebuilt game does not know where the computer's time ran out) or `nothing-after` (no input came after the copy). `failed` means that nothing was compared: `timeout` (a minute), `input-timing` (a message that
 answers nothing, such as a concession, came in the middle of a computer turn, and the ends then differ), `ai-search-unrepeatable`, the reason the copy could not be read, or the engine's
 command and kind of fault. A game without a stored copy sends nothing.
 

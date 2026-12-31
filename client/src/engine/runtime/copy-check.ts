@@ -1,6 +1,10 @@
 import { applyGsm, EMPTY_GAME_STATE, type GameState } from '@engine/state/gre-accumulator'
 import { decodeMessage } from '@engine/wire/gre-proto'
-import { BrowserEngineFailure, type BrowserEngine } from '@engine/worker/browser-engine'
+import {
+  BrowserEngineFailure,
+  engineWanted,
+  type BrowserEngine,
+} from '@engine/worker/browser-engine'
 import { fingerprintState, greInput } from '@engine/worker/browser-match-recovery'
 import type { TapeEvent } from '@engine/worker/engine-tape'
 import { FrameChain, frameDigest } from '@engine/worker/frame-chain'
@@ -27,7 +31,8 @@ type Check = {
   /** Read and deleted with the save. */
   copy: Promise<SavedCopy | null>
   end: Promise<Stand>
-  aiCuts: number[]
+  /** Null when unknown: the computer may then play on where its time had run out. */
+  aiCuts: number[] | null
   /** A new engine of the release that played the game. */
   open: () => Pick<
     BrowserEngine,
@@ -37,7 +42,7 @@ type Check = {
 
 let running: AbortController | null = null
 
-/** A game starts, or the page goes away: the check ends at once. */
+/** A game starts: the check ends at once, as it does when any other engine is asked for something. */
 export function stopCopyCheck(why: string): void {
   running?.abort(why)
   running = null
@@ -62,6 +67,10 @@ export async function checkLastCopy(check: Check, restMs = REST_MS): Promise<voi
   const left = () => stop.abort('page-left')
   globalThis.document?.addEventListener('visibilitychange', hidden)
   globalThis.addEventListener?.('pagehide', left)
+  let own: ReturnType<Check['open']> | undefined
+  const open = () => (own = check.open())
+  const wanted = (engine: unknown) => engine !== own && stop.abort('next-game')
+  engineWanted.add(wanted)
   const limit = setTimeout(() => stop.abort('timeout'), restMs + LIMIT_MS)
   const found: Partial<CopyCheck> = {}
   const tell = (result: Pick<CopyCheck, 'outcome' | 'part' | 'reason'>) => {
@@ -79,7 +88,10 @@ export async function checkLastCopy(check: Check, restMs = REST_MS): Promise<voi
     }),
   )
   try {
-    const result = await Promise.race([stopped, compare(check, found, stop.signal, restMs)])
+    const result = await Promise.race([
+      stopped,
+      compare({ ...check, open }, found, stop.signal, restMs),
+    ])
     if (result) {
       tell(result)
     }
@@ -96,6 +108,7 @@ export async function checkLastCopy(check: Check, restMs = REST_MS): Promise<voi
     })
   } finally {
     clearTimeout(limit)
+    engineWanted.delete(wanted)
     globalThis.document?.removeEventListener('visibilitychange', hidden)
     globalThis.removeEventListener?.('pagehide', left)
     if (running === stop) {
@@ -116,7 +129,7 @@ async function compare(
     return null
   }
   found.copyBytes = kept.image.length + kept.tape.length
-  const reason = unfit()
+  const reason = aiCuts ? unfit() : 'ai-cuts-unknown'
   if (reason) {
     return { outcome: 'skipped', reason }
   }

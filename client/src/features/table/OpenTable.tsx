@@ -1,7 +1,9 @@
+import { HostingNote } from '@shared/ui/HostingNote'
 import { useState, type FormEvent } from 'react'
 import { browserHint } from '@engine/worker/browser-support'
 import { TableNameSchema, type TableFormat } from '@contract/table-wire'
 import { Button } from '@shared/ui/Button'
+import { ConfirmDialog } from '@shared/ui/ConfirmDialog'
 import { TextField } from '@shared/ui/Field'
 import type { CreateProblem, CreateTableFn, CreateTableResult } from './session'
 import styles from './Table.module.css'
@@ -27,11 +29,15 @@ export function OpenTable({
   create,
   onCreated,
   canUseSavedDecks,
+  savedHostCode,
+  discard,
   pod,
 }: {
   create: CreateTableFn
   onCreated: (code: string) => void
   canUseSavedDecks: boolean
+  savedHostCode?: string
+  discard?: (code: string) => Promise<boolean>
   pod?: { create: (name: string) => Promise<CreateTableResult>; onCreated: (code: string) => void }
 }) {
   const [format, setFormat] = useState<TableFormat>(() =>
@@ -69,6 +75,9 @@ export function OpenTable({
   const running = failure?.problem === 'busy' ? failure.code : undefined
   return (
     <div className={styles.panel}>
+      {savedHostCode && discard && (
+        <SavedTable code={savedHostCode} resume={onCreated} discard={discard} />
+      )}
       <OpenTableInvite />
       <form className={styles.open} onSubmit={(event) => void open(event)}>
         <h1>Open a private table</h1>
@@ -131,17 +140,7 @@ export function OpenTable({
             onChange={(event) => setName(event.currentTarget.value)}
           />
         </label>
-        {shared ? (
-          <p>
-            Your browser runs the draft and can see all packs and picks. Keep this tab open for your
-            friends.
-          </p>
-        ) : (
-          <p>
-            <strong>The game runs in your browser. Closing this tab ends the table.</strong> Your
-            browser can see every hand and deck.
-          </p>
-        )}
+        <HostingNote draft={!!shared} />
         {!shared && !canUseSavedDecks && (
           <p>
             For decks saved in your account, <a href="/login">sign in</a> before you open the table.
@@ -162,5 +161,54 @@ export function OpenTable({
         </Button>
       </form>
     </div>
+  )
+}
+
+function SavedTable({
+  code,
+  resume,
+  discard,
+}: {
+  code: string
+  resume: (code: string) => void
+  discard: (code: string) => Promise<boolean>
+}) {
+  const [state, setState] = useState<'idle' | 'confirm' | 'closing' | 'locked' | 'closed'>('idle')
+  async function close() {
+    if (state !== 'confirm') {
+      return
+    }
+    setState('closing')
+    const closed = await discard(code).catch(() => false)
+    setState(closed ? 'closed' : 'locked')
+  }
+  if (state === 'closed') {
+    return null
+  }
+  return (
+    <section className={styles.saved} aria-label="Your private table">
+      <h2>Your private table</h2>
+      <p>Return to the table you host in this browser. Your friends can use the same invite.</p>
+      <div className={styles.actions}>
+        <Button onClick={() => resume(code)}>Resume table</Button>
+        <Button variant="secondary" onClick={() => setState('confirm')}>
+          Close table
+        </Button>
+      </div>
+      {state === 'locked' && (
+        <p role="alert">Couldn’t close this table. If it’s open in another tab, close it there.</p>
+      )}
+      {(state === 'confirm' || state === 'closing') && (
+        <ConfirmDialog
+          title="Close your saved table?"
+          text="Everyone loses their seat. Any game in progress ends and its save is deleted."
+          cancel="Keep table"
+          confirm="Close table"
+          disabled={state === 'closing'}
+          onClose={() => setState('idle')}
+          onConfirm={() => void close()}
+        />
+      )}
+    </section>
   )
 }
