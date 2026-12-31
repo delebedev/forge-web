@@ -121,6 +121,7 @@
   content:'';position:absolute;inset:4px;z-index:-1;border-radius:5px;
   background:#181715bf;border:1px solid var(--line)
 }
+#game .pile-toggle {z-index:3}
 #game .pile-toggle svg {width:14px;height:14px;stroke-width:2}
 #game .token-toggle {font-size:10px;line-height:1}
 #game .token-toggle::before {width:7px;height:8px;margin:0 0 2px 3px}
