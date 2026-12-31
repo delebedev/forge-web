@@ -48,13 +48,17 @@ type CopyTally = {
   refusal?: string
   ms: number
   longestMs: number
+  longestTurn: number
+  /** Copies during which the player sent something, and how long they waited. */
+  waits: number
+  waitMs: number
   ended?: CopiesEnd
 }
 let tally: CopyTally | undefined
 
 function tallyOf(game: string): CopyTally {
   if (tally?.game !== game) {
-    tally = { game, taken: 0, refused: 0, ms: 0, longestMs: 0 }
+    tally = { game, taken: 0, refused: 0, ms: 0, longestMs: 0, longestTurn: 0, waits: 0, waitMs: 0 }
   }
   return tally
 }
@@ -70,6 +74,9 @@ export const copyFields = (game: string | undefined) =>
         ...(tally.refusal ? { copy_refusal: tally.refusal.slice(0, 80) } : {}),
         copy_ms: Math.round(tally.ms),
         copy_longest_ms: Math.round(tally.longestMs),
+        copy_longest_turn: tally.longestTurn,
+        copy_waits: tally.waits,
+        copy_wait_ms: Math.round(tally.waitMs),
         ...(tally.ended ? { copies_ended: tally.ended } : {}),
         device_class: deviceClass(),
       }
@@ -164,6 +171,8 @@ export class MatchCopier {
   private turn: number
   private copiedTurn = -1
   private copying = false
+  /** The player's first message while the engine stands still. */
+  private sentAt: number | undefined
   private stopped = false
 
   constructor(
@@ -191,6 +200,9 @@ export class MatchCopier {
 
   sent(): void {
     this.deciding = false
+    if (this.copying) {
+      this.sentAt ??= performance.now()
+    }
     clearTimeout(this.timer)
   }
 
@@ -208,6 +220,7 @@ export class MatchCopier {
 
   private async copy(): Promise<void> {
     this.copying = true
+    this.sentAt = undefined
     const turn = this.turn
     localStore.setItem(COPYING_KEY, this.game)
     const ended = () => {
@@ -223,9 +236,17 @@ export class MatchCopier {
     try {
       const copy = await this.take()
       taken = true
-      const ms = performance.now() - startedAt
+      const endedAt = performance.now()
+      const ms = endedAt - startedAt
       count.ms += ms
-      count.longestMs = Math.max(count.longestMs, ms)
+      if (ms > count.longestMs) {
+        count.longestMs = ms
+        count.longestTurn = turn
+      }
+      if (this.sentAt !== undefined) {
+        count.waits++
+        count.waitMs += endedAt - this.sentAt
+      }
       if ('refused' in copy) {
         count.refused++
         count.refusal = copy.refused
