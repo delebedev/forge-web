@@ -2,7 +2,6 @@
 import type { ServerWebSocket } from 'bun'
 import { createHash, randomBytes } from 'node:crypto'
 import type { z } from 'zod'
-import { TableNameSchema } from '../contract/table-wire.ts'
 import { cookie } from '../platform/http.ts'
 import { InMemoryRateLimiter } from '../platform/rate-limit.ts'
 
@@ -20,14 +19,7 @@ export function parseRelayJson<T>(schema: z.ZodType<T>, text: string): T | null 
   }
 }
 
-export function uniquePlayerName(taken: ReadonlySet<string>, wanted: string): string {
-  let name = wanted
-  for (let number = 2; taken.has(name.toLowerCase()); number++) {
-    const suffix = ` ${number}`
-    name = wanted.slice(0, TableNameSchema.maxLength! - suffix.length).trimEnd() + suffix
-  }
-  return name
-}
+export { uniquePlayerName } from '../contract/table-lobby.ts'
 
 export const SOCKET_LIMITS = {
   maxPayloadLength: MAX_FRAME_BYTES,

@@ -21,6 +21,10 @@ without Leyline and never runs a match.
 A game is a game: a change, count or message covers every kind, friends' tables included, unless the
 code makes that impossible. Then the PR says why.
 
+**Cutovers.** Prefer a clean cutover. Avoid disruption where cheap, tolerate an occasional
+controlled interruption, and avoid migration machinery or long-lived compatibility paths
+unless the consequences for players justify them. Protect persistent player data.
+
 ## Where to work
 
 Read only the relevant guides. A folder gets a `README.md` if its name misleads,

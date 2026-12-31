@@ -107,9 +107,34 @@ routes unregistered. Tables and pods share the creation and connection limits.
 
 ## Private tables for up to four people
 
-[`table-wire.ts`](../server/contract/table-wire.ts) has every shape and says what each command
-needs. The [table lobby](../server/multiplayer/tables/lobby.ts) holds the rules of a table.
-The [table relay](../server/multiplayer/tables/relay.ts) manages its connections.
+The [table contract](../server/contract/table-wire.ts) describes commands, seats, deals and game
+packets. The relay uses the [shared lobby rules](../server/contract/table-lobby.ts).
+
+### Host-owned table
+
+The server accepts forwarding connections. Play with Friends still uses the relay for every table.
+The following describes the protocol for a browser that opts into forwarding.
+
+A browser creates a table locally and keeps the host secret. Its 40-character hexadecimal invite
+code is the first 20 bytes of SHA-256 over the secret's hex text. The invite stays in the URL fragment.
+After the friends status request, each page opens `/api/friends/socket/forward/` on the same origin.
+The [forwarding contract](../server/contract/forward-wire.ts) defines the registration and framing.
+
+- The host sends `host` with the code and secret. Guests send `join` with the code alone. The service
+  checks the host proof and acknowledges registration with `ready`. It keeps up to 64 hosts, one per
+  browser session, and eight guest links per host to allow returning pages to overlap.
+- A binary message starts with a four-byte, big-endian destination. The service replaces that number
+  with the sender's connection number. Guests can only address the host (zero). The host learns the
+  numbers in `joined` and `left` events. A number lasts for one connection and carries no seat rights.
+- A leading zero in the remaining bytes identifies a JSON lobby message. Other payloads use the table
+  packet format. The host binds the connection to a seat before routing private game packets.
+- The service can read messages in transit. It keeps no decks, seat assignments or saves. A restart
+  disconnects the links. The host registers again and guests reconnect with fresh connection numbers.
+
+### Relay-owned table
+
+The [table relay](../server/multiplayer/tables/relay.ts) handles all new and existing private tables
+and reserved draft duels. Invitations have a 32-character code.
 
 `POST /api/friends/tables` takes `{ format, name }` and answers 201 with `{ code }`. It answers 400
 for a body it cannot read, 401 without the cookie, 403 from another origin, 429 over the creation
