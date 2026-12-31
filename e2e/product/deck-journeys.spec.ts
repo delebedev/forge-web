@@ -20,20 +20,34 @@ test('an imported deck survives a fresh sign-in and starts a match', async ({
   test.setTimeout(300_000)
   const email = uniqueEmail('deck-journey')
   await login(page, email)
-  await page.goto('/decks')
-  await page.getByRole('button', { name: 'Import deck', exact: true }).click()
-  await page.getByRole('textbox', { name: 'Paste your deck list' }).fill(LIST)
+  await page.goto('/playtest')
+  const field = page.getByRole('textbox', { name: 'Deck list' })
   const saved = page.waitForResponse(
     (response) =>
       new URL(response.url()).pathname === '/api/decks' && response.request().method() === 'POST',
     { timeout: 120_000 },
   )
-  await page.getByRole('button', { name: 'Open', exact: true }).click()
+  await field.evaluate((input, list) => {
+    const clipboardData = new DataTransfer()
+    clipboardData.setData('text/plain', list)
+    input.dispatchEvent(
+      new ClipboardEvent('paste', { bubbles: true, cancelable: true, clipboardData }),
+    )
+  }, LIST)
   const { id: deckId } = await (await saved).json()
   expect(deckId).toBeTruthy()
   await expect(page.getByRole('region', { name: DECK_NAME, exact: true })).toContainText(
     'Commander · saved',
     { timeout: 120_000 },
+  )
+
+  await page.getByRole('button', { name: '← Playtest' }).click()
+  await expect(field).toHaveValue(LIST)
+  await page.getByRole('button', { name: 'Review deck' }).click()
+  await page.getByRole('button', { name: 'Play', exact: true }).click()
+  await expect(page).toHaveURL(/\/play\/game\?players=4$/, { timeout: 90_000 })
+  await expect(page.getByRole('group', { name: 'Your deck' }).getByRole('heading')).toHaveText(
+    DECK_NAME,
   )
 
   const fresh = await browser.newContext({ baseURL })
@@ -45,10 +59,13 @@ test('an imported deck survives a fresh sign-in and starts a match', async ({
     await reopened.getByRole('button', { name: `${DECK_NAME} 100 cards`, exact: true }).click()
     const deck = reopened.getByRole('region', { name: DECK_NAME, exact: true })
     await expect(deck.getByRole('button', { name: /^Llanowar Elves/ })).toBeVisible()
-    await deck.getByRole('button', { name: 'Play', exact: true }).click({ timeout: 90_000 })
+    // Play accepts the press immediately. The fresh browser can still be starting the engine.
+    const play = deck.getByRole('button', { name: 'Play', exact: true })
+    await expect(play).toBeEnabled()
+    await play.click()
     await expect(
       reopened.getByRole('group', { name: 'Your deck' }).getByRole('heading'),
-    ).toHaveText(DECK_NAME)
+    ).toHaveText(DECK_NAME, { timeout: 90_000 })
     await reopened.getByRole('button', { name: 'Start game', exact: true }).click()
     await expect(reopened).toHaveURL(/\/match\/commander$/)
     await reopened
@@ -66,4 +83,11 @@ test('an imported deck survives a fresh sign-in and starts a match', async ({
   } finally {
     await fresh.close()
   }
+
+  // The first browser still has this account deck selected in setup.
+  await page.getByRole('button', { name: 'View deck: Your deck' }).click()
+  await page.getByRole('button', { name: `${DECK_NAME}: deck actions` }).click()
+  await page.getByText('Delete', { exact: true }).click()
+  await expect(page.getByRole('button', { name: '← Play', exact: true })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Start game', exact: true })).toBeVisible()
 })

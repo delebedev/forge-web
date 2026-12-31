@@ -29,6 +29,12 @@ export const ROUTE_META: Record<string, PageMeta> = {
       'Play Commander on a phone or computer. Test your deck against three AI opponents or invite friends to a private table for two to four. Free, no account needed.',
     canonical: `${SITE_URL}/commander`,
   },
+  playtest: {
+    title: `Playtest your MTG deck against AI | ${SITE_NAME}`,
+    description:
+      'Paste a Magic: The Gathering deck list and test it in a full game against AI. Play 60-card Constructed or four-player Commander. Free, no account needed.',
+    canonical: `${SITE_URL}/playtest`,
+  },
   about: {
     title: `Four-player Commander and MTG deck testing | ${SITE_NAME}`,
     description:
@@ -100,6 +106,7 @@ export const PUBLIC_META: Record<string, PageMeta> = Object.fromEntries(
   [
     ROUTE_META['landing']!,
     ROUTE_META['commander']!,
+    ROUTE_META['playtest']!,
     ROUTE_META['about']!,
     ROUTE_META['puzzles']!,
     ROUTE_META['privacy']!,

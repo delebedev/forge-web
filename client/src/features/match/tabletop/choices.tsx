@@ -10,9 +10,8 @@ import {
 } from '@features/match/prompts/ChoiceLabel'
 import { ComposedCardBody } from '@shared/cards/ComposedCardBody'
 import { matchesCardName } from '@shared/cards/card-search'
-import { StackFace } from './stack-panel'
 import type { Scene } from './projection'
-import { Decision } from './decision'
+import { Decision, DecisionSource } from './decision'
 import { card, type Card } from './cards'
 
 const FILTER_THRESHOLD = 8
@@ -172,25 +171,8 @@ export function Choices({
   const entry = sourceId && stack.find((s) => s.id === (view.sourceAbilityId ?? sourceId))
   const model = sourceId && cards.find((c) => c.instanceId === sourceId)
   const origin = entry ? entry.source : model ? card(model) : undefined
-  const reference = origin && !origin.view.faceDown && (
-    <button
-      type="button"
-      className="decision-source"
-      aria-label={'Inspect source ' + origin.name}
-      onClick={() => inspect(origin)}
-    >
-      <span className="decision-face">
-        {entry ? (
-          <StackFace entry={entry} />
-        ) : (
-          <ComposedCardBody card={origin.face} showFaceRules />
-        )}
-      </span>
-      <span>
-        {entry ? entry.owner + ' · ' : ''}
-        {origin.name}
-      </span>
-    </button>
+  const reference = origin && (
+    <DecisionSource origin={origin} entry={entry || undefined} inspect={inspect} />
   )
   const search = b.kind === 'search' ? b.view : undefined
   const group = b.kind === 'group' ? b.view : undefined

@@ -10,6 +10,7 @@ try {
 const ROUTE_PATTERNS = [
   '/',
   '/commander',
+  '/playtest',
   '/about',
   '/privacy',
   '/changelog',

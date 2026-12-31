@@ -10,6 +10,12 @@ test('public HTML and sitemap agree on canonical URLs without stale metadata', (
   const home = renderHtml(template, pageMeta('landing'))
   const about = renderHtml(home, pageMeta('about'))
   const commander = renderHtml(home, initialPageMeta('/commander'))
+  const playtest = renderHtml(home, initialPageMeta('/playtest'))
+  expect(playtest).toContain('<h1>Playtest your MTG deck</h1>')
+  expect(playtest).toContain('Export as text from Moxfield or Archidekt')
+  expect(playtest).toContain('<link rel="canonical" href="https://forgeweb.app/playtest"')
+  expect(sitemap()).toContain('<loc>https://forgeweb.app/playtest</loc>')
+  expect(about).toContain('href="/playtest"')
   expect(home).toContain('href="/commander"')
   expect(commander).toContain('<h1>Play Commander online</h1>')
   expect(commander).toContain('href="/play/game?players=4"')
@@ -85,6 +91,7 @@ test('valid initial routes never flash a not-found page before JavaScript mounts
     '/about/',
     '/about.html',
     '/commander',
+    '/playtest',
     '/login',
     '/changelog',
     '/play/game',
