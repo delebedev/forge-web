@@ -122,7 +122,7 @@ test('a match goes on from a copy of its engine, and from its inputs when the co
   await pinSeed(page, 42)
   await watchEngine(page)
   await signIn(page, 'match-copy')
-  await startGame(page, { format: 'Constructed', seed: 42 })
+  await startGame(page, { format: 'Constructed', seed: 42 }, '')
   const keep = page.getByRole('button', { name: 'Keep hand', exact: true })
   if (await keep.isVisible()) {
     await keep.click()
