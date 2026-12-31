@@ -1455,7 +1455,8 @@ test.each([true, false])(
     source.sink!.onBatch({ byteLength: 0, messages: [request] })
     expect(store.prompt).toMatchObject({
       message: 'Soporific Springs',
-      result: 'Enters tapped unless you pay 3 life.',
+      instruction: '',
+      result: '',
       choiceLabels: { accept: 'Pay 3 life', decline: 'Enter tapped' },
     })
     expect(await choiceControls(store, 'optionalAction').respond(pay)).toBe(true)
