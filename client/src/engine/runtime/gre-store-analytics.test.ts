@@ -1,4 +1,6 @@
-import { afterEach, beforeEach, expect, test } from 'bun:test'
+import type { GateName } from '@contract/feature-gates'
+import { featureGates, GateAnswers } from '@shared/release/feature-gates'
+import { afterEach, beforeEach, expect, spyOn, test } from 'bun:test'
 import { ActionType, ZoneType, type GREToClientMessage } from '@engine/generated/gre'
 import { localStore } from '@shared/browser-storage'
 import { LiveMatchMarkers } from './browser-match-marker'
@@ -93,6 +95,10 @@ async function playCard() {
 }
 
 test('only the first play counts, even when the player passed first', async () => {
+  const given = new GateAnswers<GateName>(new Map([['match_copies', { on: true, sent: 'on' }]]))
+  const gates = spyOn(featureGates, 'forGame').mockImplementation((game) =>
+    game === 'stats-attempt-1' ? given : new GateAnswers(),
+  )
   const receive = connect()
   receive(hand(1), playOffer(1))
   await store.passPriority()
@@ -109,7 +115,9 @@ test('only the first play counts, even when the player passed first', async () =
     format: 'constructed',
     match_id: 'stats-attempt-1',
     deck_id: 'deck-1',
+    gate_match_copies: 'on',
   })
+  gates.mockRestore()
 })
 
 function readyEvents() {

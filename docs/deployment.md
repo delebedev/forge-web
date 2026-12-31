@@ -52,6 +52,8 @@ With another engine, a saved game finishes on the engine it began on, for four d
 the retry after a crash and Recover game all start that engine. The player may have to download it again (about 18 MB). Its bugs stay in that game; the next
 game runs on today's engine. This needs the files that [a host keeps for four days](#putting-a-new-build-live).
 
+[Engine copies](adr/024-copy-the-engine-beside-a-save.md), when they are on, go with their engine: the game's own engine loads them, another never does.
+
 If those files are gone, or that engine speaks another worker protocol than the page, the game **may not open again**:
 
 - Constructed and Commander games against the computer get one try on a new engine. Each replayed move restarts the one-minute timeout. The new engine plays the

@@ -95,7 +95,10 @@ export function PromptDock({
   const interactive = !!binding
   useEffect(() => {
     if (interactionKey != null && interactive) {
-      headingRef.current?.focus()
+      const heading = headingRef.current
+      // A name can only be typed, so its field takes the focus the heading has elsewhere.
+      const field = heading?.closest('section')?.querySelector<HTMLElement>('[role="combobox"]')
+      ;(field ?? heading)?.focus()
     }
   }, [interactionKey, interactive])
 
@@ -226,6 +229,7 @@ export function PromptDock({
       ) : prompt.kind === 'cardNameInput' ? (
         <CardNamePrompt
           view={prompt}
+          cards={cards}
           controls={
             binding?.kind === 'cardNameInput' && binding.view === prompt ? binding.controls : null
           }

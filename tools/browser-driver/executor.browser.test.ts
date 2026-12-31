@@ -1623,7 +1623,7 @@ void test('an engine journey fails on a prompt the advisor cannot answer', async
 void test('an engine journey names a card itself', async () => {
   const page = await fixture(
     `<section data-prompt="cardNameInput">
-      <label>Card name <input /></label>
+      <label>Card name <input role="combobox" /></label>
       <button id="name">Name card</button>
     </section>`,
     { ...actionHorizon, kind: 'cardNameInput' },

@@ -13,6 +13,7 @@ import {
   BrowserDeckRejected,
   BrowserEngine,
   BrowserEngineFailure,
+  type BrowserMatch,
 } from '@engine/worker/browser-engine'
 import { beforeRuntimeReady, startStage } from '@engine/worker/browser-runtime'
 import {
@@ -43,7 +44,7 @@ import {
   statsId,
   trackBrowserLifecycle,
   trackGameRecovery,
-  trackGameResume,
+  type trackGameResume,
   type GameResumeReason,
   type BrowserAnalyticsContext,
   type BrowserFailureDiagnostic,
@@ -67,14 +68,31 @@ import * as launch from './browser-launch'
 import { GameReleases } from './game-releases'
 import { commitRebuiltSave } from './gre-match-saver'
 import { untilAborted } from './saved-match-idb'
-import { isHandshakeOnly, savedPlan } from './saved-match-plan'
-import { readSavedMatch, retireSavedMatch } from './saved-match-retirement'
+import {
+  copiesGate,
+  copiesMatch,
+  copiesOver,
+  copyCutShort,
+  countCopiesOver,
+  endCopies,
+  trackResume,
+} from './match-copies'
+import { isHandshakeOnly, savedCopy, savedPlan } from './saved-match-plan'
+import {
+  isSaveShort,
+  markSaveShort,
+  readSavedMatch,
+  retireSavedMatch,
+} from './saved-match-retirement'
 import type { RebuiltSave } from './gre-store-events'
 import {
   loadSavedResumeOffer,
   rememberResumeFailure,
   type SavedResumeOffer,
 } from './saved-resume-status'
+
+/** How long a resume from an engine copy may take, its engine's start included, before the inputs replay. */
+const COPY_RESUME_MS = 60_000
 
 /** At most this many `hidden` page exits per match, so switching tabs cannot flood analytics. */
 const HIDDEN_EXITS_PER_MATCH = 5
@@ -89,6 +107,8 @@ export interface GreSessionSnapshot {
   browserError: string
   browserRecoveryAvailable: boolean
   browserRecovered: boolean
+  /** The game resumed from a save that ends before the game did. */
+  browserSteppedBack: boolean
   /** The one recovery attempt for this game ran and did not restore it. */
   browserRecoveryFailed: boolean
 }
@@ -97,6 +117,8 @@ type BrowserEngineFactory = (
   onEvent: (event: BrowserEngineEvent) => void,
   /** The release to run; today's when left out. */
   release?: () => Promise<BrowserRelease>,
+  /** For a match that is not to be copied. */
+  plain?: boolean,
 ) => BrowserEngine
 
 function browserWarmupAnalytics() {
@@ -206,9 +228,10 @@ export class GreSessionStore {
   private earlierEngine = false
   /** Today's engine for deck checks while the session holds an earlier one. */
   private deckEngine: BrowserEngine | null = null
+  /** What the last rebuild ran on, for `game-resume`. */
   private replayEngine: Pick<
     NonNullable<Parameters<typeof trackGameResume>[2]>,
-    'replayEngine' | 'ownEngine'
+    'replayEngine' | 'ownEngine' | 'engineCopy' | 'copyReason' | 'copyCutShort'
   > = {}
   private browserWatchdog: BrowserProgressWatchdog | null = null
   private readonly containedFaults = new ContainedFaultReporter()
@@ -244,6 +267,7 @@ export class GreSessionStore {
   } | null = null
   private browserRecoveryAttempted = false
   private browserRecovered = false
+  private browserSteppedBack = false
   /** The running rebuild is the automatic one after a crash, not Recover or a resume. */
   private crashRetry = false
   /** The launch whose crash last claimed its retry. */
@@ -257,12 +281,15 @@ export class GreSessionStore {
   private readonly release: ReleaseGate
   private readonly saved: SavedMatchStorage | null
   private readonly crossBuildResume: boolean
+  private readonly copies: typeof copiesMatch
+  /** Whether the match keeps and uses copies of its engine: asked once, as it starts or resumes. */
+  private copied = false
   private readonly releases: GameReleases
 
   constructor(
     config: GreStartConfig | null | undefined = undefined,
-    browserEngineFactory: BrowserEngineFactory = (onEvent, release) =>
-      new BrowserEngine(onEvent, undefined, undefined, release),
+    browserEngineFactory: BrowserEngineFactory = (onEvent, release, plain) =>
+      new BrowserEngine(onEvent, undefined, undefined, release, undefined, !plain),
     {
       store = greStore,
       reportFailure = reportBrowserFailure,
@@ -274,6 +301,7 @@ export class GreSessionStore {
         import.meta.env['VITE_CROSS_BUILD_SOLO_RESUME'],
       ),
       releases = new GameReleases(),
+      copies = copiesMatch,
     }: {
       store?: GreStore
       reportFailure?: typeof reportBrowserFailure
@@ -283,6 +311,8 @@ export class GreSessionStore {
       saved?: SavedMatchStorage | null
       crossBuildResume?: boolean
       releases?: GameReleases
+      /** Whether this page keeps and uses copies of the match's engine. */
+      copies?: typeof copiesMatch
     } = {},
   ) {
     this.store = store
@@ -291,6 +321,7 @@ export class GreSessionStore {
     this.release = release
     this.saved = saved
     this.crossBuildResume = crossBuildResume
+    this.copies = copies
     this.releases = releases
     const restored = config === undefined
     this.config = restored ? loadGreMatchConfig() : config
@@ -357,6 +388,7 @@ export class GreSessionStore {
       browserError: this.browserError,
       browserRecoveryAvailable: this.browserRecovery != null,
       browserRecovered: this.browserRecovered,
+      browserSteppedBack: this.browserSteppedBack,
       browserRecoveryFailed:
         this.browserPhase === 'failed' && this.browserRecoveryAttempted && !this.browserRecovered,
     }
@@ -385,6 +417,7 @@ export class GreSessionStore {
     this.browserRecovery = null
     this.browserRecoveryAttempted = false
     this.browserRecovered = false
+    this.browserSteppedBack = false
     this.browserProgress = undefined
     this.browserPhase = 'idle'
     this.browserStatus = ''
@@ -456,13 +489,17 @@ export class GreSessionStore {
   }
 
   /**
-   * Checks a decklist in the engine the next browser match reuses. An earlier engine stays with
-   * its game, so checks then share one of their own.
+   * Checks a decklist in the engine the next browser match reuses, if that match wants the same
+   * kind. An earlier engine stays with its game, so checks then share one of their own.
    */
   async checkDecklist(text: string, gameType: string | undefined, isImport: boolean) {
     const engine = this.earlierEngine
-      ? (this.deckEngine ??= this.browserEngineFactory(() => {}))
-      : (this.browserEngine ??= this.browserEngineFactory(this.onBrowserEvent))
+      ? (this.deckEngine ??= this.browserEngineFactory(() => {}, undefined, true))
+      : (this.browserEngine ??= this.browserEngineFactory(
+          this.onBrowserEvent,
+          undefined,
+          !this.copies(),
+        ))
     try {
       return await engine.checkDecklist(text, gameType, isImport)
     } catch (error) {
@@ -580,10 +617,17 @@ export class GreSessionStore {
         }
       }
       signal?.throwIfAborted()
+      this.copied = this.copies(config)
+      const plain = this.playsUncopied(config)
+      // One a deck check or the last match left here may be of the other kind.
+      if (this.browserEngine && !this.browserEngine.images !== plain) {
+        this.browserEngine.dispose()
+        this.browserEngine = null
+      }
       try {
         engine =
           this.browserEngine ??
-          (this.browserEngine = this.browserEngineFactory(this.onBrowserEvent))
+          (this.browserEngine = this.browserEngineFactory(this.onBrowserEvent, undefined, plain))
       } catch (error) {
         throw new BrowserEngineFailure(
           error instanceof Error ? error.message : String(error),
@@ -624,6 +668,7 @@ export class GreSessionStore {
         fetchCardMeta: (ids) => connectedEngine.fetchCardMeta(ids),
       })
       this.streamedAttemptId = activeConfig.attemptId!
+      this.keepCopies(connectedEngine, match.source)
       this.watchBrowserProgress()
       this.browserProgress = undefined
       this.browserPhase = 'active'
@@ -851,6 +896,7 @@ export class GreSessionStore {
     this.crashRetry = false
     this.browserRecoveryAttempted = true
     this.browserRecovered = false
+    this.browserSteppedBack = false
     const config = {
       ...browserIdentity(previous),
       engineBuild: previous.engineBuild,
@@ -925,6 +971,7 @@ export class GreSessionStore {
         reactNavigate(this.matchPath(this.configGameType(config) ?? 'constructed'))
       }
     }
+    const short = !!this.saved && (await isSaveShort(this.saved, saved.attemptId))
     if (
       via === 'offer' &&
       (await this.release.reloadBeforeStart(statsId(config))) &&
@@ -951,7 +998,7 @@ export class GreSessionStore {
     }
     if (context && unfinished && !unplayed) {
       const { attemptId, step, inputsDone } = unfinished
-      trackGameResume(
+      trackResume(
         'unfinished',
         { ...context, attemptId },
         {
@@ -959,6 +1006,7 @@ export class GreSessionStore {
           via: unfinished.via,
           reopened: detail.reopened - 1,
           reason: unfinished.left ? 'page-left' : 'page-died',
+          gate: unfinished.gate ?? {},
           step,
           inputsDone,
         },
@@ -975,15 +1023,21 @@ export class GreSessionStore {
     if (context && !unplayed) {
       this.browserTerminalAttemptId = ''
       trackBrowserLifecycle('retry', context, { reason: 'resume', cold: true })
-      trackGameResume('started', context, detail)
+      trackResume('started', context, detail)
     }
     if (detail.ageMs > SAVED_MATCH_TTL_MS) {
       return this.endResume(config, 'expired', detail)
     }
     const trial =
       this.crossBuildResume && isCrossBuildSolo(saved) ? new ResumeTrial(saved) : undefined
-    const endReopening = this.reopenings.start(matchId, saved.attemptId, via)
-    const outcome = await this.rebuildBrowser(config, (signal) => savedPlan(saved, signal), {
+    this.copied = this.copies(config)
+    const endReopening = this.reopenings.start(
+      matchId,
+      saved.attemptId,
+      via,
+      copiesGate(statsId(config)),
+    )
+    const outcome = await this.rebuildBrowser(config, this.savedPlans(saved), {
       saved,
       trial,
     })
@@ -993,9 +1047,10 @@ export class GreSessionStore {
     }
     if (outcome === 'rebuilt') {
       endReopening('resumed')
+      this.browserSteppedBack = short
       if (context && !unplayed) {
         const destination = this.browserContext()
-        trackGameResume(
+        trackResume(
           'resumed',
           destination ? { ...destination, attemptId: context.attemptId } : context,
           {
@@ -1037,7 +1092,7 @@ export class GreSessionStore {
   async declineSaved(saved: SavedMatch): Promise<void> {
     const context = this.browserContext(saved.config)
     if (context) {
-      trackGameResume('declined', context, {
+      trackResume('declined', context, {
         via: 'offer',
         turn: saved.turn,
         ageMs: Date.now() - saved.savedAt,
@@ -1054,7 +1109,7 @@ export class GreSessionStore {
   offerShown(saved: SavedMatch): void {
     const context = this.browserContext(saved.config)
     if (context) {
-      trackGameResume('offered', context, {
+      trackResume('offered', context, {
         via: 'offer',
         turn: saved.turn,
         ageMs: Date.now() - saved.savedAt,
@@ -1128,7 +1183,7 @@ export class GreSessionStore {
     }
     const context = this.browserContext(config)
     if (context) {
-      trackGameResume('failed', context, {
+      trackResume('failed', context, {
         ...detail,
         reason,
         durationMs: performance.now() - this.browserStartedAt,
@@ -1171,7 +1226,8 @@ export class GreSessionStore {
    */
   private async rebuildBrowser(
     config: GreStartConfig,
-    makePlan: (signal: AbortSignal) => Promise<ReplayPlan>,
+    /** `whole` asks for one that replays every input, after a copied engine did not do. */
+    makePlan: (signal: AbortSignal, whole?: boolean) => Promise<ReplayPlan>,
     {
       saved,
       trial,
@@ -1222,8 +1278,10 @@ export class GreSessionStore {
     try {
       let engine =
         this.recoveryEngine ??
-        this.browserEngineFactory(this.onBrowserEvent, () =>
-          this.releases.releaseFor(config.engineBuild),
+        this.browserEngineFactory(
+          this.onBrowserEvent,
+          () => this.releases.releaseFor(config.engineBuild),
+          this.playsUncopied(config),
         )
       this.recoveryEngine = null
       // The failed engine, or one a deck check left on the page, would sit idle beside it.
@@ -1281,39 +1339,84 @@ export class GreSessionStore {
           : null
       const original = saved ?? (prior?.attemptId === recoveringAttempt ? prior : null)
       controller.signal.throwIfAborted()
-      const match = await untilAborted(
-        engine.createMatch(...launch.browserLaunch(config, plan.aiCuts)),
-        signal,
-      )
-      const active = {
-        ...config,
-        matchId: match.matchId,
-        attemptId: saved ? crypto.randomUUID() : config.attemptId!,
-        ...(saved ? { replayAttemptId: config.replayAttemptId ?? saved.attemptId } : {}),
-        ...(trialPlan ? { engineBuild: engine.releaseId, frontendBuild: ANALYTICS_RELEASE } : {}),
+      let replayFrom = 0
+      const rebuild = async (plan: ReplayPlan, signal: AbortSignal) => {
+        const match = await untilAborted(
+          plan.copy
+            ? engine.restoreMatch(config.matchId!, plan.copy.engine, plan.aiCuts)
+            : engine.createMatch(...launch.browserLaunch(config, plan.aiCuts)),
+          signal,
+        )
+        const active = {
+          ...config,
+          matchId: match.matchId,
+          attemptId: saved ? crypto.randomUUID() : config.attemptId!,
+          ...(saved ? { replayAttemptId: config.replayAttemptId ?? saved.attemptId } : {}),
+          ...(trialPlan ? { engineBuild: engine.releaseId, frontendBuild: ANALYTICS_RELEASE } : {}),
+        }
+        step = 'replay'
+        this.reopenings.reached(step)
+        replayFrom = performance.now()
+        const recovered = await untilAborted(
+          replayBrowserMatch(engine, match, active, plan, signal, (done, total) => {
+            signal.throwIfAborted()
+            const now = performance.now()
+            // A delayed timer must not let a late reply revive an expired attempt.
+            if (now >= clock.deadlineAt) {
+              clock.abort()
+              return
+            }
+            clock.deadlineAt =
+              now + (trialPlan ? CROSS_BUILD_RESUME_MS : BROWSER_RECOVERY_TIMEOUT_MS)
+            clock.arm()
+            this.replayMoves = { done, total, lastAt: now }
+            this.browserProgress = { kind: 'moves', done, total }
+            this.reopenings.reached('replay', done)
+            this.browserStatus = ''
+            this.notify()
+          }),
+          signal,
+        )
+        return { match, active, recovered }
       }
-      step = 'replay'
-      this.reopenings.reached(step)
-      const replayFrom = performance.now()
-      const recovered = await untilAborted(
-        replayBrowserMatch(engine, match, active, plan, controller.signal, (done, total) => {
-          signal.throwIfAborted()
-          const now = performance.now()
-          // A delayed timer must not let a late reply revive an expired attempt.
-          if (now >= clock.deadlineAt) {
-            clock.abort()
-            return
-          }
-          clock.deadlineAt = now + (trialPlan ? CROSS_BUILD_RESUME_MS : BROWSER_RECOVERY_TIMEOUT_MS)
-          clock.arm()
-          this.replayMoves = { done, total, lastAt: now }
-          this.browserProgress = { kind: 'moves', done, total }
-          this.reopenings.reached('replay', done)
-          this.browserStatus = ''
-          this.notify()
-        }),
-        signal,
-      )
+      let rebuilt: Awaited<ReturnType<typeof rebuild>>
+      const copyClock = plan.copy && AbortSignal.timeout(COPY_RESUME_MS)
+      try {
+        rebuilt = await rebuild(plan, copyClock ? AbortSignal.any([signal, copyClock]) : signal)
+      } catch (error) {
+        if (
+          !plan.copy ||
+          signal.aborted ||
+          generation !== this.browserLaunchGeneration ||
+          this.config !== config
+        ) {
+          throw error
+        }
+        // The copy did not carry the match on. Its inputs do, in an engine it never touched and that
+        // cannot fail over another: the rest of the match has no copies.
+        const { recoveryReason } = launch.rebuildFailure(error, this.browserLastStage, step)
+        Object.assign(
+          this.replayEngine,
+          copyClock?.aborted
+            ? { engineCopy: 'timeout' }
+            : step === 'start'
+              ? { engineCopy: 'load-failed' }
+              : { engineCopy: 'replay-failed', copyReason: recoveryReason },
+        )
+        endCopies(statsId(config)!, 'return-failed')
+        engine.dispose()
+        engine = this.browserEngineFactory(
+          this.onBrowserEvent,
+          () => this.releases.releaseFor(config.engineBuild),
+          true,
+        )
+        this.browserEngine = engine
+        step = 'start'
+        const whole = await untilAborted(makePlan(signal, true), signal)
+        this.replayMoves = { done: 0, total: replayMoveCount(whole) }
+        rebuilt = await rebuild(whole, signal)
+      }
+      const { match, active, recovered } = rebuilt
       if (trialPlan && performance.now() >= clock.deadlineAt) {
         clock.abort()
       }
@@ -1388,20 +1491,27 @@ export class GreSessionStore {
         },
       )
       if (saveError && context) {
-        trackGameResume('save-failed', context, { reason: 'save-failed', error: saveError })
+        trackResume('save-failed', context, { reason: 'save-failed', error: saveError })
       }
       this.config = active
       if (this.store.gameOver) {
         clearGreMatchConfig()
       } else {
         // A reload may return to the older durable attempt while this one plays unsaved.
-        saveGreMatchConfig(previous && saveError ? previous : active)
+        const unsaved = previous && saveError ? previous : undefined
+        saveGreMatchConfig(unsaved ?? active)
+        if (unsaved?.attemptId && this.saved) {
+          void markSaveShort(this.saved, unsaved.attemptId)
+        }
         if (context) {
           this.markLiveMatch(context)
           this.armBrowserExit(context)
         }
       }
       this.streamedAttemptId = active.attemptId!
+      if (!this.store.gameOver) {
+        this.keepCopies(engine, match.source, true)
+      }
       this.watchBrowserProgress()
       this.browserProgress = undefined
       this.browserPhase = 'active'
@@ -1437,6 +1547,45 @@ export class GreSessionStore {
       if (this.browserRecoveryController === controller) {
         this.browserRecoveryController = null
       }
+    }
+  }
+
+  /** Nobody keeps a copy of this match, or one of it already went wrong. */
+  private playsUncopied(config: GreStartConfig): boolean {
+    const { matchId, attemptId } = config
+    return (
+      !this.copied ||
+      !attemptId ||
+      copiesOver(statsId(config)) ||
+      (!!matchId && this.reopenings.failed(matchId))
+    )
+  }
+
+  private keepCopies(engine: BrowserEngine, source: BrowserMatch['source'], rebuilt = false): void {
+    if (engine.images) {
+      this.store.saver.copyWith(() => engine.copyMatch(source), rebuilt)
+    } else if (this.copied) {
+      const game = this.config && statsId(this.config)
+      if (game) {
+        countCopiesOver(game)
+      }
+    }
+  }
+
+  /**
+   * From the save's engine copy when it has one, and `whole` from its inputs alone. So does the
+   * resume after a failed one: the copy may be what the page could not hold.
+   */
+  private savedPlans(saved: SavedMatch) {
+    return async (signal: AbortSignal, whole = false) => {
+      if (whole || !this.saved || !this.copied || this.replayEngine.replayEngine === 'new') {
+        return savedPlan(saved, signal)
+      }
+      const copy = this.browserEngine?.images ? await savedCopy(this.saved, saved) : 'after-failure'
+      const refused = typeof copy === 'string'
+      this.replayEngine.engineCopy = refused ? copy : 'used'
+      this.replayEngine.copyCutShort = copyCutShort(statsId(saved.config))
+      return savedPlan(saved, signal, refused ? undefined : copy)
     }
   }
 
@@ -1481,7 +1630,11 @@ export class GreSessionStore {
     lost()
     engine.dispose()
     this.earlierEngine = false
-    return (this.browserEngine = this.browserEngineFactory(this.onBrowserEvent))
+    return (this.browserEngine = this.browserEngineFactory(
+      this.onBrowserEvent,
+      undefined,
+      !engine.images,
+    ))
   }
 
   async browserAdvice(seat = 1): Promise<unknown> {
@@ -1566,6 +1719,7 @@ export class GreSessionStore {
       this.dropRecoveryEngine()
       this.browserRecoveryAttempted = false
       this.browserRecovered = false
+      this.browserSteppedBack = false
       this.browserProgress = undefined
       this.browserPhase = 'idle'
       this.browserStatus = ''
@@ -1609,6 +1763,7 @@ export class GreSessionStore {
     this.config = null
     this.browserRecovery = null
     this.browserRecovered = false
+    this.browserSteppedBack = false
     this.browserProgress = undefined
     this.browserPhase = 'idle'
     this.browserStatus = ''
@@ -1707,6 +1862,7 @@ export class GreSessionStore {
           }
         },
         () => this.releases.releaseFor(engineBuild),
+        !!this.config && this.playsUncopied(this.config),
       )
       this.recoveryEngine = engine
       void engine.catalogVersion().catch(() => {})
@@ -2024,12 +2180,17 @@ export class GreSessionStore {
       }
       report()
       void this.uploadBrowserReplay(diagnostic.category)
-      trackGameResume('started', context, detail)
+      trackResume('started', context, detail)
     }
     this.crashRetry = true
     this.browserStatus = CRASH_RETRY_STATUS
-    const endReopening = this.reopenings.start(matchId, saved.attemptId, 'crash')
-    const outcome = await this.rebuildBrowser(config, (signal) => savedPlan(saved, signal), {
+    const endReopening = this.reopenings.start(
+      matchId,
+      saved.attemptId,
+      'crash',
+      copiesGate(statsId(config)),
+    )
+    const outcome = await this.rebuildBrowser(config, this.savedPlans(saved), {
       saved,
     })
     if (outcome === 'superseded') {
@@ -2043,7 +2204,7 @@ export class GreSessionStore {
       this.markers.clear(config.attemptId)
       this.browserRecovery = null
       if (context) {
-        trackGameResume('resumed', context, {
+        trackResume('resumed', context, {
           ...detail,
           ...this.replayEngine,
           durationMs,
@@ -2055,7 +2216,7 @@ export class GreSessionStore {
       return true
     }
     if (context) {
-      trackGameResume('failed', context, {
+      trackResume('failed', context, {
         ...detail,
         ...this.replayEngine,
         ...reached,

@@ -3,6 +3,7 @@
  * exist and who may have them, our server says the share, and a hash of this browser's random id
  * picks. The page answers once, at its first draw. After that a gate can only be stopped.
  */
+import { deviceClass } from '@engine/worker/browser-runtime'
 import { GATES, type Gate, type GateAnswer, type GateName } from '@contract/feature-gates'
 import { localStore, type PageStorage } from '@shared/browser-storage'
 import { deviceId, deviceIdOrigin } from '@shared/device-id'
@@ -18,7 +19,10 @@ const CHECK_INTERVAL_MS = 60_000
 const GAME_WAIT_MS = 3000
 
 /** Which browsers may have a gate at all. A gate without a rule is open to every browser. */
-const ALLOWED: Partial<Record<GateName, () => boolean>> = {}
+const ALLOWED: Partial<Record<GateName, () => boolean>> = {
+  // For the first rollout; delete it to include phones, where the memory a copy takes is unmeasured.
+  match_copies: () => deviceClass() !== 'phone',
+}
 
 /** The shares as they came. An entry that is no share counts as a missing one. */
 type Shares = Readonly<Record<string, unknown>>
@@ -272,7 +276,8 @@ export class FeatureGates<Name extends string> {
   }
 }
 
-export const featureGates = new FeatureGates<GateName>({
+/** What this site gives its gates. */
+export const SITE: FeatureGatesDeps<GateName> = {
   gates: GATES,
   allowed: ALLOWED,
   fetchShares: async () => {
@@ -291,4 +296,6 @@ export const featureGates = new FeatureGates<GateName>({
   device: () => (deviceIdOrigin().storage === 'persistent' ? deviceId() : null),
   smoke: () => analyticsTraffic() === 'smoke',
   now: () => Date.now(),
-})
+}
+
+export const featureGates = new FeatureGates(SITE)

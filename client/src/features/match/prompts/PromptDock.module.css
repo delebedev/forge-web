@@ -63,6 +63,11 @@ strong > .choiceIdentity, span > .choiceIdentity { margin: 0 0 0 8px; font-weigh
 .searchGroup:last-child { padding-bottom: 0; border-bottom: 0; }
 .choiceFilter { display: grid; flex: 0 0 auto; gap: 8px; }
 .choiceFilter label { display: grid; gap: 8px; font-size: 13px; }
+.nameForm { display: flex; flex-direction: column; gap: inherit; min-height: 0; }
+/* One height while names are listed, so the field stays put as each letter changes how many match. */
+.nameForm .promptBody:has([role='option'], [role='status']) { height: 270px; }
+/* Enter names this one while focus stays in the field. */
+.nameForm [role='option'][aria-selected='true'] { outline: 2px solid var(--accent); outline-offset: -2px; }
 .promptFooter { display: flex; flex: 0 0 auto; gap: 8px; }
 .promptFooter > *, .promptFooter > div > button { flex: 1; min-width: 0; width: 100%; }
 .promptFooter .done { margin: 0; min-height: 48px; font-size: 14px; }
