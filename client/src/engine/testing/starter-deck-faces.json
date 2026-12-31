@@ -1200,12 +1200,6 @@
     "rulesText": "Equipped creature gets +2/+2 and has hexproof from monocolored.\nEquip {4}. This ability costs {1} less to activate for each color of the creature it targets.",
     "mechanicHelp": [
       {
-        "keyword": "Hexproof",
-        "title": "Hexproof",
-        "description": "A player or permanent with hexproof can't be the target of spells or abilities its opponents control.",
-        "version": 1
-      },
-      {
         "keyword": "Equip",
         "title": "Equip",
         "description": "An equip ability attaches its Equipment to target creature you control. Activate it only as a sorcery.",

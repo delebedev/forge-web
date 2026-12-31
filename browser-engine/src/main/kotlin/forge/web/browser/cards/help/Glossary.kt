@@ -45,6 +45,8 @@ private val terms by lazy {
         Term(
             "Hexproof",
             "A player or permanent with hexproof can't be the target of spells or abilities its opponents control.",
+            // "Hexproof from monocolored" stops only some of them.
+            spotted = "hexproof(?! from)",
         ),
         Term("Indestructible", "Damage and effects that say \"destroy\" don't destroy a permanent with indestructible."),
         Term(
@@ -75,7 +77,7 @@ private val terms by lazy {
         Term(
             "Protection",
             "A creature with protection from something can't be blocked, targeted, dealt damage, enchanted or equipped by it.",
-            spotted = "protection from",
+            spotted = "protection(?= from)",
         ),
         Term(
             "Equip",

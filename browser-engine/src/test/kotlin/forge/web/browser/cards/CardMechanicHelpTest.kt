@@ -100,6 +100,7 @@ class CardMechanicHelpTest {
         assertEquals(listOf("Flying", "Ward"), titles("Miirym, Sentinel Wyrm"))
         assertEquals(listOf("Haste", "Shroud", "Equip"), titles("Lightning Greaves"))
         assertEquals(listOf("Mill"), titles("Aftermath Analyst"))
+        assertEquals(listOf("Flying", "First Strike", "Lifelink", "Protection"), titles("Baneslayer Angel"))
         assertEquals(listOf("Treasure"), titles("Treasure Vault"))
     }
 
@@ -111,6 +112,7 @@ class CardMechanicHelpTest {
         // Only the reminder says that foretelling costs {2}; "worthy" is a condition of this one card.
         assertTrue("Foretell" !in titles("Delayed Blast Fireball"))
         assertTrue("Equip" !in titles("Mjölnir, Hammer of Thor"))
+        assertEquals(listOf("Equip"), titles("Dragonfire Blade"))
         // A list of colors is explained as a whole, never as its first color.
         assertTrue("Protection" in titles("Oversoul of Dusk"))
     }
