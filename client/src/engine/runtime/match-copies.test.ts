@@ -1,15 +1,10 @@
 import { afterEach, expect, it, mock, spyOn } from 'bun:test'
 import { localStore } from '@shared/browser-storage'
-import * as browserSupport from '@engine/worker/browser-support'
+import type { GateName } from '@contract/feature-gates'
+import { featureGates, GateAnswers } from '@shared/release/feature-gates'
+import type { GreStartConfig } from './start'
 import type { EngineCopy } from '@engine/worker/engine-tape'
-import {
-  copiesMatch,
-  copiesOver,
-  mayCopyMatch,
-  MatchCopier,
-  packCopy,
-  unpackCopy,
-} from './match-copies'
+import { copiesMatch, copiesOver, MatchCopier, packCopy, unpackCopy } from './match-copies'
 import type { SavedMatch } from './saved-match'
 
 const bytes = (...values: number[]) => new Uint8Array(values)
@@ -22,19 +17,26 @@ const copy: EngineCopy = {
 const saved = (inputs: Uint8Array[], engineBuild = 'engine-a') =>
   ({ config: { engineBuild }, inputs }) as unknown as SavedMatch
 
-it('is off unless this browser was set by hand, and only for a solo match in desktop Chrome', () => {
-  const chrome = spyOn(browserSupport, 'desktopChrome').mockReturnValue(true)
+it('copies a solo match whose gate is on, by the answer that match started with', () => {
+  const on = new GateAnswers<GateName>(new Map([['match_copies', { on: true, sent: 'on' }]]))
+  const page = spyOn(featureGates, 'isOn').mockReturnValue(true)
+  const game = spyOn(featureGates, 'forGame').mockImplementation((id) =>
+    id === 'stats-a' ? on : new GateAnswers(),
+  )
+  const match = (attemptId: string, more = {}) =>
+    ({ attemptId, ...more }) as unknown as GreStartConfig
   try {
-    expect(mayCopyMatch({})).toBe(true)
-    expect(copiesMatch({})).toBe(false)
-    localStore.setItem('forge-web.engine.matchCopies', 'on')
-    expect(copiesMatch({})).toBe(true)
-    expect(copiesMatch({ privateMatch: true })).toBe(false)
-    chrome.mockReturnValue(false)
-    expect(copiesMatch({})).toBe(false)
+    expect(copiesMatch(match('a'))).toBe(true)
+    expect(copiesMatch(match('a', { privateMatch: true }))).toBe(false)
+    // Stopped as this game started, while the page still has it.
+    expect(copiesMatch(match('b'))).toBe(false)
+    // A deck check, before there is a game.
+    expect(copiesMatch()).toBe(true)
+    page.mockReturnValue(false)
+    expect(copiesMatch()).toBe(false)
   } finally {
-    chrome.mockRestore()
-    localStore.removeItem('forge-web.engine.matchCopies')
+    page.mockRestore()
+    game.mockRestore()
   }
 })
 

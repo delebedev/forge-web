@@ -1,3 +1,4 @@
+import type { GateAnswer } from '@contract/feature-gates'
 import { localStore } from '@shared/browser-storage'
 import type { ReopeningStep } from '@shared/observability/analytics'
 import type { SavedMatch } from './saved-match'
@@ -21,6 +22,8 @@ type Running = {
   inputsDone: number
   /** The page fired `pagehide`: closed, reloaded or navigated away, not killed. */
   left?: boolean
+  /** What its page was given: the page that finds this may answer otherwise. */
+  gate?: Record<string, GateAnswer>
 }
 type Reopenings = {
   matchId: string
@@ -105,13 +108,14 @@ export class MatchReopenings {
     matchId: string,
     attemptId: string,
     via: Via,
+    gate: Record<string, GateAnswer> = {},
   ): (outcome: 'resumed' | 'failed' | 'left') => Pick<Running, 'step' | 'inputsDone'> {
     const { times, failed } = stored(matchId)
     const run = {
       matchId,
       times: times + 1,
       failed,
-      running: { attemptId, via, step: 'start' as const, inputsDone: 0 },
+      running: { attemptId, via, step: 'start' as const, inputsDone: 0, gate },
     }
     this.current = run
     write(run)

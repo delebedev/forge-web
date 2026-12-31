@@ -2,7 +2,7 @@ import type { GREToClientMessage } from '@engine/generated/gre'
 import { applyGsm, EMPTY_GAME_STATE, type GameState } from '@engine/state/gre-accumulator'
 import type { BrowserReplayCollector } from '@engine/replay/browser-replay-collector'
 import type { GreFrameBatch } from './gre-frame-source'
-import { ANALYTICS_RELEASE, trackGameResume } from '@shared/observability/analytics'
+import { ANALYTICS_RELEASE } from '@shared/observability/analytics'
 import {
   BrowserRecoveryError,
   fingerprintState,
@@ -14,7 +14,7 @@ import { browserContext } from './browser-context'
 import { clearGreMatchConfig, loadGreMatchConfig } from './gre-match'
 import type { EngineCopy } from '@engine/worker/engine-tape'
 import type { GreStoreObserver, RebuiltSave } from './gre-store-events'
-import { copiesOver, endCopies, MatchCopier, packCopy } from './match-copies'
+import { copiesOver, endCopies, MatchCopier, packCopy, trackResume } from './match-copies'
 import {
   SavedMatchReplaced,
   type SavedCheckpoint,
@@ -402,7 +402,7 @@ export class GreMatchSaver implements Required<
         markSaveShort(meta.attemptId)
         const context = browserContext(meta.config)
         if (context) {
-          trackGameResume('save-failed', context, {
+          trackResume('save-failed', context, {
             reason: 'save-failed',
             error: error instanceof Error ? error.name : 'unknown',
             inputs: this.inputCount,

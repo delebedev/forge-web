@@ -15,6 +15,7 @@ import {
   type BoardWeightAnalytics,
   type GameMode,
 } from '@shared/observability/analytics'
+import { featureGates } from '@shared/release/feature-gates'
 import { telemetry } from '@shared/observability/telemetry'
 import { rememberConstructedOpponent } from '@shared/cards/previous-constructed-opponent'
 import {
@@ -313,7 +314,11 @@ export class GameAnalytics implements Required<
       return
     }
     this.firstAction = true
-    trackGameFirstAction({ ...this.gameContext, actionType })
+    trackGameFirstAction({
+      ...this.gameContext,
+      actionType,
+      gate: featureGates.forGame(this.gameContext.statsId).field('match_copies'),
+    })
   }
 
   turnReached(turn: number): void {

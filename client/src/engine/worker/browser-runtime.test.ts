@@ -11,6 +11,7 @@ import {
 } from '../testing/runtime-worker'
 import {
   desktopBrowser,
+  desktopChrome,
   ENGINE_RUNTIME,
   faultyWasmCastVersion,
   selectEngineRuntime,
@@ -107,6 +108,16 @@ describe('engine runtime selection', () => {
     expect(
       desktopBrowser({ userAgent: chrome.replace('Chrome/131.0.0.0 ', ''), maxTouchPoints: 5 }),
     ).toBe(false)
+  })
+
+  it.each([
+    ['Chrome', undefined, true],
+    ['Edge', [{ brand: 'Chromium' }, { brand: 'Microsoft Edge' }], false],
+  ])('knows Chrome itself on a desktop: %s', (_name, brands, chrome) => {
+    const userAgent = 'Mozilla/5.0 (X11; Linux x86_64) Chrome/131.0.0.0 Safari/537.36'
+    const nav = { userAgent, ...(brands && { userAgentData: { brands } }) }
+    expect(desktopChrome(nav)).toBe(chrome)
+    expect(desktopChrome({ ...nav, userAgent: userAgent.replace('X11', 'Android 16') })).toBe(false)
   })
 
   it('detects WasmGC with exception handling by validating a probe module', () => {

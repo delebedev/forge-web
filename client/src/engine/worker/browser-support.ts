@@ -5,6 +5,7 @@ import {
   desktopModeIpad,
   engineDeviceClass,
   faultyWasmCastVersion,
+  isChrome,
   phoneScreen,
   wasmEngineSupported,
   type DeviceNavigator,
@@ -45,21 +46,6 @@ function appleSystem(
   }
   // An iPhone asking for desktop sites looks like an iPad doing the same, except for its screen.
   return phoneScreen(screen) ? 'iOS' : 'iPadOS'
-}
-
-/** Chrome itself: other browsers built on it name themselves beside it, or in its place. */
-function isChrome({ userAgent = '', userAgentData }: DeviceNavigator): boolean {
-  return userAgentData?.brands
-    ? userAgentData.brands.some(({ brand }) => brand === 'Google Chrome')
-    : /Chrome\/[\d.]+(?: Mobile)? Safari\/[\d.]+$/.test(userAgent) &&
-        !/; wv\)|SamsungBrowser\//.test(userAgent)
-}
-
-/** Chrome itself on a desktop or laptop. */
-export function desktopChrome(
-  nav: DeviceNavigator | undefined = globalThis.navigator as DeviceNavigator | undefined,
-): boolean {
-  return nav !== undefined && desktopBrowser(nav) && isChrome(nav)
 }
 
 /**

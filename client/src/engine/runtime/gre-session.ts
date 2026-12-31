@@ -44,7 +44,7 @@ import {
   statsId,
   trackBrowserLifecycle,
   trackGameRecovery,
-  trackGameResume,
+  type trackGameResume,
   type GameResumeReason,
   type BrowserAnalyticsContext,
   type BrowserFailureDiagnostic,
@@ -68,7 +68,7 @@ import * as launch from './browser-launch'
 import { GameReleases } from './game-releases'
 import { commitRebuiltSave } from './gre-match-saver'
 import { untilAborted } from './saved-match-idb'
-import { copiesMatch, copiesOver, endCopies } from './match-copies'
+import { copiesMatch, copiesOver, endCopies, trackResume } from './match-copies'
 import { isHandshakeOnly, savedCopy, savedPlan } from './saved-match-plan'
 import {
   isSaveShort,
@@ -490,7 +490,7 @@ export class GreSessionStore {
       : (this.browserEngine ??= this.browserEngineFactory(
           this.onBrowserEvent,
           undefined,
-          !this.copies({}),
+          !this.copies(),
         ))
     try {
       return await engine.checkDecklist(text, gameType, isImport)
@@ -989,7 +989,7 @@ export class GreSessionStore {
     }
     if (context && unfinished && !unplayed) {
       const { attemptId, step, inputsDone } = unfinished
-      trackGameResume(
+      trackResume(
         'unfinished',
         { ...context, attemptId },
         {
@@ -997,6 +997,7 @@ export class GreSessionStore {
           via: unfinished.via,
           reopened: detail.reopened - 1,
           reason: unfinished.left ? 'page-left' : 'page-died',
+          gate: unfinished.gate ?? {},
           step,
           inputsDone,
         },
@@ -1013,7 +1014,7 @@ export class GreSessionStore {
     if (context && !unplayed) {
       this.browserTerminalAttemptId = ''
       trackBrowserLifecycle('retry', context, { reason: 'resume', cold: true })
-      trackGameResume('started', context, detail)
+      trackResume('started', context, detail)
     }
     if (detail.ageMs > SAVED_MATCH_TTL_MS) {
       return this.endResume(config, 'expired', detail)
@@ -1021,7 +1022,7 @@ export class GreSessionStore {
     const trial =
       this.crossBuildResume && isCrossBuildSolo(saved) ? new ResumeTrial(saved) : undefined
     this.copied = this.copies(config)
-    const endReopening = this.reopenings.start(matchId, saved.attemptId, via)
+    const endReopening = this.reopenings.start(matchId, saved.attemptId, via, this.gateOf(config))
     const outcome = await this.rebuildBrowser(config, this.savedPlans(saved), {
       saved,
       trial,
@@ -1035,7 +1036,7 @@ export class GreSessionStore {
       this.browserSteppedBack = isSaveShort(saved.attemptId)
       if (context && !unplayed) {
         const destination = this.browserContext()
-        trackGameResume(
+        trackResume(
           'resumed',
           destination ? { ...destination, attemptId: context.attemptId } : context,
           {
@@ -1077,7 +1078,7 @@ export class GreSessionStore {
   async declineSaved(saved: SavedMatch): Promise<void> {
     const context = this.browserContext(saved.config)
     if (context) {
-      trackGameResume('declined', context, {
+      trackResume('declined', context, {
         via: 'offer',
         turn: saved.turn,
         ageMs: Date.now() - saved.savedAt,
@@ -1094,7 +1095,7 @@ export class GreSessionStore {
   offerShown(saved: SavedMatch): void {
     const context = this.browserContext(saved.config)
     if (context) {
-      trackGameResume('offered', context, {
+      trackResume('offered', context, {
         via: 'offer',
         turn: saved.turn,
         ageMs: Date.now() - saved.savedAt,
@@ -1168,7 +1169,7 @@ export class GreSessionStore {
     }
     const context = this.browserContext(config)
     if (context) {
-      trackGameResume('failed', context, {
+      trackResume('failed', context, {
         ...detail,
         reason,
         durationMs: performance.now() - this.browserStartedAt,
@@ -1476,7 +1477,7 @@ export class GreSessionStore {
         },
       )
       if (saveError && context) {
-        trackGameResume('save-failed', context, { reason: 'save-failed', error: saveError })
+        trackResume('save-failed', context, { reason: 'save-failed', error: saveError })
       }
       this.config = active
       if (this.store.gameOver) {
@@ -1533,6 +1534,10 @@ export class GreSessionStore {
         this.browserRecoveryController = null
       }
     }
+  }
+
+  private gateOf(config: GreStartConfig) {
+    return featureGates.forGame(statsId(config)).field('match_copies')
   }
 
   /** Nobody keeps a copy of this match, or one of it already went wrong. */
@@ -2160,11 +2165,16 @@ export class GreSessionStore {
       }
       report()
       void this.uploadBrowserReplay(diagnostic.category)
-      trackGameResume('started', context, detail)
+      trackResume('started', context, detail)
     }
     this.crashRetry = true
     this.browserStatus = CRASH_RETRY_STATUS
-    const endReopening = this.reopenings.start(matchId, saved.attemptId, 'crash')
+    const endReopening = this.reopenings.start(
+      matchId,
+      saved.attemptId,
+      'crash',
+      this.gateOf(config),
+    )
     const outcome = await this.rebuildBrowser(config, this.savedPlans(saved), {
       saved,
     })
@@ -2179,7 +2189,7 @@ export class GreSessionStore {
       this.markers.clear(config.attemptId)
       this.browserRecovery = null
       if (context) {
-        trackGameResume('resumed', context, {
+        trackResume('resumed', context, {
           ...detail,
           ...this.replayEngine,
           durationMs,
@@ -2191,7 +2201,7 @@ export class GreSessionStore {
       return true
     }
     if (context) {
-      trackGameResume('failed', context, {
+      trackResume('failed', context, {
         ...detail,
         ...this.replayEngine,
         ...reached,

@@ -160,9 +160,10 @@ On a Mac mini, in desktop Chrome:
 
 ## While copies are off
 
-Copies are off for everybody. One browser can be
-[set by hand](../local-iteration.md#engine-copies). `mayCopyMatch` says which
-matches may be copied at all: against the computer, in Chrome on a desktop.
+The [feature gate](../feature-gates.md) `match_copies` gives copies to a share
+of the browsers that may have them, Chrome on a desktop, and stops them again.
+Without a share they are off for everybody. A match keeps the answer it started
+or resumed with, and only matches against the computer are copied.
 
 An engine started without copy support keeps no numbers of its objects, and
 its timers, clocks and weak references are TeaVM's own. What stays of the

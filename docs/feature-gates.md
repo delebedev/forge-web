@@ -88,7 +88,7 @@ storage send no field. `late` is sent whenever the browser never had an answer, 
 - Nothing new about a person is recorded: a gate's name and one word.
 
 Add the field to an event only where the feature is met: `...featureGates.field('new_landing')`, or
-`...featureGates.forGame(statsId).field('match_copies')` for a game. Engine copies would use `game-first-action` and `game-resume`. Never
+`...featureGates.forGame(statsId).field('match_copies')` for a game. Engine copies use `game-first-action` and `game-resume`. Never
 add it to every event. A page without an event for that moment uses the first one it already sends later.
 
 **Reading it.** This is a check that nothing broke, not a fair test of two versions.

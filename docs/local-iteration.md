@@ -202,12 +202,12 @@ observations does not establish hidden-state equivalence.
 
 ### Engine copies
 
-Off by default. A copy of the engine is kept beside a solo save, so that a
+Off by default, behind the [feature gate](feature-gates.md) `match_copies`. A copy of the engine is kept beside a solo save, so that a
 resume replays only the last inputs; [why and how](adr/024-copy-the-engine-beside-a-save.md).
-The console turns it on in one browser, if that is Chrome on a desktop:
+The console turns it on in one browser, if that is Chrome on a desktop, from the next page load:
 
 ```js
-localStorage.setItem('forge-web.engine.matchCopies', 'on')
+localStorage.setItem('forge.gate.match_copies', 'on')
 ```
 
 | Check                                                                                        | Proves                                                                                                                            | Runs                     |

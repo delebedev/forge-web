@@ -14,7 +14,7 @@ const commands = (page: Page) =>
 
 async function watchEngine(page: Page) {
   await page.addInitScript(() => {
-    localStorage.setItem('forge-web.engine.matchCopies', 'on')
+    localStorage.setItem('forge.gate.match_copies', 'on')
     // Copies are for Chrome on a desktop only, which a headless or another browser is not.
     Object.defineProperty(navigator, 'userAgentData', {
       value: { brands: [{ brand: 'Google Chrome' }], mobile: false, platform: 'macOS' },

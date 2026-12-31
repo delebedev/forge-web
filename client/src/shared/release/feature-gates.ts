@@ -3,6 +3,7 @@
  * exist and who may have them, our server says the share, and a hash of this browser's random id
  * picks. The page answers once, at its first draw. After that a gate can only be stopped.
  */
+import { desktopChrome } from '@engine/worker/browser-runtime'
 import { GATES, type Gate, type GateAnswer, type GateName } from '@contract/feature-gates'
 import { localStore, type PageStorage } from '@shared/browser-storage'
 import { deviceId, deviceIdOrigin } from '@shared/device-id'
@@ -18,7 +19,10 @@ const CHECK_INTERVAL_MS = 60_000
 const GAME_WAIT_MS = 3000
 
 /** Which browsers may have a gate at all. A gate without a rule is open to every browser. */
-const ALLOWED: Partial<Record<GateName, () => boolean>> = {}
+const ALLOWED: Partial<Record<GateName, () => boolean>> = {
+  // Until phones are measured: the memory and the pause may cost more there than a resume saves.
+  match_copies: () => desktopChrome(),
+}
 
 /** The shares as they came. An entry that is no share counts as a missing one. */
 type Shares = Readonly<Record<string, unknown>>

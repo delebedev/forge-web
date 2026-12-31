@@ -408,6 +408,8 @@ failed, or a copy of this match went wrong before), `load-failed`, `replay-faile
 last three a second engine started, and `duration_ms` covers both. On `failed`, `used` means that the match stopped
 after the copy was picked and before a replay without it could end. For the time to a playable board take `duration_ms` of `resumed`.
 `copy_cut_short=true` means that the page or its engine died while a copy was being made, so the match gets no more copies.
+`gate_match_copies` (`on`, `off` or `late`) is the [feature gate](feature-gates.md#what-we-record) of engine copies, on `game-resume` and
+`game-first-action` while it is being rolled out: what the game was given as it started or resumed. `unfinished` brings the answer of the page that died.
 Cross-build solo resume is enabled by default in production builds. It runs only with `replay_engine=new`.
 `resumed` and `failed` can carry `cross_build=true`. An ordinary resume
 has no such field. Older pages used `cross-build-unverified` for all of

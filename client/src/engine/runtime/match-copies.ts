@@ -6,8 +6,8 @@ import {
   type EngineCopy,
   type TapeEvent,
 } from '@engine/worker/engine-tape'
-import { desktopChrome } from '@engine/worker/browser-support'
-import type { EngineCopyUse } from '@shared/observability/analytics'
+import { statsId, trackGameResume, type EngineCopyUse } from '@shared/observability/analytics'
+import { featureGates } from '@shared/release/feature-gates'
 import type { GreStartConfig } from './start'
 import type { SavedMatch } from './saved-match'
 
@@ -24,7 +24,6 @@ export type SavedCopy = {
   tape: Uint8Array
 }
 
-const KEY = 'forge-web.engine.matchCopies'
 /** The match a copy is being made of, left behind by a page or an engine that died over it. */
 const COPYING_KEY = 'forge:gre:copying'
 
@@ -37,17 +36,19 @@ export const endCopies = (matchId: string) => localStore.setItem(COPYING_KEY, ma
 
 const copyEnded = () => localStore.removeItem(COPYING_KEY)
 
-/** The matches that may be copied once copies are on: against the computer, in Chrome on a desktop. */
-export function mayCopyMatch(
-  { privateMatch }: Pick<GreStartConfig, 'privateMatch'>,
-  chrome = desktopChrome(),
-): boolean {
-  return !privateMatch && chrome && typeof CompressionStream !== 'undefined'
+/**
+ * Whether to copy this match. A deck check starts the engine before its game exists, so it asks
+ * without one: the match then replaces an engine of the other kind.
+ */
+export function copiesMatch(match?: GreStartConfig): boolean {
+  const gates = match ? featureGates.forGame(statsId(match)) : featureGates
+  return !match?.privateMatch && gates.isOn('match_copies')
 }
 
-/** Off for everybody, unless this browser was set by hand. */
-export function copiesMatch(config: Pick<GreStartConfig, 'privateMatch'>): boolean {
-  return localStore.getItem(KEY) === 'on' && mayCopyMatch(config)
+/** `game-resume`, with what this game's browser was given. */
+export const trackResume: typeof trackGameResume = (outcome, context, detail) => {
+  const gate = featureGates.forGame(context.statsId).field('match_copies')
+  trackGameResume(outcome, context, { gate, ...detail })
 }
 
 async function through(

@@ -29,6 +29,8 @@ import { buildBootstrapMessages } from '@engine/wire/gre-bootstrap'
 import { buildGreWrapper } from '@engine/wire/gre-proto'
 import { LiveRelease, liveRelease } from '@shared/release/live-release'
 import { localStore } from '@shared/browser-storage'
+import type { GateAnswer, GateName } from '@contract/feature-gates'
+import { featureGates, GateAnswers } from '@shared/release/feature-gates'
 import { copiesOver, endCopies, packCopy } from './match-copies'
 import { MatchReopenings } from './match-reopenings'
 import { MemorySavedMatches, SAVED_MATCH_TTL_MS, type SavedMatch } from './saved-match'
@@ -156,7 +158,7 @@ it('asks once per match whether to copy its engine, and replaces one of the othe
       release: { reloadBeforeStart: () => false, reload: () => true },
       copies: (config) => {
         asked++
-        return copies && !config.privateMatch
+        return copies && !config?.privateMatch
       },
     },
   )
@@ -2717,21 +2719,33 @@ describe('resuming a saved browser match', () => {
     it('stops the third page load, keeps the save and offers Try again', async () => {
       const f = dying()
       const original = structuredClone(f.saved.saved)
+      const given = (answer: GateAnswer) =>
+        new GateAnswers<GateName>(new Map([['match_copies', { on: false, sent: answer }]]))
+      const gates = spyOn(featureGates, 'forGame').mockReturnValue(given('on'))
+      spies.push(gates)
       await f.load()
       expect(f.events()).toEqual([
         expect.objectContaining({ outcome: 'started', reopened: 0, players: 4, boardObjects: 5 }),
       ])
+      // The page that finds the dead one tells what that one was given.
+      gates.mockReturnValue(given('off'))
       await f.load()
       expect(f.events()).toEqual([
         expect.objectContaining({
           outcome: 'unfinished',
+          gate: { gate_match_copies: 'on' },
           via: 'reload',
           reason: 'page-died',
           reopened: 0,
           step: 'replay',
           inputsDone: 3,
         }),
-        expect.objectContaining({ outcome: 'started', reopened: 1, pageDied: true }),
+        expect.objectContaining({
+          outcome: 'started',
+          reopened: 1,
+          pageDied: true,
+          gate: { gate_match_copies: 'off' },
+        }),
       ])
       const third = await f.load()
       expect(f.replay).toHaveBeenCalledTimes(2)
@@ -4418,6 +4432,7 @@ describe('resuming a saved browser match', () => {
         })
         expect(resumeEvents).toHaveBeenCalledTimes(1)
         expect(resumeEvents).toHaveBeenCalledWith('save-failed', expect.anything(), {
+          gate: {},
           reason: 'save-failed',
           error: storage === 'read fails' ? 'UnknownError' : 'QuotaExceededError',
         })

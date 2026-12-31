@@ -1,3 +1,4 @@
+import type { GateAnswer } from '@contract/feature-gates'
 import type { BrowserFailureSnapshot } from './browser-failure-snapshot'
 import { privateDocument } from './private-path'
 import { deviceId, deviceIdOrigin } from '../device-id'
@@ -401,6 +402,8 @@ export function trackGameResume(
     sinceMoveMs?: number
     hidden?: boolean
     hiddenMs?: number
+    /** The feature gate this game started with (docs/feature-gates.md). */
+    gate?: Record<string, GateAnswer>
   } = {},
 ): void {
   track(EVENTS.GAME_RESUME, {
@@ -437,6 +440,7 @@ export function trackGameResume(
     ...(detail.hiddenMs != null ? { hidden_ms: detail.hiddenMs } : {}),
     ...recoverySequenceData(detail.sequence),
     ...recoveryDecisionData(detail.decision),
+    ...detail.gate,
   })
 }
 
@@ -810,12 +814,14 @@ export function trackGameFirstAction(
     format?: string
     tableSize?: number
     deckId?: string
+    gate?: Record<string, GateAnswer>
   } & ExecutionAnalyticsContext,
 ): void {
   const data: AnalyticsProps = {
     actionType: props.actionType,
     gameType: props.gameType,
     ...(props.tableSize != null ? { table_size: props.tableSize } : {}),
+    ...props.gate,
   }
   if (props.format) {
     data['format'] = props.format
