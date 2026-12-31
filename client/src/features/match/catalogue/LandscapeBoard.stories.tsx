@@ -3,7 +3,7 @@ import { expect, fn, userEvent, waitFor, within } from 'storybook/test'
 import type { PromptBinding } from '@engine/runtime/prompts/family'
 import { BoardStory } from './BoardStory'
 import { createFixture } from './fixture-builder'
-import { combatBoard } from './fixtures'
+import { ART, combatBoard } from './fixtures'
 
 const landscape = { viewport: { width: 874, height: 402 } }
 const meta = {
@@ -19,23 +19,54 @@ type Story = StoryObj<typeof meta>
 
 const { board, card, land } = createFixture(9000)
 const goblins = Array.from({ length: 10 }, () =>
-  card('Goblin', { type: 'Token Creature — Goblin', pt: '1/1' }),
+  card('Goblin', {
+    art: 'https://cards.scryfall.io/normal/back/2/f/2f7f5455-6d35-4e65-93fd-489d878c74f4.jpg?1783926320',
+    type: 'Token Creature — Goblin',
+    pt: '1/1',
+  }),
 )
 const general = card('General Kreat, the Boltbringer', {
+  art: 'https://cards.scryfall.io/normal/front/2/2/226fc101-abcc-4ed4-8c0b-3677dc8d8f0a.jpg?1783908856',
   type: 'Legendary Creature — Goblin',
   pt: '2/2',
 })
 const base = board({
   battlefield: [general, ...goblins, ...Array.from({ length: 7 }, () => land('Mountain'))],
   opponentBattlefield: [
-    card('Llanowar Elves', { pt: '1/1', owner: 'opponent' }),
-    card('Atraxa, Praetors’ Voice', { pt: '4/4', owner: 'opponent' }),
-    card('Fellwar Stone', { type: 'Artifact', owner: 'opponent' }),
+    card('Llanowar Elves', { art: ART.llanowarElves, pt: '1/1', owner: 'opponent' }),
+    card('Atraxa, Praetors’ Voice', {
+      art: 'https://cards.scryfall.io/normal/front/6/8/689a4424-9188-46b7-9fb4-7a799d3a26e0.jpg?1783917305',
+      pt: '4/4',
+      owner: 'opponent',
+    }),
+    card('Fellwar Stone', {
+      art: 'https://cards.scryfall.io/normal/front/b/c/bc99f300-29c0-44e7-9560-7bbd1dda7556.jpg?1789599840',
+      type: 'Artifact',
+      owner: 'opponent',
+    }),
     ...Array.from({ length: 6 }, () => land('Forest', { owner: 'opponent' })),
   ],
-  hand: ['Goblin Chieftain', 'Goblin Ringleader', 'Goblin Warchief', 'Lightning Bolt'].map((name) =>
-    card(name, { mana: '{R}' }),
-  ),
+  hand: [
+    card('Goblin Chieftain', {
+      type: 'Creature — Goblin',
+      pt: '2/2',
+      mana: '{1}{R}{R}',
+      art: 'https://cards.scryfall.io/normal/front/8/9/89fcc35b-76fa-4408-8620-a1e11b2caf1f.jpg?1783930390',
+    }),
+    card('Goblin Ringleader', {
+      type: 'Creature — Goblin',
+      pt: '2/2',
+      mana: '{3}{R}',
+      art: 'https://cards.scryfall.io/normal/front/6/9/6911af4e-4abd-4cf9-8a86-ae5d680c6f12.jpg?1783932976',
+    }),
+    card('Goblin Warchief', {
+      type: 'Creature — Goblin',
+      pt: '2/2',
+      mana: '{1}{R}{R}',
+      art: 'https://cards.scryfall.io/normal/front/5/b/5bac033c-dc4e-40a0-b103-4892e4b50249.jpg?1783934992',
+    }),
+    card('Lightning Bolt', { mana: '{R}', art: ART.lightningBolt }),
+  ],
   life: [33, 42],
   turnNumber: 12,
 })
