@@ -6,6 +6,8 @@ private table. Solo games need no account.
 
 **[Play a game](https://forgeweb.app/play/game)** · [Solve a puzzle](https://forgeweb.app/challenge/bolt-at-three-v1)
 
+![Four-player Commander with Negate above Blasphemous Act on the stack](https://github.com/user-attachments/assets/a02ad528-46c1-4cf4-976a-cf84cb6c9e24)
+
 ## ⚡ Inside the browser
 
 [TeaVM](https://teavm.org/) compiles Forge’s rules engine and AI to WebAssembly.
