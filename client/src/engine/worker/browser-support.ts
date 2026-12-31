@@ -1,4 +1,3 @@
-import type { Device } from '@contract/table-wire'
 import { trackEngineUnsupported } from '@shared/observability/analytics'
 import { unsupportedBrowserHealth } from '../runtime/game-health'
 import {
@@ -6,6 +5,7 @@ import {
   desktopModeIpad,
   engineDeviceClass,
   faultyWasmCastVersion,
+  phoneScreen,
   wasmEngineSupported,
   type DeviceNavigator,
 } from './browser-runtime'
@@ -45,20 +45,6 @@ function appleSystem(
   }
   // An iPhone asking for desktop sites looks like an iPad doing the same, except for its screen.
   return phoneScreen(screen) ? 'iOS' : 'iPadOS'
-}
-
-const phoneScreen = (screen: { width: number; height: number } | undefined) =>
-  !!screen && Math.min(screen.width, screen.height) < 600
-
-/** What a private table's log says about this device: nothing finer than these three. */
-export function deviceClass(
-  nav: DeviceNavigator = globalThis.navigator,
-  screen: { width: number; height: number } | undefined = globalThis.screen,
-): Device {
-  if (desktopBrowser(nav)) {
-    return 'desktop'
-  }
-  return phoneScreen(screen) ? 'phone' : 'tablet'
 }
 
 /** Chrome itself: other browsers built on it name themselves beside it, or in its place. */

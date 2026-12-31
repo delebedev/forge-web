@@ -1,5 +1,5 @@
 /** One page's connection to its table on the relay: text to and from the relay, packets to and from the other pages. */
-import { deviceClass } from '@engine/worker/browser-support'
+import { deviceClass } from '@engine/worker/browser-runtime'
 import {
   TABLE_CONTROL,
   TABLE_FRAME,

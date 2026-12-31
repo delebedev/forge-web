@@ -1,4 +1,4 @@
-import { deviceClass } from '@engine/worker/browser-support'
+import { deviceClass } from '@engine/worker/browser-runtime'
 import {
   POD_SOCKET,
   POD_VERSION,

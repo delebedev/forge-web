@@ -65,7 +65,7 @@ says why a saved file was not used. The same things are never logged.
 per seat taken, as in `phone,desktop`. The page sends the class when it connects, because only a page
 can tell an iPad, which presents itself as a Mac, by its touch points. A screen under 600 points on its
 short side is a phone. `unknown` is a page that did not say. The model, system and browser are never sent for this. `deviceClass` in
-`client/src/engine/worker/browser-support.ts` decides.
+`client/src/engine/worker/browser-runtime.ts` decides.
 
 A shared draft (a pod) writes one line, `Pod closed`, when it ends: `reason`
 (`host-closed`, `host-gone`, `incompatible` for a draft its host's page could not

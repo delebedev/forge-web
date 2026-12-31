@@ -617,7 +617,13 @@ test('home and Play lead to a private table when friends can play', async ({ pag
 })
 
 test.describe('on a phone', () => {
-  test.use({ userAgent: 'iPhone', viewport: { width: 390, height: 844 } })
+  // The touch screen makes the pointer coarse, as phone rules in the styles expect.
+  test.use({
+    userAgent: 'iPhone',
+    viewport: { width: 390, height: 844 },
+    isMobile: true,
+    hasTouch: true,
+  })
   for (const [invite, socketPath] of [
     ['/play/table#', '/api/friends/socket/table/'],
     ['/play/table?pod#', '/api/friends/socket/pod/'],
@@ -635,7 +641,8 @@ test.describe('on a phone', () => {
     await page.goto('/play/game')
     await page.getByRole('button', { name: 'Four players' }).click()
     await expect(page.getByText('improving the four-player board')).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Start game' })).toBeEnabled()
+    // Ready to press, without dealing a game.
+    await page.getByRole('button', { name: 'Start game' }).click({ trial: true })
   })
 
   test('hosting comes with a warning', async ({ page }) => {

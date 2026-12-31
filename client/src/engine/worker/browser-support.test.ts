@@ -3,12 +3,12 @@ import {
   browserHint,
   browserPreflight,
   browserWayOut,
-  deviceClass,
   reportUnsupportedBrowser,
   resetUnsupportedReportForTest,
   UPDATE_BROWSER,
   type BrowserCapabilities,
 } from './browser-support'
+import { deviceClass } from './browser-runtime'
 
 const capable: BrowserCapabilities = {
   secureContext: true,
