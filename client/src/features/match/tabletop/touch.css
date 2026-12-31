@@ -93,7 +93,7 @@
  #inspect #detail [data-layout=ordinary] [data-card-art-box] {height:44%;aspect-ratio:auto}
  #inspect #detail [data-layout=ordinary] [data-card-rules] {min-height:0;flex:1 1 auto;overflow:auto;padding:6px 7px 21px;font-size:14px;line-height:1.22}
  #inspect #detail [data-layout=ordinary] [data-card-type-line] span {white-space:normal}
- #inspect #detail > p {font-size:13px;line-height:1.3}
+ #inspect #detail .inspection-notes > p {font-size:13px;line-height:1.3}
  #inspect #detail [data-mechanic-help] {position:absolute;left:calc(env(safe-area-inset-left) + 10px);top:50%;transform:translateY(-50%);width:min(240px,50vw - var(--face)/2 - env(safe-area-inset-left) - 24px);max-height:80dvh;overflow:auto}
  #inspect #dismiss,#inspect #use-card,#inspect #to-combat {
   position:absolute;bottom:calc(10px + env(safe-area-inset-bottom));right:calc(12px + env(safe-area-inset-right));margin:0;
@@ -313,3 +313,65 @@
 }
 [data-watch-only] :is(#magnify,#rotate-table),[data-result] ~ #magnify,
 [data-board]:has([data-result]) :is(#magnify,#rotate-table) {display:none}
+
+
+/* A landscape tablet can keep the full face between two independent reading areas. */
+@media (pointer: coarse) and (orientation: landscape) and (min-height: 590px) and (min-width: 768px) {
+  #inspect[open] {
+    --side: min(29vw, 300px);
+    --centre: min(38vw, 450px, var(--room) * .70);
+    --gutter: min(2vw, 28px);
+    --room: calc(100dvh - var(--safe-top) - var(--safe-bottom) - 56px);
+    display: grid;
+    grid-template-columns: var(--side) var(--centre) var(--side);
+    grid-template-rows: minmax(0, 1fr) auto auto auto;
+    justify-content: center;
+    column-gap: var(--gutter);
+    width: 100%;
+    max-width: none;
+    height: var(--room);
+    margin: auto;
+    overflow: hidden;
+    padding: 0;
+  }
+  #inspect #detail { display: contents }
+  #inspect #detail .reading {
+    grid-area: 1 / 2 / -1;
+    padding: 12px;
+    align-self: center;
+    max-height: 100%;
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+  #inspect #detail [data-mechanic-help] {
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    left: calc(50% - var(--centre) / 2 - var(--gutter) - var(--side));
+    width: var(--side);
+    max-height: 100%;
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+  #inspect #detail .inspection-notes {
+    display: block;
+    grid-area: 1 / 3;
+    align-self: center;
+    max-height: 100%;
+    overflow: auto;
+    overscroll-behavior: contain;
+    padding: 6px;
+  }
+  #inspect #detail .inspection-notes > p { margin: 0; background: var(--stock); border-radius: var(--radius); padding: 10px }
+  #inspect #to-combat { grid-area: 2 / 3 }
+  #inspect #use-card { grid-area: 3 / 3; overflow: auto; max-height: 30dvh }
+  #inspect #dismiss { grid-area: 4 / 3 }
+  #inspect #detail :is(#use-card, #to-combat), #inspect #dismiss {
+    width: 100%;
+    min-height: 48px;
+    border-radius: var(--radius);
+    margin-top: 10px;
+    padding: 10px;
+  }
+  #inspect #detail :is(#use-card, #to-combat) { background: var(--commit); color: var(--mat) }
+}
