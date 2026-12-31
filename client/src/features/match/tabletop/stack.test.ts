@@ -422,6 +422,27 @@ test('a modal ability keeps separate lines and names only its proven targeted mo
   expect(labels(retired)).not.toContain('Chosen mode:')
 })
 
+test('the named targeting effect stays with its stack entry and is available in inspection', () => {
+  const printed = 'Choose two — Exile target creature. Draw a card.'
+  const spell = entry({
+    name: 'Modal spell',
+    instanceId: 50,
+    objectType: GameObjectType.Card,
+    rulesText: printed,
+  })
+  const effect = 'Exile target creature.'
+  const entries = stackEntries([{ ...spell, instanceId: 51 }, spell], 1, undefined, {
+    kind: 'targets',
+    interactionKey: 1,
+    message: 'Choose a target',
+    source: { instanceId: 50, name: spell.name },
+    activeEffect: effect,
+    candidates: [],
+  })
+  expect(entries.map((entry) => entry.effect)).toEqual([printed, effect])
+  expect(entries[1]?.context).toContain(effect)
+})
+
 test('a self-trigger keeps its link without using a line to repeat its source', () => {
   const sourceCard = entry({ instanceId: 41, name: 'Wall of Runes' })
   const source = { instanceId: 41, name: sourceCard.name }

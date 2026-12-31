@@ -85,13 +85,14 @@ export function stackEntries(
       const source = card(c.sourceCard ?? c)
       const emblem = ability && c.sourceCard?.objectType === GameObjectType.Emblem
       const mine = c.controllerSeatId === viewerSeatId
-      const active =
-        targeting?.source?.instanceId === c.instanceId
-          ? targeting.targetingAbilityGrpIds
-          : undefined
+      const active = targeting?.source?.instanceId === c.instanceId ? targeting : undefined
       const modes =
         c.abilityModes
-          ?.filter((m) => c.targetedModeGrpIds?.includes(m.grpId) || active?.includes(m.grpId))
+          ?.filter(
+            (m) =>
+              c.targetedModeGrpIds?.includes(m.grpId) ||
+              active?.targetingAbilityGrpIds?.includes(m.grpId),
+          )
           .map((m) => 'Chosen mode: ' + m.text) ?? []
       const names = targets.get(c.instanceId)
       const target = names?.length ? targetLabel(names) + ': ' + names.join(', ') : ''
@@ -108,7 +109,8 @@ export function stackEntries(
       const damage = c.predictedDamage == null ? '' : 'Estimated damage: ' + c.predictedDamage
       const detail = [...modes, damage, cause, target].filter(Boolean).join(' · ')
       const label = ability ? c.rulesText || 'Ability' : c.name
-      const effect = modes.length ? modes.join('\n') : ability ? c.rulesText : source.text
+      const activeEffect = active?.activeEffect
+      const effect = modes.join('\n') || activeEffect || (ability ? c.rulesText : source.text)
       const owner = controllerLabel(c.controllerSeatId, viewerSeatId, spectator, seats)
       const order = i === 0 ? 'Resolves next' : 'Stack position ' + (i + 1)
       const context = [
@@ -116,7 +118,7 @@ export function stackEntries(
         owner,
         c.copy ? 'Copy' : '',
         emblem ? 'Emblem ability' : '',
-        ability ? label : '',
+        (!modes.length && activeEffect) || (ability ? label : ''),
         detail,
       ]
         .filter(Boolean)
@@ -136,7 +138,7 @@ export function stackEntries(
         detail,
         label,
         context,
-        caption: [source.name, context, !ability && !modes.length && effect]
+        caption: [source.name, context, !ability && !modes.length && !activeEffect && effect]
           .filter(Boolean)
           .join(' · '),
         effect,

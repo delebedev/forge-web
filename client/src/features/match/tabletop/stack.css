@@ -106,7 +106,7 @@
   }
   #stack .stack-effect { font-weight:400; line-height:1.35 }
   #stack .cost { white-space:nowrap }
-  #stack button:first-child .stack-effect { padding-inline:4px; -webkit-line-clamp:5 }
+  #stack button:first-child .stack-effect { padding-inline:4px; -webkit-line-clamp:7 }
   #stack .stack-target {color:var(--available)}
   #stack .stack-cause {color:#f3b473}
   #stack .stack-damage {color:var(--secondary)}
@@ -119,6 +119,7 @@
     .stack-info { grid-column:1 / -1 }
     .stack-info small { margin-bottom:1px }
     .stack-effect { -webkit-line-clamp:2 }
+    button:first-child .stack-effect { -webkit-line-clamp:4 }
     button+button .stack-target { -webkit-line-clamp:1 }
   }
   /* A second spell exposes its title above the first. The visible strip is

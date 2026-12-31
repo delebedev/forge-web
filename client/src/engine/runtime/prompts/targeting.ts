@@ -44,6 +44,9 @@ export function targetingPrompt(message: GREToClientMessage): PromptFamily | nul
     canSubmit(context) ? { type: 'SubmitTargetsReq', payload: {} } : null
   const canCancel = message.allowCancel === AllowCancel.Abort
   const sourceId = req.sourceId ?? 0
+  const effectIds = Array.from(
+    new Set(groups.map((group) => group.targetingAbilityGrpId || req.abilityGrpId || 0)),
+  )
   const targetingAbilityGrpIds = Array.from(
     new Set(
       [req.abilityGrpId ?? 0, ...groups.map((group) => group.targetingAbilityGrpId ?? 0)].filter(
@@ -73,6 +76,8 @@ export function targetingPrompt(message: GREToClientMessage): PromptFamily | nul
     },
     project(context, interactionKey) {
       const offered = candidates(context)
+      const activeEffect =
+        effectIds.length === 1 ? targetEffectText(context, sourceId, effectIds[0]!) : ''
       const abilityText = promptAbilityText(context, sourceId, targetingAbilityGrpIds)
       const distributes = distributedUnit(abilityText)
 
@@ -87,6 +92,7 @@ export function targetingPrompt(message: GREToClientMessage): PromptFamily | nul
               : `Select target (${offered.length})`,
         ...(targetingAbilityGrpIds.length ? { targetingAbilityGrpIds } : {}),
         ...(abilityText ? { abilityText } : {}),
+        ...(activeEffect ? { activeEffect } : {}),
         ...(distributes ? { distributes } : {}),
         candidates: offered.filter(
           (candidate) => !objectIsPhasedOut(candidate.targetInstanceId, context.tables),
@@ -162,17 +168,43 @@ export function targetingPrompt(message: GREToClientMessage): PromptFamily | nul
   }
 }
 
-/** The catalog text of an ability the request names, or of the ability object that is its source. */
-export function promptAbilityText(
-  { tables, cardMeta }: PromptContext,
-  sourceId: number,
-  grpIds: number[] = [],
-): string {
+/** A spell's target clause can be only one part of what it does. Only a named mode replaces it. */
+function targetEffectText(context: PromptContext, sourceId: number, grpId: number): string {
+  const ability = promptAbility(context, sourceId, [grpId])
+  const source = context.tables.objects.get(sourceId)
+  if (!source || !ability || ability.modalChildGrpIds?.length) {
+    return ''
+  }
+  if (source.type !== GameObjectType.Ability) {
+    const meta = context.cardMeta.get(presentationGrpId(source, context.tables))
+    const chosenMode = Object.values(meta?.abilities ?? {}).some((row) =>
+      row.modalChildGrpIds?.includes(grpId),
+    )
+    if (!chosenMode) {
+      return ''
+    }
+  }
+  return abilityLead(ability.text)
+}
+
+/** A zero ID lets the source ability provide the catalog row when the request has no ID. */
+function promptAbility({ tables, cardMeta }: PromptContext, sourceId: number, grpIds: number[]) {
   const source = tables.objects.get(sourceId)
   const card = source?.parentId ? tables.objects.get(source.parentId) : source
   const meta = cardMeta.get(presentationGrpId(card, tables))
-  const ids = [...grpIds, source?.type === GameObjectType.Ability ? (source.grpId ?? 0) : 0]
-  const text = ids.map((id) => abilityCard(id, meta, cardMeta)?.abilities?.[id]?.text).find(Boolean)
+  const sourceGrpId = source?.type === GameObjectType.Ability ? (source.grpId ?? 0) : 0
+  return grpIds
+    .map((grpId) => grpId || sourceGrpId)
+    .map((id) => abilityCard(id, meta, cardMeta)?.abilities?.[id])
+    .find((ability) => ability?.text)
+}
+
+export function promptAbilityText(
+  context: PromptContext,
+  sourceId: number,
+  grpIds: number[] = [],
+): string {
+  const text = promptAbility(context, sourceId, [...grpIds, 0])?.text
   return text ? abilityLead(text) : ''
 }
 

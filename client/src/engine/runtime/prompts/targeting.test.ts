@@ -345,6 +345,99 @@ test('an any-number target prompt carries its ability text, the count and an emp
   expect(submitsNoTargets(one)).toBe(false)
 })
 
+test('targeting shows one named effect, while ambiguous groups retain their IDs and distribution', () => {
+  const distribute = 'Deal 3 damage divided as you choose among any number of targets.'
+  const exile = 'Exile target creature.'
+  const tables: GreTables = {
+    objects: new Map([[100, { instanceId: 100, type: 1, grpId: 42 }]]),
+    zones: new Map(),
+    players: new Map(),
+  }
+  const dispatch = new GreDispatch(
+    dispatchHost({
+      tables: () => tables,
+      cardMeta: () =>
+        new Map([
+          [
+            42,
+            {
+              grpId: 42,
+              abilities: {
+                700: { text: 'Choose two —', modalChildGrpIds: [701, 702] },
+                701: { text: distribute },
+                702: { text: exile },
+              },
+            },
+          ],
+        ]),
+    }),
+  )
+  const view = (msgId: number, abilityGrpId: number, ...ids: number[]) => {
+    dispatch.applyFamilyRequest({
+      type: 34,
+      msgId,
+      gameStateId: msgId,
+      selectTargetsReq: {
+        sourceId: 100,
+        abilityGrpId,
+        targets: ids.map((targetingAbilityGrpId, index) => ({
+          targetIdx: index + 1,
+          targetingAbilityGrpId,
+        })),
+      },
+    })
+    return viewFor(dispatch, 'targets')
+  }
+
+  expect(view(1, 700, 700).activeEffect).toBeUndefined()
+  expect(view(2, 700, 702)).toMatchObject({
+    activeEffect: exile,
+    targetingAbilityGrpIds: [700, 702],
+  })
+  const ambiguous = view(3, 701, 701, 702)
+  expect(ambiguous.activeEffect).toBeUndefined()
+  expect(ambiguous.abilityText).toBe(distribute)
+  expect(ambiguous.targetingAbilityGrpIds).toEqual([701, 702])
+  expect(ambiguous.distributes).toBe('damage')
+})
+
+test('an Aura target clause does not replace the spell’s effect', () => {
+  const tables: GreTables = {
+    objects: new Map([[100, { instanceId: 100, type: 1, grpId: 42 }]]),
+    zones: new Map(),
+    players: new Map(),
+  }
+  const dispatch = new GreDispatch(
+    dispatchHost({
+      tables: () => tables,
+      cardMeta: () =>
+        new Map([
+          [
+            42,
+            {
+              grpId: 42,
+              rulesText: 'Enchant creature\nEnchanted creature gets +1/+0 and has flying.',
+              abilities: { 700: { text: 'Enchant creature' } },
+            },
+          ],
+        ]),
+    }),
+  )
+  dispatch.applyFamilyRequest({
+    type: 34,
+    msgId: 1,
+    gameStateId: 1,
+    selectTargetsReq: {
+      sourceId: 100,
+      abilityGrpId: 42,
+      targets: [{ targetIdx: 1, targetingAbilityGrpId: 700 }],
+    },
+  })
+  const view = viewFor(dispatch, 'targets')
+  expect(view.abilityText).toBe('Enchant creature')
+  expect(view.activeEffect).toBeUndefined()
+})
+
 test('target counts name fixed and ranged groups', () => {
   expect(
     targetCountText([
