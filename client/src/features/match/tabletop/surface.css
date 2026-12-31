@@ -254,7 +254,7 @@ dialog p { font-size:var(--body-size); line-height:1.32; margin:12px 0 15px; whi
   #game { grid-template-rows:52px minmax(0,1fr) 15dvh 70px }
   #field { grid-template-rows:15% 29% 12% 27% 17% }
   .row .tile,#choices .tile { grid-template-rows:minmax(0,1fr) 23px }
-  #attackers button[data-unblocked]::after { height:8px; bottom:-12px }
+  #attackers button[data-unblocked]:not([data-lane-clipped])::after { height:8px; bottom:-12px }
 }
 @media(max-width:385px) {
   #mode { font-size:12px }
