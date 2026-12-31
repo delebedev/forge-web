@@ -127,9 +127,9 @@ predefined values, never a raw message or stack.
   `unknown` when the last messages of a table's game never came. A player knocked out of a game that
   others still play has a `loss`.
 - **Left unfinished:** `game.ready` - `game.ended` - `game.failed` with `phase=play`, `saved=false`.
-  These closed the page, declined to resume, or left a table without Concede. No message says so,
-  because a closed page may come back and finish its saved game. Read it over a
-  day or more: games still being played are in it too. It is a little low: a game that broke, was
+  These closed the page, declined to resume, left a table without Concede, or left or retried a
+  puzzle. No message says so, because a closed page may come back and finish its saved game. Read it
+  over a day or more: games still being played are in it too. It is a little low: a game that broke, was
   recovered by hand and then ended is subtracted twice.
 
 Leave the reasons `deck-rejected`, `stale-release` and `unsupported` out of all three: the game was

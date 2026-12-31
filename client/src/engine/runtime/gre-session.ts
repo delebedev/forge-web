@@ -1633,6 +1633,7 @@ export class GreSessionStore {
         // Only the health count: a real concession would wait for an engine that may be stuck.
         if (
           this.browserPhase === 'active' &&
+          !this.browserEngine?.diagnostics().failed &&
           this.store.isBrowserBoardReady &&
           !this.store.gameOver
         ) {
