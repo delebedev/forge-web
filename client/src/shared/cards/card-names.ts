@@ -4,7 +4,7 @@ import { cardSearchKey } from './card-search'
 
 export interface CardName {
   name: string
-  /** What finds it: its own name, and names other printings carry. */
+  /** What finds it: its own name first, then names other printings carry. */
   keys: string[]
 }
 
@@ -66,7 +66,7 @@ const { compare } = new Intl.Collator('en')
 
 /**
  * The names [query] may mean, best first: the name as typed, names in [seen], names that start
- * with it, then names that contain it.
+ * with it, then names that contain it and cards found by another printed name.
  */
 export function suggestCardNames(
   names: CardName[],
@@ -86,7 +86,7 @@ export function suggestCardNames(
         ? 1
         : seen.has(name)
           ? 2
-          : keys.some((candidate) => candidate.startsWith(key))
+          : keys[0]!.startsWith(key)
             ? 3
             : 4
   return names

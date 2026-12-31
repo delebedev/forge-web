@@ -57,6 +57,8 @@ export function CardNamePrompt({
       return
     }
     if (name) {
+      // The chosen name now leads its own list, and stays the choice if the answer is not delivered.
+      setPicked(0)
       controls.edit(name)
     }
     void controls.submit()

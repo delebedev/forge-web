@@ -54,6 +54,17 @@ test('puts the typed name first, then names seen in the game, then names that st
   expect(suggest('waste land')).toEqual(['Waste Land', 'Wasteland'])
 })
 
+test('ranks a card found by another printed name below the names that start with the search', () => {
+  const alternate = namesOfCards([
+    { name: 'Isshin, Two Heavens as One', searchNames: ['Lightning, Lone Commando'] },
+    { name: 'Lightning Bolt' },
+  ])
+  expect(suggestCardNames(alternate, 'light')).toEqual([
+    'Lightning Bolt',
+    'Isshin, Two Heavens as One',
+  ])
+})
+
 test('offers nothing for an empty search and stops at the limit', () => {
   expect(suggest(' - ')).toEqual([])
   expect(suggestCardNames(names, 'i', undefined, 3)).toHaveLength(3)
