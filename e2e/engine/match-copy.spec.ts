@@ -14,7 +14,7 @@ const commands = (page: Page) =>
 
 async function watchEngine(page: Page) {
   await page.addInitScript(() => {
-    localStorage.setItem('forge.gate.match_copies', 'on')
+    localStorage.setItem('forge.gate.match_copies_2', 'on')
     const seen: Command[] = []
     const workers: Worker[] = []
     Object.assign(window, { engineCommands: seen })

@@ -1,7 +1,8 @@
-import { afterEach, beforeEach, expect, test } from 'bun:test'
-import { packCopy, type SavedCopy } from '../runtime/match-copies'
+import { afterEach, beforeEach, expect, spyOn, test } from 'bun:test'
+import { copiesOver, copyFields, packCopy, type SavedCopy } from '../runtime/match-copies'
 import { HostJournal } from './host-journal'
 import type { Entry } from './host-journal-replay'
+import { buildGreWrapper, encodeMessage } from '@engine/wire/gre-proto'
 
 type Commit = (success: boolean) => void
 const setup = {
@@ -48,7 +49,11 @@ class Storage {
         get: () => this.request(name === 'games' ? this.game : this.checkpoint),
         getAll: () => this.request(structuredClone(this.moves)),
         put: (value: unknown) => {
-          this.game = structuredClone(value)
+          if (name === 'copies') {
+            this.checkpoint = value as typeof this.checkpoint
+          } else {
+            this.game = structuredClone(value)
+          }
         },
         delete: () => {},
         add: (value: Entry[]) => {
@@ -174,3 +179,47 @@ for (const skip of [false, true]) {
     },
   )
 }
+
+test("a copy that waited for the computer's turn is not a slow copy", async () => {
+  const journal = await HostJournal.open('waits', setup, false)
+  await journal.openMatch(
+    engineBuild,
+    async () => match(),
+    unexpected,
+    async () => false,
+  )
+  const clock = spyOn(performance, 'now')
+  const bytes = await buildGreWrapper({ respId: 8 })
+  try {
+    journal.enableCopies(
+      'table-waits',
+      () => 2,
+      async () => ({ engineBuild, image: new Uint8Array(64), tape: [], random: 1 }),
+    )
+    const turn = Promise.withResolvers<undefined>()
+    const sent = journal.send({ seat: 1, bytes }, () => turn.promise)
+    journal.frame(
+      1,
+      await encodeMessage('MatchServiceToClientMessage', {
+        greToClientEvent: {
+          greToClientMessages: [
+            { msgId: 9, gameStateId: 5, gameStateMessage: { gameObjects: [{ grpId: 17 }] } },
+          ],
+        },
+      }),
+    )
+    // The copy is due, and the computer still plays: it takes 10 seconds.
+    await Bun.sleep(400)
+    clock.mockReturnValue(performance.now() + 10_000)
+    turn.resolve(undefined)
+    await sent
+    for (let tries = 0; !db.checkpoint && tries < 200; tries++) {
+      await Bun.sleep(5)
+    }
+    expect(db.checkpoint).toBeDefined()
+    expect(copiesOver('table-waits')).toBe(false)
+    expect(copyFields('table-waits')).toMatchObject({ copies: 1, copy_longest_ms: 0 })
+  } finally {
+    clock.mockRestore()
+  }
+})

@@ -31,6 +31,7 @@ import { LiveRelease, liveRelease } from '@shared/release/live-release'
 import { localStore } from '@shared/browser-storage'
 import type { GateAnswer, GateName } from '@contract/feature-gates'
 import { featureGates, GateAnswers } from '@shared/release/feature-gates'
+import * as copyCheck from '@shared/observability/copy-check-analytics'
 import { copiesOver, endCopies, packCopy } from './match-copies'
 import { MatchReopenings } from './match-reopenings'
 import { MemorySavedMatches, SAVED_MATCH_TTL_MS, type SavedMatch } from './saved-match'
@@ -206,6 +207,55 @@ it('asks once per match whether to copy its engine, and replaces one of the othe
     session.clear()
     navigate.mockRestore()
     connect.mockRestore()
+  }
+})
+
+it('tries the last copy once the game is over, until the next game starts', async () => {
+  const navigate = spyOn(router, 'reactNavigate').mockImplementation(() => {})
+  const connect = spyOn(greStore, 'connectSource').mockImplementation(() => {})
+  const copyWith = spyOn(greStore.saver, 'copyWith').mockImplementation(() => {})
+  const told = spyOn(copyCheck, 'trackCopyCheck').mockImplementation(() => {})
+  const session = new GreSessionStore(
+    null,
+    () =>
+      ({
+        images: true,
+        releaseId: 'engine-a',
+        createMatch: async () => ({
+          matchId: 'match-1',
+          source: { isOpen: true, interrupted: new AbortController().signal },
+        }),
+        stand: async () => ({ tape: [], random: 0 }),
+        dispose: () => {},
+      }) as unknown as BrowserEngine,
+    {
+      store: greStore,
+      reportFailure,
+      release: { reloadBeforeStart: () => false, reload: () => true },
+      copies: () => true,
+    },
+  )
+  const play = async () => {
+    session.startBrowser({
+      gameType: 'constructed',
+      seat1Deck: '60 Forest',
+      seat2Deck: '60 Forest',
+    })
+    await session.connectBrowser(session.config!)
+  }
+  try {
+    await play()
+    const over = copyWith.mock.lastCall![2]!
+    over(packCopy({ engineBuild: 'engine-a', image: new Uint8Array([1]), tape: [], random: 0 }), [])
+    await Bun.sleep(20)
+    expect(told).not.toHaveBeenCalled()
+    await play()
+    expect(told.mock.calls.map(([, { reason }]) => reason)).toEqual(['next-game'])
+  } finally {
+    session.clear()
+    for (const spy of [navigate, connect, copyWith, told]) {
+      spy.mockRestore()
+    }
   }
 })
 
@@ -2720,7 +2770,7 @@ describe('resuming a saved browser match', () => {
       const f = dying()
       const original = structuredClone(f.saved.saved)
       const given = (answer: GateAnswer) =>
-        new GateAnswers<GateName>(new Map([['match_copies', { on: false, sent: answer }]]))
+        new GateAnswers<GateName>(new Map([['match_copies_2', { on: false, sent: answer }]]))
       const gates = spyOn(featureGates, 'forGame').mockReturnValue(given('on'))
       spies.push(gates)
       await f.load()
@@ -2733,7 +2783,7 @@ describe('resuming a saved browser match', () => {
       expect(f.events()).toEqual([
         expect.objectContaining({
           outcome: 'unfinished',
-          gate: { gate_match_copies: 'on' },
+          gate: { gate_match_copies_2: 'on' },
           via: 'reload',
           reason: 'page-died',
           reopened: 0,
@@ -2744,7 +2794,7 @@ describe('resuming a saved browser match', () => {
           outcome: 'started',
           reopened: 1,
           pageDied: true,
-          gate: { gate_match_copies: 'off' },
+          gate: { gate_match_copies_2: 'off' },
         }),
       ])
       const third = await f.load()

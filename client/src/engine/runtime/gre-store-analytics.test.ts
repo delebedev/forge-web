@@ -95,7 +95,7 @@ async function playCard() {
 }
 
 test('only the first play counts, even when the player passed first', async () => {
-  const given = new GateAnswers<GateName>(new Map([['match_copies', { on: true, sent: 'on' }]]))
+  const given = new GateAnswers<GateName>(new Map([['match_copies_2', { on: true, sent: 'on' }]]))
   const gates = spyOn(featureGates, 'forGame').mockImplementation((game) =>
     game === 'stats-attempt-1' ? given : new GateAnswers(),
   )
@@ -115,7 +115,7 @@ test('only the first play counts, even when the player passed first', async () =
     format: 'constructed',
     match_id: 'stats-attempt-1',
     deck_id: 'deck-1',
-    gate_match_copies: 'on',
+    gate_match_copies_2: 'on',
   })
   gates.mockRestore()
 })

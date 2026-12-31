@@ -31,6 +31,7 @@ export const EVENTS = {
   GAME_REVIEW: 'game-review',
   GAME_RECOVERY: 'game-recovery',
   GAME_RESUME: 'game-resume',
+  COPY_CHECK: 'copy-check',
   LOGIN: 'login',
   DECK_PASTE: 'deck-paste',
   DECK_IMPORT_REJECTED: 'deck-import-rejected',
@@ -302,7 +303,7 @@ const storedMatch = (context: BrowserAnalyticsContext, reports: boolean): Analyt
 /** Leaving after the engine worked this long reports it as stuck. */
 const STUCK_ENGINE_MS = 30_000
 
-function browserContextData(
+export function browserContextData(
   props: ExecutionAnalyticsContext & {
     gameType?: string
     deckId?: string
