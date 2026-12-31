@@ -271,9 +271,9 @@ export class InputFeed {
   constructor(inputs: GameInput[]) {
     this.inputs = inputs
     this.prompts = inputs.map((input) => answeredPrompt(input.payload))
-    this.lastById = inputs.findLastIndex(
-      (input, index) => this.prompts[index] || input.afterMessage !== undefined,
-    )
+    this.lastById = inputs
+      .map((input, index) => this.prompts[index] > 0 || input.afterMessage !== undefined)
+      .lastIndexOf(true)
   }
 
   /** Notes a frame the module emitted. */
