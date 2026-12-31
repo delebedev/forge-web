@@ -44,6 +44,7 @@ export class NearbyExchange {
       this.close('timeout')
       this.on.show('failed')
     }, EXCHANGE_MS)
+    globalThis.addEventListener?.('pagehide', this.hide)
     if (on.host) {
       try {
         this.start().offer()
@@ -51,6 +52,12 @@ export class NearbyExchange {
         this.fail()
       }
     }
+  }
+
+  /** The page can go without an unmount. One the browser kept offers a new try. */
+  private readonly hide = () => {
+    this.close()
+    this.on.show('failed')
   }
 
   private start() {
@@ -145,6 +152,7 @@ export class NearbyExchange {
     }
     this.stopped = true
     clearTimeout(this.timer)
+    globalThis.removeEventListener?.('pagehide', this.hide)
     this.channel?.close()
     this.channel = undefined
   }

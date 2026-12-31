@@ -689,52 +689,90 @@ test('a fresh nearby scan fails if the last seat fills before the channel opens'
   expect(loadHost()?.lobby.seats).toEqual(seats)
 })
 
-test('a guest tells of each wait for a seat and each try for a direct route once', async () => {
+async function guestRoom() {
   const room = new TableRoom(scope.table)
   room.open()
   for (let turn = 0; turn < 10; turn++) {
     await Promise.resolve()
   }
+  return room
+}
+
+function hostSays(stage: string) {
   const seat = { kind: 'person', deck: null, ready: false, connected: true, link: 1, left: false }
   const empty = { ...seat, kind: 'closed', name: null, host: false, player: null }
-  const say = (stage: string) =>
-    Socket.last.packet(
-      0,
-      lobbyBytes({
-        format: 'constructed',
-        stage,
-        game: stage === 'lobby' ? 0 : 1,
-        you: 2,
-        seats: [
-          { ...seat, seat: 1, name: 'Ann', host: true, player: 1 },
-          { ...seat, seat: 2, name: 'Bob', host: false, player: 2 },
-          { ...empty, seat: 3 },
-          { ...empty, seat: 4 },
-        ],
-        last: null,
-        nearby: true,
-      }),
-    )
   Socket.last.event({ type: 'ready' })
-  say('lobby')
-  say('lobby')
-  expect(room['health'].link?.route).toBe('forwarded')
+  Socket.last.packet(
+    0,
+    lobbyBytes({
+      format: 'constructed',
+      stage,
+      game: stage === 'lobby' ? 0 : 1,
+      you: 2,
+      seats: [
+        { ...seat, seat: 1, name: 'Ann', host: true, player: 1 },
+        { ...seat, seat: 2, name: 'Bob', host: false, player: 2 },
+        { ...empty, seat: 3 },
+        { ...empty, seat: 4 },
+      ],
+      last: null,
+      nearby: true,
+    }),
+  )
+}
+
+test('a guest tells of each wait for a seat, each try for a direct route and the route of a game', async () => {
+  const room = await guestRoom()
+  hostSays('lobby')
+  hostSays('lobby')
   room.tryNearby()
   jest.advanceTimersByTime(15_000)
   Socket.last.onclose({ code: 1006 })
   jest.advanceTimersByTime(300)
   Socket.last.onclose({ code: 1006 })
   jest.advanceTimersByTime(3_000)
-  Socket.last.event({ type: 'ready' })
-  say('playing')
+  hostSays('playing')
   Socket.last.onclose({ code: 1006 })
-  room.dispose()
+  room.leave()
+  jest.advanceTimersByTime(300)
+  Socket.last.onclose({ code: 1006 })
+  jest.advanceTimersByTime(3_000)
+  hostSays('playing')
+  expect(room.snapshot().end).toBe('left')
   const wait = { event: 'nearby.seat' }
   const again = { ...wait, purpose: 'reconnect', previous: 'forwarded' }
   expect(told()).toMatchObject([
     { ...wait, purpose: 'join', result: 'seated', route: 'forwarded', in_game: false },
     { event: 'nearby.upgrade', result: 'fallback' },
     { ...again, result: 'seated', route: 'forwarded', in_game: true },
+    { event: 'game.failed', reason: 'connection', route: 'forwarded' },
     { ...again, result: 'left' },
   ])
+})
+
+test('leaving during a try for a direct route ends the try', async () => {
+  const room = await guestRoom()
+  hostSays('lobby')
+  room.tryNearby()
+  room.leave()
+  expect(told().slice(1)).toMatchObject([{ event: 'nearby.upgrade', result: 'interrupted' }])
+})
+
+test('a guest whose browser cannot save the seat tells of a failed join', async () => {
+  localStorage.setItem = () => {
+    throw new Error('full')
+  }
+  await guestRoom()
+  expect(told()[0]).toMatchObject({ event: 'nearby.seat', purpose: 'join', result: 'failed' })
+})
+
+test('a page closed during a scan tells of it once', () => {
+  const show = mock((_: PairProgress) => {})
+  const attempt = scanNearbyInvite(show, () => Promise.resolve(undefined))
+  globalThis.dispatchEvent(new Event('pagehide'))
+  attempt.close()
+  expect(told()).toMatchObject([
+    { event: 'nearby.pair', purpose: 'join', role: 'guest', scanned: false, result: 'cancelled' },
+  ])
+  expect(show).toHaveBeenLastCalledWith('failed')
 })

@@ -424,6 +424,9 @@ export class TableRoom implements TableSession {
       this.sayGoodbye()
       return
     }
+    if (this.link instanceof OwnedLink) {
+      this.link.giveUp()
+    }
     // The table must hear it, or it waits for somebody who will not return.
     this.host.dispose()
     this.guest.reset()

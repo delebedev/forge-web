@@ -89,6 +89,7 @@ export class OwnedLink {
   route?: GuestRoute
   /** The seat this guest waits for, and since when. */
   private waiting?: { purpose: 'join' | 'return' | 'reconnect'; previous?: GuestRoute; at: number }
+  private leaving = false
   private upgrading?: number
   private release?: () => void
   private clearing?: Promise<void>
@@ -231,6 +232,7 @@ export class OwnedLink {
   }
 
   private async openGuest(generation: number) {
+    this.waiting = { purpose: 'join', at: Date.now() }
     const ticket = await guestTicket(this.code, this.as)
     if (generation !== this.generation) {
       return
@@ -240,7 +242,10 @@ export class OwnedLink {
 
   private guestLink(ticket: GuestTicket) {
     this.guest = ticket
-    this.waiting = { purpose: ticket.confirmed ? 'return' : 'join', at: Date.now() }
+    this.waiting = {
+      purpose: ticket.confirmed ? 'return' : 'join',
+      at: this.waiting?.at ?? Date.now(),
+    }
     const link = new NearbyLink(this.code, undefined, {
       nearby: (status) => {
         this.upgrade(status?.state)
@@ -254,7 +259,9 @@ export class OwnedLink {
       left: () => {},
       packet: (_, data) => this.receive(ticket, data),
       retrying: (away) => {
-        this.waiting ??= { purpose: 'reconnect', previous: this.route, at: Date.now() }
+        if (!this.leaving) {
+          this.waiting ??= { purpose: 'reconnect', previous: this.route, at: Date.now() }
+        }
         this.on.retrying(away)
       },
       over: (reason) => this.end(reason),
@@ -276,6 +283,12 @@ export class OwnedLink {
       nearbyHealth({ event: 'nearby.upgrade', result }, this.upgrading)
       this.upgrading = undefined
     }
+  }
+
+  /** Left while cut off. The link only returns to tell the host. */
+  giveUp() {
+    this.leaving = true
+    this.waited({ result: 'left' })
   }
 
   private waited(
@@ -367,6 +380,7 @@ export class OwnedLink {
   /** An unmount or reload leaves the save and seat available for a fresh page. */
   close() {
     this.waited({ result: 'left' })
+    this.upgrade()
     this.generation++
     this.host?.close(false)
     this.host = undefined
