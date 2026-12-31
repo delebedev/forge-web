@@ -105,6 +105,24 @@ class CardMechanicHelpTest {
     }
 
     @Test
+    fun `a printed explanation of a rules word moves in the card's own words`() {
+        val cards = ForgeCardRepository.open()
+        for ((name, title, words) in listOf(
+            Triple(
+                "An Offer You Can't Refuse",
+                "Treasure",
+                "They're artifacts with \"{T}, Sacrifice this token: Add one mana of any color.\"",
+            ),
+            Triple("Lightning Greaves", "Shroud", "It can't be the target of spells or abilities."),
+        )) {
+            val card = cards.cardPresentation(assertNotNull(cards.findGrpIdByNameAnyFace(name), name))
+            val help = card.mechanicHelp.single { it.title == title }
+            assertEquals(words, help.description)
+            assertTrue(assertNotNull(card.rulesText).startsWith(" ($words)", assertNotNull(help.reminderAt)), name)
+        }
+    }
+
+    @Test
     fun `the glossary leaves alone names and lines whose brackets stay on the card`() {
         for (name in listOf("Food Fight", "Aether Flash", "Blood Artist")) {
             assertEquals(emptyList(), titles(name), name)

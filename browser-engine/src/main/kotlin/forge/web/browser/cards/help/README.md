@@ -33,5 +33,6 @@ brackets, the position of that reminder. The page then lifts the reminder off th
 ## Adding an explanation
 
 A rules word needs one entry in `Glossary.kt`: the term, how cards write it, and its meaning. An explanation with the
-card's own cost or number goes in the file for its kind. Then run `StarterDeckReadingTest` with `UPDATE_STARTER_DECK_FACES=1` and read the
-change to `starter-deck-faces.json`: every callout on the nine Commander decks.
+card's own cost or number goes in the file for its kind. Add one card that needs it to `CardMechanicHelpTest`.
+`StarterDeckReadingTest` reads every card in the Commander starter decks and fails if a new one leaves a keyword's
+reminder on the card.
