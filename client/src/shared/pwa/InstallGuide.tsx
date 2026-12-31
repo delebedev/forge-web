@@ -50,7 +50,7 @@ export function InstallGuide({ onClose }: { onClose: () => void }) {
   )
 }
 
-export function openInstallGuide(source: 'menu' | 'after-game') {
+export function openInstallGuide(source: 'menu' | 'after-game' | 'four-player-setup') {
   markInstallSeen()
   track(EVENTS.INSTALL_GUIDE, { source })
 }

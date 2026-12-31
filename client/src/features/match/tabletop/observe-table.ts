@@ -17,9 +17,15 @@ export function observeTable(
   const resize = new ResizeObserver(view.resize)
   resize.observe(field)
   wide.addEventListener('change', () => view.resize(), { signal })
-  field.addEventListener(
+  byId('game').addEventListener(
     'scroll',
-    () => {
+    (event) => {
+      if (
+        !(event.target instanceof Node) ||
+        (!field.contains(event.target) && !stack.contains(event.target))
+      ) {
+        return
+      }
       view.updateBoard()
       view.drawLinks()
     },
@@ -37,7 +43,9 @@ export function observeTable(
   function alignRail() {
     if (wide.matches) {
       const panel = answers.querySelector('.casting[data-beside][open]')
-      const bounds = field.getBoundingClientRect()
+      const bounds = (
+        game.hasAttribute('data-magnified') ? byId('table') : field
+      ).getBoundingClientRect()
       const command = panel ?? byId('decision')
       // A board without a decision keeps nothing clear.
       let top = command.getClientRects().length

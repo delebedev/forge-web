@@ -31,6 +31,7 @@ import './stack.css'
 import './decisions.css'
 import './fallback.css'
 import './watch-only.css'
+import './touch.css'
 import styles from './Board.module.css'
 
 export type BoardProps = {

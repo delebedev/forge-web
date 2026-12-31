@@ -1,12 +1,11 @@
 import { artCropUrl } from '@shared/cards/scryfall'
-import type { SeatBoard } from '@engine/state/gre-projection'
 import type { ById } from './dom'
 import { shortName } from './player-names'
 import { seatName, type Scene } from './projection'
 
 // The DOM lanes are both the semantic battlefield and the geometry measured
 // by the card renderer. Keep them mounted when a seat leaves the game.
-export function createOpponentFields(byId: ById, open: (seat: SeatBoard) => void) {
+export function createOpponentFields(byId: ById, open: (seat: Scene['seats'][number]) => void) {
   const host = byId('opponent-fields')
   const eliminated = byId('eliminated')
   const panels = new Map<number, ReturnType<typeof column>>()
@@ -19,7 +18,7 @@ export function createOpponentFields(byId: ById, open: (seat: SeatBoard) => void
       <div class="opponent-heading">
         <button id="${prefix}plate" class="seat enemy" data-player-seat="${id}" disabled>
           <b id="${prefix}life" data-life></b>
-          <span class="seat-identity"><strong data-seat-name></strong><small></small></span>
+          <span class="seat-identity"><strong data-seat-name></strong><strong class="phone-name"></strong><small></small></span>
         </button>
         <div class="opponent-markers seat-info" id="${prefix}markers"></div>
         <button class="zones" type="button"></button>
@@ -44,6 +43,7 @@ export function createOpponentFields(byId: ById, open: (seat: SeatBoard) => void
       out: document.createElement('span'),
       plate: el.querySelector<HTMLButtonElement>('.seat')!,
       life: el.querySelector<HTMLElement>('[data-life]')!,
+      phoneName: el.querySelector<HTMLElement>('.phone-name')!,
       name: el.querySelector<HTMLElement>('[data-seat-name]')!,
       status: el.querySelector<HTMLElement>('small')!,
       zones: el.querySelector<HTMLButtonElement>('.zones')!,
@@ -89,6 +89,8 @@ export function createOpponentFields(byId: ById, open: (seat: SeatBoard) => void
         eliminated.append(entry.out)
       }
       entry.name.textContent = crowded && !seat.person ? shortName(name) : name
+      entry.phoneName.textContent = seat.person || shortName(name)
+      entry.phoneName.title = name
       entry.name.title = name
       entry.el.setAttribute('aria-label', label + ', ' + name)
       entry.plate.dataset['seatName'] = name

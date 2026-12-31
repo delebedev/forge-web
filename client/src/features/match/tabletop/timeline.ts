@@ -53,6 +53,7 @@ export function createTimeline(
       }
       const from = item.getBoundingClientRect(),
         bounds = field.getBoundingClientRect()
+      const zoom = Number(byId('game').dataset['zoom'] ?? 1)
       const ghost = document.createElement('div')
       ghost.className = 'resolving-card'
       ghost.setAttribute('aria-hidden', 'true')
@@ -64,15 +65,15 @@ export function createTimeline(
         ghost.innerHTML = picture(top.source)
       }
       Object.assign(ghost.style, {
-        left: from.left - bounds.left + 'px',
-        top: from.top - bounds.top + 'px',
-        width: from.width + 'px',
-        height: from.height + 'px',
+        left: (from.left - bounds.left) / zoom + 'px',
+        top: (from.top - bounds.top) / zoom + 'px',
+        width: from.width / zoom + 'px',
+        height: from.height / zoom + 'px',
       })
       field.append(ghost)
       flights.add(ghost)
-      const dx = to.left - from.left + (to.width - from.width) / 2,
-        dy = to.top - from.top + (to.height - from.height) / 2
+      const dx = (to.left - from.left + (to.width - from.width) / 2) / zoom,
+        dy = (to.top - from.top + (to.height - from.height) / 2) / zoom
       const animation = ghost.animate(
         [
           { transform: 'none', boxShadow: '0 0 3px #9ddfff' },
