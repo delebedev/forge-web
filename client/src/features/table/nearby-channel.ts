@@ -8,7 +8,8 @@ const MAX_BUFFER = 4 * MAX_PACKET
 const MAX_FRAME = 16 * 1024
 const MIN_FRAME = 1024
 const HEADER = 8
-const DISCONNECTED_MS = 4_000
+// A backgrounded iPad can report a nine-second disconnect and recover on the same channel.
+const DISCONNECTED_MS = 15_000
 const PARTIAL_MS = 10_000
 const PING = 1
 const PONG = 2

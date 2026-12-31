@@ -170,12 +170,14 @@ test('a short disconnect can recover, a persistent one releases the link', async
   const { on, peer } = await connect()
   peer.connectionState = 'disconnected'
   peer.onconnectionstatechange?.()
+  jest.advanceTimersByTime(10_000)
+  expect(on.closed).not.toHaveBeenCalled()
   peer.connectionState = 'connected'
   peer.onconnectionstatechange?.()
   jest.advanceTimersByTime(8000)
   expect(on.closed).not.toHaveBeenCalled()
   peer.connectionState = 'disconnected'
   peer.onconnectionstatechange?.()
-  jest.advanceTimersByTime(8000)
+  jest.advanceTimersByTime(15_000)
   expect(on.closed).toHaveBeenCalledTimes(1)
 })
