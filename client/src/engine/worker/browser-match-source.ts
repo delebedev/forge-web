@@ -13,11 +13,11 @@ export class BrowserMatchSource extends RemoteMatchSource {
   private readonly interruption = new AbortController()
   readonly interrupted = this.interruption.signal
 
-  constructor(host: BrowserMatchHost, matchId: string, fixedLibraryPickDestinations = false) {
-    super((bytes) => host.send(this, bytes), {
-      observeBatch: (messages) => host.observeBatch?.(messages),
-      fixedLibraryPickDestinations,
-    })
+  constructor(host: BrowserMatchHost, matchId: string) {
+    super(
+      (bytes) => host.send(this, bytes),
+      (messages) => host.observeBatch?.(messages),
+    )
     this.matchId = matchId
   }
 

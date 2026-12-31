@@ -48,7 +48,6 @@ export interface GreFrameSource {
   start(sink: GreFrameSink): void
   stop(): void
   readonly isOpen: boolean
-  readonly fixedLibraryPickDestinations?: boolean
   send(bytes: Uint8Array): void
   /**
    * Whether anything reaches a peer when `send` is called.

@@ -99,7 +99,7 @@ export class GreDispatch {
   }
 
   /** Fixed wire composition; each family owns its request-specific interpretation. */
-  applyFamilyRequest(message: GREToClientMessage, fixedLibraryPickDestinations = false): void {
+  applyFamilyRequest(message: GREToClientMessage): void {
     const type = message.type
     let model: FamilyRequest
     switch (type) {
@@ -119,7 +119,7 @@ export class GreDispatch {
         model = targetingPrompt(message)
         break
       case GREMessageType.SelectNreq:
-        model = selectionPrompt(message, fixedLibraryPickDestinations)
+        model = selectionPrompt(message)
         break
       case GREMessageType.PayCostsReq:
         model = selectionPrompt(message) ?? paymentPrompt(message)

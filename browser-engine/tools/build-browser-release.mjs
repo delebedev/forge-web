@@ -106,7 +106,6 @@ const release = {
   frontendCommit: revision(root),
   leylineCommit: revision(join(root, 'leyline')),
   forgeCommit: revision(join(root, 'leyline/forge')),
-  fixedLibraryPickDestinations: true,
   assets,
   startupAssets,
   runtimes: {

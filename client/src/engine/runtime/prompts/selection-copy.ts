@@ -24,7 +24,6 @@ export function selectionWording(
   min: number,
   max: number,
   weightMin: number | null,
-  fixedLibraryPickDestinations: boolean,
 ): SelectionWording {
   if (isCost) {
     switch (promptId) {
@@ -72,7 +71,6 @@ export function selectionWording(
     case PROMPT_IDS.SELECT_N_STOCK_UP: {
       const count = promptId === PROMPT_IDS.SELECT_N_PUT_ONE_IN_HAND ? 1 : 2
       if (
-        (count === 1 || fixedLibraryPickDestinations) &&
         req.context === SelectionContext.Resolution &&
         req.optionContext === OptionContext.Resolution &&
         req.listType === SelectionListType.Dynamic &&

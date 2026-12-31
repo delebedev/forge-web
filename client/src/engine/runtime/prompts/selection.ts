@@ -52,10 +52,7 @@ function openStaticChoiceIds(staticList: number): number[] {
   return []
 }
 
-export function selectionPrompt(
-  message: GREToClientMessage,
-  fixedLibraryPickDestinations = false,
-): PromptFamily | null {
+export function selectionPrompt(message: GREToClientMessage): PromptFamily | null {
   const cost = message.payCostsReq?.effectCostReq
   const req = cost ? cost.costSelection : message.selectNReq
   if (!req) {
@@ -105,15 +102,7 @@ export function selectionPrompt(
       : openStaticChoiceIds(staticList).map((id) => ({ id, weight: undefined }))
   const offered = new Set(domain.map(({ id }) => id))
   const bounds = selectionBounds(limits, weighted)
-  const wording = selectionWording(
-    outerPrompt,
-    isCost,
-    limits,
-    minSel,
-    maxSel,
-    bounds.weightMin,
-    fixedLibraryPickDestinations,
-  )
+  const wording = selectionWording(outerPrompt, isCost, limits, minSel, maxSel, bounds.weightMin)
   const sourceId =
     outerPrompt === PROMPT_IDS.SELECT_N_LEGEND_RULE
       ? undefined

@@ -6,17 +6,8 @@ import {
   type TableSeat,
   type TableState,
 } from '@contract/table-wire'
-import { decodeMessage, encodeMessage } from '@engine/wire/gre-proto'
-import {
-  ClientMessageType,
-  GREMessageType,
-  IdType,
-  OptionContext,
-  SelectionContext,
-  SelectionListType,
-} from '@engine/generated/gre'
-import { PROMPT_IDS } from '@engine/generated/prompt-catalog'
-import { promptHeading } from '@engine/state/gre-prompt-view'
+import { decodeMessage } from '@engine/wire/gre-proto'
+import { ClientMessageType } from '@engine/generated/gre'
 import { RemoteMatchSource } from '@engine/runtime/remote-match-source'
 import { greStore } from '@engine/runtime/gre-store'
 import { featureGates } from '@shared/release/feature-gates'
@@ -73,7 +64,6 @@ class FakeEngine implements HostEngine {
   decks: string[] = []
   seed = 0
   releaseId = 'engine-build'
-  fixedLibraryPickDestinations = false
   refuse?: Error
   /** Work the engine has not finished; a test settles it. */
   detaching = Promise.resolve()
@@ -97,9 +87,7 @@ class FakeEngine implements HostEngine {
     this.frame = frame
     return Promise.resolve({
       matchId,
-      source: new RemoteMatchSource(() => undefined, {
-        fixedLibraryPickDestinations: this.fixedLibraryPickDestinations,
-      }) as never,
+      source: new RemoteMatchSource(() => undefined) as never,
       guestCardMeta: (player, ids) => {
         this.calls.push('catalog ' + player + ' ' + ids.join(','))
         return Promise.resolve(new Map())
@@ -302,53 +290,6 @@ test('a guest records nothing', async () => {
   expect(greStore.snapshot().currentMatchId).toBe('browser-game')
   expect(greStore.browserReplaySnapshot()).toBeNull()
 })
-
-test.each([true, false])(
-  'guests use the host engine hand-pick capability %s',
-  async (supported) => {
-    const engine = new FakeEngine()
-    engine.fixedLibraryPickDestinations = supported
-    const host = await hosting(engine)
-    const [play] = to(host.socket, 3)
-    expect(play?.kind).toBe('play')
-    host.room.dispose()
-
-    room = new TableRoom('a'.repeat(32), 3)
-    room.open()
-    const socket = RelaySocket.opened.at(-1)!
-    socket.say({ type: 'table', table: playing(3) })
-    socket.pass(1, play!)
-    const bytes = await encodeMessage('MatchServiceToClientMessage', {
-      greToClientEvent: {
-        greToClientMessages: [
-          {
-            type: GREMessageType.SelectNreq,
-            msgId: 1,
-            gameStateId: 1,
-            prompt: { promptId: PROMPT_IDS.SELECT_N_STOCK_UP },
-            selectNReq: {
-              context: SelectionContext.Resolution,
-              optionContext: OptionContext.Resolution,
-              listType: SelectionListType.Dynamic,
-              idType: IdType.InstanceId,
-              minSel: 2,
-              maxSel: 2,
-              ids: [101, 102, 103],
-            },
-          },
-        ],
-      },
-    })
-    socket.pass(1, { kind: 'frame', game: 1, bytes })
-    await settle()
-
-    const prompt = greStore.prompt
-    expect(prompt?.kind).toBe('selectN')
-    expect(prompt && promptHeading(prompt)).toBe(
-      supported ? 'Choose 2 cards for your hand' : 'Choose options',
-    )
-  },
-)
 
 test('a guest on a new connection is detached before being invited again', async () => {
   const { room, socket, engine } = await hosting()
