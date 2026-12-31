@@ -217,7 +217,7 @@ localStorage.setItem('forge.gate.match_copies_2', 'on')
 | [match-copy.spec.ts](../e2e/engine/match-copy.spec.ts): `bun run e2e match-copy --workers=1` | In a real browser: a duel and a draft game come back from the copy after a reload and after their page was killed, a dead worker too; a damaged copy is found and the inputs replay | By hand, here or [in CI](ci.md#runtime-browser-proof) |
 
 The last one needs `bun run browser:assets` first. Set `FORGE_WEB_ENGINE_BROWSER=webkit`
-for WebKit. Outside Linux only Chromium can kill a page; the others leave that return out. The last test needs all three browsers installed. Run it after a change to the worker's commands, the saved match or
+for WebKit. Outside Linux only Chromium can kill a page; the others leave that return out. The last tests need both browsers installed. Run it after a change to the worker's commands, the saved match or
 [TeaVM](../browser-engine/runtime.md#when-teavm-is-upgraded).
 
 ### Installed app safe areas

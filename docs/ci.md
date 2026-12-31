@@ -301,8 +301,8 @@ Use [local browser checks](local-iteration.md#browser-checks) for manual runs,
 including challenges and live telemetry.
 
 One more job runs only when asked for and is no part of the gate: the
-[engine copy test](local-iteration.md#engine-copies) in Chromium, Firefox and WebKit, on the engine and
-server that run built. The copy each browser makes is also opened in the other two. The log has one line for each
+[engine copy test](local-iteration.md#engine-copies) in Chromium and WebKit, on the engine and
+server that run built. The copy each browser makes is also opened in the other one; Firefox makes none. The log has one line for each
 return, and the size and times of the copies.
 
 ```bash

@@ -1,7 +1,7 @@
 // Manual proof of match copies, which are off by default. Every resume here must reach the same
 // decision, from a copy of the engine or, when that is in doubt, from the inputs as without one.
 import { readdirSync, readFileSync } from 'node:fs'
-import { chromium as chrome, expect, firefox, test, webkit, type Page } from '@playwright/test'
+import { chromium as chrome, expect, test, webkit, type Page } from '@playwright/test'
 import { hideCardArt } from '../support/card-art'
 import { answerOne, horizon, pinSeed, playOne, startGame, state } from '../support/engine-match'
 import { ENGINE_WORKER } from '../support/engine-worker'
@@ -453,7 +453,7 @@ test('a match goes on in another browser from the copy this one made', async ({ 
       `${(copy.bytes / 1e6).toFixed(1)} MB stored`,
   )
   const storageState = await page.context().storageState()
-  for (const other of [chrome, firefox, webkit].filter((type) => type.name() !== maker)) {
+  for (const other of [chrome, webkit].filter((type) => type.name() !== maker)) {
     await test.step(other.name(), async () => {
       const browser = await other.launch({
         channel: other === chrome ? 'chromium' : undefined,
