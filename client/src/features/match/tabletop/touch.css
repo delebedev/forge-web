@@ -370,13 +370,11 @@
     gap: 4px;
   }
   #inspect #detail .inspection-notes > :is(p, .modifier-note) {
-    padding: 8px 10px;
     background: var(--stock);
     border: 1px solid var(--line);
     border-radius: var(--radius);
-    text-align: left;
   }
-  #inspect #detail .inspection-notes > p { order: 1; margin: 0 }
+  #inspect #detail .inspection-notes > p { order: 1; margin: 0; padding: 8px 10px; text-align: left }
   #inspect #to-combat { grid-area: 2 / 3 }
   #inspect #use-card { grid-area: 3 / 3; overflow: auto; max-height: 30dvh }
   #inspect #dismiss { grid-area: 4 / 3 }
@@ -402,4 +400,7 @@
   }
   #inspect #detail .reading { padding: 0 }
   #inspect #detail :is(#use-card, #to-combat), #inspect #dismiss { min-height: 46px; margin-top: 6px }
+  #inspect #use-card { flex-wrap: nowrap; overflow: visible }
+  #inspect #use-card > span:first-child { max-height: calc(30dvh - 20px); overflow-y: auto; scrollbar-width: thin }
+  #inspect #use-card > [role=img] { flex: none }
 }

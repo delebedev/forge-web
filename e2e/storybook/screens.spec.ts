@@ -583,11 +583,13 @@ test.describe('Touch battlefield', () => {
     await page.locator('[data-card^=Otawara]').first().tap()
     const use = page.locator('#use-card')
     await expect(use).toContainText('Return target artifact')
-    await expect(use.locator(':scope > span:last-child .cost i')).toHaveClass([
-      /\bms-2\b/,
-      /\bms-u\b/,
-    ])
+    const price = use.getByRole('img', { name: '{2}{U}' })
+    await expect(price.locator('.cost i')).toHaveClass([/\bms-2\b/, /\bms-u\b/])
+    await expect(price).toBeInViewport({ ratio: 1 })
     await expect(use).toBeInViewport({ ratio: 1 })
+    const cost = (await price.boundingBox())!
+    const button = (await use.boundingBox())!
+    expect(cost.y + cost.height).toBeLessThanOrEqual(button.y + button.height)
     await use.tap({ trial: true })
   })
 
