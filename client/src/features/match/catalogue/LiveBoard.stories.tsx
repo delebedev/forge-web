@@ -740,7 +740,6 @@ export const ReturnToChoiceOverFullHand: Story = {
       fixture.action(`Liliana of the Veil — ${text}`, {
         card: liliana,
         actionType: ActionType.Activate,
-        zoneType: ZoneType.Battlefield,
         abilityGrpId,
         abilityText: text,
       })

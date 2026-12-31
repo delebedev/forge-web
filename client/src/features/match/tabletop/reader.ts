@@ -8,7 +8,6 @@ import { controllerLabel } from './stack'
 import { type ById, rulesMarkup } from './dom'
 import { stats, counterLabels } from './pieces'
 import { mayAttack } from './attack-hint'
-import { isHandAbility } from './hand-actions'
 import './inspection-action.css'
 
 export function controllerText(
@@ -349,7 +348,7 @@ export function createReader(
       scene.targetPrompt ||
       scene.choice ||
       scene.targets.includes(id) ||
-      (offers.length === 1 && isHandAbility(offers[0]))
+      (offers.length === 1 && offers[0]?.handAbility)
     ) {
       return false
     }

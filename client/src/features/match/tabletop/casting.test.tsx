@@ -522,7 +522,13 @@ test('an ability the card does not print keeps the list of offers', () => {
 test('one loyalty ability asks first, also when the planeswalker is a creature', () => {
   const none = { ownSupports: [], blockers: [] } as unknown as Scene
   const mine = [{ ...JACE, pileIds: undefined }]
-  const offered = [{ action: { actionType: ActionType.Activate, zoneType: ZoneType.Battlefield } }]
+  const offered = [
+    offerOf({
+      ...midgameBoard().legalActions[0]!,
+      actionType: ActionType.Activate,
+      zoneType: ZoneType.Battlefield,
+    }),
+  ]
   expect(requiresMenu({ ...none, ownSupports: mine }, JACE, offered)).toBe(true)
   expect(requiresMenu({ ...none, blockers: mine }, JACE, offered)).toBe(true)
   expect(requiresMenu(none, JACE, offered)).toBe(false)
@@ -530,9 +536,12 @@ test('one loyalty ability asks first, also when the planeswalker is a creature',
 
 test('a single hand ability opens the chooser while a play or cast stays direct', () => {
   const scene = { ownSupports: [], blockers: [] } as unknown as Scene
-  const source = card(midgameBoard().hand[0]!)
+  const board = midgameBoard()
+  const source = card(board.hand[0]!)
   const choose = (actionType: ActionType) =>
-    requiresMenu(scene, source, [{ action: { actionType, zoneType: ZoneType.Hand } }])
+    requiresMenu(scene, source, [
+      offerOf({ ...board.legalActions[0]!, actionType, zoneType: ZoneType.Hand }),
+    ])
   expect(choose(ActionType.Activate)).toBe(true)
   expect(choose(ActionType.ActivateMana)).toBe(true)
   expect(choose(ActionType.Play)).toBe(false)

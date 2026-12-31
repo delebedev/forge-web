@@ -1317,16 +1317,8 @@ export function unpayableCostBoard(notice: string): BoardSnapshot {
       opponentBattlefield: [card('Serra Angel', { pt: '4/4', owner: 'opponent' })],
       legalActions: [
         action('Cast Lightning Helix', { card: helix }),
-        action('Use Mountain', {
-          card: mountain,
-          actionType: ActionType.ActivateMana,
-          zoneType: ZoneType.Battlefield,
-        }),
-        action('Use Plains', {
-          card: plains,
-          actionType: ActionType.ActivateMana,
-          zoneType: ZoneType.Battlefield,
-        }),
+        action('Use Mountain', { card: mountain, actionType: ActionType.ActivateMana }),
+        action('Use Plains', { card: plains, actionType: ActionType.ActivateMana }),
       ],
     }),
     actionNotice: notice,
@@ -1347,11 +1339,7 @@ export function unpayableCostPileBoard(notice: string): BoardSnapshot {
       legalActions: [
         action('Cast Lightning Helix', { card: helix }),
         ...plains.map((source) =>
-          action('Use Plains', {
-            card: source,
-            actionType: ActionType.ActivateMana,
-            zoneType: ZoneType.Battlefield,
-          }),
+          action('Use Plains', { card: source, actionType: ActionType.ActivateMana }),
         ),
       ],
     }),
@@ -1395,17 +1383,9 @@ export function paymentPreviewBoard(badged = false): BoardSnapshot {
         ...(badged
           ? [
               ...hinted.map((source) =>
-                action(`Use ${source.name}`, {
-                  card: source,
-                  actionType: ActionType.ActivateMana,
-                  zoneType: ZoneType.Battlefield,
-                }),
+                action(`Use ${source.name}`, { card: source, actionType: ActionType.ActivateMana }),
               ),
-              action('Activate Mutavault', {
-                card: mutavault,
-                actionType: ActionType.Activate,
-                zoneType: ZoneType.Battlefield,
-              }),
+              action('Activate Mutavault', { card: mutavault, actionType: ActionType.Activate }),
             ]
           : []),
       ],

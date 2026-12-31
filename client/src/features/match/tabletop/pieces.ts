@@ -5,7 +5,6 @@ import type { Scene } from './projection'
 import { type ById, icon, picture, escape, rulesMarkup } from './dom'
 import { heldWidth } from './layout'
 import { defenceStatus } from './attack-routes'
-import { offersChoice, type OfferKind } from './hand-actions'
 export const stats = (c: Card) => (c.power == null ? '' : c.power + '/' + c.toughness)
 export function counterLabels(card: Card) {
   return (card.counters ?? []).map(
@@ -33,9 +32,10 @@ export const optionsFor = (scene: Pick<Scene, 'phase' | 'attackOptions' | 'legal
     ? scene.attackOptions.flatMap((o) => (o.from === id && typeof o.to === 'number' ? [o.to] : []))
     : scene.legal.filter(([from]) => from === id).map(([, to]) => to)
 
-export function requiresMenu(scene: Scene, card: Card, offers: readonly OfferKind[]) {
+export function requiresMenu(scene: Scene, card: Card, offers: Scene['actions']) {
   return (
-    offersChoice(offers) ||
+    offers.length > 1 ||
+    offers[0]?.handAbility ||
     (offers.length === 1 &&
       card.face.layout === 'planeswalker' &&
       [...scene.ownSupports, ...scene.blockers].some((c) => c.id === card.id))

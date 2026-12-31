@@ -1,7 +1,11 @@
 import { currentFace, parsePlaneswalkerRulesText } from '@shared/cards/card-faces'
 import { castFace } from './cast-face'
 import { Decision, Stepper } from './decision'
-import { ActionType as Action, CastingTimeOptionType as Option } from '@engine/generated/gre'
+import {
+  ActionType as Action,
+  CastingTimeOptionType as Option,
+  ZoneType,
+} from '@engine/generated/gre'
 import {
   actionCostSuffix,
   actionLabel,
@@ -9,6 +13,7 @@ import {
   castHeading,
 } from '@engine/state/gre-action-label'
 import { legalActionKey, type LegalAction } from '@engine/state/gre-view-types'
+import { actionVerb } from '@engine/state/game-events'
 import type { CastingPromptView } from '@engine/state/gre-prompt-types'
 import type { CastingControls } from '@engine/runtime/prompts/family'
 import { isMana } from '@features/match/board/board-derive'
@@ -17,12 +22,13 @@ import { castEffectLabel } from '@features/match/prompts/cast-effect'
 import { ComposedCardBody } from '@shared/cards/ComposedCardBody'
 import { cardRulesPresentation } from '@shared/cards/card-rules'
 import { Cost, Payments, ManaAbilities, offerAttributes } from './mana'
-import { isHandAbility } from './hand-actions'
 import type { Card } from './cards'
 
 export function offerOf(action: LegalAction, face?: Card['face']) {
   const { instanceId: id, actionType, abilityText } = action
   const title = actionTitle(action)
+  const verb = actionVerb(actionType)
+  const playsCard = verb === 'Play' || verb === 'Cast'
   // On a cast, the words belong to the ability that allows it.
   const cast = actionType === Action.Cast
   return {
@@ -36,6 +42,8 @@ export function offerOf(action: LegalAction, face?: Card['face']) {
     title,
     cost: actionCostSuffix(action),
     actionType,
+    playsCard,
+    handAbility: action.zoneType === ZoneType.Hand && !playsCard,
     ability: abilityText && !cast ? title : undefined,
     reason: abilityText && cast ? abilityText : undefined,
     keyword: action.alternativeKeyword,
@@ -151,7 +159,7 @@ export function offeredVersions({ card, offers, close }: OfferMenu): Version[] {
           .join(' · ')
       if (offer.ability) {
         const ability = offer.ability
-        const loyaltyOffer = face.layout === 'planeswalker' && !isHandAbility(offer)
+        const loyaltyOffer = face.layout === 'planeswalker' && !offer.handAbility
         const printed = loyaltyOffer ? printedAs(face, ability) : []
         const lines = loyaltyOffer ? parsePlaneswalkerRulesText(ability) : []
         const explicit = lines.length === 1 && lines[0].label ? lines[0] : undefined
@@ -274,8 +282,8 @@ export function CastSheet({
       ? options[0]
       : null
   const actions = menu && menu.offers.every(isMana)
-  const loyaltyMenu = menu && !source.zone && !menu.offers.some(isHandAbility) ? menu : undefined
-  const loyalty = loyaltyMenu ? loyaltyVersions(loyaltyMenu) : null
+  const loyaltyMenu = menu && !source.zone && !menu.offers.some((offer) => offer.handAbility)
+  const loyalty = loyaltyMenu ? loyaltyVersions(menu) : null
   const versions =
     loyalty ?? (menu && !actions ? offeredVersions(menu) : cast ? spellVersions(source, cast) : [])
   const draft = versions.some((v) => v.selected !== undefined) ? options?.[0] : undefined
@@ -294,7 +302,7 @@ export function CastSheet({
       loyaltyMenu &&
       source.face.layout === 'planeswalker' &&
       !actions &&
-      loyaltyMenu.offers.some((o) => o.ability)
+      menu.offers.some((o) => o.ability)
     ) {
       return 'Activate a loyalty ability'
     }
