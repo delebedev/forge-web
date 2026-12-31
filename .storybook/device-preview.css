@@ -1,4 +1,4 @@
-[data-device-preview] {
+[data-device-preview]:has(.tabletop-surface[data-installed='true']) {
   position: relative;
   top: var(--preview-offset);
 }

@@ -307,7 +307,7 @@ test.describe('Touch battlefield', () => {
   test('a short phone can zoom and read either graveyard without losing the table', async ({
     page,
   }) => {
-    await render(page, 'board--turn-start', {
+    await render(page, 'touch-actions--priority', {
       viewport: { width: 852, height: 285 },
       prefersReducedMotion: 'reduce',
     })
@@ -600,5 +600,9 @@ test.describe('Storybook iPad profile', () => {
     expect(await table.boundingBox()).toMatchObject({ y: 0, height: screen.height })
     await expect(status).toHaveCSS('height', `${chrome.status}px`)
     expect((await options.boundingBox())!.y).toBeGreaterThanOrEqual(insets.top)
+
+    await render(page, 'play-game-setup--matchup', preview)
+    await expect(page.getByRole('button', { name: 'Start game' })).toBeVisible()
+    expect((await page.locator('#app').boundingBox())!.y).toBe(0)
   })
 })
