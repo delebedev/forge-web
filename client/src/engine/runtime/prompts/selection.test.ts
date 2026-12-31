@@ -1,3 +1,4 @@
+import { PROMPT_IDS } from '@engine/generated/prompt-catalog'
 import { promptInstruction, promptHeading } from '@engine/state/gre-prompt-view'
 import { viewFor } from '../../testing/prompt-test-harness'
 import { expect, test } from 'bun:test'
@@ -16,7 +17,12 @@ import {
   GREMessageType,
   EffectCostType,
   GameObjectType,
+  IdType,
+  OptionContext,
   ParameterType,
+  SelectionContext,
+  SelectionListType,
+  type SelectNReq,
   StaticList,
   Visibility,
   ZoneType,
@@ -977,6 +983,84 @@ test('ordinary selection instructions use the family count bounds', () => {
   bindingFor(h.owner, 'selectN').controls.toggle(viewFor(h.owner, 'selectN').selectNCandidates[0]!)
   expect(promptHeading(viewFor(h.owner, 'selectN'))).toBe('Choose options')
   expect(promptInstruction(viewFor(h.owner, 'selectN'))).toBe('1 selected. Choose 1–2.')
+})
+
+function libraryPick(
+  promptId: number,
+  selection: Partial<SelectNReq>,
+  allowCancel: AllowCancel = AllowCancel.No,
+): GREToClientMessage {
+  return {
+    type: GREMessageType.SelectNreq,
+    gameStateId: 88,
+    msgId: 77,
+    allowCancel,
+    prompt: { promptId },
+    selectNReq: {
+      context: SelectionContext.Resolution,
+      optionContext: OptionContext.Resolution,
+      listType: SelectionListType.Dynamic,
+      idType: IdType.InstanceId,
+      ids: [101, 102, 103, 104, 105],
+      ...selection,
+    },
+  }
+}
+
+test('a fixed hand pick names its destination and submits the selected card IDs', async () => {
+  for (const [promptId, count, heading, progress] of [
+    [
+      PROMPT_IDS.SELECT_N_PUT_ONE_IN_HAND,
+      1,
+      'Choose a card for your hand',
+      '1 of 1 card selected.',
+    ],
+    [PROMPT_IDS.SELECT_N_STOCK_UP, 2, 'Choose 2 cards for your hand', '2 of 2 cards selected.'],
+  ] as const) {
+    const host = encodedPromptHarness()
+    host.owner.applyFamilyRequest(libraryPick(promptId, { minSel: count, maxSel: count }))
+    const binding = bindingFor(host.owner, 'selectN')
+    expect(promptHeading(binding.view)).toBe(heading)
+    expect(binding.view.submitLabel).toBe('Put in hand')
+    expect(promptInstruction(binding.view)).toBe(progress.replace(/^\d+/, '0'))
+    expect(await binding.controls.submit()).toBe(false)
+
+    const picks = binding.view.selectNCandidates.slice(1, 1 + count)
+    for (const candidate of picks) {
+      expect(binding.controls.toggle(candidate)).toBe(true)
+    }
+    expect(promptInstruction(viewFor(host.owner, 'selectN'))).toBe(progress)
+    expect(await binding.controls.submit()).toBe(true)
+    expect(await decodeGre(host.sent[0])).toMatchObject({
+      gameStateId: 88,
+      respId: 77,
+      selectNResp: { ids: picks.map(({ instanceId }) => instanceId) },
+    })
+  }
+})
+
+test('other library choices and ungrounded hand-pick requests keep neutral wording', () => {
+  const one = PROMPT_IDS.SELECT_N_PUT_ONE_IN_HAND
+  const two = PROMPT_IDS.SELECT_N_STOCK_UP
+  const fixed = { minSel: 2, maxSel: 2 }
+  for (const request of [
+    libraryPick(PROMPT_IDS.CHOOSE_CARD, fixed),
+    libraryPick(one, fixed),
+    libraryPick(two, { minSel: 1, maxSel: 1 }),
+    libraryPick(one, { minSel: 1 }),
+    libraryPick(one, { minSel: 1, maxSel: 1 }, AllowCancel.Continue),
+    libraryPick(two, { ...fixed, minSel: 0 }),
+    libraryPick(two, { ...fixed, context: SelectionContext.None }),
+    libraryPick(two, { ...fixed, optionContext: OptionContext.None }),
+    libraryPick(two, { ...fixed, listType: SelectionListType.StaticSubset }),
+    libraryPick(two, { ...fixed, idType: IdType.PromptParameterIndex }),
+  ]) {
+    const host = promptHarness()
+    host.owner.applyFamilyRequest(request)
+    const view = viewFor(host.owner, 'selectN')
+    expect(promptHeading(view)).toBe('Choose options')
+    expect(view.submitLabel).toBeUndefined()
+  }
 })
 
 test('legacy weighted threshold instructions use total rather than cardinality', () => {

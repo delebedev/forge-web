@@ -1,5 +1,12 @@
 import { PROMPT_IDS } from '@engine/generated/prompt-catalog'
-import { SelectionContext, StaticList, type SelectNReq } from '@engine/generated/gre'
+import {
+  IdType,
+  OptionContext,
+  SelectionContext,
+  SelectionListType,
+  StaticList,
+  type SelectNReq,
+} from '@engine/generated/gre'
 import { selectionCountRequirement } from '@engine/state/gre-prompt-view'
 
 type SelectionWording = {
@@ -60,6 +67,25 @@ export function selectionWording(
         unit: 'card',
         detail: min > 1 ? 'Order them next.' : undefined,
       }
+    case PROMPT_IDS.SELECT_N_PUT_ONE_IN_HAND:
+    case PROMPT_IDS.SELECT_N_STOCK_UP: {
+      const count = promptId === PROMPT_IDS.SELECT_N_PUT_ONE_IN_HAND ? 1 : 2
+      if (
+        req.context === SelectionContext.Resolution &&
+        req.optionContext === OptionContext.Resolution &&
+        req.listType === SelectionListType.Dynamic &&
+        req.idType === IdType.InstanceId &&
+        req.minSel === count &&
+        req.maxSel === count
+      ) {
+        return {
+          message: count === 1 ? 'Choose a card for your hand' : 'Choose 2 cards for your hand',
+          outcome: 'Put in hand',
+          unit: 'card',
+        }
+      }
+      break
+    }
     case PROMPT_IDS.LIBRARY_SPLIT_TO_HAND:
       return {
         message: 'Choose a card for the battlefield',
