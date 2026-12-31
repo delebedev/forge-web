@@ -249,7 +249,7 @@
 .live .ask {grid-column:1/-1}
 .live .hint {margin-bottom:6px}
 @media (orientation:landscape) and (max-height:589px) {
-  :global([data-board]):has(.live) {--landscape-table-tools:154px;--landscape-last-seat-weight:1.45}
+  :global([data-board]):has(.live) {--landscape-table-tools:150px;--landscape-last-seat-weight:1.5}
   .live {
     inset:calc(max(var(--safe-top) + var(--status-clearance),6px) + 9px) calc(max(12px,env(safe-area-inset-right)) + 50px) auto auto;
     width:min(208px,33vw);z-index:12;
