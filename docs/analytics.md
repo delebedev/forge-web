@@ -781,9 +781,18 @@ only the uploaded prefix, not a complete or reproducible game.
 
 ### Home Screen installation
 
-`visit-start` and `game-start` carry `display_mode` and the OS. On iPhone,
-`install-guide-open` counts explicit requests for Safari instructions. Its
-`source` is `menu`, `four-player-setup` or `after-game`. The last is the one-time suggestion after
-leaving a playable puzzle, finishing a game or reaching turn 3. It waits for
-a lobby without a save to resume. This measures interest only. A Home Screen
-launch can have a different device ID from the Safari visit.
+`visit-start` and `game-start` carry `display_mode` and the OS. These events
+follow an installation:
+
+- `install-guide-open`: a player asked to install and got the written steps, always on iPhone and
+  on Android when Chrome's install window is not available. It measures interest only.
+- `install-prompt`: a player answered Chrome's install window on Android. `outcome` is `accepted`
+  or `dismissed`. A window left unanswered sends nothing.
+- `app-installed`: Chrome on Android installed the app. Safari reports no installation, and
+  desktop Chrome's is not counted.
+
+`source` says where the player asked: `menu`, `four-player-setup` or `after-game`. The last is the
+one-time suggestion after leaving a playable puzzle, finishing a game or reaching turn 3. It waits for
+a lobby without a save to resume. `app-installed` takes the last request on that page, or `browser`
+when there was none and the player used Chrome's own menu. A Home Screen launch on iPhone can have
+a different device ID from the Safari visit.

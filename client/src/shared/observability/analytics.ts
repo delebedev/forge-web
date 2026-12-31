@@ -17,6 +17,8 @@ export type GameMode = 'play'
 /** Event names; event modules beside this one send through `track`. */
 export const EVENTS = {
   INSTALL_GUIDE: 'install-guide-open',
+  INSTALL_PROMPT: 'install-prompt',
+  APP_INSTALLED: 'app-installed',
   GAME_START: 'game-start',
   GAME_COMPLETE: 'game-complete',
   GAME_FIRST_ACTION: 'game-first-action',
