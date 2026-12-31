@@ -15,6 +15,7 @@ import { useDecksSnapshot } from '@features/decks/decks-hooks'
 import { closeSeat, useOpenDeck } from '@features/decks/open-seat'
 import { chooseDeck, seatDeck, TableSeat } from './TableSeat'
 import { awayPlayers, hostName, isHost, seatAt, seatsShown, FORMAT_NAMES } from './TableFrame'
+import { InviteNearby } from './ReconnectNearby'
 import { WaitingForHost } from './TableEnd'
 import type { AskFor } from './TableDialog'
 import type { NearbyStatus, TableSession } from './session'
@@ -111,6 +112,7 @@ export function Lobby({
 }) {
   const host = isHost(table)
   const { loadingDetail } = useDecksSnapshot()
+  const [inviting, setInviting] = useState(false)
   const [checking, setChecking] = useState(false)
   const choosingDeck = loadingDetail || checking
   const running = table.stage !== 'lobby'
@@ -119,6 +121,11 @@ export function Lobby({
   const canLeaveEmpty = table.groupStart !== undefined
   const hasOpenSeat = canLeaveEmpty && seats.some(({ kind }) => kind === 'open')
   const players = playingSeats(seats).length
+  const invite =
+    host && !running && connected && seats.some((s) => s.kind === 'open') && session.inviteNearby
+  if (inviting && !invite) {
+    setInviting(false)
+  }
   const open = useOpenDeck(seats.map((seat) => seatDeck(seat, table, session)))
   const choosing =
     open?.view === 'choice' && seats.find((seat) => `seat-${seat.seat}` === open.seat)
@@ -180,6 +187,14 @@ export function Lobby({
           <div className={styles.invite}>
             <InviteLink link={`${location.origin}/play/table${location.hash}`} />
           </div>
+        </div>
+      )}
+      {!open && invite && (
+        <div className={styles.actions}>
+          <Button variant="secondary" onClick={() => setInviting(true)}>
+            Invite nearby
+          </Button>
+          {inviting && <InviteNearby host start={invite} onClose={() => setInviting(false)} />}
         </div>
       )}
       {hostUnavailable ? (

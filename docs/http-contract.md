@@ -132,6 +132,22 @@ The [forwarding contract](../server/contract/forward-wire.ts) defines the regist
 - The service can read messages in transit. It keeps no decks, seat assignments or saves. A restart
   disconnects the links. The host registers again and guests reconnect with fresh connection numbers.
 
+### First in-person invitation
+
+A host with an open seat can introduce a guest without contacting the forwarding service.
+The guest opens `/play/table#nearby` from Play with a friend. The host shows `FNO1` frames
+containing a compressed JSON offer with the public table address and session description
+(`table`, `sdp`). The guest shows `FNA1` frames with the compressed answer description.
+Both use the same random invitation ID and the reconnect frame limits below. Only the host
+accepts the answer, while that offer is active. Scan each other's screens in person.
+These descriptions include local connection details and fingerprints. Unlike a saved seat,
+a new guest has no shared credential to encrypt the codes.
+
+After both scans, the guest sends a fresh ticket on the opened data channel. Never send
+an existing seat ticket in response to a new offer. The host runs the normal lobby admission
+checks. The guest keeps the usual table address in the URL fragment, never the descriptions.
+A failed scan creates no seat. Rematches use the same connection.
+
 ### Nearby connection handoff
 
 The host advertises `nearby: true` on the guest's lobby view only after opting in. A guest opts in

@@ -30,7 +30,8 @@ import {
 import type { CreateTableFn, CreateTableResult, TableEnd, TableSession, TableView } from './session'
 
 type Args = { view: TableView; canUseSavedDecks: boolean }
-type Session = ReturnType<typeof fakeSession> & Pick<TableSession, 'tryNearby' | 'pairNearby'>
+type Session = ReturnType<typeof fakeSession> &
+  Pick<TableSession, 'tryNearby' | 'pairNearby' | 'inviteNearby'>
 /** The session of the story on screen, for its `play`. */
 let session: Session
 
@@ -47,6 +48,10 @@ export default {
       session = fakeSession(args.view)
       if (args.view.nearby) {
         session.tryNearby = fn()
+        session.inviteNearby = fn<NonNullable<TableSession['inviteNearby']>>((show) => {
+          show(['Sample invite'])
+          return { scan: fn(), close: fn() }
+        })
       }
       if (args.view.screen === 'game' && args.view.nearby) {
         session.pairNearby = fn<NonNullable<TableSession['pairNearby']>>((_seat, _game, show) => {
@@ -905,5 +910,27 @@ export const AlreadyHosting: Story = {
     await press('Open table')
     await userEvent.click(await screen.findByRole('button', { name: 'Go to your table' }))
     await expect(busy.onCreated).toHaveBeenCalledWith('b'.repeat(32))
+  },
+}
+
+export const NearbyFirstGuest: Story = {
+  args: {
+    view: viewOf(tableOf([ana()], { groupStart }), {
+      nearby: { state: 'available', count: 0 },
+    }),
+  },
+  play: async () => {
+    const request = spyOn(navigator.mediaDevices, 'getUserMedia').mockRejectedValue(new Error())
+    try {
+      await press('Invite nearby')
+      await expect(session.inviteNearby).not.toHaveBeenCalled()
+      await userEvent.click(await screen.findByRole('button', { name: 'Show code' }))
+      await expect(await screen.findByAltText('Forge Nearby invite code')).toBeVisible()
+      await expect(request).not.toHaveBeenCalled()
+      await press('Scan reply')
+      await waitFor(() => expect(request).toHaveBeenCalledOnce())
+    } finally {
+      request.mockRestore()
+    }
   },
 }

@@ -117,11 +117,16 @@ export function createHost(identity: { code: string; secret: string }, settings:
   })
 }
 
-export function guestTicket(code: string, as: number): Promise<GuestTicket> {
+export function guestTicket(code: string, as: number, fresh = false): Promise<GuestTicket> {
   const key = ticketKey(code, as)
   return lockStorage(key, () => {
     const saved = Ticket.safeParse(read(key)).data
-    if (saved) {
+    // A public address scanned from a new device cannot authenticate an old seat.
+    // Never send it a previously issued ticket.
+    if (fresh && (saved?.confirmed || ownedHostCode() === code)) {
+      throw new Error('Use the saved table')
+    }
+    if (saved && !fresh) {
       return saved
     }
     const ticket = { credential: crypto.randomUUID().replaceAll('-', ''), confirmed: false }

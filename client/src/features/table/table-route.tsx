@@ -2,8 +2,11 @@
 import { tableInvite } from '@shared/table-invite'
 import { useEffect, useState, useSyncExternalStore, useLayoutEffect, type ReactNode } from 'react'
 import { validInviteCode } from './paste-invite'
-import { ownedHostCode, savedGuest, hasSavedTable } from './owned-save'
-import { discardOwnedTable } from './owned-link'
+import { ownedHostCode, savedGuest, hasSavedTable, guestTicket } from './owned-save'
+import { nearbyOfflineStatus } from '@shared/pwa/nearby-offline'
+import { InviteNearby } from './ReconnectNearby'
+import { scanNearbyInvite } from './nearby-invite'
+import { discardOwnedTable, cameraPairingSupported } from './owned-link'
 import { friendAccess } from '@features/friends/friend-access'
 import { authStore } from '@shared/auth/auth'
 import { useRouter } from '@shared/router'
@@ -33,12 +36,51 @@ export default function TableRoute({
   children,
 }: Props) {
   const enabled = useTablesEnabled()
+  const [joined, setJoined] = useState<{ room: TableRoom; code: string }>()
   if (enabled === undefined) {
     return null
   }
   const pod = !tableInvite && new URLSearchParams(location.search).has('pod')
-  const returning = enabled === 'unreachable' && !pod && hasSavedTable(code, as)
-  if ((enabled !== true && !returning) || (code !== undefined && !validInviteCode(code, pod))) {
+  const offline = enabled === 'prepared'
+  const nearby = cameraPairingSupported()
+  const returning = (enabled === 'unreachable' || offline) && !pod && hasSavedTable(code, as)
+  if (joined) {
+    return (
+      <Seated code={joined.code} as={1} initial={joined.room}>
+        {children}
+      </Seated>
+    )
+  }
+  if (code === 'nearby' && tableInvite && !pod && nearby && (enabled === true || offline)) {
+    const invite = tableInvite
+    return (
+      <InviteNearby
+        host={false}
+        onClose={() => location.replace('/play/friends')}
+        start={(show) =>
+          scanNearbyInvite(show, async (address) => {
+            const ticket = await guestTicket(address, 1, true)
+            return (channel) => {
+              const room = new TableRoom(address)
+              if (!room.joinNearby(channel, ticket)) {
+                return false
+              }
+              // Keep the live channel in this private document while the guest browses decks.
+              const path = '/play/table#' + address
+              history.replaceState(null, '', path)
+              Object.assign(invite, { code: address, as: 1, path })
+              setJoined({ room, code: address })
+              return true
+            }
+          })
+        }
+      />
+    )
+  }
+  if (
+    (enabled !== true && !returning && !(offline && !pod && code === undefined)) ||
+    (code !== undefined && !validInviteCode(code, pod))
+  ) {
     return unavailable
   }
   if (code && pod) {
@@ -50,12 +92,18 @@ export default function TableRoute({
         create={createTable}
         savedHostCode={ownedHostCode()}
         savedSeat={savedGuest()}
-        returnOnly={returning}
+        returnOnly={returning && !offline}
+        nearby={nearby}
+        offline={offline}
         discard={discardOwnedTable}
-        pod={{
-          create: createPod,
-          onCreated: (created) => location.assign(`/play/table?pod#${created}`),
-        }}
+        pod={
+          offline
+            ? undefined
+            : {
+                create: createPod,
+                onCreated: (created) => location.assign(`/play/table?pod#${created}`),
+              }
+        }
         onCreated={(created) => location.assign(`/play/table#${created}`)}
         canUseSavedDecks={canUseSavedDecks}
       />
@@ -68,12 +116,13 @@ export default function TableRoute({
 }
 
 function useTablesEnabled() {
-  const [enabled, setEnabled] = useState<boolean | 'unreachable'>()
+  const [enabled, setEnabled] = useState<boolean | 'unreachable' | 'prepared'>()
   useEffect(() => {
     const abort = new AbortController()
-    void friendAccess('status', abort.signal).then((result) => {
+    void friendAccess('status', abort.signal).then(async (result) => {
+      const prepared = result === 'unreachable' && (await nearbyOfflineStatus()) === 'ready'
       if (!abort.signal.aborted) {
-        setEnabled(result)
+        setEnabled(prepared ? 'prepared' : result)
       }
     })
     return () => abort.abort()
@@ -81,8 +130,18 @@ function useTablesEnabled() {
   return enabled
 }
 
-function Seated({ code, as, children }: { code: string; as: number; children?: ReactNode }) {
-  const [room] = useState(() => new TableRoom(code, as))
+function Seated({
+  code,
+  as,
+  children,
+  initial,
+}: {
+  code: string
+  as: number
+  children?: ReactNode
+  initial?: TableRoom
+}) {
+  const [room] = useState(() => initial ?? new TableRoom(code, as))
   useTableConnection(room)
   // Sign in opens in a separate tab so this one can keep its connection.
   useEffect(() => {

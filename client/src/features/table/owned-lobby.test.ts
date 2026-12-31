@@ -259,3 +259,15 @@ test('nearby is a choice on this host page and only a seated lobby guest can con
   expect(reopened.room.canConnect(7)).toBe(false)
   reopened.room.close(false)
 })
+
+test('a new scan never discloses or replaces an existing seat', async () => {
+  const first = await guestTicket(identity.code, 1)
+  const ticket = await guestTicket(identity.code, 1, true)
+  expect(ticket.confirmed).toBe(false)
+  expect(ticket.credential).not.toBe(first.credential)
+  confirmSeat(identity.code, 1, ticket)
+  expect(await guestTicket(identity.code, 1, true).catch(() => undefined)).toBeUndefined()
+  expect(await guestTicket(identity.code, 1)).toEqual(ticket)
+  await createHost(identity, { name: 'Ann', format: 'commander' })
+  expect(await guestTicket(identity.code, 2, true).catch(() => undefined)).toBeUndefined()
+})

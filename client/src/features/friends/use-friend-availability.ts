@@ -12,7 +12,10 @@ export function useFriendAvailability(check = true): boolean {
       .then(async (result) => {
         if (!abort.signal.aborted && result === 'unreachable') {
           const { hasSavedTable } = await import('@features/table/owned-save')
-          result = hasSavedTable()
+          result =
+            hasSavedTable() ||
+            (await import('@shared/pwa/nearby-offline').then((m) => m.nearbyOfflineStatus())) ===
+              'ready'
         }
         if (!abort.signal.aborted) {
           setAvailable(result === true)

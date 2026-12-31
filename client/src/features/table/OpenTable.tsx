@@ -34,6 +34,8 @@ export function OpenTable({
   canUseSavedDecks,
   savedSeat,
   returnOnly,
+  nearby,
+  offline,
   savedHostCode,
   discard,
   pod,
@@ -43,6 +45,8 @@ export function OpenTable({
   canUseSavedDecks: boolean
   savedSeat?: GuestReturn
   returnOnly?: boolean
+  nearby?: boolean
+  offline?: boolean
   savedHostCode?: string
   discard?: (code: string) => Promise<boolean>
   pod?: { create: (name: string) => Promise<CreateTableResult>; onCreated: (code: string) => void }
@@ -120,7 +124,19 @@ export function OpenTable({
   return (
     <div className={styles.panel}>
       {saved}
-      <OpenTableInvite onJoin={(target) => location.assign(target)} />
+      {nearby && (
+        <section className={styles.saved} aria-label="Join nearby">
+          <div className={styles.actions}>
+            <Button variant="secondary" onClick={() => location.assign('/play/table#nearby')}>
+              Join nearby
+            </Button>
+            <p>
+              Scan a player’s <strong>Invite nearby</strong> code on the same Wi-Fi.
+            </p>
+          </div>
+        </section>
+      )}
+      {!offline && <OpenTableInvite onJoin={(target) => location.assign(target)} />}
       <form className={styles.open} onSubmit={(event) => void open(event)}>
         <h1>Open a private table</h1>
         {hint && <p>{hint}</p>}
@@ -183,7 +199,7 @@ export function OpenTable({
           />
         </label>
         <HostingNote draft={!!shared} />
-        {!shared && !canUseSavedDecks && (
+        {!offline && !shared && !canUseSavedDecks && (
           <p>
             For decks saved in your account, <a href="/login">sign in</a> before you open the table.
           </p>
@@ -202,7 +218,7 @@ export function OpenTable({
           {opening ? 'Opening…' : shared ? 'Open draft pod' : 'Open table'}
         </Button>
       </form>
-      <PrepareNearby />
+      {!offline && <PrepareNearby />}
     </div>
   )
 }

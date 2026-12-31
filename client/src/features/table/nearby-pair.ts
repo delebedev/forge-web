@@ -1,38 +1,43 @@
 import { NearbyChannel } from './nearby-channel'
-import { CodeReader, makeCode, readCode, type PairSeat } from './nearby-code'
+import { CodeReader, makeCode, readCode, type PairSeat, type ScannedCode } from './nearby-code'
 
 export type PairProgress = 'connecting' | 'failed' | string[]
+export type PairAttempt = Pick<NearbyExchange, 'scan' | 'close'>
 export type StartPair = (
   seat: number,
   game: number,
   show: (progress: PairProgress) => void,
-) => Pick<NearbyPair, 'scan' | 'close'> | undefined
+) => PairAttempt | undefined
+export type AdoptNearbyChannel = (channel: NearbyChannel) => boolean
+
+interface Exchange {
+  host: boolean
+  show(progress: PairProgress): void
+  read(text: string): { code?: ScannedCode; hint?: string }
+  encode(sdp: string): Promise<string[]>
+  decode(
+    code: ScannedCode,
+  ): Promise<{ sdp: string; prepare?: () => Promise<AdoptNearbyChannel | undefined> }>
+  adopt?: AdoptNearbyChannel
+}
+
+const EXCHANGE_MS = 90_000
 
 /** A single two-way scan. The live route owns the channel only after adoption succeeds. */
-export class NearbyPair {
-  private readonly reader = new CodeReader()
+export class NearbyExchange {
+  private readonly on: Exchange
+  private readonly timer: ReturnType<typeof setTimeout>
   private channel?: NearbyChannel
-  private offer?: string
+  private adopt?: AdoptNearbyChannel
+  private offered = false
   private scanning = true
   private stopped = false
-  private timer?: ReturnType<typeof setTimeout>
-  private readonly scope: PairSeat
-  private readonly host: boolean
-  private readonly show: (progress: PairProgress) => void
-  private readonly adopt: (channel: NearbyChannel) => boolean
 
-  constructor(
-    scope: PairSeat,
-    host: boolean,
-    show: (progress: PairProgress) => void,
-    adopt: (channel: NearbyChannel) => boolean,
-  ) {
-    this.scope = scope
-    this.host = host
-    this.show = show
-    this.adopt = adopt
-    this.timer = setTimeout(this.fail, 90_000)
-    if (host) {
+  constructor(on: Exchange) {
+    this.on = on
+    this.adopt = on.adopt
+    this.timer = setTimeout(this.fail, EXCHANGE_MS)
+    if (on.host) {
       try {
         this.start().offer()
       } catch {
@@ -46,59 +51,76 @@ export class NearbyPair {
       signal: ({ sdp }) => void this.display(sdp).catch(this.fail),
       packet: () => {},
       closed: this.fail,
-      open: () => {
-        if (this.stopped || !this.adopt(channel)) {
-          return this.fail()
-        }
-        this.channel = undefined
-        this.close()
-      },
+      open: () => this.open(channel),
     })
     this.channel = channel
     return channel
   }
 
-  private async display(sdp?: string) {
-    const code = await makeCode(this.scope, sdp ?? '', this.offer)
+  private open(channel: NearbyChannel) {
     if (this.stopped) {
       return
     }
-    if (this.host) {
-      this.offer = code.id
+    // Adoption can make the table publish synchronously and dismiss the scanner.
+    this.channel = undefined
+    try {
+      if (this.adopt?.(channel)) {
+        return this.close()
+      }
+    } catch {
+      // The adopter can decline when its route has gone away.
     }
-    this.show(code.frames)
+    channel.close()
+    this.fail()
+  }
+
+  private async display(sdp?: string) {
+    const frames = await this.on.encode(sdp ?? '')
+    if (!this.stopped) {
+      this.offered = true
+      this.on.show(frames)
+    }
   }
 
   scan(text: string) {
-    if (!this.scanning || this.stopped || (this.host && !this.offer)) {
+    if (!this.scanning || this.stopped || (this.on.host && !this.offered)) {
       return
     }
-    const { code, hint } = this.reader.read(text)
+    const { code, hint } = this.on.read(text)
     if (!code) {
       return hint
     }
     this.scanning = false
-    this.show('connecting')
-    void readCode(this.scope, code, this.offer)
-      .then((sdp) => {
-        if (this.stopped) {
-          return
-        }
-        if (this.host) {
-          this.channel?.accept({ type: 'answer', sdp })
-        } else {
-          this.offer = code.id
-          this.start().accept({ type: 'offer', sdp })
-        }
-      })
-      .catch(this.fail)
+    this.on.show('connecting')
+    void this.accept(code).catch(this.fail)
     return undefined
+  }
+
+  private async accept(code: ScannedCode) {
+    const { sdp, prepare } = await this.on.decode(code)
+    if (this.stopped) {
+      return
+    }
+    if (prepare) {
+      this.adopt = await prepare()
+      if (this.stopped) {
+        return
+      }
+      if (!this.adopt) {
+        return this.fail()
+      }
+    }
+    if (this.on.host) {
+      this.channel?.accept({ type: 'answer', sdp })
+    } else {
+      this.start().accept({ type: 'offer', sdp })
+    }
   }
 
   private readonly fail = () => {
     if (!this.stopped) {
       this.close()
-      this.show('failed')
+      this.on.show('failed')
     }
   }
 
@@ -106,5 +128,39 @@ export class NearbyPair {
     this.stopped = true
     clearTimeout(this.timer)
     this.channel?.close()
+    this.channel = undefined
+  }
+}
+
+/** Both screens already have the private credential for a returning seat. */
+export class NearbyPair extends NearbyExchange {
+  constructor(
+    scope: PairSeat,
+    host: boolean,
+    show: (progress: PairProgress) => void,
+    adopt: AdoptNearbyChannel,
+  ) {
+    const reader = new CodeReader()
+    let offer: string | undefined
+    super({
+      host,
+      show,
+      adopt,
+      read: (text) => reader.read(text),
+      async encode(sdp) {
+        const code = await makeCode(scope, sdp, offer)
+        if (host) {
+          offer = code.id
+        }
+        return code.frames
+      },
+      async decode(code) {
+        const sdp = await readCode(scope, code, offer)
+        if (!host) {
+          offer = code.id
+        }
+        return { sdp }
+      },
+    })
   }
 }

@@ -2,6 +2,7 @@
  * This page's own count of a table's games: every person's page sends its own messages. The board
  * says when a game is ready or over (`GameAnalytics`); the room says when one starts or is lost.
  */
+import type { TableState } from '@contract/table-wire'
 import { RuntimeHealthDetailSchema, type RuntimeHealthDetail } from '@contract/game-health'
 import {
   gameHealth,
@@ -12,6 +13,13 @@ import {
 import { BrowserDeckRejected, BrowserEngineFailure } from '@engine/worker/browser-engine'
 import { statsId } from '@shared/observability/analytics'
 import { browserFailureDetails } from '@shared/observability/browser-failure-details'
+
+/** Who holds a player in the running game; a lobby has none yet. */
+export function sizeOf(table: TableState | null) {
+  const players = table?.seats.filter(({ player }) => player !== null) ?? []
+  const people = players.filter(({ kind }) => kind === 'person')
+  return people.length ? { seats: players.length, people: people.length } : undefined
+}
 
 /** What stopped the host's engine, or whose deck it refused. */
 export function hostFault(error: unknown): {

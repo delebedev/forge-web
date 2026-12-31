@@ -8,6 +8,8 @@ import {
   type TableCommand,
 } from '@contract/table-wire'
 import { z } from 'zod'
+import type { NearbyChannel } from './nearby-channel'
+import { offerNearbyInvite, type StartInvite } from './nearby-invite'
 import { NearbyPair, type StartPair } from './nearby-pair'
 import { NearbyLink } from './nearby-link'
 import { newForwardIdentity } from './forward-link'
@@ -97,6 +99,37 @@ export class OwnedLink {
     this.on = on
   }
 
+  readonly inviteNearby: StartInvite = (show, connected) => {
+    const { host, link } = this
+    if (!host?.canInvite() || !link) {
+      return
+    }
+    return offerNearbyInvite(this.code, show, (channel) => {
+      if (this.link !== link || !host.canInvite()) {
+        return false
+      }
+      const peer = link.resume(channel)
+      if (peer === undefined) {
+        return false
+      }
+      host.joined(peer)
+      connected()
+      return true
+    })
+  }
+
+  joinNearby(channel: NearbyChannel, ticket: GuestTicket) {
+    if (this.link || ticket.confirmed) {
+      return false
+    }
+    const link = this.guestLink(ticket)
+    if (link.resume(channel) === undefined || !link.send(FORWARD_HOST, lobbyBytes(ticket))) {
+      this.close()
+      return false
+    }
+    return true
+  }
+
   readonly pairNearby: StartPair = (seat, game, show) => {
     const { host, link, guest } = this
     const credential = host ? host.returningKey(seat, game) : guest?.confirmed && guest.credential
@@ -126,6 +159,9 @@ export class OwnedLink {
   }
 
   open() {
+    if (this.link) {
+      return
+    }
     const generation = ++this.generation
     const opening =
       this.as === 1 && ownedHostCode() === this.code
@@ -191,6 +227,10 @@ export class OwnedLink {
     if (generation !== this.generation) {
       return
     }
+    this.guestLink(ticket).open()
+  }
+
+  private guestLink(ticket: GuestTicket) {
     this.guest = ticket
     const link = new NearbyLink(this.code, undefined, {
       nearby: this.on.nearby,
@@ -205,7 +245,7 @@ export class OwnedLink {
       over: (reason) => this.end(reason),
     })
     this.link = link
-    link.open()
+    return link
   }
 
   private receive(ticket: GuestTicket, data: Uint8Array<ArrayBuffer>) {
