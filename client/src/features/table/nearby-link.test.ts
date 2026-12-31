@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, expect, jest, mock, test } from 'bun:test'
 import { forwardPacket, readForwardPacket } from '@contract/forward-wire'
+import { TABLE_CLOSE } from '@contract/table-wire'
+import { triesEvery } from './relay-return'
 import { NearbyLink } from './nearby-link'
 
 class Socket {
@@ -56,7 +58,7 @@ class Peer {
   }
   async setLocalDescription() {}
   async setRemoteDescription() {}
-  close() {}
+  close = mock(() => {})
   deliver(to: Peer) {
     const [frame] = this.channel.send.mock.calls.shift()!
     to.channel.onmessage({ data: frame.buffer })
@@ -206,7 +208,85 @@ test('an early acknowledgement cannot reorder packets and a new socket cannot in
   host.link.send(2, Uint8Array.of(3, 40))
   expect(socket.take()).toEqual({ peer: 1, data: Uint8Array.of(3, 40) })
   host.link.drop(1, 'removed')
+  expect(b.close).not.toHaveBeenCalled()
   b.deliver(a)
   expect(guest.on.over).toHaveBeenCalledWith('removed')
   expect(host.on.left.mock.calls).toEqual([[1]])
+})
+
+function switchBoth({ host, guest, a, b }: Awaited<ReturnType<typeof connecting>>) {
+  host.socket.packet(1, guest.socket.take().data)
+  guest.socket.packet(0, host.socket.take().data)
+  a.deliver(b)
+  b.deliver(a)
+  host.socket.event({ type: 'left', peer: 1 })
+}
+
+test('the host keeps playing after exhausting the socket retry budget', async () => {
+  const pair = await connecting()
+  switchBoth(pair)
+  const { host, guest, b } = pair
+  let socket = host.socket
+  for (let i = 0; i <= triesEvery(3_000); i++) {
+    socket.onclose({ code: 1006 })
+    jest.advanceTimersByTime(3_000)
+    expect(Socket.last).not.toBe(socket)
+    socket = Socket.last
+  }
+  expect(host.on.over).not.toHaveBeenCalled()
+  expect(host.on.left).not.toHaveBeenCalled()
+  const next = Uint8Array.of(2, 21)
+  expect(host.link.send(1, next)).toBe(true)
+  b.deliver(pair.a)
+  expect(guest.on.packet).toHaveBeenCalledWith(0, next)
+})
+
+for (const stage of ['switching', 'direct']) {
+  test(`leaving while ${stage} waits for the host to confirm before forgetting the seat`, async () => {
+    const pair = await connecting()
+    const { host, guest, a, b } = pair
+    const forget = mock(() => {})
+    const leave = Uint8Array.of(0, 42)
+    if (stage === 'switching') {
+      guest.link.leave(leave, forget)
+      switchBoth(pair)
+    } else {
+      switchBoth(pair)
+      guest.link.leave(leave, forget)
+    }
+    expect(a.close).not.toHaveBeenCalled()
+    a.deliver(b)
+    expect(host.on.packet).toHaveBeenCalledWith(1, leave)
+    host.link.drop(1, 'left')
+    expect(b.close).not.toHaveBeenCalled()
+    expect(forget).not.toHaveBeenCalled()
+    b.deliver(a)
+    expect(forget).toHaveBeenCalledTimes(1)
+    expect(a.close).toHaveBeenCalledTimes(1)
+    b.channel.onclose()
+    expect(b.close).toHaveBeenCalledTimes(1)
+    expect(guest.on.retrying).not.toHaveBeenCalled()
+  })
+}
+
+test('a lost final answer leaves the ticket usable and bounds both connections', async () => {
+  const pair = await connecting()
+  switchBoth(pair)
+  const { host, guest, a, b } = pair
+  const forget = mock(() => {})
+  guest.link.leave(Uint8Array.of(0, 42), forget)
+  host.link.drop(1, 'hostLeft')
+  jest.advanceTimersByTime(5_000)
+  expect(forget).not.toHaveBeenCalled()
+  expect(a.close).toHaveBeenCalledTimes(1)
+  expect(b.close).toHaveBeenCalledTimes(1)
+})
+
+test('a forwarded leave uses the same host confirmation', () => {
+  const guest = open(false)
+  const forget = mock(() => {})
+  guest.link.leave(Uint8Array.of(0, 42), forget)
+  expect(forget).not.toHaveBeenCalled()
+  guest.socket.onclose({ code: TABLE_CLOSE.left })
+  expect(forget).toHaveBeenCalledTimes(1)
 })

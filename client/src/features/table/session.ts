@@ -5,6 +5,11 @@ import type { TableCloseReason, TableDeck, TableFormat, TableState } from '@cont
 /** An absent host may have closed the table or may still come back with its save. */
 export type TableLinkEnd = TableCloseReason | 'lost' | 'hostUnavailable'
 
+// Only a final answer from the host can invalidate a guest's saved seat.
+export function seatReleased(reason?: TableLinkEnd) {
+  return reason === 'left' || reason === 'removed' || reason === 'hostLeft'
+}
+
 export type TableEnd =
   | TableLinkEnd
   /** Left while the connection was down; `left` once the table has heard it. */

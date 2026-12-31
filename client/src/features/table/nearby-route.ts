@@ -153,7 +153,7 @@ export class NearbyRoute {
       return this.failed()
     }
     if (direct) {
-      if (message.type === 'end' && !this.host && this.direct) {
+      if (message.type === 'end' && !this.host) {
         this.on.lost(message.reason)
       } else if (message.type === 'ack' && this.sent && !this.acknowledged) {
         this.acknowledged = true
@@ -229,10 +229,13 @@ export class NearbyRoute {
     clearTimeout(this.timer)
     const channel = this.channel
     this.channel = undefined
-    if (reason && this.direct) {
-      channel?.send(control({ type: 'end', reason }))
+    // The guest closes its peer on receiving the reason. Give the ordered channel
+    // time to deliver it, even if the guest hasn't acknowledged the switch yet.
+    if (reason && this.sent && channel?.send(control({ type: 'end', reason }))) {
+      setTimeout(() => channel.close(), 5_000)
+    } else {
+      channel?.close()
     }
-    channel?.close()
     this.queue = []
     this.queued = 0
     this.sent = this.received = this.acknowledged = false

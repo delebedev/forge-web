@@ -3,7 +3,7 @@ import { FORWARD_HOST } from '@contract/forward-wire'
 import type { TableCloseReason } from '@contract/table-wire'
 import { ForwardLink, type ForwardHandlers } from './forward-link'
 import { NearbyRoute } from './nearby-route'
-import type { NearbyStatus } from './session'
+import { seatReleased, type NearbyStatus, type TableLinkEnd } from './session'
 
 interface Handlers extends ForwardHandlers {
   canAnswer(peer: number): boolean
@@ -19,6 +19,7 @@ export class NearbyLink {
   private next = 1
   private allowed = false
   private attempted = false
+  private leaving?: (reason?: TableLinkEnd) => void
 
   constructor(code: string, secret: string | undefined, on: Handlers) {
     this.host = secret !== undefined
@@ -53,6 +54,9 @@ export class NearbyLink {
         }
       },
       retrying: (away) => {
+        if (this.leaving) {
+          return this.leaving()
+        }
         if (this.host) {
           if (!this.hasDirect()) {
             on.retrying(away)
@@ -63,6 +67,9 @@ export class NearbyLink {
         }
       },
       over: (reason) => {
+        if (this.leaving) {
+          return this.leaving(reason)
+        }
         if (this.host && reason === 'lost' && this.hasDirect()) {
           this.relay.open()
         } else {
@@ -96,7 +103,7 @@ export class NearbyLink {
   }
 
   private status() {
-    if (!this.on.nearby || typeof RTCPeerConnection === 'undefined') {
+    if (this.leaving || !this.on.nearby || typeof RTCPeerConnection === 'undefined') {
       return
     }
     if (!this.host && !this.allowed) {
@@ -118,7 +125,11 @@ export class NearbyLink {
   private attach(peer: number, wire: number) {
     const route = new NearbyRoute(this.host, {
       relay: (data) => this.wires.get(wire) === peer && this.relay.send(wire, data),
-      receive: (data) => this.on.packet(peer, data),
+      receive: (data) => {
+        if (!this.leaving) {
+          this.on.packet(peer, data)
+        }
+      },
       canAnswer: () => this.allowed && this.on.canAnswer(peer),
       changed: () => {
         if (route.direct && !this.host) {
@@ -129,6 +140,9 @@ export class NearbyLink {
         this.status()
       },
       lost: (reason) => {
+        if (this.leaving) {
+          return this.leaving(reason)
+        }
         if (this.routes.get(peer) !== route) {
           return
         }
@@ -173,6 +187,22 @@ export class NearbyLink {
 
   send(peer: number, data: Uint8Array<ArrayBuffer>) {
     return this.routes.get(peer)?.send(data) ?? false
+  }
+
+  /** The page has detached. Finish any switch and wait for the host to release this seat.
+   * A timeout or a broken connection leaves the ticket intact for a later return. */
+  leave(data: Uint8Array<ArrayBuffer>, forget: () => void) {
+    const timeout = setTimeout(() => this.leaving?.(), 5_000)
+    this.leaving = (reason) => {
+      clearTimeout(timeout)
+      this.close()
+      if (seatReleased(reason)) {
+        forget()
+      }
+    }
+    if (!this.send(FORWARD_HOST, data)) {
+      this.leaving()
+    }
   }
 
   drop(peer: number, reason: TableCloseReason) {

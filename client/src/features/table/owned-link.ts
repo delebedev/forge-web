@@ -22,7 +22,7 @@ import {
   guestTicket,
   type GuestTicket,
 } from './owned-save'
-import type { CreateTableFn, TableLinkEnd } from './session'
+import { seatReleased, type CreateTableFn, type TableLinkEnd } from './session'
 import { forgetHostGame } from './table-host'
 import {
   readTablePacket,
@@ -212,9 +212,14 @@ export class OwnedLink {
         this.host.command(valid.data)
       }
     } else if (this.guest) {
-      const sent = this.link?.send(FORWARD_HOST, lobbyBytes(valid.data))
-      if (sent && command.type === 'leave') {
-        forgetSeat(this.code, this.as, this.guest)
+      const data = lobbyBytes(valid.data)
+      if (command.type === 'leave') {
+        const ticket = this.guest
+        const link = this.link
+        this.link = undefined
+        link?.leave(data, () => forgetSeat(this.code, this.as, ticket))
+      } else {
+        this.link?.send(FORWARD_HOST, data)
       }
     }
   }
@@ -228,7 +233,7 @@ export class OwnedLink {
   }
 
   private end(reason: TableLinkEnd) {
-    if (this.guest && (reason === 'hostLeft' || reason === 'removed' || reason === 'left')) {
+    if (this.guest && seatReleased(reason)) {
       forgetSeat(this.code, this.as, this.guest)
     }
     this.close()
