@@ -66,7 +66,6 @@ type Version = {
   face: Face
   title: string
   cost?: string
-  effect?: string
   delta?: string
   /** What allows this cast, when no keyword names it. */
   reason?: string
@@ -228,7 +227,6 @@ function spellVersions(source: Card, { view, controls, note }: CastProps): Versi
           .join(' · '),
         title,
         face: rules ? withRules(face, rules) : face,
-        effect: rules,
         cost: cost && cost !== '{0}' ? '+ ' + cost : undefined,
         unavailable: !mode.selectable && !mode.selected && !mode.selectedCount,
         selected: first.maxSelect > 1 ? !!(mode.selectedCount || mode.selected) : undefined,
@@ -425,7 +423,6 @@ export function CastSheet({
               {
                 title,
                 cost,
-                effect,
                 delta,
                 reason,
                 face,
@@ -483,9 +480,9 @@ export function CastSheet({
                       <Cost text={reason} />
                     </span>
                   )}
-                  {(effect || (effects && offer?.ability && face.layout === 'ordinary')) && (
+                  {effects && offer?.ability && face.layout === 'ordinary' && (
                     <span className="cast-effect">
-                      <Cost text={effect ?? (face.layout === 'ordinary' ? face.rulesText : '')} />
+                      <Cost text={face.rulesText} />
                     </span>
                   )}
                   <div className="cast-face">

@@ -1083,5 +1083,18 @@ export const IceMagic: Story = {
 }
 
 export const SeasonOfWeaving: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const button = (name: string) => canvas.findByRole('button', { name })
+    await userEvent.click(await button('Increase mode 1'))
+    await userEvent.click(await button('Increase mode 2'))
+    await userEvent.click(await button('View battlefield'))
+    await userEvent.click(await button('Return to Season of Weaving'))
+    await expect(await canvas.findByText('3 of 5 paws spent')).toBeVisible()
+    await expect(await button('Increase mode 3')).toBeDisabled()
+    await expect(await button('Confirm modes')).toBeEnabled()
+    await userEvent.click(await button('Decrease mode 2'))
+    await userEvent.click(await button('Decrease mode 1'))
+  },
   render: ({ onLegalAction }) => <ModeComparison repeat onLegalAction={onLegalAction} />,
 }

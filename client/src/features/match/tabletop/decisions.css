@@ -310,14 +310,10 @@
     }
     .cast-version:enabled:hover { border-color:var(--available) }
     .cast-version:focus-visible { outline:2px solid var(--chosen); outline-offset:2px }
-    .cast-version[aria-pressed=true] { background:var(--selected-bg); border-color:var(--chosen) }
-    .cast-version[aria-pressed=true] .cast-label::after { content:'✓'; margin-left:auto }
     .cast-label { flex-direction:row; justify-content:start; color:var(--commit); font-size:16px }
-    .cast-version[aria-pressed] .cast-label { color:var(--available) }
     .cast-mana { font-size:16px }
-    .cast-face, .cast-version:has(.unavailable) + .stepper { display:none }
+    .cast-face { display:none }
     .cast-effect { display:block; line-height:1.32; font-size:var(--body-size) }
-    .unavailable { position:static }
     .amount-row { gap:6px; margin-bottom:10px; flex-wrap:wrap }
     .amount-row > button { font-size:var(--body-size); flex:1 1 96px; overflow-wrap:anywhere }
     .amount-row .stepper { margin-left:auto; font-size:var(--action-size) }

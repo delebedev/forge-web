@@ -276,21 +276,6 @@ test('desktop modes leave the matching stack spell visible beside the row', asyn
   await expect(page.locator('#stack')).toBeHidden()
 })
 
-test('repeatable modes keep their budget when checking the battlefield', async ({ page }) => {
-  await render(page, 'decisions--season-of-weaving', {
-    viewport: deviceProfiles.ipad.screen,
-    deviceProfile: 'ipad',
-  })
-  await expect(page.locator('dialog.casting:modal .cast-face').first()).toBeVisible()
-  await page.getByRole('button', { name: 'Increase mode 1' }).click()
-  await page.getByRole('button', { name: 'Increase mode 2' }).click()
-  await page.getByRole('button', { name: 'View battlefield' }).click()
-  await page.getByRole('button', { name: 'Return to Season of Weaving' }).click()
-  await expect(page.getByText('3 of 5 paws spent')).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Increase mode 3' })).toBeDisabled()
-  await expect(page.getByRole('button', { name: 'Confirm modes' })).toBeEnabled()
-})
-
 test('a chosen mode draft survives both sides of a tabletop resize', async ({ page }) => {
   const wide = { width: 1280, height: 720 }
   await render(page, 'decisions--resize-draft', { viewport: wide })
