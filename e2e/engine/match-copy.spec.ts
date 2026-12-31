@@ -84,6 +84,19 @@ function pageProcesses() {
   )
 }
 
+/** What the page processes hold in memory, in MB; null where they cannot be listed. */
+const pageMemory = () =>
+  process.platform !== 'linux'
+    ? null
+    : pageProcesses().reduce((sum, pid) => {
+        try {
+          const status = readFileSync(`/proc/${pid}/status`, 'utf8')
+          return sum + Number(/^VmRSS:\s*(\d+)/m.exec(status)?.[1] ?? 0) / 1024
+        } catch {
+          return sum
+        }
+      }, 0)
+
 /** Kills the process that runs the page, as a browser short of memory does, and opens its tab again. */
 async function killPage(page: Page): Promise<Page> {
   const context = page.context()
@@ -504,13 +517,24 @@ for (const end of ['played out', 'conceded'] as const) {
       page.evaluate(
         () => (window as unknown as { copyChecks: Record<string, unknown>[] }).copyChecks,
       )
-    await expect.poll(async () => (await checks()).length, { timeout: 90_000 }).toBe(1)
+    const before = pageMemory()
+    let most = before
+    await expect
+      .poll(
+        async () => {
+          most = Math.max(most ?? 0, pageMemory() ?? 0)
+          return (await checks()).length
+        },
+        { timeout: 90_000, intervals: [100] },
+      )
+      .toBe(1)
     const [{ outcome, part, reason, inputs, duration_ms, copy_bytes }] = (await checks()) as [
       Record<string, unknown>,
     ]
     console.log(
       `${end}, turn ${(await state(page)).turn}: ` +
-        JSON.stringify({ outcome, part, reason, inputs, duration_ms, copy_bytes }),
+        JSON.stringify({ outcome, part, reason, inputs, duration_ms, copy_bytes }) +
+        `, page memory ${before?.toFixed(0)} MB before, ${most?.toFixed(0)} MB at most`,
     )
     expect(outcome).toBe('same')
   })
