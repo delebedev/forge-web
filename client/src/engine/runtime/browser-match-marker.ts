@@ -280,8 +280,14 @@ export class LiveMatchMarkers {
         ...(marker.frontendBuild ? { frontendBuild: marker.frontendBuild } : {}),
         ...(marker.engineBuild ? { engineBuild: marker.engineBuild } : {}),
       }
+      const cause = lostCause(marker, arrival)
+      // Another tab's page may only be frozen, and says nothing either.
+      if (!marker.gone && cause !== 'closed') {
+        // Every page load runs this module, and few have something to tell.
+        void import('./game-health').then(({ gameHealth }) => gameHealth.vanished(marker.gameType))
+      }
       trackBrowserLifecycle('lost', context, {
-        cause: lostCause(marker, arrival),
+        cause,
         ageMs: Math.max(0, Math.round(this.page.now() - marker.startedAt)),
         ...(engineBuild && marker.engineBuild
           ? { sameBuild: engineBuild === marker.engineBuild }

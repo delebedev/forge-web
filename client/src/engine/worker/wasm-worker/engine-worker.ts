@@ -409,6 +409,30 @@ async function readCounted(response: Response, onBytes: (received: number) => vo
   return bytes.buffer
 }
 
+/**
+ * Whether the browser still has this release file, for the start's health message; undefined when it
+ * does not say. Asked beside the start, which never waits for the answer. WebKit's resource timing
+ * hides what came over the network, so the browser's cache is asked directly.
+ */
+async function isSaved(path: unknown): Promise<boolean | undefined> {
+  const url = release.assets.find((asset) => asset.path === path)?.url
+  if (!url || !nativeFetch) {
+    return undefined
+  }
+  const abort = new AbortController()
+  try {
+    const { ok } = await nativeFetch(url, {
+      cache: 'only-if-cached',
+      mode: 'same-origin',
+      signal: abort.signal,
+    })
+    abort.abort()
+    return ok
+  } catch {
+    return false
+  }
+}
+
 async function releaseJson<T>(path: string): Promise<T> {
   return JSON.parse(new TextDecoder().decode(await releaseAsset(path))) as T
 }
@@ -425,6 +449,7 @@ async function loadEngine(data: CommandMessage): Promise<EngineModule> {
     Number.isSafeInteger(requestedLimit) && (requestedLimit as number) > 0
       ? (requestedLimit as number)
       : ENGINE_RUNTIME.moduleCompileLimitMs!
+  const moduleSaved = isSaved((release.runtimes?.wasm as { module?: unknown } | undefined)?.module)
   await releaseAsset(WORKER_PATH)
   report('release-ready', { releaseId: release.releaseId })
   cardImages = await releaseJson('catalog/card-images.json.br')
@@ -493,6 +518,7 @@ async function loadEngine(data: CommandMessage): Promise<EngineModule> {
     clearInterval(tick)
   })
   moduleBytes = null
+  void moduleSaved.then((saved) => saved !== undefined && report('engine-files', { saved }))
   report('runtime-ready', { compileMs: compileMs() })
   initializeMark('facade-ready')
   return module

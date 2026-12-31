@@ -1,6 +1,7 @@
 import { readFileSync, statfsSync } from 'node:fs'
 import { GameHealthInputSchema, REFUSALS, type GameHealthMessage } from './contract/game-health.ts'
 import { Logger } from './platform/log.ts'
+import type { PlayerCounts, PlayersSeen } from './player-counts.ts'
 import { InMemoryRateLimiter } from './platform/rate-limit.ts'
 import { empty, readBounded, type Context, type Routes } from './platform/http.ts'
 
@@ -13,6 +14,8 @@ const TITLES: Record<GameHealthMessage['event'], string> = {
   'game.ready': 'Game ready',
   'game.failed': 'Game failed',
   'game.ended': 'Game ended',
+  'game.slow': 'Game slow',
+  'game.vanished': 'Game vanished',
   'deck.import': 'Deck import',
   'browser.unsupported': 'Browser unsupported',
 }
@@ -33,15 +36,17 @@ const broke = (message: GameHealthMessage) =>
 /**
  * `POST /api/game-health`: writes a browser's health message as one log line, or nothing. A game
  * that broke also says whose it was: `accountOf` reads the account from the session, never from the message.
+ * A game that is ready counts its player, and the log line leaves out who that is.
  */
 export function gameHealthRoutes(
   accountOf: (req: Context['req']) => string | null,
+  players?: Pick<PlayerCounts, 'seen'>,
   limiter = new InMemoryRateLimiter(),
 ): Routes {
   return {
     '/api/game-health': {
       POST: async (ctx) => {
-        // A game sends two or three, and a household or school shares an address.
+        // A game sends two to four, and a household or school shares an address.
         const allowed = limiter.check(
           { key: `health:ip:${ctx.ip}`, limit: 240, windowMs: HOUR_MS },
           { key: 'health:global', limit: 10_000, windowMs: HOUR_MS },
@@ -56,6 +61,12 @@ export function gameHealthRoutes(
         const message = parse(body)
         if (!message) {
           return empty(400)
+        }
+        if (message.event === 'game.ready') {
+          const { device_id: device, ...line } = message
+          players?.seen(accountOf(ctx.req), device)
+          log.info(TITLES[message.event], line)
+          return empty(204)
         }
         const account = broke(message) ? accountOf(ctx.req) : null
         log.info(TITLES[message.event], {
@@ -87,33 +98,47 @@ function freeDiskMb(directory: string): number | undefined {
   }
 }
 
-type NewAccounts = () => { week: number; weekBefore: number }
+/** Who came: read for each state line. */
+export type Counts = {
+  newAccounts(): { week: number; weekBefore: number }
+  players(): PlayersSeen
+}
 
-/** A database that cannot answer leaves the counts out; the rest of the line still goes. */
-function countAccounts(newAccounts: NewAccounts) {
+/** A database that cannot answer leaves its counts out; the rest of the line still goes. */
+function counted(count: () => Record<string, number>): Record<string, number> {
   try {
-    const { week, weekBefore } = newAccounts()
-    return { new_accounts_week: week, new_accounts_week_before: weekBefore }
+    return count()
   } catch {
     return {}
   }
 }
 
-/** Logs the free disk of the volume that holds `directory`, free memory and how many accounts are new. */
-export function logServerState(
-  directory: string,
-  newAccounts: NewAccounts,
-  meminfo?: string,
-): void {
+/**
+ * Logs the free disk of the volume that holds `directory`, free memory, how many accounts are new
+ * and how many people started a game in this hour and this day so far (UTC).
+ */
+export function logServerState(directory: string, counts: Counts, meminfo?: string): void {
   log.info('Server state', {
     event: 'server.state',
     disk_free_mb: freeDiskMb(directory),
     memory_free_mb: freeMemoryMb(meminfo),
-    ...countAccounts(newAccounts),
+    ...counted(() => {
+      const { week, weekBefore } = counts.newAccounts()
+      return { new_accounts_week: week, new_accounts_week_before: weekBefore }
+    }),
+    ...counted(() => {
+      const { hour, day } = counts.players()
+      return {
+        players_hour_registered: hour.registered,
+        players_hour_guest: hour.guest,
+        players_day_registered: day.registered,
+        players_day_guest: day.guest,
+      }
+    }),
   })
 }
 
-export function startServerState(directory: string, newAccounts: NewAccounts): void {
-  logServerState(directory, newAccounts)
-  setInterval(() => logServerState(directory, newAccounts), STATE_EVERY_MS).unref()
+export function startServerState(directory: string, counts: Counts): void {
+  logServerState(directory, counts)
+  setInterval(() => logServerState(directory, counts), STATE_EVERY_MS).unref()
 }

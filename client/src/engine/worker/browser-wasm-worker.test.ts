@@ -50,6 +50,8 @@ type Fixture = {
   engine?: FakeEngine
   /** Deliver each asset in chunks of this size. */
   chunkBytes?: number
+  /** The browser has every release file from an earlier visit. */
+  saved?: boolean
   /** Deliver `.br` assets as stored, as a server that sends no `Content-Encoding: br` does. */
   undecodedDelivery?: boolean
   /**
@@ -198,6 +200,12 @@ async function wasmWorker(options: Fixture = {}) {
       if (!asset) {
         return new Response('', { status: 404 })
       }
+      if (init?.cache === 'only-if-cached') {
+        if (!options.saved) {
+          throw new TypeError('Failed to fetch')
+        }
+        return new Response('')
+      }
       const request = requests[asset.path] ?? 0
       requests[asset.path] = request + 1
       const failure = options.network?.(asset.path, request)
@@ -332,7 +340,7 @@ test('the Wasm worker announces itself and initializes in the contract order', a
 
   const lifecycle = worker
     .names()
-    .filter((name) => !['download-progress', 'module-progress'].includes(name))
+    .filter((name) => !['download-progress', 'module-progress', 'engine-files'].includes(name))
   expect(lifecycle).toEqual([
     'worker-online',
     'command-start',
@@ -922,6 +930,15 @@ test('a failed command names the thrown class whether or not the stack repeats i
       browserFailureDetails(Object.assign(new Error(error), { name: 'BrowserEngineFailure' }))
         .exceptionClass,
     ).toBe('TypeError')
+  }
+})
+
+test('the worker says whether the browser had the engine saved, and asks without a download', async () => {
+  for (const saved of [true, false]) {
+    const worker = await wasmWorker({ saved })
+    expect((await worker.initialize())?.result).toBe('catalog-1')
+    expect(worker.events.find((e) => e.event === 'engine-files')?.data).toEqual({ saved })
+    expect(worker.requests['wasm/engine-wasm.wasm.br']).toBe(1)
   }
 })
 

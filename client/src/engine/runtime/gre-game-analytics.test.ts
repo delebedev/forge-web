@@ -1,10 +1,11 @@
-import { expect, it, spyOn } from 'bun:test'
+import { expect, it, jest, spyOn } from 'bun:test'
 import { ActionType } from '@engine/generated/gre'
 import {
   previousConstructedOpponent,
   rememberConstructedOpponent,
 } from '@shared/cards/previous-constructed-opponent'
 import * as analyticsEvents from '@shared/observability/analytics'
+import { gameHealth } from './game-health'
 import { GameAnalytics } from './gre-game-analytics'
 import { LiveMatchMarkers } from './browser-match-marker'
 import { fakeOrigin } from '../testing/live-match-origin'
@@ -214,5 +215,64 @@ it('a game carried on after a crash keeps its start, first action and turns', ()
     for (const spy of [...events, complete, clock]) {
       spy.mockRestore()
     }
+  }
+})
+
+it('a wait of 30 seconds is told once while it lasts, and the end counts every long wait', () => {
+  jest.useFakeTimers()
+  const slow = spyOn(gameHealth, 'slow').mockImplementation(() => {})
+  const ended = spyOn(gameHealth, 'ended').mockImplementation(() => {})
+  try {
+    const clock = { now: 1_000 }
+    const board = { permanents: 3, tokens: 0, ownPermanents: 2, ownTokens: 0 }
+    const analytics = new GameAnalytics(
+      new LiveMatchMarkers(fakeOrigin().page().marker),
+      () => clock.now,
+      () => board,
+    )
+    const pass = (ms: number) => {
+      clock.now += ms
+      jest.advanceTimersByTime(ms)
+    }
+    const wait = (ms: number) => {
+      analytics.responseSent()
+      pass(ms)
+      analytics.framesFolded([], true)
+      pass(1_000)
+    }
+    analytics.sessionBegun()
+    analytics.gameStarted(
+      { gameType: 'constructed', attemptId: 'attempt-1' } as GreStartConfig,
+      'browser-1',
+    )
+    analytics.framesFolded([], true)
+    analytics.turnReached(4)
+    pass(1_000)
+    wait(12_000)
+    // The player's own thinking is no wait.
+    pass(60_000)
+    expect(slow).not.toHaveBeenCalled()
+
+    analytics.responseSent()
+    pass(30_000)
+    expect(slow).toHaveBeenCalledTimes(1)
+    expect(slow.mock.calls[0]!.slice(1)).toEqual([4, false])
+    pass(5_000)
+    analytics.framesFolded([], true)
+    pass(1_000)
+    wait(70_000)
+    expect(slow).toHaveBeenCalledTimes(1)
+
+    analytics.gameEnded(null, 9)
+    expect(ended.mock.calls[0]![3]).toEqual({
+      longestMs: 70_000,
+      over10s: 3,
+      over30s: 2,
+      over60s: 1,
+    })
+  } finally {
+    slow.mockRestore()
+    ended.mockRestore()
+    jest.useRealTimers()
   }
 })

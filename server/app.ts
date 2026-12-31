@@ -12,6 +12,7 @@ import { replayRoutes } from './replays/routes.ts'
 import type { ReplayArchive } from './replays/archive.ts'
 import type { ReplayAdmission } from './replays/admission.ts'
 import type { MatchReplayStore } from './replays/store.ts'
+import type { PlayerCounts } from './player-counts.ts'
 import { LetterStore, letterRoutes } from './letters.ts'
 
 export interface WebServices {
@@ -21,6 +22,8 @@ export interface WebServices {
   decks: DeckStore
   courseRecords: CourseRecordStore
   replays: MatchReplayStore
+  /** Without it, players are not counted. */
+  players?: PlayerCounts
   replayAdmission?: ReplayAdmission
   replayArchive?: ReplayArchive | null
   operatorToken: string
@@ -55,7 +58,7 @@ function productRoutes(services: WebServices, multiplayer: Multiplayer): Routes 
     ...courseRecordRoutes(services.auth, services.courseRecords),
     ...deckRoutes(services.auth, services.decks),
     ...browserErrorRoutes({ dsn: services.browserErrorsDsn ?? '' }),
-    ...gameHealthRoutes((req) => accountOf(services.auth, req)),
+    ...gameHealthRoutes((req) => accountOf(services.auth, req), services.players),
     ...replayRoutes(
       services.replays,
       services.operatorToken,

@@ -29,10 +29,12 @@ two, and Umami needs one that shows how people get on over weeks, attempt by att
 - Play comes first. Send in the background, never in the path of a decision, never retry in a loop,
   and drop the message if sending fails.
 - One message for an outcome, not one for each step. A fault that repeats on a page is sent once.
-- A health message carries no account, device, visit, deck or address. Only `game.failed` may carry
-  the stored game's id, so the game can be opened, and the browser's random id, so its player can be
-  sent a letter about it. The server adds the account from the session, never from the message. A
-  refused start names neither browser nor account.
+- A logged health message carries no account, device, visit, deck or address, with two exceptions.
+  `game.failed` and `game.slow` may carry the stored game's id, so the game can be opened.
+  `game.failed` may carry the browser's random id, so its player can be sent a letter about it, and
+  the server adds the account from the session, never from the message. A refused start names neither
+  browser nor account.
+- `game.ready` brings the browser's random id only to count players. The server never logs it.
 - Field values come from a short fixed list or are numbers. No free text from the player.
 - Production traffic only. `traffic=smoke` is left out of health messages and tagged everywhere else.
 - When the last reader of a signal goes, the signal goes with it.
@@ -43,7 +45,7 @@ two, and Umami needs one that shows how people get on over weeks, attempt by att
 - **Browser health messages:** `client/src/engine/runtime/game-health.ts`, through our own
   `/api/game-health` into the server log, which is passed on to Better Stack. Better Stack's own
   browser script stays out: it records clicks and page views.
-- **Server:** `server/platform/log.ts`. Free disk, free memory and new accounts:
+- **Server:** `server/platform/log.ts`. Free disk, free memory, new accounts and players:
   `server/game-health.ts`, every five minutes. Sign-in: `server/auth/web-auth.ts`.
 - **Umami:** `client/src/shared/observability/analytics.ts`. Events and fields: [Analytics](analytics.md).
 - **Stored games:** [Replay archive](analytics.md#replay-archive).
@@ -66,6 +68,15 @@ Many codes sent and nobody signing in means the emails do not arrive. The state 
 `new_accounts_week` and `new_accounts_week_before` count the accounts made in the last seven days and
 in the seven before, so a comparison needs no history.
 
+## Players
+
+The state line also counts the different people who started a game this hour and this day so far, in
+UTC: `players_hour_registered`, `players_hour_guest`, `players_day_registered` and
+`players_day_guest`. The highest value of an hour or a day is its total. A guest is a browser, so one
+person with two browsers counts twice, and somebody who signs in between games counts once as each.
+A browser that keeps no id is not counted. The ids stay in `player-counts.db` on the server
+and are deleted with the first game of the next day.
+
 ## Deck import and browser messages
 
 `deck.import` says what came of a list pasted into the import box, private tables included. Each
@@ -87,6 +98,19 @@ that we locked somebody out.
 Every kind of game on the live site, friends' tables and linked positions included, sends
 `game.ready`, `game.failed` and `game.ended`. The [contract](../server/contract/game-health.ts) lists
 every field; the server drops a message with anything else in it.
+
+- `engine` in `game.ready` is what `load_ms` waited for: `running` (the engine was up), `saved` (it
+  started from files the browser had) or `downloaded` (they came over the network first). Compare
+  load times only within one of them. A table's guest runs no engine and sends none.
+- `game.slow`: the player waited 30 seconds after an answer for the next decision. It is sent while
+  the wait lasts, once per game and page, so it also tells of players who then leave. `hidden=true`
+  means that the page was in the background, where a browser may slow or stop the engine. At a table
+  the wait can be another person's.
+- `waits_10s`, `waits_30s` and `waits_60s` in `game.ended` count the waits at least that long; a wait
+  of 60 seconds is in all three. Players who left are not in them.
+- `game.vanished`: the browser killed the page during a game, mostly for memory, and the tab came
+  back. A tab that never returns is not counted, nor is a table's game. The game is usually still
+  there to resume, so this is no `game.failed`.
 
 A table host's `reason=runtime` failure can include the command that reported it (`runtime_operation`)
 and a known exception class (`error_class`) and message (`error_message`). The server accepts only

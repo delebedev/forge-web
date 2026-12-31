@@ -38,9 +38,10 @@ const COMMON = [
   ...['game_type', 'seats', 'people'],
 ]
 const FIELDS: Record<string, string[]> = {
-  'game.ready': [...COMMON, 'load_ms'],
+  'game.ready': [...COMMON, 'load_ms', 'engine', 'device_id'],
   'game.failed': [...COMMON, 'phase', 'reason', 'saved', 'first_in_tab', 'match_id', 'device_id'],
-  'game.ended': [...COMMON, 'result', 'turn', 'max_wait_ms'],
+  'game.ended': [...COMMON, 'result', 'turn', 'max_wait_ms', 'waits_10s', 'waits_30s', 'waits_60s'],
+  'game.slow': [...COMMON, 'turn', 'hidden', 'match_id'],
 }
 
 const size = { seats: 2, people: 1 }
@@ -131,7 +132,9 @@ afterEach(() => {
   for (const message of sent) {
     const refused = REFUSALS.some((reason) => reason === message['reason'])
     const fields = FIELDS[String(message['event'])]!.filter((f) => !refused || f !== 'device_id')
-    expect(Object.keys(message).sort()).toEqual(fields.sort())
+    // Only a page that runs the engine says how it started.
+    const listed = fields.filter((f) => f !== 'engine' || message['engine'] !== undefined)
+    expect(Object.keys(message).sort()).toEqual(listed.sort())
     const checked = GameHealthInputSchema.safeParse({ ...message, page_release: 'abcdef1' })
     expect(checked.error?.issues).toBeUndefined()
   }
@@ -517,4 +520,25 @@ test('each deck import result is told once per page, with nothing about the list
     expect(GameHealthInputSchema.safeParse(known).success).toBe(true)
     expect(Object.keys(message).filter((key) => key !== 'reason')).toEqual(common)
   }
+})
+
+test('ready says whether the engine was running, or started from saved or downloaded files', () => {
+  const game = (statsId: string) => ({ statsId, gameType: 'commander', size })
+  const engineOf = (statsId: string, events: [string, unknown?][], asked = true) => {
+    gameHealth.launching(game(statsId))
+    if (asked) {
+      gameHealth.engineAsked()
+    }
+    events.forEach(([event, data]) => gameHealth.engineEvent({ event, data }))
+    gameHealth.ready(game(statsId))
+    return sent.pop()!['engine']
+  }
+  const files = (saved: boolean): [string, unknown] => ['engine-files', { saved }]
+  expect(engineOf('running', [])).toBe('running')
+  expect(engineOf('saved', [['engine-created'], files(true)])).toBe('saved')
+  expect(engineOf('downloaded', [['engine-recycled'], files(false)])).toBe('downloaded')
+  const retried: [string, unknown?][] = [['engine-created'], files(true)]
+  expect(engineOf('retried', [['engine-created'], files(false), ...retried])).toBe('downloaded')
+  expect(engineOf('untold', [['engine-created']])).toBeUndefined()
+  expect(engineOf('guest', [], false)).toBeUndefined()
 })

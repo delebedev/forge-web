@@ -3,6 +3,7 @@ import { mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { MAX_HEALTH_BYTES, freeMemoryMb, gameHealthRoutes, logServerState } from './game-health.ts'
+import { PlayerCounts } from './player-counts.ts'
 import { serveRoutes } from './platform/http.ts'
 import { Logger } from './platform/log.ts'
 import { InMemoryRateLimiter } from './platform/rate-limit.ts'
@@ -27,6 +28,13 @@ const FAILED = {
   match_id: 'browser-01234567-89ab-cdef-0123-456789abcdef',
   device_id: '01234567-89ab-4def-8123-456789abcdef',
 }
+const SLOW = {
+  event: 'game.slow',
+  ...PAGE,
+  turn: 9,
+  hidden: false,
+  match_id: FAILED.match_id,
+}
 const ENDED = { event: 'game.ended', ...PAGE, result: 'conceded', turn: 9, max_wait_ms: 1500 }
 
 let info: ReturnType<typeof spyOn<Logger, 'info'>>
@@ -41,7 +49,7 @@ afterEach(() => {
 
 function serve(limiter?: InMemoryRateLimiter) {
   const { routes, fetch: fallback } = serveRoutes(
-    gameHealthRoutes(() => null, limiter),
+    gameHealthRoutes(() => null, undefined, limiter),
     {
       release: 'abcdef1',
       trustProxyHeaders: false,
@@ -66,13 +74,16 @@ test('each message is one INFO line with its own fields', async () => {
   const { game_type: _type, ...browser } = PAGE
   const deck = { ...browser, event: 'deck.import', result: 'broke', reason: 'checker_failed' }
   const unsupported = { ...browser, event: 'browser.unsupported', capability: 'wasm-gc' }
-  for (const message of [READY, FAILED, ENDED, deck, unsupported]) {
+  const vanished = { ...PAGE, event: 'game.vanished' }
+  for (const message of [READY, FAILED, ENDED, SLOW, vanished, deck, unsupported]) {
     expect((await server.post('/api/game-health', message)).status).toBe(204)
   }
   expect(info.mock.calls).toEqual([
     ['Game ready', READY],
     ['Game failed', FAILED],
     ['Game ended', ENDED],
+    ['Game slow', SLOW],
+    ['Game vanished', vanished],
     ['Deck import', deck],
     ['Browser unsupported', unsupported],
   ])
@@ -109,7 +120,9 @@ test('an unknown field or value, a missing field or an oversized body writes no 
   for (const body of [
     { ...READY, account_id: 'p1' },
     { ...READY, match_id: FAILED.match_id },
-    { ...READY, device_id: FAILED.device_id },
+    { ...READY, engine: 'warm' },
+    { ...SLOW, device_id: FAILED.device_id },
+    { ...SLOW, hidden: 'yes' },
     { ...FAILED, account_id: 'p1' },
     { ...FAILED, device_id: 'p1' },
     { ...READY, event: 'game.left' },
@@ -153,6 +166,23 @@ test('a runtime fault can log a known exception and command, but never free text
   expect(info).toHaveBeenCalledTimes(1)
 })
 
+test('a ready game counts its player, and its line never says who', async () => {
+  const players = new PlayerCounts(':memory:')
+  const server = testServer({ players })
+  stop = server.stop
+  const { cookie } = await server.signIn()
+  info.mockClear()
+  const { device_id } = FAILED
+  const other = '11234567-89ab-4def-8123-456789abcdef'
+  await server.post('/api/game-health', { ...READY, device_id })
+  await server.post('/api/game-health', { ...READY, device_id })
+  await server.post('/api/game-health', { ...READY, device_id: other })
+  await server.post('/api/game-health', READY)
+  await server.post('/api/game-health', { ...READY, device_id }, { Cookie: cookie })
+  expect(info.mock.calls).toEqual(Array(5).fill(['Game ready', READY]))
+  expect(players.counts().day).toEqual({ registered: 1, guest: 2 })
+})
+
 test('one address is limited per hour', async () => {
   let now = 0
   const post = serve(new InMemoryRateLimiter(() => now))
@@ -169,18 +199,26 @@ test('the state line has the free disk and what the host can still give out', ()
   const directory = mkdtempSync(join(tmpdir(), 'forge-web-state-'))
   const meminfo = join(directory, 'meminfo')
   writeFileSync(meminfo, 'MemTotal:  7915012 kB\nMemFree:  1258640 kB\nMemAvailable:  6416196 kB\n')
-  logServerState(directory, () => ({ week: 7, weekBefore: 5 }), meminfo)
+  const players = () => ({
+    hour: { registered: 3, guest: 4 },
+    day: { registered: 30, guest: 40 },
+  })
+  logServerState(directory, { newAccounts: () => ({ week: 7, weekBefore: 5 }), players }, meminfo)
   expect(info).toHaveBeenCalledWith('Server state', {
     event: 'server.state',
     disk_free_mb: expect.any(Number),
     memory_free_mb: 6265,
     new_accounts_week: 7,
     new_accounts_week_before: 5,
+    players_hour_registered: 3,
+    players_hour_guest: 4,
+    players_day_registered: 30,
+    players_day_guest: 40,
   })
   const locked = () => {
     throw new Error('database is locked')
   }
-  logServerState(directory, locked, meminfo)
+  logServerState(directory, { newAccounts: locked, players: locked }, meminfo)
   expect(info).toHaveBeenLastCalledWith('Server state', {
     event: 'server.state',
     disk_free_mb: expect.any(Number),

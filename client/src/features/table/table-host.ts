@@ -1,5 +1,6 @@
 /** The host's game: one match in this page's engine, with the guests' pages playing through the relay. */
 import type { TableEvent, TableSeat } from '@contract/table-wire'
+import { gameHealth } from '@engine/runtime/game-health'
 import { greStore } from '@engine/runtime/gre-store'
 import { buildBootstrapMessages } from '@engine/wire/gre-bootstrap'
 import { buildGreWrapper } from '@engine/wire/gre-proto'
@@ -86,6 +87,7 @@ export class TableHost {
     const engine = this.getEngine()
     const decks = players.map(({ deck }) => deck.list)
     const seed = crypto.getRandomValues(new Int32Array(1))[0]! & 0x7fffffff
+    gameHealth.engineAsked()
     try {
       const match = await engine.createFriendMatch(
         decks,
@@ -252,6 +254,7 @@ export class TableHost {
 
 function browserEngine(crashed: (error?: unknown) => void): HostEngine {
   return new BrowserEngine(({ event, data }) => {
+    gameHealth.engineEvent({ event, data })
     if (event === 'error') {
       crashed(data)
     } else if (event === 'ai-cut') {
