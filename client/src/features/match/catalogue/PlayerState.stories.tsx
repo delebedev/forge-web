@@ -98,6 +98,16 @@ function plateBoard(restored = false) {
   }
 }
 
+function duelResourcesBoard() {
+  const board = plateBoard()
+  const markers = seatMarkers([counter(1, 1, 3, 2), counter(2, 2, 3, 9)], new Map())
+  return {
+    ...board,
+    viewer: { ...board.viewer, markers: markers.get(1) ?? [] },
+    opponent: { ...board.opponent!, libraryCount: 0, markers: markers.get(2) ?? [] },
+  }
+}
+
 /** The opponent attacks your Liliana with two goblins and you with a third. */
 function splitAttackBoard() {
   const fixture = createFixture()
@@ -165,6 +175,7 @@ function creatureLandBoard() {
 const BOARDS = {
   plate: () => plateBoard(),
   plateRestored: () => plateBoard(true),
+  duelResources: duelResourcesBoard,
   splitAttack: splitAttackBoard,
   creatureLand: creatureLandBoard,
 }
@@ -207,6 +218,43 @@ export const Plate: Story = {
       theirs.getByRole('button', { name: "Commander damage from Atraxa, Praetors' Voice 9 of 21" }),
     ).toBeVisible()
     await expect(theirs.getByRole('button', { name: 'Poison 6' })).toBeVisible()
+  },
+}
+
+export const DuelResources: Story = {
+  args: { scene: 'duelResources' },
+  parameters: {
+    modes: {
+      desktop: { viewport: { width: 1440, height: 900 } },
+      tabletPortrait: { viewport: { width: 820, height: 1180 } },
+      phoneLandscape: { viewport: { width: 844, height: 390 } },
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    for (const [owner, count] of [
+      ['Your', 2],
+      ["Opponent's", 9],
+    ] as const) {
+      const group = within(
+        await canvas.findByRole('group', { name: owner + ' counters and designations' }),
+      )
+      const marker = group.getByRole('button', { name: 'Poison ' + count })
+      await expect(marker.innerText).toMatch(new RegExp('Poison\\s+' + count))
+    }
+    if (matchMedia('(min-width:920px) and (min-height:590px)').matches) {
+      const pile = canvas.getByRole('button', { name: 'Opponent library, 0, empty' })
+      await expect(pile.querySelector('b')).toBeVisible()
+      await userEvent.click(pile)
+      const library = await canvas.findByRole('dialog', { name: 'Opponent · Library' })
+      await expect(
+        within(library.querySelector<HTMLElement>('#pile-view')!).getByText('Empty'),
+      ).toBeVisible()
+      await userEvent.click(within(library).getByRole('button', { name: 'Return to table' }))
+    } else {
+      const zones = canvas.getByRole('button', { name: /^Opponent zones/ })
+      await expect(zones.innerText).toContain('Deck 0')
+    }
   },
 }
 

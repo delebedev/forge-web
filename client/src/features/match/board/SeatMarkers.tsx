@@ -25,6 +25,7 @@ export function SeatMarkers({
   if (markers.length === 0) {
     return null
   }
+  const ordered = [...markers].sort((a, b) => Number(isPoison(b)) - Number(isPoison(a)))
   const wideCount = markers.filter((marker) => wide(marker, hideCardArt)).length
   const rows = Math.max(wideCount, Math.ceil((markers.length + wideCount) / PHONE_COLUMNS))
   return (
@@ -34,13 +35,14 @@ export function SeatMarkers({
       aria-label={`${owner} counters and designations`}
       data-rows={rows}
     >
-      {markers.map((marker) => (
+      {ordered.map((marker) => (
         <Popover.Root key={marker.key}>
           <Popover.Trigger
             openOnHover
             delay={150}
             className={styles.seatMarker}
             data-marker={marker.kind}
+            data-poison={isPoison(marker) ? '' : undefined}
             data-limit-reached={reachedLimit(marker) || undefined}
             data-monarch={marker.icon === 'crown' ? '' : undefined}
             data-wide={wide(marker, hideCardArt) ? '' : undefined}
@@ -119,6 +121,10 @@ function art(marker: SeatMarker, hideCardArt: boolean): boolean {
  */
 function wide(marker: SeatMarker, hideCardArt: boolean): boolean {
   return !hasNumber(marker) || (marker.imageUrl != null && hideCardArt)
+}
+
+function isPoison(marker: SeatMarker): boolean {
+  return marker.kind === 'counter' && marker.name === 'Poison'
 }
 
 function hasNumber(marker: SeatMarker): boolean {
