@@ -409,9 +409,13 @@ export const WaitsForTheHost: Story = {
 }
 
 export const HostAway: Story = {
-  args: { view: viewOf(tableOf([ana({ connected: false }), ben(), cleo()], { you: 2 })) },
+  args: {
+    view: viewOf(
+      tableOf([ana({ connected: false }), ben(), cleo()], { you: 2, hostGraceMs: 600_000 }),
+    ),
+  },
   play: async () => {
-    await expect(screen.getByText(/Waiting for Ana to reconnect/)).toBeVisible()
+    await expect(screen.getByText(/The table closes after 10 minutes/)).toBeVisible()
   },
 }
 

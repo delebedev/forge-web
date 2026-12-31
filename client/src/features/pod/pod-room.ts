@@ -10,6 +10,7 @@ import {
 import { TableCodeSchema, tableCloseReason, type TableCloseReason } from '@contract/table-wire'
 import { readJson } from '@shared/api/decoding'
 import type { CreateTableResult } from '@features/table/session'
+import { ReturnCheck, triesEvery } from '@features/table/relay-return'
 import { newRelayPageId } from '@features/table/table-link'
 import { DraftEngineChanged, PodHost } from './pod-host'
 
@@ -50,7 +51,9 @@ type Snapshot = {
 }
 
 const RETRY_MS = 1500
-const MAX_RETRIES = 80
+const MAX_RETRIES = triesEvery(RETRY_MS)
+/** Names no game, so it changes nothing and the relay answers with the pod. */
+const ASK: PodCommand = { type: 'return', code: '0'.repeat(32) }
 
 function connectPod(code: string, page: string) {
   const url = new URL(POD_SOCKET + code, location.origin)
@@ -71,6 +74,18 @@ export class PodRoom {
   private socket?: WebSocket
   private timer?: ReturnType<typeof setTimeout>
   private retries = 0
+  private readonly returned = new ReturnCheck(
+    () => {
+      this.send(ASK)
+      return this.view.connected
+    },
+    () => {
+      const socket = this.socket
+      this.socket = undefined
+      socket?.close(1000)
+      this.dropped()
+    },
+  )
 
   private readonly code: string
   private readonly host: PodHost
@@ -98,6 +113,11 @@ export class PodRoom {
   }
 
   open = () => {
+    this.returned.start()
+    this.dial()
+  }
+
+  private readonly dial = () => {
     const socket = this.connect(this.code, this.page)
     this.socket = socket
     socket.onmessage = ({ data }: MessageEvent<string>) => {
@@ -112,6 +132,7 @@ export class PodRoom {
         return
       }
       this.retries = 0
+      this.returned.heard()
       const advanced = state.revision !== this.view.state?.revision
       this.update({ state, connected: true, ...(advanced && { busy: false, error: null }) })
       if (state.view?.complete) {
@@ -129,13 +150,18 @@ export class PodRoom {
       if (reason && !(reason === 'hosting' && this.retries < 3)) {
         return this.end(reason)
       }
-      if (++this.retries > MAX_RETRIES) {
-        return this.end('lost')
-      }
-      this.socket = undefined
-      this.update({ connected: false, busy: false, error: null })
-      this.timer = setTimeout(this.open, RETRY_MS)
+      this.dropped()
     }
+  }
+
+  private dropped() {
+    this.returned.heard()
+    if (++this.retries > MAX_RETRIES) {
+      return this.end('lost')
+    }
+    this.socket = undefined
+    this.update({ connected: false, busy: false, error: null })
+    this.timer = setTimeout(this.dial, RETRY_MS)
   }
 
   send = (command: PodCommand) => {
@@ -183,6 +209,7 @@ export class PodRoom {
 
   dispose = () => {
     clearTimeout(this.timer)
+    this.returned.stop()
     const socket = this.socket
     this.socket = undefined
     socket?.close(1000)

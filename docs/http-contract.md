@@ -123,10 +123,11 @@ a page cannot read the status of a refused upgrade. Only a server that stops or 
 - A computer is named after its deck, up to the first `-`. Computers and people share one set of names, so
   no two players at a table are called the same.
 - The `draft` format opens a two-person Limited table. A `computer` command cannot fill either seat.
-- A table has no idle limit. It closes when its host has been away for 60 seconds, counted from its
-  creation until the host first connects.
+- A table has no idle limit. It closes when its host has been away for 60 seconds during a game, or for 10 minutes
+  before and between games, when a host may leave the page to send the invite. A host who has never
+  connected has 60 seconds from the table's creation. In a game reserved by a draft pod it is always 60 seconds.
 - A planned restart closes the connections with 1012, which pages treat as a lost connection. The table
-  waits for them on the new server, 120 seconds for its host. If the server cannot save its tables, it
+  waits for them on the new server, at least 120 seconds for its host. If the server cannot save its tables, it
   closes them with `restart`. `hostGraceMs` in the table state is the wait that applies. While it stops, it answers 503 to a new table and to every connection,
   because `gone` would end a table that is only paused.
 - A new server may start while the old one still runs on the same state directory. Until the old one has
@@ -165,5 +166,7 @@ code to the pair. Their seats and decks are ready before either browser joins.
 A return names the table so a late message cannot end a later game.
 
 A planned restart pauses a pod under the same rules as a table: 1012, 503 while a
-server stops or waits for another one, and 120 seconds for the host. A game in
+server stops or waits for another one, and at least
+120 seconds for the host. While it runs, a pod waits 10 minutes for its host before the draft and after it
+while no pair plays, and 60 seconds during the draft or a game. A game in
 progress closes with `restart`, and both players are back in their pod.

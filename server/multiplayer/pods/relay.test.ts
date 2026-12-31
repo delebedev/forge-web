@@ -11,6 +11,7 @@ import {
 } from '../../contract/pod-wire.ts'
 import {
   HOST_GRACE_MS,
+  LOBBY_GRACE_MS,
   startProblem,
   TableCodeSchema,
   tableCloseReason,
@@ -193,18 +194,18 @@ test('a disconnected host can rejoin before the pod closes and a lost host expir
     await host.closed
     await until(async () => !(await guest.sync()).people[0]?.connected)
     expect((await guest.sync()).revision).toBeGreaterThan(revision)
-    await pass(clock, HOST_GRACE_MS / 2, guest)
+    await pass(clock, LOBBY_GRACE_MS / 2, guest)
     const back = connect(code, owner)
     expect(await back.sync()).toMatchObject({
       host: 0,
       you: 0,
       people: [{ connected: true }, { connected: true }],
     })
-    await pass(clock, HOST_GRACE_MS / 2, back, guest)
+    await pass(clock, LOBBY_GRACE_MS / 2, back, guest)
     back.ws.close()
     await back.closed
     await until(async () => !(await guest.sync()).people[0]?.connected)
-    await pass(clock, HOST_GRACE_MS - 1, guest)
+    await pass(clock, LOBBY_GRACE_MS - 1, guest)
     clock.advance(1)
     expect(await guest.ended()).toBe('hostLeft')
     expect(await connect(code, owner).ended()).toBe('gone')
@@ -648,6 +649,43 @@ test('a cancelled or expired reservation releases both players and keeps their d
   }
 })
 
+test('after the draft a pod waits ten minutes for its host, and one minute during a game', async () => {
+  const clock = relayClock()
+  try {
+    const { code, pages, cookies } = await finishedDraft(2)
+    const [host, guest] = pages
+    const away = async (page: ReturnType<typeof connect>) => {
+      page.ws.close()
+      await page.closed
+      await until(async () => !(await guest!.sync()).people[0]?.connected)
+    }
+    await away(host!)
+    await pass(clock, LOBBY_GRACE_MS - 1, guest!)
+    const back = connect(code, cookies[0]!, 'v=1', host!.pageId)
+    await back.say({ type: 'challenge', seat: 1 })
+    const duel = (await guest!.say({ type: 'challenge', seat: 0 })).duel!.code
+    const tableHost = connectTable(duel, cookies[0]!, {}, server.base)
+    const tableGuest = connectTable(duel, cookies[1]!, {}, server.base)
+    await tableGuest.sync()
+    await tableHost.say({ type: 'start' }, { type: 'started', game: 1 })
+    await away(back)
+    await pass(clock, HOST_GRACE_MS - 1, guest!, tableHost, tableGuest)
+    clock.advance(1)
+    expect(await guest!.ended()).toBe('hostLeft')
+  } finally {
+    clock.restore()
+  }
+})
+
+test('a return from no game changes nothing and is answered', async () => {
+  const owner = await browser()
+  const page = connect(await create(owner), owner)
+  const before = await page.sync()
+  const { length } = page.texts
+  expect(await page.say({ type: 'return', code: '0'.repeat(32) })).toEqual(before)
+  expect(page.texts).toHaveLength(length + 1)
+})
+
 const draftGames = async () =>
   ((await (await server.request('/api/health')).json()) as { draftGames: number }).draftGames
 
@@ -836,7 +874,7 @@ test('a new server takes the pods over from a running one, and neither calls a p
   expect(await connect('unknown', owner).ended()).toBe('gone')
 })
 
-test('after a restart the host of a pod has two minutes to come back', async () => {
+test('after a restart the host of a pod that has not started has ten minutes to come back', async () => {
   const next = await restartable()
   const [owner, visitor] = await Promise.all([browser(), browser()])
   const code = await create(owner)
@@ -848,7 +886,7 @@ test('after a restart the host of a pod has two minutes to come back', async () 
     next.start()
     const guest = connect(code, visitor)
     await guest.sync()
-    await pass(clock, 2 * HOST_GRACE_MS - 1, guest)
+    await pass(clock, LOBBY_GRACE_MS - 1, guest)
     expect((await guest.sync()).people).toHaveLength(2)
     clock.advance(1)
     expect(await guest.ended()).toBe('hostLeft')

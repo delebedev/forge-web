@@ -2,6 +2,7 @@ import type { Server } from 'bun'
 import {
   CreateTableSchema,
   HOST_GRACE_MS,
+  LOBBY_GRACE_MS,
   TABLE_PACKET_HEADER,
   TABLE_SOCKET,
   TABLE_VERSION,
@@ -92,7 +93,7 @@ export class TableRelay {
 
   restore(saved: readonly Table[]) {
     for (const table of saved) {
-      this.add(table, RESTART_GRACE_MS)
+      this.add(table, Math.max(RESTART_GRACE_MS, this.graceFor(table)))
     }
     log.info('Tables restored', { restored: saved.length, open: this.tables.size })
   }
@@ -299,7 +300,7 @@ export class TableRelay {
     const { table, seat } = place
     seat.socket = null
     if (seat.number === HOST_SEAT) {
-      this.awaitHost(table)
+      this.awaitHost(table, this.graceFor(table))
     }
     publish(table)
   }
@@ -392,7 +393,7 @@ export class TableRelay {
     return table
   }
 
-  private add(table: Table, grace?: number) {
+  private add(table: Table, grace = HOST_GRACE_MS) {
     this.tables.set(table.code, table)
     this.awaitHost(table, grace)
     this.timer ??= setInterval(() => this.pingAll(), PING_MS).unref()
@@ -415,7 +416,13 @@ export class TableRelay {
     refuse(socket, 'protocol')
   }
 
-  private awaitHost(table: Table, grace = HOST_GRACE_MS) {
+  /** Nobody has the invite of a table whose host never came, and a draft pod's reserved game has no next one. */
+  private graceFor({ code, stage, seats }: Table): number {
+    const lobby = stage === 'lobby' && seats[0]!.link > 0 && !this.reservations.has(code)
+    return lobby ? LOBBY_GRACE_MS : HOST_GRACE_MS
+  }
+
+  private awaitHost(table: Table, grace: number) {
     clearTimeout(table.grace)
     table.graceMs = grace
     table.grace = setTimeout(() => this.end(table, 'host-gone', 'hostLeft'), grace)

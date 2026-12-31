@@ -13,6 +13,8 @@ export const TABLE_VERSION = 1
 export const TABLE_SEATS = 4
 /** How long a table waits for its host's browser, which runs the game, before it closes. */
 export const HOST_GRACE_MS = 60_000
+/** The same before and between games, when nobody is kept from playing: a host may leave the page to send the invite. */
+export const LOBBY_GRACE_MS = 600_000
 
 export const TableFormatSchema = z.enum(['commander', 'constructed', 'draft'])
 export type TableFormat = z.infer<typeof TableFormatSchema>
@@ -145,7 +147,7 @@ export const TableStateSchema = z.object({
   you: Seat,
   seats: z.array(TableSeatSchema).length(TABLE_SEATS),
   last: LastGameSchema.nullable(),
-  /** How long the table waits for its host after a drop; longer after a restart. An older relay leaves it out. */
+  /** How long the table waits for its host after a drop: longer in the lobby and after a restart. An older relay leaves it out. */
   hostGraceMs: z.number().int().positive().optional(),
 })
 export type TableState = z.infer<typeof TableStateSchema>

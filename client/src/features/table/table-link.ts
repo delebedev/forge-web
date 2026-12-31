@@ -15,6 +15,7 @@ import {
   type TableEvent,
   type TablePeer,
 } from '@contract/table-wire'
+import { ReturnCheck, triesEvery } from './relay-return'
 
 export type TablePacket = TablePeer | { kind: 'frame'; game: number; bytes: Uint8Array }
 
@@ -47,9 +48,10 @@ export function readTablePacket(data: ArrayBuffer): { seat: number; packet: Tabl
   return { seat, packet: TablePeerSchema.parse(JSON.parse(body)) }
 }
 
-/** How long a page tries to get a dropped connection back. The host's seat is gone after a minute. */
-const RETRY_FOR_MS = 120_000
 const RETRY_EVERY_MS = 2_000
+const MAX_TRIES = triesEvery(RETRY_EVERY_MS)
+/** Fits no game, so it changes nothing and the relay answers with the table. */
+const ASK: TableCommand = { type: 'stop', game: 0xffffffff }
 /** A reloaded host page can arrive before the relay has seen the old one go. */
 const HOSTING_RETRIES = 3
 
@@ -73,8 +75,16 @@ export class TableLink {
   private readonly game: () => number
   private socket?: WebSocket
   private retry?: ReturnType<typeof setTimeout>
-  private droppedAt?: number
+  private tries = 0
   private hostingRefusals = 0
+  private readonly returned = new ReturnCheck(
+    () => {
+      const open = this.socket?.readyState === WebSocket.OPEN
+      this.command(ASK)
+      return open
+    },
+    () => this.dropAsleep(),
+  )
 
   constructor(
     code: string,
@@ -95,7 +105,12 @@ export class TableLink {
     }).toString()
   }
 
-  connect(): void {
+  open(): void {
+    this.returned.start()
+    this.connect()
+  }
+
+  private connect(): void {
     this.url.searchParams.set('game', String(this.game()))
     const socket = new WebSocket(this.url)
     this.socket = socket
@@ -104,7 +119,8 @@ export class TableLink {
       if (socket !== this.socket) {
         return
       }
-      this.droppedAt = undefined
+      this.tries = 0
+      this.returned.heard()
       try {
         if (typeof data === 'string') {
           this.on.event(TableEventSchema.parse(JSON.parse(data)))
@@ -124,6 +140,7 @@ export class TableLink {
   }
 
   private dropped(code: number): void {
+    this.returned.heard()
     const reason = tableCloseReason(code)
     if (reason === 'hosting' && this.hostingRefusals < HOSTING_RETRIES) {
       this.hostingRefusals++
@@ -134,15 +151,19 @@ export class TableLink {
       this.end(reason)
       return
     }
-    const now = Date.now()
-    const first = this.droppedAt === undefined
-    this.droppedAt ??= now
-    if (now - this.droppedAt > RETRY_FOR_MS) {
+    if (++this.tries > MAX_TRIES) {
       this.end('lost')
       return
     }
     this.on.retrying()
-    this.retry = setTimeout(() => this.connect(), first ? 300 : RETRY_EVERY_MS)
+    this.retry = setTimeout(() => this.connect(), this.tries === 1 ? 300 : RETRY_EVERY_MS)
+  }
+
+  private dropAsleep(): void {
+    const socket = this.socket
+    this.socket = undefined
+    socket?.close(1000)
+    this.dropped(1006)
   }
 
   private end(reason: TableCloseReason | 'lost'): void {
@@ -167,6 +188,7 @@ export class TableLink {
 
   close(): void {
     clearTimeout(this.retry)
+    this.returned.stop()
     const socket = this.socket
     this.socket = undefined
     socket?.close(1000)

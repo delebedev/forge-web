@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, spyOn, test } from 'bun:test'
+import { afterEach, beforeEach, expect, jest, spyOn, test } from 'bun:test'
 import { GameHealthInputSchema } from '@contract/game-health'
 import {
   TABLE_CLOSE,
@@ -433,13 +433,16 @@ test('two friends and a computer are three players, two of them people, to the e
 })
 
 test('a table that never answers is a failed start; an old invite or a full table is not', () => {
-  const now = spyOn(Date, 'now')
-  clock = now
-  now.mockReturnValue(0)
-  open()
-  Socket.last.drop()
-  now.mockReturnValue(200_000)
-  Socket.last.drop()
+  jest.useFakeTimers()
+  try {
+    open()
+    for (let tries = 0; tries < 1000 && sent.length === 0; tries++) {
+      Socket.last.drop()
+      jest.advanceTimersByTime(2000)
+    }
+  } finally {
+    jest.useRealTimers()
+  }
   expect(outcomes()).toEqual([failed('start', 'connection')])
   expect(sent[0]).toMatchObject({ game_type: 'unknown' })
   expect(sent[0]).not.toHaveProperty('seats')
