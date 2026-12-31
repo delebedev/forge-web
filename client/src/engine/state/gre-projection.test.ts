@@ -32,6 +32,13 @@ test('standing changes keep their own public source and drop it when they end', 
     [504, { grpId: 504, name: 'Hopeful Initiate' }],
     [505, { grpId: 505, name: 'Claim the Firstborn' }],
     [506, { grpId: 506, name: 'Concealed source' }],
+    [508, { grpId: 508, name: 'Kessig Wolf Run', abilities: { 92: { text: 'Pump a creature.' } } }],
+    [509, { grpId: 509, name: 'Guardian Idol', abilities: { 93: { text: 'Animate this Idol.' } } }],
+    [510, { grpId: 510, name: 'Grizzly Bears' }],
+    [
+      511,
+      { grpId: 511, name: 'Dragon Mantle', abilities: { 94: { text: 'Pump this creature.' } } },
+    ],
   ])
   const object = (instanceId: number, ownerSeatId = 1): GameObjectInfo => ({
     instanceId,
@@ -63,7 +70,11 @@ test('standing changes keep their own public source and drop it when they end', 
     gameStateId: 1,
     players: [{ systemSeatNumber: 1 }, { systemSeatNumber: 2 }],
     zones: [
-      { zoneId: 28, type: ZoneType.Battlefield, objectInstanceIds: [101, 102, 103, 104] },
+      {
+        zoneId: 28,
+        type: ZoneType.Battlefield,
+        objectInstanceIds: [101, 102, 103, 104, 108, 109, 110],
+      },
       { zoneId: 33, type: ZoneType.Graveyard, objectInstanceIds: [105] },
       { zoneId: 29, type: ZoneType.Hand, objectInstanceIds: [106] },
     ],
@@ -74,6 +85,9 @@ test('standing changes keep their own public source and drop it when they end', 
       object(104, 2),
       { ...object(105), zoneId: 33 },
       { ...object(106), visibility: Visibility.Private, viewers: [1], zoneId: 29 },
+      object(108),
+      object(109),
+      { ...object(110), uniqueAbilities: [{ grpId: 94 }] },
     ],
     annotations: [
       {
@@ -105,6 +119,10 @@ test('standing changes keep their own public source and drop it when they end', 
         affectedIds: [103],
         details: [{ key: 'abilityGrpId', valueInt32: [90] }],
       },
+      // A boost can fall back to the affected object without naming its actual source.
+      effect(29, AnnotationType.ModifiedPower, 104, 104, 92),
+      effect(30, AnnotationType.ModifiedType, 109, 109, 93),
+      effect(31, AnnotationType.ModifiedPower, 110, 110, 94),
     ],
   })
   const board = buildBoardProjection(active, meta, false)
@@ -128,17 +146,23 @@ test('standing changes keep their own public source and drop it when they end', 
       changes: ['types'],
     },
   ])
+  expect(view(104)?.permanentEffects).toHaveLength(1)
   expect(view(104)).toMatchObject({
     controllerSeatId: 1,
     ownerSeatId: 2,
     permanentEffects: [
       {
-        source: { instanceId: 107, name: 'Claim the Firstborn' },
+        source: { instanceId: 105, name: 'Claim the Firstborn' },
         changes: ['control'],
       },
     ],
   })
-  expect(view(104)?.permanentEffects).toHaveLength(1)
+  expect(view(109)?.permanentEffects).toMatchObject([
+    { source: { instanceId: 109, name: 'Guardian Idol', text: 'Animate this Idol.' } },
+  ])
+  expect(view(110)?.permanentEffects).toMatchObject([
+    { source: { instanceId: 110, name: 'Grizzly Bears', text: 'Pump this creature.' } },
+  ])
   const cold = buildBoardProjection({ ...active, idChain: EMPTY_GAME_STATE.idChain }, meta, false)
   const controlled = cold.battlefield.find((card) => card.instanceId === 104)
   expect(controlled).toMatchObject({ ownerSeatId: 2, controllerSeatId: 1 })

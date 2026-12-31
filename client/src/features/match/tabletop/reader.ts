@@ -26,9 +26,6 @@ export function sourceNotes(card: Card, scene: Scene, hover = false) {
   }
   const notes = new Map<number, EffectSource>()
   function add(source: EffectSource, text: string) {
-    if (!hover && card.modifiers?.some((m) => m.source === source.instanceId)) {
-      return
-    }
     const prior = notes.get(source.instanceId)
     notes.set(source.instanceId, { ...source, text: prior?.text ? prior.text + ' ' + text : text })
   }
@@ -54,11 +51,17 @@ export function sourceNotes(card: Card, scene: Scene, hover = false) {
     const summary = changes.map((change) => descriptions[change]).join(' ')
     add(source, source.text && (!hover || source.text.length <= 120) ? source.text : summary)
   }
-  const elements = [...notes.values()].map((source) =>
-    modifierNote(
-      targeting.has(source.instanceId) ? { ...source, name: 'Targeted by ' + source.name } : source,
-    ),
-  )
+  const elements = [...notes.values()].map((source) => {
+    const name = targeting.has(source.instanceId) ? 'Targeted by ' + source.name : source.name
+    const attachment = card.modifiers?.find((m) => m.source === source.instanceId)
+    if (!attachment) {
+      return modifierNote({ ...source, name })
+    }
+    const text = [...new Set([attachment.text, source.text].filter(Boolean))].join(' ')
+    const note = modifierNote({ ...attachment, name, text }, scene.names)
+    note.dataset['linkedSource'] = String(source.instanceId)
+    return note
+  })
   if (v.temporaryRemoval) {
     const { abilityGrpId, text } = v.temporaryRemoval
     elements.unshift(
@@ -231,7 +234,8 @@ export function createReader(
       '<div class="reading"></div><p>' + rulesMarkup(details.join(' · ')) + '</p>'
     const host = byId('detail').firstElementChild as HTMLElement
     clearInspection = render(host, card)
-    byId('detail').append(...sourceNotes(card, scene))
+    const notes = sourceNotes(card, scene)
+    byId('detail').append(...notes)
     byId('dismiss').textContent =
       byId('zones').open && byId('zones').dataset['pile'] ? 'Back to pile' : 'Return to table'
     for (const id of [card.heldBy, card.attachedTo, ...(card.attachments ?? [])]) {
@@ -248,7 +252,10 @@ export function createReader(
             : 'Attachment · ',
       )
       const effect = card.modifiers?.find((m) => m.source === id)
-      if (effect) {
+      const note = notes.find((note) => note.dataset['linkedSource'] === String(id))
+      if (note) {
+        button.replaceChildren(note)
+      } else if (effect) {
         button.replaceChildren(modifierNote(effect, scene.names))
       }
       byId('detail').append(button)

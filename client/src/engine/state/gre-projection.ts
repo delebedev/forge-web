@@ -13,6 +13,7 @@ import { cardView, cardViewForAction } from './gre-card-view'
 import { companionOffer } from './gre-labels'
 import { deriveLegalActions, freeCastOfferKeys, passAction } from './gre-legal-actions'
 import {
+  abilityCard,
   singleCastPrice,
   type CardMeta,
   type CardView,
@@ -384,8 +385,9 @@ export function buildBoardProjection(
       const meta = cardMeta.get(shownSource(visibleId)?.grpId ?? 0)
       return {
         ...source,
-        instanceId: id,
-        text: abilityGrpId ? meta?.abilities?.[abilityGrpId]?.text.trim() : source.text,
+        text: abilityGrpId
+          ? abilityCard(abilityGrpId, meta, cardMeta)?.abilities?.[abilityGrpId]?.text.trim()
+          : source.text,
       }
     },
   )

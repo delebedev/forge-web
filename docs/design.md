@@ -152,7 +152,7 @@ Single-action cards can click or drag to submit that action. Cards with several 
 
 Keep a temporary removal reminder on the affected permanent even when the pending rail groups identical reminders. Show both owner and controller when they differ. Use the exact source ability's text when the engine identifies it.
 
-During an untap choice, draw a link to each affected permanent whose effect still carries that ability's confirmed target relationship.
+During an untap choice, draw a solid amber link to each affected permanent whose effect still carries that ability's target relationship. The color marks the effect still active at the choice. Blue arrows identify targets of spells and abilities on the stack.
 
 Hover or keyboard focus opens the desktop preview. On touch, hold to read. Keep the preview anchored until dismissed, respect card art preferences and never commit a play by inspecting. Keep public emblems with their current holder.
 

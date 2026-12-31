@@ -133,6 +133,18 @@ export function permanentState(
       if (source) {
         const key = `${source.instanceId}/${abilityGrpId}`
         for (const id of affected) {
+          // An unresolved boost can name its target as the affector. The
+          // target needs independent evidence that it has the ability.
+          if (
+            id === annotation.affectorId &&
+            (!abilityGrpId ||
+              (!grantSource(id).meta?.abilities?.[abilityGrpId] &&
+                !objects
+                  ?.get(id)
+                  ?.uniqueAbilities?.some((ability) => ability.grpId === abilityGrpId)))
+          ) {
+            continue
+          }
           const effects = permanentEffects.get(id) ?? new Map<string, SourcedEffect>()
           const previous = effects.get(key)
           const combined = new Set([...(previous?.changes ?? []), ...changes])

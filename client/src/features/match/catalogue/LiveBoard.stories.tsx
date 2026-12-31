@@ -2,8 +2,10 @@ import { WIDE_TABLE_QUERY } from '../tabletop/wide-table'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import type { ReactElement } from 'react'
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test'
+import { optionalActionInstruction } from '@engine/runtime/prompts/optional-action'
 import type { BoardSnapshot } from '@engine/runtime/snapshot'
 import { withAttackTargets } from '@engine/state/combat-view'
+import type { OptionalActionPromptView } from '@engine/state/gre-prompt-types'
 import type { CardView } from '@engine/state/gre-view-types'
 import { seatMarkers } from '@engine/state/seat-state'
 import { ActionType, AnnotationType, CounterType, GameObjectType } from '@engine/generated/gre'
@@ -144,7 +146,25 @@ export const PermanentEffects: Story = {
         },
       ],
     }
-    await show(mount, fixture.board({ battlefield: [temporary, token, creature, cookie, food] }))
+    const aura = {
+      ...fixture.card('Control Magic', {
+        id: 213,
+        type: 'Enchantment — Aura',
+        rules: 'Enchant creature\nYou control enchanted creature.',
+      }),
+      attachedTo: { kind: 'permanent' as const, instanceId: 212 },
+    }
+    const enchanted = {
+      ...fixture.card('Grizzly Bears', { id: 212, pt: '2/2', type: 'Creature — Bear' }),
+      ownerSeatId: 2,
+      permanentEffects: [
+        { source: { instanceId: aura.instanceId, name: aura.name }, changes: ['control' as const] },
+      ],
+    }
+    await show(
+      mount,
+      fixture.board({ battlefield: [temporary, token, creature, cookie, food, enchanted, aura] }),
+    )
     const body = within(document.body)
     const inspect = async (instanceId: number) => {
       const tile = await waitFor(() => {
@@ -174,6 +194,64 @@ export const PermanentEffects: Story = {
     await expect(await inspect(cookie.instanceId)).toHaveTextContent(
       'Targeted by The Blackstaff of Waterdeep',
     )
+    await userEvent.click(body.getByRole('button', { name: 'Return to table' }))
+    const attached = await inspect(enchanted.instanceId)
+    const link = within(attached).getByRole('button', { name: /Control Magic/ })
+    await expect(link).toHaveTextContent('Changes control.')
+    await userEvent.click(link)
+    await expect(body.getByRole('dialog')).toHaveTextContent('You control enchanted creature.')
+  },
+}
+
+export const RetainedUntapTarget: Story = {
+  name: 'Target link during an untap choice',
+  parameters: { modes: { desktop: { viewport: { width: 1440, height: 900 } } } },
+  play: async ({ mount }) => {
+    const fixture = createFixture()
+    const source = fixture.card('The Blackstaff of Waterdeep', {
+      type: 'Legendary Artifact',
+      tapped: true,
+    })
+    const cookie = fixture.card('Tough Cookie', {
+      pt: '4/4',
+      type: 'Artifact Creature — Food Golem',
+    })
+    const effect = {
+      source: { instanceId: source.instanceId, name: source.name },
+      changes: ['stats' as const],
+    }
+    const food = {
+      ...fixture.card('Food', { pt: '4/4', type: 'Token Artifact Creature — Food' }),
+      permanentEffects: [effect],
+    }
+    const board = fixture.board({
+      battlefield: [source, { ...cookie, permanentEffects: [{ ...effect, targeted: true }] }, food],
+      phase: 'Beginning',
+      step: 'Untap',
+    })
+    const optional: OptionalActionPromptView = {
+      interactionKey: 1,
+      kind: 'optionalAction',
+      message: 'Untap The Blackstaff of Waterdeep?',
+      result: '',
+      canSubmit: true,
+      untapTargetId: source.instanceId,
+    }
+    const arrows = () => document.querySelectorAll('[data-kind="retained-target"] .stem')
+    await show(mount, board)
+    await expect(arrows()).toHaveLength(0)
+    await show(mount, {
+      ...board,
+      prompt: { ...optional, instruction: optionalActionInstruction(optional) },
+    })
+    await waitFor(() => expect(arrows()).toHaveLength(1))
+    await expect(arrows()[0]).toHaveAttribute('data-from', String(source.instanceId))
+    await expect(arrows()[0]).toHaveAttribute('data-to', String(cookie.instanceId))
+    await show(mount, {
+      ...board,
+      battlefield: [{ ...source, tapped: false }, { ...cookie, powerToughness: '2/2' }, food],
+    })
+    await waitFor(() => expect(arrows()).toHaveLength(0))
   },
 }
 
