@@ -102,7 +102,7 @@ export function selectionPrompt(message: GREToClientMessage): PromptFamily | nul
       : openStaticChoiceIds(staticList).map((id) => ({ id, weight: undefined }))
   const offered = new Set(domain.map(({ id }) => id))
   const bounds = selectionBounds(limits, weighted)
-  const wording = selectionWording(outerPrompt, isCost, req, minSel, maxSel, bounds.weightMin)
+  const wording = selectionWording(outerPrompt, isCost, limits, minSel, maxSel, bounds.weightMin)
   const sourceId =
     outerPrompt === PROMPT_IDS.SELECT_N_LEGEND_RULE
       ? undefined
