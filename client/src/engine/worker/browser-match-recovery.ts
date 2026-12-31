@@ -10,7 +10,7 @@ import {
 } from '@engine/generated/gre'
 import { decodeMessage } from '@engine/wire/gre-proto'
 import { buildBootstrapMessages } from '@engine/wire/gre-bootstrap'
-import { DECISION_REQUEST_TYPES } from '@engine/wire/gre-decisions'
+import { ANSWERED_REQUEST_TYPES, DECISION_REQUEST_TYPES } from '@engine/wire/gre-decisions'
 import { BrowserReplayCollector } from '@engine/replay/browser-replay-collector'
 import type { TranscriptBundle } from '@engine/replay/gre-transcript'
 import type { BrowserEngine, BrowserMatch } from './browser-engine'
@@ -236,15 +236,6 @@ export async function journalPlan(
 /** The opening handshake counts as one move, as does each later resync. */
 export const replayMoveCount = (plan: ReplayPlan) => 1 + plan.prefix.length + plan.tail.length
 
-/** Every request a save can stand at, for telling which one a replay reached. */
-const SAVED_REQUEST_TYPES = new Set<number>([
-  ...DECISION_REQUEST_TYPES,
-  GREMessageType.SelectReplacementReq,
-  GREMessageType.NumericInputReq,
-  GREMessageType.SearchFromGroupsReq,
-  GREMessageType.StringInputReq,
-])
-
 /**
  * Rebuild through the plan's target, check it, send the tail, and hand back the board for the
  * store. `history` is every GRE message the replay delivered before the resync, so the client can
@@ -283,7 +274,7 @@ export async function replayBrowserMatch(
   /** The replay stands at a request of another type, or at the saved type with other content. */
   const requestDiffers = (type: number | undefined, replayed: GREToClientMessage[]) =>
     differs('decision-differs', undefined, {
-      found: latestDecision(replayed, SAVED_REQUEST_TYPES)?.type === type ? 'changed' : 'absent',
+      found: latestDecision(replayed, ANSWERED_REQUEST_TYPES)?.type === type ? 'changed' : 'absent',
       request: Object.entries(GREMessageType).find(([, value]) => value === type)?.[0] ?? 'unknown',
     })
   if (crossBuild) {
@@ -531,11 +522,11 @@ export async function replayBrowserMatch(
     }
     const seen = latestDecision(
       [...history, ...batches.slice(0, resyncIndex).flatMap((batch) => batch.messages)],
-      SAVED_REQUEST_TYPES,
+      ANSWERED_REQUEST_TYPES,
     )
     // One already answered is no longer open, and the engine then has none to send again.
     const open = seen && seen.msgId !== answered ? seen : undefined
-    const reopened = latestDecision(resync, SAVED_REQUEST_TYPES)
+    const reopened = latestDecision(resync, ANSWERED_REQUEST_TYPES)
     if (JSON.stringify(open && decision(open)) !== JSON.stringify(reopened && decision(reopened))) {
       throw requestDiffers(open?.type, resync)
     }

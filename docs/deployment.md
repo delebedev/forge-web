@@ -100,6 +100,7 @@ rule](ci.md#releases-that-start-by-themselves) also says what stops them. A rele
 - **A state directory** (`LEYLINE_PATHS_STATE`) on a local disk that supports hard links. It outlives every
   release. Back it up: it holds `player.db` (accounts, decks, course records) and `replays/`,
   the recorded games not yet archived. `tables.json` is there only between a stop and the next start.
+  `player-counts.db` holds today's [player count](signals.md#players) and needs no backup.
 - **A log directory** (`LEYLINE_LOG_DIR`).
 - **A proxy in front** that ends HTTPS. [The proxy](#the-proxy) says what it must do.
 

@@ -5,6 +5,9 @@ import { DeviceIdSchema } from './device-id.ts'
 /** Longer times are sent as this: a page can sleep for days. */
 export const MAX_HEALTH_MS = 60 * 60 * 1000
 export const MAX_HEALTH_TURN = 1000
+export const MAX_HEALTH_WAITS = 10_000
+/** A wait this long sends `game.slow`. */
+export const SLOW_GAME_WAIT_MS = 30_000
 
 /** Reasons a start was turned down. Nothing broke, so such a message names neither browser nor account. */
 export const REFUSALS = ['deck-rejected', 'stale-release', 'unsupported'] as const
@@ -16,7 +19,8 @@ const browser = {
   browser: z.enum(['Edge', 'Opera', 'Firefox', 'Chrome', 'Safari', 'unknown']),
   browser_version: z.string().regex(/^(\d{1,4}|unknown)$/),
   os: z.enum(['Android', 'iOS', 'macOS', 'Windows', 'ChromeOS', 'Linux', 'unknown']),
-  device: z.enum(['desktop', 'mobile']),
+  /** `mobile`: a phone or tablet, from a page of an older release. */
+  device: z.enum(['desktop', 'phone', 'tablet', 'mobile']),
 }
 
 const page = {
@@ -76,10 +80,29 @@ export const RuntimeHealthDetailSchema = z
   .partial()
 export type RuntimeHealthDetail = z.infer<typeof RuntimeHealthDetailSchema>
 
+/** The stored game. */
+const matchId = z
+  .string()
+  .regex(/^browser-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/)
+
+const waits = z.number().int().min(0).max(MAX_HEALTH_WAITS).optional()
+
 /** Every field is a number, a value from a fixed list, or an id of a fixed shape. */
 const gameHealthInputs = z.discriminatedUnion('event', [
   /** The board can be played, once per game; a resumed game sends none. */
-  z.strictObject({ event: z.literal('game.ready'), ...page, load_ms: ms }),
+  z.strictObject({
+    event: z.literal('game.ready'),
+    ...page,
+    load_ms: ms,
+    /**
+     * What the load waited for: nothing (`running`: the engine was up), the engine starting from
+     * files the browser had (`saved`), or their download first (`downloaded`). Missing when this
+     * page runs no engine (a table's guest), the browser does not say, or the page is older.
+     */
+    engine: z.enum(['running', 'saved', 'downloaded']).optional(),
+    /** Only to count players. The server never logs it. */
+    device_id: DeviceIdSchema.optional(),
+  }),
   z.strictObject({
     event: z.literal('game.failed'),
     ...page,
@@ -106,11 +129,8 @@ const gameHealthInputs = z.discriminatedUnion('event', [
      * for a saved or refused game and for `host`. A page of an older release sends none.
      */
     first_in_tab: z.boolean().optional(),
-    /** The stored game. A table's guest may not know it yet. */
-    match_id: z
-      .string()
-      .regex(/^browser-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/)
-      .optional(),
+    /** A table's guest may not know it yet. */
+    match_id: matchId.optional(),
     /** Whom to write to about it. Left out of a refusal, when the browser cannot keep an id, and by an older page. */
     device_id: DeviceIdSchema.optional(),
   }),
@@ -129,7 +149,28 @@ const gameHealthInputs = z.discriminatedUnion('event', [
      * may be another person's, so there the wait ends with the game's next message.
      */
     max_wait_ms: ms,
+    /** How many such waits lasted 10, 30 and 60 seconds or more. An older page sends none. */
+    waits_10s: waits,
+    waits_30s: waits,
+    waits_60s: waits,
   }),
+  /**
+   * A wait (as in `max_wait_ms`) passed 30 seconds, sent while it still lasts, so also for a player
+   * who then leaves. Once per game and page.
+   */
+  z.strictObject({
+    event: z.literal('game.slow'),
+    ...page,
+    turn: z.number().int().min(0).max(MAX_HEALTH_TURN),
+    /** The page was in the background during the wait, where a browser may slow or stop the engine. */
+    hidden: z.boolean(),
+    match_id: matchId.optional(),
+  }),
+  /**
+   * The browser killed the page in the middle of a game, told by the tab when it comes back. Tables
+   * and linked positions keep no mark of a running game, so they never send it.
+   */
+  z.strictObject({ event: z.literal('game.vanished'), ...page }),
   /** What came of a deck list pasted into the import box, each result once per page load. */
   z.strictObject({
     event: z.literal('deck.import'),

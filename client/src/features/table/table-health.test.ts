@@ -227,6 +227,8 @@ test("the host's page and a guest's page each send ready and ended for their own
   finish()
   Socket.last.say(lobby(HOST, { how: 'won', game: 1, name: 'Seat 1' }))
   expect(outcomes()).toEqual(['game.ready', 'game.ended'])
+  // Only the host's page runs an engine.
+  expect(sent[0]).toMatchObject({ engine: 'running' })
   room.dispose()
 
   sent = []
@@ -234,6 +236,7 @@ test("the host's page and a guest's page each send ready and ended for their own
   finish()
   Socket.last.say(lobby(GUEST, { how: 'won', game: 1, name: 'Seat 1' }))
   expect(outcomes()).toEqual(['game.ready', 'game.ended'])
+  expect(sent[0]).not.toHaveProperty('engine')
   expect(sent[1]).toMatchObject({ game_type: 'constructed', turn: 7 })
 
   // The next game at the same table is another one.

@@ -19,6 +19,7 @@ import { Logger, configureLogging } from './platform/log.ts'
 import { ReplayArchive, s3Bucket } from './replays/archive.ts'
 import { MatchReplayStore } from './replays/store.ts'
 import { closeErrorReporting, installErrorReporting } from './platform/reporting.ts'
+import { PlayerCounts } from './player-counts.ts'
 import { cardImagesFile } from './platform/resources.ts'
 
 const env = process.env
@@ -49,6 +50,7 @@ const replays = new MatchReplayStore({
   maxBytes: web.replayMaxBytes,
   maxMatchBytes: web.replayMaxMatchBytes,
 })
+const players = new PlayerCounts(join(config.stateDir, 'player-counts.db'))
 const archive = web.replayArchive && new ReplayArchive(replays, s3Bucket(web.replayArchive))
 const auth = new WebAuth({
   db,
@@ -72,6 +74,7 @@ const server = startHttpServer(
     decks,
     courseRecords: new CourseRecordStore(db),
     replays,
+    players,
     replayArchive: archive,
     operatorToken: web.replayOperatorToken,
     browserErrorsDsn: web.browserErrorsDsn,
@@ -86,7 +89,10 @@ const server = startHttpServer(
   },
 )
 new Logger('io.ktor.server.Application').info(`Responding at http://${web.host}:${server.port}`)
-startServerState(config.stateDir, () => auth.newAccounts())
+startServerState(config.stateDir, {
+  newAccounts: () => auth.newAccounts(),
+  players: () => players.counts(),
+})
 replays.startMaintenance()
 // An older server may still write to the state folder. What it wrote since the start is indexed here, and only
 // then may games be archived and removed.
@@ -102,6 +108,7 @@ const stop = async () => {
   multiplayer.stop()
   await server.stop()
   db.close()
+  players.close()
   await closeErrorReporting()
   process.exit(0)
 }

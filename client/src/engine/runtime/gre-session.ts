@@ -640,6 +640,7 @@ export class GreSessionStore {
         await launch.checkBrowserSetup(connectedEngine, config)
         signal?.throwIfAborted()
       }
+      gameHealth.engineAsked()
       const match = await connectedEngine.createMatch(...launch.browserLaunch(config))
       signal?.throwIfAborted()
       if (generation !== this.browserLaunchGeneration || this.browserEngine !== connectedEngine) {
@@ -710,6 +711,7 @@ export class GreSessionStore {
   }
 
   private onBrowserEvent = (event: BrowserEngineEvent): void => {
+    gameHealth.engineEvent(event)
     const recovery = this.browserRecoveryClock
     if (recovery && (event.event === 'module-verified' || event.event === 'module-compiling')) {
       // A slow compile (up to ENGINE_RUNTIME.moduleCompileLimitMs) pushes the recovery's

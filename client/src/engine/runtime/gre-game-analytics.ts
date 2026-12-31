@@ -1,6 +1,8 @@
 import { ActionType } from '@engine/generated/gre'
 import type { GREToClientMessage } from '@engine/generated/gre'
+import { ANSWERED_REQUEST_TYPES } from '@engine/wire/gre-decisions'
 import type { GameOutcome } from '@engine/state/gre-outcome'
+import { SLOW_GAME_WAIT_MS } from '@contract/game-health'
 import type { BoardWeight } from '@engine/state/board-weight'
 import {
   SLOW_WAIT_MS,
@@ -15,7 +17,13 @@ import {
 } from '@shared/observability/analytics'
 import { telemetry } from '@shared/observability/telemetry'
 import { rememberConstructedOpponent } from '@shared/cards/previous-constructed-opponent'
-import { gameHealth, type GameResult, type HealthGame } from './game-health'
+import {
+  gameHealth,
+  noWaits,
+  type GameResult,
+  type GameWaits,
+  type HealthGame,
+} from './game-health'
 import { liveMatchMarkers, type LiveMatchMarkers } from './browser-match-marker'
 import type { GreStoreObserver } from './gre-store-events'
 import { attemptVisibility } from './page-visibility'
@@ -102,10 +110,14 @@ export class GameAnalytics implements Required<
   private board: BoardWeightAnalytics | null = null
   private lastResponseAt = 0
   private lastDecisionAt = 0
-  // For `game.ended`: the longest wait of the whole game, and the answer a crash left open.
-  private longestWaitMs = 0
+  // For `game.ended`: the waits of the whole game, and the answer a crash left open.
+  private waits: GameWaits = noWaits()
   private openAnswerAt = 0
   private waitedOn: string | undefined
+  // For `game.slow`: runs from the player's answer until the next decision.
+  private slowTimer: ReturnType<typeof setTimeout> | undefined
+  private hiddenAtAnswer = 0
+  private turn = 0
   private readonly now: () => number
   private readonly liveMatches: LiveMatchMarkers
   private readonly readBoard: () => BoardWeight | null
@@ -151,6 +163,7 @@ export class GameAnalytics implements Required<
   }
 
   sessionBegun(continued = false): void {
+    clearTimeout(this.slowTimer)
     this.matchId = ''
     this.gameContext = null
     this.game = null
@@ -175,6 +188,7 @@ export class GameAnalytics implements Required<
 
   /** A torn-down session's board belongs to no later attempt. */
   sessionCleared(): void {
+    clearTimeout(this.slowTimer)
     this.board = null
   }
 
@@ -197,7 +211,8 @@ export class GameAnalytics implements Required<
     this.table = config.privateMatch === true && config.execution !== 'browser'
     // A table's guest rejoins the same game over a new source.
     if (!continued && !(this.table && id && id === this.waitedOn)) {
-      this.longestWaitMs = 0
+      this.waits = noWaits()
+      this.turn = 0
       this.openAnswerAt = 0
       this.conceded = false
     }
@@ -227,7 +242,7 @@ export class GameAnalytics implements Required<
   foundOut(turn: number): void {
     if (this.game) {
       this.completed = true
-      gameHealth.foundOut(this.game, this.result(null, true), turn, this.longestWaitMs)
+      gameHealth.foundOut(this.game, this.result(null, true), turn, this.waits)
     }
   }
 
@@ -250,7 +265,7 @@ export class GameAnalytics implements Required<
     this.weighBoard(true, this.now())
     this.closeCrashWait(this.now())
     if (this.game) {
-      gameHealth.ended(this.game, this.result(outcome, out), turn, this.longestWaitMs)
+      gameHealth.ended(this.game, this.result(outcome, out), turn, this.waits)
     }
     if (!this.gameContext) {
       return
@@ -298,6 +313,7 @@ export class GameAnalytics implements Required<
   }
 
   turnReached(turn: number): void {
+    this.turn = turn
     if (
       !TURN_MILESTONES.has(turn) ||
       this.turnMilestones.has(turn) ||
@@ -319,12 +335,29 @@ export class GameAnalytics implements Required<
     // Still playing, so an earlier concession never reached the engine.
     this.conceded = false
     this.lastResponseAt = this.now()
+    if (this.completed) {
+      return
+    }
+    this.hiddenAtAnswer = attemptVisibility.snapshot().hiddenMs
+    clearTimeout(this.slowTimer)
+    this.slowTimer = setTimeout(() => this.tellSlow(), SLOW_GAME_WAIT_MS)
   }
 
-  framesFolded(_messages: GREToClientMessage[], ready: boolean, shown = ready): void {
+  private tellSlow(): void {
+    if (this.game) {
+      const { hidden, hiddenMs } = attemptVisibility.snapshot()
+      gameHealth.slow(this.game, this.turn, hidden || hiddenMs > this.hiddenAtAnswer)
+    }
+  }
+
+  framesFolded(messages: GREToClientMessage[], ready: boolean, shown = ready): void {
+    const asked = messages.some(({ type }) => ANSWERED_REQUEST_TYPES.has(type ?? 0))
+    if (asked) {
+      clearTimeout(this.slowTimer)
+    }
     this.lastFoldedAt = this.now()
     if (this.browserBoardReady && !this.completed) {
-      this.weighBoard(ready || this.table, this.lastFoldedAt)
+      this.weighBoard(ready || asked || this.table, this.lastFoldedAt)
     }
     if ((this.table ? shown : ready) && !this.browserBoardReady && this.game?.statsId) {
       this.browserBoardReady = true
@@ -360,9 +393,17 @@ export class GameAnalytics implements Required<
   /** The answer before a crash waited until the retry brought the next decision, or the end. */
   private closeCrashWait(at: number): void {
     if (this.openAnswerAt > 0) {
-      this.longestWaitMs = Math.max(this.longestWaitMs, Math.round(at - this.openAnswerAt))
+      this.waited(Math.round(at - this.openAnswerAt))
       this.openAnswerAt = 0
     }
+  }
+
+  private waited(ms: number): void {
+    const { waits } = this
+    waits.longestMs = Math.max(waits.longestMs, ms)
+    waits.over10s += ms >= 10_000 ? 1 : 0
+    waits.over30s += ms >= 30_000 ? 1 : 0
+    waits.over60s += ms >= 60_000 ? 1 : 0
   }
 
   /** Raises the board's peaks; a decision (or the game's end) after a player's response ends a wait. */
@@ -381,10 +422,11 @@ export class GameAnalytics implements Required<
     if (!decision) {
       return
     }
+    clearTimeout(this.slowTimer)
     if (this.lastResponseAt > this.lastDecisionAt) {
       const waitMs = Math.min(IDLE_CAP_MS, Math.round(at - this.lastResponseAt))
       board.maxWaitMs = Math.max(board.maxWaitMs, waitMs)
-      this.longestWaitMs = Math.max(this.longestWaitMs, waitMs)
+      this.waited(waitMs)
       board.slowWaits += waitMs >= SLOW_WAIT_MS ? 1 : 0
     }
     this.lastDecisionAt = at
