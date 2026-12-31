@@ -168,6 +168,13 @@
   color:var(--muted);
 }
 .finalReview strong {color:var(--ink);font-size:16px}
+.finalReview[data-loss-review] {
+  box-sizing:border-box;
+  padding:8px;
+  background:var(--public-surface);
+  border:1px solid var(--public-line);
+  border-radius:6px;
+}
 .finalReview button {margin-top:6px;min-height:44px;background:#151921be;color:var(--ink);border:1px solid #ffffff35;border-radius:6px;font:600 15px var(--public-body);cursor:pointer}
 .finalReview button:hover {border-color:var(--accent)}
 .board[data-final-board] :global(#decision),

@@ -1,11 +1,45 @@
 import { ResultReason } from '@engine/generated/gre'
 import type { BoardSnapshot } from '@engine/runtime/snapshot'
-import { finalBoardDetail, reachedLimit, type GameOutcome } from '@engine/state/gre-outcome'
+import {
+  finalBoardDetail,
+  LossReason,
+  reachedLimit,
+  type GameOutcome,
+} from '@engine/state/gre-outcome'
 import { commanderDamageFrom } from '@engine/state/seat-state'
 import { commanderNames, winnerName, type PlayerNames } from './player-names'
 
 type DamageTotal = { seat: number; name: string; damage: number; limit: number }
-type Summary = { title: string; detail?: string; totals?: DamageTotal[] }
+type Summary = { title: string; detail?: string; lossDetail?: string; totals?: DamageTotal[] }
+
+function seatLossDetail(board: BoardSnapshot, outcome: GameOutcome, names: PlayerNames) {
+  const { lossReasons } = board
+  if (!lossReasons || outcome.reason !== ResultReason.Game) {
+    return
+  }
+  const seats =
+    outcome.viewerResult === 'loss'
+      ? [board.viewerSeatId]
+      : (board.seatBoards?.flatMap(({ player }) =>
+          player.isViewer || player.teamId === outcome.viewerTeamId ? [] : [player.seatId],
+        ) ?? [board.opponentSeatId])
+  return seats
+    .flatMap((seat) => {
+      const you = seat === board.viewerSeatId
+      const name = you
+        ? 'You'
+        : (names.get(seat) ?? (board.seatBoards ? `Seat ${seat}` : 'Your opponent'))
+      switch (lossReasons[seat]) {
+        case LossReason.Poison:
+          return [`${name} lost to poison.`]
+        case LossReason.DrawFromEmptyLibrary:
+          return [`${name} lost after trying to draw from an empty library.`]
+        default:
+          return []
+      }
+    })
+    .join(' ')
+}
 
 // A total describes damage, not the cause or order of eliminations. Never combine partners.
 function commanderFinish(board: BoardSnapshot, names: PlayerNames) {
@@ -54,6 +88,14 @@ export function resultSummary(
   }
   if (viewerResult === 'draw') {
     return { title, detail: reason === ResultReason.Loop ? 'The game ended in a loop.' : undefined }
+  }
+  const lossDetail = seatLossDetail(board, outcome, labels)
+  if (lossDetail) {
+    return {
+      title,
+      detail: winner ? `${winner} won the game. ${lossDetail}` : lossDetail,
+      lossDetail,
+    }
   }
   const won = viewerResult === 'win'
   if (winner) {

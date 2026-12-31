@@ -529,6 +529,7 @@ export class GreStore {
       decisionSeatId: displayTurn.decisionSeatId,
       gameOver: this.gameOver,
       outcome: this.outcome,
+      lossReasons: this.state.lossReasons,
       prompt: presentation && this.cursor.holdingPresentation() ? null : this.prompt,
       viewerSeatId: this.viewerSeatId,
       currentMatchId: this.currentMatchId,

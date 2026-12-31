@@ -1,13 +1,23 @@
 import { outcomeDetail, outcomeTitle, type ViewerResult } from './gre-labels'
+import { annotationDetail, annotationHasType, annotationVisibleToViewer } from './gre-records'
 import type { SeatMarker } from './seat-state'
 import {
+  AnnotationType,
   MatchScope,
   PlayerStatus,
   ResultReason,
   ResultType,
+  type GameStateMessage,
   type IntermissionReq,
   type ResultSpec,
 } from '../generated/gre'
+
+export const LossReason = {
+  Poison: 'SBA_Poison',
+  DrawFromEmptyLibrary: 'SBA_DrawFromEmptyLib',
+} as const
+
+export type SeatLossReasons = Readonly<Partial<Record<number, string | number>>>
 
 export type GameOutcome = {
   resultType: number
@@ -17,6 +27,35 @@ export type GameOutcome = {
   viewerResult: ViewerResult
   title: string
   detail: string
+}
+
+/** An elimination belongs to its seat for the rest of this game. */
+export function foldLossReasons(
+  previous: SeatLossReasons,
+  gsm: GameStateMessage,
+  viewerSeatId: number,
+): SeatLossReasons {
+  let next: Partial<Record<number, string | number>> | undefined
+  for (const row of [...(gsm.annotations ?? []), ...(gsm.persistentAnnotations ?? [])]) {
+    if (
+      !annotationHasType(row, AnnotationType.LossOfGame) ||
+      !annotationVisibleToViewer(row, viewerSeatId)
+    ) {
+      continue
+    }
+    const detail = annotationDetail(row, 'reason')
+    const reason = detail?.valueString?.[0] || detail?.valueInt32?.[0] || detail?.valueUint32?.[0]
+    if (!reason) {
+      continue
+    }
+    for (const seat of row.affectedIds ?? []) {
+      if (seat > 0 && (next ?? previous)[seat] !== reason) {
+        next ??= { ...previous }
+        next[seat] = reason
+      }
+    }
+  }
+  return next ?? previous
 }
 
 export function reachedLimit(
