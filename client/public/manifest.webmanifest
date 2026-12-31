@@ -34,10 +34,10 @@
       "description": "Pick a deck and start a game"
     },
     {
-      "name": "About",
-      "short_name": "About",
-      "url": "/about",
-      "description": "Learn about Forge Web"
+      "name": "Puzzles",
+      "short_name": "Puzzles",
+      "url": "/puzzles",
+      "description": "Solve a Magic puzzle"
     }
   ],
   "scope": "/",
