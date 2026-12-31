@@ -4,7 +4,7 @@ import { parseGreCardMeta } from '@engine/runtime/gre-card-meta'
 import { RemoteMatchSource } from '@engine/runtime/remote-match-source'
 import type { CardMeta } from '@engine/state/gre-view-types'
 import type { TablePeer } from '@contract/table-wire'
-import { sessionStore } from '@shared/browser-storage'
+import { localStore } from '@shared/browser-storage'
 import type { TablePacket } from './table-link'
 
 const HOST_SEAT = 1
@@ -12,7 +12,7 @@ const CATALOG_PAGE = 80
 const CATALOG_WAIT_MS = 15_000
 /** The host's engine may still be loading when the first list arrives. */
 const CHECK_WAIT_MS = 90_000
-/** This tab's latest game that statistics count, so a reload does not count it again. */
+/** This browser's latest seat in a game that statistics count: a reload or another tab takes it back. */
 const COUNTED_KEY = 'forge-table-counted'
 
 export class TableGuest {
@@ -53,8 +53,9 @@ export class TableGuest {
   ): void {
     this.reset()
     this.game = game
-    const counted = sessionStore.getItem(COUNTED_KEY) === matchId
-    sessionStore.setItem(COUNTED_KEY, matchId)
+    const seat = `${matchId}:${player}`
+    const counted = localStore.getItem(COUNTED_KEY) === seat
+    localStore.setItem(COUNTED_KEY, seat)
     const source = new RemoteMatchSource((bytes) => this.send({ kind: 'frame', game, bytes }))
     this.source = source
     greStore.connectSource(source, {

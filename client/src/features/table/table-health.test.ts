@@ -570,7 +570,7 @@ test('a guest’s game counts in statistics at its first board, not again after 
     Socket.last.say(table(GUEST, 'starting'))
     room.dispose()
 
-    // Reloaded during the deal: the first board comes to a page that never saw the start.
+    // Reloaded during the deal, or opened again in another tab: this page never saw the start.
     open()
     Socket.last.say(table(GUEST, 'playing'))
     Socket.last.play(1, game)
@@ -594,6 +594,7 @@ test('a table page sends each player’s own game to statistics and nothing else
   const page = globalThis as { umami?: unknown }
   const events: [string, Record<string, unknown>][] = []
   const playThrough = () => {
+    fold(fullGameState(1, { turnInfo: { turnNumber: 10 } }))
     const { events } = greStore as unknown as { events: { emit(...event: unknown[]): void } }
     events.emit('actionSent', ActionType.Cast)
     finish()
@@ -620,12 +621,16 @@ test('a table page sends each player’s own game to statistics and nothing else
     await mock.module('@shared/observability/private-path', () => path)
   }
   expect(events.map(([name, data]) => [name, data['table_role']])).toEqual(
-    ['host', 'guest'].flatMap((role) =>
-      ['game-start', 'game-first-action', 'game-complete'].map((name) => [name, role]),
-    ),
+    ['host', 'guest'].flatMap((role) => [
+      ['game-start', role],
+      ['turn-10', undefined],
+      ['game-first-action', role],
+      ['game-complete', role],
+    ]),
   )
-  const [host, guest] = [events[0]![1], events[3]![1]]
+  const [host, guest] = [events[0]![1], events[4]![1]]
   expect([host['table_size'], guest['table_size']]).toEqual([2, undefined])
+  expect(events[5]![1]).toEqual({ attempt_id: guest['attempt_id'] })
   expect(guest['match_id']).not.toBe(host['match_id'])
   expect(JSON.stringify(events)).not.toContain('browser-3')
 })

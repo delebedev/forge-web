@@ -20,7 +20,7 @@ export const EVENTS = {
   GAME_START: 'game-start',
   GAME_COMPLETE: 'game-complete',
   GAME_FIRST_ACTION: 'game-first-action',
-  TURN_MILESTONE: 'turn-milestone',
+  TURN_TEN: 'turn-10',
   BROWSER_LIFECYCLE: 'browser-lifecycle',
   ENGINE_UNSUPPORTED: 'engine-unsupported',
   BOARD_GRAPHICS: 'board-graphics',
@@ -680,7 +680,16 @@ export function track(name: string, data: AnalyticsProps = {}): void {
       rollout: ROLLOUT,
     }
     payload['traffic'] = analyticsTraffic()
-    const result = window.umami.track(name, payload)
+    send(name, payload)
+  } catch {
+    // Analytics is optional and must never interrupt a game action.
+  }
+}
+
+/** `payload` as it is, without the fields `track` adds to every event. */
+function send(name: string, payload: AnalyticsProps): void {
+  try {
+    const result = typeof window === 'undefined' ? undefined : window.umami?.track(name, payload)
     if (result instanceof Promise) {
       void result.catch(() => undefined)
     }
@@ -802,26 +811,9 @@ export function trackGameFirstAction(
   track(EVENTS.GAME_FIRST_ACTION, data)
 }
 
-export function trackTurnMilestone(
-  props: {
-    turn: number
-    gameType: string
-    format?: string
-    deckId?: string
-  } & ExecutionAnalyticsContext,
-): void {
-  const data: AnalyticsProps = {
-    turn: props.turn,
-    gameType: props.gameType,
-  }
-  if (props.format) {
-    data['format'] = props.format
-  }
-  if (props.deckId) {
-    data['deck_id'] = props.deckId
-  }
-  Object.assign(data, browserContextData(props))
-  track(EVENTS.TURN_MILESTONE, data)
+/** Sent for every long game, so it carries one field: `game-start` with this attempt has the rest. */
+export function trackTurnTen(attemptId: string): void {
+  send(EVENTS.TURN_TEN, { attempt_id: attemptId })
 }
 
 export function trackLogin(props: {

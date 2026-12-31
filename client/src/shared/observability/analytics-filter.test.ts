@@ -70,6 +70,18 @@ describe('production analytics filter', () => {
     }
   })
 
+  it('leaves turn 10 with its attempt alone, on every page, and still tags a release check', () => {
+    const turnTen = { url: '/play/game', name: 'turn-10', data: { attempt_id: 'a' } }
+    for (const path of ['/play/game', '/play/table']) {
+      const track = filter('forgeweb.app', false, false, false, undefined, path)
+      expect(track(turnTen)).toMatchObject({ tag: 'production' })
+      expect((track(turnTen) as { data: unknown }).data).toEqual({ attempt_id: 'a' })
+    }
+    expect(filter('forgeweb.app', true)(turnTen)).toMatchObject({ tag: 'smoke' })
+    const position = filter('forgeweb.app', false, false, false, undefined, '/play/position')
+    expect(position(turnTen)).toBe(false)
+  })
+
   it('counts an old invite as not found without exposing its code', () => {
     const track = filter('forgeweb.app', false, false, false, undefined, '/play/friend')
     const view = track({ url: '/play/friend#invite', title: 'invite' })
