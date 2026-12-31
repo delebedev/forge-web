@@ -2,6 +2,8 @@
   display: flex;
   flex-direction: column;
   min-height: 100svh;
+  position: relative;
+  isolation: isolate;
   --playtest-gutter: clamp(22px, 5.6vw, 80px);
   --playtest-start: max(var(--playtest-gutter), env(safe-area-inset-left));
   --playtest-end: max(var(--playtest-gutter), env(safe-area-inset-right));
@@ -29,13 +31,13 @@
   width: 100%;
   max-width: 1216px;
   margin-inline: auto;
-  padding: 58px var(--playtest-end) 58px var(--playtest-start);
+  padding: clamp(32px, 6vh, 58px) var(--playtest-end) clamp(32px, 6vh, 58px) var(--playtest-start);
 }
 
 .importer h1 {
   margin: 0;
   font: 600 clamp(42px, 5.3vw, 76px)/.99 var(--public-display);
-  letter-spacing: -.066em;
+  letter-spacing: -.055em;
   text-wrap: balance;
 }
 
@@ -66,6 +68,7 @@
 
 .field::placeholder {
   color: var(--public-muted);
+  opacity: .82;
 }
 
 .help {
@@ -73,7 +76,7 @@
   color: var(--public-muted);
   font-size: 13px;
   line-height: 1.45;
-  min-height: 2.9em;
+  min-height: 1.45em;
   overflow-wrap: anywhere;
 }
 
@@ -83,6 +86,8 @@
 
 .form .paste {
   width: 100%;
+  gap: 8px;
+  font-size: 16px;
 }
 
 .access {
@@ -98,17 +103,29 @@
   align-content: center;
   justify-items: center;
   width: 100%;
-  padding: 0 0 26px;
-  border: 1px solid var(--public-line);
-  border-radius: var(--public-radius);
-  background: radial-gradient(ellipse at 50% 36%, #70513255, transparent 73%), var(--public-field);
+  border: 0;
+  padding: 0;
+  background: transparent;
   color: var(--public-text);
   font: inherit;
   cursor: pointer;
 }
 
-.starter:not(:disabled):hover {
-  border-color: var(--public-muted);
+.illustration {
+  position: absolute;
+  inset: var(--public-header-height) 0 0 auto;
+  width: 64%;
+  height: calc(100% - var(--public-header-height));
+  object-fit: cover;
+  object-position: center 32%;
+  opacity: .52;
+  pointer-events: none;
+  z-index: -1;
+  mask-image: radial-gradient(ellipse 66% 63% at 72% 32%, black 12%, transparent 96%);
+}
+
+.starter:not(:disabled):hover .starterAction {
+  color: var(--public-accent);
 }
 
 .starter:disabled {
@@ -127,12 +144,12 @@
   top: 51%;
   left: 50%;
   display: block;
-  width: 39%;
+  width: 45%;
   height: auto;
   aspect-ratio: 488 / 680;
   border-radius: 5%;
   background: var(--public-surface);
-  box-shadow: 0 10px 26px #100b0980;
+  box-shadow: 0 14px 28px #100b09a6;
 }
 
 .cards img:first-child {
@@ -150,7 +167,9 @@
 
 .starterDetails {
   display: grid;
-  gap: 3px;
+  gap: 4px;
+  margin-top: 18px;
+  text-shadow: 0 1px 4px #1b1a19;
   text-align: center;
 }
 
@@ -160,12 +179,13 @@
 }
 
 .starterAction {
-  font-size: 18px;
+  font-size: 22px;
   font-weight: 600;
 }
 
 .starterAction span {
   margin-inline-start: 3px;
+  color: var(--public-accent);
 }
 
 .footer {
@@ -178,9 +198,9 @@
   .main {
     grid-template-columns: minmax(0, 1fr);
     align-content: start;
-    gap: 24px;
+    gap: clamp(18px, 4vh, 36px);
     max-width: 550px;
-    padding-block: 27px 16px;
+    padding-block: clamp(18px, 4.2vh, 42px) 16px;
   }
 
   .importer h1 {
@@ -206,23 +226,45 @@
   }
 
   .starter {
-    grid-template-columns: minmax(116px, 42%) minmax(0, 1fr);
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    min-height: clamp(112px, 18svh, 164px);
+    border-radius: var(--public-radius);
+    border: 1px solid var(--public-line);
+    grid-template-columns: minmax(0, 1fr) 43%;
     justify-items: start;
-    padding: 0 12px 0 0;
-    background: radial-gradient(ellipse at 20% 40%, #70513255, transparent 72%), var(--public-field);
+    padding: 0 0 0 16px;
+    background: var(--public-surface);
   }
 
-  .cards {
-    aspect-ratio: 1.3;
-  }
-
-  .cards img {
-    width: 39%;
-    box-shadow: 0 4px 10px #100b0999;
+  .illustration {
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    mask-image: linear-gradient(to right, #0001, #0004 42%, #000);
   }
 
   .starterDetails {
+    grid-area: 1 / 1;
     text-align: left;
+    margin: 0;
+    gap: 2px;
+  }
+
+  .cards {
+    grid-area: 1 / 2;
+    aspect-ratio: 1.3;
+    transform: translate(9%, 22%);
+  }
+
+  .cards img {
+    width: 60%;
+    box-shadow: 0 4px 10px #100b0999;
+  }
+
+  .starterName {
+    font-size: 13px;
   }
 
   .starterAction {
@@ -246,4 +288,11 @@
   .starterAction {
     font-size: 14px;
   }
+}
+
+@media (max-width: 780px) and (max-height: 730px) {
+  .main { padding-block: 16px 12px; gap: 16px; }
+  .intro { margin-block: 8px 12px; }
+  .form .field { min-height: 108px; height: 108px; }
+  .access { margin-top: 6px; }
 }

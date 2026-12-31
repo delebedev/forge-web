@@ -3,12 +3,12 @@ import { saveStoredDeck } from '@engine/runtime/gre-launch'
 import { ImportedDeckReview } from '@features/decks/ImportedDeckReview'
 import { useDeckListImport, type OpenedDeckList } from '@features/decks/use-deck-list-import'
 import type { DeckDetail } from '@shared/api/contracts'
-import { PRECONSTRUCTED_DECKS } from '@features/game-setup/preconstructed'
+import { COMMANDER_DECKS } from '@features/game-setup/preconstructed'
 import { setupPath } from '@features/game-setup/setup-game-start'
 import { commanderFormat } from '@features/game-setup/deck-size'
 import { SiteHeader } from '@shell/SiteHeader'
 import { cardPicture } from '@shared/cards/card-picture'
-import { scryfallUrl } from '@shared/cards/scryfall'
+import { artCropUrl, scryfallUrl } from '@shared/cards/scryfall'
 import { STORAGE_KEY_GAME_PLAYER } from '@shared/home'
 import { trackSetupDeckSelected } from '@shared/observability/analytics'
 import { useRouter } from '@shared/router'
@@ -17,9 +17,11 @@ import { TextArea } from '@shared/ui/Field'
 import { PLAYTEST_ACCESS, PLAYTEST_HEADING, PLAYTEST_HELP, PLAYTEST_INTRO } from './playtest-copy'
 import styles from './PlaytestPage.module.css'
 
-const EXAMPLE_LIST = '4 Lightning Bolt\n4 Monastery Swiftspear\n20 Mountain'
-const STARTER = PRECONSTRUCTED_DECKS.find(({ name }) => name === 'Gruul Devotion')!
-const STARTER_CARDS = ['Genesis Hydra', 'Dragonlord Atarka', 'Polukranos, World Eater']
+const EXAMPLE_LIST = '1 Giada, Font of Hope\n1 Archangel of Thune\n1 Serra Paragon'
+const STARTER = COMMANDER_DECKS.find(({ name }) => name === 'Giada - Angel Tribal')!
+// Giada's default image can be a landscape art card. Use the playable SNC 14 face.
+const GIADA_FACE =
+  'https://cards.scryfall.io/normal/front/b/a/bae077bd-fc8d-44d7-8c75-8dc8699c168e.jpg'
 
 export function PlaytestPage() {
   const { navigate } = useRouter()
@@ -132,6 +134,22 @@ export function PlaytestPage() {
               {message?.text ?? PLAYTEST_HELP}
             </p>
             <Button className={styles.paste} type="submit" disabled={busy}>
+              {!busy && !text.trim() && (
+                <svg
+                  aria-hidden="true"
+                  width="18"
+                  height="18"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.7"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <rect x="8" y="3" width="8" height="4" rx="1.5" />
+                  <path d="M8 5H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2M8 12h8m-8 4h5" />
+                </svg>
+              )}
               {busy ? 'Opening deck…' : text.trim() ? 'Review deck' : 'Paste deck list'}
             </Button>
           </form>
@@ -143,11 +161,21 @@ export function PlaytestPage() {
           onClick={() => choose(STARTER, 'starter')}
           disabled={busy}
         >
+          <img
+            className={styles.illustration}
+            src={artCropUrl(scryfallUrl({ name: 'Resplendent Angel' }))}
+            alt=""
+            decoding="async"
+          />
           <span className={styles.cards} aria-hidden="true">
-            {STARTER_CARDS.map((name) => (
+            {[
+              scryfallUrl({ name: 'Archangel of Thune' }),
+              GIADA_FACE,
+              scryfallUrl({ name: 'Serra Paragon' }),
+            ].map((face) => (
               <img
-                key={name}
-                src={cardPicture(scryfallUrl({ name }))}
+                key={face}
+                src={cardPicture(face)}
                 width="488"
                 height="680"
                 decoding="async"
@@ -156,9 +184,9 @@ export function PlaytestPage() {
             ))}
           </span>
           <span className={styles.starterDetails}>
-            <span className={styles.starterName}>{STARTER.name}</span>
+            <span className={styles.starterName}>Commander starter</span>
             <span className={styles.starterAction}>
-              Try a starter deck <span aria-hidden="true">→</span>
+              Try Giada’s Angels <span aria-hidden="true">→</span>
             </span>
           </span>
         </button>

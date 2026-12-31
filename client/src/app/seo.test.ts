@@ -12,7 +12,7 @@ test('public HTML and sitemap agree on canonical URLs without stale metadata', (
   const commander = renderHtml(home, initialPageMeta('/commander'))
   const playtest = renderHtml(home, initialPageMeta('/playtest'))
   expect(playtest).toContain('<h1>Playtest your MTG deck</h1>')
-  expect(playtest).toContain('export your deck as plain text')
+  expect(playtest).toContain('Export as text from Moxfield or Archidekt')
   expect(playtest).toContain('<link rel="canonical" href="https://forgeweb.app/playtest"')
   expect(sitemap()).toContain('<loc>https://forgeweb.app/playtest</loc>')
   expect(about).toContain('href="/playtest"')
