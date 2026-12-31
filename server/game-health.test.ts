@@ -202,6 +202,8 @@ test('the state line has the free disk and what the host can still give out', ()
   const players = () => ({
     hour: { registered: 3, guest: 4 },
     day: { registered: 30, guest: 40 },
+    lastHour: { registered: 5, guest: 6 },
+    lastDay: { registered: 50, guest: 60 },
   })
   logServerState(directory, { newAccounts: () => ({ week: 7, weekBefore: 5 }), players }, meminfo)
   expect(info).toHaveBeenCalledWith('Server state', {
@@ -214,6 +216,10 @@ test('the state line has the free disk and what the host can still give out', ()
     players_hour_guest: 4,
     players_day_registered: 30,
     players_day_guest: 40,
+    players_last_hour_registered: 5,
+    players_last_hour_guest: 6,
+    players_last_day_registered: 50,
+    players_last_day_guest: 60,
   })
   const locked = () => {
     throw new Error('database is locked')

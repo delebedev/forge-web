@@ -140,6 +140,7 @@ export class GameHealth {
   private retry: { game: HealthGame; reason: FaultReason } | null = null
   /** The table's latest game: a guest's board cannot tell who plays, so its size comes from here. */
   table: HealthGame | null = null
+  private readonly slowTold = new Set<string | undefined>()
   private readonly finished = new Set<string | undefined>()
   private readonly over = new Set<string | undefined>()
   private readonly shown = new Set<string | undefined>()
@@ -224,7 +225,9 @@ export class GameHealth {
 
   /** A wait passed `SLOW_GAME_WAIT_MS`. A game not started here yet, or already over, has none. */
   slow(game: HealthGame, turn: number, hidden: boolean): void {
-    if (this.shown.has(game.statsId) && !this.finished.has(game.statsId)) {
+    const { statsId } = game
+    if (this.shown.has(statsId) && !this.finished.has(statsId) && !this.slowTold.has(statsId)) {
+      this.slowTold.add(statsId)
       this.report(game, {
         event: 'game.slow',
         turn: bounded(turn, MAX_HEALTH_TURN),

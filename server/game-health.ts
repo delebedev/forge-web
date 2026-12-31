@@ -115,7 +115,7 @@ function counted(count: () => Record<string, number>): Record<string, number> {
 
 /**
  * Logs the free disk of the volume that holds `directory`, free memory, how many accounts are new
- * and how many people started a game in this hour and this day so far (UTC).
+ * and how many people started a game in this hour and day so far, and in the ones before (UTC).
  */
 export function logServerState(directory: string, counts: Counts, meminfo?: string): void {
   log.info('Server state', {
@@ -127,12 +127,18 @@ export function logServerState(directory: string, counts: Counts, meminfo?: stri
       return { new_accounts_week: week, new_accounts_week_before: weekBefore }
     }),
     ...counted(() => {
-      const { hour, day } = counts.players()
+      const { hour, day, lastHour, lastDay } = counts.players()
       return {
         players_hour_registered: hour.registered,
         players_hour_guest: hour.guest,
         players_day_registered: day.registered,
         players_day_guest: day.guest,
+        players_last_hour_registered: lastHour.registered,
+        players_last_hour_guest: lastHour.guest,
+        ...(lastDay && {
+          players_last_day_registered: lastDay.registered,
+          players_last_day_guest: lastDay.guest,
+        }),
       }
     }),
   })

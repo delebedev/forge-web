@@ -409,6 +409,9 @@ async function readCounted(response: Response, onBytes: (received: number) => vo
   return bytes.buffer
 }
 
+/** What `isSaved` says of the two large files a start needs: the engine module and the catalog. */
+let filesSaved: Promise<boolean | undefined>[] = []
+
 /**
  * Whether the browser still has this release file, for the start's health message; undefined when it
  * does not say. Asked beside the start, which never waits for the answer. WebKit's resource timing
@@ -449,7 +452,7 @@ async function loadEngine(data: CommandMessage): Promise<EngineModule> {
     Number.isSafeInteger(requestedLimit) && (requestedLimit as number) > 0
       ? (requestedLimit as number)
       : ENGINE_RUNTIME.moduleCompileLimitMs!
-  const moduleSaved = isSaved((release.runtimes?.wasm as { module?: unknown } | undefined)?.module)
+  filesSaved = [isSaved((release.runtimes?.wasm as { module?: unknown } | undefined)?.module)]
   await releaseAsset(WORKER_PATH)
   report('release-ready', { releaseId: release.releaseId })
   cardImages = await releaseJson('catalog/card-images.json.br')
@@ -518,7 +521,6 @@ async function loadEngine(data: CommandMessage): Promise<EngineModule> {
     clearInterval(tick)
   })
   moduleBytes = null
-  void moduleSaved.then((saved) => saved !== undefined && report('engine-files', { saved }))
   report('runtime-ready', { compileMs: compileMs() })
   initializeMark('facade-ready')
   return module
@@ -550,6 +552,7 @@ async function installCatalog(module: EngineModule): Promise<string> {
     module.addFile(`/str/${file}`, bytes)
     return { path: `/str/${file}`, bytes: bytes.byteLength }
   }
+  filesSaved.push(isSaved(`catalog/${manifest.archive.file}`))
   const archive = await resource(manifest.archive)
   const index = manifest.index && (await resource(manifest.index))
   let cardNames = null
@@ -579,6 +582,11 @@ async function installCatalog(module: EngineModule): Promise<string> {
       module.removeFile(asset.path)
     }
   }
+  void Promise.all(filesSaved).then((saved) => {
+    if (!saved.includes(undefined)) {
+      report('engine-files', { saved: !saved.includes(false) })
+    }
+  })
   report('initialized', version)
   return version
 }

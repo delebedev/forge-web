@@ -1,5 +1,5 @@
 import { expect, it, jest, spyOn } from 'bun:test'
-import { ActionType } from '@engine/generated/gre'
+import { ActionType, GREMessageType, type GREToClientMessage } from '@engine/generated/gre'
 import {
   previousConstructedOpponent,
   rememberConstructedOpponent,
@@ -9,6 +9,7 @@ import { gameHealth } from './game-health'
 import { GameAnalytics } from './gre-game-analytics'
 import { LiveMatchMarkers } from './browser-match-marker'
 import { fakeOrigin } from '../testing/live-match-origin'
+import { attemptVisibility } from './page-visibility'
 import type { GreStartConfig } from './start'
 
 it('only an actual new solo Constructed game with a ready-made opponent updates the prior pick', () => {
@@ -220,8 +221,12 @@ it('a game carried on after a crash keeps its start, first action and turns', ()
 
 it('a wait of 30 seconds is told once while it lasts, and the end counts every long wait', () => {
   jest.useFakeTimers()
-  const slow = spyOn(gameHealth, 'slow').mockImplementation(() => {})
-  const ended = spyOn(gameHealth, 'ended').mockImplementation(() => {})
+  const sent: Record<string, unknown>[] = []
+  const send = spyOn(gameHealth, 'send').mockImplementation(
+    (message) => void sent.push({ ...message }),
+  )
+  const visibility = spyOn(attemptVisibility, 'snapshot')
+  const slow = () => sent.filter(({ event }) => event === 'game.slow')
   try {
     const clock = { now: 1_000 }
     const board = { permanents: 3, tokens: 0, ownPermanents: 2, ownTokens: 0 }
@@ -234,45 +239,56 @@ it('a wait of 30 seconds is told once while it lasts, and the end counts every l
       clock.now += ms
       jest.advanceTimersByTime(ms)
     }
+    const play = (id: string) => {
+      analytics.sessionBegun()
+      analytics.gameStarted({ gameType: 'constructed', attemptId: id } as GreStartConfig, id)
+      analytics.framesFolded([], true)
+      analytics.turnReached(4)
+      pass(1_000)
+    }
     const wait = (ms: number) => {
       analytics.responseSent()
       pass(ms)
       analytics.framesFolded([], true)
       pass(1_000)
     }
-    analytics.sessionBegun()
-    analytics.gameStarted(
-      { gameType: 'constructed', attemptId: 'attempt-1' } as GreStartConfig,
-      'browser-1',
-    )
-    analytics.framesFolded([], true)
-    analytics.turnReached(4)
-    pass(1_000)
+    visibility.mockReturnValue({ hidden: false, hiddenMs: 0 })
+    play('slow-1')
     wait(12_000)
-    // The player's own thinking is no wait.
+    // The player's own thinking is no wait, whatever they are asked.
     pass(60_000)
-    expect(slow).not.toHaveBeenCalled()
+    analytics.responseSent()
+    analytics.framesFolded([{ type: GREMessageType.StringInputReq } as GREToClientMessage], false)
+    pass(60_000)
+    expect(slow()).toEqual([])
+    analytics.framesFolded([], true)
+    pass(1_000)
 
     analytics.responseSent()
     pass(30_000)
-    expect(slow).toHaveBeenCalledTimes(1)
-    expect(slow.mock.calls[0]!.slice(1)).toEqual([4, false])
+    const told = { turn: 4, hidden: false, match_id: 'slow-1' }
+    expect(slow()).toEqual([expect.objectContaining(told)])
     pass(5_000)
     analytics.framesFolded([], true)
     pass(1_000)
     wait(70_000)
-    expect(slow).toHaveBeenCalledTimes(1)
-
+    expect(slow()).toHaveLength(1)
     analytics.gameEnded(null, 9)
-    expect(ended.mock.calls[0]![3]).toEqual({
-      longestMs: 70_000,
-      over10s: 3,
-      over30s: 2,
-      over60s: 1,
-    })
+    expect(sent.at(-1)).toMatchObject({ event: 'game.ended', max_wait_ms: 70_000 })
+    expect(sent.at(-1)).toMatchObject({ waits_10s: 4, waits_30s: 3, waits_60s: 2 })
+
+    // A game resumed on the same page has been told, and another one was in the background.
+    play('slow-2')
+    analytics.responseSent()
+    visibility.mockReturnValue({ hidden: false, hiddenMs: 9_000 })
+    pass(30_000)
+    expect(slow()[1]).toMatchObject({ hidden: true, match_id: 'slow-2' })
+    play('slow-2')
+    wait(40_000)
+    expect(slow()).toHaveLength(2)
   } finally {
-    slow.mockRestore()
-    ended.mockRestore()
+    send.mockRestore()
+    visibility.mockRestore()
     jest.useRealTimers()
   }
 })

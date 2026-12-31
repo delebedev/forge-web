@@ -72,10 +72,11 @@ in the seven before, so a comparison needs no history.
 
 The state line also counts the different people who started a game this hour and this day so far, in
 UTC: `players_hour_registered`, `players_hour_guest`, `players_day_registered` and
-`players_day_guest`. The highest value of an hour or a day is its total. A guest is a browser, so one
+`players_day_guest`. The same four with `last_` before `hour` and `day` are the totals of the finished
+hour and day, the day's only in the first hour of the next. A guest is a browser, so one
 person with two browsers counts twice, and somebody who signs in between games counts once as each.
 A browser that keeps no id is not counted. The ids stay in `player-counts.db` on the server
-and are deleted with the first game of the next day.
+and are deleted an hour after their day ends.
 
 ## Deck import and browser messages
 
@@ -109,7 +110,8 @@ every field; the server drops a message with anything else in it.
 - `waits_10s`, `waits_30s` and `waits_60s` in `game.ended` count the waits at least that long; a wait
   of 60 seconds is in all three. Players who left are not in them.
 - `game.vanished`: the browser killed the page during a game, mostly for memory, and the tab came
-  back. A tab that never returns is not counted, nor is a table's game. The game is usually still
+  back. A tab that never returns is not counted, nor is a table's game or a linked
+  position, which the browser keeps no mark of. The game is usually still
   there to resume, so this is no `game.failed`.
 
 A table host's `reason=runtime` failure can include the command that reported it (`runtime_operation`)

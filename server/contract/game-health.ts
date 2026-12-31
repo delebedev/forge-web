@@ -167,8 +167,8 @@ const gameHealthInputs = z.discriminatedUnion('event', [
     match_id: matchId.optional(),
   }),
   /**
-   * The browser killed the page in the middle of a game, told by the tab when it comes back. Only
-   * games against the computer keep the mark this needs.
+   * The browser killed the page in the middle of a game, told by the tab when it comes back. Tables
+   * and linked positions keep no mark of a running game, so they never send it.
    */
   z.strictObject({ event: z.literal('game.vanished'), ...page }),
   /** What came of a deck list pasted into the import box, each result once per page load. */

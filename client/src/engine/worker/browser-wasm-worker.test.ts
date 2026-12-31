@@ -50,8 +50,8 @@ type Fixture = {
   engine?: FakeEngine
   /** Deliver each asset in chunks of this size. */
   chunkBytes?: number
-  /** The browser has every release file from an earlier visit. */
-  saved?: boolean
+  /** The release files the browser has from an earlier visit. */
+  saved?: string[]
   /** Deliver `.br` assets as stored, as a server that sends no `Content-Encoding: br` does. */
   undecodedDelivery?: boolean
   /**
@@ -201,7 +201,7 @@ async function wasmWorker(options: Fixture = {}) {
         return new Response('', { status: 404 })
       }
       if (init?.cache === 'only-if-cached') {
-        if (!options.saved) {
+        if (!options.saved?.includes(asset.path)) {
           throw new TypeError('Failed to fetch')
         }
         return new Response('')
@@ -933,12 +933,18 @@ test('a failed command names the thrown class whether or not the stack repeats i
   }
 })
 
-test('the worker says whether the browser had the engine saved, and asks without a download', async () => {
-  for (const saved of [true, false]) {
-    const worker = await wasmWorker({ saved })
+test('the worker says whether the browser had the engine and catalog saved, and asks without a download', async () => {
+  const [engine, catalog] = ['wasm/engine-wasm.wasm.br', 'catalog/cards.bin'] as const
+  for (const [files, saved] of [
+    [[engine, catalog], true],
+    [[engine], false],
+    [[catalog], false],
+  ] as const) {
+    const worker = await wasmWorker({ saved: [...files] })
     expect((await worker.initialize())?.result).toBe('catalog-1')
     expect(worker.events.find((e) => e.event === 'engine-files')?.data).toEqual({ saved })
-    expect(worker.requests['wasm/engine-wasm.wasm.br']).toBe(1)
+    expect(worker.requests[engine]).toBe(1)
+    expect(worker.requests[catalog]).toBe(1)
   }
 })
 

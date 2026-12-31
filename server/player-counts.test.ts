@@ -18,24 +18,27 @@ test('people count once an hour and once a day, also over a restart and beside a
   expect(next.counts()).toEqual({
     hour: { registered: 1, guest: 1 },
     day: { registered: 1, guest: 1 },
+    lastHour: { registered: 0, guest: 0 },
   })
   old.close()
 
-  now = Date.parse('2026-12-31T23:00:00Z')
+  now = Date.parse('2026-12-31T23:59:00Z')
   next.seen(null, 'browser-2')
   next.seen(null, 'browser-4')
-  expect(next.counts()).toEqual({
-    hour: { registered: 0, guest: 2 },
-    day: { registered: 1, guest: 2 },
-  })
-
-  now = Date.parse('2027-01-01T00:00:01Z')
+  // Those who came after the hour's and the day's last line are in the totals of the next one.
+  now = Date.parse('2027-01-01T00:02:00Z')
   next.seen('account', undefined)
   expect(next.counts()).toEqual({
     hour: { registered: 1, guest: 0 },
     day: { registered: 1, guest: 0 },
+    lastHour: { registered: 0, guest: 2 },
+    lastDay: { registered: 1, guest: 2 },
   })
-  now = Date.parse('2026-12-31T23:00:00Z')
+
+  now = Date.parse('2027-01-01T01:02:00Z')
+  expect(next.counts()).not.toHaveProperty('lastDay')
+  // The ids of the day before are gone.
+  now = Date.parse('2026-12-31T23:59:00Z')
   expect(next.counts().day).toEqual({ registered: 0, guest: 0 })
   next.close()
 })

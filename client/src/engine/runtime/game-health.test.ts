@@ -17,6 +17,7 @@ import {
   BrowserEngineFailure,
   type BrowserEngine,
 } from '../worker/browser-engine'
+import type { BrowserEngineEvent } from '../worker/browser-match-source'
 import * as recovery from '../worker/browser-match-recovery'
 import * as browserRelease from '../worker/browser-release'
 import { FrameChain } from '../worker/frame-chain'
@@ -53,9 +54,13 @@ let store: GreStore
 let saved: MemorySavedMatches
 let source: FakeSource
 let session: GreSessionStore
+/** What the engine tells while it makes a match. */
+let starting: [string, unknown?][]
 /** What the next engines do instead of making or replaying a match. */
 let deaths: Error[]
 let spies: { mockRestore(): void }[]
+/** The session's engine tells what it does. */
+let engineSays: (event: BrowserEngineEvent) => void
 
 const death = (detail: Partial<BrowserFailureDiagnostic> = {}) =>
   new BrowserEngineFailure('The engine stopped', {
@@ -69,10 +74,12 @@ const death = (detail: Partial<BrowserFailureDiagnostic> = {}) =>
 function newSession(config: GreStartConfig | null = null) {
   return new GreSessionStore(
     config,
-    () =>
-      ({
+    (onEvent) => {
+      engineSays = onEvent
+      return {
         releaseId: 'engine-a',
         createMatch: async (...[, , , , matchId]: Parameters<BrowserEngine['createMatch']>) => {
+          starting.forEach(([event, data]) => engineSays({ event, data, at: 0 }))
           const failure = deaths.shift()
           if (failure) {
             throw failure
@@ -88,7 +95,8 @@ function newSession(config: GreStartConfig | null = null) {
         fetchCardMeta: async () => new Map(),
         catalogVersion: async () => 'catalog',
         validatePuzzle: async () => ({ status: 'Loaded' }),
-      }) as unknown as BrowserEngine,
+      } as unknown as BrowserEngine
+    },
     {
       store,
       saved,
@@ -102,6 +110,7 @@ function newSession(config: GreStartConfig | null = null) {
 beforeEach(() => {
   sent = []
   deaths = []
+  starting = []
   sessionStore.removeItem('forgeweb:health:lost-on')
   saved = new MemorySavedMatches()
   store = offlineGreStore({ savedMatches: saved })
@@ -202,6 +211,16 @@ test('a game that plays through sends ready and ended once each', async () => {
   await crash()
   expect(outcomes()).toEqual(['game.ready', 'game.ended'])
   expect(sent[1]).toMatchObject({ turn: 9, game_type: 'constructed', ...size })
+})
+
+test('a real start passes on what its engine tells', async () => {
+  await start()
+  decide(1)
+  expect(sent.pop()).toMatchObject({ event: 'game.ready', engine: 'running' })
+  starting = [['engine-created'], ['engine-files', { saved: false }]]
+  await start()
+  decide(1)
+  expect(sent.pop()).toMatchObject({ event: 'game.ready', engine: 'downloaded' })
 })
 
 test('a game that ended says how, and a player who gave up conceded', async () => {

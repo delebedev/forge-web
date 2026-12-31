@@ -1,5 +1,6 @@
 import { ActionType } from '@engine/generated/gre'
 import type { GREToClientMessage } from '@engine/generated/gre'
+import { ANSWERED_REQUEST_TYPES } from '@engine/wire/gre-decisions'
 import type { GameOutcome } from '@engine/state/gre-outcome'
 import { SLOW_GAME_WAIT_MS } from '@contract/game-health'
 import type { BoardWeight } from '@engine/state/board-weight'
@@ -115,7 +116,6 @@ export class GameAnalytics implements Required<
   private waitedOn: string | undefined
   // For `game.slow`: runs from the player's answer until the next decision.
   private slowTimer: ReturnType<typeof setTimeout> | undefined
-  private slowTold = false
   private hiddenAtAnswer = 0
   private turn = 0
   private readonly now: () => number
@@ -212,7 +212,6 @@ export class GameAnalytics implements Required<
     // A table's guest rejoins the same game over a new source.
     if (!continued && !(this.table && id && id === this.waitedOn)) {
       this.waits = noWaits()
-      this.slowTold = false
       this.turn = 0
       this.openAnswerAt = 0
       this.conceded = false
@@ -336,7 +335,7 @@ export class GameAnalytics implements Required<
     // Still playing, so an earlier concession never reached the engine.
     this.conceded = false
     this.lastResponseAt = this.now()
-    if (this.completed || this.slowTold) {
+    if (this.completed) {
       return
     }
     this.hiddenAtAnswer = attemptVisibility.snapshot().hiddenMs
@@ -345,14 +344,16 @@ export class GameAnalytics implements Required<
   }
 
   private tellSlow(): void {
-    if (this.game && !this.slowTold) {
-      this.slowTold = true
+    if (this.game) {
       const { hidden, hiddenMs } = attemptVisibility.snapshot()
       gameHealth.slow(this.game, this.turn, hidden || hiddenMs > this.hiddenAtAnswer)
     }
   }
 
-  framesFolded(_messages: GREToClientMessage[], ready: boolean, shown = ready): void {
+  framesFolded(messages: GREToClientMessage[], ready: boolean, shown = ready): void {
+    if (messages.some(({ type }) => ANSWERED_REQUEST_TYPES.has(type ?? 0))) {
+      clearTimeout(this.slowTimer)
+    }
     this.lastFoldedAt = this.now()
     if (this.browserBoardReady && !this.completed) {
       this.weighBoard(ready || this.table, this.lastFoldedAt)
