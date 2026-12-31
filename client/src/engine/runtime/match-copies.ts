@@ -195,7 +195,7 @@ const SLOW_MS = 3_000
 
 /** Takes a copy while the player thinks: at the first decision of each turn that leaves the time. */
 export class MatchCopier {
-  private readonly take: () => Promise<EngineCopy | { refused: string }>
+  private readonly take: (begins: () => void) => Promise<EngineCopy | { refused: string }>
   private readonly keep: (copy: EngineCopy) => Promise<void>
   private readonly game: string
   private timer: ReturnType<typeof setTimeout> | undefined
@@ -209,7 +209,8 @@ export class MatchCopier {
 
   constructor(
     game: string,
-    take: () => Promise<EngineCopy | { refused: string }>,
+    /** Calls `begins` when the engine's turn comes, if the copy first waits behind other work. */
+    take: (begins: () => void) => Promise<EngineCopy | { refused: string }>,
     /** Rejects when copies cannot be kept: the copier then stops. */
     keep: (copy: EngineCopy) => Promise<void>,
     /** Where a match that was rebuilt stands. */
@@ -257,9 +258,9 @@ export class MatchCopier {
     const ended = markCopy(this.game)
     let taken = false
     const count = tallyOf(this.game)
-    const startedAt = performance.now()
+    let startedAt = performance.now()
     try {
-      const copy = await this.take()
+      const copy = await this.take(() => (startedAt = performance.now()))
       taken = true
       const endedAt = performance.now()
       const ms = endedAt - startedAt
