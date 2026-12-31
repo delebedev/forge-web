@@ -50,6 +50,8 @@ type Fixture = {
   engine?: FakeEngine
   /** Deliver each asset in chunks of this size. */
   chunkBytes?: number
+  /** The release files the browser has from an earlier visit. */
+  saved?: string[]
   /** Deliver `.br` assets as stored, as a server that sends no `Content-Encoding: br` does. */
   undecodedDelivery?: boolean
   /**
@@ -198,6 +200,12 @@ async function wasmWorker(options: Fixture = {}) {
       if (!asset) {
         return new Response('', { status: 404 })
       }
+      if (init?.cache === 'only-if-cached') {
+        if (!options.saved?.includes(asset.path)) {
+          throw new TypeError('Failed to fetch')
+        }
+        return new Response('')
+      }
       const request = requests[asset.path] ?? 0
       requests[asset.path] = request + 1
       const failure = options.network?.(asset.path, request)
@@ -332,7 +340,7 @@ test('the Wasm worker announces itself and initializes in the contract order', a
 
   const lifecycle = worker
     .names()
-    .filter((name) => !['download-progress', 'module-progress'].includes(name))
+    .filter((name) => !['download-progress', 'module-progress', 'engine-files'].includes(name))
   expect(lifecycle).toEqual([
     'worker-online',
     'command-start',
@@ -922,6 +930,21 @@ test('a failed command names the thrown class whether or not the stack repeats i
       browserFailureDetails(Object.assign(new Error(error), { name: 'BrowserEngineFailure' }))
         .exceptionClass,
     ).toBe('TypeError')
+  }
+})
+
+test('the worker says whether the browser had the engine and catalog saved, and asks without a download', async () => {
+  const [engine, catalog] = ['wasm/engine-wasm.wasm.br', 'catalog/cards.bin'] as const
+  for (const [files, saved] of [
+    [[engine, catalog], true],
+    [[engine], false],
+    [[catalog], false],
+  ] as const) {
+    const worker = await wasmWorker({ saved: [...files] })
+    expect((await worker.initialize())?.result).toBe('catalog-1')
+    expect(worker.events.find((e) => e.event === 'engine-files')?.data).toEqual({ saved })
+    expect(worker.requests[engine]).toBe(1)
+    expect(worker.requests[catalog]).toBe(1)
   }
 })
 

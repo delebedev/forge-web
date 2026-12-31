@@ -409,6 +409,33 @@ async function readCounted(response: Response, onBytes: (received: number) => vo
   return bytes.buffer
 }
 
+/** What `isSaved` says of the two large files a start needs: the engine module and the catalog. */
+let filesSaved: Promise<boolean | undefined>[] = []
+
+/**
+ * Whether the browser still has this release file, for the start's health message; undefined when it
+ * does not say. Asked beside the start, which never waits for the answer. WebKit's resource timing
+ * hides what came over the network, so the browser's cache is asked directly.
+ */
+async function isSaved(path: unknown): Promise<boolean | undefined> {
+  const url = release.assets.find((asset) => asset.path === path)?.url
+  if (!url || !nativeFetch) {
+    return undefined
+  }
+  const abort = new AbortController()
+  try {
+    const { ok } = await nativeFetch(url, {
+      cache: 'only-if-cached',
+      mode: 'same-origin',
+      signal: abort.signal,
+    })
+    abort.abort()
+    return ok
+  } catch {
+    return false
+  }
+}
+
 async function releaseJson<T>(path: string): Promise<T> {
   return JSON.parse(new TextDecoder().decode(await releaseAsset(path))) as T
 }
@@ -425,6 +452,7 @@ async function loadEngine(data: CommandMessage): Promise<EngineModule> {
     Number.isSafeInteger(requestedLimit) && (requestedLimit as number) > 0
       ? (requestedLimit as number)
       : ENGINE_RUNTIME.moduleCompileLimitMs!
+  filesSaved = [isSaved((release.runtimes?.wasm as { module?: unknown } | undefined)?.module)]
   await releaseAsset(WORKER_PATH)
   report('release-ready', { releaseId: release.releaseId })
   cardImages = await releaseJson('catalog/card-images.json.br')
@@ -524,6 +552,7 @@ async function installCatalog(module: EngineModule): Promise<string> {
     module.addFile(`/str/${file}`, bytes)
     return { path: `/str/${file}`, bytes: bytes.byteLength }
   }
+  filesSaved.push(isSaved(`catalog/${manifest.archive.file}`))
   const archive = await resource(manifest.archive)
   const index = manifest.index && (await resource(manifest.index))
   let cardNames = null
@@ -553,6 +582,11 @@ async function installCatalog(module: EngineModule): Promise<string> {
       module.removeFile(asset.path)
     }
   }
+  void Promise.all(filesSaved).then((saved) => {
+    if (!saved.includes(undefined)) {
+      report('engine-files', { saved: !saved.includes(false) })
+    }
+  })
   report('initialized', version)
   return version
 }

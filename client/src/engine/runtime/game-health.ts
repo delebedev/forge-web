@@ -1,6 +1,7 @@
 import {
   MAX_HEALTH_MS,
   MAX_HEALTH_TURN,
+  MAX_HEALTH_WAITS,
   REFUSALS,
   type GameHealthMessage,
   type RuntimeHealthDetail,
@@ -14,12 +15,17 @@ import {
 import { sessionStore } from '@shared/browser-storage'
 import { deviceId, deviceIdOrigin } from '@shared/device-id'
 import { browserEnvironment } from '@shared/observability/browser-environment'
-import { engineDeviceClass } from '../worker/browser-runtime'
+import type { BrowserEngineEvent } from '../worker/browser-match-source'
+import { deviceClass } from '../worker/browser-runtime'
 
 type Failed = Extract<GameHealthMessage, { event: 'game.failed' }>
 type Refusal = (typeof REFUSALS)[number]
 export type GameResult = NonNullable<Extract<GameHealthMessage, { event: 'game.ended' }>['result']>
 export type FaultReason = Exclude<Failed['reason'], Refusal>
+type EngineState = NonNullable<Extract<GameHealthMessage, { event: 'game.ready' }>['engine']>
+/** The waits of one game from the player's answer to the next decision. */
+export type GameWaits = { longestMs: number; over10s: number; over30s: number; over60s: number }
+export const noWaits = (): GameWaits => ({ longestMs: 0, over10s: 0, over30s: 0, over60s: 0 })
 /** Players in the game, the computer's included, and how many of them are people. */
 export type GameSize = { seats: number; people: number }
 /**
@@ -81,9 +87,13 @@ function browserFields() {
     browser: browser_family,
     browser_version,
     os: os_family,
-    device: engineDeviceClass(),
+    device: deviceClass(),
   }
 }
+
+/** The browser's random id; an id that ends with the page can be sent no letter and counts nobody. */
+const lastingDevice = () =>
+  deviceIdOrigin().storage === 'persistent' ? { device_id: deviceId() } : {}
 
 type DeckImport = Extract<GameHealthMessage, { event: 'deck.import' }>
 type Unsupported = Extract<GameHealthMessage, { event: 'browser.unsupported' }>
@@ -120,11 +130,17 @@ export function unsupportedBrowserHealth(
  */
 export class GameHealth {
   /** The start whose board is not ready yet. A resume launches nothing, so it is no start. */
-  private launch: { game: string | undefined; at: number } | null = null
+  private launch: {
+    game: string | undefined
+    at: number
+    /** Unset until this page's engine is asked for a game; `starting` until its files are known. */
+    engine?: EngineState | 'starting'
+  } | null = null
   /** The failure an automatic retry is working on. */
   private retry: { game: HealthGame; reason: FaultReason } | null = null
   /** The table's latest game: a guest's board cannot tell who plays, so its size comes from here. */
   table: HealthGame | null = null
+  private readonly slowTold = new Set<string | undefined>()
   private readonly finished = new Set<string | undefined>()
   private readonly over = new Set<string | undefined>()
   private readonly shown = new Set<string | undefined>()
@@ -141,6 +157,26 @@ export class GameHealth {
   launching(game: HealthGame): void {
     if (this.launch?.game !== game.statsId) {
       this.launch = { game: game.statsId, at: performance.now() }
+    }
+  }
+
+  /** This page's own engine is asked for the game. It was running if nothing says otherwise. */
+  engineAsked(): void {
+    if (this.launch) {
+      this.launch.engine ??= 'running'
+    }
+  }
+
+  /** What the page's engine tells while a game loads. */
+  engineEvent({ event, data }: Pick<BrowserEngineEvent, 'event' | 'data'>): void {
+    // A retry finds the files its first try downloaded.
+    if (!this.launch || this.launch.engine === 'downloaded') {
+      return
+    }
+    if (event === 'engine-created' || event === 'engine-recycled') {
+      this.launch.engine = 'starting'
+    } else if (event === 'engine-files') {
+      this.launch.engine = (data as { saved: boolean }).saved ? 'saved' : 'downloaded'
     }
   }
 
@@ -161,9 +197,14 @@ export class GameHealth {
     this.settleRetry(game, true)
     this.shown.add(game.statsId)
     if (this.launch && this.launch.game === game.statsId) {
-      const loadMs = bounded(performance.now() - this.launch.at, MAX_HEALTH_MS)
+      const { at, engine } = this.launch
       this.launch = null
-      this.report(game, { event: 'game.ready', load_ms: loadMs })
+      this.report(game, {
+        event: 'game.ready',
+        load_ms: bounded(performance.now() - at, MAX_HEALTH_MS),
+        ...(engine && engine !== 'starting' && { engine }),
+        ...lastingDevice(),
+      })
     }
   }
 
@@ -182,7 +223,26 @@ export class GameHealth {
     this.fail(game, reason, false)
   }
 
-  ended(game: HealthGame, result: GameResult, turn: number, maxWaitMs: number): void {
+  /** A wait passed `SLOW_GAME_WAIT_MS`. A game not started here yet, or already over, has none. */
+  slow(game: HealthGame, turn: number, hidden: boolean): void {
+    const { statsId } = game
+    if (this.shown.has(statsId) && !this.finished.has(statsId) && !this.slowTold.has(statsId)) {
+      this.slowTold.add(statsId)
+      this.report(game, {
+        event: 'game.slow',
+        turn: bounded(turn, MAX_HEALTH_TURN),
+        hidden,
+        ...(game.matchId ? { match_id: game.matchId } : {}),
+      })
+    }
+  }
+
+  /** The browser killed the page that ran this game, and its tab is back. */
+  vanished(gameType: string): void {
+    this.send({ event: 'game.vanished', ...browserFields(), game_type: gameType })
+  }
+
+  ended(game: HealthGame, result: GameResult, turn: number, waits: GameWaits): void {
     // The retry can replay the answer that ends the game, with no decision after it.
     this.settleRetry(game, true)
     if (this.over.has(game.statsId)) {
@@ -199,7 +259,10 @@ export class GameHealth {
       event: 'game.ended',
       result,
       turn: bounded(turn, MAX_HEALTH_TURN),
-      max_wait_ms: bounded(maxWaitMs, MAX_HEALTH_MS),
+      max_wait_ms: bounded(waits.longestMs, MAX_HEALTH_MS),
+      waits_10s: bounded(waits.over10s, MAX_HEALTH_WAITS),
+      waits_30s: bounded(waits.over30s, MAX_HEALTH_WAITS),
+      waits_60s: bounded(waits.over60s, MAX_HEALTH_WAITS),
     })
   }
 
@@ -207,9 +270,9 @@ export class GameHealth {
    * The board came back with this player out. A page that never showed them playing is a reopened
    * one, and the page before it told the end.
    */
-  foundOut(game: HealthGame, result: GameResult, turn: number, maxWaitMs: number): void {
+  foundOut(game: HealthGame, result: GameResult, turn: number, waits: GameWaits): void {
     if (this.shown.has(game.statsId)) {
-      this.ended(game, result, turn, maxWaitMs)
+      this.ended(game, result, turn, waits)
     } else {
       this.over.add(game.statsId)
       this.finished.add(game.statsId)
@@ -255,9 +318,8 @@ export class GameHealth {
       first_in_tab: firstInTab(reason, saved),
       ...(game.matchId ? { match_id: game.matchId } : {}),
       ...(reason === 'runtime' ? runtime : undefined),
-      // An id that ends with the page can be sent no letter, and a refused start calls for none.
-      ...(!REFUSALS.some((refusal) => refusal === reason) &&
-        deviceIdOrigin().storage === 'persistent' && { device_id: deviceId() }),
+      // A refused start calls for no letter.
+      ...(!REFUSALS.some((refusal) => refusal === reason) && lastingDevice()),
     })
   }
 

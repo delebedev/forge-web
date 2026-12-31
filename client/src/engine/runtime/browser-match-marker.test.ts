@@ -2,6 +2,7 @@ import { afterAll, afterEach, expect, it, spyOn } from 'bun:test'
 import * as analytics from '@shared/observability/analytics'
 import { LiveRelease } from '@shared/release/live-release'
 import { LiveMatchMarkers, lostCause, type LiveMatchMarker } from './browser-match-marker'
+import { gameHealth } from './game-health'
 import { fakeOrigin } from '../testing/live-match-origin'
 
 const marker = {
@@ -214,5 +215,25 @@ it('knows a killed page from a closed one, before and after reporting it lost', 
     expect(next.pageDied(marker.attemptId)).toBe(killed)
     await next.reportLost({}, engineA)
     expect(next.pageDied(marker.attemptId)).toBe(killed)
+  }
+})
+
+it('tells of a vanished page only when the browser killed it and its own tab is back', async () => {
+  const vanished = spyOn(gameHealth, 'vanished').mockImplementation(() => {})
+  const reopened = async (arrival: object, clean: boolean) => {
+    const origin = fakeOrigin()
+    playing(origin).close(clean)
+    await new LiveMatchMarkers(origin.page().marker).reportLost(arrival, engineA)
+    await import('./game-health')
+  }
+  try {
+    const sameTab = { sessionAttemptId: 'attempt-1', navigation: 'reload' as const }
+    await reopened(sameTab, true)
+    await reopened({}, false)
+    expect(vanished).not.toHaveBeenCalled()
+    await reopened(sameTab, false)
+    expect(vanished.mock.calls).toEqual([['constructed']])
+  } finally {
+    vanished.mockRestore()
   }
 })

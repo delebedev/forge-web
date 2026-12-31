@@ -17,6 +17,7 @@ import {
   BrowserEngineFailure,
   type BrowserEngine,
 } from '../worker/browser-engine'
+import type { BrowserEngineEvent } from '../worker/browser-match-source'
 import * as recovery from '../worker/browser-match-recovery'
 import * as browserRelease from '../worker/browser-release'
 import { FrameChain } from '../worker/frame-chain'
@@ -38,9 +39,10 @@ const COMMON = [
   ...['game_type', 'seats', 'people'],
 ]
 const FIELDS: Record<string, string[]> = {
-  'game.ready': [...COMMON, 'load_ms'],
+  'game.ready': [...COMMON, 'load_ms', 'engine', 'device_id'],
   'game.failed': [...COMMON, 'phase', 'reason', 'saved', 'first_in_tab', 'match_id', 'device_id'],
-  'game.ended': [...COMMON, 'result', 'turn', 'max_wait_ms'],
+  'game.ended': [...COMMON, 'result', 'turn', 'max_wait_ms', 'waits_10s', 'waits_30s', 'waits_60s'],
+  'game.slow': [...COMMON, 'turn', 'hidden', 'match_id'],
 }
 
 const size = { seats: 2, people: 1 }
@@ -52,9 +54,13 @@ let store: GreStore
 let saved: MemorySavedMatches
 let source: FakeSource
 let session: GreSessionStore
+/** What the engine tells while it makes a match. */
+let starting: [string, unknown?][]
 /** What the next engines do instead of making or replaying a match. */
 let deaths: Error[]
 let spies: { mockRestore(): void }[]
+/** The session's engine tells what it does. */
+let engineSays: (event: BrowserEngineEvent) => void
 
 const death = (detail: Partial<BrowserFailureDiagnostic> = {}) =>
   new BrowserEngineFailure('The engine stopped', {
@@ -68,10 +74,12 @@ const death = (detail: Partial<BrowserFailureDiagnostic> = {}) =>
 function newSession(config: GreStartConfig | null = null) {
   return new GreSessionStore(
     config,
-    () =>
-      ({
+    (onEvent) => {
+      engineSays = onEvent
+      return {
         releaseId: 'engine-a',
         createMatch: async (...[, , , , matchId]: Parameters<BrowserEngine['createMatch']>) => {
+          starting.forEach(([event, data]) => engineSays({ event, data, at: 0 }))
           const failure = deaths.shift()
           if (failure) {
             throw failure
@@ -87,7 +95,8 @@ function newSession(config: GreStartConfig | null = null) {
         fetchCardMeta: async () => new Map(),
         catalogVersion: async () => 'catalog',
         validatePuzzle: async () => ({ status: 'Loaded' }),
-      }) as unknown as BrowserEngine,
+      } as unknown as BrowserEngine
+    },
     {
       store,
       saved,
@@ -101,6 +110,7 @@ function newSession(config: GreStartConfig | null = null) {
 beforeEach(() => {
   sent = []
   deaths = []
+  starting = []
   sessionStore.removeItem('forgeweb:health:lost-on')
   saved = new MemorySavedMatches()
   store = offlineGreStore({ savedMatches: saved })
@@ -131,7 +141,9 @@ afterEach(() => {
   for (const message of sent) {
     const refused = REFUSALS.some((reason) => reason === message['reason'])
     const fields = FIELDS[String(message['event'])]!.filter((f) => !refused || f !== 'device_id')
-    expect(Object.keys(message).sort()).toEqual(fields.sort())
+    // Only a page that runs the engine says how it started.
+    const listed = fields.filter((f) => f !== 'engine' || message['engine'] !== undefined)
+    expect(Object.keys(message).sort()).toEqual(listed.sort())
     const checked = GameHealthInputSchema.safeParse({ ...message, page_release: 'abcdef1' })
     expect(checked.error?.issues).toBeUndefined()
   }
@@ -199,6 +211,16 @@ test('a game that plays through sends ready and ended once each', async () => {
   await crash()
   expect(outcomes()).toEqual(['game.ready', 'game.ended'])
   expect(sent[1]).toMatchObject({ turn: 9, game_type: 'constructed', ...size })
+})
+
+test('a real start passes on what its engine tells', async () => {
+  await start()
+  decide(1)
+  expect(sent.pop()).toMatchObject({ event: 'game.ready', engine: 'running' })
+  starting = [['engine-created'], ['engine-files', { saved: false }]]
+  await start()
+  decide(1)
+  expect(sent.pop()).toMatchObject({ event: 'game.ready', engine: 'downloaded' })
 })
 
 test('a game that ended says how, and a player who gave up conceded', async () => {
@@ -517,4 +539,25 @@ test('each deck import result is told once per page, with nothing about the list
     expect(GameHealthInputSchema.safeParse(known).success).toBe(true)
     expect(Object.keys(message).filter((key) => key !== 'reason')).toEqual(common)
   }
+})
+
+test('ready says whether the engine was running, or started from saved or downloaded files', () => {
+  const game = (statsId: string) => ({ statsId, gameType: 'commander', size })
+  const engineOf = (statsId: string, events: [string, unknown?][], asked = true) => {
+    gameHealth.launching(game(statsId))
+    if (asked) {
+      gameHealth.engineAsked()
+    }
+    events.forEach(([event, data]) => gameHealth.engineEvent({ event, data }))
+    gameHealth.ready(game(statsId))
+    return sent.pop()!['engine']
+  }
+  const files = (saved: boolean): [string, unknown] => ['engine-files', { saved }]
+  expect(engineOf('running', [])).toBe('running')
+  expect(engineOf('saved', [['engine-created'], files(true)])).toBe('saved')
+  expect(engineOf('downloaded', [['engine-recycled'], files(false)])).toBe('downloaded')
+  const retried: [string, unknown?][] = [['engine-created'], files(true)]
+  expect(engineOf('retried', [['engine-created'], files(false), ...retried])).toBe('downloaded')
+  expect(engineOf('untold', [['engine-created']])).toBeUndefined()
+  expect(engineOf('guest', [], false)).toBeUndefined()
 })
