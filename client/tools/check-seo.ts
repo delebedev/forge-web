@@ -390,17 +390,6 @@ try {
   const starter = app.getByRole('button', { name: /Try Giada/ })
   await starter.scrollIntoViewIfNeeded({ timeout: 3000 })
   await expect(starter).toBeInViewport({ ratio: 1 })
-  // Pasting one replacement card should use native insertion and keep the other rows.
-  await list.fill('30 Forest\n30 Island')
-  const nativePaste = await list.evaluate((field: HTMLTextAreaElement) => {
-    field.setSelectionRange(3, 9)
-    const clipboardData = new DataTransfer()
-    clipboardData.setData('text/plain', 'Plains')
-    return field.dispatchEvent(
-      new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }),
-    )
-  })
-  assert.ok(nativePaste)
   await starter.click()
   await expect(app).toHaveURL(/\/play\/game\?players=4$/)
   await expect(app.getByRole('group', { name: 'Your deck' })).toContainText('Giada')

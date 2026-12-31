@@ -12,6 +12,7 @@ export function ImportedDeckReview({
   onBack,
   onPlay,
   onChange,
+  onDeleted,
 }: {
   opened: OpenedDeckList
   back: string
@@ -19,6 +20,7 @@ export function ImportedDeckReview({
   onBack: () => void
   onPlay: (deck: SavedDeck) => void
   onChange: (list: OpenedDeckList) => void
+  onDeleted?: () => void
 }) {
   const { deck, session, fixed, startsOpen } = opened
   const props = { back, onBack, startsOpen, fixed }
@@ -29,13 +31,13 @@ export function ImportedDeckReview({
       session={session}
       onPlay={onPlay}
       onDuplicate={(copy) => onChange({ ...opened, session: decksStore.create(copy) })}
-      onDelete={() =>
-        void decksStore.remove(session).then((ok) => {
-          if (ok) {
-            onBack()
-          }
-        })
-      }
+      onDelete={async () => {
+        const deleted = await decksStore.remove(session)
+        if (deleted) {
+          onDeleted?.()
+        }
+        return deleted
+      }}
     />
   ) : (
     <DeckScreen

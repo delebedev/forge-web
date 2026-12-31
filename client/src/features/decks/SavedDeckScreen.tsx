@@ -1,6 +1,7 @@
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   useSyncExternalStore,
@@ -118,7 +119,7 @@ export function SavedDeckScreen({
   onBack: () => void
   onPlay: (deck: SavedDeck) => void
   onDuplicate: (deck: DeckContent) => void
-  onDelete: () => void
+  onDelete: () => Promise<DeckContent | null>
   /** The deck got its place, or another one, so it can be opened again by this id. */
   onKept?: (id: string) => void
 }) {
@@ -145,16 +146,38 @@ export function SavedDeckScreen({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- Only the new id matters.
   }, [id])
 
+  // A save or delete can finish after this editor has been closed or hidden.
+  const action = useRef(0)
+  const [deleting, setDeleting] = useState(false)
+  useLayoutEffect(
+    () => () => {
+      action.current++
+    },
+    [],
+  )
+
   const leave = useCallback(() => {
+    action.current++
     void session.flush()
     onBack()
   }, [session, onBack])
 
+  async function remove() {
+    const request = ++action.current
+    setDeleting(true)
+    const deleted = await onDelete()
+    setDeleting(false)
+    if (deleted && request === action.current) {
+      onBack()
+    }
+  }
+
   async function play() {
+    const request = ++action.current
     await session.flush()
     const now = session.snapshot()
     // A deck kept only in this page can still be played.
-    if (now.deck === deck && now.save !== 'newer') {
+    if (request === action.current && now.deck === deck && now.save !== 'newer') {
       onPlay(playedDeck(now.deck, now.id ?? 'new'))
     }
   }
@@ -219,14 +242,14 @@ export function SavedDeckScreen({
               {deckKind(deck) === 'commander' ? 'Make it Constructed' : 'Make it Commander'}
             </button>
           )}
-          <button type="button" onClick={onDelete}>
+          <button type="button" disabled={deleting} onClick={() => void remove()}>
             Delete
           </button>
         </>
       }
       onChange={session.change.bind(session)}
       onRename={(name) => session.change((now) => ({ ...now, name }))}
-      onPlay={() => void play()}
+      onPlay={deleting ? undefined : () => void play()}
     />
   )
 }
@@ -259,7 +282,7 @@ export function OwnDeck({
 }: Omit<ComponentProps<typeof SavedDeckScreen>, 'session' | 'onDelete'> & {
   id: string
   made: DeckSession | null
-  onDelete: (session: DeckSession) => void
+  onDelete: (session: DeckSession) => Promise<DeckContent | null>
 }) {
   const [opened, setOpened] = useState<{ id: string; session?: DeckSession; error?: string }>()
   const now = decksStore.currentId(id)

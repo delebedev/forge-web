@@ -28,7 +28,7 @@ export function PlaytestPage() {
   const { navigate } = useRouter()
   const [opened, setOpened] = useState<OpenedDeckList>()
   const reviewing = useRef(false)
-  const { text, change, message, busy, field, submit } = useDeckListImport({
+  const { text, change, message, busy, field, submit, forget } = useDeckListImport({
     source: 'playtest',
     onOpened(list) {
       history.pushState(history.state, '')
@@ -202,6 +202,7 @@ export function PlaytestPage() {
           onBack={close}
           onPlay={(deck) => choose(deck, 'imported')}
           onChange={setOpened}
+          onDeleted={() => forget(opened)}
         />
       )}
     </div>

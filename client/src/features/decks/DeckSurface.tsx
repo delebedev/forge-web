@@ -195,13 +195,7 @@ function SeatScreen({
           closeSeat()
         }}
         actions={actions}
-        onDelete={(session) =>
-          void decksStore.remove(session).then((ok) => {
-            if (ok) {
-              closeSeat()
-            }
-          })
-        }
+        onDelete={(session) => decksStore.remove(session)}
         onDuplicate={(deck) => setCopy(decksStore.create(deck))}
       />
     )

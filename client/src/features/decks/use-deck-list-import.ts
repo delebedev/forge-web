@@ -48,6 +48,15 @@ export function useDeckListImport({
   const field = useRef<HTMLTextAreaElement>(null)
   const active = useRef(false)
   const submitting = useRef(false)
+  const previous = useRef<{ text: string; list: OpenedDeckList; accountId: string | null } | null>(
+    null,
+  )
+  function forget(list: OpenedDeckList) {
+    if (previous.current?.list === list) {
+      previous.current = null
+    }
+  }
+
   useLayoutEffect(() => {
     if (message) {
       field.current?.focus()
@@ -92,6 +101,12 @@ export function useDeckListImport({
         return
       }
       setText(value)
+      // Back on Playtest keeps the pasted text. Reopen the edits without saving another deck.
+      const last = previous.current
+      if (last && last.text === value && last.accountId === decksStore.snapshot().accountId) {
+        onOpened(last.list)
+        return
+      }
       const list = await readList(value, format, checker)
       if (!active.current) {
         return
@@ -112,7 +127,11 @@ export function useDeckListImport({
         })
       }
       report('opened')
-      onOpened({ ...list, session })
+      const opened = { ...list, session }
+      if (source === 'playtest') {
+        previous.current = { text: value, list: opened, accountId: decksStore.snapshot().accountId }
+      }
+      onOpened(opened)
     } catch (error) {
       if (!active.current) {
         return
@@ -151,5 +170,5 @@ export function useDeckListImport({
     }
   }
 
-  return { text, change, message, busy, field, submit, cancel }
+  return { text, change, message, busy, field, submit, cancel, forget }
 }
