@@ -248,8 +248,9 @@ export class HostJournal {
     let offset = 0
     this.copier = new MatchCopier(
       game,
-      () =>
+      (begins) =>
         this.schedule(async () => {
+          begins()
           const copy = await take()
           await this.decoding
           await this.flush()
