@@ -125,6 +125,10 @@ Most releases change no engine file. After one that does, a saved match
 copies included, while the host keeps that engine's files: four days. After
 that the inputs replay on today's engine where that is allowed, as without copies.
 
+After a finished game the page tries its last copy once in a second engine and reports whether the game ended the same
+([copy-check.ts](../../client/src/engine/runtime/copy-check.ts), [analytics](../analytics.md)). Copies are taken each turn, so this covers the last turn or so: the
+same stretch that a resume replays.
+
 ## Alternatives
 
 - **A save format in Forge.** Every rule object would need code to write and
