@@ -4,6 +4,7 @@ import {
   trackBrowserLifecycle,
   type BrowserAnalyticsContext,
 } from '@shared/observability/analytics'
+import type { GateAnswer } from '@contract/feature-gates'
 import { localStore } from '@shared/browser-storage'
 import { loadGreMatchConfig } from './gre-match'
 
@@ -26,6 +27,8 @@ export type LiveMatchMarker = {
   engineBuild?: string
   frontendBuild?: string
   deckId?: string
+  /** The match's feature gates: the page that finds the marker may answer otherwise. */
+  gates?: Record<string, GateAnswer>
   /** Epoch milliseconds when the match started. */
   startedAt: number
   /** The page that ran the match hid for good (closed, reloaded or navigated away). */
@@ -284,7 +287,9 @@ export class LiveMatchMarkers {
       // Another tab's page may only be frozen, and says nothing either.
       if (!marker.gone && cause !== 'closed') {
         // Every page load runs this module, and few have something to tell.
-        void import('./game-health').then(({ gameHealth }) => gameHealth.vanished(marker.gameType))
+        void import('./game-health').then(({ gameHealth }) =>
+          gameHealth.vanished(marker.gameType, marker.gates),
+        )
       }
       trackBrowserLifecycle('lost', context, {
         cause,

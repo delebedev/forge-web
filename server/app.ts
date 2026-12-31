@@ -4,6 +4,7 @@ import { browserErrorRoutes } from './browser-errors.ts'
 import { isGuestEmail, type WebAuth } from './auth/web-auth.ts'
 import { cardImageRoutes, type CardImageIndex } from './card-images.ts'
 import { courseRecordRoutes, type CourseRecordStore } from './course-records.ts'
+import { gateRoutes, type GateStore } from './feature-gates.ts'
 import { deckRoutes, type DeckStore } from './decks.ts'
 import { Multiplayer } from './multiplayer/index.ts'
 import { gameHealthRoutes } from './game-health.ts'
@@ -26,6 +27,7 @@ export interface WebServices {
   players?: PlayerCounts
   replayAdmission?: ReplayAdmission
   replayArchive?: ReplayArchive | null
+  gates: GateStore
   operatorToken: string
   /** The browser bundle's reporting DSN, which `/api/errors` forwards to; blank turns it off. */
   browserErrorsDsn?: string
@@ -54,6 +56,7 @@ function productRoutes(services: WebServices, multiplayer: Multiplayer): Routes 
     },
     ...authRoutes(services.auth, services.operatorToken),
     ...letterRoutes(services.auth, new LetterStore(services.db), services.operatorToken),
+    ...gateRoutes(services.gates, services.operatorToken),
     ...cardImageRoutes(services.cardImages),
     ...courseRecordRoutes(services.auth, services.courseRecords),
     ...deckRoutes(services.auth, services.decks),

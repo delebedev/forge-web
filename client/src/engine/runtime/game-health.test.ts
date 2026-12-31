@@ -21,6 +21,7 @@ import type { BrowserEngineEvent } from '../worker/browser-match-source'
 import * as recovery from '../worker/browser-match-recovery'
 import * as browserRelease from '../worker/browser-release'
 import { FrameChain } from '../worker/frame-chain'
+import { featureGates, GateAnswers } from '@shared/release/feature-gates'
 import { LiveMatchMarkers } from './browser-match-marker'
 import {
   deckImportHealth,
@@ -58,6 +59,7 @@ let session: GreSessionStore
 let starting: [string, unknown?][]
 /** What the next engines do instead of making or replaying a match. */
 let deaths: Error[]
+let engineFailed: boolean
 let spies: { mockRestore(): void }[]
 /** The session's engine tells what it does. */
 let engineSays: (event: BrowserEngineEvent) => void
@@ -81,6 +83,7 @@ function newSession(config: GreStartConfig | null = null) {
         createMatch: async (...[, , , , matchId]: Parameters<BrowserEngine['createMatch']>) => {
           starting.forEach(([event, data]) => engineSays({ event, data, at: 0 }))
           const failure = deaths.shift()
+          engineFailed = failure !== undefined
           if (failure) {
             throw failure
           }
@@ -90,7 +93,7 @@ function newSession(config: GreStartConfig | null = null) {
           return { matchId, source }
         },
         dispose() {},
-        diagnostics: () => ({ failed: true, disposed: false }),
+        diagnostics: () => ({ failed: engineFailed, disposed: false }),
         failureCause: () => null,
         fetchCardMeta: async () => new Map(),
         catalogVersion: async () => 'catalog',
@@ -110,6 +113,7 @@ function newSession(config: GreStartConfig | null = null) {
 beforeEach(() => {
   sent = []
   deaths = []
+  engineFailed = false
   starting = []
   sessionStore.removeItem('forgeweb:health:lost-on')
   saved = new MemorySavedMatches()
@@ -190,8 +194,10 @@ function decide(turnNumber: number) {
   })
 }
 
-const crash = (failure: Error = death()) =>
-  (session as unknown as { failBrowser(error: Error): Promise<void> }).failBrowser(failure)
+const crash = (failure: Error = death()) => {
+  engineFailed = true
+  return (session as unknown as { failBrowser(error: Error): Promise<void> }).failBrowser(failure)
+}
 
 const end = () =>
   (store as unknown as { events: { emit(...event: unknown[]): void } }).events.emit(
@@ -223,6 +229,43 @@ test('a real start passes on what its engine tells', async () => {
   expect(sent.pop()).toMatchObject({ event: 'game.ready', engine: 'downloaded' })
 })
 
+test('every message of a game carries the feature gates that game started with', async () => {
+  const answers = new GateAnswers<string>(
+    new Map([['example', { on: true, sent: 'on' }]]),
+  ) as unknown as GateAnswers<never>
+  const asked = new Set<string | undefined>()
+  spies.push(
+    spyOn(featureGates, 'forGame').mockImplementation((game) => (asked.add(game), answers)),
+  )
+  await start()
+  decide(1)
+  end()
+  expect(outcomes()).toEqual(['game.ready', 'game.ended'])
+  expect([...asked]).toEqual([analytics.statsId(session.config!)])
+  for (const message of sent) {
+    expect(message['gates']).toEqual({ example: 'on' })
+    delete message['gates']
+  }
+})
+
+test('a failure keeps its feature gates when the retry starts without the stopped one', () => {
+  const on = new GateAnswers<string>(
+    new Map([['example', { on: true, sent: 'on' }]]),
+  ) as unknown as GateAnswers<never>
+  const gates = spyOn(featureGates, 'forGame').mockReturnValue(on)
+  spies.push(gates)
+  const game = { statsId: crypto.randomUUID(), matchId: MATCH, gameType: 'constructed', size }
+  gameHealth.launching(game)
+  gameHealth.retrying(game, 'asset')
+  gates.mockReturnValue(new GateAnswers())
+  gameHealth.ready(game)
+  expect(sent.map(({ event, gates }) => [event, gates])).toEqual([
+    ['game.failed', { example: 'on' }],
+    ['game.ready', undefined],
+  ])
+  delete sent[0]!['gates']
+})
+
 test('a game that ended says how, and a player who gave up conceded', async () => {
   const over = (viewerResult?: string, conceding = false) => {
     const { events } = store as unknown as { events: { emit(...event: unknown[]): void } }
@@ -247,6 +290,56 @@ test('a game that ended says how, and a player who gave up conceded', async () =
     over(...ending)
     expect(sent.at(-1)).toMatchObject({ event: 'game.ended', result })
   }
+})
+
+test('End Match on a game being played is a concession, and only the health count hears of it', async () => {
+  const complete = spyOn(analytics, 'trackGameComplete')
+  spies.push(complete)
+  const clock = spyOn(performance, 'now').mockReturnValue(1000)
+  spies.push(clock)
+  await start()
+  decide(3)
+  clock.mockReturnValue(2000)
+  ;(store as unknown as { events: { emit(event: string): void } }).events.emit('responseSent')
+  clock.mockReturnValue(32_000)
+  decide(4)
+  const engine = source
+  await session.leave()
+  expect(outcomes()).toEqual(['game.ready', 'game.ended'])
+  expect(sent[1]).toMatchObject({ result: 'conceded', turn: 4, max_wait_ms: 30_000, waits_30s: 1 })
+  expect(engine.sent).toEqual([])
+  expect(complete).not.toHaveBeenCalled()
+
+  // The result screen, a board that never loaded and a broken game have nothing to concede.
+  sent = []
+  await start()
+  decide(1)
+  end()
+  await session.leave()
+  expect(outcomes()).toEqual(['game.ready', 'game.ended'])
+  expect(sent[1]).toMatchObject({ result: 'unknown' })
+  sent = []
+  await start()
+  await session.leave()
+  expect(sent).toEqual([])
+  await start()
+  decide(1)
+  deaths = [death({ category: 'worker' })]
+  await crash()
+  await session.leave()
+  const lost = ['game.ready', ['game.failed', 'play', expect.any(String), false]]
+  expect(outcomes()).toEqual(lost)
+  // The player does not wait for the crashed game's retry.
+  sent = []
+  await start()
+  decide(1)
+  const claim = Promise.withResolvers<null>()
+  spies.push(spyOn(store.saver, 'claimCrashRetry').mockReturnValue(claim.promise))
+  const crashed = crash()
+  await session.leave()
+  claim.resolve(null)
+  await crashed
+  expect(outcomes()).toEqual(lost)
 })
 
 test('a Commander game against three computers says how many play', async () => {

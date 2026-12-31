@@ -3468,6 +3468,7 @@ describe('resuming a saved browser match', () => {
               matchId,
               source,
             }),
+            diagnostics: () => ({ failed: false, disposed: false }),
             dispose() {},
             fetchCardMeta: async () => new Map(),
           }) as unknown as BrowserEngine,

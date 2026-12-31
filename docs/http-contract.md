@@ -81,6 +81,20 @@ The last two answer 400 for a malformed browser id and 429 over 240 requests an 
 
 Operator routes take the bearer token of the replay export and answer 404 without it.
 
+## Feature gates
+
+The share of browsers, 0 to 100, that has each [gated feature](feature-gates.md). Every answer below is the whole list, such as
+`{ "match_copies": 10 }`.
+
+- `GET /api/gates` is public, reads no cookie and does no work beyond memory. It is `no-cache` with an `ETag`, so an unchanged list is
+  a 304.
+- `GET /api/operator/gates` is the same list for an operator.
+- `PUT /api/operator/gates/{name}` takes `{ share }`, a whole number, and changes that gate alone. 400 for another value, or a name that is not
+  small letters, digits and underscores, up to 40 and starting with a letter. A name this server's code does not have is taken.
+- `DELETE` on the same path takes the gate out. It answers 200 also when there was none.
+
+A server older than gates answers 404, which a page takes for an empty list.
+
 ## Friends' relay access
 
 Home and Play check `GET /api/friends/availability` without credentials. It

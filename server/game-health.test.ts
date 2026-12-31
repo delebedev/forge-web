@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, spyOn, test } from 'bun:test'
 import { mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { GATES, type Gate } from './contract/feature-gates.ts'
 import { MAX_HEALTH_BYTES, freeMemoryMb, gameHealthRoutes, logServerState } from './game-health.ts'
 import { PlayerCounts } from './player-counts.ts'
 import { serveRoutes } from './platform/http.ts'
@@ -93,6 +94,25 @@ test('a failure from a page of an older release, which names no browser, is stil
   const { device_id: _device, ...older } = FAILED
   expect(await serve()(older)).toBe(204)
   expect(info).toHaveBeenCalledWith('Game failed', older)
+})
+
+test('a game names its feature gates; one the server does not know is dropped, not the message', async () => {
+  const gates: Record<string, Gate> = GATES
+  gates['example'] = { removeBy: '2027-01-31' }
+  try {
+    const post = serve()
+    const vanished = { ...PAGE, event: 'game.vanished' }
+    for (const message of [READY, FAILED, ENDED, SLOW, vanished]) {
+      expect(await post({ ...message, gates: { example: 'on', gone: 'off' } })).toBe(204)
+      expect(info.mock.lastCall?.[1]).toEqual({ ...message, gate_example: 'on' })
+      for (const unknown of [{ gone: 'on' }, { example: 'p1' }, {}, 'on']) {
+        expect(await post({ ...message, gates: unknown })).toBe(204)
+        expect(info.mock.lastCall?.[1]).toEqual(message)
+      }
+    }
+  } finally {
+    delete gates['example']
+  }
 })
 
 test('only a broken game names the account, and only one that is signed in', async () => {

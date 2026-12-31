@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, test } from 'bun:test'
+import { afterEach, beforeEach, expect, spyOn, test } from 'bun:test'
 import {
   TABLE_CLOSE,
   type TableCommand,
@@ -10,6 +10,7 @@ import { decodeMessage } from '@engine/wire/gre-proto'
 import { ClientMessageType } from '@engine/generated/gre'
 import { RemoteMatchSource } from '@engine/runtime/remote-match-source'
 import { greStore } from '@engine/runtime/gre-store'
+import { featureGates } from '@shared/release/feature-gates'
 import { BrowserDeckRejected } from '@engine/worker/browser-engine'
 import type { HostEngine } from './table-host'
 import { readTablePacket, tablePacketBytes, type TablePacket } from './table-link'
@@ -532,6 +533,43 @@ test('a guest joins as the player the host names, and again after a dropped conn
   expect(greStore['matchId']).toBe('match')
   room.backToTable()
   expect(room.snapshot()).toMatchObject({ screen: 'lobby', link: 'over', end: 'hostLeft' })
+})
+
+test("the host's page fixes the feature gates of a table's game before its engine deals", async () => {
+  const engine = new FakeEngine()
+  const dealt: number[] = []
+  const starts = spyOn(featureGates, 'startGame').mockImplementation(() => {
+    dealt.push(engine.people.length)
+  })
+  try {
+    await hosting(engine)
+    expect(starts.mock.calls).toEqual([[expect.stringMatching(/./)]])
+    expect(dealt).toEqual([0])
+    expect(engine.people).toHaveLength(3)
+  } finally {
+    starts.mockRestore()
+  }
+})
+
+test("a guest's page asks for stopped features in the lobby and drops them as a game begins", async () => {
+  const check = spyOn(featureGates, 'check')
+  const stops = spyOn(featureGates, 'applyStops')
+  try {
+    room = new TableRoom('b'.repeat(32), 2)
+    room.open()
+    const socket = RelaySocket.opened[0]!
+    socket.say({ type: 'table', table: { ...playing(3), stage: 'lobby' } })
+    expect(check).toHaveBeenCalledTimes(1)
+    expect(stops).not.toHaveBeenCalled()
+    socket.say({ type: 'table', table: { ...playing(3), stage: 'starting' } })
+    socket.pass(1, { kind: 'play', game: 1, player: 2, format: 'commander', matchId: 'match' })
+    await settle()
+    expect(check).toHaveBeenCalledTimes(1)
+    expect(stops).toHaveBeenCalledTimes(1)
+  } finally {
+    check.mockRestore()
+    stops.mockRestore()
+  }
 })
 
 test("a guest's board is held from the drop until the host deals it back in", async () => {

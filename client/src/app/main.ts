@@ -7,6 +7,7 @@ import { liveMatchMarkers, pageArrival } from '@engine/runtime/browser-match-mar
 import { guardTranslatedDom } from '@shared/react/translated-dom-guard'
 import { trackVisitStart } from '@shared/observability/analytics'
 import { settleHome } from '@shared/home'
+import { featureGates } from '@shared/release/feature-gates'
 import { liveRelease } from '@shared/release/live-release'
 import type { mountApp as MountApp } from './mount'
 
@@ -17,6 +18,8 @@ guardTranslatedDom()
 settleHome()
 // The deferred tracker has run by now; the send does not wait on the page.
 trackVisitStart()
+// Before the app loads, so that a feature that breaks it can still be turned off for the next load.
+featureGates.start()
 reportLostMatchesAfterLoad()
 
 /** Reports matches a reload, discard or closed tab ended, once the tracker has loaded. */

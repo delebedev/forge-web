@@ -3,6 +3,7 @@ import { greStore } from '@engine/runtime/gre-store'
 import { setReportingContext } from '@shared/observability/reporting'
 import { createRoot } from 'react-dom/client'
 import { RouterProvider, installRoutes } from '@shared/router'
+import { featureGates } from '@shared/release/feature-gates'
 import { liveRelease } from '@shared/release/live-release'
 import { holdsUnsaved, updateOnMove } from './page-update'
 import { resolveRoute } from './routes'
@@ -16,6 +17,7 @@ installRoutes(resolveRoute, updateOnMove)
 
 /** One React root for the whole app. */
 export function mountApp(target: HTMLElement): void {
+  featureGates.settle()
   const updateReportingContext = () => setReportingContext(greStore.reportingContext())
   updateReportingContext()
   greStore.subscribe(updateReportingContext)

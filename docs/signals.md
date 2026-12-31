@@ -3,11 +3,11 @@
 A signal is anything the site or server records about itself: an event, an error, a log line, a
 number. Each place below answers one question. Send a signal only where its question is asked.
 
-| Place | Question it answers | Goes there | Stays out | Kept |
-| --- | --- | --- | --- | --- |
+| Place        | Question it answers                                  | Goes there                                                                                                                                      | Stays out                                                                            | Kept                                                         |
+| ------------ | ---------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ | ------------------------------------------------------------ |
 | Better Stack | Is the game healthy right now, and why did it break? | Browser and server errors, the server log, browser health messages, sign-in outcomes, server memory and disk, uptime checks, every health alert | Clicks, recordings, who the player is, a line for each routine success on the server | Raw log 3 days, numbers made from it 30 days, errors 90 days |
-| Umami | Do people come, play and return? | Visits, setup and deck steps, game start, first action, turn milestones, ending, kind of game; recordings of pages outside games | Engine startup steps, graphics faults, anything read only to find a fault | Events have no end date, recordings about 2 days |
-| Stored games | What happened in this one game? | The whole game | Who played it | For good |
+| Umami        | Do people come, play and return?                     | Visits, setup and deck steps, game start, first action, turn milestones, ending, kind of game; recordings of pages outside games                | Engine startup steps, graphics faults, anything read only to find a fault            | Events have no end date, recordings about 2 days             |
+| Stored games | What happened in this one game?                      | The whole game                                                                                                                                  | Who played it                                                                        | For good                                                     |
 
 Bug reports come through the report form, not through a signal.
 
@@ -36,6 +36,8 @@ two, and Umami needs one that shows how people get on over weeks, attempt by att
   browser nor account.
 - `game.ready` brings the browser's random id only to count players. The server never logs it.
 - Field values come from a short fixed list or are numbers. No free text from the player.
+- A [feature gate](feature-gates.md#what-we-record) goes on the messages that already mark the moment, only while it is
+  being rolled out. It gets no message of its own.
 - Production traffic only. `traffic=smoke` is left out of health messages and tagged everywhere else.
 - When the last reader of a signal goes, the signal goes with it.
 
@@ -108,11 +110,16 @@ every field; the server drops a message with anything else in it.
   means that the page was in the background, where a browser may slow or stop the engine. At a table
   the wait can be another person's.
 - `waits_10s`, `waits_30s` and `waits_60s` in `game.ended` count the waits at least that long; a wait
-  of 60 seconds is in all three. Players who left are not in them.
+  of 60 seconds is in all three. Players who closed the page are not in them, nor is a wait still
+  running at End Match.
 - `game.vanished`: the browser killed the page during a game, mostly for memory, and the tab came
   back. A tab that never returns is not counted, nor is a table's game or a linked
   position, which the browser keeps no mark of. The game is usually still
   there to resume, so this is no `game.failed`.
+
+`gate_<name>` in `game.ready`, `game.failed`, `game.slow`, `game.ended` and `game.vanished` is a
+[feature gate](feature-gates.md#what-we-record) being rolled out, with `on`, `off` or `late`: the answer that game started
+with. `Feature gate changed` is logged once for each change of a share, with `gate`, `old` and `new`. The server drops a gate it does not know and keeps the message.
 
 A table host's `reason=runtime` failure can include the command that reported it (`runtime_operation`)
 and a known exception class (`error_class`) and message (`error_message`). The server accepts only
@@ -121,12 +128,14 @@ predefined values, never a raw message or stack.
 - **Starts:** `game.ready` + `game.failed` with `phase=start`, `saved=false`.
 - **Failed share:** `game.failed` with `phase=start`, `saved=false` / starts.
 - **Crashed share:** `game.failed` with `phase=play`, `saved=false` / `game.ready`.
-- **Results:** `game.ended` by `result`, for this player: `win`, `loss`, `conceded` (they gave up),
-  `draw`, or `unknown` when the last messages of a table's game never came. A player knocked out of a
-  game that others still play has a `loss`.
+- **Results:** `game.ended` by `result`, for this player: `win`, `loss`, `conceded` (they gave up:
+  Concede at a table, End Match in a game on their own; turn 0 is the opening hand), `draw`, or
+  `unknown` when the last messages of a table's game never came. A player knocked out of a game that
+  others still play has a `loss`.
 - **Left unfinished:** `game.ready` - `game.ended` - `game.failed` with `phase=play`, `saved=false`.
-  No message says so, because a closed page may come back and finish its saved game. Read it over a
-  day or more: games still being played are in it too. It is a little low: a game that broke, was
+  These closed the page, declined to resume, left a table without Concede, or left or retried a
+  puzzle. No message says so, because a closed page may come back and finish its saved game. Read it
+  over a day or more: games still being played are in it too. It is a little low: a game that broke, was
   recovered by hand and then ended is subtracted twice.
 
 Leave the reasons `deck-rejected`, `stale-release` and `unsupported` out of all three: the game was

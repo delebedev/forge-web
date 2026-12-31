@@ -37,6 +37,7 @@ const { sealedStore } = await import('@features/limited/sealed-store')
 const { feedbackForm } = await import('@shared/feedback')
 const { pageStorage, forgetPageWritesForTest } = await import('@shared/browser-storage')
 const { liveRelease } = await import('@shared/release/live-release')
+const { featureGates } = await import('@shared/release/feature-gates')
 const { resolveRoute } = await import('./routes')
 
 const spies: { mockRestore(): void }[] = []
@@ -191,4 +192,13 @@ test('unsaved deck changes, writes the browser refused and open feedback are hel
   const form = spyOn(feedbackForm, 'snapshot').mockReturnValue({} as never)
   expect(holdsUnsaved()).toBe(true)
   form.mockRestore()
+})
+
+test('a stopped feature goes at a move to another page, not while the player changes this one', () => {
+  const stops = spyOn(featureGates, 'applyStops')
+  spies.push(stops)
+  updateOnMove(at('/play/game?format=constructed'), at('/play/game?format=commander'))
+  expect(stops).not.toHaveBeenCalled()
+  updateOnMove(at('/play/game?format=commander'), at('/decks'))
+  expect(stops).toHaveBeenCalledTimes(1)
 })
