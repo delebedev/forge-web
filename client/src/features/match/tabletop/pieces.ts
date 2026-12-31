@@ -4,7 +4,7 @@ import { changedCost, handFace, type Card } from './cards'
 import type { Scene } from './projection'
 import { type ById, icon, picture, escape, rulesMarkup } from './dom'
 import { heldWidth } from './layout'
-
+import { defenceStatus } from './attack-routes'
 export const stats = (c: Card) => (c.power == null ? '' : c.power + '/' + c.toughness)
 export function counterLabels(card: Card) {
   return (card.counters ?? []).map(
@@ -534,7 +534,7 @@ export function createPieces(
         const inbound = [...scene.attackers, ...scene.blockers].filter(
           (c) => c.attackTargetId === id,
         )
-        const unblocked = scene.phase === 'block' && card.attacking && !blockers.length
+        const unblocked = card.attacking && defenceStatus(scene, card).kind === 'attack'
         el.toggleAttribute('data-unblocked', unblocked)
         const blocks = inbound.length
           ? 'Attacked by ' +
@@ -547,7 +547,7 @@ export function createPieces(
             ? 'Blocked by ' + blockers.join(', ')
             : attackers.length
               ? 'Blocking ' + attackers.join(', ')
-              : unblocked
+              : scene.phase === 'block' && unblocked
                 ? 'Unblocked'
                 : ''
         const requirement = scene.requirements.get(id)

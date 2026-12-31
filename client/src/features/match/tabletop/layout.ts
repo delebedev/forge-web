@@ -388,6 +388,8 @@ export function placedRow(
     zoom === 1 ? bounds : new DOMRect(bounds.x, bounds.y, bounds.width / zoom, bounds.height / zoom)
   const entries = layoutRow(row, lane, find, options, choiceGap)
   for (const { el, base, width, left } of entries) {
+    // The SVG overlay is outside the scrolling lane. Publish the same visibility the canvas uses.
+    el.toggleAttribute('data-lane-clipped', !!base.clipped)
     // Clip native buttons to the visible card so focus cannot scroll the
     // board when part of the hand extends below the viewport.
     Object.assign(el.style, {

@@ -146,9 +146,9 @@ export type CardView = {
   targetedModeGrpIds?: number[]
   /** The card that created this stack ability, when its object is available. */
   sourceCard?: CardView
-  /** Evergreen keywords currently active on the card, for display as marks.
-   *  Optional: a card built before this existed simply has none to show. */
+  /** Keywords shown on the card, including printed text when its current ability is unknown. */
   keywords?: string[]
+  activeTrample?: true
   grantedKeywords?: string[]
   classLevel?: number
   /** A turn allowance, independent of loyalty counters and legal actions at this priority. */

@@ -5,7 +5,10 @@ import { applyGsm, EMPTY_GAME_STATE } from './gre-accumulator'
 import { buildBoardProjection } from './gre-projection'
 import type { GameObject } from './gre-tables'
 import {
+  AnnotationType,
+  AttackState,
   GameStateType,
+  Visibility,
   ZoneType,
   type AnnotationInfo,
   type GameStateMessage,
@@ -241,4 +244,82 @@ test('resync, suppression and restoration use current object authority', () => {
     zones: [{ zoneId: 28, type: 3, objectInstanceIds: [] }],
   })
   expect(buildBoardProjection(removed, cards, false, removed).battlefield).toEqual([])
+})
+
+test('a combat marker requires the attacker’s current Trample ability identity', () => {
+  const printedTrample = 300201
+  const grantTrample = grantedKeywordRow('Trample')
+  const trampler: CardMeta = {
+    ...meta,
+    keywords: ['Trample'],
+    abilities: { [printedTrample]: { keyword: 'Trample', text: 'Trample' } },
+  }
+  const attacker = {
+    ...object,
+    attackState: AttackState.Attacking,
+    attackInfo: { targetId: 2 },
+  }
+  const active = { ...attacker, uniqueAbilities: [{ id: 50, grpId: printedTrample }] }
+  const full: GameStateMessage = {
+    type: GameStateType.Full,
+    gameStateId: 1,
+    zones: [{ zoneId: 28, type: ZoneType.Battlefield, objectInstanceIds: [101] }],
+    gameObjects: [active],
+  }
+  const initial = applyGsm(EMPTY_GAME_STATE, full)
+  const shown = (state: typeof initial, metadata: CardMeta = trampler) =>
+    buildBoardProjection(state, new Map([[100, metadata]]), false).battlefield[0]!
+  const printedOnly = shown(initial, { ...trampler, abilities: {} })
+  expect(printedOnly.keywords).toEqual(['Trample'])
+  expect(printedOnly.activeTrample).toBeUndefined()
+  expect(
+    buildBoardProjection(initial, new Map(), false).battlefield[0]!.activeTrample,
+  ).toBeUndefined()
+  expect(shown(initial).activeTrample).toBe(true)
+
+  const removed = applyGsm(initial, { gameStateId: 2, gameObjects: [attacker] })
+  expect(shown(removed).activeTrample).toBeUndefined()
+  const restored = applyGsm(removed, { gameStateId: 3, gameObjects: [active] })
+  expect(shown(restored).activeTrample).toBe(true)
+
+  const granted = applyGsm(removed, {
+    gameStateId: 4,
+    gameObjects: [{ ...attacker, uniqueAbilities: [{ id: 51, grpId: grantTrample }] }],
+    persistentAnnotations: [
+      {
+        id: 1,
+        type: [AnnotationType.AddAbility],
+        affectedIds: [101],
+        details: [{ key: 'grpid', valueInt32: [grantTrample] }],
+      },
+    ],
+  })
+  const vanilla = { ...trampler, keywords: [], abilities: {} }
+  expect(shown(granted, vanilla).activeTrample).toBe(true)
+  const staleGrant = applyGsm(granted, { gameStateId: 5, gameObjects: [attacker] })
+  expect(staleGrant.persistentAnnotations.has(1)).toBe(true)
+  expect(shown(staleGrant, vanilla).activeTrample).toBeUndefined()
+})
+
+test('a public Trample grant stays visible on a face-down attacker without card metadata', () => {
+  const state = applyGsm(EMPTY_GAME_STATE, {
+    type: GameStateType.Full,
+    gameStateId: 1,
+    players: [{ systemSeatNumber: 1 }, { systemSeatNumber: 2 }],
+    zones: [{ zoneId: 28, type: ZoneType.Battlefield, objectInstanceIds: [101] }],
+    gameObjects: [
+      {
+        ...object,
+        controllerSeatId: 2,
+        isFacedown: true,
+        visibility: Visibility.Private,
+        viewers: [2],
+        attackState: AttackState.Attacking,
+        attackInfo: { targetId: 1 },
+        uniqueAbilities: [{ id: 50, grpId: grantedKeywordRow('Trample') }],
+      },
+    ],
+  })
+  const [attacker] = buildBoardProjection(state, new Map(), false).opponentBattlefield
+  expect(attacker).toMatchObject({ faceDown: true, activeTrample: true })
 })

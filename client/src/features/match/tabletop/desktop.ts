@@ -1,7 +1,7 @@
 import type { Card } from './cards'
 import type { Scene } from './projection'
 import { sourceNotes } from './reader'
-import { combatSummary } from './combat-summary'
+import { combatSummary, showCombatSummary } from './combat-summary'
 import type { ById } from './dom'
 import { ActionType, GameObjectType } from '@engine/generated/gre'
 import type { mountInspection } from './engine'
@@ -56,7 +56,7 @@ export function desktop(
     const interactive = !!historyAction()
     const history = expanded ? events : events.slice(interactive ? -3 : -2)
     const key = combat.length
-      ? combat.join('/')
+      ? combat.map(({ text }) => text).join('/')
       : String(interactive) +
         expanded +
         '/' +
@@ -70,12 +70,8 @@ export function desktop(
     const offset = lines.scrollTop
     const height = lines.scrollHeight
     lines.replaceChildren()
-    for (const text of combat) {
-      const row = document.createElement('p')
-      row.textContent = text
-      lines.append(row)
-    }
     if (combat.length) {
+      showCombatSummary(lines, combat)
       return
     }
     const group = document.createElement('div')

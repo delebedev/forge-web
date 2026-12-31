@@ -1,5 +1,5 @@
 import { markTarget } from './pieces'
-import { blockHint } from './block-tap'
+import { blockEditHint, blockHint } from './block-tap'
 import { type ById, escape, icon } from './dom'
 import { opponentName, seatName, type Scene } from './projection'
 import type { Card } from './cards'
@@ -339,7 +339,8 @@ export function drawControls(
     }
   }
 
-  const n = new Set(scene.pairs.map(([from]) => from)).size
+  const assigned = new Set(scene.pairs.map(([from]) => from))
+  const n = assigned.size
   const reach = !desktop
   if (scene.phase === 'choice') {
     byId('headline').textContent = scene.source || 'Choose'
@@ -359,7 +360,7 @@ export function drawControls(
     }
     display(
       'Declare blockers',
-      '',
+      blockEditHint(scene, assigned),
       n ? 'Block with ' + n : 'No blocks',
       '',
       scene.canSubmit,
