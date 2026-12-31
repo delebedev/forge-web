@@ -125,34 +125,34 @@ export function splitDefenceBoard(
     }),
   ]
   if (variant === 'crowded') {
-    for (let index = 0; index < 6; index++) {
-      attackers.push(
-        card('Soldier', {
-          ...options,
-          pt: '1/1',
-          type: 'Token Creature — Soldier',
-          art: 'https://cards.scryfall.io/normal/front/a/5/a58c2fc3-c07f-4f06-a9d5-1d0fe3dbde1f.jpg',
-        }),
-      )
+    const soldier = {
+      pt: '1/1',
+      type: 'Token Creature — Soldier',
+      art: 'https://cards.scryfall.io/normal/front/a/5/a58c2fc3-c07f-4f06-a9d5-1d0fe3dbde1f.jpg',
     }
+    attackers.push(...Array.from({ length: 6 }, () => card('Soldier', { ...options, ...soldier })))
+    defenders.push(...Array.from({ length: 7 }, () => card('Soldier', soldier)))
   }
   const waitingForDamage = variant === 'skipped'
   const view: BlockersPromptView = {
     interactionKey: 1,
     kind: 'blockers',
     message: 'Declare blockers (3 assigned)',
-    blockers: defenders.map((blocker, index) => ({
-      blockerInstanceId: blocker.instanceId,
-      blockerName: blocker.name,
-      blockerGrpId: blocker.grpId,
-      maxAttackers: 1,
-      attackers: [attackers[index < 2 ? 0 : 1]!].map((attacker) => ({
-        attackerInstanceId: attacker.instanceId,
-        name: attacker.name,
-        grpId: attacker.grpId,
-        selected: true,
-      })),
-    })),
+    blockers: defenders.map((blocker, index) => {
+      const assigned = index < 3 ? attackers[index < 2 ? 0 : 1] : undefined
+      return {
+        blockerInstanceId: blocker.instanceId,
+        blockerName: blocker.name,
+        blockerGrpId: blocker.grpId,
+        maxAttackers: 1,
+        attackers: (assigned ? [assigned] : attackers).map((attacker) => ({
+          attackerInstanceId: attacker.instanceId,
+          name: attacker.name,
+          grpId: attacker.grpId,
+          selected: attacker === assigned,
+        })),
+      }
+    }),
     canSubmit: true,
     waiting: false,
   }

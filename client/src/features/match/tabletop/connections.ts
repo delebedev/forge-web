@@ -34,6 +34,10 @@ function playerTarget(byId: ById, to: number) {
   return seat?.querySelector<HTMLElement>('b') ?? seat
 }
 
+function visibleBox(element: HTMLElement | null | undefined) {
+  return element?.hasAttribute('data-lane-clipped') ? undefined : element?.getBoundingClientRect()
+}
+
 // Keep inspection out of the slot calculations for combat and stack arrows.
 function drawAttachment(byId: ById, scene: Scene) {
   const svg = byId('connections')
@@ -48,8 +52,8 @@ function drawAttachment(byId: ById, scene: Scene) {
     return
   }
   const target = playerTarget(byId, link.to)?.getBoundingClientRect()
-  const box = source.getBoundingClientRect()
-  if (target?.width && box.width) {
+  const box = visibleBox(source)
+  if (target?.width && box?.width) {
     const origin = field.getBoundingClientRect()
     svg.insertAdjacentHTML(
       'beforeend',
@@ -240,11 +244,11 @@ export function drawConnections(byId: ById, scene: Scene, pointer?: Gesture, pre
       link.kind === 'attack' ||
       link.kind === 'trample' ||
       link.kind === 'retained-target'
-        ? piece(byId, link.from)?.getBoundingClientRect()
+        ? visibleBox(piece(byId, link.from))
         : stackBox(byId, link.from)
     const stackTarget = scene.stack.some((s) => s.id === link.to)
     const object = stackTarget ? undefined : linkTarget(byId, link.to)
-    const target = stackTarget ? stackBox(byId, Number(link.to)) : object?.getBoundingClientRect()
+    const target = stackTarget ? stackBox(byId, Number(link.to)) : visibleBox(object)
     // The native button stays still while the miniature lifts above its slot.
     if (target && object?.matches('[data-piece].selected')) {
       target.y -= parseFloat(getComputedStyle(object).getPropertyValue('--lift')) || 0

@@ -551,6 +551,47 @@ test.describe('Touch battlefield', () => {
 test.describe('Touch tablet', () => {
   test.use(deviceContext(deviceProfiles.ipad))
 
+  test('combat links follow the cards revealed by scrolling either lane', async ({ page }) => {
+    await render(page, 'decisions--crowded-defence', {
+      viewport: deviceProfiles.ipad.screen,
+      deviceProfile: 'ipad',
+      prefersReducedMotion: 'reduce',
+    })
+    const far = page.getByRole('region', { name: 'Opponent creatures' })
+    const near = page.getByRole('region', { name: 'Your creatures' })
+    const summary = page.getByRole('complementary', { name: 'Combat assignments' })
+    const soldier = await far
+      .getByRole('button', { name: /^Soldier/ })
+      .last()
+      .getAttribute('data-instance-id')
+    const bears = await near
+      .getByRole('button', { name: /^Grizzly Bears/ })
+      .getAttribute('data-instance-id')
+    const incoming = page.locator(`[data-from="${soldier}"][data-to="self"]`)
+    const block = page.locator(`[data-from="${bears}"][data-to]`)
+    const scrollEnd = (lane: Locator) =>
+      lane.evaluate((el) => {
+        el.scrollLeft = el.scrollWidth
+      })
+
+    await expect(summary).toContainText('Soldier ×6 · Unblocked')
+    await expect(incoming).toHaveCount(0)
+    await expect(block).toHaveCount(1)
+
+    await scrollEnd(near)
+    await expect(block).toHaveCount(0)
+    await expect(summary).toContainText('Hill Giant · 2 blockers')
+    await near.evaluate((el) => {
+      el.scrollLeft = 0
+    })
+    await expect(block).toHaveCount(1)
+
+    await scrollEnd(far)
+    await expect(incoming).toHaveCount(1)
+    await expect(block).toHaveCount(0)
+    await expect(summary).toContainText('Soldier ×6 · Unblocked')
+  })
+
   test('touch deck editing keeps selection in the name field', async ({ page }) => {
     await render(page, 'decks-saved-deck--unfinished', { viewport: deviceProfiles.ipad.screen })
     await expect(page.locator('[data-deck-screen]')).toHaveCSS('user-select', 'none')
