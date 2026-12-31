@@ -76,10 +76,8 @@ export function targetingPrompt(message: GREToClientMessage): PromptFamily | nul
     },
     project(context, interactionKey) {
       const offered = candidates(context)
-      const ability =
-        effectIds.length === 1 ? promptAbility(context, sourceId, effectIds) : undefined
       const activeEffect =
-        ability && !ability.modalChildGrpIds?.length ? abilityLead(ability.text) : ''
+        effectIds.length === 1 ? targetEffectText(context, sourceId, effectIds[0]!) : ''
       const abilityText = promptAbilityText(context, sourceId, targetingAbilityGrpIds)
       const distributes = distributedUnit(abilityText)
 
@@ -168,6 +166,25 @@ export function targetingPrompt(message: GREToClientMessage): PromptFamily | nul
       }
     },
   }
+}
+
+/** A spell's target clause can be only one part of what it does. Only a named mode replaces it. */
+function targetEffectText(context: PromptContext, sourceId: number, grpId: number): string {
+  const ability = promptAbility(context, sourceId, [grpId])
+  const source = context.tables.objects.get(sourceId)
+  if (!source || !ability || ability.modalChildGrpIds?.length) {
+    return ''
+  }
+  if (source.type !== GameObjectType.Ability) {
+    const meta = context.cardMeta.get(presentationGrpId(source, context.tables))
+    const chosenMode = Object.values(meta?.abilities ?? {}).some((row) =>
+      row.modalChildGrpIds?.includes(grpId),
+    )
+    if (!chosenMode) {
+      return ''
+    }
+  }
+  return abilityLead(ability.text)
 }
 
 /** A zero ID lets the source ability provide the catalog row when the request has no ID. */

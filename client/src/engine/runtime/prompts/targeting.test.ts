@@ -401,6 +401,43 @@ test('targeting shows one named effect, while ambiguous groups retain their IDs 
   expect(ambiguous.distributes).toBe('damage')
 })
 
+test('an Aura target clause does not replace the spell’s effect', () => {
+  const tables: GreTables = {
+    objects: new Map([[100, { instanceId: 100, type: 1, grpId: 42 }]]),
+    zones: new Map(),
+    players: new Map(),
+  }
+  const dispatch = new GreDispatch(
+    dispatchHost({
+      tables: () => tables,
+      cardMeta: () =>
+        new Map([
+          [
+            42,
+            {
+              grpId: 42,
+              rulesText: 'Enchant creature\nEnchanted creature gets +1/+0 and has flying.',
+              abilities: { 700: { text: 'Enchant creature' } },
+            },
+          ],
+        ]),
+    }),
+  )
+  dispatch.applyFamilyRequest({
+    type: 34,
+    msgId: 1,
+    gameStateId: 1,
+    selectTargetsReq: {
+      sourceId: 100,
+      abilityGrpId: 42,
+      targets: [{ targetIdx: 1, targetingAbilityGrpId: 700 }],
+    },
+  })
+  const view = viewFor(dispatch, 'targets')
+  expect(view.abilityText).toBe('Enchant creature')
+  expect(view.activeEffect).toBeUndefined()
+})
+
 test('target counts name fixed and ranged groups', () => {
   expect(
     targetCountText([
