@@ -1,4 +1,4 @@
-/** Socket for draft pod duels and tables opened by older pages. */
+/** Socket for relay-owned private tables and draft pod duels. */
 import { deviceClass } from '@engine/worker/browser-runtime'
 import {
   TABLE_SOCKET,

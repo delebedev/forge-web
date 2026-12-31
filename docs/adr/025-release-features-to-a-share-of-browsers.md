@@ -54,8 +54,9 @@ is the guide: when a page asks, every fallback, what we record and the commands.
 - **Waiting for the shares before the first draw** makes every visit slower for a
   feature that few have.
 - **Putting the answer into the page on the server** would serve a first visit
-  without a race, but pages are static files that the proxy serves. Slow first
-  visits go without the feature and are recorded as `late`, apart from `off`. This
+  without a race, but pages are static files that the proxy serves. A slow first
+  page goes without the feature and is recorded as `late`, apart from `off`; its
+  games, which begin later, go by the answer that came since. This
   is one reason a gate cannot compare two versions among newcomers.
 - **Following every change of a share on open pages** would change a page under
   the player's hands and mix both answers in one visit.

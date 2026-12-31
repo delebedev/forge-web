@@ -97,7 +97,8 @@ export function copiesMatch(match?: GreStartConfig): boolean {
   if (match?.privateMatch) {
     return false
   }
-  return (match ? featureGates.forGame(statsId(match)) : featureGates).isOn('match_copies')
+  const answers = match ? featureGates.forGame(statsId(match)) : featureGates.nextGame()
+  return answers.isOn('match_copies')
 }
 
 /** What an event says of the gate this game started with. */
