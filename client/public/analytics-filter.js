@@ -48,13 +48,24 @@ const positionDocument = positionPath.test(window.location.pathname)
 // An old invite may still open a 404 with the code in its address.
 const tableDocument = /^\/play\/(friends?|table)(\/|$)/.test(window.location.pathname)
 
+const tableGameEvents = ['game-start', 'game-first-action', 'game-complete']
+// Carries its attempt id only, at a table and elsewhere.
+const turnTen = 'turn-10'
+
 // Runs before the external tracker so the first pageview follows the same policy.
 window.forgeWebBeforeAnalytics = function (type, payload) {
   if (positionDocument || window.location.hostname !== 'forgeweb.app') {
     return false
   }
-  // Private tables count page views, without their invite. Session replay needs one to start.
-  if (tableDocument && (type !== 'event' || payload.name)) {
+  // Private tables count page views, without their invite, and each player's own game.
+  // Session replay needs a page view to start.
+  if (
+    tableDocument &&
+    (type !== 'event' ||
+      (payload.name &&
+        payload.name !== turnTen &&
+        !(tableGameEvents.includes(payload.name) && payload.data?.table_role)))
+  ) {
     return false
   }
   try {
@@ -90,10 +101,13 @@ window.forgeWebBeforeAnalytics = function (type, payload) {
       title: 'Forge Web ' + path,
       referrer,
       tag: smoke ? 'smoke' : 'production',
-      data: Object.assign({}, payload.data, {
-        traffic: smoke ? 'smoke' : 'production',
-        ...(type === 'event' ? { display_mode: forgeWebDisplayMode } : {}),
-      }),
+      data:
+        payload.name === turnTen
+          ? payload.data
+          : Object.assign({}, payload.data, {
+              traffic: smoke ? 'smoke' : 'production',
+              ...(type === 'event' ? { display_mode: forgeWebDisplayMode } : {}),
+            }),
     })
   } catch {
     return false
