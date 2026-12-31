@@ -53,20 +53,20 @@ async function killPage(page: Page): Promise<Page> {
   const url = page.url()
   const session = await page.evaluate(() => JSON.stringify({ ...sessionStorage }))
   const died = page.waitForEvent('crash', { timeout: 30_000 })
-  if (context.browser()!.browserType().name() === 'chromium') {
-    const cdp = await context.newCDPSession(page)
-    void cdp.send('Page.crash').catch(() => {})
-  } else {
-    // Firefox and WebKit have no such command. Only Linux lists the page processes here.
+  if (process.platform === 'linux') {
     const pages = readdirSync('/proc').filter((pid) => {
       try {
-        return /WebProcess|-contentproc.*\btab\b/.test(readFileSync(`/proc/${pid}/cmdline`, 'utf8'))
+        const command = readFileSync(`/proc/${pid}/cmdline`, 'utf8')
+        return /--type=renderer|WebProcess|-contentproc.*\btab\b/.test(command)
       } catch {
         return false
       }
     })
     expect(pages, 'page processes').not.toHaveLength(0)
     pages.forEach((pid) => process.kill(Number(pid), 'SIGKILL'))
+  } else {
+    const cdp = await context.newCDPSession(page)
+    void cdp.send('Page.crash').catch(() => {})
   }
   await died
   const next = await context.newPage()
@@ -154,7 +154,7 @@ async function backAt(page: Page, before: Awaited<ReturnType<typeof state>>) {
     hand: before.hand,
     board: before.board,
     stack: before.stack,
-    prompt: { kind: before.prompt?.kind, message: before.prompt?.message },
+    prompt: before.prompt && { kind: before.prompt.kind, message: before.prompt.message },
     actions: before.actions,
     gameOver: false,
   })
