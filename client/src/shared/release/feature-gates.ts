@@ -1,7 +1,8 @@
 /**
  * Gives a new feature to a share of browsers first (docs/feature-gates.md). The code says which gates
  * exist and who may have them, our server says the share, and a hash of this browser's random id
- * picks. The page answers once, at its first draw. After that a gate can only be stopped.
+ * picks. The page answers once, at its first draw. After that a gate can only be stopped. A game needs no
+ * first draw: when the page had to answer before the server did, its games go by the server's answer.
  */
 import { deviceClass } from '@engine/worker/browser-runtime'
 import { GATES, type Gate, type GateAnswer, type GateName } from '@contract/feature-gates'
@@ -45,6 +46,10 @@ export class GateAnswers<Name extends string> {
     return this.answers.get(name)?.on === true
   }
 
+  isLate(name: Name): boolean {
+    return this.answers.get(name)?.sent === 'late'
+  }
+
   /** What an event carries where people meet the feature, or would have. */
   field(name: Name): Record<string, GateAnswer> {
     const sent = this.answers.get(name)?.sent
@@ -57,6 +62,13 @@ export class GateAnswers<Name extends string> {
       answer.sent ? [[name, answer.sent] as const] : [],
     )
     return sent.length ? { gates: Object.fromEntries(sent) } : {}
+  }
+
+  /** These answers where they are on, and the others elsewhere. */
+  orElse(others: GateAnswers<Name>): GateAnswers<Name> {
+    return new GateAnswers(
+      new Map([...others.answers, ...[...this.answers].filter(([, { on }]) => on)]),
+    )
   }
 
   without(stopped: ReadonlySet<Name>): GateAnswers<Name> {
@@ -107,6 +119,9 @@ export class FeatureGates<Name extends string> {
   /** Null until the server answered this page. */
   private shares: Shares | null = null
   private page: GateAnswers<Name> | null = null
+  /** What games get where the page answered before the server. It never changes either. */
+  private play: GateAnswers<Name> | null = null
+  private early = false
   private readonly games = new Map<string, GateAnswers<Name>>()
   /** Stops this page heard. They hold until it closes, whatever the server says later. */
   private readonly stopped = new Set<Name>()
@@ -133,7 +148,21 @@ export class FeatureGates<Name extends string> {
 
   /** The first draw: this page's answers, from what it knows by now. */
   settle(): GateAnswers<Name> {
-    return (this.page ??= this.decide())
+    if (!this.page) {
+      this.early = this.shares === null
+      this.page = this.decide()
+    }
+    return this.page
+  }
+
+  /** The answers a game would start with now. */
+  nextGame(): GateAnswers<Name> {
+    const page = this.settle()
+    if (this.early && this.shares) {
+      this.early = false
+      this.play = page.orElse(this.decide())
+    }
+    return this.play ?? page
   }
 
   isOn(name: Name): boolean {
@@ -146,10 +175,11 @@ export class FeatureGates<Name extends string> {
 
   /** For an error report, which must not settle the answers before the first draw. */
   tags(): Record<string, GateAnswer> {
+    const answers = this.play ?? this.page
     return Object.assign(
       {},
       ...this.names.map((name) =>
-        this.page?.isOn(name) ? { [`gate_${name}`]: 'on' } : this.page?.field(name),
+        answers?.isOn(name) ? { [`gate_${name}`]: 'on' } : answers?.field(name),
       ),
     )
   }
@@ -159,15 +189,16 @@ export class FeatureGates<Name extends string> {
     return () => this.listeners.delete(listener)
   }
 
-  /** An open page asks whether a gate it has was stopped. Nothing changes until `applyStops`. */
+  /** An open page asks whether a gate it has was stopped. The page itself changes only in `applyStops`. */
   async check(force = false): Promise<void> {
-    if (this.anyOn() && (force || this.deps.now() - this.askedAt >= CHECK_INTERVAL_MS)) {
+    if (this.mayPlay() && (force || this.deps.now() - this.askedAt >= CHECK_INTERVAL_MS)) {
       await this.ask()
     }
   }
 
   /** A move to another page: turns off what this page heard was stopped. */
   applyStops(): void {
+    this.play = this.play?.without(this.stopped) ?? null
     const page = this.settle()
     if ([...this.stopped].some((name) => page.isOn(name))) {
       this.page = page.without(this.stopped)
@@ -177,10 +208,13 @@ export class FeatureGates<Name extends string> {
     }
   }
 
-  /** Before a game starts or resumes: asks once more, if this page has a gate on, and fixes the answers. */
+  /**
+   * Before a game starts or resumes: asks once more, if it would have a gate on or the share is still
+   * unknown, and fixes the answers.
+   */
   async beforeGame(game: string | undefined): Promise<void> {
     this.applyStops()
-    if (this.anyOn()) {
+    if (this.mayPlay()) {
       let timer: ReturnType<typeof setTimeout> | undefined
       const enough = new Promise<void>((resolve) => {
         timer = setTimeout(resolve, GAME_WAIT_MS)
@@ -195,7 +229,7 @@ export class FeatureGates<Name extends string> {
   startGame(game: string | undefined): void {
     this.applyStops()
     if (game) {
-      this.games.set(game, this.settle())
+      this.games.set(game, this.nextGame())
     }
   }
 
@@ -204,8 +238,10 @@ export class FeatureGates<Name extends string> {
     return (game && this.games.get(game)) || new GateAnswers()
   }
 
-  private anyOn(): boolean {
-    return this.names.some((name) => this.page?.isOn(name))
+  /** A gate is on, or its share still unknown: only a browser that may have the gate is ever late. */
+  private mayPlay(): boolean {
+    const game = this.nextGame()
+    return this.names.some((name) => game.isOn(name) || game.isLate(name))
   }
 
   private decide(): GateAnswers<Name> {

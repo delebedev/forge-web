@@ -396,6 +396,96 @@ describe('a game start', () => {
   })
 })
 
+describe('a page that drew before its answer', () => {
+  /** A first visit whose request is still open. */
+  const early = (
+    over: Parameters<ReturnType<typeof browser>['page']>[0] = {},
+    visitor = browser(),
+  ) => {
+    const page = visitor.page(over)
+    page.gates.start()
+    page.gates.settle()
+    return page
+  }
+
+  test('starts its games with the answer that came since, and stays as it was itself', async () => {
+    for (const [share, answer] of [
+      [PICK + 1, 'on'],
+      [PICK, 'off'],
+    ] as const) {
+      const page = early()
+      await page.answer({ example: share })
+      page.gates.startGame('game')
+      expect(page.gates.forGame('game').isOn('example')).toBe(answer === 'on')
+      expect(page.gates.forGame('game').field('example')).toEqual({ gate_example: answer })
+      expect(page.gates.isOn('example')).toBe(false)
+      expect(page.gates.field('example')).toEqual({ gate_example: 'late' })
+      expect(page.gates.tags()).toEqual({ gate_example: answer })
+    }
+  })
+
+  test('also when its last visit was before the gate had a share', async () => {
+    const visitor = browser()
+    await visitor.opened({})
+    const page = early({}, visitor)
+    await page.answer({ example: PICK + 1 })
+    page.gates.startGame('game')
+    expect(page.gates.forGame('game').isOn('example')).toBe(true)
+  })
+
+  test('a game start waits for the answer, and goes on late when none comes', async () => {
+    const page = early()
+    const first = page.gates.beforeGame('first')
+    expect(page.requests).toHaveLength(2)
+    await page.offline()
+    await first
+    expect(page.gates.forGame('first').field('example')).toEqual({ gate_example: 'late' })
+
+    const second = page.gates.beforeGame('second')
+    await page.answer({ example: PICK + 1 })
+    await second
+    expect(page.gates.forGame('second').isOn('example')).toBe(true)
+    expect(page.gates.forGame('first').isOn('example')).toBe(false)
+  })
+
+  test('asks nothing more for a game that cannot have the gate', async () => {
+    for (const over of [{ allowed: false }, { device: null }, { smoke: true }]) {
+      const page = early(over)
+      const asked = page.requests.length
+      await page.gates.beforeGame('game')
+      expect(page.requests).toHaveLength(asked)
+      expect(page.gates.forGame('game').message()).toEqual({})
+    }
+    // The share is known and leaves this browser out.
+    const off = early()
+    await off.answer({ example: PICK })
+    await off.gates.beforeGame('game')
+    expect(off.requests).toHaveLength(1)
+  })
+
+  test('a stop still wins, and a game keeps its answer to the end', async () => {
+    const page = early()
+    await page.answer({ example: 100 })
+    page.gates.startGame('first')
+    const start = page.gates.beforeGame('second')
+    await page.answer({ example: 0 })
+    await start
+    expect(page.gates.forGame('first').isOn('example')).toBe(true)
+    expect(page.gates.forGame('second').isOn('example')).toBe(false)
+    expect(page.gates.nextGame().isOn('example')).toBe(false)
+  })
+
+  test('only the first answer counts for its games', async () => {
+    const page = early()
+    await page.answer({ example: PICK + 1 })
+    page.gates.startGame('first')
+    void page.gates.check(true)
+    await page.answer({ example: 1 })
+    page.gates.startGame('second')
+    expect(page.gates.forGame('second').isOn('example')).toBe(true)
+  })
+})
+
 test('an error report says what the page does, and does not settle it early', async () => {
   const visitor = browser()
   visitor.kept.set('forge.gate.example', 'on')
