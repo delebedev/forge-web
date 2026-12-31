@@ -528,6 +528,41 @@ test('one loyalty ability asks first, also when the planeswalker is a creature',
   expect(requiresMenu(none, JACE, offered)).toBe(false)
 })
 
+test('a single hand ability opens the chooser while a play or cast stays direct', () => {
+  const scene = { ownSupports: [], blockers: [] } as unknown as Scene
+  const source = card(midgameBoard().hand[0]!)
+  const choose = (actionType: ActionType) =>
+    requiresMenu(scene, source, [{ action: { actionType, zoneType: ZoneType.Hand } }])
+  expect(choose(ActionType.Activate)).toBe(true)
+  expect(choose(ActionType.ActivateMana)).toBe(true)
+  expect(choose(ActionType.Play)).toBe(false)
+  expect(choose(ActionType.PlayMdfc)).toBe(false)
+  expect(choose(ActionType.Cast)).toBe(false)
+  expect(choose(ActionType.CastAdventure)).toBe(false)
+})
+
+test('Ninjutsu on a planeswalker in hand is not labelled a loyalty ability', () => {
+  const source = card({
+    ...JACE.view,
+    name: 'Kaito, Bane of Nightmares',
+    typeLine: 'Legendary Planeswalker — Kaito',
+    rulesText: 'Ninjutsu {1}{U}{B}\n[+1]: You get an emblem.',
+  })
+  const offer = offerOf({
+    actionType: ActionType.Activate,
+    instanceId: source.id,
+    cardName: source.name,
+    abilityText: 'Ninjutsu {1}{U}{B}',
+    zoneType: ZoneType.Hand,
+  } as LegalAction)
+  const html = renderToStaticMarkup(
+    <CastSheet source={source} menu={{ card: source, offers: [offer], close: () => {} }} />,
+  )
+  expect(html).toContain('Choose one')
+  expect(html).not.toContain('Activate a loyalty ability')
+  expect(html).toContain('Ninjutsu')
+})
+
 test('a loyalty choice shows its cost once and sends the exact offer', () => {
   const source = card({
     ...midgameBoard().battlefield[0]!,

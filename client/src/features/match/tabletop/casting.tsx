@@ -17,6 +17,7 @@ import { castEffectLabel } from '@features/match/prompts/cast-effect'
 import { ComposedCardBody } from '@shared/cards/ComposedCardBody'
 import { cardRulesPresentation } from '@shared/cards/card-rules'
 import { Cost, Payments, ManaAbilities, offerAttributes } from './mana'
+import { isHandAbility } from './hand-actions'
 import type { Card } from './cards'
 
 export function offerOf(action: LegalAction, face?: Card['face']) {
@@ -150,8 +151,9 @@ export function offeredVersions({ card, offers, close }: OfferMenu): Version[] {
           .join(' · ')
       if (offer.ability) {
         const ability = offer.ability
-        const printed = printedAs(face, ability)
-        const lines = face.layout === 'planeswalker' ? parsePlaneswalkerRulesText(ability) : []
+        const loyaltyOffer = face.layout === 'planeswalker' && !isHandAbility(offer)
+        const printed = loyaltyOffer ? printedAs(face, ability) : []
+        const lines = loyaltyOffer ? parsePlaneswalkerRulesText(ability) : []
         const explicit = lines.length === 1 && lines[0].label ? lines[0] : undefined
         const loyalty = explicit?.label ?? (printed.length === 1 ? printed[0].label : undefined)
         return {
@@ -272,7 +274,8 @@ export function CastSheet({
       ? options[0]
       : null
   const actions = menu && menu.offers.every(isMana)
-  const loyalty = menu && !source.zone ? loyaltyVersions(menu) : null
+  const loyaltyMenu = menu && !source.zone && !menu.offers.some(isHandAbility) ? menu : undefined
+  const loyalty = loyaltyMenu ? loyaltyVersions(loyaltyMenu) : null
   const versions =
     loyalty ?? (menu && !actions ? offeredVersions(menu) : cast ? spellVersions(source, cast) : [])
   const draft = versions.some((v) => v.selected !== undefined) ? options?.[0] : undefined
@@ -288,11 +291,10 @@ export function CastSheet({
       : undefined
   function instruction() {
     if (
-      menu &&
+      loyaltyMenu &&
       source.face.layout === 'planeswalker' &&
       !actions &&
-      !source.zone &&
-      menu.offers.some((o) => o.ability)
+      loyaltyMenu.offers.some((o) => o.ability)
     ) {
       return 'Activate a loyalty ability'
     }

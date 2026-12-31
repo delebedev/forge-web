@@ -8,7 +8,13 @@ import { withAttackTargets } from '@engine/state/combat-view'
 import type { OptionalActionPromptView } from '@engine/state/gre-prompt-types'
 import type { CardView } from '@engine/state/gre-view-types'
 import { seatMarkers } from '@engine/state/seat-state'
-import { ActionType, AnnotationType, CounterType, GameObjectType } from '@engine/generated/gre'
+import {
+  ActionType,
+  AnnotationType,
+  CounterType,
+  GameObjectType,
+  ZoneType,
+} from '@engine/generated/gre'
 import type { SavedMessages } from '@engine/testing/saved-messages'
 import graveyardExiled from '@engine/testing/saved-messages/graveyard-exiled.json'
 import stackedSpell from '@engine/testing/saved-messages/spell-on-the-stack.json'
@@ -271,6 +277,7 @@ async function openLoyaltyChoice(mount: Mount, rules: string, offered: string) {
   const action = fixture.action(`Jace — ${offered}`, {
     card: walker,
     actionType: ActionType.Activate,
+    zoneType: ZoneType.Battlefield,
     abilityGrpId: 1,
     abilityText: offered,
   })
@@ -733,6 +740,7 @@ export const ReturnToChoiceOverFullHand: Story = {
       fixture.action(`Liliana of the Veil — ${text}`, {
         card: liliana,
         actionType: ActionType.Activate,
+        zoneType: ZoneType.Battlefield,
         abilityGrpId,
         abilityText: text,
       })
