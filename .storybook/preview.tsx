@@ -13,7 +13,16 @@ const SESSION_CHECK = '/api/auth/me'
 
 let restoreInstallation: (() => void) | undefined
 
-function selectedProfile(globals: Record<string, unknown>) {
+function selectedProfile({
+  globals,
+  viewMode,
+}: {
+  globals: Record<string, unknown>
+  viewMode: string
+}) {
+  if (viewMode === 'docs') {
+    return
+  }
   const viewport = globals['viewport'] as { value?: string; isRotated?: boolean } | undefined
   return deviceProfile(
     String(globals['deviceProfile'] ?? (viewport?.isRotated ? '' : viewport?.value)),
@@ -42,7 +51,7 @@ const preview: Preview = {
     (context) => {
       // A toolbar change remounts the story against the chosen installation state.
       restoreInstallation?.()
-      restoreInstallation = simulateInstallation(selectedProfile(context.globals))
+      restoreInstallation = simulateInstallation(selectedProfile(context))
       return {}
     },
   ],
@@ -90,7 +99,7 @@ const preview: Preview = {
     (Story, context) => {
       const cardArt = String(context.globals['cardArt'])
       setCardPicturesHidden(cardArt === 'off')
-      const profile = selectedProfile(context.globals)
+      const profile = selectedProfile(context)
       const story = <Story key={cardArt} />
       if (!profile?.installed) {
         return <div key={cardArt}>{story}</div>

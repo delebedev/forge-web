@@ -35,13 +35,15 @@ export function DevicePreview({
   }, [view])
 
   const { insets, chrome: shape, heightOffset } = profile
+  const offset = zeroOffset ? 0 : heightOffset
   const length = (px = 0) => `${px}px`
   const style = {
     '--preview-safe-top': length(insets.top),
     '--preview-safe-right': length(flipped ? insets.left : insets.right),
     '--preview-safe-bottom': length(insets.bottom),
     '--preview-safe-left': length(flipped ? insets.right : insets.left),
-    '--preview-dvh': `calc(1dvh - ${length(zeroOffset ? 0 : heightOffset / 100)})`,
+    '--preview-dvh': `calc(1dvh - ${length(offset / 100)})`,
+    '--preview-offset': length(offset),
     '--device-corner': length(shape?.corner),
     '--device-cutout-width': length(shape?.cutout?.width),
     '--device-cutout-height': length(shape?.cutout?.height),

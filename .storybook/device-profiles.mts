@@ -48,12 +48,11 @@ export const deviceProfiles = {
   phone: profile('Phone portrait', size(390, 844), iphone),
   landscape: profile('Phone landscape', size(844, 390), iphone),
   'phone-browser': profile('Short phone landscape browser', size(852, 320), iphone),
-  'tablet-portrait': profile('Tablet portrait', size(820, 1180), ipad),
+  tablet: profile('Tablet portrait', size(820, 1180), ipad),
 }
 
 export const comparisonProfiles = ['desktop', 'iphone', 'ipad']
 export const deviceViews = ['realistic', 'debug', 'unobstructed']
-export const viewportNames = { phonePortrait: 'phone', phoneLandscape: 'landscape', tablet: 'ipad' }
 
 export function deviceProfile(name: string): DeviceProfile | undefined {
   return Object.hasOwn(deviceProfiles, name)

@@ -60,9 +60,9 @@ reported geometry. Phone cutout moves the physical mask to either side. Storyboo
 Rotate button swaps dimensions and disables the landscape simulation. The phone
 reports 62 px on both sides and 20 px at the bottom. Those insets are larger than
 the physical cutout and home indicator. The tablet models a 24 px status-bar blur,
-a 24 px reported top inset and a usable height of 796 px inside the 820 px screen.
-The zero-offset control restores 820 px usable height while retaining the reported
-top inset and blur. These values are representative simulation inputs.
+a 24 px reported top inset and a 796 px board beginning 24 px down the 820 px
+screen. The zero-offset control starts the 820 px board at the top while retaining
+the reported top inset and blur. These values are representative simulation inputs.
 
 A mouse or trackpad in the Storybook manager still has its host pointer and hover
 capabilities. Shots and focused browser checks use a Chromium context with the
@@ -169,7 +169,7 @@ to the pull request.
 
 `bun run shots` screenshots stories from a running Storybook at named viewports
 (`desktop`, `laptop`, `phone`, `landscape`, `phone-browser`, `iphone`, `ipad`,
-`tablet-portrait`, or a desktop size such as `1280x800`). `tablet` selects the landscape iPad preset.
+`tablet` for portrait, or a desktop size such as `1280x800`).
 Capture a baseline before changing a layout, then compare at the same sizes:
 
 ```sh

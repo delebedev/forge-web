@@ -1,3 +1,8 @@
+[data-device-preview] {
+  position: relative;
+  top: var(--preview-offset);
+}
+
 .device-chrome {
   box-sizing: border-box;
   position: fixed;

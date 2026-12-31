@@ -27,7 +27,6 @@ import {
   deviceProfiles,
   deviceViews,
   usableHeight,
-  viewportNames,
 } from '../../.storybook/device-profiles.mts'
 import { deviceContext } from './story-browser.mts'
 import { gameplaySheet, gameplayShots } from './gameplay-shots.mjs'
@@ -76,24 +75,22 @@ if (stories.length === 0) {
 const names = (
   values.viewports ?? (values.gameplay ? comparisonProfiles.join(',') : 'desktop')
 ).split(',')
-const profiles = names.map((name) => {
-  const id = Object.hasOwn(viewportNames, name) ? viewportNames[name] : name
+const profiles = names.map((id) => {
   const known = deviceProfile(id)
   if (known) {
     return {
       id,
-      key: name,
       ...known,
       height: usableHeight(known, values['tablet-offset'] === 'zero'),
     }
   }
-  const size = /^(\d+)x(\d+)$/.exec(name)
+  const size = /^(\d+)x(\d+)$/.exec(id)
   if (size) {
     const screen = { width: Number(size[1]), height: Number(size[2]) }
-    return { id, key: name, name, screen, height: screen.height }
+    return { id, name: id, screen, height: screen.height }
   }
   throw new Error(
-    `Unknown viewport ${name}; use ${Object.keys(deviceProfiles).join(', ')} or a size like 1280x800`,
+    `Unknown viewport ${id}; use ${Object.keys(deviceProfiles).join(', ')} or a size like 1280x800`,
   )
 })
 if (
@@ -120,7 +117,7 @@ const globals = [
 const browser = await chromium.launch({ channel: 'chromium' })
 const shots = []
 for (const profile of profiles) {
-  const name = profile.key
+  const name = profile.id
   const context = await browser.newContext(deviceContext(profile))
   const page = await context.newPage()
   let errors = []

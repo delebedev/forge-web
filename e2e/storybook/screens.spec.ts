@@ -558,6 +558,14 @@ test.describe('Storybook iPhone profile', () => {
     await expect(surface).toHaveAttribute('data-installed', 'false')
     await expect(cutout).toHaveCount(0)
   })
+  test('iPhone device chrome stays out of Docs', async ({ page }) => {
+    await page.goto(
+      '/iframe.html?viewMode=docs&id=decisions--docs&globals=deviceProfile:iphone;cardArt:off',
+    )
+    const table = page.locator('#storybook-docs .tabletop-surface').first()
+    await expect(table).toHaveAttribute('data-installed', 'false')
+    await expect(page.locator('.device-chrome')).toHaveCount(0)
+  })
 })
 
 test.describe('Storybook iPad profile', () => {
@@ -580,12 +588,16 @@ test.describe('Storybook iPad profile', () => {
     await expect(status).toHaveCSS('height', `${chrome.status}px`)
     await expect(status).toHaveCSS('backdrop-filter', 'blur(8px)')
     const options = page.getByRole('button', { name: 'Board options' })
-    expect((await options.boundingBox())!.y).toBeGreaterThanOrEqual(insets.top)
-    const height = async () => (await table.boundingBox())!.height
-    expect(await height()).toBe(screen.height - profile.heightOffset)
+    expect((await options.boundingBox())!.y).toBeGreaterThanOrEqual(
+      profile.heightOffset + insets.top,
+    )
+    expect(await table.boundingBox()).toMatchObject({
+      y: profile.heightOffset,
+      height: screen.height - profile.heightOffset,
+    })
 
     await render(page, 'touch-actions--four-players', { ...preview, deviceOffset: 'zero' })
-    expect(await height()).toBe(screen.height)
+    expect(await table.boundingBox()).toMatchObject({ y: 0, height: screen.height })
     await expect(status).toHaveCSS('height', `${chrome.status}px`)
     expect((await options.boundingBox())!.y).toBeGreaterThanOrEqual(insets.top)
   })
