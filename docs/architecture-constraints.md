@@ -1,8 +1,8 @@
 # Frontend Architecture Constraints
 
 Store/component layering rules for the current GRE-based frontend. See
-`docs/architecture.md` for the data-flow diagram and `docs/frontend-routes.md`
-for the route/store map. Rules for one folder are in its `AGENTS.md`:
+[architecture](architecture.md) for the path of a move and [routes](frontend-routes.md)
+for page navigation. Rules for one folder are in its `AGENTS.md`:
 [engine](../client/src/engine/AGENTS.md), [match](../client/src/features/match/AGENTS.md).
 
 ## Constraints

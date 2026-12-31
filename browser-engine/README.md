@@ -1,7 +1,8 @@
 # Running Forge in a browser
 
 This directory builds Forge's Magic rules engine and AI to run in a
-player's browser, inside a Web Worker.
+player's browser, inside a Web Worker. See [how the board connects](../docs/architecture.md#where-the-frames-come-from)
+for solo games, private tables and replays.
 
 Halfway through resolving a spell, Forge can stop and ask a player a
 question. On the JVM, the game thread can block until the answer arrives.

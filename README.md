@@ -1,34 +1,38 @@
 # Forge Web
 
-[Forge](https://github.com/Card-Forge/forge), a Java implementation of Magic, running in your browser.
-
-Bring a deck or pick a starter and play against Forge's AI. No account required.
+Play Magic in your browser. Bring a deck or pick a starter, then face
+[Forge](https://github.com/Card-Forge/forge)’s AI or invite a friend to a
+private table. Solo games need no account.
 
 **[Play a game](https://forgeweb.app/play/game)** · [Solve a puzzle](https://forgeweb.app/challenge/bolt-at-three-v1)
 
-## Inside the browser
+## ⚡ Inside the browser
 
-[TeaVM](https://teavm.org/) compiles the rules engine and AI to WebAssembly.
-They run in a Web Worker alongside [Leyline](https://github.com/delebedev/leyline),
-which translates between Forge and the [React board](client/).
+[TeaVM](https://teavm.org/) compiles Forge’s rules engine and AI to WebAssembly.
+Your browser runs the game in a Web Worker. At a private table, the host’s
+browser runs it for everyone.
 
 ```mermaid
 flowchart LR
-    board[React board]
+    board([React board])
     subgraph worker [Web Worker]
-        leyline[Leyline] <--> forge[Forge]
+        runtime("Leyline<br/>Match runtime") <--> engine("Forge<br/>Rules and AI")
     end
-    board -->|player choices| leyline
-    leyline -->|game updates| board
+    board -->|Your move| runtime
+    runtime -->|Board updates| board
+
+    style board fill:#eef2ff,stroke:#818cf8,color:#312e81
+    style worker fill:#f8fafc,stroke:#94a3b8,color:#334155
+    style runtime fill:#4338ca,stroke:#a5b4fc,stroke-width:2px,color:#ffffff
+    style engine fill:#115e59,stroke:#5eead4,stroke-width:2px,color:#ffffff
 ```
 
-Forge decides which moves are legal. The board sends back the exact move the
-player picked. The [Bun server](server/) handles accounts, saved decks and
-replays. It never runs a match.
+Forge decides which moves are legal. [Leyline](https://github.com/delebedev/leyline)
+shows those choices on the [board](client/) and sends your move back to Forge.
 
-[Building the browser engine](browser-engine/README.md) · [How the board works](docs/architecture.md)
+[Browser engine](browser-engine/README.md) · [Architecture](docs/architecture.md)
 
-## Development
+## 🛠️ Development
 
 [Run locally](docs/local-iteration.md#select-and-start) · [Explore the UI in Storybook](docs/local-iteration.md#storybook-only) · [Contributing](CONTRIBUTING.md)
 

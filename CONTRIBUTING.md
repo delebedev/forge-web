@@ -11,6 +11,8 @@ at [AGENTS.md](AGENTS.md) for the code map and checks.
 
 ## Try the change
 
+Use the [ownership table](docs/architecture.md#ownership) to find where a change belongs.
+
 Use [Storybook](docs/local-iteration.md#storybook-only) to work on a component
 or [run the full app](docs/local-iteration.md#select-and-start) to play a game.
 Inspect UI changes on desktop. For a gameplay fix, play through the next

@@ -2,7 +2,7 @@
 
 The server signs players in, keeps their decks, drafts and replays, and connects friends at a private table.
 
-It never runs a game. The engine plays in the player's browser ([browser-engine](../browser-engine/README.md)), and at a private table in the host's. It doesn't serve the web pages either: see [Running the server](../docs/deployment.md).
+The [browser engine](../browser-engine/README.md) runs the match. Private tables [start on the server relay](../docs/architecture.md) and can switch individual guests to Forge Nearby. For serving the web pages, see [Running the server](../docs/deployment.md).
 
 **Start here:** [main.ts](main.ts) starts the server and [app.ts](app.ts) assembles its product routes.
 

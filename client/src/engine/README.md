@@ -1,6 +1,6 @@
 # Between the rules engine and the board
 
-This starts a game, turns the engine's messages into what the board shows, and sends back what the player chose.
+This starts a game, turns the engine’s messages into what the board shows, and sends back what the player chose. [Follow a move](../../../docs/architecture.md#follow-a-move) through both sides.
 
 It is not the rules engine. Forge decides what is legal and how the computer plays, and [browser-engine](../../../browser-engine/README.md) builds it for the browser. Drawing is in [features/match](../features/match/README.md).
 
