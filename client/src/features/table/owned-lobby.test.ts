@@ -8,6 +8,7 @@ import {
   forgetSeat,
   guestTicket,
   hasSavedTable,
+  localTableAccess,
   rememberGame,
   savedGuest,
   loadHost,
@@ -126,8 +127,17 @@ test('the host saves the seat map and deal while guests see no deck lists or ret
   const playing = await guestTicket(other, 1)
   confirmSeat(other, 1, playing)
   rememberGame(other, 1, first.guest(11))
-  expect(await guestTicket(other, 1, true).catch(() => undefined)).toBeUndefined()
+  // The guest missed the host ending the game and offering a new lobby seat.
+  const fresh = await guestTicket(other, 1, true)
+  expect(fresh.confirmed).toBe(false)
+  expect(fresh.credential).not.toBe(playing.credential)
+  expect(localTableAccess(other, 1)).toBe('return')
   expect(await guestTicket(other, 1)).toEqual(playing)
+  confirmSeat(other, 1, fresh)
+  rememberGame(other, 1, { ...first.guest(11), stage: 'lobby' })
+  expect(await guestTicket(other, 1)).toEqual(fresh)
+  expect(localTableAccess(other, 1)).toBe('reinvite')
+  expect(localTableAccess(other, 2)).toBe(false)
   rememberGame(identity.code, 2, first.guest(11))
   expect(hasSavedTable(identity.code, 3)).toBe(false)
   expect(hasSavedTable('e'.repeat(40), 2)).toBe(false)

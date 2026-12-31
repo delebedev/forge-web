@@ -2,7 +2,7 @@
 import { tableInvite } from '@shared/table-invite'
 import { useEffect, useState, useSyncExternalStore, useLayoutEffect, type ReactNode } from 'react'
 import { validInviteCode } from './paste-invite'
-import { ownedHostCode, savedGuest, hasSavedTable, guestTicket, hasGuestTicket } from './owned-save'
+import { ownedHostCode, savedGuest, localTableAccess, guestTicket } from './owned-save'
 import { nearbyOfflineStatus } from '@shared/pwa/nearby-offline'
 import { InviteNearby } from './ReconnectNearby'
 import { scanNearbyInvite } from './nearby-invite'
@@ -132,10 +132,8 @@ function useTablesEnabled(code: string | undefined, as: number) {
         (await nearbyOfflineStatus()) === 'ready'
       ) {
         access = 'prepared'
-      } else if (hasSavedTable(code, as)) {
-        access = 'return'
-      } else if (code && as === 1 && hasGuestTicket(code, as)) {
-        access = 'reinvite'
+      } else {
+        access = localTableAccess(code, as)
       }
       if (!abort.signal.aborted) {
         setEnabled(access)

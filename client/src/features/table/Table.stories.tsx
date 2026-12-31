@@ -33,9 +33,10 @@ type Args = {
   view: TableView
   canUseSavedDecks: boolean
   savedSeat?: TableSession['savedSeat']
+  joinedNearby?: boolean
 }
 type Session = ReturnType<typeof fakeSession> &
-  Pick<TableSession, 'tryNearby' | 'pairNearby' | 'savedSeat' | 'inviteNearby'>
+  Pick<TableSession, 'tryNearby' | 'pairNearby' | 'savedSeat' | 'inviteNearby' | 'joinedNearby'>
 /** The session of the story on screen, for its `play`. */
 let session: Session
 
@@ -51,6 +52,7 @@ export default {
     ({ args }) => {
       session = fakeSession(args.view)
       session.savedSeat = args.savedSeat
+      session.joinedNearby = args.joinedNearby
       if (args.view.nearby) {
         session.tryNearby = fn()
         session.inviteNearby = fn<NonNullable<TableSession['inviteNearby']>>((show) => {
@@ -1011,5 +1013,23 @@ export const NearbyFirstGuest: Story = {
     } finally {
       request.mockRestore()
     }
+  },
+}
+
+export const NearbyScannedGuest: Story = {
+  args: {
+    joinedNearby: true,
+    view: viewOf(tableOf([ana(), ben()], { format: 'constructed', you: 2 }), {
+      nearby: { state: 'direct', count: 1 },
+    }),
+  },
+  play: async () => {
+    await expect(screen.queryByRole('button', { name: 'Show QR' })).toBeNull()
+    session.show({ link: 'retrying' })
+    await expect(await screen.findByText(/ask the host to remove your seat/)).toBeVisible()
+    await expect(screen.getByRole('link', { name: 'Back to private tables' })).toHaveAttribute(
+      'href',
+      '/play/friends',
+    )
   },
 }
