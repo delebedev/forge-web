@@ -234,9 +234,16 @@ test.describe('Touch battlefield', () => {
       prefersReducedMotion: 'reduce',
     })
     const zoom = page.getByRole('button', { name: 'Zoom battlefield' })
+    const width = () =>
+      page
+        .getByRole('region', { name: 'Battlefield lanes' })
+        .evaluate((el) => el.getBoundingClientRect().width)
+    const original = await width()
     await zoom.tap()
+    await expect.poll(width).toBeCloseTo(original * 2, 0)
     await expect(page.getByText('Pinch to zoom')).toBeVisible()
     await page.getByRole('button', { name: 'Reset battlefield zoom' }).tap()
+    await expect.poll(width).toBeCloseTo(original, 0)
     for (const [name, card] of [
       [/^Your zones/, 'Giant Growth'],
       [/^Opponent zones/, 'Opt'],
@@ -249,5 +256,43 @@ test.describe('Touch battlefield', () => {
       await zones.getByRole('button', { name: 'Return to table' }).tap()
       await expect(zoom).toBeVisible()
     }
+  })
+
+  test('only the offered action on an inspected card submits it', async ({ page }) => {
+    await render(page, 'touch-actions--priority', {
+      viewport: { width: 852, height: 320 },
+      prefersReducedMotion: 'reduce',
+    })
+    await expect(page.getByRole('group', { name: 'Your floating mana' })).toBeInViewport()
+    await expect(page.getByRole('button', { name: 'Take special action' })).toBeInViewport()
+    const log = page.getByLabel('Submitted actions')
+    await page.getByRole('button', { name: 'Zoom battlefield' }).tap()
+    await expect(page.getByRole('complementary', { name: 'Stack' })).toBeInViewport()
+    const forest = page.getByRole('button', { name: 'Play Forest', exact: true })
+    const box = (await forest.boundingBox())!
+    await page.mouse.move(box.x + box.width / 2, box.y + 20)
+    await page.mouse.down()
+    await page.mouse.move(box.x + box.width / 2, 150, { steps: 4 })
+    await expect(page.getByText('Release to play Forest')).toBeVisible()
+    await page.mouse.move(box.x + box.width / 2, box.y + 20, { steps: 4 })
+    await expect(page.getByText('Release to cancel')).toBeVisible()
+    await page.mouse.up()
+    await expect(log).toBeEmpty()
+    await page.getByRole('button', { name: 'Reset battlefield zoom' }).tap()
+    const dialog = page.getByRole('dialog')
+    await page.locator('#hand [data-card="Beast Within"]').tap()
+    await expect(dialog).toBeVisible()
+    await expect(dialog.getByRole('button')).toHaveCount(1)
+    await dialog.getByRole('button', { name: 'Return to table' }).tap()
+    for (const [selector, label] of [
+      ['#hand [data-card="Forest"]', 'Play Forest'],
+      ['#lands [data-card="Mountain"]', 'Use Mountain'],
+    ] as const) {
+      await page.locator(selector).tap()
+      await expect(log).not.toContainText(label)
+      await dialog.getByRole('button', { name: label, exact: true }).tap()
+      await expect(log).toContainText(label)
+    }
+    await expect(log).toHaveText('Play Forest, Use Mountain')
   })
 })

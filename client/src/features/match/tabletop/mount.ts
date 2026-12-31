@@ -487,7 +487,7 @@ export function mountSurface(
     signal,
   )
   const releaseGesture = gestures.release
-  bindBattlefieldZoom(game, releaseGesture, redraw, signal)
+  bindBattlefieldZoom(game, gestures.cancelGesture, redraw, signal)
 
   const observeLanes = observeTable(byId, wide, signal, {
     resize(entries) {

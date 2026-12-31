@@ -1,3 +1,4 @@
+import { localStore } from '@shared/browser-storage'
 import { desktopBrowser } from '@engine/worker/browser-runtime'
 
 export function bindBattlefieldZoom(
@@ -27,7 +28,11 @@ export function bindBattlefieldZoom(
   rotate.type = 'button'
   rotate.id = 'rotate-table'
   rotate.textContent = 'Turn sideways for more room · Dismiss'
-  rotate.onclick = () => rotate.remove()
+  const dismissed = 'forge-web.rotate-dismissed'
+  rotate.onclick = () => {
+    localStore.setItem(dismissed, 'true')
+    rotate.remove()
+  }
   let timer = 0
   function teach() {
     clearTimeout(timer)
@@ -39,7 +44,12 @@ export function bindBattlefieldZoom(
     }, 2200)
   }
   button.setAttribute('aria-label', 'Zoom battlefield')
-  game.parentElement!.append(button, hint, rotate)
+  game.parentElement!.append(button, hint)
+  if (mobile() && !localStore.getItem(dismissed)) {
+    game.parentElement!.append(rotate)
+  }
+  const stack = game.querySelector<HTMLElement>('#stack')!
+  const anchor = stack.nextSibling
   let scale = 1,
     x = 0,
     y = 0,
@@ -52,6 +62,12 @@ export function bindBattlefieldZoom(
     y = Math.min(0, Math.max(r.height * (1 - scale), y))
     game.dataset['zoom'] = String(scale)
     game.toggleAttribute('data-magnified', scale > 1)
+    // Keep spells outside the battlefield transform and its clip.
+    if (scale > 1 && stack.parentElement === field) {
+      game.append(stack)
+    } else if (scale === 1 && stack.parentElement === game) {
+      field.insertBefore(stack, anchor)
+    }
     field.style.transformOrigin = '0 0'
     field.style.transform = scale > 1 ? `translate(${x}px,${y}px) scale(${scale})` : ''
     button.querySelector('span')!.textContent = scale > 1 ? '1×' : '2×'
@@ -150,7 +166,7 @@ export function bindBattlefieldZoom(
       const next = Math.max(1, Math.min(3, (scale * after.d) / before.d))
       x = after.x - r.left - ((before.x - r.left - x) * next) / scale
       y = after.y - r.top - ((before.y - r.top - y) * next) / scale
-      scale = next < 1.015 ? 1 : next
+      scale = next
       apply()
       e.stopImmediatePropagation()
     },
@@ -163,6 +179,10 @@ export function bindBattlefieldZoom(
     if (pinching) {
       e.preventDefault()
       e.stopImmediatePropagation()
+    }
+    if (pinching && scale > 1 && scale < 1.015) {
+      scale = 1
+      apply()
     }
     if (!pointers.size) {
       pinching = false
@@ -201,11 +221,11 @@ export function clipBattlefield(game: HTMLElement, canvas: HTMLCanvasElement, bo
       : clip.bottom
     canvas.style.clipPath = `inset(${clip.top - box.top}px 0 ${box.bottom - zoomBottom}px 0)`
     table.style.setProperty('--zoom-extra', zoomBottom - clip.bottom + 'px')
-    return zoomBottom
+    return { top: clip.top, bottom: zoomBottom }
   }
 
   if (canvas.style.clipPath) {
     canvas.style.clipPath = ''
   }
-  return box.bottom
+  return undefined
 }

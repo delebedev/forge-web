@@ -7,7 +7,7 @@
   grid-template-rows:0 minmax(0,1fr) 0 clamp(66px,21dvh,100px)!important;
   position:relative;
  }
- #game #table {grid-template-rows:0 minmax(0,1fr) 0}
+ #game #table {grid-template-rows:0 minmax(0,1fr) auto}
  #game #field {grid-row:2;grid-template-rows:19% 29% 4% 29% 19%!important}
  #game #crossing {transform:none}
  #game > header {position:absolute;inset:0 calc(var(--right) + 68px) auto calc(var(--left) + 8px);height:54px;margin:0;padding:0;pointer-events:none;z-index:5}
@@ -64,6 +64,7 @@
 #magnify {position:absolute;left:calc(6px + env(safe-area-inset-left));bottom:calc(34% + 48px);z-index:9;touch-action:manipulation}
 #game[data-magnified] #table {overflow:visible;clip-path:inset(0 0 calc(-1 * var(--zoom-extra,0px)) 0)}
 #game[data-magnified] #field {touch-action:none}
+#game[data-magnified] > #stack {right:calc(env(safe-area-inset-right) + 8px);top:45%;bottom:auto;translate:0 -50%;max-height:45%}
 #game[data-magnified] :is(.row,.lands) {touch-action:none}
 #game[data-magnified] #enemy-info {display:none}
 @media (orientation:landscape) and (max-height:589px) {
@@ -199,7 +200,7 @@
  .tabletop-surface[data-deal=front] #game #under-hand {grid-area:3/1;justify-self:end}
 }
 @media (orientation:landscape) and (max-height:589px) {
- #game #own-info:has([data-emblem]) {position:absolute;right:calc(var(--right) + 6px);bottom:26%;max-width:18%;padding:0}
+ #game #own-info {grid-row:3;padding-inline:calc(var(--left) + 6px) calc(var(--right) + 6px)}
  #game #own-info [data-emblem] {background:#201e1df5;font-size:12px;padding:5px}
 }
 @media (pointer:coarse), (orientation:landscape) and (max-height:589px) {

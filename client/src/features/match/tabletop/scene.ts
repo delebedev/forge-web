@@ -78,19 +78,19 @@ export function createBoard(
     plane.constant = -z
     return ray.ray.intersectPlane(plane, new Vector3())
   }
-  let zoomBottom = 0
+  let clip: ReturnType<typeof clipBattlefield>
   function hit(x: number, y: number, skip?: HTMLElement | null): HTMLElement | undefined {
     if (!rect) {
       return
     }
     aim(x, y)
-    const overHand = game.hasAttribute('data-magnified') && y >= zoomBottom
+    const outside = clip && (y < clip.top || y >= clip.bottom)
     const faces = Array.from(nodes.values())
-      .filter((n) => !overHand || n.kind === 'hand')
+      .filter((n) => !outside || n.kind === 'hand')
       .filter((n) => n.group.visible && n.el !== skip)
       .map((n) => n.face)
     const el = ray.intersectObjects(faces, false)[0]?.object.userData['el']
-    if (el || skip) {
+    if (el || skip || outside) {
       return el
     }
     // Let the player re-grab the returning blocker at its vacant origin.
@@ -433,7 +433,7 @@ export function createBoard(
       }
       nodes.delete(id)
     }
-    zoomBottom = clipBattlefield(game, canvas, box)
+    clip = clipBattlefield(game, canvas, box)
     incoming.clear()
     outgoing.clear()
     render(start)

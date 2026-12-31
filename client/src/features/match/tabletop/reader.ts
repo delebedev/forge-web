@@ -287,9 +287,8 @@ export function createReader(
     }
     const action = document.createElement('button')
     action.id = 'use-card'
-    action.textContent = byId('hand').querySelector('[data-id="' + id + '"]')
-      ? 'Play'
-      : 'Use ability'
+    const offers = scene.actions.filter((offer) => offer.id === id)
+    action.textContent = offers.length === 1 ? offers[0].action.label : 'Choose an action'
     action.onclick = () => {
       inspect.close()
       const next = current()
