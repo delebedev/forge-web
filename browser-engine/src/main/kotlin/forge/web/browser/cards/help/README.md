@@ -24,7 +24,8 @@ brackets, the position of that reminder. The page then lifts the reminder off th
 - **A reminder leaves the card only if it equals the explanation, character for character.** If a card words it
   differently, its text stays whole. So a missing wording costs a callout, never a rule.
 - **The glossary says what a word means, not what this card has.** So it is true of "loses flying" too. A line whose
-  brackets stay on the card gets no glossary: they already explain its words, or change them.
+  brackets stay on the card gets no glossary: they already explain its words, or change them. During a game the page
+  drops the explanation of a keyword the card has lost, but keeps that of a word it only mentions.
 - **A bracket that adds a rule stays.** Foretell on `Delayed Blast Fireball` costs {2}, and only its reminder says so.
 
 [ADR 015](../../../../../../../../../docs/adr/015-card-reading-and-cast-choices.md) has the reasons.
