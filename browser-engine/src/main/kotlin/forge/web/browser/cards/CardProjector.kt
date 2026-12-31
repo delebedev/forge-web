@@ -1,9 +1,8 @@
 package forge.web.browser.cards
 
 import forge.StaticData
-import forge.game.keyword.Keyword
-import forge.game.keyword.KeywordWithCostInterface
 import forge.util.lang.LangEnglish
+import forge.web.browser.cards.help.cardHelp
 import leyline.game.data.CardData
 import leyline.game.data.CardRepository
 import leyline.game.data.EvergreenKeywords
@@ -58,35 +57,11 @@ fun CardRepository.cardPresentation(
         rulesText = rulesText,
         tokenScript = tokenScript,
         keywords = data?.keywordNames?.takeIf { it.isNotEmpty() } ?: data?.let(EvergreenKeywords::of).orEmpty(),
-        mechanicHelp = if (namedFace != null && rulesText != null) printedFaceHelp(namedFace, rulesText) else emptyList(),
+        mechanicHelp = if (namedFace != null && rulesText != null) cardHelp(namedFace, rulesText) else emptyList(),
         linkedFaceGrpIds = data?.linkedFaceGrpIds.orEmpty(),
         abilities = if (includeAbilities) abilityMetadata(grpId, data, name) else emptyMap(),
     )
 }
-
-fun forgeMechanicHelp(keywords: Iterable<String>): List<GreMechanicHelpDto> =
-    keywords.mapNotNull { raw ->
-        runCatching {
-            val instance = Keyword.getInstance(raw)
-            if (instance.keyword == Keyword.UNDEFINED) return@runCatching null
-            val reminder = instance.reminderText.takeIf { it.isNotBlank() } ?: return@runCatching null
-            val withCost = instance as? KeywordWithCostInterface
-            val simpleCost = withCost?.takeUnless { it.isComplexCost }?.titleCost
-            val title = if (simpleCost == null) instance.title else withCost.titleWithoutCost
-            val description = reminder.withoutLeadingCost(simpleCost)
-            val protection = instance.keyword == Keyword.PROTECTION
-            GreMechanicHelpDto(
-                keyword = instance.keyword.toString(),
-                title = if (protection) title.replace("Protection from from ", "Protection from ") else title,
-                description = if (protection) description.replace(" by from ", " by ") else description,
-                cost = simpleCost?.toDisplayKeywordManaCost(),
-            )
-        }.getOrNull()
-    }
-
-private fun String.withoutLeadingCost(cost: String?): String = cost?.let { removePrefix("$it, ").removePrefix("$it: ") } ?: this
-
-private fun String.toDisplayKeywordManaCost(): String = if (startsWith("{")) this else split(Regex("\\s+")).joinToString("") { "{$it}" }
 
 private fun CardRepository.abilityMetadata(
     cardGrpId: Int,

@@ -1,5 +1,7 @@
 package forge.web.browser.cards
 
+import forge.web.browser.cards.help.GreMechanicHelpDto
+import forge.web.browser.cards.help.forgeMechanicHelp
 import leyline.bridge.bootstrap.GameBootstrap
 import leyline.game.InMemoryCardRepository
 import leyline.game.data.AbilityLocalization

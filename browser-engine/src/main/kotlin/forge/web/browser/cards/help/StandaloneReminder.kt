@@ -1,4 +1,4 @@
-package forge.web.browser.cards
+package forge.web.browser.cards.help
 
 import forge.card.ICardFace
 import forge.game.ability.AbilityFactory
@@ -35,12 +35,6 @@ private val basicLandTypes = setOf("Plains", "Island", "Swamp", "Mountain", "For
 private val sacrificeCost = Regex("""Sac<(\d+)/(\w+)>""")
 private val lifeCost = Regex("""PayLife<(\d+)>""")
 
-internal data class StandaloneReminder(
-    /** The printed line without its reminder. */
-    val declaration: String,
-    val help: GreMechanicHelpDto,
-)
-
 /**
  * The reminder a card prints after [raw], one rule per wording family. Null when the reminder names something its
  * declaration leaves out, such as the mana paid to foretell, or when the parameters are not understood.
@@ -49,7 +43,7 @@ internal fun standaloneReminder(
     face: ICardFace,
     text: String,
     raw: String,
-): StandaloneReminder? {
+): Explanation? {
     val key = raw.substringBefore(':')
     val parameter = raw.substringAfter(':', "")
 
@@ -58,7 +52,7 @@ internal fun standaloneReminder(
         description: String,
         cost: String? = null,
         declaration: String = listOfNotNull(title, cost).joinToString(" "),
-    ) = StandaloneReminder(declaration, GreMechanicHelpDto(key, title, description, cost))
+    ) = Explanation(GreMechanicHelpDto(key, title, description, cost), { it == declaration }, onlyWithReminder = true)
 
     fixedReminders[raw]?.let { title ->
         return reminder(title, printedWording[raw] ?: forgeHelp(raw)?.description ?: return null)
@@ -114,8 +108,6 @@ internal fun standaloneReminder(
         else -> null
     }
 }
-
-private fun forgeHelp(raw: String) = forgeMechanicHelp(listOf(raw)).singleOrNull()?.takeUnless { '%' in it.description }
 
 private fun printedSubject(face: ICardFace): String? =
     when {

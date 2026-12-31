@@ -1,5 +1,6 @@
 package forge.web.browser.cards
 
+import forge.web.browser.cards.help.GreMechanicHelpDto
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -27,17 +28,6 @@ data class GreCardMetaDto(
     val mechanicHelp: List<GreMechanicHelpDto> = emptyList(),
     val linkedFaceGrpIds: List<Int> = emptyList(),
     val abilities: Map<Int, GreAbilityMetaDto> = emptyMap(),
-)
-
-@Serializable
-data class GreMechanicHelpDto(
-    val keyword: String,
-    val title: String,
-    val description: String,
-    val cost: String? = null,
-    val version: Int? = null,
-    /** UTF-16 offset of the exact ` (description)` in this face's normalized rules. */
-    val reminderAt: Int? = null,
 )
 
 @Serializable
