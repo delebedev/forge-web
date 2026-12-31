@@ -71,3 +71,42 @@ test('a feature that breaks the page as it loads is off at the next load', async
   await page.reload()
   await expect(start(page)).toBeVisible()
 })
+
+const isOn = (page: Page) =>
+  page.evaluate(async () => {
+    const path = '/src/shared/release/feature-gates.ts'
+    const { featureGates } = await import(path)
+    return featureGates.isOn('example') as boolean
+  })
+
+/** Game setup with the feature on; the next answer stops it. */
+async function openThenStop(page: Page) {
+  let share = 100
+  await openWithGate(page, async () => ({ example: share }))
+  await page.route('**/browser-engine/release.json', () => {})
+  await page.addInitScript(() => localStorage.setItem('forge.gate.example', 'on'))
+  await page.goto('/play/game?format=constructed')
+  await expect(start(page)).toBeVisible({ timeout: 15_000 })
+  await expect.poll(() => saved(page)).toBe('{"example":100}')
+  expect(await isOn(page)).toBe(true)
+  share = 0
+}
+
+test('an open page hears of a stop on coming back, and drops the feature at the next move', async ({
+  page,
+}) => {
+  await openThenStop(page)
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+  await expect.poll(() => saved(page)).toBe('{"example":0}')
+  expect(await isOn(page)).toBe(true)
+  await page.getByRole('link', { name: 'Decks', exact: true }).first().click()
+  await expect(page).toHaveURL(/\/decks/)
+  expect(await isOn(page)).toBe(false)
+})
+
+test('a game start asks again, and the game goes without a stopped feature', async ({ page }) => {
+  await openThenStop(page)
+  await start(page).click()
+  await expect.poll(() => saved(page)).toBe('{"example":0}')
+  await expect.poll(() => isOn(page)).toBe(false)
+})
