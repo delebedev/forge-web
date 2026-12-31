@@ -17,6 +17,7 @@ import {
   type EngineCommand,
   type EngineCommandMessages,
   type EngineCommandType,
+  type ModuleCommandType,
 } from '../engine-commands'
 import { ENGINE_RUNTIME } from '../browser-runtime'
 import { cardImage, printedFace, type CardImages } from '../../../shared/cards/card-artwork'
@@ -85,6 +86,10 @@ let engine: EngineModule | null = null
 // command executes skips the queue; on an idle queue it runs as a queued command, so the page
 // times it, busy marks included, like any other.
 let catalogReady = false
+// Set once `initialize` ran for a page that asked for engine images.
+let imagesReady = false
+// Nothing ran since then: only such an engine is what an image was taken against.
+let untouched = false
 let executing = false
 // Lookups that skipped the queue and are not yet answered.
 const lookups = new Map<CommandMessage, { answered: Promise<void>; enqueuedAt: number }>()
@@ -209,15 +214,16 @@ function initializationResources() {
   return { commandId, generation, started, completed, retried, firstFailure }
 }
 
-function report(event: string, data?: unknown) {
-  scope.postMessage({
+function report(event: string, data?: unknown, transfer?: Transferable[]) {
+  const message = {
     event,
     data:
       event === 'failure-diagnostic'
         ? { ...(data as object), initializationResources: initializationResources() }
         : data,
     at: performance.now(),
-  })
+  }
+  scope.postMessage(message, transfer)
 }
 
 function initializeMark(event: string, data: Record<string, unknown> = {}) {
@@ -506,7 +512,7 @@ type CatalogManifest = { archive: CatalogEntry; index?: CatalogEntry; cardNames?
  * catalog manifest, hands them to the module as files, and initializes the engine's catalog.
  * Answers the catalog version.
  */
-async function installCatalog(module: EngineModule): Promise<string> {
+async function installCatalog(module: EngineModule, images: boolean): Promise<string> {
   const manifest = await releaseJson<CatalogManifest>('catalog/manifest.json')
   report('catalog-download-start', {
     bytes: manifest.archive.bytes + (manifest.index?.bytes ?? 0) + (manifest.cardNames?.bytes ?? 0),
@@ -535,33 +541,38 @@ async function installCatalog(module: EngineModule): Promise<string> {
     }
   }
   report('catalog-assets-ready', { indexed: Boolean(index) })
-  // An empty path: the engine builds that index itself.
-  const version = await module.call(
-    'initialize',
-    archive.path,
-    `/files/browser-engine/${manifest.archive.sha256}`,
-    index?.path ?? '',
-    manifest.archive.sha256,
-    true,
-    cardNames?.path ?? '',
-  )
-  if (!version) {
-    throw new Error('Catalog initialization failed; see engine error')
-  }
-  for (const asset of [archive, index, cardNames]) {
-    if (asset) {
-      module.removeFile(asset.path)
+  const install = async () => {
+    const installed = await module.call(
+      'initialize',
+      archive.path,
+      `/files/browser-engine/${manifest.archive.sha256}`,
+      // An empty path: the engine builds that index itself.
+      index?.path ?? '',
+      manifest.archive.sha256,
+      true,
+      cardNames?.path ?? '',
+    )
+    if (!installed) {
+      throw new Error('Catalog initialization failed; see engine error')
     }
+    for (const asset of [archive, index, cardNames]) {
+      if (asset) {
+        module.removeFile(asset.path)
+      }
+    }
+    return installed
   }
+  const version = await (images ? module.starting(install) : install())
   report('initialized', version)
   return version
 }
 
 /** Runs one command from the table and reads its answer. */
-async function run<K extends Exclude<EngineCommandType, 'initialize'>>(
+async function run<K extends ModuleCommandType>(
   type: K,
   message: EngineCommandMessages[K],
 ): Promise<unknown> {
+  untouched = false
   const command = ENGINE_COMMANDS[type] as EngineCommand<EngineCommandMessages[K]>
   const answer = await engine!.call(...command.call(message))
   if (!answer) {
@@ -591,7 +602,11 @@ async function execute(data: CommandMessage): Promise<unknown> {
       initializeMark('initializing')
       catalogReady = false
       engine = await loadEngine(data)
-      const version = await installCatalog(engine)
+      imagesReady = false
+      const images = data['images'] === true
+      const version = await installCatalog(engine, images)
+      imagesReady = images
+      untouched = images
       catalogReady = true
       return version
     }
@@ -609,6 +624,28 @@ async function execute(data: CommandMessage): Promise<unknown> {
         report('started', result)
       }
       return result
+    }
+    case 'save-image':
+      if (!imagesReady) {
+        return { refused: 'The engine started without images' }
+      }
+      try {
+        return { image: engine!.saveImage() }
+      } catch (error) {
+        return { refused: error instanceof Error ? error.message : String(error) }
+      }
+    case 'load-image': {
+      const { image, matchId, aiCuts } = data as unknown as EngineCommandMessages['load-image']
+      if (!untouched) {
+        throw new Error('An engine image needs a fresh engine started for images')
+      }
+      untouched = false
+      engine!.loadImage(image)
+      activeMatchId = matchId
+      if (aiCuts && (await engine!.call('replayAiCuts', aiCuts.join(','))) !== 'ok') {
+        throw new Error('The engine image cannot repeat the recorded AI cuts')
+      }
+      return { matchId }
     }
     case 'metadata': {
       const result = (await run(
@@ -671,7 +708,8 @@ async function dispatch(data: CommandMessage, enqueuedAt: number) {
   try {
     const result = await execute(data)
     if (data.id != null) {
-      report('reply', { id: data.id, result })
+      const image = (result as { image?: Uint8Array } | undefined)?.image
+      report('reply', { id: data.id, result }, image && [image.buffer as ArrayBuffer])
     }
   } catch (error) {
     const message = String(commandError ?? errorText(error))

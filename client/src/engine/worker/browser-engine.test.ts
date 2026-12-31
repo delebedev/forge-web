@@ -9,6 +9,7 @@ import {
   type BrowserMatch,
 } from './browser-engine'
 import type { BrowserRelease } from './browser-release'
+import type { EngineCopy } from './engine-tape'
 import { ENGINE_RUNTIME, startStage } from './browser-runtime'
 
 type WorkerCommand = { type: string; id?: number; [key: string]: unknown }
@@ -34,6 +35,7 @@ class FakeWorker {
   emitCommandStart = true
   heartbeatResponseAfter: number | null = null
   heartbeats = 0
+  answers: Record<string, unknown> = {}
   private matches = 0
 
   postMessage(command: WorkerCommand): void {
@@ -118,7 +120,7 @@ class FakeWorker {
       const result =
         command.type === 'start'
           ? { matchId: String(command['matchId'] ?? `match-${++this.matches}`) }
-          : undefined
+          : this.answers[command.type]
       this.emit({ event: 'reply', data: { id: command.id, result }, at: 0 })
     })
   }
@@ -1661,3 +1663,50 @@ for (const facadeReady of [false, true]) {
     }
   })
 }
+
+it('goes on with a copied match in a fresh worker, never in one that ran anything', async () => {
+  const workers: FakeWorker[] = []
+  const image = new Uint8Array([7])
+  const make = () =>
+    new BrowserEngine(
+      () => {},
+      () => {
+        const worker = new FakeWorker()
+        worker.answers = { 'random-position': 5, 'save-image': { image } }
+        workers.push(worker)
+        return worker as unknown as Worker
+      },
+      {},
+      undefined,
+      undefined,
+      true,
+    )
+  const first = make()
+  const { source } = await first.createMatch('a', 'b', 1)
+  const sent = new Uint8Array([1])
+  await first.sendAndWait(source, sent)
+  const copy = (await first.copyMatch(source)) as EngineCopy
+  expect(copy).toEqual({ engineBuild: 'injected-worker', image, tape: [{ sent }], random: 5 })
+  expect(workers[0]!.commands[0]).toMatchObject({ type: 'initialize', images: true })
+  first.dispose()
+
+  const second = make()
+  const restored = await second.restoreMatch('match-1', copy, [3])
+  expect(workers).toHaveLength(2)
+  expect(workers[1]!.commands.at(-1)).toMatchObject({
+    type: 'load-image',
+    matchId: 'match-1',
+    aiCuts: [3],
+  })
+  // The next copy holds the whole match, this one's part included.
+  await second.sendAndWait(restored.source, sent)
+  expect(await second.copyMatch(restored.source)).toMatchObject({ tape: [{ sent }, { sent }] })
+  await second.restoreMatch('match-1', copy, null)
+  expect(workers).toHaveLength(3)
+  expect(workers[1]!.terminated).toBe(true)
+  const other = { ...copy, engineBuild: 'other' }
+  const refused = await second.restoreMatch('match-1', other, null).catch(String)
+  expect(refused).toContain('another engine')
+  expect(workers.at(-1)!.commands.map(({ type }) => type)).not.toContain('load-image')
+  second.dispose()
+})

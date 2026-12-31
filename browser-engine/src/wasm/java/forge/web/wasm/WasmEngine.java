@@ -2,8 +2,10 @@ package forge.web.wasm;
 
 import forge.web.browser.runtime.BrowserCallbacks;
 import forge.web.browser.runtime.BrowserRuntime;
+import forge.web.wasm.shim.HeapImage;
 import java.io.ByteArrayInputStream;
 import java.io.File;
+import java.util.Arrays;
 import java.util.concurrent.Callable;
 import org.teavm.jso.JSExport;
 import org.teavm.jso.JSFunctor;
@@ -38,9 +40,16 @@ public final class WasmEngine {
 
     @JSExport
     public static void setPrintingLookup(PrintingLookup lookup) {
-        BrowserRuntime.setPrintingLookup(lookup::slot);
+        printingLookup = lookup;
+        BrowserRuntime.setPrintingLookup(WasmEngine::printingSlot);
     }
 
+    private static int printingSlot(String name, String setCode, String collectorNumber) {
+        return printingLookup.slot(name, setCode, collectorNumber);
+    }
+
+    // The host's callbacks stay in statics: a heap image cannot copy an object that holds one.
+    private static PrintingLookup printingLookup;
     private static Listener listener;
     private static FrameListener frameListener;
 
@@ -87,6 +96,74 @@ public final class WasmEngine {
     @JSExport
     public static void removeFile(String path) {
         new File(path).delete();
+    }
+
+    @JSFunctor
+    public interface ImageWriter extends JSObject {
+        void write(int stream, byte[] bytes);
+    }
+
+    @JSFunctor
+    public interface ImageReader extends JSObject {
+        byte[] read(int stream);
+    }
+
+    /** Call before {@link #initialize} in an instance that will save or load an image: every one must start alike. */
+    @JSExport
+    public static void holdClock() {
+        HeapImage.holdClock();
+    }
+
+    /** Call after {@link #initialize}: images hold what changed since. Answers the starting point's check value. */
+    @JSExport
+    public static String keepImageBase() {
+        return Long.toHexString(HeapImage.keepBase());
+    }
+
+    /**
+     * Copies the whole engine, its parked game thread included, for {@link #loadImage} in a fresh instance of this same
+     * module. Only between commands, when nothing runs. Answers the object count; throws, with the engine unharmed,
+     * when something cannot be copied. See {@link HeapImage}.
+     */
+    @JSExport
+    public static int saveImage(ImageWriter target) {
+        return HeapImage.save(new HeapImage.Channel() {
+            @Override
+            public void write(int stream, byte[] bytes, int length) {
+                target.write(stream, Arrays.copyOf(bytes, length));
+            }
+
+            @Override
+            public byte[] read(int stream) {
+                return null;
+            }
+        });
+    }
+
+    /** After {@link #saveImage} threw: a Wasm trap leaves the engine unusable until this. */
+    @JSExport
+    public static void endSaveImage() {
+        HeapImage.putBack();
+    }
+
+    /** Replaces everything in this instance with the copy. After a throw the instance is unusable. */
+    @JSExport
+    public static int loadImage(ImageReader source) {
+        return HeapImage.load(new HeapImage.Channel() {
+            @Override
+            public void write(int stream, byte[] bytes, int length) {}
+
+            @Override
+            public byte[] read(int stream) {
+                return source.read(stream);
+            }
+        });
+    }
+
+    /** How many objects of a class the last save met, by its number in the build's heap-image.tsv; -1 past the end. */
+    @JSExport
+    public static int savedObjects(int cls) {
+        return HeapImage.savedCount(cls);
     }
 
     /** Java exception semantics as this module implements them; the parity gate compares it with the JVM's. */
@@ -138,6 +215,11 @@ public final class WasmEngine {
         return async(() -> BrowserRuntime.start(
                 deck1, deck2, seed, matchId, gameType, puzzleId, puzzleText, aiTimeoutSeconds, people, replayAiCuts, aiCuts,
                 additionalDecks));
+    }
+
+    @JSExport
+    public static JSPromise<JSString> replayAiCuts(String aiCuts) {
+        return async(() -> BrowserRuntime.replayAiCuts(aiCuts));
     }
 
     @JSExport

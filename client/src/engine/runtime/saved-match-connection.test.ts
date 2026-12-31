@@ -416,3 +416,24 @@ it('preserves a pre-existing singleton tombstone when the next new match starts'
   db.legacyBegin(a, [bytes(3)])
   expect(await new IndexedDbSavedMatches().load()).toBeNull()
 })
+
+it('keeps one engine copy beside its match and drops it with the match', async () => {
+  const copy = { engineBuild: 'a', random: 1, image: bytes(1), tape: bytes(2) }
+  await saved.begin(meta('a'), [bytes(1)])
+  await saved.saveCopy('a', copy)
+  await saved.saveCopy('a', { ...copy, random: 2 })
+  await saved.append('a', 1, bytes(2))
+  expect(await saved.loadCopy('a')).toEqual({ ...copy, random: 2 })
+  expect((await saved.load())?.inputs).toEqual([bytes(1), bytes(2)])
+  // The next match takes its place, and the last one's page can no longer write.
+  await saved.begin(meta('b'), [])
+  expect(await saved.loadCopy('a')).toBeNull()
+  const late = await saved.saveCopy('a', copy).catch((error: unknown) => error)
+  expect(late).toBeInstanceOf(SavedMatchReplaced)
+  await saved.saveCopy('b', copy)
+  await saved.saveCopy('b', null)
+  expect(await saved.loadCopy('b')).toBeNull()
+  await saved.saveCopy('b', copy)
+  await saved.remove('b')
+  expect([...db.stores.get('meta')!.keys()].filter((key) => key.includes('copy'))).toEqual([])
+})

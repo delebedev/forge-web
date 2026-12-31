@@ -205,7 +205,8 @@ function engineProject() {
     (suite === 'engine' ||
       suite === 'engine-bench' ||
       suite === 'attack-tax' ||
-      suite === 'draft-pod') &&
+      suite === 'draft-pod' ||
+      suite === 'match-copy') &&
     !process.argv.includes('--list')
   ) {
     assertReleaseShipsWasm('client/public/browser-engine/release.json')
@@ -371,6 +372,11 @@ const managedConfigs: Record<string, PlaywrightTestConfig> = {
   'draft-pod': defineConfig({
     ...engineBase,
     testMatch: /engine\/draft-pod\.spec\.ts/,
+    projects: [engineProject()],
+  }),
+  'match-copy': defineConfig({
+    ...engineBase,
+    testMatch: /engine\/match-copy\.spec\.ts/,
     projects: [engineProject()],
   }),
   'attack-tax': defineConfig({

@@ -10,6 +10,8 @@
 // promise of a string, `""` for a failure it has reported as `error`. A command promise rejects
 // only when the module itself fails (a trap).
 
+import { engineImageHost, loadEngineImage, saveEngineImage, type ImageExports } from './heap-image'
+
 /** The module's exports the worker calls, as `WasmEngine.java` declares them. */
 export type EngineExports = {
   main(args: string[]): void
@@ -43,6 +45,7 @@ export type EngineExports = {
     aiCuts: string,
     additionalDecks: string,
   ): Promise<string>
+  replayAiCuts(aiCuts: string): Promise<string>
   liveAiClock(): Promise<string>
   randomPosition(): Promise<string>
   receive(payload: Int8Array, seat: number): Promise<string>
@@ -58,7 +61,7 @@ export type EngineExports = {
   advice(seat: number): Promise<string>
   close(): Promise<string>
   memory(): Promise<string>
-}
+} & ImageExports
 
 type CommandExport = {
   [N in keyof EngineExports]-?: EngineExports[N] extends (...args: never[]) => Promise<string>
@@ -73,7 +76,15 @@ export type EngineCall = {
 
 declare global {
   var TeaVM:
-    { wasmGC: { load(bytes: Uint8Array): Promise<{ exports: EngineExports }> } } | undefined
+    | {
+        wasmGC: {
+          load(
+            bytes: Uint8Array,
+            options?: { installImports(imports: Record<string, Record<string, unknown>>): void },
+          ): Promise<{ exports: EngineExports; instance: WebAssembly.Instance }>
+        }
+      }
+    | undefined
 }
 
 export type EngineFrame = { matchId: string; seat: number; payload: Uint8Array }
@@ -86,6 +97,12 @@ export type EngineModule = {
   failureDiagnostic(): string
   /** Whether the module has trapped. */
   trapped(): boolean
+  /** Runs the engine's `initialize`, so that afterwards every instance holds the same (see `heap-image.ts`). */
+  starting<T>(initialize: () => Promise<T>): Promise<T>
+  /** Copies the engine as it stands between two commands; throws with the reason when it cannot. */
+  saveImage(): Uint8Array<ArrayBuffer>
+  /** Goes on from a copy, in place of `start`. A failure is a trap. */
+  loadImage(image: Uint8Array): void
 }
 
 /**
@@ -101,7 +118,11 @@ export async function instantiateEngine(
   if (typeof globalThis.TeaVM?.wasmGC?.load !== 'function') {
     throw new Error('The Wasm engine loader did not define TeaVM')
   }
-  const { exports: engine } = await globalThis.TeaVM.wasmGC.load(moduleBytes)
+  const host = engineImageHost()
+  const { exports: engine, instance } = await globalThis.TeaVM.wasmGC.load(moduleBytes, {
+    installImports: host.install,
+  })
+  host.attach(instance)
   engine.main([])
   if (printingLookup) {
     engine.setPrintingLookup?.(printingLookup)
@@ -138,5 +159,20 @@ export async function instantiateEngine(
     removeFile: (path) => engine.removeFile(path),
     failureDiagnostic: () => engine.failureDiagnostic(),
     trapped: () => trap !== null,
+    starting: (initialize) => host.start(engine, initialize),
+    saveImage: () => {
+      if (trap) {
+        throw trap.error
+      }
+      return saveEngineImage(engine)
+    },
+    loadImage: (image) => {
+      try {
+        loadEngineImage(engine, image)
+      } catch (error) {
+        trap = { error }
+        throw error
+      }
+    },
   }
 }

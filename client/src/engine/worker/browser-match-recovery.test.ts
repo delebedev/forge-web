@@ -16,6 +16,7 @@ import { MemorySavedMatches } from '@engine/runtime/saved-match'
 import { savedPlan } from '@engine/runtime/saved-match-plan'
 import { BrowserMatchSource } from './browser-match-source'
 import { BrowserEngineFailure, BrowserEngine } from './browser-engine'
+import type { EngineCopy } from './engine-tape'
 import type { BrowserRelease } from './browser-release'
 import type { BrowserRecoveryReason } from '@shared/observability/analytics'
 import {
@@ -509,6 +510,104 @@ it('requires a connection resync, full state and the next state id before enabli
       },
     })
   }
+})
+
+/**
+ * A match copied at its second request, its first answered. `taken` is the random position recorded
+ * with that answer; `now` and `life` are what the engine that loads the copy holds.
+ */
+async function copied({ taken = 30, now = 40, life = 20 } = {}) {
+  const board = (state: number, life = 20): ProtoObject => ({
+    type: 1,
+    gameStateId: state,
+    gameStateMessage: {
+      type: 1,
+      gameStateId: state,
+      players: [{ systemSeatNumber: 1, lifeTotal: life }],
+      turnInfo: { turnNumber: 2, activePlayer: 1, priorityPlayer: 1 },
+    },
+  })
+  const first = await frame([board(3), request(3, 7)])
+  const second = await frame([board(9), request(9, 11)])
+  const answer = await buildGreWrapper({
+    type: 15,
+    gameStateId: 3,
+    respId: 7,
+    performActionResp: { actions: [{ actionType: 5 }] },
+  })
+  const handshake = await buildBootstrapMessages('new-match', 1)
+  const journal = new BrowserReplayCollector({ ...config, matchId: 'new-match' })
+  handshake.forEach((bytes) => journal.outgoing(bytes))
+  journal.incoming(first.messages)
+  journal.outgoing(answer)
+  journal.inputArrived(answer, 30)
+  const sent: Uint8Array[] = []
+  const source = new BrowserMatchSource({ send() {} }, 'new-match')
+  const engine = {
+    releaseId: 'same-engine',
+    liveAiClock: async () => {},
+    randomPosition: async () => now,
+    sendAndWait: async (_source: unknown, bytes: Uint8Array) => {
+      sent.push(bytes)
+      if (sent.length === 2) {
+        const resync = [{ type: 7, msgId: 12, connectResp: {} }, board(10, life), request(10, 13)]
+        source.receiveFrame((await frame(resync)).payload)
+      }
+    },
+  } as unknown as BrowserEngine
+  const copy: EngineCopy = {
+    engineBuild: 'engine-a',
+    image: new Uint8Array(),
+    random: 40,
+    tape: [
+      ...handshake.map((bytes) => ({ sent: bytes })),
+      { frame: first.payload },
+      { sent: answer, random: taken },
+      { frame: second.payload },
+    ],
+  }
+  const plan: ReplayPlan = {
+    ...(await journalPlan(journal.snapshot('failure'))),
+    prefix: [],
+    copy: { engine: copy, answerAt: 2 },
+  }
+  const replayed = () =>
+    replayBrowserMatch(
+      engine,
+      { source, matchId: 'new-match' },
+      config,
+      plan,
+      AbortSignal.timeout(1000),
+    )
+  return { sent, handshake, answer, replayed }
+}
+
+it('goes on from a copied engine, its half of the match taken from the tape', async () => {
+  // Messages carry the time, and the handshake is built twice.
+  const clock = spyOn(Date, 'now').mockReturnValue(1)
+  const f = await copied()
+  const recovered = await f.replayed().finally(() => clock.mockRestore())
+  // Only the closing handshake is sent; the journal still holds the whole match.
+  expect(f.sent).toEqual(f.handshake)
+  expect(recovered.history.map((message) => message.msgId ?? message.gameStateId)).toEqual([
+    3, 7, 9, 11,
+  ])
+  expect(recovered.request?.msgId).toBe(13)
+  expect(recovered.checkpoint).toMatchObject({ inputCount: 2, random: 30, stateId: 3 })
+  expect(journalPayloads(recovered.collector.snapshot('saved'))).toEqual([
+    ...f.handshake,
+    f.answer,
+    ...f.handshake,
+  ])
+})
+
+it.each([
+  ['the answer was given at another random position', { taken: 31 }, 'random-differs'],
+  ['the engine stands at another random position', { now: 41 }, 'random-differs'],
+  ['the engine shows another board', { life: 19 }, 'state-differs'],
+] as const)('refuses a copy when %s', async (_name, wrong, reason) => {
+  const f = await copied(wrong)
+  await expectFailure(f.replayed(), 'differs', reason)
 })
 
 it('indexes the verified checkpoint into the rebuilt inputs for another reload', async () => {

@@ -114,6 +114,8 @@ export type BrowserFailureOperation =
   | 'send'
   | 'live-ai-clock'
   | 'random-position'
+  | 'save-image'
+  | 'load-image'
   | 'detach-guest'
   | 'recovery'
 

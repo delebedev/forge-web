@@ -17,6 +17,11 @@ export type EngineCommandMessages = {
     moduleCompileLimitMs?: number
     /** A host capable of limiting printing metadata to each guest's cards. */
     scopedGuestPrintings?: true
+    /**
+     * The page will use `save-image` or `load-image`. It costs the start some time and memory, so other pages leave
+     * it out. An earlier release's worker ignores it and fails those two commands, which leaves the page its replay.
+     */
+    images?: true
   }
   start: {
     deck1: string
@@ -53,10 +58,27 @@ export type EngineCommandMessages = {
   'draft-complete': { request: Record<string, unknown> }
   sealed: { request: Record<string, unknown> }
   memory: Record<string, never>
+  /**
+   * Copies the whole engine, the parked match included, as `{ image }`; `{ refused }` says why it could not, and the
+   * match goes on either way. Send it while the engine waits for a player.
+   */
+  'save-image': Record<string, never>
+  /**
+   * Goes on from a copy of the same release's engine, in place of `start`. The engine sends nothing by itself: the
+   * page handshakes again for the board. `aiCuts` are the match's recorded AI cuts when the inputs sent after the
+   * copy follow; see `live-ai-clock`.
+   */
+  'load-image': { image: Uint8Array; matchId: string; aiCuts?: number[] }
   close: Record<string, never>
 }
 
 export type EngineCommandType = keyof EngineCommandMessages
+
+/** The commands that are one call of the module; the others are the worker's own. */
+export type ModuleCommandType = Exclude<
+  EngineCommandType,
+  'initialize' | 'save-image' | 'load-image'
+>
 
 /**
  * The page-worker message format. A page loaded before a release keeps its code but fetches the
@@ -92,7 +114,7 @@ export type EngineCommand<M> = {
 const int8 = (bytes: Uint8Array) => new Int8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength)
 
 export const ENGINE_COMMANDS: {
-  [K in Exclude<EngineCommandType, 'initialize'>]: EngineCommand<EngineCommandMessages[K]>
+  [K in ModuleCommandType]: EngineCommand<EngineCommandMessages[K]>
 } = {
   start: {
     call: (m) => [

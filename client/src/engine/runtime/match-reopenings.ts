@@ -87,6 +87,11 @@ export class MatchReopenings {
     return stored(matchId).failed >= FAILED_LIMIT
   }
 
+  /** The last one failed, or its page died. */
+  failed(matchId: string): boolean {
+    return stored(matchId).failed > 0
+  }
+
   /** The player asked for one more, which also holds if the page first reloads for a new release. */
   allowOne(matchId: string): void {
     const value = stored(matchId)

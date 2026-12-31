@@ -12,7 +12,9 @@ import {
 import { FrameChain } from '@engine/worker/frame-chain'
 import { browserContext } from './browser-context'
 import { clearGreMatchConfig, loadGreMatchConfig } from './gre-match'
+import type { EngineCopy } from '@engine/worker/engine-tape'
 import type { GreStoreObserver, RebuiltSave } from './gre-store-events'
+import { MatchCopier, packCopy } from './match-copies'
 import {
   SavedMatchReplaced,
   type SavedCheckpoint,
@@ -122,6 +124,7 @@ export class GreMatchSaver implements Required<
   private answer: { bytes: Uint8Array; checkpoint: SavedCheckpoint } | null = null
   private readonly requests = new Map<number, GREToClientMessage>()
   private writes: Promise<void> = Promise.resolve()
+  private copier: MatchCopier | null = null
 
   constructor(storage: SavedMatchStorage | null) {
     this.storage = storage
@@ -133,6 +136,7 @@ export class GreMatchSaver implements Required<
     rebuilt?: RebuiltSave,
   ): void {
     this.meta = null
+    this.dropCopier()
     this.attemptId = ''
     this.priorAttempt = rebuilt && 'priorAttempt' in rebuilt ? rebuilt.priorAttempt : undefined
     this.state = EMPTY_GAME_STATE
@@ -162,9 +166,46 @@ export class GreMatchSaver implements Required<
     this.enqueue(meta, () => this.storage!.begin(meta, []))
   }
 
+  /**
+   * Keeps copies of the engine that plays the match just attached; `take` makes one. A `rebuilt`
+   * match already stands at its decision.
+   */
+  copyWith(take: () => Promise<EngineCopy | { refused: string }>, rebuilt: boolean): void {
+    const meta = this.meta
+    const storage = this.storage
+    this.dropCopier()
+    if (!meta || !storage) {
+      return
+    }
+    const keep = async (copy: EngineCopy) => {
+      const packed = await packCopy(copy)
+      // After the inputs it holds, which were all sent before it was taken.
+      const written = this.writes.then(async () => {
+        if (this.meta !== meta) {
+          throw new SavedMatchReplaced()
+        }
+        await storage.saveCopy(meta.attemptId, packed)
+      })
+      this.writes = written.catch(async () => {
+        // The inputs need the room more than a copy does.
+        await storage.saveCopy(meta.attemptId, null).catch(() => {})
+      })
+      await written
+    }
+    this.copier = new MatchCopier(take, keep, {
+      deciding: rebuilt,
+      turn: this.state.turn?.turnNumber,
+    })
+  }
+
+  private dropCopier(): void {
+    this.copier?.stop()
+    this.copier = null
+  }
+
   framesFolded(
     messages: GREToClientMessage[],
-    _ready?: boolean,
+    ready = false,
     _shown?: boolean,
     digest?: string,
   ): void {
@@ -176,6 +217,7 @@ export class GreMatchSaver implements Required<
     this.fold(messages)
     this.frames.add({ messages, digest })
     const turn = this.state.turn?.turnNumber
+    this.copier?.received(turn ?? 0, ready)
     // The computer may play several turns before we send another answer.
     if (turn && turn !== previous) {
       this.enqueue(meta, async () => {
@@ -190,6 +232,7 @@ export class GreMatchSaver implements Required<
     if (!meta) {
       return
     }
+    this.copier?.sent()
     const index = this.inputCount++
     const state = this.state
     const stateId = this.stateId
@@ -254,6 +297,7 @@ export class GreMatchSaver implements Required<
     this.priorAttempt = undefined
     this.attemptId = ''
     this.meta = null
+    this.dropCopier()
     if (reason === 'interrupted') {
       return
     }

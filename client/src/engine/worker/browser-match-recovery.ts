@@ -14,6 +14,7 @@ import { DECISION_REQUEST_TYPES } from '@engine/wire/gre-decisions'
 import { BrowserReplayCollector } from '@engine/replay/browser-replay-collector'
 import type { TranscriptBundle } from '@engine/replay/gre-transcript'
 import type { BrowserEngine, BrowserMatch } from './browser-engine'
+import type { EngineCopy } from './engine-tape'
 import { FrameChain, type FrameCheck } from './frame-chain'
 import type { GreFrameBatch } from '../runtime/gre-frame-source'
 import type { GreStartConfig } from '../runtime/start'
@@ -127,6 +128,12 @@ export function journalPayloads(journal: TranscriptBundle): Uint8Array[] {
  * out. A match that ended before the player's first answer has no target.
  */
 export type ReplayPlan = {
+  /**
+   * An engine that already stands after the inputs before `prefix`; what it sent and was sent until
+   * then comes from its tape. `answerAt` counts the inputs before the target's answer when the tape
+   * holds that answer.
+   */
+  copy?: { engine: EngineCopy; answerAt: number | null }
   verifyReopened?: boolean
   engineBuild: string | undefined
   /** Set only by an admitted saved-solo trial for this exact destination. */
@@ -393,12 +400,11 @@ export async function replayBrowserMatch(
     Object.fromEntries(
       Object.entries(message).filter(([field]) => field !== 'gameStateId' && field !== 'msgId'),
     )
-  await replay([RESYNC, ...plan.prefix])
   // The replayed match must stand where the saved one did when the player answered: the same
   // request, state id and board. The answer and later inputs follow before any resync, so they
   // answer the requests they were given.
-  let checkpoint: SavedCheckpoint | null = null
-  if (target) {
+  let checkpoint = null as SavedCheckpoint | null
+  const verify = (target: NonNullable<ReplayPlan['target']>, random: number | undefined) => {
     const check = frames.check()
     // The same engine sent the same bytes. Other bytes can still be the same game: a settings reply
     // at another point of a computer turn renumbers the messages after it. The board then decides.
@@ -436,7 +442,7 @@ export async function replayBrowserMatch(
     // The board shows the visible zones only: a shuffle or an AI's random pick can differ with
     // the board still the same, and would show up turns later. The engine waits for the answer
     // here, so its stream stands where it stood when the answer arrived.
-    if (target.random != null && (await engine.randomPosition()) !== target.random) {
+    if (target.random != null && random !== target.random) {
       throw differs('random-differs')
     }
     // As this page and this engine see it, for the next resume.
@@ -448,6 +454,36 @@ export async function replayBrowserMatch(
       random: target.random ?? undefined,
       inputCount: sentCount,
     }
+  }
+  /** The page's half of a copied engine: all it saw, in the order it saw it. */
+  const rewind = async ({ engine: copy, answerAt }: NonNullable<ReplayPlan['copy']>) => {
+    for (const event of copy.tape) {
+      if ('frame' in event) {
+        match.source.receiveFrame(event.frame)
+        continue
+      }
+      await match.source.flush()
+      assertHealthy()
+      if (target && sentCount === answerAt) {
+        verify(target, event.random)
+      }
+      sentCount++
+      collector.outgoing(event.sent)
+      collector.inputArrived(event.sent, event.random)
+    }
+    await match.source.flush()
+    assertHealthy()
+    if ((await engine.randomPosition()) !== copy.random) {
+      throw differs('random-differs')
+    }
+    onProgress(++done, total)
+  }
+  if (plan.copy) {
+    await rewind(plan.copy)
+  }
+  await replay(plan.copy ? plan.prefix : [RESYNC, ...plan.prefix])
+  if (target && !checkpoint) {
+    verify(target, target.random == null ? undefined : await engine.randomPosition())
   }
   const checkpointEnd = history.length
   await replay(plan.tail, crossBuild ? (target?.random ?? undefined) : undefined)
@@ -483,6 +519,10 @@ export async function replayBrowserMatch(
       expected: lastStateId + 1,
       actual: full?.gameStateId,
     })
+  }
+  // Nothing else compares a copied engine's own board with the one the player saw.
+  if (plan.copy && stateFingerprint(resync) !== stateFingerprint(history)) {
+    throw differs('state-differs')
   }
   if (crossBuild) {
     const next = latestDecision(history.slice(checkpointEnd))

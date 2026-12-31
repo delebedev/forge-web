@@ -57,6 +57,10 @@ interrupt, and that a future's timeout fires only when nothing completed it firs
   cuts. With already-built assets, run
   `node browser-engine/tools/wasm-ai-replay.ts --without-cuts` to check that
   omitting cuts fails.
+- The [engine copy check](tools/wasm-copy.ts) plays two of the recorded games
+  again, in one engine and moving to a new one between answers
+  ([how](runtime.md#copying-the-engine)). All frames must be the same, the
+  guest's included.
 
 ### Reproduce a failure
 

@@ -13,6 +13,7 @@ import {
   BrowserDeckRejected,
   BrowserEngine,
   BrowserEngineFailure,
+  type BrowserMatch,
 } from '@engine/worker/browser-engine'
 import { beforeRuntimeReady, startStage } from '@engine/worker/browser-runtime'
 import {
@@ -64,7 +65,8 @@ import * as launch from './browser-launch'
 import { GameReleases } from './game-releases'
 import { commitRebuiltSave } from './gre-match-saver'
 import { untilAborted } from './saved-match-idb'
-import { isHandshakeOnly, savedPlan } from './saved-match-plan'
+import { matchCopiesEnabled } from './match-copies'
+import { isHandshakeOnly, savedCopy, savedPlan } from './saved-match-plan'
 import { readSavedMatch, retireSavedMatch } from './saved-match-retirement'
 import type { RebuiltSave } from './gre-store-events'
 import {
@@ -72,6 +74,9 @@ import {
   rememberResumeFailure,
   type SavedResumeOffer,
 } from './saved-resume-status'
+
+/** How long a resume from an engine copy may take, its engine's start included, before the inputs replay. */
+const COPY_RESUME_MS = 60_000
 
 /** At most this many `hidden` page exits per match, so switching tabs cannot flood analytics. */
 const HIDDEN_EXITS_PER_MATCH = 5
@@ -267,7 +272,7 @@ export class GreSessionStore {
   constructor(
     config: GreStartConfig | null | undefined = undefined,
     browserEngineFactory: BrowserEngineFactory = (onEvent, release) =>
-      new BrowserEngine(onEvent, undefined, undefined, release),
+      new BrowserEngine(onEvent, undefined, undefined, release, undefined, matchCopiesEnabled()),
     {
       store = greStore,
       reportFailure = reportBrowserFailure,
@@ -628,6 +633,7 @@ export class GreSessionStore {
         fetchCardMeta: (ids) => connectedEngine.fetchCardMeta(ids),
       })
       this.streamedAttemptId = activeConfig.attemptId!
+      this.keepCopies(connectedEngine, match.source)
       this.watchBrowserProgress()
       this.browserProgress = undefined
       this.browserPhase = 'active'
@@ -986,7 +992,7 @@ export class GreSessionStore {
     const trial =
       this.crossBuildResume && isCrossBuildSolo(saved) ? new ResumeTrial(saved) : undefined
     const endReopening = this.reopenings.start(matchId, saved.attemptId, via)
-    const outcome = await this.rebuildBrowser(config, (signal) => savedPlan(saved, signal), {
+    const outcome = await this.rebuildBrowser(config, this.savedPlans(saved), {
       saved,
       trial,
     })
@@ -1174,7 +1180,8 @@ export class GreSessionStore {
    */
   private async rebuildBrowser(
     config: GreStartConfig,
-    makePlan: (signal: AbortSignal) => Promise<ReplayPlan>,
+    /** `whole` asks for one that replays every input, after a copied engine did not do. */
+    makePlan: (signal: AbortSignal, whole?: boolean) => Promise<ReplayPlan>,
     {
       saved,
       trial,
@@ -1284,39 +1291,73 @@ export class GreSessionStore {
           : null
       const original = saved ?? (prior?.attemptId === recoveringAttempt ? prior : null)
       controller.signal.throwIfAborted()
-      const match = await untilAborted(
-        engine.createMatch(...launch.browserLaunch(config, plan.aiCuts)),
-        signal,
-      )
-      const active = {
-        ...config,
-        matchId: match.matchId,
-        attemptId: saved ? crypto.randomUUID() : config.attemptId!,
-        ...(saved ? { replayAttemptId: config.replayAttemptId ?? saved.attemptId } : {}),
-        ...(trialPlan ? { engineBuild: engine.releaseId, frontendBuild: ANALYTICS_RELEASE } : {}),
+      let replayFrom = 0
+      const rebuild = async (plan: ReplayPlan, signal: AbortSignal) => {
+        const match = await untilAborted(
+          plan.copy
+            ? engine.restoreMatch(config.matchId!, plan.copy.engine, plan.aiCuts)
+            : engine.createMatch(...launch.browserLaunch(config, plan.aiCuts)),
+          signal,
+        )
+        const active = {
+          ...config,
+          matchId: match.matchId,
+          attemptId: saved ? crypto.randomUUID() : config.attemptId!,
+          ...(saved ? { replayAttemptId: config.replayAttemptId ?? saved.attemptId } : {}),
+          ...(trialPlan ? { engineBuild: engine.releaseId, frontendBuild: ANALYTICS_RELEASE } : {}),
+        }
+        step = 'replay'
+        this.reopenings.reached(step)
+        replayFrom = performance.now()
+        const recovered = await untilAborted(
+          replayBrowserMatch(engine, match, active, plan, signal, (done, total) => {
+            signal.throwIfAborted()
+            const now = performance.now()
+            // A delayed timer must not let a late reply revive an expired attempt.
+            if (now >= clock.deadlineAt) {
+              clock.abort()
+              return
+            }
+            clock.deadlineAt =
+              now + (trialPlan ? CROSS_BUILD_RESUME_MS : BROWSER_RECOVERY_TIMEOUT_MS)
+            clock.arm()
+            this.replayMoves = { done, total, lastAt: now }
+            this.browserProgress = { kind: 'moves', done, total }
+            this.reopenings.reached('replay', done)
+            this.browserStatus = ''
+            this.notify()
+          }),
+          signal,
+        )
+        return { match, active, recovered }
       }
-      step = 'replay'
-      this.reopenings.reached(step)
-      const replayFrom = performance.now()
-      const recovered = await untilAborted(
-        replayBrowserMatch(engine, match, active, plan, controller.signal, (done, total) => {
-          signal.throwIfAborted()
-          const now = performance.now()
-          // A delayed timer must not let a late reply revive an expired attempt.
-          if (now >= clock.deadlineAt) {
-            clock.abort()
-            return
-          }
-          clock.deadlineAt = now + (trialPlan ? CROSS_BUILD_RESUME_MS : BROWSER_RECOVERY_TIMEOUT_MS)
-          clock.arm()
-          this.replayMoves = { done, total, lastAt: now }
-          this.browserProgress = { kind: 'moves', done, total }
-          this.reopenings.reached('replay', done)
-          this.browserStatus = ''
-          this.notify()
-        }),
-        signal,
-      )
+      let rebuilt: Awaited<ReturnType<typeof rebuild>>
+      try {
+        rebuilt = await rebuild(
+          plan,
+          plan.copy ? AbortSignal.any([signal, AbortSignal.timeout(COPY_RESUME_MS)]) : signal,
+        )
+      } catch (error) {
+        if (
+          !plan.copy ||
+          signal.aborted ||
+          generation !== this.browserLaunchGeneration ||
+          this.config !== config
+        ) {
+          throw error
+        }
+        // The copy did not carry the match on. Its inputs do, in an engine it never touched.
+        engine.dispose()
+        engine = this.browserEngineFactory(this.onBrowserEvent, () =>
+          this.releases.releaseFor(config.engineBuild),
+        )
+        this.browserEngine = engine
+        step = 'start'
+        const whole = await untilAborted(makePlan(signal, true), signal)
+        this.replayMoves = { done: 0, total: replayMoveCount(whole) }
+        rebuilt = await rebuild(whole, signal)
+      }
+      const { match, active, recovered } = rebuilt
       if (trialPlan && performance.now() >= clock.deadlineAt) {
         clock.abort()
       }
@@ -1405,6 +1446,9 @@ export class GreSessionStore {
         }
       }
       this.streamedAttemptId = active.attemptId!
+      if (!this.store.gameOver) {
+        this.keepCopies(engine, match.source, true)
+      }
       this.watchBrowserProgress()
       this.browserProgress = undefined
       this.browserPhase = 'active'
@@ -1441,6 +1485,30 @@ export class GreSessionStore {
         this.browserRecoveryController = null
       }
     }
+  }
+
+  private keepCopies(engine: BrowserEngine, source: BrowserMatch['source'], rebuilt = false): void {
+    if (engine.images) {
+      this.store.saver.copyWith(() => engine.copyMatch(source), rebuilt)
+    }
+  }
+
+  /**
+   * From the save's engine copy when it has one, and `whole` from its inputs alone. So does the
+   * resume after a failed one: the copy may be what the page could not hold.
+   */
+  private savedPlans(saved: SavedMatch) {
+    return async (signal: AbortSignal, whole = false) =>
+      savedPlan(
+        saved,
+        signal,
+        this.saved &&
+          !whole &&
+          this.browserEngine?.images &&
+          !this.reopenings.failed(saved.config.matchId!)
+          ? await savedCopy(this.saved, saved)
+          : undefined,
+      )
   }
 
   /**
@@ -2023,7 +2091,7 @@ export class GreSessionStore {
     this.crashRetry = true
     this.browserStatus = CRASH_RETRY_STATUS
     const endReopening = this.reopenings.start(matchId, saved.attemptId, 'crash')
-    const outcome = await this.rebuildBrowser(config, (signal) => savedPlan(saved, signal), {
+    const outcome = await this.rebuildBrowser(config, this.savedPlans(saved), {
       saved,
     })
     if (outcome === 'superseded') {

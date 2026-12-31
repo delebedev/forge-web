@@ -26,7 +26,7 @@ const ARCHIVE = new Uint8Array([0x00, 0x41, 0x7f, 0x80, 0x9f, 0xc3, 0xff])
 const FAKE_LOADER = `
 globalThis.TeaVM = {
   wasmGC: {
-    async load(bytes) {
+    async load(bytes, options) {
       if (!(bytes instanceof Uint8Array)) throw new TypeError('expected bytes')
       if (bytes[0] !== 0 || bytes[1] !== 0x61 || bytes[2] !== 0x73 || bytes[3] !== 0x6d) {
         throw new WebAssembly.CompileError('expected magic word 00 61 73 6d')
@@ -35,7 +35,8 @@ globalThis.TeaVM = {
       if (fake.compileHangs) return new Promise(() => {})
       // A slow compile: done once the worker has reported it twice.
       while (fake.compileTicks && fake.compileTicks() < 2) await new Promise((r) => setTimeout(r, 1))
-      return { exports: fake.engine }
+      options?.installImports({ teavm: {}, teavmAsync: {}, teavmDate: {} })
+      return { exports: fake.engine, instance: { exports: {} } }
     },
   },
 }`
@@ -1129,4 +1130,80 @@ test('only pages that scope guest metadata can register selected printings', asy
   const current = await wasmWorker()
   await current.initialize({ scopedGuestPrintings: true })
   expect(typeof current.fake['printingLookup']).toBe('function')
+})
+
+test('an engine started for images hands one over and goes on from one before anything else ran', async () => {
+  const images = (extra: Partial<FakeEngine> = {}) =>
+    wasmWorker({
+      engine: {
+        holdClock: () => {},
+        keepImageBase: () => '',
+        saveImage: (write: (stream: number, bytes: Int8Array) => void) => {
+          write(0, new Int8Array([1, 2]))
+          write(1, new Int8Array([3]))
+        },
+        endSaveImage: () => {},
+        loadImage: () => 0,
+        replayAiCuts: async () => 'ok',
+        ...extra,
+      } as FakeEngine,
+    })
+  const first = await images()
+  await first.initialize({ images: true })
+  first.send({ type: 'start', id: 2, matchId: 'match-1' })
+  await first.settled(2)
+  first.send({ type: 'save-image', id: 3 })
+  const { image } = (await first.settled(3))!.result as { image: Uint8Array }
+  expect([...image.slice(4)]).toEqual([2, 0, 0, 0, 1, 2, 3])
+  expect(first.transfers.at(-1)).toEqual([image.buffer])
+  // A used engine is not what the copy was taken against.
+  first.send({ type: 'load-image', id: 4, image, matchId: 'match-1' })
+  expect((await first.settled(4))?.error).toContain('fresh engine')
+
+  const read: number[][] = []
+  const second = await images({
+    loadImage: (take: (stream: number) => Int8Array | null) => {
+      for (const stream of [0, 1]) {
+        for (let piece = take(stream); piece; piece = take(stream)) {
+          read.push([stream, ...piece])
+        }
+      }
+    },
+  } as Partial<FakeEngine>)
+  await second.initialize({ images: true })
+  second.send({ type: 'load-image', id: 2, image, matchId: 'match-1', aiCuts: [4, 9] })
+  expect((await second.settled(2))?.result).toEqual({ matchId: 'match-1' })
+  expect(read).toEqual([
+    [0, 1, 2],
+    [1, 3],
+  ])
+})
+
+test('an engine that cannot be copied says why and plays on; one started without images refuses', async () => {
+  const ended: string[] = []
+  const worker = await wasmWorker({
+    engine: {
+      holdClock: () => {},
+      keepImageBase: () => '',
+      saveImage: () => {
+        throw new Error('a JS object is held by field 5')
+      },
+      endSaveImage: () => ended.push('end'),
+    } as FakeEngine,
+  })
+  await worker.initialize({ images: true })
+  worker.send({ type: 'save-image', id: 2 })
+  expect((await worker.settled(2))?.result).toEqual({
+    refused: expect.stringContaining('a JS object is held by field 5'),
+  })
+  expect(ended).toEqual(['end'])
+  worker.send({ type: 'send', id: 3, payload: new Uint8Array([1]), seat: 1 })
+  expect((await worker.settled(3))?.error).toBeUndefined()
+
+  const plain = await wasmWorker()
+  await plain.initialize()
+  plain.send({ type: 'save-image', id: 2 })
+  expect((await plain.settled(2))?.result).toEqual({
+    refused: 'The engine started without images',
+  })
 })

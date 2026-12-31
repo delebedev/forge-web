@@ -425,9 +425,28 @@ val wasmAiReplay by tasks.registering(Exec::class) {
     commandLine("node", "browser-engine/tools/wasm-ai-replay.ts", "--module", wasmGateModule.get().absolutePath)
 }
 
+// A copy of the engine must play on like the engine it was taken from: browser-engine/tools/wasm-copy.ts.
+val wasmCopyReplay by tasks.registering(Exec::class) {
+    description = "Moves two recorded games to a fresh engine between answers; every frame must stay the same."
+    dependsOn(wasmParityRecord)
+    needsWasmModule()
+    mustRunAfter(wasmAiReplay)
+    workingDir(repository)
+    commandLine(
+        "node",
+        // V8 optimizes each of the check's engines anew, for minutes, and runs out of memory for the code.
+        "--liftoff-only",
+        "browser-engine/tools/wasm-copy.ts",
+        "--jvm",
+        wasmParityRoot.get().dir("jvm").asFile.absolutePath,
+        "--module",
+        wasmGateModule.get().absolutePath,
+    )
+}
+
 tasks.register<JavaExec>("wasmParity") {
     description = "Wasm parity gate: the module must play every game of wasm-parity/games.tsv as the JVM does."
-    dependsOn(wasmParityReplay, wasmAiReplay)
+    dependsOn(wasmParityReplay, wasmAiReplay, wasmCopyReplay)
     classpath = wasmParityClassPath
     mainClass.set("forge.web.wasm.parity.WasmParityKt")
     args(

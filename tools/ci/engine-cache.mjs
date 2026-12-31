@@ -29,7 +29,9 @@ export const PARITY_PATHS = [
   'browser-engine/wasm-parity',
   'browser-engine/tools/wasm-parity.ts',
   'browser-engine/tools/wasm-ai-replay.ts',
+  'browser-engine/tools/wasm-copy.ts',
   'browser-engine/tools/wasm-engine-node.ts',
+  'client/src/engine/worker/wasm-worker/heap-image.ts',
   'client/src/engine/generated/messages.json',
   'bun.lock',
 ]

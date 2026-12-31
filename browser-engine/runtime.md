@@ -158,6 +158,30 @@ check numbers and uses those cuts in place of time limits. After replay,
 AI read an unjournaled clock during replay. See
 [match recovery](../client/src/engine/worker/browser-match-recovery.ts).
 
+### Copying the engine
+
+A worker started with `images: true` can hand its page a copy of the whole
+engine and go on from one. [The decision](../docs/adr/024-copy-the-engine-beside-a-save.md)
+says why; [the host side](../client/src/engine/worker/wasm-worker/heap-image.ts)
+and [HeapImage](src/wasmShim/java/forge/web/wasm/shim/HeapImage.java) do the work.
+
+- Around `initialize` the worker calls `holdClock` and `keepImageBase`. A
+  copy holds only what changed since, nearly all the rest being the card
+  catalog, and loads only into an engine that started exactly alike.
+- `save-image` answers `{ image }`, or `{ refused }` with a reason. Send it
+  while the engine waits for a player: a thread at work can hold a browser
+  object, and an input sent then has no exact place in the replay.
+- `load-image` takes the place of `start` in a worker that has run nothing
+  else. `System.nanoTime` goes on from the copy and pending timers are set
+  again. The engine sends nothing by itself, so the page handshakes for the
+  board. A worker whose load failed cannot be used.
+- A JavaScript object may be held by a static, never by a Java object: a copy
+  that meets one is refused with the number of the field. The build writes
+  `heap-image.tsv` beside the module to name it. That is why `WasmEngine`
+  keeps its callbacks in statics.
+- The [parity suite](parity.md) moves two games between engines and compares
+  every frame ([wasm-copy.ts](tools/wasm-copy.ts)).
+
 ## Timeouts and progress
 
 The [worker](../client/src/engine/worker/wasm-worker/engine-worker.ts)

@@ -28,6 +28,8 @@ import { GameReleases } from './game-releases'
 import { buildBootstrapMessages } from '@engine/wire/gre-bootstrap'
 import { buildGreWrapper } from '@engine/wire/gre-proto'
 import { LiveRelease, liveRelease } from '@shared/release/live-release'
+import { packCopy } from './match-copies'
+import { MatchReopenings } from './match-reopenings'
 import { MemorySavedMatches, SAVED_MATCH_TTL_MS, type SavedMatch } from './saved-match'
 
 let greStore: GreStore
@@ -3483,6 +3485,66 @@ describe('resuming a saved browser match', () => {
     expect(engines).toHaveLength(2)
     expect(engines[0]!.disposed).toBe(true)
     expect(engines[1]!.disposed).toBe(false)
+    session.clear()
+  })
+
+  it.each([
+    ['resumes from the copy of the engine', false, false, ['restore']],
+    ['replays in another engine when the copy fails', true, false, ['restore', 'create']],
+    ['leaves the copy alone after a resume that failed', false, true, ['create']],
+  ])('%s', async (_name, fails, failedBefore, calls) => {
+    path = '/play/game'
+    const navigate = spyOn(router, 'reactNavigate').mockImplementation(() => {})
+    const replay = spyOn(recovery, 'replayBrowserMatch').mockResolvedValue(replayed())
+    const connect = spyOn(greStore, 'connectSource').mockImplementation(() => {})
+    spies.push(navigate, replay, connect)
+    const seen: string[] = []
+    const engines: { disposed: boolean }[] = []
+    const engine = () => {
+      const started = async (how: string) => {
+        seen.push(how)
+        if (how === 'restore' && fails) {
+          throw new Error('The engine image does not fit')
+        }
+        return { matchId: config.matchId, source: openSource() }
+      }
+      const made = {
+        disposed: false,
+        images: true,
+        releaseId: 'engine-a',
+        createMatch: () => started('create'),
+        restoreMatch: () => started('restore'),
+        dispose: () => {
+          made.disposed = true
+        },
+        diagnostics: () => ({ failed: false, disposed: false }),
+        fetchCardMeta: () => Promise.resolve(new Map()),
+      }
+      engines.push(made)
+      return made as unknown as BrowserEngine
+    }
+    const saved = new MemorySavedMatches()
+    const original = savedMatch()
+    saved.saved = original
+    saved.copy = await packCopy({
+      engineBuild: 'engine-a',
+      image: new Uint8Array([1]),
+      tape: [{ sent: original.inputs[0]! }],
+      random: 0,
+    })
+    if (failedBefore) {
+      new MatchReopenings({}).start(config.matchId, original.attemptId, 'reload')('failed')
+    }
+    const session = new GreSessionStore(undefined, engine, {
+      store: greStore,
+      reportFailure,
+      markers: new LiveMatchMarkers(fakeOrigin().page().marker),
+      saved,
+    })
+    expect(await session.resumeSaved(original, 'offer')).toBe(true)
+    expect(seen).toEqual(calls)
+    expect(replay.mock.lastCall?.[3].copy == null).toBe(calls.at(-1) === 'create')
+    expect(engines.map(({ disposed }) => disposed)).toEqual(fails ? [true, false] : [false])
     session.clear()
   })
 

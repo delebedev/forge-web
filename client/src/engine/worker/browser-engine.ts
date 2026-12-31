@@ -18,6 +18,7 @@ import {
   type EngineCommandType,
 } from './engine-commands'
 import { browserWarmupState, getBrowserRelease, type BrowserRelease } from './browser-release'
+import { EngineTape, type EngineCopy } from './engine-tape'
 import { ENGINE_RUNTIME, selectEngineRuntime, type EngineRuntimeSelection } from './browser-runtime'
 import {
   BrowserMatchSource,
@@ -142,6 +143,9 @@ export class BrowserEngine implements BrowserMatchHost {
   private failure: Error | null = null
   private generation = 0
   private matches = 0
+  /** Whether the worker ran anything since it started: an engine copy needs one that did not. */
+  private used = false
+  private tape: EngineTape | null = null
   private heartbeatTimer: ReturnType<typeof setInterval> | null = null
   private heartbeatDeadline: ReturnType<typeof setTimeout> | null = null
   private heartbeatPending: { worker: Worker; nonce: number; sentAt: number } | null = null
@@ -164,6 +168,8 @@ export class BrowserEngine implements BrowserMatchHost {
   private readonly select: (release: BrowserRelease) => EngineRuntimeSelection | null
   private selection: EngineRuntimeSelection | null = null
   private readonly initializationOverrideMs: number | undefined
+  /** Whether its matches can be copied. */
+  readonly images: boolean
   releaseId = ''
 
   constructor(
@@ -172,8 +178,11 @@ export class BrowserEngine implements BrowserMatchHost {
     policy: BrowserEnginePolicy = {},
     releaseProvider?: () => Promise<BrowserRelease>,
     select: (release: BrowserRelease) => EngineRuntimeSelection | null = selectEngineRuntime,
+    /** Start engines that can be copied (`copyMatch`, `restoreMatch`); it costs the start time and memory. */
+    images = false,
   ) {
     this.select = select
+    this.images = images
     this.onEvent = onEvent
     this.workerFactory = workerFactory
     this.releaseProvider =
@@ -258,8 +267,61 @@ export class BrowserEngine implements BrowserMatchHost {
     )
   }
 
-  /** Ends a replay started with recorded AI cuts: the AI's time limit is the clock's again. */
-  /** True when the replay reached an AI search whose clock its cuts do not record: it may be another game. */
+  /**
+   * Copies the running match with everything its engine holds. The match goes on, and an input sent
+   * meanwhile waits for the copy. `refused` says why the engine cannot be copied where it stands.
+   */
+  async copyMatch(source: BrowserMatchSource): Promise<EngineCopy | { refused: string }> {
+    this.assertCurrentSource(source)
+    if (!this.tape) {
+      return { refused: 'The engine started without images' }
+    }
+    // Asked first: every command is taken in order, so the image stands where this does.
+    const position = this.randomPosition()
+    const upTo = this.tape.mark()
+    const answer = await this.request('save-image', {})
+    const tape = upTo()
+    const random = await position
+    if (!isRecord(answer) || !(answer['image'] instanceof Uint8Array)) {
+      return { refused: isRecord(answer) ? String(answer['refused']) : 'unanswered' }
+    }
+    return random == null
+      ? { refused: 'The random stream has no position' }
+      : { engineBuild: this.releaseId, image: answer['image'], tape, random }
+  }
+
+  /**
+   * Goes on with a copied match in a fresh worker, in place of `createMatch`; the copy must come
+   * from this same release. The engine stands where it stood and says nothing until it is sent a
+   * message.
+   */
+  restoreMatch(
+    matchId: string,
+    copy: EngineCopy,
+    /** As in `createMatch`: all of the match's cuts, when inputs sent after the copy follow. */
+    aiCuts: number[] | null,
+  ): Promise<BrowserMatch> {
+    return this.scheduleMatch(async () => {
+      await this.ready(this.used)
+      // The engine only sees that its data differs, and a release may change nothing but code.
+      if (copy.engineBuild !== this.releaseId) {
+        throw new Error('The copy is of another engine')
+      }
+      this.hasMatchHandle = true
+      this.matches += 1
+      await this.request('load-image', {
+        image: copy.image,
+        matchId,
+        ...(aiCuts ? { aiCuts } : {}),
+      })
+      return { matchId, source: this.attach(matchId, null, new EngineTape(copy.tape)) }
+    })
+  }
+
+  /**
+   * Ends a replay started with recorded AI cuts: the AI's time limit is the clock's again. True when
+   * the replay reached an AI search whose clock its cuts do not record: it may be another game.
+   */
   async liveAiClock(): Promise<boolean> {
     return (await this.request('live-ai-clock', {})) === 'unrepeatable'
   }
@@ -428,11 +490,14 @@ export class BrowserEngine implements BrowserMatchHost {
     silent = false,
   ): Promise<unknown> {
     this.assertCurrentSource(source)
-    return this.request(
+    const taken = this.tape?.sent(bytes)
+    const answer = await this.request(
       'send',
       { payload: bytes, seat, ...(silent ? { silent: true } : {}) },
       this.friendMatch ? undefined : bytes,
     )
+    taken?.(streamPosition(answer))
+    return answer
   }
 
   private assertCurrentSource(source: BrowserMatchSource): void {
@@ -466,6 +531,7 @@ export class BrowserEngine implements BrowserMatchHost {
     this.currentSource?.stop()
     this.currentSource = null
     this.friendMatch = null
+    this.tape = null
     this.stopHeartbeat()
     if (this.hasMatchHandle) {
       await this.request('close', {})
@@ -502,13 +568,27 @@ export class BrowserEngine implements BrowserMatchHost {
     if (matchId && launch['matchId'] !== matchId) {
       throw new Error('Browser match identity mismatch')
     }
+    // A table's guests have a tape of their own; nothing restores one yet.
+    const tape = this.images && !friend ? new EngineTape() : null
+    return {
+      matchId: launch['matchId'],
+      source: this.attach(launch['matchId'], friend ?? null, tape),
+    }
+  }
+
+  private attach(
+    matchId: string,
+    friend: FriendMatchState | null,
+    tape: EngineTape | null,
+  ): BrowserMatchSource {
     this.lastStage = 'match-started'
-    const source = new BrowserMatchSource(this, launch['matchId'])
+    const source = new BrowserMatchSource(this, matchId)
     this.currentSource = source
-    this.friendMatch = friend ?? null
+    this.friendMatch = friend
+    this.tape = tape
     this.lastGameStateId = 0
     this.startHeartbeat(this.worker!)
-    return { matchId: launch['matchId'], source }
+    return source
   }
 
   /**
@@ -555,6 +635,7 @@ export class BrowserEngine implements BrowserMatchHost {
           protocol: WORKER_PROTOCOL,
           moduleCompileLimitMs: this.moduleCompileLimitMs(),
           scopedGuestPrintings: true,
+          ...(this.images ? { images: true as const } : {}),
         })
       })
       .then((version) => {
@@ -619,6 +700,7 @@ export class BrowserEngine implements BrowserMatchHost {
     this.worker = worker
     this.failure = null
     this.matches = 0
+    this.used = false
     this.generation += 1
     worker.onmessage = ({ data }: MessageEvent<BrowserEngineEvent>) => {
       if (this.worker === worker) {
@@ -656,6 +738,7 @@ export class BrowserEngine implements BrowserMatchHost {
     this.currentSource?.stop()
     this.currentSource = null
     this.friendMatch = null
+    this.tape = null
     this.hasMatchHandle = false
     if (this.worker) {
       this.worker.onmessage = null
@@ -853,6 +936,7 @@ export class BrowserEngine implements BrowserMatchHost {
       ) {
         const seat = Number(data.data['seat'])
         if (seat === 1) {
+          this.tape?.frame(payload)
           this.currentSource.receiveFrame(payload)
         } else {
           this.friendMatch?.onGuestFrame(seat, payload)
@@ -1030,6 +1114,8 @@ export class BrowserEngine implements BrowserMatchHost {
     this.history.command(id, type, 'enqueue')
     if (type === 'initialize') {
       this.history.initialize(id, this.generation, this.releaseId, this.initializationTimeoutMs())
+    } else {
+      this.used = true
     }
     if (input) {
       void this.history.input(id, input)

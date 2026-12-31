@@ -200,6 +200,20 @@ an incompatible replay keeps the save and leaves the player free to discard
 it or start a new game. Matching these
 observations does not establish hidden-state equivalence.
 
+### Match copies
+
+Off by default. A copy of the engine is kept beside a solo save, so that a
+resume replays only the last inputs; [why and how](adr/024-copy-the-engine-beside-a-save.md).
+Turn it on for a build with `VITE_MATCH_COPIES=on`, or on one device, where
+`off` also works, from the console:
+
+```js
+localStorage.setItem('forge-web.engine.matchCopies', 'on')
+```
+
+After `bun run browser:assets`, `bun run e2e match-copy --workers=1` reloads
+a match, kills its worker and damages the stored copy. It is not in CI.
+
 ### Installed app safe areas
 
 A tablet viewport alone can leave all insets at zero. In a touch-enabled
