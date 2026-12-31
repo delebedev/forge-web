@@ -33,7 +33,8 @@ After the page load a page asks only while one of its gates is on, or while a sh
 gate. All other browsers never wait and send no further request. With no gate in the code nothing is asked at all.
 
 A page often draws before its answer is in, above all at the first visit. The page then stays as it drew, but a game needs no first
-draw: games on that page go by the first answer that came after it, with their own field. Read the gate of a game from the game.
+draw: a gate that was not on goes by the first answer that came since for the games on that page, with their own field. One that was on
+stays on until a stop. Read the gate of a game from the game.
 
 A stop holds until the page closes, whatever the server says later.
 

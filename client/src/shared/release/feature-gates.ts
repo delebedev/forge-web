@@ -2,7 +2,7 @@
  * Gives a new feature to a share of browsers first (docs/feature-gates.md). The code says which gates
  * exist and who may have them, our server says the share, and a hash of this browser's random id
  * picks. The page answers once, at its first draw. After that a gate can only be stopped. A game needs no
- * first draw: when the page had to answer before the server did, its games go by the server's answer.
+ * first draw: a gate that was not on goes by the server's first answer for the games after it.
  */
 import { deviceClass } from '@engine/worker/browser-runtime'
 import { GATES, type Gate, type GateAnswer, type GateName } from '@contract/feature-gates'
@@ -44,10 +44,6 @@ export class GateAnswers<Name extends string> {
 
   isOn(name: Name): boolean {
     return this.answers.get(name)?.on === true
-  }
-
-  isLate(name: Name): boolean {
-    return this.answers.get(name)?.sent === 'late'
   }
 
   /** What an event carries where people meet the feature, or would have. */
@@ -122,6 +118,7 @@ export class FeatureGates<Name extends string> {
   /** What games get where the page answered before the server. It never changes either. */
   private play: GateAnswers<Name> | null = null
   private early = false
+  private latestGame: GateAnswers<Name> | null = null
   private readonly games = new Map<string, GateAnswers<Name>>()
   /** Stops this page heard. They hold until it closes, whatever the server says later. */
   private readonly stopped = new Set<Name>()
@@ -175,7 +172,7 @@ export class FeatureGates<Name extends string> {
 
   /** For an error report, which must not settle the answers before the first draw. */
   tags(): Record<string, GateAnswer> {
-    const answers = this.play ?? this.page
+    const answers = this.latestGame ?? this.page
     return Object.assign(
       {},
       ...this.names.map((name) =>
@@ -229,7 +226,8 @@ export class FeatureGates<Name extends string> {
   startGame(game: string | undefined): void {
     this.applyStops()
     if (game) {
-      this.games.set(game, this.nextGame())
+      this.latestGame = this.nextGame()
+      this.games.set(game, this.latestGame)
     }
   }
 
@@ -238,14 +236,30 @@ export class FeatureGates<Name extends string> {
     return (game && this.games.get(game)) || new GateAnswers()
   }
 
-  /** A gate is on, or its share still unknown: only a browser that may have the gate is ever late. */
+  /** A gate is on, or could be once the server answers this page. */
   private mayPlay(): boolean {
     const game = this.nextGame()
-    return this.names.some((name) => game.isOn(name) || game.isLate(name))
+    const open = this.shares === null && this.device() !== null
+    return this.names.some(
+      (name) => game.isOn(name) || (open && this.allows(name) && this.own(name) === null),
+    )
+  }
+
+  private device(): string | null {
+    return this.names.length && !this.deps.smoke() ? this.deps.device() : null
+  }
+
+  private allows(name: Name): boolean {
+    return this.deps.allowed[name]?.() !== false && !this.stopped.has(name)
+  }
+
+  private own(name: Name): 'on' | 'off' | null {
+    const own = this.deps.storage.getItem(OWN_KEY + name)
+    return own === 'on' || own === 'off' ? own : null
   }
 
   private decide(): GateAnswers<Name> {
-    const device = this.names.length && !this.deps.smoke() ? this.deps.device() : null
+    const device = this.device()
     if (device === null) {
       return new GateAnswers()
     }
@@ -257,11 +271,11 @@ export class FeatureGates<Name extends string> {
 
   private decideOne(name: Name, shares: Shares | null, device: string): Answer {
     const share = shares && Object.hasOwn(shares, name) ? shares[name] : undefined
-    if (this.deps.allowed[name]?.() === false || share === 0 || this.stopped.has(name)) {
+    if (!this.allows(name) || share === 0) {
       return { on: false }
     }
-    const own = this.deps.storage.getItem(OWN_KEY + name)
-    if (own === 'on' || own === 'off') {
+    const own = this.own(name)
+    if (own) {
       return { on: own === 'on' }
     }
     if (!shares) {

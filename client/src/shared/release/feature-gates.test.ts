@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'bun:test'
+import { describe, expect, jest, test } from 'bun:test'
 import { pageStorage } from '@shared/browser-storage'
 import { FeatureGates, gatePick, SITE } from './feature-gates'
 
@@ -428,9 +428,47 @@ describe('a page that drew before its answer', () => {
     const visitor = browser()
     await visitor.opened({})
     const page = early({}, visitor)
+    const start = page.gates.beforeGame('game')
+    expect(page.requests).toHaveLength(2)
     await page.answer({ example: PICK + 1 })
+    await start
+    expect(page.gates.forGame('game').isOn('example')).toBe(true)
+  })
+
+  test('keeps a gate it drew with, also when the share has shrunk', async () => {
+    const visitor = browser()
+    await visitor.opened({ example: PICK + 1 })
+    const page = early({}, visitor)
+    await page.answer({ example: 1 })
     page.gates.startGame('game')
     expect(page.gates.forGame('game').isOn('example')).toBe(true)
+  })
+
+  test('starts its game after three seconds without an answer', async () => {
+    jest.useFakeTimers()
+    try {
+      const page = early()
+      let started = false
+      const start = page.gates.beforeGame('game').then(() => (started = true))
+      jest.advanceTimersByTime(2999)
+      await Promise.resolve()
+      expect(started).toBe(false)
+      jest.advanceTimersByTime(1)
+      await start
+      expect(page.gates.forGame('game').field('example')).toEqual({ gate_example: 'late' })
+    } finally {
+      jest.useRealTimers()
+    }
+  })
+
+  test('an error report goes by the running game, not by the next one', async () => {
+    const page = early()
+    page.gates.startGame('first')
+    await page.answer({ example: PICK + 1 })
+    void page.gates.check(true)
+    expect(page.gates.tags()).toEqual({ gate_example: 'late' })
+    page.gates.startGame('second')
+    expect(page.gates.tags()).toEqual({ gate_example: 'on' })
   })
 
   test('a game start waits for the answer, and goes on late when none comes', async () => {
