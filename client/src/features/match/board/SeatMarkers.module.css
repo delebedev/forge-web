@@ -14,6 +14,7 @@
 .markerIcon img { width: 100%; height: 100%; object-fit: cover; }
 .markerLabel { white-space: nowrap; }
 .shortLabel { display: none; }
+.seatMarker[data-poison] .markerLabel { color: var(--ink); }
 .seatMarker strong { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
 .seatMarker small { color: var(--muted); font-size: 10px; font-weight: 400; }
 .markerPositioner { z-index: 190; }
@@ -26,7 +27,7 @@
 
 @media (max-width:919px),(max-height:589px) {
  .seatMarker { padding-right:4px }
- .seatMarker:has(strong):not([data-wide]) .markerLabel { display:none }
+ .seatMarker:has(strong):not([data-wide], [data-poison], [data-marker=commanderDamage]) .markerLabel { display:none }
  .seatMarker .shortLabel { display:inline }
  .seatMarker:has(.shortLabel) .longLabel { display:none }
 }
@@ -35,4 +36,5 @@
 @media (max-width:600px) {
  .seatMarkers { gap:2px }
  .markerIcon { flex-basis:14px; width:14px }
+ .seatMarker[data-poison] .markerIcon { display:none }
 }

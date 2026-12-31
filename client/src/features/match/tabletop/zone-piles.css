@@ -138,6 +138,7 @@
     svg {width:19px; opacity:.85}
     b {display:none}
   }
+  .zone-piles [data-zone-pile=library][data-empty] .pile-stock b {display:block}
   /* The inspection column normally occupies the piles' space. Read a pile alongside it. */
   #game:has(> .zone-piles button:is(:hover,:focus-visible)) #preview:not([data-emblem]) { translate:var(--rail) 0 }
   #preview[data-emblem] {translate:clamp(50px,7dvh,64px) 0}

@@ -1,7 +1,7 @@
 /* What a board that is only watched leaves out (`watchOnly` in Board.tsx). */
 [data-watch-only]
   :is(
-    .opponent-heading small,
+    .opponent-heading .seat-identity > small,
     #timing,
     #plays,
     #decision,
@@ -43,16 +43,6 @@
     }
     #own-piles {
       margin-bottom: 0;
-    }
-    /* A counter's number is the point of it, and the turn line has left room. */
-    .opponent-markers.seat-info {
-      flex: none;
-      max-width: none;
-    }
-    @media (max-width: 1279px) {
-      .opponent-markers button > span + span {
-        display: none;
-      }
     }
     #preview {
       grid-area: 2 / 3;

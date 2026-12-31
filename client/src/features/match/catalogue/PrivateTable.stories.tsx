@@ -1,6 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { expect, fireEvent, fn, userEvent, waitFor, within } from 'storybook/test'
 import type { PromptBinding } from '@engine/runtime/prompts/family'
+import { AnnotationType } from '@engine/generated/gre'
+import { seatMarkers } from '@engine/state/seat-state'
 import { TablePeopleContext, type TablePeople } from '@features/match/people'
 import { createFixture } from './fixture-builder'
 import { BoardStory, type BoardStoryProps } from './BoardStory'
@@ -78,6 +80,99 @@ export const Targets: Story = {
     await userEvent.click(ada)
     await waitFor(() =>
       expect(choose).toHaveBeenCalledWith(expect.objectContaining({ targetInstanceId: 2 })),
+    )
+  },
+}
+
+const LONG_NAME = 'Alexandria Starfall of Northreach'
+const resourceModes = {
+  desktop: { viewport: { width: 1440, height: 900 } },
+  tabletPortrait: { viewport: { width: 820, height: 1180 } },
+  phoneLandscape: { viewport: { width: 844, height: 390 } },
+}
+
+const seatResources = seatMarkers(
+  [9, 2].map((count, i) => ({
+    id: i + 1,
+    type: [AnnotationType.Counter],
+    affectedIds: [i === 0 ? 2 : 4],
+    details: [
+      { key: 'count', valueInt32: [count] },
+      { key: 'counter_type', valueInt32: [3] },
+    ],
+  })),
+  new Map([[701, { grpId: 701, name: "Atraxa, Praetors' Voice" }]]),
+  [{ commanderSeatId: 1, grpId: 701, recipientSeatId: 4, damage: 19 }],
+  [1, 2, 3, 4],
+)
+
+export const SeatResources: Story = {
+  args: {
+    board: {
+      ...targeting,
+      seatBoards: targeting.seatBoards!.map((seat, index) => ({
+        ...seat,
+        player: {
+          ...seat.player,
+          libraryCount: [83, 5, 71, 0][index]!,
+          markers: seatResources.get(seat.player.seatId),
+        },
+      })),
+    },
+    people: {
+      ...tablePeople(),
+      names: new Map([
+        [1, 'Denny'],
+        [2, LONG_NAME],
+        [3, 'Bo'],
+        [4, 'Vivi'],
+      ]),
+    },
+    promptBinding: targetBinding,
+  },
+  parameters: { modes: resourceModes },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const target = await canvas.findByRole('button', { name: /Target Seat 4, Vivi/ })
+    await expect(
+      canvas.getByRole('button', { name: new RegExp('Target Seat 2, ' + LONG_NAME) }),
+    ).toBeVisible()
+    for (const [id, name, value, library] of [
+      [2, LONG_NAME, 9, 5],
+      [4, 'Vivi', 2, 0],
+    ] as const) {
+      const field = plate(canvasElement, id)!
+      const controls = within(field)
+      const identity = controls.getByRole('button', { name: new RegExp('Target Seat ' + id) })
+      const marker = await controls.findByRole('button', { name: 'Poison ' + value })
+      const displayedName = [...identity.querySelectorAll<HTMLElement>('strong')].find(
+        (label) => label.offsetWidth > 0,
+      )!
+      await expect(displayedName).toHaveTextContent(name)
+      await expect(displayedName.getBoundingClientRect().width).toBeGreaterThan(20)
+      await expect(marker.innerText).toMatch(new RegExp('Poison\\s+' + value))
+      await expect(marker.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+        identity.getBoundingClientRect().bottom,
+      )
+      if (matchMedia('(min-width:920px) and (min-height:590px)').matches) {
+        const pile = controls.getByRole('button', {
+          name: new RegExp(name + ' library, ' + library),
+        })
+        await expect(pile.querySelector('b')).toBeVisible()
+      } else {
+        const zones = controls.getByRole('button', { name: new RegExp(name + ' zones') })
+        await expect(zones.innerText).toContain('Deck ' + library)
+      }
+    }
+    const vivi = within(plate(canvasElement, 4)!)
+    await expect(
+      vivi.getByRole('button', { name: "Commander damage from Atraxa, Praetors' Voice 19 of 21" }),
+    ).toBeVisible()
+    await waitFor(() => expect(target).toBeEnabled())
+    choose.mockClear()
+    await userEvent.click(target)
+    await waitFor(() =>
+      expect(choose).toHaveBeenCalledWith(expect.objectContaining({ targetInstanceId: 4 })),
     )
   },
 }
