@@ -190,7 +190,7 @@ it('a game carried on after a crash keeps its start, first action and turns', ()
   const events = [
     spyOn(analyticsEvents, 'trackGameStart'),
     spyOn(analyticsEvents, 'trackGameFirstAction'),
-    spyOn(analyticsEvents, 'trackTurnMilestone'),
+    spyOn(analyticsEvents, 'trackTurnTen'),
   ]
   const complete = spyOn(analyticsEvents, 'trackGameComplete')
   const clock = spyOn(Date, 'now').mockReturnValue(1_000_000)
@@ -200,7 +200,7 @@ it('a game carried on after a crash keeps its start, first action and turns', ()
       analytics.sessionBegun(continued)
       const config = { gameType: 'constructed', attemptId } as GreStartConfig
       analytics.gameStarted(config, 'match', continued)
-      analytics.turnReached(5)
+      analytics.turnReached(10)
       analytics.actionSent(ActionType.Cast)
     }
     play('crashed', false)
@@ -291,5 +291,90 @@ it('a wait of 30 seconds is told once while it lasts, and the end counts every l
     send.mockRestore()
     visibility.mockRestore()
     jest.useRealTimers()
+  }
+})
+
+it('each player at a table counts their own game once, and a guest who rejoins starts no other', () => {
+  const events = [
+    spyOn(analyticsEvents, 'trackGameStart'),
+    spyOn(analyticsEvents, 'trackGameFirstAction'),
+    spyOn(analyticsEvents, 'trackGameComplete'),
+  ] as const
+  const clock = spyOn(Date, 'now').mockReturnValue(1_000_000)
+  try {
+    const analytics = new GameAnalytics(new LiveMatchMarkers(fakeOrigin().page().marker))
+    const join = (config: Partial<GreStartConfig>) => {
+      analytics.sessionBegun()
+      analytics.gameStarted(
+        { gameType: 'commander', privateMatch: true, attemptId: 'page-1', ...config },
+        'browser-shared',
+      )
+      analytics.actionSent(ActionType.Pass)
+      analytics.actionSent(ActionType.Cast)
+    }
+    join({ tableRole: 'guest' })
+    clock.mockReturnValue(1_060_000)
+    join({ tableRole: 'guest' })
+    analytics.foundOut(7)
+    analytics.gameEnded(null, 9)
+    for (const event of events) {
+      expect(event).toHaveBeenCalledTimes(1)
+      const sent = event.mock.calls[0]![0]
+      expect(sent).toMatchObject({ tableRole: 'guest', statsId: 'stats-page-1' })
+      expect(sent.tableSize).toBeUndefined()
+      expect(JSON.stringify(sent)).not.toContain('browser-shared')
+    }
+    expect(events[2].mock.calls[0]![0]).toMatchObject({ result: 'loss', durationSec: 60, turn: 7 })
+
+    join({ tableRole: 'host', attemptId: 'page-2', additionalAiDecks: ['a', 'b'] })
+    expect(events[0].mock.calls[1]![0]).toMatchObject({ tableRole: 'host', tableSize: 4 })
+
+    // A linked position, and a guest's game that began before this page loaded.
+    join({ attemptId: 'page-3' })
+    analytics.gameEnded(null, 1)
+    expect(events.map((event) => event.mock.calls.length)).toEqual([2, 2, 1])
+  } finally {
+    for (const spy of [...events, clock]) {
+      spy.mockRestore()
+    }
+  }
+})
+
+it('turn 10 counts once per game and names the attempt its game-start named', () => {
+  const start = spyOn(analyticsEvents, 'trackGameStart')
+  const ten = spyOn(analyticsEvents, 'trackTurnTen')
+  const page = () => new GameAnalytics(new LiveMatchMarkers(fakeOrigin().page().marker))
+  const join = (analytics: GameAnalytics, config: GreStartConfig, continued = false) => {
+    analytics.sessionBegun(continued)
+    analytics.gameStarted({ gameType: 'commander', ...config }, 'browser-1', continued)
+  }
+  try {
+    const analytics = page()
+    join(analytics, { attemptId: 'ten-1' })
+    // The engine died in turn 9 and the game went on.
+    join(analytics, { attemptId: 'ten-2', replayAttemptId: 'ten-1' }, true)
+    analytics.turnReached(10)
+    // Then the page was reloaded in turn 10.
+    const reloaded = page()
+    join(reloaded, { attemptId: 'ten-3', replayAttemptId: 'ten-1' })
+    reloaded.turnReached(10)
+    expect(ten.mock.calls).toEqual([['ten-1']])
+
+    const table = page()
+    join(table, { attemptId: 'ten-4', privateMatch: true, tableRole: 'guest' })
+    table.turnReached(10)
+    expect(ten.mock.calls.at(-1)).toEqual(['ten-4'])
+    expect(start.mock.calls.at(-1)![0]).toMatchObject({ attemptId: 'ten-4', tableRole: 'guest' })
+
+    // Out before turn 10 while the others play on, and a linked position.
+    join(table, { attemptId: 'ten-5', privateMatch: true, tableRole: 'guest' })
+    table.foundOut(8)
+    table.turnReached(10)
+    join(table, { attemptId: 'ten-6', privateMatch: true })
+    table.turnReached(10)
+    expect(ten).toHaveBeenCalledTimes(2)
+  } finally {
+    start.mockRestore()
+    ten.mockRestore()
   }
 })

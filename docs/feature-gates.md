@@ -84,7 +84,7 @@ storage send no field. `late` is sent whenever the browser never had an answer, 
   feature that was stopped; the first failure still names it. `game.vanished` is sent by the next page, and brings the answer of the game
   that vanished, not its own.
 - Only the page that runs a game sends the field with its health messages. A table's guest sends none.
-- Friends' tables send no Umami events and no browser errors. Their health messages carry the field.
+- Friends' tables send no browser errors, and their three Umami events carry no gate. Their health messages carry the field.
 - Nothing new about a person is recorded: a gate's name and one word.
 
 Add the field to an event only where the feature is met: `...featureGates.field('new_landing')`, or

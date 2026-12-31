@@ -11,11 +11,13 @@ import {
   trackGameComplete,
   trackGameFirstAction,
   trackGameStart,
-  trackTurnMilestone,
+  trackTurnTen,
   type BoardWeightAnalytics,
   type GameMode,
+  type TableRole,
 } from '@shared/observability/analytics'
 import { telemetry } from '@shared/observability/telemetry'
+import { localStore } from '@shared/browser-storage'
 import { rememberConstructedOpponent } from '@shared/cards/previous-constructed-opponent'
 import {
   gameHealth,
@@ -30,7 +32,8 @@ import type { GreStoreObserver } from './gre-store-events'
 import { attemptVisibility } from './page-visibility'
 import { gameSize, type GreGameType, type GreStartConfig } from './start'
 
-const TURN_MILESTONES = new Set([1, 5, 10, 20])
+/** This browser's latest game that reached turn 10, so a reload in that turn does not count it again. */
+const TURN_TEN_KEY = 'forge-turn-ten'
 
 export type GameAnalyticsContext = {
   mode: GameMode
@@ -45,6 +48,15 @@ export type GameAnalyticsContext = {
   engineBuild?: string
   statsId?: string
   autoRetry?: boolean
+  tableRole?: TableRole
+}
+
+/** A friends' table game in statistics, the same after its guest rejoins over a new source. */
+type TableGame = {
+  context: GameAnalyticsContext
+  startAt: number
+  acted: boolean
+  ended: boolean
 }
 
 function gameAnalyticsContext(config: GreStartConfig): GameAnalyticsContext {
@@ -63,6 +75,23 @@ function gameAnalyticsContext(config: GreStartConfig): GameAnalyticsContext {
     engineBuild: config.engineBuild,
     statsId: statsId(config),
     ...(config.autoRetry ? { autoRetry: true } : {}),
+  }
+}
+
+/** Only the host's page knows the table's size. Nothing here says which table, or who else plays. */
+function tableAnalyticsContext(config: GreStartConfig, tableRole: TableRole): GameAnalyticsContext {
+  const { mode, gameType, format, tableSize, attemptId, frontendBuild, engineBuild, statsId } =
+    gameAnalyticsContext(config)
+  return {
+    mode,
+    gameType,
+    format,
+    ...(tableRole === 'host' ? { tableSize } : {}),
+    attemptId,
+    frontendBuild,
+    engineBuild,
+    statsId,
+    tableRole,
   }
 }
 
@@ -91,12 +120,15 @@ export class GameAnalytics implements Required<
   private game: HealthGame | null = null
   /** A game with other people, whose turns are no wait for our engine. */
   private table = false
+  private tableGame: TableGame | null = null
   private challengeId = ''
   private startAt = 0
   private completed = false
   private conceded = false
   private firstAction = false
-  private turnMilestones = new Set<number>()
+  /** The attempt this game's `game-start` named; a game carried on after a crash has another. */
+  private startAttempt: string | undefined
+  private turnTen = false
   // AI expiries belong to a match id, not to the analytics context: the engine can report them
   // while `start` runs, before the match connects and its game analytics begin.
   private aiTimeoutMatchId = ''
@@ -180,7 +212,7 @@ export class GameAnalytics implements Required<
     if (!continued) {
       this.startAt = 0
       this.firstAction = false
-      this.turnMilestones.clear()
+      this.turnTen = false
     }
     this.browserBoardReady = false
     this.boardReadyAt = 0
@@ -230,8 +262,10 @@ export class GameAnalytics implements Required<
         ? { statsId: id, matchId, gameType: context.gameType, size: gameSize(config) }
         : null
     if (config.privateMatch) {
+      this.tableStarted(config, id)
       return
     }
+    this.tableGame = null
     this.gameContext = context
     this.challengeId = config.execution === 'browser' ? (config.challengeId ?? '') : ''
     if (continued) {
@@ -241,12 +275,41 @@ export class GameAnalytics implements Required<
       rememberConstructedOpponent(context.opponentPreconId)
     }
     this.startAt = Date.now()
+    this.startAttempt = config.attemptId
     trackGameStart(this.gameContext)
+  }
+
+  private tableStarted(config: GreStartConfig, id: string | undefined): void {
+    if (this.tableGame && this.tableGame.context.statsId === id) {
+      return
+    }
+    this.tableGame = null
+    if (config.tableRole && id) {
+      const context = tableAnalyticsContext(config, config.tableRole)
+      this.tableGame = { context, startAt: Date.now(), acted: false, ended: false }
+      trackGameStart(context)
+    }
+  }
+
+  /** Over for this player: others at the table may still play. */
+  private tableEnded(result: string, turn: number): void {
+    const game = this.tableGame
+    if (game && !game.ended) {
+      game.ended = true
+      trackGameComplete({
+        ...game.context,
+        result,
+        durationSec: Math.max(0, Math.round((Date.now() - game.startAt) / 1000)),
+        turn: turn > 0 ? turn : undefined,
+        puzzle: false,
+      })
+    }
   }
 
   foundOut(turn: number): void {
     if (this.game) {
       this.completed = true
+      this.tableEnded('loss', turn)
       gameHealth.foundOut(this.game, this.result(null, true), turn, this.waits)
     }
   }
@@ -272,6 +335,7 @@ export class GameAnalytics implements Required<
     if (this.game) {
       gameHealth.ended(this.game, this.result(outcome, out), turn, this.waits)
     }
+    this.tableEnded(outcome?.viewerResult ?? (out ? 'loss' : 'unknown'), turn)
     if (!this.gameContext) {
       return
     }
@@ -300,6 +364,13 @@ export class GameAnalytics implements Required<
   }
 
   actionSent(actionType: number): void {
+    if (this.tableGame) {
+      if (!this.tableGame.acted && actionType !== ActionType.Pass) {
+        this.tableGame.acted = true
+        trackGameFirstAction({ ...this.tableGame.context, actionType })
+      }
+      return
+    }
     if (this.challengeId && !this.firstAction && actionType !== ActionType.Pass) {
       this.firstAction = true
       telemetry.track('challenge_first_action', this.challengeId, { actionType })
@@ -324,17 +395,18 @@ export class GameAnalytics implements Required<
 
   turnReached(turn: number): void {
     this.turn = turn
-    if (
-      !TURN_MILESTONES.has(turn) ||
-      this.turnMilestones.has(turn) ||
-      this.gameContext?.mode !== 'play' ||
-      this.gameContext.gameType === 'puzzle' ||
-      !this.matchId
-    ) {
+    if (turn !== 10 || this.turnTen || !this.matchId) {
       return
     }
-    this.turnMilestones.add(turn)
-    trackTurnMilestone({ ...this.gameContext, turn })
+    this.turnTen = true
+    const table = this.tableGame?.ended ? null : this.tableGame?.context
+    const context = table ?? this.gameContext
+    const attempt = table?.attemptId ?? this.startAttempt
+    const id = context?.statsId
+    if (attempt && id && context.gameType !== 'puzzle' && localStore.getItem(TURN_TEN_KEY) !== id) {
+      localStore.setItem(TURN_TEN_KEY, id)
+      trackTurnTen(attempt)
+    }
   }
 
   framesSent(): void {
