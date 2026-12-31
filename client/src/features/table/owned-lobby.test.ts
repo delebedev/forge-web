@@ -8,6 +8,7 @@ import {
   forgetSeat,
   guestTicket,
   hasSavedTable,
+  localTableAccess,
   rememberGame,
   savedGuest,
   loadHost,
@@ -122,6 +123,22 @@ test('the host saves the seat map and deal while guests see no deck lists or ret
     host: 'Ann',
   })
   expect(hasSavedTable(identity.code, 2)).toBe(true)
+  const other = 'd'.repeat(40)
+  const playing = await guestTicket(other, 1)
+  confirmSeat(other, 1, playing)
+  rememberGame(other, 1, first.guest(11))
+  // The guest missed the host ending the game and offering a new lobby seat.
+  const fresh = await guestTicket(other, 1, true)
+  expect(fresh.confirmed).toBe(false)
+  expect(fresh.credential).not.toBe(playing.credential)
+  expect(localTableAccess(other, 1)).toBe('return')
+  expect(await guestTicket(other, 1)).toEqual(playing)
+  confirmSeat(other, 1, fresh)
+  rememberGame(other, 1, { ...first.guest(11), stage: 'lobby' })
+  expect(await guestTicket(other, 1)).toEqual(fresh)
+  expect(localTableAccess(other, 1)).toBe('reinvite')
+  expect(localTableAccess(other, 2)).toBe(false)
+  rememberGame(identity.code, 2, first.guest(11))
   expect(hasSavedTable(identity.code, 3)).toBe(false)
   expect(hasSavedTable('e'.repeat(40), 2)).toBe(false)
   rememberGame(identity.code, 2, { ...first.guest(11), stage: 'lobby' })
@@ -257,4 +274,20 @@ test('nearby is a choice on this host page and only a seated lobby guest can con
   reopened.join(7, ticket, true)
   expect(reopened.room.canConnect(7)).toBe(false)
   reopened.room.close(false)
+})
+
+test('a fresh invite replaces a lobby ticket only after admission and cannot take a host seat', async () => {
+  const first = await guestTicket(identity.code, 1)
+  const ticket = await guestTicket(identity.code, 1, true)
+  expect(ticket.confirmed).toBe(false)
+  expect(ticket.credential).not.toBe(first.credential)
+  confirmSeat(identity.code, 1, ticket)
+  const replacement = await guestTicket(identity.code, 1, true)
+  expect(replacement.confirmed).toBe(false)
+  expect(replacement.credential).not.toBe(ticket.credential)
+  expect(await guestTicket(identity.code, 1)).toEqual(ticket)
+  confirmSeat(identity.code, 1, replacement)
+  expect(await guestTicket(identity.code, 1)).toEqual(replacement)
+  await createHost(identity, { name: 'Ann', format: 'commander' })
+  expect(await guestTicket(identity.code, 2, true).catch(() => undefined)).toBeUndefined()
 })

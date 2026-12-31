@@ -33,9 +33,10 @@ type Args = {
   view: TableView
   canUseSavedDecks: boolean
   savedSeat?: TableSession['savedSeat']
+  joinedNearby?: boolean
 }
 type Session = ReturnType<typeof fakeSession> &
-  Pick<TableSession, 'tryNearby' | 'pairNearby' | 'savedSeat'>
+  Pick<TableSession, 'tryNearby' | 'pairNearby' | 'savedSeat' | 'inviteNearby' | 'joinedNearby'>
 /** The session of the story on screen, for its `play`. */
 let session: Session
 
@@ -51,8 +52,13 @@ export default {
     ({ args }) => {
       session = fakeSession(args.view)
       session.savedSeat = args.savedSeat
+      session.joinedNearby = args.joinedNearby
       if (args.view.nearby) {
         session.tryNearby = fn()
+        session.inviteNearby = fn<NonNullable<TableSession['inviteNearby']>>((show) => {
+          show(['Sample invite'])
+          return { scan: fn(), close: fn() }
+        })
       }
       if (args.savedSeat || (args.view.screen === 'game' && args.view.nearby)) {
         session.pairNearby = fn<NonNullable<TableSession['pairNearby']>>((_seat, _game, show) => {
@@ -135,6 +141,7 @@ export const NearbyGuest: Story = {
     await expect(session.tryNearby).toHaveBeenCalledTimes(2)
     session.show({ nearby: { state: 'direct', count: 1 } })
     await expect(await screen.findByText('Connected directly to the host.')).toBeVisible()
+    await expect(button('Show QR')).toBeVisible()
     session.show({ nearby: undefined })
     await waitFor(() => expect(screen.queryByRole('region', { name: 'Forge Nearby' })).toBeNull())
     session.show({ nearby: { state: 'available', count: 0 } })
@@ -883,6 +890,7 @@ export const FinishedGame: Story = {
   args: {
     view: viewOf(tableOf([ana(), ben({ ready: false })], { game: 1, last: LAST['won']! }), {
       screen: 'game',
+      forwardingUnavailable: true,
     }),
   },
   beforeEach: () => {
@@ -897,6 +905,7 @@ export const FinishedGame: Story = {
     const outcome = within(
       await screen.findByRole('dialog', { name: 'Victory' }, { timeout: 10_000 }),
     )
+    await expect(screen.queryByText(/Your game is still open/)).toBeNull()
     await userEvent.click(outcome.getByRole('heading', { name: 'Victory' }))
     await userEvent.click(outcome.getByRole('button', { name: 'Back to the table' }))
     await expect(screen.getByText('Ana won the last game.')).toBeVisible()
@@ -977,5 +986,50 @@ export const AlreadyHosting: Story = {
     await press('Open table')
     await userEvent.click(await screen.findByRole('button', { name: 'Go to your table' }))
     await expect(busy.onCreated).toHaveBeenCalledWith('b'.repeat(32))
+  },
+}
+
+export const NearbyFirstGuest: Story = {
+  args: {
+    view: viewOf(tableOf([ana()], { groupStart }), {
+      forwardingUnavailable: true,
+      nearby: { state: 'available', count: 0 },
+    }),
+  },
+  play: async () => {
+    const request = spyOn(navigator.mediaDevices, 'getUserMedia').mockRejectedValue(new Error())
+    try {
+      await expect(screen.getByRole('alert')).toHaveTextContent('The server is unavailable')
+      await expect(screen.queryByLabelText('Invite link')).toBeNull()
+      await expect(screen.queryByRole('button', { name: 'Show QR' })).toBeNull()
+      await expect(screen.queryByRole('button', { name: 'Allow Forge Nearby' })).toBeNull()
+      await press('Invite nearby')
+      await expect(session.inviteNearby).not.toHaveBeenCalled()
+      await userEvent.click(await screen.findByRole('button', { name: 'Show code' }))
+      await expect(await screen.findByAltText('Forge Nearby invite code')).toBeVisible()
+      await expect(request).not.toHaveBeenCalled()
+      await press('Scan reply')
+      await waitFor(() => expect(request).toHaveBeenCalledOnce())
+    } finally {
+      request.mockRestore()
+    }
+  },
+}
+
+export const NearbyScannedGuest: Story = {
+  args: {
+    joinedNearby: true,
+    view: viewOf(tableOf([ana(), ben()], { format: 'constructed', you: 2 }), {
+      nearby: { state: 'direct', count: 1 },
+    }),
+  },
+  play: async () => {
+    await expect(screen.queryByRole('button', { name: 'Show QR' })).toBeNull()
+    session.show({ link: 'retrying' })
+    await expect(await screen.findByText(/ask the host to remove your seat/)).toBeVisible()
+    await expect(screen.getByRole('link', { name: 'Back to private tables' })).toHaveAttribute(
+      'href',
+      '/play/friends',
+    )
   },
 }

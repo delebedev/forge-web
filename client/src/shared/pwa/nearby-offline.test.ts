@@ -1,5 +1,5 @@
 import { expect, mock, test } from 'bun:test'
-import { prepareNearbyOffline } from './nearby-offline'
+import { prepareNearbyOffline, nearbyOfflineStatus } from './nearby-offline'
 
 const SCOPE = 'https://forge.example.test/'
 const SCRIPT = SCOPE + 'nearby-offline-worker.js'
@@ -48,4 +48,13 @@ test('reports an error when the installed worker cannot finish the preparation',
   ).toContain('could not save')
   expect(serviceWorkers.register).not.toHaveBeenCalled()
   expect(postMessage).toHaveBeenCalledTimes(1)
+})
+
+test('a stale download offers refresh only for the Forge worker', async () => {
+  const ours = setup('refresh-needed', SCRIPT, true)
+  const other = setup('refresh-needed', SCOPE + 'other-worker.js', true)
+  expect(await nearbyOfflineStatus(ours.serviceWorkers)).toBe('refresh-needed')
+  expect(await nearbyOfflineStatus(other.serviceWorkers)).toBe('unavailable')
+  expect(other.postMessage).not.toHaveBeenCalled()
+  expect(ours.serviceWorkers.register).not.toHaveBeenCalled()
 })

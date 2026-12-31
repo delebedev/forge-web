@@ -1,13 +1,14 @@
 import { afterEach, beforeEach, expect, jest, mock, test } from 'bun:test'
 import { forwardPacket, readForwardPacket } from '@contract/forward-wire'
-import { TABLE_CLOSE } from '@contract/table-wire'
+import { TABLE_CLOSE, type TableEvent } from '@contract/table-wire'
 import { triesEvery } from './relay-return'
-import { NearbyPair, type PairProgress } from './nearby-pair'
+import { NearbyPair, type PairAttempt, type PairProgress } from './nearby-pair'
 import { makeCode, readCode, CodeReader } from './nearby-code'
 import { OwnedLink } from './owned-link'
-import { createHost } from './owned-save'
+import { createHost, guestTicket, loadHost } from './owned-save'
 import { lobbyBytes } from './owned-lobby'
 import { NearbyLink } from './nearby-link'
+import { scanNearbyInvite } from './nearby-invite'
 
 class Socket {
   static readonly OPEN = 1
@@ -80,17 +81,23 @@ const platform = [
 ] as const
 let previous: (PropertyDescriptor | undefined)[]
 const links: NearbyLink[] = []
+const inviteLinks: OwnedLink[] = []
+const invites: PairAttempt[] = []
+
+function memoryStorage() {
+  const items = new Map<string, string>()
+  return {
+    getItem: (key: string) => items.get(key) ?? null,
+    setItem: (key: string, value: string) => items.set(key, value),
+    removeItem: (key: string) => items.delete(key),
+  }
+}
 
 beforeEach(() => {
   jest.useFakeTimers()
   Peer.peers = []
-  const items = new Map<string, string>()
   const values = {
-    localStorage: {
-      getItem: (key: string) => items.get(key) ?? null,
-      setItem: (key: string, value: string) => items.set(key, value),
-      removeItem: (key: string) => items.delete(key),
-    },
+    localStorage: memoryStorage(),
     navigator: {
       locks: {
         request: (_name: string, ...args: unknown[]) =>
@@ -109,6 +116,12 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  for (const invite of invites.splice(0)) {
+    invite.close()
+  }
+  for (const link of inviteLinks.splice(0)) {
+    link.close()
+  }
   for (const link of links.splice(0)) {
     link.close()
   }
@@ -536,4 +549,118 @@ test('a late scan cannot evict the player who already returned to the host by so
   } finally {
     host.close()
   }
+})
+
+async function scanOwnedInvite() {
+  jest.useRealTimers()
+  const code = scope.table
+  await createHost({ code, secret: 'c'.repeat(64) }, { name: 'Ann', format: 'constructed' })
+  const hostEvent = mock((_event: TableEvent) => {})
+  const guestEvent = mock((_event: TableEvent) => {})
+  const callbacks = { packet: () => {}, retrying: () => {}, over: () => {} }
+  const host = new OwnedLink(code, 1, () => 0, { ...callbacks, event: hostEvent })
+  const guest = new OwnedLink(code, 1, () => 0, { ...callbacks, event: guestEvent })
+  inviteLinks.push(host, guest)
+  host.open()
+  const socket = Socket.last
+  const hostStorage = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')!
+  const guestStorage = memoryStorage()
+  async function asGuest<T>(run: () => T) {
+    Object.defineProperty(globalThis, 'localStorage', { ...hostStorage, value: guestStorage })
+    try {
+      return await run()
+    } finally {
+      Object.defineProperty(globalThis, 'localStorage', hostStorage)
+    }
+  }
+
+  const offer = progress()
+  const reply = progress()
+  const connected = mock(() => {})
+  const first = host.inviteNearby(offer.show, connected)!
+  const second = scanNearbyInvite(reply.show, async (address) => {
+    expect(address).toBe(code)
+    const ticket = await asGuest(() => guestTicket(address, 1, true))
+    return (channel) => guest.joinNearby(channel, ticket)
+  })
+  invites.push(first, second)
+  for (const frame of await offer.frames) {
+    second.scan(frame)
+  }
+  const frames = await reply.frames
+  const [hostPeer, guestPeer] = Peer.peers as [Peer, Peer]
+  const accepted = Promise.withResolvers<void>()
+  hostPeer.setRemoteDescription = async () => accepted.resolve()
+  for (const frame of frames) {
+    first.scan(frame)
+  }
+  await accepted.promise
+  function openHostChannel() {
+    hostPeer.channel.readyState = 'open'
+    hostPeer.channel.onopen()
+  }
+  return {
+    code,
+    socket,
+    hostEvent,
+    guestEvent,
+    hostPeer,
+    guestPeer,
+    asGuest,
+    offer,
+    connected,
+    openHostChannel,
+  }
+}
+
+test('a fresh nearby scan seats a guest and confirms their ticket without the relay', async () => {
+  const pair = await scanOwnedInvite()
+  const { code, socket, hostEvent, guestEvent, hostPeer, guestPeer, asGuest } = pair
+  const ticket = await asGuest(() => guestTicket(code, 1))
+  expect(ticket.confirmed).toBe(false)
+  expect(loadHost()?.lobby.seats[1]?.kind).toBe('open')
+  pair.openHostChannel()
+  await asGuest(() => guestPeer.ondatachannel({ channel: guestPeer.channel }))
+
+  expect(guestEvent).not.toHaveBeenCalled()
+  guestPeer.deliver(hostPeer)
+  const seat = { seat: 2, kind: 'person', connected: true }
+  expect(hostEvent).toHaveBeenLastCalledWith({
+    type: 'table',
+    table: expect.objectContaining({
+      seats: expect.arrayContaining([expect.objectContaining(seat)]),
+    }),
+  })
+  expect(loadHost()?.lobby.seats[1]?.owner).toBe(ticket.credential)
+  await asGuest(() => hostPeer.deliver(guestPeer))
+  expect(guestEvent).toHaveBeenLastCalledWith({
+    type: 'table',
+    table: expect.objectContaining({
+      you: 2,
+      seats: expect.arrayContaining([expect.objectContaining(seat)]),
+    }),
+  })
+  expect(await asGuest(() => guestTicket(code, 1))).toEqual({ ...ticket, confirmed: true })
+  expect(pair.connected).toHaveBeenCalledTimes(1)
+  expect(Socket.last).toBe(socket)
+  expect(socket.sent).toBeEmpty()
+})
+
+test('a fresh nearby scan fails if the last seat fills before the channel opens', async () => {
+  const pair = await scanOwnedInvite()
+  const { socket, hostEvent, guestEvent, hostPeer, connected, offer } = pair
+  socket.event({ type: 'ready' })
+  socket.event({ type: 'joined', peer: 1 })
+  socket.packet(1, lobbyBytes({ credential: scope.credential, confirmed: false }))
+  const seats = loadHost()?.lobby.seats
+  const notices = hostEvent.mock.calls.length
+  expect(seats?.[1]).toMatchObject({ kind: 'person', owner: scope.credential })
+
+  pair.openHostChannel()
+  expect(offer.show).toHaveBeenLastCalledWith('failed')
+  expect(hostPeer.close).toHaveBeenCalledTimes(1)
+  expect(connected).not.toHaveBeenCalled()
+  expect(guestEvent).not.toHaveBeenCalled()
+  expect(hostEvent).toHaveBeenCalledTimes(notices)
+  expect(loadHost()?.lobby.seats).toEqual(seats)
 })

@@ -4,7 +4,8 @@ import { Modal } from '@shared/ui/Modal'
 import type { TableState } from '@contract/table-wire'
 import { awayPlayers, hostName, isHost } from './TableFrame'
 import { InviteCamera } from './InviteCamera'
-import type { PairProgress, StartPair } from './nearby-pair'
+import type { StartInvite } from './nearby-invite'
+import type { PairAttempt, PairProgress, StartPair } from './nearby-pair'
 import styles from './ReconnectNearby.module.css'
 
 export function ReconnectNearby({
@@ -20,10 +21,59 @@ export function ReconnectNearby({
   const host = live && isHost(table)
   const away = live ? awayPlayers(table) : []
   const name = live ? hostName(table) : table.host
+  return (
+    <PairScreens
+      host={host}
+      name={name}
+      onClose={onClose}
+      returning={{
+        away,
+        you: live ? table.you : table.seat,
+        game: table.game,
+        pair,
+      }}
+    />
+  )
+}
+
+export function InviteNearby({
+  host,
+  start,
+  onClose,
+}: {
+  host: boolean
+  start: StartInvite
+  onClose: () => void
+}) {
+  return <PairScreens host={host} name="the host" invite={start} onClose={onClose} />
+}
+
+function PairScreens({
+  host,
+  name,
+  onClose,
+  returning,
+  invite,
+}: {
+  host: boolean
+  name: string
+  onClose: () => void
+} & (
+  | {
+      returning: {
+        away: ReturnType<typeof awayPlayers>
+        you: number
+        game: number
+        pair: StartPair
+      }
+      invite?: never
+    }
+  | { invite: StartInvite; returning?: never }
+)) {
   const [seat, setSeat] = useState<number>()
   const [step, setStep] = useState<PairProgress | 'camera' | 'denied' | 'preparing'>()
-  const attempt = useRef<ReturnType<StartPair>>(undefined)
-  const player = away.find((p) => p.seat === seat)
+  const attempt = useRef<PairAttempt | undefined>(undefined)
+  const player = returning?.away.find((p) => p.seat === seat)
   useEffect(() => () => attempt.current?.close(), [])
   useEffect(() => {
     if (host && seat && !player) {
@@ -31,10 +81,12 @@ export function ReconnectNearby({
     }
   }, [host, seat, player, onClose])
 
-  function begin(number: number) {
+  function begin(number?: number) {
     setSeat(number)
     setStep(host ? 'preparing' : 'camera')
-    attempt.current = pair(number, table.game, setStep)
+    attempt.current = invite
+      ? invite(setStep, onClose)
+      : returning.pair(number ?? returning.you, returning.game, setStep)
     if (!attempt.current) {
       setStep('failed')
     }
@@ -60,29 +112,37 @@ export function ReconnectNearby({
           {!step ? (
             <>
               <p>
-                On the same Wi-Fi? Scan each other’s screens to reconnect directly and keep playing.
+                {invite
+                  ? 'On the same Wi-Fi? Scan each other’s screens to join without internet.'
+                  : 'On the same Wi-Fi? Scan each other’s screens to reconnect directly and keep playing.'}
               </p>
               <p className={styles.note}>
                 The two devices may share their network addresses. Only pair with someone you trust.
               </p>
-              {host ? (
-                away.map((p) => (
+              {host && invite ? (
+                <Button onClick={() => begin()}>Show code</Button>
+              ) : host && returning ? (
+                returning.away.map((p) => (
                   <Button key={p.seat} onClick={() => begin(p.seat)}>
                     Show code for {p.name}
                   </Button>
                 ))
               ) : (
-                <Button onClick={() => begin(live ? table.you : table.seat)}>Scan host code</Button>
+                <Button onClick={() => begin()}>Scan host code</Button>
               )}
             </>
           ) : Array.isArray(step) ? (
             <>
               <p>
-                {host
-                  ? `Have ${player?.name} scan this code in Forge Nearby.`
-                  : `Show this reply to ${name}. Keep it open until you reconnect.`}
+                {invite
+                  ? host
+                    ? 'Have your friend scan this code with Join nearby. Then scan their reply.'
+                    : 'Show this reply to the host. Keep it open until you join.'
+                  : host
+                    ? `Have ${player?.name} scan this code in Forge Nearby.`
+                    : `Show this reply to ${name}. Keep it open until you reconnect.`}
               </p>
-              <RotatingCode frames={step} fail={fail} />
+              <RotatingCode frames={step} fail={fail} invite={!!invite} />
               {host && <Button onClick={() => setStep('camera')}>Scan reply</Button>}
             </>
           ) : step === 'failed' || step === 'denied' ? (
@@ -90,7 +150,9 @@ export function ReconnectNearby({
               <p role="alert">
                 {step === 'denied'
                   ? 'Camera unavailable. Allow camera access to scan a code.'
-                  : 'Couldn’t reconnect. Check the Wi-Fi and start again with a fresh code for your seat.'}
+                  : invite
+                    ? 'Couldn’t join. Check the Wi-Fi and try a fresh invite. For a saved game, return to your seat instead.'
+                    : 'Couldn’t reconnect. Check the Wi-Fi and start again with a fresh code for your seat.'}
               </p>
               <Button
                 onClick={() => {
@@ -110,7 +172,15 @@ export function ReconnectNearby({
   )
 }
 
-function RotatingCode({ frames, fail }: { frames: string[]; fail: () => void }) {
+function RotatingCode({
+  frames,
+  fail,
+  invite,
+}: {
+  frames: string[]
+  fail: () => void
+  invite: boolean
+}) {
   const [image, setImage] = useState<string>()
   const onFailure = useRef(fail)
   useEffect(() => {
@@ -142,7 +212,11 @@ function RotatingCode({ frames, fail }: { frames: string[]; fail: () => void }) 
     }
   }, [frames])
   return image ? (
-    <img className={styles.code} src={image} alt="Forge Nearby reconnect code" />
+    <img
+      className={styles.code}
+      src={image}
+      alt={invite ? 'Forge Nearby invite code' : 'Forge Nearby reconnect code'}
+    />
   ) : (
     <p role="status">Preparing your code…</p>
   )

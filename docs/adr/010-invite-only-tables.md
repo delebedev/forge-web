@@ -67,7 +67,16 @@ play on. Afterwards everybody is back in the lobby with their seats and decks.
 
 ### Forge Nearby
 
-Start every seat on the working server connection. In a host-owned lobby, **Allow Forge Nearby**
+A prepared browser can start a table without reaching the server. Meet on the same local network.
+The host chooses **Invite nearby** with an open seat. The guest chooses **Join nearby** in Play
+with a friend and scans the host's code. The host scans the reply to admit that device. Both
+scans exchange connection details only. The host checks the lobby still has space when the
+connection opens, then admits the guest through the usual seat and deck checks. Use the
+saved seat return flow for an existing game. New invitations cannot reclaim occupied seats.
+If a guest disconnects in the lobby while offline, remove their seat and invite them again.
+They can scan again on reload. Keep the old ticket until the host admits them with a new one.
+
+Ordinary link invitations start on the server. In a host-owned lobby, **Allow Forge Nearby**
 lets seated guests try a direct connection to the host. A guest chooses **Connect directly**.
 Both see the network address disclosure before any attempt. Neither opening an invitation nor
 loading a saved table starts WebRTC. The host allows attempts for the rest of this page's table,
@@ -101,13 +110,14 @@ The host takes the browser lock and opens the save before the forwarding listene
 A guest has one return shortcut for the last running game in this browser. It names the table,
 browser alias, host, format, seat and game number. The shortcut needs a confirmed ticket and
 never stands in for a table view. Returning through it still requires the host to send the
-current state. When the friends service is unreachable, Play offers saved tables only.
+current state. When the friends service is unreachable, an unprepared browser can
+only return to saved tables. A prepared browser can also create or join a nearby table.
 An explicit denial from the service still disables the page. The browser needs the app and
 engine files to open the page.
 
 The host remains responsible for seats, the save and the game. A healthy direct pair can keep
 playing through an outage. After a page closes, a player can return by scan if the browser
-can load the app and engine. New joins still need the service.
+can load the app and engine. An ordinary link still needs the service to introduce a new guest.
 A shared Wi-Fi name alone does not establish reachability. The network may isolate clients.
 
 ### Returning to the same game

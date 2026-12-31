@@ -106,6 +106,8 @@ An empty setting keeps discovery false and leaves the session, creation and sock
 routes unregistered. Tables and pods share the creation and connection limits.
 If discovery or status fails at the network layer, times out or returns a server error,
 a browser can still reopen its own saved table or the last game with a confirmed guest seat.
+A browser with a complete offline download can also open a new host-owned table or scan an
+in-person invitation. Shared draft pods and new link invitations still require the service.
 A disabled response, client error or invalid response body does not grant this fallback.
 
 ## Private tables for up to four people
@@ -118,7 +120,7 @@ The invitation selects a single owner for the lifetime of the table.
 
 A browser creates a table locally and keeps the host secret. Its 40-character hexadecimal invite
 code is the first 20 bytes of SHA-256 over the secret's hex text. The invite stays in the URL fragment.
-After the friends status request, each page opens `/api/friends/socket/forward/` on the same origin.
+For an ordinary link, after the friends status request, each page opens `/api/friends/socket/forward/` on the same origin.
 The [forwarding contract](../server/contract/forward-wire.ts) defines the registration and framing.
 
 - The host sends `host` with the code and secret. Guests send `join` with the code alone. The service
@@ -131,6 +133,22 @@ The [forwarding contract](../server/contract/forward-wire.ts) defines the regist
   and a seat number a table packet. The host binds the connection to a seat before routing private game packets.
 - The service can read messages in transit. It keeps no decks, seat assignments or saves. A restart
   disconnects the links. The host registers again and guests reconnect with fresh connection numbers.
+
+### First in-person invitation
+
+A host with an open seat can introduce a guest without contacting the forwarding service.
+The guest opens `/play/table#nearby` from Play with a friend. The host shows `FNO1` frames
+containing a compressed JSON offer with the public table address and session description
+(`table`, `sdp`). The guest shows `FNA1` frames with the compressed answer description.
+Both use the same random invitation ID and the reconnect frame limits below. Only the host
+accepts the answer, while that offer is active. Scan each other's screens in person.
+These descriptions include local connection details and fingerprints. Unlike a saved seat,
+a new guest has no shared credential to encrypt the codes.
+
+After both scans, the guest sends a fresh ticket on the opened data channel. Never send
+an existing seat ticket in response to a new offer. The host runs the normal lobby admission
+checks. The guest keeps the usual table address in the URL fragment, never the descriptions.
+A failed scan creates no seat. Rematches use the same connection.
 
 ### Nearby connection handoff
 

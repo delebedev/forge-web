@@ -16,7 +16,7 @@ import type { CreateTableFn, TableEnd, TableLinkEnd, TableSession, TableView } f
 import { featureGates } from '@shared/release/feature-gates'
 import { markPlayed } from '@shared/home'
 import { TableGuest } from './table-guest'
-import { hostFault, TableHealth } from './table-health'
+import { hostFault, sizeOf, TableHealth } from './table-health'
 import { TableHost, type Deal } from './table-host'
 import { TableLink, type TablePacket } from './table-link'
 
@@ -31,13 +31,6 @@ export function savedTableName(): string {
 export const createTable: CreateTableFn = async (format, name) => {
   localStore.setItem(NAME_KEY, name)
   return createOwnedTable(format, name)
-}
-
-/** Who holds a player in the running game; a lobby has none yet. */
-function sizeOf(table: TableState | null) {
-  const players = table?.seats.filter(({ player }) => player !== null) ?? []
-  const people = players.filter(({ kind }) => kind === 'person')
-  return people.length ? { seats: players.length, people: people.length } : undefined
 }
 
 const nobody: TablePeople = { names: new Map(), computers: new Set(), away: new Set() }
@@ -65,7 +58,9 @@ export class TableRoom implements TableSession {
   private stopWatching?: () => void
   private finalBoard?: ReturnType<typeof setTimeout>
 
+  joinedNearby = false
   readonly savedSeat?: TableSession['savedSeat']
+  readonly inviteNearby?: OwnedLink['inviteNearby']
   readonly pairNearby?: OwnedLink['pairNearby']
 
   constructor(
@@ -108,6 +103,7 @@ export class TableRoom implements TableSession {
         this.savedSeat = saved
       }
       this.pairNearby = this.link.pairNearby
+      this.inviteNearby = this.link.inviteNearby
     }
   }
 
@@ -116,6 +112,11 @@ export class TableRoom implements TableSession {
     const room = new TableRoom(code, 1, undefined, page)
     room.named = true
     return room
+  }
+
+  joinNearby(...args: Parameters<OwnedLink['joinNearby']>) {
+    this.joinedNearby = this.link instanceof OwnedLink && this.link.joinNearby(...args)
+    return this.joinedNearby
   }
 
   open(): void {

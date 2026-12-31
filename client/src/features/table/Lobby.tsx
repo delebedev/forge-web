@@ -15,6 +15,7 @@ import { useDecksSnapshot } from '@features/decks/decks-hooks'
 import { closeSeat, useOpenDeck } from '@features/decks/open-seat'
 import { chooseDeck, seatDeck, TableSeat } from './TableSeat'
 import { awayPlayers, hostName, isHost, seatAt, seatsShown, FORMAT_NAMES } from './TableFrame'
+import { InviteNearby } from './ReconnectNearby'
 import { WaitingForHost } from './TableEnd'
 import type { AskFor } from './TableDialog'
 import type { NearbyStatus, TableSession } from './session'
@@ -115,6 +116,7 @@ export function Lobby({
 }) {
   const host = isHost(table)
   const { loadingDetail } = useDecksSnapshot()
+  const [inviting, setInviting] = useState(false)
   const [checking, setChecking] = useState(false)
   const choosingDeck = loadingDetail || checking
   const running = table.stage !== 'lobby'
@@ -123,6 +125,11 @@ export function Lobby({
   const canLeaveEmpty = table.groupStart !== undefined
   const hasOpenSeat = canLeaveEmpty && seats.some(({ kind }) => kind === 'open')
   const players = playingSeats(seats).length
+  const invite =
+    host && !running && connected && seats.some((s) => s.kind === 'open') && session.inviteNearby
+  if (inviting && !invite) {
+    setInviting(false)
+  }
   const open = useOpenDeck(seats.map((seat) => seatDeck(seat, table, session)))
   const choosing =
     open?.view === 'choice' && seats.find((seat) => `seat-${seat.seat}` === open.seat)
@@ -181,10 +188,20 @@ export function Lobby({
             <span className={styles.kicker}>Private table · {FORMAT_NAMES[table.format]}</span>
             <h1>{title}</h1>
           </div>
-          {!forwardingUnavailable && (
-            <div className={styles.invite}>
-              <InviteLink link={`${location.origin}/play/table${location.hash}`} />
-            </div>
+          <div className={styles.actions}>
+            {invite && (
+              <Button variant="secondary" onClick={() => setInviting(true)}>
+                Invite nearby
+              </Button>
+            )}
+            {!forwardingUnavailable && !session.joinedNearby && (
+              <div className={styles.invite}>
+                <InviteLink link={`${location.origin}/play/table${location.hash}`} />
+              </div>
+            )}
+          </div>
+          {inviting && invite && (
+            <InviteNearby host start={invite} onClose={() => setInviting(false)} />
           )}
         </div>
       )}
@@ -201,6 +218,13 @@ export function Lobby({
         !connected && (
           <p className={styles.problem} role="alert">
             You lost the connection to the table. Getting it back…
+            {session.joinedNearby && !running && (
+              <>
+                {' '}
+                If you’re offline, ask the host to remove your seat and invite you again.{' '}
+                <a href="/play/friends">Back to private tables</a>
+              </>
+            )}
           </p>
         )
       )}

@@ -171,6 +171,10 @@ export class OwnedLobby {
     }
   }
 
+  canInvite() {
+    return this.table.stage === 'lobby' && this.table.seats.some((seat) => seat.kind === 'open')
+  }
+
   canConnect(peer: number) {
     return (
       this.nearby &&
