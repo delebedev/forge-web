@@ -129,16 +129,33 @@ test('a repeated fragment never reaches the table', async () => {
   const first = channel.send.mock.calls[0]![0].buffer
   channel.onmessage({ data: first })
   channel.onmessage({ data: first })
-  channel.onclose()
   expect(on.closed).toHaveBeenCalledTimes(1)
   expect(on.packet).not.toHaveBeenCalled()
+})
+
+test('a board update survives a temporary disconnect and expires only without progress', async () => {
+  const { link, on, channel, peer } = await connect()
+  const packet = new Uint8Array(12000).fill(42)
+  link.send(packet)
+  channel.onmessage({ data: channel.send.mock.calls[0]![0].buffer })
+  peer.connectionState = 'disconnected'
+  peer.onconnectionstatechange?.()
+  jest.advanceTimersByTime(12_000)
+  peer.connectionState = 'connected'
+  peer.onconnectionstatechange?.()
+  channel.onmessage({ data: channel.send.mock.calls[1]![0].buffer })
+  jest.advanceTimersByTime(12_000)
+  channel.onmessage({ data: channel.send.mock.calls[2]![0].buffer })
+  expect(on.closed).not.toHaveBeenCalled()
+  expect(on.packet).toHaveBeenCalledTimes(1)
+  expect(on.packet.mock.calls[0]![0]).toEqual(packet)
 })
 
 test('an incomplete packet expires even if the connection stays open', async () => {
   const { link, on, channel } = await connect()
   link.send(new Uint8Array(12000))
   channel.onmessage({ data: channel.send.mock.calls[0]![0].buffer })
-  jest.advanceTimersByTime(15000)
+  jest.advanceTimersByTime(20_000)
   expect(on.closed).toHaveBeenCalledTimes(1)
   expect(on.packet).not.toHaveBeenCalled()
 })
@@ -156,13 +173,14 @@ test('a page returning to the foreground checks its link without sending game da
   const { on, channel } = await connect()
   page.dispatchEvent(new Event('visibilitychange'))
   expect(channel.send).toHaveBeenCalledTimes(1)
+  jest.advanceTimersByTime(12_000)
   channel.onmessage({ data: channel.send.mock.calls[0]![0].buffer })
   channel.onmessage({ data: channel.send.mock.calls[1]![0].buffer })
   jest.advanceTimersByTime(15000)
   expect(on.packet).not.toHaveBeenCalled()
   expect(on.closed).not.toHaveBeenCalled()
   page.dispatchEvent(new Event('visibilitychange'))
-  jest.advanceTimersByTime(15000)
+  jest.advanceTimersByTime(20_000)
   expect(on.closed).toHaveBeenCalledTimes(1)
 })
 
