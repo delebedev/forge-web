@@ -65,9 +65,14 @@ export const IpadSafari26: Story = {
 }
 
 const fourPlayers: Story['play'] = async () => {
+  const install = { name: /Add to Home Screen/ }
+  await expect(screen.queryByRole('button', install)).toBeNull()
   await userEvent.click(screen.getByRole('button', { name: 'Four players' }))
   await expect(screen.getByText(/improving the four-player board/)).toBeVisible()
-  await expect(screen.getByRole('button', { name: 'Start game' })).toBeVisible()
+  await userEvent.click(screen.getByRole('button', install))
+  await expect(await screen.findByRole('dialog', { name: 'Install Forge' })).toBeVisible()
+  await userEvent.click(screen.getByRole('button', { name: 'Close' }))
+  await expect(screen.getByRole('button', { name: 'Start game' })).toBeEnabled()
 }
 
 export const FourPlayersOnAPhone: Story = {
