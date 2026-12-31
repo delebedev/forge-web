@@ -5,7 +5,7 @@
   --column: clamp(380px, 41vw, 615px);
   display: flex;
   flex-direction: column;
-  min-height: 100svh;
+  height: 100dvh;
   position: relative;
   isolation: isolate;
   overflow: clip;
@@ -43,13 +43,20 @@
 
 .header :global(.site-brand span) { display: inline; }
 
+.scroll {
+  display: flex;
+  flex-direction: column;
+  overflow: auto;
+  flex: 1;
+}
+
 .main {
   box-sizing: border-box;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   justify-items: end;
   align-content: center;
-  flex: 1;
+  flex: 1 0 auto;
   gap: clamp(16px, 3.6svh, 42px);
   width: 100%;
   max-width: 1800px;

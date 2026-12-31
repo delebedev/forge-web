@@ -380,6 +380,30 @@ try {
   await expect(
     app.getByRole('heading', { name: 'Play Magic in your browser', exact: true }),
   ).toBeVisible()
+  // Choosing a deck changes where returning players start, so check the guest routes first.
+  await app.goto(new URL('/about', base).href)
+  await app.getByRole('link', { name: 'Paste your deck list' }).click()
+  await expect(app).toHaveURL(/\/playtest$/)
+  const list = app.getByRole('textbox', { name: 'Deck list' })
+  await expect(list).not.toBeFocused()
+  await app.setViewportSize({ width: 844, height: 390 })
+  const starter = app.getByRole('button', { name: /Try Giada/ })
+  await starter.scrollIntoViewIfNeeded({ timeout: 3000 })
+  await expect(starter).toBeInViewport({ ratio: 1 })
+  // Pasting one replacement card should use native insertion and keep the other rows.
+  await list.fill('30 Forest\n30 Island')
+  const nativePaste = await list.evaluate((field: HTMLTextAreaElement) => {
+    field.setSelectionRange(3, 9)
+    const clipboardData = new DataTransfer()
+    clipboardData.setData('text/plain', 'Plains')
+    return field.dispatchEvent(
+      new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }),
+    )
+  })
+  assert.ok(nativePaste)
+  await starter.click()
+  await expect(app).toHaveURL(/\/play\/game\?players=4$/)
+  await expect(app.getByRole('group', { name: 'Your deck' })).toContainText('Giada')
   assert.deepEqual(errors, [])
   console.log(
     'SEO checks passed: initial HTML, sitemap, assets, redirects, HTTP 404s and client navigation.',

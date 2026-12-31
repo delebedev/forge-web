@@ -91,104 +91,110 @@ export function PlaytestPage() {
           </a>
         </nav>
       </SiteHeader>
-      <main className={styles.main}>
-        <section className={styles.importer} aria-labelledby="playtest-title">
-          <h1 id="playtest-title">{PLAYTEST_HEADING}</h1>
-          <p className={styles.intro}>{PLAYTEST_INTRO}</p>
-          <form
-            className={styles.form}
-            onSubmit={(event) => {
-              event.preventDefault()
-              void submit(text.trim() ? text : undefined, 'button')
-            }}
-          >
-            <TextArea
-              className={styles.field}
-              aria-label="Deck list"
-              ref={field}
-              rows={4}
-              placeholder={EXAMPLE_LIST}
-              value={text}
-              readOnly={busy}
-              spellCheck={false}
-              autoCapitalize="off"
-              autoComplete="off"
-              aria-describedby="playtest-help"
-              onChange={(event) => change(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key === 'Enter' && (event.ctrlKey || event.metaKey) && text.trim()) {
-                  event.preventDefault()
-                  void submit(text, 'shortcut')
-                }
-              }}
-              onPaste={(event) => {
+      <main className={styles.scroll}>
+        <div className={styles.main}>
+          <section className={styles.importer} aria-labelledby="playtest-title">
+            <h1 id="playtest-title">{PLAYTEST_HEADING}</h1>
+            <p className={styles.intro}>{PLAYTEST_INTRO}</p>
+            <form
+              className={styles.form}
+              onSubmit={(event) => {
                 event.preventDefault()
-                void submit(event.clipboardData.getData('text/plain'), 'shortcut')
+                void submit(text.trim() ? text : undefined, 'button')
               }}
-            />
-            <p
-              id="playtest-help"
-              className={`rr-mask ${styles.help}`}
-              data-error={message && !message.hint ? true : undefined}
-              role={message ? 'alert' : undefined}
             >
-              {message?.text ?? PLAYTEST_HELP}
-            </p>
-            <Button className={styles.paste} type="submit" disabled={busy}>
-              {!busy && !text.trim() && (
-                <svg
-                  aria-hidden="true"
-                  width="18"
-                  height="18"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.7"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                >
-                  <rect x="8" y="3" width="8" height="4" rx="1.5" />
-                  <path d="M8 5H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2M8 12h8m-8 4h5" />
-                </svg>
-              )}
-              {busy ? 'Opening deck…' : text.trim() ? 'Review deck' : 'Paste deck list'}
-            </Button>
-          </form>
-          <p className={styles.access}>{PLAYTEST_ACCESS}</p>
-        </section>
-        <button
-          type="button"
-          className={styles.starter}
-          onClick={() => choose(STARTER, 'starter')}
-          disabled={busy}
-        >
-          <span className={styles.cards} aria-hidden="true">
-            {[
-              scryfallUrl({ name: 'Archangel of Thune' }),
-              GIADA_FACE,
-              scryfallUrl({ name: 'Serra Paragon' }),
-            ].map((face) => (
-              <img
-                key={face}
-                src={cardPicture(face)}
-                width="488"
-                height="680"
-                decoding="async"
-                alt=""
+              <TextArea
+                className={styles.field}
+                aria-label="Deck list"
+                ref={field}
+                rows={4}
+                placeholder={EXAMPLE_LIST}
+                value={text}
+                readOnly={busy}
+                spellCheck={false}
+                autoCapitalize="off"
+                autoComplete="off"
+                aria-describedby="playtest-help"
+                onChange={(event) => change(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter' && (event.ctrlKey || event.metaKey) && text.trim()) {
+                    event.preventDefault()
+                    void submit(text, 'shortcut')
+                  }
+                }}
+                onPaste={(event) => {
+                  const { selectionStart, selectionEnd, value } = event.currentTarget
+                  if (value.trim() && (selectionStart !== 0 || selectionEnd !== value.length)) {
+                    return
+                  }
+                  event.preventDefault()
+                  void submit(event.clipboardData.getData('text/plain'), 'shortcut')
+                }}
               />
-            ))}
-          </span>
-          <span className={styles.starterDetails}>
-            <span className={styles.starterName}>Commander starter</span>
-            <span className={styles.starterAction}>
-              Try Giada’s Angels <span aria-hidden="true">→</span>
+              <p
+                id="playtest-help"
+                className={`rr-mask ${styles.help}`}
+                data-error={message && !message.hint ? true : undefined}
+                role={message ? 'alert' : undefined}
+              >
+                {message?.text ?? PLAYTEST_HELP}
+              </p>
+              <Button className={styles.paste} type="submit" disabled={busy}>
+                {!busy && !text.trim() && (
+                  <svg
+                    aria-hidden="true"
+                    width="18"
+                    height="18"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.7"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  >
+                    <rect x="8" y="3" width="8" height="4" rx="1.5" />
+                    <path d="M8 5H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2M8 12h8m-8 4h5" />
+                  </svg>
+                )}
+                {busy ? 'Opening deck…' : text.trim() ? 'Review deck' : 'Paste deck list'}
+              </Button>
+            </form>
+            <p className={styles.access}>{PLAYTEST_ACCESS}</p>
+          </section>
+          <button
+            type="button"
+            className={styles.starter}
+            onClick={() => choose(STARTER, 'starter')}
+            disabled={busy}
+          >
+            <span className={styles.cards} aria-hidden="true">
+              {[
+                scryfallUrl({ name: 'Archangel of Thune' }),
+                GIADA_FACE,
+                scryfallUrl({ name: 'Serra Paragon' }),
+              ].map((face) => (
+                <img
+                  key={face}
+                  src={cardPicture(face)}
+                  width="488"
+                  height="680"
+                  decoding="async"
+                  alt=""
+                />
+              ))}
             </span>
-          </span>
-        </button>
+            <span className={styles.starterDetails}>
+              <span className={styles.starterName}>Commander starter</span>
+              <span className={styles.starterAction}>
+                Try Giada’s Angels <span aria-hidden="true">→</span>
+              </span>
+            </span>
+          </button>
+        </div>
+        <footer className={styles.footer}>
+          Not affiliated with or endorsed by Wizards of the Coast.
+        </footer>
       </main>
-      <footer className={styles.footer}>
-        Not affiliated with or endorsed by Wizards of the Coast.
-      </footer>
       {opened && (
         <ImportedDeckReview
           opened={opened}
