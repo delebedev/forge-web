@@ -1,6 +1,6 @@
-import { actionTitle } from '@engine/state/gre-action-label'
+import { actionCostSuffix, inspectionActionTitle } from '@engine/state/gre-action-label'
 import { artCropUrl } from '@shared/cards/scryfall'
-import type { EffectSource } from '@engine/state/gre-view-types'
+import type { EffectSource, LegalAction } from '@engine/state/gre-view-types'
 import { temporaryRemovalLabel } from '@engine/state/pending-effects'
 import { type Card, exileLabel } from './cards'
 import { opponentName, seatName, type Scene, type ZonePile } from './projection'
@@ -8,6 +8,7 @@ import { controllerLabel } from './stack'
 import { type ById, rulesMarkup } from './dom'
 import { stats, counterLabels } from './pieces'
 import { mayAttack } from './attack-hint'
+import './inspection-action.css'
 
 export function controllerText(
   m: Pick<Card['modifiers'][number], 'mine' | 'controller' | 'held'>,
@@ -18,6 +19,20 @@ export function controllerText(
   }
   const name = names?.get(m.controller)
   return m.mine && !name ? 'You control' : (name ?? 'Opponent') + ' controls'
+}
+
+function appendOffer(host: HTMLElement, offer: LegalAction) {
+  const words = inspectionActionTitle(offer)
+  const title = document.createElement(host.tagName === 'BUTTON' ? 'span' : 'strong')
+  title.innerHTML = rulesMarkup(words)
+  host.append(title)
+  if (offer.manaCost && !(offer.costInText && words === offer.abilityText)) {
+    const price = document.createElement('span')
+    price.innerHTML = rulesMarkup(offer.manaCost)
+    price.setAttribute('role', 'img')
+    price.setAttribute('aria-label', offer.manaCost)
+    host.append(price)
+  }
 }
 
 export function sourceNotes(card: Card, scene: Scene, hover = false) {
@@ -88,6 +103,16 @@ export function sourceNotes(card: Card, scene: Scene, hover = false) {
     )
   }
   if (hover) {
+    if (!scene.readOnly && scene.phase === 'priority') {
+      const offers = scene.actions.filter(({ id }) => id === card.id)
+      const offer = offers.length === 1 ? offers[0]?.action : undefined
+      if (offer?.manaCost) {
+        const note = document.createElement('span')
+        note.className = 'modifier-note inspection-price'
+        appendOffer(note, offer)
+        elements.unshift(note)
+      }
+    }
     const link = scene.playerLinks.find((link) => link.from === card.id)
     if (link) {
       const note = modifierNote({ instanceId: card.id, name: link.label })
@@ -231,12 +256,15 @@ export function createReader(
       blocking.length ? 'Blocking ' + blocking.join(', ') : '',
     ].filter(Boolean)
     clearInspection?.()
-    byId('detail').innerHTML =
-      '<div class="reading"></div><p>' + rulesMarkup(details.join(' · ')) + '</p>'
-    const host = byId('detail').firstElementChild as HTMLElement
+    const host = document.createElement('div')
+    host.className = 'reading'
+    const info = document.createElement('div')
+    info.className = 'inspection-notes'
+    info.innerHTML = '<p>' + rulesMarkup(details.join(' · ')) + '</p>'
+    byId('detail').replaceChildren(host, info)
     clearInspection = render(host, card)
     const notes = sourceNotes(card, scene)
-    byId('detail').append(...notes)
+    info.append(...notes)
     byId('dismiss').textContent = byId('zones').open
       ? byId('zones').dataset['pile']
         ? 'Back to pile'
@@ -262,7 +290,7 @@ export function createReader(
       } else if (effect) {
         button.replaceChildren(modifierNote(effect, scene.names))
       }
-      byId('detail').append(button)
+      info.append(button)
     }
     if (mayAttack(scene, card)) {
       const go = document.createElement('button')
@@ -290,13 +318,13 @@ export function createReader(
   }
   byId('dismiss').onclick = () => inspect.close()
 
-  function bindDismiss(phone: MediaQueryList) {
+  function bindDismiss() {
     for (const modal of [inspect, byId('zones')]) {
       modal.addEventListener('click', (event) => {
         if (event.target === modal) {
           const box = modal.getBoundingClientRect()
           if (
-            (modal === inspect && phone.matches) ||
+            (modal === inspect && getComputedStyle(modal).display === 'grid') ||
             event.clientX < box.left ||
             event.clientX > box.right ||
             event.clientY < box.top ||
@@ -337,8 +365,11 @@ export function createReader(
     const offers = scene.actions.filter((offer) => offer.id === id)
     if (offers.length === 1) {
       const offer = offers[0].action
-      action.setAttribute('aria-label', offer.label)
-      action.innerHTML = rulesMarkup(offer.abilityText ? actionTitle(offer) : offer.label)
+      appendOffer(action, offer)
+      action.setAttribute(
+        'aria-label',
+        [offer.label, actionCostSuffix(offer)].filter(Boolean).join(' · '),
+      )
     } else {
       action.textContent = 'Choose an action'
     }

@@ -41,6 +41,9 @@
       <button class="token-toggle" id="blockers-tokens" aria-controls="blockers" hidden></button>
     </div>
     <div id="stack" role="complementary" data-zone="stack" aria-live="polite" aria-label="Stack" hidden></div>
+    <button id="stack-toggle" type="button" aria-label="Hide stack" aria-controls="stack" aria-expanded="true" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>
+    </button>
     <svg id="links" aria-hidden="true">
      <g id="connections"></g>
     </svg>
@@ -55,6 +58,7 @@
       <button id="look" aria-label="Inspect a card"><svg><use href="#i-search"/></svg></button>
     </div>
   </section>
+  <div id="near-hud"></div>
   <div id="own-info" class="seat-info"></div>
   </div>
   <div id="answers" hidden></div>

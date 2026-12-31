@@ -6,7 +6,7 @@ import {
   passAction,
   selectManaAction,
 } from './gre-legal-actions'
-import { actionCostSuffix } from './gre-action-label'
+import { actionCostSuffix, inspectionActionTitle } from './gre-action-label'
 import { applyGsmToTables, objectLabel, objectZoneType } from './gre-tables'
 import { legalActionKey, type CardMeta } from './gre-view-types'
 import { cardsInZone, zoneCount } from './gre-zone-queries'
@@ -903,6 +903,45 @@ test('an ability that states its cost does not show it twice', () => {
   // Only a part of the printed cost is not that cost.
   expect(suffix({ text: 'Equip {1}{W}', keyword: 'Equip' }, 0, [ManaColor.White])).toBe('{W}')
   expect(suffix({ text: 'Draw a card.' }, 3)).toBe('{3}')
+})
+
+test('inspection uses ability words unless the offer names a known player-facing keyword', () => {
+  const text = 'Return target artifact to its owner’s hand.'
+  const meta = new Map<number, CardMeta>([
+    [
+      90,
+      {
+        grpId: 90,
+        name: 'Land',
+        rulesText: 'Channel — {3}{U}, Discard this card: ' + text,
+        abilities: { 1: { text, keyword: 'Channel' }, 2: { text } },
+      },
+    ],
+  ])
+  const action: Action = {
+    actionType: ActionType.Activate,
+    instanceId: 10,
+    grpId: 90,
+    manaCost: [
+      { color: [ManaColor.Generic], count: 2 },
+      { color: [ManaColor.Blue], count: 1 },
+    ],
+  }
+  const offers = deriveLegalActions(
+    [1, 2].map((abilityGrpId) => ({ ...action, abilityGrpId })),
+    emptyTables(),
+    meta,
+  )
+  expect(offers.map(inspectionActionTitle)).toEqual(['Channel', text])
+  expect(
+    inspectionActionTitle({
+      ...offers[0]!,
+      activationKeyword: 'TypeCycling',
+      abilityText: 'Mountaincycling {2}',
+    }),
+  ).toBe('Mountaincycling {2}')
+  expect(offers.map(({ manaCost }) => manaCost)).toEqual(['{2}{U}', '{2}{U}'])
+  expect(new Set(offers.map(legalActionKey)).size).toEqual(2)
 })
 
 test('a cast by a keyword that only its ability row names shows that keyword', () => {

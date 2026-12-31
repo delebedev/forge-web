@@ -1,43 +1,85 @@
 @media (orientation:landscape) and (max-height:589px) {
  body.match-route #app:has([data-board]) {padding-inline:0!important}
+ .tabletop-surface {
+  --left:env(safe-area-inset-left);
+  --right:env(safe-area-inset-right);
+  --landscape-hand:clamp(66px,21dvh,100px);
+  --landscape-question:clamp(144px,27vw,244px);
+  --landscape-gutter:8px;
+ }
+ .tabletop-surface[data-phase=optional]:has(#hint:not(:empty)) {--landscape-question:clamp(165px,38vw,350px)}
  [data-board] .tabletop-surface #game {
   margin-inline:0;
-  --left:env(safe-area-inset-left);--right:env(safe-area-inset-right);
   padding-block:max(env(safe-area-inset-top),3px) max(env(safe-area-inset-bottom),6px)!important;
-  grid-template-rows:0 minmax(0,1fr) 0 clamp(66px,21dvh,100px)!important;
+  grid-template-rows:0 minmax(0,1fr) 0 var(--landscape-hand)!important;
   position:relative;
  }
- #game #table {grid-template-rows:0 minmax(0,1fr) auto}
- #game #field {grid-row:2;grid-template-rows:19% 29% 4% 29% 19%!important}
+ #game #table {
+  grid-template:0 minmax(0,1fr) auto / minmax(0,1fr);
+  margin-inline:calc(var(--left) + var(--landscape-gutter)) calc(var(--right) + var(--landscape-gutter));
+ }
+ #game #field {grid-area:2/1;grid-template-rows:19% 29% 4% 29% 19%!important}
  #game #crossing {transform:none}
- #game > header {position:absolute;inset:0 calc(var(--right) + 68px) auto calc(var(--left) + 8px);height:54px;margin:0;padding:0;pointer-events:none;z-index:5}
- #game > header button {pointer-events:auto}
- #game #enemy-info {position:absolute;top:53px;left:calc(var(--left) + 6px);margin:0;padding:0;max-width:20%;z-index:4}
- #game #enemy-info button {max-width:100%;overflow:hidden;text-overflow:ellipsis}
- #game #field>.score:first-child {padding-inline:23% 26%}
- #game #near {padding-inline:16%;margin:0}
- #game #prompt:not([role=dialog]) #palm {grid-area:4 / 1}
- #game #prompt:not([role=dialog]) #decision {margin:0 0 0 calc(var(--left) + 8px);gap:4px}
- #game #prompt:not([role=dialog]) footer {margin:0 calc(var(--right) + 8px) 0 0;padding:0;gap:5px}
- #game #headline {font-size:13px}
- #game #opponent-fields {min-width:0}
+
+ /* Keep each life plate and its counters off both the land row and the decision. */
+ .tabletop-surface #game > header {
+  position:absolute;inset:max(3px,var(--safe-top)) auto auto calc(var(--left) + var(--landscape-gutter));
+  justify-content:start;margin:0;padding:0;gap:6px;z-index:5;
+ }
+ #game #near-hud:has(#player) {
+  display:flex;grid-area:2/1;align-self:end;justify-self:start;align-items:center;
+  min-height:44px;gap:5px;margin-bottom:3px;z-index:5;
+ }
+ #game #near-hud #player,
+ #game > header #opponent {min-height:44px;gap:5px}
+ #game #near-hud #player {width:44px;min-width:44px}
+ #game > header #opponent {width:109px;justify-content:start}
+ #game #opponent > span {min-width:0;font-size:12px}
+ #game #rival,#game #timing {display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ #game #timing {font-size:11px}
+ #game :is(#enemy-life,#human-life) {--opponent-life-size:38px;font-size:23px}
+ #game :is(#enemy-zones,#own-zones) {justify-content:start;gap:3px;padding-inline:2px;min-width:49px;font-size:11px}
+ #game :is(#enemy-zones,#own-zones) .zone-counts {display:grid;gap:2px}
+ #game :is(#enemy-zones,#own-zones) .separator {display:none}
+ #game #enemy-info {position:absolute;top:47px;left:calc(var(--left) + var(--landscape-gutter));padding:0;max-width:155px;z-index:4}
+ #game #enemy-info button {max-width:100%;overflow:hidden;text-overflow:ellipsis;font-size:11px}
+ #game #table:has(#enemy-info:not(:empty)) .creature-lane:has(#attackers) {padding-left:160px}
+ #game #field>.score:first-child {padding-inline:166px var(--landscape-table-tools,54px)}
+ #game #near {padding-inline:104px 0;margin:0}
+
+ /* The lane owns the space for Group. Zoom sits with your life and zones. */
+ #game:has(#magnify:not([hidden])) #near {padding-inline-start:162px}
+ #game #near-hud #magnify {position:relative;inset:auto;order:1;flex:none;width:50px}
+ #game .creature-lane .token-toggle {flex:none;margin-inline-start:5px;min-width:44px;min-height:44px;translate:none}
+
+ #game #prompt:not([role=dialog]) #palm {
+  grid-area:4/1;translate:0 1px;
+  margin-inline:calc(var(--left) + var(--landscape-question) + 12px) calc(var(--right) + max(176px,var(--commands,176px) + 16px));
+ }
+ #game #prompt:not([role=dialog]) #decision {
+  display:flex;flex-direction:column;justify-content:safe center;align-items:stretch;align-self:stretch;
+  width:var(--landscape-question);margin:0 0 0 calc(var(--left) + var(--landscape-gutter));
+  padding:3px 4px;overflow:auto;overscroll-behavior:contain;touch-action:pan-y;scrollbar-width:thin;
+ }
+ #game #prompt:not([role=dialog]) #headline {font-size:15px;white-space:normal;overflow-wrap:anywhere;flex:none}
+ .tabletop-surface[data-phase=optional] #game #headline {text-wrap:balance}
+ #game #prompt:not([role=dialog]) #hint {display:block;overflow:visible;font-size:12px;flex:none}
+ #game #prompt:not([role=dialog]) #hint:empty {margin:0}
+ #game #prompt:not([role=dialog]) footer {margin:0 calc(var(--right) + var(--landscape-gutter)) 0 0;padding:0;gap:5px}
+ #game #drop-guide {
+  justify-self:start;width:var(--landscape-question);margin-left:calc(var(--left) + var(--landscape-gutter));
+  text-align:left;font-size:13px;
+ }
+ #game #opponent-fields:not([hidden]) {display:flex;min-width:0}
  #game[data-tabletop=pod] #field {grid-template-rows:23% 32% 3% 26% 16%!important}
- #game .opponent-field {grid-template-rows:34px minmax(0, .64fr) minmax(0, 1fr);min-height:0;padding-inline:5px}
+ #game .opponent-field {grid-template-rows:44px minmax(0,.64fr) minmax(0,1fr);flex:1 1 0;min-height:0;padding-inline:5px}
+ #game .opponent-field:last-child {flex-grow:var(--landscape-last-seat-weight,1)}
  #game .opponent-heading {padding:0;min-height:0}
  #game .opponent-heading .seat small {display:none}
- #game .opponent-field:last-child .opponent-heading {padding-right:calc(58px + var(--right))}
- #game .opponent-heading .zones {font-size:11px}
- #game .opponent-field .score {min-height:0;min-width:0}
- #game .opponent-field .lands {min-width:0}
- #game .opponent-field .land-row {min-width:0}
- #game .opponent-field .seat {overflow:hidden}
- #game #enemy-info {max-width:23%}
- #game #enemy-info button {font-size:11px}
+ #game .opponent-field:last-child .opponent-heading {padding-right:var(--landscape-table-tools,54px)}
+ #game .opponent-heading .zones {font-size:11px;min-width:44px;height:44px}
+ #game .opponent-field .score,#game .opponent-field .lands,#game .opponent-field .land-row {min-width:0}
  #game .opponent-field .row {padding-inline:0}
- #game #prompt:not([role=dialog]) #palm {margin-inline:calc(var(--left) + clamp(154px,20%,190px)) calc(var(--right) + max(184px,var(--commands,184px) + 18px))}
- #game #prompt:not([role=dialog]) #decision {width:calc(clamp(154px,20%,190px) - 14px);margin-right:0;grid-template-columns:48px minmax(0,1fr)}
- #game #own-zones {min-width:0;max-width:100%;overflow:hidden}
- #game #prompt:not([role=dialog]) #palm {translate:0 1px}
  #inspect[open] {
   --room:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 12px);
   --face:min(calc(var(--room)*.716),42vw);
@@ -51,7 +93,7 @@
  #inspect #detail [data-layout=ordinary] [data-card-art-box] {height:44%;aspect-ratio:auto}
  #inspect #detail [data-layout=ordinary] [data-card-rules] {min-height:0;flex:1 1 auto;overflow:auto;padding:6px 7px 21px;font-size:14px;line-height:1.22}
  #inspect #detail [data-layout=ordinary] [data-card-type-line] span {white-space:normal}
- #inspect #detail > p {font-size:13px;line-height:1.3}
+ #inspect #detail .inspection-notes > p {font-size:13px;line-height:1.3}
  #inspect #detail [data-mechanic-help] {position:absolute;left:calc(env(safe-area-inset-left) + 10px);top:50%;transform:translateY(-50%);width:min(240px,50vw - var(--face)/2 - env(safe-area-inset-left) - 24px);max-height:80dvh;overflow:auto}
  #inspect #dismiss,#inspect #use-card,#inspect #to-combat {
   position:absolute;bottom:calc(10px + env(safe-area-inset-bottom));right:calc(12px + env(safe-area-inset-right));margin:0;
@@ -73,18 +115,14 @@
 #game[data-magnified] #enemy-info {display:none}
 @media (orientation:landscape) and (max-height:589px) {
  #inspect #detail #to-combat {width:min(165px,50vw - var(--face)/2 - env(safe-area-inset-right) - 24px);min-height:46px;margin:0}
- #inspect:has(#use-card) #detail #to-combat {bottom:calc(121px + env(safe-area-inset-bottom))}
+ #inspect:has(#use-card) #detail #to-combat {top:calc(10px + env(safe-area-inset-top));bottom:auto}
+ #inspect #use-card > span:first-child {max-height:calc(100dvh - 185px - env(safe-area-inset-bottom) - env(safe-area-inset-top));overflow:auto;touch-action:pan-y}
  #inspect #detail [data-layout=ordinary] [data-card-rules] {touch-action:pan-y;scrollbar-width:thin}
  #game[data-magnified] > header button {background:#171614d9;border-radius:8px;padding:2px}
 }
 @media (orientation:landscape) and (max-height:589px) {
- #game .opponent-field:first-child .opponent-heading {padding-left:var(--left)}
- #game .opponent-field:first-child .score {padding-left:var(--left)}
- #game .opponent-field:first-child .creature-lane {margin-left:var(--left)}
- #game .opponent-field:last-child .creature-lane {margin-right:var(--right)}
- #game .opponent-heading .seat {min-width:38px}
+ #game .opponent-heading .seat {min-width:38px;min-height:44px}
  #game .opponent-heading .seat strong {font-size:12px}
- #game #own-zones {letter-spacing:-.02em;gap:2px}
  #answers .casting[data-compare]:not([data-beside]) {
   width:100%;
   --action-height:44px;--cast-gap:10px;
@@ -107,9 +145,7 @@
  #answers .casting[data-compare]:not([data-beside]) .view-board {padding:0 6px;font-size:13px}
  #answers .casting[data-compare]:not([data-beside]) .cast-tools button:first-child:not(.view-board) {min-width:86px}
  #answers .casting[data-compare]:not([data-beside]) .cast-tools button {min-width:84px}
- #game #stack {right:calc(var(--right) + 8px)}
- #magnify {bottom:calc(24dvh + 56px)}
- #game .opponent-field:last-child .score {padding-right:calc(45px + var(--right))}
+ #game #field > #stack {right:0}
  #game #prompt:not([role=dialog]) footer {align-self:end;margin-bottom:clamp(2px,calc(10.5dvh - 30px),10px);background:#17161580;border-radius:9px}
  #game #fight {bottom:calc(100% + 2px)}
  #game #prompt:not([role=dialog]) footer button {font-size:14px}
@@ -204,12 +240,13 @@
  .tabletop-surface[data-deal=front] #game #under-hand {grid-area:3/1;justify-self:end}
 }
 @media (orientation:landscape) and (max-height:589px) {
- #game #own-info {grid-row:3;padding-inline:calc(var(--left) + 6px) calc(var(--right) + 6px)}
+ #game #own-info {grid-area:3/1;padding-inline:0}
+ #game .seat-info [data-marker] {min-height:24px;padding-block:1px;gap:3px}
  #game #own-info [data-emblem] {background:#201e1df5;font-size:12px;padding:5px}
 }
 @media (pointer:coarse), (orientation:landscape) and (max-height:589px) {
  #game .opponent-heading .seat b {font-size:24px;--opponent-life-size:34px;padding-inline:.23em}
- #game #enemy-life,#game #human-life {font-size:26px;padding-inline:.22em}
+ #game #enemy-life,#game #human-life {padding-inline:.22em}
  #game .opponent-heading .zones {min-width:49px;justify-content:center}
 }
 #zone-list nav, #zone-list .zone-note {display:none}
@@ -276,3 +313,65 @@
 }
 [data-watch-only] :is(#magnify,#rotate-table),[data-result] ~ #magnify,
 [data-board]:has([data-result]) :is(#magnify,#rotate-table) {display:none}
+
+
+/* A landscape tablet can keep the full face between two independent reading areas. */
+@media (pointer: coarse) and (orientation: landscape) and (min-height: 590px) and (min-width: 768px) {
+  #inspect[open] {
+    --side: min(27vw, 300px);
+    --centre: min(38vw, 450px, var(--room) * .70);
+    --gutter: min(2vw, 28px);
+    --room: calc(100dvh - var(--safe-top) - var(--safe-bottom) - 56px);
+    display: grid;
+    grid-template-columns: var(--side) var(--centre) var(--side);
+    grid-template-rows: minmax(0, 1fr) auto auto auto;
+    justify-content: center;
+    column-gap: var(--gutter);
+    width: 100%;
+    max-width: none;
+    height: var(--room);
+    margin: auto;
+    overflow: hidden;
+    padding: 0;
+  }
+  #inspect #detail { display: contents }
+  #inspect #detail .reading {
+    grid-area: 1 / 2 / -1;
+    padding: 12px;
+    align-self: center;
+    max-height: 100%;
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+  #inspect #detail [data-mechanic-help] {
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    left: calc(50% - var(--centre) / 2 - var(--gutter) - var(--side));
+    width: var(--side);
+    max-height: 100%;
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+  #inspect #detail .inspection-notes {
+    display: block;
+    grid-area: 1 / 3;
+    align-self: center;
+    max-height: 100%;
+    overflow: auto;
+    overscroll-behavior: contain;
+    padding: 6px;
+  }
+  #inspect #detail .inspection-notes > p { margin: 0; background: var(--stock); border-radius: var(--radius); padding: 10px }
+  #inspect #to-combat { grid-area: 2 / 3 }
+  #inspect #use-card { grid-area: 3 / 3; overflow: auto; max-height: 30dvh }
+  #inspect #dismiss { grid-area: 4 / 3 }
+  #inspect #detail :is(#use-card, #to-combat), #inspect #dismiss {
+    width: 100%;
+    min-height: 48px;
+    border-radius: var(--radius);
+    margin-top: 10px;
+    padding: 10px;
+  }
+  #inspect #detail :is(#use-card, #to-combat) { background: var(--commit); color: var(--mat) }
+}

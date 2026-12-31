@@ -7,6 +7,7 @@ import { useState, useMemo, type MouseEvent, type ReactNode } from 'react'
 import { SiteHeader } from './SiteHeader'
 import { Menu } from '@shared/ui/Menu'
 import { useRouter } from '@shared/router'
+import { cx } from '@shared/react/cx'
 import { feedbackForm, prepareBugReport } from '@shared/feedback'
 import { authStore } from '@shared/auth/auth'
 import { useAuthSnapshot } from '@shared/auth/hooks'
@@ -82,7 +83,10 @@ export function LobbyHeader({ tableAction }: { tableAction?: ReactNode }) {
     </>
   )
   return (
-    <SiteHeader className={styles.header} onNavigate={follow}>
+    <SiteHeader
+      className={cx(styles.header, router.route === 'game' && styles.playHeader)}
+      onNavigate={follow}
+    >
       <nav className={styles.navigation} aria-label="Main navigation">
         <a
           href="/play/game"

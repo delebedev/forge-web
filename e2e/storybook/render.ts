@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test'
 import { cardArtRequests } from '../support/card-art'
 
 export type Mode = {
+  args?: string
   viewport?: { width: number; height: number }
   prefersReducedMotion?: 'reduce'
 } & Record<string, unknown>
@@ -36,7 +37,7 @@ export async function observeStory({ page }: { page: Page }) {
 }
 
 export async function render(page: Page, id: string, mode: Mode = {}) {
-  const { viewport, prefersReducedMotion, ...globals } = mode
+  const { viewport, prefersReducedMotion, args, ...globals } = mode
   const desktop = test.info().project.use.viewport
   if (!desktop) {
     throw new Error('storybook.config.ts sets no viewport')
@@ -53,6 +54,9 @@ export async function render(page: Page, id: string, mode: Mode = {}) {
       .map(([key, value]) => `${key}:${String(value)}`)
       .join(';'),
   })
+  if (args) {
+    url.set('args', args)
+  }
   await page.goto(`/iframe.html?${url.toString()}`)
   const outcome = await page.waitForFunction(
     () => (window as unknown as { __storyOutcomes: Outcome[] }).__storyOutcomes[0],

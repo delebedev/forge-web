@@ -1,5 +1,6 @@
 import { defineConfig } from '@playwright/test'
 import { reserveManagedPorts } from '../../tools/lib/playwright-ports'
+import { deviceProfiles } from '../../.storybook/device-profiles.mts'
 import { liveURL } from './catalogue'
 
 const port = liveURL ? undefined : reserveManagedPorts({ frontend: 14241 }).frontend
@@ -17,7 +18,7 @@ export default defineConfig({
     : 'list',
   use: {
     baseURL,
-    viewport: { width: 1440, height: 900 },
+    viewport: deviceProfiles.desktop.screen,
     browserName: 'chromium',
     channel: 'chromium',
     colorScheme: 'dark',

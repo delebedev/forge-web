@@ -40,6 +40,7 @@ export function AppShell({
         styles.shell,
         lobby && 'public-theme',
         lobby && styles.lobby,
+        router.route === 'game' && styles.playSetup,
         isMatch && styles.matchMode,
         router.route === 'match' && styles.boardOnly,
       )}

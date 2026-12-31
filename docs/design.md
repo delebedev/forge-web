@@ -164,6 +164,8 @@ Life is a round medallion (68px, 48px on phones) beside the seat name: its ring 
 
 The next resolution comes first. A desktop stack entry identifies its source and controller. It shows the effect, chosen modes, cause, estimated damage and targets when available. Clamp the effect to the face and keep the full text in inspection. Keep the next action visible while the player reads.
 
+At a wide table with room for illustrated entries, centre the fan vertically. Use the hand card’s proportions and typography for spells, abilities and decision sources. Switch to rows when targeting stack entries or when a fan would compress the cards. The arrow above the fan slides it aside to reveal the board, leaving a narrow edge visible. Keep resolution controls available. Restore the fan when the next entry changes or stack targeting begins.
+
 When a dies trigger names a permanent that left the battlefield, its cause can point to the visible graveyard card. Follow the game's explicit successor or the direct identity change. The cause stays separate from the ability's source and disappears if the endpoint leaves view. A trigger that was already waiting keeps naming a permanent that leaves later.
 
 Follow the engine's questions, not the printed text. One question for a single required target finishes on the click. A question with several targets keeps every choice editable until the player confirms. A spell that asks twice gets two answers in turn, even when its text reads as one sentence.

@@ -89,7 +89,7 @@ export function optionalActionPresentation(
   if (paymentCost) {
     return {
       title: `Pay ${paymentCost}?`,
-      detail: 'Choose whether to pay this mana cost.',
+      detail: '',
       paymentCost,
     }
   }
@@ -153,24 +153,24 @@ function commanderReturnPresentation(
 ): OptionalActionPresentation {
   const commander = recipientName || 'your commander'
   const zoneType = objectZoneType(recipientId, tables)
-  const current = COMMANDER_RETURN_ZONES[zoneType]
   return {
-    title: `Put ${commander} into the command zone?`,
-    detail: `Accept to put ${commander} into the command zone. Decline to leave it ${current ? `in ${current}` : 'where it is'}.`,
+    title: `Return ${commander} to the command zone?`,
+    detail: '',
     choiceLabels: {
       accept: 'Command zone',
-      decline: current ? `Leave in ${zoneTypeLabel(zoneType).toLowerCase()}` : 'Leave it',
+      decline: COMMANDER_RETURN_ZONES.has(zoneType)
+        ? `Leave in ${zoneTypeLabel(zoneType).toLowerCase()}`
+        : 'Leave it',
     },
   }
 }
 
-/** Where a declined commander stays, as prose. */
-const COMMANDER_RETURN_ZONES: Partial<Record<number, string>> = {
-  [ZoneType.Graveyard]: 'the graveyard',
-  [ZoneType.Exile]: 'exile',
-  [ZoneType.Hand]: "its owner's hand",
-  [ZoneType.Library]: "its owner's library",
-}
+const COMMANDER_RETURN_ZONES = new Set<number>([
+  ZoneType.Graveyard,
+  ZoneType.Exile,
+  ZoneType.Hand,
+  ZoneType.Library,
+])
 
 function optionalActionTypeText(actionTypes: number[], subject: string): string {
   if (actionTypes.includes(CARD_MECHANIC_ZONE_TRANSFER)) {

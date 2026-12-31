@@ -15,6 +15,30 @@ const config: StorybookConfig = {
       const name = Array.isArray(plugin) ? plugin[0]?.name : plugin?.name
       return name !== 'forge-web-seo'
     })
+    // Give the preview an override for each reported value, with the original CSS as its fallback.
+    config.css = {
+      ...config.css,
+      postcss: {
+        plugins: [
+          {
+            postcssPlugin: 'storybook-device-metrics',
+            Once(root: { walkDecls: (visit: (decl: { value: string }) => void) => void }) {
+              root.walkDecls((decl) => {
+                decl.value = decl.value
+                  .replace(
+                    /env\(safe-area-inset-(top|right|bottom|left)(?:,[^)]*)?\)/g,
+                    (native, edge: string) => `var(--preview-safe-${edge}, ${native})`,
+                  )
+                  .replace(
+                    /(?<![\w.-])(\d*\.?\d+)dvh\b/g,
+                    (_, units: string) => `calc(${units} * var(--preview-dvh, 1dvh))`,
+                  )
+              })
+            },
+          },
+        ],
+      },
+    }
     const publicPort = process.env['STORYBOOK_PUBLIC_PORT']
     if (publicPort && config.server) {
       config.server.hmr = {

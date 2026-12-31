@@ -2,6 +2,7 @@ import type { ById } from './dom'
 
 type Geometry = {
   resize(entries?: ResizeObserverEntry[]): void
+  refresh(): void
   updateBoard(): void
   drawLinks(): void
 }
@@ -14,9 +15,27 @@ export function observeTable(
   view: Geometry,
 ) {
   const field = byId('field')
-  const resize = new ResizeObserver(view.resize)
+  let resizeFrame = 0
+  const resize = new ResizeObserver((entries) => {
+    view.resize(entries)
+    // Disarm a moved press during delivery. Re-render after delivery so the
+    // new controls and lanes cannot resize an element the observer just read.
+    if (!resizeFrame) {
+      resizeFrame = requestAnimationFrame(() => {
+        resizeFrame = 0
+        view.refresh()
+      })
+    }
+  })
   resize.observe(field)
-  wide.addEventListener('change', () => view.resize(), { signal })
+  wide.addEventListener(
+    'change',
+    () => {
+      view.resize()
+      view.refresh()
+    },
+    { signal },
+  )
   byId('game').addEventListener(
     'scroll',
     (event) => {
@@ -37,6 +56,24 @@ export function observeTable(
   const answers = byId('answers')
   const stack = byId('stack')
   const game = byId('game')
+  const toggle = byId('stack-toggle')
+  let tucked: Element | null = null
+  function setAside(aside: boolean) {
+    tucked = aside ? stack.firstElementChild : null
+    stack.inert = aside
+    toggle.setAttribute('aria-expanded', String(!aside))
+    toggle.setAttribute('aria-label', aside ? 'Show stack' : 'Hide stack')
+  }
+  // A mouse peek must leave Space and E with the board. Tab still focuses the button.
+  toggle.addEventListener('mousedown', (event) => event.preventDefault(), { signal })
+  toggle.addEventListener(
+    'click',
+    () => {
+      setAside(!stack.inert)
+      view.drawLinks()
+    },
+    { signal },
+  )
   const board = game.closest('[data-board]')
   const practice = board?.querySelector<HTMLElement>('[data-practice-controls], [data-live-guide]')
   let lossReview = board?.querySelector<HTMLElement>('[data-loss-review]')
@@ -68,18 +105,30 @@ export function observeTable(
       game.style.setProperty('--plays-clearance', Math.max(8, floor - top + 12) + 'px')
       game.style.setProperty('--command-clearance', clearance + 'px')
       // The top half of the Commander rail belongs to the far seat.
-      const room = bounds.height * (game.dataset['tabletop'] === 'pod' ? 0.47 : 1) - clearance
+      const pod = game.dataset['tabletop'] === 'pod'
+      const room = bounds.height * (pod ? 0.47 : 1) - clearance
       const covered = Math.max(0, stack.childElementCount - 1)
-      // Allow for the controller caption and each exposed title in stack.css.
-      const height = room - 32 - covered * 42
-      // A deep fan needs enough of the front card left to read its effect.
-      stack.toggleAttribute('data-room', height >= (covered >= 3 ? 180 : 120))
-      stack.toggleAttribute('data-short', height < 222)
-      stack.style.setProperty('--stack-height', Math.max(0, height) + 'px')
+      // Centre the fan on the playmat, keeping the handle and caption
+      // clear of the header and the current action. Each rear title takes 42px.
+      const mat = game.getBoundingClientRect()
+      const centre = mat.top + mat.height / 2 - bounds.top
+      const half = Math.min(centre - 48, top - bounds.top - centre - 42)
+      const height = half * 2 - covered * 42
+      const canPrint =
+        stack.hasAttribute('data-cards') &&
+        height >= 200 &&
+        !panel &&
+        !game.hasAttribute('data-magnified')
+      stack.toggleAttribute('data-room', canPrint)
+      if (canPrint) {
+        stack.style.setProperty('--stack-centre', centre + 'px')
+        stack.style.setProperty('--stack-height', height + 'px')
+      }
       // Stop the scroll window at a whole row. Text can wrap differently for
       // each owner and target, so measure the rendered buttons.
       let rows = 0
-      if (covered && getComputedStyle(stack).flexDirection === 'column') {
+      const fan = canPrint && getComputedStyle(stack).flexDirection === 'column-reverse'
+      if (covered && !fan) {
         for (const row of stack.children) {
           const next = (row as HTMLElement).offsetTop + row.getBoundingClientRect().height + 4
           if (next > room) {
@@ -89,6 +138,19 @@ export function observeTable(
         }
       }
       stack.style.setProperty('--rows-height', rows ? rows + 'px' : 'auto')
+      toggle.hidden = !fan || stack.dataset['past'] === 'true'
+      if (!toggle.hidden) {
+        const front = stack.firstElementChild as HTMLElement
+        toggle.style.left = stack.offsetLeft + front.offsetLeft + front.offsetWidth / 2 + 'px'
+        toggle.style.top = stack.offsetTop - stack.offsetHeight / 2 - 46 + 'px'
+      }
+    } else {
+      toggle.hidden = true
+    }
+    if (tucked && (toggle.hidden || tucked !== stack.firstElementChild)) {
+      setAside(false)
+    }
+    if (wide.matches) {
       view.drawLinks()
     }
   }
@@ -125,13 +187,19 @@ export function observeTable(
     childList: true,
     attributeFilter: ['open', 'data-beside'],
   })
-  dialogs.observe(stack, { childList: true })
+  dialogs.observe(game, { attributeFilter: ['data-magnified'] })
+  dialogs.observe(stack, {
+    childList: true,
+    subtree: true,
+    attributeFilter: ['class', 'data-past'],
+  })
   if (board) {
     dialogs.observe(board, { childList: true })
   }
   signal.addEventListener(
     'abort',
     () => {
+      cancelAnimationFrame(resizeFrame)
       resize.disconnect()
       rail.disconnect()
       dialogs.disconnect()

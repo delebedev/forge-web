@@ -25,12 +25,62 @@ Verify the manager, preview iframe, font assets and hot-reload WebSocket through
 the HTTPS URL before sharing it. Do not remove a checkout while its supervisor
 still points to it. The machine-specific supervisor lives outside the repository.
 
-Stories render production components with authored, typed inputs. Use the
-viewport toolbar for desktop, phone portrait, and phone landscape inspection.
-Use 1440×900 as the single desktop viewport. Add viewport modes deliberately
-when they cover a supported layout or an existing regression case.
-Use the Card art toolbar toggle to [hide card art](local-iteration.md#hide-card-art), the board's included.
-For match changes, also check the interactive board in portrait with browser controls visible and in standalone mode. The toolbar alone cannot exercise safe-area insets or touch handling.
+Stories render production components with authored, typed inputs. Select Desktop,
+iPhone landscape PWA or iPad landscape PWA in the viewport toolbar. Phone portrait,
+phone landscape, a shorter phone browser and tablet portrait are also available.
+Use the Card art toolbar to [hide card art](local-iteration.md#hide-card-art) before
+sharing screenshots.
+
+## Gameplay device comparison
+
+Start Storybook, then take the eight-row contact sheet with one command.
+
+```sh
+bun run shots --gameplay
+```
+
+It opens the existing opening hand, crowded duel, four-seat game, stack, attackers,
+targeting, payment and inspection stories. Each row checks its own visible state
+and keeps any open decision or inspection. A failed state check exits nonzero and
+is marked on the sheet. Open `test-results/story-shots/current/gameplay.jpg` for the
+sheet or `index.html` for the same rows with links to the full-size PNGs.
+
+Select a row by name or story ID and a device by profile. The default columns are
+`desktop` (1440 × 900), `iphone` (874 × 402) and `ipad` (1180 × 820).
+
+```sh
+bun run shots --gameplay inspection --viewports iphone --device-view debug --device-cutout right
+bun run shots --gameplay four-seats --viewports ipad --tablet-offset zero --label ipad-control
+```
+
+The two PWA presets opt into simulation in Storybook. The Device view toolbar
+switches between **Realistic** hardware masks, **Debug** with the reported safe
+rectangle outlined, and **Unobstructed**, which hides the masks while keeping the
+reported geometry. Phone cutout moves the physical mask to either side. Storybook's
+Rotate button swaps dimensions and disables the landscape simulation. The phone
+reports 62 px on both sides and 20 px at the bottom. Those insets are larger than
+the physical cutout and home indicator. The tablet models a 24 px status-bar blur,
+a 24 px reported top inset and a 796 px board beginning 24 px down the 820 px
+screen. The zero-offset control starts the 820 px board at the top while retaining
+the reported top inset and blur. These values are representative simulation inputs.
+
+A mouse or trackpad in the Storybook manager still has its host pointer and hover
+capabilities. Shots and focused browser checks use a Chromium context with the
+profile’s touch capabilities and user agent. The preview models installation
+through the Home Screen flag and supplies CSS metrics in its story content. The
+`display-mode` media query and JavaScript viewport metrics still describe the
+browser context.
+Use hardware to check Safari or WebKit behavior, system gestures, actual viewport
+and safe-area reports, browser-chrome transitions and cold launches from a Home
+Screen icon.
+
+Run just the profile checks against a running preview.
+
+```sh
+STORYBOOK_URL=http://127.0.0.1:6006 bun x playwright test -c e2e/storybook/storybook.config.ts screens.spec.ts -g 'Storybook .* profile'
+```
+
+## Authoring stories
 
 Prefer configuration over duplication: use bounded args and Controls for
 variants of the same layout or interaction contract, and modes for
@@ -118,9 +168,9 @@ to the pull request.
 ## Screenshot loop
 
 `bun run shots` screenshots stories from a running Storybook at named viewports
-(`desktop`, `laptop`, `phone`, `landscape`, `tablet`, or a desktop size such as `1280x800`) and is the quickest way to
-judge a visual change, including at sizes CI does not render. Capture a baseline
-before the change, then compare:
+(`desktop`, `laptop`, `phone`, `landscape`, `phone-browser`, `iphone`, `ipad`,
+`tablet` for portrait, or a desktop size such as `1280x800`).
+Capture a baseline before changing a layout, then compare at the same sizes:
 
 ```sh
 export STORYBOOK_URL=http://127.0.0.1:6006

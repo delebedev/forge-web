@@ -128,7 +128,7 @@ export function mountSurface(
     () => table.pass(),
   )
   const { showCard, showZones } = reader
-  reader.bindDismiss(phone)
+  reader.bindDismiss()
   const seats = createSeats(byId, body, showCard, showZones, (shown, id, key) => {
     if (scene === shown && !game.inert && !menu && !viewingBoard) {
       table.play(id, key)
@@ -209,13 +209,13 @@ export function mountSurface(
     if (!scene) {
       return
     }
-    const layout = wide.matches ? 'table' : 'reach'
-    body.dataset['layout'] = layout
+    const layout = wide.matches ? 'table' : phone.matches ? 'landscape' : 'reach'
+    body.dataset['layout'] = wide.matches ? 'table' : 'reach'
     pieces.mark(scene, {
       selected,
       team,
       looking,
-      reach: layout === 'reach',
+      reach: !wide.matches,
       assignedChoice: scene.phase === 'damage',
     })
     byId('look').setAttribute('aria-pressed', String(looking))
@@ -230,7 +230,7 @@ export function mountSurface(
       find,
     })
 
-    arrangeFooter(byId, body, scene, wide.matches)
+    arrangeFooter(byId, body, scene, wide.matches, phone.matches)
     desktopView.update(scene)
     if (!front()) {
       promptLayer.style.setProperty('--commands', game.querySelector('footer')!.offsetWidth + 'px')
@@ -487,13 +487,11 @@ export function mountSurface(
     signal,
   )
   const releaseGesture = gestures.release
-  bindBattlefieldZoom(game, gestures.cancelGesture, redraw, signal)
+  bindBattlefieldZoom(game, gestures.cancelGesture, redraw, signal, phone)
 
   const observeLanes = observeTable(byId, wide, signal, {
-    resize(entries) {
-      gestures.resize(entries)
-      refresh()
-    },
+    resize: gestures.resize,
+    refresh,
     updateBoard,
     drawLinks() {
       if (scene) {

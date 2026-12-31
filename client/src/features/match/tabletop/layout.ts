@@ -234,16 +234,20 @@ function pose(
     return { x: x + (n * lane.width) / count, y, w, h: w * 0.71, z: 4, yaw: 0 }
   }
   const ratio = miniatureHeight
-  const gap = Math.min(support ? 5 : lane.width * 0.014, lane.width / (count * 5))
+  const gap = Math.min(
+    support ? 5 : options.shelf ? 4 : lane.width * 0.014,
+    lane.width / (count * 5),
+  )
   const widthLimit = support
     ? 74
     : options.wide
       ? 148
       : lane.width * (options.sparsePuzzle && count <= 3 ? 0.29 : kind === 'blocker' ? 0.18 : 0.23)
+  const usableWidth = lane.width * (options.shelf ? 0.975 : 0.95)
   const w = Math.min(
     widthLimit,
     (lane.height * 0.96) / ratio,
-    (lane.width * 0.95 - gap * (count - 1)) / count,
+    (usableWidth - gap * (count - 1)) / count,
   )
   const fit = card.tapped ? 0.86 : 1
   return {

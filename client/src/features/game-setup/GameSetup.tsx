@@ -367,62 +367,66 @@ export function GameSetup({
         }
       >
         <SeatsPanel label="Next game">
-          <div className={styles.matchup} data-duel={!fourPlayer ? '' : undefined}>
-            {commander && (
-              <Segmented
-                label="Computer opponents"
-                value={fourPlayer ? 'pod' : 'duel'}
-                options={{ duel: 'Duel', pod: 'Four players' }}
-                onChange={(value) => {
-                  trackSetupAction('change-table', { players: value === 'pod' ? 4 : 2 })
-                  setFourPlayer(value === 'pod')
-                }}
-              />
-            )}
-            <DeckSeat matchup {...mine} empty="Choose your deck">
-              {bracket(mine.deck)}
-            </DeckSeat>
-            {opponents.map((opponent) => (
-              <DeckSeat
-                matchup
-                key={opponent.seat}
-                {...opponent}
-                empty={duel === 'mirror' ? MIRROR : RANDOM}
-              >
-                {bracket(opponent.deck)}
+          <div className={styles.matchupScroll}>
+            <div className={styles.matchup} data-duel={!fourPlayer ? '' : undefined}>
+              {commander && (
+                <Segmented
+                  label="Computer opponents"
+                  value={fourPlayer ? 'pod' : 'duel'}
+                  options={{ duel: 'Duel', pod: 'Four players' }}
+                  onChange={(value) => {
+                    trackSetupAction('change-table', { players: value === 'pod' ? 4 : 2 })
+                    setFourPlayer(value === 'pod')
+                  }}
+                />
+              )}
+              <DeckSeat matchup {...mine} empty="Choose your deck">
+                {bracket(mine.deck)}
               </DeckSeat>
-            ))}
+              {opponents.map((opponent) => (
+                <DeckSeat
+                  matchup
+                  key={opponent.seat}
+                  {...opponent}
+                  empty={duel === 'mirror' ? MIRROR : RANDOM}
+                >
+                  {bracket(opponent.deck)}
+                </DeckSeat>
+              ))}
+            </div>
+            <div className={styles.setupNotes}>
+              <p className={styles.rules}>
+                {commander ? '40 life' : '20 life'} ·{' '}
+                {fourPlayer ? '3 computer opponents' : '1 computer opponent'}
+              </p>
+              {deckError && (
+                <p role="alert" className={styles.error}>
+                  {deckError}
+                </p>
+              )}
+              {browserAvailability.status === 'available' && hint && (
+                <p className={`${styles.browserAvailability} ${styles.hint}`}>{hint}</p>
+              )}
+              {fourPlayer &&
+                !tableInvite &&
+                browserAvailability.status === 'available' &&
+                canShowInstallGuide() && (
+                  <button
+                    className={styles.install}
+                    type="button"
+                    aria-haspopup="dialog"
+                    onClick={() => {
+                      openInstallGuide('four-player-setup')
+                      setInstallOpen(true)
+                    }}
+                  >
+                    Add to Home Screen for more board space
+                  </button>
+                )}
+              {installOpen && <InstallGuide onClose={() => setInstallOpen(false)} />}
+            </div>
           </div>
           <div className={styles.launch}>
-            <p className={styles.rules}>
-              {commander ? '40 life' : '20 life'} ·{' '}
-              {fourPlayer ? '3 computer opponents' : '1 computer opponent'}
-            </p>
-            {deckError && (
-              <p role="alert" className={styles.error}>
-                {deckError}
-              </p>
-            )}
-            {browserAvailability.status === 'available' && hint && (
-              <p className={`${styles.browserAvailability} ${styles.hint}`}>{hint}</p>
-            )}
-            {fourPlayer &&
-              !tableInvite &&
-              browserAvailability.status === 'available' &&
-              canShowInstallGuide() && (
-                <button
-                  className={styles.install}
-                  type="button"
-                  aria-haspopup="dialog"
-                  onClick={() => {
-                    openInstallGuide('four-player-setup')
-                    setInstallOpen(true)
-                  }}
-                >
-                  Add to Home Screen for more board space
-                </button>
-              )}
-            {installOpen && <InstallGuide onClose={() => setInstallOpen(false)} />}
             <button
               type="button"
               className="public-primary"
