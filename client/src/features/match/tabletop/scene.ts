@@ -1,3 +1,4 @@
+import { clipBattlefield } from './battlefield-zoom'
 import { CSS3DRenderer } from 'three/addons/renderers/CSS3DRenderer.js'
 import { CardEffects } from './effects/card-effects'
 import { addHandFace } from './hand-face'
@@ -5,7 +6,7 @@ import { BOARD_DEFAULTS, cssTime, drift, inHand, interpolate } from './animation
 import { arrivalStart, zoneTransfers } from './transfers'
 import { loadArt, meshes, positionModel, type Piece, type Placed } from './meshes'
 import { combatAnimation } from './combat'
-import { layoutRow, type Settings, type Pose, type Base } from './layout'
+import { placedRow, type Settings, type Pose, type Base } from './layout'
 import { PerspectiveCamera, Plane, Raycaster, Scene, Vector2, Vector3, WebGLRenderer } from 'three'
 import { cardStyle } from './paint'
 import type { Card } from './cards'
@@ -77,12 +78,15 @@ export function createBoard(
     plane.constant = -z
     return ray.ray.intersectPlane(plane, new Vector3())
   }
+  let zoomBottom = 0
   function hit(x: number, y: number, skip?: HTMLElement | null): HTMLElement | undefined {
     if (!rect) {
       return
     }
     aim(x, y)
+    const overHand = game.hasAttribute('data-magnified') && y >= zoomBottom
     const faces = Array.from(nodes.values())
+      .filter((n) => !overHand || n.kind === 'hand')
       .filter((n) => n.group.visible && n.el !== skip)
       .map((n) => n.face)
     const el = ray.intersectObjects(faces, false)[0]?.object.userData['el']
@@ -302,26 +306,14 @@ export function createBoard(
       if (row.hidden) {
         continue
       }
-      const lane = row.getBoundingClientRect()
-      if (!lane.width || !lane.height) {
-        continue
-      }
-      for (const [i, { kind, el, card, base, width, left }] of layoutRow(
+      for (const [i, { kind, el, card, base }] of placedRow(
+        game,
         row,
-        lane,
         find,
         options,
         choiceGap,
+        rect,
       ).entries()) {
-        // Clip native buttons to the visible card so focus cannot scroll the
-        // board when part of the hand extends below the viewport.
-        Object.assign(el.style, {
-          left: left + 'px',
-          top: base.y - lane.y - base.h / 2 + 'px',
-          width: width + 'px',
-          height: Math.min(base.h, rect.bottom - base.y + base.h / 2) + 'px',
-          zIndex: Math.round(base.z),
-        })
         // Opening cards are upright, fully exposed DOM faces in these slots.
         if (kind === 'hand' && options.front && options.deal) {
           continue
@@ -441,6 +433,7 @@ export function createBoard(
       }
       nodes.delete(id)
     }
+    zoomBottom = clipBattlefield(game, canvas, box)
     incoming.clear()
     outgoing.clear()
     render(start)

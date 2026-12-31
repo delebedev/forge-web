@@ -193,8 +193,11 @@ export function createReader(
     const host = byId('detail').firstElementChild as HTMLElement
     clearInspection = render(host, card)
     byId('detail').append(...sourceNotes(card))
-    byId('dismiss').textContent =
-      byId('zones').open && byId('zones').dataset['pile'] ? 'Back to pile' : 'Return to table'
+    byId('dismiss').textContent = byId('zones').open
+      ? byId('zones').dataset['pile']
+        ? 'Back to pile'
+        : 'Back to zones'
+      : 'Return to table'
     for (const id of [card.heldBy, card.attachedTo, ...(card.attachments ?? [])]) {
       const related = id && lookup(id)
       if (!related) {
@@ -228,6 +231,7 @@ export function createReader(
       inspect.showModal()
     }
     inspect.scrollTop = 0
+    byId('detail').scrollTop = 0
   }
   inspect.onclose = () => {
     // A queued close from the last card can arrive after another one opened.
@@ -238,6 +242,70 @@ export function createReader(
     clearInspection = null
   }
   byId('dismiss').onclick = () => inspect.close()
+
+  function bindDismiss(phone: MediaQueryList) {
+    for (const modal of [inspect, byId('zones')]) {
+      modal.addEventListener('click', (event) => {
+        if (event.target === modal) {
+          const box = modal.getBoundingClientRect()
+          if (
+            (modal === inspect && phone.matches) ||
+            event.clientX < box.left ||
+            event.clientX > box.right ||
+            event.clientY < box.top ||
+            event.clientY > box.bottom
+          ) {
+            modal.close()
+          }
+        }
+      })
+    }
+  }
+
+  // Only a tap at priority pauses for inspection. A drag, a keyboard
+  // activation or a tap answering a prompt already expresses intent.
+  function inspectTap(card: Card, activate: (id: number) => void) {
+    const scene = current()
+    const id = card.id
+    if (
+      scene.phase !== 'priority' ||
+      scene.targetPrompt ||
+      scene.choice ||
+      scene.targets.includes(id)
+    ) {
+      return false
+    }
+    showCard(card)
+    if (
+      scene.busy ||
+      scene.readOnly ||
+      card.phasedOut ||
+      !scene.actions.some((a) => a.id === id) ||
+      !(scene.playable.includes(id) || scene.manaSources?.includes(id))
+    ) {
+      return true
+    }
+    const action = document.createElement('button')
+    action.id = 'use-card'
+    action.textContent = byId('hand').querySelector('[data-id="' + id + '"]')
+      ? 'Play'
+      : 'Use ability'
+    action.onclick = () => {
+      inspect.close()
+      const next = current()
+      if (
+        scene.decisionKey === next.decisionKey &&
+        !next.busy &&
+        !next.readOnly &&
+        !byId('game').inert &&
+        next.actions.some((a) => a.id === id)
+      ) {
+        activate(id)
+      }
+    }
+    byId('detail').append(action)
+    return true
+  }
 
   function close() {
     inspect.close()
@@ -255,5 +323,5 @@ export function createReader(
       zones.close()
     }
   }
-  return { showCard, showZones, close, transition }
+  return { showCard, showZones, close, transition, bindDismiss, inspectTap }
 }

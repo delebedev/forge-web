@@ -3,6 +3,7 @@ import type { Card } from './cards'
 export type Arrival = { id: number; ability: boolean; start: number; duration: number }
 export type Settings = {
   wide?: boolean
+  shelf?: boolean
   sparsePuzzle?: boolean
   deal?: boolean
   front?: boolean
@@ -99,7 +100,7 @@ function pose(
   const x = lane.left + lane.width / 2
   const y = lane.top + lane.height / 2
   const n = i - (count - 1) / 2
-  if (kind === 'hand' && options.deal && options.wide && options.front) {
+  if (kind === 'hand' && options.deal && (options.wide || options.shelf) && options.front) {
     const w = Math.min(
       (lane.height * 63) / 88,
       (lane.width * 0.94 - choiceGap * (count - 1)) / count,
@@ -123,6 +124,33 @@ function pose(
       z: options.front ? 78 : 24,
       pitch: 0.24,
       yaw: 0,
+    }
+  }
+  if (kind === 'hand' && options.shelf) {
+    const side = options.outsideCount ?? 0
+    const hand = count - side
+    const gap = hand && side ? 12 : 0
+    const groups = Number(hand > 0) + Number(side > 0)
+    const w = Math.min(
+      110,
+      Math.max(93, lane.height * 1.43),
+      lane.width / (groups + 0.36 * (count - groups) + 0.15),
+    )
+    const h = (w * 88) / 63
+    const room = lane.width - groups * w - gap
+    const { step, sideStep } = handSpacing(w, room, hand, side, 0.88)
+    const right = lane.right - w / 2
+    const inHand = i < hand
+    const end = side ? right - w - gap - (side - 1) * sideStep : x + ((hand - 1) * step) / 2
+    return {
+      x: inHand ? end - (hand - i - 1) * step : right - (count - i - 1) * sideStep,
+      y: lane.bottom - Math.min(lane.height - 4, w * 0.59) + h / 2,
+      w,
+      h,
+      yaw: 0,
+      pitch: 0.24,
+      exposed: inHand ? (i < hand - 1 ? step / w : 1) : i < count - 1 ? sideStep / w : 1,
+      z: 22 + i * 4,
     }
   }
   if (kind === 'hand' && options.wide) {
@@ -271,7 +299,14 @@ export function layoutRow(
   // the same buttons used by keyboard focus, touch, combat and the camera.
   const small = row.classList.contains('lands')
   // Let a narrow desktop fit eight creatures before it needs a scrolling lane.
-  const stride = small ? 48 : options.wide ? Math.min(78, Math.max(64, lane.width / 8)) : 62
+  const podLane = options.shelf && row.closest('.opponent-field')
+  const stride = podLane
+    ? 36
+    : small
+      ? 48
+      : options.wide
+        ? Math.min(78, Math.max(64, lane.width / 8))
+        : 62
   const overflow =
     (small || row.classList.contains('row')) &&
     count * stride > lane.width &&
@@ -299,7 +334,7 @@ export function layoutRow(
         base.x = lane.left + (slot + 0.5) * stride - scroll
         // Desktop rows share their edges with zones and the stack.
         // Keep scrolled-out cards clear of those controls.
-        const edge = small || options.wide ? 0 : base.w / 2
+        const edge = small || options.wide || podLane ? 0 : base.w / 2
         base.clipped = base.x + edge < lane.left || base.x - edge > lane.right
       }
       return base
@@ -327,4 +362,44 @@ export function layoutRow(
     tuckToggle(row, end.base.x + end.base.w / 2, lane)
   }
   return layout
+}
+
+// Lay out at the original scale so zoom never reflows a row. CSS scales
+// the hit targets with the field. Canvas poses need the same transform.
+export function placedRow(
+  game: HTMLElement,
+  row: HTMLElement,
+  find: (id: number) => Card,
+  options: Settings,
+  choiceGap: number,
+  rect: DOMRect,
+) {
+  const bounds = row.getBoundingClientRect()
+  if (!bounds.width || !bounds.height) {
+    return []
+  }
+  const zoom =
+    game.hasAttribute('data-magnified') && row.closest('#field') ? Number(game.dataset['zoom']) : 1
+  const lane =
+    zoom === 1 ? bounds : new DOMRect(bounds.x, bounds.y, bounds.width / zoom, bounds.height / zoom)
+  const entries = layoutRow(row, lane, find, options, choiceGap)
+  for (const { el, base, width, left } of entries) {
+    // Clip native buttons to the visible card so focus cannot scroll the
+    // board when part of the hand extends below the viewport.
+    Object.assign(el.style, {
+      left: left + 'px',
+      top: base.y - lane.y - base.h / 2 + 'px',
+      width: width + 'px',
+      height: Math.min(base.h, rect.bottom - base.y + base.h / 2) + 'px',
+      zIndex: Math.round(base.z),
+    })
+    if (zoom !== 1) {
+      el.style.height = base.h + 'px'
+      base.x = lane.x + (base.x - lane.x) * zoom
+      base.y = lane.y + (base.y - lane.y) * zoom
+      base.w *= zoom
+      base.h *= zoom
+    }
+  }
+  return entries
 }

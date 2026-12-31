@@ -31,7 +31,7 @@ type Input = {
   readonly feedback: Pick<ReturnType<typeof createFeedback>, 'touch' | 'lift' | 'retreat'>
   readonly looking: boolean
   name(id: number): string
-  activate(id: number): void
+  activate(id: number, direct?: boolean): void
   spell(id: number, target: boolean): void
   inspect(id: number): void
   optionsFor(id: number): number[]
@@ -397,7 +397,7 @@ export function bindGestures(byId: ById, input: Input, signal: AbortSignal) {
       }
       releaseGesture()
       if (!p.drag || play) {
-        input.activate(p.id)
+        input.activate(p.id, play)
       }
       return
     }
@@ -433,7 +433,7 @@ export function bindGestures(byId: ById, input: Input, signal: AbortSignal) {
       const id = Number(el.dataset['stackId'])
       input.spell(id, canTargetSpell(id))
     } else if (el) {
-      input.activate(Number(el.dataset['id']))
+      input.activate(Number(el.dataset['id']), true)
     }
   })
   game.addEventListener('pointercancel', cancelGesture)

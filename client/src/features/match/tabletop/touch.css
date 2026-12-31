@@ -1,0 +1,259 @@
+@media (orientation:landscape) and (max-height:589px) {
+ body.match-route #app {padding-inline:0!important}
+ [data-board] .tabletop-surface #game {
+  margin-inline:0;
+  --left:env(safe-area-inset-left);--right:env(safe-area-inset-right);
+  padding-block:max(env(safe-area-inset-top),3px) max(env(safe-area-inset-bottom),6px)!important;
+  grid-template-rows:0 minmax(0,1fr) 0 clamp(66px,21dvh,100px)!important;
+  position:relative;
+ }
+ #game #table {grid-template-rows:0 minmax(0,1fr) 0}
+ #game #field {grid-row:2;grid-template-rows:19% 29% 4% 29% 19%!important}
+ #game #crossing {transform:none}
+ #game > header {position:absolute;inset:0 calc(var(--right) + 68px) auto calc(var(--left) + 8px);height:54px;margin:0;padding:0;pointer-events:none;z-index:5}
+ #game > header button {pointer-events:auto}
+ #game #enemy-info {position:absolute;top:53px;left:calc(var(--left) + 6px);margin:0;padding:0;max-width:20%;z-index:4}
+ #game #enemy-info button {max-width:100%;overflow:hidden;text-overflow:ellipsis}
+ #game #field>.score:first-child {padding-inline:23% 26%}
+ #game #near {padding-inline:16%;margin:0}
+ #game #prompt:not([role=dialog]) #palm {grid-area:4 / 1}
+ #game #prompt:not([role=dialog]) #decision {margin:0 0 0 calc(var(--left) + 8px);gap:4px}
+ #game #prompt:not([role=dialog]) footer {margin:0 calc(var(--right) + 8px) 0 0;padding:0;gap:5px}
+ #game #headline {font-size:13px}
+ #game #opponent-fields {min-width:0}
+ #game[data-tabletop=pod] #field {grid-template-rows:23% 32% 3% 26% 16%!important}
+ #game .opponent-field {grid-template-rows:34px minmax(0, .64fr) minmax(0, 1fr);min-height:0;padding-inline:5px}
+ #game .opponent-heading {padding:0;min-height:0}
+ #game .opponent-heading .seat small {display:none}
+ #game .opponent-field:last-child .opponent-heading {padding-right:calc(58px + var(--right))}
+ #game .opponent-heading .zones {font-size:11px}
+ #game .opponent-field .score {min-height:0;min-width:0}
+ #game .opponent-field .lands {min-width:0}
+ #game .opponent-field .land-row {min-width:0}
+ #game .opponent-field .seat {overflow:hidden}
+ #game #enemy-info {max-width:23%}
+ #game #enemy-info button {font-size:11px}
+ #game .opponent-field .row {padding-inline:0}
+ #game #prompt:not([role=dialog]) #palm {margin-inline:calc(var(--left) + clamp(138px,17%,190px)) calc(var(--right) + max(184px,var(--commands,184px) + 18px))}
+ #game #prompt:not([role=dialog]) #decision {width:calc(clamp(138px,17%,190px) - 14px);margin-right:0;grid-template-columns:48px minmax(0,1fr)}
+ #game #own-zones {min-width:0;max-width:100%;overflow:hidden}
+ #game #prompt:not([role=dialog]) #palm {translate:0 1px}
+ #inspect[open] {
+  --room:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 12px);
+  --face:min(calc(var(--room)*.716),42vw);
+  display:grid;place-items:center;max-width:none;max-height:none;width:100vw;height:100dvh;
+  margin:0;inset:0;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
+  background:transparent;overflow:hidden;
+ }
+ #inspect #detail {width:var(--face);max-height:var(--room);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
+ #inspect #detail [data-layout=ordinary] {min-height:var(--room);height:var(--room);padding:5px}
+ #inspect #detail [data-layout=ordinary] > div {height:100%;min-height:0}
+ #inspect #detail [data-layout=ordinary] [data-card-art-box] {height:44%;aspect-ratio:auto}
+ #inspect #detail [data-layout=ordinary] [data-card-rules] {min-height:0;flex:1 1 auto;overflow:auto;padding:6px 7px 21px;font-size:14px;line-height:1.22}
+ #inspect #detail [data-layout=ordinary] [data-card-type-line] span {white-space:normal}
+ #inspect #detail > p {font-size:13px;line-height:1.3}
+ #inspect #detail [data-mechanic-help] {position:absolute;left:calc(env(safe-area-inset-left) + 10px);top:50%;transform:translateY(-50%);width:min(240px,50vw - var(--face)/2 - env(safe-area-inset-left) - 24px);max-height:80dvh;overflow:auto}
+ #inspect #dismiss,#inspect #use-card,#inspect #to-combat {
+  position:absolute;bottom:calc(10px + env(safe-area-inset-bottom));right:calc(12px + env(safe-area-inset-right));margin:0;
+  width:min(165px,50vw - var(--face)/2 - env(safe-area-inset-right) - 24px);min-height:46px;padding:7px;
+  border:1px solid #fff4;background:#282421;color:#fff9ed;border-radius:7px;font:600 15px system-ui
+ }
+ #inspect #use-card,#inspect #to-combat {bottom:calc(66px + env(safe-area-inset-bottom));background:#efab89;color:#221911}
+ #game #look {display:none}
+}
+#magnify {position:absolute;left:calc(6px + env(safe-area-inset-left));bottom:calc(34% + 48px);z-index:35;border:1px solid #ffffff50;background:#211e1bef;color:#ffc29d;border-radius:10px;min-height:41px;width:44px;font:600 15px system-ui;touch-action:manipulation}
+#game[data-magnified] #table {overflow:visible;clip-path:inset(0 0 calc(-1 * var(--zoom-extra,0px)) 0)}
+#game[data-magnified] #field {touch-action:none}
+#game[data-magnified] :is(.row,.lands) {touch-action:none}
+#game[data-magnified] #enemy-info {display:none}
+@media (orientation:landscape) and (max-height:589px) {
+ #inspect #detail #to-combat {width:min(165px,50vw - var(--face)/2 - env(safe-area-inset-right) - 24px);min-height:46px;margin:0}
+ #inspect:has(#use-card) #detail #to-combat {bottom:calc(121px + env(safe-area-inset-bottom))}
+ #inspect #detail [data-layout=ordinary] [data-card-rules] {touch-action:pan-y;scrollbar-width:thin}
+ #game[data-magnified] > header button {background:#171614d9;border-radius:8px;padding:2px}
+}
+@media (orientation:landscape) and (max-height:589px) {
+ #game .opponent-field:first-child .opponent-heading {padding-left:var(--left)}
+ #game .opponent-field:first-child .score {padding-left:var(--left)}
+ #game .opponent-field:first-child .creature-lane {margin-left:var(--left)}
+ #game .opponent-field:last-child .creature-lane {margin-right:var(--right)}
+ #game .opponent-heading .seat {min-width:38px}
+ #game .opponent-heading .seat strong {font-size:12px}
+ #game #own-zones {letter-spacing:-.02em;gap:2px}
+ #answers .casting[data-compare]:not([data-beside]) {
+  width:100%;
+  --action-height:44px;--cast-gap:10px;
+ }
+ #answers .casting[data-compare]:not([data-beside]) .cast-layout {
+  display:grid;grid-template-columns:minmax(0,1fr) auto auto;grid-template-rows:auto minmax(0,1fr);
+  height:var(--room);align-content:start;gap:4px 6px;padding:6px calc(env(safe-area-inset-right) + 10px) 0 calc(env(safe-area-inset-left) + 10px);
+ }
+ #answers .casting[data-compare]:not([data-beside]) .cast-copy {grid-area:1/1;text-align:left;margin:0}
+ #answers .casting[data-compare]:not([data-beside]) h2 {font-size:20px;line-height:1.15}
+ #answers .casting[data-compare]:not([data-beside]) .cast-copy p {max-width:none;margin:3px 0 0;text-wrap:balance;line-height:1.2}
+ #answers .casting[data-compare]:not([data-beside]) .cast-tools {grid-area:1/3;width:auto;gap:8px;margin:0}
+ #answers .casting[data-compare]:not([data-beside]) .cast-tools button {min-width:96px}
+ #answers .casting[data-compare]:not([data-beside]) .decision-body {grid-area:2/1/3/4;max-height:none;height:100%;min-height:0}
+ #answers .casting[data-compare]:not([data-beside]) .pick-scroll {flex:1}
+ #answers .casting[data-compare]:not([data-beside]) .pick-list {padding:10px 8px 0;gap:8px 16px}
+ #answers .casting[data-compare]:not([data-beside]) .pick:not(.pick-list[data-text] .pick) {width:clamp(76px,calc((var(--room) - 128px)*.715),min(17vw,182px));gap:1px}
+ #answers .casting[data-compare]:not([data-beside]) .pick-read {min-height:44px;font-size:13px}
+ #answers .casting[data-compare]:not([data-beside]) .view-board {grid-area:1/2;justify-self:start}
+ #answers .casting[data-compare]:not([data-beside]) .view-board {padding:0 6px;font-size:13px}
+ #answers .casting[data-compare]:not([data-beside]) .cast-tools button:first-child:not(.view-board) {min-width:86px}
+ #answers .casting[data-compare]:not([data-beside]) .cast-tools button {min-width:84px}
+ #game #stack {right:calc(var(--right) + 8px)}
+ #magnify {bottom:calc(24dvh + 56px)}
+ #game .opponent-field:last-child .score {padding-right:calc(45px + var(--right))}
+ #game #prompt:not([role=dialog]) footer {align-self:end;margin-bottom:clamp(2px,calc(10.5dvh - 30px),10px);background:#17161580;border-radius:9px}
+ #game #fight {bottom:calc(100% + 2px)}
+ #game #prompt:not([role=dialog]) footer button {font-size:14px}
+ #game #prompt:not([role=dialog]) footer #confirm {font-size:16px}
+}
+@media (pointer:coarse) {
+/* Keep the touch area larger than the pile glyph. */
+#game :is(.pile-toggle,.token-toggle) {
+  border:none; border-radius:0; background:transparent; padding:0; gap:1px;
+  min-width:32px; min-height:32px; width:32px; height:32px; flex:0 0 32px;
+  color:var(--secondary); position:relative;
+}
+#game :is(.pile-toggle,.token-toggle)::after {
+  content:'';position:absolute;inset:4px;z-index:-1;border-radius:5px;
+  background:#181715bf;border:1px solid var(--line)
+}
+#game .pile-toggle svg {width:14px;height:14px;stroke-width:2}
+#game .token-toggle {font-size:10px;line-height:1}
+#game .token-toggle::before {width:7px;height:8px;margin:0 0 2px 3px}
+#game .token-toggle::after {inset:1px 3px}
+#game :is(.pile-toggle,.token-toggle)[aria-expanded=true] {color:var(--available)}
+#game :is(.pile-toggle,.token-toggle)[aria-expanded=true]::after {border-color:currentColor}
+#game .land-row:has(.pile-toggle:not([hidden])) {min-width:82px}
+}
+#magnify {border:0;background:transparent;box-shadow:none;color:var(--ink);font:600 13px/1 var(--public-body);padding:0;width:54px;min-height:44px;gap:4px;isolation:isolate}
+#magnify[hidden],#pinch-tip[hidden] {display:none!important}
+#magnify:not([hidden]) {display:flex;align-items:center;justify-content:center}
+#magnify::before {content:'';position:absolute;inset:5px 0;z-index:-1;border-radius:7px;background:#201e1dee;border:1px solid var(--line);box-shadow:0 2px 6px #0004}
+#magnify svg {width:17px;height:17px;stroke:var(--warm);stroke-width:2;stroke-linecap:round;fill:none}
+#pinch-tip {position:absolute;left:50%;top:43%;translate:-50% -50%;z-index:40;pointer-events:none;
+ display:flex;align-items:center;gap:10px;max-width:90%;width:max-content;
+ padding:10px 16px;border-radius:8px;background:#201e1df5;color:var(--ink);
+ font:600 15px/1.25 var(--public-body);box-shadow:0 4px 24px #0006;border:1px solid var(--line)}
+#pinch-tip svg {width:56px;height:36px;stroke:var(--warm);stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;fill:none}
+@media(prefers-reduced-motion:no-preference){
+ #pinch-tip svg g {animation:spread-fingers 1s ease-in-out 2}
+ #pinch-tip svg g:last-child {--direction:-1}
+ @keyframes spread-fingers {from{transform:translate(calc(6px * var(--direction,1)),calc(-4px * var(--direction,1)))}to{transform:translate(calc(-5px * var(--direction,1)),calc(3px * var(--direction,1)))}}
+}
+.tabletop-surface:has(#answers:not([hidden]) .casting[open],#inspect[open],#zones[open],#prompt[role=dialog]) :is(#magnify,#pinch-tip) {display:none}
+@media (orientation:landscape) and (max-height:589px) {
+ #answers .casting[data-compare]:not([data-beside]) .cast-layout {height:var(--room);max-height:100dvh;box-sizing:border-box}
+ #answers .casting[data-compare]:not([data-beside]) .decision-body {
+   overflow:auto;min-width:0;margin:0 auto;box-sizing:border-box;touch-action:pan-x pan-y;
+ }
+ #answers .casting[data-compare] .cast-tools {max-width:46vw;flex-wrap:wrap;row-gap:3px}
+ #answers .casting[data-compare] .cast-tools:empty {display:none}
+ #answers .casting[data-compare] .cast-tools button {padding-inline:10px}
+ #answers .casting[data-compare] .cast-versions {gap:12px;padding:6px 8px 12px}
+ #answers .casting[data-compare] .cast-versions .cast-version {
+  width:clamp(76px,calc((var(--room) - 136px)*.7),175px);min-width:0;gap:5px
+ }
+ #answers .casting[data-compare] .cast-mana {font-size:16px}
+ #answers .casting[data-compare] .cast-column {justify-content:start;gap:5px}
+ #answers .casting[data-compare] .placement {--width:clamp(68px,calc((var(--room) - 119px)*.71),182px);margin:6px auto}
+ #answers .casting[data-compare] .placement .place {gap:1px}
+ #answers .casting[data-compare] .pick-filter {flex:none}
+ #answers .casting[data-compare] .pick-list[data-text] {padding:5px;gap:6px}
+ #answers .casting[data-compare] .pick-list[data-text] .pick {width:min(45%,360px)}
+ #answers .casting[data-compare] .pick-list[data-text] .pick-face {min-height:44px;padding:8px 24px}
+ #answers .casting[data-compare] .pick-list .pick-move {min-height:40px}
+ #answers .casting[data-compare] .cast-layout:has(.decision-body:empty) {height:auto;padding-block:12px}
+ #answers .casting[data-compare] .cast-layout:has(.decision-body:empty) .decision-body {display:none}
+ #answers .casting[data-compare] .cast-layout:has(.decision-body:empty) .cast-copy {align-self:center}
+ #answers [data-surface=dock] {max-height:96%;overflow:auto;padding:8px 12px}
+ #answers [data-surface=tray] {max-height:100%;overflow:auto}
+ #answers .casting[data-payment] {max-height:var(--room);overflow:auto}
+ #answers .casting[data-payment] .cast-tools {flex-wrap:wrap}
+ #answers .casting:not([data-compare]) .decision-body {max-height:50dvh;overflow:auto}
+ #answers .casting[data-compare] .cast-copy p {font-size:12px}
+ #answers .casting[data-compare] .cast-tools button {font-size:14px}
+ #answers .casting[data-compare] .cast-layout:has(.cast-tools button:nth-child(3)) {grid-template-columns:minmax(0,1fr) auto}
+ #answers .casting[data-compare] .cast-layout:has(.cast-tools button:nth-child(3)) > .view-board {grid-row:3;grid-column:1/-1;justify-self:center}
+}
+@media (orientation:landscape) and (max-height:589px) and (max-width:740px) {
+ #answers .casting[data-compare]:not([data-beside]) .cast-tools button {min-width:60px;padding-inline:7px;font-size:13px}
+ #answers .casting[data-compare]:not([data-beside]) .view-board {width:40px;font-size:0;gap:0}
+ #answers .casting[data-compare]:not([data-beside]) h2 {font-size:17px}
+}
+.tabletop-surface:has(#answers:not([hidden]) [data-surface]) :is(#magnify,#pinch-tip) {display:none}
+@media (orientation:landscape) and (max-height:589px) {
+ .tabletop-surface[data-deal=front] #game #prompt {
+  grid-template-rows:auto minmax(0,1fr) 48px;grid-template-columns:1fr;gap:5px;
+  padding:5px calc(var(--right) + 10px) max(5px,env(safe-area-inset-bottom)) calc(var(--left) + 10px)
+ }
+ .tabletop-surface[data-deal=front] #game #decision {display:block;padding-inline:46px}
+ .tabletop-surface[data-deal=front] #game #headline {font-size:17px;line-height:1.2}
+ .tabletop-surface[data-deal=front] #game #hint {font-size:12px;margin-top:2px;max-width:none}
+ .tabletop-surface[data-deal=front] #game footer {grid-area:3/1;width:min(52%,360px)}
+ .tabletop-surface[data-deal=front] #game footer button {min-height:44px;font-size:15px}
+ .tabletop-surface[data-deal=front] #game #under-hand {grid-area:3/1;justify-self:end}
+}
+@media (orientation:landscape) and (max-height:589px) {
+ #game #own-info:has([data-emblem]) {position:absolute;right:calc(var(--right) + 6px);bottom:26%;max-width:18%;padding:0}
+ #game #own-info [data-emblem] {background:#201e1df5;font-size:12px;padding:5px}
+}
+@media (pointer:coarse), (orientation:landscape) and (max-height:589px) {
+ #game .opponent-heading .seat b {font-size:24px;--opponent-life-size:34px;padding-inline:.23em}
+ #game #enemy-life,#game #human-life {font-size:26px;padding-inline:.22em}
+ #game .opponent-heading .zones {min-width:49px;justify-content:center}
+}
+#zone-list nav, #zone-list .zone-note {display:none}
+@media (pointer:coarse), (max-width:599px), (orientation:landscape) and (max-height:589px) {
+#zones:not([data-known]) #zone-list [data-list] section:not([data-current]) {display:none}
+#zone-list .zone-note {display:block}
+#zones[open]:not([data-pile]) {
+ display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto minmax(0,1fr);
+ width:min(810px,calc(100vw - env(safe-area-inset-left) - env(safe-area-inset-right) - 20px));
+ height:min(500px,calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 16px));
+ box-sizing:border-box;max-height:none;overflow:hidden;padding:8px 14px 12px;border:1px solid var(--line);
+ border-radius:12px;gap:6px 12px;margin:auto;
+}
+#zones #zone-title {align-self:center;font-size:19px;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin:0}
+#zones:not([data-pile]) #back-to-game {grid-area:1/2;min-height:42px;font-size:14px}
+#zones #zone-list {grid-area:2/1/3/-1;min-height:0;min-width:0;margin:0}
+#zones[data-seat=own] #zone-list [data-list=own],#zones[data-seat=enemy] #zone-list [data-list=enemy] {display:grid;grid-template-rows:auto minmax(0,1fr);gap:8px}
+#zone-list>div {display:contents}
+#zone-list [data-list] {height:100%}
+#zone-list [data-list] nav {display:flex;gap:4px;overflow-x:auto;touch-action:pan-x;scrollbar-width:thin}
+#zone-list [data-list] nav button {flex:1 0 auto;width:auto;justify-content:center;height:44px;gap:6px;font-size:14px;color:var(--secondary);border-radius:6px;background:#13121066}
+#zone-list nav button b {color:var(--ink)}
+#zone-list [data-list] nav button[aria-pressed=true] {background:#efab8920;box-shadow:inset 0 0 0 1px var(--warm);color:var(--warm)}
+#zone-list [data-list] section {overflow:auto;overscroll-behavior:contain;touch-action:pan-y;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(198px,100%),1fr));align-content:start;gap:4px;margin:0;padding:2px}
+#zone-list [data-list] section.recent {display:block}
+#zones #zone-list [data-list] section :is(h2,h3) {display:none}
+#zones #zone-list nav button:focus-visible {outline-offset:-3px}
+#zone-list [data-list] section button {min-height:47px;height:auto;gap:9px;border-radius:6px;background:#ffffff09;text-align:left;font-size:14px}
+#zone-list .zone-note {grid-column:1/-1;text-align:center;color:var(--secondary)}
+#zones[data-known] #zone-list [data-list] section[data-hand] {grid-row:1/-1}
+@media(max-width:540px){
+ #zone-list [data-list] nav {display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+ #zone-list [data-list] nav button {font-size:12px;gap:3px;padding:0 3px}
+}
+}
+#game .seat-identity .phone-name {display:none}
+@media (max-width:599px),(orientation:landscape) and (max-height:589px) {
+ #game .seat-identity strong[data-seat-name] {display:none}
+ #game .seat-identity .phone-name {display:block}
+ #game .opponent-heading .seat {gap:4px}
+ #game .opponent-heading {gap:3px}
+}
+@media (max-width:599px) and (orientation:portrait) {
+ #game .opponent-heading {flex-wrap:wrap}
+ #game .opponent-heading .seat {flex-basis:100%}
+ #game .opponent-heading .zones {height:32px}
+}
+@media (max-width:599px) {
+ #zones[open]:not([data-pile]) {width:calc(100vw - 20px);padding-inline:10px}
+ #zones #zone-title {font-size:16px}
+ #game .opponent-heading .seat small {display:none}
+ #game .opponent-heading .phone-name {font-size:13px}
+}
