@@ -351,12 +351,13 @@ export class GameAnalytics implements Required<
   }
 
   framesFolded(messages: GREToClientMessage[], ready: boolean, shown = ready): void {
-    if (messages.some(({ type }) => ANSWERED_REQUEST_TYPES.has(type ?? 0))) {
+    const asked = messages.some(({ type }) => ANSWERED_REQUEST_TYPES.has(type ?? 0))
+    if (asked) {
       clearTimeout(this.slowTimer)
     }
     this.lastFoldedAt = this.now()
     if (this.browserBoardReady && !this.completed) {
-      this.weighBoard(ready || this.table, this.lastFoldedAt)
+      this.weighBoard(ready || asked || this.table, this.lastFoldedAt)
     }
     if ((this.table ? shown : ready) && !this.browserBoardReady && this.game?.statsId) {
       this.browserBoardReady = true

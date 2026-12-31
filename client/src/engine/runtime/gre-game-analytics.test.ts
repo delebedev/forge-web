@@ -257,12 +257,13 @@ it('a wait of 30 seconds is told once while it lasts, and the end counts every l
     wait(12_000)
     // The player's own thinking is no wait, whatever they are asked.
     pass(60_000)
+    const nameACard = [{ type: GREMessageType.StringInputReq } as GREToClientMessage]
     analytics.responseSent()
-    analytics.framesFolded([{ type: GREMessageType.StringInputReq } as GREToClientMessage], false)
+    pass(15_000)
+    analytics.framesFolded(nameACard, false)
     pass(60_000)
     expect(slow()).toEqual([])
-    analytics.framesFolded([], true)
-    pass(1_000)
+    wait(1_000)
 
     analytics.responseSent()
     pass(30_000)
@@ -275,7 +276,7 @@ it('a wait of 30 seconds is told once while it lasts, and the end counts every l
     expect(slow()).toHaveLength(1)
     analytics.gameEnded(null, 9)
     expect(sent.at(-1)).toMatchObject({ event: 'game.ended', max_wait_ms: 70_000 })
-    expect(sent.at(-1)).toMatchObject({ waits_10s: 4, waits_30s: 3, waits_60s: 2 })
+    expect(sent.at(-1)).toMatchObject({ waits_10s: 4, waits_30s: 2, waits_60s: 1 })
 
     // A game resumed on the same page has been told, and another one was in the background.
     play('slow-2')
