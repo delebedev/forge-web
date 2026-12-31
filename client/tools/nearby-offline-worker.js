@@ -13,6 +13,7 @@ const NEARBY_NAVIGATION = /^(\/|\/play\/(game|friends|table)\/?)$/
 const CARD_INDEX = 'catalog/card-index.json.br'
 const DOWNLOAD_TIMEOUT_MS = 120_000
 const CONCURRENT_DOWNLOADS = 4
+const NETWORK_TIMEOUT_MS = 5000
 
 let preparing
 
@@ -27,14 +28,32 @@ async function currentFile(path) {
   return kit && file ? caches.match(file, { cacheName: kit.cache }) : undefined
 }
 
-async function ready() {
+async function kitStatus(checkLive) {
   const kit = await currentKit()
   if (!kit || !(await caches.has(kit.cache))) {
-    return false
+    return 'unprepared'
   }
   const cache = await caches.open(kit.cache)
   const paths = new Set((await cache.keys()).map(({ url }) => new URL(url).pathname))
-  return kit.files.every((path) => paths.has(path))
+  if (!kit.files.every((path) => paths.has(path))) {
+    return 'unprepared'
+  }
+  if (checkLive) {
+    const saved = await (await cache.match(ENGINE_MANIFEST))?.json()
+    const signal = AbortSignal.timeout(NETWORK_TIMEOUT_MS)
+    const latest = (path) =>
+      publicFile(path, signal)
+        .then((response) => response.json())
+        .catch(() => null)
+    const [release, manifest] = await Promise.all([latest(ENGINE_MANIFEST), latest(SHELL_MANIFEST)])
+    if (
+      (typeof release?.releaseId === 'string' && release.releaseId !== saved?.releaseId) ||
+      (BUILD_ASSET.test(manifest?.shell ?? '') && manifest.shell !== kit.shell)
+    ) {
+      return 'refresh-needed'
+    }
+  }
+  return 'ready'
 }
 
 async function publicFile(path, signal, immutable = false) {
@@ -132,9 +151,19 @@ async function networkFirst(request, path) {
   let failure
   try {
     // A phone may still have Wi-Fi while the router has no uplink.
-    response = await fetch(request, { signal: AbortSignal.timeout(5000) })
-    if (response.status < 502 || response.status > 504) {
-      return response
+    const live = await fetch(request, { signal: AbortSignal.timeout(NETWORK_TIMEOUT_MS) })
+    if (live.status >= 502 && live.status <= 504) {
+      response = live
+    } else if (!live.body) {
+      return live
+    } else {
+      // Headers can arrive before the connection stalls. Read these small responses while the
+      // fallback can still catch a timeout. The browser already decoded the fetched body.
+      const body = await live.arrayBuffer()
+      const headers = new Headers(live.headers)
+      headers.delete('Content-Encoding')
+      headers.delete('Content-Length')
+      return new Response(body, { status: live.status, statusText: live.statusText, headers })
     }
   } catch (error) {
     failure = error
@@ -185,9 +214,9 @@ self.addEventListener('message', (event) => {
   }
   event.waitUntil(
     Promise.resolve(action === 'prepare' ? preparing : undefined)
-      .then(ready)
+      .then(() => kitStatus(action === 'status'))
       .then(
-        (ok) => port.postMessage(ok ? 'ready' : 'unprepared'),
+        (status) => port.postMessage(status),
         () => port.postMessage('error'),
       ),
   )

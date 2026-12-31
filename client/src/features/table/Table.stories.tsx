@@ -29,9 +29,13 @@ import {
 } from './Table.stories.fixtures'
 import type { CreateTableFn, CreateTableResult, TableEnd, TableSession, TableView } from './session'
 
-type Args = { view: TableView; canUseSavedDecks: boolean }
+type Args = {
+  view: TableView
+  canUseSavedDecks: boolean
+  savedSeat?: TableSession['savedSeat']
+}
 type Session = ReturnType<typeof fakeSession> &
-  Pick<TableSession, 'tryNearby' | 'pairNearby' | 'inviteNearby'>
+  Pick<TableSession, 'tryNearby' | 'pairNearby' | 'savedSeat' | 'inviteNearby'>
 /** The session of the story on screen, for its `play`. */
 let session: Session
 
@@ -46,6 +50,7 @@ export default {
   loaders: [
     ({ args }) => {
       session = fakeSession(args.view)
+      session.savedSeat = args.savedSeat
       if (args.view.nearby) {
         session.tryNearby = fn()
         session.inviteNearby = fn<NonNullable<TableSession['inviteNearby']>>((show) => {
@@ -53,7 +58,7 @@ export default {
           return { scan: fn(), close: fn() }
         })
       }
-      if (args.view.screen === 'game' && args.view.nearby) {
+      if (args.savedSeat || (args.view.screen === 'game' && args.view.nearby)) {
         session.pairNearby = fn<NonNullable<TableSession['pairNearby']>>((_seat, _game, show) => {
           if (args.view.table?.you === 1) {
             show(['Sample code'])
@@ -540,6 +545,33 @@ export const RestoreFailed: Story = {
   },
 }
 
+const savedSeat: NonNullable<TableSession['savedSeat']> = {
+  code: 'b'.repeat(40),
+  as: 1,
+  host: 'Ana',
+  seat: 2,
+  game: 3,
+  format: 'commander',
+}
+
+export const ReturnToSavedSeatDuringOutage: Story = {
+  render: () => (
+    <OpenTable
+      create={fn()}
+      onCreated={fn()}
+      canUseSavedDecks={false}
+      savedSeat={savedSeat}
+      returnOnly
+    />
+  ),
+  play: async () => {
+    const saved = within(screen.getByRole('region', { name: 'Your saved seat' }))
+    await expect(saved.getByRole('heading', { name: 'Ana’s table' })).toBeVisible()
+    await expect(saved.getByRole('button', { name: 'Return to seat 2' })).toBeEnabled()
+    await expect(screen.queryByRole('heading', { name: 'Open a private table' })).toBeNull()
+  },
+}
+
 export const ReturnToSavedTable: Story = {
   render: () => (
     <OpenTable
@@ -717,6 +749,45 @@ export const ReconnectAsGuest: Story = {
     } finally {
       request.mockRestore()
     }
+  },
+}
+
+export const ReconnectSavedSeatDuringOutage: Story = {
+  args: {
+    view: viewOf(null, { link: 'retrying' }),
+    savedSeat,
+  },
+  play: async () => {
+    const request = spyOn(navigator.mediaDevices, 'getUserMedia').mockRejectedValue(
+      new DOMException('Denied', 'NotAllowedError'),
+    )
+    try {
+      await expect(
+        screen.getByRole('heading', { name: 'Reconnecting to Ana’s table' }),
+      ).toBeVisible()
+      await press('Forge Nearby')
+      await userEvent.click(await screen.findByRole('button', { name: 'Scan host code' }))
+      await expect(session.pairNearby).toHaveBeenCalledWith(2, 3, expect.any(Function))
+      await waitFor(() => expect(request).toHaveBeenCalledOnce())
+    } finally {
+      request.mockRestore()
+    }
+  },
+}
+
+export const ReconnectPlayerDuringOutage: Story = {
+  args: {
+    view: viewOf(playing([ana(), ben({ connected: false }), cleo(), full[3]!]), {
+      screen: 'game',
+      nearby: { state: 'available', count: 0 },
+      forwardingUnavailable: true,
+    }),
+  },
+  play: async () => {
+    const nearby = button('Forge Nearby')
+    await expect(nearby.closest('[role="alert"]')).toHaveTextContent('The server is unavailable')
+    await userEvent.click(nearby)
+    await expect(await screen.findByRole('button', { name: 'Show code for Ben' })).toBeVisible()
   },
 }
 

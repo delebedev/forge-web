@@ -114,7 +114,8 @@ An explicit denial from the service still disables the page. The browser needs t
 engine files to open the page.
 
 The host remains responsible for seats, the save and the game. A healthy direct pair can keep
-playing through an outage. New joins and recovery after a page closes still need the service.
+playing through an outage. After a page closes, a player can return by scan if the browser
+can load the app and engine. An ordinary link still needs the service to introduce a new guest.
 A shared Wi-Fi name alone does not establish reachability. The network may isolate clients.
 
 ### Returning to the same game

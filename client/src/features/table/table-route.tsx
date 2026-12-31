@@ -35,7 +35,7 @@ export default function TableRoute({
   unavailable,
   children,
 }: Props) {
-  const enabled = useTablesEnabled()
+  const enabled = useTablesEnabled(code, as)
   const [joined, setJoined] = useState<{ room: TableRoom; code: string }>()
   if (enabled === undefined) {
     return null
@@ -43,7 +43,7 @@ export default function TableRoute({
   const pod = !tableInvite && new URLSearchParams(location.search).has('pod')
   const offline = enabled === 'prepared'
   const nearby = cameraPairingSupported()
-  const returning = (enabled === 'unreachable' || offline) && !pod && hasSavedTable(code, as)
+  const returning = enabled === 'return' && !pod
   if (joined) {
     return (
       <Seated code={joined.code} as={1} initial={joined.room}>
@@ -92,7 +92,7 @@ export default function TableRoute({
         create={createTable}
         savedHostCode={ownedHostCode()}
         savedSeat={savedGuest()}
-        returnOnly={returning && !offline}
+        returnOnly={returning}
         nearby={nearby}
         offline={offline}
         discard={discardOwnedTable}
@@ -115,18 +115,29 @@ export default function TableRoute({
   )
 }
 
-function useTablesEnabled() {
-  const [enabled, setEnabled] = useState<boolean | 'unreachable' | 'prepared'>()
+function useTablesEnabled(code: string | undefined, as: number) {
+  const [enabled, setEnabled] = useState<boolean | 'return' | 'prepared'>()
   useEffect(() => {
     const abort = new AbortController()
     void friendAccess('status', abort.signal).then(async (result) => {
-      const prepared = result === 'unreachable' && (await nearbyOfflineStatus()) === 'ready'
+      // Decide once. Clearing a saved shortcut at game end must not close the live room.
+      let access: boolean | 'return' | 'prepared' = false
+      if (result !== 'unreachable') {
+        access = result
+      } else if (
+        (code === undefined || code === 'nearby') &&
+        (await nearbyOfflineStatus()) === 'ready'
+      ) {
+        access = 'prepared'
+      } else if (hasSavedTable(code, as)) {
+        access = 'return'
+      }
       if (!abort.signal.aborted) {
-        setEnabled(prepared ? 'prepared' : result)
+        setEnabled(access)
       }
     })
     return () => abort.abort()
-  }, [])
+  }, [code, as])
   return enabled
 }
 

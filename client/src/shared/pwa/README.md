@@ -15,5 +15,6 @@ Private table saves and seat tickets remain in their existing browser storage.
 
 Navigation and the engine release check try the network first, with a five-second timeout.
 Only the prepared build's immutable files are read from the cache first. A browser can evict
-these files. Refresh them on both devices before travelling, while online. Reopening a game
+these files. While online, Play with a friend compares the saved shell and engine with
+the published versions and offers a refresh if either changed. Refresh both devices before travelling. Reopening a game
 from another engine build may require the service to locate that earlier release.

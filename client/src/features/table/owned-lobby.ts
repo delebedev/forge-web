@@ -46,7 +46,6 @@ export class OwnedLobby {
   private readonly requests = new Map<number, { peer: number; id: number }>()
   private requestId = 0
   private restoring: boolean
-  private opened = false
   private nearby = false
 
   constructor(table: OwnedTable['lobby'], link: Channel, on: HostActions) {
@@ -60,10 +59,8 @@ export class OwnedLobby {
   }
 
   ready() {
-    const first = !this.opened
-    this.opened = true
     this.publish()
-    if (first && this.table.stage !== 'lobby') {
+    if (this.table.stage !== 'lobby') {
       this.on.event({ ...lobbyDeal(this.table), ...(this.restoring && { resume: true }) })
     }
   }
@@ -245,7 +242,7 @@ export class OwnedLobby {
       this.on.forgetGame()
     }
     const releaseGuests = this.restoring && (resumed || ended)
-    // A subscriber can echo 'started' synchronously on reconnect.
+    // Finish restoring before subscribers see the refreshed table.
     if (releaseGuests) {
       this.restoring = false
     }

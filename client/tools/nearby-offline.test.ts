@@ -16,6 +16,7 @@ function offlineWorker() {
   const files = new Map<string, Response>()
   const calls: { path: string; credentials?: RequestCredentials }[] = []
   const storage = new Map<string, Map<string, Response>>()
+  const stalled = new Set<string>()
   const listeners = new Map<string, (event: any) => void>()
   const copy = (value: Response | undefined) => value?.clone()
   const cacheStorage = {
@@ -26,6 +27,7 @@ function offlineWorker() {
       storage.set(cacheName, cache)
       return {
         put: async (path: string, response: Response) => void cache.set(path, copy(response)!),
+        match: async (path: string) => copy(cache.get(path)),
         keys: async () => Array.from(cache.keys(), (path) => new Request(ORIGIN + path)),
       }
     },
@@ -68,7 +70,8 @@ function offlineWorker() {
       void listeners.set(name, listener),
   }
   runInNewContext(workerSource, {
-    AbortSignal,
+    AbortSignal: { timeout: (ms: number) => AbortSignal.timeout(Math.min(ms, 25)) },
+    Headers,
     Response,
     URL,
     caches: cacheStorage,
@@ -80,6 +83,14 @@ function offlineWorker() {
       if (!online) {
         throw new Error('origin stopped')
       }
+      if (stalled.has(path)) {
+        const body = new ReadableStream({
+          start(stream) {
+            init?.signal?.addEventListener('abort', () => stream.error(init.signal?.reason))
+          },
+        })
+        return new Response(body)
+      }
       return copy(files.get(path)) ?? new Response('', { status: 404 })
     },
   })
@@ -88,6 +99,7 @@ function offlineWorker() {
     files,
     calls,
     storage,
+    stalled,
     publish,
     closeOrigin: () => void (online = false),
     message(action: 'status' | 'prepare') {
@@ -151,8 +163,17 @@ test('leaves authenticated requests and unrelated navigations on the network', a
     worker.intercepted('/assets/app-one.js', 'cors', 'GET', new Headers({ Range: 'bytes=0-1' })),
   ).toBeUndefined()
   expect((await worker.intercepted('/', 'navigate'))?.status).toBe(404)
-  worker.files.set('/', new Response('live page'))
-  expect(await (await worker.intercepted('/', 'navigate'))?.text()).toBe('live page')
+  worker.files.set(
+    '/',
+    new Response('live page', {
+      headers: { 'Content-Encoding': 'gzip', 'Content-Length': '45', 'Content-Type': 'text/html' },
+    }),
+  )
+  const page = await worker.intercepted('/', 'navigate')
+  expect(await page?.text()).toBe('live page')
+  expect(page?.headers.get('Content-Type')).toBe('text/html')
+  expect(page?.headers.has('Content-Encoding')).toBe(false)
+  expect(page?.headers.has('Content-Length')).toBe(false)
   worker.files.set(ENGINE_MANIFEST, Response.json({ releaseId: 'live engine' }))
   const release = await (await worker.intercepted(ENGINE_MANIFEST))?.json()
   expect(release?.releaseId).toBe('live engine')
@@ -166,7 +187,7 @@ test('keeps the previous complete kit when a preparation fails and can retry', a
   worker.publish('two')
   worker.files.set(enginePath(ENGINE_MODULE), new Response('no Brotli headers'))
   expect(await worker.message('prepare')).toBe('error')
-  expect(await worker.message('status')).toBe('ready')
+  expect(await worker.message('status')).toBe('refresh-needed')
   expect(worker.storage.size).toBe(2)
 
   worker.files.set('/', new Response('', { status: 503 }))
@@ -177,4 +198,39 @@ test('keeps the previous complete kit when a preparation fails and can retry', a
   worker.closeOrigin()
   expect(await (await worker.intercepted('/', 'navigate'))?.text()).toBe('shell three')
   expect(worker.storage.size).toBe(2)
+})
+
+test('checks the live engine and shell independently and keeps the complete kit ready offline', async () => {
+  const worker = offlineWorker()
+  worker.publish('one')
+  expect(await worker.message('prepare')).toBe('ready')
+  expect(await worker.message('status')).toBe('ready')
+  const firstShell = worker.files.get(SHELL_MANIFEST)!
+  const firstEngine = worker.files.get(ENGINE_MANIFEST)!
+
+  worker.publish('two')
+  expect(await worker.message('status')).toBe('refresh-needed')
+  worker.files.set(SHELL_MANIFEST, firstShell)
+  expect(await worker.message('status')).toBe('refresh-needed')
+
+  worker.publish('two')
+  worker.files.set(ENGINE_MANIFEST, firstEngine)
+  expect(await worker.message('status')).toBe('refresh-needed')
+  worker.closeOrigin()
+  expect(await worker.message('status')).toBe('ready')
+})
+
+test('falls back when a live navigation or engine manifest sends headers then stalls', async () => {
+  const worker = offlineWorker()
+  worker.publish('one')
+  expect(await worker.message('prepare')).toBe('ready')
+
+  worker.stalled.add('/')
+  worker.stalled.add(ENGINE_MANIFEST)
+  const [shell, release] = await Promise.all([
+    worker.intercepted('/', 'navigate')?.then((response) => response.text()),
+    worker.intercepted(ENGINE_MANIFEST)?.then((response) => response.json()),
+  ])
+  expect(shell).toBe('shell one')
+  expect(release?.releaseId).toBe('one')
 })

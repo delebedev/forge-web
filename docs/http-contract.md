@@ -106,6 +106,8 @@ An empty setting keeps discovery false and leaves the session, creation and sock
 routes unregistered. Tables and pods share the creation and connection limits.
 If discovery or status fails at the network layer, times out or returns a server error,
 a browser can still reopen its own saved table or the last game with a confirmed guest seat.
+A browser with a complete offline download can also open a new host-owned table or scan an
+in-person invitation. Shared draft pods and new link invitations still require the service.
 A disabled response, client error or invalid response body does not grant this fallback.
 
 ## Private tables for up to four people
@@ -118,7 +120,7 @@ The invitation selects a single owner for the lifetime of the table.
 
 A browser creates a table locally and keeps the host secret. Its 40-character hexadecimal invite
 code is the first 20 bytes of SHA-256 over the secret's hex text. The invite stays in the URL fragment.
-After the friends status request, each page opens `/api/friends/socket/forward/` on the same origin.
+For an ordinary link, after the friends status request, each page opens `/api/friends/socket/forward/` on the same origin.
 The [forwarding contract](../server/contract/forward-wire.ts) defines the registration and framing.
 
 - The host sends `host` with the code and secret. Guests send `join` with the code alone. The service

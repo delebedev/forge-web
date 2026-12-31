@@ -3,7 +3,9 @@ const SCOPE = '/'
 const START_TIMEOUT_MS = 10_000
 const PREPARE_TIMEOUT_MS = 125_000
 
-export type NearbyOfflineStatus = 'unprepared' | 'ready' | 'unavailable'
+export type NearbyOfflineStatus = 'unprepared' | 'ready' | 'refresh-needed' | 'unavailable'
+
+type OfflineWorkers = Pick<ServiceWorkerContainer, 'getRegistration' | 'ready' | 'register'>
 
 export function nearbyOfflineSupported(): boolean {
   return Boolean(
@@ -14,11 +16,11 @@ export function nearbyOfflineSupported(): boolean {
   )
 }
 
-function isNearbyWorker(worker: ServiceWorker | null): worker is ServiceWorker {
-  return worker?.scriptURL === new URL(WORKER_PATH, location.origin).href
+function isNearbyWorker(worker: ServiceWorker | null, scope: string): worker is ServiceWorker {
+  return worker?.scriptURL === new URL(WORKER_PATH, scope).href
 }
 
-function waitForWorker(serviceWorkers: ServiceWorkerContainer): Promise<ServiceWorkerRegistration> {
+function waitForWorker(serviceWorkers: OfflineWorkers): Promise<ServiceWorkerRegistration> {
   return new Promise((resolve, reject) => {
     const timer = setTimeout(
       () => reject(new Error('The Forge Nearby worker did not start')),
@@ -31,7 +33,7 @@ function waitForWorker(serviceWorkers: ServiceWorkerContainer): Promise<ServiceW
 function askWorker(
   worker: ServiceWorker,
   action: 'prepare' | 'status',
-): Promise<'ready' | 'unprepared'> {
+): Promise<Exclude<NearbyOfflineStatus, 'unavailable'>> {
   return new Promise((resolve, reject) => {
     const channel = new MessageChannel()
     const timeout = action === 'prepare' ? PREPARE_TIMEOUT_MS : START_TIMEOUT_MS
@@ -42,7 +44,7 @@ function askWorker(
     channel.port1.onmessage = ({ data }) => {
       clearTimeout(timer)
       channel.port1.close()
-      if (data === 'ready' || data === 'unprepared') {
+      if (data === 'ready' || data === 'unprepared' || data === 'refresh-needed') {
         resolve(data)
       } else {
         reject(new Error('Forge Nearby could not save its offline files'))
@@ -66,25 +68,29 @@ export async function nearbyOfflineStatus(): Promise<NearbyOfflineStatus> {
   }
   try {
     const registration = await navigator.serviceWorker.getRegistration(SCOPE)
-    const active = registration?.active ?? null
-    if (!active) {
+    if (!registration?.active) {
       return 'unprepared'
     }
-    return isNearbyWorker(active) ? await askWorker(active, 'status') : 'unavailable'
+    return isNearbyWorker(registration.active, registration.scope)
+      ? await askWorker(registration.active, 'status')
+      : 'unavailable'
   } catch {
     return 'unavailable'
   }
 }
 
 /** Call on the player's explicit request, while online. */
-export async function prepareNearbyOffline(): Promise<void> {
-  if (!nearbyOfflineSupported()) {
+export async function prepareNearbyOffline(
+  workers: OfflineWorkers | undefined = nearbyOfflineSupported()
+    ? navigator.serviceWorker
+    : undefined,
+): Promise<void> {
+  if (!workers) {
     throw new Error('Forge Nearby offline is unavailable in this browser')
   }
-  const workers = navigator.serviceWorker
   const existing = await workers.getRegistration(SCOPE)
   const worker = existing?.active ?? existing?.installing ?? existing?.waiting ?? null
-  if (worker && !isNearbyWorker(worker)) {
+  if (existing && worker && !isNearbyWorker(worker, existing.scope)) {
     throw new Error('Another worker is already installed here')
   }
   if (!existing) {
@@ -95,7 +101,7 @@ export async function prepareNearbyOffline(): Promise<void> {
   }
   const registration = await waitForWorker(workers)
   if (
-    !isNearbyWorker(registration.active) ||
+    !isNearbyWorker(registration.active, registration.scope) ||
     (await askWorker(registration.active, 'prepare')) !== 'ready'
   ) {
     throw new Error('Forge Nearby offline is not ready')
