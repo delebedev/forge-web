@@ -13,6 +13,7 @@ brackets, the position of that reminder. The page then lifts the reminder off th
 | `KeywordHelp.kt`        | Keywords a card prints with or without a reminder: Flying, Ward, Kicker               |
 | `StandaloneReminder.kt` | Keywords explained only in place of a printed reminder: Cycling, Equip, Saddle        |
 | `ActionHelp.kt`         | Goad and Gift, read from the card script's effect                                     |
+| `Glossary.kt`           | Rules words explained wherever a card uses them: flying in a sentence, Treasure, mill |
 | `ForgeWording.kt`       | Forge's own explanation of a keyword                                                  |
 
 ## Rules
@@ -22,11 +23,16 @@ brackets, the position of that reminder. The page then lifts the reminder off th
 - **The script says what a card has; the text says only where.** Costs and numbers come from Forge.
 - **A reminder leaves the card only if it equals the explanation, character for character.** If a card words it
   differently, its text stays whole. So a missing wording costs a callout, never a rule.
+- **The glossary says what a word means, not what this card has.** So it is true of "loses flying" too. A line whose
+  brackets stay on the card gets no glossary: they already explain its words, or change them. During a game the page
+  drops the explanation of a keyword the card has lost, but keeps that of a word it only mentions.
 - **A bracket that adds a rule stays.** Foretell on `Delayed Blast Fireball` costs {2}, and only its reminder says so.
 
 [ADR 015](../../../../../../../../../docs/adr/015-card-reading-and-cast-choices.md) has the reasons.
 
 ## Adding an explanation
 
-Add it to the file for its kind, and one card that needs it to `CardMechanicHelpTest`. `StarterDeckReadingTest` reads
-every card in the Commander starter decks and fails if a new one leaves a keyword's reminder on the card.
+A rules word needs one entry in `Glossary.kt`: the term, how cards write it, and its meaning. An explanation with the
+card's own cost or number goes in the file for its kind. Add one card that needs it to `CardMechanicHelpTest`.
+`StarterDeckReadingTest` reads every card in the Commander starter decks and fails if a new one leaves a keyword's
+reminder on the card.

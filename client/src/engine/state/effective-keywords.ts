@@ -49,10 +49,15 @@ export function reconcileEffectiveKeywords(
     return card
   }
   const kept = (keyword: string) => !lost.has(keyword.toLowerCase())
+  const had = new Set(card.keywords?.map((keyword) => keyword.toLowerCase()))
   return {
     ...card,
     keywords: card.keywords?.filter(kept),
     grantedKeywords: card.grantedKeywords?.filter(kept),
-    mechanicHelp: card.mechanicHelp?.filter((help) => kept(help.keyword)),
+    // "Creatures you control gain flying" still needs flying explained on a card without it.
+    mechanicHelp: card.mechanicHelp?.filter(
+      (help) =>
+        kept(help.keyword) || (help.reminderAt == null && !had.has(help.keyword.toLowerCase())),
+    ),
   }
 }

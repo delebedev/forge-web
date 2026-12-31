@@ -27,12 +27,7 @@ internal fun keywordHelp(
 
 private fun fixedKeyword(raw: String): Explanation? {
     val help = forgeHelp(raw) ?: return null
-    // Older printings list these on one line without reminders.
-    return Explanation(help, { line ->
-        val words = line.split(", ")
-        words.any { it.equals(raw, ignoreCase = true) } &&
-            words.all { word -> fixedKeywords.any { it.equals(word, ignoreCase = true) } }
-    })
+    return Explanation(help, { it.lists(raw) })
 }
 
 private fun manaCostKeyword(
@@ -48,7 +43,7 @@ private fun manaCostKeyword(
     fun explanation(
         description: String,
         onlyWithReminder: Boolean = false,
-    ) = Explanation(help.copy(description = description), { it.equals(declaration, ignoreCase = true) }, onlyWithReminder)
+    ) = Explanation(help.copy(description = description), { it.lists(declaration) }, onlyWithReminder)
 
     return when (key) {
         "Kicker" -> listOf(explanation("You may pay an additional ${help.cost} as you cast this spell."))
@@ -73,5 +68,8 @@ private fun manaCostKeyword(
 private fun colorProtection(keyword: String): Explanation? {
     val color = keyword.removePrefix("Protection from ").takeIf { it in protectionColors } ?: return null
     val description = "This creature can't be blocked, targeted, dealt damage, or enchanted by anything $color."
-    return Explanation(GreMechanicHelpDto("Protection", keyword, description), { it.equals(keyword, ignoreCase = true) })
+    return Explanation(GreMechanicHelpDto("Protection", keyword, description), { it.lists(keyword) })
 }
+
+/** Cards print a keyword on its own line or in a list: "Flying, ward {2}". A list of colors is one keyword's own. */
+private fun String.lists(declaration: String): Boolean = ", from " !in this && split(", ").any { it.equals(declaration, ignoreCase = true) }

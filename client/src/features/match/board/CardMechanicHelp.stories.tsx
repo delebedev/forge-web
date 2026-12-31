@@ -373,6 +373,38 @@ const starterCards = [
     },
     [['Equip', '{1}: Attach to target creature you control. Equip only as a sorcery.', '{1}']],
   ),
+  printedCard(
+    {
+      name: "Akroma's Will",
+      typeLine: 'Instant',
+      manaCost: '{3}{W}',
+      rulesText:
+        'Choose one. If you control a commander as you cast this spell, you may choose both.\n• Creatures you control gain flying, vigilance, and double strike until end of turn.\n• Creatures you control gain lifelink, indestructible, and protection from each color until end of turn.',
+    },
+    [
+      [
+        'Flying',
+        "A creature with flying can't be blocked except by creatures with flying or reach.",
+      ],
+      ['Vigilance', "Attacking doesn't cause a creature with vigilance to tap."],
+      [
+        'Double strike',
+        'A creature with double strike deals both first-strike and regular combat damage.',
+      ],
+      [
+        'Lifelink',
+        'Damage dealt by a source with lifelink also causes its controller to gain that much life.',
+      ],
+      [
+        'Indestructible',
+        'Damage and effects that say "destroy" don\'t destroy a permanent with indestructible.',
+      ],
+      [
+        'Protection',
+        "A creature with protection from something can't be blocked, targeted, dealt damage, enchanted or equipped by it.",
+      ],
+    ],
+  ),
 ]
 
 export const StarterDecks: Story = {

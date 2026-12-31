@@ -89,6 +89,52 @@ class CardMechanicHelpTest {
         assertEquals("Protection from blue", lifted(inspect("Goblin Piledriver"), "Protection").title)
     }
 
+    private fun titles(name: String): List<String> {
+        val cards = ForgeCardRepository.open()
+        return cards.cardPresentation(assertNotNull(cards.findGrpIdByNameAnyFace(name), name)).mechanicHelp.map { it.title }
+    }
+
+    @Test
+    fun `the glossary explains rules words inside sentences and lists`() {
+        assertEquals(listOf("Flying", "Vigilance", "Double strike", "Lifelink", "Indestructible", "Protection"), titles("Akroma's Will"))
+        assertEquals(listOf("Flying", "Ward"), titles("Miirym, Sentinel Wyrm"))
+        assertEquals(listOf("Haste", "Shroud", "Equip"), titles("Lightning Greaves"))
+        assertEquals(listOf("Mill"), titles("Aftermath Analyst"))
+        assertEquals(listOf("Flying", "First Strike", "Lifelink", "Protection"), titles("Baneslayer Angel"))
+        assertEquals(listOf("Treasure"), titles("Treasure Vault"))
+    }
+
+    @Test
+    fun `a printed explanation of a rules word moves in the card's own words`() {
+        val cards = ForgeCardRepository.open()
+        for ((name, title, words) in listOf(
+            Triple(
+                "An Offer You Can't Refuse",
+                "Treasure",
+                "They're artifacts with \"{T}, Sacrifice this token: Add one mana of any color.\"",
+            ),
+            Triple("Lightning Greaves", "Shroud", "It can't be the target of spells or abilities."),
+        )) {
+            val card = cards.cardPresentation(assertNotNull(cards.findGrpIdByNameAnyFace(name), name))
+            val help = card.mechanicHelp.single { it.title == title }
+            assertEquals(words, help.description)
+            assertTrue(assertNotNull(card.rulesText).startsWith(" ($words)", assertNotNull(help.reminderAt)), name)
+        }
+    }
+
+    @Test
+    fun `the glossary leaves alone names and lines whose brackets stay on the card`() {
+        for (name in listOf("Food Fight", "Aether Flash", "Blood Artist")) {
+            assertEquals(emptyList(), titles(name), name)
+        }
+        // Only the reminder says that foretelling costs {2}; "worthy" is a condition of this one card.
+        assertTrue("Foretell" !in titles("Delayed Blast Fireball"))
+        assertTrue("Equip" !in titles("Mjölnir, Hammer of Thor"))
+        assertEquals(listOf("Equip"), titles("Dragonfire Blade"))
+        // A list of colors is explained as a whole, never as its first color.
+        assertTrue("Protection" in titles("Oversoul of Dusk"))
+    }
+
     @Test
     fun `projects printed rules text for the inspected face`() {
         val cards = ForgeCardRepository.open()

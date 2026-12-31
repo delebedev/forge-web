@@ -99,6 +99,24 @@ test('every printed keyword follows its ability row, and printed metadata stays 
   expect(angel.keywords).toEqual(['Flying', 'Vigilance'])
 })
 
+test('a keyword the card only mentions stays explained while the card itself lacks it', () => {
+  const lord: CardMeta = {
+    ...meta,
+    keywords: [],
+    abilities: { 300124: { text: 'Creatures you control gain flying until end of turn.' } },
+  }
+  const decorate = permanentState([], new Map([[100, lord]]), new Map([[101, object]]))
+  const card = decorate({
+    ...object,
+    objectType: 1,
+    name: lord.name,
+    grpId: 100,
+    keywords: lord.keywords,
+    mechanicHelp: lord.mechanicHelp,
+  } as Parameters<typeof decorate>[0])
+  expect(card.mechanicHelp?.map((help) => help.keyword)).toEqual(['Flying'])
+})
+
 test('absent grant rows defeat persistent grants and help, without mutating printed metadata', () => {
   const grant: AnnotationInfo = {
     id: 1,
