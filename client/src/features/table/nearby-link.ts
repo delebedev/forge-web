@@ -58,30 +58,25 @@ export class NearbyLink {
         if (this.leaving) {
           return this.leaving()
         }
-        if (this.host) {
-          if (!this.hasDirect()) {
-            on.retrying(away)
-          }
-        } else {
-          this.detach(FORWARD_HOST)
-          on.retrying(away)
+        if (this.host && [...this.routes.values()].some((route) => route.independent)) {
+          return
         }
+        if (!this.host) {
+          this.detach(FORWARD_HOST)
+        }
+        on.retrying(away)
       },
       over: (reason) => {
         if (this.leaving) {
           return this.leaving(reason)
         }
-        if (this.host && reason === 'lost' && this.hasDirect()) {
+        if (this.host && reason === 'lost') {
           this.relay.open()
         } else {
           on.over(reason)
         }
       },
     })
-  }
-
-  private hasDirect() {
-    return [...this.routes.values()].some((route) => route.independent)
   }
 
   open() {

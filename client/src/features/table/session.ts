@@ -1,4 +1,5 @@
 /** What the table's page and its connection agree on. `TableRoom` provides it; the page draws it. */
+import type { GuestReturn } from './owned-save'
 import type { StartPair } from './nearby-pair'
 import type { TablePeople } from '@features/match/people'
 import type { TableCloseReason, TableDeck, TableFormat, TableState } from '@contract/table-wire'
@@ -22,6 +23,7 @@ export interface NearbyStatus {
 }
 
 export interface TableView {
+  forwardingUnavailable?: boolean
   nearby?: NearbyStatus
   /** `retrying`: the connection dropped and the page is getting it back. */
   link: 'connecting' | 'open' | 'retrying' | 'over'
@@ -49,6 +51,7 @@ export interface TableView {
 }
 
 export interface TableSession {
+  savedSeat?: GuestReturn
   pairNearby?: StartPair
   tryNearby?: () => void
   snapshot: () => TableView

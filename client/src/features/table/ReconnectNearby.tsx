@@ -12,12 +12,14 @@ export function ReconnectNearby({
   pair,
   onClose,
 }: {
-  table: TableState
+  table: TableState | { seat: number; game: number; host: string }
   pair: StartPair
   onClose: () => void
 }) {
-  const host = isHost(table)
-  const away = awayPlayers(table)
+  const live = 'seats' in table
+  const host = live && isHost(table)
+  const away = live ? awayPlayers(table) : []
+  const name = live ? hostName(table) : table.host
   const [seat, setSeat] = useState<number>()
   const [step, setStep] = useState<PairProgress | 'camera' | 'denied' | 'preparing'>()
   const attempt = useRef<ReturnType<StartPair>>(undefined)
@@ -70,7 +72,7 @@ export function ReconnectNearby({
                   </Button>
                 ))
               ) : (
-                <Button onClick={() => begin(table.you)}>Scan host code</Button>
+                <Button onClick={() => begin(live ? table.you : table.seat)}>Scan host code</Button>
               )}
             </>
           ) : Array.isArray(step) ? (
@@ -78,7 +80,7 @@ export function ReconnectNearby({
               <p>
                 {host
                   ? `Have ${player?.name} scan this code in Forge Nearby.`
-                  : `Show this reply to ${hostName(table)}. Keep it open until you reconnect.`}
+                  : `Show this reply to ${name}. Keep it open until you reconnect.`}
               </p>
               <RotatingCode frames={step} fail={fail} />
               {host && <Button onClick={() => setStep('camera')}>Scan reply</Button>}

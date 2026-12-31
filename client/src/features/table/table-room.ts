@@ -9,7 +9,8 @@ import {
 } from '@contract/table-wire'
 import { greStore } from '@engine/runtime/gre-store'
 import type { TablePeople } from '@features/match/people'
-import { OwnedLink, createOwnedTable } from './owned-link'
+import { savedGuest } from './owned-save'
+import { OwnedLink, createOwnedTable, cameraPairingSupported } from './owned-link'
 import { localStore } from '@shared/browser-storage'
 import type { CreateTableFn, TableEnd, TableLinkEnd, TableSession, TableView } from './session'
 import { featureGates } from '@shared/release/feature-gates'
@@ -64,6 +65,7 @@ export class TableRoom implements TableSession {
   private stopWatching?: () => void
   private finalBoard?: ReturnType<typeof setTimeout>
 
+  readonly savedSeat?: TableSession['savedSeat']
   readonly pairNearby?: OwnedLink['pairNearby']
 
   constructor(
@@ -90,6 +92,7 @@ export class TableRoom implements TableSession {
       {
         event: (event) => this.hear(event),
         packet: (seat, packet) => this.receive(seat, packet),
+        forwarding: (available) => this.update({ forwardingUnavailable: !available }),
         nearby: (nearby) => this.update({ nearby }),
         retrying: (hostUnavailable) => this.retrying(hostUnavailable),
         over: (reason) => {
@@ -99,14 +102,11 @@ export class TableRoom implements TableSession {
       },
       page,
     )
-    if (
-      this.link instanceof OwnedLink &&
-      typeof RTCPeerConnection !== 'undefined' &&
-      typeof CompressionStream !== 'undefined' &&
-      typeof DecompressionStream !== 'undefined' &&
-      typeof globalThis.navigator?.mediaDevices?.getUserMedia === 'function' &&
-      globalThis.crypto?.subtle
-    ) {
+    if (this.link instanceof OwnedLink && cameraPairingSupported()) {
+      const saved = savedGuest()
+      if (saved?.code === code && saved.as === as) {
+        this.savedSeat = saved
+      }
       this.pairNearby = this.link.pairNearby
     }
   }

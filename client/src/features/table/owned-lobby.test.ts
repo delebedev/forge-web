@@ -7,6 +7,9 @@ import {
   forgetHost,
   forgetSeat,
   guestTicket,
+  hasSavedTable,
+  rememberGame,
+  savedGuest,
   loadHost,
   ownedHostCode,
   storeHost,
@@ -109,6 +112,23 @@ test('the host saves the seat map and deal while guests see no deck lists or ret
   })
   first.room.command({ type: 'started', game: 1 })
   expect(first.guest(11)).toMatchObject({ you: 2, game: 1, stage: 'playing' })
+  rememberGame(identity.code, 2, first.guest(11))
+  expect(savedGuest()).toEqual({
+    code: identity.code,
+    as: 2,
+    seat: 2,
+    game: 1,
+    format: 'commander',
+    host: 'Ann',
+  })
+  expect(hasSavedTable(identity.code, 2)).toBe(true)
+  expect(hasSavedTable(identity.code, 3)).toBe(false)
+  expect(hasSavedTable('e'.repeat(40), 2)).toBe(false)
+  rememberGame(identity.code, 2, { ...first.guest(11), stage: 'lobby' })
+  expect(savedGuest()).toBeUndefined()
+  rememberGame(identity.code, 2, first.guest(11))
+  forgetSeat(identity.code, 3, ticket)
+  expect(savedGuest()?.seat).toBe(2)
   for (const { data } of first.sent) {
     const text = new TextDecoder().decode(data)
     for (const hidden of [ticket.credential, identity.secret, deck.list]) {
@@ -177,7 +197,7 @@ test('the attached connection owns the seat and async answers stay on that conne
   room.close(false)
 })
 
-test('one host save, independent seats per table and browser alias, no duplicate deal on reconnect', async () => {
+test('one host save, independent seats per table and browser alias', async () => {
   const settings = { name: 'Ana', format: 'draft' } as const
   const other = { ...identity, code: 'f'.repeat(40) }
   await createHost(identity, settings)
@@ -196,7 +216,6 @@ test('one host save, independent seats per table and browser alias, no duplicate
   room.command({ type: 'started', game: 1 })
   room.close(false)
   const restored = open()
-  restored.room.ready()
   expect(restored.events.filter((e) => e.type === 'deal')).toHaveLength(1)
   restored.join(1, ticket.credential, true)
   restored.room.command({ type: 'stop', game: 1 })

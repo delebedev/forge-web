@@ -452,6 +452,40 @@ test('a guest keeps the socket when it returns before the scanned channel opens'
   expect(Socket.last.take().peer).toBe(0)
 })
 
+test('the host opens locally before its socket and keeps the table after failed retries', async () => {
+  await createHost(
+    { code: scope.table, secret: 'c'.repeat(64) },
+    { name: 'Ann', format: 'constructed' },
+  )
+  const event = mock(() => {})
+  const over = mock(() => {})
+  const forwarding = mock((_available: boolean) => {})
+  const host = new OwnedLink(scope.table, 1, () => 0, {
+    event,
+    over,
+    forwarding,
+    packet: () => {},
+    retrying: () => {},
+  })
+  host.open()
+  try {
+    expect(event).toHaveBeenCalledTimes(1)
+    for (let i = 0; i <= triesEvery(3_000); i++) {
+      Socket.last.onclose({ code: 1006 })
+      jest.advanceTimersByTime(3000)
+    }
+    expect(over).not.toHaveBeenCalled()
+    expect(forwarding).toHaveBeenLastCalledWith(false)
+    Socket.last.event({ type: 'ready' })
+    expect(forwarding).toHaveBeenCalledWith(true)
+    expect(event).toHaveBeenCalledTimes(1)
+    host.command({ type: 'name', name: 'Host' })
+    expect(event).toHaveBeenCalledTimes(2)
+  } finally {
+    host.close()
+  }
+})
+
 test('a late scan cannot evict the player who already returned to the host by socket', async () => {
   const code = scope.table
   await createHost({ code, secret: 'c'.repeat(64) }, { name: 'Ann', format: 'constructed' })

@@ -19,6 +19,7 @@ import {
   ownedHostCode,
   forgetHost,
   confirmSeat,
+  rememberGame,
   forgetSeat,
   guestTicket,
   type GuestTicket,
@@ -34,6 +35,16 @@ import {
 
 const GuestView = TableStateSchema.extend({ nearby: z.boolean().optional() })
 const hostLock = (code: string) => 'forge-table-host:' + code
+
+export function cameraPairingSupported() {
+  return (
+    typeof RTCPeerConnection !== 'undefined' &&
+    typeof CompressionStream !== 'undefined' &&
+    typeof DecompressionStream !== 'undefined' &&
+    typeof globalThis.navigator?.mediaDevices?.getUserMedia === 'function' &&
+    !!globalThis.crypto?.subtle
+  )
+}
 
 export const createOwnedTable: CreateTableFn = async (format, name) => {
   try {
@@ -145,11 +156,11 @@ export class OwnedLink {
       const link = new NearbyLink(this.code, saved.secret, {
         nearby: this.on.nearby,
         canAnswer: (peer): boolean => host.canConnect(peer),
-        ready: () => host.ready(),
+        ready: () => this.on.forwarding?.(true),
         joined: (peer) => host.joined(peer),
         left: (peer) => host.left(peer),
         packet: (peer, data) => host.receive(peer, data),
-        retrying: this.on.retrying,
+        retrying: () => this.on.forwarding?.(false),
         over: (reason) => this.end(reason),
       })
       const host = new OwnedLobby(saved.lobby, link, {
@@ -166,7 +177,11 @@ export class OwnedLink {
       })
       this.host = host
       this.link = link
-      link.open()
+      // The lock establishes local ownership even when the forwarding service is down.
+      host.ready()
+      if (this.link === link) {
+        link.open()
+      }
       await hold
     })
   }
@@ -208,6 +223,7 @@ export class OwnedLink {
         }
         this.link?.allow(!!nearby)
         confirmSeat(this.code, this.as, ticket)
+        rememberGame(this.code, this.as, table)
         this.on.event({ type: 'table', table })
       } else {
         this.on.packet(HOST_SEAT, readTablePacket(data.slice().buffer).packet)

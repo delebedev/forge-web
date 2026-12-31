@@ -2,13 +2,12 @@
 import { tableInvite } from '@shared/table-invite'
 import { useEffect, useState, useSyncExternalStore, useLayoutEffect, type ReactNode } from 'react'
 import { validInviteCode } from './paste-invite'
-import { ownedHostCode } from './owned-save'
+import { ownedHostCode, savedGuest, hasSavedTable } from './owned-save'
 import { discardOwnedTable } from './owned-link'
-import { FriendStatusSchema } from '@contract/wire-schemas'
+import { friendAccess } from '@features/friends/friend-access'
 import { authStore } from '@shared/auth/auth'
 import { useRouter } from '@shared/router'
 import { AppShell } from '@shell/AppShell'
-import { readJson } from '@shared/api/decoding'
 import { createPod } from '@features/pod/pod-room'
 import { PodPage } from '@features/pod/PodPage'
 import { OpenTable } from './OpenTable'
@@ -33,12 +32,13 @@ export default function TableRoute({
   unavailable,
   children,
 }: Props) {
-  const enabled = useTablesEnabled()
+  const enabled = useTablesEnabled(code, as)
   if (enabled === undefined) {
     return null
   }
   const pod = !tableInvite && new URLSearchParams(location.search).has('pod')
-  if (!enabled || (code !== undefined && !validInviteCode(code, pod))) {
+  const returning = enabled === 'return' && !pod
+  if ((enabled !== true && !returning) || (code !== undefined && !validInviteCode(code, pod))) {
     return unavailable
   }
   if (code && pod) {
@@ -49,6 +49,8 @@ export default function TableRoute({
       <OpenTable
         create={createTable}
         savedHostCode={ownedHostCode()}
+        savedSeat={savedGuest()}
+        returnOnly={returning}
         discard={discardOwnedTable}
         pod={{
           create: createPod,
@@ -65,22 +67,18 @@ export default function TableRoute({
   )
 }
 
-function useTablesEnabled(): boolean | undefined {
-  const [enabled, setEnabled] = useState<boolean>()
+function useTablesEnabled(code: string | undefined, as: number) {
+  const [enabled, setEnabled] = useState<boolean | 'return'>()
   useEffect(() => {
     const abort = new AbortController()
-    void fetch('/api/friends/status', { signal: abort.signal, cache: 'no-store' })
-      .then(
-        async (response) => response.ok && (await readJson(response, FriendStatusSchema)).enabled,
-      )
-      .then(setEnabled)
-      .catch(() => {
-        if (!abort.signal.aborted) {
-          setEnabled(false)
-        }
-      })
+    void friendAccess('status', abort.signal).then((result) => {
+      if (!abort.signal.aborted) {
+        // A completed game clears the shortcut. The live lobby must survive deck navigation.
+        setEnabled(result === 'unreachable' ? (hasSavedTable(code, as) ? 'return' : false) : result)
+      }
+    })
     return () => abort.abort()
-  }, [])
+  }, [code, as])
   return enabled
 }
 
