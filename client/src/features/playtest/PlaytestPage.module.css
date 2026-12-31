@@ -9,14 +9,6 @@
   --playtest-end: max(var(--playtest-gutter), env(safe-area-inset-right));
 }
 
-.page .header {
-  padding-inline: var(--playtest-start) var(--playtest-end);
-}
-
-.header :global(.site-brand) {
-  gap: 9px;
-}
-
 .header :global(.site-brand span) {
   display: inline;
 }
@@ -63,7 +55,7 @@
   min-height: 138px;
   padding: 15px 17px;
   background: var(--public-surface);
-  font: 400 16px/1.65 ui-monospace, monospace;
+  font: 400 16px/1.65 var(--public-body);
 }
 
 .field::placeholder {
@@ -273,6 +265,25 @@
 
   .header :global(.site-brand) {
     font-size: 18px;
+    gap: 7px;
+  }
+}
+
+@media (max-width: 360px) {
+  .page .header {
+    padding-inline: 10px;
+  }
+}
+
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 500px) {
+  .page .header {
+    height: auto;
+    min-height: 0;
+    padding: var(--public-safe-top) calc(14px + env(safe-area-inset-right, 0px)) 0 calc(14px + env(safe-area-inset-left, 0px));
+  }
+
+  .header :global(.site-header-links) {
+    min-height: 44px;
   }
 }
 
