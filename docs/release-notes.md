@@ -102,6 +102,18 @@ and collects the evidence once per folder; each run lands in its own `run-<n>`:
 python3 tools/release/release_notes.py preview --tag deploy-<run id> --output <folder>
 ```
 
+### To do: short highlights
+
+The writer still packs several features into one highlight. On 31 December 2026 all three were paragraphs, and the
+maintainer replaced them by hand. A highlight should be one quick line about one thing:
+
+- Before: "On a landscape phone, tapping a card opens it and the action it offers, and you tap that action to play the
+  spell or use the ability. You can pinch or double-tap to zoom the battlefield, and touch devices get zone tabs to
+  inspect either player's zones."
+- After: "Pinch to zoom the battlefield on phones and tablets."
+
+Teach this with examples of `big` lines in `taste.json`, preview it on several large days, then delete this section.
+
 ## One fix, one line
 
 - `mark_same_fix` gives changes that link the same issue one `same_fix`, across Forge Web and Leyline.
