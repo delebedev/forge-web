@@ -22,6 +22,7 @@ export function optionalActionPrompt(message: GREToClientMessage): PromptFamily 
         tables,
         cardMeta,
         context.viewerSeatId,
+        context.persistentAnnotations,
       )
 
       const view: OptionalActionPromptView = {

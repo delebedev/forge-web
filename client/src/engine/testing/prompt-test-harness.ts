@@ -12,6 +12,7 @@ export function dispatchHost(overrides: Partial<GreDispatchHost> = {}): GreDispa
     gameStateId: () => 1,
     cardMeta: () => new Map(),
     tables: () => ({ objects: new Map(), zones: new Map(), players: new Map() }),
+    persistentAnnotations: () => [],
     viewerSeatId: () => 1,
     isSpectatorMode: () => false,
     canRespond: () => true,

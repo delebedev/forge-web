@@ -263,6 +263,7 @@ export class GreStore {
     gameStateId: () => this.gameStateId,
     cardMeta: () => this.cardMeta,
     tables: () => this.state.tables,
+    persistentAnnotations: () => this.state.persistentAnnotations.values(),
     viewerSeatId: () => this.viewerSeatId,
     isSpectatorMode: () => this.spectatorMode,
     canRespond: () => this.source?.canSend === true,
