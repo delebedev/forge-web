@@ -1,15 +1,16 @@
 # Forge Web
 
-> Free Magic: The Gathering against AI, in the browser.
+> Play Magic: The Gathering for free in your browser.
 
-Forge Web runs the Card-Forge rules engine in the browser. Anyone can play
-against AI without an account. Sign in with an email code to save decks and draft. Constructed play covers Standard and
-Commander. Imports resolve card names against the pinned
+Forge Web runs the Card-Forge rules engine in the browser. Play on a phone,
+tablet or computer without an account. Sign in with an email code to save
+decks and draft. Constructed play covers Standard and Commander. Imports resolve card names against the pinned
 Forge catalog. Catalog availability does not guarantee browser gameplay support.
 
 ## Public pages
 
 - [Home](https://forgeweb.app/): Start playing.
+- [Commander](https://forgeweb.app/commander): Play against three computer opponents or at a private table for two to four players.
 - [Changelog](https://forgeweb.app/changelog): Every update by date.
 - [About](https://forgeweb.app/about): Project background and contact details.
 - [Privacy](https://forgeweb.app/privacy): What the site keeps about players and games.
@@ -17,9 +18,6 @@ Forge catalog. Catalog availability does not guarantee browser gameplay support.
 
 ## Current limits
 
-- Sealed and the general puzzle browser are parked.
-- Built for desktop. Phone and tablet layouts are rougher.
-- Play is against AI; human multiplayer is not currently offered.
 - The rules engine runs in your browser. A server keeps accounts and saved decks.
 - Forge Web is not affiliated with or endorsed by Wizards of the Coast.
 

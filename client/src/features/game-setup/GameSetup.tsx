@@ -87,6 +87,8 @@ function useCurrentList(deck: DeckDetail | null, show: (deck: DeckDetail) => voi
 
 export function GameSetup({
   initialGameType = 'commander',
+  initialFourPlayer = false,
+  onDuel,
   onRetryBrowser,
   playerDeck,
   onChooseDeck,
@@ -101,6 +103,8 @@ export function GameSetup({
   browserAvailability,
 }: {
   initialGameType?: GameTypeId
+  initialFourPlayer?: boolean
+  onDuel?: () => void
   onRetryBrowser?: () => void
   playerDeck: DeckDetail | null
   onChooseDeck: (deck: DeckDetail) => void
@@ -125,7 +129,7 @@ export function GameSetup({
   const friends = useFriendAvailability(
     !tableInvite && !(session.config?.matchId && board.connected && !board.gameOver),
   )
-  const [fourPlayer, setFourPlayer] = useState(false)
+  const [fourPlayer, setFourPlayer] = useState(initialFourPlayer)
   const library = useDecksSnapshot()
   const accountScope = useAccountScope(library.accountId)
   const picked =
@@ -378,6 +382,9 @@ export function GameSetup({
                   onChange={(value) => {
                     trackSetupAction('change-table', { players: value === 'pod' ? 4 : 2 })
                     setFourPlayer(value === 'pod')
+                    if (value === 'duel') {
+                      onDuel?.()
+                    }
                   }}
                 />
               )}

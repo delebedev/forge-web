@@ -6,13 +6,20 @@ import { CuratedReplays } from '@features/replay/CuratedReplays'
 import '@shell/public-theme.css'
 import { cx } from '@shared/react/cx'
 import { LandingIntro } from './LandingIntro'
+import {
+  CommanderIntro,
+  COMMANDER_HEADING,
+  COMMANDER_SOLO_LABEL,
+  COMMANDER_SOLO_PATH,
+  INVITE_FRIENDS_LABEL,
+} from './CommanderIntro'
 import styles from './LandingPage.module.css'
 import { trackFriendClick, trackPlayWithoutAccount } from '@shared/observability/analytics'
 import { useFriendAvailability } from '@features/friends/use-friend-availability'
 
-export type LandingScreen = 'landing' | 'login' | 'about' | 'privacy'
+export type LandingScreen = 'landing' | 'commander' | 'login' | 'about' | 'privacy'
 
-/** One public shell keeps the replay mounted through landing, login, About and Privacy. */
+/** One public shell keeps the replay mounted across the public screens. */
 export function LandingPage({
   screen,
   login,
@@ -30,7 +37,9 @@ export function LandingPage({
   )
   const showingAbout = screen === 'about'
   const reading = showingAbout || screen === 'privacy'
-  const friendsAvailable = useFriendAvailability(screen === 'landing')
+  const commander = screen === 'commander'
+  const showingPlay = screen === 'landing' || commander
+  const friendsAvailable = useFriendAvailability(showingPlay)
   const main = useRef<HTMLElement>(null)
   // Every screen scrolls in the same element, which must stay mounted for the replay.
   useLayoutEffect(() => {
@@ -53,23 +62,30 @@ export function LandingPage({
   }
 
   return (
-    <div className={cx('public-theme', styles.page, screen === 'landing' && styles.home)}>
+    <div
+      className={cx(
+        'public-theme',
+        styles.page,
+        showingPlay && styles.home,
+        commander && styles.commander,
+      )}
+    >
       <SiteHeader onNavigate={follow}>
         <nav className="site-header-links" aria-label="Main navigation">
-          {screen === 'landing' && (
+          {showingPlay && (
             <a href="/puzzles" onClick={follow}>
               Puzzles
             </a>
           )}
           <a
-            className={screen === 'landing' ? styles.aboutLink : undefined}
+            className={showingPlay ? styles.aboutLink : undefined}
             href={showingAbout ? '/play/game' : '/about'}
             onClick={follow}
           >
             {showingAbout ? 'Play' : 'About'}
           </a>
         </nav>
-        {screen === 'landing' && (
+        {showingPlay && (
           <div className={styles.actions}>
             {friendsAvailable && (
               <a
@@ -77,7 +93,7 @@ export function LandingPage({
                 href="/play/friends"
                 onClick={() => trackFriendClick('landing')}
               >
-                Play with a friend
+                {commander ? INVITE_FRIENDS_LABEL : 'Play with a friend'}
               </a>
             )}
             {import.meta.env.MODE === 'board-review' && (
@@ -85,8 +101,19 @@ export function LandingPage({
                 Board review
               </a>
             )}
-            <a className="public-primary" href="/play/game" onClick={follow}>
-              Play a game
+            <a
+              className="public-primary"
+              href={commander ? COMMANDER_SOLO_PATH : '/play/game'}
+              onClick={follow}
+            >
+              {commander ? (
+                <>
+                  <span className={styles.fullPlayLabel}>{COMMANDER_SOLO_LABEL}</span>
+                  <span className={styles.shortPlayLabel}>Play solo</span>
+                </>
+              ) : (
+                'Play a game'
+              )}
             </a>
           </div>
         )}
@@ -133,14 +160,19 @@ export function LandingPage({
       {/* About ends with the full notice. */}
       {!showingAbout && (
         <footer className={styles.notice}>
-          {screen === 'landing' && (
+          {showingPlay && (
             <div className={styles.words}>
-              <h1>Play Magic in your browser</h1>
-              <LandingIntro follow={follow} />
+              <h1>{commander ? COMMANDER_HEADING : 'Play Magic in your browser'}</h1>
+              {commander ? <CommanderIntro /> : <LandingIntro follow={follow} />}
               <div className={styles.mobileAbout}>
                 <a href="/about" onClick={follow}>
                   About
                 </a>
+                {commander && (
+                  <a className={styles.compactPuzzles} href="/puzzles" onClick={follow}>
+                    Puzzles
+                  </a>
+                )}
                 {import.meta.env.MODE === 'board-review' && <a href="/dev/board">Board review</a>}
               </div>
             </div>

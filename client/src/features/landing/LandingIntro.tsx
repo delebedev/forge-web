@@ -4,7 +4,7 @@ export function LandingIntro({ follow }: { follow?: MouseEventHandler<HTMLAnchor
   return (
     <p>
       Test your deck against the computer. Play{' '}
-      <a href="/about#commander" onClick={follow}>
+      <a href="/commander" onClick={follow}>
         four-player Commander
       </a>
       . Free, no account needed.
