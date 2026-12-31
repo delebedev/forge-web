@@ -1,4 +1,5 @@
 import type { GateAnswer } from '@contract/feature-gates'
+import { deviceClass } from '@engine/worker/browser-runtime'
 import type { BrowserFailureSnapshot } from './browser-failure-snapshot'
 import { privateDocument } from './private-path'
 import { deviceId, deviceIdOrigin } from '../device-id'
@@ -441,6 +442,8 @@ export function trackGameResume(
     ...recoverySequenceData(detail.sequence),
     ...recoveryDecisionData(detail.decision),
     ...detail.gate,
+    // An iPad's browser calls itself a Mac's, so the fields of every event cannot tell them apart.
+    device_class: deviceClass(),
   })
 }
 

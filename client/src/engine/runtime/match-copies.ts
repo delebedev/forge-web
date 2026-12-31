@@ -51,11 +51,12 @@ export function copiesMatch(match?: GreStartConfig): boolean {
   return (match ? featureGates.forGame(statsId(match)) : featureGates).isOn('match_copies')
 }
 
-/** `game-resume`, with what this game's browser was given. */
-export const trackResume: typeof trackGameResume = (outcome, context, detail) => {
-  const gate = featureGates.forGame(context.statsId).field('match_copies')
-  trackGameResume(outcome, context, { gate, ...detail })
-}
+/** What an event says of the gate this game started with. */
+export const copiesGate = (game: string | undefined) =>
+  featureGates.forGame(game).field('match_copies')
+
+export const trackResume: typeof trackGameResume = (outcome, context, detail) =>
+  trackGameResume(outcome, context, { gate: copiesGate(context.statsId), ...detail })
 
 async function through(
   bytes: Uint8Array,

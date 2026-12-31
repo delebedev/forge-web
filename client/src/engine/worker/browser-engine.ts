@@ -570,8 +570,7 @@ export class BrowserEngine implements BrowserMatchHost {
     if (matchId && launch['matchId'] !== matchId) {
       throw new Error('Browser match identity mismatch')
     }
-    // A table's guests have a tape of their own; nothing restores one yet.
-    const tape = this.images && !friend ? new EngineTape() : null
+    const tape = this.images ? new EngineTape() : null
     return {
       matchId: launch['matchId'],
       source: this.attach(launch['matchId'], friend ?? null, tape),

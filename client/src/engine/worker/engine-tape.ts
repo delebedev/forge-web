@@ -20,15 +20,14 @@ export type EngineCopy = {
 const FRAME = 0
 const SENT = 1
 const NO_RANDOM = -1
+const HEAD = 13
 
-const isSent = (event: TapeEvent) => 'sent' in event
-
-/** How many inputs the engine had taken. */
+/** The inputs the engine had taken. */
 export const tapeInputs = (tape: TapeEvent[]): Uint8Array[] =>
   tape.flatMap((event) => ('sent' in event ? [event.sent] : []))
 
 export class EngineTape {
-  private events: TapeEvent[] = []
+  private readonly events: TapeEvent[]
 
   constructor(earlier: TapeEvent[] = []) {
     this.events = [...earlier]
@@ -54,13 +53,12 @@ export class EngineTape {
    */
   mark(): () => TapeEvent[] {
     const asked = this.events.length
-    return () => this.events.filter((event, index) => index < asked || !isSent(event))
+    return () => this.events.filter((event, index) => index < asked || 'frame' in event)
   }
 }
 
 /** One record per event: its kind, its length, where the random stream stood, its bytes. */
 export function encodeTape(tape: TapeEvent[]): Uint8Array<ArrayBuffer> {
-  const HEAD = 13
   const parts = tape.map((event) => ('sent' in event ? event.sent : event.frame))
   const out = new Uint8Array(parts.reduce((sum, { length }) => sum + HEAD + length, 0))
   const view = new DataView(out.buffer)
@@ -81,7 +79,7 @@ export function decodeTape(bytes: Uint8Array): TapeEvent[] {
   const tape: TapeEvent[] = []
   for (let at = 0; at < bytes.length;) {
     const kind = view.getUint8(at)
-    const from = at + 13
+    const from = at + HEAD
     const to = from + view.getUint32(at + 1)
     if (kind > SENT || to > bytes.length) {
       throw new Error('These bytes are not an engine tape')

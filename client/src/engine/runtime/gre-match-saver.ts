@@ -127,9 +127,8 @@ export class GreMatchSaver implements Required<
   private answer: { bytes: Uint8Array; checkpoint: SavedCheckpoint } | null = null
   private readonly requests = new Map<number, GREToClientMessage>()
   private writes: Promise<void> = Promise.resolve()
+  /** While it is set, storage may hold a copy of this match. */
   private copier: MatchCopier | null = null
-  /** Storage may hold a copy of this match. */
-  private copied = false
   /** Aborts the copy being written, so that a move never waits for one. */
   private copyWrite: AbortController | null = null
 
@@ -185,7 +184,6 @@ export class GreMatchSaver implements Required<
     if (!meta || !storage || copiesOver(meta.config.matchId)) {
       return
     }
-    this.copied = true
     const keep = async (copy: EngineCopy) => {
       const packed = await packCopy(copy)
       const write = new AbortController()
@@ -219,7 +217,6 @@ export class GreMatchSaver implements Required<
   private dropCopier(): void {
     this.copier?.stop()
     this.copier = null
-    this.copied = false
   }
 
   framesFolded(
@@ -375,7 +372,7 @@ export class GreMatchSaver implements Required<
     try {
       await write()
     } catch (error) {
-      if (!this.copied || error instanceof SavedMatchReplaced || this.meta !== meta) {
+      if (!this.copier || error instanceof SavedMatchReplaced || this.meta !== meta) {
         throw error
       }
       this.dropCopier()

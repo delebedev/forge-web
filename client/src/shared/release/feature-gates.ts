@@ -20,7 +20,7 @@ const GAME_WAIT_MS = 3000
 
 /** Which browsers may have a gate at all. A gate without a rule is open to every browser. */
 const ALLOWED: Partial<Record<GateName, () => boolean>> = {
-  // First rollout only; delete it to widen. A phone's memory for a second engine is unmeasured.
+  // For the first rollout; delete it to include phones, where the memory a copy takes is unmeasured.
   match_copies: () => deviceClass() !== 'phone',
 }
 

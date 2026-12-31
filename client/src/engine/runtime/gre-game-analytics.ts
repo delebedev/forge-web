@@ -15,7 +15,6 @@ import {
   type BoardWeightAnalytics,
   type GameMode,
 } from '@shared/observability/analytics'
-import { featureGates } from '@shared/release/feature-gates'
 import { telemetry } from '@shared/observability/telemetry'
 import { rememberConstructedOpponent } from '@shared/cards/previous-constructed-opponent'
 import {
@@ -25,6 +24,7 @@ import {
   type GameWaits,
   type HealthGame,
 } from './game-health'
+import { copiesGate } from './match-copies'
 import { liveMatchMarkers, type LiveMatchMarkers } from './browser-match-marker'
 import type { GreStoreObserver } from './gre-store-events'
 import { attemptVisibility } from './page-visibility'
@@ -317,7 +317,7 @@ export class GameAnalytics implements Required<
     trackGameFirstAction({
       ...this.gameContext,
       actionType,
-      gate: featureGates.forGame(this.gameContext.statsId).field('match_copies'),
+      gate: copiesGate(this.gameContext.statsId),
     })
   }
 

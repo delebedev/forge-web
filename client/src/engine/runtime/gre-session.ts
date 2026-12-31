@@ -68,7 +68,14 @@ import * as launch from './browser-launch'
 import { GameReleases } from './game-releases'
 import { commitRebuiltSave } from './gre-match-saver'
 import { untilAborted } from './saved-match-idb'
-import { copiesMatch, copiesOver, copyCutShort, endCopies, trackResume } from './match-copies'
+import {
+  copiesGate,
+  copiesMatch,
+  copiesOver,
+  copyCutShort,
+  endCopies,
+  trackResume,
+} from './match-copies'
 import { isHandshakeOnly, savedCopy, savedPlan } from './saved-match-plan'
 import {
   isSaveShort,
@@ -1025,7 +1032,12 @@ export class GreSessionStore {
     const trial =
       this.crossBuildResume && isCrossBuildSolo(saved) ? new ResumeTrial(saved) : undefined
     this.copied = this.copies(config)
-    const endReopening = this.reopenings.start(matchId, saved.attemptId, via, this.gateOf(config))
+    const endReopening = this.reopenings.start(
+      matchId,
+      saved.attemptId,
+      via,
+      copiesGate(statsId(config)),
+    )
     const outcome = await this.rebuildBrowser(config, this.savedPlans(saved), {
       saved,
       trial,
@@ -1537,10 +1549,6 @@ export class GreSessionStore {
         this.browserRecoveryController = null
       }
     }
-  }
-
-  private gateOf(config: GreStartConfig) {
-    return featureGates.forGame(statsId(config)).field('match_copies')
   }
 
   /** Nobody keeps a copy of this match, or one of it already went wrong. */
@@ -2176,7 +2184,7 @@ export class GreSessionStore {
       matchId,
       saved.attemptId,
       'crash',
-      this.gateOf(config),
+      copiesGate(statsId(config)),
     )
     const outcome = await this.rebuildBrowser(config, this.savedPlans(saved), {
       saved,

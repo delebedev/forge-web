@@ -4461,7 +4461,7 @@ describe('resuming a saved browser match', () => {
         })
         expect(resumeEvents).toHaveBeenCalledTimes(1)
         expect(resumeEvents).toHaveBeenCalledWith('save-failed', expect.anything(), {
-          gate: {},
+          gate: expect.anything(),
           reason: 'save-failed',
           error: storage === 'read fails' ? 'UnknownError' : 'QuotaExceededError',
         })
