@@ -6,10 +6,6 @@ import { Card } from '../../../shared/cards/Card'
 import { CardPreview } from './CardPreview'
 import { CardMechanicHelp } from '@shared/cards/CardMechanicHelp'
 import { CardReading, CatalogCardReading } from '@shared/cards/CardReading'
-import { CardIndex } from '@shared/cards/card-index'
-import { indexDraftCard } from '@shared/cards/catalog'
-import { catalogCardView } from '@shared/cards/catalog-card-view'
-import starterDeckFaces from '@engine/testing/starter-deck-faces.json'
 
 const bitingPalmNinja: CardView = {
   instanceId: 1,
@@ -324,16 +320,59 @@ export const RingBearer: Story = {
   },
 }
 
-const starterIndex = new CardIndex({ catalogVersion: 'story', sets: [], cards: starterDeckFaces })
+/** A printed card. A row whose explanation the card prints in brackets says where, as the engine does. */
+function printedCard(
+  card: Pick<CardView, 'name' | 'typeLine' | 'manaCost'> & { rulesText: string },
+  help: [title: string, description: string, cost?: string][],
+): CardView {
+  return {
+    ...bitingPalmNinja,
+    powerToughness: '',
+    keywords: [],
+    ...card,
+    mechanicHelp: help.map(([title, description, cost]) => {
+      const at = card.rulesText.indexOf(` (${description})`)
+      return { keyword: title, title, description, cost, ...(at >= 0 && { reminderAt: at }) }
+    }),
+  }
+}
+
 const starterCards = [
-  'Blighted Agent',
-  'Skithiryx, the Blight Dragon',
-  'Viral Drake',
-  "Raffine's Tower",
-  'Mask of Memory',
-  'Hearthhull, the Worldseed',
-  'Archangel of Thune',
-  'Four Knocks',
+  printedCard(
+    {
+      name: 'Blighted Agent',
+      typeLine: 'Creature — Phyrexian Human Rogue',
+      manaCost: '{1}{U}',
+      rulesText:
+        "Infect (This creature deals damage to creatures in the form of -1/-1 counters and to players in the form of poison counters.)\nBlighted Agent can't be blocked.",
+    },
+    [
+      [
+        'Infect',
+        'This creature deals damage to creatures in the form of -1/-1 counters and to players in the form of poison counters.',
+      ],
+    ],
+  ),
+  printedCard(
+    {
+      name: "Raffine's Tower",
+      typeLine: 'Land — Plains Island Swamp',
+      manaCost: '',
+      rulesText:
+        "({T}: Add {W}, {U}, or {B}.)\nRaffine's Tower enters tapped.\nCycling {3} ({3}, Discard this card: Draw a card.)",
+    },
+    [['Cycling', '{3}, Discard this card: Draw a card.', '{3}']],
+  ),
+  printedCard(
+    {
+      name: 'Mask of Memory',
+      typeLine: 'Artifact — Equipment',
+      manaCost: '{2}',
+      rulesText:
+        'Whenever equipped creature deals combat damage to a player, you may draw two cards. If you do, discard a card.\nEquip {1} ({1}: Attach to target creature you control. Equip only as a sorcery.)',
+    },
+    [['Equip', '{1}: Attach to target creature you control. Equip only as a sorcery.', '{1}']],
+  ),
 ]
 
 export const StarterDecks: Story = {
@@ -348,9 +387,9 @@ export const StarterDecks: Story = {
   },
   render: () => (
     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 340px)', gap: 12, padding: 12 }}>
-      {starterCards.map((name) => (
-        <div key={name} style={{ '--reading-face': '220px' } as CSSProperties}>
-          <CatalogCardReading card={catalogCardView(indexDraftCard(starterIndex.card(name)!))} />
+      {starterCards.map((card) => (
+        <div key={card.name} style={{ '--reading-face': '220px' } as CSSProperties}>
+          <CatalogCardReading card={card} />
         </div>
       ))}
     </div>

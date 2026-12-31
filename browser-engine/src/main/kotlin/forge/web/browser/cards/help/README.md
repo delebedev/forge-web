@@ -28,5 +28,5 @@ brackets, the position of that reminder. The page then lifts the reminder off th
 
 ## Adding an explanation
 
-Add it to the file for its kind, then run `StarterDeckReadingTest` with `UPDATE_STARTER_DECK_FACES=1` and read the
-change to `starter-deck-faces.json`: every callout on the nine Commander decks.
+Add it to the file for its kind, and one card that needs it to `CardMechanicHelpTest`. `StarterDeckReadingTest` reads
+every card in the Commander starter decks and fails if a new one leaves a keyword's reminder on the card.

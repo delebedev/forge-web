@@ -8,6 +8,7 @@ import { catalogCardView } from '@shared/cards/catalog-card-view'
 import { cardRulesPresentation } from '@shared/cards/card-rules'
 import { cardView } from './gre-card-view'
 import { reconcileEffectiveKeywords } from './effective-keywords'
+import type { MechanicHelp } from './gre-view-types'
 import { permanentState } from './permanent-state'
 
 const name = 'Parting Gust'
@@ -66,6 +67,55 @@ test('bad or legacy replay help cannot remove the historical text or add a panel
     const replay = cardView(object, [], transcriptCardMeta(bundle({ ...face, mechanicHelp })))!
     expect(cardRulesPresentation(replay, true)).toEqual({ rulesText, faces: [], mechanicHelp: [] })
   }
+})
+
+test('each matching reminder leaves the card, and one the card words differently stays', () => {
+  const infect =
+    'This creature deals damage to creatures in the form of -1/-1 counters and to players in the form of poison counters.'
+  const cycling = '{2}, Discard this card: Draw a card.'
+  const row = { version: 1, cost: null }
+  const flying = {
+    ...row,
+    keyword: 'Flying',
+    title: 'Flying',
+    description: "This creature can't be blocked except by creatures with flying or reach.",
+  }
+  const printed = `Flying\nInfect (${infect})\nCycling {2} (${cycling})`
+  const drake = {
+    ...face,
+    types: 'Creature',
+    rulesText: printed,
+    mechanicHelp: [
+      flying,
+      { ...row, keyword: 'Infect', title: 'Infect', description: infect, reminderAt: 13 },
+      {
+        ...row,
+        keyword: 'Cycling',
+        title: 'Cycling',
+        cost: '{2}',
+        description: cycling,
+        reminderAt: printed.indexOf(` (${cycling})`),
+      },
+    ],
+  }
+  const read = (meta: object, gained: MechanicHelp[] = []) => {
+    const card = cardView(object, [], transcriptCardMeta(bundle(meta)))!
+    const { rulesText, mechanicHelp } = cardRulesPresentation(
+      { ...card, mechanicHelp: [...(card.mechanicHelp ?? []), ...gained] },
+      true,
+    )
+    return [rulesText, mechanicHelp.map((item) => item.title)]
+  }
+  const all = ['Flying\nInfect\nCycling {2}', ['Flying', 'Infect', 'Cycling']]
+  expect(read(drake)).toEqual(all)
+  // Gaining what the card already prints explains nothing new.
+  expect(read(drake, [{ ...flying, description: 'Flying help.', granted: true }])).toEqual(all)
+  expect(read({ ...drake, rulesText: printed.replace('Draw a card', 'Draw two cards') })).toEqual([
+    'Flying\nInfect\nCycling {2} ({2}, Discard this card: Draw two cards.)',
+    ['Flying', 'Infect'],
+  ])
+  // Games saved before the explanations carry none.
+  expect(read({ ...drake, mechanicHelp: undefined })).toEqual([printed, []])
 })
 
 test('explicit loss, grants and copies do not move the original reminder', () => {
