@@ -335,6 +335,29 @@ test('Space still resolves after a mouse click on Hide stack', async ({ page }) 
   await expect(page.locator('#stack button')).toBeInViewport({ ratio: 1 })
 })
 
+test('a long effect fits the printed stack card while choosing a target', async ({ page }) => {
+  await render(page, 'engine-prompts--trigger-target', {
+    viewport: { width: 1080, height: 720 },
+    prefersReducedMotion: 'reduce',
+  })
+  const stack = page.getByRole('complementary', { name: 'Stack' })
+  const entry = stack.getByRole('button', { name: /^Electropotence/ })
+  const effect = entry.locator('[data-stack-face=ability]').getByText(/power to any target/)
+  await expect(effect).toBeVisible()
+  expect(await effect.evaluate((element) => element.scrollHeight <= element.clientHeight)).toBe(
+    true,
+  )
+  await expect(page.getByRole('button', { name: 'Hide stack' })).toBeInViewport({ ratio: 1 })
+  await expect(page.locator('#hint')).toHaveText('Tap a card or a life total.')
+
+  const memnite = page
+    .locator('[data-zone="battlefield"]')
+    .getByRole('button', { name: /^Memnite/ })
+  await expect(memnite).toHaveAttribute('aria-pressed', 'false')
+  await memnite.click()
+  await expect(page.locator('[data-phase="target"]')).toHaveAttribute('data-busy', 'true')
+})
+
 test.describe('Illustrated pod stack', () => {
   test.use({ hasTouch: true, isMobile: true })
   for (const target of ['spell', 'creature']) {
