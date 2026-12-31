@@ -6,6 +6,9 @@ export function bindBattlefieldZoom(
   draw: () => void,
   signal: AbortSignal,
 ) {
+  if (game.parentElement?.inert) {
+    return
+  }
   const field = game.querySelector<HTMLElement>('#field')!
   const table = game.querySelector<HTMLElement>('#table')!
   const button = document.createElement('button')
@@ -20,6 +23,11 @@ export function bindBattlefieldZoom(
   hint.id = 'pinch-tip'
   hint.setAttribute('role', 'status')
   hint.hidden = true
+  const rotate = document.createElement('button')
+  rotate.type = 'button'
+  rotate.id = 'rotate-table'
+  rotate.textContent = 'Turn sideways for more room · Dismiss'
+  rotate.onclick = () => rotate.remove()
   let timer = 0
   function teach() {
     clearTimeout(timer)
@@ -31,7 +39,7 @@ export function bindBattlefieldZoom(
     }, 2200)
   }
   button.setAttribute('aria-label', 'Zoom battlefield')
-  game.parentElement!.append(button, hint)
+  game.parentElement!.append(button, hint, rotate)
   let scale = 1,
     x = 0,
     y = 0,
@@ -71,7 +79,11 @@ export function bindBattlefieldZoom(
     { signal },
   )
   button.onclick = () => {
-    teach()
+    if (scale === 1) {
+      teach()
+    } else {
+      hint.hidden = true
+    }
     cancel()
     scale = scale > 1 ? 1 : 2
     x = (-table.clientWidth * (scale - 1)) / 2
@@ -171,6 +183,7 @@ export function bindBattlefieldZoom(
   signal.addEventListener('abort', () => {
     cancelAnimationFrame(frame)
     clearTimeout(timer)
+    rotate.remove()
     hint.remove()
     button.remove()
   })

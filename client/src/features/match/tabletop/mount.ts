@@ -235,6 +235,10 @@ export function mountSurface(
     if (!front()) {
       promptLayer.style.setProperty('--commands', game.querySelector('footer')!.offsetWidth + 'px')
     }
+    redraw()
+  }
+
+  function redraw() {
     updateBoard()
     drawLinks()
   }
@@ -483,7 +487,7 @@ export function mountSurface(
     signal,
   )
   const releaseGesture = gestures.release
-  bindBattlefieldZoom(game, releaseGesture, refresh, signal)
+  bindBattlefieldZoom(game, releaseGesture, redraw, signal)
 
   const observeLanes = observeTable(byId, wide, signal, {
     resize(entries) {

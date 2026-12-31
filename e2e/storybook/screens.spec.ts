@@ -1,4 +1,4 @@
-import { expect, test, type Locator, type Page } from '@playwright/test'
+import { devices, expect, test, type Locator, type Page } from '@playwright/test'
 import { observeStory, render } from './render'
 
 test.beforeEach(observeStory)
@@ -221,4 +221,33 @@ test('Escape lets a solo player inspect the board and keeps a friend result open
   await page.keyboard.press('Escape')
   await expect(result).toBeVisible()
   await expect(page.getByRole('button', { name: 'Return to result' })).toHaveCount(0)
+})
+
+test.describe('Touch battlefield', () => {
+  test.use({ hasTouch: true, isMobile: true, userAgent: devices['iPhone 13'].userAgent })
+
+  test('a short phone can zoom and read either graveyard without losing the table', async ({
+    page,
+  }) => {
+    await render(page, 'board--turn-start', {
+      viewport: { width: 852, height: 285 },
+      prefersReducedMotion: 'reduce',
+    })
+    const zoom = page.getByRole('button', { name: 'Zoom battlefield' })
+    await zoom.tap()
+    await expect(page.getByText('Pinch to zoom')).toBeVisible()
+    await page.getByRole('button', { name: 'Reset battlefield zoom' }).tap()
+    for (const [name, card] of [
+      [/^Your zones/, 'Giant Growth'],
+      [/^Opponent zones/, 'Opt'],
+    ] as const) {
+      await page.getByRole('button', { name }).tap()
+      const zones = page.getByRole('dialog', { name: /zones$/ })
+      await zones.getByRole('button', { name: /^Graveyard/ }).tap()
+      await zones.getByRole('button', { name: card }).tap()
+      await page.getByRole('button', { name: 'Back to zones' }).tap()
+      await zones.getByRole('button', { name: 'Return to table' }).tap()
+      await expect(zoom).toBeVisible()
+    }
+  })
 })

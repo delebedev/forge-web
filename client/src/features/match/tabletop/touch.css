@@ -1,5 +1,5 @@
 @media (orientation:landscape) and (max-height:589px) {
- body.match-route #app {padding-inline:0!important}
+ body.match-route #app:has([data-board]) {padding-inline:0!important}
  [data-board] .tabletop-surface #game {
   margin-inline:0;
   --left:env(safe-area-inset-left);--right:env(safe-area-inset-right);
@@ -34,8 +34,8 @@
  #game #enemy-info {max-width:23%}
  #game #enemy-info button {font-size:11px}
  #game .opponent-field .row {padding-inline:0}
- #game #prompt:not([role=dialog]) #palm {margin-inline:calc(var(--left) + clamp(138px,17%,190px)) calc(var(--right) + max(184px,var(--commands,184px) + 18px))}
- #game #prompt:not([role=dialog]) #decision {width:calc(clamp(138px,17%,190px) - 14px);margin-right:0;grid-template-columns:48px minmax(0,1fr)}
+ #game #prompt:not([role=dialog]) #palm {margin-inline:calc(var(--left) + clamp(154px,20%,190px)) calc(var(--right) + max(184px,var(--commands,184px) + 18px))}
+ #game #prompt:not([role=dialog]) #decision {width:calc(clamp(154px,20%,190px) - 14px);margin-right:0;grid-template-columns:48px minmax(0,1fr)}
  #game #own-zones {min-width:0;max-width:100%;overflow:hidden}
  #game #prompt:not([role=dialog]) #palm {translate:0 1px}
  #inspect[open] {
@@ -61,7 +61,7 @@
  #inspect #use-card,#inspect #to-combat {bottom:calc(66px + env(safe-area-inset-bottom));background:#efab89;color:#221911}
  #game #look {display:none}
 }
-#magnify {position:absolute;left:calc(6px + env(safe-area-inset-left));bottom:calc(34% + 48px);z-index:35;border:1px solid #ffffff50;background:#211e1bef;color:#ffc29d;border-radius:10px;min-height:41px;width:44px;font:600 15px system-ui;touch-action:manipulation}
+#magnify {position:absolute;left:calc(6px + env(safe-area-inset-left));bottom:calc(34% + 48px);z-index:9;touch-action:manipulation}
 #game[data-magnified] #table {overflow:visible;clip-path:inset(0 0 calc(-1 * var(--zoom-extra,0px)) 0)}
 #game[data-magnified] #field {touch-action:none}
 #game[data-magnified] :is(.row,.lands) {touch-action:none}
@@ -208,6 +208,7 @@
 }
 #zone-list nav, #zone-list .zone-note {display:none}
 @media (pointer:coarse), (max-width:599px), (orientation:landscape) and (max-height:589px) {
+#zones[data-known] #zone-list [data-list] > :not([data-hand]) {display:none}
 #zones:not([data-known]) #zone-list [data-list] section:not([data-current]) {display:none}
 #zone-list .zone-note {display:block}
 #zones[open]:not([data-pile]) {
@@ -257,3 +258,15 @@
  #game .opponent-heading .seat small {display:none}
  #game .opponent-heading .phone-name {font-size:13px}
 }
+
+#rotate-table {display:none}
+@media (orientation:portrait) and (max-width:599px) and (pointer:coarse) {
+ .tabletop-surface[data-phase=priority]:not(:has(#answers [data-surface], #game[inert])) #rotate-table {
+   display:block;position:absolute;top:50%;left:50%;translate:-50% -50%;z-index:8;
+   width:max-content;max-width:94%;border:1px solid var(--line);border-radius:8px;
+   padding:10px 14px;min-height:44px;background:var(--stock);color:var(--ink);
+   font:500 14px/1.25 var(--public-body);
+ }
+}
+[data-watch-only] :is(#magnify,#rotate-table),[data-result] ~ #magnify,
+[data-board]:has([data-result]) :is(#magnify,#rotate-table) {display:none}
