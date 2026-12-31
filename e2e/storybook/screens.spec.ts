@@ -520,6 +520,40 @@ test.describe('Touch battlefield', () => {
     await expect(log).toHaveText('Play Forest, Use Mountain')
   })
 
+  test('phone landscape shows borrowed control and expiry on first inspection', async ({
+    page,
+  }) => {
+    await render(page, 'live-board--permanent-effects', {
+      viewport: deviceProfiles.iphone.screen,
+      deviceProfile: 'iphone',
+      prefersReducedMotion: 'reduce',
+    })
+    const dialog = page.getByRole('dialog', { name: 'Card details' })
+    // The story ends by opening a different permanent's attachment.
+    const back = dialog.getByRole('button', { name: 'Return to table' })
+    await back.tap()
+    await page.getByRole('button', { name: /^Hopeful Initiate,/ }).tap()
+
+    const face = dialog.getByRole('complementary', { name: 'Hopeful Initiate inspection' })
+    const owner = dialog.getByText('Owned by Opponent', { exact: true })
+    const controller = dialog.getByText('Controlled by you', { exact: true })
+    const source = dialog.getByText('Claim the Firstborn', { exact: true })
+    const duration = dialog.getByText(/until end of turn/)
+    for (const detail of [owner, controller, source, duration, back]) {
+      await expect(detail).toBeInViewport({ ratio: 1 })
+    }
+    const card = (await face.boundingBox())!
+    const effect = (await duration.boundingBox())!
+    const dismiss = (await back.boundingBox())!
+    expect(effect.x).toBeGreaterThan(card.x + card.width)
+    expect(effect.y + effect.height).toBeLessThan(dismiss.y)
+    expect(dismiss.x + dismiss.width).toBeLessThanOrEqual(
+      deviceProfiles.iphone.screen.width - deviceProfiles.iphone.insets.right,
+    )
+    await back.tap()
+    await expect(dialog).toBeHidden()
+  })
+
   for (const [price, symbols] of [
     ['discount', [/\bms-1\b/, /\bms-r\b/, /\bms-r\b/]],
     ['commander tax', [/\bms-4\b/, /\bms-r\b/, /\bms-r\b/]],
@@ -549,11 +583,34 @@ test.describe('Touch battlefield', () => {
     await page.locator('[data-card^=Otawara]').first().tap()
     const use = page.locator('#use-card')
     await expect(use).toContainText('Return target artifact')
-    await expect(use.locator(':scope > span:last-child .cost i')).toHaveClass([
-      /\bms-2\b/,
-      /\bms-u\b/,
-    ])
+    const price = use.getByRole('img', { name: '{2}{U}' })
+    await expect(price.locator('.cost i')).toHaveClass([/\bms-2\b/, /\bms-u\b/])
+    await expect(price).toBeInViewport({ ratio: 1 })
     await expect(use).toBeInViewport({ ratio: 1 })
+    const cost = (await price.boundingBox())!
+    const button = (await use.boundingBox())!
+    expect(cost.y + cost.height).toBeLessThanOrEqual(button.y + button.height)
+    await use.tap({ trial: true })
+  })
+
+  test('a long mana price fits below Cast on a short phone', async ({ page }) => {
+    await render(page, 'touch-actions--inspection-prices', {
+      viewport: { width: 667, height: 320 },
+      args: 'price:ten pips',
+    })
+    await page.getByRole('button', { name: 'Cast Progenitus', exact: true }).tap()
+    const use = page.getByRole('dialog', { name: 'Card details' }).getByRole('button', {
+      name: /^Cast Progenitus ·/,
+    })
+    const label = use.getByText('Cast', { exact: true })
+    const price = use.getByRole('img', { name: '{W}{W}{U}{U}{B}{B}{R}{R}{G}{G}' })
+    await expect(label).toBeInViewport({ ratio: 1 })
+    await expect(price).toBeInViewport({ ratio: 1 })
+    const title = (await label.boundingBox())!
+    const cost = (await price.boundingBox())!
+    const button = (await use.boundingBox())!
+    expect(title.y + title.height).toBeLessThanOrEqual(cost.y)
+    expect(cost.x + cost.width).toBeLessThanOrEqual(button.x + button.width)
     await use.tap({ trial: true })
   })
 
