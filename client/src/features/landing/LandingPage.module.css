@@ -9,7 +9,7 @@
 .actions { margin-left: auto; display: flex; align-items: center; gap: 20px; }
 .actions :global(.public-primary) { display: flex; align-items: center; justify-content: center; box-sizing: border-box; min-height: 44px; padding: 0 18px; font-size: 15px; }
 .secondary { display: flex; align-items: center; min-height: 44px; color: var(--public-text); font: 600 14px var(--public-body); text-decoration: none; }
-.shortPlayLabel, .compactPuzzles { display: none; }
+.shortPlayLabel, .compactPuzzles, .words .shortIntro { display: none; }
 .commander .actions { white-space: nowrap; }
 .secondary:hover { color: var(--public-accent); }
 .home .notice { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 10px 2%; height: auto; line-height: 1.4; }
@@ -47,8 +47,12 @@
   .words h1 { font-size: 18px; }
   .words p { text-wrap: balance; }
   .words a { white-space: nowrap; }
-}
-@media (max-width: 400px) {
+  .commander .words { display: grid; grid-template-columns: 1fr auto; align-items: center; width: 100%; column-gap: 8px; }
+  .commander .words h1 { font-size: clamp(16px, 4.7vw, 18px); }
+  .commander .words p { display: none; }
+  .commander .words .shortIntro { display: block; grid-column: 1 / -1; font-size: 14px; }
+  .commander .mobileAbout { grid-area: 1 / 2; gap: 14px; font-size: 12px; }
+  .commander .mobileAbout a { display: flex; align-items: center; min-height: 32px; color: var(--public-muted); text-decoration: none; }
   .commander :global(.site-header-links) { display: none; }
   .compactPuzzles { display: inline; }
 }

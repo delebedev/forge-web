@@ -163,7 +163,18 @@ export function LandingPage({
           {showingPlay && (
             <div className={styles.words}>
               <h1>{commander ? COMMANDER_HEADING : 'Play Magic in your browser'}</h1>
-              {commander ? <CommanderIntro /> : <LandingIntro follow={follow} />}
+              {commander ? (
+                <>
+                  <CommanderIntro />
+                  <p className={styles.shortIntro}>
+                    Face three computer opponents or invite friends.
+                    <br />
+                    Free for 2–4 players. No account needed.
+                  </p>
+                </>
+              ) : (
+                <LandingIntro follow={follow} />
+              )}
               <div className={styles.mobileAbout}>
                 <a href="/about" onClick={follow}>
                   About
