@@ -73,6 +73,7 @@ import {
   copiesMatch,
   copiesOver,
   copyCutShort,
+  countCopiesOver,
   endCopies,
   trackResume,
 } from './match-copies'
@@ -1402,7 +1403,7 @@ export class GreSessionStore {
               ? { engineCopy: 'load-failed' }
               : { engineCopy: 'replay-failed', copyReason: recoveryReason },
         )
-        endCopies(statsId(config)!)
+        endCopies(statsId(config)!, 'return-failed')
         engine.dispose()
         engine = this.browserEngineFactory(
           this.onBrowserEvent,
@@ -1563,6 +1564,11 @@ export class GreSessionStore {
   private keepCopies(engine: BrowserEngine, source: BrowserMatch['source'], rebuilt = false): void {
     if (engine.images) {
       this.store.saver.copyWith(() => engine.copyMatch(source), rebuilt)
+    } else if (this.copied) {
+      const game = this.config && statsId(this.config)
+      if (game) {
+        countCopiesOver(game)
+      }
     }
   }
 

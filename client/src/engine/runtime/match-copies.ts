@@ -8,6 +8,7 @@ import {
 } from '@engine/worker/engine-tape'
 import { statsId, trackGameResume, type EngineCopyUse } from '@shared/observability/analytics'
 import { featureGates } from '@shared/release/feature-gates'
+import { deviceClass } from '../worker/browser-runtime'
 import type { GreStartConfig } from './start'
 import type { SavedMatch } from './saved-match'
 
@@ -35,11 +36,57 @@ const over = (game: string) => `over ${game}`
 export const copyCutShort = (game: string | undefined) =>
   game !== undefined && localStore.getItem(COPYING_KEY) === game
 
+/** Why a game got no more copies. `earlier`: something ended them before this page took the game. */
+type CopiesEnd =
+  'page-died' | 'engine-stopped' | 'not-kept' | 'save-needs-room' | 'return-failed' | 'earlier'
+
+/** What copying did in one game while this page ran it. */
+type CopyTally = {
+  game: string
+  taken: number
+  refused: number
+  refusal?: string
+  ms: number
+  longestMs: number
+  ended?: CopiesEnd
+}
+let tally: CopyTally | undefined
+
+function tallyOf(game: string): CopyTally {
+  if (tally?.game !== game) {
+    tally = { game, taken: 0, refused: 0, ms: 0, longestMs: 0 }
+  }
+  return tally
+}
+
+/** What `game-complete` says of the copies of this game: nothing when it was never to be copied. */
+export const copyFields = (game: string | undefined) =>
+  game === undefined || tally?.game !== game
+    ? {}
+    : {
+        copies: tally.taken,
+        copies_refused: tally.refused,
+        // The engine's own words: where it stood, never a card or a name.
+        ...(tally.refusal ? { copy_refusal: tally.refusal.slice(0, 80) } : {}),
+        copy_ms: Math.round(tally.ms),
+        copy_longest_ms: Math.round(tally.longestMs),
+        ...(tally.ended ? { copies_ended: tally.ended } : {}),
+        device_class: deviceClass(),
+      }
+
 /** A copy of this game went wrong: the rest of it plays on engines that cannot be copied. */
 export const copiesOver = (game: string | undefined) =>
   game !== undefined && (copyCutShort(game) || localStore.getItem(COPYING_KEY) === over(game))
 
-export const endCopies = (game: string) => localStore.setItem(COPYING_KEY, over(game))
+/** This page goes on with a game that gets no more copies. */
+export function countCopiesOver(game: string): void {
+  tallyOf(game).ended ??= copyCutShort(game) ? 'page-died' : 'earlier'
+}
+
+export function endCopies(game: string, why: CopiesEnd): void {
+  tallyOf(game).ended = why
+  localStore.setItem(COPYING_KEY, over(game))
+}
 
 /**
  * Whether to copy this match. A deck check starts the engine before its game exists, so it asks
@@ -131,6 +178,7 @@ export class MatchCopier {
     this.keep = keep
     this.deciding = deciding
     this.turn = turn
+    tallyOf(game)
     this.wait()
   }
 
@@ -169,9 +217,20 @@ export class MatchCopier {
     // A page that is left did not die over the copy.
     globalThis.addEventListener?.('pagehide', ended)
     let taken = false
+    const count = tallyOf(this.game)
+    const startedAt = performance.now()
     try {
       const copy = await this.take()
       taken = true
+      const ms = performance.now() - startedAt
+      count.ms += ms
+      count.longestMs = Math.max(count.longestMs, ms)
+      if ('refused' in copy) {
+        count.refused++
+        count.refusal = copy.refused
+      } else {
+        count.taken++
+      }
       if ('image' in copy && !this.stopped) {
         await this.keep(copy)
         this.copiedTurn = turn
@@ -182,7 +241,9 @@ export class MatchCopier {
       // cannot pack or store a copy. No later engine of this match is copied either way.
       this.stop()
       if (taken) {
-        endCopies(this.game)
+        endCopies(this.game, 'not-kept')
+      } else {
+        count.ended ??= 'engine-stopped'
       }
     } finally {
       globalThis.removeEventListener?.('pagehide', ended)

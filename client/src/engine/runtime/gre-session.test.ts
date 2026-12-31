@@ -179,7 +179,7 @@ it('asks once per match whether to copy its engine, and replaces one of the othe
     await session.checkDecklist('60 Forest', 'constructed', false)
     expect(await play({})).toBe(true)
     expect(engines).toHaveLength(1)
-    endCopies('stats-broken')
+    endCopies('stats-broken', 'not-kept')
     expect(await play({ attemptId: 'broken' })).toBe(false)
     expect(engines[0]!.dispose).toHaveBeenCalled()
     expect(await play({})).toBe(true)
@@ -4055,7 +4055,7 @@ describe('resuming a saved browser match', () => {
       // The game goes on under another match id, and still gets no copies.
       const stopped = session.config!.matchId!
       const game = analytics.statsId(session.config!)!
-      endCopies(game)
+      endCopies(game, 'not-kept')
       expect(await session.recoverBrowser()).toBe(true)
       expect(session.config!.matchId).not.toBe(stopped)
       expect(analytics.statsId(session.config!)).toBe(game)

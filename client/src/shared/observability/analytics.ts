@@ -770,10 +770,13 @@ export function trackGameComplete(
     /** The page was hidden when the game ended. */
     hidden?: boolean
     board?: BoardWeightAnalytics
+    /** What copying the engine did in this game (docs/analytics.md, engine copies). */
+    copies?: Record<string, string | number>
   } & ExecutionAnalyticsContext &
     OpponentAnalytics,
 ): void {
   const data: AnalyticsProps = {
+    ...props.copies,
     mode: props.mode,
     gameType: props.gameType,
     result: props.result,

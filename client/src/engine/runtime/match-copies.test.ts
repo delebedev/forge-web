@@ -8,6 +8,8 @@ import {
   copiesMatch,
   copiesOver,
   copyCutShort,
+  copyFields,
+  countCopiesOver,
   endCopies,
   MatchCopier,
   packCopy,
@@ -77,8 +79,9 @@ const calm = () => new Promise((resolve) => setTimeout(resolve, 350))
 function copier(
   take: () => Promise<EngineCopy | { refused: string }>,
   keep = mock(async () => {}),
+  game = 'match-a',
 ) {
-  const made = new MatchCopier('match-a', take, keep)
+  const made = new MatchCopier(game, take, keep)
   copiers.push(made)
   return { made, keep }
 }
@@ -140,6 +143,7 @@ it('tries the next decision after a refusal, and stops once a copy cannot be kep
     mock(async () => {
       throw new DOMException('full', 'QuotaExceededError')
     }),
+    'match-r',
   )
   made.received(1, true)
   await calm()
@@ -152,8 +156,38 @@ it('tries the next decision after a refusal, and stops once a copy cannot be kep
   expect(take).toHaveBeenCalledTimes(2)
   expect(keep).toHaveBeenCalledTimes(1)
   // Nothing died: the page only has no room.
-  expect(copiesOver('match-a')).toBe(true)
-  expect(copyCutShort('match-a')).toBe(false)
+  expect(copiesOver('match-r')).toBe(true)
+  expect(copyCutShort('match-r')).toBe(false)
+  expect(copyFields('match-r')).toMatchObject({
+    copies: 1,
+    copies_refused: 1,
+    copy_refusal: 'busy',
+    copies_ended: 'not-kept',
+    device_class: 'desktop',
+  })
+  expect(copyFields('match-a')).toEqual({})
+  localStore.removeItem('forge:gre:copying')
+})
+
+it('tells of a pause, and of copies that ended on an earlier page', async () => {
+  const { made } = copier(
+    async () => {
+      await new Promise((resolve) => setTimeout(resolve, 30))
+      return copy
+    },
+    undefined,
+    'match-c',
+  )
+  made.received(1, true)
+  await calm()
+  await calm()
+  const { copy_ms, copy_longest_ms, ...rest } = copyFields('match-c') as Record<string, unknown>
+  expect(rest).toEqual({ copies: 1, copies_refused: 0, device_class: 'desktop' })
+  expect(copy_ms).toBeGreaterThanOrEqual(29)
+  expect(copy_longest_ms).toBe(copy_ms)
+  localStore.setItem('forge:gre:copying', 'match-d')
+  countCopiesOver('match-d')
+  expect(copyFields('match-d')).toMatchObject({ copies: 0, copies_ended: 'page-died' })
   localStore.removeItem('forge:gre:copying')
 })
 
@@ -163,7 +197,7 @@ it('leaves the end of copies standing when a copy under way finishes after it', 
   made.received(1, true)
   await calm()
   made.stop()
-  endCopies('match-a')
+  endCopies('match-a', 'not-kept')
   end(copy)
   await calm()
   expect(copiesOver('match-a')).toBe(true)

@@ -378,7 +378,7 @@ export class GreMatchSaver implements Required<
         throw error
       }
       this.dropCopier()
-      endCopies(statsId(meta.config)!)
+      endCopies(statsId(meta.config)!, 'save-needs-room')
       await this.storage!.saveCopy(meta.attemptId, null).catch(() => {})
       await write().catch((second: unknown) => {
         // No match at all after a storage error: it was lost with it, not replaced by another page.
