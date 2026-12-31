@@ -135,6 +135,11 @@ export interface GameInput {
    * message that answers no prompt; see {@link InputFeed}.
    */
   afterFrames: number
+  /**
+   * The highest message id the engine had sent to any seat by then, when known. Ids count over the whole table, so
+   * this also places a message among frames only a guest received. It replaces `afterFrames`.
+   */
+  afterMessage?: number
   /** The client message in base64, as the parity recorder's inputs file holds it. */
   payload: string
   seat?: number
@@ -251,20 +256,24 @@ function messageIds(payload: string): number[] {
  * it answers (its `respId`), whichever frame carried it. The recorder's frame count is not a key for answers: it
  * counts the JVM's deliveries, and the JVM's threads may split one delivery that the single-threaded module sends
  * as one frame, so a count can name a frame the module never emits. A message that answers no prompt (the
- * bootstrap, a concede) goes once the module has emitted as many frames as the recorder had seen.
+ * bootstrap, a concede) goes once the module has emitted the last message the recorder had seen, or as many frames
+ * when the recording does not name that message.
  */
 export class InputFeed {
   private readonly inputs: GameInput[]
   private readonly prompts: number[]
-  private readonly lastAnswer: number
+  private readonly lastById: number
   private readonly seen = new Map([1, 2, 3, 4].map((seat) => [seat, new Set<number>()]))
   private frames = 0
+  private lastMessage = 0
   private next = 0
 
   constructor(inputs: GameInput[]) {
     this.inputs = inputs
     this.prompts = inputs.map((input) => answeredPrompt(input.payload))
-    this.lastAnswer = this.prompts.reduce((last, prompt, index) => (prompt ? index : last), -1)
+    this.lastById = inputs
+      .map((input, index) => this.prompts[index] > 0 || input.afterMessage !== undefined)
+      .lastIndexOf(true)
   }
 
   /** Notes a frame the module emitted. */
@@ -273,12 +282,13 @@ export class InputFeed {
     if (seat === 1) {
       this.frames++
     }
-    // Once no answer is left to send, the frames need no decoding (an AI-vs-AI game sends only its bootstrap).
-    if (this.next > this.lastAnswer) {
+    // Once no message waits for an id, the frames need no decoding (an AI-vs-AI game sends only its bootstrap).
+    if (this.next > this.lastById) {
       return
     }
     for (const id of messageIds(payload)) {
       this.seen.get(seat)?.add(id)
+      this.lastMessage = Math.max(this.lastMessage, id)
     }
   }
 
@@ -298,17 +308,24 @@ export class InputFeed {
     }
     const prompt = this.prompts[this.next]
     const input = `input ${this.next + 1} of ${this.inputs.length}`
-    return prompt
-      ? `${input} waits for prompt ${prompt} (recorded after frame ${this.inputs[this.next].afterFrames})`
-      : `${input} waits for frame ${this.inputs[this.next].afterFrames}`
+    const { afterFrames, afterMessage } = this.inputs[this.next]
+    if (prompt) {
+      return `${input} waits for prompt ${prompt} (recorded after frame ${afterFrames})`
+    }
+    return afterMessage === undefined
+      ? `${input} waits for frame ${afterFrames}`
+      : `${input} waits for message ${afterMessage}`
   }
 
   private ready(index: number): boolean {
     const prompt = this.prompts[index]
     const input = this.inputs[index]
-    return prompt
-      ? this.seen.get(input.seat ?? 1)?.has(prompt) === true
-      : this.frames >= input.afterFrames
+    if (prompt) {
+      return this.seen.get(input.seat ?? 1)?.has(prompt) === true
+    }
+    return input.afterMessage === undefined
+      ? this.frames >= input.afterFrames
+      : this.lastMessage >= input.afterMessage
   }
 }
 
