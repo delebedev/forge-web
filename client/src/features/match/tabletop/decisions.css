@@ -158,10 +158,10 @@
 
 /* Face choices share the available width. Keep their captions and focus targets in the same scrollable row. */
 @media (orientation:landscape) {
-  #answers .casting:is([data-kind=selectN],[data-kind=order]):not([data-beside]):has(.pick-list:not([data-text])) {
+  #answers .casting:not([data-beside]):has(.pick-list[data-card-row]) {
     :is(.decision-body,.pick-scroll,.pick-face) { touch-action:pan-x pan-y }
     .pick-scroll { scrollbar-width:thin; scroll-snap-type:x proximity }
-    .pick-list:not([data-text],[data-count="1"],[data-count="2"]) {
+    .pick-list[data-card-row] {
       --choice-count:6;
       --choice-gap:clamp(12px,1.35vw,20px);
       --choice-card-width:clamp(
@@ -178,7 +178,7 @@
   }
 }
 @media (orientation:landscape) and (min-width:920px) and (min-height:590px) {
-  #answers .casting:is([data-kind=selectN],[data-kind=order]):not([data-beside]):has(.pick-list:not([data-text],[data-count="1"],[data-count="2"])) {
+  #answers .casting:not([data-beside]):has(.pick-list[data-card-row]) {
     width:min(calc(100% - 40px),1550px);
     &:has(.decision-source)[open] {
       grid-template-columns:minmax(0,1fr) var(--source-width);
@@ -188,7 +188,7 @@
   }
 }
 @media (orientation:portrait) and (min-width:601px) {
-  .casting:is([data-kind=selectN],[data-kind=order]):not([data-beside]) .pick-list[data-count="5"]:not([data-text]) {
+  .casting:not([data-beside]) .pick-list[data-card-row][data-count="5"] {
     --choice-card-width:calc((100% - 36px) / 3);
     width:min(100%,596px); margin-inline:auto; gap:16px 18px;
   }

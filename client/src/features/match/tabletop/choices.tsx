@@ -16,6 +16,7 @@ import { Decision } from './decision'
 import { card, type Card } from './cards'
 
 const FILTER_THRESHOLD = 8
+const MAX_SEARCH_ROW_CARDS = 6
 
 type PickBinding = Extract<
   PromptBinding,
@@ -220,6 +221,12 @@ export function Choices({
       (all || c.sought !== false) &&
       ((!textChoices && c.selected) || matchesCardName(c.name, query)),
   )
+  // Keep a larger search's layout when Show all or the filter changes its visible results.
+  const smallFlatSearch = search?.searchGroups.length === 0 && rows.length <= MAX_SEARCH_ROW_CARDS
+  const cardRow =
+    !textChoices &&
+    visible.length >= 3 &&
+    (b.kind === 'selectN' || b.kind === 'order' || smallFlatSearch)
   // Partition the display only. Selection and responses use the original IDs.
   if (search && all) {
     visible.sort((a, b) => Number(b.sought) - Number(a.sought))
@@ -450,6 +457,7 @@ export function Choices({
                 <div
                   className="pick-list"
                   data-text={textChoices || undefined}
+                  data-card-row={cardRow || undefined}
                   data-count={visible.length}
                 >
                   {visible.filter((c) => !g || g.groupId === c.groupId).map(option)}
