@@ -371,6 +371,7 @@ function ResizableModes({ onLegalAction }: Pick<DecisionStoryArgs, 'onLegalActio
       ...option,
       modalOptions: option.modalOptions.map((mode) => ({
         ...mode,
+        rulesText: mode.label,
         selected: chosen.includes(mode.index),
       })),
     })),
@@ -1032,7 +1033,9 @@ function ModeComparison({
   const [counts, setCounts] = useState([0, 0, 0])
   const board = castingBoard(repeat ? 'optional modes' : 'single mode')
   const prompt = board.prompt
-  if (prompt?.kind !== 'castingOptions') throw new Error('Missing casting choices')
+  if (prompt?.kind !== 'castingOptions') {
+    throw new Error('Missing casting choices')
+  }
   const spell = board.stack[0]!
   const imageUrl = repeat
     ? 'https://cards.scryfall.io/normal/front/f/5/f5713bb4-bdd9-4253-b6b9-e590532ed773.jpg'
@@ -1048,8 +1051,7 @@ function ModeComparison({
       modalOptions: option.modalOptions.map((mode, i) => ({
         ...mode,
         weight: repeat ? i + 1 : undefined,
-        rulesText: mode.label.split(' — ').at(-1)!,
-        label: repeat ? mode.label : mode.label.replace(/ — \{.*?\} — /, ' — '),
+        rulesText: mode.label,
         selected: counts[i]! > 0,
         selectedCount: counts[i]!,
         selectable: !repeat || spent + i + 1 <= 5,

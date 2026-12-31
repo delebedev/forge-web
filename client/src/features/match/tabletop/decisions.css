@@ -76,9 +76,17 @@
 .cast-label { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px; font:600 var(--action-size)/1.16 var(--public-body); margin-top:auto }
 .cast-mana { display:inline-flex; align-items:center; gap:3px; font-size:21px; font-weight:500 }
 /* Keep names and card faces level when only some modes have an extra cost. */
-#answers .casting:not([data-beside]) .cast-versions:has(.cast-mana) .cast-version {
+#answers .cast-versions[data-modes] .cast-version {
   flex-grow:1;
   .cast-label { flex-grow:1; justify-content:start }
+}
+.cast-paws { display:inline-flex; gap:4px; color:var(--commit) }
+.cast-versions[data-modes] .unavailable { top:35%; bottom:auto; align-self:center }
+#answers .cast-versions[data-modes] .cast-version:disabled { opacity:1 }
+.cast-versions[data-modes] .cast-version:disabled:not([aria-pressed=true]) .cast-face { filter:grayscale(.8) brightness(.83) }
+#answers .cast-versions[data-modes] .stepper button { min-width:44px }
+@media (orientation:landscape) and (max-height:589px) {
+  .casting:has(.cast-versions[data-modes])::backdrop { background:linear-gradient(#10100ffa 48px,#10100ebe 100px) }
 }
 .cast-delta { display:block; font:600 var(--body-size)/1.3 var(--public-body); color:var(--ink); padding:0 4px 5px }
 :is(.casting,#stack) .ms-cost { font-size:.93em; text-shadow:none; border-radius:50%; box-shadow:0 2px 1px #000b }

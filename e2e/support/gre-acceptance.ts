@@ -940,7 +940,7 @@ export function modalIndices(spec: ModalChoice) {
 
 /** The button that sends the chosen modes. Its text depends on how many are chosen and how many are required. */
 export const modeSubmitName =
-  /^(?:Select modes|Submit modes(?: \(\d+\))?|Continue without modes|Continue with no mode)$/
+  /^(?:Select modes|Confirm modes|Submit modes|Continue without modes|Continue with no mode)$/
 
 async function modalChoice(page: Page, spec: ModalChoice): Promise<void> {
   const prompt = promptLocator(page, 'CastingTimeOptionsReq')

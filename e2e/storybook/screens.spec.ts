@@ -251,16 +251,47 @@ test('an unfinished guest deck survives reload and waits for fresh validation', 
   expect(startup).toEqual([])
 })
 
+test('mode costs keep names and faces aligned on a landscape phone', async ({ page }) => {
+  await render(page, 'decisions--ice-magic', {
+    viewport: deviceProfiles.iphone.screen,
+    deviceProfile: 'iphone',
+  })
+  for (const selector of ['.cast-label > span:first-child', '.cast-face']) {
+    const choices = page.locator(selector)
+    await expect(choices).toHaveCount(3)
+    const tops = await choices.evaluateAll((nodes) =>
+      nodes.map((node) => node.getBoundingClientRect().top),
+    )
+    expect(Math.max(...tops) - Math.min(...tops)).toBeLessThan(1)
+  }
+  await expect(page.locator('.cast-face').nth(1)).toContainText('top or bottom')
+})
+
+test('repeatable modes keep their budget when checking the battlefield', async ({ page }) => {
+  await render(page, 'decisions--season-of-weaving', {
+    viewport: deviceProfiles.ipad.screen,
+    deviceProfile: 'ipad',
+  })
+  await expect(page.locator('dialog.casting:modal .cast-face').first()).toBeVisible()
+  await page.getByRole('button', { name: 'Increase mode 1' }).click()
+  await page.getByRole('button', { name: 'Increase mode 2' }).click()
+  await page.getByRole('button', { name: 'View battlefield' }).click()
+  await page.getByRole('button', { name: 'Return to Season of Weaving' }).click()
+  await expect(page.getByText('3 of 5 paws spent')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Increase mode 3' })).toBeDisabled()
+  await expect(page.getByRole('button', { name: 'Confirm modes' })).toBeEnabled()
+})
+
 test('a chosen mode draft survives both sides of a tabletop resize', async ({ page }) => {
   const wide = { width: 1280, height: 720 }
   await render(page, 'decisions--resize-draft', { viewport: wide })
   const dialog = page.getByRole('dialog', { name: /Choose 1–2 modes/ })
-  await expect(dialog).toHaveAttribute('data-beside', 'true')
+  await expect(dialog.locator('.cast-face')).toHaveCount(3)
   const artifact = dialog.getByRole('button', { name: /Destroy target artifact/ })
   const counter = dialog.getByRole('button', { name: /Put a \+1\/\+1 counter/ })
   await artifact.click()
   await counter.click()
-  const submit = dialog.getByRole('button', { name: 'Submit modes (2)' })
+  const submit = dialog.getByRole('button', { name: 'Confirm modes' })
 
   await page.setViewportSize({ width: 390, height: 844 })
   await expect(page.locator('dialog.casting:modal')).toBeVisible()
@@ -269,7 +300,7 @@ test('a chosen mode draft survives both sides of a tabletop resize', async ({ pa
   await expect(submit).toBeEnabled()
 
   await page.setViewportSize(wide)
-  await expect(dialog).toHaveAttribute('data-beside', 'true')
+  await expect(dialog.locator('.cast-face')).toHaveCount(3)
   await expect(artifact).toHaveAttribute('aria-pressed', 'true')
   await expect(counter).toHaveAttribute('aria-pressed', 'true')
   await submit.click()

@@ -205,26 +205,30 @@ function spellVersions(source: Card, { view, controls, note }: CastProps): Versi
   if (options.length === 1 && first.modalOptions.length) {
     return first.modalOptions.map((mode, i) => {
       const named = /^([^—\n]{1,40}) — (.+)$/s.exec(mode.label)
+      const weight = first.weighted ? mode.weight : undefined
+      // A named tier can repeat its supplied surcharge in the rules line.
+      const effect = mode.rulesText && (named?.[2] ?? mode.rulesText)
+      const cost = mode.additionalCost
+      const prefix = cost && cost + ' — '
+      const rules = prefix && effect?.startsWith(prefix) ? effect.slice(prefix.length) : effect
+      const name = named?.[1] === '+ ' + cost ? '' : named?.[1]
+      const title = weight
+        ? weight + (weight === 1 ? ' paw' : ' paws')
+        : (name ?? (cost ? '' : 'Mode ' + (i + 1)))
       return {
         option: first,
         group: mode.grpId,
-        label:
-          mode.additionalCost && mode.additionalCost !== '{0}'
-            ? mode.label + ' · Additional cost ' + mode.additionalCost
-            : mode.label,
-        title: mode.weight
-          ? mode.weight === 1
-            ? '1 paw'
-            : mode.weight + ' paws'
-          : (named?.[1] ?? (mode.additionalCost ? '' : 'Mode ' + (i + 1))),
-        face: mode.rulesText
-          ? withRules(face, named && !mode.weight ? named[2]! : mode.rulesText)
-          : face,
-        effect: mode.rulesText ? (named && !mode.weight ? named[2] : mode.rulesText) : undefined,
-        cost:
-          mode.additionalCost && mode.additionalCost !== '{0}'
-            ? '+ ' + mode.additionalCost
-            : undefined,
+        label: [
+          weight ? title : '',
+          mode.label,
+          cost && cost !== '{0}' && !mode.label.includes(cost) ? 'Additional cost ' + cost : '',
+        ]
+          .filter(Boolean)
+          .join(' · '),
+        title,
+        face: rules ? withRules(face, rules) : face,
+        effect: rules,
+        cost: cost && cost !== '{0}' ? '+ ' + cost : undefined,
         unavailable: !mode.selectable && !mode.selected && !mode.selectedCount,
         selected: first.maxSelect > 1 ? !!(mode.selectedCount || mode.selected) : undefined,
         choose: () =>
@@ -373,7 +377,7 @@ export function CastSheet({
               {count >= draft.minSelect && !draft.selectionPayable
                 ? 'Cannot pay together'
                 : count
-                  ? 'Submit modes (' + count + ')'
+                  ? 'Confirm modes'
                   : draft.minSelect
                     ? 'Select modes'
                     : 'Continue without modes'}
@@ -400,7 +404,11 @@ export function CastSheet({
       }
     >
       {versions.length > 0 && (
-        <div className="cast-versions" data-count={versions.length}>
+        <div
+          className="cast-versions"
+          data-modes={mode ? true : undefined}
+          data-count={versions.length}
+        >
           {versions.map(
             (
               {
@@ -438,7 +446,15 @@ export function CastSheet({
                 >
                   <span className="cast-label">
                     <span>
-                      <Cost text={title} />
+                      {mode?.weighted && mode.modalOptions[i]?.weight ? (
+                        <span aria-label={title} className="cast-paws">
+                          {Array.from({ length: mode.modalOptions[i].weight }, (_, index) => (
+                            <i key={index} className="ms ms-paw" aria-hidden="true" />
+                          ))}
+                        </span>
+                      ) : (
+                        <Cost text={title} />
+                      )}
                     </span>
                     {cost && (
                       <span className="cast-mana">
