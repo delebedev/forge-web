@@ -274,6 +274,7 @@ export const TablePeerSchema = z.discriminatedUnion('kind', [
     player: Seat,
     format: TableFormatSchema,
     matchId: z.string().min(1).max(120),
+    fixedLibraryPickDestinations: z.literal(true).optional(),
   }),
   /** Guest to host: card details for these ids. */
   z.object({ kind: z.literal('catalog'), id: Game, ids: z.array(Game).max(80) }),

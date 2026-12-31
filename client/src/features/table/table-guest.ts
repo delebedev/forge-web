@@ -48,7 +48,13 @@ export class TableGuest {
   }
 
   join(
-    { game, player, format, matchId }: Extract<TablePeer, { kind: 'play' }>,
+    {
+      game,
+      player,
+      format,
+      matchId,
+      fixedLibraryPickDestinations,
+    }: Extract<TablePeer, { kind: 'play' }>,
     attemptId: string,
   ): void {
     this.reset()
@@ -56,7 +62,9 @@ export class TableGuest {
     const seat = `${matchId}:${player}`
     const counted = localStore.getItem(COUNTED_KEY) === seat
     localStore.setItem(COUNTED_KEY, seat)
-    const source = new RemoteMatchSource((bytes) => this.send({ kind: 'frame', game, bytes }))
+    const source = new RemoteMatchSource((bytes) => this.send({ kind: 'frame', game, bytes }), {
+      fixedLibraryPickDestinations,
+    })
     this.source = source
     greStore.connectSource(source, {
       matchId,

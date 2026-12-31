@@ -1018,7 +1018,10 @@ test('a fixed hand pick names its destination and submits the selected card IDs'
     [PROMPT_IDS.SELECT_N_STOCK_UP, 2, 'Choose 2 cards for your hand', '2 of 2 cards selected.'],
   ] as const) {
     const host = encodedPromptHarness()
-    host.owner.applyFamilyRequest(libraryPick(promptId, { minSel: count, maxSel: count }))
+    host.owner.applyFamilyRequest(
+      libraryPick(promptId, { minSel: count, maxSel: count }),
+      count === 2,
+    )
     const binding = bindingFor(host.owner, 'selectN')
     expect(promptHeading(binding.view)).toBe(heading)
     expect(binding.view.submitLabel).toBe('Put in hand')
@@ -1056,11 +1059,19 @@ test('other library choices and ungrounded hand-pick requests keep neutral wordi
     libraryPick(two, { ...fixed, idType: IdType.PromptParameterIndex }),
   ]) {
     const host = promptHarness()
-    host.owner.applyFamilyRequest(request)
+    host.owner.applyFamilyRequest(request, true)
     const view = viewFor(host.owner, 'selectN')
     expect(promptHeading(view)).toBe('Choose options')
     expect(view.submitLabel).toBeUndefined()
   }
+})
+
+test('an older engine with an ambiguous fixed 2490 pick gets neutral wording', () => {
+  const host = promptHarness()
+  host.owner.applyFamilyRequest(libraryPick(PROMPT_IDS.SELECT_N_STOCK_UP, { minSel: 2, maxSel: 2 }))
+  const view = viewFor(host.owner, 'selectN')
+  expect(promptHeading(view)).toBe('Choose options')
+  expect(view.submitLabel).toBeUndefined()
 })
 
 test('legacy weighted threshold instructions use total rather than cardinality', () => {

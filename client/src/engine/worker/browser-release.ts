@@ -21,6 +21,7 @@ export type BrowserReleaseAsset = {
 export type BrowserRelease = {
   schemaVersion: 2
   releaseId: string
+  fixedLibraryPickDestinations?: true
   assets: BrowserReleaseAsset[]
   startupAssets: string[]
   runtimes?: { wasm?: EngineRuntimeEntry }

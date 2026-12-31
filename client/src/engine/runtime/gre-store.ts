@@ -646,7 +646,7 @@ export class GreStore {
         if (this.sourceGeneration !== generation) {
           return
         }
-        const ready = this.applyBatch(batch)
+        const ready = this.applyBatch(batch, source.fixedLibraryPickDestinations === true)
         if (ready) {
           const publishRecovery = this.connectionClose != null || recovering
           this.connectionClose = null
@@ -749,6 +749,7 @@ export class GreStore {
     this.setDwellPolicy(humanDwellPolicy())
     this.events.emit('gameStarted', config, config.matchId, continued)
     if (recovered) {
+      const fixedLibraryPickDestinations = source.fixedLibraryPickDestinations === true
       // Only the saved stream holds the damage dealt before the resync; without it the totals are
       // unknown, even on the first turn. Seeded first, so every state the resync draws carries it.
       this.state = {
@@ -756,11 +757,14 @@ export class GreStore {
         commanderDamage: recovered.history ? this.foldHistory(recovered.history) : null,
       }
       for (const batch of recovered.batches) {
-        this.applyBatch(batch)
+        this.applyBatch(batch, fixedLibraryPickDestinations)
       }
       if (recovered.request) {
         this.dispatch.reset()
-        this.applyBatch({ byteLength: 0, messages: [recovered.request] })
+        this.applyBatch(
+          { byteLength: 0, messages: [recovered.request] },
+          fixedLibraryPickDestinations,
+        )
       }
     }
     this.events.emit('sourceAttached', config, recovered?.collector, recovered?.saved)
@@ -1072,7 +1076,7 @@ export class GreStore {
   }
 
   /** One arrival event: fold every message it carried, then publish once. */
-  private applyBatch(batch: GreFrameBatch): boolean {
+  private applyBatch(batch: GreFrameBatch, fixedLibraryPickDestinations: boolean): boolean {
     this.openingBatch = false
     let ready = false
     try {
@@ -1084,7 +1088,7 @@ export class GreStore {
         return false
       }
       for (const [index, message] of batch.messages.entries()) {
-        this.applyGreMessage(message, batch.delivery, index + 1)
+        this.applyGreMessage(message, batch.delivery, index + 1, fixedLibraryPickDestinations)
         ready = this.isReadyMessage(message.type ?? 0) || ready
       }
       if (this.wentOut) {
@@ -1112,6 +1116,7 @@ export class GreStore {
     message: GREToClientMessage,
     delivery: GreFrameBatch['delivery'],
     offset: number,
+    fixedLibraryPickDestinations: boolean,
   ): void {
     const type = message.type ?? 0
     const gsId = message.gameStateId ?? 0
@@ -1185,7 +1190,7 @@ export class GreStore {
         this.dispatch.applyFamilyRequest(message)
         break
       case GREMessageType.SelectNreq:
-        this.dispatch.applyFamilyRequest(message)
+        this.dispatch.applyFamilyRequest(message, fixedLibraryPickDestinations)
         void this.triggerOrder
           .offer(
             this.dispatch,

@@ -146,6 +146,7 @@ export class BrowserEngine implements BrowserMatchHost {
   readonly images: boolean
   /** The worker said it can: one of an earlier release does not know the command. */
   private imagesReady = false
+  private fixedLibraryPickDestinations = false
   releaseId = ''
 
   constructor(
@@ -565,7 +566,7 @@ export class BrowserEngine implements BrowserMatchHost {
     tape: EngineTape | null,
   ): BrowserMatchSource {
     this.lastStage = 'match-started'
-    const source = new BrowserMatchSource(this, matchId)
+    const source = new BrowserMatchSource(this, matchId, this.fixedLibraryPickDestinations)
     this.currentSource = source
     this.friendMatch = friend
     this.tape = tape
@@ -610,6 +611,7 @@ export class BrowserEngine implements BrowserMatchHost {
           throw new Error('Browser engine disposed')
         }
         this.releaseId = release.releaseId
+        this.fixedLibraryPickDestinations = release.fixedLibraryPickDestinations === true
         if (!this.worker) {
           this.createWorker(this.recycleReason, release)
         }

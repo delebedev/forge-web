@@ -10,6 +10,7 @@ import { frameDigest } from '@engine/worker/frame-chain'
 /** A single connection carrying the match service's GRE byte stream. */
 export class RemoteMatchSource implements GreFrameSource {
   readonly canSend = true
+  readonly fixedLibraryPickDestinations: boolean
   private sink: GreFrameSink | null = null
   private open = false
   private closed = false
@@ -20,10 +21,14 @@ export class RemoteMatchSource implements GreFrameSource {
 
   constructor(
     sendBytes: (bytes: Uint8Array) => void,
-    observeBatch?: (messages: GreFrameBatch['messages']) => void,
+    options: {
+      observeBatch?: (messages: GreFrameBatch['messages']) => void
+      fixedLibraryPickDestinations?: boolean
+    } = {},
   ) {
     this.sendBytes = sendBytes
-    this.observeBatch = observeBatch
+    this.observeBatch = options.observeBatch
+    this.fixedLibraryPickDestinations = options.fixedLibraryPickDestinations === true
   }
 
   start(sink: GreFrameSink): void {

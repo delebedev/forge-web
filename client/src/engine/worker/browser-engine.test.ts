@@ -365,6 +365,7 @@ describe('BrowserEngine', () => {
     const release: BrowserRelease = {
       schemaVersion: 2,
       releaseId: 'test-release',
+      fixedLibraryPickDestinations: true,
       assets: [
         {
           path: 'web/engine-wasm-worker.js',
@@ -398,9 +399,11 @@ describe('BrowserEngine', () => {
       () => pendingRelease,
     )
     try {
-      await engine.createMatch('deck 1', 'deck 2', 42, 'constructed', 'first')
-      await engine.createMatch('deck 1', 'deck 2', 43, 'constructed', 'second')
+      const first = await engine.createMatch('deck 1', 'deck 2', 42, 'constructed', 'first')
+      const second = await engine.createMatch('deck 1', 'deck 2', 43, 'constructed', 'second')
 
+      expect(first.source.fixedLibraryPickDestinations).toBe(true)
+      expect(second.source.fixedLibraryPickDestinations).toBe(true)
       expect(workers[0]!.commands.filter(({ type }) => type === 'initialize')).toHaveLength(1)
 
       const disposedStart = disposedEngine.createMatch('deck 1', 'deck 2', 44)

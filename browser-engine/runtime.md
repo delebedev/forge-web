@@ -22,6 +22,10 @@ releases with the same engine files share it. `frontendCommit`, `leylineCommit` 
 The same manifest is at `browser-engine/releases/<releaseId>.json`. Hosting keeps it beside the hashed files of
 earlier builds, so an engine can be found by its id after a newer one went live.
 
+`fixedLibraryPickDestinations` indicates that prompt 2490 names a fixed pick into
+the chooser's hand. Earlier engines omit this field and used 2490 for more kinds
+of library picks. A friends table host passes this capability to each guest.
+
 The [object builder](tools/browser-release-objects.mjs) Brotli-encodes the
 module, image map, indexes, and catalog archive. Both the outer catalog ZIP and
 its inner `cardsfolder.zip` use stored entries so Brotli can compress repeated

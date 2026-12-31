@@ -248,6 +248,9 @@ export class TableHost {
               player: guest.player,
               format: this.format,
               matchId: match.matchId,
+              ...(match.source.fixedLibraryPickDestinations && {
+                fixedLibraryPickDestinations: true,
+              }),
             })
           }
         }
