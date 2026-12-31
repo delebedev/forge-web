@@ -97,7 +97,8 @@ export function PodPage({ code }: { code: string }) {
       )
     }
     if (!view) {
-      return <PodLobby {...props} invite={location.href} busy={busy} start={room.start} />
+      const invite = `${location.origin}/play/table?pod#${code}`
+      return <PodLobby {...props} invite={invite} busy={busy} start={room.start} />
     }
     if (!view.complete) {
       return <PodDraft {...props} />

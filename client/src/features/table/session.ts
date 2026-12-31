@@ -51,7 +51,8 @@ export interface TableSession {
   setSeat: (seat: number, to: 'open' | 'closed') => void
   seatComputer: (seat: number, deck: TableDeck) => void
   remove: (seat: number) => void
-  start: () => void
+  /** From the lobby rendered when the host clicked Start. */
+  start: (groupStart?: string) => void
   /** Ends the running game without a winner; everybody goes back to the lobby. */
   stopGame: () => void
 }

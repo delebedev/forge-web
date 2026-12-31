@@ -111,7 +111,20 @@ test('two friends exchange moves over a server restart without exposing the host
     await host.waitForURL(/\/play\/table#/)
     await chooseDeck(host, 'Forest (NEO) 301')
 
-    await guest.goto(host.url())
+    const invite = host.url()
+    await guest.goto('/play/friends')
+    const beforeJoin = guest.url()
+    const field = guest.getByRole('textbox', { name: 'Join with an invite link' })
+    const wrongOrigin = new URL(invite)
+    wrongOrigin.hostname = 'another-site.invalid'
+    await field.fill(wrongOrigin.href)
+    await button(guest, 'Join table').click()
+    await expect(guest.getByText('Paste a Forge invite link from this site.')).toBeVisible()
+    await expect(guest).toHaveURL(beforeJoin)
+
+    await field.fill(invite)
+    await button(guest, 'Join table').click()
+    await expect(guest).toHaveURL(invite)
     await button(guest, 'Change name in seat 2').click()
     await guest.getByLabel('Your name in seat 2').fill('Ben')
     await button(guest, 'Save name in seat 2').click()
@@ -120,7 +133,6 @@ test('two friends exchange moves over a server restart without exposing the host
 
     // Browsing preserves both connections and the guest's readiness. A deal
     // must bring the guest to the board even from another page.
-    const invite = host.url()
     const reconnects: string[] = []
     for (const player of [host, guest]) {
       player.on('websocket', (socket) => {

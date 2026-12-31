@@ -1,4 +1,6 @@
 import { expect, mock, test } from 'bun:test'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { RouterProvider } from '@shared/router'
 import { TABLE_CLOSE, type TableCloseReason, type TableState } from '@contract/table-wire'
 import type { TableEnd } from './session'
 
@@ -8,10 +10,10 @@ void mock.module('@features/game-setup/preconstructed', () => ({
   COMMANDER_DECKS: [],
   startersFor: () => [],
 }))
-const { lastGame, waitingFor } = await import('./Lobby')
+const { lastGame, Lobby, waitingFor } = await import('./Lobby')
 const { askHolds, askNow, question } = await import('./TableDialog')
 const { ending } = await import('./TableEnd')
-const { ana, ben, cleo, computer, empty, playing, tableOf } =
+const { ana, ben, cleo, computer, empty, fakeSession, playing, tableOf, viewOf } =
   await import('./Table.stories.fixtures')
 
 test('the lobby names what the start waits for and whom, to each person', () => {
@@ -39,6 +41,40 @@ test('the lobby names what the start waits for and whom, to each person', () => 
   expect(waitingFor(tableOf(away, { hostGraceMs: 600_000 }))).toContain('after 10 minutes.')
   expect(waitingFor(tableOf(away))).toContain('after 1 minute.')
   expect(waitingFor(playing([ana(), ben()]))).toBe('Waiting for the running game to end.')
+})
+
+test('the lobby explains a changed group with the current reason to wait', () => {
+  const previous = Object.getOwnPropertyDescriptor(globalThis, 'location')
+  Object.defineProperty(globalThis, 'location', {
+    configurable: true,
+    writable: true,
+    value: new URL('https://forge.test/play/table'),
+  })
+  try {
+    const current = tableOf([ana(), ben(), cleo({ ready: false })], { groupStart: 'a'.repeat(32) })
+    const render = (table: TableState) =>
+      renderToStaticMarkup(
+        <RouterProvider>
+          <Lobby
+            table={table}
+            connected
+            session={fakeSession(viewOf(table))}
+            onAsk={() => {}}
+            onPrepare={() => {}}
+          />
+        </RouterProvider>,
+      )
+    expect(render({ ...current, startChanged: true })).toMatch(
+      /role="status">The table changed\. Waiting for Cleo to be ready\.<\/p>/,
+    )
+    expect(render(current)).not.toContain('The table changed.')
+  } finally {
+    if (previous) {
+      Object.defineProperty(globalThis, 'location', previous)
+    } else {
+      Reflect.deleteProperty(globalThis, 'location')
+    }
+  }
 })
 
 test('every end of a table has its own title and a next step, for host and guest', () => {

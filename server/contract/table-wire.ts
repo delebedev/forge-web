@@ -138,6 +138,8 @@ export const LastGameSchema = z.discriminatedUnion('how', [
 ])
 export type LastGame = z.infer<typeof LastGameSchema>
 
+const GroupStart = z.string().regex(/^[0-9a-f]{32}$/)
+
 export const TableStateSchema = z.object({
   format: TableFormatSchema,
   stage: z.enum(['lobby', 'starting', 'playing']),
@@ -149,6 +151,10 @@ export const TableStateSchema = z.object({
   last: LastGameSchema.nullable(),
   /** How long the table waits for its host after a drop: longer in the lobby and after a restart. An older relay leaves it out. */
   hostGraceMs: z.number().int().positive().optional(),
+  /** Present in a Commander lobby that can deal around open seats. Changes with the lobby. */
+  groupStart: GroupStart.optional(),
+  /** The host tried to start from an older lobby view and received the current one. */
+  startChanged: z.literal(true).optional(),
 })
 export type TableState = z.infer<typeof TableStateSchema>
 
@@ -187,7 +193,8 @@ export const TableCommandSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('computer'), seat: Seat, deck: TableDeckSchema }),
   /** In the lobby anyone, in a game only someone who is not connected. */
   z.object({ type: z.literal('remove'), seat: Seat }),
-  z.object({ type: z.literal('start') }),
+  /** Echo the displayed lobby's groupStart to keep open Commander seats for the next game. */
+  z.object({ type: z.literal('start'), groupStart: GroupStart.optional() }),
   z.object({ type: z.literal('started'), game: Game }),
   /** The host's engine cannot start the game, or not go on with it. `player` is whose deck it refused. */
   z.object({ type: z.literal('failed'), game: Game, player: Seat.nullable() }),
@@ -205,10 +212,17 @@ export type TableCommand = z.infer<typeof TableCommandSchema>
 export type StartProblem =
   { why: 'few' } | { why: 'open' | 'deck' | 'ready' | 'away'; seat: number }
 
+export function playingSeats<T extends Pick<TableSeat, 'kind'>>(seats: readonly T[]): T[] {
+  return seats.filter(({ kind }) => kind === 'person' || kind === 'computer')
+}
+
 /** What still keeps the host from starting, in the order to mention it, or null. */
-export function startProblem(seats: readonly TableSeat[]): StartProblem | null {
-  const playing = seats.filter(({ kind }) => kind === 'person' || kind === 'computer')
-  const open = seats.find(({ kind }) => kind === 'open')
+export function startProblem(
+  seats: readonly TableSeat[],
+  allowEmptySeats = false,
+): StartProblem | null {
+  const playing = playingSeats(seats)
+  const open = allowEmptySeats ? undefined : seats.find(({ kind }) => kind === 'open')
   if (open) {
     return { why: 'open', seat: open.seat }
   }

@@ -57,6 +57,7 @@ test('one link seats three guests in the lowest open seats and everyone sees the
     you: 1,
     last: null,
     hostGraceMs: 60_000,
+    groupStart: expect.any(String),
     seats: [1, 2, 3, 4].map((seat) => ({
       seat,
       kind: seat === 1 ? 'person' : 'open',
@@ -106,6 +107,7 @@ test('a constructed table has two seats, and the other two stay closed', async (
   const cookies = await Promise.all([browser(), browser(), browser()])
   const code = await create(cookies[0]!, 'constructed')
   const host = connect(code, cookies[0]!)
+  expect((await host.sync()).groupStart).toBeUndefined()
   const closed = ['person', 'open', 'closed', 'closed'] as const
   expect(
     kinds(
@@ -191,6 +193,66 @@ test('a start waits for everyone, numbers the players and gives lists to the hos
   await third.sync()
   expect(third.texts.join()).not.toContain('Secret')
   expect(third.events.every(({ type }) => type === 'table')).toBe(true)
+})
+
+test('Commander starts with the ready group and leaves empty seats open for the next game', async () => {
+  start()
+  const { host, code, guests } = await seated(1)
+  const first = guests[0]!
+  const beforeJoin = await host.say(
+    { type: 'seat', seat: 3, to: 'open' },
+    { type: 'seat', seat: 4, to: 'open' },
+  )
+  expect(beforeJoin.groupStart).toEqual(expect.any(String))
+
+  const third = connect(code, await browser())
+  await third.say({ type: 'deck', deck: deck('Third') }, { type: 'ready', ready: true })
+  const changed = await host.say({ type: 'start', groupStart: beforeJoin.groupStart })
+  expect(changed).toMatchObject({ stage: 'lobby', game: 0, startChanged: true })
+  expect(host.events.filter(({ type }) => type === 'deal')).toHaveLength(0)
+
+  await third.say({ type: 'ready', ready: false })
+  const unready = await host.sync()
+  expect((await host.say({ type: 'start', groupStart: unready.groupStart })).stage).toBe('lobby')
+  await third.say({ type: 'ready', ready: true })
+  first.ws.send(LEAVE)
+  expect(await first.ended()).toBe('left')
+
+  const ready = await host.sync()
+  expect((await host.say({ type: 'start' })).stage).toBe('lobby')
+  const dealt = await host.say({ type: 'start', groupStart: ready.groupStart })
+  expect(dealt).toMatchObject({ stage: 'starting', game: 1 })
+  expect(kinds(dealt)).toEqual(['person', 'open', 'person', 'open'])
+  expect(dealt.seats.map(({ player }) => player)).toEqual([1, null, 2, null])
+  expect(host.events.filter(({ type }) => type === 'deal')).toEqual([
+    {
+      type: 'deal',
+      game: 1,
+      format: 'commander',
+      players: [
+        { seat: 1, person: true, deck: deck('Host') },
+        { seat: 3, person: true, deck: deck('Third') },
+      ],
+    },
+  ])
+  await third.sync()
+  expect(third.texts.join()).not.toContain('Secret')
+
+  const returning = await browser()
+  expect(await connect(code, returning).ended()).toBe('started')
+  expect(
+    (await host.say({ type: 'started', game: 1 }, { type: 'finished', game: 1, winner: 2 })).last,
+  ).toMatchObject({ how: 'won', name: 'Player 3' })
+  const second = connect(code, returning)
+  expect((await second.sync()).you).toBe(2)
+  await second.say({ type: 'deck', deck: deck('Second') }, { type: 'ready', ready: true })
+  await third.say({ type: 'ready', ready: true })
+  const again = await host.sync()
+  expect(
+    (await host.say({ type: 'start', groupStart: again.groupStart })).seats.map(
+      ({ player }) => player,
+    ),
+  ).toEqual([1, 2, 3, null])
 })
 
 test('host commands from a guest change nothing', async () => {
