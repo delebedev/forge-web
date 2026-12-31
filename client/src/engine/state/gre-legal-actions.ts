@@ -92,6 +92,7 @@ export function deriveLegalActions(
       ...(keyword ? { keyword } : {}),
       ...(grantedBy ? { grantedBy } : {}),
       ...(abilityText ? { abilityText } : {}),
+      ...(activated?.keyword ? { activationKeyword: activated.keyword } : {}),
       ...(activated?.keyword && endsInCost(activated.text, manaCost) ? { costInText: true } : {}),
       cardName,
       shouldStop: action.shouldStop === true,

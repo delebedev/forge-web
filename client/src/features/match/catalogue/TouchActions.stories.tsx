@@ -1,6 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { useState } from 'react'
-import { ActionType, ManaColor } from '@engine/generated/gre'
+import { ActionType, ManaColor, ZoneType } from '@engine/generated/gre'
+import { PROMPT_IDS } from '@engine/generated/prompt-catalog'
+import { optionalActionPresentation } from '@engine/state/gre-view'
 import { BoardStory } from './BoardStory'
 import { createFixture } from './fixture-builder'
 import { tableBoard, tableTargetBoard } from './table-fixtures'
@@ -47,6 +49,122 @@ function PriorityBoard() {
   )
 }
 export const Priority: StoryObj = { render: () => <PriorityBoard /> }
+
+const fixture = createFixture(600)
+const krenko = fixture.card('Krenko, Mob Boss', {
+  grpId: 200016125,
+  type: 'Legendary Creature — Goblin Warrior',
+  mana: '{2}{R}{R}',
+  pt: '3/3',
+  art: 'https://cards.scryfall.io/normal/front/8/2/824b2d73-2151-4e5e-9f05-8f63e2bdcaa9.jpg?1783909065',
+  rules:
+    '{T}: Create X 1/1 red Goblin creature tokens, where X is the number of Goblins you control.',
+})
+const otawara = fixture.card('Otawara, Soaring City', {
+  type: 'Legendary Land',
+  activatable: true,
+  art: 'https://cards.scryfall.io/normal/front/4/8/486d7edc-d983-41f0-8b78-c99aecd72996.jpg?1783923816',
+  rules:
+    "{T}: Add {U}.\nChannel — {3}{U}, Discard Otawara, Soaring City: Return target artifact, creature, enchantment, or planeswalker to its owner's hand. This ability costs {1} less to activate for each legendary creature you control.",
+})
+const channel = fixture.action(
+  `Otawara, Soaring City — Return target permanent to its owner's hand`,
+  {
+    card: otawara,
+    actionType: ActionType.Activate,
+    abilityText:
+      "Return target artifact, creature, enchantment, or planeswalker to its owner's hand. This ability costs {1} less to activate for each legendary creature you control.",
+  },
+)
+const cast = fixture.action('Cast Krenko, Mob Boss from command zone', {
+  card: krenko,
+  zoneType: ZoneType.Command,
+})
+
+type OfferVariant =
+  'discount' | 'commander tax' | 'missing cost' | 'channel' | 'channel with keyword'
+
+function inspectionBoard(variant: OfferVariant) {
+  if (variant === 'channel' || variant === 'channel with keyword') {
+    return fixture.board({
+      hand: [otawara],
+      activeSeat: 'opponent',
+      priority: 'self',
+      battlefield: [fixture.land('Island'), fixture.land('Island'), fixture.land('Island')],
+      legalActions: [
+        {
+          ...channel,
+          manaCost: '{2}{U}',
+          ...(variant === 'channel with keyword' ? { activationKeyword: 'Channel' } : {}),
+        },
+      ],
+    })
+  }
+  const manaCost =
+    variant === 'discount' ? '{1}{R}{R}' : variant === 'commander tax' ? '{4}{R}{R}' : undefined
+  const action = { ...cast, manaCost }
+  return fixture.board({
+    battlefield: [fixture.land('Mountain'), fixture.land('Mountain'), fixture.land('Mountain')],
+    legalActions: [action],
+    nonHandActionCards: [{ action, card: krenko }],
+  })
+}
+
+export const InspectionPrices: StoryObj<{ price: OfferVariant }> = {
+  args: { price: 'discount' },
+  argTypes: {
+    price: {
+      options: ['discount', 'commander tax', 'missing cost', 'channel', 'channel with keyword'],
+      control: 'radio',
+    },
+  },
+  render: ({ price }) => <BoardStory board={inspectionBoard(price)} onLegalAction={() => {}} />,
+}
+
+export const CommanderReturn: StoryObj = {
+  render: () => {
+    const { title, detail, choiceLabels } = optionalActionPresentation(
+      {
+        prompt: { promptId: PROMPT_IDS.COMMANDER_RETURN_TO_COMMAND },
+        optionalActionMessage: { recipientIds: [krenko.instanceId] },
+      },
+      {
+        players: new Map(),
+        objects: new Map([
+          [krenko.instanceId, { instanceId: krenko.instanceId, grpId: krenko.grpId }],
+        ]),
+        zones: new Map([
+          [
+            1,
+            {
+              zoneId: 1,
+              ownerSeatId: 1,
+              type: ZoneType.Graveyard,
+              objectInstanceIds: [krenko.instanceId],
+            },
+          ],
+        ]),
+      },
+      new Map([[krenko.grpId, { grpId: krenko.grpId, name: krenko.name }]]),
+    )
+    const view = {
+      kind: 'optionalAction' as const,
+      interactionKey: 1,
+      message: title,
+      instruction: detail,
+      result: detail,
+      choiceLabels,
+      canSubmit: true,
+    }
+    return (
+      <BoardStory
+        board={{ ...midgameBoard(), graveyard: [krenko], prompt: view }}
+        onLegalAction={() => {}}
+        promptBinding={{ kind: 'optionalAction', view, controls: { respond: async () => true } }}
+      />
+    )
+  },
+}
 
 export const FourPlayers: StoryObj = {
   render: () => {

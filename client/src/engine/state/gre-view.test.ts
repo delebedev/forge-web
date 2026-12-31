@@ -233,9 +233,8 @@ test('the command-zone choice names the commander, the command zone and where it
   }
 
   expect(optionalActionPresentation(request, commanderTables(ZoneType.Graveyard), meta)).toEqual({
-    title: 'Put Arabella, Abandoned Doll into the command zone?',
-    detail:
-      'Accept to put Arabella, Abandoned Doll into the command zone. Decline to leave it in the graveyard.',
+    title: 'Return Arabella, Abandoned Doll to the command zone?',
+    detail: '',
     choiceLabels: { accept: 'Command zone', decline: 'Leave in graveyard' },
   })
   expect(
@@ -244,7 +243,7 @@ test('the command-zone choice names the commander, the command zone and where it
   expect(
     optionalActionPresentation(request, commanderTables(ZoneType.Hand), new Map()),
   ).toMatchObject({
-    title: 'Put your commander into the command zone?',
+    title: 'Return your commander to the command zone?',
     choiceLabels: { decline: 'Leave in hand' },
   })
 })

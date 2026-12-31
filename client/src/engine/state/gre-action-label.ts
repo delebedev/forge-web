@@ -69,6 +69,30 @@ export function actionTitle(action: LabelFields): string {
     : `${heading ?? ''}${zone}`.trim() || 'Cast'
 }
 
+/** The action beside an already visible face. The offered cost is presented separately. */
+export function inspectionActionTitle(action: LabelFields): string {
+  if (companionOffer(action)) {
+    return 'Put into hand'
+  }
+  const form = CAST_FORMS.get(action.actionType)
+  if (form) {
+    return `Cast ${form}`
+  }
+  switch (action.actionType) {
+    case ActionType.Cast:
+      return `Cast${inBrackets(castHeading(action))}`
+    case ActionType.Play:
+    case ActionType.PlayMdfc:
+      return 'Play land'
+    case ActionType.Activate:
+      return action.activationKeyword ?? 'Activate'
+    case ActionType.SpecialTurnFaceUp:
+      return 'Turn face up'
+    default:
+      return actionTitle(action)
+  }
+}
+
 /** The reason for a cast in a word or a name. The words of an ability go below it instead. */
 export function castHeading(action: LabelFields): string | undefined {
   if (action.actionType !== ActionType.Cast) {

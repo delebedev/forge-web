@@ -1,0 +1,26 @@
+.tabletop-surface #use-card {
+  flex-wrap: wrap;
+  gap: 3px 7px;
+  padding-inline: 8px;
+}
+
+.tabletop-surface #use-card > span:first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.tabletop-surface :is(#use-card, .inspection-price) .cost {
+  white-space: nowrap;
+}
+
+.tabletop-surface #lens-effects .modifier-note.inspection-price {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: fit-content;
+  max-width: 100%;
+}
+
+.tabletop-surface #lens-effects .modifier-note.inspection-price strong {
+  margin: 0;
+}
