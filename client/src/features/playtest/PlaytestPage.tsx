@@ -8,13 +8,14 @@ import { setupPath } from '@features/game-setup/setup-game-start'
 import { commanderFormat } from '@features/game-setup/deck-size'
 import { SiteHeader } from '@shell/SiteHeader'
 import { cardPicture } from '@shared/cards/card-picture'
-import { artCropUrl, scryfallUrl } from '@shared/cards/scryfall'
+import { scryfallUrl } from '@shared/cards/scryfall'
 import { STORAGE_KEY_GAME_PLAYER } from '@shared/home'
 import { trackSetupDeckSelected } from '@shared/observability/analytics'
 import { useRouter } from '@shared/router'
 import { Button } from '@shared/ui/Button'
 import { TextArea } from '@shared/ui/Field'
 import { PLAYTEST_ACCESS, PLAYTEST_HEADING, PLAYTEST_HELP, PLAYTEST_INTRO } from './playtest-copy'
+import lookout from './lookout.webp'
 import styles from './PlaytestPage.module.css'
 
 const EXAMPLE_LIST = '1 Giada, Font of Hope\n1 Archangel of Thune\n1 Serra Paragon'
@@ -79,6 +80,7 @@ export function PlaytestPage() {
 
   return (
     <div className={`public-theme ${styles.page}`}>
+      <img className={styles.illustration} src={lookout} alt="" />
       <SiteHeader className={styles.header} onNavigate={follow}>
         <nav className="site-header-links" aria-label="Main navigation">
           <a href="/commander" onClick={follow}>
@@ -100,10 +102,9 @@ export function PlaytestPage() {
               void submit(text.trim() ? text : undefined, 'button')
             }}
           >
-            <label htmlFor="playtest-list">Deck list</label>
             <TextArea
               className={styles.field}
-              id="playtest-list"
+              aria-label="Deck list"
               ref={field}
               rows={4}
               placeholder={EXAMPLE_LIST}
@@ -161,12 +162,6 @@ export function PlaytestPage() {
           onClick={() => choose(STARTER, 'starter')}
           disabled={busy}
         >
-          <img
-            className={styles.illustration}
-            src={artCropUrl(scryfallUrl({ name: 'Resplendent Angel' }))}
-            alt=""
-            decoding="async"
-          />
           <span className={styles.cards} aria-hidden="true">
             {[
               scryfallUrl({ name: 'Archangel of Thune' }),
