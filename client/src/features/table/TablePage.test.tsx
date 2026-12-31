@@ -69,8 +69,11 @@ test('the lobby explains a changed group with the current reason to wait', () =>
     )
     expect(render(current)).not.toContain('The table changed.')
   } finally {
-    if (previous) {Object.defineProperty(globalThis, 'location', previous)}
-    else {Reflect.deleteProperty(globalThis, 'location')}
+    if (previous) {
+      Object.defineProperty(globalThis, 'location', previous)
+    } else {
+      Reflect.deleteProperty(globalThis, 'location')
+    }
   }
 })
 
