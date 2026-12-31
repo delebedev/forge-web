@@ -1,6 +1,103 @@
 [
   {
     "grpId": 1,
+    "name": "Adaptive Omnitool",
+    "manaCost": "{2}",
+    "types": "Artifact",
+    "subtypes": "Equipment",
+    "rulesText": "Equipped creature gets +1/+1 for each artifact you control.\nWhenever equipped creature attacks, look at the top six cards of your library. You may reveal an artifact card from among them and put it into your hand. Put the rest on the bottom of your library in a random order.\nEquip {3}",
+    "mechanicHelp": [
+      {
+        "keyword": "Equip",
+        "title": "Equip",
+        "description": "An equip ability attaches its Equipment to target creature you control. Activate it only as a sorcery.",
+        "version": 1
+      }
+    ]
+  },
+  {
+    "grpId": 1,
+    "name": "Aftermath Analyst",
+    "manaCost": "{1}{G}",
+    "power": "1",
+    "toughness": "3",
+    "types": "Creature",
+    "subtypes": "Elf Detective",
+    "rulesText": "When Aftermath Analyst enters, mill three cards.\n{3}{G}, Sacrifice Aftermath Analyst: Return all land cards from your graveyard to the battlefield tapped.",
+    "mechanicHelp": [
+      {
+        "keyword": "Mill",
+        "title": "Mill",
+        "description": "To mill a number of cards, a player puts that many cards from the top of their library into their graveyard.",
+        "version": 1
+      }
+    ]
+  },
+  {
+    "grpId": 1,
+    "name": "Akiri, Fearless Voyager",
+    "manaCost": "{1}{R}{W}",
+    "power": "3",
+    "toughness": "3",
+    "types": "Legendary Creature",
+    "subtypes": "Kor Warrior",
+    "rulesText": "Whenever you attack a player with one or more equipped creatures, draw a card.\n{W}: You may unattach an Equipment from a creature you control. If you do, tap that creature and it gains indestructible until end of turn.",
+    "mechanicHelp": [
+      {
+        "keyword": "Indestructible",
+        "title": "Indestructible",
+        "description": "Damage and effects that say \"destroy\" don't destroy a permanent with indestructible.",
+        "version": 1
+      }
+    ]
+  },
+  {
+    "grpId": 1,
+    "name": "Akroma's Will",
+    "manaCost": "{3}{W}",
+    "types": "Instant",
+    "rulesText": "Choose one. If you control a commander as you cast this spell, you may choose both.\n• Creatures you control gain flying, vigilance, and double strike until end of turn.\n• Creatures you control gain lifelink, indestructible, and protection from each color until end of turn.",
+    "mechanicHelp": [
+      {
+        "keyword": "Flying",
+        "title": "Flying",
+        "description": "A creature with flying can't be blocked except by creatures with flying or reach.",
+        "version": 1
+      },
+      {
+        "keyword": "Vigilance",
+        "title": "Vigilance",
+        "description": "Attacking doesn't cause a creature with vigilance to tap.",
+        "version": 1
+      },
+      {
+        "keyword": "Double strike",
+        "title": "Double strike",
+        "description": "A creature with double strike deals both first-strike and regular combat damage.",
+        "version": 1
+      },
+      {
+        "keyword": "Lifelink",
+        "title": "Lifelink",
+        "description": "Damage dealt by a source with lifelink also causes its controller to gain that much life.",
+        "version": 1
+      },
+      {
+        "keyword": "Indestructible",
+        "title": "Indestructible",
+        "description": "Damage and effects that say \"destroy\" don't destroy a permanent with indestructible.",
+        "version": 1
+      },
+      {
+        "keyword": "Protection",
+        "title": "Protection",
+        "description": "A creature with protection from something can't be blocked, targeted, dealt damage, enchanted or equipped by it.",
+        "version": 1
+      }
+    ]
+  },
+  {
+    "grpId": 1,
     "name": "Amonkhet Raceway",
     "types": "Land",
     "rulesText": "Start your engines! (If you have no speed, it starts at 1. It increases once on each of your turns when an opponent loses life. Max speed is 4.)\n{T}: Add {C}.\nMax speed — {T}: Target creature gains haste until end of turn.",
@@ -11,6 +108,12 @@
         "description": "If you have no speed, it starts at 1. It increases once on each of your turns when an opponent loses life. Max speed is 4.",
         "version": 1,
         "reminderAt": 19
+      },
+      {
+        "keyword": "Haste",
+        "title": "Haste",
+        "description": "A creature with haste can attack and {T} as soon as it comes under your control.",
+        "version": 1
       }
     ]
   },
@@ -19,7 +122,16 @@
     "name": "An Offer You Can't Refuse",
     "manaCost": "{U}",
     "types": "Instant",
-    "rulesText": "Counter target noncreature spell. Its controller creates two Treasure tokens. (They're artifacts with \"{T}, Sacrifice this token: Add one mana of any color.\")"
+    "rulesText": "Counter target noncreature spell. Its controller creates two Treasure tokens. (They're artifacts with \"{T}, Sacrifice this token: Add one mana of any color.\")",
+    "mechanicHelp": [
+      {
+        "keyword": "Treasure",
+        "title": "Treasure",
+        "description": "They're artifacts with \"{T}, Sacrifice this token: Add one mana of any color.\"",
+        "version": 1,
+        "reminderAt": 77
+      }
+    ]
   },
   {
     "grpId": 1,
@@ -112,6 +224,12 @@
         "title": "Flying",
         "description": "This creature can't be blocked except by creatures with flying or reach.",
         "version": 1
+      },
+      {
+        "keyword": "Vigilance",
+        "title": "Vigilance",
+        "description": "Attacking doesn't cause a creature with vigilance to tap.",
+        "version": 1
       }
     ]
   },
@@ -129,6 +247,24 @@
         "keyword": "Flying",
         "title": "Flying",
         "description": "This creature can't be blocked except by creatures with flying or reach.",
+        "version": 1
+      },
+      {
+        "keyword": "First strike",
+        "title": "First strike",
+        "description": "A creature with first strike deals combat damage before creatures without first strike.",
+        "version": 1
+      },
+      {
+        "keyword": "Vigilance",
+        "title": "Vigilance",
+        "description": "Attacking doesn't cause a creature with vigilance to tap.",
+        "version": 1
+      },
+      {
+        "keyword": "Lifelink",
+        "title": "Lifelink",
+        "description": "Damage dealt by a source with lifelink also causes its controller to gain that much life.",
         "version": 1
       }
     ]
@@ -240,6 +376,12 @@
         "title": "Trample",
         "description": "This creature can deal excess combat damage to the player or planeswalker it's attacking.",
         "version": 1
+      },
+      {
+        "keyword": "Double strike",
+        "title": "Double strike",
+        "description": "A creature with double strike deals both first-strike and regular combat damage.",
+        "version": 1
       }
     ]
   },
@@ -276,6 +418,13 @@
         "title": "Lifelink",
         "description": "Damage dealt by this creature also causes its controller to gain that much life.",
         "version": 1
+      },
+      {
+        "keyword": "Proliferate",
+        "title": "Proliferate",
+        "description": "Choose any number of permanents and/or players, then give each another counter of each kind already there.",
+        "version": 1,
+        "reminderAt": 87
       }
     ]
   },
@@ -344,6 +493,58 @@
   },
   {
     "grpId": 1,
+    "name": "Basilisk Collar",
+    "manaCost": "{1}",
+    "types": "Artifact",
+    "subtypes": "Equipment",
+    "rulesText": "Equipped creature has deathtouch and lifelink.\nEquip {2}",
+    "mechanicHelp": [
+      {
+        "keyword": "Deathtouch",
+        "title": "Deathtouch",
+        "description": "Any amount of damage a creature with deathtouch deals to a creature is enough to destroy it.",
+        "version": 1
+      },
+      {
+        "keyword": "Lifelink",
+        "title": "Lifelink",
+        "description": "Damage dealt by a source with lifelink also causes its controller to gain that much life.",
+        "version": 1
+      },
+      {
+        "keyword": "Equip",
+        "title": "Equip",
+        "description": "An equip ability attaches its Equipment to target creature you control. Activate it only as a sorcery.",
+        "version": 1
+      }
+    ]
+  },
+  {
+    "grpId": 1,
+    "name": "Battle Angels of Tyr",
+    "manaCost": "{2}{W}{W}",
+    "power": "4",
+    "toughness": "4",
+    "types": "Creature",
+    "subtypes": "Angel Knight",
+    "rulesText": "Flying, myriad\nWhenever Battle Angels of Tyr deals combat damage to a player, draw a card if that player has more cards in hand than each other player. Then you create a Treasure token if that player controls more lands than each other player. Then you gain 3 life if that player has more life than each other player.",
+    "mechanicHelp": [
+      {
+        "keyword": "Flying",
+        "title": "Flying",
+        "description": "This creature can't be blocked except by creatures with flying or reach.",
+        "version": 1
+      },
+      {
+        "keyword": "Treasure",
+        "title": "Treasure",
+        "description": "An artifact token with \"{T}, Sacrifice this token: Add one mana of any color.\"",
+        "version": 1
+      }
+    ]
+  },
+  {
+    "grpId": 1,
     "name": "Bayou",
     "types": "Land",
     "subtypes": "Swamp Forest",
@@ -362,6 +563,12 @@
         "description": "You may promise an opponent a gift as you cast this spell. If you do, they create a Treasure token before its other effects. It's an artifact with \"{T}, Sacrifice this token: Add one mana of any color.\"",
         "version": 1,
         "reminderAt": 15
+      },
+      {
+        "keyword": "Treasure",
+        "title": "Treasure",
+        "description": "An artifact token with \"{T}, Sacrifice this token: Add one mana of any color.\"",
+        "version": 1
       }
     ]
   },
@@ -379,6 +586,21 @@
         "keyword": "Flying",
         "title": "Flying",
         "description": "This creature can't be blocked except by creatures with flying or reach.",
+        "version": 1
+      }
+    ]
+  },
+  {
+    "grpId": 1,
+    "name": "Black Market Connections",
+    "manaCost": "{2}{B}",
+    "types": "Enchantment",
+    "rulesText": "At the beginning of your first main phase, choose one or more —\n• Sell Contraband — Create a Treasure token. You lose 1 life.\n• Buy Information — Draw a card. You lose 2 life.\n• Hire a Mercenary — Create a 3/2 colorless Shapeshifter creature token with changeling. You lose 3 life.",
+    "mechanicHelp": [
+      {
+        "keyword": "Treasure",
+        "title": "Treasure",
+        "description": "An artifact token with \"{T}, Sacrifice this token: Add one mana of any color.\"",
         "version": 1
       }
     ]
@@ -492,6 +714,12 @@
         "title": "Indestructible",
         "description": "Effects that say \"destroy\" don't destroy this.",
         "version": 1
+      },
+      {
+        "keyword": "Fight",
+        "title": "Fight",
+        "description": "When two creatures fight, each deals damage equal to its power to the other.",
+        "version": 1
       }
     ]
   },
@@ -563,6 +791,28 @@
   },
   {
     "grpId": 1,
+    "name": "Brotherhood Regalia",
+    "manaCost": "{2}",
+    "types": "Artifact",
+    "subtypes": "Equipment",
+    "rulesText": "Equipped creature has ward {2}, is an Assassin in addition to its other types, and can't be blocked.\nEquip legendary creature {1}\nEquip {3}",
+    "mechanicHelp": [
+      {
+        "keyword": "Ward",
+        "title": "Ward",
+        "description": "Whenever a permanent with ward becomes the target of a spell or ability an opponent controls, counter it unless that player pays the ward cost.",
+        "version": 1
+      },
+      {
+        "keyword": "Equip",
+        "title": "Equip",
+        "description": "An equip ability attaches its Equipment to target creature you control. Activate it only as a sorcery.",
+        "version": 1
+      }
+    ]
+  },
+  {
+    "grpId": 1,
     "name": "Bruna, the Fading Light",
     "manaCost": "{5}{W}{W}",
     "power": "5",
@@ -605,6 +855,57 @@
   },
   {
     "grpId": 1,
+    "name": "Call the Spirit Dragons",
+    "manaCost": "{W}{U}{B}{R}{G}",
+    "types": "Enchantment",
+    "rulesText": "Dragons you control have indestructible.\nAt the beginning of your upkeep, for each color, put a +1/+1 counter on a Dragon you control of that color. If you put +1/+1 counters on five Dragons this way, you win the game.",
+    "mechanicHelp": [
+      {
+        "keyword": "Indestructible",
+        "title": "Indestructible",
+        "description": "Damage and effects that say \"destroy\" don't destroy a permanent with indestructible.",
+        "version": 1
+      }
+    ]
+  },
+  {
+    "grpId": 1,
+    "name": "Chivalric Alliance",
+    "manaCost": "{1}{W}",
+    "types": "Enchantment",
+    "rulesText": "Whenever you attack with two or more creatures, draw a card.\n{2}, Discard a card: Create a 2/2 white and blue Knight creature token with vigilance.",
+    "mechanicHelp": [
+      {
+        "keyword": "Vigilance",
+        "title": "Vigilance",
+        "description": "Attacking doesn't cause a creature with vigilance to tap.",
+        "version": 1
+      }
+    ]
+  },
+  {
+    "grpId": 1,
+    "name": "Chronicle of Victory",
+    "manaCost": "{6}",
+    "types": "Legendary Artifact",
+    "rulesText": "As Chronicle of Victory enters, choose a creature type.\nCreatures you control of the chosen type get +2/+2 and have first strike and trample.\nWhenever you cast a spell of the chosen type, draw a card.",
+    "mechanicHelp": [
+      {
+        "keyword": "First strike",
+        "title": "First strike",
+        "description": "A creature with first strike deals combat damage before creatures without first strike.",
+        "version": 1
+      },
+      {
+        "keyword": "Trample",
+        "title": "Trample",
+        "description": "A creature with trample can deal excess combat damage to the player or planeswalker it's attacking.",
+        "version": 1
+      }
+    ]
+  },
+  {
+    "grpId": 1,
     "name": "Clever Concealment",
     "manaCost": "{2}{W}{W}",
     "types": "Instant",
@@ -634,6 +935,34 @@
         "title": "Haste",
         "description": "This creature can attack and {T} as soon as it comes under your control.",
         "version": 1
+      },
+      {
+        "keyword": "Treasure",
+        "title": "Treasure",
+        "description": "An artifact token with \"{T}, Sacrifice this token: Add one mana of any color.\"",
+        "version": 1
+      }
+    ]
+  },
+  {
+    "grpId": 1,
+    "name": "Commander's Plate",
+    "manaCost": "{1}",
+    "types": "Artifact",
+    "subtypes": "Equipment",
+    "rulesText": "Equipped creature gets +3/+3 and has protection from each color that's not in your commander's color identity.\nEquip commander {3}\nEquip {5}",
+    "mechanicHelp": [
+      {
+        "keyword": "Protection",
+        "title": "Protection",
+        "description": "A creature with protection from something can't be blocked, targeted, dealt damage, enchanted or equipped by it.",
+        "version": 1
+      },
+      {
+        "keyword": "Equip",
+        "title": "Equip",
+        "description": "An equip ability attaches its Equipment to target creature you control. Activate it only as a sorcery.",
+        "version": 1
       }
     ]
   },
@@ -642,7 +971,32 @@
     "name": "Commercial District",
     "types": "Land",
     "subtypes": "Mountain Forest",
-    "rulesText": "({T}: Add {R} or {G}.)\nCommercial District enters tapped.\nWhen Commercial District enters, surveil 1. (Look at the top card of your library. You may put it into your graveyard.)"
+    "rulesText": "({T}: Add {R} or {G}.)\nCommercial District enters tapped.\nWhen Commercial District enters, surveil 1. (Look at the top card of your library. You may put it into your graveyard.)",
+    "mechanicHelp": [
+      {
+        "keyword": "Surveil",
+        "title": "Surveil",
+        "description": "Look at the top card of your library. You may put it into your graveyard.",
+        "version": 1,
+        "reminderAt": 101
+      }
+    ]
+  },
+  {
+    "grpId": 1,
+    "name": "Conqueror's Flail",
+    "manaCost": "{2}",
+    "types": "Artifact",
+    "subtypes": "Equipment",
+    "rulesText": "Equipped creature gets +1/+1 for each color among permanents you control.\nAs long as Conqueror's Flail is attached to a creature, your opponents can't cast spells during your turn.\nEquip {2}",
+    "mechanicHelp": [
+      {
+        "keyword": "Equip",
+        "title": "Equip",
+        "description": "An equip ability attaches its Equipment to target creature you control. Activate it only as a sorcery.",
+        "version": 1
+      }
+    ]
   },
   {
     "grpId": 1,
@@ -796,6 +1150,71 @@
   },
   {
     "grpId": 1,
+    "name": "Dowsing Dagger",
+    "manaCost": "{2}",
+    "types": "Artifact",
+    "subtypes": "Equipment",
+    "rulesText": "When Dowsing Dagger enters, target opponent creates two 0/2 green Plant creature tokens with defender.\nEquipped creature gets +2/+1.\nWhenever equipped creature deals combat damage to a player, you may transform Dowsing Dagger.\nEquip {2}",
+    "mechanicHelp": [
+      {
+        "keyword": "Defender",
+        "title": "Defender",
+        "description": "A creature with defender can't attack.",
+        "version": 1
+      },
+      {
+        "keyword": "Equip",
+        "title": "Equip",
+        "description": "An equip ability attaches its Equipment to target creature you control. Activate it only as a sorcery.",
+        "version": 1
+      }
+    ]
+  },
+  {
+    "grpId": 1,
+    "name": "Dragon Tempest",
+    "manaCost": "{1}{R}",
+    "types": "Enchantment",
+    "rulesText": "Whenever a creature you control with flying enters, it gains haste until end of turn.\nWhenever a Dragon you control enters, it deals X damage to any target, where X is the number of Dragons you control.",
+    "mechanicHelp": [
+      {
+        "keyword": "Flying",
+        "title": "Flying",
+        "description": "A creature with flying can't be blocked except by creatures with flying or reach.",
+        "version": 1
+      },
+      {
+        "keyword": "Haste",
+        "title": "Haste",
+        "description": "A creature with haste can attack and {T} as soon as it comes under your control.",
+        "version": 1
+      }
+    ]
+  },
+  {
+    "grpId": 1,
+    "name": "Dragonfire Blade",
+    "manaCost": "{1}",
+    "types": "Artifact",
+    "subtypes": "Equipment",
+    "rulesText": "Equipped creature gets +2/+2 and has hexproof from monocolored.\nEquip {4}. This ability costs {1} less to activate for each color of the creature it targets.",
+    "mechanicHelp": [
+      {
+        "keyword": "Hexproof",
+        "title": "Hexproof",
+        "description": "A player or permanent with hexproof can't be the target of spells or abilities its opponents control.",
+        "version": 1
+      },
+      {
+        "keyword": "Equip",
+        "title": "Equip",
+        "description": "An equip ability attaches its Equipment to target creature you control. Activate it only as a sorcery.",
+        "version": 1
+      }
+    ]
+  },
+  {
+    "grpId": 1,
     "name": "Dragonlord Dromoka",
     "manaCost": "{4}{G}{W}",
     "power": "5",
@@ -871,6 +1290,21 @@
   },
   {
     "grpId": 1,
+    "name": "Earthquake",
+    "manaCost": "{X}{R}",
+    "types": "Sorcery",
+    "rulesText": "Earthquake deals X damage to each creature without flying and each player.",
+    "mechanicHelp": [
+      {
+        "keyword": "Flying",
+        "title": "Flying",
+        "description": "A creature with flying can't be blocked except by creatures with flying or reach.",
+        "version": 1
+      }
+    ]
+  },
+  {
+    "grpId": 1,
     "name": "Echocasting Symposium",
     "manaCost": "{4}{U}{U}",
     "types": "Sorcery",
@@ -891,14 +1325,32 @@
     "name": "Elegant Parlor",
     "types": "Land",
     "subtypes": "Mountain Plains",
-    "rulesText": "({T}: Add {R} or {W}.)\nElegant Parlor enters tapped.\nWhen Elegant Parlor enters, surveil 1. (Look at the top card of your library. You may put it into your graveyard.)"
+    "rulesText": "({T}: Add {R} or {W}.)\nElegant Parlor enters tapped.\nWhen Elegant Parlor enters, surveil 1. (Look at the top card of your library. You may put it into your graveyard.)",
+    "mechanicHelp": [
+      {
+        "keyword": "Surveil",
+        "title": "Surveil",
+        "description": "Look at the top card of your library. You may put it into your graveyard.",
+        "version": 1,
+        "reminderAt": 91
+      }
+    ]
   },
   {
     "grpId": 1,
     "name": "Emergency Eject",
     "manaCost": "{2}{W}",
     "types": "Instant",
-    "rulesText": "Destroy target nonland permanent. Its controller creates a Lander token. (It's an artifact with \"{2}, {T}, Sacrifice this token: Search your library for a basic land card, put it onto the battlefield tapped, then shuffle.\")"
+    "rulesText": "Destroy target nonland permanent. Its controller creates a Lander token. (It's an artifact with \"{2}, {T}, Sacrifice this token: Search your library for a basic land card, put it onto the battlefield tapped, then shuffle.\")",
+    "mechanicHelp": [
+      {
+        "keyword": "Lander",
+        "title": "Lander",
+        "description": "It's an artifact with \"{2}, {T}, Sacrifice this token: Search your library for a basic land card, put it onto the battlefield tapped, then shuffle.\"",
+        "version": 1,
+        "reminderAt": 72
+      }
+    ]
   },
   {
     "grpId": 1,
@@ -924,7 +1376,21 @@
     "manaCost": "{12}",
     "types": "Legendary Artifact",
     "subtypes": "Equipment",
-    "rulesText": "This spell costs {X} less to cast, where X is the total mana value of historic permanents you control. (Artifacts, legendaries, and Sagas are historic.)\nEquipped creature gets +10/+0 and has vigilance.\nEquip legendary creature {2}"
+    "rulesText": "This spell costs {X} less to cast, where X is the total mana value of historic permanents you control. (Artifacts, legendaries, and Sagas are historic.)\nEquipped creature gets +10/+0 and has vigilance.\nEquip legendary creature {2}",
+    "mechanicHelp": [
+      {
+        "keyword": "Vigilance",
+        "title": "Vigilance",
+        "description": "Attacking doesn't cause a creature with vigilance to tap.",
+        "version": 1
+      },
+      {
+        "keyword": "Equip",
+        "title": "Equip",
+        "description": "An equip ability attaches its Equipment to target creature you control. Activate it only as a sorcery.",
+        "version": 1
+      }
+    ]
   },
   {
     "grpId": 1,
@@ -970,6 +1436,21 @@
   },
   {
     "grpId": 1,
+    "name": "Finale of Devastation",
+    "manaCost": "{X}{G}{G}",
+    "types": "Sorcery",
+    "rulesText": "Search your library and/or graveyard for a creature card with mana value X or less and put it onto the battlefield. If you search your library this way, shuffle. If X is 10 or more, creatures you control get +X/+X and gain haste until end of turn.",
+    "mechanicHelp": [
+      {
+        "keyword": "Haste",
+        "title": "Haste",
+        "description": "A creature with haste can attack and {T} as soon as it comes under your control.",
+        "version": 1
+      }
+    ]
+  },
+  {
+    "grpId": 1,
     "name": "Firdoch Core",
     "manaCost": "{3}",
     "types": "Kindred Artifact",
@@ -999,6 +1480,42 @@
         "keyword": "Flying",
         "title": "Flying",
         "description": "This creature can't be blocked except by creatures with flying or reach.",
+        "version": 1
+      }
+    ]
+  },
+  {
+    "grpId": 1,
+    "name": "Flare of Fortitude",
+    "manaCost": "{2}{W}{W}",
+    "types": "Instant",
+    "rulesText": "You may sacrifice a nontoken white creature rather than pay this spell's mana cost.\nUntil end of turn, your life total can't change, and permanents you control gain hexproof and indestructible.",
+    "mechanicHelp": [
+      {
+        "keyword": "Hexproof",
+        "title": "Hexproof",
+        "description": "A player or permanent with hexproof can't be the target of spells or abilities its opponents control.",
+        "version": 1
+      },
+      {
+        "keyword": "Indestructible",
+        "title": "Indestructible",
+        "description": "Damage and effects that say \"destroy\" don't destroy a permanent with indestructible.",
+        "version": 1
+      }
+    ]
+  },
+  {
+    "grpId": 1,
+    "name": "Flawless Maneuver",
+    "manaCost": "{2}{W}",
+    "types": "Instant",
+    "rulesText": "If you control a commander, you may cast this spell without paying its mana cost.\nCreatures you control gain indestructible until end of turn.",
+    "mechanicHelp": [
+      {
+        "keyword": "Indestructible",
+        "title": "Indestructible",
+        "description": "Damage and effects that say \"destroy\" don't destroy a permanent with indestructible.",
         "version": 1
       }
     ]
@@ -1037,6 +1554,20 @@
   },
   {
     "grpId": 1,
+    "name": "Fountainport",
+    "types": "Land",
+    "rulesText": "{T}: Add {C}.\n{2}, {T}, Sacrifice a token: Draw a card.\n{3}, {T}, Pay 1 life: Create a 1/1 blue Fish creature token.\n{4}, {T}: Create a Treasure token.",
+    "mechanicHelp": [
+      {
+        "keyword": "Treasure",
+        "title": "Treasure",
+        "description": "An artifact token with \"{T}, Sacrifice this token: Add one mana of any color.\"",
+        "version": 1
+      }
+    ]
+  },
+  {
+    "grpId": 1,
     "name": "Four Knocks",
     "manaCost": "{2}{W}",
     "types": "Enchantment",
@@ -1048,6 +1579,27 @@
         "description": "This enchantment enters with four time counters on it. At the beginning of your upkeep, remove a time counter from it. When the last is removed, sacrifice it.",
         "version": 1,
         "reminderAt": 11
+      }
+    ]
+  },
+  {
+    "grpId": 1,
+    "name": "Frontier Siege",
+    "manaCost": "{3}{G}",
+    "types": "Enchantment",
+    "rulesText": "As Frontier Siege enters, choose Khans or Dragons.\n• Khans — At the beginning of each of your main phases, add {G}{G}.\n• Dragons — Whenever a creature with flying enters under your control, you may have it fight target creature you don't control.",
+    "mechanicHelp": [
+      {
+        "keyword": "Flying",
+        "title": "Flying",
+        "description": "A creature with flying can't be blocked except by creatures with flying or reach.",
+        "version": 1
+      },
+      {
+        "keyword": "Fight",
+        "title": "Fight",
+        "description": "When two creatures fight, each deals damage equal to its power to the other.",
+        "version": 1
       }
     ]
   },
@@ -1084,6 +1636,13 @@
         "title": "Flying",
         "description": "This creature can't be blocked except by creatures with flying or reach.",
         "version": 1
+      },
+      {
+        "keyword": "Treasure",
+        "title": "Treasure",
+        "description": "It's an artifact with \"{T}, Sacrifice this token: Add one mana of any color.\"",
+        "version": 1,
+        "reminderAt": 195
       }
     ]
   },
@@ -1113,10 +1672,41 @@
   },
   {
     "grpId": 1,
+    "name": "Genji Glove",
+    "manaCost": "{5}",
+    "types": "Artifact",
+    "subtypes": "Equipment",
+    "rulesText": "Equipped creature has double strike.\nWhenever equipped creature attacks, if it's the first combat phase of the turn, untap it. After this phase, there is an additional combat phase.\nEquip {3}",
+    "mechanicHelp": [
+      {
+        "keyword": "Double strike",
+        "title": "Double strike",
+        "description": "A creature with double strike deals both first-strike and regular combat damage.",
+        "version": 1
+      },
+      {
+        "keyword": "Equip",
+        "title": "Equip",
+        "description": "An equip ability attaches its Equipment to target creature you control. Activate it only as a sorcery.",
+        "version": 1
+      }
+    ]
+  },
+  {
+    "grpId": 1,
     "name": "Get Lost",
     "manaCost": "{1}{W}",
     "types": "Instant",
-    "rulesText": "Destroy target creature, enchantment, or planeswalker. Its controller creates two Map tokens. (They're artifacts with \"{1}, {T}, Sacrifice this token: Target creature you control explores. Activate only as a sorcery.\")"
+    "rulesText": "Destroy target creature, enchantment, or planeswalker. Its controller creates two Map tokens. (They're artifacts with \"{1}, {T}, Sacrifice this token: Target creature you control explores. Activate only as a sorcery.\")",
+    "mechanicHelp": [
+      {
+        "keyword": "Map",
+        "title": "Map",
+        "description": "They're artifacts with \"{1}, {T}, Sacrifice this token: Target creature you control explores. Activate only as a sorcery.\"",
+        "version": 1,
+        "reminderAt": 93
+      }
+    ]
   },
   {
     "grpId": 1,
@@ -1224,6 +1814,12 @@
         "cost": "{R}",
         "version": 1,
         "reminderAt": 10
+      },
+      {
+        "keyword": "Haste",
+        "title": "Haste",
+        "description": "A creature with haste can attack and {T} as soon as it comes under your control.",
+        "version": 1
       }
     ]
   },
@@ -1267,10 +1863,82 @@
   },
   {
     "grpId": 1,
+    "name": "Goblin Warchief",
+    "manaCost": "{1}{R}{R}",
+    "power": "2",
+    "toughness": "2",
+    "types": "Creature",
+    "subtypes": "Goblin Warrior",
+    "rulesText": "Goblin spells you cast cost {1} less to cast.\nGoblins you control have haste.",
+    "mechanicHelp": [
+      {
+        "keyword": "Haste",
+        "title": "Haste",
+        "description": "A creature with haste can attack and {T} as soon as it comes under your control.",
+        "version": 1
+      }
+    ]
+  },
+  {
+    "grpId": 1,
+    "name": "Grenzo, Havoc Raiser",
+    "manaCost": "{R}{R}",
+    "power": "2",
+    "toughness": "2",
+    "types": "Legendary Creature",
+    "subtypes": "Goblin Rogue",
+    "rulesText": "Whenever a creature you control deals combat damage to a player, choose one —\n• Goad target creature that player controls.\n• Exile the top card of that player's library. Until end of turn, you may cast that card and you may spend mana as though it were mana of any color to cast that spell.",
+    "mechanicHelp": [
+      {
+        "keyword": "Goad",
+        "title": "Goad",
+        "description": "Until your next turn, a creature you goad attacks each combat if able and attacks a player other than you if able.",
+        "version": 1
+      }
+    ]
+  },
+  {
+    "grpId": 1,
+    "name": "Hall of the Bandit Lord",
+    "types": "Legendary Land",
+    "rulesText": "Hall of the Bandit Lord enters tapped.\n{T}, Pay 3 life: Add {C}. If that mana is spent on a creature spell, it gains haste.",
+    "mechanicHelp": [
+      {
+        "keyword": "Haste",
+        "title": "Haste",
+        "description": "A creature with haste can attack and {T} as soon as it comes under your control.",
+        "version": 1
+      }
+    ]
+  },
+  {
+    "grpId": 1,
     "name": "Hallowed Fountain",
     "types": "Land",
     "subtypes": "Plains Island",
     "rulesText": "({T}: Add {W} or {U}.)\nAs Hallowed Fountain enters, you may pay 2 life. If you don't, it enters tapped."
+  },
+  {
+    "grpId": 1,
+    "name": "Hammer of Nazahn",
+    "manaCost": "{4}",
+    "types": "Legendary Artifact",
+    "subtypes": "Equipment",
+    "rulesText": "Whenever Hammer of Nazahn or another Equipment you control enters, you may attach that Equipment to target creature you control.\nEquipped creature gets +2/+0 and has indestructible.\nEquip {4}",
+    "mechanicHelp": [
+      {
+        "keyword": "Indestructible",
+        "title": "Indestructible",
+        "description": "Damage and effects that say \"destroy\" don't destroy a permanent with indestructible.",
+        "version": 1
+      },
+      {
+        "keyword": "Equip",
+        "title": "Equip",
+        "description": "An equip ability attaches its Equipment to target creature you control. Activate it only as a sorcery.",
+        "version": 1
+      }
+    ]
   },
   {
     "grpId": 1,
@@ -1305,6 +1973,24 @@
         "description": "Tap another creature you control: Put charge counters equal to its power on this Spacecraft. Station only as a sorcery. It's an artifact creature at 8+.",
         "version": 1,
         "reminderAt": 7
+      },
+      {
+        "keyword": "Flying",
+        "title": "Flying",
+        "description": "A creature with flying can't be blocked except by creatures with flying or reach.",
+        "version": 1
+      },
+      {
+        "keyword": "Vigilance",
+        "title": "Vigilance",
+        "description": "Attacking doesn't cause a creature with vigilance to tap.",
+        "version": 1
+      },
+      {
+        "keyword": "Haste",
+        "title": "Haste",
+        "description": "A creature with haste can attack and {T} as soon as it comes under your control.",
+        "version": 1
       }
     ]
   },
@@ -1313,7 +1999,16 @@
     "name": "Hedge Maze",
     "types": "Land",
     "subtypes": "Forest Island",
-    "rulesText": "({T}: Add {G} or {U}.)\nHedge Maze enters tapped.\nWhen Hedge Maze enters, surveil 1. (Look at the top card of your library. You may put it into your graveyard.)"
+    "rulesText": "({T}: Add {G} or {U}.)\nHedge Maze enters tapped.\nWhen Hedge Maze enters, surveil 1. (Look at the top card of your library. You may put it into your graveyard.)",
+    "mechanicHelp": [
+      {
+        "keyword": "Surveil",
+        "title": "Surveil",
+        "description": "Look at the top card of your library. You may put it into your graveyard.",
+        "version": 1,
+        "reminderAt": 83
+      }
+    ]
   },
   {
     "grpId": 1,
@@ -1335,6 +2030,45 @@
   },
   {
     "grpId": 1,
+    "name": "Heroic Intervention",
+    "manaCost": "{1}{G}",
+    "types": "Instant",
+    "rulesText": "Permanents you control gain hexproof and indestructible until end of turn.",
+    "mechanicHelp": [
+      {
+        "keyword": "Hexproof",
+        "title": "Hexproof",
+        "description": "A player or permanent with hexproof can't be the target of spells or abilities its opponents control.",
+        "version": 1
+      },
+      {
+        "keyword": "Indestructible",
+        "title": "Indestructible",
+        "description": "Damage and effects that say \"destroy\" don't destroy a permanent with indestructible.",
+        "version": 1
+      }
+    ]
+  },
+  {
+    "grpId": 1,
+    "name": "Hexing Squelcher",
+    "manaCost": "{1}{R}",
+    "power": "2",
+    "toughness": "2",
+    "types": "Creature",
+    "subtypes": "Goblin Sorcerer",
+    "rulesText": "This spell can't be countered.\nWard—Pay 2 life.\nSpells you control can't be countered.\nOther creatures you control have \"Ward—Pay 2 life.\"",
+    "mechanicHelp": [
+      {
+        "keyword": "Ward",
+        "title": "Ward",
+        "description": "Whenever a permanent with ward becomes the target of a spell or ability an opponent controls, counter it unless that player pays the ward cost.",
+        "version": 1
+      }
+    ]
+  },
+  {
+    "grpId": 1,
     "name": "Hexplate Wallbreaker",
     "manaCost": "{3}{R}{R}",
     "types": "Artifact",
@@ -1347,6 +2081,12 @@
         "description": "When this Equipment enters, create a 2/2 red Rebel creature token, then attach this to it.",
         "version": 1,
         "reminderAt": 13
+      },
+      {
+        "keyword": "Equip",
+        "title": "Equip",
+        "description": "An equip ability attaches its Equipment to target creature you control. Activate it only as a sorcery.",
+        "version": 1
       }
     ]
   },
@@ -1359,6 +2099,42 @@
     "types": "Creature",
     "subtypes": "Insect Scout",
     "rulesText": "Lands you control enter untapped.\nWhenever you attack a player, create a Lander token. (It's an artifact with \"{2}, Sacrifice this token: Search your library for a basic land card, put it onto the battlefield tapped, then shuffle.\")"
+  },
+  {
+    "grpId": 1,
+    "name": "Howlsquad Heavy",
+    "manaCost": "{2}{R}",
+    "power": "2",
+    "toughness": "3",
+    "types": "Creature",
+    "subtypes": "Goblin Mercenary",
+    "rulesText": "Start your engines!\nOther Goblins you control have haste.\nAt the beginning of combat on your turn, create a 1/1 red Goblin creature token. That token attacks this combat if able.\nMax speed — {T}: Add {R} for each Goblin you control.",
+    "mechanicHelp": [
+      {
+        "keyword": "Haste",
+        "title": "Haste",
+        "description": "A creature with haste can attack and {T} as soon as it comes under your control.",
+        "version": 1
+      }
+    ]
+  },
+  {
+    "grpId": 1,
+    "name": "Icetill Explorer",
+    "manaCost": "{2}{G}{G}",
+    "power": "2",
+    "toughness": "4",
+    "types": "Creature",
+    "subtypes": "Insect Scout",
+    "rulesText": "You may play an additional land on each of your turns.\nYou may play lands from your graveyard.\nLandfall — Whenever a land you control enters, mill a card.",
+    "mechanicHelp": [
+      {
+        "keyword": "Mill",
+        "title": "Mill",
+        "description": "To mill a number of cards, a player puts that many cards from the top of their library into their graveyard.",
+        "version": 1
+      }
+    ]
   },
   {
     "grpId": 1,
@@ -1427,7 +2203,15 @@
     "manaCost": "{1}{G}",
     "types": "Enchantment",
     "subtypes": "Class",
-    "rulesText": "(Gain the next level as a sorcery to add its ability.)\nAt the beginning of combat on your turn, put a +1/+1 counter on target creature you control.\n{G}: Level 2\nPermanents you control with counters on them have ward {1}.\n{3}{G}: Level 3\nIf you would put one or more counters on a permanent or player, put twice that many of each of those kinds of counters on that permanent or player instead."
+    "rulesText": "(Gain the next level as a sorcery to add its ability.)\nAt the beginning of combat on your turn, put a +1/+1 counter on target creature you control.\n{G}: Level 2\nPermanents you control with counters on them have ward {1}.\n{3}{G}: Level 3\nIf you would put one or more counters on a permanent or player, put twice that many of each of those kinds of counters on that permanent or player instead.",
+    "mechanicHelp": [
+      {
+        "keyword": "Ward",
+        "title": "Ward",
+        "description": "Whenever a permanent with ward becomes the target of a spell or ability an opponent controls, counter it unless that player pays the ward cost.",
+        "version": 1
+      }
+    ]
   },
   {
     "grpId": 1,
@@ -1443,6 +2227,21 @@
         "keyword": "Flying",
         "title": "Flying",
         "description": "This creature can't be blocked except by creatures with flying or reach.",
+        "version": 1
+      }
+    ]
+  },
+  {
+    "grpId": 1,
+    "name": "Irenicus's Vile Duplication",
+    "manaCost": "{3}{U}",
+    "types": "Sorcery",
+    "rulesText": "Create a token that's a copy of target creature you control, except the token has flying and isn't legendary.",
+    "mechanicHelp": [
+      {
+        "keyword": "Flying",
+        "title": "Flying",
+        "description": "A creature with flying can't be blocked except by creatures with flying or reach.",
         "version": 1
       }
     ]
@@ -1501,6 +2300,12 @@
     "rulesText": "Whenever you attack, if it's the first combat phase of the turn, untap all attacking creatures. They gain first strike until end of turn. After this phase, there is an additional combat phase.\nChoose a Background (You can have a Background as a second commander.)",
     "mechanicHelp": [
       {
+        "keyword": "First strike",
+        "title": "First strike",
+        "description": "A creature with first strike deals combat damage before creatures without first strike.",
+        "version": 1
+      },
+      {
         "keyword": "Choose a Background",
         "title": "Choose a Background",
         "description": "You can have a Background as a second commander.",
@@ -1529,6 +2334,20 @@
         "keyword": "Haste",
         "title": "Haste",
         "description": "This creature can attack and {T} as soon as it comes under your control.",
+        "version": 1
+      }
+    ]
+  },
+  {
+    "grpId": 1,
+    "name": "Kessig Wolf Run",
+    "types": "Land",
+    "rulesText": "{T}: Add {C}.\n{X}{R}{G}, {T}: Target creature gets +X/+0 and gains trample until end of turn.",
+    "mechanicHelp": [
+      {
+        "keyword": "Trample",
+        "title": "Trample",
+        "description": "A creature with trample can deal excess combat damage to the player or planeswalker it's attacking.",
         "version": 1
       }
     ]
@@ -1586,6 +2405,12 @@
         "version": 1
       },
       {
+        "keyword": "Goad",
+        "title": "Goad",
+        "description": "Until your next turn, a creature you goad attacks each combat if able and attacks a player other than you if able.",
+        "version": 1
+      },
+      {
         "keyword": "Reconfigure",
         "title": "Reconfigure",
         "description": "{4}: Attach to target creature you control; or unattach from a creature. Reconfigure only as a sorcery. While attached, this isn't a creature.",
@@ -1611,6 +2436,12 @@
         "description": "If you control three or more artifacts, legendaries, and/or Sagas, you have an enduring story for the rest of the game.",
         "version": 1,
         "reminderAt": 7
+      },
+      {
+        "keyword": "Equip",
+        "title": "Equip",
+        "description": "An equip ability attaches its Equipment to target creature you control. Activate it only as a sorcery.",
+        "version": 1
       }
     ]
   },
@@ -1622,6 +2453,18 @@
     "subtypes": "Equipment",
     "rulesText": "If this card is in your opening hand, you may begin the game with it on the battlefield.\nEquipped creature gets +1/+1 and has double strike and trample.\nEquip {3} ({3}: Attach to target creature you control. Equip only as a sorcery.)",
     "mechanicHelp": [
+      {
+        "keyword": "Double strike",
+        "title": "Double strike",
+        "description": "A creature with double strike deals both first-strike and regular combat damage.",
+        "version": 1
+      },
+      {
+        "keyword": "Trample",
+        "title": "Trample",
+        "description": "A creature with trample can deal excess combat damage to the player or planeswalker it's attacking.",
+        "version": 1
+      },
       {
         "keyword": "Equip",
         "title": "Equip",
@@ -1672,7 +2515,28 @@
     "manaCost": "{2}",
     "types": "Artifact",
     "subtypes": "Equipment",
-    "rulesText": "Equipped creature has haste and shroud. (It can't be the target of spells or abilities.)\nEquip {0}"
+    "rulesText": "Equipped creature has haste and shroud. (It can't be the target of spells or abilities.)\nEquip {0}",
+    "mechanicHelp": [
+      {
+        "keyword": "Haste",
+        "title": "Haste",
+        "description": "A creature with haste can attack and {T} as soon as it comes under your control.",
+        "version": 1
+      },
+      {
+        "keyword": "Shroud",
+        "title": "Shroud",
+        "description": "It can't be the target of spells or abilities.",
+        "version": 1,
+        "reminderAt": 39
+      },
+      {
+        "keyword": "Equip",
+        "title": "Equip",
+        "description": "An equip ability attaches its Equipment to target creature you control. Activate it only as a sorcery.",
+        "version": 1
+      }
+    ]
   },
   {
     "grpId": 1,
@@ -1744,6 +2608,22 @@
   },
   {
     "grpId": 1,
+    "name": "Lost Jitte",
+    "manaCost": "{1}",
+    "types": "Legendary Artifact",
+    "subtypes": "Equipment",
+    "rulesText": "Whenever equipped creature deals combat damage, put a charge counter on Lost Jitte.\nRemove a charge counter from Lost Jitte: Choose one —\n• Untap target land.\n• Target creature can't block this turn.\n• Put a +1/+1 counter on equipped creature.\nEquip {1}",
+    "mechanicHelp": [
+      {
+        "keyword": "Equip",
+        "title": "Equip",
+        "description": "An equip ability attaches its Equipment to target creature you control. Activate it only as a sorcery.",
+        "version": 1
+      }
+    ]
+  },
+  {
+    "grpId": 1,
     "name": "Lost Vale",
     "types": "Land",
     "rulesText": "(Transforms from Dowsing Dagger.)\n{T}: Add three mana of any one color."
@@ -1767,7 +2647,15 @@
     "name": "Luminarch Ascension",
     "manaCost": "{1}{W}",
     "types": "Enchantment",
-    "rulesText": "At the beginning of each opponent's end step, if you didn't lose life this turn, you may put a quest counter on Luminarch Ascension. (Damage causes loss of life.)\n{1}{W}: Create a 4/4 white Angel creature token with flying. Activate only if Luminarch Ascension has four or more quest counters on it."
+    "rulesText": "At the beginning of each opponent's end step, if you didn't lose life this turn, you may put a quest counter on Luminarch Ascension. (Damage causes loss of life.)\n{1}{W}: Create a 4/4 white Angel creature token with flying. Activate only if Luminarch Ascension has four or more quest counters on it.",
+    "mechanicHelp": [
+      {
+        "keyword": "Flying",
+        "title": "Flying",
+        "description": "A creature with flying can't be blocked except by creatures with flying or reach.",
+        "version": 1
+      }
+    ]
   },
   {
     "grpId": 1,
@@ -1790,6 +2678,12 @@
         "title": "Reach",
         "description": "This creature can block creatures with flying.",
         "version": 1
+      },
+      {
+        "keyword": "Mill",
+        "title": "Mill",
+        "description": "To mill a number of cards, a player puts that many cards from the top of their library into their graveyard.",
+        "version": 1
       }
     ]
   },
@@ -1798,7 +2692,16 @@
     "name": "Lush Portico",
     "types": "Land",
     "subtypes": "Forest Plains",
-    "rulesText": "({T}: Add {G} or {W}.)\nLush Portico enters tapped.\nWhen Lush Portico enters, surveil 1. (Look at the top card of your library. You may put it into your graveyard.)"
+    "rulesText": "({T}: Add {G} or {W}.)\nLush Portico enters tapped.\nWhen Lush Portico enters, surveil 1. (Look at the top card of your library. You may put it into your graveyard.)",
+    "mechanicHelp": [
+      {
+        "keyword": "Surveil",
+        "title": "Surveil",
+        "description": "Look at the top card of your library. You may put it into your graveyard.",
+        "version": 1,
+        "reminderAt": 87
+      }
+    ]
   },
   {
     "grpId": 1,
@@ -1860,6 +2763,22 @@
   },
   {
     "grpId": 1,
+    "name": "Mage Slayer",
+    "manaCost": "{1}{R}{G}",
+    "types": "Artifact",
+    "subtypes": "Equipment",
+    "rulesText": "Whenever equipped creature attacks, it deals damage equal to its power to the player or planeswalker it's attacking.\nEquip {3}",
+    "mechanicHelp": [
+      {
+        "keyword": "Equip",
+        "title": "Equip",
+        "description": "An equip ability attaches its Equipment to target creature you control. Activate it only as a sorcery.",
+        "version": 1
+      }
+    ]
+  },
+  {
+    "grpId": 1,
     "name": "Mask of Memory",
     "manaCost": "{2}",
     "types": "Artifact",
@@ -1897,6 +2816,37 @@
         "title": "Vigilance",
         "description": "Attacking doesn't cause this creature to tap.",
         "version": 1
+      },
+      {
+        "keyword": "Hexproof",
+        "title": "Hexproof",
+        "description": "A player or permanent with hexproof can't be the target of spells or abilities its opponents control.",
+        "version": 1
+      }
+    ]
+  },
+  {
+    "grpId": 1,
+    "name": "Miirym, Sentinel Wyrm",
+    "manaCost": "{3}{G}{U}{R}",
+    "power": "6",
+    "toughness": "6",
+    "types": "Legendary Creature",
+    "subtypes": "Dragon Spirit",
+    "rulesText": "Flying, ward {2}\nWhenever another nontoken Dragon you control enters, create a token that's a copy of it, except the token isn't legendary if that Dragon is legendary.",
+    "mechanicHelp": [
+      {
+        "keyword": "Flying",
+        "title": "Flying",
+        "description": "This creature can't be blocked except by creatures with flying or reach.",
+        "version": 1
+      },
+      {
+        "keyword": "Ward",
+        "title": "Ward",
+        "description": "Whenever this permanent becomes the target of a spell or ability an opponent controls, counter it unless that player pays {2}.",
+        "cost": "{2}",
+        "version": 1
       }
     ]
   },
@@ -1919,6 +2869,12 @@
         "title": "Indestructible",
         "description": "Effects that say \"destroy\" don't destroy this.",
         "version": 1
+      },
+      {
+        "keyword": "Equip",
+        "title": "Equip",
+        "description": "An equip ability attaches its Equipment to target creature you control. Activate it only as a sorcery.",
+        "version": 1
       }
     ]
   },
@@ -1929,6 +2885,24 @@
     "types": "Legendary Artifact",
     "subtypes": "Equipment",
     "rulesText": "When Mjölnir enters, it deals 4 damage to up to one target creature.\nDouble all damage equipped creature would deal.\nEquip worthy {1} (A creature is worthy if it's a legendary non-Villain that's red and/or white.)\n{2}{R}, Discard this card: It deals 2 damage to each creature."
+  },
+  {
+    "grpId": 1,
+    "name": "Mole Man, Moloid Master",
+    "manaCost": "{2}{G}",
+    "power": "1",
+    "toughness": "1",
+    "types": "Legendary Creature",
+    "subtypes": "Human Villain",
+    "rulesText": "You may play lands from your graveyard.\nLandfall — Whenever a land you control enters, create a 1/1 green Minion creature token named Moloid with \"Whenever this token attacks, you may mill a card.\"",
+    "mechanicHelp": [
+      {
+        "keyword": "Mill",
+        "title": "Mill",
+        "description": "To mill a number of cards, a player puts that many cards from the top of their library into their graveyard.",
+        "version": 1
+      }
+    ]
   },
   {
     "grpId": 1,
@@ -1975,6 +2949,24 @@
   },
   {
     "grpId": 1,
+    "name": "Mother of Runes",
+    "manaCost": "{W}",
+    "power": "1",
+    "toughness": "1",
+    "types": "Creature",
+    "subtypes": "Human Cleric",
+    "rulesText": "{T}: Target creature you control gains protection from the color of your choice until end of turn.",
+    "mechanicHelp": [
+      {
+        "keyword": "Protection",
+        "title": "Protection",
+        "description": "A creature with protection from something can't be blocked, targeted, dealt damage, enchanted or equipped by it.",
+        "version": 1
+      }
+    ]
+  },
+  {
+    "grpId": 1,
     "name": "Mountain",
     "types": "Basic Land",
     "subtypes": "Mountain",
@@ -1994,6 +2986,28 @@
         "cost": "{5}{U}{U}",
         "version": 1,
         "reminderAt": 107
+      }
+    ]
+  },
+  {
+    "grpId": 1,
+    "name": "My Precious",
+    "manaCost": "{3}",
+    "types": "Legendary Artifact",
+    "subtypes": "Equipment",
+    "rulesText": "Equipped creature has hexproof and can't be blocked.\nEquip—{2}, Pay 2 life.",
+    "mechanicHelp": [
+      {
+        "keyword": "Hexproof",
+        "title": "Hexproof",
+        "description": "A player or permanent with hexproof can't be the target of spells or abilities its opponents control.",
+        "version": 1
+      },
+      {
+        "keyword": "Equip",
+        "title": "Equip",
+        "description": "An equip ability attaches its Equipment to target creature you control. Activate it only as a sorcery.",
+        "version": 1
       }
     ]
   },
@@ -2028,6 +3042,12 @@
         "description": "When this Equipment enters, create a 0/0 black Phyrexian Germ creature token, then attach this to it.",
         "version": 1,
         "reminderAt": 13
+      },
+      {
+        "keyword": "Equip",
+        "title": "Equip",
+        "description": "An equip ability attaches its Equipment to target creature you control. Activate it only as a sorcery.",
+        "version": 1
       }
     ]
   },
@@ -2070,6 +3090,13 @@
         "title": "First Strike",
         "description": "This creature deals combat damage before creatures without first strike.",
         "version": 1
+      },
+      {
+        "keyword": "Proliferate",
+        "title": "Proliferate",
+        "description": "Choose any number of permanents and/or players, then give each another counter of each kind already there.",
+        "version": 1,
+        "reminderAt": 85
       }
     ]
   },
@@ -2184,7 +3211,16 @@
     "grpId": 1,
     "name": "Path of Ancestry",
     "types": "Land",
-    "rulesText": "Path of Ancestry enters tapped.\n{T}: Add one mana of any color in your commander's color identity. When that mana is spent to cast a creature spell that shares a creature type with your commander, scry 1. (Look at the top card of your library. You may put that card on the bottom.)"
+    "rulesText": "Path of Ancestry enters tapped.\n{T}: Add one mana of any color in your commander's color identity. When that mana is spent to cast a creature spell that shares a creature type with your commander, scry 1. (Look at the top card of your library. You may put that card on the bottom.)",
+    "mechanicHelp": [
+      {
+        "keyword": "Scry",
+        "title": "Scry",
+        "description": "Look at the top card of your library. You may put that card on the bottom.",
+        "version": 1,
+        "reminderAt": 204
+      }
+    ]
   },
   {
     "grpId": 1,
@@ -2216,11 +3252,39 @@
     "rulesText": "First strike, protection from red and from white\nInfect (This creature deals damage to creatures in the form of -1/-1 counters and to players in the form of poison counters.)",
     "mechanicHelp": [
       {
+        "keyword": "First Strike",
+        "title": "First Strike",
+        "description": "This creature deals combat damage before creatures without first strike.",
+        "version": 1
+      },
+      {
+        "keyword": "Protection",
+        "title": "Protection",
+        "description": "A creature with protection from something can't be blocked, targeted, dealt damage, enchanted or equipped by it.",
+        "version": 1
+      },
+      {
         "keyword": "Infect",
         "title": "Infect",
         "description": "This creature deals damage to creatures in the form of -1/-1 counters and to players in the form of poison counters.",
         "version": 1,
         "reminderAt": 55
+      }
+    ]
+  },
+  {
+    "grpId": 1,
+    "name": "Pip-Boy 3000",
+    "manaCost": "{1}",
+    "types": "Artifact",
+    "subtypes": "Equipment",
+    "rulesText": "Whenever equipped creature attacks, choose one —\n• Sort Inventory — Draw a card, then discard a card.\n• Pick a Perk — Put a +1/+1 counter on that creature.\n• Check Map — Untap up to two target lands.\nEquip {2}",
+    "mechanicHelp": [
+      {
+        "keyword": "Equip",
+        "title": "Equip",
+        "description": "An equip ability attaches its Equipment to target creature you control. Activate it only as a sorcery.",
+        "version": 1
       }
     ]
   },
@@ -2282,6 +3346,26 @@
   },
   {
     "grpId": 1,
+    "name": "Plaza of Heroes",
+    "types": "Land",
+    "rulesText": "{T}: Add {C}.\n{T}: Add one mana of any color. Spend this mana only to cast a legendary spell.\n{T}: Add one mana of any color among legendary permanents you control.\n{3}, {T}, Exile Plaza of Heroes: Target legendary creature gains hexproof and indestructible until end of turn.",
+    "mechanicHelp": [
+      {
+        "keyword": "Hexproof",
+        "title": "Hexproof",
+        "description": "A player or permanent with hexproof can't be the target of spells or abilities its opponents control.",
+        "version": 1
+      },
+      {
+        "keyword": "Indestructible",
+        "title": "Indestructible",
+        "description": "Damage and effects that say \"destroy\" don't destroy a permanent with indestructible.",
+        "version": 1
+      }
+    ]
+  },
+  {
+    "grpId": 1,
     "name": "Pollywog Prodigy",
     "manaCost": "{1}{U}",
     "power": "1",
@@ -2313,6 +3397,52 @@
         "keyword": "Flying",
         "title": "Flying",
         "description": "This creature can't be blocked except by creatures with flying or reach.",
+        "version": 1
+      },
+      {
+        "keyword": "Ward",
+        "title": "Ward",
+        "description": "Whenever a permanent with ward becomes the target of a spell or ability an opponent controls, counter it unless that player pays the ward cost.",
+        "version": 1
+      }
+    ]
+  },
+  {
+    "grpId": 1,
+    "name": "Psychic Paper",
+    "manaCost": "{2}",
+    "types": "Artifact",
+    "subtypes": "Equipment",
+    "rulesText": "As Psychic Paper becomes attached to a creature, choose a creature card name and a creature type.\nEquipped creature has ward {1}, it can't be blocked, and its name and creature type are the last chosen name and creature type.\nEquip {2}",
+    "mechanicHelp": [
+      {
+        "keyword": "Ward",
+        "title": "Ward",
+        "description": "Whenever a permanent with ward becomes the target of a spell or ability an opponent controls, counter it unless that player pays the ward cost.",
+        "version": 1
+      },
+      {
+        "keyword": "Equip",
+        "title": "Equip",
+        "description": "An equip ability attaches its Equipment to target creature you control. Activate it only as a sorcery.",
+        "version": 1
+      }
+    ]
+  },
+  {
+    "grpId": 1,
+    "name": "Puresteel Paladin",
+    "manaCost": "{W}{W}",
+    "power": "2",
+    "toughness": "2",
+    "types": "Creature",
+    "subtypes": "Human Knight",
+    "rulesText": "Whenever an Equipment you control enters, you may draw a card.\nMetalcraft — Equipment you control have equip {0} as long as you control three or more artifacts.",
+    "mechanicHelp": [
+      {
+        "keyword": "Equip",
+        "title": "Equip",
+        "description": "An equip ability attaches its Equipment to target creature you control. Activate it only as a sorcery.",
         "version": 1
       }
     ]
@@ -2401,6 +3531,18 @@
         "title": "Flying",
         "description": "This creature can't be blocked except by creatures with flying or reach.",
         "version": 1
+      },
+      {
+        "keyword": "Vigilance",
+        "title": "Vigilance",
+        "description": "Attacking doesn't cause a creature with vigilance to tap.",
+        "version": 1
+      },
+      {
+        "keyword": "Lifelink",
+        "title": "Lifelink",
+        "description": "Damage dealt by a source with lifelink also causes its controller to gain that much life.",
+        "version": 1
       }
     ]
   },
@@ -2445,7 +3587,15 @@
     "manaCost": "{3}{B}{B}",
     "types": "Enchantment",
     "subtypes": "Room",
-    "rulesText": "(You may cast either half. That door unlocks on the battlefield. As a sorcery, you may pay the mana cost of a locked door to unlock it.)\nWhen you unlock this door, create a 6/6 black Demon creature token with flying."
+    "rulesText": "(You may cast either half. That door unlocks on the battlefield. As a sorcery, you may pay the mana cost of a locked door to unlock it.)\nWhen you unlock this door, create a 6/6 black Demon creature token with flying.",
+    "mechanicHelp": [
+      {
+        "keyword": "Flying",
+        "title": "Flying",
+        "description": "A creature with flying can't be blocked except by creatures with flying or reach.",
+        "version": 1
+      }
+    ]
   },
   {
     "grpId": 1,
@@ -2519,6 +3669,22 @@
     "types": "Legendary Creature",
     "subtypes": "Human Wizard",
     "rulesText": "Instant and sorcery spells you control have split second. (As long as a spell with split second is on the stack, players can't cast spells or activate abilities that aren't mana abilities.)"
+  },
+  {
+    "grpId": 1,
+    "name": "Sarkhan, Fireblood",
+    "manaCost": "{1}{R}{R}",
+    "types": "Legendary Planeswalker",
+    "subtypes": "Sarkhan",
+    "rulesText": "[+1]: You may discard a card. If you do, draw a card.\n[+1]: Add two mana in any combination of colors. Spend this mana only to cast Dragon spells.\n[-7]: Create four 5/5 red Dragon creature tokens with flying.",
+    "mechanicHelp": [
+      {
+        "keyword": "Flying",
+        "title": "Flying",
+        "description": "A creature with flying can't be blocked except by creatures with flying or reach.",
+        "version": 1
+      }
+    ]
   },
   {
     "grpId": 1,
@@ -2601,6 +3767,21 @@
   },
   {
     "grpId": 1,
+    "name": "Sejiri Shelter",
+    "manaCost": "{1}{W}",
+    "types": "Instant",
+    "rulesText": "Target creature you control gains protection from the color of your choice until end of turn.",
+    "mechanicHelp": [
+      {
+        "keyword": "Protection",
+        "title": "Protection",
+        "description": "A creature with protection from something can't be blocked, targeted, dealt damage, enchanted or equipped by it.",
+        "version": 1
+      }
+    ]
+  },
+  {
+    "grpId": 1,
     "name": "Serra Paragon",
     "manaCost": "{2}{W}{W}",
     "power": "3",
@@ -2632,6 +3813,52 @@
         "title": "Flying",
         "description": "This creature can't be blocked except by creatures with flying or reach.",
         "version": 1
+      },
+      {
+        "keyword": "Protection",
+        "title": "Protection",
+        "description": "A creature with protection from something can't be blocked, targeted, dealt damage, enchanted or equipped by it.",
+        "version": 1
+      }
+    ]
+  },
+  {
+    "grpId": 1,
+    "name": "Shadowspear",
+    "manaCost": "{1}",
+    "types": "Legendary Artifact",
+    "subtypes": "Equipment",
+    "rulesText": "Equipped creature gets +1/+1 and has trample and lifelink.\n{1}: Permanents your opponents control lose hexproof and indestructible until end of turn.\nEquip {2}",
+    "mechanicHelp": [
+      {
+        "keyword": "Trample",
+        "title": "Trample",
+        "description": "A creature with trample can deal excess combat damage to the player or planeswalker it's attacking.",
+        "version": 1
+      },
+      {
+        "keyword": "Lifelink",
+        "title": "Lifelink",
+        "description": "Damage dealt by a source with lifelink also causes its controller to gain that much life.",
+        "version": 1
+      },
+      {
+        "keyword": "Hexproof",
+        "title": "Hexproof",
+        "description": "A player or permanent with hexproof can't be the target of spells or abilities its opponents control.",
+        "version": 1
+      },
+      {
+        "keyword": "Indestructible",
+        "title": "Indestructible",
+        "description": "Damage and effects that say \"destroy\" don't destroy a permanent with indestructible.",
+        "version": 1
+      },
+      {
+        "keyword": "Equip",
+        "title": "Equip",
+        "description": "An equip ability attaches its Equipment to target creature you control. Activate it only as a sorcery.",
+        "version": 1
       }
     ]
   },
@@ -2649,6 +3876,20 @@
         "keyword": "Deathtouch",
         "title": "Deathtouch",
         "description": "Any amount of damage this deals to a creature is enough to destroy it.",
+        "version": 1
+      }
+    ]
+  },
+  {
+    "grpId": 1,
+    "name": "Shinka, the Bloodsoaked Keep",
+    "types": "Legendary Land",
+    "rulesText": "{T}: Add {R}.\n{R}, {T}: Target legendary creature gains first strike until end of turn.",
+    "mechanicHelp": [
+      {
+        "keyword": "First strike",
+        "title": "First strike",
+        "description": "A creature with first strike deals combat damage before creatures without first strike.",
         "version": 1
       }
     ]
@@ -2680,6 +3921,39 @@
   },
   {
     "grpId": 1,
+    "name": "Siege-Gang Lieutenant",
+    "manaCost": "{3}{R}",
+    "power": "2",
+    "toughness": "2",
+    "types": "Creature",
+    "subtypes": "Goblin",
+    "rulesText": "Lieutenant — At the beginning of combat on your turn, if you control your commander, create two 1/1 red Goblin creature tokens. Those tokens gain haste until end of turn.\n{2}, Sacrifice a Goblin: Siege-Gang Lieutenant deals 1 damage to any target.",
+    "mechanicHelp": [
+      {
+        "keyword": "Haste",
+        "title": "Haste",
+        "description": "A creature with haste can attack and {T} as soon as it comes under your control.",
+        "version": 1
+      }
+    ]
+  },
+  {
+    "grpId": 1,
+    "name": "Sigarda's Aid",
+    "manaCost": "{W}",
+    "types": "Enchantment",
+    "rulesText": "You may cast Aura and Equipment spells as though they had flash.\nWhenever an Equipment you control enters, you may attach it to target creature you control.",
+    "mechanicHelp": [
+      {
+        "keyword": "Flash",
+        "title": "Flash",
+        "description": "You may cast a spell with flash any time you could cast an instant.",
+        "version": 1
+      }
+    ]
+  },
+  {
+    "grpId": 1,
     "name": "Sigarda's Vanguard",
     "manaCost": "{4}{W}",
     "power": "3",
@@ -2698,6 +3972,12 @@
         "keyword": "Flying",
         "title": "Flying",
         "description": "This creature can't be blocked except by creatures with flying or reach.",
+        "version": 1
+      },
+      {
+        "keyword": "Double strike",
+        "title": "Double strike",
+        "description": "A creature with double strike deals both first-strike and regular combat damage.",
         "version": 1
       }
     ]
@@ -2739,6 +4019,19 @@
         "title": "Flash",
         "description": "You may cast this spell any time you could cast an instant.",
         "version": 1
+      },
+      {
+        "keyword": "Shroud",
+        "title": "Shroud",
+        "description": "It can't be the target of spells or abilities.",
+        "version": 1,
+        "reminderAt": 128
+      },
+      {
+        "keyword": "Equip",
+        "title": "Equip",
+        "description": "An equip ability attaches its Equipment to target creature you control. Activate it only as a sorcery.",
+        "version": 1
       }
     ]
   },
@@ -2767,6 +4060,12 @@
         "title": "Reach",
         "description": "This creature can block creatures with flying.",
         "version": 1
+      },
+      {
+        "keyword": "Mill",
+        "title": "Mill",
+        "description": "To mill a number of cards, a player puts that many cards from the top of their library into their graveyard.",
+        "version": 1
       }
     ]
   },
@@ -2792,6 +4091,12 @@
         "description": "This creature deals damage to creatures in the form of -1/-1 counters and to players in the form of poison counters.",
         "version": 1,
         "reminderAt": 13
+      },
+      {
+        "keyword": "Haste",
+        "title": "Haste",
+        "description": "A creature with haste can attack and {T} as soon as it comes under your control.",
+        "version": 1
       }
     ]
   },
@@ -2807,10 +4112,50 @@
   },
   {
     "grpId": 1,
+    "name": "Skullclamp",
+    "manaCost": "{1}",
+    "types": "Artifact",
+    "subtypes": "Equipment",
+    "rulesText": "Equipped creature gets +1/-1.\nWhenever equipped creature dies, draw two cards.\nEquip {1}",
+    "mechanicHelp": [
+      {
+        "keyword": "Equip",
+        "title": "Equip",
+        "description": "An equip ability attaches its Equipment to target creature you control. Activate it only as a sorcery.",
+        "version": 1
+      }
+    ]
+  },
+  {
+    "grpId": 1,
     "name": "Smothering Tithe",
     "manaCost": "{3}{W}",
     "types": "Enchantment",
-    "rulesText": "Whenever an opponent draws a card, that player may pay {2}. If the player doesn't, you create a Treasure token. (It's an artifact with \"{T}, Sacrifice this token: Add one mana of any color.\")"
+    "rulesText": "Whenever an opponent draws a card, that player may pay {2}. If the player doesn't, you create a Treasure token. (It's an artifact with \"{T}, Sacrifice this token: Add one mana of any color.\")",
+    "mechanicHelp": [
+      {
+        "keyword": "Treasure",
+        "title": "Treasure",
+        "description": "It's an artifact with \"{T}, Sacrifice this token: Add one mana of any color.\"",
+        "version": 1,
+        "reminderAt": 111
+      }
+    ]
+  },
+  {
+    "grpId": 1,
+    "name": "Smuggler's Share",
+    "manaCost": "{2}{W}",
+    "types": "Enchantment",
+    "rulesText": "At the beginning of each end step, draw a card for each opponent who drew two or more cards this turn, then create a Treasure token for each opponent who had two or more lands enter the battlefield under their control this turn.",
+    "mechanicHelp": [
+      {
+        "keyword": "Treasure",
+        "title": "Treasure",
+        "description": "An artifact token with \"{T}, Sacrifice this token: Add one mana of any color.\"",
+        "version": 1
+      }
+    ]
   },
   {
     "grpId": 1,
@@ -2948,6 +4293,58 @@
   },
   {
     "grpId": 1,
+    "name": "Strength-Testing Hammer",
+    "manaCost": "{1}",
+    "types": "Artifact",
+    "subtypes": "Equipment",
+    "rulesText": "Whenever equipped creature attacks, roll a six-sided die. That creature gets +X/+0 until end of turn, where X is the result. Then if it has the greatest power or is tied for greatest power among creatures on the battlefield, draw a card.\nEquip {3}.",
+    "mechanicHelp": [
+      {
+        "keyword": "Equip",
+        "title": "Equip",
+        "description": "An equip ability attaches its Equipment to target creature you control. Activate it only as a sorcery.",
+        "version": 1
+      }
+    ]
+  },
+  {
+    "grpId": 1,
+    "name": "Sunhome, Fortress of the Legion",
+    "types": "Land",
+    "rulesText": "{T}: Add {C}.\n{2}{R}{W}, {T}: Target creature gains double strike until end of turn.",
+    "mechanicHelp": [
+      {
+        "keyword": "Double strike",
+        "title": "Double strike",
+        "description": "A creature with double strike deals both first-strike and regular combat damage.",
+        "version": 1
+      }
+    ]
+  },
+  {
+    "grpId": 1,
+    "name": "Super-Soldier Serum",
+    "manaCost": "{1}{W}",
+    "types": "Enchantment",
+    "subtypes": "Aura",
+    "rulesText": "Enchant creature\nEnchanted creature gets +2/+2, has first strike and vigilance, and is a legendary Soldier in addition to its other types.\nWhenever enchanted creature attacks or blocks, attach any number of target Equipment you control to it.",
+    "mechanicHelp": [
+      {
+        "keyword": "First strike",
+        "title": "First strike",
+        "description": "A creature with first strike deals combat damage before creatures without first strike.",
+        "version": 1
+      },
+      {
+        "keyword": "Vigilance",
+        "title": "Vigilance",
+        "description": "Attacking doesn't cause a creature with vigilance to tap.",
+        "version": 1
+      }
+    ]
+  },
+  {
+    "grpId": 1,
     "name": "Swamp",
     "types": "Basic Land",
     "subtypes": "Swamp",
@@ -2955,11 +4352,195 @@
   },
   {
     "grpId": 1,
+    "name": "Swan Song",
+    "manaCost": "{U}",
+    "types": "Instant",
+    "rulesText": "Counter target enchantment, instant, or sorcery spell. Its controller creates a 2/2 blue Bird creature token with flying.",
+    "mechanicHelp": [
+      {
+        "keyword": "Flying",
+        "title": "Flying",
+        "description": "A creature with flying can't be blocked except by creatures with flying or reach.",
+        "version": 1
+      }
+    ]
+  },
+  {
+    "grpId": 1,
+    "name": "Swiftfoot Boots",
+    "manaCost": "{2}",
+    "types": "Artifact",
+    "subtypes": "Equipment",
+    "rulesText": "Equipped creature has hexproof and haste.\nEquip {1}",
+    "mechanicHelp": [
+      {
+        "keyword": "Hexproof",
+        "title": "Hexproof",
+        "description": "A player or permanent with hexproof can't be the target of spells or abilities its opponents control.",
+        "version": 1
+      },
+      {
+        "keyword": "Haste",
+        "title": "Haste",
+        "description": "A creature with haste can attack and {T} as soon as it comes under your control.",
+        "version": 1
+      },
+      {
+        "keyword": "Equip",
+        "title": "Equip",
+        "description": "An equip ability attaches its Equipment to target creature you control. Activate it only as a sorcery.",
+        "version": 1
+      }
+    ]
+  },
+  {
+    "grpId": 1,
+    "name": "Sword of Feast and Famine",
+    "manaCost": "{3}",
+    "types": "Artifact",
+    "subtypes": "Equipment",
+    "rulesText": "Equipped creature gets +2/+2 and has protection from black and from green.\nWhenever equipped creature deals combat damage to a player, that player discards a card and you untap all lands you control.\nEquip {2}",
+    "mechanicHelp": [
+      {
+        "keyword": "Protection",
+        "title": "Protection",
+        "description": "A creature with protection from something can't be blocked, targeted, dealt damage, enchanted or equipped by it.",
+        "version": 1
+      },
+      {
+        "keyword": "Equip",
+        "title": "Equip",
+        "description": "An equip ability attaches its Equipment to target creature you control. Activate it only as a sorcery.",
+        "version": 1
+      }
+    ]
+  },
+  {
+    "grpId": 1,
+    "name": "Sword of Fire and Ice",
+    "manaCost": "{3}",
+    "types": "Artifact",
+    "subtypes": "Equipment",
+    "rulesText": "Equipped creature gets +2/+2 and has protection from red and from blue.\nWhenever equipped creature deals combat damage to a player, Sword of Fire and Ice deals 2 damage to any target and you draw a card.\nEquip {2}",
+    "mechanicHelp": [
+      {
+        "keyword": "Protection",
+        "title": "Protection",
+        "description": "A creature with protection from something can't be blocked, targeted, dealt damage, enchanted or equipped by it.",
+        "version": 1
+      },
+      {
+        "keyword": "Equip",
+        "title": "Equip",
+        "description": "An equip ability attaches its Equipment to target creature you control. Activate it only as a sorcery.",
+        "version": 1
+      }
+    ]
+  },
+  {
+    "grpId": 1,
+    "name": "Sword of Forge and Frontier",
+    "manaCost": "{3}",
+    "types": "Artifact",
+    "subtypes": "Equipment",
+    "rulesText": "Equipped creature gets +2/+2 and has protection from red and from green.\nWhenever equipped creature deals combat damage to a player, exile the top two cards of your library. You may play those cards this turn. You may play an additional land this turn.\nEquip {2}",
+    "mechanicHelp": [
+      {
+        "keyword": "Protection",
+        "title": "Protection",
+        "description": "A creature with protection from something can't be blocked, targeted, dealt damage, enchanted or equipped by it.",
+        "version": 1
+      },
+      {
+        "keyword": "Equip",
+        "title": "Equip",
+        "description": "An equip ability attaches its Equipment to target creature you control. Activate it only as a sorcery.",
+        "version": 1
+      }
+    ]
+  },
+  {
+    "grpId": 1,
+    "name": "Sword of Hearth and Home",
+    "manaCost": "{3}",
+    "types": "Artifact",
+    "subtypes": "Equipment",
+    "rulesText": "Equipped creature gets +2/+2 and has protection from green and from white.\nWhenever equipped creature deals combat damage to a player, exile up to one target creature you own, then search your library for a basic land card. Put both cards onto the battlefield under your control, then shuffle.\nEquip {2}",
+    "mechanicHelp": [
+      {
+        "keyword": "Protection",
+        "title": "Protection",
+        "description": "A creature with protection from something can't be blocked, targeted, dealt damage, enchanted or equipped by it.",
+        "version": 1
+      },
+      {
+        "keyword": "Equip",
+        "title": "Equip",
+        "description": "An equip ability attaches its Equipment to target creature you control. Activate it only as a sorcery.",
+        "version": 1
+      }
+    ]
+  },
+  {
+    "grpId": 1,
     "name": "Sword of Truth and Justice",
     "manaCost": "{3}",
     "types": "Artifact",
     "subtypes": "Equipment",
-    "rulesText": "Equipped creature gets +2/+2 and has protection from white and from blue.\nWhenever equipped creature deals combat damage to a player, put a +1/+1 counter on a creature you control, then proliferate. (Choose any number of permanents and/or players, then give each another counter of each kind already there.)\nEquip {2}"
+    "rulesText": "Equipped creature gets +2/+2 and has protection from white and from blue.\nWhenever equipped creature deals combat damage to a player, put a +1/+1 counter on a creature you control, then proliferate. (Choose any number of permanents and/or players, then give each another counter of each kind already there.)\nEquip {2}",
+    "mechanicHelp": [
+      {
+        "keyword": "Protection",
+        "title": "Protection",
+        "description": "A creature with protection from something can't be blocked, targeted, dealt damage, enchanted or equipped by it.",
+        "version": 1
+      },
+      {
+        "keyword": "Proliferate",
+        "title": "Proliferate",
+        "description": "Choose any number of permanents and/or players, then give each another counter of each kind already there.",
+        "version": 1,
+        "reminderAt": 198
+      },
+      {
+        "keyword": "Equip",
+        "title": "Equip",
+        "description": "An equip ability attaches its Equipment to target creature you control. Activate it only as a sorcery.",
+        "version": 1
+      }
+    ]
+  },
+  {
+    "grpId": 1,
+    "name": "Sword of the Animist",
+    "manaCost": "{2}",
+    "types": "Legendary Artifact",
+    "subtypes": "Equipment",
+    "rulesText": "Equipped creature gets +1/+1.\nWhenever equipped creature attacks, you may search your library for a basic land card, put it onto the battlefield tapped, then shuffle.\nEquip {2}",
+    "mechanicHelp": [
+      {
+        "keyword": "Equip",
+        "title": "Equip",
+        "description": "An equip ability attaches its Equipment to target creature you control. Activate it only as a sorcery.",
+        "version": 1
+      }
+    ]
+  },
+  {
+    "grpId": 1,
+    "name": "Swordsman's Steel",
+    "manaCost": "{4}",
+    "types": "Artifact",
+    "subtypes": "Equipment",
+    "rulesText": "When this Equipment enters, draw a card for each Equipment you control.\nEquipped creature gets +2/+2 for each Equipment you control.\nEquip {3}",
+    "mechanicHelp": [
+      {
+        "keyword": "Equip",
+        "title": "Equip",
+        "description": "An equip ability attaches its Equipment to target creature you control. Activate it only as a sorcery.",
+        "version": 1
+      }
+    ]
   },
   {
     "grpId": 1,
@@ -2979,7 +4560,16 @@
     "toughness": "1",
     "types": "Creature",
     "subtypes": "Human Wizard",
-    "rulesText": "Sacrifice a land: Target creature you control gains shroud until end of turn. (It can't be the target of spells or abilities.)"
+    "rulesText": "Sacrifice a land: Target creature you control gains shroud until end of turn. (It can't be the target of spells or abilities.)",
+    "mechanicHelp": [
+      {
+        "keyword": "Shroud",
+        "title": "Shroud",
+        "description": "It can't be the target of spells or abilities.",
+        "version": 1,
+        "reminderAt": 77
+      }
+    ]
   },
   {
     "grpId": 1,
@@ -3012,6 +4602,20 @@
     "types": "Land",
     "subtypes": "Mountain Forest",
     "rulesText": "({T}: Add {R} or {G}.)"
+  },
+  {
+    "grpId": 1,
+    "name": "Takenuma, Abandoned Mire",
+    "types": "Legendary Land",
+    "rulesText": "{T}: Add {B}.\nChannel — {3}{B}, Discard Takenuma, Abandoned Mire: Mill three cards, then return a creature or planeswalker card from your graveyard to your hand. This ability costs {1} less to activate for each legendary creature you control.",
+    "mechanicHelp": [
+      {
+        "keyword": "Mill",
+        "title": "Mill",
+        "description": "To mill a number of cards, a player puts that many cards from the top of their library into their graveyard.",
+        "version": 1
+      }
+    ]
   },
   {
     "grpId": 1,
@@ -3050,6 +4654,28 @@
   },
   {
     "grpId": 1,
+    "name": "Tarrian's Soulcleaver",
+    "manaCost": "{1}",
+    "types": "Legendary Artifact",
+    "subtypes": "Equipment",
+    "rulesText": "Equipped creature has vigilance.\nWhenever another artifact or creature is put into a graveyard from the battlefield, put a +1/+1 counter on equipped creature.\nEquip {2}",
+    "mechanicHelp": [
+      {
+        "keyword": "Vigilance",
+        "title": "Vigilance",
+        "description": "Attacking doesn't cause a creature with vigilance to tap.",
+        "version": 1
+      },
+      {
+        "keyword": "Equip",
+        "title": "Equip",
+        "description": "An equip ability attaches its Equipment to target creature you control. Activate it only as a sorcery.",
+        "version": 1
+      }
+    ]
+  },
+  {
+    "grpId": 1,
     "name": "Teferi's Protection",
     "manaCost": "{2}{W}",
     "types": "Instant",
@@ -3061,6 +4687,34 @@
     "types": "Land",
     "subtypes": "Forest Plains",
     "rulesText": "({T}: Add {G} or {W}.)\nAs Temple Garden enters, you may pay 2 life. If you don't, it enters tapped."
+  },
+  {
+    "grpId": 1,
+    "name": "Temple of Epiphany",
+    "types": "Land",
+    "rulesText": "Temple of Epiphany enters tapped.\nWhen Temple of Epiphany enters, scry 1.\n{T}: Add {U} or {R}.",
+    "mechanicHelp": [
+      {
+        "keyword": "Scry",
+        "title": "Scry",
+        "description": "To scry a number, look at that many cards from the top of your library, then put any number of them on the bottom and the rest on top in any order.",
+        "version": 1
+      }
+    ]
+  },
+  {
+    "grpId": 1,
+    "name": "Temple of Malady",
+    "types": "Land",
+    "rulesText": "Temple of Malady enters tapped.\nWhen Temple of Malady enters, scry 1.\n{T}: Add {B} or {G}.",
+    "mechanicHelp": [
+      {
+        "keyword": "Scry",
+        "title": "Scry",
+        "description": "To scry a number, look at that many cards from the top of your library, then put any number of them on the bottom and the rest on top in any order.",
+        "version": 1
+      }
+    ]
   },
   {
     "grpId": 1,
@@ -3076,6 +4730,12 @@
         "keyword": "Flying",
         "title": "Flying",
         "description": "This creature can't be blocked except by creatures with flying or reach.",
+        "version": 1
+      },
+      {
+        "keyword": "Mill",
+        "title": "Mill",
+        "description": "To mill a number of cards, a player puts that many cards from the top of their library into their graveyard.",
         "version": 1
       }
     ]
@@ -3124,6 +4784,40 @@
         "title": "Indestructible",
         "description": "Effects that say \"destroy\" don't destroy this.",
         "version": 1
+      },
+      {
+        "keyword": "Protection",
+        "title": "Protection",
+        "description": "A creature with protection from something can't be blocked, targeted, dealt damage, enchanted or equipped by it.",
+        "version": 1
+      }
+    ]
+  },
+  {
+    "grpId": 1,
+    "name": "The Reaver Cleaver",
+    "manaCost": "{2}{R}",
+    "types": "Legendary Artifact",
+    "subtypes": "Equipment",
+    "rulesText": "Equipped creature gets +1/+1 and has trample and \"Whenever this creature deals combat damage to a player or planeswalker, create that many Treasure tokens.\"\nEquip {3}",
+    "mechanicHelp": [
+      {
+        "keyword": "Trample",
+        "title": "Trample",
+        "description": "A creature with trample can deal excess combat damage to the player or planeswalker it's attacking.",
+        "version": 1
+      },
+      {
+        "keyword": "Treasure",
+        "title": "Treasure",
+        "description": "An artifact token with \"{T}, Sacrifice this token: Add one mana of any color.\"",
+        "version": 1
+      },
+      {
+        "keyword": "Equip",
+        "title": "Equip",
+        "description": "An equip ability attaches its Equipment to target creature you control. Activate it only as a sorcery.",
+        "version": 1
       }
     ]
   },
@@ -3141,6 +4835,21 @@
         "keyword": "Flying",
         "title": "Flying",
         "description": "This creature can't be blocked except by creatures with flying or reach.",
+        "version": 1
+      }
+    ]
+  },
+  {
+    "grpId": 1,
+    "name": "Thousand-Year Elixir",
+    "manaCost": "{3}",
+    "types": "Artifact",
+    "rulesText": "You may activate abilities of creatures you control as though those creatures had haste.\n{1}, {T}: Untap target creature.",
+    "mechanicHelp": [
+      {
+        "keyword": "Haste",
+        "title": "Haste",
+        "description": "A creature with haste can attack and {T} as soon as it comes under your control.",
         "version": 1
       }
     ]
@@ -3226,6 +4935,21 @@
   },
   {
     "grpId": 1,
+    "name": "Training Regimen",
+    "manaCost": "{3}{G}",
+    "types": "Enchantment",
+    "rulesText": "Creatures you control with +1/+1 counters on them have trample.\nAt the beginning of combat on your turn, put a +1/+1 counter on target creature you control.",
+    "mechanicHelp": [
+      {
+        "keyword": "Trample",
+        "title": "Trample",
+        "description": "A creature with trample can deal excess combat damage to the player or planeswalker it's attacking.",
+        "version": 1
+      }
+    ]
+  },
+  {
+    "grpId": 1,
     "name": "Tropical Island",
     "types": "Land",
     "subtypes": "Forest Island",
@@ -3285,14 +5009,32 @@
     "name": "Undercity Sewers",
     "types": "Land",
     "subtypes": "Island Swamp",
-    "rulesText": "({T}: Add {U} or {B}.)\nUndercity Sewers enters tapped.\nWhen Undercity Sewers enters, surveil 1. (Look at the top card of your library. You may put it into your graveyard.)"
+    "rulesText": "({T}: Add {U} or {B}.)\nUndercity Sewers enters tapped.\nWhen Undercity Sewers enters, surveil 1. (Look at the top card of your library. You may put it into your graveyard.)",
+    "mechanicHelp": [
+      {
+        "keyword": "Surveil",
+        "title": "Surveil",
+        "description": "Look at the top card of your library. You may put it into your graveyard.",
+        "version": 1,
+        "reminderAt": 95
+      }
+    ]
   },
   {
     "grpId": 1,
     "name": "Underground Mortuary",
     "types": "Land",
     "subtypes": "Swamp Forest",
-    "rulesText": "({T}: Add {B} or {G}.)\nUnderground Mortuary enters tapped.\nWhen Underground Mortuary enters, surveil 1. (Look at the top card of your library. You may put it into your graveyard.)"
+    "rulesText": "({T}: Add {B} or {G}.)\nUnderground Mortuary enters tapped.\nWhen Underground Mortuary enters, surveil 1. (Look at the top card of your library. You may put it into your graveyard.)",
+    "mechanicHelp": [
+      {
+        "keyword": "Surveil",
+        "title": "Surveil",
+        "description": "Look at the top card of your library. You may put it into your graveyard.",
+        "version": 1,
+        "reminderAt": 103
+      }
+    ]
   },
   {
     "grpId": 1,
@@ -3315,6 +5057,30 @@
     "manaCost": "{W}",
     "types": "Instant",
     "rulesText": "Destroy target creature. Its controller manifests dread. (That player looks at the top two cards of their library, then puts one onto the battlefield face down as a 2/2 creature and the other into their graveyard. If it's a creature card, it can be turned face up any time for its mana cost.)"
+  },
+  {
+    "grpId": 1,
+    "name": "Ureni, the Song Unending",
+    "manaCost": "{5}{G}{U}{R}",
+    "power": "10",
+    "toughness": "10",
+    "types": "Legendary Creature",
+    "subtypes": "Spirit Dragon",
+    "rulesText": "Flying, protection from white and from black\nWhen Ureni enters, it deals X damage divided as you choose among any number of target creatures and/or planeswalkers your opponents control, where X is the number of lands you control.",
+    "mechanicHelp": [
+      {
+        "keyword": "Flying",
+        "title": "Flying",
+        "description": "This creature can't be blocked except by creatures with flying or reach.",
+        "version": 1
+      },
+      {
+        "keyword": "Protection",
+        "title": "Protection",
+        "description": "A creature with protection from something can't be blocked, targeted, dealt damage, enchanted or equipped by it.",
+        "version": 1
+      }
+    ]
   },
   {
     "grpId": 1,
@@ -3362,6 +5128,12 @@
         "title": "Lifelink",
         "description": "Damage dealt by this creature also causes its controller to gain that much life.",
         "version": 1
+      },
+      {
+        "keyword": "Vigilance",
+        "title": "Vigilance",
+        "description": "Attacking doesn't cause a creature with vigilance to tap.",
+        "version": 1
       }
     ]
   },
@@ -3387,6 +5159,13 @@
         "description": "This creature deals damage to creatures in the form of -1/-1 counters and to players in the form of poison counters.",
         "version": 1,
         "reminderAt": 13
+      },
+      {
+        "keyword": "Proliferate",
+        "title": "Proliferate",
+        "description": "Choose any number of permanents and/or players, then give each another counter of each kind already there.",
+        "version": 1,
+        "reminderAt": 153
       }
     ]
   },
@@ -3464,6 +5243,27 @@
   },
   {
     "grpId": 1,
+    "name": "Whip of Erebos",
+    "manaCost": "{2}{B}{B}",
+    "types": "Legendary Artifact Enchantment",
+    "rulesText": "Creatures you control have lifelink.\n{2}{B}{B}, {T}: Return target creature card from your graveyard to the battlefield. It gains haste. Exile it at the beginning of the next end step. If it would leave the battlefield, exile it instead of putting it anywhere else. Activate only as a sorcery.",
+    "mechanicHelp": [
+      {
+        "keyword": "Lifelink",
+        "title": "Lifelink",
+        "description": "Damage dealt by a source with lifelink also causes its controller to gain that much life.",
+        "version": 1
+      },
+      {
+        "keyword": "Haste",
+        "title": "Haste",
+        "description": "A creature with haste can attack and {T} as soon as it comes under your control.",
+        "version": 1
+      }
+    ]
+  },
+  {
+    "grpId": 1,
     "name": "Whispering Specter",
     "manaCost": "{1}{B}{B}",
     "power": "1",
@@ -3507,11 +5307,40 @@
   },
   {
     "grpId": 1,
+    "name": "Windcrag Siege",
+    "manaCost": "{1}{R}{W}",
+    "types": "Enchantment",
+    "rulesText": "As this enchantment enters, choose Mardu or Jeskai.\n• Mardu — If a creature attacking causes a triggered ability of a permanent you control to trigger, that ability triggers an additional time.\n• Jeskai — At the beginning of your upkeep, create a 1/1 red Goblin creature token. It gains lifelink and haste until end of turn.",
+    "mechanicHelp": [
+      {
+        "keyword": "Lifelink",
+        "title": "Lifelink",
+        "description": "Damage dealt by a source with lifelink also causes its controller to gain that much life.",
+        "version": 1
+      },
+      {
+        "keyword": "Haste",
+        "title": "Haste",
+        "description": "A creature with haste can attack and {T} as soon as it comes under your control.",
+        "version": 1
+      }
+    ]
+  },
+  {
+    "grpId": 1,
     "name": "Winged Boots",
     "manaCost": "{1}{U}",
     "types": "Artifact",
     "subtypes": "Equipment",
-    "rulesText": "Equipped creature has flying and ward {4}. (Whenever equipped creature becomes the target of a spell or ability an opponent controls, counter it unless that player pays {4}.)\nEquip {1}"
+    "rulesText": "Equipped creature has flying and ward {4}. (Whenever equipped creature becomes the target of a spell or ability an opponent controls, counter it unless that player pays {4}.)\nEquip {1}",
+    "mechanicHelp": [
+      {
+        "keyword": "Equip",
+        "title": "Equip",
+        "description": "An equip ability attaches its Equipment to target creature you control. Activate it only as a sorcery.",
+        "version": 1
+      }
+    ]
   },
   {
     "grpId": 1,
@@ -3535,7 +5364,15 @@
     "manaCost": "{1}{U}",
     "types": "Artifact",
     "subtypes": "Equipment",
-    "rulesText": "Equipped creature has prowess. (Whenever its controller casts a noncreature spell, that creature gets +1/+1 until end of turn.)\nIf an ability of equipped creature triggers, that ability triggers an additional time.\nEquip Wizard {1}\nEquip {3}"
+    "rulesText": "Equipped creature has prowess. (Whenever its controller casts a noncreature spell, that creature gets +1/+1 until end of turn.)\nIf an ability of equipped creature triggers, that ability triggers an additional time.\nEquip Wizard {1}\nEquip {3}",
+    "mechanicHelp": [
+      {
+        "keyword": "Equip",
+        "title": "Equip",
+        "description": "An equip ability attaches its Equipment to target creature you control. Activate it only as a sorcery.",
+        "version": 1
+      }
+    ]
   },
   {
     "grpId": 1,
