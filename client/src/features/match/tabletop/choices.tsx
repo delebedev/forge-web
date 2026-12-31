@@ -16,6 +16,7 @@ import { Decision } from './decision'
 import { card, type Card } from './cards'
 
 const FILTER_THRESHOLD = 8
+const MAX_SEARCH_ROW_CARDS = 6
 
 type PickBinding = Extract<
   PromptBinding,
@@ -215,11 +216,17 @@ export function Choices({
   const unit = b.kind === 'selectN' ? b.view.weightUnit : undefined
   const textChoices = rows.every((c) => c.staticChoice && c.name.trim())
   const hasOthers = rows.some((c) => c.sought === false)
-  const visible = rows.filter(
-    (c) =>
-      (all || c.sought !== false) &&
-      ((!textChoices && c.selected) || matchesCardName(c.name, query)),
+  const results = hasOthers && !all ? rows.filter((c) => c.sought !== false) : rows
+  const visible = results.filter(
+    (c) => (!textChoices && c.selected) || matchesCardName(c.name, query),
   )
+  // The text filter should not turn a large result list into a compact row.
+  const smallFlatSearch =
+    search?.searchGroups.length === 0 && results.length <= MAX_SEARCH_ROW_CARDS
+  const cardRow =
+    !textChoices &&
+    visible.length >= 3 &&
+    (b.kind === 'selectN' || b.kind === 'order' || smallFlatSearch)
   // Partition the display only. Selection and responses use the original IDs.
   if (search && all) {
     visible.sort((a, b) => Number(b.sought) - Number(a.sought))
@@ -450,6 +457,7 @@ export function Choices({
                 <div
                   className="pick-list"
                   data-text={textChoices || undefined}
+                  data-card-row={cardRow || undefined}
                   data-count={visible.length}
                 >
                   {visible.filter((c) => !g || g.groupId === c.groupId).map(option)}
