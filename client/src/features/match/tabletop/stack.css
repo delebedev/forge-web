@@ -123,8 +123,8 @@
   }
   /* A second spell exposes its title above the first. The visible strip is
      the actual button, so arrows and taps both land on the exposed part.
-     Use rows for target selection and stacks that exceed the available space. */
-  &[data-card-art=on] #game #stack[data-cards][data-room]:not(:has(.possible,.chosen)) {
+     Use rows for stack targets, exposed far-seat targets and tight spaces. */
+  &[data-card-art=on] #game:not(:has(#opponent-fields .possible)) #stack[data-cards][data-room]:not(:has(.possible,.chosen)) {
     --stack-card:min(calc(var(--rail) - 8px),calc(var(--stack-height) * 63 / 88));
     right:calc(10px - var(--edge) - var(--rail));
     top:var(--stack-centre); bottom:auto; translate:0 -50%;

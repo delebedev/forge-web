@@ -64,6 +64,8 @@ export function observeTable(
     toggle.setAttribute('aria-expanded', String(!aside))
     toggle.setAttribute('aria-label', aside ? 'Show stack' : 'Hide stack')
   }
+  // A mouse peek must leave Space and E with the board. Tab still focuses the button.
+  toggle.addEventListener('mousedown', (event) => event.preventDefault(), { signal })
   toggle.addEventListener(
     'click',
     () => {

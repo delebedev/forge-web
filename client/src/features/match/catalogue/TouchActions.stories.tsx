@@ -4,7 +4,7 @@ import { ActionType, GameObjectType, ManaColor, ZoneType } from '@engine/generat
 import { PROMPT_IDS } from '@engine/generated/prompt-catalog'
 import { optionalActionPresentation } from '@engine/state/gre-view'
 import { TurnStrip } from '../TurnStrip'
-import { BoardStory } from './BoardStory'
+import { BoardStory, FixtureControls } from './BoardStory'
 import { createFixture } from './fixture-builder'
 import { tableBoard, tableTargetBoard } from './table-fixtures'
 import { midgameBoard } from './fixtures'
@@ -212,9 +212,46 @@ function PodStack() {
   )
 }
 
-export const FourPlayers: StoryObj<{ trigger: boolean }> = {
-  args: { trigger: false },
-  render: ({ trigger }) => {
+function StackTarget() {
+  const [target, setTarget] = useState<'spell' | 'creature'>()
+  const [chosen, setChosen] = useState('')
+  const { stack, stackCount, prompt } = tableTargetBoard(target)
+  const view = target && prompt?.kind === 'targets' ? prompt : null
+  return (
+    <>
+      <BoardStory
+        board={{ ...tableBoard({ active: 1 }), stack, stackCount, canPass: !view, prompt: view }}
+        promptBinding={
+          view && {
+            kind: 'targets',
+            view,
+            controls: {
+              choose: async () => {
+                setChosen(view.candidates[0]!.name)
+                return true
+              },
+              submit: async () => true,
+              cancel: async () => true,
+            },
+          }
+        }
+        onLegalAction={() => {}}
+      />
+      <FixtureControls>
+        <button onClick={() => setTarget('spell')}>Target spell</button>
+        <button onClick={() => setTarget('creature')}>Target creature</button>
+        <output>{chosen}</output>
+      </FixtureControls>
+    </>
+  )
+}
+
+export const FourPlayers: StoryObj<{ trigger: boolean; targeting: boolean }> = {
+  args: { trigger: false, targeting: false },
+  render: ({ trigger, targeting }) => {
+    if (targeting) {
+      return <StackTarget />
+    }
     if (trigger) {
       return <PodStack />
     }

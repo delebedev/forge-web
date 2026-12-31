@@ -324,8 +324,47 @@ test('a duel stack centres the same printed face and handle', async ({ page }) =
   await expect(spell).toBeInViewport({ ratio: 1 })
 })
 
+test('Space still resolves after a mouse click on Hide stack', async ({ page }) => {
+  await render(page, 'touch-actions--four-players', {
+    viewport: { width: 1180, height: 820 },
+    args: 'trigger:true',
+    cardArt: 'on',
+    prefersReducedMotion: 'reduce',
+  })
+  await page.getByRole('button', { name: 'Hide stack' }).click()
+  await page.keyboard.press('Space')
+  await expect(page.locator('#stack button')).toHaveCount(1)
+  await expect(page.locator('#stack button')).toBeInViewport({ ratio: 1 })
+})
+
 test.describe('Illustrated pod stack', () => {
   test.use({ hasTouch: true, isMobile: true })
+  for (const target of ['spell', 'creature']) {
+    test('targeting a ' + target + ' keeps the legal target exposed', async ({ page }) => {
+      await render(page, 'touch-actions--four-players', {
+        viewport: { width: 1180, height: 820 },
+        args: 'targeting:true',
+        cardArt: 'on',
+        prefersReducedMotion: 'reduce',
+      })
+      const hide = page.getByRole('button', { name: 'Hide stack' })
+      await expect(hide).toBeVisible()
+      if (target === 'spell') {
+        await hide.tap()
+      }
+      await page.getByRole('button', { name: 'Target ' + target }).tap()
+      await expect(page.locator('#stack-toggle')).toBeHidden()
+      await expect(page.locator('#stack')).toHaveJSProperty('inert', false)
+      const candidate = page.locator(
+        target === 'spell' ? '#stack button.possible' : '#opponent-fields .row .possible',
+      )
+      await expect(candidate).toBeInViewport({ ratio: 1 })
+      await candidate.tap()
+      await expect(page.locator('output')).toHaveText(
+        target === 'spell' ? 'Shock' : 'Grizzly Bears',
+      )
+    })
+  }
   for (const viewport of [
     { width: 1180, height: 820 },
     { width: 1024, height: 744 },
@@ -550,11 +589,16 @@ test.describe('Touch battlefield', () => {
     await render(page, 'touch-actions--four-players', {
       viewport: { width: 1180, height: 820 },
       prefersReducedMotion: 'reduce',
+      cardArt: 'on',
     })
+    const hide = page.getByRole('button', { name: 'Hide stack' })
+    await hide.tap()
     const width = async () => (await page.locator('#field').boundingBox())!.width
     const initial = await width()
     await page.getByRole('button', { name: 'Zoom battlefield' }).tap()
     await expect.poll(width).toBeGreaterThan(initial)
+    await expect(page.locator('#stack-toggle')).toBeHidden()
+    await expect(page.locator('#stack')).toHaveJSProperty('inert', false)
     const spell = page.getByRole('complementary', { name: 'Stack' }).getByRole('button').first()
     const resolve = page.getByRole('button', { name: /^Resolve/ }).first()
     await expect(spell).toBeInViewport()
@@ -564,6 +608,7 @@ test.describe('Touch battlefield', () => {
     await resolve.tap({ trial: true })
     await page.getByRole('button', { name: 'Reset battlefield zoom' }).tap()
     await expect.poll(width).toBeCloseTo(initial)
+    await expect(hide).toBeVisible()
   })
   test('dismissing the rotate suggestion lasts across games', async ({ page }) => {
     const options = {
