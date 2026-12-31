@@ -354,7 +354,7 @@ test('leaving a solo board retires the match once and keeps its position for the
   spies.push(lifecycle, complete, saver)
   await start()
   decide(3)
-  const config = session.config
+  const config = session.config!
   const engine = source
   saver.mockClear()
   expect(await session.leave('result')).toBe(true)
@@ -369,9 +369,13 @@ test('leaving a solo board retires the match once and keeps its position for the
   expect(lifecycle.mock.calls.filter(([event]) => event === 'left')).toHaveLength(1)
   expect(complete).not.toHaveBeenCalled()
 
+  const launchKey = session.snapshot().launchKey
+  expect(await session.connectBrowser(config)).toBe(config.matchId!)
+  expect(session.snapshot()).toMatchObject({ browserPhase: 'left', launchKey, config })
+
   expect(await session.playAgain()).toBe(true)
   expect(session.snapshot()).toMatchObject({ browserPhase: 'idle' })
-  expect(session.config?.matchId).not.toBe(config?.matchId)
+  expect(session.config?.matchId).not.toBe(config.matchId!)
   await connect()
   decide(1)
   expect(source).not.toBe(engine)

@@ -530,7 +530,7 @@ export class GreSessionStore {
       // A remounted match view asks for the match it already runs; launching again would restart it.
       if (
         config.matchId &&
-        this.browserPhase === 'active' &&
+        (this.browserPhase === 'active' || this.browserPhase === 'left') &&
         this.store.currentMatchId === config.matchId
       ) {
         return config.matchId
