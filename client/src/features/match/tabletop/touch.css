@@ -318,7 +318,7 @@
 /* A landscape tablet can keep the full face between two independent reading areas. */
 @media (pointer: coarse) and (orientation: landscape) and (min-height: 590px) and (min-width: 768px) {
   #inspect[open] {
-    --side: min(29vw, 300px);
+    --side: min(27vw, 300px);
     --centre: min(38vw, 450px, var(--room) * .70);
     --gutter: min(2vw, 28px);
     --room: calc(100dvh - var(--safe-top) - var(--safe-bottom) - 56px);
