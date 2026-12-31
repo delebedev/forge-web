@@ -106,6 +106,9 @@ function Gathering({
       {leaveLabel(view)}
     </button>
   )
+  if (!table && link === 'retrying' && session.savedSeat && session.pairNearby) {
+    return <ReturningGuest saved={session.savedSeat} pair={session.pairNearby} />
+  }
   if (view.hostUnavailable && (!table || screen === 'dealing')) {
     return (
       <TableFrame format={table?.format} action={table && leave()}>
@@ -180,6 +183,31 @@ function Gathering({
   )
 }
 
+function ReturningGuest({
+  saved,
+  pair,
+}: {
+  saved: NonNullable<TableSession['savedSeat']>
+  pair: NonNullable<TableSession['pairNearby']>
+}) {
+  const [pairing, setPairing] = useState(false)
+  return (
+    <TableFrame format={saved.format}>
+      <TableMessage title={`Reconnecting to ${saved.host}’s table`}>
+        <p>
+          Forge is trying to reach the host. If you’re together, scan each other’s screens to return
+          to seat {saved.seat}.
+        </p>
+        <div className={styles.actions}>
+          <Button onClick={() => setPairing(true)}>Forge Nearby</Button>
+          <a href="/play/friends">Back to private tables</a>
+        </div>
+      </TableMessage>
+      {pairing && <ReconnectNearby table={saved} pair={pair} onClose={() => setPairing(false)} />}
+    </TableFrame>
+  )
+}
+
 function Dealing({ view: { table, link, recovery }, onAsk }: Pick<ScreenProps, 'view' | 'onAsk'>) {
   if (recovery === 'failed') {
     return (
@@ -249,6 +277,7 @@ function Game({ view, session, onAsk, returnToPod }: ScreenProps & { returnToPod
     !over &&
     table?.stage === 'playing' &&
     (host ? awayPlayers(table).length > 0 : link === 'retrying')
+  const inviteBack = host && canPair && view.forwardingUnavailable && !view.nearby?.count
   if (pairing && !canPair) {
     setPairing(false)
   }
@@ -305,7 +334,7 @@ function Game({ view, session, onAsk, returnToPod }: ScreenProps & { returnToPod
             </div>
           }
         />
-        {(over || link === 'retrying' || rejoining) && (
+        {(over || link === 'retrying' || rejoining || inviteBack) && (
           <div className={styles.notice} role="alert">
             {over ? (
               <>
@@ -314,6 +343,8 @@ function Game({ view, session, onAsk, returnToPod }: ScreenProps & { returnToPod
                 </p>
                 {back}
               </>
+            ) : inviteBack ? (
+              <p>The server is unavailable. Reconnect a player on the same Wi-Fi.</p>
             ) : view.hostUnavailable ? (
               <WaitingForHost />
             ) : link === 'retrying' ? (
@@ -321,7 +352,7 @@ function Game({ view, session, onAsk, returnToPod }: ScreenProps & { returnToPod
             ) : (
               <p>Waiting for {hostName(table!)}’s browser to reconnect you to the game…</p>
             )}
-            {canPair && link === 'retrying' && (
+            {canPair && (link === 'retrying' || inviteBack) && (
               <Button size="compact" onClick={() => setPairing(true)}>
                 Forge Nearby
               </Button>

@@ -94,7 +94,16 @@ before connecting it to the current game. A working connection needs no replacem
 Keep automatic retries running during the scan and stop the camera on dismissal or backgrounding.
 A guest can scan only during the usual reconnect window. After 220 unsuccessful retries
 (about 11 minutes if connections fail immediately) the guest leaves the board's recovery flow.
-The same limit applies to a host with no direct guests. A scan in progress closes with the flow.
+The host's local table stays available even when the forwarding listener exhausts its retries.
+A guest can reopen the table to start a fresh recovery window.
+
+The host takes the browser lock and opens the save before the forwarding listener answers.
+A guest has one return shortcut for the last running game in this browser. It names the table,
+browser alias, host, format, seat and game number. The shortcut needs a confirmed ticket and
+never stands in for a table view. Returning through it still requires the host to send the
+current state. When the friends service is unreachable, Play offers saved tables only.
+An explicit denial from the service still disables the page. The browser needs the app and
+engine files to open the page.
 
 The host remains responsible for seats, the save and the game. A healthy direct pair can keep
 playing through an outage. New joins and recovery after a page closes still need the service.

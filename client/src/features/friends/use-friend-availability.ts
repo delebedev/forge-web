@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react'
-import { FriendAvailabilitySchema } from '@contract/wire-schemas'
-import { readJson } from '@shared/api/decoding'
+import { friendAccess } from './friend-access'
 
 export function useFriendAvailability(check = true): boolean {
   const [available, setAvailable] = useState(false)
@@ -9,18 +8,14 @@ export function useFriendAvailability(check = true): boolean {
       return
     }
     const abort = new AbortController()
-    void fetch('/api/friends/availability', {
-      signal: abort.signal,
-      cache: 'no-store',
-      credentials: 'omit',
-    })
-      .then(
-        async (response) =>
-          response.ok && (await readJson(response, FriendAvailabilitySchema)).enabled,
-      )
-      .then((enabled) => {
+    void friendAccess('availability', abort.signal)
+      .then(async (result) => {
+        if (!abort.signal.aborted && result === 'unreachable') {
+          const { hasSavedTable } = await import('@features/table/owned-save')
+          result = hasSavedTable()
+        }
         if (!abort.signal.aborted) {
-          setAvailable(enabled)
+          setAvailable(result === true)
         }
       })
       .catch(() => {})

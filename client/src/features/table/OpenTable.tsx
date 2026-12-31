@@ -7,6 +7,8 @@ import { ConfirmDialog } from '@shared/ui/ConfirmDialog'
 import { TextField } from '@shared/ui/Field'
 import type { CreateProblem, CreateTableFn, CreateTableResult } from './session'
 import styles from './Table.module.css'
+import type { GuestReturn } from './owned-save'
+import { FORMAT_NAMES } from './TableFrame'
 import { OpenTableInvite } from './OpenTableInvite'
 
 const FORMATS: { value: TableFormat; name: string; people: string }[] = [
@@ -29,6 +31,8 @@ export function OpenTable({
   create,
   onCreated,
   canUseSavedDecks,
+  savedSeat,
+  returnOnly,
   savedHostCode,
   discard,
   pod,
@@ -36,6 +40,8 @@ export function OpenTable({
   create: CreateTableFn
   onCreated: (code: string) => void
   canUseSavedDecks: boolean
+  savedSeat?: GuestReturn
+  returnOnly?: boolean
   savedHostCode?: string
   discard?: (code: string) => Promise<boolean>
   pod?: { create: (name: string) => Promise<CreateTableResult>; onCreated: (code: string) => void }
@@ -73,11 +79,46 @@ export function OpenTable({
   }
 
   const running = failure?.problem === 'busy' ? failure.code : undefined
-  return (
-    <div className={styles.panel}>
+  const saved = (
+    <>
       {savedHostCode && discard && (
         <SavedTable code={savedHostCode} resume={onCreated} discard={discard} />
       )}
+      {savedSeat && (
+        <section className={styles.saved} aria-label="Your saved seat">
+          <h2>{savedSeat.host}’s table</h2>
+          <p>
+            {FORMAT_NAMES[savedSeat.format]} · Game {savedSeat.game}
+          </p>
+          <div className={styles.actions}>
+            <Button
+              onClick={() =>
+                location.assign(
+                  `/play/table${savedSeat.as === 1 ? '' : '?as=' + savedSeat.as}#${savedSeat.code}`,
+                )
+              }
+            >
+              Return to seat {savedSeat.seat}
+            </Button>
+          </div>
+        </section>
+      )}
+    </>
+  )
+  if (returnOnly) {
+    return (
+      <div className={styles.panel}>
+        {saved}
+        <p>
+          The server is unavailable. Reopen your game and use Forge Nearby to reconnect on the same
+          Wi-Fi.
+        </p>
+      </div>
+    )
+  }
+  return (
+    <div className={styles.panel}>
+      {saved}
       <OpenTableInvite onJoin={(target) => location.assign(target)} />
       <form className={styles.open} onSubmit={(event) => void open(event)}>
         <h1>Open a private table</h1>

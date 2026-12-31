@@ -10,8 +10,21 @@ import {
   TableFormatSchema,
   TableNameSchema,
   TableSeatSchema,
+  TableStateSchema,
+  type TableState,
   type CreateTable,
 } from '@contract/table-wire'
+
+const LAST_GUEST = 'forge-table-last-guest'
+const GuestReturn = z.object({
+  code: ForwardCodeSchema,
+  as: z.number().int().min(1).max(9),
+  host: TableNameSchema,
+  seat: TableStateSchema.shape.you,
+  game: TableStateSchema.shape.game,
+  format: TableFormatSchema,
+})
+export type GuestReturn = z.infer<typeof GuestReturn>
 
 const HOST = 'forge-table-host-v1'
 const ticketKey = (code: string, as: number) => `forge-table-seat-v1:${code}:${as}`
@@ -128,9 +141,53 @@ export function confirmSeat(code: string, as: number, ticket: GuestTicket) {
   localStore.setItem(ticketKey(code, as), JSON.stringify(ticket))
 }
 
+/** Only the most recently seen game gets a shortcut. Tickets remain scoped to each table.
+ * The host sends a fresh view when the player returns. */
+export function savedGuest(): GuestReturn | undefined {
+  const saved = GuestReturn.safeParse(read(LAST_GUEST)).data
+  if (!saved || !Ticket.safeParse(read(ticketKey(saved.code, saved.as))).data?.confirmed) {
+    return undefined
+  }
+  return saved
+}
+
+export function hasSavedTable(code?: string, as = 1) {
+  const host = ownedHostCode()
+  const guest = savedGuest()
+  if (code === undefined) {
+    return !!host || !!guest
+  }
+  return (as === 1 && host === code) || (guest?.code === code && guest.as === as)
+}
+
+export function rememberGame(code: string, as: number, table: TableState) {
+  const me = table.seats[table.you - 1]
+  if (table.stage === 'playing' && me?.player && !me.left) {
+    const marker: GuestReturn = {
+      code,
+      as,
+      seat: table.you,
+      game: table.game,
+      format: table.format,
+      host: table.seats[0]?.name ?? 'Host',
+    }
+    localStore.setItem(LAST_GUEST, JSON.stringify(marker))
+  } else {
+    forgetGameShortcut(code, as)
+  }
+}
+
+function forgetGameShortcut(code: string, as: number) {
+  const saved = GuestReturn.safeParse(read(LAST_GUEST)).data
+  if (saved?.code === code && saved.as === as) {
+    localStore.removeItem(LAST_GUEST)
+  }
+}
+
 export function forgetSeat(code: string, as: number, ticket: GuestTicket) {
   const key = ticketKey(code, as)
   if (Ticket.safeParse(read(key)).data?.credential === ticket.credential) {
     localStore.removeItem(key)
+    forgetGameShortcut(code, as)
   }
 }

@@ -41,6 +41,7 @@ export function readTablePacket(data: ArrayBuffer): { seat: number; packet: Tabl
 }
 
 export interface TableLinkHandlers {
+  forwarding?: (available: boolean) => void
   nearby?: (status?: NearbyStatus) => void
   event: (event: TableEvent) => void
   packet: (seat: number, packet: TablePacket) => void

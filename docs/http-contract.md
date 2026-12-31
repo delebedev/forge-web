@@ -104,6 +104,9 @@ first request `GET /api/friends/status`. It issues or reuses a session cookie sc
 to `/api/friends` (HttpOnly, SameSite=Lax, Secure on HTTPS). No account is needed.
 An empty setting keeps discovery false and leaves the session, creation and socket
 routes unregistered. Tables and pods share the creation and connection limits.
+If discovery or status fails at the network layer, times out or returns a server error,
+a browser can still reopen its own saved table or the last game with a confirmed guest seat.
+A disabled response, client error or invalid response body does not grant this fallback.
 
 ## Private tables for up to four people
 
