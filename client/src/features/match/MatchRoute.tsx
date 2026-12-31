@@ -65,7 +65,7 @@ export function MatchRoute() {
         }
         onReloadPage={() => greSession.reloadOutdatedPage()}
         onMatchStarted={(id) => greSession.recordMatchId(id)}
-        onBackToPlay={() => greSession.leave()}
+        onBackToPlay={() => greSession.leave('result')}
         onPlayAgain={() =>
           session.config?.courseEvent && greStore.gameOver
             ? greSession.playAgain()

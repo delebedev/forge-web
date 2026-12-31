@@ -10,7 +10,7 @@ import {
   tablePeople,
   tableResultBoard,
 } from '../catalogue/table-fixtures'
-import { resultSummary } from './result-summary'
+import { leftOutcome, resultSummary } from './result-summary'
 
 test('one commander reached the limit for all opponents, respecting private table names', () => {
   const board = commanderFinishBoard()
@@ -70,6 +70,11 @@ test('a solo loss with several opponents left explains why the viewer lost', () 
     [1, 2, 3, 4],
   ).get(1)
   expect(resultSummary(board, loss).detail).toContain('reached the limit of 21')
+})
+
+test('leaving a solo pod says you conceded, even if one opponent is left', () => {
+  const board = tableBoard({ out: [2, 3] })
+  expect(resultSummary(board, leftOutcome)).toEqual({ title: 'Defeat', detail: 'You conceded.' })
 })
 
 test('a generic win leaves out the boilerplate and reports only known facts', () => {
