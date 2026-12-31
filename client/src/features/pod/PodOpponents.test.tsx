@@ -79,3 +79,21 @@ test('an unsubmitted deck cannot challenge and reconnecting disables edits', () 
   expect(screen(players, true, false)).toMatch(/<button[^>]*disabled[^>]*>Challenge<\/button>/)
   expect(screen(players, false)).toMatch(/<button[^>]*disabled[^>]*>Edit deck<\/button>/)
 })
+
+test.each([
+  ['a phone', 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X)', true],
+  ['a computer', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)', false],
+])('%s sees the warning to keep the page open only when it needs it', (_, userAgent, warned) => {
+  const own = Object.getOwnPropertyDescriptor(navigator, 'userAgent')
+  Object.defineProperty(navigator, 'userAgent', { value: userAgent, configurable: true })
+  try {
+    const html = screen([player(5, 'Robin'), player(1, 'Alex')])
+    expect(html.includes('the screen on until your game ends')).toBe(warned)
+  } finally {
+    if (own) {
+      Object.defineProperty(navigator, 'userAgent', own)
+    } else {
+      Reflect.deleteProperty(navigator, 'userAgent')
+    }
+  }
+})

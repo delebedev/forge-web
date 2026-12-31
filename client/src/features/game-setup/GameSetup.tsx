@@ -400,18 +400,6 @@ export function GameSetup({
                 {deckError}
               </p>
             )}
-            {fourPlayer && (
-              <div className={styles.phonePod}>
-                <p role="status">Open Forge Web on a desktop to play four-player Commander.</p>
-                <button
-                  type="button"
-                  className="public-primary"
-                  onClick={() => setFourPlayer(false)}
-                >
-                  Set up a duel
-                </button>
-              </div>
-            )}
             {browserAvailability.status === 'available' && hint && (
               <p className={`${styles.browserAvailability} ${styles.hint}`}>{hint}</p>
             )}

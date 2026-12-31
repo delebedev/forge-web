@@ -3,6 +3,7 @@ import { linkSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { z } from 'zod'
 import { PodCheckpointSchema, PodStateSchema, PodViewSchema } from '../contract/pod-wire.ts'
 import {
+  DeviceSchema,
   RelayPageSchema,
   TABLE_SEATS,
   TableCodeSchema,
@@ -21,6 +22,11 @@ const VERSION = 1
 export const TABLE_FILE_MAX_AGE_MS = 120_000
 
 const Count = z.number().int().min(0)
+/** For the log, and missing in a file from a server that did not note them. */
+const Devices = {
+  hostDevice: DeviceSchema,
+  guestDevices: z.array(DeviceSchema).default([]),
+}
 
 const SavedSeatSchema = TableSeatSchema.pick({
   kind: true,
@@ -52,6 +58,7 @@ const SavedTableSchema = TableStateSchema.pick({
     .length(TABLE_SEATS)
     .refine((seats) => seats.every(({ number }, index) => number === index + 1)),
   guests: Count,
+  ...Devices,
   rejoins: Count,
   messages: Count,
   bytes: Count,
@@ -68,6 +75,7 @@ const SavedPodSchema = z
     guests: Count.optional(),
     peak: Count.optional(),
     games: Count.optional(),
+    ...Devices,
     people: z.array(
       z.object({
         browserId: z.string(),

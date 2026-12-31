@@ -143,7 +143,8 @@ test('the log says when each game starts and ends, and what is open then', async
   host.ws.send(CLOSE)
   await host.closed
   const table = expect.stringMatching(/^[0-9a-f]{8}$/)
-  const everybody = { table, open: 2, connected: 5 }
+  const said = { table, hostDevice: 'unknown', guestDevices: 'unknown,unknown' }
+  const everybody = { ...said, open: 2, connected: 5 }
   expect(info.mock.calls.filter(([message]) => message.startsWith('Table game'))).toEqual([
     ['Table game started', { ...everybody, game: 1, how: undefined, inGame: 1 }],
     ['Table game ended', { ...everybody, game: 1, how: 'won', inGame: 0 }],
@@ -152,7 +153,29 @@ test('the log says when each game starts and ends, and what is open then', async
     ['Table game started', { ...everybody, game: 3, how: undefined, inGame: 1 }],
     ['Table game ended', { ...everybody, game: 3, how: 'failed', inGame: 0 }],
     ['Table game started', { ...everybody, game: 4, how: undefined, inGame: 1 }],
-    ['Table game ended', { table, open: 1, connected: 2, game: 4, how: 'host-closed', inGame: 0 }],
+    [
+      'Table game ended',
+      { ...said, open: 1, connected: 2, game: 4, how: 'host-closed', inGame: 0 },
+    ],
+  ])
+})
+
+test('the log says what kind of device each person came with, once each', async () => {
+  start()
+  using info = spyOn(Logger.prototype, 'info').mockImplementation(() => {})
+  const cookies = await Promise.all([browser(), browser(), browser()])
+  const code = await create(cookies[0]!)
+  const host = connect(code, cookies[0]!, { device: 'phone' })
+  await host.sync()
+  await connect(code, cookies[1]!, { device: 'tablet' }).sync()
+  await connect(code, cookies[1]!, { device: 'tablet' }).sync()
+  // Anything but the three classes is not kept.
+  await connect(code, cookies[2]!, { device: 'iPhone 17' }).sync()
+  host.ws.send(CLOSE)
+  await host.closed
+  expect(info.mock.calls).toContainEqual([
+    'Table closed',
+    expect.objectContaining({ guests: 2, hostDevice: 'phone', guestDevices: 'tablet,unknown' }),
   ])
 })
 
@@ -179,6 +202,8 @@ test('the log has one line per table without codes, names, lists, cookies or add
         stage: 'playing',
         games: 1,
         guests: 2,
+        hostDevice: 'unknown',
+        guestDevices: 'unknown,unknown',
         rejoins: 1,
         durationS: 0,
         messages: 10,

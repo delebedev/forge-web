@@ -49,12 +49,16 @@ export type TableCode = z.infer<typeof TableCodeSchema>
  * by a host only.
  */
 export const TABLE_SOCKET = '/api/friends/socket/table/'
+/** What kind of device a page runs on, for the relay's log only. `unknown` is a page that did not say. */
+export const DeviceSchema = z.enum(['phone', 'tablet', 'desktop', 'unknown']).catch('unknown')
+export type Device = z.infer<typeof DeviceSchema>
 export const RelayPageSchema = z.string().regex(/^[0-9a-f]{16}$/)
 export const TableSocketQuerySchema = z.object({
   v: z.coerce.number().int(),
   page: RelayPageSchema,
   as: z.coerce.number().int().min(1).max(9).default(1),
   game: z.coerce.number().int().min(0).default(0),
+  device: DeviceSchema,
 })
 
 /**

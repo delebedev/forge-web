@@ -10,6 +10,7 @@ import {
   type PodCommand,
 } from '../../contract/pod-wire.ts'
 import {
+  DeviceSchema,
   HOST_GRACE_MS,
   RelayPageSchema,
   TABLE_CLOSE,
@@ -150,6 +151,8 @@ export class PodRelay {
             duels: new Set(),
             createdAt: Date.now(),
             guests: 0,
+            hostDevice: 'unknown',
+            guestDevices: [],
             peak: 1,
             games: 0,
           }
@@ -175,6 +178,7 @@ export class PodRelay {
       code,
       browserId,
       page: page.success && url.searchParams.get('v') === String(POD_VERSION) ? page.data : null,
+      device: DeviceSchema.parse(url.searchParams.get('device')),
       place: null,
       ...socketUse(Date.now()),
     }
@@ -182,7 +186,7 @@ export class PodRelay {
   }
 
   open(socket: PodSocket) {
-    const { code, browserId, page } = socket.data
+    const { code, browserId, page, device } = socket.data
     if (page === null) {
       return refuse(socket, 'protocol')
     }
@@ -206,6 +210,7 @@ export class PodRelay {
       person = personAt(browserId, nameFor(pod, browserId, `Player ${seat + 1}`), seat)
       pod.people.set(browserId, person)
       pod.guests++
+      pod.guestDevices.push(device)
       pod.peak = Math.max(pod.peak, pod.people.size)
     }
     // Both links belong to the page running the worker. Losing either is not a reload.
@@ -215,6 +220,9 @@ export class PodRelay {
       return refuse(socket, 'hosting')
     }
     if (person === pod.host) {
+      if (pod.hostDevice === 'unknown') {
+        pod.hostDevice = device
+      }
       clearTimeout(pod.grace)
     }
     if (person.socket === null && pod.draft === null) {
@@ -504,6 +512,8 @@ export class PodRelay {
       host: browserLogId(pod.host.browserId),
       stage,
       guests: pod.guests,
+      hostDevice: pod.hostDevice,
+      guestDevices: pod.guestDevices.join(),
       peak: pod.peak,
       computers: pod.draft === null ? undefined : POD_SIZE - pod.draft.checkpoint.humans.length,
       picks: pod.draft?.checkpoint.picks.length ?? 0,

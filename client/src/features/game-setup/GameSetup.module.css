@@ -1,11 +1,7 @@
 .lobby { display: flex; flex-direction: column; min-height: 100%; box-sizing: border-box; max-width: 1440px; margin: 0 auto; padding: 18px 4% 20px; }
-.phonePod { display: none; }
-.phonePod p { margin: 0 0 12px; }
 /* warm-engine.ts uses this same phone boundary before prefetching the runtime. */
 @media (pointer: coarse) and (max-width: 600px), (pointer: coarse) and (orientation: landscape) and (max-height: 500px) {
   :global(body):has(.lobby) { position: static; height: auto; }
-  .phonePod { display: block; }
-  .phonePod ~ :global(.public-primary) { display: none; }
 }
 .browserAvailability { margin: 9px 0 0; color: var(--public-muted); font-size: 11px; line-height: 1.45; }
 .browserAvailability.hint { margin: 0; text-align: center; text-wrap: balance; }

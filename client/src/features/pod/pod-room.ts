@@ -1,3 +1,4 @@
+import { deviceClass } from '@engine/worker/browser-runtime'
 import {
   POD_SOCKET,
   POD_VERSION,
@@ -54,7 +55,11 @@ const MAX_RETRIES = 80
 function connectPod(code: string, page: string) {
   const url = new URL(POD_SOCKET + code, location.origin)
   url.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:'
-  url.search = new URLSearchParams({ v: String(POD_VERSION), page }).toString()
+  url.search = new URLSearchParams({
+    v: String(POD_VERSION),
+    page,
+    device: deviceClass(),
+  }).toString()
   return new WebSocket(url)
 }
 

@@ -1,4 +1,5 @@
 import type { PodPerson } from '@contract/pod-wire'
+import { browserHint } from '@engine/worker/browser-support'
 import { Button } from '@shared/ui/Button'
 import type { PodScreenProps } from './pod-screen'
 import styles from './PodOpponents.module.css'
@@ -24,6 +25,7 @@ export function PodOpponents({
   const submitted = deck !== null
   const self = people.find(({ seat }) => seat === you)
   const opponents = people.filter(({ seat }) => seat !== you)
+  const hint = browserHint('draft-opponents')
   const canEdit = connected && self?.connected && !self.playing
   const canChallenge = canEdit && submitted && self.ready
 
@@ -43,6 +45,7 @@ export function PodOpponents({
           </Button>
         </div>
       </header>
+      {hint && <p className={styles.hint}>{hint}</p>}
       {!opponents.length && <p role="status">There’s nobody else in the pod.</p>}
       <ul className={styles.opponents} aria-label="Opponents">
         {opponents.map((person) => {
