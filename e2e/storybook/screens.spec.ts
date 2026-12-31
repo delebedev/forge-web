@@ -217,14 +217,21 @@ test('an unfinished guest deck survives reload and waits for fresh validation', 
   const deck = page.getByRole('region', { name: 'Later', exact: true })
   async function validate(count: string) {
     await expect(deck).toContainText(count)
-    // An edit must block Play immediately, even before the validator starts.
     await expect(accept).toHaveCount(0)
-    await expect(play).toBeDisabled()
+    if (count === '60 cards') {
+      await play.click()
+      await expect(button('Checking…')).toBeDisabled()
+    } else {
+      await expect(play).toBeDisabled()
+    }
     await advanceDebounces()
     await expect(accept).toBeVisible()
     await expect(saved).toBeVisible()
-    await expect(play).toBeDisabled()
+    await expect(deck).toContainText('Plays: 0')
     await accept.click()
+    if (count === '60 cards') {
+      await expect(deck).toContainText('Plays: 1')
+    }
   }
 
   await expect(page.getByText('42/60', { exact: true })).toBeVisible()
@@ -242,8 +249,36 @@ test('an unfinished guest deck survives reload and waits for fresh validation', 
   await button('Add cards').click()
   await expect(play).toBeDisabled()
   await page.getByRole('button', { name: /^Fill with lands/ }).click()
-  await validate('60 cards')
+  await play.click()
+  await expect(button('Checking…')).toBeDisabled()
+  // A 61-card list is still playable. Only the edit cancels the first press.
+  await button('Add Forest').click()
+  await expect(deck).toContainText('61 cards')
+  await advanceDebounces()
+  await accept.click()
   await expect(play).toBeEnabled()
+  await expect(deck).toContainText('Plays: 0')
+
+  await page.getByRole('button', { name: /^Take out Forest/ }).click()
+  await play.click()
+  await expect(button('Checking…')).toBeDisabled()
+  await button('← Decks').click()
+  await expect(deck).toContainText('Backs: 1')
+  await advanceDebounces()
+  await accept.click()
+  await expect(play).toBeEnabled()
+  await expect(deck).toContainText('Plays: 0')
+
+  await page.reload()
+  await play.click()
+  await expect(button('Checking…')).toBeDisabled()
+  await button('Later: deck actions').click()
+  await page.getByText('Delete', { exact: true }).click()
+  await advanceDebounces()
+  await accept.click()
+  await button('Fail delete').click()
+  await expect(play).toBeEnabled()
+  await expect(deck).toContainText('Plays: 0')
 
   await page.reload()
   await validate('60 cards')

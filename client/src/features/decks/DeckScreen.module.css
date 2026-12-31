@@ -18,6 +18,19 @@
   padding: 0 24px;
 }
 
+.deckActions {
+  display: contents;
+}
+
+.deckActions button[aria-busy] {
+  min-width: 104px;
+}
+
+.deckActions button[aria-busy="true"]:disabled {
+  opacity: 1;
+  cursor: progress;
+}
+
 .title {
   flex: 1;
   min-width: 0;
@@ -190,7 +203,23 @@ button.name::after {
   background: var(--public-field);
 }
 
-/* Phones only have to stay usable: two columns, with the cards to add over them. */
+@media (max-width: 500px) {
+  .deckActions:not(:empty) {
+    display: flex;
+    gap: 10px;
+    width: 100%;
+  }
+
+  .deckActions button {
+    flex: 1;
+  }
+
+  .count {
+    margin-inline-start: auto;
+  }
+}
+
+/* Two columns, with the cards to add over them. */
 @media (max-width: 600px) {
   .header {
     flex-wrap: wrap;

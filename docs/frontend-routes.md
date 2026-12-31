@@ -14,6 +14,7 @@ For saved data see [what survives a reload](architecture.md#what-survives-a-relo
 | Address | What opens |
 | --- | --- |
 | `/`, `/commander`, `/about`, `/privacy`, `/login` | Screens of one landing page. [Home](../client/src/shared/home.ts) sends installed apps and browsers that picked a deck or started a game to Play. |
+| `/playtest` | Paste a deck list and review it before opening setup. Commander decks open Four players, and 60-card decks open Constructed Duel. |
 | `/changelog` | A full page load brings in the changelog entries with the initial HTML. |
 | `/play/game` | Commander Duel setup. Use `?players=4` to open Four players, or `?format=constructed` for Constructed. |
 | `/decks`, `/decks/:deckId` | Deck library or a particular ready-made, local or account deck. |

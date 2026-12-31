@@ -21,8 +21,11 @@ export function deckFitsGameType(deck: DeckDetail | null, gameType: string): dec
 }
 
 /** Where setup opens with this deck's format. On its own it opens on Commander. */
-export function setupPath(deck: DeckDetail): string {
-  return commanderFormat(deck) ? '/play/game' : '/play/game?format=constructed'
+export function setupPath(deck: DeckDetail, fourPlayers = false): string {
+  if (!commanderFormat(deck)) {
+    return '/play/game?format=constructed'
+  }
+  return fourPlayers ? '/play/game?players=4' : '/play/game'
 }
 
 /** Replaces a retired ready-made pick, never an account or pasted deck. */

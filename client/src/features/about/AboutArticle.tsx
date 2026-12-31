@@ -15,8 +15,8 @@ export function AboutArticle({
     <article className={styles.article}>
       <h1>About Forge Web</h1>
       <p className={styles.lede}>
-        Forge Web is a free way to play Magic: The Gathering in your browser. No account or download
-        required.
+        Play Magic: The Gathering for free in your browser on a phone, tablet or computer. No
+        account or download required.
       </p>
       <div className={styles.columns}>
         <section>
@@ -32,8 +32,7 @@ export function AboutArticle({
             <strong>Four players</strong>, then <strong>Start game</strong>.
           </p>
           <p>
-            Choose <strong>Duel</strong> to play one-on-one. Commander and 60-card duels also work
-            on your phone.
+            Choose <strong>Duel</strong> to play one-on-one with a Commander or 60-card deck.
           </p>
         </section>
         <section>
@@ -44,8 +43,11 @@ export function AboutArticle({
             names and quantities. Deck links won’t work.
           </p>
           <p>
-            In game setup, choose <strong>Import deck</strong> and paste the list. If you’re playing
-            Commander, check the command zone before selecting <strong>Play</strong>.
+            <a href="/playtest" onClick={follow}>
+              Paste your deck list
+            </a>{' '}
+            to review it and set up a game. If you’re playing Commander, check the command zone
+            before selecting <strong>Play</strong>.
           </p>
         </section>
       </div>
@@ -101,8 +103,9 @@ export function AboutArticle({
         <details>
           <summary>Can I use my phone?</summary>
           <p>
-            Yes. You can play duels, four-player Commander and private tables on a phone or tablet.
-            We’re still improving the four-player board for small screens.
+            Yes. Open Forge Web in your browser on an iPhone, Android phone or tablet. Play a duel,
+            try four-player Commander against the computer or invite friends to a private table for
+            two to four players.
           </p>
         </details>
       </section>

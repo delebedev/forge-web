@@ -2,6 +2,7 @@ import type { DecklistChecker } from '@shared/cards/parse-decklist'
 import { retryWayOut } from '@engine/worker/browser-support'
 import {
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   useSyncExternalStore,
@@ -127,6 +128,22 @@ export function DeckScreen({
   const missing = size - count
   const fits = kind === 'commander' ? missing === 0 : missing <= 0
 
+  const blocked = !fits || problems.count > 0 || problems.unavailable
+  // A press belongs to this exact list and checker, even when a table keeps its editor mounted.
+  const [requested, setRequested] = useState<{ deck: DeckContent; checker?: DecklistChecker }>()
+  useLayoutEffect(() => () => setRequested(undefined), [])
+  useEffect(() => {
+    if (!requested) {
+      return
+    }
+    if (requested.deck !== deck || requested.checker !== checker || blocked || !onPlay) {
+      setRequested(undefined)
+    } else if (!problems.pending) {
+      setRequested(undefined)
+      onPlay()
+    }
+  }, [requested, deck, checker, blocked, onPlay, problems.pending])
+
   const { columns: all, column } = columnsFor(width)
   // Add cards takes the place of one column of piles.
   const columns = building && width >= 600 ? all - 1 : all
@@ -229,7 +246,10 @@ export function DeckScreen({
     <DeckScreenFrame
       label={deck.name}
       back={back}
-      onBack={onBack}
+      onBack={() => {
+        setRequested(undefined)
+        onBack()
+      }}
       title={
         renaming && onRename ? (
           <RenameForm
@@ -294,25 +314,28 @@ export function DeckScreen({
             {fits && kind !== 'commander' ? `${count} cards` : `${count}/${size}`}
           </span>
           {actions}
-          {onChange && (
-            <Button
-              variant="secondary"
-              size="compact"
-              aria-expanded={building}
-              onClick={toggleAdding}
-            >
-              {building ? 'Done' : problems.count ? `Fix ${problems.count}` : 'Add cards'}
-            </Button>
-          )}
-          {onPlay && (
-            <Button
-              size="compact"
-              disabled={!fits || problems.count > 0 || problems.pending || problems.unavailable}
-              onClick={onPlay}
-            >
-              {playLabel}
-            </Button>
-          )}
+          <div className={styles.deckActions}>
+            {onChange && (
+              <Button
+                variant="secondary"
+                size="compact"
+                aria-expanded={building}
+                onClick={toggleAdding}
+              >
+                {building ? 'Done' : problems.count ? `Fix ${problems.count}` : 'Add cards'}
+              </Button>
+            )}
+            {onPlay && (
+              <Button
+                size="compact"
+                disabled={blocked || !!requested}
+                aria-busy={!!requested}
+                onClick={() => (problems.pending ? setRequested({ deck, checker }) : onPlay())}
+              >
+                {requested ? 'Checking…' : playLabel}
+              </Button>
+            )}
+          </div>
         </>
       }
       note={

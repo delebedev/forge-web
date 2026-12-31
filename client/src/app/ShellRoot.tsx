@@ -17,6 +17,7 @@ import { DecksView } from '@features/decks/DecksView'
 import { isBrowserDeck } from '@features/decks/browser-decks'
 import { isReadyMadeDeck } from '@features/decks/ready-made-decks'
 import { LandingPage, type LandingScreen } from '@features/landing/LandingPage'
+import { PlaytestPage } from '@features/playtest/PlaytestPage'
 import { AboutPage } from '@features/about/AboutPage'
 import { PrivacyPage } from '@features/about/PrivacyPage'
 import { ChangelogRoute } from '@features/changelog/ChangelogRoute'
@@ -125,6 +126,9 @@ function ShellRoute() {
     }
   }, [router.route])
 
+  if (router.route === 'playtest') {
+    return <PlaytestPage />
+  }
   if (PUBLIC_SCREENS.includes(router.route)) {
     return (
       <LandingPage

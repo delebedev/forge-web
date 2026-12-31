@@ -97,7 +97,7 @@ export function DecksView({ initialDeckId: openId }: { initialDeckId?: string })
     try {
       const session = await decksStore.open(id)
       if (decksStore.snapshot().accountId === decks.accountId) {
-        await remove(session, false)
+        await remove(session)
       }
     } catch {
       setRemoveError(true)
@@ -106,18 +106,14 @@ export function DecksView({ initialDeckId: openId }: { initialDeckId?: string })
     }
   }
 
-  async function remove(session: DeckSession, leaveDeck = true) {
+  async function remove(session: DeckSession) {
     const { id } = session.snapshot()
     const deck = await decksStore.remove(session)
-    if (deck) {
-      if (id) {
-        trackDeckDeleted(id)
-        setDeleted(deck.name)
-      }
-      if (leaveDeck) {
-        back()
-      }
+    if (deck && id) {
+      trackDeckDeleted(id)
+      setDeleted(deck.name)
     }
+    return deck
   }
 
   const shown = (list: DeckSummary[]) => list.filter((deck) => matchesFilters(deck, decks))
@@ -290,7 +286,7 @@ export function DecksView({ initialDeckId: openId }: { initialDeckId?: string })
             onBack={back}
             onPlay={play}
             onDuplicate={make}
-            onDelete={(session) => void remove(session)}
+            onDelete={remove}
             onKept={(id) => navigate(deckPath(id), true)}
           />
         ))}
