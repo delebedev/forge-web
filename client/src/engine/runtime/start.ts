@@ -1,10 +1,14 @@
+import type { TableRole } from '@shared/observability/analytics'
+
 export type GreGameType =
   'constructed' | 'commander' | 'brawl' | 'oathbreaker' | 'puzzle' | 'draft' | 'sealed'
 
 export type GreStartConfig = {
   execution?: 'browser'
-  /** A table or position: no statistics, saves or error reports, and no recording but a table host's. */
+  /** A table or position: no statistics but a table's (`tableRole`), saves or error reports, and no recording but a table host's. */
   privateMatch?: boolean
+  /** A table's game that this page saw start, so statistics count it. */
+  tableRole?: TableRole
   /** The seats people play at a table. Only the host's page sets it, and it records the game for all of them. */
   people?: number[]
   /** A limited course game: its event and the number of games the course had finished before it. */

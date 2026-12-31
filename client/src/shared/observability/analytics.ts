@@ -11,6 +11,8 @@ import { browserEnvironment } from './browser-environment'
 export type AnalyticsValue = string | number | boolean
 export type AnalyticsProps = Record<string, AnalyticsValue>
 export type GameMode = 'play'
+/** Each player's page counts its own game; the host's stands for the game itself. */
+export type TableRole = 'host' | 'guest'
 
 /** Event names; event modules beside this one send through `track`. */
 export const EVENTS = {
@@ -252,6 +254,7 @@ type ExecutionAnalyticsContext = {
   frontendBuild?: string
   engineBuild?: string
   statsId?: string
+  tableRole?: TableRole
 }
 
 /**
@@ -292,6 +295,7 @@ function browserContextData(
     ...(props.frontendBuild ? { frontend_build: props.frontendBuild } : {}),
     ...(props.engineBuild ? { engine_build: props.engineBuild } : {}),
     ...(props.autoRetry ? { auto_retry: 1 } : {}),
+    ...(props.tableRole ? { table_role: props.tableRole } : {}),
   }
 }
 
@@ -659,7 +663,8 @@ if (typeof window !== 'undefined') {
 }
 
 export function track(name: string, data: AnalyticsProps = {}): void {
-  if (privateDocument || typeof window === 'undefined' || !window.umami) {
+  // A private document sends a table's game events only; `analytics-filter.js` holds the same rule.
+  if ((privateDocument && !data['table_role']) || typeof window === 'undefined' || !window.umami) {
     return
   }
   try {

@@ -293,3 +293,49 @@ it('a wait of 30 seconds is told once while it lasts, and the end counts every l
     jest.useRealTimers()
   }
 })
+
+it('each player at a table counts their own game once, and a guest who rejoins starts no other', () => {
+  const events = [
+    spyOn(analyticsEvents, 'trackGameStart'),
+    spyOn(analyticsEvents, 'trackGameFirstAction'),
+    spyOn(analyticsEvents, 'trackGameComplete'),
+  ] as const
+  const clock = spyOn(Date, 'now').mockReturnValue(1_000_000)
+  try {
+    const analytics = new GameAnalytics(new LiveMatchMarkers(fakeOrigin().page().marker))
+    const join = (config: Partial<GreStartConfig>) => {
+      analytics.sessionBegun()
+      analytics.gameStarted(
+        { gameType: 'commander', privateMatch: true, attemptId: 'page-1', ...config },
+        'browser-shared',
+      )
+      analytics.actionSent(ActionType.Pass)
+      analytics.actionSent(ActionType.Cast)
+    }
+    join({ tableRole: 'guest' })
+    clock.mockReturnValue(1_060_000)
+    join({ tableRole: 'guest' })
+    analytics.foundOut(7)
+    analytics.gameEnded(null, 9)
+    for (const event of events) {
+      expect(event).toHaveBeenCalledTimes(1)
+      const sent = event.mock.calls[0]![0]
+      expect(sent).toMatchObject({ tableRole: 'guest', statsId: 'stats-page-1' })
+      expect(sent.tableSize).toBeUndefined()
+      expect(JSON.stringify(sent)).not.toContain('browser-shared')
+    }
+    expect(events[2].mock.calls[0]![0]).toMatchObject({ result: 'loss', durationSec: 60, turn: 7 })
+
+    join({ tableRole: 'host', attemptId: 'page-2', additionalAiDecks: ['a', 'b'] })
+    expect(events[0].mock.calls[1]![0]).toMatchObject({ tableRole: 'host', tableSize: 4 })
+
+    // A linked position, and a guest's game that began before this page loaded.
+    join({ attemptId: 'page-3' })
+    analytics.gameEnded(null, 1)
+    expect(events.map((event) => event.mock.calls.length)).toEqual([2, 2, 1])
+  } finally {
+    for (const spy of [...events, clock]) {
+      spy.mockRestore()
+    }
+  }
+})

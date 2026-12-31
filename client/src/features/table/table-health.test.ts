@@ -557,3 +557,22 @@ test("a wait at a table ends with the game's next message, and lasts over a rejo
   finish()
   expect(sent.at(-1)).toMatchObject({ event: 'game.ended', max_wait_ms: 2000 })
 })
+
+test('a guest’s game counts in statistics where it started, not again after a reload', () => {
+  const connect = spyOn(greStore, 'connectSource').mockImplementation(() => {})
+  const role = () => connect.mock.calls.at(-1)![1].tableRole
+  try {
+    open()
+    Socket.last.say(table(GUEST, 'starting'))
+    Socket.last.play(1)
+    expect(role()).toBe('guest')
+    room.dispose()
+
+    open()
+    Socket.last.say(table(GUEST, 'playing'))
+    Socket.last.play(1)
+    expect(role()).toBeUndefined()
+  } finally {
+    connect.mockRestore()
+  }
+})

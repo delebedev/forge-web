@@ -49,6 +49,8 @@ export class TableHealth {
   private game: HealthGame | null = null
   /** The board's `attemptId`, which joins its messages to this game. */
   attemptId = ''
+  /** This page saw the game start, so statistics count it; after a reload they already have. */
+  starts = false
 
   /**
    * The table deals or plays game `number`. `starts` unless this page came to a game already
@@ -59,6 +61,7 @@ export class TableHealth {
       return
     }
     this.number = number
+    this.starts = starts
     this.begin(gameType, size)
     if (starts && this.game) {
       gameHealth.launching(this.game)

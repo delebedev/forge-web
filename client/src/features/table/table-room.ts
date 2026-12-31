@@ -307,7 +307,7 @@ export class TableRoom implements TableSession {
       featureGates.applyStops()
       this.health.open(packet.game, packet.format, false, sizeOf(this.view.table))
       this.health.stored(packet.matchId)
-      this.guest.join(packet, this.health.attemptId)
+      this.guest.join(packet, this.health.attemptId, this.health.starts)
       this.enterGame(packet.game)
     } else {
       this.guest.receive(packet)

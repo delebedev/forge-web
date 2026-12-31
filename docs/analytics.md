@@ -27,8 +27,8 @@ match keeps the launch value. `visit-start` gives document loads by
 mode. A load can be a reload and does not count an installation.
 
 Private tables at `/play/friends` and `/play/table` send page views, without the
-invite. They send no custom events, identity, Web
-Vitals or browser error reports. A linked position at `/play/position` sends nothing. Entering
+invite, and three custom events: each player's own [game](#games-at-a-table). They send no other custom event, identity, Web
+Vitals or browser error report. A linked position at `/play/position` sends nothing. Entering
 private play loads a separate document. Its limits last until the document closes, including visits
 to Play and Decks from a table. A fresh public document can resume tracking. Private games leave no saved solo match marker.
 
@@ -40,7 +40,7 @@ board has the game's match id, so a bug report from the host or a guest leads to
 no match id. A concession answers no prompt, so one made while the engine is working can land a few
 messages earlier or later when the game is run again. Games at `/play/position` are not stored.
 
-Umami's page views show visits to the table pages. Tables, joins and games are
+Umami's page views show visits to the table pages. Tables and joins are
 counted only from the relay's server log. A table appears as a random id made
 only for these lines. Its `host` is the first 12 hex digits of a SHA-256 of its
 relay cookie, so returning browsers are countable. If signed in, the host's
@@ -213,7 +213,7 @@ card names. Import rejection causes are the bounded categories in
 `client/src/shared/cards/decklist-rejection.ts`; the error text, which quotes card names
 and lines, stays in the browser. Each completed submission sends one outcome with its UI
 `source`: `setup` (the Play deck picker) or `decks` (the deck library), not the route or
-referrer. Private tables send no custom events. `deck-paste` means it opened as a deck, and
+referrer. Private tables send no deck events. `deck-paste` means it opened as a deck, and
 carries `format`, the detected dialect the text
 was written in, from the closed set in `client/src/shared/cards/decklist-dialect.ts`:
 `forge`, `tagged`, `arena`, `x-count`, `mtgo` or `other`; `suggestionsAccepted` counts
@@ -248,6 +248,21 @@ a failed catalog load (`catalog_load_failed`), a failed checker request (`checke
 an invalid checker reply (`checker_invalid_reply`), and a browser that cannot run the engine
 (`browser_unsupported`), whose player is told to update it instead of to try again. No exception message is included.
 
+### Games at a table
+
+Every player's page, guests included, sends `game-start`, `game-first-action` and `game-complete` for its own
+game, with `table_role` `host` or `guest`. Count games without `guest`: the host's stands for the game. Count
+players with both. Leave `table_role` out of solo figures: a table sends no launch, turn or board-weight event.
+
+- `match_id` is made by each page alone, so the events of two players at one table share no id. No event says
+  which table it was, who else played, or the stored game's id.
+- `table_size` comes only from the host, whose page knows it. No deck is sent.
+- `game-complete` is sent once per player: at the end, or when that player is out while others play on.
+- A guest who rejoins sends nothing again. After a reload in the middle of a game the page sends nothing more
+  about that game, so it stays unfinished for that guest.
+- The relay's `Table game started` counts the same games. Never add the two.
+- A first game at a table can create the browser's device id, so a later public visit there does not say `new_device`.
+
 ### Which game an event is about
 
 `match_id` is made for statistics: `stats-` and the id of the game's first attempt. A reload, a resume,
@@ -269,7 +284,7 @@ whose address holds the id, and the connection details, which show it.
 | Event                                                                                                     | Event-specific properties                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | --------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `login`                                                                                                   | `method` (`email-code`), `success`, optional bounded `reason`, `new_account` on success when the response says whether the login created the account                                                                                                                                                                                                                                                                                                                                                            |
-| `game-start`                                                                                              | `mode`, `gameType`, `match_id`, `table_size` for solo deck matches, optional `format`, `deck_id`, `auto_retry`                                                                                                                                                                                                                                                                                                                                                                                                  |
+| `game-start`                                                                                              | `mode`, `gameType`, `match_id`, `table_size` for deck matches, `table_role` at a table, optional `format`, `deck_id`, `auto_retry`                                                                                                                                                                                                                                                                                                                                                                              |
 | `game-complete`                                                                                           | start fields, `result`, `durationSec`, `turn`; browser games also `hidden_ms`, `hidden` and the board weight fields (Board weight)                                                                                                                                                                                                                                                                                                                                                                              |
 | `game-first-action`                                                                                       | start fields, bounded numeric `actionType`                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | `turn-milestone`                                                                                          | start fields except `table_size`, `turn` in `1`, `5`, `10`, `20`                                                                                                                                                                                                                                                                                                                                                                                                                                                |

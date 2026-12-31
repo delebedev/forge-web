@@ -47,6 +47,7 @@ export class TableGuest {
   join(
     { game, player, format, matchId }: Extract<TablePeer, { kind: 'play' }>,
     attemptId: string,
+    counted: boolean,
   ): void {
     this.reset()
     this.game = game
@@ -57,6 +58,7 @@ export class TableGuest {
       gameType: format,
       attemptId,
       privateMatch: true,
+      ...(counted ? { tableRole: 'guest' as const } : {}),
       viewerSeat: player,
       fetchCardMeta: async (ids) => {
         const cards = new Map<number, CardMeta>()
