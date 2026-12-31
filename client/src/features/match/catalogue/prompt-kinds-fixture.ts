@@ -80,15 +80,18 @@ export function splitDefenceBoard(
       type: 'Creature — Giant',
       art: 'https://cards.scryfall.io/normal/front/1/4/14c2be6a-9ca6-4d3a-8dd0-db4ea40799f8.jpg',
     }),
-    card('Colossal Dreadmaw', {
-      ...options,
-      pt: '6/6',
-      mana: '{4}{G}{G}',
-      type: 'Creature — Dinosaur',
-      keywords: ['Trample'],
-      rules: 'Trample',
-      art: 'https://cards.scryfall.io/normal/front/b/e/bee08d2f-e875-473c-adc6-8dc286792ab5.jpg',
-    }),
+    {
+      ...card('Colossal Dreadmaw', {
+        ...options,
+        pt: '6/6',
+        mana: '{4}{G}{G}',
+        type: 'Creature — Dinosaur',
+        keywords: ['Trample'],
+        rules: 'Trample',
+        art: 'https://cards.scryfall.io/normal/front/b/e/bee08d2f-e875-473c-adc6-8dc286792ab5.jpg',
+      }),
+      activeTrample: true as const,
+    },
     card('Raging Goblin', {
       ...options,
       pt: '1/1',

@@ -9,10 +9,7 @@ export function defenceStatus(scene: Pick<Scene, 'pairs' | 'promptKind'>, attack
   if (!blocked) {
     return { count, kind: 'attack' } as const
   }
-  const trample = [...attacker.keywords, ...attacker.granted].some(
-    (keyword) => keyword.toLowerCase() === 'trample',
-  )
-  return { count, kind: trample ? 'trample' : 'blocked' } as const
+  return { count, kind: attacker.view.activeTrample ? 'trample' : 'blocked' } as const
 }
 
 type CombatScene = Pick<

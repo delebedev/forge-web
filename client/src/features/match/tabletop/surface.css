@@ -180,7 +180,7 @@ h1 { font-size:var(--decision-size); line-height:1.12; letter-spacing:-.035em; f
 }
 .stats .hurt { color:var(--damage) }
 .stats .changed { color:var(--available) }
-#attackers button:not(.paired)::after {
+#attackers button:not(.paired,[data-lane-clipped])::after {
   position:absolute; content:''; width:18px; height:10px; left:calc(50% - 9px); bottom:-16px;
   background:var(--warm); clip-path:polygon(0 0,50% 58%,100% 0,100% 37%,50% 100%,0 37%);
 }
@@ -409,7 +409,7 @@ dialog p { font-size:var(--body-size); line-height:1.32; margin:12px 0 15px; whi
 &[data-active=self] .seat.enemy b { border-color:var(--line) }
 &[data-active=self] #player b { border-color:var(--warm) }
 
-&[data-phase=attack] #blockers button.attacking::after {
+&[data-phase=attack] #blockers button.attacking:not([data-lane-clipped])::after {
   content:''; position:absolute; left:calc(50% - 9px); top:-31px; width:18px; height:10px;
   background:var(--warm); clip-path:polygon(50% 0,100% 54%,100% 100%,50% 44%,0 100%,0 54%);
 }

@@ -257,12 +257,22 @@ export function permanentState(
     return spell?.grpId ? cardMeta.get(spell.grpId)?.name || undefined : undefined
   }
   const decorate = (card: CardView): CardView => {
+    const object = objects?.get(card.instanceId)
+    const meta = cardMeta.get(card.grpId)
+    // Unlike keyword marks, a combat route needs a matching current ability row.
+    const activeTrample =
+      card.attacking &&
+      !card.faceDown &&
+      meta &&
+      object?.uniqueAbilities?.some(
+        ({ grpId }) => keywordNames.get(grpId ?? 0)?.toLowerCase() === 'trample',
+      )
     const granted = [...(grantedAbilities.get(card.instanceId) ?? [])]
     const grantedNames = new Set(granted.map((grpId) => keywordNames.get(grpId)!))
     const removed = lostAll.has(card.instanceId) && !card.faceDown && !card.hiddenFace
     const limits = combatRestrictions.get(card.instanceId)
     const blocked = restrictions?.get(card.instanceId)
-    const owner = objects?.get(card.instanceId)?.ownerSeatId
+    const owner = object?.ownerSeatId
     const removal = temporaryAbilities.get(card.instanceId)
     const removalText =
       removal && !card.faceDown && !card.hiddenFace
@@ -272,6 +282,7 @@ export function permanentState(
     return reconcileEffectiveKeywords(
       {
         ...card,
+        ...(activeTrample && { activeTrample: true as const }),
         ...(removed && { abilityLoss: lostAll.get(card.instanceId) }),
         combatRestrictions: limits ? [...limits] : undefined,
         activationRestrictions: blocked,
@@ -319,12 +330,7 @@ export function permanentState(
           unlocked: unlockedRoomDoors.get(card.instanceId)?.has(index) === true,
         })),
       },
-      lostKeywords(
-        objects?.get(card.instanceId),
-        cardMeta.get(card.grpId),
-        keywordNames,
-        grantedNames,
-      ),
+      lostKeywords(object, meta, keywordNames, grantedNames),
     )
   }
   // The hidden face shares the permanent's identity, so it carries the same current state.

@@ -47,7 +47,7 @@ test('a removed blocker does not reopen a confirmed ordinary attack and granted 
       attackTargetId: target,
       keywords: [],
       granted: ['Trample'],
-      view: { ...dinosaur!.view, blocked: true },
+      view: { ...dinosaur!.view, blocked: true, activeTrample: true as const },
     },
     ...others,
   ]
@@ -57,6 +57,21 @@ test('a removed blocker does not reopen a confirmed ordinary attack and granted 
   ])
   expect(combatSummary({ ...scene, attackers })).toContainEqual({
     text: 'Hill Giant · Blocked',
+    settled: true,
+  })
+})
+
+test('a printed trample mark alone does not give a blocked creature another route', () => {
+  const scene = project(splitDefenceBoard(), 'block', '')
+  const attackers = scene.attackers.map((card) => ({
+    ...card,
+    view: { ...card.view, activeTrample: undefined },
+  }))
+  const dinosaur = attackers.find((card) => card.name === 'Colossal Dreadmaw')!
+  expect(dinosaur.keywords).toContain('Trample')
+  expect(attackRoutes({ ...scene, attackers }).some(({ from }) => from === dinosaur.id)).toBe(false)
+  expect(combatSummary({ ...scene, attackers })).toContainEqual({
+    text: 'Colossal Dreadmaw · 1 blocker',
     settled: true,
   })
 })
