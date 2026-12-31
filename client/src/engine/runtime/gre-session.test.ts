@@ -190,6 +190,12 @@ it('asks once per match whether to copy its engine, and replaces one of the othe
     const checked = engines.at(-1)!
     expect(await play({})).toBe(false)
     expect(checked.dispose).toHaveBeenCalled()
+    // While they are off, a deck check starts the engine the game then keeps.
+    session.clear()
+    await session.checkDecklist('60 Forest', 'constructed', false)
+    const started = engines.length
+    expect(await play({})).toBe(false)
+    expect(engines).toHaveLength(started)
     // And on again.
     copies = true
     expect(await play({})).toBe(true)
