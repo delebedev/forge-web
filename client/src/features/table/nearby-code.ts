@@ -64,11 +64,10 @@ export class CodeReader {
       const id = match[1]!
       const total = Number(match[2])
       const part = Number(match[3])
-      if (
-        total <= MAX_PARTS &&
-        part < total &&
-        (!this.id || (this.id === id && this.total === total))
-      ) {
+      if (total <= MAX_PARTS && part < total) {
+        if (this.id !== id || this.total !== total) {
+          this.parts.clear()
+        }
         this.id = id
         this.total = total
         this.parts.set(part, match[4]!)

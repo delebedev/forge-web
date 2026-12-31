@@ -4,7 +4,7 @@ import { Modal } from '@shared/ui/Modal'
 import type { TableState } from '@contract/table-wire'
 import { awayPlayers, hostName, isHost } from './TableFrame'
 import { InviteCamera } from './InviteCamera'
-import type { NearbyPair, PairProgress, StartPair } from './nearby-pair'
+import type { PairProgress, StartPair } from './nearby-pair'
 import styles from './ReconnectNearby.module.css'
 
 export function ReconnectNearby({
@@ -20,7 +20,7 @@ export function ReconnectNearby({
   const away = awayPlayers(table)
   const [seat, setSeat] = useState<number>()
   const [step, setStep] = useState<PairProgress | 'camera' | 'denied' | 'preparing'>()
-  const attempt = useRef<NearbyPair | undefined>(undefined)
+  const attempt = useRef<ReturnType<StartPair>>(undefined)
   const player = away.find((p) => p.seat === seat)
   useEffect(() => () => attempt.current?.close(), [])
   useEffect(() => {

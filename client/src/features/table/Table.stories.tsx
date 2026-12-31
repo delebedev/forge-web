@@ -30,7 +30,7 @@ import {
 import type { CreateTableFn, CreateTableResult, TableEnd, TableSession, TableView } from './session'
 
 type Args = { view: TableView; canUseSavedDecks: boolean }
-type Session = ReturnType<typeof fakeSession> & Pick<TableSession, 'tryNearby'>
+type Session = ReturnType<typeof fakeSession> & Pick<TableSession, 'tryNearby' | 'pairNearby'>
 /** The session of the story on screen, for its `play`. */
 let session: Session
 
@@ -47,6 +47,14 @@ export default {
       session = fakeSession(args.view)
       if (args.view.nearby) {
         session.tryNearby = fn()
+      }
+      if (args.view.screen === 'game' && args.view.nearby) {
+        session.pairNearby = fn<NonNullable<TableSession['pairNearby']>>((_seat, _game, show) => {
+          if (args.view.table?.you === 1) {
+            show(['Sample code'])
+          }
+          return { scan: fn(), close: fn() }
+        })
       }
       return { session }
     },
@@ -89,6 +97,9 @@ export const NearbyHost: Story = {
     await expect(session.tryNearby).not.toHaveBeenCalled()
     await press('Allow Forge Nearby')
     await expect(session.tryNearby).toHaveBeenCalledTimes(1)
+    session.show({ nearby: { state: 'available', count: 1 } })
+    await expect(await screen.findByText(/^1 player connected directly/)).toBeVisible()
+    await expect(button('Allow Forge Nearby')).toHaveAccessibleDescription(/network address/)
     session.show({ nearby: { state: 'waiting', count: 0 } })
     await expect(await screen.findByText('Players can now connect directly.')).toBeVisible()
     session.show({ nearby: { state: 'direct', count: 1 } })
@@ -647,6 +658,61 @@ export const Ended: StoryObj<Args & { end: TableEnd }> = {
 
 async function openMenu() {
   await userEvent.click(screen.getByRole('button', { name: 'Board options' }))
+}
+
+export const ReconnectAsHost: Story = {
+  args: {
+    view: viewOf(playing([ana(), ben({ connected: false }), cleo(), full[3]!]), {
+      screen: 'game',
+      nearby: { state: 'direct', count: 1 },
+    }),
+  },
+  play: async () => {
+    const stream = document.createElement('canvas').captureStream()
+    const request = spyOn(navigator.mediaDevices, 'getUserMedia').mockResolvedValue(stream)
+    try {
+      await openMenu()
+      await press('Forge Nearby')
+      await userEvent.click(await screen.findByRole('button', { name: 'Show code for Ben' }))
+      await expect(await screen.findByAltText('Forge Nearby reconnect code')).toBeVisible()
+      await expect(session.pairNearby).toHaveBeenCalledWith(2, 1, expect.any(Function))
+      await expect(request).not.toHaveBeenCalled()
+      await press('Scan reply')
+      await waitFor(() => expect(request).toHaveBeenCalledOnce())
+      session.show({ table: playing([ana(), ben(), cleo(), full[3]!]) })
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+      await waitFor(() => expect(stream.active).toBe(false))
+    } finally {
+      request.mockRestore()
+      stream.getTracks().forEach((t) => t.stop())
+    }
+  },
+}
+
+export const ReconnectAsGuest: Story = {
+  args: {
+    view: viewOf(playing([ana(), ben(), cleo(), full[3]!], { you: 2 }), {
+      screen: 'game',
+      link: 'retrying',
+      rejoining: true,
+      nearby: { state: 'available', count: 0 },
+    }),
+  },
+  play: async () => {
+    const request = spyOn(navigator.mediaDevices, 'getUserMedia').mockRejectedValue(
+      new DOMException('Denied', 'NotAllowedError'),
+    )
+    try {
+      await press('Forge Nearby')
+      await userEvent.click(await screen.findByRole('button', { name: 'Scan host code' }))
+      await expect(await screen.findByText(/Camera unavailable/)).toBeVisible()
+      await press('Try again')
+      await expect(button('Scan host code')).toBeEnabled()
+      await expect(request).toHaveBeenCalledOnce()
+    } finally {
+      request.mockRestore()
+    }
+  },
 }
 
 /** The three ways out of a game read differently and each asks first. */

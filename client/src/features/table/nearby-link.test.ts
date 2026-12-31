@@ -4,6 +4,9 @@ import { TABLE_CLOSE } from '@contract/table-wire'
 import { triesEvery } from './relay-return'
 import { NearbyPair, type PairProgress } from './nearby-pair'
 import { makeCode, readCode, CodeReader } from './nearby-code'
+import { OwnedLink } from './owned-link'
+import { createHost } from './owned-save'
+import { lobbyBytes } from './owned-lobby'
 import { NearbyLink } from './nearby-link'
 
 class Socket {
@@ -67,14 +70,33 @@ class Peer {
   }
 }
 
-const platform = ['RTCPeerConnection', 'WebSocket', 'document', 'location'] as const
+const platform = [
+  'RTCPeerConnection',
+  'WebSocket',
+  'document',
+  'location',
+  'localStorage',
+  'navigator',
+] as const
 let previous: (PropertyDescriptor | undefined)[]
 const links: NearbyLink[] = []
 
 beforeEach(() => {
   jest.useFakeTimers()
   Peer.peers = []
+  const items = new Map<string, string>()
   const values = {
+    localStorage: {
+      getItem: (key: string) => items.get(key) ?? null,
+      setItem: (key: string, value: string) => items.set(key, value),
+      removeItem: (key: string) => items.delete(key),
+    },
+    navigator: {
+      locks: {
+        request: (_name: string, ...args: unknown[]) =>
+          (args.at(-1) as (lock: object) => unknown)({}),
+      },
+    },
     RTCPeerConnection: Peer,
     WebSocket: Socket,
     document: new EventTarget(),
@@ -304,7 +326,9 @@ test('a scan accepts out-of-order frames and duplicates, never mixing seats, gam
   expect(reader.read('FN1.' + id + '.33.0.A').code).toBeUndefined()
   expect(reader.read('FN1.' + id + '.1.1.A').code).toBeUndefined()
   expect(reader.read(frames.at(-1)!).code).toBeUndefined()
-  expect(reader.read(other.frames[0]!).code).toBeUndefined()
+  const replacement = reader.read(other.frames[0]!).code!
+  expect(await readCode(scope, replacement)).toBe('another')
+  expect(reader.read(frames.at(-1)!).code).toBeUndefined()
   const code = frames
     .reverse()
     .map((f) => reader.read(f))
@@ -316,34 +340,14 @@ test('a scan accepts out-of-order frames and duplicates, never mixing seats, gam
     { table: 'c'.repeat(40) },
     { credential: 'd'.repeat(32) },
   ]) {
-    expect(
-      await readCode({ ...scope, ...change }, code).then(
-        () => false,
-        () => true,
-      ),
-    ).toBe(true)
+    expect(await readCode({ ...scope, ...change }, code).catch(() => undefined)).toBeUndefined()
   }
   const reply = await makeCode(scope, 'answer', id)
   const answer = new CodeReader().read(reply.frames[0]!).code!
-  expect(
-    await readCode(scope, answer).then(
-      () => false,
-      () => true,
-    ),
-  ).toBe(true)
-  expect(
-    await readCode(scope, answer, other.id).then(
-      () => false,
-      () => true,
-    ),
-  ).toBe(true)
+  expect(await readCode(scope, answer).catch(() => undefined)).toBeUndefined()
+  expect(await readCode(scope, answer, other.id).catch(() => undefined)).toBeUndefined()
   expect(await readCode(scope, answer, id)).toBe('answer')
-  expect(
-    await makeCode(scope, 'x'.repeat(60001)).then(
-      () => false,
-      () => true,
-    ),
-  ).toBe(true)
+  expect(await makeCode(scope, 'x'.repeat(60001)).catch(() => undefined)).toBeUndefined()
 })
 
 function progress() {
@@ -394,6 +398,9 @@ test('two scans resume a dropped guest, leave the other socket alone and retry a
   first.close()
   second.close()
   expect(peer).toBe(2)
+  expect(host.on.nearby).toHaveBeenLastCalledWith({ state: 'available', count: 1 })
+  host.link.allow(true)
+  expect(host.on.nearby).toHaveBeenLastCalledWith({ state: 'direct', count: 1 })
   const data = Uint8Array.of(1, 9)
   host.link.send(1, data)
   expect(host.socket.take().peer).toBe(1)
@@ -443,4 +450,56 @@ test('a guest keeps the socket when it returns before the scanned channel opens'
   expect(reply.show).toHaveBeenLastCalledWith('failed')
   expect(guest.link.send(0, Uint8Array.of(1, 2))).toBe(true)
   expect(Socket.last.take().peer).toBe(0)
+})
+
+test('a late scan cannot evict the player who already returned to the host by socket', async () => {
+  const code = scope.table
+  await createHost({ code, secret: 'c'.repeat(64) }, { name: 'Ann', format: 'constructed' })
+  const host = new OwnedLink(code, 1, () => 1, {
+    event: () => {},
+    packet: () => {},
+    retrying: () => {},
+    over: () => {},
+  })
+  host.open()
+  try {
+    const socket = Socket.last
+    socket.event({ type: 'ready' })
+    const join = (peer: number, confirmed: boolean) => {
+      socket.event({ type: 'joined', peer })
+      socket.packet(peer, lobbyBytes({ credential: scope.credential, confirmed }))
+    }
+    join(1, false)
+    const deck = { name: 'Test', list: '60 Forest' }
+    host.command({ type: 'deck', deck })
+    socket.packet(1, lobbyBytes({ type: 'deck', deck }))
+    socket.packet(1, lobbyBytes({ type: 'ready', ready: true }))
+    host.command({ type: 'start' })
+    host.command({ type: 'started', game: 1 })
+    socket.event({ type: 'left', peer: 1 })
+    const offer = progress()
+    const pair = host.pairNearby(2, 1, offer.show)!
+    expect(pair).toBeDefined()
+    const reader = new CodeReader()
+    const scanned = (await offer.frames).map((frame) => reader.read(frame)).at(-1)!.code!
+    const answer = await makeCode({ ...scope, game: 1 }, 'answer', scanned.id)
+    const peer = Peer.peers[0]!
+    const accepted = Promise.withResolvers<void>()
+    peer.setRemoteDescription = async () => accepted.resolve()
+    for (const frame of answer.frames) {
+      pair.scan(frame)
+    }
+    await accepted.promise
+    join(2, true)
+    socket.sent.length = 0
+    peer.channel.readyState = 'open'
+    peer.channel.onopen()
+    expect(offer.show).toHaveBeenLastCalledWith('failed')
+    expect(peer.close).toHaveBeenCalledTimes(1)
+    expect(socket.sent).toHaveLength(0)
+    host.send(2, { kind: 'frame', game: 1, bytes: Uint8Array.of(42) })
+    expect(socket.take().peer).toBe(2)
+  } finally {
+    host.close()
+  }
 })

@@ -92,6 +92,9 @@ the reply. Each player opts in for this attempt, independently of the lobby sett
 The existing seat ticket authenticates the exchange. The host checks the seat is still away
 before connecting it to the current game. A working connection needs no replacement.
 Keep automatic retries running during the scan and stop the camera on dismissal or backgrounding.
+A guest can scan only during the usual reconnect window. After 220 unsuccessful retries
+(about 11 minutes if connections fail immediately) the guest leaves the board's recovery flow.
+The same limit applies to a host with no direct guests. A scan in progress closes with the flow.
 
 The host remains responsible for seats, the save and the game. A healthy direct pair can keep
 playing through an outage. New joins and recovery after a page closes still need the service.

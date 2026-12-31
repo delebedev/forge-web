@@ -6,7 +6,7 @@ export type StartPair = (
   seat: number,
   game: number,
   show: (progress: PairProgress) => void,
-) => NearbyPair | undefined
+) => Pick<NearbyPair, 'scan' | 'close'> | undefined
 
 /** A single two-way scan. The live route owns the channel only after adoption succeeds. */
 export class NearbyPair {

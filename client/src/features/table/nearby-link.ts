@@ -107,14 +107,18 @@ export class NearbyLink {
     if (this.leaving || !this.on.nearby || typeof RTCPeerConnection === 'undefined') {
       return
     }
-    if (!this.host && !this.allowed) {
-      return this.on.nearby(undefined)
-    }
     const count = [...this.routes.values()].filter((route) => route.direct).length
+    // Scanning back into a game does not opt the whole lobby into Nearby.
+    if (this.host && !this.allowed) {
+      return this.on.nearby({ state: 'available', count })
+    }
     if (count > 0) {
       return this.on.nearby({ state: 'direct', count })
     }
-    if (this.host && this.allowed) {
+    if (!this.allowed) {
+      return this.on.nearby(undefined)
+    }
+    if (this.host) {
       return this.on.nearby({ state: 'waiting', count })
     }
     if (this.routes.get(FORWARD_HOST)?.connecting) {
