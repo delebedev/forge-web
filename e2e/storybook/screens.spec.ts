@@ -447,6 +447,32 @@ test.describe('Illustrated pod stack', () => {
   }
 })
 
+for (const [story, card, ability] of [
+  ['priority', 'Raugrin Triome', 'Cycling {3}'],
+  ['hand-mana', 'Simian Spirit Guide', 'Exile Simian Spirit Guide from your hand: Add {R}.'],
+] as const) {
+  test(`dropping ${card} asks before using its hand ability`, async ({ page }) => {
+    await render(page, `touch-actions--${story}`, { prefersReducedMotion: 'reduce' })
+    const action = `${card} — ${ability}`
+    const piece = page.getByRole('button', { name: action, exact: true })
+    const box = (await piece.boundingBox())!
+    const x = box.x + box.width / 2
+    await page.mouse.move(x, box.y + 20)
+    await page.mouse.down()
+    await page.mouse.move(x, 250, { steps: 4 })
+    await expect(page.getByText('Release to choose an action')).toBeVisible()
+    await page.mouse.up()
+
+    const menu = page.getByRole('dialog', { name: `Choose an action for ${card}` })
+    const submitted = page.getByLabel('Submitted actions')
+    await expect(menu).toBeVisible()
+    await expect(submitted).toBeEmpty()
+    const name = story === 'priority' ? action : /Exile Simian Spirit Guide/
+    await menu.getByRole('button', { name }).click()
+    await expect(submitted).toHaveText(action)
+  })
+}
+
 test.describe('Touch battlefield', () => {
   test.use(deviceContext(deviceProfiles['phone-browser']))
 
@@ -573,7 +599,7 @@ test.describe('Touch battlefield', () => {
     })
   }
 
-  test('activation detail leaves the offered price reachable on a short phone', async ({
+  test('the hand action chooser leaves the Channel price reachable on a short phone', async ({
     page,
   }) => {
     await render(page, 'touch-actions--inspection-prices', {
@@ -581,10 +607,11 @@ test.describe('Touch battlefield', () => {
       args: 'price:channel',
     })
     await page.locator('[data-card^=Otawara]').first().tap()
-    const use = page.locator('#use-card')
+    const menu = page.getByRole('dialog', { name: 'Choose an action for Otawara, Soaring City' })
+    const use = menu.getByRole('button', { name: /Return target artifact/ })
     await expect(use).toContainText('Return target artifact')
-    const price = use.getByRole('img', { name: '{2}{U}' })
-    await expect(price.locator('.cost i')).toHaveClass([/\bms-2\b/, /\bms-u\b/])
+    const price = use.locator('.cast-mana')
+    await expect(price.locator('i')).toHaveClass([/\bms-2\b/, /\bms-u\b/])
     await expect(price).toBeInViewport({ ratio: 1 })
     await expect(use).toBeInViewport({ ratio: 1 })
     const cost = (await price.boundingBox())!

@@ -15,12 +15,25 @@ export default {
   parameters: { layout: 'fullscreen' },
 } satisfies Meta
 
-function PriorityBoard() {
+function PriorityBoard({ handMana = false }: { handMana?: boolean }) {
   const [actions, record] = useState<string[]>([])
   const [board] = useState(() => {
     const board = midgameBoard()
-    const { land, action } = createFixture(500)
+    const { land, card, action } = createFixture(500)
     const mountain = land('Mountain')
+    const inHand = handMana
+      ? card('Simian Spirit Guide', {
+          type: 'Creature — Ape Spirit',
+          rules: 'Exile Simian Spirit Guide from your hand: Add {R}.',
+          mana: '{2}{R}',
+          pt: '2/2',
+        })
+      : card('Raugrin Triome', {
+          type: 'Land — Island Mountain Plains',
+          rules: 'Raugrin Triome enters tapped.\nCycling {3}',
+        })
+    const ability = handMana ? 'Exile Simian Spirit Guide from your hand: Add {R}.' : 'Cycling {3}'
+    board.hand = [...board.hand, inHand]
     board.battlefield = [mountain]
     board.viewer = {
       ...board.viewer,
@@ -30,9 +43,16 @@ function PriorityBoard() {
     }
     board.legalActions = [
       ...board.legalActions,
+      action(`${inHand.name} — ${ability}`, {
+        card: inHand,
+        actionType: handMana ? ActionType.ActivateMana : ActionType.Activate,
+        zoneType: ZoneType.Hand,
+        abilityText: ability,
+      }),
       action('Use Mountain', {
         card: mountain,
         actionType: ActionType.ActivateMana,
+        zoneType: ZoneType.Battlefield,
         abilityText: 'Add {R}.',
       }),
       action('Take special action'),
@@ -50,6 +70,7 @@ function PriorityBoard() {
   )
 }
 export const Priority: StoryObj = { render: () => <PriorityBoard /> }
+export const HandMana: StoryObj = { render: () => <PriorityBoard handMana /> }
 
 const fixture = createFixture(600)
 const krenko = fixture.card('Krenko, Mob Boss', {
