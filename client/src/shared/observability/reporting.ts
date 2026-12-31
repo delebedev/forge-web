@@ -10,6 +10,7 @@ import {
 import { browserFailureDetails } from './browser-failure-details'
 import { browserEnvironment } from './browser-environment'
 import { sanitizeBrowserFailureSnapshot } from './browser-failure-snapshot'
+import { featureGates } from '../release/feature-gates'
 import { isPrivateTablePath, privateDocument } from './private-path'
 
 const environment =
@@ -253,7 +254,12 @@ export function sanitizeReportingEvent(
   page?: TrafficPage,
   userAgent?: string,
 ): ErrorEvent {
-  event.tags = { ...event.tags, traffic: analyticsTraffic(page), ...browserEnvironment(userAgent) }
+  event.tags = {
+    ...event.tags,
+    traffic: analyticsTraffic(page),
+    ...browserEnvironment(userAgent),
+    ...featureGates.tags(),
+  }
   event.user = event.user?.id ? { id: event.user.id } : undefined
   delete event.extra
   if (event.contexts?.['browser_failure']) {

@@ -12,6 +12,8 @@ import {
   productionAudience,
   type TrafficPage,
 } from '@shared/observability/analytics'
+import type { GateAnswer } from '@contract/feature-gates'
+import { featureGates } from '@shared/release/feature-gates'
 import { sessionStore } from '@shared/browser-storage'
 import { deviceId, deviceIdOrigin } from '@shared/device-id'
 import { browserEnvironment } from '@shared/observability/browser-environment'
@@ -136,8 +138,8 @@ export class GameHealth {
     /** Unset until this page's engine is asked for a game; `starting` until its files are known. */
     engine?: EngineState | 'starting'
   } | null = null
-  /** The failure an automatic retry is working on. */
-  private retry: { game: HealthGame; reason: FaultReason } | null = null
+  /** The failure an automatic retry is working on, with its gates: the retry may start without a stopped one. */
+  private retry: { game: HealthGame; reason: FaultReason; gates: object } | null = null
   /** The table's latest game: a guest's board cannot tell who plays, so its size comes from here. */
   table: HealthGame | null = null
   private readonly slowTold = new Set<string | undefined>()
@@ -181,7 +183,7 @@ export class GameHealth {
   }
 
   retrying(game: HealthGame, reason: FaultReason): void {
-    this.retry = { game, reason }
+    this.retry = { game, reason, gates: featureGates.forGame(game.statsId).message() }
     globalThis.addEventListener?.('pagehide', this.closing)
   }
 
@@ -238,8 +240,13 @@ export class GameHealth {
   }
 
   /** The browser killed the page that ran this game, and its tab is back. */
-  vanished(gameType: string): void {
-    this.send({ event: 'game.vanished', ...browserFields(), game_type: gameType })
+  vanished(gameType: string, gates?: Record<string, GateAnswer>): void {
+    this.send({
+      event: 'game.vanished',
+      ...browserFields(),
+      game_type: gameType,
+      ...(gates && { gates }),
+    })
   }
 
   ended(game: HealthGame, result: GameResult, turn: number, waits: GameWaits): void {
@@ -281,9 +288,9 @@ export class GameHealth {
 
   private settleRetry(game: Pick<HealthGame, 'statsId'>, saved: boolean): void {
     if (this.retry && this.retry.game.statsId === game.statsId) {
-      const { reason, game: lost } = this.retry
+      const { reason, game: lost, gates } = this.retry
       this.retry = null
-      this.fail(lost, reason, saved)
+      this.fail(lost, reason, saved, undefined, gates)
     }
   }
 
@@ -292,6 +299,7 @@ export class GameHealth {
     reason: Failed['reason'],
     saved: boolean,
     runtime?: RuntimeHealthDetail,
+    gates?: object,
   ): void {
     const phase = this.launch?.game === game.statsId ? 'start' : 'play'
     const once = `${phase} ${game.statsId}`
@@ -320,12 +328,14 @@ export class GameHealth {
       ...(reason === 'runtime' ? runtime : undefined),
       // A refused start calls for no letter.
       ...(!REFUSALS.some((refusal) => refusal === reason) && lastingDevice()),
+      ...gates,
     })
   }
 
   private report(game: HealthGame, outcome: object): void {
     const { size } = this.table && this.table.statsId === game.statsId ? this.table : game
     this.send({
+      ...featureGates.forGame(game.statsId).message(),
       ...outcome,
       ...browserFields(),
       game_type: game.gameType,

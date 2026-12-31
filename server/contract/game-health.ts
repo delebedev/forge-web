@@ -1,6 +1,7 @@
 // The browser's health messages, one per outcome of a game or a deck import. See docs/signals.md.
 import { z } from 'zod'
 import { DeviceIdSchema } from './device-id.ts'
+import { GATE_ANSWERS, GATES, type GateAnswer } from './feature-gates.ts'
 
 /** Longer times are sent as this: a page can sleep for days. */
 export const MAX_HEALTH_MS = 60 * 60 * 1000
@@ -23,6 +24,22 @@ const browser = {
   device: z.enum(['desktop', 'phone', 'tablet', 'mobile']),
 }
 
+/**
+ * The feature gates of this game that are being rolled out. A tab can outlive a gate, so an unknown
+ * one is dropped here and the message is kept.
+ */
+const gates = z
+  .record(z.string(), z.unknown())
+  .transform((sent) => {
+    const known = Object.entries(sent).filter(
+      (entry): entry is [string, GateAnswer] =>
+        Object.hasOwn(GATES, entry[0]) && GATE_ANSWERS.some((answer) => answer === entry[1]),
+    )
+    return known.length ? Object.fromEntries(known) : undefined
+  })
+  .optional()
+  .catch(undefined)
+
 const page = {
   ...browser,
   /** `unknown`: the page never reached the table it was opened for. */
@@ -33,6 +50,7 @@ const page = {
    */
   seats: z.number().int().min(2).max(8).optional(),
   people: z.number().int().min(1).max(8).optional(),
+  gates,
 }
 
 /** The server accepts only fixed exception labels, not runtime-provided text. */

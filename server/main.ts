@@ -12,6 +12,7 @@ import {
 } from './platform/config.ts'
 import { openPlayerDatabase } from './platform/db.ts'
 import { DeckStore } from './decks.ts'
+import { GateStore } from './feature-gates.ts'
 import { Multiplayer } from './multiplayer/index.ts'
 import { startServerState } from './game-health.ts'
 import { backendRelease } from './platform/http.ts'
@@ -51,6 +52,7 @@ const replays = new MatchReplayStore({
   maxMatchBytes: web.replayMaxMatchBytes,
 })
 const players = new PlayerCounts(join(config.stateDir, 'player-counts.db'))
+const gates = new GateStore(join(config.stateDir, 'feature-gates.json'))
 const archive = web.replayArchive && new ReplayArchive(replays, s3Bucket(web.replayArchive))
 const auth = new WebAuth({
   db,
@@ -76,6 +78,7 @@ const server = startHttpServer(
     replays,
     players,
     replayArchive: archive,
+    gates,
     operatorToken: web.replayOperatorToken,
     browserErrorsDsn: web.browserErrorsDsn,
   },
@@ -109,6 +112,7 @@ const stop = async () => {
   await server.stop()
   db.close()
   players.close()
+  gates.close()
   await closeErrorReporting()
   process.exit(0)
 }

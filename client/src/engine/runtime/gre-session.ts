@@ -40,6 +40,7 @@ import { attemptVisibility } from './page-visibility'
 import { reactNavigate } from '@shared/router'
 import {
   ANALYTICS_RELEASE,
+  statsId,
   trackBrowserLifecycle,
   trackGameRecovery,
   trackGameResume,
@@ -50,9 +51,11 @@ import {
 } from '@shared/observability/analytics'
 import { reportBrowserFailure } from '@shared/observability/reporting'
 import { browserFailureDetails } from '@shared/observability/browser-failure-details'
+import { featureGates } from '@shared/release/feature-gates'
 import { liveRelease } from '@shared/release/live-release'
 import { markPlayed } from '@shared/home'
 import { gameHealth } from './game-health'
+import { gameStartCheck, type ReleaseGate } from './game-start-check'
 import type { GreGameType, GreStartConfig } from './start'
 import {
   CROSS_BUILD_RESUME_MS,
@@ -190,14 +193,6 @@ export function startAutoRetryable(diagnostic: BrowserFailureDiagnostic): boolea
   )
 }
 
-/** Moves a start in a tab on an older release onto the live release, before it asks for engine files. */
-type ReleaseGate = {
-  reloadBeforeStart(): Promise<boolean> | boolean
-  reload(asked?: boolean): boolean
-  readonly reloading?: boolean
-  mayReadSaveFrom?(writer?: string): boolean
-}
-
 export class GreSessionStore {
   config: GreStartConfig | null
 
@@ -272,7 +267,7 @@ export class GreSessionStore {
       store = greStore,
       reportFailure = reportBrowserFailure,
       markers = liveMatchMarkers,
-      release = liveRelease,
+      release = gameStartCheck,
       saved = typeof indexedDB === 'undefined' ? null : savedMatches,
       crossBuildResume = crossBuildResumeEnabled(
         import.meta.env.PROD,
@@ -573,7 +568,7 @@ export class GreSessionStore {
       signal?.addEventListener('abort', abort, { once: true })
       // A tab on an older release would ask for engine files the site may no longer serve; it
       // reloads onto the live release, and the reloaded page continues this start.
-      const older = this.release.reloadBeforeStart()
+      const older = this.release.reloadBeforeStart(statsId(config))
       if (older !== false && (await older)) {
         signal?.throwIfAborted()
         if (this.browserLaunchGeneration !== generation) {
@@ -932,7 +927,7 @@ export class GreSessionStore {
     }
     if (
       via === 'offer' &&
-      (await this.release.reloadBeforeStart()) &&
+      (await this.release.reloadBeforeStart(statsId(config))) &&
       this.config === config &&
       this.release.reload()
     ) {
@@ -1078,7 +1073,7 @@ export class GreSessionStore {
 
   /** A reloaded match page resumes its saved match, or ends on the start screen. */
   private async resumeReloaded(config: GreStartConfig): Promise<void> {
-    const reload = await this.release.reloadBeforeStart()
+    const reload = await this.release.reloadBeforeStart(statsId(config))
     if (
       !this.stillOnResumePage(config) ||
       (reload && (this.release.reloading || this.release.reload()))
@@ -2212,6 +2207,7 @@ export class GreSessionStore {
       ...(context.engineBuild ? { engineBuild: context.engineBuild } : {}),
       ...(context.frontendBuild ? { frontendBuild: context.frontendBuild } : {}),
       ...(context.deckId ? { deckId: context.deckId } : {}),
+      ...featureGates.forGame(context.statsId).message(),
     })
   }
 

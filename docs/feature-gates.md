@@ -1,0 +1,162 @@
+# Feature gates
+
+A gate gives a new feature to a share of browsers first, and takes it back without a release. Why it works
+this way: [ADR 025](adr/025-release-features-to-a-share-of-browsers.md).
+
+The code says which gates exist and which browsers may have one. Our server holds each gate's share. The page asks
+for the shares and picks by itself:
+
+| For this gate the server has | This browser's own setting | The feature is                                                        |
+| ---------------------------- | -------------------------- | --------------------------------------------------------------------- |
+| `0`, a stop                  | any                        | Off, on open pages too                                                |
+| Nothing                      | none or `off`              | Off                                                                   |
+| Nothing                      | `on`                       | On                                                                    |
+| `1` to `100`                 | none                       | On if the browser's number for this gate, 0 to 99, is below the share |
+| `1` to `100`                 | `on` or `off`              | As set                                                                |
+
+A browser that the code's `allowed` rule leaves out never has the feature, whatever the table says. Only the stop reaches an
+open page: a gate that is taken out, or a lower share, counts from the next page load.
+
+## When a page asks
+
+| Moment                           | What happens                                                                                                                                                                                                         |
+| -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Page load                        | The page asks before the rest of the app loads. It settles every gate at the first draw and never waits.                                                                                                             |
+| Move to another page of the site | Nothing turns on. A stop the page has heard of takes effect.                                                                                                                                                         |
+| Page left open                   | It asks together with the check for a new release: on a move, on coming back to the tab, and every five minutes while visible. A stop waits for the next move or game; what is on screen stays.                      |
+| Game start or resume             | It asks once more, at the same time as the release check and with the same limit of three seconds. A stop takes effect before the game starts.                                                                       |
+| Friends' table                   | Each page asks while the table is in its lobby, before the first game and between games, and drops a stopped feature as the next game begins. The deal never waits for the answer, so a stop may take one game more. |
+| During a game                    | The game keeps the answer it started with, whatever its page hears.                                                                                                                                                  |
+| Reload                           | A new page, so a new answer. A saved game does not hold one.                                                                                                                                                         |
+
+After the page load a page asks only while one of its gates is on. All other browsers never wait and send no
+further request. With no gate in the code nothing is asked at all.
+
+A stop holds until the page closes, whatever the server says later.
+
+## Fallbacks
+
+| Situation                                                     | Answer                                                                                                           |
+| ------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| First visit, the answer is late                               | Off for this page, unless the browser's own setting is `on`. The answer is kept for the next visit.              |
+| Later visit, the answer is late, or the server is down        | The last answer this browser got. Open pages keep theirs.                                                        |
+| The server does not know gates (404), or sends something else | As if it had no gate                                                                                             |
+| Storage blocked or full                                       | Off if the browser cannot keep its random id. If only the answer cannot be kept, each visit is like a first one. |
+| Private window                                                | A new browser until the window closes                                                                            |
+| Open tab of an older release                                  | It knows only its own gates and ignores the rest                                                                 |
+| Our release check (`?traffic=smoke`)                          | Everything off, or a feature for 10% would fail releases at random                                               |
+
+**What a stop cannot reach.** While our server is down nobody can change a gate, and pages go on with the last answer.
+A browser that returns may start with its last answer and run a broken feature once more, until it hears of the stop. A feature
+that hangs or kills the page before the answer is in stays broken for that browser until a new release. So a feature that runs
+while the page loads needs more care than a gate.
+
+## Using a gate
+
+Read the answer where the feature begins, not where the module loads:
+
+- **In a component:** `useGate('new_landing')`.
+- **Elsewhere on the page:** `featureGates.isOn('match_copies')`.
+- **In a game:** `featureGates.forGame(statsId).isOn('match_copies')`, once the start has passed the release check, and hand it
+  to the engine with the start. It stays the same for the whole game. The engine's worker never asks by itself, and a deck check
+  may have created the engine before the page heard of a stop: do not decide when the engine is created.
+
+At a friends' table only the host's page runs the game, so its answer counts for the game. Each person's own
+answer counts for their screen. A feature that both sides of the table must agree on has to travel in the
+table's messages.
+
+## What we record
+
+| Question                           | Where                                                                                    | Field                                                              |
+| ---------------------------------- | ---------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| Who met it, or would have?         | Umami, the event that already marks that moment                                          | `gate_<name>`: `on`, `off` or `late`                               |
+| Do games break more often with it? | Better Stack, `game.ready`, `game.failed`, `game.slow`, `game.ended` and `game.vanished` | The same                                                           |
+| Was it on in this crash?           | Better Stack, browser errors                                                             | Tag `gate_<name>`: also `on` for an own setting and a share of 100 |
+| When did the share move?           | Better Stack, `Feature gate changed`                                                     | `gate`, `old` and `new`                                            |
+
+`late` means that the page had to draw before it knew. The fields are sent only for a share from 1 to 99, and only for browsers that
+`allowed` accepts and that were picked by their number. A person's own setting, a stop, 0, 100 and a browser without
+storage send no field. `late` is sent whenever the browser never had an answer, since the share is unknown then.
+
+- `visit-start` never carries a gate. It is sent before a page has its answers, and it counts returning players, so
+  gates leave its timing and number alone. Join it by `device_id` with the event where people meet the feature.
+- A game's messages carry the answer it started with. The automatic retry of a failed start is a new start, and may go on without a
+  feature that was stopped; the first failure still names it. `game.vanished` is sent by the next page, and brings the answer of the game
+  that vanished, not its own.
+- Only the page that runs a game sends the field with its health messages. A table's guest sends none.
+- Friends' tables send no Umami events and no browser errors. Their health messages carry the field.
+- Nothing new about a person is recorded: a gate's name and one word.
+
+Add the field to an event only where the feature is met: `...featureGates.field('new_landing')`, or
+`...featureGates.forGame(statsId).field('match_copies')` for a game. Engine copies would use `game-first-action` and `game-resume`. Never
+add it to every event. A page without an event for that moment uses the first one it already sends later.
+
+**Reading it.** This is a check that nothing broke, not a fair test of two versions.
+
+- Compare `on` with `off` and leave `late` out. In the first days most browsers are `late`, since each needs one visit to learn the share.
+- First check the sizes: at a share of 10 there is about one `on` for nine `off`. Another ratio means that something loses one side,
+  and no other number can be trusted.
+- To see who came back, start each browser's clock at its first `on` or `off`, and drop browsers that only ever sent `late`.
+- After the share grows, some browsers have moved from `off` to `on`. Read the days since the last change, which the log line gives.
+
+## Add a gate
+
+1. Add it to `GATES` in [feature-gates.ts](../server/contract/feature-gates.ts): a name in small letters and
+   underscores, up to 40, and `removeBy`, at most 90 days ahead. If only some browsers may have it, add its rule to `ALLOWED` in the
+   client's [feature-gates.ts](../client/src/shared/release/feature-gates.ts).
+2. Read it where the feature begins. The code without the feature must stay complete.
+3. Add the field to the event where people meet the feature, and to [Analytics](analytics.md).
+4. Test both sides. Run the browser tests that cover the feature once with it forced on: set `forge.gate.<name>` to `on` in an
+   init script. [feature-gates.spec.ts](../e2e/match/feature-gates.spec.ts) shows how to answer `/api/gates` in a test.
+5. Release it. It stays off, because the server has no share for it yet.
+
+## Try it, grow it, stop it
+
+**Try it in one browser** before anybody else has it. Run this in the browser's console and reload the page. `'off'` keeps it off, and
+`localStorage.removeItem` goes back to the pick.
+
+```js
+localStorage.setItem('forge.gate.match_copies', 'on')
+```
+
+**Change the share** with the operator token (`LEYLINE_WEB_REPLAY_OPERATOR_TOKEN`). The first command keeps it out of the shell's history. Each
+call answers with every share now in force.
+
+```bash
+read -rs TOKEN
+gate() { curl -sS --fail-with-body -K <(printf 'header = "Authorization: Bearer %s"' "$TOKEN") "https://<site>/api/operator/gates$1" "${@:2}"; }
+
+gate ''                                                                             # list them
+gate /match_copies -X PUT -H 'Content-Type: application/json' -d '{"share":10}'     # 10 of 100 browsers
+gate /match_copies -X PUT -H 'Content-Type: application/json' -d '{"share":0}'      # stop
+gate /match_copies -X DELETE                                                        # take it out
+curl -sS "https://<site>/api/gates"                                                 # what pages get
+```
+
+- **Grow it:** raise the number. Browsers that have it keep it. It reaches a page when it is next loaded.
+- **Stop it:** set 0. An open page hears of it within five minutes while it is visible, or as it starts a game, and drops the feature
+  then or at its next move. A running game finishes as it is. Taking the gate out or lowering the number is no stop.
+- **Check the name in the answer.** The server takes any well-formed name, also one that its own code does not know: a gate must stop
+  for pages that are older or newer than the server. So a mistyped stop succeeds, and shows as a second gate.
+- **Bring a fixed version back:** give the gate a new name, such as `match_copies_2`. Old tabs still hold the
+  fault and do not know the new name, so they stay off. The new name also picks other browsers.
+
+A release, a restart and going back to an older release keep the shares. If the file `feature-gates.json` is damaged, a running server
+keeps its shares and writes the file again at the next change. One that started with it has none and answers a change with 500 until the
+file is repaired or removed. The server that takes gates must be live before or
+together with the first page that has one: an older server answers 404, and refuses a game's health message that carries a gate.
+Routes and answers: [HTTP contract](http-contract.md#feature-gates).
+
+## Remove a gate
+
+By its `removeBy` date, whether the feature stays or goes:
+
+1. If it stays, set the share to 100 first and leave it there until you are sure.
+2. In one change delete the gate, its `ALLOWED` rule, the losing side of the code and the event field, with its
+   line in Analytics.
+3. Leave its share on the server for four days after that release, as open tabs may still use it, then take it out.
+   A stopped gate keeps its 0 for as long.
+
+Players notice nothing on the date: a feature must not change because a day has passed. From the next day the unit
+tests of every pull request fail until the gate goes or its date moves. An urgent fix moves the date, one line in the
+same pull request. Runs on `main` skip the check, so a release is never held up.

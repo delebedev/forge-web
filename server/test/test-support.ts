@@ -7,6 +7,7 @@ import { CardImageIndex } from '../card-images.ts'
 import { CourseRecordStore } from '../course-records.ts'
 import { openPlayerDatabase } from '../platform/db.ts'
 import { DeckStore } from '../decks.ts'
+import { GateStore } from '../feature-gates.ts'
 import type { Multiplayer } from '../multiplayer/index.ts'
 import { MatchReplayStore } from '../replays/store.ts'
 
@@ -43,6 +44,7 @@ export function testServer(
     replays: new MatchReplayStore({
       root: mkdtempSync(join(tmpdir(), 'forge-web-replays-')),
     }),
+    gates: new GateStore(join(mkdtempSync(join(tmpdir(), 'forge-web-gates-')), 'gates.json')),
     operatorToken: OPERATOR_TOKEN,
     ...overrides,
   }

@@ -133,6 +133,13 @@ export type ParseDecklistErrorResponse = z.infer<typeof ParseDecklistErrorRespon
 export const FriendAvailabilitySchema = z.object({ enabled: z.boolean() })
 export const FriendStatusSchema = z.object({ enabled: z.literal(true) })
 
+export const GateNameSchema = z.string().regex(/^[a-z][a-z0-9_]{0,39}$/)
+const GateShareSchema = z.number().int().min(0).max(100)
+/** The share of browsers, in percent, that has each gated feature. */
+export const GateSharesSchema = z.record(GateNameSchema, GateShareSchema)
+export type GateShares = z.infer<typeof GateSharesSchema>
+export const SetGateRequestSchema = z.object({ share: GateShareSchema })
+
 /** JSON response bodies by endpoint and status. Empty and text responses have no entry. */
 export const responseSchemas = {
   'GET /api/friends/availability': { '200': FriendAvailabilitySchema },
@@ -144,6 +151,10 @@ export const responseSchemas = {
   'PUT /api/operator/letters/{id}': {},
   'GET /api/operator/letters/{id}': { '200': LetterReceiptSchema },
   'DELETE /api/operator/letters/{id}': {},
+  'GET /api/gates': { '200': GateSharesSchema },
+  'GET /api/operator/gates': { '200': GateSharesSchema },
+  'PUT /api/operator/gates/{name}': { '200': GateSharesSchema },
+  'DELETE /api/operator/gates/{name}': { '200': GateSharesSchema },
   'GET /api/letters': { '200': z.array(PlayerLetterSchema) },
   'POST /api/letters/{id}/read': {},
   'GET /api/public/cards/image': {},

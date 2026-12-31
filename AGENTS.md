@@ -36,7 +36,9 @@ an `AGENTS.md` if its code can't show a rule.
 | Worker, engine build, parity          | [Browser engine](browser-engine/README.md)                                               |
 | Leyline submodule changes             | [Coupled fixes](docs/local-iteration.md#coupled-leyline-fixes)                           |
 | Server API or storage                 | [HTTP contract](docs/http-contract.md) and [migrations](docs/database-migrations.md)     |
+| The running server                    | [Operator routes](server/AGENTS.md)                                                      |
 | Settings, restart, serving the pages  | [Running the server](docs/deployment.md)                                                 |
+| Releasing a feature to a share first  | [Feature gates](docs/feature-gates.md)                                                   |
 | Tracking, logs, replay, privacy       | [Where a signal goes](docs/signals.md) and [analytics](docs/analytics.md)                |
 | Choosing a test for a change          | [Which layer proves a claim](docs/adr/013-prove-claims-at-the-lowest-layer.md)           |
 | Browser tests                         | [Scenarios](e2e/AGENTS.md) and [selectors](docs/e2e-selectors.md)                        |

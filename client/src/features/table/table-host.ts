@@ -7,7 +7,8 @@ import { buildGreWrapper } from '@engine/wire/gre-proto'
 import { ClientMessageType } from '@engine/generated/gre'
 import { BrowserDeckRejected, BrowserEngine } from '@engine/worker/browser-engine'
 import type { BrowserFriendMatch } from '@engine/worker/friend-match'
-import { ANALYTICS_RELEASE } from '@shared/observability/analytics'
+import { ANALYTICS_RELEASE, statsId } from '@shared/observability/analytics'
+import { featureGates } from '@shared/release/feature-gates'
 import { hostFault } from './table-health'
 import type { TablePacket } from './table-link'
 
@@ -84,6 +85,8 @@ export class TableHost {
       }
     })
     const seatOf = new Map([...guests].map(([seat, { player }]) => [player, seat]))
+    // Without a wait: the lobby has asked (`TableRoom.hear`), and people are waiting for the deal.
+    featureGates.startGame(statsId({ attemptId }))
     const engine = this.getEngine()
     const decks = players.map(({ deck }) => deck.list)
     const seed = crypto.getRandomValues(new Int32Array(1))[0]! & 0x7fffffff

@@ -1,0 +1,14 @@
+// Every feature that a share of browsers gets first. See docs/feature-gates.md.
+// The page's first script loads this file, so it stays a plain list and imports nothing.
+
+export type Gate = {
+  /** The last day it may be in the code (`2027-03-31`). Pull requests fail after it. */
+  removeBy: string
+}
+
+export const GATES = {} as const satisfies Record<string, Gate>
+export type GateName = keyof typeof GATES
+
+/** `late`: the page had to draw before it knew the share. */
+export const GATE_ANSWERS = ['on', 'off', 'late'] as const
+export type GateAnswer = (typeof GATE_ANSWERS)[number]

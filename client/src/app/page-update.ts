@@ -13,6 +13,7 @@ import { sealedStore } from '@features/limited/sealed-store'
 import { holdsRefusedWrites } from '@shared/browser-storage'
 import { feedbackForm } from '@shared/feedback'
 import { isPrivateTablePath } from '@shared/observability/private-path'
+import { featureGates } from '@shared/release/feature-gates'
 import { liveRelease } from '@shared/release/live-release'
 import type { PageUpdate, RouterState } from '@shared/router'
 import { PUBLIC_SCREENS } from './routes'
@@ -53,6 +54,9 @@ function changesPage(from: RouterState, to: RouterState): boolean {
 }
 
 export const updateOnMove: PageUpdate = (from, to) => {
+  if (from.route !== to.route) {
+    featureGates.applyStops()
+  }
   if (liveRelease.reloading) {
     // The page is on its way: load the address of this move, not of the one before. A game start has
     // saved its setup for the new page; should the reload be stopped, the router opens it here.

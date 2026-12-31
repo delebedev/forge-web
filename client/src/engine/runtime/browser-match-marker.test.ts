@@ -19,10 +19,10 @@ afterEach(() => lifecycle.mockClear())
 afterAll(() => lifecycle.mockRestore())
 
 /** A tab on `origin` that started `marker`'s match. */
-function playing(origin: ReturnType<typeof fakeOrigin>) {
+function playing(origin: ReturnType<typeof fakeOrigin>, more: Partial<LiveMatchMarker> = {}) {
   const tab = origin.page()
   const markers = new LiveMatchMarkers(tab.marker)
-  markers.set(marker)
+  markers.set({ ...marker, ...more })
   return { ...tab, markers }
 }
 
@@ -222,7 +222,7 @@ it('tells of a vanished page only when the browser killed it and its own tab is 
   const vanished = spyOn(gameHealth, 'vanished').mockImplementation(() => {})
   const reopened = async (arrival: object, clean: boolean) => {
     const origin = fakeOrigin()
-    playing(origin).close(clean)
+    playing(origin, { gates: { example: 'on' } }).close(clean)
     await new LiveMatchMarkers(origin.page().marker).reportLost(arrival, engineA)
     await import('./game-health')
   }
@@ -232,7 +232,7 @@ it('tells of a vanished page only when the browser killed it and its own tab is 
     await reopened({}, false)
     expect(vanished).not.toHaveBeenCalled()
     await reopened(sameTab, false)
-    expect(vanished.mock.calls).toEqual([['constructed']])
+    expect(vanished.mock.calls).toEqual([['constructed', { example: 'on' }]])
   } finally {
     vanished.mockRestore()
   }
