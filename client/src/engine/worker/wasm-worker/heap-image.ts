@@ -18,16 +18,17 @@ type Imports = Record<string, Record<string, unknown>>
 export type ImageExports = {
   holdClock(): void
   keepImageBase(): string
-  saveImage(write: (stream: number, bytes: Int8Array) => void): number
-  endSaveImage(): void
+  /** Answers an empty text, or why this engine cannot be copied; after a throw the engine must not go on. */
+  saveImage(write: (stream: number, bytes: Int8Array) => void): string
   loadImage(read: (stream: number) => Int8Array | null): number
 }
 
 /**
  * Supplies what the module cannot do itself: name a function by a number that holds in every instance, and list and
  * restart its timers. Pass `install` to the loader as `installImports`, and the instance to `attach` before any copy.
+ * Without `images` the module runs on TeaVM's own clock, timers and references, and only gets the names it imports.
  */
-export function engineImageHost() {
+export function engineImageHost(images: boolean) {
   const queues = new WeakMap<object, WeakRef<object>>()
   // References whose object was already collected when the copy was taken.
   const cleared = new WeakSet<object>()
@@ -72,57 +73,63 @@ export function engineImageHost() {
     return number
   }
 
+  const replaceHost = (imports: Imports) => {
+    const createWeakRef = imports['teavm']!['createWeakRef'] as (
+      value: unknown,
+      reference: unknown,
+      queue: object | null,
+    ) => object
+    imports['teavm']!['createWeakRef'] = (
+      value: unknown,
+      reference: unknown,
+      queue: object | null,
+    ) => {
+      // Only a copy has no value here. A stand-in is collected in its place, so the queue still hears of it.
+      const weak = createWeakRef(value ?? {}, reference, queue)
+      if (value === null) {
+        cleared.add(weak)
+      }
+      if (queue !== null) {
+        queues.set(weak, new WeakRef(queue))
+      }
+      return weak
+    }
+    const createStringWeakRef = imports['teavm']!['createStringWeakRef'] as (
+      value: string | null,
+      entry: unknown,
+    ) => object
+    imports['teavm']!['createStringWeakRef'] = (value: string | null, entry: unknown) => {
+      if (value !== null) {
+        return createStringWeakRef(value, entry)
+      }
+      // An interned string that was already collected: the pool drops its entry as soon as the copy is in.
+      queueMicrotask(() => collectedString(entry))
+      return { deref: () => null }
+    }
+    // TeaVM answers undefined for a collected string, which the module's type does not take.
+    const stringDeref = imports['teavm']!['stringDeref'] as (weak: object) => unknown
+    imports['teavm']!['stringDeref'] = (weak: object) => stringDeref(weak) ?? null
+    const deref = imports['teavm']!['deref'] as (weak: object) => unknown
+    imports['teavm']!['deref'] = (weak: object) => (cleared.has(weak) ? null : deref(weak))
+    imports['teavmDate']!['currentTimeMillis'] = now
+    Object.assign(imports['teavmAsync']!, {
+      offer: (event: unknown, run: EngineFunction, time: number) => {
+        const id = nextTimer++
+        setTimer(id, Math.max(0, time - now()), event, run)
+        return id
+      },
+      kill: (id: number) => {
+        clearTimeout(timers.get(id)?.handle)
+        timers.delete(id)
+      },
+    })
+  }
+
   return {
     install(imports: Imports) {
-      const createWeakRef = imports['teavm']!['createWeakRef'] as (
-        value: unknown,
-        reference: unknown,
-        queue: object | null,
-      ) => object
-      imports['teavm']!['createWeakRef'] = (
-        value: unknown,
-        reference: unknown,
-        queue: object | null,
-      ) => {
-        // Only a copy has no value here. A stand-in is collected in its place, so the queue still hears of it.
-        const weak = createWeakRef(value ?? {}, reference, queue)
-        if (value === null) {
-          cleared.add(weak)
-        }
-        if (queue !== null) {
-          queues.set(weak, new WeakRef(queue))
-        }
-        return weak
+      if (images) {
+        replaceHost(imports)
       }
-      const createStringWeakRef = imports['teavm']!['createStringWeakRef'] as (
-        value: string | null,
-        entry: unknown,
-      ) => object
-      imports['teavm']!['createStringWeakRef'] = (value: string | null, entry: unknown) => {
-        if (value !== null) {
-          return createStringWeakRef(value, entry)
-        }
-        // An interned string that was already collected: the pool drops its entry as soon as the copy is in.
-        queueMicrotask(() => collectedString(entry))
-        return { deref: () => null }
-      }
-      // TeaVM answers undefined for a collected string, which the module's type does not take.
-      const stringDeref = imports['teavm']!['stringDeref'] as (weak: object) => unknown
-      imports['teavm']!['stringDeref'] = (weak: object) => stringDeref(weak) ?? null
-      const deref = imports['teavm']!['deref'] as (weak: object) => unknown
-      imports['teavm']!['deref'] = (weak: object) => (cleared.has(weak) ? null : deref(weak))
-      imports['teavmDate']!['currentTimeMillis'] = now
-      Object.assign(imports['teavmAsync']!, {
-        offer: (event: unknown, run: EngineFunction, time: number) => {
-          const id = nextTimer++
-          setTimer(id, Math.max(0, time - now()), event, run)
-          return id
-        },
-        kill: (id: number) => {
-          clearTimeout(timers.get(id)?.handle)
-          timers.delete(id)
-        },
-      })
       imports['forgeHeapImage'] = {
         functionNumber,
         functionAt: (number: number) => (number < 0 ? null : functions.get(number)),
@@ -158,22 +165,26 @@ export function engineImageHost() {
         engine.keepImageBase()
       }
     },
-    /** The timers the engine waits on now. */
-    timers: () => [...timers.values()].map(({ due }) => due - Date.now()),
   }
 }
 
-/** Copies the engine. Throws with the reason when it cannot be copied; the engine goes on unharmed. */
-export function saveEngineImage(engine: ImageExports): Uint8Array<ArrayBuffer> {
+/** A copy, or why there is none, which leaves the engine as it was. */
+export type EngineImage = { image: Uint8Array<ArrayBuffer> } | { refused: string }
+
+/** Copies the engine. After a throw the engine must be thrown away. */
+export function saveEngineImage(engine: ImageExports): EngineImage {
   const streams: [types: Int8Array[], data: Int8Array[]] = [[], []]
-  try {
-    engine.saveImage((stream, bytes) => streams[stream]!.push(bytes))
-  } catch (error) {
-    engine.endSaveImage()
-    throw error
+  const refused = engine.saveImage((stream, bytes) => streams[stream]!.push(bytes))
+  if (refused) {
+    return { refused }
   }
   const [types, data] = streams.map((pieces) => pieces.reduce((sum, { length }) => sum + length, 0))
-  const image = new Uint8Array(HEADER + types! + data!)
+  let image: Uint8Array<ArrayBuffer>
+  try {
+    image = new Uint8Array(HEADER + types! + data!)
+  } catch (error) {
+    return { refused: String(error) }
+  }
   const header = new DataView(image.buffer)
   header.setUint32(0, FORMAT, true)
   header.setUint32(4, types!, true)
@@ -182,7 +193,7 @@ export function saveEngineImage(engine: ImageExports): Uint8Array<ArrayBuffer> {
     image.set(new Uint8Array(piece.buffer, piece.byteOffset, piece.length), at)
     at += piece.length
   }
-  return image
+  return { image }
 }
 
 /** Gives a fresh instance the copy's whole state. After a throw the instance must be thrown away. */

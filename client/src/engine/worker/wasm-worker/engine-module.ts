@@ -10,7 +10,13 @@
 // promise of a string, `""` for a failure it has reported as `error`. A command promise rejects
 // only when the module itself fails (a trap).
 
-import { engineImageHost, loadEngineImage, saveEngineImage, type ImageExports } from './heap-image'
+import {
+  engineImageHost,
+  loadEngineImage,
+  saveEngineImage,
+  type EngineImage,
+  type ImageExports,
+} from './heap-image'
 
 /** The module's exports the worker calls, as `WasmEngine.java` declares them. */
 export type EngineExports = {
@@ -99,30 +105,33 @@ export type EngineModule = {
   trapped(): boolean
   /** Runs the engine's `initialize`, so that afterwards every instance holds the same (see `heap-image.ts`). */
   starting<T>(initialize: () => Promise<T>): Promise<T>
-  /** Copies the engine as it stands between two commands; throws with the reason when it cannot. */
-  saveImage(): Uint8Array<ArrayBuffer>
+  /** Copies the engine as it stands between two commands, or says why it cannot. A failure is a trap. */
+  saveImage(): EngineImage
   /** Goes on from a copy, in place of `start`. A failure is a trap. */
   loadImage(image: Uint8Array): void
 }
 
 /**
  * Loads and starts the module. Events go to `onEvent`; each frame to `onFrame`, its payload a
- * Uint8Array that owns its buffer.
+ * Uint8Array that owns its buffer. Only with `images` can the engine be copied or take a copy over.
  */
 export async function instantiateEngine(
   moduleBytes: Uint8Array,
   onEvent: (event: string, data: string) => void,
   onFrame: (frame: EngineFrame) => void,
   printingLookup?: (name: string, set: string, number: string) => number,
+  images = false,
 ): Promise<EngineModule> {
   if (typeof globalThis.TeaVM?.wasmGC?.load !== 'function') {
     throw new Error('The Wasm engine loader did not define TeaVM')
   }
-  const host = engineImageHost()
+  const host = engineImageHost(images)
   const { exports: engine, instance } = await globalThis.TeaVM.wasmGC.load(moduleBytes, {
     installImports: host.install,
   })
-  host.attach(instance)
+  if (images) {
+    host.attach(instance)
+  }
   engine.main([])
   if (printingLookup) {
     engine.setPrintingLookup?.(printingLookup)
@@ -139,6 +148,14 @@ export async function instantiateEngine(
   // Nothing can run after a trap, so every later command fails with the same cause instead of
   // entering a broken module.
   let trap: { error: unknown } | null = null
+  const orTrap = <T>(run: () => T): T => {
+    try {
+      return run()
+    } catch (error) {
+      trap = { error }
+      throw error
+    }
+  }
   return {
     async call(name, ...args) {
       const run = engine[name] as (...values: unknown[]) => Promise<string>
@@ -164,15 +181,8 @@ export async function instantiateEngine(
       if (trap) {
         throw trap.error
       }
-      return saveEngineImage(engine)
+      return orTrap(() => saveEngineImage(engine))
     },
-    loadImage: (image) => {
-      try {
-        loadEngineImage(engine, image)
-      } catch (error) {
-        trap = { error }
-        throw error
-      }
-    },
+    loadImage: (image) => orTrap(() => loadEngineImage(engine, image)),
   }
 }

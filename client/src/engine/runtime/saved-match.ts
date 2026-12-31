@@ -76,8 +76,11 @@ export interface SavedMatchStorage {
   /** Throws `SavedMatchReplaced` when the saved match is no longer `attemptId`'s; so does `update`. */
   append(attemptId: string, index: number, bytes: Uint8Array): Promise<void>
   update(meta: SavedMatchMeta): Promise<void>
-  /** Keeps one engine copy beside the match, in place of its last; null drops it. Fenced as `update` is. */
-  saveCopy(attemptId: string, copy: SavedCopy | null): Promise<void>
+  /**
+   * Keeps one engine copy beside the match, in place of its last; null drops it. Fenced as `update`
+   * is. An aborted one leaves the last copy in place.
+   */
+  saveCopy(attemptId: string, copy: SavedCopy | null, signal?: AbortSignal): Promise<void>
   loadCopy(attemptId: string): Promise<SavedCopy | null>
   /** Removes only the save that belongs to this attempt. */
   remove(attemptId: string): Promise<void>
@@ -371,15 +374,19 @@ export class IndexedDbSavedMatches implements SavedMatchStorage {
     return this.writeOwn(meta.attemptId, (tx) => this.putMeta(tx, meta))
   }
 
-  saveCopy(attemptId: string, copy: SavedCopy | null): Promise<void> {
-    return this.writeOwn(attemptId, (tx) => {
-      const store = tx.objectStore(META)
-      if (copy) {
-        store.put(copy, copyKey(attemptId))
-      } else {
-        store.delete(copyKey(attemptId))
-      }
-    })
+  saveCopy(attemptId: string, copy: SavedCopy | null, signal?: AbortSignal): Promise<void> {
+    return this.writeOwn(
+      attemptId,
+      (tx) => {
+        const store = tx.objectStore(META)
+        if (copy) {
+          store.put(copy, copyKey(attemptId))
+        } else {
+          store.delete(copyKey(attemptId))
+        }
+      },
+      signal,
+    )
   }
 
   loadCopy(attemptId: string): Promise<SavedCopy | null> {
@@ -392,15 +399,23 @@ export class IndexedDbSavedMatches implements SavedMatchStorage {
   }
 
   /** Writes in the transaction that checks the saved match is still `attemptId`'s. */
-  private writeOwn(attemptId: string, run: (tx: IDBTransaction) => void): Promise<void> {
-    return this.transact('readwrite', async (tx) => {
-      const current = await this.current(tx)
-      if (!current?.protected || current.save.attemptId !== attemptId) {
-        throw new SavedMatchReplaced(current?.save.attemptId)
-      }
-      run(tx)
-      await done(tx)
-    })
+  private writeOwn(
+    attemptId: string,
+    run: (tx: IDBTransaction) => void,
+    signal?: AbortSignal,
+  ): Promise<void> {
+    return this.transact(
+      'readwrite',
+      async (tx) => {
+        const current = await this.current(tx)
+        if (!current?.protected || current.save.attemptId !== attemptId) {
+          throw new SavedMatchReplaced(current?.save.attemptId)
+        }
+        run(tx)
+        await done(tx)
+      },
+      signal,
+    )
   }
 
   remove(attemptId: string): Promise<void> {

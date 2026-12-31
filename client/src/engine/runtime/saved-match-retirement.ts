@@ -5,6 +5,13 @@ import type { SavedMatch, SavedMatchStorage } from './saved-match'
 // keeps the permanent match fence once it can commit the removal.
 const retirementKey = (attemptId: string) => `forge:gre:retired:${attemptId}`
 
+const SHORT_KEY = 'forge:gre:saveShort'
+
+/** The browser stopped saving this attempt's moves: what it kept ends before the game did. */
+export const markSaveShort = (attemptId: string) => localStore.setItem(SHORT_KEY, attemptId)
+
+export const isSaveShort = (attemptId: string) => localStore.getItem(SHORT_KEY) === attemptId
+
 export async function retireSavedMatch(
   storage: SavedMatchStorage,
   attemptId: string,

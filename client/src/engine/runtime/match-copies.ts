@@ -6,6 +6,9 @@ import {
   type EngineCopy,
   type TapeEvent,
 } from '@engine/worker/engine-tape'
+import { desktopChrome } from '@engine/worker/browser-support'
+import type { EngineCopyUse } from '@shared/observability/analytics'
+import type { GreStartConfig } from './start'
 import type { SavedMatch } from './saved-match'
 
 /**
@@ -22,13 +25,29 @@ export type SavedCopy = {
 }
 
 const KEY = 'forge-web.engine.matchCopies'
+/** The match a copy is being made of, left behind by a page or an engine that died over it. */
+const COPYING_KEY = 'forge:gre:copying'
 
-/** Off unless the build turns it on; this device's own setting decides over it. */
-export function matchCopiesEnabled(
-  setting: string | undefined = import.meta.env['VITE_MATCH_COPIES'],
+/** A copy of this match went wrong: the rest of it plays on engines that cannot be copied. */
+export function copiesOver(matchId: string | undefined): boolean {
+  return matchId !== undefined && localStore.getItem(COPYING_KEY) === matchId
+}
+
+export const endCopies = (matchId: string) => localStore.setItem(COPYING_KEY, matchId)
+
+const copyEnded = () => localStore.removeItem(COPYING_KEY)
+
+/** The matches that may be copied once copies are on: against the computer, in Chrome on a desktop. */
+export function mayCopyMatch(
+  { privateMatch }: Pick<GreStartConfig, 'privateMatch'>,
+  chrome = desktopChrome(),
 ): boolean {
-  const own = localStore.getItem(KEY)
-  return typeof CompressionStream !== 'undefined' && (own ?? setting) === 'on'
+  return !privateMatch && chrome && typeof CompressionStream !== 'undefined'
+}
+
+/** Off for everybody, unless this browser was set by hand. */
+export function copiesMatch(config: Pick<GreStartConfig, 'privateMatch'>): boolean {
+  return localStore.getItem(KEY) === 'on' && mayCopyMatch(config)
 }
 
 async function through(
@@ -48,10 +67,13 @@ export async function packCopy(copy: EngineCopy): Promise<SavedCopy> {
   return { ...copy, image: image!, tape: tape! }
 }
 
-/** The copy, or null when it is not one of this very match on its own engine. */
-export async function unpackCopy(copy: SavedCopy, saved: SavedMatch): Promise<EngineCopy | null> {
+/** The copy, or why it is not one of this very match on its own engine. */
+export async function unpackCopy(
+  copy: SavedCopy,
+  saved: SavedMatch,
+): Promise<EngineCopy | EngineCopyUse> {
   if (copy.engineBuild !== saved.config.engineBuild) {
-    return null
+    return 'other-engine'
   }
   let image: Uint8Array
   let tape: TapeEvent[]
@@ -59,7 +81,7 @@ export async function unpackCopy(copy: SavedCopy, saved: SavedMatch): Promise<En
     image = await through(copy.image, new DecompressionStream('gzip'))
     tape = decodeTape(await through(copy.tape, new DecompressionStream('gzip')))
   } catch {
-    return null
+    return 'damaged'
   }
   const inputs = tapeInputs(tape)
   const begins =
@@ -68,7 +90,7 @@ export async function unpackCopy(copy: SavedCopy, saved: SavedMatch): Promise<En
       const other = saved.inputs[index]!
       return bytes.length === other.length && bytes.every((byte, at) => byte === other[at])
     })
-  return begins ? { ...copy, image, tape } : null
+  return begins ? { ...copy, image, tape } : 'inputs-differ'
 }
 
 /** How long nothing may move before a copy: an engine still at work cannot be copied, or not exactly. */
@@ -78,6 +100,7 @@ const CALM_MS = 300
 export class MatchCopier {
   private readonly take: () => Promise<EngineCopy | { refused: string }>
   private readonly keep: (copy: EngineCopy) => Promise<void>
+  private readonly matchId: string
   private timer: ReturnType<typeof setTimeout> | undefined
   private deciding: boolean
   private turn: number
@@ -86,12 +109,14 @@ export class MatchCopier {
   private stopped = false
 
   constructor(
+    matchId: string,
     take: () => Promise<EngineCopy | { refused: string }>,
     /** Rejects when copies cannot be kept: the copier then stops. */
     keep: (copy: EngineCopy) => Promise<void>,
     /** Where a match that was rebuilt stands. */
     { deciding = false, turn = 0 } = {},
   ) {
+    this.matchId = matchId
     this.take = take
     this.keep = keep
     this.deciding = deciding
@@ -125,16 +150,22 @@ export class MatchCopier {
   private async copy(): Promise<void> {
     this.copying = true
     const turn = this.turn
+    endCopies(this.matchId)
+    // A page that is left did not die over the copy.
+    globalThis.addEventListener?.('pagehide', copyEnded)
     try {
       const copy = await this.take()
       if ('image' in copy && !this.stopped) {
         await this.keep(copy)
         this.copiedTurn = turn
       }
+      copyEnded()
     } catch {
-      // The engine stopped, which its owner handles, or the browser cannot store a copy.
+      // The engine stopped, which its owner handles, or the browser cannot store a copy. The mark
+      // stays, so that no later engine of this match is copied either.
       this.stop()
     } finally {
+      globalThis.removeEventListener?.('pagehide', copyEnded)
       this.copying = false
     }
   }

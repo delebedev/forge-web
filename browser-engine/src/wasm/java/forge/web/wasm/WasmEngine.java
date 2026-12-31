@@ -122,12 +122,12 @@ public final class WasmEngine {
 
     /**
      * Copies the whole engine, its parked game thread included, for {@link #loadImage} in a fresh instance of this same
-     * module. Only between commands, when nothing runs. Answers the object count; throws, with the engine unharmed,
-     * when something cannot be copied. See {@link HeapImage}.
+     * module. Only between commands, when nothing runs. Answers an empty text, or why this engine cannot be copied, which
+     * leaves it as it was; after a throw it must not go on. See {@link HeapImage}.
      */
     @JSExport
-    public static int saveImage(ImageWriter target) {
-        return HeapImage.save(new HeapImage.Channel() {
+    public static String saveImage(ImageWriter target) {
+        String refused = HeapImage.save(new HeapImage.Channel() {
             @Override
             public void write(int stream, byte[] bytes, int length) {
                 target.write(stream, Arrays.copyOf(bytes, length));
@@ -138,12 +138,7 @@ public final class WasmEngine {
                 return null;
             }
         });
-    }
-
-    /** After {@link #saveImage} threw: a Wasm trap leaves the engine unusable until this. */
-    @JSExport
-    public static void endSaveImage() {
-        HeapImage.putBack();
+        return refused == null ? "" : refused;
     }
 
     /** Replaces everything in this instance with the copy. After a throw the instance is unusable. */
@@ -158,12 +153,6 @@ public final class WasmEngine {
                 return source.read(stream);
             }
         });
-    }
-
-    /** How many objects of a class the last save met, by its number in the build's heap-image.tsv; -1 past the end. */
-    @JSExport
-    public static int savedObjects(int cls) {
-        return HeapImage.savedCount(cls);
     }
 
     /** Java exception semantics as this module implements them; the parity gate compares it with the JVM's. */

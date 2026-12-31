@@ -1141,8 +1141,8 @@ test('an engine started for images hands one over and goes on from one before an
         saveImage: (write: (stream: number, bytes: Int8Array) => void) => {
           write(0, new Int8Array([1, 2]))
           write(1, new Int8Array([3]))
+          return ''
         },
-        endSaveImage: () => {},
         loadImage: () => 0,
         replayAiCuts: async () => 'ok',
         ...extra,
@@ -1180,15 +1180,11 @@ test('an engine started for images hands one over and goes on from one before an
 })
 
 test('an engine that cannot be copied says why and plays on; one started without images refuses', async () => {
-  const ended: string[] = []
   const worker = await wasmWorker({
     engine: {
       holdClock: () => {},
       keepImageBase: () => '',
-      saveImage: () => {
-        throw new Error('a JS object is held by field 5')
-      },
-      endSaveImage: () => ended.push('end'),
+      saveImage: () => 'a JS object is held by field 5',
     } as FakeEngine,
   })
   await worker.initialize({ images: true })
@@ -1196,9 +1192,26 @@ test('an engine that cannot be copied says why and plays on; one started without
   expect((await worker.settled(2))?.result).toEqual({
     refused: expect.stringContaining('a JS object is held by field 5'),
   })
-  expect(ended).toEqual(['end'])
   worker.send({ type: 'send', id: 3, payload: new Uint8Array([1]), seat: 1 })
   expect((await worker.settled(3))?.error).toBeUndefined()
+
+  const broken = await wasmWorker({
+    engine: {
+      holdClock: () => {},
+      keepImageBase: () => '',
+      saveImage: () => {
+        throw new WebAssembly.RuntimeError('unreachable')
+      },
+    } as FakeEngine,
+  })
+  await broken.initialize({ images: true })
+  broken.send({ type: 'save-image', id: 2 })
+  expect(await broken.settled(2)).toMatchObject({
+    error: expect.stringContaining('unreachable'),
+    trapped: true,
+  })
+  broken.send({ type: 'send', id: 3, payload: new Uint8Array([1]), seat: 1 })
+  expect((await broken.settled(3))?.error).toContain('unreachable')
 
   const plain = await wasmWorker()
   await plain.initialize()

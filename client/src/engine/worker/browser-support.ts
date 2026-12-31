@@ -55,6 +55,13 @@ function isChrome({ userAgent = '', userAgentData }: DeviceNavigator): boolean {
         !/; wv\)|SamsungBrowser\//.test(userAgent)
 }
 
+/** Chrome itself on a desktop or laptop. */
+export function desktopChrome(
+  nav: DeviceNavigator | undefined = globalThis.navigator as DeviceNavigator | undefined,
+): boolean {
+  return nav !== undefined && desktopBrowser(nav) && isChrome(nav)
+}
+
 /**
  * The one way out for a player whose browser fails the game, to follow the word "browser". Every
  * browser on an iPhone or iPad runs the system's own engine, so there only the system helps.

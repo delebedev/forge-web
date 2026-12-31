@@ -19,7 +19,7 @@ export type EngineCommandMessages = {
     scopedGuestPrintings?: true
     /**
      * The page will use `save-image` or `load-image`. It costs the start some time and memory, so other pages leave
-     * it out. An earlier release's worker ignores it and fails those two commands, which leaves the page its replay.
+     * it out. A worker that can answers `images-ready`; an earlier release's stays silent and is never asked for one.
      */
     images?: true
   }

@@ -2,6 +2,7 @@ import { ClientToMatchServiceMessageType } from '@engine/generated/gre'
 import { decodeMessage } from '@engine/wire/gre-proto'
 import { replayInputs, replaySlice, type ReplayPlan } from '@engine/worker/browser-match-recovery'
 import { tapeInputs, type EngineCopy } from '@engine/worker/engine-tape'
+import type { EngineCopyUse } from '@shared/observability/analytics'
 import { unpackCopy } from './match-copies'
 import type { SavedMatch, SavedMatchStorage } from './saved-match'
 
@@ -28,16 +29,16 @@ export async function isHandshakeOnly(saved: SavedMatch): Promise<boolean> {
   }
 }
 
-/** The save's engine copy when it has a sound one. */
+/** The save's engine copy when it has a sound one, or why it has none. */
 export async function savedCopy(
   storage: SavedMatchStorage,
   saved: SavedMatch,
-): Promise<EngineCopy | undefined> {
+): Promise<EngineCopy | EngineCopyUse> {
   try {
     const copy = await storage.loadCopy(saved.attemptId)
-    return (copy && (await unpackCopy(copy, saved))) ?? undefined
+    return copy ? await unpackCopy(copy, saved) : 'absent'
   } catch {
-    return undefined
+    return 'unreadable'
   }
 }
 

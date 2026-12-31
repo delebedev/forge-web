@@ -258,6 +258,7 @@ export function BrowserChallenge({ challengeId }: { challengeId: string }) {
           browserProgress={opening ? undefined : session.browserProgress}
           browserError={session.browserError}
           browserRecovered={session.browserRecovered}
+          browserSteppedBack={session.browserSteppedBack}
           browserRecoveryFailed={session.browserRecoveryFailed}
           onRecoverBrowser={
             session.browserRecoveryAvailable ? () => greSession.recoverBrowser() : undefined

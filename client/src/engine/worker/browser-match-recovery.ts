@@ -308,6 +308,7 @@ export async function replayBrowserMatch(
   )
   let hydrating = false
   let sentCount = 0
+  const sentBytes: Uint8Array[] = []
   const history: GREToClientMessage[] = []
   const batches: GreFrameBatch[] = []
   const frames = new FrameChain()
@@ -352,6 +353,7 @@ export async function replayBrowserMatch(
   const send = async (bytes: Uint8Array) => {
     signal.throwIfAborted()
     sentCount++
+    sentBytes.push(bytes)
     collector.outgoing(bytes)
     const random = await engine.sendAndWait(match.source, bytes)
     collector.inputArrived(bytes, random)
@@ -468,6 +470,7 @@ export async function replayBrowserMatch(
         verify(target, event.random)
       }
       sentCount++
+      sentBytes.push(event.sent)
       collector.outgoing(event.sent)
       collector.inputArrived(event.sent, event.random)
     }
@@ -495,6 +498,7 @@ export async function replayBrowserMatch(
       throw differs('ai-search-unrepeatable')
     }
   }
+  const answered = plan.copy ? await lastAnswered(sentBytes) : 0
   // A second handshake makes the engine send the whole board again: the resync.
   hydrating = true
   collector.markResume()
@@ -520,9 +524,21 @@ export async function replayBrowserMatch(
       actual: full?.gameStateId,
     })
   }
-  // Nothing else compares a copied engine's own board with the one the player saw.
-  if (plan.copy && stateFingerprint(resync) !== stateFingerprint(history)) {
-    throw differs('state-differs')
+  // Nothing else compares a copied engine's own board and choice with those the player saw.
+  if (plan.copy) {
+    if (stateFingerprint(resync) !== stateFingerprint(history)) {
+      throw differs('state-differs')
+    }
+    const seen = latestDecision(
+      [...history, ...batches.slice(0, resyncIndex).flatMap((batch) => batch.messages)],
+      SAVED_REQUEST_TYPES,
+    )
+    // One already answered is no longer open, and the engine then has none to send again.
+    const open = seen && seen.msgId !== answered ? seen : undefined
+    const reopened = latestDecision(resync, SAVED_REQUEST_TYPES)
+    if (JSON.stringify(open && decision(open)) !== JSON.stringify(reopened && decision(reopened))) {
+      throw requestDiffers(open?.type, resync)
+    }
   }
   if (crossBuild) {
     const next = latestDecision(history.slice(checkpointEnd))
@@ -555,6 +571,17 @@ export async function replayBrowserMatch(
     throw requestDiffers(target?.request.type, resync)
   }
   return { collector, history, batches, frames, request, checkpoint }
+}
+
+/** The request the last answer among `sent` names; 0 without one. A settings change answers none. */
+async function lastAnswered(sent: Uint8Array[]): Promise<number> {
+  for (let at = sent.length - 1; at >= 0; at--) {
+    const input = await greInput(sent[at]!)
+    if (input?.respId && !input.setSettingsReq) {
+      return input.respId
+    }
+  }
+  return 0
 }
 
 /** Journal messages are stored decoded GRE messages; the journal itself is untyped JSON. */

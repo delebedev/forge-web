@@ -358,11 +358,9 @@ public final class HeapImageGenerator extends AbstractDependencyListener impleme
             numbered.addAll(arrays);
             int lastArray = numbered.size();
             numbered.addAll(objects);
-            int lastObject = numbered.size();
             numbered.addAll(others);
             body(nativeMethod("lastPrimitiveArray")).i32Const(primitives.size());
             body(nativeMethod("lastArray")).i32Const(lastArray);
-            body(nativeMethod("lastObjectClass")).i32Const(lastObject);
             for (int i = 0; i < numbered.size(); i++) {
                 notes.add("class\t" + (i + 1) + "\t" + numbered.get(i).getValueType());
             }

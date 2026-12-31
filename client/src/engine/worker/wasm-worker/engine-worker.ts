@@ -481,6 +481,7 @@ async function loadEngine(data: CommandMessage): Promise<EngineModule> {
       data['scopedGuestPrintings'] === true
         ? (name, set, number) => printedFace(cardImages, name, set, number)?.slot ?? -1
         : undefined,
+      data['images'] === true,
     ),
     new Promise<never>((_, reject) => {
       limit = setTimeout(
@@ -607,6 +608,9 @@ async function execute(data: CommandMessage): Promise<unknown> {
       const version = await installCatalog(engine, images)
       imagesReady = images
       untouched = images
+      if (images) {
+        report('images-ready', null)
+      }
       catalogReady = true
       return version
     }
@@ -629,11 +633,7 @@ async function execute(data: CommandMessage): Promise<unknown> {
       if (!imagesReady) {
         return { refused: 'The engine started without images' }
       }
-      try {
-        return { image: engine!.saveImage() }
-      } catch (error) {
-        return { refused: error instanceof Error ? error.message : String(error) }
-      }
+      return engine!.saveImage()
     case 'load-image': {
       const { image, matchId, aiCuts } = data as unknown as EngineCommandMessages['load-image']
       if (!untouched) {

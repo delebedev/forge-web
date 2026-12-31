@@ -94,12 +94,14 @@ export class NodeEngine {
     const bytes = existsSync(module)
       ? readFileSync(module)
       : gunzipSync(readFileSync(`${module}.gz`))
-    const host = engineImageHost()
+    const host = engineImageHost(images)
     const { exports, instance } = await (globalThis as unknown as TeaVMGlobal).TeaVM.wasmGC.load(
       bytes,
       { installImports: (imports) => host.install(imports) },
     )
-    host.attach(instance)
+    if (images) {
+      host.attach(instance)
+    }
     exports.main([])
     const node = new NodeEngine(exports)
     exports.setListener(
@@ -155,7 +157,11 @@ export class NodeEngine {
 
   /** Hands everything this engine holds to `next`, a fresh one, which goes on in its place. */
   moveTo(next: NodeEngine) {
-    loadEngineImage(next.engine, saveEngineImage(this.engine))
+    const copy = saveEngineImage(this.engine)
+    if ('refused' in copy) {
+      throw new Error(copy.refused)
+    }
+    loadEngineImage(next.engine, copy.image)
     next.onEvent = this.onEvent
     next.onFrame = this.onFrame
     const left = () => {

@@ -65,9 +65,14 @@ import * as launch from './browser-launch'
 import { GameReleases } from './game-releases'
 import { commitRebuiltSave } from './gre-match-saver'
 import { untilAborted } from './saved-match-idb'
-import { matchCopiesEnabled } from './match-copies'
+import { copiesMatch, copiesOver, endCopies } from './match-copies'
 import { isHandshakeOnly, savedCopy, savedPlan } from './saved-match-plan'
-import { readSavedMatch, retireSavedMatch } from './saved-match-retirement'
+import {
+  isSaveShort,
+  markSaveShort,
+  readSavedMatch,
+  retireSavedMatch,
+} from './saved-match-retirement'
 import type { RebuiltSave } from './gre-store-events'
 import {
   loadSavedResumeOffer,
@@ -91,6 +96,8 @@ export interface GreSessionSnapshot {
   browserError: string
   browserRecoveryAvailable: boolean
   browserRecovered: boolean
+  /** The game resumed from a save that ends before the game did. */
+  browserSteppedBack: boolean
   /** The one recovery attempt for this game ran and did not restore it. */
   browserRecoveryFailed: boolean
 }
@@ -99,6 +106,8 @@ type BrowserEngineFactory = (
   onEvent: (event: BrowserEngineEvent) => void,
   /** The release to run; today's when left out. */
   release?: () => Promise<BrowserRelease>,
+  /** For a match that is not to be copied. */
+  plain?: boolean,
 ) => BrowserEngine
 
 function browserWarmupAnalytics() {
@@ -216,9 +225,10 @@ export class GreSessionStore {
   private earlierEngine = false
   /** Today's engine for deck checks while the session holds an earlier one. */
   private deckEngine: BrowserEngine | null = null
+  /** What the last rebuild ran on, for `game-resume`. */
   private replayEngine: Pick<
     NonNullable<Parameters<typeof trackGameResume>[2]>,
-    'replayEngine' | 'ownEngine'
+    'replayEngine' | 'ownEngine' | 'engineCopy' | 'copyReason' | 'copyCutShort'
   > = {}
   private browserWatchdog: BrowserProgressWatchdog | null = null
   private readonly containedFaults = new ContainedFaultReporter()
@@ -254,6 +264,7 @@ export class GreSessionStore {
   } | null = null
   private browserRecoveryAttempted = false
   private browserRecovered = false
+  private browserSteppedBack = false
   /** The running rebuild is the automatic one after a crash, not Recover or a resume. */
   private crashRetry = false
   /** The launch whose crash last claimed its retry. */
@@ -267,12 +278,13 @@ export class GreSessionStore {
   private readonly release: ReleaseGate
   private readonly saved: SavedMatchStorage | null
   private readonly crossBuildResume: boolean
+  private readonly copies: typeof copiesMatch
   private readonly releases: GameReleases
 
   constructor(
     config: GreStartConfig | null | undefined = undefined,
-    browserEngineFactory: BrowserEngineFactory = (onEvent, release) =>
-      new BrowserEngine(onEvent, undefined, undefined, release, undefined, matchCopiesEnabled()),
+    browserEngineFactory: BrowserEngineFactory = (onEvent, release, plain) =>
+      new BrowserEngine(onEvent, undefined, undefined, release, undefined, !plain),
     {
       store = greStore,
       reportFailure = reportBrowserFailure,
@@ -284,6 +296,7 @@ export class GreSessionStore {
         import.meta.env['VITE_CROSS_BUILD_SOLO_RESUME'],
       ),
       releases = new GameReleases(),
+      copies = copiesMatch,
     }: {
       store?: GreStore
       reportFailure?: typeof reportBrowserFailure
@@ -293,6 +306,8 @@ export class GreSessionStore {
       saved?: SavedMatchStorage | null
       crossBuildResume?: boolean
       releases?: GameReleases
+      /** Whether this page keeps and uses copies of the match's engine. */
+      copies?: typeof copiesMatch
     } = {},
   ) {
     this.store = store
@@ -301,6 +316,7 @@ export class GreSessionStore {
     this.release = release
     this.saved = saved
     this.crossBuildResume = crossBuildResume
+    this.copies = copies
     this.releases = releases
     const restored = config === undefined
     this.config = restored ? loadGreMatchConfig() : config
@@ -367,6 +383,7 @@ export class GreSessionStore {
       browserError: this.browserError,
       browserRecoveryAvailable: this.browserRecovery != null,
       browserRecovered: this.browserRecovered,
+      browserSteppedBack: this.browserSteppedBack,
       browserRecoveryFailed:
         this.browserPhase === 'failed' && this.browserRecoveryAttempted && !this.browserRecovered,
     }
@@ -395,6 +412,7 @@ export class GreSessionStore {
     this.browserRecovery = null
     this.browserRecoveryAttempted = false
     this.browserRecovered = false
+    this.browserSteppedBack = false
     this.browserProgress = undefined
     this.browserPhase = 'idle'
     this.browserStatus = ''
@@ -471,8 +489,12 @@ export class GreSessionStore {
    */
   async checkDecklist(text: string, gameType: string | undefined, isImport: boolean) {
     const engine = this.earlierEngine
-      ? (this.deckEngine ??= this.browserEngineFactory(() => {}))
-      : (this.browserEngine ??= this.browserEngineFactory(this.onBrowserEvent))
+      ? (this.deckEngine ??= this.browserEngineFactory(() => {}, undefined, true))
+      : (this.browserEngine ??= this.browserEngineFactory(
+          this.onBrowserEvent,
+          undefined,
+          !this.copies({}),
+        ))
     try {
       return await engine.checkDecklist(text, gameType, isImport)
     } catch (error) {
@@ -590,10 +612,16 @@ export class GreSessionStore {
         }
       }
       signal?.throwIfAborted()
+      const plain = this.playsUncopied(config)
+      // One a deck check or the last match left here may be of the other kind.
+      if (this.browserEngine && !this.browserEngine.images !== plain) {
+        this.browserEngine.dispose()
+        this.browserEngine = null
+      }
       try {
         engine =
           this.browserEngine ??
-          (this.browserEngine = this.browserEngineFactory(this.onBrowserEvent))
+          (this.browserEngine = this.browserEngineFactory(this.onBrowserEvent, undefined, plain))
       } catch (error) {
         throw new BrowserEngineFailure(
           error instanceof Error ? error.message : String(error),
@@ -860,6 +888,7 @@ export class GreSessionStore {
     this.crashRetry = false
     this.browserRecoveryAttempted = true
     this.browserRecovered = false
+    this.browserSteppedBack = false
     const config = {
       ...browserIdentity(previous),
       engineBuild: previous.engineBuild,
@@ -1002,6 +1031,7 @@ export class GreSessionStore {
     }
     if (outcome === 'rebuilt') {
       endReopening('resumed')
+      this.browserSteppedBack = isSaveShort(saved.attemptId)
       if (context && !unplayed) {
         const destination = this.browserContext()
         trackGameResume(
@@ -1232,8 +1262,10 @@ export class GreSessionStore {
     try {
       let engine =
         this.recoveryEngine ??
-        this.browserEngineFactory(this.onBrowserEvent, () =>
-          this.releases.releaseFor(config.engineBuild),
+        this.browserEngineFactory(
+          this.onBrowserEvent,
+          () => this.releases.releaseFor(config.engineBuild),
+          this.playsUncopied(config),
         )
       this.recoveryEngine = null
       // The failed engine, or one a deck check left on the page, would sit idle beside it.
@@ -1332,11 +1364,9 @@ export class GreSessionStore {
         return { match, active, recovered }
       }
       let rebuilt: Awaited<ReturnType<typeof rebuild>>
+      const copyClock = plan.copy && AbortSignal.timeout(COPY_RESUME_MS)
       try {
-        rebuilt = await rebuild(
-          plan,
-          plan.copy ? AbortSignal.any([signal, AbortSignal.timeout(COPY_RESUME_MS)]) : signal,
-        )
+        rebuilt = await rebuild(plan, copyClock ? AbortSignal.any([signal, copyClock]) : signal)
       } catch (error) {
         if (
           !plan.copy ||
@@ -1346,10 +1376,23 @@ export class GreSessionStore {
         ) {
           throw error
         }
-        // The copy did not carry the match on. Its inputs do, in an engine it never touched.
+        // The copy did not carry the match on. Its inputs do, in an engine it never touched and that
+        // cannot fail over another: the rest of the match has no copies.
+        const { recoveryReason } = launch.rebuildFailure(error, this.browserLastStage, step)
+        Object.assign(
+          this.replayEngine,
+          copyClock?.aborted
+            ? { engineCopy: 'timeout' }
+            : step === 'start'
+              ? { engineCopy: 'load-failed' }
+              : { engineCopy: 'replay-failed', copyReason: recoveryReason },
+        )
+        endCopies(config.matchId!)
         engine.dispose()
-        engine = this.browserEngineFactory(this.onBrowserEvent, () =>
-          this.releases.releaseFor(config.engineBuild),
+        engine = this.browserEngineFactory(
+          this.onBrowserEvent,
+          () => this.releases.releaseFor(config.engineBuild),
+          true,
         )
         this.browserEngine = engine
         step = 'start'
@@ -1439,7 +1482,11 @@ export class GreSessionStore {
         clearGreMatchConfig()
       } else {
         // A reload may return to the older durable attempt while this one plays unsaved.
-        saveGreMatchConfig(previous && saveError ? previous : active)
+        const unsaved = previous && saveError ? previous : undefined
+        saveGreMatchConfig(unsaved ?? active)
+        if (unsaved?.attemptId) {
+          markSaveShort(unsaved.attemptId)
+        }
         if (context) {
           this.markLiveMatch(context)
           this.armBrowserExit(context)
@@ -1487,6 +1534,17 @@ export class GreSessionStore {
     }
   }
 
+  /** Nobody keeps a copy of this match, or one of it already went wrong. */
+  private playsUncopied(config: GreStartConfig): boolean {
+    const { matchId, attemptId } = config
+    return (
+      !this.copies(config) ||
+      !attemptId ||
+      copiesOver(matchId) ||
+      (!!matchId && this.reopenings.failed(matchId))
+    )
+  }
+
   private keepCopies(engine: BrowserEngine, source: BrowserMatch['source'], rebuilt = false): void {
     if (engine.images) {
       this.store.saver.copyWith(() => engine.copyMatch(source), rebuilt)
@@ -1498,17 +1556,21 @@ export class GreSessionStore {
    * resume after a failed one: the copy may be what the page could not hold.
    */
   private savedPlans(saved: SavedMatch) {
-    return async (signal: AbortSignal, whole = false) =>
-      savedPlan(
-        saved,
-        signal,
-        this.saved &&
-          !whole &&
-          this.browserEngine?.images &&
-          !this.reopenings.failed(saved.config.matchId!)
-          ? await savedCopy(this.saved, saved)
-          : undefined,
-      )
+    return async (signal: AbortSignal, whole = false) => {
+      if (
+        whole ||
+        !this.saved ||
+        !this.copies(saved.config) ||
+        this.replayEngine.replayEngine === 'new'
+      ) {
+        return savedPlan(saved, signal)
+      }
+      const copy = this.browserEngine?.images ? await savedCopy(this.saved, saved) : 'after-failure'
+      const refused = typeof copy === 'string'
+      this.replayEngine.engineCopy = refused ? copy : 'used'
+      this.replayEngine.copyCutShort = copiesOver(saved.config.matchId)
+      return savedPlan(saved, signal, refused ? undefined : copy)
+    }
   }
 
   /**
@@ -1552,7 +1614,11 @@ export class GreSessionStore {
     lost()
     engine.dispose()
     this.earlierEngine = false
-    return (this.browserEngine = this.browserEngineFactory(this.onBrowserEvent))
+    return (this.browserEngine = this.browserEngineFactory(
+      this.onBrowserEvent,
+      undefined,
+      !engine.images,
+    ))
   }
 
   async browserAdvice(seat = 1): Promise<unknown> {
@@ -1637,6 +1703,7 @@ export class GreSessionStore {
       this.dropRecoveryEngine()
       this.browserRecoveryAttempted = false
       this.browserRecovered = false
+      this.browserSteppedBack = false
       this.browserProgress = undefined
       this.browserPhase = 'idle'
       this.browserStatus = ''
@@ -1680,6 +1747,7 @@ export class GreSessionStore {
     this.config = null
     this.browserRecovery = null
     this.browserRecovered = false
+    this.browserSteppedBack = false
     this.browserProgress = undefined
     this.browserPhase = 'idle'
     this.browserStatus = ''
@@ -1769,6 +1837,7 @@ export class GreSessionStore {
           }
         },
         () => this.releases.releaseFor(engineBuild),
+        !!this.config && this.playsUncopied(this.config),
       )
       this.recoveryEngine = engine
       void engine.catalogVersion().catch(() => {})

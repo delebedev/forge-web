@@ -201,6 +201,26 @@ export type ReplayEngine = 'same' | 'earlier' | 'new'
 /** Why a saved game could not run on its own engine. */
 export type OwnEngineLoss = 'files-gone' | 'protocol-differs'
 
+/** Whether a rebuild went on from the save's engine copy, or why it replayed every input. */
+export type EngineCopyUse =
+  | 'used'
+  /** The save has none: the match ended before its first, or the browser had no room. */
+  | 'absent'
+  /** The browser's storage did not hand it over. */
+  | 'unreadable'
+  /** Its bytes changed. */
+  | 'damaged'
+  | 'other-engine'
+  /** It holds inputs that the save does not. */
+  | 'inputs-differ'
+  /** The resume before this one failed, so this one leaves the copy alone. */
+  | 'after-failure'
+  /** The engine did not load it. */
+  | 'load-failed'
+  /** It loaded, and the match did not go on from it as saved; `copyReason` says how. */
+  | 'replay-failed'
+  | 'timeout'
+
 /** How far a reopening got: starting the engine and match, replaying the inputs, or saving. */
 export type ReopeningStep = 'start' | 'replay' | 'save'
 
@@ -360,6 +380,11 @@ export function trackGameResume(
     replayEngine?: ReplayEngine
     /** Only with `replayEngine` `new`. */
     ownEngine?: OwnEngineLoss
+    /** `resumed` and `failed`, on a page that keeps copies and a match still on its own engine. */
+    engineCopy?: EngineCopyUse
+    copyReason?: BrowserRecoveryReason
+    /** The page or the engine died while it made a copy of this match, which gets no more. */
+    copyCutShort?: boolean
     sequence?: RecoveryStateSequence
     decision?: RecoveryDecision
     /** Players and battlefield objects at the saved decision. */
@@ -395,6 +420,9 @@ export function trackGameResume(
     ...(detail.crossBuild ? { cross_build: true } : {}),
     ...(detail.replayEngine ? { replay_engine: detail.replayEngine } : {}),
     ...(detail.ownEngine ? { own_engine: detail.ownEngine } : {}),
+    ...(detail.engineCopy ? { engine_copy: detail.engineCopy } : {}),
+    ...(detail.copyReason ? { copy_reason: detail.copyReason } : {}),
+    ...(detail.copyCutShort ? { copy_cut_short: true } : {}),
     ...(detail.players != null ? { players: detail.players } : {}),
     ...(detail.boardObjects != null ? { board_objects: detail.boardObjects } : {}),
     ...(detail.reopened != null ? { reopened: detail.reopened } : {}),

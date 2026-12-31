@@ -514,9 +514,14 @@ it('requires a connection resync, full state and the next state id before enabli
 
 /**
  * A match copied at its second request, its first answered. `taken` is the random position recorded
- * with that answer; `now` and `life` are what the engine that loads the copy holds.
+ * with that answer; `now`, `life` and `offers` are what the engine that loads the copy holds.
  */
-async function copied({ taken = 30, now = 40, life = 20 } = {}) {
+async function copied({
+  taken = 30,
+  now = 40,
+  life = 20,
+  offers = 5,
+}: { taken?: number; now?: number; life?: number; offers?: number | null } = {}) {
   const board = (state: number, life = 20): ProtoObject => ({
     type: 1,
     gameStateId: state,
@@ -550,7 +555,15 @@ async function copied({ taken = 30, now = 40, life = 20 } = {}) {
     sendAndWait: async (_source: unknown, bytes: Uint8Array) => {
       sent.push(bytes)
       if (sent.length === 2) {
-        const resync = [{ type: 7, msgId: 12, connectResp: {} }, board(10, life), request(10, 13)]
+        const pending = {
+          ...request(10, 13),
+          actionsAvailableReq: { actions: [{ actionType: offers }] },
+        }
+        const resync = [
+          { type: 7, msgId: 12, connectResp: {} },
+          board(10, life),
+          ...(offers === null ? [] : [pending]),
+        ]
         source.receiveFrame((await frame(resync)).payload)
       }
     },
@@ -605,6 +618,8 @@ it.each([
   ['the answer was given at another random position', { taken: 31 }, 'random-differs'],
   ['the engine stands at another random position', { now: 41 }, 'random-differs'],
   ['the engine shows another board', { life: 19 }, 'state-differs'],
+  ['the engine offers another choice', { offers: 1 }, 'decision-differs'],
+  ['the engine asks for no choice', { offers: null }, 'decision-differs'],
 ] as const)('refuses a copy when %s', async (_name, wrong, reason) => {
   const f = await copied(wrong)
   await expectFailure(f.replayed(), 'differs', reason)

@@ -1685,6 +1685,10 @@ it('goes on with a copied match in a fresh worker, never in one that ran anythin
   const { source } = await first.createMatch('a', 'b', 1)
   const sent = new Uint8Array([1])
   await first.sendAndWait(source, sent)
+  // A worker of an earlier release does not say it can, and is not asked.
+  expect(await first.copyMatch(source)).toHaveProperty('refused')
+  expect(workers[0]!.commands.map(({ type }) => type)).not.toContain('save-image')
+  workers[0]!.emit({ event: 'images-ready', data: null, at: 0 })
   const copy = (await first.copyMatch(source)) as EngineCopy
   expect(copy).toEqual({ engineBuild: 'injected-worker', image, tape: [{ sent }], random: 5 })
   expect(workers[0]!.commands[0]).toMatchObject({ type: 'initialize', images: true })
@@ -1700,6 +1704,7 @@ it('goes on with a copied match in a fresh worker, never in one that ran anythin
   })
   // The next copy holds the whole match, this one's part included.
   await second.sendAndWait(restored.source, sent)
+  workers[1]!.emit({ event: 'images-ready', data: null, at: 0 })
   expect(await second.copyMatch(restored.source)).toMatchObject({ tape: [{ sent }, { sent }] })
   await second.restoreMatch('match-1', copy, null)
   expect(workers).toHaveLength(3)
@@ -1709,4 +1714,45 @@ it('goes on with a copied match in a fresh worker, never in one that ran anythin
   expect(refused).toContain('another engine')
   expect(workers.at(-1)!.commands.map(({ type }) => type)).not.toContain('load-image')
   second.dispose()
+})
+
+it('retires a worker whose engine broke over a copy, and plays on after a refusal', async () => {
+  for (const reply of [
+    { result: { refused: 'busy' } },
+    { error: 'RuntimeError: unreachable', trapped: true },
+  ]) {
+    const worker = new FakeWorker()
+    worker.answers = { 'random-position': 5 }
+    const events: BrowserEngineEvent[] = []
+    const engine = new BrowserEngine(
+      (event) => events.push(event),
+      () => worker as unknown as Worker,
+      {},
+      undefined,
+      undefined,
+      true,
+    )
+    const { source } = await engine.createMatch('a', 'b', 1)
+    worker.emit({ event: 'images-ready', data: null, at: 0 })
+    const post = worker.postMessage.bind(worker)
+    worker.postMessage = (command) => {
+      if (command.type === 'save-image') {
+        queueMicrotask(() =>
+          worker.emit({ event: 'reply', data: { id: command.id, ...reply }, at: 0 }),
+        )
+      } else {
+        post(command)
+      }
+    }
+    const broke = 'error' in reply
+    const copy = await engine.copyMatch(source).catch((error: unknown) => error)
+    if (broke) {
+      expect(copy).toBeInstanceOf(BrowserEngineFailure)
+    } else {
+      expect(copy).toEqual({ refused: 'busy' })
+    }
+    expect(events.some(({ event }) => event === 'error')).toBe(broke)
+    expect(worker.terminated).toBe(broke)
+    engine.dispose()
+  }
 })

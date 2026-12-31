@@ -14,7 +14,7 @@ import { browserContext } from './browser-context'
 import { clearGreMatchConfig, loadGreMatchConfig } from './gre-match'
 import type { EngineCopy } from '@engine/worker/engine-tape'
 import type { GreStoreObserver, RebuiltSave } from './gre-store-events'
-import { MatchCopier, packCopy } from './match-copies'
+import { copiesOver, endCopies, MatchCopier, packCopy } from './match-copies'
 import {
   SavedMatchReplaced,
   type SavedCheckpoint,
@@ -23,7 +23,7 @@ import {
   type SavedMatchStorage,
 } from './saved-match'
 import type { GreStartConfig } from './start'
-import { readSavedMatch, retireSavedMatch } from './saved-match-retirement'
+import { markSaveShort, readSavedMatch, retireSavedMatch } from './saved-match-retirement'
 
 /** Requests kept by message id for the next answer's checkpoint; answers name a recent one. */
 const KEPT_REQUESTS = 64
@@ -102,7 +102,8 @@ function* replayedMessages(recovered: {
 /**
  * Saves the browser match as it is played: every input as it is sent, and with each answer the
  * request it answered and the board it was given on. Nothing waits for `pagehide`, which a phone
- * often never sends. If a write fails, stop writing so the committed prefix has no gaps.
+ * often never sends. If a write fails, stop writing so the committed prefix has no gaps, and mark
+ * the save, so that the player hears of it when it resumes.
  */
 export class GreMatchSaver implements Required<
   Pick<
@@ -125,6 +126,10 @@ export class GreMatchSaver implements Required<
   private readonly requests = new Map<number, GREToClientMessage>()
   private writes: Promise<void> = Promise.resolve()
   private copier: MatchCopier | null = null
+  /** Storage may hold a copy of this match. */
+  private copied = false
+  /** Aborts the copy being written, so that a move never waits for one. */
+  private copyWrite: AbortController | null = null
 
   constructor(storage: SavedMatchStorage | null) {
     this.storage = storage
@@ -174,25 +179,34 @@ export class GreMatchSaver implements Required<
     const meta = this.meta
     const storage = this.storage
     this.dropCopier()
-    if (!meta || !storage) {
+    if (!meta || !storage || copiesOver(meta.config.matchId)) {
       return
     }
+    this.copied = true
     const keep = async (copy: EngineCopy) => {
       const packed = await packCopy(copy)
+      const write = new AbortController()
+      this.copyWrite = write
       // After the inputs it holds, which were all sent before it was taken.
       const written = this.writes.then(async () => {
         if (this.meta !== meta) {
           throw new SavedMatchReplaced()
         }
-        await storage.saveCopy(meta.attemptId, packed)
+        await storage.saveCopy(meta.attemptId, packed, write.signal)
       })
       this.writes = written.catch(async () => {
-        // The inputs need the room more than a copy does.
-        await storage.saveCopy(meta.attemptId, null).catch(() => {})
+        if (!write.signal.aborted) {
+          // The inputs need the room more than a copy does.
+          await storage.saveCopy(meta.attemptId, null).catch(() => {})
+        }
       })
-      await written
+      await written.catch((error: unknown) => {
+        if (!write.signal.aborted) {
+          throw error
+        }
+      })
     }
-    this.copier = new MatchCopier(take, keep, {
+    this.copier = new MatchCopier(meta.config.matchId, take, keep, {
       deciding: rebuilt,
       turn: this.state.turn?.turnNumber,
     })
@@ -201,6 +215,7 @@ export class GreMatchSaver implements Required<
   private dropCopier(): void {
     this.copier?.stop()
     this.copier = null
+    this.copied = false
   }
 
   framesFolded(
@@ -233,6 +248,7 @@ export class GreMatchSaver implements Required<
       return
     }
     this.copier?.sent()
+    this.copyWrite?.abort()
     const index = this.inputCount++
     const state = this.state
     const stateId = this.stateId
@@ -349,13 +365,31 @@ export class GreMatchSaver implements Required<
     }
   }
 
+  /** A write that fails while a copy may hold the room gets it: the match goes on without copies. */
+  private async writeOverCopy(meta: SavedMatchMeta, write: () => Promise<void>): Promise<void> {
+    try {
+      await write()
+    } catch (error) {
+      if (!this.copied || error instanceof SavedMatchReplaced || this.meta !== meta) {
+        throw error
+      }
+      this.dropCopier()
+      endCopies(meta.config.matchId)
+      await this.storage!.saveCopy(meta.attemptId, null).catch(() => {})
+      await write().catch((second: unknown) => {
+        // No match at all after a storage error: it was lost with it, not replaced by another page.
+        throw second instanceof SavedMatchReplaced && !second.replacement ? error : second
+      })
+    }
+  }
+
   private enqueue(meta: SavedMatchMeta, write: () => Promise<void>): void {
     this.writes = this.writes.then(async () => {
       if (this.meta !== meta) {
         return
       }
       try {
-        await write()
+        await this.writeOverCopy(meta, write)
       } catch (error) {
         if (this.meta !== meta) {
           return
@@ -365,6 +399,7 @@ export class GreMatchSaver implements Required<
           // Another page started or let go of a match: the save is theirs now.
           return
         }
+        markSaveShort(meta.attemptId)
         const context = browserContext(meta.config)
         if (context) {
           trackGameResume('save-failed', context, {

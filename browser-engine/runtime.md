@@ -165,7 +165,9 @@ engine and go on from one. [The decision](../docs/adr/024-copy-the-engine-beside
 says why; [the host side](../client/src/engine/worker/wasm-worker/heap-image.ts)
 and [HeapImage](src/wasmShim/java/forge/web/wasm/shim/HeapImage.java) do the work.
 
-- Around `initialize` the worker calls `holdClock` and `keepImageBase`. A
+- Around `initialize` the worker calls `holdClock` and `keepImageBase`, then
+  tells the page `images-ready`. The worker of an earlier release never says
+  so, and the page does not ask it for a copy. A
   copy holds only what changed since, nearly all the rest being the card
   catalog, and loads only into an engine that started exactly alike.
 - `save-image` answers `{ image }`, or `{ refused }` with a reason. Send it
@@ -181,6 +183,60 @@ and [HeapImage](src/wasmShim/java/forge/web/wasm/shim/HeapImage.java) do the wor
   keeps its callbacks in statics.
 - The [parity suite](parity.md) moves two games between engines and compares
   every frame ([wasm-copy.ts](tools/wasm-copy.ts)).
+
+#### How the code for each class is made
+
+TeaVM keeps field data at run time only for classes it sees reflected, too few
+to copy an engine. So [HeapImageGenerator](src/wasmShim/java/forge/web/wasm/shim/HeapImageGenerator.java),
+a TeaVM plugin, writes the code at build time. It runs in the module's
+initializer, after TeaVM has made every type, static and function, and writes:
+
+- a save, an allocate and a fill function for each class, and a number for
+  each class in TeaVM's `ClassInfo`;
+- a save and a fill for every static that can change;
+- a table of every function a reference can name. A waiting thread holds such
+  references; the worker turns them into table numbers and back.
+
+A field or static of a kind it does not know fails the build with its name.
+It skips TeaVM's own constant tables, such as locales and time zones, and the
+linear memory, which holds only bytes on their way to or from JavaScript.
+
+#### What the bytes are
+
+`keepImageBase` numbers every object of the fresh engine in the order it finds
+them, starting from the statics, and keeps a check value of each. A copy then has two streams:
+
+- _types_: the class of each new object in the order found, with an array's length;
+- _data_: the check value of the base, the statics, the base's objects that
+  changed, and the fields of each new object. A reference is an object's number.
+
+Loading makes every object from the first stream before it fills any from the
+second, so cycles and shared objects need no care. While it saves, each object's
+number sits in the field TeaVM uses for its lock or hash code. Nothing may lock,
+hash or wait until that is put back. After a trap it may not be, so the page
+retires a worker whose `save-image` ends in an error.
+
+The base's check value covers data only. A release that changes nothing but code
+has the same one, so the page compares release ids first.
+
+#### When TeaVM is upgraded
+
+The copy depends on how TeaVM lays things out, more than the rest of the shim does. Check:
+
+- **It builds.** The generator stops on an unknown field kind, or if TeaVM's class
+  list (`classInfoMap`, read by reflection) moved.
+- **The object layout:** the lock or hash code in `Object`'s own field, and an
+  array's data in the field after it. `TObject` of the [shim](src/wasmShim/README.md) shares this.
+- **A waiting thread is still ordinary objects:** `Fiber`, with its holders for
+  references, functions, array data and exceptions.
+- **The loader's imports** that `heap-image.ts` replaces by name: `teavm`
+  (`createWeakRef`, `deref`, `createStringWeakRef`, `stringDeref`), `teavmDate`
+  (`currentTimeMillis`), `teavmAsync` (`offer`, `kill`), and the export
+  `teavm.reportGarbageCollectedString`. A renamed one goes unnoticed until a copy is loaded.
+- **`bun run engine:wasm-parity`**, whose copy check moves two games between
+  engines, and then `bun run e2e match-copy --workers=1` in Chrome and, with
+  `FORGE_WEB_ENGINE_BROWSER=webkit`, in WebKit. Browsers differ in how they
+  hand function references to JavaScript, which Node does not show.
 
 ## Timeouts and progress
 

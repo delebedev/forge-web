@@ -200,19 +200,25 @@ an incompatible replay keeps the save and leaves the player free to discard
 it or start a new game. Matching these
 observations does not establish hidden-state equivalence.
 
-### Match copies
+### Engine copies
 
 Off by default. A copy of the engine is kept beside a solo save, so that a
 resume replays only the last inputs; [why and how](adr/024-copy-the-engine-beside-a-save.md).
-Turn it on for a build with `VITE_MATCH_COPIES=on`, or on one device, where
-`off` also works, from the console:
+The console turns it on in one browser, if that is Chrome on a desktop:
 
 ```js
 localStorage.setItem('forge-web.engine.matchCopies', 'on')
 ```
 
-After `bun run browser:assets`, `bun run e2e match-copy --workers=1` reloads
-a match, kills its worker and damages the stored copy. It is not in CI.
+| Check                                                                                        | Proves                                                                                                                            | Runs                     |
+| -------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- | ------------------------ |
+| [wasm-copy.ts](../browser-engine/tools/wasm-copy.ts), part of `bun run engine:wasm-parity`   | A game moved to a fresh engine between answers sends the same frames as one that never moved, for both people at a table          | CI, with the parity gate |
+| `bun test client/src/engine`                                                                 | Who gets copies, when one is taken, every reason to replay the inputs instead, and that a crash is tried once each way, not again | CI, with the unit tests  |
+| [match-copy.spec.ts](../e2e/engine/match-copy.spec.ts): `bun run e2e match-copy --workers=1` | In a real browser: a reload and a dead worker come back from the copy, a damaged one is found and the inputs replay               | By hand, about a minute  |
+
+The last one needs `bun run browser:assets` first. Set `FORGE_WEB_ENGINE_BROWSER=webkit`
+for WebKit, where the test makes the page take itself for Chrome. Run it after a change to the worker's commands, the saved match or
+[TeaVM](../browser-engine/runtime.md#when-teavm-is-upgraded).
 
 ### Installed app safe areas
 

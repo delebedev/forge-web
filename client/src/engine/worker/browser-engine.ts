@@ -168,8 +168,10 @@ export class BrowserEngine implements BrowserMatchHost {
   private readonly select: (release: BrowserRelease) => EngineRuntimeSelection | null
   private selection: EngineRuntimeSelection | null = null
   private readonly initializationOverrideMs: number | undefined
-  /** Whether its matches can be copied. */
+  /** Whether its matches are to be copied. */
   readonly images: boolean
+  /** The worker said it can: one of an earlier release does not know the command. */
+  private imagesReady = false
   releaseId = ''
 
   constructor(
@@ -273,7 +275,7 @@ export class BrowserEngine implements BrowserMatchHost {
    */
   async copyMatch(source: BrowserMatchSource): Promise<EngineCopy | { refused: string }> {
     this.assertCurrentSource(source)
-    if (!this.tape) {
+    if (!this.tape || !this.imagesReady) {
       return { refused: 'The engine started without images' }
     }
     // Asked first: every command is taken in order, so the image stands where this does.
@@ -701,6 +703,7 @@ export class BrowserEngine implements BrowserMatchHost {
     this.failure = null
     this.matches = 0
     this.used = false
+    this.imagesReady = false
     this.generation += 1
     worker.onmessage = ({ data }: MessageEvent<BrowserEngineEvent>) => {
       if (this.worker === worker) {
@@ -882,6 +885,10 @@ export class BrowserEngine implements BrowserMatchHost {
     if (data.event === 'module-verified') {
       this.moduleVerifiedAt = Date.now()
     }
+    if (data.event === 'images-ready') {
+      this.imagesReady = true
+      return
+    }
     if (data.event === 'module-compiling') {
       // A worker still compiling may hold the start open to its own limit, plus time for its
       // failure to arrive, so that failure names the cause rather than a host timeout.
@@ -905,24 +912,26 @@ export class BrowserEngine implements BrowserMatchHost {
         return
       }
       if (data.data['error']) {
-        this.commands.reject(
-          id,
-          this.failureFor(
-            String(data.data['error']),
-            operation,
-            data.data['stalePage'] === true
-              ? 'stale-page'
-              : data.data['compileTimedOut'] === true
-                ? 'compile-timeout'
-                : 'command-error',
-            undefined,
-            undefined,
-            {
-              ...(data.data['stalled'] === true && { downloadStalled: true }),
-              ...(data.data['trapped'] === true && { engineTrapped: true }),
-            },
-          ),
+        const failure = this.failureFor(
+          String(data.data['error']),
+          operation,
+          data.data['stalePage'] === true
+            ? 'stale-page'
+            : data.data['compileTimedOut'] === true
+              ? 'compile-timeout'
+              : 'command-error',
+          undefined,
+          undefined,
+          {
+            ...(data.data['stalled'] === true && { downloadStalled: true }),
+            ...(data.data['trapped'] === true && { engineTrapped: true }),
+          },
         )
+        this.commands.reject(id, failure)
+        if (operation === 'save-image') {
+          // The match would only learn at its next move that the engine under it broke.
+          this.fail(failure)
+        }
       } else {
         this.commands.resolve(id, data.data['result'])
       }

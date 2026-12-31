@@ -77,7 +77,6 @@ public final class HeapImage {
     private static byte[] scratch;
     /** The highest object number the filled part of the data has named. */
     private static int named;
-    private static int[] classCounts;
     private static String failure;
 
     // Written by HeapImageGenerator.
@@ -98,7 +97,6 @@ public final class HeapImage {
     private static native ClassInfo classAt(int number);
     private static native int lastPrimitiveArray();
     private static native int lastArray();
-    private static native int lastObjectClass();
     private static native void saveFields(Object object, int cls);
     private static native void fillFields(Object object, int cls);
     private static native Object allocate(int cls);
@@ -216,7 +214,6 @@ public final class HeapImage {
         data = new byte[CHUNK + 32];
         dataAt = 0;
         scratch = new byte[CHUNK + 32];
-        classCounts = new int[lastObjectClass() + 1];
         count = 0;
         named = 0;
         loose = new Object[16];
@@ -235,8 +232,11 @@ public final class HeapImage {
         dropMonitors();
     }
 
-    /** Saves everything reachable from the statics that differs from the base. Answers how many new objects that is. */
-    public static int save(Channel to) {
+    /**
+     * Saves everything reachable from the statics that differs from the base. Answers null, or what it met that cannot
+     * be copied: the engine is then as it was. After a throw or a trap it may not be, and must not go on.
+     */
+    public static String save(Channel to) {
         begin(to);
         growMonitors(objects.length);
         mode = WRITE;
@@ -272,7 +272,6 @@ public final class HeapImage {
                 last = i;
                 dataUnsigned(state);
                 saveObject(i);
-                classCounts[classNumber(classOf(objects[i]))]++;
             }
             dataUnsigned(0);
             saveLooseData();
@@ -289,32 +288,21 @@ public final class HeapImage {
             dataDouble(System.nanoTime() / 1e6);
             channel.write(TYPES, types, typesAt);
             channel.write(DATA, data, dataAt);
-            if (failure != null) {
-                throw new IllegalStateException(failure);
-            }
-            return count - baseCount;
+            return failure;
+        } catch (IllegalStateException unsupported) {
+            return unsupported.getMessage();
         } finally {
             putBack();
         }
     }
 
-    /**
-     * Ends a save: gives every object its monitor field back. A Wasm trap skips Java's {@code finally}, so the host
-     * calls this after a failed save; it does nothing when the save cleaned up after itself.
-     */
-    public static void putBack() {
-        if (saving) {
-            saving = false;
-            for (int i = 1; i <= count; i++) {
-                unmark(objects[i], i);
-            }
-            end();
+    /** Ends a save: gives every object its monitor field back. */
+    private static void putBack() {
+        saving = false;
+        for (int i = 1; i <= count; i++) {
+            unmark(objects[i], i);
         }
-    }
-
-    /** How many objects of class number {@code cls} the last save met; class names are in the build's side file. */
-    public static int savedCount(int cls) {
-        return cls < classCounts.length ? classCounts[cls] : -1;
+        end();
     }
 
     /** Called by the generated code for a JS object it cannot save; the build's side file names the field, negative is a thread's frame. */
@@ -370,12 +358,10 @@ public final class HeapImage {
         }
         if (depth == 0) {
             typeInt(cls * 4 + monitor);
-            classCounts[cls]++;
         } else {
             typeInt(3);
             typeInt(depth * 4 + monitor);
             typeInt(cls);
-            classCounts[0]++;
         }
         if (depth > 0 || cls <= lastArray()) {
             typeInt(length(object, depth > 0 ? lastArray() : cls));

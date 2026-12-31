@@ -1,50 +1,170 @@
 # 024 - Keep a copy of the engine beside a saved match
 
-Accepted, off by default
-
-A saved match is its starting setup and every input since. A reload replays
-all of them, so it takes longer the longer the match is: 11 seconds for a
-duel of 20 inputs on a Mac mini, about a minute late in a Commander game.
+Status: accepted, off by default
 
 ## Decision
 
-Once a turn, while the player thinks, copy the whole running engine and
-store it beside the save. A resume loads the copy into a new worker of the
-same release and replays only the inputs sent since.
+Once a turn, while the player thinks, copy the whole running engine and store
+the copy beside the saved match. A resume loads it into a new worker of the
+same engine and replays only the inputs sent since.
 
-- **Copy the module's heap.** [HeapImage](../../browser-engine/src/wasmShim/java/forge/web/wasm/shim/HeapImage.java)
-  copies every Java object that changed since the engine started. A match
-  waiting in the middle of a spell is a suspended thread, which TeaVM keeps in
-  ordinary objects, so any decision can be copied. The code is written at
-  build time from the module's own list of types and statics. A new field
-  in Forge or Leyline is covered without a change here, and a kind of field
-  the generator does not know fails the build.
-- **The inputs stay the save.** The copy is a faster way to the same place.
-  A copy from another release, changed bytes, inputs that do not match the
-  save, a load that fails or takes a minute, and a board, decision or random
-  position other than the saved one all lead to the full replay in a new
-  worker. After a resume that failed, the next one skips the copy.
-- **Refuse what cannot be copied.** An object that belongs to the browser
-  has no bytes. Such a copy is refused, the match goes on, and the next
-  decision is tried.
-- **One copy per saved match,** replaced each turn and deleted with the
-  match. If the browser has no room, the copy goes and the inputs stay.
+The inputs stay the save, and come first: a copy that takes the room or the
+time a move needs is dropped. Any doubt about a copy leads to the full replay,
+in an engine the copy never touched.
+
+## Why
+
+A saved match is its starting setup and every input since. A reload, a killed
+tab or an engine crash replays all of them, so coming back takes longer the
+longer the match is: about 10 seconds for a duel of 20 inputs on a Mac mini,
+45 to 55 seconds late in a Commander game. From a copy it is 3 to 5 seconds in both.
+
+## What a copy is
+
+The game thread waits inside Forge for the player's answer, often in the
+middle of a spell. TeaVM keeps a waiting thread as ordinary Java objects. So a
+copy of every object is a copy of the match at that decision, call stack included.
+
+| A copy holds                                                        | It leaves out                                                                    |
+| ------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| Every static, and every Java object that changed since the start    | Objects that are the same in every fresh engine: nearly all are the card catalog |
+| Waiting threads, their call stacks and locks                        | The module's code and constants                                                  |
+| Identity hash codes and the random stream, so map order is the same | JavaScript objects: the worker sets its callbacks again                          |
+| Timers, with the time each has left                                 | The page: board, log and messages                                                |
+| The engine's own clock, which goes on from the copy                 | Wall-clock time, which stays real                                                |
+
+Beside it lies the _tape_: every message between page and engine until the
+copy. The page rebuilds its own half from it, and it shows which inputs the
+copy has already taken.
+
+## Parts
+
+| Part                                                                                                                                                       | Owns                                                                     |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| [HeapImageGenerator](../../browser-engine/src/wasmShim/java/forge/web/wasm/shim/HeapImageGenerator.java), at build time                                    | How each class and static is saved and filled                            |
+| [HeapImage](../../browser-engine/src/wasmShim/java/forge/web/wasm/shim/HeapImage.java), in the module                                                      | The walk over the objects, the format, and the check of the fresh engine |
+| [heap-image.ts](../../client/src/engine/worker/wasm-worker/heap-image.ts), in the worker                                                                   | Timers, weak references, clocks and function numbers                     |
+| [browser-engine.ts](../../client/src/engine/worker/browser-engine.ts) and [engine-tape.ts](../../client/src/engine/worker/engine-tape.ts), in the page     | Asking for a copy, loading one, the tape, the engine's id                |
+| [match-copies.ts](../../client/src/engine/runtime/match-copies.ts) and [saved-match.ts](../../client/src/engine/runtime/saved-match.ts)                    | Who gets copies, when one is taken, packing, checking and storing        |
+| [gre-session.ts](../../client/src/engine/runtime/gre-session.ts) and [browser-match-recovery.ts](../../client/src/engine/worker/browser-match-recovery.ts) | Choosing copy or full replay, and comparing the result with the save     |
+| Forge and Leyline                                                                                                                                          | One call, which goes on with the recorded cuts of the AI's thinking time |
+
+Forge has no save format for a running match and needs none here. A new field
+in Forge or Leyline is covered without a change.
+[The engine reference](../../browser-engine/runtime.md#copying-the-engine) has the generator, the format and what to check at a TeaVM upgrade.
+
+## Life of a copy
+
+```mermaid
+sequenceDiagram
+  participant P as Page
+  participant W as Worker
+  participant S as Browser storage
+  Note over P,W: A decision, and 300 ms without a message
+  P->>W: save-image
+  W-->>P: image, or a reason why not
+  P->>P: add the tape, compress
+  P->>S: replace the match's last copy
+  P->>W: the player's next answers
+  P->>S: each answer, as always
+  Note over P,W: The page or the engine dies
+  P->>S: read the save and its copy
+  P->>P: same engine, undamaged, inputs match?
+  P->>W: start the same engine, load-image
+  P->>W: the inputs sent since
+  P->>P: same request, board and random position?
+  Note over P,W: The player goes on. Any no: a new engine and the full replay
+```
+
+A successful resume stores the match as a new save without a copy. The next
+copy follows as soon as the player has a decision.
+
+## When every input replays instead
+
+- **There is no copy**, or it cannot be read from storage.
+- **It is of another engine.** The page compares the id of the release.
+- **Its bytes changed.** The compressed data carries a checksum.
+- **Its inputs are not the first inputs of the save.**
+- **The fresh engine differs** from the one the copy was taken against, or the
+  data does not fit the module, or the load traps.
+- **It takes over a minute** to load the copy and replay the later inputs.
+- **The result is not the saved match:** another board, random position or open
+  choice, with each action it offers.
+- **An earlier copy of this match went wrong,** or its last resume failed. The
+  copy may be what the page could not hold.
+
+In one resume the copy is tried once and the full replay once. If that fails
+too, the page stops and keeps the save. After two failed resumes in a row a
+reload no longer tries by itself: the player gets the offer to resume.
+
+## When a copy goes wrong as it is made
+
+- **A Java object holds a JavaScript one.** The copy is refused, the match goes
+  on and the next decision is tried.
+- **The module traps,** in the copy or in the clean-up after it. The worker is
+  retired and the match replays in a new one.
+- **There is no room to store it, or a move no longer fits.** The copy is
+  deleted and the move is written again. If it still does not fit, the match
+  plays on unsaved, and a resume from the shorter save tells the player that
+  the latest choices are undone.
+
+After any of these but the first, and after a page or an engine that died
+_while_ a copy was made, the rest of that match runs on an engine started
+without copy support. Otherwise it could die at the same place after every
+resume.
+
+## Why a copy belongs to one engine
+
+A copy names classes, functions and unchanged objects by their number in the
+module. Another build numbers them differently, and its code expects a waiting
+thread to stand elsewhere. There is no conversion.
+
+Most releases change no engine file. After one that does, a saved match
+[finishes on its own engine](../deployment.md#a-saved-solo-game-and-a-new-engine),
+copies included, while the host keeps that engine's files: four days. After
+that the inputs replay on today's engine where that is allowed, as without copies.
 
 ## Alternatives
 
 - **A save format in Forge.** Every rule object would need code to write and
   rebuild it, and a forgotten field would change a game silently. It could
-  outlive a release, which a copy cannot.
-- **A save only between steps,** when no spell is resolving. It needs less
-  of the engine's state, but many turns have no such moment, and Forge would
-  need a way to start its turn loop from the middle.
+  move a match to another engine, which a copy cannot.
+- **A save only between steps,** when no spell is resolving. Many turns have
+  no such moment, and Forge would need a way to start its turn loop from the middle.
+- **Java reflection instead of generated code.** TeaVM keeps field data only for
+  classes it sees reflected, so most of the engine would be missing without an error.
+- **A copy of the whole heap.** It is 79 MB, nearly all of it the card catalog.
 - **Go back to the copy and drop the later inputs.** A reload would then undo
   moves after the player saw what they led to.
 
-## Consequences
+## Costs
 
-A release makes earlier copies useless; the inputs still resume the match.
-Starting an engine that can be copied takes about 0.4 seconds and 0.2 GB
-more, and a copy stops the engine for about half a second. Measure both
-on phones before turning this on there. Tables with friends are not saved on
-the device today, so they get no copy.
+On a Mac mini, in desktop Chrome:
+
+|                                   | Without copies | With copies               |
+| --------------------------------- | -------------- | ------------------------- |
+| Reload, duel of 20 inputs         | 9 to 12 s      | 3 to 4 s                  |
+| Reload, late Commander game       | 45 to 55 s     | 3.5 to 5 s                |
+| Engine crash, late Commander game | 45 to 55 s     | 4 to 5 s                  |
+| Engine start                      | 2.3 s          | 2.7 s                     |
+| Memory                            |                | about 0.2 GB more         |
+| Engine stopped once a turn        |                | 0.2 to 1.1 s              |
+| Stored with the match, compressed |                | 1 to 4 MB                 |
+| Module, as downloaded (Brotli)    | 9.7 MB         | 10.1 MB, copies on or off |
+
+## Limits
+
+- Desktop Chrome only, until phones are measured: the memory and the pause may cost more there than a resume saves.
+- Tables with friends are not saved on the device, so they get no copy.
+- A second crash right after a resume, before the next copy is stored, replays every input. So does a crash while a copy is made.
+
+## While copies are off
+
+Copies are off for everybody. One browser can be
+[set by hand](../local-iteration.md#engine-copies). `mayCopyMatch` says which
+matches may be copied at all: against the computer, in Chrome on a desktop.
+
+An engine started without copy support keeps no numbers of its objects, and
+its timers, clocks and weak references are TeaVM's own. What stays of the
+change is in the module: the code that copies, which nothing calls, a table of
+its functions, and `System.nanoTime` read through one more function.
