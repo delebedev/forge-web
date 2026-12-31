@@ -294,12 +294,12 @@ describe('a copy beside the moves', () => {
     await saver.settled()
     expect((await storage.load())?.inputs).toEqual(moves)
     expect(storage.copy).toBeNull()
-    expect(isSaveShort('attempt-1')).toBe(false)
+    expect(await isSaveShort(storage, 'attempt-1')).toBe(false)
     const turn = { gameStateMessage: { turnInfo: { turnNumber: 2 } } } as GREToClientMessage
     saver.framesFolded([turn], true)
     await calm()
     expect(take).toHaveBeenCalledTimes(1)
-    expect(copiesOver('match-1')).toBe(true)
+    expect(copiesOver('stats-attempt-1')).toBe(true)
   })
 
   it('marks the save as short when the move does not fit without it either', async () => {
@@ -311,7 +311,7 @@ describe('a copy beside the moves', () => {
     saver.framesSent(await move(2))
     await saver.settled()
     expect(storage.copy).toBeNull()
-    expect(isSaveShort('attempt-1')).toBe(true)
+    expect(await isSaveShort(storage, 'attempt-1')).toBe(true)
     expect(resume).toHaveBeenCalledWith('save-failed', expect.anything(), expect.anything())
   })
 
@@ -335,7 +335,7 @@ describe('a copy beside the moves', () => {
     await saver.settled()
     expect((await storage.load())?.inputs).toEqual([bytes])
     expect(storage.copy).toBeNull()
-    expect(copiesOver('match-1')).toBe(true)
+    expect(copiesOver('stats-attempt-1')).toBe(true)
   })
 
   it('marks the save as short only once it lacks a move', async () => {
@@ -350,9 +350,9 @@ describe('a copy beside the moves', () => {
     saver.framesSent(answer)
     await saver.settled()
     expect((await storage.load())?.inputs).toEqual([answer])
-    expect(isSaveShort('attempt-1')).toBe(false)
+    expect(await isSaveShort(storage, 'attempt-1')).toBe(false)
     saver.framesSent(await move(6))
-    expect(isSaveShort('attempt-1')).toBe(true)
+    expect(await isSaveShort(storage, 'attempt-1')).toBe(true)
   })
 
   it('never keeps a move waiting while it is written', async () => {
@@ -371,6 +371,6 @@ describe('a copy beside the moves', () => {
     saver.framesSent(bytes)
     await saver.settled()
     expect((await storage.load())?.inputs).toEqual([bytes])
-    expect(copiesOver('match-1')).toBe(false)
+    expect(copiesOver('stats-attempt-1')).toBe(false)
   })
 })

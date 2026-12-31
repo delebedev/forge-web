@@ -1,5 +1,9 @@
-import { afterEach, beforeEach, expect, it } from 'bun:test'
+import { afterEach, beforeEach, expect, it, spyOn } from 'bun:test'
+import { localStore } from '@shared/browser-storage'
+import * as analytics from '@shared/observability/analytics'
 import { pastedDeckId } from '@shared/cards/pasted-deck-id'
+import { GreMatchSaver } from './gre-match-saver'
+import { isSaveShort } from './saved-match-retirement'
 import {
   IndexedDbSavedMatches,
   SAVED_MATCH_TTL_MS,
@@ -17,6 +21,8 @@ class FakeIndexedDb {
   failures: string[] = []
   holdNextRead: ((release: () => void) => void) | null = null
   aborted = 0
+  /** A full browser: it stores nothing, and still deletes. */
+  full = false
 
   open() {
     const connection = {
@@ -106,7 +112,12 @@ class FakeIndexedDb {
             .filter(([key]) => key.startsWith(`[${JSON.stringify(range.attemptId)},`))
             .map(([, value]) => value),
         ),
-      put: (value: unknown, key: unknown) => rows.set(JSON.stringify(key), structuredClone(value)),
+      put: (value: unknown, key: unknown) => {
+        if (this.full) {
+          throw new DOMException('No room.', 'QuotaExceededError')
+        }
+        rows.set(JSON.stringify(key), structuredClone(value))
+      },
       delete: (key: unknown) => {
         if (key && typeof key === 'object' && 'attemptId' in key) {
           const prefix = `[${JSON.stringify(key.attemptId)},`
@@ -436,4 +447,40 @@ it('keeps one engine copy beside its match and drops it with the match', async (
   await saved.saveCopy('b', copy)
   await saved.remove('b')
   expect([...db.stores.get('meta')!.keys()].filter((key) => key.includes('copy'))).toEqual([])
+})
+
+it('a save that lacks a move says so itself, also when the browser is full and then killed', async () => {
+  const report = spyOn(analytics, 'trackGameResume').mockImplementation(() => {})
+  try {
+    const saver = new GreMatchSaver(saved)
+    saver.sourceAttached(meta('a').config)
+    saver.framesSent(bytes(1))
+    await saver.settled()
+    expect(await isSaveShort(saved, 'a')).toBe(false)
+    db.full = true
+    saver.framesSent(bytes(2))
+    await saver.settled()
+    // What `localStorage` was told last is not on disk yet.
+    localStore.removeItem('forge:gre:saveShort')
+    const next = new IndexedDbSavedMatches()
+    const short = (await next.load())!
+    expect(short.inputs).toEqual([bytes(1)])
+    expect(await isSaveShort(next, 'a')).toBe(true)
+    // The game that goes on from it is saved whole again.
+    db.full = false
+    await next.promote(short, { ...short, ...meta('b') }, new AbortController().signal)
+    expect(await isSaveShort(next, 'b')).toBe(false)
+  } finally {
+    report.mockRestore()
+  }
+})
+
+it('a save of an earlier release does not say it lacks a move', async () => {
+  await saved.begin(meta('a'), [bytes(1)])
+  const rows = db.stores.get('meta')!
+  const key = JSON.stringify('promoted')
+  const { whole: _whole, ...earlier } = rows.get(key) as { whole: true }
+  rows.set(key, earlier)
+  rows.delete(JSON.stringify(['whole', 'a']))
+  expect(await saved.isShort('a')).toBe(false)
 })

@@ -11,6 +11,7 @@ import {
 } from '@engine/worker/browser-match-recovery'
 import { FrameChain } from '@engine/worker/frame-chain'
 import { browserContext } from './browser-context'
+import { statsId } from '@shared/observability/analytics'
 import { clearGreMatchConfig, loadGreMatchConfig } from './gre-match'
 import type { EngineCopy } from '@engine/worker/engine-tape'
 import type { GreStoreObserver, RebuiltSave } from './gre-store-events'
@@ -181,7 +182,8 @@ export class GreMatchSaver implements Required<
     const meta = this.meta
     const storage = this.storage
     this.dropCopier()
-    if (!meta || !storage || copiesOver(meta.config.matchId)) {
+    const game = meta && statsId(meta.config)
+    if (!meta || !storage || !game || copiesOver(game)) {
       return
     }
     const keep = async (copy: EngineCopy) => {
@@ -207,7 +209,7 @@ export class GreMatchSaver implements Required<
         }
       })
     }
-    const copier = new MatchCopier(meta.config.matchId, take, keep, {
+    const copier = new MatchCopier(game, take, keep, {
       deciding: rebuilt,
       turn: this.state.turn?.turnNumber,
     })
@@ -376,7 +378,7 @@ export class GreMatchSaver implements Required<
         throw error
       }
       this.dropCopier()
-      endCopies(meta.config.matchId)
+      endCopies(statsId(meta.config)!)
       await this.storage!.saveCopy(meta.attemptId, null).catch(() => {})
       await write().catch((second: unknown) => {
         // No match at all after a storage error: it was lost with it, not replaced by another page.
@@ -388,7 +390,7 @@ export class GreMatchSaver implements Required<
   /** A move that the save of `attemptId` does not hold: the player hears of it at the resume. */
   private missed(attemptId: string): void {
     if (attemptId && attemptId === this.unsaved) {
-      markSaveShort(attemptId)
+      this.writes = markSaveShort(this.storage!, attemptId, this.writes)
     }
   }
 

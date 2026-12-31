@@ -24,20 +24,22 @@ export type SavedCopy = {
   tape: Uint8Array
 }
 
-/** The match a copy is being made of, or `over` and the match that gets no more. */
+/**
+ * The game a copy is being made of, or `over` and the game that gets no more. By its `statsId`, which
+ * a resume and Recover game keep.
+ */
 const COPYING_KEY = 'forge:gre:copying'
-const over = (matchId: string) => `over ${matchId}`
+const over = (game: string) => `over ${game}`
 
-/** The page or the engine died while it made a copy of this match. */
-export const copyCutShort = (matchId: string | undefined) =>
-  matchId !== undefined && localStore.getItem(COPYING_KEY) === matchId
+/** The page or the engine died while it made a copy of this game. */
+export const copyCutShort = (game: string | undefined) =>
+  game !== undefined && localStore.getItem(COPYING_KEY) === game
 
-/** A copy of this match went wrong: the rest of it plays on engines that cannot be copied. */
-export const copiesOver = (matchId: string | undefined) =>
-  matchId !== undefined &&
-  (copyCutShort(matchId) || localStore.getItem(COPYING_KEY) === over(matchId))
+/** A copy of this game went wrong: the rest of it plays on engines that cannot be copied. */
+export const copiesOver = (game: string | undefined) =>
+  game !== undefined && (copyCutShort(game) || localStore.getItem(COPYING_KEY) === over(game))
 
-export const endCopies = (matchId: string) => localStore.setItem(COPYING_KEY, over(matchId))
+export const endCopies = (game: string) => localStore.setItem(COPYING_KEY, over(game))
 
 /**
  * Whether to copy this match. A deck check starts the engine before its game exists, so it asks
@@ -108,7 +110,7 @@ const CALM_MS = 300
 export class MatchCopier {
   private readonly take: () => Promise<EngineCopy | { refused: string }>
   private readonly keep: (copy: EngineCopy) => Promise<void>
-  private readonly matchId: string
+  private readonly game: string
   private timer: ReturnType<typeof setTimeout> | undefined
   private deciding: boolean
   private turn: number
@@ -117,14 +119,14 @@ export class MatchCopier {
   private stopped = false
 
   constructor(
-    matchId: string,
+    game: string,
     take: () => Promise<EngineCopy | { refused: string }>,
     /** Rejects when copies cannot be kept: the copier then stops. */
     keep: (copy: EngineCopy) => Promise<void>,
     /** Where a match that was rebuilt stands. */
     { deciding = false, turn = 0 } = {},
   ) {
-    this.matchId = matchId
+    this.game = game
     this.take = take
     this.keep = keep
     this.deciding = deciding
@@ -158,9 +160,9 @@ export class MatchCopier {
   private async copy(): Promise<void> {
     this.copying = true
     const turn = this.turn
-    localStore.setItem(COPYING_KEY, this.matchId)
+    localStore.setItem(COPYING_KEY, this.game)
     const ended = () => {
-      if (copyCutShort(this.matchId)) {
+      if (copyCutShort(this.game)) {
         localStore.removeItem(COPYING_KEY)
       }
     }
@@ -180,7 +182,7 @@ export class MatchCopier {
       // cannot pack or store a copy. No later engine of this match is copied either way.
       this.stop()
       if (taken) {
-        endCopies(this.matchId)
+        endCopies(this.game)
       }
     } finally {
       globalThis.removeEventListener?.('pagehide', ended)

@@ -901,9 +901,6 @@ export class GreSessionStore {
       engineBuild: previous.engineBuild,
       replayAttemptId: previous.replayAttemptId ?? previous.attemptId,
     }
-    if (copiesOver(previous.matchId)) {
-      endCopies(config.matchId!)
-    }
     this.config = config
     this.browserStatus = ''
     const context = this.browserContext()
@@ -973,6 +970,7 @@ export class GreSessionStore {
         reactNavigate(this.matchPath(this.configGameType(config) ?? 'constructed'))
       }
     }
+    const short = !!this.saved && (await isSaveShort(this.saved, saved.attemptId))
     if (
       via === 'offer' &&
       (await this.release.reloadBeforeStart(statsId(config))) &&
@@ -1048,7 +1046,7 @@ export class GreSessionStore {
     }
     if (outcome === 'rebuilt') {
       endReopening('resumed')
-      this.browserSteppedBack = isSaveShort(saved.attemptId)
+      this.browserSteppedBack = short
       if (context && !unplayed) {
         const destination = this.browserContext()
         trackResume(
@@ -1404,7 +1402,7 @@ export class GreSessionStore {
               ? { engineCopy: 'load-failed' }
               : { engineCopy: 'replay-failed', copyReason: recoveryReason },
         )
-        endCopies(config.matchId!)
+        endCopies(statsId(config)!)
         engine.dispose()
         engine = this.browserEngineFactory(
           this.onBrowserEvent,
@@ -1501,8 +1499,8 @@ export class GreSessionStore {
         // A reload may return to the older durable attempt while this one plays unsaved.
         const unsaved = previous && saveError ? previous : undefined
         saveGreMatchConfig(unsaved ?? active)
-        if (unsaved?.attemptId) {
-          markSaveShort(unsaved.attemptId)
+        if (unsaved?.attemptId && this.saved) {
+          void markSaveShort(this.saved, unsaved.attemptId)
         }
         if (context) {
           this.markLiveMatch(context)
@@ -1557,7 +1555,7 @@ export class GreSessionStore {
     return (
       !this.copied ||
       !attemptId ||
-      copiesOver(matchId) ||
+      copiesOver(statsId(config)) ||
       (!!matchId && this.reopenings.failed(matchId))
     )
   }
@@ -1580,7 +1578,7 @@ export class GreSessionStore {
       const copy = this.browserEngine?.images ? await savedCopy(this.saved, saved) : 'after-failure'
       const refused = typeof copy === 'string'
       this.replayEngine.engineCopy = refused ? copy : 'used'
-      this.replayEngine.copyCutShort = copyCutShort(saved.config.matchId)
+      this.replayEngine.copyCutShort = copyCutShort(statsId(saved.config))
       return savedPlan(saved, signal, refused ? undefined : copy)
     }
   }

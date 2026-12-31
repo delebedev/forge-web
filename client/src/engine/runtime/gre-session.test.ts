@@ -32,7 +32,6 @@ import { localStore } from '@shared/browser-storage'
 import type { GateAnswer, GateName } from '@contract/feature-gates'
 import { featureGates, GateAnswers } from '@shared/release/feature-gates'
 import { copiesOver, endCopies, packCopy } from './match-copies'
-import { markSaveShort } from './saved-match-retirement'
 import { MatchReopenings } from './match-reopenings'
 import { MemorySavedMatches, SAVED_MATCH_TTL_MS, type SavedMatch } from './saved-match'
 
@@ -180,8 +179,8 @@ it('asks once per match whether to copy its engine, and replaces one of the othe
     await session.checkDecklist('60 Forest', 'constructed', false)
     expect(await play({})).toBe(true)
     expect(engines).toHaveLength(1)
-    endCopies('match-broken')
-    expect(await play({ matchId: 'match-broken' })).toBe(false)
+    endCopies('stats-broken')
+    expect(await play({ attemptId: 'broken' })).toBe(false)
     expect(engines[0]!.dispose).toHaveBeenCalled()
     expect(await play({})).toBe(true)
     expect(await play({ privateMatch: true })).toBe(false)
@@ -3579,7 +3578,10 @@ describe('resuming a saved browser match', () => {
     ;(session as unknown as { browserEngine: unknown }).browserEngine = idle
 
     const statsId = analytics.statsId(saved.saved!.config)!
-    markSaveShort(short ? saved.saved!.attemptId : 'another-attempt')
+    if (short) {
+      // As after a whole-browser kill: only the save itself still says it.
+      await saved.markShort(saved.saved!.attemptId)
+    }
     expect(await session.resumeSaved(saved.saved, 'offer')).toBe(true)
     expect(session.snapshot().browserSteppedBack).toBe(short)
     localStore.removeItem('forge:gre:saveShort')
@@ -3720,7 +3722,7 @@ describe('resuming a saved browser match', () => {
     expect(engines.map(({ images }) => images)).toEqual(
       ['before', 'off'].includes(fails) ? [false] : calls.map((_, index) => index === 0),
     )
-    expect(copiesOver(config.matchId)).toBe(calls.length > 1)
+    expect(copiesOver(analytics.statsId(config))).toBe(calls.length > 1)
     localStore.removeItem('forge:gre:copying')
     expect(engines.map(({ disposed }) => disposed)).toEqual(
       calls.map((_, index) => index < calls.length - 1 || fails === 'always'),
@@ -4052,10 +4054,12 @@ describe('resuming a saved browser match', () => {
       expect(engines).toHaveLength(2)
       // The game goes on under another match id, and still gets no copies.
       const stopped = session.config!.matchId!
-      endCopies(stopped)
+      const game = analytics.statsId(session.config!)!
+      endCopies(game)
       expect(await session.recoverBrowser()).toBe(true)
       expect(session.config!.matchId).not.toBe(stopped)
-      expect(copiesOver(session.config!.matchId)).toBe(true)
+      expect(analytics.statsId(session.config!)).toBe(game)
+      expect(copiesOver(game)).toBe(true)
       localStore.removeItem('forge:gre:copying')
       expect(ran).toEqual([own, own])
       expect(engines).toHaveLength(2)

@@ -106,7 +106,8 @@ reload no longer tries by itself: the player gets the offer to resume.
 - **There is no room to store it, or a move no longer fits.** The copy is
   deleted and the move is written again. If it still does not fit, the match
   plays on unsaved, and a resume from the shorter save tells the player that
-  the latest choices are undone.
+  the latest choices are undone. The save records that by a deletion, which a
+  full browser still takes, so it also outlives a killed browser.
 
 After any of these but the first, and after a page or an engine that died
 _while_ a copy was made, the rest of that match runs on an engine started

@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import { pageStorage } from '@shared/browser-storage'
-import { FeatureGates, gatePick } from './feature-gates'
+import { FeatureGates, gatePick, SITE } from './feature-gates'
 
 const DEVICE = '01234567-89ab-4def-8123-456789abcdef'
 const PICK = gatePick('example', DEVICE)
@@ -21,6 +21,7 @@ function browser(options: { full?: boolean } = {}) {
 
   return {
     kept,
+    native,
     page(
       over: {
         device?: string | null
@@ -207,6 +208,49 @@ describe('page load', () => {
     expect(asked).toBe(0)
   })
 })
+
+test.each([
+  ['a phone', 'iPhone; CPU iPhone OS 26_0 like Mac OS X', 5, [393, 852], false],
+  ['a phone asking for desktop sites', 'Macintosh; Intel Mac OS X 10_15_7', 5, [393, 852], false],
+  ['an Android phone on its side', 'Linux; Android 16; Pixel 9', 5, [915, 412], false],
+  ['an iPad', 'Macintosh; Intel Mac OS X 10_15_7', 5, [820, 1180], true],
+  ['a desktop', 'Windows NT 10.0; Win64; x64', 0, [1920, 1080], true],
+] as const)(
+  'who may have engine copies: %s',
+  async (_name, system, touch, [width, height], may) => {
+    const fake = {
+      navigator: { userAgent: `Mozilla/5.0 (${system})`, maxTouchPoints: touch },
+      screen: { width, height },
+    }
+    const real = Object.keys(fake).map(
+      (name) => [name, Object.getOwnPropertyDescriptor(globalThis, name)] as const,
+    )
+    for (const [name, value] of Object.entries(fake)) {
+      Object.defineProperty(globalThis, name, { value, configurable: true })
+    }
+    try {
+      const visitor = browser()
+      const gates = new FeatureGates({
+        ...SITE,
+        storage: pageStorage(() => visitor.native),
+        device: () => DEVICE,
+        smoke: () => false,
+        fetchShares: async () => '{"match_copies":100}',
+      })
+      gates.start()
+      await Bun.sleep(0)
+      expect(gates.isOn('match_copies')).toBe(may)
+    } finally {
+      for (const [name, descriptor] of real) {
+        if (descriptor) {
+          Object.defineProperty(globalThis, name, descriptor)
+        } else {
+          Reflect.deleteProperty(globalThis, name)
+        }
+      }
+    }
+  },
+)
 
 describe("a person's own setting", () => {
   test('replaces the pick, also before the server knows the gate, and is not counted', async () => {

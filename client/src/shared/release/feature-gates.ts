@@ -276,7 +276,8 @@ export class FeatureGates<Name extends string> {
   }
 }
 
-export const featureGates = new FeatureGates<GateName>({
+/** What this site gives its gates. */
+export const SITE: FeatureGatesDeps<GateName> = {
   gates: GATES,
   allowed: ALLOWED,
   fetchShares: async () => {
@@ -295,4 +296,6 @@ export const featureGates = new FeatureGates<GateName>({
   device: () => (deviceIdOrigin().storage === 'persistent' ? deviceId() : null),
   smoke: () => analyticsTraffic() === 'smoke',
   now: () => Date.now(),
-})
+}
+
+export const featureGates = new FeatureGates(SITE)

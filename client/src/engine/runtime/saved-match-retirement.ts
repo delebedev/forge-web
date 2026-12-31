@@ -7,10 +7,24 @@ const retirementKey = (attemptId: string) => `forge:gre:retired:${attemptId}`
 
 const SHORT_KEY = 'forge:gre:saveShort'
 
-/** The browser stopped saving this attempt's moves: what it kept ends before the game did. */
-export const markSaveShort = (attemptId: string) => localStore.setItem(SHORT_KEY, attemptId)
+/**
+ * The browser stopped saving this attempt's moves: what it kept ends before the game did. The save
+ * says so itself, in a way that needs no room; a browser that is killed can lose what `localStorage`
+ * was told last. That one is for a database that takes nothing at all any more.
+ */
+export async function markSaveShort(
+  storage: SavedMatchStorage,
+  attemptId: string,
+  after?: Promise<void>,
+): Promise<void> {
+  localStore.setItem(SHORT_KEY, attemptId)
+  await after
+  await storage.markShort(attemptId).catch(() => {})
+}
 
-export const isSaveShort = (attemptId: string) => localStore.getItem(SHORT_KEY) === attemptId
+export const isSaveShort = async (storage: SavedMatchStorage, attemptId: string) =>
+  localStore.getItem(SHORT_KEY) === attemptId ||
+  (await storage.isShort(attemptId).catch(() => false))
 
 export async function retireSavedMatch(
   storage: SavedMatchStorage,

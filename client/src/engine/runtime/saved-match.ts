@@ -82,6 +82,9 @@ export interface SavedMatchStorage {
    */
   saveCopy(attemptId: string, copy: SavedCopy | null, signal?: AbortSignal): Promise<void>
   loadCopy(attemptId: string): Promise<SavedCopy | null>
+  /** This save lacks a move from here on. Works in a full browser: it only deletes. */
+  markShort(attemptId: string): Promise<void>
+  isShort(attemptId: string): Promise<boolean>
   /** Removes only the save that belongs to this attempt. */
   remove(attemptId: string): Promise<void>
 }
@@ -96,7 +99,8 @@ const PROMOTED = 'promoted'
 /** Old pages write `current` and clear `inputs`, but never clear `meta`. */
 const retiredKey = (matchId: string) => ['retired', matchId]
 // `save: null` is the earlier singleton tombstone; carry it forward on the next write.
-type Promotion = { matchId: string; save: SavedMatchMeta | null }
+// `whole`: this save has a record at `wholeKey` for as long as it lacks no move.
+type Promotion = { matchId: string; save: SavedMatchMeta | null; whole?: true }
 type Slot = { save: SavedMatchMeta; protected: boolean }
 
 function normalizeMeta(meta: SavedMatchMeta): SavedMatchMeta {
@@ -121,6 +125,7 @@ function sameInputs(current: Uint8Array[], expected: Uint8Array[]): boolean {
 }
 
 const copyKey = (attemptId: string) => ['copy', attemptId]
+const wholeKey = (attemptId: string) => ['whole', attemptId]
 /** Of any match: a page of an earlier release leaves the copy of the save it replaces. */
 const everyCopy = () => IDBKeyRange.bound(['copy'], ['copy', []])
 
@@ -251,7 +256,7 @@ export class IndexedDbSavedMatches implements SavedMatchStorage {
         signal.throwIfAborted()
         // A same-match rebuild keeps the protected slot, rotating only its writer.
         if (promoted?.save && sameGame) {
-          store.delete(inputRange(promoted.save.attemptId))
+          this.deleteInputs(store, promoted.save.attemptId)
         } else {
           this.retirePromotion(tx, promoted)
         }
@@ -295,7 +300,10 @@ export class IndexedDbSavedMatches implements SavedMatchStorage {
   }
 
   private putMeta(tx: IDBTransaction, save: SavedMatchMeta): void {
-    tx.objectStore(META).put({ matchId: save.config.matchId, save } satisfies Promotion, PROMOTED)
+    tx.objectStore(META).put(
+      { matchId: save.config.matchId, save, whole: true } satisfies Promotion,
+      PROMOTED,
+    )
   }
 
   private async promotion(tx: IDBTransaction): Promise<Promotion | undefined> {
@@ -325,11 +333,16 @@ export class IndexedDbSavedMatches implements SavedMatchStorage {
     }
     const store = tx.objectStore(META)
     if (promoted.save) {
-      store.delete(inputRange(promoted.save.attemptId))
+      this.deleteInputs(store, promoted.save.attemptId)
     }
     // Keep this match fenced even after another match is promoted.
     store.put(true, retiredKey(promoted.matchId))
     store.delete(PROMOTED)
+  }
+
+  private deleteInputs(store: IDBObjectStore, attemptId: string): void {
+    store.delete(inputRange(attemptId))
+    store.delete(wholeKey(attemptId))
   }
 
   private async retireLegacy(tx: IDBTransaction, continuing?: string): Promise<void> {
@@ -346,7 +359,8 @@ export class IndexedDbSavedMatches implements SavedMatchStorage {
     const store = tx.objectStore(META)
     this.putMeta(tx, save)
     store.delete(everyCopy())
-    store.delete(inputRange(save.attemptId))
+    this.deleteInputs(store, save.attemptId)
+    store.put(true, wholeKey(save.attemptId))
     inputs.forEach((bytes, index) => store.put(bytes, [save.attemptId, index]))
     return done(tx)
   }
@@ -396,6 +410,21 @@ export class IndexedDbSavedMatches implements SavedMatchStorage {
         ((await request(tx.objectStore(META).get(copyKey(attemptId)))) as SavedCopy | undefined) ??
         null,
     )
+  }
+
+  markShort(attemptId: string): Promise<void> {
+    return this.writeOwn(attemptId, (tx) => tx.objectStore(META).delete(wholeKey(attemptId)))
+  }
+
+  isShort(attemptId: string): Promise<boolean> {
+    return this.transact('readonly', async (tx) => {
+      const promoted = await this.promotion(tx)
+      return (
+        promoted?.save?.attemptId === attemptId &&
+        promoted.whole === true &&
+        (await request(tx.objectStore(META).get(wholeKey(attemptId)))) === undefined
+      )
+    })
   }
 
   /** Writes in the transaction that checks the saved match is still `attemptId`'s. */
@@ -453,6 +482,8 @@ export class IndexedDbSavedMatches implements SavedMatchStorage {
 export class MemorySavedMatches implements SavedMatchStorage {
   saved: SavedMatch | null = null
   copy: SavedCopy | null = null
+  /** The attempt whose save lacks a move. */
+  private short = ''
   private trial: string | undefined
 
   private own(attemptId: string): SavedMatch {
@@ -525,6 +556,14 @@ export class MemorySavedMatches implements SavedMatchStorage {
 
   async loadCopy(attemptId: string): Promise<SavedCopy | null> {
     return this.saved?.attemptId === attemptId ? this.copy : null
+  }
+
+  async markShort(attemptId: string): Promise<void> {
+    this.short = this.own(attemptId).attemptId
+  }
+
+  async isShort(attemptId: string): Promise<boolean> {
+    return this.short === attemptId
   }
 
   async remove(attemptId: string): Promise<void> {
