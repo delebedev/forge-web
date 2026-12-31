@@ -220,7 +220,9 @@ export class PodRelay {
       return refuse(socket, 'hosting')
     }
     if (person === pod.host) {
-      pod.hostDevice = device
+      if (pod.hostDevice === 'unknown') {
+        pod.hostDevice = device
+      }
       clearTimeout(pod.grace)
     }
     if (person.socket === null && pod.draft === null) {

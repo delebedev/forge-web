@@ -1021,6 +1021,7 @@ test.each(['the numbers of', 'a file without numbers from'])(
         guests?: number
         peak?: number
         games?: number
+        hostDevice?: unknown
         guestDevices?: unknown
       }[]
     }
@@ -1035,6 +1036,7 @@ test.each(['the numbers of', 'a file without numbers from'])(
       delete pod.guests
       delete pod.peak
       delete pod.games
+      delete pod.hostDevice
       delete pod.guestDevices
     }
     writeFileSync(next.file, JSON.stringify(saved))
@@ -1052,6 +1054,7 @@ test.each(['the numbers of', 'a file without numbers from'])(
       ...UNSTARTED,
       reason: 'host-closed',
       guests: old ? 1 : 2,
+      hostDevice: old ? 'unknown' : 'tablet',
       guestDevices: old ? '' : 'phone,desktop',
       peak: old ? 2 : 5,
       games: old ? 0 : 3,
