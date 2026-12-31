@@ -1,6 +1,7 @@
 import { desktopBrowser, desktopModeIpad, isChrome } from '@engine/worker/browser-runtime'
 import { useEffect, useSyncExternalStore } from 'react'
 import { localStore, sessionStore } from '@shared/browser-storage'
+import { EVENTS, track } from '@shared/observability/analytics'
 import { browserEnvironment } from '@shared/observability/browser-environment'
 
 export function installed() {
@@ -12,12 +13,15 @@ export function installed() {
   )
 }
 
+export type InstallSource = 'menu' | 'after-game' | 'four-player-setup'
+
 type AndroidInstallEvent = Event & {
   prompt(): Promise<{ outcome: 'accepted' | 'dismissed' }>
 }
 
 let androidPrompt: AndroidInstallEvent | null = null
 let androidAppInstalled = false
+let requestedFrom: InstallSource | null = null
 const installListeners = new Set<() => void>()
 
 function subscribeToInstall(listener: () => void) {
@@ -69,6 +73,8 @@ export function startAndroidInstall() {
   window.addEventListener('appinstalled', () => {
     androidPrompt = null
     androidAppInstalled = true
+    // Chrome can also install from its own menu, without a request here.
+    track(EVENTS.APP_INSTALLED, { source: requestedFrom ?? 'browser' })
     markInstallSeen()
     for (const listener of installListeners) {
       listener()
@@ -76,14 +82,17 @@ export function startAndroidInstall() {
   })
 }
 
-export async function promptAndroidInstall(): Promise<boolean> {
+/** Whether Chrome's own install window opened; reports the player's answer to it. */
+export async function promptAndroidInstall(source: InstallSource): Promise<boolean> {
+  requestedFrom = source
   const event = androidPrompt
   if (!event) {
     return false
   }
   androidPrompt = null
   try {
-    await event.prompt()
+    const { outcome } = await event.prompt()
+    track(EVENTS.INSTALL_PROMPT, { source, outcome })
     return true
   } catch {
     return false

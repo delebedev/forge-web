@@ -3,6 +3,7 @@ import {
   prepareLaunchImage,
   promptAndroidInstall,
   type InstallPlatform,
+  type InstallSource,
 } from './install'
 import { EVENTS, track } from '@shared/observability/analytics'
 import { Modal } from '@shared/ui/Modal'
@@ -91,12 +92,12 @@ export function InstallGuide({
 }
 
 export async function requestInstall(
-  source: 'menu' | 'after-game' | 'four-player-setup',
+  source: InstallSource,
   platform: InstallPlatform,
   showGuide: () => void,
 ) {
   markInstallSeen()
-  if (platform === 'android' && (await promptAndroidInstall())) {
+  if (platform === 'android' && (await promptAndroidInstall(source))) {
     return
   }
   track(EVENTS.INSTALL_GUIDE, { source })

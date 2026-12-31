@@ -125,7 +125,13 @@ test('an Android WebView and Xiaomi Browser do not get the Chrome guide', () => 
 })
 
 test('installation calls the browser prompt directly once and opens the guide when it cannot prompt', async () => {
-  const browser = new EventTarget()
+  const sent: unknown[] = []
+  const umami = {
+    identify: () => {},
+    track: (name: string, { source, outcome }: Record<string, unknown>) =>
+      sent.push([name, source, outcome]),
+  }
+  const browser = Object.assign(new EventTarget(), { umami })
   const restore = stubGlobals({ navigator: { userAgent: androidChrome }, window: browser })
   const showGuide = mock(() => {})
   const prompt = mock(async () => ({ outcome: 'dismissed' }))
@@ -150,11 +156,17 @@ test('installation calls the browser prompt directly once and opens the guide wh
       },
     })
     browser.dispatchEvent(expired)
-    await requestInstall('menu', 'android', showGuide)
+    await requestInstall('after-game', 'android', showGuide)
     expect(showGuide).toHaveBeenCalledTimes(2)
 
     browser.dispatchEvent(new Event('appinstalled'))
     expect(installPlatform()).toBeNull()
+    expect(sent).toEqual([
+      ['install-prompt', 'menu', 'dismissed'],
+      ['install-guide-open', 'menu', undefined],
+      ['install-guide-open', 'after-game', undefined],
+      ['app-installed', 'after-game', undefined],
+    ])
   } finally {
     localStore.removeItem('forge:install-guide-seen')
     sessionStore.removeItem('forge:install-pending')
