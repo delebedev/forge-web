@@ -175,7 +175,7 @@ test('the compact replay heading shows whose turn it is', () => {
     selected: null,
     looking: false,
     viewingBoard: false,
-    layout: 'wide',
+    layout: 'reach',
     front: false,
     find: () => {
       throw new Error('no card selected')
@@ -206,7 +206,7 @@ function declaring(selected: boolean, owed?: string) {
     selected: null,
     looking: false,
     viewingBoard: false,
-    layout: 'wide',
+    layout: 'table',
     front: false,
     find: () => {
       throw new Error('no card selected')

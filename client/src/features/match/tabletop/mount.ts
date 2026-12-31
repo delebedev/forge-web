@@ -7,7 +7,7 @@ import { blockTap, blockerFull, dragTargets } from './block-tap'
 import type { OfferMenu } from './casting'
 import { desktop } from './desktop'
 import { surfaceElements } from './dom'
-import { WIDE_TABLE_QUERY } from './wide-table'
+import { boardLayout, LANDSCAPE_TABLE_QUERY, WIDE_TABLE_QUERY } from './wide-table'
 import { createPieces, requiresMenu, optionsFor as legalTargets } from './pieces'
 import { drawConnections, observeHighlights } from './connections'
 import { createReader } from './reader'
@@ -110,7 +110,7 @@ export function mountSurface(
   const promptLayer = byId('prompt')
   const front = () => body.dataset['deal'] === 'front'
   const choosing = () => ['mulligan', 'bottom'].includes(scene?.phase)
-  const phone = matchMedia('(orientation: landscape) and (max-height: 589px)')
+  const landscape = matchMedia(LANDSCAPE_TABLE_QUERY)
 
   const pieces = createPieces(byId, refresh, drawFace, !world)
   const { find } = pieces
@@ -135,7 +135,7 @@ export function mountSurface(
     }
   })
   const opponentFields = createOpponentFields(byId, (seat) => {
-    const compact = phone.matches || matchMedia('(max-width:599px)').matches
+    const compact = landscape.matches || matchMedia('(max-width:599px)').matches
     seats.browse(seat.player.seatId, scene)
     showZones('enemy')
     byId('zone-title').textContent =
@@ -194,7 +194,7 @@ export function mountSurface(
         sparsePuzzle: style.getPropertyValue('--puzzle-hand') !== '',
         spread: wide.matches ? 0.95 : 0.78,
         wide: wide.matches,
-        shelf: phone.matches,
+        shelf: landscape.matches,
         arrival: timeline.arrival,
         outsideCount: choosing() ? 0 : scene.outside.length,
         deal: choosing() && !viewingBoard,
@@ -209,8 +209,8 @@ export function mountSurface(
     if (!scene) {
       return
     }
-    const layout = wide.matches ? 'table' : phone.matches ? 'landscape' : 'reach'
-    body.dataset['layout'] = wide.matches ? 'table' : 'reach'
+    const layout = boardLayout(wide, landscape)
+    body.dataset['layout'] = layout
     pieces.mark(scene, {
       selected,
       team,
@@ -230,7 +230,7 @@ export function mountSurface(
       find,
     })
 
-    arrangeFooter(byId, body, scene, wide.matches, phone.matches)
+    arrangeFooter(byId, body, scene, layout)
     desktopView.update(scene)
     if (!front()) {
       promptLayer.style.setProperty('--commands', game.querySelector('footer')!.offsetWidth + 'px')
@@ -453,7 +453,7 @@ export function mountSurface(
         return looking || !!menu
       },
       activate(id, direct) {
-        const tap = !direct && phone.matches && !looking && !menu && !viewingBoard
+        const tap = !direct && landscape.matches && !looking && !menu && !viewingBoard
         if (tap && reader.inspectTap(find(id), (cardId) => void activate(cardId))) {
           return
         }
@@ -487,7 +487,7 @@ export function mountSurface(
     signal,
   )
   const releaseGesture = gestures.release
-  bindBattlefieldZoom(game, gestures.cancelGesture, redraw, signal, phone)
+  bindBattlefieldZoom(game, gestures.cancelGesture, redraw, signal, landscape)
 
   const observeLanes = observeTable(byId, wide, signal, {
     resize: gestures.resize,

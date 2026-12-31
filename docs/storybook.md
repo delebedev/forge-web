@@ -45,6 +45,18 @@ and keeps any open decision or inspection. A failed state check exits nonzero an
 is marked on the sheet. Open `test-results/story-shots/current/gameplay.jpg` for the
 sheet or `index.html` for the same rows with links to the full-size PNGs.
 
+Pass an exact board story ID to compare a new case without adding it to the eight defaults.
+The sheet checks that the board is visible after the story finishes. For a more specific
+check on a new case, pass a visible selector with `--at`. Curated rows keep their own checks.
+
+```sh
+bun run shots --gameplay decisions--blockers --art
+bun run shots --gameplay decisions--blockers --viewports boundary
+```
+
+`boundary` compares 919 × 590, 920 × 590 and 920 × 589. Only the middle
+viewport has room for the wide table. These are plain browser windows.
+
 Select a row by name or story ID and a device by profile. The default columns are
 `desktop` (1440 × 900), `iphone` (874 × 402) and `ipad` (1180 × 820).
 
