@@ -112,7 +112,14 @@ export const PermanentEffects: Story = {
       ...fixture.card('Hopeful Initiate', { id: 103, pt: '1/2', type: 'Creature — Human Warlock' }),
       ownerSeatId: 2,
       permanentEffects: [
-        { source: { instanceId: 210, name: 'Claim the Firstborn' }, changes: ['control' as const] },
+        {
+          source: {
+            instanceId: 210,
+            name: 'Claim the Firstborn',
+            text: 'Gain control of target creature with mana value 3 or less until end of turn.',
+          },
+          changes: ['control' as const],
+        },
       ],
     }
     const cookie = {

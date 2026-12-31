@@ -520,6 +520,40 @@ test.describe('Touch battlefield', () => {
     await expect(log).toHaveText('Play Forest, Use Mountain')
   })
 
+  test('phone landscape shows borrowed control and expiry on first inspection', async ({
+    page,
+  }) => {
+    await render(page, 'live-board--permanent-effects', {
+      viewport: deviceProfiles.iphone.screen,
+      deviceProfile: 'iphone',
+      prefersReducedMotion: 'reduce',
+    })
+    const dialog = page.getByRole('dialog', { name: 'Card details' })
+    // The story ends by opening a different permanent's attachment.
+    const back = dialog.getByRole('button', { name: 'Return to table' })
+    await back.tap()
+    await page.getByRole('button', { name: /^Hopeful Initiate,/ }).tap()
+
+    const face = dialog.getByRole('complementary', { name: 'Hopeful Initiate inspection' })
+    const owner = dialog.getByText('Owned by Opponent', { exact: true })
+    const controller = dialog.getByText('Controlled by you', { exact: true })
+    const source = dialog.getByText('Claim the Firstborn', { exact: true })
+    const duration = dialog.getByText(/until end of turn/)
+    for (const detail of [owner, controller, source, duration, back]) {
+      await expect(detail).toBeInViewport({ ratio: 1 })
+    }
+    const card = (await face.boundingBox())!
+    const effect = (await duration.boundingBox())!
+    const dismiss = (await back.boundingBox())!
+    expect(effect.x).toBeGreaterThan(card.x + card.width)
+    expect(effect.y + effect.height).toBeLessThan(dismiss.y)
+    expect(dismiss.x + dismiss.width).toBeLessThanOrEqual(
+      deviceProfiles.iphone.screen.width - deviceProfiles.iphone.insets.right,
+    )
+    await back.tap()
+    await expect(dialog).toBeHidden()
+  })
+
   for (const [price, symbols] of [
     ['discount', [/\bms-1\b/, /\bms-r\b/, /\bms-r\b/]],
     ['commander tax', [/\bms-4\b/, /\bms-r\b/, /\bms-r\b/]],
