@@ -1,6 +1,7 @@
 import { currentFace, parsePlaneswalkerRulesText } from '@shared/cards/card-faces'
 import { castFace } from './cast-face'
-import { Decision, Stepper } from './decision'
+import type { Scene } from './projection'
+import { Decision, DecisionSource, Stepper } from './decision'
 import {
   ActionType as Action,
   CastingTimeOptionType as Option,
@@ -270,11 +271,15 @@ function spellVersions(source: Card, { view, controls, note }: CastProps): Versi
 
 export function CastSheet({
   source,
+  inspect,
+  entry,
   menu,
   cast,
   notice,
 }: {
   source: Card
+  inspect?: (c: Card) => void
+  entry?: Scene['stack'][number]
   menu?: OfferMenu
   cast?: CastProps
   notice?: string
@@ -349,6 +354,12 @@ export function CastSheet({
       label={menu ? 'Choose an action for ' + source.name : undefined}
       heading={heading}
       source={source.name}
+      reference={
+        mode &&
+        inspect && (
+          <DecisionSource origin={entry?.source ?? source} entry={entry} inspect={inspect} />
+        )
+      }
       compare={compare}
       payment={!!either}
       disabled={!!cast && (!cast.controls || !!cast.view.waiting)}

@@ -267,6 +267,15 @@ test('mode costs keep names and faces aligned on a landscape phone', async ({ pa
   await expect(page.locator('.cast-face').nth(1)).toContainText('top or bottom')
 })
 
+test('desktop modes leave the matching stack spell visible beside the row', async ({ page }) => {
+  await render(page, 'decisions--ice-magic', { viewport: { width: 1280, height: 720 } })
+  const source = page.getByRole('button', { name: 'Inspect source Ice Magic' })
+  await expect(source.locator('[data-stack-face="spell"]')).toContainText('Blizzard')
+  const last = await page.locator('.cast-face').last().boundingBox()
+  expect(last!.x + last!.width).toBeLessThan((await source.boundingBox())!.x)
+  await expect(page.locator('#stack')).toBeHidden()
+})
+
 test('repeatable modes keep their budget when checking the battlefield', async ({ page }) => {
   await render(page, 'decisions--season-of-weaving', {
     viewport: deviceProfiles.ipad.screen,

@@ -3,6 +3,44 @@ import { useFeedbackOpen } from '@shared/ui/FeedbackDialog'
 import { WIDE_TABLE_QUERY } from './wide-table'
 import { Cost } from './mana'
 
+import type { Card } from './cards'
+import type { Scene } from './projection'
+import { StackFace } from './stack-panel'
+import { ComposedCardBody } from '@shared/cards/ComposedCardBody'
+
+export function DecisionSource({
+  origin,
+  entry,
+  inspect,
+}: {
+  origin: Card
+  entry?: Scene['stack'][number]
+  inspect: (c: Card) => void
+}) {
+  return (
+    !origin.view.faceDown && (
+      <button
+        type="button"
+        className="decision-source"
+        aria-label={'Inspect source ' + origin.name}
+        onClick={() => inspect(origin)}
+      >
+        <span className="decision-face">
+          {entry ? (
+            <StackFace entry={entry} />
+          ) : (
+            <ComposedCardBody card={origin.face} showFaceRules />
+          )}
+        </span>
+        <span>
+          {entry ? entry.owner + ' · ' : ''}
+          {origin.name}
+        </span>
+      </button>
+    )
+  )
+}
+
 // Mounted with the live interaction key. Looking away never clears its draft.
 export function Decision({
   heading,

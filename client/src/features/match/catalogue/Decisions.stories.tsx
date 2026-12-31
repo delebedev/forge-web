@@ -1040,6 +1040,7 @@ function ModeComparison({
   const imageUrl = repeat
     ? 'https://cards.scryfall.io/normal/front/f/5/f5713bb4-bdd9-4253-b6b9-e590532ed773.jpg'
     : 'https://cards.scryfall.io/normal/front/9/d/9dabd626-7ec3-4913-babb-d5d3fd5e32d5.jpg'
+  const rulesText = prompt.castingOptions[0]!.modalOptions.map((mode) => mode.label).join('\n')
   const spent = counts.reduce((sum, count, i) => sum + count * (i + 1), 0)
   const view = {
     ...prompt,
@@ -1060,7 +1061,7 @@ function ModeComparison({
   }
   return (
     <BoardStory
-      board={{ ...board, stack: [{ ...spell, artwork: { imageUrl } }], prompt: view }}
+      board={{ ...board, stack: [{ ...spell, rulesText, artwork: { imageUrl } }], prompt: view }}
       onLegalAction={onLegalAction}
       promptBinding={{
         kind: 'castingOptions',

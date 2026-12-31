@@ -50,6 +50,13 @@
     container:decision-face / size; border-radius:6px; box-shadow:0 5px 20px #0009
   }
   .decision-face > * { pointer-events:none }
+  #answers .casting:has(.decision-source):has(.cast-versions[data-modes])[open] {
+    grid-template-columns:minmax(0,1fr) var(--source-width);
+    .cast-layout { grid-column:1 }
+    .cast-versions { gap:2cqi }
+    .cast-version { width:min(275px,calc(var(--room)*.36),calc(32cqi - 12px)) }
+    .cast-versions[data-count="4"] .cast-version { width:min(222px,calc(var(--room)*.36),calc(23.5cqi - 9px)) }
+  }
   .decision-source:is(:hover,:focus-visible) .decision-face { outline:2px solid var(--ink) }
 }
 .cast-layout { text-align:center }
