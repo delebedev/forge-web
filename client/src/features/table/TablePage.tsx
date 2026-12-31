@@ -278,7 +278,7 @@ function Game({ view, session, onAsk, returnToPod }: ScreenProps & { returnToPod
     !over &&
     table?.stage === 'playing' &&
     (host ? awayPlayers(table).length > 0 : link === 'retrying')
-  const inviteBack = host && view.forwardingUnavailable && !view.nearby?.count
+  const inviteBack = running && host && view.forwardingUnavailable && !view.nearby?.count
   if (pairing && !canPair) {
     setPairing(false)
   }

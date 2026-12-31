@@ -887,6 +887,7 @@ export const FinishedGame: Story = {
   args: {
     view: viewOf(tableOf([ana(), ben({ ready: false })], { game: 1, last: LAST['won']! }), {
       screen: 'game',
+      forwardingUnavailable: true,
     }),
   },
   beforeEach: () => {
@@ -901,6 +902,7 @@ export const FinishedGame: Story = {
     const outcome = within(
       await screen.findByRole('dialog', { name: 'Victory' }, { timeout: 10_000 }),
     )
+    await expect(screen.queryByText(/Your game is still open/)).toBeNull()
     await userEvent.click(outcome.getByRole('heading', { name: 'Victory' }))
     await userEvent.click(outcome.getByRole('button', { name: 'Back to the table' }))
     await expect(screen.getByText('Ana won the last game.')).toBeVisible()
@@ -987,12 +989,17 @@ export const AlreadyHosting: Story = {
 export const NearbyFirstGuest: Story = {
   args: {
     view: viewOf(tableOf([ana()], { groupStart }), {
+      forwardingUnavailable: true,
       nearby: { state: 'available', count: 0 },
     }),
   },
   play: async () => {
     const request = spyOn(navigator.mediaDevices, 'getUserMedia').mockRejectedValue(new Error())
     try {
+      await expect(screen.getByRole('alert')).toHaveTextContent('The server is unavailable')
+      await expect(screen.queryByLabelText('Invite link')).toBeNull()
+      await expect(screen.queryByRole('button', { name: 'Show QR' })).toBeNull()
+      await expect(screen.queryByRole('button', { name: 'Allow Forge Nearby' })).toBeNull()
       await press('Invite nearby')
       await expect(session.inviteNearby).not.toHaveBeenCalled()
       await userEvent.click(await screen.findByRole('button', { name: 'Show code' }))
