@@ -180,7 +180,8 @@ These say where a guest gets stuck on the way to a seat. Each has `elapsed_ms`, 
   connection, with the lost route as `previous`. `in_game` tells a running game from a lobby. A reload
   during the wait is a `left`, then a `return`, or a `join` again if the guest never had the seat. `failed` includes an old invite and a full table.
 - `nearby.upgrade`: a guest's try to go from forwarded to direct ended. `fallback` keeps the forwarded
-  route, `interrupted` lost it during the switch. No message says that a guest never tried.
+  route, `interrupted` means that the try ended first: the route was lost, the guest left or closed
+  the page, or the table ended. No message says that a guest never tried.
 
 From a seat to the first move, read the [guest's game](analytics.md#games-at-a-table) in Umami:
 `game-start` is the first board and `game-first-action` the first move.
