@@ -1,0 +1,244 @@
+/** A table session on the host page or a guest's forwarded connection. */
+import { FORWARD_HOST } from '@contract/forward-wire'
+import { HOST_SEAT } from '@contract/table-lobby'
+import {
+  CreateTableSchema,
+  TableCommandSchema,
+  TableStateSchema,
+  type TableCommand,
+  type TableCloseReason,
+} from '@contract/table-wire'
+import { ForwardLink, newForwardIdentity } from './forward-link'
+import { OwnedLobby, lobbyBytes, readLobby } from './owned-lobby'
+import {
+  createHost,
+  loadHost,
+  storeHost,
+  ownedHostCode,
+  forgetHost,
+  confirmSeat,
+  forgetSeat,
+  guestTicket,
+  type GuestTicket,
+} from './owned-save'
+import type { CreateTableFn } from './session'
+import { forgetHostGame } from './table-host'
+import {
+  readTablePacket,
+  tablePacketBytes,
+  type TableLinkHandlers,
+  type TablePacket,
+} from './table-packet'
+
+const hostLock = (code: string) => 'forge-table-host:' + code
+
+export const createOwnedTable: CreateTableFn = async (format, name) => {
+  try {
+    if (!navigator.locks) {
+      return { problem: 'unavailable' }
+    }
+    const settings = CreateTableSchema.parse({ format, name })
+    return await createHost(await newForwardIdentity(), settings)
+  } catch {
+    return { problem: 'unavailable' }
+  }
+}
+
+/** Discard from the setup page only if no other tab is playing the saved table. */
+export async function discardOwnedTable(code: string): Promise<boolean> {
+  try {
+    return await navigator.locks.request(hostLock(code), { ifAvailable: true }, async (lock) => {
+      if (!lock || ownedHostCode() !== code) {
+        return false
+      }
+      await forgetHostGame(code)
+      forgetHost(code)
+      return true
+    })
+  } catch {
+    return false
+  }
+}
+
+export class OwnedLink {
+  private readonly code: string
+  private readonly as: number
+  private readonly on: TableLinkHandlers
+  private generation = 0
+  private link?: ForwardLink
+  private host?: OwnedLobby
+  private guest?: GuestTicket
+  private release?: () => void
+  private clearing?: Promise<void>
+
+  constructor(
+    code: string,
+    as: number,
+    _game: () => number,
+    on: TableLinkHandlers,
+    _page?: string,
+  ) {
+    this.code = code
+    this.as = as
+    this.on = on
+  }
+
+  open() {
+    const generation = ++this.generation
+    const opening =
+      this.as === 1 && ownedHostCode() === this.code
+        ? this.openHost(generation)
+        : this.openGuest(generation)
+    void opening.catch(() => {
+      if (generation === this.generation) {
+        this.end('lost')
+      }
+    })
+  }
+
+  private async openHost(generation: number) {
+    await navigator.locks.request(hostLock(this.code), { ifAvailable: true }, async (lock) => {
+      if (generation !== this.generation) {
+        return
+      }
+      if (!lock) {
+        return this.end('hosting')
+      }
+      const saved = loadHost()
+      if (saved?.code !== this.code) {
+        return this.end('gone')
+      }
+      const hold = new Promise<void>((resolve) => {
+        this.release = resolve
+      })
+      const link = new ForwardLink(this.code, saved.secret, {
+        ready: () => host.ready(),
+        joined: (peer) => host.joined(peer),
+        left: (peer) => host.left(peer),
+        packet: (peer, data) => host.receive(peer, data),
+        retrying: this.on.retrying,
+        over: (reason) => this.end(reason),
+      })
+      const host = new OwnedLobby(saved.lobby, link, {
+        event: this.on.event,
+        packet: this.on.packet,
+        save: () => {
+          if (storeHost(saved)) {
+            return true
+          }
+          this.end('lost')
+          return false
+        },
+        forgetGame: () => this.clearGame(),
+      })
+      this.host = host
+      this.link = link
+      link.open()
+      await hold
+    })
+  }
+
+  private async openGuest(generation: number) {
+    const ticket = await guestTicket(this.code, this.as)
+    if (generation !== this.generation) {
+      return
+    }
+    this.guest = ticket
+    const link = new ForwardLink(this.code, undefined, {
+      ready: () => {
+        link.send(FORWARD_HOST, lobbyBytes(ticket))
+      },
+      joined: () => {},
+      left: () => {},
+      packet: (_, data) => this.receive(ticket, data),
+      retrying: this.on.retrying,
+      over: (reason) => this.end(reason),
+    })
+    this.link = link
+    link.open()
+  }
+
+  private receive(ticket: GuestTicket, data: Uint8Array<ArrayBuffer>) {
+    try {
+      if (data[0] === 0) {
+        const table = TableStateSchema.parse(readLobby(data))
+        const seat = table.seats[table.you - 1]
+        if (
+          table.you === HOST_SEAT ||
+          seat?.host !== false ||
+          seat.kind !== 'person' ||
+          !seat.connected
+        ) {
+          return this.end('protocol')
+        }
+        confirmSeat(this.code, this.as, ticket)
+        this.on.event({ type: 'table', table })
+      } else {
+        this.on.packet(HOST_SEAT, readTablePacket(data.slice().buffer).packet)
+      }
+    } catch {
+      this.end('protocol')
+    }
+  }
+
+  command(command: TableCommand) {
+    const valid = TableCommandSchema.safeParse(command)
+    if (!valid.success) {
+      return
+    }
+    if (this.host) {
+      if (command.type === 'close') {
+        this.host.close(true)
+        this.clearGame()
+        forgetHost(this.code)
+        this.end('left')
+      } else {
+        this.host.command(valid.data)
+      }
+    } else if (this.guest) {
+      const sent = this.link?.send(FORWARD_HOST, lobbyBytes(valid.data))
+      if (sent && command.type === 'leave') {
+        forgetSeat(this.code, this.as, this.guest)
+      }
+    }
+  }
+
+  send(seat: number, packet: TablePacket) {
+    if (this.host) {
+      this.host.send(seat, packet)
+    } else {
+      this.link?.send(FORWARD_HOST, tablePacketBytes(HOST_SEAT, packet))
+    }
+  }
+
+  private end(reason: TableCloseReason | 'lost') {
+    if (this.guest && (reason === 'hostLeft' || reason === 'removed' || reason === 'left')) {
+      forgetSeat(this.code, this.as, this.guest)
+    }
+    this.close()
+    this.on.over(reason)
+  }
+
+  private clearGame() {
+    this.clearing = forgetHostGame(this.code).catch(() => undefined)
+  }
+
+  /** An unmount or reload leaves the save and seat available for a fresh page. */
+  close() {
+    this.generation++
+    this.host?.close(false)
+    this.host = undefined
+    this.guest = undefined
+    this.link?.close()
+    this.link = undefined
+    const release = this.release
+    this.release = undefined
+    if (release) {
+      if (this.clearing) {
+        void this.clearing.then(release)
+      } else {
+        release()
+      }
+    }
+  }
+}

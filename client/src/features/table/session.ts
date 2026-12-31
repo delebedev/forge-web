@@ -23,6 +23,8 @@ export interface TableView {
   screen: 'lobby' | 'dealing' | 'game'
   /** Changes with every new game or rejoin; the board's React key. */
   gameKey: string
+  /** Only the host rebuilds the saved worker before allowing guests back. */
+  recovery?: 'restoring' | 'failed'
   /**
    * A guest's connection, or the host's, was lost, and the host's page has not dealt this page back in.
    * Until it does, it hears nothing from this board.

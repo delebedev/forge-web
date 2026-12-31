@@ -442,6 +442,36 @@ export const Dealing: Story = {
   },
 }
 
+export const RestoreFailed: Story = {
+  args: { view: viewOf(playing([ana(), ben()]), { screen: 'dealing', recovery: 'failed' }) },
+  play: async () => {
+    await expect(button('Try again')).toBeVisible()
+    await press('Stop game')
+    const question = within(await screen.findByRole('dialog'))
+    await userEvent.click(question.getByRole('button', { name: 'Keep playing' }))
+    await expect(session.stopGame).not.toHaveBeenCalled()
+  },
+}
+
+export const ReturnToSavedTable: Story = {
+  render: () => (
+    <OpenTable
+      create={fn()}
+      onCreated={fn()}
+      savedHostCode={'a'.repeat(40)}
+      discard={async () => true}
+      canUseSavedDecks={false}
+    />
+  ),
+  play: async () => {
+    await expect(button('Resume table')).toBeVisible()
+    await press('Close table')
+    const question = within(await screen.findByRole('dialog'))
+    await userEvent.click(question.getByRole('button', { name: 'Keep table' }))
+    await expect(button('Resume table')).toBeVisible()
+  },
+}
+
 /** Back at the table while the others still play. */
 export const GameStillRunning: Story = {
   args: { view: viewOf(playing([ana(), ben({ connected: false }), cleo()])) },
@@ -676,6 +706,12 @@ const opens = open({ code: 'a'.repeat(32) })
 export const OpenATable: Story = {
   render: opens.render,
   play: async () => {
+    const how = screen.getByText('How hosting works')
+    const detail = screen.getByText(/Someone using developer tools/)
+    await expect(detail).not.toBeVisible()
+    await userEvent.click(how)
+    await expect(detail).toBeVisible()
+    await userEvent.click(how)
     await expect(button('Open table')).toBeDisabled()
     await userEvent.click(screen.getByRole('radio', { name: /Constructed/ }))
     await userEvent.type(screen.getByRole('textbox', { name: 'Your name' }), 'Ana')

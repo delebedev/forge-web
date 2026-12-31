@@ -43,6 +43,12 @@ the draft line above. A page nobody touches does not reload. If something fails 
 Proof: [page-update.test.ts](../client/src/app/page-update.test.ts), [live-release.test.ts](../client/src/shared/release/live-release.test.ts) and
 [page-update.spec.ts](../e2e/match/page-update.spec.ts). Not tested: friends at one table whose pages are of different versions.
 
+### Host-owned tables and a new engine
+
+A returning host requests the engine that began the game, using the same retained files as a solo
+save. A different engine cannot resume the multi-seat journal. If the original is unavailable,
+the host can retry or stop the game and keep the lobby. A rematch loads the current engine.
+
 ### A saved solo game and a new engine
 
 A release that changes no engine file keeps the engine's id

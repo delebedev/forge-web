@@ -1,3 +1,4 @@
+import { HostingNote } from '@shared/ui/HostingNote'
 import { useState } from 'react'
 import {
   HOST_GRACE_MS,
@@ -200,13 +201,7 @@ export function Lobby({
             {table.startChanged && 'The table changed. '}
             {waitingFor(table)}
           </p>
-          {!open && (
-            <p>
-              {host
-                ? 'The game runs in your browser, which can see every hand and deck. Closing this tab ends the table.'
-                : `The game runs in ${hostName(table)}’s browser, which can see every hand and deck.`}
-            </p>
-          )}
+          {!open && <HostingNote hostName={host ? undefined : hostName(table)} />}
         </div>
         {host && (
           <div className={styles.actions}>

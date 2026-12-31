@@ -1,6 +1,6 @@
-/** `TableSession` over the relay: the table as the relay says it is, and this page's side of the game. */
+/** One table session for ordinary hosts, their guests, and reserved draft duels. */
+import { ForwardCodeSchema } from '@contract/forward-wire'
 import {
-  TableCodeSchema,
   type TableCloseReason,
   type TableCommand,
   type TableDeck,
@@ -10,7 +10,7 @@ import {
 } from '@contract/table-wire'
 import { greStore } from '@engine/runtime/gre-store'
 import type { TablePeople } from '@features/match/people'
-import { readJson } from '@shared/api/decoding'
+import { OwnedLink, createOwnedTable } from './owned-link'
 import { localStore } from '@shared/browser-storage'
 import type { CreateTableFn, TableEnd, TableSession, TableView } from './session'
 import { featureGates } from '@shared/release/feature-gates'
@@ -30,30 +30,7 @@ export function savedTableName(): string {
 
 export const createTable: CreateTableFn = async (format, name) => {
   localStore.setItem(NAME_KEY, name)
-  try {
-    const response = await fetch('/api/friends/tables', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ format, name }),
-    })
-    if (response.ok) {
-      return { code: (await readJson(response, TableCodeSchema)).code }
-    }
-    switch (response.status) {
-      case 409:
-        return { problem: 'busy', code: (await readJson(response, TableCodeSchema)).code }
-      case 401:
-        return { problem: 'cookies' }
-      case 429:
-        return { problem: 'slow-down' }
-      case 503:
-        return { problem: 'capacity' }
-      default:
-        return { problem: 'unavailable' }
-    }
-  } catch {
-    return { problem: 'unavailable' }
-  }
+  return createOwnedTable(format, name)
 }
 
 /** Who holds a player in the running game; a lobby has none yet. */
@@ -74,7 +51,7 @@ export class TableRoom implements TableSession {
     people: nobody,
   }
   private listeners = new Set<() => void>()
-  private readonly link: TableLink
+  private readonly link: TableLink | OwnedLink
   private readonly host: TableHost
   private readonly guest: TableGuest
   private readonly health = new TableHealth()
@@ -95,10 +72,17 @@ export class TableRoom implements TableSession {
     page?: string,
   ) {
     const send = (seat: number, packet: TablePacket) => this.link.send(seat, packet)
-    this.host = new TableHost(send, (error) => this.crash(error), makeHost)
+    const owned = ForwardCodeSchema.safeParse(code).success
+    const Link = owned ? OwnedLink : TableLink
+    this.host = new TableHost(
+      send,
+      (error) => this.crash(error),
+      makeHost,
+      owned ? code : undefined,
+    )
     this.guest = new TableGuest(send)
     // A result the relay has not heard still belongs to the game it ended.
-    this.link = new TableLink(
+    this.link = new Link(
       code,
       as,
       () => this.host.game || (this.news?.game ?? 0),
@@ -194,6 +178,7 @@ export class TableRoom implements TableSession {
     this.update({
       link: 'open',
       table,
+      recovery: table.stage === 'lobby' ? undefined : this.view.recovery,
       rejoining: rejoining && table.stage !== 'lobby',
       people: table.stage === 'lobby' ? this.view.people : peopleAt(table, this.view),
       screen:
@@ -273,19 +258,29 @@ export class TableRoom implements TableSession {
   private async deal(deal: Deal): Promise<void> {
     clearTimeout(this.finalBoard)
     this.finalBoard = undefined
-    this.update({ screen: 'dealing' })
+    this.update({ screen: 'dealing', recovery: deal.resume ? 'restoring' : undefined })
     const { game } = deal
     const matchId = `browser-${crypto.randomUUID()}`
-    this.health.open(game, deal.format, true, sizeOf(this.view.table))
-    this.health.stored(matchId)
+    this.health.open(game, deal.format, !deal.resume, sizeOf(this.view.table))
+    if (!deal.resume) {
+      this.health.stored(matchId)
+    }
     const outcome = await this.host.start(deal, matchId, this.health.attemptId)
     if (outcome === 'stale') {
       return
     }
     if (outcome !== 'started') {
       this.health.failed(outcome.reason, outcome.runtime)
+      if (deal.resume) {
+        // An interrupted restore must not end the saved game for everyone.
+        this.update({ recovery: 'failed' })
+        return
+      }
       this.report({ type: 'failed', game, player: outcome.player ?? null })
       return
+    }
+    if (deal.resume && this.host.matchId) {
+      this.health.stored(this.host.matchId)
     }
     this.report({ type: 'started', game })
     this.enterGame(game)
@@ -294,7 +289,12 @@ export class TableRoom implements TableSession {
 
   private enterGame(game: number): void {
     markPlayed()
-    this.update({ screen: 'game', rejoining: false, gameKey: `${game}:${++this.joins}` })
+    this.update({
+      screen: 'game',
+      recovery: undefined,
+      rejoining: false,
+      gameKey: `${game}:${++this.joins}`,
+    })
   }
 
   private receive(seat: number, packet: TablePacket): void {

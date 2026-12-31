@@ -12,7 +12,7 @@ import { chooseDeck } from './TableSeat'
 import { Lobby } from './Lobby'
 import { askHolds, askNow, TableDialog, type Ask, type AskFor } from './TableDialog'
 import { ending, TableEnd } from './TableEnd'
-import { awayPlayers, hostName, isHost, seatAt, TableFrame } from './TableFrame'
+import { awayPlayers, hostName, isHost, seatAt, TableFrame, TableMessage } from './TableFrame'
 import type { TableSession, TableView } from './session'
 import styles from './Table.module.css'
 
@@ -149,7 +149,7 @@ function Gathering({
   return (
     <TableFrame format={table.format} browsing={screen === 'lobby'} action={leave()}>
       {screen === 'dealing' ? (
-        <Dealing view={view} />
+        <Dealing view={view} onAsk={onAsk} />
       ) : (
         <Lobby
           onPrepare={(mode) => {
@@ -168,7 +168,31 @@ function Gathering({
   )
 }
 
-function Dealing({ view: { table, link } }: { view: TableView }) {
+function Dealing({ view: { table, link, recovery }, onAsk }: Pick<ScreenProps, 'view' | 'onAsk'>) {
+  if (recovery === 'failed') {
+    return (
+      <TableMessage title="Couldn’t restore the game">
+        <p>
+          Forge kept your save. Try again, or stop the game to return everyone to the table without
+          a winner.
+        </p>
+        <div className={styles.actions}>
+          <Button onClick={() => location.reload()}>Try again</Button>
+          <Button variant="secondary" onClick={() => onAsk({ act: 'stop' })}>
+            Stop game
+          </Button>
+        </div>
+      </TableMessage>
+    )
+  }
+  if (recovery === 'restoring') {
+    return (
+      <LoadingStatus
+        title="Restoring your game"
+        detail="Keep this tab open while your friends reconnect."
+      />
+    )
+  }
   return (
     <LoadingStatus
       title="Dealing opening hands"
