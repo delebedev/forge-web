@@ -1,19 +1,26 @@
 import { useId, useState, type FormEvent } from 'react'
+import { Modal } from '@shared/ui/Modal'
 import { Button } from '@shared/ui/Button'
 import { TextField } from '@shared/ui/Field'
 import styles from './OpenTableInvite.module.css'
+import { InviteCamera } from './InviteCamera'
 import { pastedTableInvite } from './paste-invite'
 
-export function OpenTableInvite() {
+export function OpenTableInvite({ onJoin }: { onJoin: (path: string) => void }) {
   const [input, setInput] = useState('')
   const [invalid, setInvalid] = useState(false)
+  const [camera, setCamera] = useState<'idle' | 'scanning' | 'unavailable'>('idle')
   const problem = useId()
+  const canScan = !!navigator.mediaDevices?.getUserMedia && !input.trim()
 
   function join(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (!input.trim()) {
+      return
+    }
     const target = pastedTableInvite(input, location.origin)
     if (target) {
-      location.assign(target)
+      onJoin(target)
     } else {
       setInvalid(true)
     }
@@ -33,14 +40,35 @@ export function OpenTableInvite() {
           aria-invalid={invalid || undefined}
           aria-describedby={invalid ? problem : undefined}
           onChange={(event) => {
+            setCamera('idle')
             setInput(event.currentTarget.value)
             setInvalid(false)
           }}
         />
       </label>
-      <Button type="submit" variant="secondary" disabled={!input.trim()}>
-        Join table
-      </Button>
+      {canScan ? (
+        <Button variant="secondary" aria-haspopup="dialog" onClick={() => setCamera('scanning')}>
+          Scan QR
+        </Button>
+      ) : (
+        <Button type="submit" variant="secondary" disabled={!input.trim()}>
+          Join table
+        </Button>
+      )}
+      {camera === 'scanning' && (
+        <Modal open title="Scan invite" onClose={() => setCamera('idle')} maxWidth="420px">
+          <InviteCamera
+            onJoin={onJoin}
+            onClose={() => setCamera('idle')}
+            onFailure={() => setCamera('unavailable')}
+          />
+        </Modal>
+      )}
+      {camera === 'unavailable' && (
+        <p className={styles.error} role="alert">
+          Camera unavailable. Paste the invite link instead.
+        </p>
+      )}
       {invalid && (
         <p className={styles.error} id={problem} role="alert">
           Paste a Forge invite link from this site.

@@ -78,7 +78,7 @@ export function OpenTable({
       {savedHostCode && discard && (
         <SavedTable code={savedHostCode} resume={onCreated} discard={discard} />
       )}
-      <OpenTableInvite />
+      <OpenTableInvite onJoin={(target) => location.assign(target)} />
       <form className={styles.open} onSubmit={(event) => void open(event)}>
         <h1>Open a private table</h1>
         {hint && <p>{hint}</p>}
