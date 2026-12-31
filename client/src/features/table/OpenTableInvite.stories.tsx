@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
-import { expect, fn, screen, userEvent, waitFor } from 'storybook/test'
+import { expect, fn, screen, spyOn, userEvent, waitFor } from 'storybook/test'
 import '@shell/public-theme.css'
 import { inviteQr } from '@shared/ui/invite-qr'
 import { OpenTableInvite } from './OpenTableInvite'
@@ -67,6 +67,38 @@ export const CloseBeforePermission: Story = {
       await expect(screen.queryByRole('dialog')).toBeNull()
     } finally {
       stream.getTracks().forEach((track) => track.stop())
+    }
+  },
+}
+
+export const StopWhenHidden: Story = {
+  play: async ({ args }) => {
+    for (const event of ['visibilitychange', 'pagehide']) {
+      const canvas = document.createElement('canvas')
+      const stream = canvas.captureStream(10)
+      const draw = setInterval(() => canvas.getContext('2d')!.fillRect(0, 0, 300, 150), 100)
+      request.mockResolvedValueOnce(stream)
+      try {
+        await scan()
+        await screen.findByText(/Point your camera/, {}, { timeout: 5000 })
+        await expect(stream.active).toBe(true)
+        if (event === 'visibilitychange') {
+          const hidden = spyOn(document, 'hidden', 'get').mockReturnValue(true)
+          try {
+            document.dispatchEvent(new Event(event))
+          } finally {
+            hidden.mockRestore()
+          }
+        } else {
+          window.dispatchEvent(new PageTransitionEvent(event))
+        }
+        await expect(stream.active).toBe(false)
+        await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+        await expect(args.onJoin).not.toHaveBeenCalled()
+      } finally {
+        clearInterval(draw)
+        stream.getTracks().forEach((track) => track.stop())
+      }
     }
   },
 }
