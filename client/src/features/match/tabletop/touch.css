@@ -400,7 +400,8 @@
   }
   #inspect #detail .reading { padding: 0 }
   #inspect #detail :is(#use-card, #to-combat), #inspect #dismiss { min-height: 46px; margin-top: 6px }
-  #inspect #use-card { flex-wrap: nowrap; overflow: visible }
-  #inspect #use-card > span:first-child { max-height: calc(30dvh - 20px); overflow-y: auto; scrollbar-width: thin }
-  #inspect #use-card > [role=img] { flex: none }
+  #inspect #use-card { max-height: none; overflow: visible }
+  #inspect #use-card > span:first-child { max-height: calc(30dvh - 46px); overflow-y: auto; scrollbar-width: thin }
+  #inspect #use-card > [role=img] { max-width: 100% }
+  #inspect #use-card > [role=img] .cost { display: inline-flex; flex-wrap: wrap; justify-content: center }
 }

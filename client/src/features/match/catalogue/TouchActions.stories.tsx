@@ -81,11 +81,23 @@ const cast = fixture.action('Cast Krenko, Mob Boss from command zone', {
   card: krenko,
   zoneType: ZoneType.Command,
 })
+const progenitus = fixture.card('Progenitus', {
+  type: 'Legendary Creature — Hydra Avatar',
+  mana: '{W}{W}{U}{U}{B}{B}{R}{R}{G}{G}',
+  pt: '10/10',
+})
 
 type OfferVariant =
-  'discount' | 'commander tax' | 'missing cost' | 'channel' | 'channel with keyword'
+  'discount' | 'commander tax' | 'missing cost' | 'channel' | 'channel with keyword' | 'ten pips'
 
 function inspectionBoard(variant: OfferVariant) {
+  if (variant === 'ten pips') {
+    const action = fixture.action('Cast Progenitus', { card: progenitus })
+    return fixture.board({
+      hand: [progenitus],
+      legalActions: [{ ...action, manaCost: progenitus.manaCost }],
+    })
+  }
   if (variant === 'channel' || variant === 'channel with keyword') {
     return fixture.board({
       hand: [otawara],
@@ -115,7 +127,14 @@ export const InspectionPrices: StoryObj<{ price: OfferVariant }> = {
   args: { price: 'discount' },
   argTypes: {
     price: {
-      options: ['discount', 'commander tax', 'missing cost', 'channel', 'channel with keyword'],
+      options: [
+        'discount',
+        'commander tax',
+        'missing cost',
+        'channel',
+        'channel with keyword',
+        'ten pips',
+      ],
       control: 'radio',
     },
   },

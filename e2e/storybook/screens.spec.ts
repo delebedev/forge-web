@@ -593,6 +593,27 @@ test.describe('Touch battlefield', () => {
     await use.tap({ trial: true })
   })
 
+  test('a long mana price fits below Cast on a short phone', async ({ page }) => {
+    await render(page, 'touch-actions--inspection-prices', {
+      viewport: { width: 667, height: 320 },
+      args: 'price:ten pips',
+    })
+    await page.getByRole('button', { name: 'Cast Progenitus', exact: true }).tap()
+    const use = page.getByRole('dialog', { name: 'Card details' }).getByRole('button', {
+      name: /^Cast Progenitus ·/,
+    })
+    const label = use.getByText('Cast', { exact: true })
+    const price = use.getByRole('img', { name: '{W}{W}{U}{U}{B}{B}{R}{R}{G}{G}' })
+    await expect(label).toBeInViewport({ ratio: 1 })
+    await expect(price).toBeInViewport({ ratio: 1 })
+    const title = (await label.boundingBox())!
+    const cost = (await price.boundingBox())!
+    const button = (await use.boundingBox())!
+    expect(title.y + title.height).toBeLessThanOrEqual(cost.y)
+    expect(cost.x + cost.width).toBeLessThanOrEqual(button.x + button.width)
+    await use.tap({ trial: true })
+  })
+
   test('dismissing the rotate suggestion lasts across games', async ({ page }) => {
     const options = {
       viewport: { width: 390, height: 844 },
