@@ -21,10 +21,10 @@ export function OpenTableInvite() {
 
   return (
     <form className={styles.form} onSubmit={join}>
-      <h2>Join a friend</h2>
       <label className={styles.field}>
-        Invite link
+        Join with an invite link
         <TextField
+          placeholder="Paste invite link"
           inputMode="url"
           autoCapitalize="none"
           autoComplete="off"
@@ -38,14 +38,14 @@ export function OpenTableInvite() {
           }}
         />
       </label>
+      <Button type="submit" variant="secondary" disabled={!input.trim()}>
+        Join table
+      </Button>
       {invalid && (
         <p className={styles.error} id={problem} role="alert">
           Paste a Forge invite link from this site.
         </p>
       )}
-      <Button type="submit" variant="secondary" disabled={!input.trim()}>
-        Join table
-      </Button>
     </form>
   )
 }

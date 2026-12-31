@@ -69,6 +69,7 @@ export function OpenTable({
   const running = failure?.problem === 'busy' ? failure.code : undefined
   return (
     <div className={styles.panel}>
+      <OpenTableInvite />
       <form className={styles.open} onSubmit={(event) => void open(event)}>
         <h1>Open a private table</h1>
         <fieldset className={styles.formats} disabled={opening}>
@@ -160,7 +161,6 @@ export function OpenTable({
           {opening ? 'Opening…' : shared ? 'Open draft pod' : 'Open table'}
         </Button>
       </form>
-      <OpenTableInvite />
     </div>
   )
 }
