@@ -107,7 +107,12 @@
   [data-setup] .tools, [data-setup] .collection { padding-inline: 4px 8px; }
   [data-setup] .collection { gap: 8px; }
   [data-setup] .group { margin-top: 3px; font-size: 18px; }
-  [data-setup] .deckGrid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 130px), 1fr)); gap: 10px; }
+  [data-setup] .deckGrid {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 130px), 1fr));
+    /* WebKit can keep auto row sizes when a late safe-area inset changes the columns. */
+    grid-auto-rows: max-content;
+    gap: 10px;
+  }
   [data-setup] .deckTile { aspect-ratio: 1.58; min-height: 0; }
   [data-setup] .deckTile > div { padding: 8px; }
   [data-setup] .deckName { font-size: 17px; }

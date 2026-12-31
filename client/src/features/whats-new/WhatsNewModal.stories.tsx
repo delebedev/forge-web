@@ -1,4 +1,5 @@
 import '@shell/public-theme.css'
+import { useState } from 'react'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { expect, fn, userEvent, within } from 'storybook/test'
 import changelog from '../../../tools/fixtures/changelog.md?raw'
@@ -24,7 +25,21 @@ const meta = {
 export default meta
 type Story = StoryObj<typeof meta>
 
-export const Updates: Story = {}
+export const Updates: Story = {
+  render: function UpdatesDialog(args) {
+    const [open, setOpen] = useState(args.open)
+    return (
+      <WhatsNewModal
+        {...args}
+        open={open}
+        onClose={() => {
+          setOpen(false)
+          args.onClose()
+        }}
+      />
+    )
+  },
+}
 
 export const ShowMore: Story = {
   play: async ({ canvasElement }) => {

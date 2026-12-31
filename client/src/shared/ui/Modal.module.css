@@ -7,18 +7,23 @@
 
 .modalViewport {
   position: fixed;
-  inset: 0;
+  inset: 0 0 auto;
+  height: 100dvh;
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 1rem;
+  padding:
+    calc(1rem + env(safe-area-inset-top, 0px))
+    calc(1rem + env(safe-area-inset-right, 0px))
+    calc(1rem + env(safe-area-inset-bottom, 0px))
+    calc(1rem + env(safe-area-inset-left, 0px));
 }
 
 .modalPanel {
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  max-height: calc(100dvh - 40px);
+  max-height: 100%;
   background: var(--public-bg);
   color: var(--public-text);
   border: 1px solid var(--public-line);
@@ -27,7 +32,7 @@
   font-family: var(--public-body);
 }
 
-.modalHeader { display: flex; align-items: center; justify-content: space-between; padding: 16px 24px; border-bottom: 1px solid var(--public-line); }
+.modalHeader { display: flex; flex: none; align-items: center; justify-content: space-between; padding: 16px 24px; border-bottom: 1px solid var(--public-line); }
 .modalHeader h2 { margin: 0; font: 30px/1.2 var(--public-display); letter-spacing: normal; }
 .modalClose { display: grid; place-items: center; flex-shrink: 0; width: 32px; height: 32px; margin-left: auto; border: 1px solid var(--public-line); border-radius: 4px; background: transparent; color: var(--public-muted); font-size: 24px; cursor: pointer; }
 .modalClose:hover { color: var(--public-text); border-color: var(--public-accent); }

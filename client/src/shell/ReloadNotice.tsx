@@ -1,5 +1,6 @@
 import { useEffect, useSyncExternalStore } from 'react'
 import { useGreSessionSnapshot } from '@engine/runtime/hooks'
+import { cx } from '@shared/react/cx'
 import { featureGates } from '@shared/release/feature-gates'
 import { liveRelease } from '@shared/release/live-release'
 import { useRouter } from '@shared/router'
@@ -54,8 +55,8 @@ export function ReloadNotice() {
     return null
   }
   return (
-    <div className={styles.notice} role="alert">
-      <p>Forge Web was updated and this page no longer works. Reload it to go on.</p>
+    <div className={cx(styles.notice, styles.reload)} role="alert">
+      <p>Forge was updated. Reload to continue.</p>
       <Button size="compact" onClick={() => location.reload()}>
         Reload
       </Button>
