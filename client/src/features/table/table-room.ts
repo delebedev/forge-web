@@ -64,6 +64,8 @@ export class TableRoom implements TableSession {
   private stopWatching?: () => void
   private finalBoard?: ReturnType<typeof setTimeout>
 
+  readonly pairNearby?: OwnedLink['pairNearby']
+
   constructor(
     code: string,
     as = 1,
@@ -97,6 +99,16 @@ export class TableRoom implements TableSession {
       },
       page,
     )
+    if (
+      this.link instanceof OwnedLink &&
+      typeof RTCPeerConnection !== 'undefined' &&
+      typeof CompressionStream !== 'undefined' &&
+      typeof DecompressionStream !== 'undefined' &&
+      typeof globalThis.navigator?.mediaDevices?.getUserMedia === 'function' &&
+      globalThis.crypto?.subtle
+    ) {
+      this.pairNearby = this.link.pairNearby
+    }
   }
 
   /** Both names came from the pod. A saved table name must not overwrite either one. */

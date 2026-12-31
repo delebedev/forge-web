@@ -8,6 +8,7 @@ import {
   type TableCommand,
 } from '@contract/table-wire'
 import { z } from 'zod'
+import { NearbyPair, type StartPair } from './nearby-pair'
 import { NearbyLink } from './nearby-link'
 import { newForwardIdentity } from './forward-link'
 import { OwnedLobby, lobbyBytes, readLobby } from './owned-lobby'
@@ -83,6 +84,25 @@ export class OwnedLink {
     this.code = code
     this.as = as
     this.on = on
+  }
+
+  readonly pairNearby: StartPair = (seat, game, show) => {
+    const { host, link, guest } = this
+    const credential = host ? host.returningKey(seat, game) : guest?.confirmed && guest.credential
+    if (!link || !credential) {
+      return
+    }
+    return new NearbyPair({ table: this.code, seat, game, credential }, !!host, show, (channel) => {
+      if (this.link !== link || (host && host.returningKey(seat, game) !== credential)) {
+        return false
+      }
+      const peer = link.resume(channel)
+      if (peer === undefined) {
+        return false
+      }
+      host?.resume(peer, credential)
+      return true
+    })
   }
 
   tryNearby() {

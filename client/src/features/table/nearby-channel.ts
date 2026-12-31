@@ -23,7 +23,7 @@ interface Handlers {
 }
 
 export class NearbyChannel {
-  private readonly on: Handlers
+  private on: Handlers
   private readonly peer = new RTCPeerConnection({ iceServers: [] })
   private channel?: RTCDataChannel
   private state: 'new' | 'negotiating' | 'awaiting-answer' | 'open' | 'closed' = 'new'
@@ -49,6 +49,10 @@ export class NearbyChannel {
         this.disconnected = setTimeout(this.fail, DISCONNECTED_MS)
       }
     }
+  }
+
+  handoff(on: Pick<Handlers, 'packet' | 'closed'>) {
+    this.on = { ...on, signal: () => {}, open: () => {} }
   }
 
   offer(): void {

@@ -4,17 +4,34 @@ import { pastedTableInvite } from './paste-invite'
 import styles from './OpenTableInvite.module.css'
 
 export function InviteCamera({
+  scan,
   onJoin,
   onClose,
   onFailure,
 }: {
-  onJoin: (path: string) => void
   onClose: () => void
   onFailure: () => void
-}) {
+} & (
+  | { scan: (text: string) => string | undefined; onJoin?: never }
+  | { scan?: never; onJoin: (path: string) => void }
+)) {
   const preview = useRef<HTMLVideoElement>(null)
-  const [hint, setHint] = useState('Allow camera access to scan the invite.')
-  const join = useEffectEvent(onJoin)
+  const [hint, setHint] = useState(
+    scan ? 'Allow camera access to reconnect.' : 'Allow camera access to scan the invite.',
+  )
+  const readCode = useEffectEvent((text: string) => {
+    if (scan) {
+      return scan(text)
+    }
+    const target = pastedTableInvite(text, location.origin)
+    if (!target) {
+      return 'Scan a Forge invite from this site.'
+    }
+    onClose()
+    onJoin(target)
+    return undefined
+  })
+  const pairing = !!scan
   const dismiss = useEffectEvent(onClose)
   const failed = useEffectEvent(onFailure)
 
@@ -77,7 +94,9 @@ export function InviteCamera({
       if (!active) {
         return
       }
-      setHint('Point your camera at the host’s QR code.')
+      setHint(
+        pairing ? 'Keep the changing code in view.' : 'Point your camera at the host’s QR code.',
+      )
 
       const read = () => {
         if (!active) {
@@ -90,13 +109,12 @@ export function InviteCamera({
               inversionAttempts: 'dontInvert',
             })
             if (code) {
-              const target = pastedTableInvite(code.data, location.origin)
-              if (target) {
-                hide()
-                join(target)
+              const message = readCode(code.data)
+              if (!message) {
+                stop()
                 return
               }
-              setHint('Scan a Forge invite from this site.')
+              setHint(message)
             }
           }
           timer = setTimeout(read, 160)
@@ -119,7 +137,7 @@ export function InviteCamera({
       document.removeEventListener('visibilitychange', visibility)
       stop()
     }
-  }, [])
+  }, [pairing])
 
   return (
     <div className={styles.scanner}>
@@ -128,7 +146,7 @@ export function InviteCamera({
       </div>
       <p role="status">{hint}</p>
       <Button variant="secondary" onClick={onClose}>
-        Paste link instead
+        {pairing ? 'Cancel' : 'Paste link instead'}
       </Button>
     </div>
   )

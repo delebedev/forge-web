@@ -120,6 +120,26 @@ export class OwnedLobby {
     }
   }
 
+  returningKey(number: number, game: number) {
+    const seat = this.table.seats[number - 1]
+    if (
+      !this.restoring &&
+      this.table.stage === 'playing' &&
+      this.table.game === game &&
+      seat?.kind === 'person' &&
+      !seat.left &&
+      seat.socket === null
+    ) {
+      return seat.owner
+    }
+    return undefined
+  }
+
+  /** Both scanned descriptions already proved possession of this ticket. */
+  resume(peer: number, credential: string) {
+    this.claim(peer, { credential, confirmed: true })
+  }
+
   private claim(peer: number, ticket: GuestTicket) {
     const table = this.table
     let seat = table.seats.find((s) => s.owner === ticket.credential)

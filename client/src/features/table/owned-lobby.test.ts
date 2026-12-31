@@ -115,10 +115,18 @@ test('the host saves the seat map and deal while guests see no deck lists or ret
       expect(text.includes(hidden)).toBe(false)
     }
   }
+  expect(first.room.returningKey(2, 1)).toBeUndefined()
+  first.room.left(11)
+  expect(first.room.returningKey(2, 2)).toBeUndefined()
+  expect(first.room.returningKey(2, 1)).toBe(ticket.credential)
+  first.room.resume(14, ticket.credential)
+  expect(first.guest(14)).toMatchObject({ you: 2, game: 1, stage: 'playing' })
+  expect(first.room.returningKey(2, 1)).toBeUndefined()
   first.room.close(false)
   const next = open()
   expect(next.events.at(-1)).toMatchObject({ type: 'deal', game: 1, resume: true })
   expect(next.host().seats[1]?.connected).toBe(false)
+  expect(next.room.returningKey(2, 1)).toBeUndefined()
   const returning = await guestTicket(identity.code, 2)
   expect(returning).toEqual({ ...ticket, confirmed: true })
   next.join(1, returning.credential, true)

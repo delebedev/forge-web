@@ -2,6 +2,8 @@ import { afterEach, beforeEach, expect, jest, mock, test } from 'bun:test'
 import { forwardPacket, readForwardPacket } from '@contract/forward-wire'
 import { TABLE_CLOSE } from '@contract/table-wire'
 import { triesEvery } from './relay-return'
+import { NearbyPair, type PairProgress } from './nearby-pair'
+import { makeCode, readCode, CodeReader } from './nearby-code'
 import { NearbyLink } from './nearby-link'
 
 class Socket {
@@ -289,4 +291,156 @@ test('a forwarded leave uses the same host confirmation', () => {
   expect(forget).not.toHaveBeenCalled()
   guest.socket.onclose({ code: TABLE_CLOSE.left })
   expect(forget).toHaveBeenCalledTimes(1)
+})
+
+const scope = { table: 'a'.repeat(40), game: 3, seat: 2, credential: 'b'.repeat(32) }
+
+test('a scan accepts out-of-order frames and duplicates, never mixing seats, games or attempts', async () => {
+  const text = 'offer ' + Array.from({ length: 32 }, () => crypto.randomUUID()).join(' ')
+  const { frames, id } = await makeCode(scope, text)
+  expect(frames.length).toBeGreaterThan(1)
+  const other = await makeCode(scope, 'another')
+  const reader = new CodeReader()
+  expect(reader.read('FN1.' + id + '.33.0.A').code).toBeUndefined()
+  expect(reader.read('FN1.' + id + '.1.1.A').code).toBeUndefined()
+  expect(reader.read(frames.at(-1)!).code).toBeUndefined()
+  expect(reader.read(other.frames[0]!).code).toBeUndefined()
+  const code = frames
+    .reverse()
+    .map((f) => reader.read(f))
+    .at(-1)!.code!
+  expect(await readCode(scope, code)).toBe(text)
+  for (const change of [
+    { game: 4 },
+    { seat: 3 },
+    { table: 'c'.repeat(40) },
+    { credential: 'd'.repeat(32) },
+  ]) {
+    expect(
+      await readCode({ ...scope, ...change }, code).then(
+        () => false,
+        () => true,
+      ),
+    ).toBe(true)
+  }
+  const reply = await makeCode(scope, 'answer', id)
+  const answer = new CodeReader().read(reply.frames[0]!).code!
+  expect(
+    await readCode(scope, answer).then(
+      () => false,
+      () => true,
+    ),
+  ).toBe(true)
+  expect(
+    await readCode(scope, answer, other.id).then(
+      () => false,
+      () => true,
+    ),
+  ).toBe(true)
+  expect(await readCode(scope, answer, id)).toBe('answer')
+  expect(
+    await makeCode(scope, 'x'.repeat(60001)).then(
+      () => false,
+      () => true,
+    ),
+  ).toBe(true)
+})
+
+function progress() {
+  const frames = Promise.withResolvers<string[]>()
+  const show = mock((step: PairProgress) => {
+    if (Array.isArray(step)) {
+      frames.resolve(step)
+    }
+    if (step === 'failed') {
+      frames.reject(new Error('Pair failed'))
+    }
+  })
+  return { frames: frames.promise, show }
+}
+
+test('two scans resume a dropped guest, leave the other socket alone and retry after direct loss', async () => {
+  const host = open(true)
+  const guest = open(false)
+  guest.socket.onclose({ code: 1006 })
+  const offer = progress()
+  const reply = progress()
+  let peer: number | undefined
+  const first = new NearbyPair(scope, true, offer.show, (channel) => {
+    peer = host.link.resume(channel)
+    return peer !== undefined
+  })
+  const second = new NearbyPair(
+    scope,
+    false,
+    reply.show,
+    (channel) => guest.link.resume(channel) !== undefined,
+  )
+  expect(Peer.peers).toHaveLength(1)
+  for (const frame of await offer.frames) {
+    second.scan(frame)
+  }
+  for (const frame of await reply.frames) {
+    first.scan(frame)
+  }
+  const [a, b] = Peer.peers as [Peer, Peer]
+  // Opening the offerer's channel is possible only once it has accepted the answer.
+  const accepted = Promise.withResolvers<void>()
+  a.setRemoteDescription = async () => accepted.resolve()
+  await accepted.promise
+  a.channel.readyState = 'open'
+  a.channel.onopen()
+  b.ondatachannel({ channel: b.channel })
+  first.close()
+  second.close()
+  expect(peer).toBe(2)
+  const data = Uint8Array.of(1, 9)
+  host.link.send(1, data)
+  expect(host.socket.take().peer).toBe(1)
+  host.link.send(2, data)
+  a.deliver(b)
+  expect(guest.on.packet).toHaveBeenCalledWith(0, data)
+  guest.link.send(0, data)
+  b.deliver(a)
+  expect(host.on.packet).toHaveBeenCalledWith(2, data)
+  b.channel.onclose()
+  expect(guest.on.retrying).toHaveBeenCalledTimes(2)
+  expect(Socket.last).not.toBe(guest.socket)
+})
+
+test('a cancelled or expired scan closes its peer', () => {
+  const show = mock((_step: PairProgress) => {})
+  const unused = mock(() => false)
+  const cancelled = new NearbyPair(scope, true, show, unused)
+  cancelled.close()
+  const expired = new NearbyPair(scope, true, show, unused)
+  jest.advanceTimersByTime(90000)
+  expect(show.mock.calls).toEqual([['failed']])
+  expect(Peer.peers.every((p) => p.close.mock.calls.length === 1)).toBe(true)
+  expect(unused).not.toHaveBeenCalled()
+  expired.close()
+})
+
+test('a guest keeps the socket when it returns before the scanned channel opens', async () => {
+  const guest = open(false)
+  guest.socket.onclose({ code: 1006 })
+  const reply = progress()
+  const pair = new NearbyPair(
+    scope,
+    false,
+    reply.show,
+    (channel) => guest.link.resume(channel) !== undefined,
+  )
+  const offer = await makeCode(scope, 'offer')
+  pair.scan(offer.frames[0]!)
+  await reply.frames
+  jest.advanceTimersByTime(500)
+  expect(Socket.last).not.toBe(guest.socket)
+  Socket.last.event({ type: 'ready' })
+  const peer = Peer.peers[0]!
+  peer.ondatachannel({ channel: peer.channel })
+  expect(peer.close).toHaveBeenCalledTimes(1)
+  expect(reply.show).toHaveBeenLastCalledWith('failed')
+  expect(guest.link.send(0, Uint8Array.of(1, 2))).toBe(true)
+  expect(Socket.last.take().peer).toBe(0)
 })

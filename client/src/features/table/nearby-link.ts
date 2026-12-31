@@ -2,6 +2,7 @@
 import { FORWARD_HOST } from '@contract/forward-wire'
 import type { TableCloseReason } from '@contract/table-wire'
 import { ForwardLink, type ForwardHandlers } from './forward-link'
+import type { NearbyChannel } from './nearby-channel'
 import { NearbyRoute } from './nearby-route'
 import { seatReleased, type NearbyStatus, type TableLinkEnd } from './session'
 
@@ -122,9 +123,24 @@ export class NearbyLink {
     this.on.nearby({ state: this.attempted ? 'fallback' : 'available', count })
   }
 
-  private attach(peer: number, wire: number) {
+  /** A normal reconnect that already reached the relay wins over a scan. */
+  resume(channel: NearbyChannel) {
+    if (this.leaving || (!this.host && this.routes.has(FORWARD_HOST))) {
+      return
+    }
+    const peer = this.host ? this.next++ : FORWARD_HOST
+    if (!this.host) {
+      this.relay.close()
+    }
+    this.attach(peer).resume(channel)
+    this.status()
+    return peer
+  }
+
+  private attach(peer: number, wire?: number) {
     const route = new NearbyRoute(this.host, {
-      relay: (data) => this.wires.get(wire) === peer && this.relay.send(wire, data),
+      relay: (data) =>
+        wire !== undefined && this.wires.get(wire) === peer && this.relay.send(wire, data),
       receive: (data) => {
         if (!this.leaving) {
           this.on.packet(peer, data)
@@ -132,7 +148,7 @@ export class NearbyLink {
       },
       canAnswer: () => this.allowed && this.on.canAnswer(peer),
       changed: () => {
-        if (route.direct && !this.host) {
+        if (wire !== undefined && route.direct && !this.host) {
           // Only the host keeps listening for invitations.
           this.wires.delete(wire)
           this.relay.close()
@@ -159,7 +175,10 @@ export class NearbyLink {
       },
     })
     this.routes.set(peer, route)
-    this.wires.set(wire, peer)
+    if (wire !== undefined) {
+      this.wires.set(wire, peer)
+    }
+    return route
   }
 
   private detach(peer: number, reason?: TableCloseReason) {

@@ -85,6 +85,14 @@ A failed attempt before the switch leaves the table on its existing route. A los
 uses the guest's existing ticket to rejoin through the server and receive the current decision.
 Do not resend pending moves. This design allows mixed tables and avoids sending two copies of a move.
 
+During a game, two open boards can also recover a missing seat without reaching the service.
+The host opens **Forge Nearby** in Board options or the connection notice and chooses the
+missing player. The guest opens it in the notice and scans the host's code. The host scans
+the reply. Each player opts in for this attempt, independently of the lobby setting.
+The existing seat ticket authenticates the exchange. The host checks the seat is still away
+before connecting it to the current game. A working connection needs no replacement.
+Keep automatic retries running during the scan and stop the camera on dismissal or backgrounding.
+
 The host remains responsible for seats, the save and the game. A healthy direct pair can keep
 playing through an outage. New joins and recovery after a page closes still need the service.
 A shared Wi-Fi name alone does not establish reachability. The network may isolate clients.

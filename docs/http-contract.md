@@ -149,6 +149,24 @@ smaller of 16 KiB and the negotiated limit. The header holds the total byte leng
 as two big-endian unsigned 32-bit integers. One-byte frames 1 and 2 are ping and pong. A partial
 packet belongs to one channel only. A new channel never finishes another channel's packet.
 
+#### Returning by camera
+
+In a running host-owned game the two browsers can exchange descriptions without a socket.
+The host offers and the guest answers. Each uses gzip on at most 60,000 UTF-8 bytes of SDP
+and Web Crypto AES-GCM with the 32 ASCII bytes of the guest ticket and a fresh 12-byte IV.
+Additional data is UTF-8 JSON of
+`["forge-nearby-1", origin, tableCode, seatNumber, gameNumber, replyTo]`.
+The offer uses null for `replyTo`. The answer uses the base64 IV of the offer.
+
+Each QR carries `FN1.iv.count.index.chunk` with the base64 IV, decimal part count and
+zero-based index, and up to 420 characters of the base64 ciphertext including its tag.
+Collect up to 32 parts for a single IV and count, authenticate before decompressing and
+limit decoded bytes as above. Never log codes. A live attempt lasts at most 90 seconds.
+
+There is no socket queue to drain for a disconnected seat. Once the channel opens the host
+rechecks ownership, assigns a fresh route and sends the normal table view and game projection.
+Ordinary reconnection can still succeed while scanning. Closing a scan leaves that route alone.
+
 ### Relay-owned table
 
 The [table relay](../server/multiplayer/tables/relay.ts) handles existing 32-character invitations
