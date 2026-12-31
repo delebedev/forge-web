@@ -12,7 +12,6 @@ import { installCardIndexForTest } from '@shared/cards/card-index'
 import { testCardIndex } from '@shared/cards/card-index-test-fixtures'
 import { WhatsNewProvider } from '@features/whats-new/WhatsNewController'
 import { RouterProvider } from '@shared/router'
-import { NeedsDesktop } from './NeedsDesktop'
 import { OpenTable } from './OpenTable'
 import { ending } from './TableEnd'
 import { TablePage } from './TablePage'
@@ -410,9 +409,13 @@ export const WaitsForTheHost: Story = {
 }
 
 export const HostAway: Story = {
-  args: { view: viewOf(tableOf([ana({ connected: false }), ben(), cleo()], { you: 2 })) },
+  args: {
+    view: viewOf(
+      tableOf([ana({ connected: false }), ben(), cleo()], { you: 2, hostGraceMs: 600_000 }),
+    ),
+  },
   play: async () => {
-    await expect(screen.getByText(/Waiting for Ana to reconnect/)).toBeVisible()
+    await expect(screen.getByText(/The table closes after 10 minutes/)).toBeVisible()
   },
 }
 
@@ -695,6 +698,23 @@ export const OpenATableInFirefox: Story = {
   },
 }
 
+/** A phone or tablet may host, and its player learns what keeps the game going. */
+export const OpenATableOnAPhone: Story = {
+  render: opens.render,
+  beforeEach: () => {
+    const agent = spyOn(navigator, 'userAgent', 'get').mockReturnValue(
+      'Mozilla/5.0 (Linux; Android 16; K) AppleWebKit/537.36 Chrome/143.0.0.0 Mobile Safari/537.36',
+    )
+    return () => agent.mockRestore()
+  },
+  play: async () => {
+    for (const format of [/Constructed/, /Limited/, /Commander/]) {
+      await userEvent.click(screen.getByRole('radio', { name: format }))
+      await expect(screen.getByText(/hosting on a phone or tablet/)).toBeVisible()
+    }
+  },
+}
+
 const busy = open({ problem: 'busy', code: 'b'.repeat(32) })
 export const AlreadyHosting: Story = {
   render: busy.render,
@@ -705,5 +725,3 @@ export const AlreadyHosting: Story = {
     await expect(busy.onCreated).toHaveBeenCalledWith('b'.repeat(32))
   },
 }
-
-export const DesktopOnly: Story = { render: () => <NeedsDesktop /> }

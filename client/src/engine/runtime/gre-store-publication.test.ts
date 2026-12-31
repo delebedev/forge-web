@@ -14,7 +14,11 @@ import {
   IdType,
   OrderingType,
   GREMessageType,
+  GameStage,
+  MatchScope,
   PlayerStatus,
+  ResultReason,
+  ResultType,
   type GREToClientMessage,
 } from '@engine/generated/gre'
 import { FakeSource } from '../testing/fake-source'
@@ -32,6 +36,60 @@ async function publicationHarness() {
   store.attachSource(source)
   return { store, source }
 }
+
+test.each([
+  { affectedSeat: 2, winner: 1, reason: 'SBA_Poison' },
+  { affectedSeat: 1, winner: 2, reason: 'SBA_DrawFromEmptyLib' },
+])(
+  'the settled result keeps the affected seat’s $reason cause',
+  async ({ affectedSeat, winner, reason }) => {
+    const { store, source } = await publicationHarness()
+    const game = {
+      scope: MatchScope.Game,
+      result: ResultType.WinLoss,
+      winningTeamId: winner,
+      reason: ResultReason.Game,
+    }
+    const match = { ...game, scope: MatchScope.Match }
+    const sink = source.sink!
+    const results: unknown[] = []
+    const unsubscribe = store.subscribe(() => {
+      const { outcome, lossReasons } = store.snapshot()
+      results.push({ outcome, lossReasons })
+    })
+    sink.onBatch({
+      byteLength: 0,
+      messages: [
+        fullGameState(1, {}),
+        diffGameState(2, {
+          gameInfo: { stage: GameStage.GameOver, results: [game] },
+          persistentAnnotations: [
+            {
+              id: 17,
+              type: [AnnotationType.LossOfGame],
+              affectedIds: [affectedSeat],
+              details: [{ key: 'reason', valueString: [reason] }],
+            },
+          ],
+        }),
+        diffGameState(3, { gameInfo: { stage: GameStage.GameOver, results: [game, match] } }),
+        { type: GREMessageType.IntermissionReq, intermissionReq: { result: match } },
+      ],
+    })
+    expect(results.at(-1)).toMatchObject({
+      outcome: { winningTeamId: winner },
+      lossReasons: { [affectedSeat]: reason },
+    })
+
+    sink.onReset?.()
+    sink.onBatch({
+      byteLength: 0,
+      messages: [fullGameState(1, { gameInfo: { stage: GameStage.GameOver, results: [game] } })],
+    })
+    expect(store.snapshot().lossReasons).toEqual({})
+    unsubscribe()
+  },
+)
 
 test('gameplay log publishes through the frame fold and clears with source reset', async () => {
   const { store, source } = await publicationHarness()

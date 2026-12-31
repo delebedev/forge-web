@@ -1,6 +1,11 @@
 import { afterEach, expect, spyOn, test } from 'bun:test'
 import { createHash } from 'node:crypto'
-import { HOST_GRACE_MS, TABLE_CLOSE, TABLE_FRAME } from '../../contract/table-wire.ts'
+import {
+  HOST_GRACE_MS,
+  LOBBY_GRACE_MS,
+  TABLE_CLOSE,
+  TABLE_FRAME,
+} from '../../contract/table-wire.ts'
 import { Logger } from '../../platform/log.ts'
 import { relayClock, type RelayClock } from '../test/relay-clock.ts'
 import {
@@ -69,6 +74,36 @@ test('a host page back within the minute keeps the game; a minute away closes th
   const unused = await create(cookies[1]!)
   clock.advance(HOST_GRACE_MS)
   expect(await connect(unused, cookies[1]!).ended()).toBe('gone')
+})
+
+test('before and between games the host has ten minutes to come back', async () => {
+  clock = relayClock()
+  start()
+  const { code, cookies, host, hostPage, guests } = await seated(1)
+  const guest = guests[0]!
+  await drop(host, 1, guest)
+  expect(await guest.sync()).toMatchObject({ stage: 'lobby', hostGraceMs: LOBBY_GRACE_MS })
+  await pass(clock, LOBBY_GRACE_MS - 1, guest)
+
+  const back = connect(code, cookies[0]!, { page: hostPage })
+  await back.say({ type: 'start' }, { type: 'started', game: 1 })
+  await back.say({ type: 'finished', game: 1, winner: 2 })
+  await drop(back, 1, guest)
+  await pass(clock, LOBBY_GRACE_MS - 1, guest)
+  expect(await guest.sync()).toMatchObject({ stage: 'lobby', game: 1 })
+  clock.advance(1)
+  expect(await guest.ended()).toBe('hostLeft')
+})
+
+test('a stop for no running game changes nothing and is answered, for host and guest', async () => {
+  start()
+  const { host, guests } = await playing(1)
+  for (const page of [host, guests[0]!]) {
+    const before = await page.sync()
+    const { length } = page.texts
+    expect(await page.say({ type: 'stop', game: 0xffffffff })).toEqual(before)
+    expect(page.texts).toHaveLength(length + 1)
+  }
 })
 
 test('a silent connection is dropped after two unanswered pings', async () => {
@@ -143,7 +178,8 @@ test('the log says when each game starts and ends, and what is open then', async
   host.ws.send(CLOSE)
   await host.closed
   const table = expect.stringMatching(/^[0-9a-f]{8}$/)
-  const everybody = { table, open: 2, connected: 5 }
+  const said = { table, hostDevice: 'unknown', guestDevices: 'unknown,unknown' }
+  const everybody = { ...said, open: 2, connected: 5 }
   expect(info.mock.calls.filter(([message]) => message.startsWith('Table game'))).toEqual([
     ['Table game started', { ...everybody, game: 1, how: undefined, inGame: 1 }],
     ['Table game ended', { ...everybody, game: 1, how: 'won', inGame: 0 }],
@@ -152,7 +188,29 @@ test('the log says when each game starts and ends, and what is open then', async
     ['Table game started', { ...everybody, game: 3, how: undefined, inGame: 1 }],
     ['Table game ended', { ...everybody, game: 3, how: 'failed', inGame: 0 }],
     ['Table game started', { ...everybody, game: 4, how: undefined, inGame: 1 }],
-    ['Table game ended', { table, open: 1, connected: 2, game: 4, how: 'host-closed', inGame: 0 }],
+    [
+      'Table game ended',
+      { ...said, open: 1, connected: 2, game: 4, how: 'host-closed', inGame: 0 },
+    ],
+  ])
+})
+
+test('the log says what kind of device each person came with, once each', async () => {
+  start()
+  using info = spyOn(Logger.prototype, 'info').mockImplementation(() => {})
+  const cookies = await Promise.all([browser(), browser(), browser()])
+  const code = await create(cookies[0]!)
+  const host = connect(code, cookies[0]!, { device: 'phone' })
+  await host.sync()
+  await connect(code, cookies[1]!, { device: 'tablet' }).sync()
+  await connect(code, cookies[1]!, { device: 'tablet' }).sync()
+  // Anything but the three classes is not kept.
+  await connect(code, cookies[2]!, { device: 'iPhone 17' }).sync()
+  host.ws.send(CLOSE)
+  await host.closed
+  expect(info.mock.calls).toContainEqual([
+    'Table closed',
+    expect.objectContaining({ guests: 2, hostDevice: 'phone', guestDevices: 'tablet,unknown' }),
   ])
 })
 
@@ -179,6 +237,8 @@ test('the log has one line per table without codes, names, lists, cookies or add
         stage: 'playing',
         games: 1,
         guests: 2,
+        hostDevice: 'unknown',
+        guestDevices: 'unknown,unknown',
         rejoins: 1,
         durationS: 0,
         messages: 10,

@@ -41,7 +41,7 @@ export function OpenTable({
   const [together, setTogether] = useState(true)
   const shared = format === 'draft' && together && pod
   const opened = shared ? shared.onCreated : onCreated
-  const hint = format === 'commander' && browserHint('four-player-table')
+  const hint = browserHint(format === 'commander' ? 'four-player-table' : 'table')
   const [name, setName] = useState('')
   const [opening, setOpening] = useState(false)
   const [failure, setFailure] = useState<Extract<CreateTableResult, { problem: unknown }>>()

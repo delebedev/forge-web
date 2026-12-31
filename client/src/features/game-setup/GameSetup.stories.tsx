@@ -14,6 +14,7 @@ export default {
   argTypes: { userAgent: { table: { disable: true } } },
   beforeEach: ({ args }) => {
     const agent = spyOn(navigator, 'userAgent', 'get').mockReturnValue(args.userAgent)
+    const touch = spyOn(navigator, 'maxTouchPoints', 'get').mockReturnValue(5)
     const real = window.fetch
     const request = spyOn(window, 'fetch').mockImplementation(async (input, init) =>
       String(input) === '/api/friends/availability'
@@ -21,6 +22,7 @@ export default {
         : real.call(window, input, init),
     )
     return () => {
+      touch.mockRestore()
       agent.mockRestore()
       request.mockRestore()
     }
@@ -56,12 +58,41 @@ export const IphoneSafari26: Story = {
 export const IpadSafari26: Story = {
   args: {
     userAgent:
-      'Mozilla/5.0 (iPad; CPU OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.1 Mobile/15E148 Safari/604.1',
+      'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.1 Mobile/15E148 Safari/604.1',
   },
   parameters: { modes: { tablet: { viewport: { width: 820, height: 1180 } } } },
   play: async () => {
     await expect(screen.getByText(/update to iPadOS 27, that helps/)).toBeVisible()
   },
+}
+
+const fourPlayers: Story['play'] = async () => {
+  const install = { name: /Add to Home Screen/ }
+  await expect(screen.queryByRole('button', install)).toBeNull()
+  await userEvent.click(screen.getByRole('button', { name: 'Four players' }))
+  await expect(screen.getByText(/improving the four-player board/)).toBeVisible()
+  await userEvent.click(screen.getByRole('button', install))
+  await expect(await screen.findByRole('dialog', { name: 'Install Forge' })).toBeVisible()
+  await userEvent.click(screen.getByRole('button', { name: 'Close' }))
+  await expect(screen.getByRole('button', { name: 'Start game' })).toBeEnabled()
+}
+
+export const FourPlayersOnAPhone: Story = {
+  args: {
+    userAgent:
+      'Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.0 Mobile/15E148 Safari/604.1',
+  },
+  parameters: { modes: { phone: { viewport: { width: 390, height: 844 } } } },
+  play: fourPlayers,
+}
+
+export const FourPlayersOnATablet: Story = {
+  args: {
+    userAgent:
+      'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.0 Mobile/15E148 Safari/604.1',
+  },
+  parameters: { modes: { tablet: { viewport: { width: 820, height: 1180 } } } },
+  play: fourPlayers,
 }
 
 /** Only the four-player game is slow in Firefox, so a duel says nothing. */

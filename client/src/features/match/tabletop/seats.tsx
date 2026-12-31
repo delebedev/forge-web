@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { createPortal } from 'react-dom'
 import { ManaPool } from '@features/match/board/ManaPool'
@@ -194,16 +195,45 @@ export function ZoneList({ scene, seat, inspect, hideArt }: SeatProps) {
     ['Dungeon', info.dungeon.length, info.dungeon],
     ['Emblems', info.emblems.length, info.emblems],
   ] as const
+  const [selected, select] = useState('Hand')
+  const list = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const dialog = list.current?.closest('dialog')
+    function reset() {
+      select('Hand')
+    }
+    dialog?.addEventListener('close', reset)
+    return () => dialog?.removeEventListener('close', reset)
+  }, [])
+  const visible = zones.filter(
+    ([name, count]) => count || ['Hand', 'Library', 'Graveyard', 'Exile'].includes(name),
+  )
+  const tabs = visible.map(([name, count]) => ({ name: String(name), count }))
+  if (scene.history?.length) {
+    tabs.push({ name: 'Recent', count: scene.history.length })
+  }
+  const active = tabs.some((t) => t.name === selected) ? selected : 'Hand'
   return (
-    <div data-list={seat}>
-      {zones.map(([name, count, cards]) => {
-        if (!count && ['Command zone', 'Emblems', 'Dungeon', 'Sideboard'].includes(name)) {
-          return null
-        }
+    <div data-list={seat} ref={list}>
+      <nav aria-label="Zones">
+        {tabs.map(({ name, count }) => (
+          <button
+            key={name}
+            type="button"
+            aria-pressed={name === active}
+            onClick={() => select(name)}
+          >
+            {name === 'Library' ? 'Deck' : name === 'Command zone' ? 'Command' : name}{' '}
+            <b>{count}</b>
+          </button>
+        ))}
+      </nav>
+      {visible.map(([name, count, cards]) => {
         const zone = name === 'Command zone' ? 'command' : name.toLowerCase()
         return (
           <section
             key={zone}
+            data-current={active === name || undefined}
             data-hand={name === 'Hand' || undefined}
             data-zone={name === 'Hand' || name === 'Library' ? undefined : zone}
             data-owner={mine ? 'self' : 'opponent'}
@@ -213,6 +243,19 @@ export function ZoneList({ scene, seat, inspect, hideArt }: SeatProps) {
               <span>{name}</span>
               <b>{count}</b>
             </h3>
+            {(!count || !cards.length || (name === 'Hand' && cards.length < count)) && (
+              <p className="zone-note">
+                {!count
+                  ? 'Empty'
+                  : name === 'Library'
+                    ? 'The top card is hidden.'
+                    : name === 'Hand'
+                      ? cards.length
+                        ? 'Only revealed cards are shown.'
+                        : 'No cards revealed.'
+                      : 'No visible cards.'}
+              </p>
+            )}
             {cards.map((c) => (
               <button
                 key={c.id}
@@ -235,7 +278,7 @@ export function ZoneList({ scene, seat, inspect, hideArt }: SeatProps) {
       })}
       {progress?.completed.length ? <p>Completed · {progress.completed.join(', ')}</p> : null}
       {scene.history?.length ? (
-        <section className="recent">
+        <section className="recent" data-current={active === 'Recent' || undefined}>
           <h2>Recent plays</h2>
           {[...scene.history].reverse().map((entry) => (
             <p key={entry.id}>

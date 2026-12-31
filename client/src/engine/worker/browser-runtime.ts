@@ -1,3 +1,4 @@
+import type { Device } from '@contract/table-wire'
 import type { BrowserFailureDiagnostic, BrowserFailureStage } from '@shared/observability/analytics'
 
 /** The device class `engine-unsupported` reports, so telemetry can split phones and tablets from desktops. */
@@ -135,6 +136,20 @@ export function desktopBrowser(
     return false
   }
   return !(desktopModeIpad(nav) || ((nav.maxTouchPoints ?? 0) > 1 && coarsePointer()))
+}
+
+export const phoneScreen = (screen: { width: number; height: number } | undefined) =>
+  !!screen && Math.min(screen.width, screen.height) < 600
+
+/** What a private table's log says about this device: nothing finer than these three. */
+export function deviceClass(
+  nav: DeviceNavigator = globalThis.navigator,
+  screen: { width: number; height: number } | undefined = globalThis.screen,
+): Device {
+  if (desktopBrowser(nav)) {
+    return 'desktop'
+  }
+  return phoneScreen(screen) ? 'phone' : 'tablet'
 }
 
 /** Whether this is iPadOS asking for desktop sites: a Macintosh user agent with touch points. */

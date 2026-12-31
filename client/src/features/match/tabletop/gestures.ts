@@ -31,7 +31,7 @@ type Input = {
   readonly feedback: Pick<ReturnType<typeof createFeedback>, 'touch' | 'lift' | 'retreat'>
   readonly looking: boolean
   name(id: number): string
-  activate(id: number): void
+  activate(id: number, direct?: boolean): void
   spell(id: number, target: boolean): void
   inspect(id: number): void
   optionsFor(id: number): number[]
@@ -214,6 +214,18 @@ export function bindGestures(byId: ById, input: Input, signal: AbortSignal) {
     return card && input.optionsFor(p.id).includes(Number(card.dataset['id'])) ? card : null
   }
 
+  function dropBounds() {
+    const r = field.getBoundingClientRect()
+    if (!game.hasAttribute('data-magnified')) {
+      return r
+    }
+    const table = byId('table').getBoundingClientRect()
+    const left = Math.max(r.left, table.left)
+    const top = Math.max(r.top, table.top)
+    const bottom = Math.min(r.bottom, table.bottom, byId('hand').getBoundingClientRect().top)
+    return new DOMRect(left, top, Math.min(r.right, table.right) - left, bottom - top)
+  }
+
   function canDrop(p: Gesture, x: number, y: number) {
     const r = p.field
     return (
@@ -292,7 +304,7 @@ export function bindGestures(byId: ById, input: Input, signal: AbortSignal) {
       el,
       x: event.clientX,
       y: event.clientY,
-      field: field.getBoundingClientRect(),
+      field: dropBounds(),
       slot: 0,
       pointer: event.pointerId,
       startX: event.clientX,
@@ -316,7 +328,7 @@ export function bindGestures(byId: ById, input: Input, signal: AbortSignal) {
         return { el, x: r.left + r.width / 2 }
       })
       current.slot = current.hand.find((slot) => slot.el === el)!.x
-      current.field = field.getBoundingClientRect()
+      current.field = dropBounds()
       input.world.move(current)
     } else {
       input.feedback.touch()
@@ -397,7 +409,7 @@ export function bindGestures(byId: ById, input: Input, signal: AbortSignal) {
       }
       releaseGesture()
       if (!p.drag || play) {
-        input.activate(p.id)
+        input.activate(p.id, play || event.pointerType !== 'touch')
       }
       return
     }
@@ -406,7 +418,7 @@ export function bindGestures(byId: ById, input: Input, signal: AbortSignal) {
       : hit(event.clientX, event.clientY)
     releaseGesture()
     if (!p.drag && !p.ignoreTap && dropped === p.el) {
-      input.activate(p.id)
+      input.activate(p.id, event.pointerType !== 'touch')
     } else if (p.drag && dropped && p.hover === dropped) {
       const to =
         !input.scene.seats.length && dropped.id === 'opponent'
@@ -433,7 +445,7 @@ export function bindGestures(byId: ById, input: Input, signal: AbortSignal) {
       const id = Number(el.dataset['stackId'])
       input.spell(id, canTargetSpell(id))
     } else if (el) {
-      input.activate(Number(el.dataset['id']))
+      input.activate(Number(el.dataset['id']), true)
     }
   })
   game.addEventListener('pointercancel', cancelGesture)
@@ -441,6 +453,7 @@ export function bindGestures(byId: ById, input: Input, signal: AbortSignal) {
   window.addEventListener('blur', reset, { signal })
   return {
     release: reset,
+    cancelGesture,
     resize(entries?: ResizeObserverEntry[]) {
       // A departing seat resizes the far lanes on every animation frame.
       // Only cancel a press if its own lane or the whole battlefield moved.

@@ -181,6 +181,10 @@ export const Midgame: Story = {
     await userEvent.click(within(dialog).getByRole('button', { name: 'Return to table' }))
     await expect(canvas.queryByRole('dialog')).toBeNull()
     await userEvent.click(canvas.getByRole('button', { name: /^Your zones,/ }))
+    const graveyard = canvas.queryByRole('button', { name: /^Graveyard 2$/ })
+    if (graveyard) {
+      await userEvent.click(graveyard)
+    }
     await expect(
       within(
         root.querySelector<HTMLElement>('[data-owner="self"][data-zone="graveyard"]')!,

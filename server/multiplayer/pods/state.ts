@@ -1,6 +1,6 @@
 import type { ServerWebSocket } from 'bun'
 import type { PodState } from '../../contract/pod-wire.ts'
-import type { TableDeck } from '../../contract/table-wire.ts'
+import type { Device, TableDeck } from '../../contract/table-wire.ts'
 import { sendOrClose, type SocketUse } from '../access.ts'
 import type { Draft } from './draft.ts'
 import type { ReservedDuel } from '../tables/relay.ts'
@@ -38,6 +38,9 @@ export interface Pod {
   /** Times somebody took a seat who did not have one, and the most seated at once. */
   guests: number
   peak: number
+  /** For the log. Guests in the order they took a seat. */
+  hostDevice: Device
+  guestDevices: Device[]
   /** Games dealt between two of its players. */
   games: number
   grace?: ReturnType<typeof setTimeout>
@@ -48,6 +51,7 @@ export interface PodSocketData extends SocketUse {
   code: string
   browserId: string
   page: string | null
+  device: Device
   place: { pod: Pod; person: Person } | null
 }
 

@@ -59,8 +59,9 @@ projection and the outstanding decision, without replaying inputs. The host can 
 is away. Leaving for good, or being removed during a game, concedes for that player and the others
 play on. Afterwards everybody is back in the lobby with their seats and decks.
 
-A host whose connection drops has 60 seconds to return before the table closes. The game lives in
-the host's page: a reload loses it, and the table goes back to the lobby.
+A host whose connection drops has 60 seconds to return before the table closes. Before and between
+games it is 10 minutes, because a phone can drop the connection while its host sends the invite, and nobody
+is kept from a game. The game lives in the host's page: a reload loses it, and the table goes back to the lobby.
 
 ## Alternatives
 
@@ -107,5 +108,9 @@ for pages and links from before tables had a lobby, then were removed.
 The [server's settings](../deployment.md#what-one-server-needs) name the one origin that may use the relay. The
 homepage and the app menu offer Play with a friend. The availability check creates no session. Only
 opening the private game page sets a browser cookie. An empty setting hides the entry and disables
-the relay. Tables need a desktop browser. There is no public directory, spectator mode, chat or
-matchmaking.
+the relay. There is no public directory, spectator mode, chat or matchmaking.
+
+Any device may host or join, phones and tablets included. The game still runs in the host's page, and
+a phone stops a page whose screen locks or that is left for another app. So the form that opens a table
+or a draft tells a phone or tablet host that the connection may be unstable, and to keep the page open
+and the screen on. It warns and never refuses.

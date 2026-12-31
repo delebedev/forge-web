@@ -10,7 +10,9 @@ import {
   type PodCommand,
 } from '../../contract/pod-wire.ts'
 import {
+  DeviceSchema,
   HOST_GRACE_MS,
+  LOBBY_GRACE_MS,
   RelayPageSchema,
   TABLE_CLOSE,
   type TableCloseReason,
@@ -94,6 +96,12 @@ function stageOf({ draft, duels }: Pod): Stage {
   return [...duels].some(({ table }) => table.playing()) ? 'playing' : 'building'
 }
 
+/** Before the draft, and after it while no pair plays, a pod waits for its host like a table's lobby. */
+function graceFor(pod: Pod): number {
+  const stage = stageOf(pod)
+  return stage === 'lobby' || stage === 'building' ? LOBBY_GRACE_MS : HOST_GRACE_MS
+}
+
 export class PodRelay {
   private readonly pods = new Map<string, Pod>()
   private timer?: ReturnType<typeof setInterval>
@@ -110,7 +118,7 @@ export class PodRelay {
 
   restore(saved: readonly Pod[]) {
     for (const pod of saved) {
-      this.add(pod, RESTART_GRACE_MS)
+      this.add(pod, Math.max(RESTART_GRACE_MS, graceFor(pod)))
     }
     log.info('Pods restored', { restored: saved.length, open: this.pods.size })
   }
@@ -150,6 +158,8 @@ export class PodRelay {
             duels: new Set(),
             createdAt: Date.now(),
             guests: 0,
+            hostDevice: 'unknown',
+            guestDevices: [],
             peak: 1,
             games: 0,
           }
@@ -175,6 +185,7 @@ export class PodRelay {
       code,
       browserId,
       page: page.success && url.searchParams.get('v') === String(POD_VERSION) ? page.data : null,
+      device: DeviceSchema.parse(url.searchParams.get('device')),
       place: null,
       ...socketUse(Date.now()),
     }
@@ -182,7 +193,7 @@ export class PodRelay {
   }
 
   open(socket: PodSocket) {
-    const { code, browserId, page } = socket.data
+    const { code, browserId, page, device } = socket.data
     if (page === null) {
       return refuse(socket, 'protocol')
     }
@@ -206,6 +217,7 @@ export class PodRelay {
       person = personAt(browserId, nameFor(pod, browserId, `Player ${seat + 1}`), seat)
       pod.people.set(browserId, person)
       pod.guests++
+      pod.guestDevices.push(device)
       pod.peak = Math.max(pod.peak, pod.people.size)
     }
     // Both links belong to the page running the worker. Losing either is not a reload.
@@ -215,6 +227,9 @@ export class PodRelay {
       return refuse(socket, 'hosting')
     }
     if (person === pod.host) {
+      if (pod.hostDevice === 'unknown') {
+        pod.hostDevice = device
+      }
       clearTimeout(pod.grace)
     }
     if (person.socket === null && pod.draft === null) {
@@ -262,7 +277,7 @@ export class PodRelay {
       pod.revision++
     }
     if (person === pod.host) {
-      this.awaitHost(pod)
+      this.awaitHost(pod, graceFor(pod))
     }
     publish(pod)
   }
@@ -290,7 +305,7 @@ export class PodRelay {
     }
   }
 
-  private add(pod: Pod, grace?: number) {
+  private add(pod: Pod, grace = HOST_GRACE_MS) {
     this.pods.set(pod.code, pod)
     this.awaitHost(pod, grace)
     this.timer ??= setInterval(() => this.pingAll(), PING_MS).unref()
@@ -478,9 +493,16 @@ export class PodRelay {
     hangUp(person, why)
   }
 
-  private awaitHost(pod: Pod, grace = HOST_GRACE_MS) {
+  private awaitHost(pod: Pod, grace: number, waited = 0) {
     clearTimeout(pod.grace)
-    pod.grace = setTimeout(() => this.end(pod, 'host-gone', 'hostLeft'), grace).unref()
+    pod.grace = setTimeout(() => {
+      // Another pair's game may have ended while the host was away.
+      if (pod.draft !== null && graceFor(pod) > grace) {
+        this.awaitHost(pod, graceFor(pod), grace)
+      } else {
+        this.end(pod, 'host-gone', 'hostLeft')
+      }
+    }, grace - waited).unref()
   }
 
   private pingAll() {
@@ -504,6 +526,8 @@ export class PodRelay {
       host: browserLogId(pod.host.browserId),
       stage,
       guests: pod.guests,
+      hostDevice: pod.hostDevice,
+      guestDevices: pod.guestDevices.join(),
       peak: pod.peak,
       computers: pod.draft === null ? undefined : POD_SIZE - pod.draft.checkpoint.humans.length,
       picks: pod.draft?.checkpoint.picks.length ?? 0,

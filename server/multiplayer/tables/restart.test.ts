@@ -2,7 +2,13 @@ import { afterEach, expect, spyOn, test } from 'bun:test'
 import { existsSync, mkdtempSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { HOST_GRACE_MS, TABLE_CLOSE, TABLE_FRAME, TABLE_SOCKET } from '../../contract/table-wire.ts'
+import {
+  HOST_GRACE_MS,
+  LOBBY_GRACE_MS,
+  TABLE_CLOSE,
+  TABLE_FRAME,
+  TABLE_SOCKET,
+} from '../../contract/table-wire.ts'
 import { HANDOVER_MS } from '../handover.ts'
 import { Logger } from '../../platform/log.ts'
 import * as disk from '../handover-file.ts'
@@ -13,6 +19,7 @@ import {
   post,
   drop,
   newPage,
+  pass,
   playing,
   relay,
   seated,
@@ -229,6 +236,20 @@ test('after a restart the host has two minutes to come back', async () => {
   clock.advance(2 * HOST_GRACE_MS - 1)
   const guest = connect(code, cookies[1]!)
   expect(await guest.sync()).toMatchObject({ stage: 'playing', hostGraceMs: 2 * HOST_GRACE_MS })
+  clock.advance(1)
+  expect(await guest.ended()).toBe('hostLeft')
+})
+
+test('a restart does not shorten the wait for the host of a lobby', async () => {
+  clock = relayClock()
+  const file = newFile()
+  start(file)
+  const { code, cookies } = await seated(1)
+  save()
+  start(file)
+  const guest = connect(code, cookies[1]!)
+  expect(await guest.sync()).toMatchObject({ stage: 'lobby', hostGraceMs: LOBBY_GRACE_MS })
+  await pass(clock, LOBBY_GRACE_MS - 1, guest)
   clock.advance(1)
   expect(await guest.ended()).toBe('hostLeft')
 })

@@ -1,3 +1,4 @@
+import { desktopModeIpad } from '@engine/worker/browser-runtime'
 import { useEffect } from 'react'
 import { localStore, sessionStore } from '@shared/browser-storage'
 import { browserEnvironment } from '@shared/observability/browser-environment'
@@ -13,7 +14,11 @@ export function installed() {
 
 export function canShowInstallGuide() {
   const { os_family, browser_family } = browserEnvironment()
-  return os_family === 'iOS' && browser_family === 'Safari' && !installed()
+  return (
+    (os_family === 'iOS' || (globalThis.navigator && desktopModeIpad(navigator))) &&
+    browser_family === 'Safari' &&
+    !installed()
+  )
 }
 
 // A suggestion is consumed on display. Opening the guide from More also counts.

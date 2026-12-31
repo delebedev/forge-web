@@ -418,7 +418,7 @@ function CardArt({
   decorative: boolean
 }) {
   return (
-    <div className={cx(styles.artBox, compact && styles.compactArt)}>
+    <div data-card-art-box="" className={cx(styles.artBox, compact && styles.compactArt)}>
       <span className={styles.noArt}>{cardTypesLabel(card.typeLine, 'CARD')}</span>
       {card.artwork && (
         <img
@@ -516,7 +516,7 @@ function TypeLine({ card }: { card: CardBodyBase }) {
   const rarityLabel =
     rarityKey === 'basicland' ? 'basic land' : rarity === 'mythic' ? 'mythic rare' : rarityKey
   return (
-    <div className={styles.typeLine}>
+    <div data-card-type-line="" className={styles.typeLine}>
       <span>
         {card.printedTypeLine && card.printedTypeLine !== card.typeLine
           ? card.typeLine.split(/(\s+)/).map((word, index) =>

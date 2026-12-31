@@ -9,6 +9,7 @@ import {
   TABLE_CLOSE,
   TABLE_SEATS,
   type CreateTable,
+  type Device,
   type LastGame,
   type TableCloseReason,
   type TableCommand,
@@ -57,6 +58,9 @@ export interface Table {
   /** How long it runs. */
   graceMs?: number
   guests: number
+  /** For the log. Guests in the order they first connected. */
+  hostDevice: Device
+  guestDevices: Device[]
   rejoins: number
   messages: number
   bytes: number
@@ -200,6 +204,8 @@ export function newTable(
     seats,
     grace: undefined,
     guests: 0,
+    hostDevice: 'unknown',
+    guestDevices: [],
     rejoins: 0,
     messages: 0,
     bytes: 0,

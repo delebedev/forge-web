@@ -5,6 +5,7 @@ import {
   desktopModeIpad,
   engineDeviceClass,
   faultyWasmCastVersion,
+  phoneScreen,
   wasmEngineSupported,
   type DeviceNavigator,
 } from './browser-runtime'
@@ -43,7 +44,7 @@ function appleSystem(
     return null
   }
   // An iPhone asking for desktop sites looks like an iPad doing the same, except for its screen.
-  return screen && Math.min(screen.width, screen.height) < 600 ? 'iOS' : 'iPadOS'
+  return phoneScreen(screen) ? 'iOS' : 'iPadOS'
 }
 
 /** Chrome itself: other browsers built on it name themselves beside it, or in its place. */
@@ -144,25 +145,44 @@ const SAFARI_26 = /Version\/26[\d.]* (?:Mobile\/\w+ )?Safari\/[\d.]+$/
  * up, or null. Several iPads on iPadOS 26 cannot get 27; every iPhone on iOS 26 can.
  */
 export function browserHint(
-  place: 'duel' | 'four-player' | 'four-player-table',
+  place: 'duel' | 'four-player' | 'table' | 'four-player-table' | 'draft-opponents',
   nav: DeviceNavigator = globalThis.navigator,
   screen: { width: number; height: number } | undefined = globalThis.screen,
 ): string | null {
   const agent = nav.userAgent ?? ''
+  const hosting = place === 'table' || place === 'four-player-table'
+  const desktop = desktopBrowser(nav)
+  if (hosting && !desktop) {
+    return (
+      "You're hosting on a phone or tablet, so the connection may be unstable. Keep this page open " +
+      "and the screen on until you finish. We're working on making this better."
+    )
+  }
+  if (place === 'draft-opponents') {
+    // Either player's page may run the game: the earlier seat hosts it.
+    return desktop
+      ? null
+      : 'On a phone or tablet the connection may be unstable. Keep this page open and the screen on until your game ends.'
+  }
+  const smallBoard =
+    place === 'four-player' && !desktop
+      ? "We're still improving the four-player board for phones and tablets, so it may feel cramped."
+      : null
   const system = appleSystem(nav, screen)
-  if (place !== 'four-player-table' && system && SAFARI_26.test(agent)) {
-    return `Safari 26 often closes games before they end. ${
+  if (!hosting && system && SAFARI_26.test(agent)) {
+    const update = `Safari 26 often closes games before they end. ${
       system === 'iPadOS'
         ? 'If your iPad can update to iPadOS 27, that helps.'
         : 'Updating to iOS 27 helps.'
     }`
+    return smallBoard ? `${update} ${smallBoard}` : update
   }
-  if (place !== 'duel' && /Firefox\//.test(agent) && desktopBrowser(nav)) {
+  if (place.startsWith('four-player') && /Firefox\//.test(agent) && desktop) {
     return place === 'four-player'
       ? 'Four-player games run slower in Firefox. Chrome or Edge is faster.'
       : "You're hosting in Firefox, where four-player games run slower. Chrome or Edge is faster."
   }
-  return null
+  return smallBoard
 }
 
 let unsupportedReported = false

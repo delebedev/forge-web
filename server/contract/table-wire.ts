@@ -13,6 +13,8 @@ export const TABLE_VERSION = 1
 export const TABLE_SEATS = 4
 /** How long a table waits for its host's browser, which runs the game, before it closes. */
 export const HOST_GRACE_MS = 60_000
+/** The same before and between games, when nobody is kept from playing: a host may leave the page to send the invite. */
+export const LOBBY_GRACE_MS = 600_000
 
 export const TableFormatSchema = z.enum(['commander', 'constructed', 'draft'])
 export type TableFormat = z.infer<typeof TableFormatSchema>
@@ -49,12 +51,16 @@ export type TableCode = z.infer<typeof TableCodeSchema>
  * by a host only.
  */
 export const TABLE_SOCKET = '/api/friends/socket/table/'
+/** What kind of device a page runs on, for the relay's log only. `unknown` is a page that did not say. */
+export const DeviceSchema = z.enum(['phone', 'tablet', 'desktop', 'unknown']).catch('unknown')
+export type Device = z.infer<typeof DeviceSchema>
 export const RelayPageSchema = z.string().regex(/^[0-9a-f]{16}$/)
 export const TableSocketQuerySchema = z.object({
   v: z.coerce.number().int(),
   page: RelayPageSchema,
   as: z.coerce.number().int().min(1).max(9).default(1),
   game: z.coerce.number().int().min(0).default(0),
+  device: DeviceSchema,
 })
 
 /**
@@ -141,7 +147,7 @@ export const TableStateSchema = z.object({
   you: Seat,
   seats: z.array(TableSeatSchema).length(TABLE_SEATS),
   last: LastGameSchema.nullable(),
-  /** How long the table waits for its host after a drop; longer after a restart. An older relay leaves it out. */
+  /** How long the table waits for its host after a drop: longer in the lobby and after a restart. An older relay leaves it out. */
   hostGraceMs: z.number().int().positive().optional(),
 })
 export type TableState = z.infer<typeof TableStateSchema>

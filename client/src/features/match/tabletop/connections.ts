@@ -137,7 +137,7 @@ export function observeHighlights(
     }
   }
   for (const event of ['pointerover', 'pointerleave', 'focusin', 'focusout']) {
-    field.addEventListener(event, update, { signal })
+    byId('game').addEventListener(event, update, { signal })
   }
 }
 
@@ -175,6 +175,13 @@ export function highlightLinks(byId: ById) {
 
 export function drawConnections(byId: ById, scene: Scene, pointer?: Gesture, preview = false) {
   const origin = byId('field').getBoundingClientRect()
+  // Paths are measured on screen. Map them back into the scaled SVG.
+  const layer = byId('links')
+  if (byId('game').hasAttribute('data-magnified')) {
+    layer.setAttribute('viewBox', `0 0 ${origin.width} ${origin.height}`)
+  } else {
+    layer.removeAttribute('viewBox')
+  }
   const links: Link[] = []
   for (const [from, to] of scene.pairs) {
     links.push({ kind: 'block', from, to, own: scene.blockers.some((c) => c.id === from) })

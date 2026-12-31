@@ -33,6 +33,10 @@
   color: var(--public-muted);
 }
 
+p.hint {
+  margin-bottom: 14px;
+}
+
 .opponents {
   display: grid;
   gap: 8px;

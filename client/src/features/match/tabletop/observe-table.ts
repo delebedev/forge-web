@@ -17,27 +17,35 @@ export function observeTable(
   const resize = new ResizeObserver(view.resize)
   resize.observe(field)
   wide.addEventListener('change', () => view.resize(), { signal })
-  field.addEventListener(
+  byId('game').addEventListener(
     'scroll',
-    () => {
+    (event) => {
+      if (
+        !(event.target instanceof Node) ||
+        (!field.contains(event.target) && !stack.contains(event.target))
+      ) {
+        return
+      }
       view.updateBoard()
       view.drawLinks()
     },
     { capture: true, signal },
   )
 
-  // Long prompts can extend above the hand. Keep the stack and recent
-  // plays clear of them without guessing the number of wrapped lines.
+  // Long prompts and result details can extend above the hand.
+  // Keep the stack and recent plays clear of their rendered text.
   const answers = byId('answers')
   const stack = byId('stack')
   const game = byId('game')
-  const practice = game
-    .closest('[data-board]')
-    ?.querySelector<HTMLElement>('[data-practice-controls], [data-live-guide]')
+  const board = game.closest('[data-board]')
+  const practice = board?.querySelector<HTMLElement>('[data-practice-controls], [data-live-guide]')
+  let lossReview = board?.querySelector<HTMLElement>('[data-loss-review]')
   function alignRail() {
     if (wide.matches) {
       const panel = answers.querySelector('.casting[data-beside][open]')
-      const bounds = field.getBoundingClientRect()
+      const bounds = (
+        game.hasAttribute('data-magnified') ? byId('table') : field
+      ).getBoundingClientRect()
       const command = panel ?? byId('decision')
       // A board without a decision keeps nothing clear.
       let top = command.getClientRects().length
@@ -50,6 +58,9 @@ export function observeTable(
           game.getBoundingClientRect().bottom - top + 12 + 'px',
         )
         top -= practice.offsetHeight + 12
+      }
+      if (lossReview) {
+        top = Math.min(top, lossReview.getBoundingClientRect().top)
       }
       const clearance = Math.max(8, bounds.bottom - top + 12)
       // The table reaches below the field at a Commander pod, and the plays stand on the table.
@@ -85,6 +96,9 @@ export function observeTable(
   if (practice) {
     rail.observe(practice)
   }
+  if (lossReview) {
+    rail.observe(lossReview)
+  }
   for (const id of ['decision', 'stack', 'end-turn', 'field']) {
     rail.observe(byId(id))
   }
@@ -94,6 +108,16 @@ export function observeTable(
     if (panel) {
       rail.observe(panel)
     }
+    const review = board?.querySelector<HTMLElement>('[data-loss-review]')
+    if (review !== lossReview) {
+      if (lossReview) {
+        rail.unobserve(lossReview)
+      }
+      lossReview = review
+      if (lossReview) {
+        rail.observe(lossReview)
+      }
+    }
     alignRail()
   })
   dialogs.observe(answers, {
@@ -102,6 +126,9 @@ export function observeTable(
     attributeFilter: ['open', 'data-beside'],
   })
   dialogs.observe(stack, { childList: true })
+  if (board) {
+    dialogs.observe(board, { childList: true })
+  }
   signal.addEventListener(
     'abort',
     () => {

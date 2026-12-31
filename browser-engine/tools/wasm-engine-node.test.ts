@@ -94,6 +94,18 @@ describe('InputFeed', () => {
     expect(feed.due()).toEqual([input])
   })
 
+  test('a guest message that answers no prompt waits for the message only that guest received', () => {
+    // The guest changed a setting while looking at prompt 9, which the host's frames never show.
+    const input = { afterFrames: 1, afterMessage: 9, payload: concede, seat: 3 }
+    const feed = new InputFeed([input])
+    feed.frame(frame(), 1)
+    feed.frame(frame(8), 1)
+    expect(feed.due()).toEqual([])
+    expect(feed.waiting()).toBe('input 1 of 1 waits for message 9')
+    feed.frame(frame(9), 3)
+    expect(feed.due()).toEqual([input])
+  })
+
   test('sends a message that answers no prompt after the recorded frame count', () => {
     const feed = new InputFeed([{ afterFrames: 2, payload: concede }])
     expect(replay(feed, [frame(1)])).toEqual([[]])

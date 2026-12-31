@@ -1,3 +1,4 @@
+import { bindBattlefieldZoom } from './battlefield-zoom'
 import { observeTable } from './observe-table'
 import { bindCommands } from './commands'
 import { BOARD_VIEW_DEFAULTS } from '@features/match/board/board-view'
@@ -109,7 +110,7 @@ export function mountSurface(
   const promptLayer = byId('prompt')
   const front = () => body.dataset['deal'] === 'front'
   const choosing = () => ['mulligan', 'bottom'].includes(scene?.phase)
-  const inspect = byId('inspect')
+  const phone = matchMedia('(orientation: landscape) and (max-height: 589px)')
 
   const pieces = createPieces(byId, refresh, drawFace, !world)
   const { find } = pieces
@@ -127,15 +128,18 @@ export function mountSurface(
     () => table.pass(),
   )
   const { showCard, showZones } = reader
+  reader.bindDismiss(phone)
   const seats = createSeats(byId, body, showCard, showZones, (shown, id, key) => {
     if (scene === shown && !game.inert && !menu && !viewingBoard) {
       table.play(id, key)
     }
   })
   const opponentFields = createOpponentFields(byId, (seat) => {
+    const compact = phone.matches || matchMedia('(max-width:599px)').matches
     seats.browse(seat.player.seatId, scene)
     showZones('enemy')
-    byId('zone-title').textContent = seatName(seat) + ' zones'
+    byId('zone-title').textContent =
+      (compact ? (seat.compactName ?? seatName(seat)) : seatName(seat)) + ' zones'
   })
   const timeline = createTimeline(byId, {
     wide,
@@ -190,6 +194,7 @@ export function mountSurface(
         sparsePuzzle: style.getPropertyValue('--puzzle-hand') !== '',
         spread: wide.matches ? 0.95 : 0.78,
         wide: wide.matches,
+        shelf: phone.matches,
         arrival: timeline.arrival,
         outsideCount: choosing() ? 0 : scene.outside.length,
         deal: choosing() && !viewingBoard,
@@ -230,6 +235,10 @@ export function mountSurface(
     if (!front()) {
       promptLayer.style.setProperty('--commands', game.querySelector('footer')!.offsetWidth + 'px')
     }
+    redraw()
+  }
+
+  function redraw() {
     updateBoard()
     drawLinks()
   }
@@ -305,22 +314,6 @@ export function mountSurface(
     looking = !looking
     refresh()
   }
-  for (const modal of [inspect, byId('zones')]) {
-    modal.addEventListener('click', (event) => {
-      if (event.target === modal) {
-        const box = modal.getBoundingClientRect()
-        if (
-          event.clientX < box.left ||
-          event.clientX > box.right ||
-          event.clientY < box.top ||
-          event.clientY > box.bottom
-        ) {
-          modal.close()
-        }
-      }
-    })
-  }
-
   function select(id: number, attackers?: number[]) {
     team = attackers
     selected = selected === id ? null : id
@@ -459,7 +452,13 @@ export function mountSurface(
       get looking() {
         return looking || !!menu
       },
-      activate: (id) => void activate(id),
+      activate(id, direct) {
+        const tap = !direct && phone.matches && !looking && !menu && !viewingBoard
+        if (tap && reader.inspectTap(find(id), (cardId) => void activate(cardId))) {
+          return
+        }
+        void activate(id)
+      },
       spell(id, target) {
         const entry = scene.stack.find((s) => s.id === id)
         if (!entry) {
@@ -488,6 +487,7 @@ export function mountSurface(
     signal,
   )
   const releaseGesture = gestures.release
+  bindBattlefieldZoom(game, gestures.cancelGesture, redraw, signal)
 
   const observeLanes = observeTable(byId, wide, signal, {
     resize(entries) {

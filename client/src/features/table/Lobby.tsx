@@ -17,11 +17,16 @@ function playerIn(table: TableState, number: number): string {
   return number === table.you ? 'you' : (seatAt(table, number)?.name ?? `seat ${number}`)
 }
 
+function minutes(ms: number): string {
+  const count = Math.round(ms / 60_000)
+  return count === 1 ? '1 minute' : `${count} minutes`
+}
+
 /** What the start still waits for, and for whom. */
 export function waitingFor(table: TableState): string {
   const host = table.seats.find((seat) => seat.host)
   if (host && !host.connected) {
-    return `Waiting for ${hostName(table)} to reconnect. The table closes after ${(table.hostGraceMs ?? HOST_GRACE_MS) / 1000} seconds.`
+    return `Waiting for ${hostName(table)} to reconnect. The table closes after ${minutes(table.hostGraceMs ?? HOST_GRACE_MS)}.`
   }
   if (table.stage !== 'lobby') {
     return 'Waiting for the running game to end.'
