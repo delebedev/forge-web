@@ -1,6 +1,7 @@
 // The browser's health messages, one per outcome of a game or a deck import. See docs/signals.md.
 import { z } from 'zod'
 import { DeviceIdSchema } from './device-id.ts'
+import { GateAnswersSchema } from './feature-gates.ts'
 
 /** Longer times are sent as this: a page can sleep for days. */
 export const MAX_HEALTH_MS = 60 * 60 * 1000
@@ -34,6 +35,9 @@ const page = {
   seats: z.number().int().min(2).max(8).optional(),
   people: z.number().int().min(1).max(8).optional(),
 }
+
+/** A game this page plays: also its feature gates that are being rolled out. */
+const game = { ...page, gates: GateAnswersSchema }
 
 /** The server accepts only fixed exception labels, not runtime-provided text. */
 export const RuntimeHealthDetailSchema = z
@@ -92,7 +96,7 @@ const gameHealthInputs = z.discriminatedUnion('event', [
   /** The board can be played, once per game; a resumed game sends none. */
   z.strictObject({
     event: z.literal('game.ready'),
-    ...page,
+    ...game,
     load_ms: ms,
     /**
      * What the load waited for: nothing (`running`: the engine was up), the engine starting from
@@ -105,7 +109,7 @@ const gameHealthInputs = z.discriminatedUnion('event', [
   }),
   z.strictObject({
     event: z.literal('game.failed'),
-    ...page,
+    ...game,
     /** `start`: the board was never ready. `play`: a running game stopped. */
     phase: z.enum(['start', 'play']),
     reason: z.enum([
@@ -136,7 +140,7 @@ const gameHealthInputs = z.discriminatedUnion('event', [
   }),
   z.strictObject({
     event: z.literal('game.ended'),
-    ...page,
+    ...game,
     /**
      * For this player. `conceded`: they gave up. `unknown`: the last messages of a table's game never
      * came. A page of an older release sends none.
@@ -160,7 +164,7 @@ const gameHealthInputs = z.discriminatedUnion('event', [
    */
   z.strictObject({
     event: z.literal('game.slow'),
-    ...page,
+    ...game,
     turn: z.number().int().min(0).max(MAX_HEALTH_TURN),
     /** The page was in the background during the wait, where a browser may slow or stop the engine. */
     hidden: z.boolean(),

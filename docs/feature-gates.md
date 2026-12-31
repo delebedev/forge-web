@@ -65,9 +65,8 @@ table's messages.
 
 | Question | Where | Field |
 | --- | --- | --- |
-| Who was given it? | Umami, `visit-start` | `gate_<name>`: `on`, `off` or `late` |
-| Who met it? | Umami, the event that already marks that moment | The same field, for `on` and `off` alike |
-| Do games break more often with it? | Better Stack, `game.ready`, `game.failed`, `game.slow` and `game.ended` | `gates.<name>`: `on`, `off` or `late` |
+| Who met it, or would have? | Umami, the event that already marks that moment | `gate_<name>`: `on`, `off` or `late` |
+| Do games break more often with it? | Better Stack, `game.ready`, `game.failed`, `game.slow` and `game.ended` | `gate_<name>`: `on`, `off` or `late` |
 | Was it on in this crash? | Better Stack, browser errors | Tag `gate_<name>`: also `stopped` |
 
 `late` means that the page had to draw before it knew. Compare `on` with `off` and leave `late` out. This is a
@@ -78,8 +77,8 @@ that `allowed` accepts and that were picked by their number. A person's own sett
 without storage send no field. `late` is sent whenever the file was not there, since the share is unknown then.
 The error tag is different: it says what this page really does, so a gate that is on always has it.
 
-- With a gate in the code, `visit-start` is sent at the first draw instead of just before the app loads, or when
-  the page closes or fails to load before that. Without one it is sent as before.
+- `visit-start` never carries a gate. It is sent before a page has its answers, and it counts returning players, so
+  gates leave its timing and number alone. To see who came back, join it by `device_id` with the event above.
 - A game's messages all carry the answer from the first of them, so its start and its ending count on the
   same side.
 - For a gate of `kind: 'game'` a table's guest sends no field, because the host's page runs the game and tells
@@ -88,7 +87,7 @@ The error tag is different: it says what this page really does, so a gate that i
 - Nothing new about a person is recorded: a gate's name and one word.
 
 Add the field to an event only where the feature is met: `...featureGates.field('match_copies')`. Never add it to
-every event.
+every event. A page without an event for that moment uses the first one it already sends later.
 
 ## Add a gate
 
@@ -130,4 +129,6 @@ By its `removeBy` date, whether the feature stays or goes:
 3. Leave its line in the file for four days after that release, as open tabs may still use it, then delete it.
    A stopped gate keeps its `"off"` for as long.
 
-Nothing happens by itself on the date: a feature must not change because a day has passed.
+Players notice nothing on the date: a feature must not change because a day has passed. From the next day the unit
+tests of every pull request fail until the gate goes or its date moves. An urgent fix moves the date, one line in the
+same pull request. Runs on `main` skip the check, so a release is never held up.

@@ -1,6 +1,7 @@
 import { readFileSync, statfsSync } from 'node:fs'
+import type { GateAnswer } from './contract/feature-gates.ts'
 import { GameHealthInputSchema, REFUSALS, type GameHealthMessage } from './contract/game-health.ts'
-import { Logger } from './platform/log.ts'
+import { Logger, type LogFields } from './platform/log.ts'
 import type { PlayerCounts, PlayersSeen } from './player-counts.ts'
 import { InMemoryRateLimiter } from './platform/rate-limit.ts'
 import { empty, readBounded, type Context, type Routes } from './platform/http.ts'
@@ -29,6 +30,10 @@ function parse(body: Uint8Array): GameHealthMessage | null {
     return null
   }
 }
+
+/** The log is flat: `gates: { x: 'on' }` becomes `gate_x=on`, as in Umami and on browser errors. */
+const gateFields = (gates: Record<string, GateAnswer> = {}): LogFields =>
+  Object.fromEntries(Object.entries(gates).map(([name, answer]) => [`gate_${name}`, answer]))
 
 const broke = (message: GameHealthMessage) =>
   message.event === 'game.failed' && !REFUSALS.some((reason) => reason === message.reason)
@@ -63,14 +68,16 @@ export function gameHealthRoutes(
           return empty(400)
         }
         if (message.event === 'game.ready') {
-          const { device_id: device, ...line } = message
+          const { device_id: device, gates, ...line } = message
           players?.seen(accountOf(ctx.req), device)
-          log.info(TITLES[message.event], line)
+          log.info(TITLES[message.event], { ...line, ...gateFields(gates) })
           return empty(204)
         }
+        const { gates, ...line } = { gates: undefined, ...message }
         const account = broke(message) ? accountOf(ctx.req) : null
         log.info(TITLES[message.event], {
-          ...message,
+          ...line,
+          ...gateFields(gates),
           ...(account !== null && { account_id: account }),
         })
         return empty(204)

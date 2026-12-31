@@ -116,7 +116,7 @@ every field; the server drops a message with anything else in it.
   position, which the browser keeps no mark of. The game is usually still
   there to resume, so this is no `game.failed`.
 
-`gates` in `game.ready`, `game.failed`, `game.slow` and `game.ended` names each
+`gate_<name>` in `game.ready`, `game.failed`, `game.slow` and `game.ended` is a
 [feature gate](feature-gates.md#what-we-record) being rolled out, with `on`, `off` or `late`, the same in all messages of a
 game. The server drops a gate it does not know and keeps the message.
 

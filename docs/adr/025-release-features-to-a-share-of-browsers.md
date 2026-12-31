@@ -32,7 +32,11 @@ is the guide: when a page asks, every fallback, what we record and the commands.
 - **A game keeps the answer it started with.** The page that runs the game decides:
   at a friends' table the host's.
 - **Gates are temporary.** Each has a date by which it goes, with the losing side of
-  the code.
+  the code. After it, a unit test fails every pull request until the gate goes or the
+  date moves.
+- **The visit count stays as it is.** `visit-start` measures returning players and is
+  sent before a page has its answers. The answer goes on the later event where people
+  meet the feature.
 
 ## Alternatives and consequences
 
@@ -52,6 +56,11 @@ is the guide: when a page asks, every fallback, what we record and the commands.
   keeps old tabs off a version that was fixed.
 - **A share per release, automatic stops, gates that depend on each other, an admin
   page or an outside service** are left out until a feature needs them.
+- **Sending `visit-start` later, with the answer,** would shift our main count for the
+  sake of a gate. Sending it with `late` each time would say nothing.
+- **A daily check of the dates outside the code** needs somebody to read it. The test
+  costs an urgent fix one line, to move the date. It does not run on `main`, where a
+  release needs a green run and a day that passes must not stop one.
 - **Deciding on our server** is not needed: the server only checks and logs the
   answer that a game's health message brings.
 
