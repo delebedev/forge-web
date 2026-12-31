@@ -137,6 +137,10 @@ export class GameAnalytics implements Required<
     return this.board ? { ...this.board } : undefined
   }
 
+  get gameWaits(): Readonly<GameWaits> {
+    return this.waits
+  }
+
   get context(): GameAnalyticsContext | null {
     return this.gameContext
   }

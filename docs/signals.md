@@ -108,7 +108,8 @@ every field; the server drops a message with anything else in it.
   means that the page was in the background, where a browser may slow or stop the engine. At a table
   the wait can be another person's.
 - `waits_10s`, `waits_30s` and `waits_60s` in `game.ended` count the waits at least that long; a wait
-  of 60 seconds is in all three. Players who left are not in them.
+  of 60 seconds is in all three. Players who closed the page are not in them, nor is a wait still
+  running at End Match.
 - `game.vanished`: the browser killed the page during a game, mostly for memory, and the tab came
   back. A tab that never returns is not counted, nor is a table's game or a linked
   position, which the browser keeps no mark of. The game is usually still
@@ -121,11 +122,13 @@ predefined values, never a raw message or stack.
 - **Starts:** `game.ready` + `game.failed` with `phase=start`, `saved=false`.
 - **Failed share:** `game.failed` with `phase=start`, `saved=false` / starts.
 - **Crashed share:** `game.failed` with `phase=play`, `saved=false` / `game.ready`.
-- **Results:** `game.ended` by `result`, for this player: `win`, `loss`, `conceded` (they gave up),
-  `draw`, or `unknown` when the last messages of a table's game never came. A player knocked out of a
-  game that others still play has a `loss`.
+- **Results:** `game.ended` by `result`, for this player: `win`, `loss`, `conceded` (they gave up:
+  Concede at a table, End Match in a game on their own; turn 0 is the opening hand), `draw`, or
+  `unknown` when the last messages of a table's game never came. A player knocked out of a game that
+  others still play has a `loss`.
 - **Left unfinished:** `game.ready` - `game.ended` - `game.failed` with `phase=play`, `saved=false`.
-  No message says so, because a closed page may come back and finish its saved game. Read it over a
+  These closed the page, declined to resume, or left a table without Concede. No message says so,
+  because a closed page may come back and finish its saved game. Read it over a
   day or more: games still being played are in it too. It is a little low: a game that broke, was
   recovered by hand and then ended is subtracted twice.
 

@@ -63,6 +63,7 @@ import {
   actionNoticeFor,
 } from './action-notice'
 import { GreDiagnostics } from './gre-diagnostics'
+import type { GameWaits } from './game-health'
 import { GameAnalytics } from './gre-game-analytics'
 import { boardWeight, type BoardWeight } from '@engine/state/board-weight'
 import { GreReplayRecorder } from './gre-replay-recorder'
@@ -235,6 +236,10 @@ export class GreStore {
   /** The match's board weight so far, for `left`, `page-exit` and `failed`; none before board-ready. */
   get matchBoardWeight(): BoardWeightAnalytics | undefined {
     return this.analytics.boardWeight
+  }
+  /** The match's waits so far, for `game.ended`. */
+  get matchWaits(): Readonly<GameWaits> {
+    return this.analytics.gameWaits
   }
   /** The battlefield now, for `busy-wait`. */
   currentBoardWeight(): BoardWeight {

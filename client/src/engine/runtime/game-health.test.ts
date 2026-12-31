@@ -249,6 +249,38 @@ test('a game that ended says how, and a player who gave up conceded', async () =
   }
 })
 
+test('End Match on a game being played is a concession, and only the health count hears of it', async () => {
+  const complete = spyOn(analytics, 'trackGameComplete')
+  spies.push(complete)
+  await start()
+  decide(4)
+  const engine = source
+  await session.leave()
+  expect(outcomes()).toEqual(['game.ready', 'game.ended'])
+  expect(sent[1]).toMatchObject({ result: 'conceded', turn: 4, max_wait_ms: 0 })
+  expect(engine.sent).toEqual([])
+  expect(complete).not.toHaveBeenCalled()
+
+  // The result screen, a board that never loaded and a broken game have nothing to concede.
+  sent = []
+  await start()
+  decide(1)
+  end()
+  await session.leave()
+  expect(outcomes()).toEqual(['game.ready', 'game.ended'])
+  expect(sent[1]).toMatchObject({ result: 'unknown' })
+  sent = []
+  await start()
+  await session.leave()
+  expect(sent).toEqual([])
+  await start()
+  decide(1)
+  deaths = [death({ category: 'worker' })]
+  await crash()
+  await session.leave()
+  expect(outcomes()).toEqual(['game.ready', ['game.failed', 'play', expect.any(String), false]])
+})
+
 test('a Commander game against three computers says how many play', async () => {
   await start({ gameType: 'commander', additionalAiDecks: ['60 Swamp', '60 Island'] })
   decide(1)
