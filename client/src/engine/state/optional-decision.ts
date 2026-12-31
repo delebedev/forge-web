@@ -232,7 +232,7 @@ export function optionalDecisionQuestion(
       const action = `Pay ${decision.amount} life`
       const land = enteringLand?.()
       return land
-        ? { ...question(land, action, 'Enter tapped'), detail: '' }
+        ? { ...question(land, action, 'Don’t pay'), detail: 'Pay to skip this land’s tap effect.' }
         : question(`${action}?`, action, 'Don’t pay')
     }
     case 'payEnergy': {

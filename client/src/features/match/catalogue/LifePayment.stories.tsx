@@ -112,8 +112,8 @@ export const EnteringLand: StoryObj<Args> = {
   play: async ({ args, canvasElement }) => {
     const canvas = within(canvasElement)
     await expect(await canvas.findByText('Soporific Springs')).toBeVisible()
-    await expect(canvasElement.querySelector('#hint')).toBeEmptyDOMElement()
-    await userEvent.click(canvas.getByRole('button', { name: 'Enter tapped' }))
+    await expect(canvas.getByText('Pay to skip this land’s tap effect.')).toBeVisible()
+    await userEvent.click(canvas.getByRole('button', { name: 'Don’t pay' }))
     await expect(args.respond).toHaveBeenCalledWith(false)
     await userEvent.click(canvas.getByRole('button', { name: 'Pay 3 life' }))
     await expect(args.respond).toHaveBeenCalledWith(true)

@@ -1455,9 +1455,9 @@ test.each([true, false])(
     source.sink!.onBatch({ byteLength: 0, messages: [request] })
     expect(store.prompt).toMatchObject({
       message: 'Soporific Springs',
-      instruction: '',
-      result: '',
-      choiceLabels: { accept: 'Pay 3 life', decline: 'Enter tapped' },
+      instruction: 'Pay to skip this land’s tap effect.',
+      result: 'Pay to skip this land’s tap effect.',
+      choiceLabels: { accept: 'Pay 3 life', decline: 'Don’t pay' },
     })
     expect(await choiceControls(store, 'optionalAction').respond(pay)).toBe(true)
     const wrapper = await decodeMessage('ClientToMatchServiceMessage', source.sent[0]!)
