@@ -1,4 +1,5 @@
 .library,.collection { display:grid; grid-template-columns:minmax(0,1fr); gap:12px }
+.savedGroup { display: contents; }
 .tools,.choices {display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 .tools > button { margin-left:auto }
 .group {font:400 22px/1.2 var(--public-display);margin:9px 0 0}
@@ -40,7 +41,7 @@
 }
 
 /* The scrollbar belongs to the cards, clear of the tools and selection rings. */
-@media(min-width:701px){
+@media (min-width: 701px), (pointer: coarse) and (orientation: landscape) and (max-height: 500px) {
   [data-setup] .library {height:100%;min-height:0;grid-template-rows:auto minmax(0,1fr);gap:8px}
   [data-setup] .tools {padding: 0 18px 0 5px}
   [data-setup] .collection {overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-gutter:stable;align-content:start;padding:5px 14px 16px 5px}
@@ -56,25 +57,61 @@
 .pasteActions {display:flex;gap:10px;justify-content:flex-end}
 
 .importTile {
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  background: transparent;
-  box-shadow: none;
-  border: 1px dashed var(--public-border, #ffffff45);
-  font: 400 18px/1.2 var(--public-display);
-}
-.importTile::before {content:none}
-.importTile svg {color:var(--public-accent)}
-.importTile:is(:hover,:focus-visible) {
-  background:var(--public-surface);
-  border-color:transparent;
-}
-.importTile:only-child {
   grid-column: 1 / -1;
-  flex-direction: row;
-  aspect-ratio: auto;
-  min-height: 88px;
+  justify-self: start;
+}
+.importTile svg { display: none; }
+
+@media (max-width: 600px), (pointer: coarse) and (orientation: landscape) and (max-height: 500px) {
+  .savedGroup:has(.importTile:only-child) {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .savedGroup:has(.importTile:only-child) > .group { margin: 0; }
+  .savedGroup:has(.importTile:only-child) > .deckGrid { display: contents; }
+}
+
+@media (min-width: 601px) and (orientation: portrait),
+       (min-width: 601px) and (min-height: 501px),
+       (min-width: 601px) and (pointer: fine) {
+  button.importTile {
+    grid-column: auto;
+    width: 100%;
+    aspect-ratio: 1.52;
+    min-height: 148px;
+    flex-direction: column;
+    gap: 10px;
+    border: 1px dashed var(--public-border, #ffffff45);
+    border-radius: 9px;
+    font: 400 18px/1.2 var(--public-display);
+  }
+
+  .importTile svg { display: block; color: var(--public-accent); }
+  button.importTile:is(:hover,:focus-visible) {
+    background:var(--public-surface);
+    border-color:transparent;
+    outline:1px solid var(--public-accent);
+    outline-offset:1px;
+  }
+  button.importTile:only-child {
+    grid-column: 1 / -1;
+    flex-direction: row;
+    aspect-ratio: auto;
+    min-height: 88px;
+  }
+}
+
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 500px) {
+  [data-setup] .tools, [data-setup] .collection { padding-inline: 4px 8px; }
+  [data-setup] .collection { gap: 8px; }
+  [data-setup] .group { margin-top: 3px; font-size: 18px; }
+  [data-setup] .deckGrid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 130px), 1fr)); gap: 10px; }
+  [data-setup] .deckTile { aspect-ratio: 1.58; min-height: 0; }
+  [data-setup] .deckTile > div { padding: 8px; }
+  [data-setup] .deckName { font-size: 17px; }
+  [data-setup] .about { font-size: 12px; }
 }
 .loading {
   position: absolute;

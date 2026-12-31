@@ -1,6 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { expect, fn, screen, spyOn, userEvent } from 'storybook/test'
 import { RouterProvider } from '@shared/router'
+import { AppShell } from '@shell/AppShell'
+import { WhatsNewProvider } from '@features/whats-new/WhatsNewController'
 import '@shell/public-theme.css'
 import { GameSetup } from './GameSetup'
 import { startersFor } from './preconstructed'
@@ -44,11 +46,32 @@ export default {
 
 type Story = StoryObj<Args>
 
+const IPHONE_SAFARI_26 =
+  'Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.1 Mobile/15E148 Safari/604.1'
+
+export const Matchup: Story = {
+  args: { userAgent: IPHONE_SAFARI_26 },
+  render: () => (
+    <RouterProvider>
+      <WhatsNewProvider>
+        <div id="app">
+          <AppShell>
+            <GameSetup
+              playerDeck={startersFor('commander').find((deck) => deck.name.startsWith('Giada'))!}
+              onChooseDeck={fn()}
+              onShowDeck={fn()}
+              onStartDefault={fn()}
+              browserAvailability={{ status: 'available' }}
+            />
+          </AppShell>
+        </div>
+      </WhatsNewProvider>
+    </RouterProvider>
+  ),
+}
+
 export const IphoneSafari26: Story = {
-  args: {
-    userAgent:
-      'Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.1 Mobile/15E148 Safari/604.1',
-  },
+  args: { userAgent: IPHONE_SAFARI_26 },
   parameters: { modes: { phone: { viewport: { width: 390, height: 844 } } } },
   play: async () => {
     await expect(screen.getByText(/Updating to iOS 27 helps/)).toBeVisible()

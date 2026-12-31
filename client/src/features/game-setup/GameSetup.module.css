@@ -23,7 +23,9 @@
 .matchup > * {flex-shrink:0}
 .matchup > [role=group] > button {flex:1}
 .matchup > div[aria-label="Your deck"] {padding-bottom:18px;border-bottom:1px solid var(--public-line)}
-.launch {margin-top:auto;display:grid;gap:10px}
+.matchupScroll {display:contents}
+.setupNotes {margin-top:auto}
+.setupNotes, .launch {display:grid;gap:10px}
 .rules {text-align:center;color:var(--public-muted);font-size:13px;margin:0}
 .check {background:none;color:var(--public-muted);font:inherit;border:0;padding:0;cursor:pointer}
 .check:hover {color:var(--public-text)}
@@ -36,3 +38,51 @@
 .matchup[data-duel] {gap:24px}
 .matchup[data-duel] > div[aria-label="Your deck"] {padding-bottom:24px}
 .rules {margin-bottom:-4px}
+
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 500px) {
+  :global(body):has(.lobby) { overflow: hidden; }
+
+  .lobby {
+    flex: 1;
+    width: 100%;
+    height: auto;
+    min-height: 0;
+    padding: 6px 0 4px;
+    overflow: hidden;
+  }
+
+  .matchupScroll {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 6px;
+    min-height: 0;
+    overflow: auto;
+    scrollbar-width: thin;
+    overscroll-behavior: contain;
+  }
+
+  .matchupScroll > * { flex-shrink: 0; }
+
+  .matchup, .matchup[data-duel] {
+    gap: 2px;
+    overflow: visible;
+    padding: 2px 3px;
+    margin: 0;
+  }
+
+  .matchup > [role=group]:not([data-matchup]) { margin-bottom: 3px; }
+  .matchup > div[aria-label="Your deck"],
+  .matchup[data-duel] > div[aria-label="Your deck"] { padding-bottom: 0; border-bottom: 0; }
+
+  .setupNotes { gap: 4px; }
+  .rules { margin: 0; }
+  .install { margin: 0; font-size: 12px; }
+  .check { font-size: 11px; }
+
+  .launch { gap: 6px; }
+  .launch:has(.friends) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .launch > :global(.public-primary), .friends { padding: 5px 6px; line-height: 1.2; }
+  .friends { display: grid; grid-area: 1 / 2; align-items: center; }
+  .launch .browserAvailability { grid-column: 1 / -1; margin: 0; }
+}

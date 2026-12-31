@@ -4,6 +4,76 @@ import { observeStory, render } from './render'
 test.beforeEach(observeStory)
 test.use({ actionTimeout: 10_000 })
 
+test.describe('Play on a phone', () => {
+  test.use({ hasTouch: true })
+
+  test('landscape setup keeps the matchup and Start game in view', async ({ page }) => {
+    await render(page, 'play-game-setup--matchup', { viewport: { width: 874, height: 402 } })
+    await page.locator('#app').evaluate((app) => {
+      app.style.setProperty('--safe-area-left', '62px')
+      app.style.setProperty('--safe-area-right', '62px')
+      app.style.setProperty('--safe-area-bottom', '20px')
+    })
+    const matchup = page.getByRole('complementary', { name: 'Next game' })
+    const start = matchup.getByRole('button', { name: 'Start game' })
+    const friend = matchup.getByRole('link', { name: 'Play with a friend' })
+    await expect(start).toBeInViewport({ ratio: 1 })
+    await expect(friend).toBeInViewport({ ratio: 1 })
+    const friendBounds = (await friend.boundingBox())!
+    expect(friendBounds.x + friendBounds.width).toBeLessThanOrEqual(874 - 62)
+    expect(friendBounds.y + friendBounds.height).toBeLessThanOrEqual(402 - 20)
+
+    const collection = page.getByRole('region', { name: 'Choose your deck' })
+    const yourDecks = collection.getByRole('heading', { name: 'Your decks' })
+    expect((await yourDecks.boundingBox())!.x).toBeGreaterThanOrEqual(62)
+    await expect(collection.getByRole('button', { name: 'Import deck' })).toHaveCSS(
+      'min-height',
+      '36px',
+    )
+    const matchupBounds = await matchup.boundingBox()
+    await collection.getByRole('heading', { name: 'Ready-made decks' }).hover()
+    await page.mouse.wheel(0, 500)
+    await expect(collection.getByRole('button', { name: /Krenko.*100 cards/ })).toBeInViewport()
+    expect(await matchup.boundingBox()).toEqual(matchupBounds)
+
+    await matchup.getByRole('button', { name: 'Four players' }).tap()
+    const lastSeat = matchup.getByRole('group', { name: 'Opponent 3' })
+    await expect(lastSeat).toBeInViewport({ ratio: 1 })
+    const brackets = matchup.getByRole('button', { name: 'Check bracket' })
+    await expect(brackets).toHaveCount(4)
+    for (const bracket of await brackets.all()) {
+      await expect(bracket).toBeInViewport({ ratio: 1 })
+    }
+    const advisory = matchup.getByText(/Updating to iOS 27 helps.*improving the four-player board/)
+    const seatBounds = (await lastSeat.boundingBox())!
+    expect((await advisory.boundingBox())!.y).toBeGreaterThanOrEqual(
+      seatBounds.y + seatBounds.height,
+    )
+    await lastSeat.getByRole('button', { name: 'Change: Opponent 3' }).tap()
+    await expect(page.getByRole('region', { name: 'Choose a deck: Opponent 3' })).toBeVisible()
+    await expect(start).toBeInViewport({ ratio: 1 })
+    await lastSeat.getByRole('button', { name: 'Cancel: Opponent 3' }).tap()
+    await expect(friend).toHaveAttribute('href', '/play/friends?format=commander')
+    await expect(start).toBeEnabled()
+
+    await page.setViewportSize({ width: 874, height: 340 })
+    await expect(lastSeat).toBeInViewport({ ratio: 1 })
+    await advisory.scrollIntoViewIfNeeded()
+    await expect(advisory).toBeInViewport({ ratio: 1 })
+    await expect(start).toBeInViewport({ ratio: 1 })
+    await expect(friend).toBeInViewport({ ratio: 1 })
+  })
+
+  test('a portrait phone can import from the empty deck list', async ({ page }) => {
+    await render(page, 'play-game-setup--matchup', { viewport: { width: 402, height: 874 } })
+    const collection = page.getByRole('region', { name: 'Choose your deck' })
+    const importDeck = collection.getByRole('button', { name: 'Import deck' })
+    await expect(importDeck).toHaveCSS('min-height', '36px')
+    await importDeck.tap()
+    await expect(page.getByRole('dialog', { name: 'Paste your deck list' })).toBeVisible()
+  })
+})
+
 async function moveTo(page: Page, card: Locator) {
   const target = (await card.boundingBox())!
   await page.mouse.move(target.x + target.width / 2, target.y + target.height / 2)
