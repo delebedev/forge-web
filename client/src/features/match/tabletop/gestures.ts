@@ -234,7 +234,7 @@ export function bindGestures(byId: ById, input: Input, signal: AbortSignal) {
       x <= r.right &&
       y >= r.top &&
       y < r.bottom &&
-      input.scene.playable.includes(p.id)
+      input.scene.actions.some((offer) => offer.id === p.id)
     )
   }
 
@@ -261,13 +261,17 @@ export function bindGestures(byId: ById, input: Input, signal: AbortSignal) {
     }
     if (p.lift) {
       const ready = canDrop(p, x, y)
-      const status = ready ? 'ready' : input.scene.playable.includes(p.id) ? 'back' : 'unavailable'
+      const offers = input.scene.actions.filter((offer) => offer.id === p.id)
+      const offer = offers[0]
+      const status = ready ? 'ready' : offers.length ? 'back' : 'unavailable'
       if (body.dataset['drop'] !== status) {
         body.dataset['drop'] = status
         const guide = byId('drop-guide')
         const name = input.name(p.id)
         guide.textContent = ready
-          ? 'Release to play ' + name
+          ? offers.length > 1 || offer?.handAbility
+            ? 'Release to choose an action'
+            : 'Release to ' + (offer?.playsCard ? 'play ' : 'use ') + name
           : status === 'back'
             ? 'Release to cancel'
             : 'Can’t play ' + name + ' now'

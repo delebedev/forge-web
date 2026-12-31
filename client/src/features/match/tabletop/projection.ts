@@ -436,8 +436,7 @@ function outsideOffer(action: BoardSnapshot['legalActions'][number]) {
   }
 }
 
-// A single offered action fires on tap. Keep alternatives together, including
-// mana and non-mana abilities on the same permanent.
+// Keep alternatives together, including mana and non-mana abilities on the same permanent.
 export function plays(board: BoardSnapshot) {
   const phased = new Set(
     [...board.battlefield, ...board.opponentBattlefield]

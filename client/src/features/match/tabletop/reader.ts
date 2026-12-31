@@ -342,11 +342,13 @@ export function createReader(
   function inspectTap(card: Card, activate: (id: number) => void) {
     const scene = current()
     const id = card.id
+    const offers = scene.actions.filter((offer) => offer.id === id)
     if (
       scene.phase !== 'priority' ||
       scene.targetPrompt ||
       scene.choice ||
-      scene.targets.includes(id)
+      scene.targets.includes(id) ||
+      (offers.length === 1 && offers[0]?.handAbility)
     ) {
       return false
     }
@@ -355,14 +357,13 @@ export function createReader(
       scene.busy ||
       scene.readOnly ||
       card.phasedOut ||
-      !scene.actions.some((a) => a.id === id) ||
+      !offers.length ||
       !(scene.playable.includes(id) || scene.manaSources?.includes(id))
     ) {
       return true
     }
     const action = document.createElement('button')
     action.id = 'use-card'
-    const offers = scene.actions.filter((offer) => offer.id === id)
     if (offers.length === 1) {
       const offer = offers[0].action
       appendOffer(action, offer)

@@ -140,7 +140,7 @@ Shared primary actions use clay with dark text, at least 48px high. Keep the cur
 
 Preview automatic payment only when the card has one offered play with an engine-supplied payment plan. Hover, press or drag to show the paying permanents. Give each source an off-white ring and a colored glow. A pile shows the number of cards that will tap at the lower left and its stack size at the upper right. On touch, drag to keep the preview in sight while inspection is closed.
 
-Single-action cards can click or drag to submit that action. Cards with several legal actions open an explicit chooser. Board target selection mirrors the prompt's candidates. The inspectable list preserves exact target identity. Confirmed targets use blue arrows and triggers use dotted amber links. Attacks and blocks use controller colors. Only the engine can confirm a move.
+Single plays and casts can submit directly on click or drag. An ability from hand opens the action chooser even when it is the only offer. Cards with several legal actions also open the chooser. Board target selection mirrors the prompt's candidates. The inspectable list preserves exact target identity. Confirmed targets use blue arrows and triggers use dotted amber links. Attacks and blocks use controller colors. Only the engine can confirm a move.
 
 ### Cards and inspection
 
