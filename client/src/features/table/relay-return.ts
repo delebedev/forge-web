@@ -12,15 +12,17 @@ const ANSWER_MS = 10_000
 
 /**
  * A phone can keep showing a connection as open that ended while the page slept. Each time the page comes
- * back into view, `ask` sends something the relay always answers, and `lost` runs if no answer comes.
+ * back into view, `ask` sends a ping to the other end, and `lost` runs if no answer comes.
  */
 export class ReturnCheck {
   private timer?: ReturnType<typeof setTimeout>
   private readonly ask: () => boolean
   private readonly lost: () => void
+  private readonly answerMs: number
 
   /** `ask` returns whether there was an open connection to ask on. */
-  constructor(ask: () => boolean, lost: () => void) {
+  constructor(ask: () => boolean, lost: () => void, answerMs = ANSWER_MS) {
+    this.answerMs = answerMs
     this.ask = ask
     this.lost = lost
   }
@@ -29,7 +31,7 @@ export class ReturnCheck {
     globalThis.document?.addEventListener('visibilitychange', this.changed)
   }
 
-  /** The relay said something. */
+  /** The connection received data. */
   heard(): void {
     clearTimeout(this.timer)
   }
@@ -42,7 +44,7 @@ export class ReturnCheck {
   private readonly changed = () => {
     this.heard()
     if (document.visibilityState === 'visible' && this.ask()) {
-      this.timer = setTimeout(this.lost, ANSWER_MS)
+      this.timer = setTimeout(this.lost, this.answerMs)
     }
   }
 }
