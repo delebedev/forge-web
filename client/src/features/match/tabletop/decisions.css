@@ -136,7 +136,7 @@
 .pick-filter { align-items:center; padding-block:4px; flex-wrap:nowrap }
 .pick-filter input { width:min(58%,300px); height:44px; padding:0 10px; font-size:16px; background:var(--stock); border:1px solid var(--line); border-radius:var(--radius) }
 .pick-filter button,.pick-read { min-height:44px; color:var(--available); font-size:var(--caption-size) }
-.pick { width:min(29vw,167px,23dvh); display:grid; grid-template-columns:minmax(0,1fr); gap:4px; min-width:0 }
+.pick { width:var(--choice-card-width,min(29vw,167px,23dvh)); display:grid; grid-template-columns:minmax(0,1fr); gap:4px; min-width:0 }
 .pick-list:is([data-count="1"],[data-count="2"]) .pick { width:min(43vw,230px,28dvh) }
 #answers .pick-face { width:100%; position:relative; border-radius:var(--radius); touch-action:pan-y }
 .pick-face:has([data-layout]) { aspect-ratio:63/88 }
@@ -155,6 +155,44 @@
 .pick-list[data-text] .pick {width:min(94%,510px)}
 .pick-list[data-text] .pick-face {text-align:left;padding:14px 28px 14px 14px}
 .pick-list[data-text] .pick-face[aria-pressed=true] {background:var(--selected-bg)}
+
+/* Face choices share the available width. Keep their captions and focus targets in the same scrollable row. */
+@media (orientation:landscape) {
+  #answers .casting:is([data-kind=selectN],[data-kind=order]):not([data-beside]):has(.pick-list:not([data-text])) {
+    :is(.decision-body,.pick-scroll,.pick-face) { touch-action:pan-x pan-y }
+    .pick-scroll { scrollbar-width:thin; scroll-snap-type:x proximity }
+    .pick-list:not([data-text],[data-count="1"],[data-count="2"]) {
+      --choice-count:6;
+      --choice-gap:clamp(12px,1.35vw,20px);
+      --choice-card-width:clamp(
+        var(--choice-min,128px),
+        calc((100% - (var(--choice-count) - 1) * var(--choice-gap)) / var(--choice-count)),
+        var(--choice-max,min(214px,25dvh))
+      );
+      flex-wrap:nowrap; justify-content:safe center; gap:var(--choice-gap);
+      &[data-count="3"] { --choice-count:3 }
+      &[data-count="4"] { --choice-count:4 }
+      &[data-count="5"] { --choice-count:5 }
+      .pick { flex:none; scroll-snap-align:start }
+    }
+  }
+}
+@media (orientation:landscape) and (min-width:920px) and (min-height:590px) {
+  #answers .casting:is([data-kind=selectN],[data-kind=order]):not([data-beside]):has(.pick-list:not([data-text],[data-count="1"],[data-count="2"])) {
+    width:min(calc(100% - 40px),1550px);
+    &:has(.decision-source)[open] {
+      grid-template-columns:minmax(0,1fr) var(--source-width);
+      column-gap:clamp(32px,3.6vw,60px);
+      .cast-layout { grid-column:1 }
+    }
+  }
+}
+@media (orientation:portrait) and (min-width:601px) {
+  .casting:is([data-kind=selectN],[data-kind=order]):not([data-beside]) .pick-list[data-count="5"]:not([data-text]) {
+    --choice-card-width:calc((100% - 36px) / 3);
+    width:min(100%,596px); margin-inline:auto; gap:16px 18px;
+  }
+}
 
 .zones strong { display:block; color:var(--warm); font-weight:600; }
 .seat.chosen b, #stack .chosen { box-shadow:0 0 0 2px var(--chosen) }
