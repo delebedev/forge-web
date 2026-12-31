@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { ActionType, CastingTimeOptionType as Option } from '@engine/generated/gre'
+import { ActionType, CastingTimeOptionType as Option, ZoneType } from '@engine/generated/gre'
 import type { CastingPromptView } from '@engine/state/gre-prompt-types'
 import { legalActionKey, type CardView, type LegalAction } from '@engine/state/gre-view-types'
 import { midgameBoard } from '../catalogue/fixtures'
@@ -522,9 +522,10 @@ test('an ability the card does not print keeps the list of offers', () => {
 test('one loyalty ability asks first, also when the planeswalker is a creature', () => {
   const none = { ownSupports: [], blockers: [] } as unknown as Scene
   const mine = [{ ...JACE, pileIds: undefined }]
-  expect(requiresMenu({ ...none, ownSupports: mine }, JACE, 1)).toBe(true)
-  expect(requiresMenu({ ...none, blockers: mine }, JACE, 1)).toBe(true)
-  expect(requiresMenu(none, JACE, 1)).toBe(false)
+  const offered = [{ action: { actionType: ActionType.Activate, zoneType: ZoneType.Battlefield } }]
+  expect(requiresMenu({ ...none, ownSupports: mine }, JACE, offered)).toBe(true)
+  expect(requiresMenu({ ...none, blockers: mine }, JACE, offered)).toBe(true)
+  expect(requiresMenu(none, JACE, offered)).toBe(false)
 })
 
 test('a loyalty choice shows its cost once and sends the exact offer', () => {

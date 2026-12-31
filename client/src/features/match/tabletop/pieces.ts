@@ -5,6 +5,7 @@ import type { Scene } from './projection'
 import { type ById, icon, picture, escape, rulesMarkup } from './dom'
 import { heldWidth } from './layout'
 import { defenceStatus } from './attack-routes'
+import { offersChoice, type OfferKind } from './hand-actions'
 export const stats = (c: Card) => (c.power == null ? '' : c.power + '/' + c.toughness)
 export function counterLabels(card: Card) {
   return (card.counters ?? []).map(
@@ -32,10 +33,10 @@ export const optionsFor = (scene: Pick<Scene, 'phase' | 'attackOptions' | 'legal
     ? scene.attackOptions.flatMap((o) => (o.from === id && typeof o.to === 'number' ? [o.to] : []))
     : scene.legal.filter(([from]) => from === id).map(([, to]) => to)
 
-export function requiresMenu(scene: Scene, card: Card, count: number) {
+export function requiresMenu(scene: Scene, card: Card, offers: readonly OfferKind[]) {
   return (
-    count > 1 ||
-    (count === 1 &&
+    offersChoice(offers) ||
+    (offers.length === 1 &&
       card.face.layout === 'planeswalker' &&
       [...scene.ownSupports, ...scene.blockers].some((c) => c.id === card.id))
   )
@@ -482,10 +483,11 @@ export function createPieces(
           !!scene.selected?.includes(id) ||
           !!scene.attacking?.includes(id),
       )
-      const actions = scene.actions.filter((a) => a.id === id).map((a) => a.action)
+      const offers = scene.actions.filter((a) => a.id === id)
+      const actions = offers.map((offer) => offer.action)
       const card = find(id)
       markDecision(el, scene, id)
-      if (!looking && !scene.readOnly && requiresMenu(scene, card, actions.length)) {
+      if (!looking && !scene.readOnly && requiresMenu(scene, card, offers)) {
         el.setAttribute('aria-haspopup', 'dialog')
       } else {
         el.removeAttribute('aria-haspopup')

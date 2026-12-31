@@ -19,8 +19,13 @@ function PriorityBoard() {
   const [actions, record] = useState<string[]>([])
   const [board] = useState(() => {
     const board = midgameBoard()
-    const { land, action } = createFixture(500)
+    const { land, card, action } = createFixture(500)
     const mountain = land('Mountain')
+    const triome = card('Raugrin Triome', {
+      type: 'Land — Island Mountain Plains',
+      rules: 'Raugrin Triome enters tapped.\nCycling {3}',
+    })
+    board.hand = [...board.hand, triome]
     board.battlefield = [mountain]
     board.viewer = {
       ...board.viewer,
@@ -30,6 +35,12 @@ function PriorityBoard() {
     }
     board.legalActions = [
       ...board.legalActions,
+      action('Raugrin Triome — Cycling {3}', {
+        card: triome,
+        actionType: ActionType.Activate,
+        zoneType: ZoneType.Hand,
+        abilityText: 'Cycling {3}',
+      }),
       action('Use Mountain', {
         card: mountain,
         actionType: ActionType.ActivateMana,

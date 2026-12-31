@@ -2,6 +2,7 @@ import type { World } from './scene'
 import type { Scene } from './projection'
 import type { createFeedback } from './feedback'
 import { type ById } from './dom'
+import { dropLabel } from './hand-actions'
 
 export type Gesture = {
   id: number
@@ -234,7 +235,7 @@ export function bindGestures(byId: ById, input: Input, signal: AbortSignal) {
       x <= r.right &&
       y >= r.top &&
       y < r.bottom &&
-      input.scene.playable.includes(p.id)
+      input.scene.actions.some((offer) => offer.id === p.id)
     )
   }
 
@@ -261,13 +262,14 @@ export function bindGestures(byId: ById, input: Input, signal: AbortSignal) {
     }
     if (p.lift) {
       const ready = canDrop(p, x, y)
-      const status = ready ? 'ready' : input.scene.playable.includes(p.id) ? 'back' : 'unavailable'
+      const offers = input.scene.actions.filter((offer) => offer.id === p.id)
+      const status = ready ? 'ready' : offers.length ? 'back' : 'unavailable'
       if (body.dataset['drop'] !== status) {
         body.dataset['drop'] = status
         const guide = byId('drop-guide')
         const name = input.name(p.id)
         guide.textContent = ready
-          ? 'Release to play ' + name
+          ? dropLabel(offers, name)
           : status === 'back'
             ? 'Release to cancel'
             : 'Can’t play ' + name + ' now'

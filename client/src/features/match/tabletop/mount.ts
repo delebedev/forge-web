@@ -369,7 +369,7 @@ export function mountSurface(
         return table.toggle(id)
       }
       const offers = scene.actions.filter((a) => a.id === id)
-      if (offers.length && !requiresMenu(scene, card, offers.length)) {
+      if (offers.length && !requiresMenu(scene, card, offers)) {
         return table.play(id, offers[0].key)
       }
       if (offers.length) {
