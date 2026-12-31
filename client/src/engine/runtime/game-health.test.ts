@@ -243,6 +243,24 @@ test('every message of a game carries the feature gates that game started with',
   }
 })
 
+test('a failure keeps its feature gates when the retry starts without the stopped one', () => {
+  const on = new GateAnswers<string>(
+    new Map([['example', { on: true, sent: 'on' }]]),
+  ) as unknown as GateAnswers<never>
+  const gates = spyOn(featureGates, 'forGame').mockReturnValue(on)
+  spies.push(gates)
+  const game = { statsId: crypto.randomUUID(), matchId: MATCH, gameType: 'constructed', size }
+  gameHealth.launching(game)
+  gameHealth.retrying(game, 'asset')
+  gates.mockReturnValue(new GateAnswers())
+  gameHealth.ready(game)
+  expect(sent.map(({ event, gates }) => [event, gates])).toEqual([
+    ['game.failed', { example: 'on' }],
+    ['game.ready', undefined],
+  ])
+  delete sent[0]!['gates']
+})
+
 test('a game that ended says how, and a player who gave up conceded', async () => {
   const over = (viewerResult?: string, conceding = false) => {
     const { events } = store as unknown as { events: { emit(...event: unknown[]): void } }

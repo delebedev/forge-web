@@ -207,13 +207,11 @@ export class TableRoom implements TableSession {
       }
     }
     if (mine?.host) {
-      if (table.stage === 'lobby') {
-        // At most once a minute, and only while a feature of this page could be stopped.
-        void featureGates.check()
-      }
       void this.host.follow(table.seats).catch((error) => this.crash(error))
     }
     if (table.stage === 'lobby') {
+      // At most once a minute, and only while a feature of this page could be stopped.
+      void featureGates.check()
       this.gameEnded(table)
     }
   }
@@ -305,6 +303,8 @@ export class TableRoom implements TableSession {
     } else if (packet.kind === 'play') {
       clearTimeout(this.finalBoard)
       this.finalBoard = undefined
+      // The board is drawn anew from here, so a stopped feature can go.
+      featureGates.applyStops()
       this.health.open(packet.game, packet.format, false, sizeOf(this.view.table))
       this.health.stored(packet.matchId)
       this.guest.join(packet, this.health.attemptId)

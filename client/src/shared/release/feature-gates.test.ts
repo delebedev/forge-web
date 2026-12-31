@@ -320,6 +320,20 @@ describe('a game start', () => {
     expect(page.gates.isOn('example')).toBe(true)
   })
 
+  test('asks for itself when an earlier request is stuck, whose late answer brings only its stops', async () => {
+    const visitor = browser()
+    const page = await visitor.opened({ example: 100 })
+    void page.gates.check(true)
+    const stuck = page.requests.at(-1)!
+    const start = page.gates.beforeGame('game')
+    await page.answer({ example: 0 })
+    await start
+    expect(page.gates.forGame('game').isOn('example')).toBe(false)
+    stuck.answer('{"example":100}')
+    await Bun.sleep(0)
+    expect(visitor.kept.get('forge.gates')).toBe('{"example":0}')
+  })
+
   test('fixes the answers of that game, and no other page has them', async () => {
     const page = await browser().opened({ example: PICK + 1 })
     const start = page.gates.beforeGame('first')

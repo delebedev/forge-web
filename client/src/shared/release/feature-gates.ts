@@ -108,6 +108,9 @@ export class FeatureGates<Name extends string> {
   private readonly stopped = new Set<Name>()
   private pending: Promise<void> | null = null
   private askedAt = Number.NEGATIVE_INFINITY
+  private requests = 0
+  /** The latest request that was answered: an older answer that comes after it only brings its stops. */
+  private answered = 0
   private readonly names: Name[]
   private readonly listeners = new Set<() => void>()
   private readonly deps: FeatureGatesDeps<Name>
@@ -178,7 +181,7 @@ export class FeatureGates<Name extends string> {
       const enough = new Promise<void>((resolve) => {
         timer = setTimeout(resolve, GAME_WAIT_MS)
       })
-      await Promise.race([this.ask(), enough])
+      await Promise.race([this.request(), enough])
       clearTimeout(timer)
     }
     this.startGame(game)
@@ -232,24 +235,35 @@ export class FeatureGates<Name extends string> {
   }
 
   private ask(): Promise<void> {
-    this.askedAt = this.deps.now()
-    this.pending ??= this.deps
-      .fetchShares()
-      .then((text) => this.keep(parsed(text) ?? {}))
-      // The site did not answer: the last answer stands.
-      .catch(() => undefined)
-      .finally(() => {
-        this.pending = null
-      })
+    this.pending ??= this.request().finally(() => {
+      this.pending = null
+    })
     return this.pending
   }
 
+  /** A game start does not wait for a request that may have been stuck for a while already. */
+  private request(): Promise<void> {
+    this.askedAt = this.deps.now()
+    const turn = ++this.requests
+    return (
+      this.deps
+        .fetchShares()
+        .then((text) => this.keep(parsed(text) ?? {}, turn))
+        // The site did not answer: the last answer stands.
+        .catch(() => undefined)
+    )
+  }
+
   /** An answer without shares comes here as an empty one, so the next visit knows that nothing is on. */
-  private keep(shares: Shares): void {
-    this.shares = shares
+  private keep(shares: Shares, turn: number): void {
     for (const name of this.names.filter((known) => shares[known] === 0)) {
       this.stopped.add(name)
     }
+    if (turn < this.answered) {
+      return
+    }
+    this.answered = turn
+    this.shares = shares
     const { storage } = this.deps
     // A refused write would live on in this page and keep it from taking a new release.
     if (!storage.setItem(SAVED_KEY, JSON.stringify(shares))) {

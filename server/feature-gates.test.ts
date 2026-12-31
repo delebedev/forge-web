@@ -97,6 +97,17 @@ test('a file that cannot be read leaves the last shares in force, and a change r
   expect(JSON.parse(readFileSync(site.path, 'utf8'))).toEqual({ example: 10, other: 5 })
 })
 
+test('a server that never read the file refuses a change, which would drop the stops in it', async () => {
+  const old = start()
+  await old.set('example', 0)
+  writeFileSync(old.path, '')
+  const next = start(old.path)
+  expect((await next.operator('PUT', 'other', { share: 5 })).status).toBe(500)
+  // The old server still knows them, and repairs the file for both.
+  await old.set('other', 5)
+  expect(await next.set('other', 6)).toEqual({ example: 0, other: 6 })
+})
+
 test('the public read needs no login and is not sent twice', async () => {
   const site = start()
   await site.set('example', 10)

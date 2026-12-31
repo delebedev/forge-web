@@ -34,6 +34,8 @@ export class GateStore {
   private body = ''
   private etag = ''
   private unreadable = false
+  /** The shares in memory are the file's, or there was no file. */
+  private known = false
   private readonly path: string
   private readonly timer: ReturnType<typeof setInterval>
 
@@ -61,6 +63,10 @@ export class GateStore {
   /** Changes one gate and leaves the others; null takes it out. */
   set(name: string, share: number | null): GateShares {
     this.reread()
+    if (!this.known) {
+      // Writing now would drop every stop the file may hold.
+      throw new Error('The feature gates file cannot be read: repair or remove it first')
+    }
     const { [name]: before, ...others } = this.shares
     const next = share === null ? others : { ...others, [name]: share }
     const staged = `${this.path}.next`
@@ -83,8 +89,11 @@ export class GateStore {
         this.hold(GateSharesSchema.parse(JSON.parse(text)))
       }
       this.unreadable = false
+      this.known = true
     } catch (cause) {
-      if ((cause as NodeJS.ErrnoException).code !== 'ENOENT' && !this.unreadable) {
+      if ((cause as NodeJS.ErrnoException).code === 'ENOENT') {
+        this.known = true
+      } else if (!this.unreadable) {
         this.unreadable = true
         log.error('Feature gates cannot be read', {}, cause)
       }

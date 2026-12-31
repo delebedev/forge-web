@@ -19,15 +19,15 @@ open page: a gate that is taken out, or a lower share, counts from the next page
 
 ## When a page asks
 
-| Moment                           | What happens                                                                                                                                                                                    |
-| -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Page load                        | The page asks before the rest of the app loads. It settles every gate at the first draw and never waits.                                                                                        |
-| Move to another page of the site | Nothing turns on. A stop the page has heard of takes effect.                                                                                                                                    |
-| Page left open                   | It asks together with the check for a new release: on a move, on coming back to the tab, and every five minutes while visible. A stop waits for the next move or game; what is on screen stays. |
-| Game start or resume             | It asks once more, at the same time as the release check and with the same limit of three seconds. A stop takes effect before the game starts.                                                  |
-| Friends' table                   | The host's page asks while the table is in its lobby, before the first game and between games. The deal never waits for the answer, so a stop may take one game more.                           |
-| During a game                    | Nothing. The game keeps the answer it started with.                                                                                                                                             |
-| Reload                           | A new page, so a new answer. A saved game does not hold one.                                                                                                                                    |
+| Moment                           | What happens                                                                                                                                                                                                         |
+| -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Page load                        | The page asks before the rest of the app loads. It settles every gate at the first draw and never waits.                                                                                                             |
+| Move to another page of the site | Nothing turns on. A stop the page has heard of takes effect.                                                                                                                                                         |
+| Page left open                   | It asks together with the check for a new release: on a move, on coming back to the tab, and every five minutes while visible. A stop waits for the next move or game; what is on screen stays.                      |
+| Game start or resume             | It asks once more, at the same time as the release check and with the same limit of three seconds. A stop takes effect before the game starts.                                                                       |
+| Friends' table                   | Each page asks while the table is in its lobby, before the first game and between games, and drops a stopped feature as the next game begins. The deal never waits for the answer, so a stop may take one game more. |
+| During a game                    | The game keeps the answer it started with, whatever its page hears.                                                                                                                                                  |
+| Reload                           | A new page, so a new answer. A saved game does not hold one.                                                                                                                                                         |
 
 After the page load a page asks only while one of its gates is on. All other browsers never wait and send no
 further request. With no gate in the code nothing is asked at all.
@@ -80,7 +80,8 @@ storage send no field. `late` is sent whenever the browser never had an answer, 
 
 - `visit-start` never carries a gate. It is sent before a page has its answers, and it counts returning players, so
   gates leave its timing and number alone. Join it by `device_id` with the event where people meet the feature.
-- A game's messages carry the answer it started with. `game.vanished` is sent by the next page, and brings the answer of the game
+- A game's messages carry the answer it started with. The automatic retry of a failed start is a new start, and may go on without a
+  feature that was stopped; the first failure still names it. `game.vanished` is sent by the next page, and brings the answer of the game
   that vanished, not its own.
 - Only the page that runs a game sends the field with its health messages. A table's guest sends none.
 - Friends' tables send no Umami events and no browser errors. Their health messages carry the field.
@@ -140,7 +141,9 @@ curl -sS "https://<site>/api/gates"                                             
 - **Bring a fixed version back:** give the gate a new name, such as `match_copies_2`. Old tabs still hold the
   fault and do not know the new name, so they stay off. The new name also picks other browsers.
 
-A release, a restart and going back to an older release keep the shares. The server that takes gates must be live before or
+A release, a restart and going back to an older release keep the shares. If the file `feature-gates.json` is damaged, a running server
+keeps its shares and writes the file again at the next change. One that started with it has none and answers a change with 500 until the
+file is repaired or removed. The server that takes gates must be live before or
 together with the first page that has one: an older server answers 404, and refuses a game's health message that carries a gate.
 Routes and answers: [HTTP contract](http-contract.md#feature-gates).
 
