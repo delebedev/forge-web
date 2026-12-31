@@ -9,6 +9,7 @@ import type { CreateProblem, CreateTableFn, CreateTableResult } from './session'
 import styles from './Table.module.css'
 import type { GuestReturn } from './owned-save'
 import { FORMAT_NAMES } from './TableFrame'
+import { PrepareNearby } from './PrepareNearby'
 import { OpenTableInvite } from './OpenTableInvite'
 
 const FORMATS: { value: TableFormat; name: string; people: string }[] = [
@@ -201,6 +202,7 @@ export function OpenTable({
           {opening ? 'Opening…' : shared ? 'Open draft pod' : 'Open table'}
         </Button>
       </form>
+      <PrepareNearby />
     </div>
   )
 }

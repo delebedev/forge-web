@@ -2,6 +2,7 @@ import react from '@vitejs/plugin-react'
 import { cssModuleTypes } from './client/tools/css-module-types'
 import { boardReview } from './client/tools/board-review'
 import { seo } from './client/tools/seo'
+import { nearbyOfflineBuild } from './client/tools/nearby-offline-build'
 import { defineConfig, type Connect, type Plugin } from 'vite'
 import { fileURLToPath, URL } from 'node:url'
 import { execSync } from 'node:child_process'
@@ -122,6 +123,7 @@ export default defineConfig({
     brotliReleaseObjects(),
     releaseVersion(),
     seo(),
+    nearbyOfflineBuild(),
   ],
   resolve: {
     alias: {
