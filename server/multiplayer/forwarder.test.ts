@@ -52,8 +52,8 @@ function socket(cookie: string, request: ForwardRequest, origin = ORIGIN) {
   }
 }
 
-async function connected(request: ForwardRequest) {
-  const page = socket(await browser(), request)
+async function connected(request: ForwardRequest, cookie?: string) {
+  const page = socket(cookie ?? (await browser()), request)
   expect(await page.next()).toEqual({ type: 'ready' })
   return page
 }
@@ -108,11 +108,16 @@ test('guests reach only their host, and only the chosen link gets the answer', a
 })
 
 test('a returning host detaches the old page and its guests before accepting new links', async () => {
-  const old = await connected(host)
+  const cookie = await browser()
+  const old = await connected(host, cookie)
   const first = await connected(guest)
-  const fresh = await connected(host)
+  const fresh = await connected(host, cookie)
   expect(await old.closed).toBe(TABLE_CLOSE.hosting)
   expect(await first.closed).toBe(1013)
+  const otherSecret = '5'.repeat(64)
+  const otherCode = createHash('sha256').update(otherSecret).digest('hex').slice(0, 40)
+  const other = socket(cookie, { type: 'host', code: otherCode, secret: otherSecret })
+  expect(await other.closed).toBe(TABLE_CLOSE.hosting)
   const second = await connected(guest)
   expect(await fresh.next()).toEqual({ type: 'joined', peer: 1 })
   second.packet(0, 7)
