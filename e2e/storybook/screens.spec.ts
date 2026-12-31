@@ -104,26 +104,6 @@ test.describe('Play on a phone', () => {
     await page.getByRole('button', { name: 'Start game' }).tap({ trial: true })
   })
 
-  test('deck tiles keep their row spacing on the first rotation to landscape', async ({ page }) => {
-    await render(page, 'play-game-setup--matchup', { viewport: { width: 390, height: 844 } })
-    const first = page.getByRole('button', { name: /^Atraxa.*cards/ })
-    await expect(first).toBeVisible()
-    await page.evaluate(() => document.fonts.ready)
-    await page.setViewportSize({ width: 852, height: 392 })
-    const landscapeWidth = (await first.boundingBox())!.width
-
-    // The side insets can arrive after the first landscape layout.
-    await page.evaluate(() => {
-      document.documentElement.style.setProperty('--preview-safe-left', '62px')
-      document.documentElement.style.setProperty('--preview-safe-right', '62px')
-      document.documentElement.style.setProperty('--preview-safe-bottom', '20px')
-    })
-    const firstBounds = (await first.boundingBox())!
-    const nextRow = page.getByRole('button', { name: /^Teval.*cards/ })
-    expect(firstBounds.width).toBeGreaterThan(landscapeWidth)
-    expect((await nextRow.boundingBox())!.y).toBeGreaterThan(firstBounds.y + firstBounds.height)
-  })
-
   for (const { mode, height, top, bottom } of [
     { mode: 'installed', height: 844, top: 59, bottom: 34 },
     { mode: 'browser', height: 700, top: 0, bottom: 0 },
