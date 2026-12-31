@@ -92,7 +92,11 @@ export class GreDispatch {
   private interactionGeneration = 0
   private respondingInteraction: { interactionKey: number; delivered: boolean } | null = null
 
-  constructor(private readonly host: GreDispatchHost) {}
+  private readonly host: GreDispatchHost
+
+  constructor(host: GreDispatchHost) {
+    this.host = host
+  }
 
   /** Fixed wire composition; each family owns its request-specific interpretation. */
   applyFamilyRequest(message: GREToClientMessage): void {

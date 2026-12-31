@@ -46,6 +46,7 @@ export function pendingLandEntry(
       return id
     }
   }
+  return undefined
 }
 
 /** A numeric CardId in slot two can be a count or a recipient. The untap step uses slot one. */
