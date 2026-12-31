@@ -284,6 +284,7 @@ export const PlateWithoutArt: Story = {
     )
     await new Promise((resolve) => requestAnimationFrame(resolve))
     boardView.setHideCardArt(true)
+    await canvasElement.ownerDocument.fonts.ready
     const plate = within(
       await within(canvasElement).findByRole('group', { name: 'Your counters and designations' }),
     )

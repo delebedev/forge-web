@@ -144,7 +144,7 @@ export const SeatResources: Story = {
       const field = plate(canvasElement, id)!
       const controls = within(field)
       const identity = controls.getByRole('button', { name: new RegExp('Target Seat ' + id) })
-      const marker = controls.getByRole('button', { name: 'Poison ' + value })
+      const marker = await controls.findByRole('button', { name: 'Poison ' + value })
       const displayedName = [...identity.querySelectorAll<HTMLElement>('strong')].find(
         (label) => label.offsetWidth > 0,
       )!

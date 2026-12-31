@@ -36,4 +36,5 @@
 @media (max-width:600px) {
  .seatMarkers { gap:2px }
  .markerIcon { flex-basis:14px; width:14px }
+ .seatMarker[data-poison] .markerIcon { display:none }
 }
