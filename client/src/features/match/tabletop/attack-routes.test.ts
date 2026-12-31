@@ -65,7 +65,9 @@ test('an attack keeps its destination when there is no block picker', () => {
   const scene = project(splitDefenceBoard('skipped'), 'priority', '')
   expect(scene.promptKind).toBeUndefined()
   expect(attackRoutes(scene)).toEqual(
-    scene.attackers.map(({ id }) => ({ from: id, to: 'self', kind: 'attack', own: false }) as const),
+    scene.attackers.map(
+      ({ id }) => ({ from: id, to: 'self', kind: 'attack', own: false }) as const,
+    ),
   )
 })
 
