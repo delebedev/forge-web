@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test'
 import { MotionBoardStory } from './BoardStory'
+import { createFixture } from './fixture-builder'
 import { motionBoards } from './fixtures'
 
 const meta = {
@@ -55,5 +56,60 @@ export const ReducedMotion: Story = {
   parameters: {
     ...CardTravel.parameters,
     modes: { 'reduced motion': { prefersReducedMotion: 'reduce' } },
+  },
+}
+
+function recapBoards() {
+  const { board, card, land } = createFixture()
+  const main = { turnNumber: 4, activeSeat: 'opponent', phase: 'Main2' } as const
+  const battlefield = [land('Island')]
+  const hand = [card('Opt', { mana: '{U}' })]
+  const before = board({ ...main, battlefield, hand, priority: 'self' })
+  const spell = card('Rattleclaw Mystic', {
+    owner: 'opponent',
+    mana: '{1}{G}',
+    type: 'Creature — Human Shaman',
+    pt: '2/1',
+  })
+  const cast = board({ ...main, battlefield, hand, stack: [spell] })
+  const live = board({
+    turnNumber: 5,
+    phase: 'Main1',
+    battlefield,
+    hand: [...hand, land('Forest')],
+    opponentBattlefield: [spell],
+  })
+  return [before, { ...cast, gameStateId: 2, canPass: false }, { ...live, gameStateId: 3 }]
+}
+
+export const RecapAcrossTurns: Story = {
+  args: { boards: recapBoards() },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const controls = within(canvas.getByLabelText('Fixture controls'))
+    const step = controls.getByRole('button', { name: 'Step' })
+    await userEvent.click(step)
+    await waitFor(() =>
+      expect(canvasElement.querySelector('#stack')).toHaveTextContent('Rattleclaw Mystic'),
+    )
+    await userEvent.click(step)
+    const status = canvas.getByRole('status', { name: 'Match status' })
+    await expect(status).toHaveTextContent('Turn 5')
+    await userEvent.click(canvas.getByRole('button', { name: 'Board options' }))
+    const options = within(canvas.getByRole('group', { name: 'Board options' }))
+    await userEvent.click(options.getByRole('button', { name: 'Replay resolution' }))
+    await expect(status).toHaveTextContent('Replay · Turn 4')
+    await expect(status).toHaveTextContent('Opponent’s turn')
+    const rail = within(canvas.getByRole('navigation', { name: 'Turn phases' }))
+    await expect(rail.getByText('Main 2')).toHaveAttribute('aria-current', 'step')
+    await expect(rail.getByText('Main 2')).not.toHaveAttribute('title')
+    await userEvent.click(canvas.getByRole('button', { name: 'Stop replay' }))
+    await expect(status).toHaveTextContent('Turn 5')
+    await expect(status).toHaveTextContent('Your turn')
+    await expect(status).not.toHaveTextContent('Replay')
+    await expect(rail.getByText('Main 1', { selector: 'summary' })).toHaveAttribute(
+      'aria-current',
+      'step',
+    )
   },
 }

@@ -175,14 +175,14 @@
   gap:8px;
   min-height:42px;
   border-radius:6px;
-  border:1px solid #ffffff35;
+  border:1px solid var(--public-accent);
   background:#151921be;
-  color:var(--ink);
+  color:var(--public-accent);
   font:600 15px var(--public-body);
   cursor:pointer;
 }
 .exit span {font-size:20px}
-.exit:hover {background:#ffffff17;border-color:#ffffff77}
+.exit:hover {background:#ffffff17;color:var(--ink);border-color:var(--ink)}
 
 .focus .primary .hintNote,
 .practice .ask {
