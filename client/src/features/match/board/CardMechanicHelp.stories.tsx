@@ -334,6 +334,10 @@ const starterCards = [
   'Hearthhull, the Worldseed',
   'Archangel of Thune',
   'Four Knocks',
+  "Akroma's Will",
+  'Lightning Greaves',
+  "An Offer You Can't Refuse",
+  'Aftermath Analyst',
 ]
 
 export const StarterDecks: Story = {
