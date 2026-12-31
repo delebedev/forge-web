@@ -16,7 +16,7 @@ import type { TableFrame } from './session'
 import { seatName, type Scene } from './projection'
 import { bindGestures, type Gesture } from './gestures'
 import { arrangeFooter, drawControls, openingControls } from './controls'
-import { createPlayback, type RecapLabel } from './playback'
+import { createPlayback, recapControl, type RecapNotice } from './playback'
 import { createTimeline } from './timeline'
 import { createPresentation } from './motion'
 import { createFeedback } from './feedback'
@@ -35,7 +35,7 @@ let unavailableReported = false
 export function mountSurface(
   body: HTMLElement,
   silent: boolean,
-  onRecap: (label: RecapLabel | null, anchor?: DOMRect) => void,
+  onRecap: (notice: RecapNotice | null, anchor?: DOMRect) => void,
   fallback: boolean,
   onContextLoss: () => void,
 ) {
@@ -501,21 +501,14 @@ export function mountSurface(
   })
   const practice = !!body.parentElement?.querySelector('[data-practice-controls]')
   const recap = byId('play-recap')
-  const playback = createPlayback(game, timeline, feedback, receive, reduced, (label) => {
-    // Playback makes the entire game inert. Keep its exit outside the game at the same spot.
-    const anchor =
-      label === 'Stop replay' && (inspectHistory || practice)
-        ? recap.getBoundingClientRect()
-        : undefined
-    recap.hidden = silent || !(label === 'Replay combat' || label === 'Replay resolution')
-    recap.textContent = inspectHistory || practice ? '▶ Replay last action' : label
-    recap.setAttribute(
-      'aria-label',
-      inspectHistory || practice ? 'Replay last action' : (label ?? ''),
-    )
-    recap.title = label ?? ''
-    onRecap(label, anchor?.width ? anchor : undefined)
-  })
+  const playback = createPlayback(
+    game,
+    timeline,
+    feedback,
+    receive,
+    reduced,
+    recapControl(recap, silent, () => Boolean(inspectHistory || practice), onRecap),
+  )
   recap.onclick = playback.replay
   document.addEventListener(
     'keydown',
