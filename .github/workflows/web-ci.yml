@@ -760,7 +760,7 @@ jobs:
       - name: Install browser
         uses: ./.github/actions/playwright-browsers
         with:
-          browsers: ${{ matrix.browser }}
+          browsers: chromium firefox webkit
       - name: Play the engine copy test
         run: bun run e2e match-copy --workers=1 --output=test-results/match-copy
       - name: Upload Playwright output

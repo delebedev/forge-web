@@ -1,13 +1,14 @@
 // Manual proof of match copies, which are off by default. Every resume here must reach the same
 // decision, from a copy of the engine or, when that is in doubt, from the inputs as without one.
 import { readdirSync, readFileSync } from 'node:fs'
-import { expect, test, type Page } from '@playwright/test'
+import { chromium as chrome, expect, firefox, test, webkit, type Page } from '@playwright/test'
 import { hideCardArt } from '../support/card-art'
 import { answerOne, horizon, pinSeed, playOne, startGame, state } from '../support/engine-match'
 import { ENGINE_WORKER } from '../support/engine-worker'
 import { signIn } from '../support/sign-in'
 
-type Command = { type: string; worker: number }
+/** `ms`: until the worker answered; `bytes`: of the image it was given. */
+type Command = { type: string; worker: number; id?: number; ms?: number; bytes?: number }
 
 /** What this page asked of its engine workers, in order. */
 const commands = (page: Page) =>
@@ -21,12 +22,28 @@ async function watchEngine(page: Page) {
     Object.assign(window, { engineCommands: seen })
     const post = Worker.prototype.postMessage
     Worker.prototype.postMessage = function (this: Worker, ...args: unknown[]) {
-      const type = (args[0] as { type?: string } | null)?.type
+      const { type, id, image } = (args[0] ?? {}) as {
+        type?: string
+        id?: number
+        image?: Uint8Array
+      }
       if (type) {
         if (!workers.includes(this)) {
           workers.push(this)
         }
-        seen.push({ type, worker: workers.indexOf(this) })
+        const command: Command = { type, worker: workers.indexOf(this) }
+        seen.push(command)
+        if (type === 'save-image' || type === 'load-image') {
+          const began = performance.now()
+          command.bytes = image?.byteLength
+          const answered = ({ data }: MessageEvent) => {
+            if (data?.event === 'reply' && data.data.id === id) {
+              command.ms = Math.round(performance.now() - began)
+              this.removeEventListener('message', answered)
+            }
+          }
+          this.addEventListener('message', answered)
+        }
       }
       return (post as (...args: unknown[]) => void).apply(this, args)
     } as typeof post
@@ -127,6 +144,84 @@ function storedCopy(page: Page, damage = false) {
       }),
     damage,
   )
+}
+
+/** Everything a match saved, with no copy half made. Bytes travel as text between the browsers. */
+async function savedMatch(page: Page) {
+  const read = () =>
+    page.evaluate(async () => {
+      const open = indexedDB.open('forge-saved-match')
+      await new Promise((resolve) => (open.onsuccess = resolve))
+      const db = open.result
+      const stores: Record<string, [IDBValidKey, unknown][]> = {}
+      const text = (bytes: Uint8Array) => {
+        let out = ''
+        for (let at = 0; at < bytes.length; at += 32768) {
+          out += String.fromCharCode(...bytes.subarray(at, at + 32768))
+        }
+        return { base64: btoa(out) }
+      }
+      const pack = (value: unknown): unknown =>
+        value instanceof Uint8Array
+          ? text(value)
+          : Array.isArray(value)
+            ? value.map(pack)
+            : value && typeof value === 'object'
+              ? Object.fromEntries(Object.entries(value).map(([key, item]) => [key, pack(item)]))
+              : value
+      const tx = db.transaction([...db.objectStoreNames])
+      for (const name of db.objectStoreNames) {
+        stores[name] = []
+        const cursor = tx.objectStore(name).openCursor()
+        cursor.onsuccess = () => {
+          if (cursor.result) {
+            stores[name]!.push([cursor.result.key, pack(cursor.result.value)])
+            cursor.result.continue()
+          }
+        }
+      }
+      await new Promise((resolve) => (tx.oncomplete = resolve))
+      db.close()
+      return {
+        stores: JSON.stringify(stores),
+        session: JSON.stringify({ ...sessionStorage }),
+        copying: localStorage.getItem('forge:gre:copying'),
+      }
+    })
+  let saved = await read()
+  await expect.poll(async () => (saved = await read()).copying, { timeout: 30_000 }).toBeNull()
+  return saved
+}
+
+/** Puts a saved match into this browser before the app opens. */
+async function restoreSave(page: Page, stores: string) {
+  await page.route('**/empty-page', (route) =>
+    route.fulfill({ contentType: 'text/html', body: '<title>Empty</title>' }),
+  )
+  await page.goto('/empty-page')
+  await page.evaluate(async (packed) => {
+    const all = JSON.parse(packed, (_, value) =>
+      typeof value?.base64 === 'string'
+        ? Uint8Array.from(atob(value.base64), (char) => char.charCodeAt(0))
+        : value,
+    ) as Record<string, [IDBValidKey, unknown][]>
+    const open = indexedDB.open('forge-saved-match', 1)
+    open.onupgradeneeded = () =>
+      Object.keys(all).forEach((name) => open.result.createObjectStore(name))
+    await new Promise((resolve, reject) => {
+      open.onsuccess = resolve
+      open.onerror = () => reject(open.error)
+    })
+    const tx = open.result.transaction(Object.keys(all), 'readwrite')
+    for (const [name, entries] of Object.entries(all)) {
+      entries.forEach(([key, value]) => tx.objectStore(name).put(value, key))
+    }
+    await new Promise((resolve, reject) => {
+      tx.oncomplete = resolve
+      tx.onabort = () => reject(tx.error)
+    })
+    open.result.close()
+  }, stores)
 }
 
 async function newCopy(page: Page, last: { key: string; stamp: number } | null) {
@@ -326,3 +421,55 @@ for (const game of ['duel', 'draft'] as const) {
     expect((await state(page)).diagnostics.errorCount).toBe(0)
   })
 }
+
+// The save of one browser, opened in the others: nothing in a copy may depend on who made it.
+test('a match goes on in another browser from the copy this one made', async ({ page }, info) => {
+  test.setTimeout(900_000)
+  await preparePage(page)
+  await signIn(page, 'match-copy')
+  await startGame(page, { format: 'Constructed', seed: 42 }, '')
+  await playToTurn(page, 5)
+  const copy = await newCopy(page, null)
+  await playOne(page)
+  const saved = await savedMatch(page)
+  const before = await state(page)
+  const maker = page.context().browser()!.browserType().name()
+  const made = (await commands(page)).filter(({ type, ms }) => type === 'save-image' && ms)
+  console.log(
+    `${maker}: ${made.length} copies made in ${made.map(({ ms }) => ms).join(', ')} ms, ` +
+      `${(copy.bytes / 1e6).toFixed(1)} MB stored`,
+  )
+  const storageState = await page.context().storageState()
+  for (const other of [chrome, firefox, webkit].filter((type) => type.name() !== maker)) {
+    await test.step(other.name(), async () => {
+      const browser = await other.launch({
+        channel: other === chrome ? 'chromium' : undefined,
+        args: [],
+      })
+      try {
+        const next = await (await browser.newContext({ storageState })).newPage()
+        await preparePage(next, saved.session)
+        await restoreSave(next, saved.stores)
+        const began = Date.now()
+        await next.goto(page.url(), { waitUntil: 'domcontentloaded' })
+        await backAt(next, before)
+        const sent = await commands(next)
+        const load = sent.find(({ type }) => type === 'load-image')
+        console.log(
+          `${maker} to ${other.name()}: turn ${before.turn}, ${count(sent, 'load-image')} copies loaded ` +
+            `(${((load?.bytes ?? 0) / 1e6).toFixed(1)} MB in ${load?.ms} ms), ${count(sent, 'start')} matches started, ` +
+            `${count(sent, 'send')} inputs sent, same board after ${Date.now() - began} ms`,
+        )
+        expect(count(sent, 'load-image')).toBe(1)
+        expect(count(sent, 'start')).toBe(0)
+        // The engine plays on here, and is copied again.
+        await playToTurn(next, before.turn + 1)
+        await newCopy(next, copy)
+        await next.screenshot({ path: info.outputPath(`${maker}-to-${other.name()}.png`) })
+        expect((await state(next)).diagnostics.errorCount).toBe(0)
+      } finally {
+        await browser.close()
+      }
+    })
+  }
+})
