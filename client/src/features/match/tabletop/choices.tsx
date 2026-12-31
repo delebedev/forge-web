@@ -216,13 +216,13 @@ export function Choices({
   const unit = b.kind === 'selectN' ? b.view.weightUnit : undefined
   const textChoices = rows.every((c) => c.staticChoice && c.name.trim())
   const hasOthers = rows.some((c) => c.sought === false)
-  const visible = rows.filter(
-    (c) =>
-      (all || c.sought !== false) &&
-      ((!textChoices && c.selected) || matchesCardName(c.name, query)),
+  const results = hasOthers && !all ? rows.filter((c) => c.sought !== false) : rows
+  const visible = results.filter(
+    (c) => (!textChoices && c.selected) || matchesCardName(c.name, query),
   )
-  // Keep a larger search's layout when Show all or the filter changes its visible results.
-  const smallFlatSearch = search?.searchGroups.length === 0 && rows.length <= MAX_SEARCH_ROW_CARDS
+  // The text filter should not turn a large result list into a compact row.
+  const smallFlatSearch =
+    search?.searchGroups.length === 0 && results.length <= MAX_SEARCH_ROW_CARDS
   const cardRow =
     !textChoices &&
     visible.length >= 3 &&
