@@ -83,7 +83,7 @@ cards, cookies or addresses are logged.
 ### Session replay
 
 Off since 31 December 2026, heatmaps included. The page does not load Umami's recorder, Umami refuses
-such uploads from pages opened before, and what was stored is deleted. The code stays, behind
+such uploads from pages opened before, and its replay and heatmap tables are empty. The code stays, behind
 `SESSION_REPLAY` in `client/src/shared/observability/session-replay.ts`, which is the whole policy.
 Its tests run with it on.
 
