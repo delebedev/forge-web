@@ -60,8 +60,8 @@ while the page loads needs more care than a gate.
 Read the answer where the feature begins, not where the module loads:
 
 - **In a component:** `useGate('new_landing')`.
-- **Elsewhere on the page:** `featureGates.isOn('match_copies')`.
-- **In a game:** `featureGates.forGame(statsId).isOn('match_copies')`, once the start has passed the release check, and hand it
+- **Elsewhere on the page:** `featureGates.isOn('match_copies_2')`.
+- **In a game:** `featureGates.forGame(statsId).isOn('match_copies_2')`, once the start has passed the release check, and hand it
   to the engine with the start. It stays the same for the whole game. The engine's worker never asks by itself, and a deck check
   may have created the engine before the page heard of a stop: do not decide when the engine is created.
 
@@ -92,7 +92,7 @@ storage send no field. `late` is sent whenever the browser never had an answer, 
 - Nothing new about a person is recorded: a gate's name and one word.
 
 Add the field to an event only where the feature is met: `...featureGates.field('new_landing')`, or
-`...featureGates.forGame(statsId).field('match_copies')` for a game. Engine copies use `game-first-action` and `game-resume`. Never
+`...featureGates.forGame(statsId).field('match_copies_2')` for a game. Engine copies use `game-first-action` and `game-resume`. Never
 add it to every event. A page without an event for that moment uses the first one it already sends later.
 
 **Reading it.** This is a check that nothing broke, not a fair test of two versions.
@@ -106,19 +106,21 @@ add it to every event. A page without an event for that moment uses the first on
 
 ### Engine copies: what decides the share
 
-`match_copies` keeps [a copy of the engine](adr/024-copy-the-engine-beside-a-save.md) beside a saved game. It goes to 10 first, then 50, then 100.
+`match_copies_2` keeps [a copy of the engine](adr/024-copy-the-engine-beside-a-save.md) beside a saved game. It goes to 10 first, then 50, then 100.
 Each step waits for 300 games and 50 returns with it, and at least two days. Compare `on` with `off` on the same release, and look at each
 `device` and `browser` by itself: tablets have the least memory.
 
 | Question                                         | Where                                                                                                          | Back to 0 when                                                                                                 |
 | ------------------------------------------------ | -------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
 | Did players come back, how fast, and from what?  | Umami `game-resume`: `resumed` against `failed`, `duration_ms`, `engine_copy` (`used`: from the copy)          | With 50 returns each, fewer `on` than `off` come back by 5 points or more                                      |
-| Do more games crash, or lose their page?         | Better Stack: `game.failed` with `phase=play`, and `game.vanished`, per `game.ready`, with `gate_match_copies` | `on` loses half as many again as `off`, with 10 lost games or more. In one browser or device too               |
+| Do more games crash, or lose their page?         | Better Stack: `game.failed` with `phase=play`, and `game.vanished`, per `game.ready`, with `gate_match_copies_2` | `on` loses half as many again as `off`, with 10 lost games or more. In one browser or device too               |
 | Do copies kill the page or the engine?           | `copy_cut_short` in `game-resume`; `copies_ended` `page-died` or `engine-stopped` in `game-complete`           | 5 games, if that is more than 1 in 100                                                                         |
 | Does a copy fail to carry its match on?          | `engine_copy` in `game-resume`: `load-failed`, `replay-failed` or `timeout`                                    | More than 1 in 50 returns that had a copy, from 3 on. The game went on from its inputs, but the copy was wrong |
 | Does a finished game end the same from its copy? | Umami `copy-check`: `outcome` `different`                                                                      | One is enough to look at that game at once                                                                     |
 | Are copies refused, or do they end early?        | `game-complete`: `copies_refused` with `copy_refusal`, `copies_ended`                                          | Never by itself: such a game plays on without them                                                             |
 | How long does the engine stand still?            | `game-complete`: `copy_longest_ms`, and `copy_ms` over `copies` and `copies_refused` for the mean              | The longest is over 3 seconds in more than 1 of 20 games                                                       |
+
+`match_copies` was its first name, stopped on 31 December 2026 over the pause in Firefox. Its share stays 0 for the tabs that still know it.
 
 One confirmed game that came back wrong and did not say so means 0 at once, whatever the numbers say. `game-complete` misses the
 games nobody finished, and of a game that was reloaded it knows only the last page.
@@ -140,7 +142,7 @@ games nobody finished, and of a game that was reloaded it knows only the last pa
 `localStorage.removeItem` goes back to the pick.
 
 ```js
-localStorage.setItem('forge.gate.match_copies', 'on')
+localStorage.setItem('forge.gate.match_copies_2', 'on')
 ```
 
 **Change the share** with the operator token (`LEYLINE_WEB_REPLAY_OPERATOR_TOKEN`). The first command keeps it out of the shell's history. Each
@@ -151,9 +153,9 @@ read -rs TOKEN
 gate() { curl -sS --fail-with-body -K <(printf 'header = "Authorization: Bearer %s"' "$TOKEN") "https://<site>/api/operator/gates$1" "${@:2}"; }
 
 gate ''                                                                             # list them
-gate /match_copies -X PUT -H 'Content-Type: application/json' -d '{"share":10}'     # 10 of 100 browsers
-gate /match_copies -X PUT -H 'Content-Type: application/json' -d '{"share":0}'      # stop
-gate /match_copies -X DELETE                                                        # take it out
+gate /match_copies_2 -X PUT -H 'Content-Type: application/json' -d '{"share":10}'     # 10 of 100 browsers
+gate /match_copies_2 -X PUT -H 'Content-Type: application/json' -d '{"share":0}'      # stop
+gate /match_copies_2 -X DELETE                                                        # take it out
 curl -sS "https://<site>/api/gates"                                                 # what pages get
 ```
 

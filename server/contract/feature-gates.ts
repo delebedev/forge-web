@@ -8,7 +8,8 @@ export type Gate = {
 
 export const GATES = {
   /** A resume loads a copy of the engine (docs/adr/024-copy-the-engine-beside-a-save.md). */
-  match_copies: { removeBy: '2027-03-31' },
+  // The second name: open tabs of the first one copy in Firefox too, and go by the old share.
+  match_copies_2: { removeBy: '2027-03-31' },
 } as const satisfies Record<string, Gate>
 export type GateName = keyof typeof GATES
 

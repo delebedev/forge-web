@@ -160,6 +160,7 @@ On a Mac mini, in desktop Chrome:
 ## Limits
 
 - A second crash right after a resume, before the next copy is stored, replays every input. So does a crash while a copy is made.
+- A copy that stops the engine for over 3 seconds is the last of its game, which then resumes from its inputs.
 - A browser that cannot make, pack or store a copy plays on without, and the match resumes from its inputs.
 
 ## Who gets copies
@@ -168,14 +169,15 @@ The design is for every browser and every kind of game that can run the engine.
 The code that copies, stores and resumes never asks which browser, device or
 game it serves: it tries, and goes on without a copy when something is missing.
 
-Two rules outside it narrow the first rollout:
+Three rules outside it narrow the first rollout:
 
-| Not yet                   | Why                                                                                                                                                       | Where the rule is                                                                   |
-| ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
-| Phones                    | The memory a copy takes is unmeasured there. A resume that fails for lack of it is worse than a slow one.                                                 | `ALLOWED` in [feature-gates.ts](../../client/src/shared/release/feature-gates.ts)   |
-| Games at a friends' table | Nothing saves such a game or brings it back yet, so its players would pay for copies that nobody can use. The rule goes when a host's page can come back. | `copiesMatch` in [match-copies.ts](../../client/src/engine/runtime/match-copies.ts) |
+| Not yet                   | Why                                                                                                                                                                                     | Where the rule is                                                                   |
+| ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| Phones                    | The memory a copy takes is unmeasured there. A resume that fails for lack of it is worse than a slow one.                                                                               | `ALLOWED` in [feature-gates.ts](../../client/src/shared/release/feature-gates.ts)   |
+| Firefox                   | The engine stands still far too long: 2.6 to 3.4 s a copy in CI, where Chromium took 0.5 to 0.9 s and WebKit 0.7 to 1.5 s, and 5 s on average in the first real game. Why is not known. | `ALLOWED`, by browser engine                                                        |
+| Games at a friends' table | Nothing saves such a game or brings it back yet, so its players would pay for copies that nobody can use. The rule goes when a host's page can come back.                               | `copiesMatch` in [match-copies.ts](../../client/src/engine/runtime/match-copies.ts) |
 
-Among the rest, the [feature gate](../feature-gates.md) `match_copies` gives
+Among the rest, the [feature gate](../feature-gates.md) `match_copies_2` gives
 copies to a share of the browsers and stops them again. Without a share they are
 off for everybody. A match keeps the answer it started or resumed with.
 
