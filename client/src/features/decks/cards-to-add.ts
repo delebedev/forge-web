@@ -95,7 +95,8 @@ export function matchingCards(
       commander &&
       identity &&
       !within(identity, commander.identity) &&
-      !commander.also.has(card.name)
+      !commander.also.has(card.name) &&
+      !commander.partners.has(card.name)
     ) {
       return false
     }

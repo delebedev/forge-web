@@ -167,12 +167,12 @@ export function AddCards({
           : [],
     [pool, sideboard, index],
   )
-  const { commander, deckColors } = useMemo(() => {
-    const commander = commanderColors(commandZone, index)
+  const commander = useMemo(() => commanderColors(commandZone, index), [commandZone, index])
+  const deckColors = useMemo(() => {
     // Commanders whose colors cannot be told must not hide cards by their printed cost either.
     const colored = commandZone.length && !commander ? [] : [...commandZone, ...cards]
-    return { commander, deckColors: new Set(colored.flatMap((card) => card.colors)) }
-  }, [commandZone, cards, index])
+    return new Set(colored.flatMap((card) => card.colors))
+  }, [commandZone, cards, commander])
   const colorChoices = useMemo(
     () =>
       pool
