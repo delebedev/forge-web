@@ -192,7 +192,7 @@ export function cardNameBoard(): BoardSnapshot {
     message: 'Choose a card name',
     instruction: 'Name a card for Pithing Needle.',
     source: { instanceId: needle.instanceId, name: needle.name },
-    value: 'Llanowar Elves',
+    value: 'llan',
     validationError: '',
     canSubmit: true,
     waiting: false,
