@@ -60,6 +60,20 @@ const matches = (id) =>
 const rows = values.gameplay
   ? gameplayShots.filter(({ key, id }) => matches(key) || matches(id))
   : []
+// Exact IDs can use the same device sheet without joining the default smoke set.
+if (values.gameplay) {
+  for (const id of positionals) {
+    const story = entries.find((entry) => entry.id === id)
+    if (story && !rows.some((row) => row.id === id)) {
+      rows.push({ key: id, id, title: story.name, witness: values.at ?? '.tabletop-surface' })
+    } else if (
+      !story &&
+      !gameplayShots.some((row) => row.key.startsWith(id) || row.id.startsWith(id))
+    ) {
+      throw new Error(`Unknown gameplay row or board story: ${id}`)
+    }
+  }
+}
 const stories = values.gameplay
   ? rows.map(({ id }) => {
       const story = entries.find((entry) => entry.id === id)
@@ -72,9 +86,15 @@ const stories = values.gameplay
 if (stories.length === 0) {
   throw new Error(`No story id or comparison row starts with ${positionals.join(', ')}`)
 }
-const names = (
-  values.viewports ?? (values.gameplay ? comparisonProfiles.join(',') : 'desktop')
-).split(',')
+// Keep the compact modes on either side of the smallest wide table.
+const boundary = new Map([
+  ['919x590', 'reach'],
+  ['920x590', 'table'],
+  ['920x589', 'landscape'],
+])
+const names = (values.viewports ?? (values.gameplay ? comparisonProfiles.join(',') : 'desktop'))
+  .split(',')
+  .flatMap((name) => (name === 'boundary' ? [...boundary.keys()] : [name]))
 const profiles = names.map((id) => {
   const known = deviceProfile(id)
   if (known) {
@@ -190,6 +210,13 @@ for (const profile of profiles) {
         await expect(witness).toBeInViewport({ timeout: 2_000 })
         if (row.count !== undefined) {
           await expect(page.locator(row.countSelector ?? row.witness)).toHaveCount(row.count)
+        }
+        const expectedLayout = boundary.get(name)
+        if (expectedLayout) {
+          await expect(page.locator('.tabletop-surface')).toHaveAttribute(
+            'data-layout',
+            expectedLayout,
+          )
         }
         if (profile.installed) {
           await expect(page.locator('.tabletop-surface')).toHaveAttribute('data-installed', 'true')
