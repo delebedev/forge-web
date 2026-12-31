@@ -27,7 +27,7 @@ match keeps the launch value. `visit-start` gives document loads by
 mode. A load can be a reload and does not count an installation.
 
 Private tables at `/play/friends` and `/play/table` send page views, without the
-invite, and session replay of everything but the game. They send no custom events, identity, Web
+invite. They send no custom events, identity, Web
 Vitals or browser error reports. A linked position at `/play/position` sends nothing. Entering
 private play loads a separate document. Its limits last until the document closes, including visits
 to Play and Decks from a table. A fresh public document can resume tracking. Private games leave no saved solo match marker.
@@ -82,33 +82,25 @@ cards, cookies or addresses are logged.
 
 ### Session replay
 
-Umami's recorder keeps how the app looked and was used outside games: setup, decks, drafts, table
-lobbies, account and help pages. The client loads it in every visit, once the page is idle, for
-guests and signed-in players alike. Previews, development routes, linked positions and operator smoke
-tabs never load it. `client/src/shared/observability/session-replay.ts` is the whole policy.
+Off since 31 December 2026, heatmaps included. The page does not load Umami's recorder, Umami refuses
+such uploads from pages opened before, and its replay and heatmap tables are empty. The code stays, behind
+`SESSION_REPLAY` in `client/src/shared/observability/session-replay.ts`, which is the whole policy.
+Its tests run with it on.
 
-- **Share of visits:** the client takes no sample. Umami applies the website's own replay rate each
-  time the recorder loads: at 1 every visit is kept, at a lower rate that share of page loads.
-  `GET /api/websites/<id>/recorder` on the analytics host shows the current rate.
+It is on only when that constant and the website's replay switch in Umami both are. `/privacy` does not
+name it, so the page has to say what is kept and for how long first, and the operator needs a job that
+deletes old rows. When on:
+
+- **Where:** every visit, guests and signed-in players alike, once the page is idle. Previews,
+  development routes, linked positions and operator smoke tabs never load it. The client takes no
+  sample; Umami applies the website's own rate and longest duration.
 - **Games:** nothing of a game is sent, whether solo, a puzzle, a challenge, a private table or a
-  game's review. `GrePlay` marks when a game is open, loading screen included, and the client drops
-  every event from that time before it is sent: page changes, clicks, mouse moves, scrolling and
-  heatmap clicks. `rr-block` on the board spares the recorder the work of describing it; the
-  recorder still notices input and measures clicks. A page that opens in a game loads the recorder
-  after the game. The landing's demonstration game is an empty box (`rr-block`).
-- **After a game:** playback of the next page can be incomplete for up to 30 seconds, until the
-  recorder takes its next full picture of the page.
+  game's review. `GrePlay` marks when a game is open and the client drops every event from that time
+  before it is sent. `rr-block` on the board spares the recorder the work of describing it. Playback of
+  the page after a game can be incomplete for up to 30 seconds.
 - **Invites:** the part of a table's address after `#` is cut from every upload.
-- **Masking:** inputs are masked, and authentication tokens stay in HttpOnly cookies. Session
-  replay may show addresses, deck names, card lists, players' names and DOM attributes; these are
-  accepted for the restricted operator account.
-- **Length:** Umami stops a page's replay after the website's `maxDuration` setting, counted from the
-  recorder's load, games included. The rate address above shows the current value.
-- **Turning it off:** replays and heatmaps have a switch for the website in Umami. Once off, it refuses
-  uploads from pages already open, and newly opened pages stop loading the recorder's work within a
-  few minutes, as browsers cache the setting. In code, `startSessionReplay()` in `main.ts` starts it.
-- **Expiry:** the operator deployment deletes page replays after two days, except one saved to fix a
-  problem it shows, and heatmap rows (clicks, scrolls and mouse moves) after seven days.
+- **Masking:** inputs are masked. Addresses, deck names, card lists, players' names and DOM attributes
+  can show.
 
 Match replay journals are separate product diagnostics. They contain one
 player seat's match traffic and every message the people in the game sent to the engine.
@@ -271,7 +263,7 @@ Events that report a fault also carry `stored_match_id`, the id the game is stor
   `engine` and `idle_ms` is at least 30,000: the player left a stuck engine.
 
 Browser error reports and submitted bug reports carry the stored id as `match_id`. `bug-report-opened`
-does not: opening the form is not a report yet, and session recordings leave out the form,
+does not: opening the form is not a report yet, and [session replay](#session-replay), when on, leaves out the form,
 whose address holds the id, and the connection details, which show it.
 
 | Event                                                                                                     | Event-specific properties                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |

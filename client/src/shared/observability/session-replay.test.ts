@@ -80,10 +80,20 @@ afterEach(() => {
 
 const pass = (ms: number) => setSystemTime(new Date(Date.now() + ms))
 
-describe('session replay', () => {
+it('is off: a visit loads no recorder and keeps its own fetch', async () => {
+  const visit = await openPage()
+  const { fetch } = visit.page
+  visit.startSessionReplay()
+  visit.pauseSessionReplay()()
+  visit.settle()
+  expect(visit.scripts).toHaveLength(0)
+  expect(visit.page.fetch).toBe(fetch)
+})
+
+describe('session replay, when on', () => {
   it('loads the recorder once in every visit, when the page is idle', async () => {
     const visit = await openPage()
-    visit.startSessionReplay()
+    visit.startSessionReplay(true)
     expect(visit.scripts).toHaveLength(0)
     visit.settle()
     visit.settle()
@@ -100,7 +110,7 @@ describe('session replay', () => {
     async (address) => {
       const visit = await openPage()
       visit.page.location.pathname = address
-      visit.startSessionReplay()
+      visit.startSessionReplay(true)
       visit.settle()
       visit.settle()
       expect(visit.scripts).toHaveLength(0)
@@ -112,7 +122,7 @@ describe('session replay', () => {
 
   it('loads after the game when the page opens in one', async () => {
     const visit = await openPage()
-    visit.startSessionReplay()
+    visit.startSessionReplay(true)
     const leave = visit.pauseSessionReplay()
     visit.settle()
     expect(visit.scripts).toHaveLength(0)
@@ -130,7 +140,7 @@ describe('session replay', () => {
 
   it('sends nothing that happened in a game, clicks and mouse moves included', async () => {
     const visit = await openPage()
-    visit.startSessionReplay()
+    visit.startSessionReplay(true)
     const at = (type: string) => ({ type, timestamp: Date.now() })
     const mouse = (timeOffset: number) => ({
       ...at('mouse'),
@@ -167,7 +177,7 @@ describe('session replay', () => {
 
   it('sends no invite, in any of the shapes the recorder uses', async () => {
     const visit = await openPage()
-    visit.startSessionReplay()
+    visit.startSessionReplay(true)
     const timestamp = Date.now()
     const table = `https://forgeweb.app/play/table?as=2#${CODE}`
     const link = {
@@ -205,7 +215,7 @@ describe('session replay', () => {
 
   it('drops an upload it cannot read and leaves every other request alone', async () => {
     const visit = await openPage()
-    visit.startSessionReplay()
+    visit.startSessionReplay(true)
     for (const body of ['not json', undefined, new Blob(['{}'])]) {
       await visit.page.fetch(`${UMAMI}/api/record`, { body })
     }
