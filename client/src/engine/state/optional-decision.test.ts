@@ -96,6 +96,21 @@ test('payments, drawing, milling and discarding the hand share the optional deco
   expect(decodeOptionalDecision(offer(1150, 3))).toBeUndefined()
 })
 
+test('the untap step asks whether to leave the permanent tapped', () => {
+  const tables: GreTables = {
+    objects: new Map([[40, { instanceId: 40, grpId: 8, visibility: Visibility.Public }]]),
+    zones: new Map(),
+    players: new Map(),
+  }
+  const meta = new Map([[8, { grpId: 8, name: 'The Blackstaff of Waterdeep' }]])
+  expect(optionalActionPresentation(offer(137, undefined, [40]), tables, meta)).toMatchObject({
+    title: 'Untap The Blackstaff of Waterdeep?',
+    choiceLabels: { accept: 'Untap', decline: 'Leave tapped' },
+  })
+  expect(decodeOptionalDecision(offer(137))).toBeUndefined()
+  expect(decodeOptionalDecision(offer(137, 5, [40]))).toBeUndefined()
+})
+
 test('tap and untap name the target even when the source is a different card', () => {
   const tables: GreTables = {
     objects: new Map([

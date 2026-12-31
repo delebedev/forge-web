@@ -14,6 +14,14 @@ export function decodeOptionalDecision(message: GREToClientMessage) {
   }
 
   const recipients = request.recipientIds ?? []
+  // The prompt names the permanent once, as its source, and the request lists it as the recipient.
+  if (shape.kind === 'untapForTurn') {
+    const [recipientId] = recipients
+    if (recipients.length !== 1 || !recipientId || prompt.parameters?.[1]) {
+      return
+    }
+    return { kind: shape.kind, recipientId }
+  }
   if (shape.argument === 'none') {
     if (recipients.length || prompt.parameters?.[1]) {
       return
@@ -185,5 +193,11 @@ export function optionalDecisionQuestion(
         ? question(`Tap ${target}?`, 'Tap', 'Don’t tap')
         : question(`Untap ${target}?`, 'Untap', 'Don’t untap')
     }
+    case 'untapForTurn':
+      return question(
+        `Untap ${visibleName(decision.recipientId) || 'this permanent'}?`,
+        'Untap',
+        'Leave tapped',
+      )
   }
 }
