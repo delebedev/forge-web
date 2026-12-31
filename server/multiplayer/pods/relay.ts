@@ -493,9 +493,16 @@ export class PodRelay {
     hangUp(person, why)
   }
 
-  private awaitHost(pod: Pod, grace: number) {
+  private awaitHost(pod: Pod, grace: number, waited = 0) {
     clearTimeout(pod.grace)
-    pod.grace = setTimeout(() => this.end(pod, 'host-gone', 'hostLeft'), grace).unref()
+    pod.grace = setTimeout(() => {
+      // Another pair's game may have ended while the host was away.
+      if (pod.draft !== null && graceFor(pod) > grace) {
+        this.awaitHost(pod, graceFor(pod), grace)
+      } else {
+        this.end(pod, 'host-gone', 'hostLeft')
+      }
+    }, grace - waited).unref()
   }
 
   private pingAll() {

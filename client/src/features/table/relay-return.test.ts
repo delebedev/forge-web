@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, jest, mock, test } from 'bun:test'
+import { afterEach, beforeEach, expect, jest, mock, spyOn, test } from 'bun:test'
 import { LOBBY_GRACE_MS } from '@contract/table-wire'
 import { PodRoom } from '@features/pod/pod-room'
 import { TableLink } from './table-link'
@@ -142,6 +142,21 @@ test.each(rooms)('a %s page keeps trying for longer than its host is waited for'
   }
   expect(room.lost()).toBe(true)
   expect(waited).toBeGreaterThan(LOBBY_GRACE_MS)
+  room.close()
+})
+
+test.each(rooms)('a %s page asleep for an hour still tries when it wakes', (_, open) => {
+  const room = open()
+  sockets[0]!.onmessage!({ data: room.answer })
+  sockets[0]!.onclose!({ code: 1006 })
+  const woke = Date.now() + 3_600_000
+  using _clock = spyOn(Date, 'now').mockImplementation(() => woke)
+  jest.advanceTimersByTime(2000)
+  expect(sockets).toHaveLength(2)
+  sockets[1]!.onclose!({ code: 1006 })
+  jest.advanceTimersByTime(2000)
+  expect(sockets).toHaveLength(3)
+  expect(room.lost()).toBe(false)
   room.close()
 })
 
