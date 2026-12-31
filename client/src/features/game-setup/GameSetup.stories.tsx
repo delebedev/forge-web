@@ -1,12 +1,14 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import type { ReactNode } from 'react'
 import { expect, fn, screen, spyOn, userEvent } from 'storybook/test'
+import { pendingStartOffer } from '@engine/runtime/browser-start-gate'
 import { featureGates } from '@shared/release/feature-gates'
 import { liveRelease } from '@shared/release/live-release'
 import { RouterProvider } from '@shared/router'
 import noticeStyles from '@shared/ui/BottomNotice.module.css'
 import { AppShell } from '@shell/AppShell'
 import { ReloadNotice } from '@shell/ReloadNotice'
+import { ResumeOffer } from '@shell/ResumeOffer'
 import { WhatsNewProvider } from '@features/whats-new/WhatsNewController'
 import '@shell/public-theme.css'
 import { GameSetup } from './GameSetup'
@@ -80,27 +82,34 @@ export const Matchup: Story = {
   render: () => <MatchupPage />,
 }
 
-export const ReloadRequired: Story = {
-  args: Matchup.args,
-  beforeEach: () => {
-    const stuck = spyOn(liveRelease, 'snapshot').mockReturnValue(true)
-    const release = spyOn(liveRelease, 'check').mockResolvedValue(true)
-    const gates = spyOn(featureGates, 'check').mockResolvedValue()
-    return () => {
-      stuck.mockRestore()
-      release.mockRestore()
-      gates.mockRestore()
-    }
-  },
-  render: () => (
+function mockReloadRequired() {
+  const stuck = spyOn(liveRelease, 'snapshot').mockReturnValue(true)
+  const release = spyOn(liveRelease, 'check').mockResolvedValue(true)
+  const gates = spyOn(featureGates, 'check').mockResolvedValue()
+  return () => {
+    stuck.mockRestore()
+    release.mockRestore()
+    gates.mockRestore()
+  }
+}
+
+function ReloadPage({ savedGame = false }: { savedGame?: boolean }) {
+  return (
     <MatchupPage
       notice={
         <div className={noticeStyles.notices} data-play>
           <ReloadNotice />
+          {savedGame && <ResumeOffer onDemand />}
         </div>
       }
     />
-  ),
+  )
+}
+
+export const ReloadRequired: Story = {
+  args: Matchup.args,
+  beforeEach: mockReloadRequired,
+  render: () => <ReloadPage />,
   parameters: {
     modes: {
       phone: { viewport: { width: 390, height: 844 } },
@@ -113,10 +122,36 @@ export const ReloadRequired: Story = {
     const reload = screen.getByRole('button', { name: 'Reload' }).getBoundingClientRect()
     await expect(notice.left).toBeGreaterThan(0)
     await expect(notice.right).toBeLessThan(window.innerWidth)
+    await expect(notice.height).toBeLessThanOrEqual(82)
     await expect(reload.left).toBeGreaterThan(message.right)
     await expect(reload.top).toBeLessThan(message.bottom)
     await expect(reload.height).toBeGreaterThanOrEqual(44)
   },
+}
+
+export const ReloadWithSavedGame: Story = {
+  args: Matchup.args,
+  beforeEach: () => {
+    const restoreReload = mockReloadRequired()
+    const attemptId = 'saved-in-story'
+    const saved = spyOn(pendingStartOffer, 'snapshot').mockReturnValue({
+      status: 'ready',
+      saved: {
+        attemptId,
+        config: { attemptId, matchId: attemptId, gameType: 'commander' },
+        startedAt: 0,
+        savedAt: 0,
+        turn: 3,
+        checkpoint: null,
+        inputs: [],
+      },
+    })
+    return () => {
+      saved.mockRestore()
+      restoreReload()
+    }
+  },
+  render: () => <ReloadPage savedGame />,
 }
 
 export const IphoneSafari26: Story = {
