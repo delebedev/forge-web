@@ -204,7 +204,7 @@ export function desktop(
         ? card
         : undefined,
     )
-    effects.replaceChildren(...sourceNotes(card, view))
+    effects.replaceChildren(...sourceNotes(card, view, true))
     inspection?.show(card, turnUpOffers(view, card))
   }
   function cardAt(el: HTMLElement) {

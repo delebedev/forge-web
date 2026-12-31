@@ -6,7 +6,7 @@ const piece = (byId: ById, id: number) =>
   byId('game').querySelector<HTMLElement>('[data-piece][data-id="' + id + '"]')
 
 type Link = {
-  kind: 'block' | 'attack' | 'spell' | 'cause' | 'draft' | 'attachment'
+  kind: 'block' | 'attack' | 'spell' | 'cause' | 'draft' | 'attachment' | 'retained-target'
   from: number
   to: Scene['links'][number]['to']
   own: boolean
@@ -223,6 +223,9 @@ export function drawConnections(byId: ById, scene: Scene, pointer?: Gesture, pre
       links.push({ kind: 'spell', from, to, own: spell.mine })
     }
   }
+  for (const link of scene.untapLinks) {
+    links.push({ ...link, kind: 'retained-target', own: true })
+  }
   // An echoed target is still editable. Keep it out of the resolution timeline.
   const prompt = scene.targetPrompt
   const source = scene.stack.find((entry) => entry.id === prompt?.source?.instanceId)
@@ -242,7 +245,7 @@ export function drawConnections(byId: ById, scene: Scene, pointer?: Gesture, pre
   }
   const visible = links.flatMap((link) => {
     const source =
-      link.kind === 'block' || link.kind === 'attack'
+      link.kind === 'block' || link.kind === 'attack' || link.kind === 'retained-target'
         ? piece(byId, link.from)?.getBoundingClientRect()
         : stackBox(byId, link.from)
     const stackTarget = scene.stack.some((s) => s.id === link.to)

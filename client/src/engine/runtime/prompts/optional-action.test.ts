@@ -8,6 +8,7 @@ import {
 } from '@engine/testing/prompt-test-harness'
 import { enumValue } from '@engine/wire/gre-proto'
 import {
+  CardMechanicType,
   GameObjectType,
   ParameterType,
   Visibility,
@@ -87,6 +88,44 @@ test('optional action presentation hydrates without changing response identity',
 })
 
 for (const accept of [true, false]) {
+  test(`an untap decision names its own permanent and answers the offered request (${accept})`, async () => {
+    const { owner, sent } = encodedPromptHarness({
+      tables: () => ({
+        objects: new Map([
+          [101, { instanceId: 101, grpId: 42, zoneId: 28, visibility: Visibility.Public }],
+        ]),
+        players: new Map(),
+        zones: new Map(),
+      }),
+      cardMeta: () => new Map([[42, { grpId: 42, name: 'The Blackstaff of Waterdeep' }]]),
+    })
+    owner.applyFamilyRequest({
+      ...request(),
+      optionalActionMessage: {
+        sourceId: 101,
+        recipientIds: [101],
+        optionalActionTypes: [CardMechanicType.UntapPermanent],
+      },
+      prompt: {
+        promptId: 137,
+        parameters: [{ parameterName: 'CardId', type: ParameterType.Number, numberValue: 101 }],
+      },
+    })
+    expect(owner.prompt).toMatchObject({
+      message: 'Untap The Blackstaff of Waterdeep?',
+      untapTargetId: 101,
+      choiceLabels: { accept: 'Untap', decline: 'Leave tapped' },
+    })
+    expect(await bindingFor(owner, 'optionalAction').controls.respond(accept)).toBe(true)
+    expect(await decodeGre(sent[0]!)).toMatchObject({
+      gameStateId: 40,
+      respId: 7,
+      optionalResp: {
+        response: await enumValue('OptionResponse', accept ? 'AllowYes' : 'CancelNo'),
+      },
+    })
+  })
+
   test(`seat two answers a catalog question with its original request ID (${accept})`, async () => {
     const { owner, sent } = encodedPromptHarness({
       viewerSeatId: () => 2,

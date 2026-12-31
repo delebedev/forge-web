@@ -18,6 +18,7 @@ import {
   type CardView,
   type ChosenValue,
   type MechanicHelp,
+  type PermanentEffect,
 } from './gre-view-types'
 
 /** Current persistent rows describe totals and relationships, never event deltas. */
@@ -28,6 +29,8 @@ export function permanentState(
   publicSource: (id: number) => EffectSource | undefined = () => undefined,
   restrictions?: ReadonlyMap<number, NonNullable<CardView['activationRestrictions']>>,
   grantSource: (id: number) => { name?: string; meta?: CardMeta } = () => ({}),
+  layeredSource: (row: AnnotationInfo, abilityGrpId: number) => EffectSource | undefined = (row) =>
+    publicSource(row.affectorId ?? 0),
 ): (card: CardView) => CardView {
   const persistent = [...annotations]
   const keywordNames = new Map<number, string>(GRANTED_KEYWORDS)
@@ -56,7 +59,9 @@ export function permanentState(
   const counters = counterTotals(persistent)
   const combatRestrictions = new Map<number, Set<string>>()
   const lostAll = new Map<number, EffectSource | null>()
-  const statSources = new Map<number, Map<number, EffectSource>>()
+  type SourcedEffect = Omit<PermanentEffect, 'targeted'> & { abilityGrpId: number }
+  const permanentEffects = new Map<number, Map<string, SourcedEffect>>()
+  const retainedTargets = new Set<string>()
   const modified = new Map<number, CardView['modifiedStats']>()
   const grantedAbilities = new Map<number, Set<number>>()
   const grantedRules = new Map<number, NonNullable<CardView['grantedRules']>>()
@@ -67,6 +72,7 @@ export function permanentState(
   const solved = new Set<number>()
   const unlockedRoomDoors = new Map<number, Set<number>>()
   const chosenValues = new Map<number, ChosenValue[]>()
+  const temporaryAbilities = new Map<number, number>()
   const prepared = preparedCopies(persistent)
   for (const annotation of persistent) {
     const chosen = chosenValue(annotation, cardMeta)
@@ -77,6 +83,14 @@ export function permanentState(
       ])
     }
     const affected = (annotation.affectedIds ?? []).filter((id) => id > 0)
+    if (annotationHasType(annotation, AnnotationType.TargetSpec) && annotation.affectorId) {
+      const ability = annotationDetailInt(annotation, 'abilityGrpId')
+      if (ability) {
+        for (const id of affected) {
+          retainedTargets.add(`${annotation.affectorId}/${ability}/${id}`)
+        }
+      }
+    }
     // Object lists qualify a particular matchup, not the whole creature.
     if (
       annotationHasType(annotation, AnnotationType.Qualification) &&
@@ -103,8 +117,44 @@ export function permanentState(
     // Rebuild from standing modifiers so expiration clears either half independently.
     const power = annotationHasType(annotation, AnnotationType.ModifiedPower)
     const toughness = annotationHasType(annotation, AnnotationType.ModifiedToughness)
-    const cause = annotation.affectorId ? publicSource(annotation.affectorId) : undefined
+    if (annotationHasType(annotation, AnnotationType.LayeredEffect)) {
+      const changes: PermanentEffect['changes'] = []
+      if (annotationHasType(annotation, AnnotationType.ModifiedType)) {
+        changes.push('types')
+      }
+      if (power || toughness) {
+        changes.push('stats')
+      }
+      if (annotationHasType(annotation, AnnotationType.ControllerChanged)) {
+        changes.push('control')
+      }
+      const abilityGrpId = annotationDetailInt(annotation, 'sourceAbilityGRPID')
+      const source = changes.length ? layeredSource(annotation, abilityGrpId) : undefined
+      if (source) {
+        const key = `${source.instanceId}/${abilityGrpId}`
+        for (const id of affected) {
+          // An unresolved boost can name its target as the affector. The
+          // target needs independent evidence that it has the ability.
+          if (
+            id === annotation.affectorId &&
+            (!abilityGrpId ||
+              (!grantSource(id).meta?.abilities?.[abilityGrpId] &&
+                !objects
+                  ?.get(id)
+                  ?.uniqueAbilities?.some((ability) => ability.grpId === abilityGrpId)))
+          ) {
+            continue
+          }
+          const effects = permanentEffects.get(id) ?? new Map<string, SourcedEffect>()
+          const previous = effects.get(key)
+          const combined = new Set([...(previous?.changes ?? []), ...changes])
+          effects.set(key, { source, changes: [...combined], abilityGrpId })
+          permanentEffects.set(id, effects)
+        }
+      }
+    }
     if (annotationHasType(annotation, AnnotationType.RemoveAbility)) {
+      const cause = annotation.affectorId ? publicSource(annotation.affectorId) : undefined
       for (const id of affected) {
         if (annotationDetail(annotation, String(id))?.valueString?.includes('all')) {
           lostAll.set(id, cause ?? null)
@@ -113,16 +163,6 @@ export function permanentState(
     }
     if (power || toughness) {
       for (const id of affected) {
-        if (
-          cause &&
-          annotation.affectorId &&
-          id !== annotation.affectorId &&
-          annotationHasType(annotation, AnnotationType.LayeredEffect)
-        ) {
-          const sources = statSources.get(id) ?? new Map()
-          sources.set(annotation.affectorId, cause)
-          statSources.set(id, sources)
-        }
         const prior = modified.get(id)
         const p = power || prior === 'power' || prior === 'both'
         const t = toughness || prior === 'toughness' || prior === 'both'
@@ -153,6 +193,13 @@ export function permanentState(
     }
     const source = annotation.affectorId
     if (source && affected.length === 1 && affected[0] === source) {
+      if (
+        annotationHasType(annotation, AnnotationType.TemporaryPermanent) &&
+        annotation.affectedIds?.length === 1 &&
+        !temporaryAbilities.has(source)
+      ) {
+        temporaryAbilities.set(source, annotationDetailInt(annotation, 'AbilityGrpId'))
+      }
       if (annotationHasType(annotation, AnnotationType.LoyaltyActivationsRemaining)) {
         const count = annotationDetail(annotation, 'ActivationsRemaining')?.valueInt32?.[0]
         if (count != null && count > 0) {
@@ -215,13 +262,35 @@ export function permanentState(
     const removed = lostAll.has(card.instanceId) && !card.faceDown && !card.hiddenFace
     const limits = combatRestrictions.get(card.instanceId)
     const blocked = restrictions?.get(card.instanceId)
+    const owner = objects?.get(card.instanceId)?.ownerSeatId
+    const removal = temporaryAbilities.get(card.instanceId)
+    const removalText =
+      removal && !card.faceDown && !card.hiddenFace
+        ? abilityCard(removal, cardMeta.get(card.grpId), cardMeta)?.abilities?.[removal]?.text
+        : undefined
+    const effects = permanentEffects.get(card.instanceId)
     return reconcileEffectiveKeywords(
       {
         ...card,
         ...(removed && { abilityLoss: lostAll.get(card.instanceId) }),
         combatRestrictions: limits ? [...limits] : undefined,
         activationRestrictions: blocked,
-        statSources: [...(statSources.get(card.instanceId)?.values() ?? [])],
+        ...(owner && card.controllerSeatId && owner !== card.controllerSeatId
+          ? { ownerSeatId: owner }
+          : {}),
+        ...(removal != null && {
+          temporaryRemoval: { abilityGrpId: removal || undefined, text: removalText },
+        }),
+        ...(effects && {
+          permanentEffects: [...effects.values()].map(({ abilityGrpId, ...effect }) => ({
+            ...effect,
+            ...(retainedTargets.has(
+              `${effect.source.instanceId}/${abilityGrpId}/${card.instanceId}`,
+            ) && {
+              targeted: true as const,
+            }),
+          })),
+        }),
         counters: [...(counters.get(card.instanceId) ?? []), ...(card.counters ?? [])],
         modifiedStats: card.powerToughness ? modified.get(card.instanceId) : undefined,
         keywords: [...new Set([...(removed ? [] : (card.keywords ?? [])), ...grantedNames])],

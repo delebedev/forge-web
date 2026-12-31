@@ -178,6 +178,8 @@ export type ReplacementPromptView = PromptPresentation & {
 export type OptionalActionPromptView = PromptPresentation & {
   kind: 'optionalAction'
   result: string
+  /** The permanent named by an untap decision. */
+  untapTargetId?: number
   paymentCost?: string
   /** Replaces Accept and Decline when the effect names both outcomes. */
   choiceLabels?: { accept: string; decline: string }

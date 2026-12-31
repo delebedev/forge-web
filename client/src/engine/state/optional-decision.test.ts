@@ -1,5 +1,11 @@
 import { expect, test } from 'bun:test'
-import { ParameterType, Visibility, type GREToClientMessage } from '../generated/gre'
+import {
+  CardMechanicType,
+  ParameterType,
+  Visibility,
+  type GREToClientMessage,
+} from '../generated/gre'
+import { PROMPT_IDS } from '../generated/prompt-catalog'
 import type { GreTables } from './gre-tables'
 import { optionalActionPresentation } from './gre-view'
 import { decodeOptionalDecision } from './optional-decision'
@@ -115,4 +121,19 @@ test('tap and untap name the target even when the source is a different card', (
   expect(optionalActionPresentation(offer(11874, 5, [5]), tables, meta).title).toBe(
     'Untap Dreamcatcher?',
   )
+})
+
+test('the turn untap choice names only its matching source and recipient', () => {
+  const message = offer(PROMPT_IDS.OPTIONAL_UNTAP_FOR_TURN, undefined, [40])
+  const untapRequest = {
+    ...message.optionalActionMessage,
+    optionalActionTypes: [CardMechanicType.UntapPermanent],
+  }
+  expect(decodeOptionalDecision({ ...message, optionalActionMessage: untapRequest })).toEqual({
+    kind: 'untapForTurn',
+    recipientId: 40,
+  })
+  expect(
+    decodeOptionalDecision({ ...message, optionalActionMessage: { ...untapRequest, sourceId: 5 } }),
+  ).toBeUndefined()
 })
