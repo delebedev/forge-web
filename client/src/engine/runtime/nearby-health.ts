@@ -94,25 +94,22 @@ export class NearbyReports {
   }
 }
 
-function enabled() {
-  return productionAudience({
-    production: import.meta.env?.PROD === true,
-    hostname: window.location.hostname,
-    smoke: analyticsTraffic(window) === 'smoke',
-  })
+async function deliverIfLive(run: (reports: NearbyReports) => Promise<void>) {
+  if (
+    productionAudience({
+      production: import.meta.env?.PROD === true,
+      hostname: window.location.hostname,
+      smoke: analyticsTraffic(window) === 'smoke',
+    })
+  ) {
+    await run(new NearbyReports(window))
+  }
 }
 
 function later(run: (reports: NearbyReports) => Promise<void>) {
   if (typeof window !== 'undefined' && import.meta.env?.PROD) {
-    setTimeout(async () => {
-      try {
-        if (enabled()) {
-          await run(new NearbyReports(window))
-        }
-      } catch {
-        // A blocked store or a lost page costs a report only.
-      }
-    }, 0)
+    // A blocked store or a lost page costs a report only.
+    setTimeout(() => void deliverIfLive(run).catch(() => {}), 0)
   }
 }
 
