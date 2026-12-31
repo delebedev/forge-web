@@ -1,7 +1,8 @@
 # Forge Web
 
-Play Magic in your browser. Try a starter deck against [Forge](https://github.com/Card-Forge/forge)’s AI,
-bring your own list, or invite a friend to a private table.
+Play Magic in your browser. Bring a deck or pick a starter, then face
+[Forge](https://github.com/Card-Forge/forge)’s AI or invite a friend to a
+private table. Solo games need no account.
 
 **[Play a game](https://forgeweb.app/play/game)** · [Solve a puzzle](https://forgeweb.app/challenge/bolt-at-three-v1)
 
@@ -27,7 +28,7 @@ flowchart LR
 ```
 
 Forge decides which moves are legal. [Leyline](https://github.com/delebedev/leyline)
-sends those choices to the [board](client/) and takes your pick back to Forge.
+shows those choices on the [board](client/) and sends your move back to Forge.
 
 [Browser engine](browser-engine/README.md) · [Architecture](docs/architecture.md)
 
