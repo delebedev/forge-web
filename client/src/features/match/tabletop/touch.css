@@ -64,7 +64,11 @@
 #magnify {position:absolute;left:calc(6px + env(safe-area-inset-left));bottom:calc(34% + 48px);z-index:9;touch-action:manipulation}
 #game[data-magnified] #table {overflow:visible;clip-path:inset(0 0 calc(-1 * var(--zoom-extra,0px)) 0)}
 #game[data-magnified] #field {touch-action:none}
-#game[data-magnified] > #stack {right:calc(env(safe-area-inset-right) + 8px);top:45%;bottom:auto;translate:0 -50%;max-height:45%}
+/* A detached stack has no field-relative clearance, including the illustrated pod fan. */
+#game[data-magnified] > #stack {
+  right:calc(env(safe-area-inset-right) + 8px);
+  top:45%!important;bottom:auto!important;translate:0 -50%!important;max-height:45%!important;
+}
 #game[data-magnified] :is(.row,.lands) {touch-action:none}
 #game[data-magnified] #enemy-info {display:none}
 @media (orientation:landscape) and (max-height:589px) {

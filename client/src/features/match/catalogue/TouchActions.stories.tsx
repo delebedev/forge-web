@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { ActionType, ManaColor } from '@engine/generated/gre'
 import { BoardStory } from './BoardStory'
 import { createFixture } from './fixture-builder'
+import { tableBoard, tableTargetBoard } from './table-fixtures'
 import { midgameBoard } from './fixtures'
 
 export default {
@@ -26,7 +27,11 @@ function PriorityBoard() {
     }
     board.legalActions = [
       ...board.legalActions,
-      action('Use Mountain', { card: mountain, actionType: ActionType.ActivateMana }),
+      action('Use Mountain', {
+        card: mountain,
+        actionType: ActionType.ActivateMana,
+        abilityText: 'Add {R}.',
+      }),
       action('Take special action'),
     ]
     return board
@@ -42,3 +47,15 @@ function PriorityBoard() {
   )
 }
 export const Priority: StoryObj = { render: () => <PriorityBoard /> }
+
+export const FourPlayers: StoryObj = {
+  render: () => {
+    const { stack, stackCount } = tableTargetBoard()
+    return (
+      <BoardStory
+        board={{ ...tableBoard({ active: 1 }), stack, stackCount, canPass: true }}
+        onLegalAction={() => {}}
+      />
+    )
+  },
+}

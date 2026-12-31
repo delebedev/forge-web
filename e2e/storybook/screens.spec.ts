@@ -295,4 +295,31 @@ test.describe('Touch battlefield', () => {
     }
     await expect(log).toHaveText('Play Forest, Use Mountain')
   })
+
+  test('tablet commands stay clear of the four-player stack during zoom', async ({ page }) => {
+    await render(page, 'touch-actions--four-players', {
+      viewport: { width: 1180, height: 820 },
+      prefersReducedMotion: 'reduce',
+    })
+    await page.getByRole('button', { name: 'Zoom battlefield' }).tap()
+    const spell = page.getByRole('complementary', { name: 'Stack' }).getByRole('button').first()
+    const resolve = page.getByRole('button', { name: /^Resolve/ }).first()
+    await expect(spell).toBeInViewport()
+    await expect(resolve).toBeInViewport()
+    const box = (await spell.boundingBox())!
+    expect(box.y + box.height).toBeLessThanOrEqual((await resolve.boundingBox())!.y)
+    await resolve.tap({ trial: true })
+  })
+  test('dismissing the rotate suggestion lasts across games', async ({ page }) => {
+    const options = {
+      viewport: { width: 390, height: 844 },
+      prefersReducedMotion: 'reduce',
+    } as const
+    await render(page, 'touch-actions--priority', options)
+    const rotate = page.getByRole('button', { name: /Turn sideways/ })
+    await rotate.tap()
+    await render(page, 'touch-actions--four-players', options)
+    await expect(page.getByRole('button', { name: 'Zoom battlefield' })).toBeVisible()
+    await expect(rotate).toHaveCount(0)
+  })
 })

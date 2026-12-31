@@ -1,3 +1,4 @@
+import { actionTitle } from '@engine/state/gre-action-label'
 import { artCropUrl } from '@shared/cards/scryfall'
 import type { EffectSource } from '@engine/state/gre-view-types'
 import { type Card, exileLabel } from './cards'
@@ -288,7 +289,13 @@ export function createReader(
     const action = document.createElement('button')
     action.id = 'use-card'
     const offers = scene.actions.filter((offer) => offer.id === id)
-    action.textContent = offers.length === 1 ? offers[0].action.label : 'Choose an action'
+    if (offers.length === 1) {
+      const offer = offers[0].action
+      action.setAttribute('aria-label', offer.label)
+      action.innerHTML = rulesMarkup(offer.abilityText ? actionTitle(offer) : offer.label)
+    } else {
+      action.textContent = 'Choose an action'
+    }
     action.onclick = () => {
       inspect.close()
       const next = current()

@@ -137,7 +137,7 @@ export function observeHighlights(
     }
   }
   for (const event of ['pointerover', 'pointerleave', 'focusin', 'focusout']) {
-    field.addEventListener(event, update, { signal })
+    byId('game').addEventListener(event, update, { signal })
   }
 }
 
