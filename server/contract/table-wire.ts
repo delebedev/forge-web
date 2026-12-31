@@ -164,6 +164,8 @@ export const TableEventSchema = z.discriminatedUnion('type', [
   /** To the host only, right after the table turns `starting`: the lists in player order. */
   z.object({
     type: z.literal('deal'),
+    /** Rebuild this game from the host's save before admitting returning seats. */
+    resume: z.literal(true).optional(),
     game: Game,
     format: TableFormatSchema,
     players: z

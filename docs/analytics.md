@@ -261,7 +261,9 @@ table sends no launch or board-weight event.
 - `game-complete` is sent once per player: at the end, or when that player is out while others play on.
 - A guest's game counts at its first board. The browser remembers its latest seat, so a guest who rejoins,
   reloads or takes the seat back in another tab sends nothing again; after that the game stays unfinished for them.
-- The relay's `Table game started` counts the same games. Never add the two.
+- A host resuming a saved game also skips these events. The original start stays unfinished.
+- Only games on the older relay emit its `Table game started` log. The forwarder does not see game starts.
+  Use the browser count across all tables. Never add the two.
 - A first game at a table can create the browser's device id, so a later public visit there does not say `new_device`.
 
 ### Which game an event is about

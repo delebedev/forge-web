@@ -171,11 +171,11 @@ game it serves: it tries, and goes on without a copy when something is missing.
 
 Three rules outside it narrow the first rollout:
 
-| Not yet                   | Why                                                                                                                                                                                     | Where the rule is                                                                   |
-| ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
-| Phones                    | The memory a copy takes is unmeasured there. A resume that fails for lack of it is worse than a slow one.                                                                               | `ALLOWED` in [feature-gates.ts](../../client/src/shared/release/feature-gates.ts)   |
-| Firefox                   | The engine stands still far too long: 2.6 to 3.4 s a copy in CI, where Chromium took 0.5 to 0.9 s and WebKit 0.7 to 1.5 s, and 5 s on average in the first real game. Why is not known. | `ALLOWED`, by browser engine                                                        |
-| Games at a friends' table | Nothing saves such a game or brings it back yet, so its players would pay for copies that nobody can use. The rule goes when a host's page can come back.                               | `copiesMatch` in [match-copies.ts](../../client/src/engine/runtime/match-copies.ts) |
+| Not yet                   | Why                                                                                                                                                                                               | Where the rule is                                                                   |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| Phones                    | The memory a copy takes is unmeasured there. A resume that fails for lack of it is worse than a slow one.                                                                                         | `ALLOWED` in [feature-gates.ts](../../client/src/shared/release/feature-gates.ts)   |
+| Firefox                   | The engine stands still far too long: 2.6 to 3.4 s a copy in CI, where Chromium took 0.5 to 0.9 s and WebKit 0.7 to 1.5 s, and 5 s on average in the first real game. Why is not known.           | `ALLOWED`, by browser engine                                                        |
+| Games at a friends' table | A host-owned table keeps a separate multi-seat journal and takes its own copies when enabled. Guests, draft duels and older tables have no local copy. A private game never enters the solo save. | `copiesMatch` in [match-copies.ts](../../client/src/engine/runtime/match-copies.ts) |
 
 Among the rest, the [feature gate](../feature-gates.md) `match_copies_2` gives
 copies to a share of the browsers and stops them again. Without a share they are

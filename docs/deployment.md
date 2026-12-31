@@ -43,6 +43,12 @@ the draft line above. A page nobody touches does not reload. If something fails 
 Proof: [page-update.test.ts](../client/src/app/page-update.test.ts), [live-release.test.ts](../client/src/shared/release/live-release.test.ts) and
 [page-update.spec.ts](../e2e/match/page-update.spec.ts). Not tested: friends at one table whose pages are of different versions.
 
+### Host-owned tables and a new engine
+
+A returning host requests the engine that began the game, using the same retained files as a solo
+save. A different engine cannot resume the multi-seat journal. If the original is unavailable,
+the host can retry or stop the game and keep the lobby. A rematch loads the current engine.
+
 ### A saved solo game and a new engine
 
 A release that changes no engine file keeps the engine's id
@@ -221,7 +227,8 @@ Going back is the same switch to the older build. Keep the newer build's hashed 
 
 - **`/api/`** goes to the server, never to a file. Keep `Host`, with its port, and set `X-Forwarded-Proto`: the server compares both with the
   page's origin and refuses changes from another one. Over HTTPS, add `Secure` to cookies; the server does not. Allow bodies of 4 MB, the size of a replay chunk.
-- **`/api/friends/socket/table/`** and **`/api/friends/socket/pod/`** carry WebSockets: use HTTP/1.1, pass `Upgrade` and `Connection`,
+- **`/api/friends/socket/forward/`**, **`/api/friends/socket/table/`** and **`/api/friends/socket/pod/`** carry WebSockets.
+  Use HTTP/1.1, pass `Upgrade` and `Connection`,
   and let a quiet connection live for 90 seconds. Keep the entire `/api/friends/socket/` prefix out of logs so invite codes stay private.
 - **The server's address.** nginx looks up the name in `proxy_pass` once, when it starts. Reload it after the server's address changed.
 - **Health of the pages** is a page that loads, not `/api/health`. A guest's game runs in the browser, so pages are worth serving while the server

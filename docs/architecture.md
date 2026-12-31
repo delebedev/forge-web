@@ -5,8 +5,8 @@ All gameplay runs in a browser worker through the pinned Leyline runtime.
 The product server in `server/` owns accounts, saved decks, course records,
 player letters and replay uploads. It builds without Leyline, Forge
 or `browser-engine` and constructs no games. Its optional [private table relay](adr/010-invite-only-tables.md)
-holds the lobby of each table and forwards binary packets between the host's page and its
-guests. The host worker runs every player and each client receives one GRE projection.
+forwards packets between the host and guests. A new table keeps its lobby and game in the
+host browser. Older tables and draft duels use the same lobby rules on the server. The host worker runs every player and each client receives one GRE projection.
 The engine is compiled to WasmGC and has one runtime; a browser that cannot run it
 is told to update, and a failed start shows a retryable error. The worker, its
 module and the release manifest are described in the [engine guide](../browser-engine/README.md).

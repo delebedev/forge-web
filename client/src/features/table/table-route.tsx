@@ -1,7 +1,9 @@
 /** `/play/friends` opens a table and `/play/table#<code>` sits down at one. */
 import { tableInvite } from '@shared/table-invite'
 import { useEffect, useState, useSyncExternalStore, useLayoutEffect, type ReactNode } from 'react'
-import { TableCodeSchema } from '@contract/table-wire'
+import { validInviteCode } from './paste-invite'
+import { ownedHostCode } from './owned-save'
+import { discardOwnedTable } from './owned-link'
 import { FriendStatusSchema } from '@contract/wire-schemas'
 import { authStore } from '@shared/auth/auth'
 import { useRouter } from '@shared/router'
@@ -35,16 +37,19 @@ export default function TableRoute({
   if (enabled === undefined) {
     return null
   }
-  if (!enabled || (code !== undefined && !TableCodeSchema.shape.code.safeParse(code).success)) {
+  const pod = !tableInvite && new URLSearchParams(location.search).has('pod')
+  if (!enabled || (code !== undefined && !validInviteCode(code, pod))) {
     return unavailable
   }
-  if (code && new URLSearchParams(location.search).has('pod') && !tableInvite) {
+  if (code && pod) {
     return <PodPage code={code} />
   }
   return code === undefined ? (
     <AppShell>
       <OpenTable
         create={createTable}
+        savedHostCode={ownedHostCode()}
+        discard={discardOwnedTable}
         pod={{
           create: createPod,
           onCreated: (created) => location.assign(`/play/table?pod#${created}`),
