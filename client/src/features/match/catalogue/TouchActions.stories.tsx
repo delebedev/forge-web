@@ -1,8 +1,9 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { useState } from 'react'
-import { ActionType, ManaColor, ZoneType } from '@engine/generated/gre'
+import { ActionType, GameObjectType, ManaColor, ZoneType } from '@engine/generated/gre'
 import { PROMPT_IDS } from '@engine/generated/prompt-catalog'
 import { optionalActionPresentation } from '@engine/state/gre-view'
+import { TurnStrip } from '../TurnStrip'
 import { BoardStory } from './BoardStory'
 import { createFixture } from './fixture-builder'
 import { tableBoard, tableTargetBoard } from './table-fixtures'
@@ -166,8 +167,57 @@ export const CommanderReturn: StoryObj = {
   },
 }
 
-export const FourPlayers: StoryObj = {
-  render: () => {
+function PodStack() {
+  const [resolved, setResolved] = useState(0)
+  const { card } = createFixture(3000)
+  const city = card('City of Brass', { type: 'Land', owner: 'opponent' })
+  const stack = [
+    {
+      ...card(city.name, {
+        owner: 'opponent',
+        rules: 'Whenever City of Brass becomes tapped, it deals 1 damage to you.',
+      }),
+      objectType: GameObjectType.Ability,
+      sourceCard: city,
+    },
+    card('Ingenious Prodigy', {
+      type: 'Creature — Human Wizard',
+      mana: '{X}{U}',
+      owner: 'opponent',
+    }),
+  ].slice(resolved)
+  const hand = [
+    card('Angel of Indemnity', { type: 'Creature — Angel Warrior', mana: '{5}{W}' }),
+    card('Luminarch Ascension', { type: 'Enchantment', mana: '{1}{W}' }),
+    card('Archangel of Tithes', { type: 'Creature — Angel', mana: '{1}{W}{W}{W}' }),
+    card('Giada, Font of Hope', { type: 'Legendary Creature — Angel', mana: '{1}{W}' }),
+  ]
+  return (
+    <BoardStory
+      timeline={
+        <TurnStrip last={12} selected={12} choose={() => {}} preview={async () => undefined} />
+      }
+      board={{
+        ...tableBoard({ active: 1 }),
+        turnNumber: 12,
+        hand,
+        stack,
+        stackCount: stack.length,
+        canPass: true,
+      }}
+      onPass={() => setResolved(resolved + 1)}
+      onResolveAll={() => setResolved(2)}
+      onLegalAction={() => {}}
+    />
+  )
+}
+
+export const FourPlayers: StoryObj<{ trigger: boolean }> = {
+  args: { trigger: false },
+  render: ({ trigger }) => {
+    if (trigger) {
+      return <PodStack />
+    }
     const { stack, stackCount } = tableTargetBoard()
     return (
       <BoardStory

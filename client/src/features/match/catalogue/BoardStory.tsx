@@ -21,6 +21,7 @@ export type BoardStoryProps = {
   onPass?: () => void
   /** Given while the player is passing the whole turn. */
   onStopPassing?: () => void
+  timeline?: BoardProps['timeline']
   visitor?: ReactNode
 }
 
@@ -37,6 +38,7 @@ export function BoardStory({
   onPass = () => {},
   onStopPassing,
   visitor,
+  timeline,
 }: BoardStoryProps) {
   useEffect(() => {
     const previous = boardView.snapshot()
@@ -83,6 +85,7 @@ export function BoardStory({
           onPlayAgain={() => {}}
           privateTable={privateTable}
           visitor={visitor}
+          timeline={timeline}
         />
       </div>
     </main>

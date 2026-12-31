@@ -303,6 +303,90 @@ test('desktop inspection shows the discounted offered price', async ({ page }) =
   await expect(price.locator('.cost i')).toHaveClass([/\bms-1\b/, /\bms-r\b/, /\bms-r\b/])
 })
 
+test('a duel stack centres the same printed face and handle', async ({ page }) => {
+  await render(page, 'live-board--spell-on-the-stack-leaves-hand-reachable', {
+    viewport: { width: 1440, height: 900 },
+    cardArt: 'on',
+    prefersReducedMotion: 'reduce',
+  })
+  const spell = page.locator('#stack button[data-card="Llanowar Elves"]')
+  await expect(spell).toBeInViewport({ ratio: 1 })
+  const hide = page.getByRole('button', { name: 'Hide stack' })
+  await expect(hide).toBeVisible()
+  const face = (await spell.boundingBox())!
+  const handle = (await hide.boundingBox())!
+  expect(face.y + face.height / 2).toBeCloseTo(450, 0)
+  expect(Math.abs(handle.x + handle.width / 2 - face.x - face.width / 2)).toBeLessThan(2)
+  await hide.click()
+  await expect(spell).toBeInViewport({ ratio: 0.1 })
+  await expect(spell).not.toBeInViewport({ ratio: 0.15 })
+  await page.getByRole('button', { name: 'Show stack' }).click()
+  await expect(spell).toBeInViewport({ ratio: 1 })
+})
+
+test.describe('Illustrated pod stack', () => {
+  test.use({ hasTouch: true, isMobile: true })
+  for (const viewport of [
+    { width: 1180, height: 820 },
+    { width: 1024, height: 744 },
+  ]) {
+    test(`an ability over a spell leaves the whole effect and both cards reachable at ${viewport.width}px`, async ({
+      page,
+    }) => {
+      await render(page, 'touch-actions--four-players', {
+        viewport,
+        args: 'trigger:true',
+        cardArt: 'on',
+        prefersReducedMotion: 'reduce',
+      })
+      const stack = page.getByRole('complementary', { name: 'Stack' })
+      const ability = stack.getByRole('button', { name: /^City of Brass/ })
+      const spell = stack.getByRole('button', { name: /^Ingenious Prodigy/ })
+      const text = ability
+        .locator('[data-stack-face=ability]')
+        .getByText('Whenever City of Brass becomes tapped, it deals 1 damage to you.', {
+          exact: true,
+        })
+      await expect(text).toBeVisible()
+      await expect(text).toHaveCSS('font-size', '14px')
+      expect(await text.evaluate((el) => el.scrollHeight <= el.clientHeight)).toBe(true)
+      const hand = await page
+        .locator('.printed-hand-face')
+        .first()
+        .evaluate((el) => (el as HTMLElement).offsetWidth)
+      const face = (await ability.boundingBox())!
+      expect(face.width).toBeGreaterThanOrEqual(hand)
+      expect(face.height).toBeCloseTo((face.width * 88) / 63, 0)
+      const rear = (await spell.boundingBox())!
+      expect((rear.y + face.y + face.height) / 2).toBeCloseTo(viewport.height / 2, 0)
+      const hide = page.getByRole('button', { name: 'Hide stack' })
+      const button = (await hide.boundingBox())!
+      expect(button.y + button.height).toBeLessThanOrEqual(rear.y)
+      const resolve = page.getByRole('button', { name: 'Resolve', exact: true })
+      expect(face.y + face.height).toBeLessThan((await resolve.boundingBox())!.y)
+      await hide.tap()
+      const edge = (await page.locator('#stack button').first().boundingBox())!
+      const visible = (viewport.width - edge.x) / edge.width
+      expect(visible).toBeGreaterThanOrEqual(0.1)
+      expect(visible).toBeLessThanOrEqual(0.15)
+      await resolve.tap({ trial: true })
+      await page.getByRole('button', { name: 'Show stack' }).tap()
+      await ability.tap({ trial: true })
+      await spell.tap()
+      await expect(page.getByRole('dialog', { name: 'Card details' })).toContainText(
+        'Ingenious Prodigy',
+      )
+      await page.getByRole('button', { name: 'Return to table' }).tap()
+      await hide.tap()
+      await resolve.tap()
+      await expect(spell).toBeInViewport({ ratio: 1 })
+      await expect(ability).toHaveCount(0)
+      const single = (await spell.boundingBox())!
+      expect(single.y + single.height / 2).toBeCloseTo(viewport.height / 2, 0)
+    })
+  }
+})
+
 test.describe('Touch battlefield', () => {
   test.use({ hasTouch: true, isMobile: true, userAgent: devices['iPhone 13'].userAgent })
 
