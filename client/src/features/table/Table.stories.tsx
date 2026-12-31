@@ -99,7 +99,9 @@ export const HostLobby: Story = {
     await expect(button('Add computer to seat 3')).toBeVisible()
     await press('Start with 2 players')
     await expect(session.start).toHaveBeenCalledWith(groupStart)
-    await expect(screen.getByText('Dealing opening hands')).toBeVisible()
+    await expect(
+      await screen.findByRole('progressbar', { name: 'Dealing opening hands' }),
+    ).toBeVisible()
   },
 }
 
