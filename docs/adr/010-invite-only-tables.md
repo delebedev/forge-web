@@ -65,6 +65,30 @@ projection and the outstanding decision, without replaying inputs. The host can 
 is away. Leaving for good, or being removed during a game, concedes for that player and the others
 play on. Afterwards everybody is back in the lobby with their seats and decks.
 
+### Forge Nearby
+
+Start every seat on the working server connection. In a host-owned lobby, **Allow Forge Nearby**
+lets seated guests try a direct connection to the host. A guest chooses **Connect directly**.
+Both see the network address disclosure before any attempt. Neither opening an invitation nor
+loading a saved table starts WebRTC. The host allows attempts for the rest of this page's table,
+including rematches. Reloading starts on the server again.
+
+Each guest has one route. Keep the forwarding service for introductions and for players who cannot
+reach each other on the local network. Use the browser's reliable, ordered data channel, without
+external ICE servers. A direct guest closes its socket. The host keeps listening for new arrivals.
+A server restart can reuse a connection number, so the host assigns each incoming connection a
+fresh local number. Established direct channels keep their own numbers.
+
+A switch needs both sides to drain their socket before the new channel carries game data.
+[Connection handoff](../http-contract.md#nearby-connection-handoff) describes the order.
+A failed attempt before the switch leaves the table on its existing route. A lost direct link
+uses the guest's existing ticket to rejoin through the server and receive the current decision.
+Do not resend pending moves. This design allows mixed tables and avoids sending two copies of a move.
+
+The host remains responsible for seats, the save and the game. A healthy direct pair can keep
+playing through an outage. New joins and recovery after a page closes still need the service.
+A shared Wi-Fi name alone does not establish reachability. The network may isolate clients.
+
 ### Returning to the same game
 
 The host keeps one table per browser profile. The private record in local storage holds the host

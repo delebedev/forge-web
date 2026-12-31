@@ -27,10 +27,10 @@ import {
   tableOf,
   viewOf,
 } from './Table.stories.fixtures'
-import type { CreateTableFn, CreateTableResult, TableEnd, TableView } from './session'
+import type { CreateTableFn, CreateTableResult, TableEnd, TableSession, TableView } from './session'
 
 type Args = { view: TableView; canUseSavedDecks: boolean }
-type Session = ReturnType<typeof fakeSession>
+type Session = ReturnType<typeof fakeSession> & Pick<TableSession, 'tryNearby'>
 /** The session of the story on screen, for its `play`. */
 let session: Session
 
@@ -45,6 +45,9 @@ export default {
   loaders: [
     ({ args }) => {
       session = fakeSession(args.view)
+      if (args.view.nearby) {
+        session.tryNearby = fn()
+      }
       return { session }
     },
   ],
@@ -73,6 +76,53 @@ async function choose(owner: string, deck: string) {
 }
 
 const groupStart = 'a'.repeat(32)
+
+export const NearbyHost: Story = {
+  args: {
+    view: viewOf(tableOf([ana(), ben()], { groupStart }), {
+      nearby: { state: 'available', count: 0 },
+    }),
+  },
+  play: async () => {
+    const enable = button('Allow Forge Nearby')
+    await expect(enable).toHaveAccessibleDescription(/network address/)
+    await expect(session.tryNearby).not.toHaveBeenCalled()
+    await press('Allow Forge Nearby')
+    await expect(session.tryNearby).toHaveBeenCalledTimes(1)
+    session.show({ nearby: { state: 'waiting', count: 0 } })
+    await expect(await screen.findByText('Players can now connect directly.')).toBeVisible()
+    session.show({ nearby: { state: 'direct', count: 1 } })
+    await expect(await screen.findByText(/^1 player connected directly/)).toBeVisible()
+    await expect(button('Start with 2 players')).toBeEnabled()
+    session.show({ nearby: { state: 'available', count: 0 } })
+  },
+}
+
+export const NearbyGuest: Story = {
+  args: {
+    view: viewOf(tableOf([ana(), ben()], { format: 'constructed', you: 2 }), {
+      nearby: { state: 'available', count: 0 },
+    }),
+  },
+  play: async () => {
+    const connect = button('Connect directly')
+    await expect(connect).toHaveAccessibleDescription(/host your network address/)
+    await expect(session.tryNearby).not.toHaveBeenCalled()
+    await press('Connect directly')
+    session.show({ nearby: { state: 'connecting', count: 0 } })
+    await expect(await screen.findByText('Trying a direct connection…')).toBeVisible()
+    await expect(screen.queryByRole('button', { name: 'Connect directly' })).toBeNull()
+    session.show({ nearby: { state: 'fallback', count: 0 } })
+    await expect(await screen.findByText('Playing through the server.')).toBeVisible()
+    await press('Try again')
+    await expect(session.tryNearby).toHaveBeenCalledTimes(2)
+    session.show({ nearby: { state: 'direct', count: 1 } })
+    await expect(await screen.findByText('Connected directly to the host.')).toBeVisible()
+    session.show({ nearby: undefined })
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Forge Nearby' })).toBeNull())
+    session.show({ nearby: { state: 'available', count: 0 } })
+  },
+}
 
 /** The host can start with the ready players while a seat stays open. */
 export const HostLobby: Story = {
