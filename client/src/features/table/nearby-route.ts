@@ -1,4 +1,5 @@
 /** Ordered transfer of one seat between a forwarded socket and a direct connection. */
+import { reportNearby } from '@engine/runtime/nearby-health'
 import { z } from 'zod'
 import { TABLE_CLOSE, type TableCloseReason } from '@contract/table-wire'
 import { NearbyChannel } from './nearby-channel'
@@ -36,6 +37,7 @@ interface RouteEvents {
 }
 
 export class NearbyRoute {
+  private upgrade?: number
   private channel?: NearbyChannel
   private timer?: ReturnType<typeof setTimeout>
   private sent = false
@@ -80,7 +82,15 @@ export class NearbyRoute {
 
   offer() {
     if (!this.host && !this.channel) {
+      this.upgrade = Date.now()
       this.begin()
+    }
+  }
+
+  private outcome(result: 'direct' | 'fallback' | 'interrupted') {
+    if (this.upgrade !== undefined) {
+      reportNearby({ event: 'nearby.upgrade', result }, this.upgrade)
+      this.upgrade = undefined
     }
   }
 
@@ -139,6 +149,7 @@ export class NearbyRoute {
     if (!this.direct) {
       return
     }
+    this.outcome('direct')
     clearTimeout(this.timer)
     for (const packet of this.queue) {
       if (!this.channel?.send(packet)) {
@@ -229,6 +240,7 @@ export class NearbyRoute {
   private failed(notify = true) {
     // After a switch marker, reconnect from the ticket. Never repeat a queued action.
     const restart = this.received || this.sent
+    this.outcome(restart ? 'interrupted' : 'fallback')
     this.close()
     if (restart) {
       return this.on.lost()
@@ -240,6 +252,7 @@ export class NearbyRoute {
   }
 
   close(reason?: TableCloseReason) {
+    this.outcome('interrupted')
     clearTimeout(this.timer)
     const channel = this.channel
     this.channel = undefined

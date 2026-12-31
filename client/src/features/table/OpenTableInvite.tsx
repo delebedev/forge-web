@@ -1,4 +1,5 @@
-import { useId, useState, type FormEvent } from 'react'
+import { reportNearby } from '@engine/runtime/nearby-health'
+import { useId, useRef, useState, type FormEvent } from 'react'
 import { Modal } from '@shared/ui/Modal'
 import { Button } from '@shared/ui/Button'
 import { TextField } from '@shared/ui/Field'
@@ -10,6 +11,14 @@ export function OpenTableInvite({ onJoin }: { onJoin: (path: string) => void }) 
   const [input, setInput] = useState('')
   const [invalid, setInvalid] = useState(false)
   const [camera, setCamera] = useState<'idle' | 'scanning' | 'unavailable'>('idle')
+  const started = useRef<number | undefined>(undefined)
+  function finish(result: 'read' | 'camera' | 'cancelled') {
+    if (started.current !== undefined) {
+      reportNearby({ event: 'nearby.scan', result }, started.current)
+      started.current = undefined
+    }
+    setCamera(result === 'camera' ? 'unavailable' : 'idle')
+  }
   const problem = useId()
   const canScan = !!navigator.mediaDevices?.getUserMedia && !input.trim()
 
@@ -47,7 +56,14 @@ export function OpenTableInvite({ onJoin }: { onJoin: (path: string) => void }) 
         />
       </label>
       {canScan ? (
-        <Button variant="secondary" aria-haspopup="dialog" onClick={() => setCamera('scanning')}>
+        <Button
+          variant="secondary"
+          aria-haspopup="dialog"
+          onClick={() => {
+            started.current = Date.now()
+            setCamera('scanning')
+          }}
+        >
           Scan QR
         </Button>
       ) : (
@@ -56,11 +72,14 @@ export function OpenTableInvite({ onJoin }: { onJoin: (path: string) => void }) 
         </Button>
       )}
       {camera === 'scanning' && (
-        <Modal open title="Scan invite" onClose={() => setCamera('idle')} maxWidth="420px">
+        <Modal open title="Scan invite" onClose={() => finish('cancelled')} maxWidth="420px">
           <InviteCamera
-            onJoin={onJoin}
-            onClose={() => setCamera('idle')}
-            onFailure={() => setCamera('unavailable')}
+            onJoin={(target) => {
+              finish('read')
+              onJoin(target)
+            }}
+            onClose={() => finish('cancelled')}
+            onFailure={() => finish('camera')}
           />
         </Modal>
       )}

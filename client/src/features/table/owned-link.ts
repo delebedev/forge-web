@@ -11,6 +11,7 @@ import { z } from 'zod'
 import type { NearbyChannel } from './nearby-channel'
 import { offerNearbyInvite, type StartInvite } from './nearby-invite'
 import { NearbyPair, type StartPair } from './nearby-pair'
+import { NearbyGuest } from './nearby-guest'
 import { NearbyLink } from './nearby-link'
 import { newForwardIdentity } from './forward-link'
 import { OwnedLobby, lobbyBytes, readLobby } from './owned-lobby'
@@ -84,6 +85,7 @@ export class OwnedLink {
   private link?: NearbyLink
   private host?: OwnedLobby
   private guest?: GuestTicket
+  readonly health = new NearbyGuest()
   private release?: () => void
   private clearing?: Promise<void>
 
@@ -232,8 +234,14 @@ export class OwnedLink {
 
   private guestLink(ticket: GuestTicket) {
     this.guest = ticket
+    this.health.open(ticket.confirmed)
     const link = new NearbyLink(this.code, undefined, {
-      nearby: this.on.nearby,
+      nearby: (status) => {
+        if (status) {
+          this.health.changed(status.state === 'direct')
+        }
+        this.on.nearby?.(status)
+      },
       canAnswer: () => false,
       ready: () => {
         link.send(FORWARD_HOST, lobbyBytes(ticket))
@@ -241,7 +249,10 @@ export class OwnedLink {
       joined: () => {},
       left: () => {},
       packet: (_, data) => this.receive(ticket, data),
-      retrying: this.on.retrying,
+      retrying: (away) => {
+        this.health.lost()
+        this.on.retrying(away)
+      },
       over: (reason) => this.end(reason),
     })
     this.link = link
@@ -262,11 +273,16 @@ export class OwnedLink {
           return this.end('protocol')
         }
         this.link?.allow(!!nearby)
+        this.health.seated(!!this.link?.direct, table.stage !== 'lobby')
         confirmSeat(this.code, this.as, ticket)
         rememberGame(this.code, this.as, table)
         this.on.event({ type: 'table', table })
       } else {
-        this.on.packet(HOST_SEAT, readTablePacket(data.slice().buffer).packet)
+        const { packet } = readTablePacket(data.slice().buffer)
+        if (packet.kind === 'play') {
+          this.health.deal()
+        }
+        this.on.packet(HOST_SEAT, packet)
       }
     } catch {
       this.end('protocol')
@@ -309,6 +325,7 @@ export class OwnedLink {
   }
 
   private end(reason: TableLinkEnd) {
+    this.health.close(reason === 'left' ? 'left' : 'failed')
     if (this.guest && seatReleased(reason)) {
       forgetSeat(this.code, this.as, this.guest)
     }
@@ -322,6 +339,7 @@ export class OwnedLink {
 
   /** An unmount or reload leaves the save and seat available for a fresh page. */
   close() {
+    this.health.close('left')
     this.generation++
     this.host?.close(false)
     this.host = undefined

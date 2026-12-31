@@ -54,6 +54,7 @@ export function hostFault(error: unknown): {
 export class TableHealth {
   /** The table's number of this page's latest game. */
   number = 0
+  play?: HealthGame['play']
   private game: HealthGame | null = null
   /** The board's `attemptId`, which joins its messages to this game. */
   attemptId = ''
@@ -75,7 +76,7 @@ export class TableHealth {
 
   private begin(gameType: string, size?: GameSize): void {
     this.attemptId = crypto.randomUUID()
-    this.game = { statsId: statsId({ attemptId: this.attemptId }), gameType, size }
+    this.game = { statsId: statsId({ attemptId: this.attemptId }), gameType, size, play: this.play }
     gameHealth.table = this.game
   }
 

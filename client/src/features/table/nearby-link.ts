@@ -91,6 +91,10 @@ export class NearbyLink {
     this.status()
   }
 
+  get direct() {
+    return this.routes.get(FORWARD_HOST)?.direct === true
+  }
+
   tryDirect() {
     if (!this.host && this.allowed) {
       this.attempted = true

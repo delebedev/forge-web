@@ -35,6 +35,7 @@ export type GameSize = { seats: number; people: number }
  * Recover game. A guest learns the stored game's id only once the host deals them in.
  */
 export type HealthGame = {
+  play?: (result: 'board' | 'action') => void
   statsId?: string | undefined
   matchId?: string | undefined
   gameType: string
@@ -82,7 +83,7 @@ export function sendGameHealth(
   }
 }
 
-function browserFields() {
+export function browserFields() {
   const { browser_family, browser_version, os_family } = browserEnvironment()
   return {
     page_release: ANALYTICS_RELEASE,
@@ -197,6 +198,7 @@ export class GameHealth {
   /** The board can be played: for the first time, or again after a retry, resume or recovery. */
   ready(game: HealthGame): void {
     this.settleRetry(game, true)
+    this.play(game.statsId, 'board')
     this.shown.add(game.statsId)
     if (this.launch && this.launch.game === game.statsId) {
       const { at, engine } = this.launch
@@ -207,6 +209,12 @@ export class GameHealth {
         ...(engine && engine !== 'starting' && { engine }),
         ...lastingDevice(),
       })
+    }
+  }
+
+  play(id: string | undefined, result: 'board' | 'action') {
+    if (id && this.table?.statsId === id) {
+      this.table.play?.(result)
     }
   }
 

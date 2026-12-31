@@ -105,8 +105,64 @@ const matchId = z
 
 const waits = z.number().int().min(0).max(MAX_HEALTH_WAITS).optional()
 
+/** Also validates the offline queue before delivery. No game, player or connection identifiers. */
+const nearby = {
+  ...browser,
+  offline_shell: z.boolean(),
+  offline: z.boolean(),
+  elapsed_ms: ms,
+}
+const route = z.enum(['direct', 'forwarded'])
+export const NearbyHealthSchema = z.discriminatedUnion('event', [
+  z.strictObject({
+    ...nearby,
+    event: z.literal('nearby.prepare'),
+    result: z.enum(['ready', 'failed']),
+  }),
+  z.strictObject({
+    ...nearby,
+    event: z.literal('nearby.scan'),
+    result: z.enum(['read', 'camera', 'cancelled']),
+  }),
+  z.strictObject({
+    ...nearby,
+    event: z.literal('nearby.pair'),
+    role: z.enum(['host', 'guest']),
+    purpose: z.enum(['join', 'return']),
+    scanned: z.boolean(),
+    result: z.enum(['connected', 'camera', 'timeout', 'failed', 'cancelled']),
+  }),
+  z.strictObject({
+    ...nearby,
+    event: z.literal('nearby.upgrade'),
+    result: z.enum(['direct', 'fallback', 'interrupted']),
+  }),
+  z.strictObject({
+    ...nearby,
+    event: z.literal('nearby.drop'),
+    route,
+  }),
+  z.strictObject({
+    ...nearby,
+    event: z.literal('nearby.seat'),
+    purpose: z.enum(['join', 'return', 'reconnect']),
+    result: z.enum(['seated', 'failed', 'left']),
+    route: route.optional(),
+    previous: route.optional(),
+  }),
+  z.strictObject({
+    ...nearby,
+    event: z.literal('nearby.play'),
+    result: z.enum(['board', 'action']),
+    route,
+    resumed: z.boolean(),
+  }),
+])
+export type NearbyHealthMessage = z.infer<typeof NearbyHealthSchema>
+
 /** Every field is a number, a value from a fixed list, or an id of a fixed shape. */
 const gameHealthInputs = z.discriminatedUnion('event', [
+  ...NearbyHealthSchema.options,
   /** The board can be played, once per game; a resumed game sends none. */
   z.strictObject({
     event: z.literal('game.ready'),

@@ -7,6 +7,7 @@ test('emits the offline worker and a shell with built executable assets, styles 
     throw new Error('Expected the offline build to generate a bundle')
   }
   const html =
+    '<html lang="en">' +
     '<script defer src="/analytics-filter.js?v=17"></script>' +
     '<script defer src="https://a.forgeweb.app/script.js?v=3"></script>' +
     '<script type="module" src="/assets/app-123.js"></script>'
@@ -44,6 +45,7 @@ test('emits the offline worker and a shell with built executable assets, styles 
   expect(manifest.assets).toContain('/manifest.webmanifest')
   const shell = files.get(manifest.shell.slice(1))
   expect(shell).toContain('<script type="module" src="/assets/app-123.js"></script>')
+  expect(shell).toContain('data-nearby-shell')
   expect(shell).not.toContain('analytics-filter.js')
   expect(shell).not.toContain('a.forgeweb.app')
 })

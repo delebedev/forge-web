@@ -12,6 +12,13 @@ const MIB = 1024 * 1024
 export const MAX_HEALTH_BYTES = 1024
 
 const TITLES: Record<GameHealthMessage['event'], string> = {
+  'nearby.scan': 'Table invite scan',
+  'nearby.drop': 'Nearby interruption',
+  'nearby.prepare': 'Nearby preparation',
+  'nearby.pair': 'Nearby pairing',
+  'nearby.upgrade': 'Nearby upgrade',
+  'nearby.seat': 'Nearby seat',
+  'nearby.play': 'Nearby play',
   'game.ready': 'Game ready',
   'game.failed': 'Game failed',
   'game.ended': 'Game ended',

@@ -1,4 +1,5 @@
-import { afterEach, beforeEach, expect, jest, mock, test } from 'bun:test'
+import * as health from '@engine/runtime/nearby-health'
+import { afterEach, spyOn, beforeEach, expect, jest, mock, test } from 'bun:test'
 import { forwardPacket, readForwardPacket } from '@contract/forward-wire'
 import { TABLE_CLOSE, type TableEvent } from '@contract/table-wire'
 import { triesEvery } from './relay-return'
@@ -93,7 +94,9 @@ function memoryStorage() {
   }
 }
 
+let reports: ReturnType<typeof spyOn<typeof health, 'reportNearby'>>
 beforeEach(() => {
+  reports = spyOn(health, 'reportNearby').mockImplementation(() => {})
   jest.useFakeTimers()
   Peer.peers = []
   const values = {
@@ -116,6 +119,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  reports.mockRestore()
   for (const invite of invites.splice(0)) {
     invite.close()
   }
@@ -177,6 +181,9 @@ test('neither an unsolicited offer nor an unseated guest can start a host connec
   expect(Peer.peers).toHaveLength(1)
   guest.socket.packet(0, host.socket.take().data)
   expect(guest.on.nearby).toHaveBeenLastCalledWith({ state: 'fallback', count: 0 })
+  expect(reports.mock.calls.map(([outcome]) => outcome)).toEqual([
+    { event: 'nearby.upgrade', result: 'fallback' },
+  ])
   host.link.allow(true)
   host.on.canAnswer.mockReturnValue(false)
   host.socket.packet(1, offer.data)
@@ -221,6 +228,9 @@ test('an early acknowledgement cannot reorder packets and a new socket cannot in
   guest.socket.packet(0, Uint8Array.of(2, 10))
   guest.socket.packet(0, host.socket.take().data)
   expect(guest.on.nearby).toHaveBeenLastCalledWith({ state: 'direct', count: 1 })
+  expect(reports.mock.calls.map(([outcome]) => outcome)).toEqual([
+    { event: 'nearby.upgrade', result: 'direct' },
+  ])
   host.socket.event({ type: 'left', peer: 1 })
   a.deliver(b)
   b.deliver(a)
@@ -410,6 +420,18 @@ test('two scans resume a dropped guest, leave the other socket alone and retry a
   b.ondatachannel({ channel: b.channel })
   first.close()
   second.close()
+  expect(reports.mock.calls.map(([outcome]) => outcome)).toEqual(
+    (['host', 'guest'] as const).map(
+      (role) =>
+        ({
+          event: 'nearby.pair',
+          purpose: 'return',
+          role,
+          scanned: true,
+          result: 'connected',
+        }) as const,
+    ),
+  )
   expect(peer).toBe(2)
   expect(host.on.nearby).toHaveBeenLastCalledWith({ state: 'available', count: 1 })
   host.link.allow(true)
@@ -439,6 +461,10 @@ test('a cancelled or expired scan closes its peer', () => {
   expect(Peer.peers.every((p) => p.close.mock.calls.length === 1)).toBe(true)
   expect(unused).not.toHaveBeenCalled()
   expired.close()
+  expect(reports.mock.calls.map(([outcome]) => outcome)).toEqual([
+    { event: 'nearby.pair', purpose: 'return', role: 'host', scanned: false, result: 'cancelled' },
+    { event: 'nearby.pair', purpose: 'return', role: 'host', scanned: false, result: 'timeout' },
+  ])
 })
 
 test('a guest keeps the socket when it returns before the scanned channel opens', async () => {
@@ -623,6 +649,18 @@ test('a fresh nearby scan seats a guest and confirms their ticket without the re
   await asGuest(() => guestPeer.ondatachannel({ channel: guestPeer.channel }))
 
   expect(guestEvent).not.toHaveBeenCalled()
+  expect(reports.mock.calls.map(([outcome]) => outcome)).toEqual(
+    (['host', 'guest'] as const).map(
+      (role) =>
+        ({
+          event: 'nearby.pair',
+          purpose: 'join',
+          role,
+          scanned: true,
+          result: 'connected',
+        }) as const,
+    ),
+  )
   guestPeer.deliver(hostPeer)
   const seat = { seat: 2, kind: 'person', connected: true }
   expect(hostEvent).toHaveBeenLastCalledWith({
@@ -641,6 +679,12 @@ test('a fresh nearby scan seats a guest and confirms their ticket without the re
     }),
   })
   expect(await asGuest(() => guestTicket(code, 1))).toEqual({ ...ticket, confirmed: true })
+  expect(reports.mock.calls.at(-1)?.[0]).toEqual({
+    event: 'nearby.seat',
+    purpose: 'join',
+    route: 'direct',
+    result: 'seated',
+  })
   expect(pair.connected).toHaveBeenCalledTimes(1)
   expect(Socket.last).toBe(socket)
   expect(socket.sent).toBeEmpty()

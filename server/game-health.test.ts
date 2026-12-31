@@ -252,3 +252,48 @@ test('the state line has the free disk and what the host can still give out', ()
   })
   expect(freeMemoryMb(join(directory, 'absent'))).toBeUndefined()
 })
+
+test('Nearby logs only bounded outcomes and rejects identifiers or arbitrary fields', async () => {
+  const post = serve()
+  const { game_type: _type, ...browser } = PAGE
+  const common = { ...browser, elapsed_ms: 100, offline: true, offline_shell: true }
+  const pair = {
+    event: 'nearby.pair',
+    role: 'guest',
+    purpose: 'return',
+    scanned: true,
+    result: 'connected',
+  }
+  for (const detail of [
+    pair,
+    { event: 'nearby.prepare', result: 'ready' },
+    { event: 'nearby.scan', result: 'camera' },
+    { event: 'nearby.upgrade', result: 'fallback' },
+    {
+      event: 'nearby.seat',
+      result: 'seated',
+      purpose: 'reconnect',
+      previous: 'direct',
+      route: 'forwarded',
+    },
+    { event: 'nearby.drop', route: 'direct' },
+    { event: 'nearby.play', result: 'board', resumed: true, route: 'direct' },
+  ]) {
+    const message = { ...common, ...detail }
+    expect(await post(message)).toBe(204)
+    expect(info.mock.calls.at(-1)?.[1]).toEqual(message)
+  }
+  for (const extra of [
+    { invite: 'reject' },
+    { sdp: 'reject' },
+    { account_id: 'reject' },
+    { device_id: FAILED.device_id },
+    { match_id: FAILED.match_id },
+    { elapsed_ms: 3_600_001 },
+    { result: 'unexpected' },
+    { gates: {} },
+  ]) {
+    expect(await post({ ...common, ...pair, ...extra })).toBe(400)
+  }
+  expect(info).toHaveBeenCalledTimes(7)
+})

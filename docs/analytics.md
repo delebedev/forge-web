@@ -26,6 +26,8 @@ window controls overlay) and `browser` otherwise. Entering fullscreen during a
 match keeps the launch value. `visit-start` gives document loads by
 mode. A load can be a reload and does not count an installation.
 
+[Nearby connection health](signals.md#nearby) goes only to the first-party health endpoint.
+
 Private tables at `/play/friends` and `/play/table` send page views, without the
 invite, and four custom events: each player's own [game](#games-at-a-table). They send no other custom event, identity, Web
 Vitals or browser error report. A linked position at `/play/position` sends nothing. Entering

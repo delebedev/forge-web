@@ -1,3 +1,4 @@
+import { reportNearby } from '@engine/runtime/nearby-health'
 import { NearbyChannel } from './nearby-channel'
 import { CodeReader, makeCode, readCode, type PairSeat, type ScannedCode } from './nearby-code'
 
@@ -11,6 +12,7 @@ export type StartPair = (
 export type AdoptNearbyChannel = (channel: NearbyChannel) => boolean
 
 interface Exchange {
+  purpose: 'join' | 'return'
   host: boolean
   show(progress: PairProgress): void
   read(text: string): { code?: ScannedCode; hint?: string }
@@ -32,11 +34,13 @@ export class NearbyExchange {
   private offered = false
   private scanning = true
   private stopped = false
+  private readonly started = Date.now()
+  private adopting = false
 
   constructor(on: Exchange) {
     this.on = on
     this.adopt = on.adopt
-    this.timer = setTimeout(this.fail, EXCHANGE_MS)
+    this.timer = setTimeout(() => this.failure('timeout'), EXCHANGE_MS)
     if (on.host) {
       try {
         this.start().offer()
@@ -64,12 +68,14 @@ export class NearbyExchange {
     // Adoption can make the table publish synchronously and dismiss the scanner.
     this.channel = undefined
     try {
+      this.adopting = true
       if (this.adopt?.(channel)) {
-        return this.close()
+        return this.finish('connected')
       }
     } catch {
       // The adopter can decline when its route has gone away.
     }
+    this.adopting = false
     channel.close()
     this.fail()
   }
@@ -117,15 +123,36 @@ export class NearbyExchange {
     }
   }
 
-  private readonly fail = () => {
+  private readonly fail = () => this.failure('failed')
+
+  private failure(result: 'failed' | 'timeout') {
     if (!this.stopped) {
-      this.close()
+      this.finish(result)
       this.on.show('failed')
     }
   }
 
-  close() {
+  close(reason: 'camera' | 'failed' | 'cancelled' = 'cancelled') {
+    if (!this.adopting) {
+      this.finish(reason)
+    }
+  }
+
+  private finish(result: 'connected' | 'failed' | 'timeout' | 'camera' | 'cancelled') {
+    if (this.stopped) {
+      return
+    }
     this.stopped = true
+    reportNearby(
+      {
+        event: 'nearby.pair',
+        purpose: this.on.purpose,
+        role: this.on.host ? 'host' : 'guest',
+        scanned: !this.scanning,
+        result,
+      },
+      this.started,
+    )
     clearTimeout(this.timer)
     this.channel?.close()
     this.channel = undefined
@@ -143,6 +170,7 @@ export class NearbyPair extends NearbyExchange {
     const reader = new CodeReader()
     let offer: string | undefined
     super({
+      purpose: 'return',
       host,
       show,
       adopt,

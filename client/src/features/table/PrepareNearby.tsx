@@ -1,3 +1,4 @@
+import { reportNearby } from '@engine/runtime/nearby-health'
 import { useEffect, useState } from 'react'
 import { Button } from '@shared/ui/Button'
 import {
@@ -46,13 +47,16 @@ export function PrepareNearby() {
   const refresh = status === 'refresh-needed'
   const saving = download === 'saving'
   async function prepare() {
+    const started = Date.now()
     setDownload('saving')
     try {
       await prepareNearbyOffline()
       setStatus('ready')
       setDownload('idle')
+      reportNearby({ event: 'nearby.prepare', result: 'ready' }, started)
     } catch {
       setDownload('failed')
+      reportNearby({ event: 'nearby.prepare', result: 'failed' }, started)
     }
   }
   return (

@@ -27,7 +27,7 @@ two, and Umami needs one that shows how people get on over weeks, attempt by att
 ## Rules for all of them
 
 - Play comes first. Send in the background, never in the path of a decision, never retry in a loop,
-  and drop the message if sending fails.
+  and drop the message if sending fails, except for the [Nearby queue](#nearby).
 - One message for an outcome, not one for each step. A fault that repeats on a page is sent once.
 - A logged health message carries no account, device, visit, deck or address, with two exceptions.
   `game.failed` and `game.slow` may carry the stored game's id, so the game can be opened.
@@ -163,3 +163,32 @@ At a table each person's page sends its own messages, so four people at one tabl
 - No failure: a connection that comes back, a restart the table survives, a table its host closes, a
   game its host stops, an old invite, a full table, and anything that happens in the lobby.
 - `max_wait_ms` ends with the game's next message, since the next decision may be another person's.
+
+## Nearby
+
+Use these production health outcomes to diagnose pairing, transport and recovery by release,
+browser and OS. Each carries elapsed_ms (capped at an hour), offline (browser connectivity hint)
+and offline_shell (loaded from the saved shell). A local network can look online without internet.
+The [short queue](adr/026-offline-nearby-health.md) can delay delivery. Use a full day of data.
+
+- `nearby.prepare` counts attempts to save or refresh offline files. `nearby.scan` counts
+  ordinary QR invitations read in Forge, cancelled or blocked by the camera.
+- `nearby.pair` counts each side of a two-way exchange once. Split by role and join or return.
+  `scanned` means the reader assembled a complete code. Connected means the page took the
+  channel. Compare guest connections with guest attempts, including timeouts and cancellations.
+- `nearby.upgrade` counts guest attempts to switch from forwarding. Direct requires the
+  acknowledged switch, fallback keeps forwarding, interrupted requires a new connection or
+  means the page closed the route. A guest who never tried contributes no upgrade.
+- `nearby.seat` counts a guest's confirmed seat, failure or departure while waiting. Join
+  is a new ticket, return opens a saved one, reconnect retries on the same page. Time starts
+  when opening the guest link or losing the previous connection. Pairing has its own timer.
+- `nearby.drop` counts a connected guest entering retry, once per interruption, with time
+  since admission. Compare seated reconnects with drops and group by previous and new route.
+  A page that disappears may send no outcome. A gap does not establish abandonment.
+- `nearby.play` counts each guest board shown and its first non-pass action, including rematches.
+  Divide direct boards by all boards to see how often guests actually play directly. Time runs
+  from link opening or interruption, and from the deal for a rematch. A return to an active
+  game sets resumed. A seated guest who never sees the board sends no board outcome.
+
+Seat and play cover all host-owned tables, including forwarded guests. These are aggregate
+comparisons. There is no key to join players, exchanges, games or sessions across reports.
