@@ -140,6 +140,12 @@ export const JOBS = [
     scope: 'all',
     ciOnly: 'combines the GitHub job results; the lanes above are its inputs',
   },
+  {
+    lane: 'match-copies',
+    job: 'match-copies',
+    scope: 'dispatch',
+    ciOnly: 'plays the engine copy test in three browsers; started by hand',
+  },
   // Runs only on the Leyline pin branch's dispatched runs, never for a pull request.
   { lane: 'pin-chain', job: 'pin-chain', scope: 'dispatch', ciOnly: 'starts a GitHub workflow' },
 ]

@@ -10,6 +10,10 @@ on:
         description: Build the engine and run the Wasm parity gate fresh instead of reusing the engine cache
         type: boolean
         default: true
+      match-copies:
+        description: Also play the engine copy test in Chromium, Firefox and WebKit
+        type: boolean
+        default: false
   pull_request:
     types:
       - opened
@@ -713,6 +717,66 @@ jobs:
       FORGE_WEB_FRONTEND_DIST: dist
       # The engine config defaults to installed Chrome; the lanes install Playwright's Chromium.
       FORGE_WEB_ENGINE_BROWSER: chromium
+  # Started by hand, and no part of the gate: a match goes on from the copy of its engine (docs/ci.md).
+  match-copies:
+    name: Match copies (${{ matrix.browser }})
+    needs:
+      - server
+      - browser-runtime
+    if: github.event_name == 'workflow_dispatch' && inputs.match-copies
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+          persist-credentials: false
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.3.11
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: runtime-*
+          path: runtime-artifacts
+          merge-multiple: true
+      - name: Verify tested distributions
+        run: |-
+          mkdir -p ci-runtime
+          tar -xzf runtime-artifacts/server.tgz -C ci-runtime
+          node tools/ci/runtime-artifact.mjs verify server ci-runtime/server
+          tar -xzf runtime-artifacts/browser.tgz -C ci-runtime
+          node tools/ci/runtime-artifact.mjs verify browser ci-runtime/browser-engine
+          cp -a ci-runtime/browser-engine client/public/browser-engine
+      - name: Install browser
+        uses: ./.github/actions/playwright-browsers
+        with:
+          browsers: ${{ matrix.browser }}
+      - name: Play the engine copy test
+        run: bun run e2e match-copy --workers=1 --output=test-results/match-copy
+      - name: Upload Playwright output
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: match-copies-${{ matrix.browser }}
+          path: |-
+            test-results/**
+            /tmp/forge-web-*-web.log
+          if-no-files-found: ignore
+          retention-days: 7
+          overwrite: true
+    env:
+      FORGE_WEB_SERVER_DIST: ci-runtime/server
+      FORGE_WEB_ENGINE_BROWSER: ${{ matrix.browser }}
   report:
     permissions:
       actions: read

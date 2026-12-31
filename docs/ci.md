@@ -300,6 +300,14 @@ check the boundary without starting a browser.
 Use [local browser checks](local-iteration.md#browser-checks) for manual runs,
 including challenges and live telemetry.
 
+One more job runs only when asked for and is no part of the gate: the
+[engine copy test](local-iteration.md#engine-copies) in Chromium, Firefox and WebKit, on the engine and server that run built. Its log
+has one line for each return.
+
+```bash
+gh workflow run web-ci.yml --ref <branch> -f fresh-engine=false -f match-copies=true
+```
+
 The required `CI gate` waits for both jobs. They run in parallel, with
 isolated suite state, and upload diagnostics as `test-results-runtime-product`
 and `test-results-runtime-engine` (one day).

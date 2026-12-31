@@ -1,5 +1,6 @@
 // Manual proof of match copies, which are off by default. Every resume here must reach the same
 // decision, from a copy of the engine or, when that is in doubt, from the inputs as without one.
+import { readdirSync, readFileSync } from 'node:fs'
 import { expect, test, type Page } from '@playwright/test'
 import { hideCardArt } from '../support/card-art'
 import { answerOne, horizon, pinSeed, playOne, startGame, state } from '../support/engine-match'
@@ -30,6 +31,48 @@ async function watchEngine(page: Page) {
       return (post as (...args: unknown[]) => void).apply(this, args)
     } as typeof post
   })
+}
+
+/** A page with copies on and the same game every time. A killed page keeps its tab's session storage. */
+async function preparePage(page: Page, session = '') {
+  await hideCardArt(page)
+  await pinSeed(page, 42)
+  await watchEngine(page)
+  await page.addInitScript((saved) => {
+    if (saved && !sessionStorage.length) {
+      for (const [key, value] of Object.entries(JSON.parse(saved) as Record<string, string>)) {
+        sessionStorage.setItem(key, value)
+      }
+    }
+  }, session)
+}
+
+/** Kills the process that runs the page, as a browser short of memory does, and opens its tab again. */
+async function killPage(page: Page): Promise<Page> {
+  const context = page.context()
+  const url = page.url()
+  const session = await page.evaluate(() => JSON.stringify({ ...sessionStorage }))
+  const died = page.waitForEvent('crash', { timeout: 30_000 })
+  if (context.browser()!.browserType().name() === 'chromium') {
+    const cdp = await context.newCDPSession(page)
+    void cdp.send('Page.crash').catch(() => {})
+  } else {
+    // Firefox and WebKit have no such command. Only Linux lists the page processes here.
+    const pages = readdirSync('/proc').filter((pid) => {
+      try {
+        return /WebProcess|-contentproc.*\btab\b/.test(readFileSync(`/proc/${pid}/cmdline`, 'utf8'))
+      } catch {
+        return false
+      }
+    })
+    expect(pages, 'page processes').not.toHaveLength(0)
+    pages.forEach((pid) => process.kill(Number(pid), 'SIGKILL'))
+  }
+  await died
+  const next = await context.newPage()
+  await preparePage(next, session)
+  await next.goto(url, { waitUntil: 'domcontentloaded' })
+  return next
 }
 
 /** The stored copy's size and the inputs saved beside it; `damage` changes one byte of the image. */
@@ -106,6 +149,12 @@ async function backAt(page: Page, before: Awaited<ReturnType<typeof state>>) {
   expect(await state(page)).toMatchObject({
     matchId: before.matchId,
     turn: before.turn,
+    life: before.life,
+    counts: before.counts,
+    hand: before.hand,
+    board: before.board,
+    stack: before.stack,
+    prompt: { kind: before.prompt?.kind, message: before.prompt?.message },
     actions: before.actions,
     gameOver: false,
   })
@@ -114,13 +163,34 @@ async function backAt(page: Page, before: Awaited<ReturnType<typeof state>>) {
 const count = (sent: Command[], type: string) =>
   sent.filter((command) => command.type === type).length
 
+/** Leaves the page, comes back to the same board, and shows that the match went on from its copy. */
+async function backFromCopy(page: Page, how: 'reload' | 'killed page', game: string) {
+  const before = await state(page)
+  const began = Date.now()
+  let next = page
+  if (how === 'reload') {
+    await page.reload({ waitUntil: 'domcontentloaded' })
+  } else {
+    next = await killPage(page)
+  }
+  await backAt(next, before)
+  const sent = await commands(next)
+  const { you } = before.counts
+  console.log(
+    `${game}, ${how}: turn ${before.turn}, ${you.sideboard} cards in the sideboard, ` +
+      `${count(sent, 'load-image')} copies loaded, ${count(sent, 'start')} matches started, ` +
+      `${count(sent, 'send')} inputs sent, same board after ${Date.now() - began} ms`,
+  )
+  expect(count(sent, 'load-image')).toBe(1)
+  expect(count(sent, 'start')).toBe(0)
+  return next
+}
+
 test('a match goes on from a copy of its engine, and from its inputs when the copy is damaged', async ({
   page,
 }, info) => {
   test.setTimeout(900_000)
-  await hideCardArt(page)
-  await pinSeed(page, 42)
-  await watchEngine(page)
+  await preparePage(page)
   await signIn(page, 'match-copy')
   await startGame(page, { format: 'Constructed', seed: 42 }, '')
   const keep = page.getByRole('button', { name: 'Keep hand', exact: true })
@@ -136,14 +206,8 @@ test('a match goes on from a copy of its engine, and from its inputs when the co
   const played = count(await commands(page), 'send')
 
   // A reload: the new page's engine never starts the match nor sees what the copy holds.
-  let before = await state(page)
-  let began = Date.now()
-  await page.reload({ waitUntil: 'domcontentloaded' })
-  await backAt(page, before)
-  info.annotations.push({ type: 'copy to board', description: `${Date.now() - began} ms` })
+  await backFromCopy(page, 'reload', 'duel')
   let sent = await commands(page)
-  expect(count(sent, 'load-image')).toBe(1)
-  expect(count(sent, 'start')).toBe(0)
   expect(count(sent, 'send')).toBeLessThan(played)
   await page.screenshot({ path: info.outputPath('from-the-copy.png') })
 
@@ -152,16 +216,11 @@ test('a match goes on from a copy of its engine, and from its inputs when the co
   const turn = (await state(page)).turn
   await playToTurn(page, turn + 1)
   copy = await newCopy(page, copy)
-  before = await state(page)
-  await page.reload({ waitUntil: 'domcontentloaded' })
-  await backAt(page, before)
-  sent = await commands(page)
-  expect(count(sent, 'load-image')).toBe(1)
-  expect(count(sent, 'start')).toBe(0)
+  await backFromCopy(page, 'reload', 'duel')
 
   // The worker dies under an answer: its replacement goes on from the copy, and takes the answer.
   copy = await newCopy(page, copy)
-  before = await state(page)
+  let before = await state(page)
   const worker = page.workers().find((candidate) => ENGINE_WORKER.test(candidate.url()))!
   await worker.evaluate(() => {
     const fail = (event: MessageEvent) => {
@@ -192,16 +251,59 @@ test('a match goes on from a copy of its engine, and from its inputs when the co
   await newCopy(page, copy)
   before = await state(page)
   await storedCopy(page, true)
-  began = Date.now()
+  const began = Date.now()
   await page.reload({ waitUntil: 'domcontentloaded' })
   await backAt(page, before)
-  info.annotations.push({ type: 'inputs to board', description: `${Date.now() - began} ms` })
+  console.log(`duel, damaged copy: same board from the inputs after ${Date.now() - began} ms`)
   sent = await commands(page)
   expect(count(sent, 'load-image')).toBe(0)
   expect(count(sent, 'start')).toBe(1)
   await playOne(page)
   expect((await state(page)).diagnostics.errorCount).toBe(0)
-  for (const { type, description } of info.annotations) {
-    console.log(`${type}: ${description}`)
-  }
 })
+
+/** Drafts, lets the page build the deck, and starts the first game: the other picks are its sideboard. */
+async function startDraftGame(page: Page) {
+  const press = (name: string) =>
+    page.getByRole('button', { name, exact: true }).click({ timeout: 120_000 })
+  await page.goto('/play/limited?mode=draft')
+  await press('Change set')
+  await page.getByRole('textbox', { name: 'Search sets' }).fill('FDN')
+  await page.getByRole('button', { name: /FDN.*Foundations/ }).click()
+  await press('Start Draft')
+  await press('Auto-pick draft')
+  await press('Auto-build')
+  const deck = page.getByRole('region', { name: 'Draft deck', exact: true })
+  await expect(deck.getByText('40 cards', { exact: true })).toBeVisible()
+  await deck.getByRole('button', { name: 'Play', exact: true }).click()
+  await page.getByRole('button', { name: 'Keep hand', exact: true }).waitFor({ timeout: 120_000 })
+  await horizon(page)
+}
+
+for (const game of ['duel', 'draft'] as const) {
+  test(`a ${game} goes on from its copy after a reload and after its page was killed`, async ({
+    page,
+  }, info) => {
+    test.setTimeout(900_000)
+    await preparePage(page)
+    await signIn(page, 'match-copy')
+    if (game === 'duel') {
+      await startGame(page, { format: 'Constructed', seed: 42 }, '')
+    } else {
+      await startDraftGame(page)
+    }
+    await playToTurn(page, 3)
+    let copy = await newCopy(page, null)
+    if (game === 'draft') {
+      expect((await state(page)).counts.you.sideboard).toBeGreaterThan(0)
+    }
+    for (const how of ['reload', 'killed page'] as const) {
+      await playOne(page)
+      page = await backFromCopy(page, how, game)
+      await playToTurn(page, (await state(page)).turn + 1)
+      copy = await newCopy(page, copy)
+    }
+    await page.screenshot({ path: info.outputPath(`${game}.png`) })
+    expect((await state(page)).diagnostics.errorCount).toBe(0)
+  })
+}
