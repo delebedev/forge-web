@@ -44,8 +44,11 @@ export function AboutArticle({
             names and quantities. Deck links won’t work.
           </p>
           <p>
-            In game setup, choose <strong>Import deck</strong> and paste the list. If you’re playing
-            Commander, check the command zone before selecting <strong>Play</strong>.
+            <a href="/playtest" onClick={follow}>
+              Paste your deck list
+            </a>{' '}
+            to review it and set up a game. If you’re playing Commander, check the command zone
+            before selecting <strong>Play</strong>.
           </p>
         </section>
       </div>

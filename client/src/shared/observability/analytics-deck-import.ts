@@ -10,8 +10,8 @@ import type { HandOver } from '@shared/cards/plain-decklist'
 import type { DeckLinkHost, DecklistDialect } from '@shared/cards/decklist-dialect'
 import { EVENTS, track, type AnalyticsProps } from './analytics'
 
-/** Where a decklist was pasted: `/play/game` or Decks. */
-export type DeckListSource = 'setup' | 'decks'
+/** Where a decklist was pasted. */
+export type DeckListSource = 'setup' | 'decks' | 'playtest'
 
 type Causes = Partial<Record<DecklistRejectionCause, number>>
 

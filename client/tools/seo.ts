@@ -13,6 +13,12 @@ import {
   COMMANDER_SOLO_LABEL,
   COMMANDER_SOLO_PATH,
 } from '../src/features/landing/CommanderIntro'
+import {
+  PLAYTEST_ACCESS,
+  PLAYTEST_HEADING,
+  PLAYTEST_HELP,
+  PLAYTEST_INTRO,
+} from '../src/features/playtest/playtest-copy'
 import { NotFoundPage } from '../src/features/not-found/NotFoundPage'
 import {
   BROWSER_CHALLENGES,
@@ -92,6 +98,10 @@ export function renderHtml(template: string, meta: PageMeta): string {
   function introduction() {
     if (path === '/about') {
       return renderToStaticMarkup(createElement(AboutArticle))
+    }
+    if (path === '/playtest') {
+      return `<h1>${PLAYTEST_HEADING}</h1><p>${PLAYTEST_INTRO}</p>
+        <p>${PLAYTEST_HELP}</p><p>${PLAYTEST_ACCESS}</p>`
     }
     if (path === '/commander') {
       return `<h1>${COMMANDER_HEADING}</h1>${renderToStaticMarkup(createElement(CommanderIntro))}

@@ -1,5 +1,6 @@
 import type { GateAnswer } from '@contract/feature-gates'
 import { deviceClass } from '@engine/worker/browser-runtime'
+import type { DeckListSource } from './analytics-deck-import'
 import type { BrowserFailureSnapshot } from './browser-failure-snapshot'
 import { privateDocument } from './private-path'
 import { deviceId, deviceIdOrigin } from '../device-id'
@@ -1002,9 +1003,9 @@ export function trackSetupDeckSelected(props: {
   track(EVENTS.SETUP_DECK_SELECTED, { source: props.source, format: props.format })
 }
 
-/** The deck import dialog opened, from game setup or the Decks page. */
+/** The player opened the import dialog or submitted through Playtest. */
 export function trackDeckImportOpened(
-  source: 'setup' | 'decks',
+  source: DeckListSource,
   method: 'button' | 'tile' | 'shortcut' = 'button',
 ): void {
   track(EVENTS.DECK_IMPORT_OPENED, { source, method })

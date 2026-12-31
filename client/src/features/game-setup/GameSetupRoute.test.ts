@@ -2,7 +2,12 @@ import { describe, expect, it } from 'bun:test'
 import type { GreStartConfig } from '@engine/runtime/start'
 import type { DeckDetail } from '@shared/api/contracts'
 import { asRecentUserDeck, recentDeckToDetail, isUnavailableDeck } from './recent-decks'
-import { createGameSetupStarter, pickedDeckPlayable, restoredSetupDeck } from './setup-game-start'
+import {
+  createGameSetupStarter,
+  pickedDeckPlayable,
+  restoredSetupDeck,
+  setupPath,
+} from './setup-game-start'
 
 function selectedDeck(name: string): DeckDetail {
   return {
@@ -35,6 +40,13 @@ function selectedDeck(name: string): DeckDetail {
     content: null,
   }
 }
+
+it('opens Playtest Commander decks at four players and Constructed decks in a duel', () => {
+  expect(setupPath(selectedDeck('Boros Burn'), true)).toBe('/play/game?format=constructed')
+  const commander = { ...selectedDeck('Azorius'), hasCommander: true }
+  expect(setupPath(commander, true)).toBe('/play/game?players=4')
+  expect(setupPath(commander)).toBe('/play/game')
+})
 
 describe('recent constructed decks', () => {
   it('uses the first installed deck for retired ready-made picks, not account copies', () => {
