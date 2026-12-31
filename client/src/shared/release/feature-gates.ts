@@ -196,6 +196,7 @@ export class FeatureGates<Name extends string> {
   /** A move to another page: turns off what this page heard was stopped. */
   applyStops(): void {
     this.play = this.play?.without(this.stopped) ?? null
+    this.latestGame = this.latestGame?.without(this.stopped) ?? null
     const page = this.settle()
     if ([...this.stopped].some((name) => page.isOn(name))) {
       this.page = page.without(this.stopped)

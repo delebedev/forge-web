@@ -451,7 +451,9 @@ describe('a page that drew before its answer', () => {
       let started = false
       const start = page.gates.beforeGame('game').then(() => (started = true))
       jest.advanceTimersByTime(2999)
-      await Promise.resolve()
+      for (let turn = 0; turn < 10; turn++) {
+        await Promise.resolve()
+      }
       expect(started).toBe(false)
       jest.advanceTimersByTime(1)
       await start
@@ -469,6 +471,12 @@ describe('a page that drew before its answer', () => {
     expect(page.gates.tags()).toEqual({ gate_example: 'late' })
     page.gates.startGame('second')
     expect(page.gates.tags()).toEqual({ gate_example: 'on' })
+    // Stopped, and the player left the game.
+    void page.gates.check(true)
+    await page.answer({ example: 0 })
+    expect(page.gates.tags()).toEqual({ gate_example: 'on' })
+    page.gates.applyStops()
+    expect(page.gates.tags()).toEqual({})
   })
 
   test('a game start waits for the answer, and goes on late when none comes', async () => {
