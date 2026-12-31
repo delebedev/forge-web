@@ -68,7 +68,7 @@ export function PrepareNearby() {
         {ready
           ? 'Prepare the other device too. On the same Wi-Fi, open a table and choose Invite nearby. Your friend chooses Join nearby.'
           : refresh
-            ? 'Forge has been updated. Refresh both devices before going offline to reopen games started on this version.'
+            ? 'Finish any saved game before refreshing. Older games may need internet to reopen after the update. For a new game, refresh both devices.'
             : 'Save Forge on each device to start or reopen a game without internet. You’ll need the same Wi-Fi and a camera on each device.'}
       </p>
       <p>About 25 MB to download per device. Card art and account decks still need internet.</p>

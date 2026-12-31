@@ -61,13 +61,19 @@ function askWorker(
   })
 }
 
+function availableWorkers(): OfflineWorkers | undefined {
+  return nearbyOfflineSupported() ? navigator.serviceWorker : undefined
+}
+
 /** A read never installs a worker or downloads the offline files. */
-export async function nearbyOfflineStatus(): Promise<NearbyOfflineStatus> {
-  if (!nearbyOfflineSupported()) {
+export async function nearbyOfflineStatus(
+  workers: OfflineWorkers | undefined = availableWorkers(),
+): Promise<NearbyOfflineStatus> {
+  if (!workers) {
     return 'unavailable'
   }
   try {
-    const registration = await navigator.serviceWorker.getRegistration(SCOPE)
+    const registration = await workers.getRegistration(SCOPE)
     if (!registration?.active) {
       return 'unprepared'
     }
@@ -81,9 +87,7 @@ export async function nearbyOfflineStatus(): Promise<NearbyOfflineStatus> {
 
 /** Call on the player's explicit request, while online. */
 export async function prepareNearbyOffline(
-  workers: OfflineWorkers | undefined = nearbyOfflineSupported()
-    ? navigator.serviceWorker
-    : undefined,
+  workers: OfflineWorkers | undefined = availableWorkers(),
 ): Promise<void> {
   if (!workers) {
     throw new Error('Forge Nearby offline is unavailable in this browser')
