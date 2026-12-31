@@ -152,6 +152,9 @@ h1 { font-size:var(--decision-size); line-height:1.12; letter-spacing:-.035em; f
   fill:color-mix(in srgb,currentColor 70%,var(--ink)); stroke-width:.8; stroke-linejoin:round;
   filter:drop-shadow(0 0 3px currentColor);
 }
+.arrow[data-kind=trample] .stem { stroke-dasharray:5 5 }
+.arrow[data-kind=trample] .halo { opacity:.22 }
+.arrow[data-kind=trample] .tip { fill:none; stroke-width:1.6 }
 .row,#choices,#hand { justify-content:center; gap:1.7%; padding:0 2.8%; position:relative }
 [data-id] { display:block; position:relative; touch-action:none; flex:none }
 .tile {
@@ -536,7 +539,11 @@ dialog p { font-size:var(--body-size); line-height:1.32; margin:12px 0 15px; whi
     border-radius:var(--radius); background:var(--stock); border:1px solid var(--line); box-shadow:0 10px 24px #0004;
   }
   #plays[data-expanded] #play-lines { overflow:auto; overscroll-behavior:contain; scrollbar-width:thin }
-  #plays[data-combat] #play-lines { flex-direction:column; color:var(--ink) }
+  #plays[data-combat] #play-lines {
+    flex-direction:column; color:var(--ink); overflow:auto; overscroll-behavior:contain; scrollbar-width:thin;
+  }
+  #plays[data-combat] #play-lines p { flex:none }
+  #plays[data-combat] #play-lines p[data-settled] { color:var(--secondary) }
   #plays[data-combat] #play-tools { display:none }
   @media (max-width:1279px) { #play-tools #play-recap { display:none } }
   #game [data-piece]:focus-visible { outline:2px solid var(--chosen); outline-offset:4px }

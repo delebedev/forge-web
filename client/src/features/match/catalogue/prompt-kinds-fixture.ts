@@ -66,6 +66,130 @@ export function blockersBoard(): BoardSnapshot {
   }
 }
 
+/** A double block, a blocked trampler and two attackers without blocks. */
+export function splitDefenceBoard(
+  variant: 'split' | 'skipped' | 'crowded' = 'split',
+): BoardSnapshot {
+  const { board, card, land } = createFixture(7150)
+  const options = { attacking: true, tapped: true, owner: 'opponent' } as const
+  const attackers = [
+    card('Hill Giant', {
+      ...options,
+      pt: '3/3',
+      mana: '{3}{R}',
+      type: 'Creature — Giant',
+      art: 'https://cards.scryfall.io/normal/front/1/4/14c2be6a-9ca6-4d3a-8dd0-db4ea40799f8.jpg',
+    }),
+    card('Colossal Dreadmaw', {
+      ...options,
+      pt: '6/6',
+      mana: '{4}{G}{G}',
+      type: 'Creature — Dinosaur',
+      keywords: ['Trample'],
+      rules: 'Trample',
+      art: 'https://cards.scryfall.io/normal/front/b/e/bee08d2f-e875-473c-adc6-8dc286792ab5.jpg',
+    }),
+    card('Raging Goblin', {
+      ...options,
+      pt: '1/1',
+      mana: '{R}',
+      type: 'Creature — Goblin',
+      art: 'https://cards.scryfall.io/normal/front/3/4/3480927c-10da-4817-9954-10aea2bc7100.jpg',
+    }),
+    card('Craw Wurm', {
+      ...options,
+      pt: '6/4',
+      mana: '{4}{G}{G}',
+      type: 'Creature — Wurm',
+      art: 'https://cards.scryfall.io/normal/front/3/8/3875f73d-6108-488b-bd34-4cf2c23ce6b3.jpg',
+    }),
+  ]
+  const defenders = [
+    card('Grizzly Bears', {
+      pt: '2/2',
+      mana: '{1}{G}',
+      type: 'Creature — Bear',
+      art: 'https://cards.scryfall.io/normal/front/4/0/409f9b88-f03e-40b6-9883-68c14c37c0de.jpg',
+    }),
+    card('Llanowar Elves', {
+      pt: '1/1',
+      mana: '{G}',
+      type: 'Creature — Elf Druid',
+      art: 'https://cards.scryfall.io/normal/front/6/a/6a0b230b-d391-4998-a3f7-7b158a0ec2cd.jpg',
+    }),
+    card('Rootwalla', {
+      pt: '2/2',
+      mana: '{2}{G}',
+      type: 'Creature — Lizard',
+      art: 'https://cards.scryfall.io/normal/front/f/5/f5177a97-cf3b-4a82-adc4-14835152880d.jpg',
+    }),
+  ]
+  if (variant === 'crowded') {
+    for (let index = 0; index < 6; index++) {
+      attackers.push(
+        card('Soldier', {
+          ...options,
+          pt: '1/1',
+          type: 'Token Creature — Soldier',
+          art: 'https://cards.scryfall.io/normal/front/a/5/a58c2fc3-c07f-4f06-a9d5-1d0fe3dbde1f.jpg',
+        }),
+      )
+    }
+  }
+  const waitingForDamage = variant === 'skipped'
+  const view: BlockersPromptView = {
+    interactionKey: 1,
+    kind: 'blockers',
+    message: 'Declare blockers (3 assigned)',
+    blockers: defenders.map((blocker, index) => ({
+      blockerInstanceId: blocker.instanceId,
+      blockerName: blocker.name,
+      blockerGrpId: blocker.grpId,
+      maxAttackers: 1,
+      attackers: [attackers[index < 2 ? 0 : 1]!].map((attacker) => ({
+        attackerInstanceId: attacker.instanceId,
+        name: attacker.name,
+        grpId: attacker.grpId,
+        selected: true,
+      })),
+    })),
+    canSubmit: true,
+    waiting: false,
+  }
+  const base = board({
+    battlefield: [
+      ...defenders.map((card) => ({ ...card, tapped: waitingForDamage })),
+      land('Forest'),
+      land('Forest', { tapped: true }),
+      land('Plains'),
+    ],
+    activeSeat: 'opponent',
+    priority: 'self',
+    phase: 'Combat',
+    step: 'DeclareBlock',
+    turnNumber: 7,
+    life: [14, 20],
+    hand: [
+      card('Giant Growth', {
+        mana: '{G}',
+        rules: 'Target creature gets +3/+3 until end of turn.',
+        art: 'https://cards.scryfall.io/normal/front/f/d/fd1f95bf-48ea-455a-8a6c-0249b11c8900.jpg',
+      }),
+      land('Forest'),
+      land('Plains'),
+    ],
+  })
+  return {
+    ...base,
+    opponentBattlefield: [
+      ...attackers.map((attacker) => ({ ...attacker, attackTargetId: base.viewerSeatId })),
+      ...Array.from({ length: 4 }, () => land('Forest', { owner: 'opponent', tapped: true })),
+      land('Mountain', { owner: 'opponent' }),
+    ],
+    prompt: waitingForDamage ? null : { ...view, instruction: blockersInstruction(view) },
+  }
+}
+
 /** One attacker blocked by two creatures splits its damage between them. */
 export function damageAssignmentBoard(): BoardSnapshot {
   const { board, card } = createFixture(7200)
