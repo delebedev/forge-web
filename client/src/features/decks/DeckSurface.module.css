@@ -161,7 +161,7 @@
 }
 
 /* Keep the table and its actions in reach while browsing either seat's decks. */
-@media (min-width: 701px) {
+@media (min-width: 701px), (pointer: coarse) and (orientation: landscape) and (max-height: 500px) {
   .split[data-setup] {
     flex: 1;
     min-height: 0;
@@ -225,4 +225,23 @@
 }
 .split[data-setup] .surface .title h2 {
   font-size: 20px;
+}
+
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 500px) {
+  .split[data-setup] {
+    grid-template-columns: minmax(0, 1fr) clamp(230px, 43%, 350px);
+    gap: 12px;
+  }
+
+  .split[data-setup][data-viewing] > .seats { display: block; }
+  .split[data-setup] .panel { padding: 7px 9px; gap: 6px; }
+  .split[data-setup] [data-matchup] .links { grid-column: 2; grid-row: 1 / span 2; }
+  .split[data-setup] [data-matchup] .links:has(.view:only-child) { min-height: 0; }
+  .split[data-setup] [data-matchup] .view[data-action='choose'] {
+    display: grid;
+    align-items: center;
+    min-height: 36px;
+    padding-inline: 4px;
+    font-size: 13px;
+  }
 }

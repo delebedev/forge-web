@@ -190,7 +190,10 @@
 #detail [data-mechanic-help] h2 { font-size:var(--body-size); letter-spacing:normal; margin:0 0 3px }
 #detail [data-mechanic-help] p { font-size:14px; line-height:1.28; text-align:left; margin:0 }
 #detail [data-reading-outer-scroll] { --reading-face:100% }
-#inspect:has([data-card-inspection]) { max-height:calc(100dvh - var(--safe-top) - var(--safe-bottom) - 16px) }
+/* Short landscape uses a full-screen inspection with the controls beside the card. */
+@media (orientation:portrait), (min-height:590px) {
+  #inspect:has([data-card-inspection]) { max-height:calc(100dvh - var(--safe-top) - var(--safe-bottom) - 16px) }
+}
 
 .placement {
   --width:min(42vw,32dvh,max(90px,calc((var(--room) - 328px)*.71)),var(--placement-limit,250px));

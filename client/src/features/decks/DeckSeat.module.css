@@ -90,3 +90,32 @@
 @media(max-height:720px) {
   .seat[data-matchup] {--art-size:54px}
 }
+
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 500px) {
+  [data-setup] .seat[data-matchup] {
+    grid-template-columns: 32px minmax(0, 1fr);
+    gap: 8px;
+    min-height: 36px;
+  }
+
+  [data-setup] .seat[data-matchup] > div:last-child {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: 4px;
+  }
+
+  [data-setup] .seat[data-matchup] .label {
+    min-width: 0;
+    font-size: 11px;
+    line-height: 1.2;
+  }
+  [data-setup] .seat[data-matchup] h3 {
+    grid-column: 1;
+    overflow: hidden;
+    margin: 0;
+    font-size: 15px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}

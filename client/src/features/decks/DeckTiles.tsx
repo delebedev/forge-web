@@ -243,7 +243,7 @@ export function DeckTiles({
           </div>
         )}
         {(savedTiles || importTile || saved.length > 0 || unplayable.length > 0) && (
-          <>
+          <div className={styles.savedGroup}>
             <h2 className={styles.group}>Your decks</h2>
             <div className={styles.deckGrid}>
               {savedTiles?.((deck) => void checkSaved(deck, newPick()))}
@@ -285,10 +285,11 @@ export function DeckTiles({
                 />
               ))}
               {importTile && (
-                <button
+                <Button
                   ref={tile}
-                  type="button"
-                  className={`${styles.deckTile} ${styles.importTile}`}
+                  variant="secondary"
+                  size="compact"
+                  className={styles.importTile}
                   aria-haspopup="dialog"
                   aria-expanded={paste !== null && tileVisible}
                   onClick={() => startImport('tile')}
@@ -302,10 +303,10 @@ export function DeckTiles({
                     />
                   </svg>
                   Import deck
-                </button>
+                </Button>
               )}
             </div>
-          </>
+          </div>
         )}
         {readyMade.length > 0 && (
           <>

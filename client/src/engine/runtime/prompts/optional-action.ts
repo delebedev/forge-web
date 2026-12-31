@@ -63,7 +63,5 @@ export function optionalActionPrompt(message: GREToClientMessage): PromptFamily 
 }
 
 export function optionalActionInstruction(prompt: OptionalActionPromptView): string {
-  return prompt.untapTargetId
-    ? prompt.result
-    : prompt.result || 'Choose whether to continue this optional effect.'
+  return prompt.result
 }

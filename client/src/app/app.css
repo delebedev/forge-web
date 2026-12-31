@@ -114,6 +114,17 @@ body.match-route {
   }
 }
 
+/* At cold landscape launch, a fixed body can leave standalone iOS one
+   inset short even with a full-height board. Keep the height in flow
+   so the visual viewport expands too. Tabs need their dynamic height. */
+@media (display-mode: standalone) and (orientation: landscape) and (max-height: 589px) {
+  :root { --app-viewport-height: max(100vh, 100dvh); }
+  body.match-route {
+    position: static;
+    --match-height: var(--app-viewport-height);
+  }
+}
+
 body.match-route #app {
   height:var(--match-height);
   min-height:var(--match-height);

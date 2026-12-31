@@ -2,6 +2,7 @@ import type { ById } from './dom'
 
 type Geometry = {
   resize(entries?: ResizeObserverEntry[]): void
+  refresh(): void
   updateBoard(): void
   drawLinks(): void
 }
@@ -14,9 +15,27 @@ export function observeTable(
   view: Geometry,
 ) {
   const field = byId('field')
-  const resize = new ResizeObserver(view.resize)
+  let resizeFrame = 0
+  const resize = new ResizeObserver((entries) => {
+    view.resize(entries)
+    // Disarm a moved press during delivery. Re-render after delivery so the
+    // new controls and lanes cannot resize an element the observer just read.
+    if (!resizeFrame) {
+      resizeFrame = requestAnimationFrame(() => {
+        resizeFrame = 0
+        view.refresh()
+      })
+    }
+  })
   resize.observe(field)
-  wide.addEventListener('change', () => view.resize(), { signal })
+  wide.addEventListener(
+    'change',
+    () => {
+      view.resize()
+      view.refresh()
+    },
+    { signal },
+  )
   byId('game').addEventListener(
     'scroll',
     (event) => {
@@ -132,6 +151,7 @@ export function observeTable(
   signal.addEventListener(
     'abort',
     () => {
+      cancelAnimationFrame(resizeFrame)
       resize.disconnect()
       rail.disconnect()
       dialogs.disconnect()

@@ -92,7 +92,7 @@ export function ShellRoot() {
     <>
       <ShellRoute />
       {!friends && route !== 'position' && route !== 'board-review' && (
-        <div className={noticeStyles.notices}>
+        <div className={noticeStyles.notices} data-play={route === 'game' || undefined}>
           <ReloadNotice />
           <ResumeOffer
             onDemand={route === 'match' || route === 'browser-challenge'}

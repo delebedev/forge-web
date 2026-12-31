@@ -1,6 +1,6 @@
-import { actionTitle } from '@engine/state/gre-action-label'
+import { actionCostSuffix, inspectionActionTitle } from '@engine/state/gre-action-label'
 import { artCropUrl } from '@shared/cards/scryfall'
-import type { EffectSource } from '@engine/state/gre-view-types'
+import type { EffectSource, LegalAction } from '@engine/state/gre-view-types'
 import { temporaryRemovalLabel } from '@engine/state/pending-effects'
 import { type Card, exileLabel } from './cards'
 import { opponentName, seatName, type Scene, type ZonePile } from './projection'
@@ -8,6 +8,7 @@ import { controllerLabel } from './stack'
 import { type ById, rulesMarkup } from './dom'
 import { stats, counterLabels } from './pieces'
 import { mayAttack } from './attack-hint'
+import './inspection-action.css'
 
 export function controllerText(
   m: Pick<Card['modifiers'][number], 'mine' | 'controller' | 'held'>,
@@ -18,6 +19,20 @@ export function controllerText(
   }
   const name = names?.get(m.controller)
   return m.mine && !name ? 'You control' : (name ?? 'Opponent') + ' controls'
+}
+
+function appendOffer(host: HTMLElement, offer: LegalAction) {
+  const words = inspectionActionTitle(offer)
+  const title = document.createElement(host.tagName === 'BUTTON' ? 'span' : 'strong')
+  title.innerHTML = rulesMarkup(words)
+  host.append(title)
+  if (offer.manaCost && !(offer.costInText && words === offer.abilityText)) {
+    const price = document.createElement('span')
+    price.innerHTML = rulesMarkup(offer.manaCost)
+    price.setAttribute('role', 'img')
+    price.setAttribute('aria-label', offer.manaCost)
+    host.append(price)
+  }
 }
 
 export function sourceNotes(card: Card, scene: Scene, hover = false) {
@@ -88,6 +103,16 @@ export function sourceNotes(card: Card, scene: Scene, hover = false) {
     )
   }
   if (hover) {
+    if (!scene.readOnly && scene.phase === 'priority') {
+      const offers = scene.actions.filter(({ id }) => id === card.id)
+      const offer = offers.length === 1 ? offers[0]?.action : undefined
+      if (offer?.manaCost) {
+        const note = document.createElement('span')
+        note.className = 'modifier-note inspection-price'
+        appendOffer(note, offer)
+        elements.unshift(note)
+      }
+    }
     const link = scene.playerLinks.find((link) => link.from === card.id)
     if (link) {
       const note = modifierNote({ instanceId: card.id, name: link.label })
@@ -337,8 +362,11 @@ export function createReader(
     const offers = scene.actions.filter((offer) => offer.id === id)
     if (offers.length === 1) {
       const offer = offers[0].action
-      action.setAttribute('aria-label', offer.label)
-      action.innerHTML = rulesMarkup(offer.abilityText ? actionTitle(offer) : offer.label)
+      appendOffer(action, offer)
+      action.setAttribute(
+        'aria-label',
+        [offer.label, actionCostSuffix(offer)].filter(Boolean).join(' · '),
+      )
     } else {
       action.textContent = 'Choose an action'
     }

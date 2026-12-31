@@ -727,5 +727,10 @@ test.describe('iPhone Home Screen', () => {
       expect(boxes[1].right).toBeLessThan(width)
       expect(boxes[0].left).toBeGreaterThan(0)
     }
+    await page.setViewportSize({ width: 874, height: 402 })
+    const start = button(page, 'Start game')
+    await start.tap({ trial: true })
+    const box = (await start.boundingBox())!
+    expect((await offer.boundingBox())!.y).toBeGreaterThanOrEqual(box.y + box.height)
   })
 })
