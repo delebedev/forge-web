@@ -32,12 +32,12 @@ export default function TableRoute({
   unavailable,
   children,
 }: Props) {
-  const enabled = useTablesEnabled()
+  const enabled = useTablesEnabled(code, as)
   if (enabled === undefined) {
     return null
   }
   const pod = !tableInvite && new URLSearchParams(location.search).has('pod')
-  const returning = enabled === 'unreachable' && !pod && hasSavedTable(code, as)
+  const returning = enabled === 'return' && !pod
   if ((enabled !== true && !returning) || (code !== undefined && !validInviteCode(code, pod))) {
     return unavailable
   }
@@ -67,17 +67,18 @@ export default function TableRoute({
   )
 }
 
-function useTablesEnabled() {
-  const [enabled, setEnabled] = useState<boolean | 'unreachable'>()
+function useTablesEnabled(code: string | undefined, as: number) {
+  const [enabled, setEnabled] = useState<boolean | 'return'>()
   useEffect(() => {
     const abort = new AbortController()
     void friendAccess('status', abort.signal).then((result) => {
       if (!abort.signal.aborted) {
-        setEnabled(result)
+        // A completed game clears the shortcut. The live lobby must survive deck navigation.
+        setEnabled(result === 'unreachable' ? (hasSavedTable(code, as) ? 'return' : false) : result)
       }
     })
     return () => abort.abort()
-  }, [])
+  }, [code, as])
   return enabled
 }
 

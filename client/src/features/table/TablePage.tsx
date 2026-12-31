@@ -174,6 +174,7 @@ function Gathering({
           table={table}
           connected={link === 'open'}
           hostUnavailable={view.hostUnavailable}
+          forwardingUnavailable={view.forwardingUnavailable}
           nearby={view.nearby}
           session={session}
           onAsk={onAsk}
@@ -277,7 +278,7 @@ function Game({ view, session, onAsk, returnToPod }: ScreenProps & { returnToPod
     !over &&
     table?.stage === 'playing' &&
     (host ? awayPlayers(table).length > 0 : link === 'retrying')
-  const inviteBack = host && canPair && view.forwardingUnavailable && !view.nearby?.count
+  const inviteBack = host && view.forwardingUnavailable && !view.nearby?.count
   if (pairing && !canPair) {
     setPairing(false)
   }
@@ -344,7 +345,10 @@ function Game({ view, session, onAsk, returnToPod }: ScreenProps & { returnToPod
                 {back}
               </>
             ) : inviteBack ? (
-              <p>The server is unavailable. Reconnect a player on the same Wi-Fi.</p>
+              <p>
+                The server is unavailable.{' '}
+                {canPair ? 'Reconnect a player on the same Wi-Fi.' : 'Your game is still open.'}
+              </p>
             ) : view.hostUnavailable ? (
               <WaitingForHost />
             ) : link === 'retrying' ? (

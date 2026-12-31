@@ -1,3 +1,4 @@
+import { ZodError } from 'zod'
 import { FriendAvailabilitySchema, FriendStatusSchema } from '@contract/wire-schemas'
 import { readJson } from '@shared/api/decoding'
 
@@ -23,7 +24,9 @@ export async function friendAccess(path: 'availability' | 'status', signal: Abor
   try {
     return (await readJson(response, discover ? FriendAvailabilitySchema : FriendStatusSchema))
       .enabled
-  } catch {
-    return false
+  } catch (error) {
+    return error instanceof SyntaxError || error instanceof ZodError
+      ? false
+      : ('unreachable' as const)
   }
 }
