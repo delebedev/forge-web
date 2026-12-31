@@ -13,4 +13,5 @@ cd "$(dirname "$0")/../public"
   echo '</svg>'
 } > icon-512.svg
 magick -background '#1b1a19' -density 384 icon-512.svg -resize 512x512 -strip PNG24:icon-512.png
+magick icon-512.png -resize 192x192 -strip PNG24:icon-192.png
 magick -background none -density 384 icon-512.svg -define icon:auto-resize=48,32,16 favicon.ico

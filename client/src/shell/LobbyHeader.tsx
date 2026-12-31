@@ -1,8 +1,8 @@
 import { tableInvite } from '@shared/table-invite'
 import { trackFriendClick } from '@shared/observability/analytics'
 import { SettingsButton } from '@features/match/board/BoardSettings'
-import { InstallGuide, openInstallGuide } from '@shared/pwa/InstallGuide'
-import { canShowInstallGuide } from '@shared/pwa/install'
+import { InstallGuide, requestInstall } from '@shared/pwa/InstallGuide'
+import { useInstallPlatform } from '@shared/pwa/install'
 import { useState, useMemo, type MouseEvent, type ReactNode } from 'react'
 import { SiteHeader } from './SiteHeader'
 import { Menu } from '@shared/ui/Menu'
@@ -18,6 +18,7 @@ import { useWhatsNew } from '@features/whats-new/WhatsNewController'
 
 export function LobbyHeader({ tableAction }: { tableAction?: ReactNode }) {
   const [installOpen, setInstallOpen] = useState(false)
+  const installPlatform = useInstallPlatform()
   const router = useRouter()
   const auth = useAuthSnapshot()
   const board = useBoardSnapshot()
@@ -123,15 +124,16 @@ export function LobbyHeader({ tableAction }: { tableAction?: ReactNode }) {
             Return to game
           </a>
         )}
-        {installOpen && <InstallGuide onClose={() => setInstallOpen(false)} />}
+        {installOpen && installPlatform && (
+          <InstallGuide platform={installPlatform} onClose={() => setInstallOpen(false)} />
+        )}
         <Menu label="More">
-          {!seated && !returnToGame && canShowInstallGuide() && (
+          {!seated && !returnToGame && installPlatform && (
             <button
               type="button"
               aria-haspopup="dialog"
               onClick={() => {
-                openInstallGuide('menu')
-                setInstallOpen(true)
+                void requestInstall('menu', installPlatform, () => setInstallOpen(true))
               }}
             >
               Install Forge

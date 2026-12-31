@@ -7,10 +7,12 @@ import { liveMatchMarkers, pageArrival } from '@engine/runtime/browser-match-mar
 import { guardTranslatedDom } from '@shared/react/translated-dom-guard'
 import { trackVisitStart } from '@shared/observability/analytics'
 import { settleHome } from '@shared/home'
+import { startAndroidInstall } from '@shared/pwa/install'
 import { featureGates } from '@shared/release/feature-gates'
 import { liveRelease } from '@shared/release/live-release'
 import type { mountApp as MountApp } from './mount'
 
+startAndroidInstall()
 initReporting()
 startSessionReplay()
 guardTranslatedDom()

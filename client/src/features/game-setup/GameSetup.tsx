@@ -1,5 +1,5 @@
-import { canShowInstallGuide } from '@shared/pwa/install'
-import { InstallGuide, openInstallGuide } from '@shared/pwa/InstallGuide'
+import { useInstallPlatform } from '@shared/pwa/install'
+import { InstallGuide, requestInstall } from '@shared/pwa/InstallGuide'
 import { tableInvite } from '@shared/table-invite'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { DeckBracket } from '@features/decks/DeckBracket'
@@ -146,6 +146,7 @@ export function GameSetup({
   const opponentPicks = playablePicks(podPicks, library.decks)
   const commander = gameType === 'commander'
   const [installOpen, setInstallOpen] = useState(false)
+  const installPlatform = useInstallPlatform()
   const hint = browserHint(fourPlayer ? 'four-player' : 'duel')
   const format = commander ? 'commander' : 'constructed'
   const starters = startersFor(format)
@@ -410,20 +411,23 @@ export function GameSetup({
               {fourPlayer &&
                 !tableInvite &&
                 browserAvailability.status === 'available' &&
-                canShowInstallGuide() && (
+                installPlatform && (
                   <button
                     className={styles.install}
                     type="button"
                     aria-haspopup="dialog"
                     onClick={() => {
-                      openInstallGuide('four-player-setup')
-                      setInstallOpen(true)
+                      void requestInstall('four-player-setup', installPlatform, () =>
+                        setInstallOpen(true),
+                      )
                     }}
                   >
                     Add to Home Screen for more board space
                   </button>
                 )}
-              {installOpen && <InstallGuide onClose={() => setInstallOpen(false)} />}
+              {installOpen && installPlatform && (
+                <InstallGuide platform={installPlatform} onClose={() => setInstallOpen(false)} />
+              )}
             </div>
           </div>
           <div className={styles.launch}>
