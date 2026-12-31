@@ -169,20 +169,32 @@ it('tries the next decision after a refusal, and stops once a copy cannot be kep
   localStore.removeItem('forge:gre:copying')
 })
 
-it('tells of a pause, and of copies that ended on an earlier page', async () => {
+it('tells of a pause, of an answer that waited for it, and of copies that ended on an earlier page', async () => {
   const { made } = copier(
     async () => {
+      setTimeout(() => made.sent(), 10)
       await new Promise((resolve) => setTimeout(resolve, 30))
       return copy
     },
     undefined,
     'match-c',
   )
-  made.received(1, true)
+  made.received(4, true)
   await calm()
   await calm()
-  const { copy_ms, copy_longest_ms, ...rest } = copyFields('match-c') as Record<string, unknown>
-  expect(rest).toEqual({ copies: 1, copies_refused: 0, device_class: 'desktop' })
+  const { copy_ms, copy_longest_ms, copy_wait_ms, ...rest } = copyFields('match-c') as Record<
+    string,
+    number
+  >
+  expect(rest).toEqual({
+    copies: 1,
+    copies_refused: 0,
+    copy_longest_turn: 4,
+    copy_waits: 1,
+    device_class: 'desktop',
+  })
+  expect(copy_wait_ms).toBeGreaterThan(0)
+  expect(copy_wait_ms).toBeLessThan(copy_ms!)
   expect(copy_ms).toBeGreaterThanOrEqual(29)
   expect(copy_longest_ms).toBe(copy_ms)
   localStore.setItem('forge:gre:copying', 'match-d')
