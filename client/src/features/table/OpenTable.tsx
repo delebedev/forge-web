@@ -5,6 +5,7 @@ import { Button } from '@shared/ui/Button'
 import { TextField } from '@shared/ui/Field'
 import type { CreateProblem, CreateTableFn, CreateTableResult } from './session'
 import styles from './Table.module.css'
+import { OpenTableInvite } from './OpenTableInvite'
 
 const FORMATS: { value: TableFormat; name: string; people: string }[] = [
   { value: 'commander', name: 'Commander', people: 'Two to four players' },
@@ -159,6 +160,7 @@ export function OpenTable({
           {opening ? 'Opening…' : shared ? 'Open draft pod' : 'Open table'}
         </Button>
       </form>
+      <OpenTableInvite />
     </div>
   )
 }

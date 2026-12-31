@@ -1,12 +1,13 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { expect, fn, userEvent, within } from 'storybook/test'
+import jsQR from 'jsqr'
 import '@shell/public-theme.css'
 import { InviteLink } from './InviteLink'
 
 const meta = {
   title: 'Controls/Invite link',
   component: InviteLink,
-  args: { link: 'https://example.org/play/table#example' },
+  args: { link: 'https://example.org/play/table#aabb0011ccdd2233eeff445566778899' },
   decorators: [
     (Story) => (
       <div className="public-theme">
@@ -25,17 +26,23 @@ export const RetryCopy: StoryObj<typeof meta> = {
     const writeText = fn(async (_link: string) => {}).mockRejectedValueOnce(new Error('Denied'))
     Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } })
     try {
-      const copy = canvas.getByRole('button', { name: 'Copy invite link' })
+      let controls = canvas
+      if (canvas.queryByRole('button', { name: 'Share invite' })) {
+        await userEvent.click(canvas.getByRole('button', { name: 'Show QR' }))
+        const screen = within(canvasElement.ownerDocument.body)
+        controls = within(await screen.findByRole('dialog', { name: 'Invite friends' }))
+      }
+      const copy = controls.getByRole('button', { name: 'Copy invite link' })
       await userEvent.click(copy)
-      const input = await canvas.findByRole<HTMLInputElement>('textbox', { name: 'Invite link' })
+      const input = await controls.findByRole<HTMLInputElement>('textbox', { name: 'Invite link' })
       await expect(input).toHaveValue(args.link)
       await expect(input).toHaveFocus()
       await expect(input.selectionStart).toBe(0)
       await expect(input.selectionEnd).toBe(args.link.length)
       await userEvent.click(copy)
-      await expect(await canvas.findByRole('button', { name: 'Link copied' })).toBeVisible()
+      await expect(await controls.findByRole('button', { name: 'Link copied' })).toBeVisible()
       await expect(writeText).toHaveBeenLastCalledWith(args.link)
-      await expect(canvas.queryByRole('textbox')).toBeNull()
+      await expect(controls.queryByRole('textbox')).toBeNull()
     } finally {
       if (original) {
         Object.defineProperty(navigator, 'clipboard', original)
@@ -44,4 +51,57 @@ export const RetryCopy: StoryObj<typeof meta> = {
       }
     }
   },
+}
+
+const verifyInvite: NonNullable<StoryObj<typeof meta>['play']> = async ({
+  canvasElement,
+  args,
+}) => {
+  const { ownerDocument } = canvasElement
+  const screen = within(ownerDocument.body)
+  const canvas = within(canvasElement)
+  const originalShare = Object.getOwnPropertyDescriptor(navigator, 'share')
+  const originalCanShare = Object.getOwnPropertyDescriptor(navigator, 'canShare')
+  const share = fn(async (_data: ShareData) => {})
+  Object.defineProperty(navigator, 'share', { configurable: true, value: share })
+  Object.defineProperty(navigator, 'canShare', { configurable: true, value: () => true })
+  try {
+    const trigger = canvas.getByRole('button', { name: 'Show QR' })
+    await userEvent.click(trigger)
+    const dialog = await screen.findByRole('dialog', { name: 'Invite friends' })
+    const controls = within(dialog)
+    const image = await controls.findByRole<HTMLImageElement>('img', {
+      name: 'QR code for the invite',
+    })
+    await image.decode()
+    const pixels = ownerDocument.createElement('canvas')
+    const side = 260
+    pixels.width = pixels.height = side
+    const context = pixels.getContext('2d')!
+    context.drawImage(image, 0, 0, side, side)
+    const result = jsQR(context.getImageData(0, 0, side, side).data, side, side)
+    await expect(result?.data).toBe(args.link)
+    await userEvent.click(controls.getByRole('button', { name: 'Close' }))
+    await expect(trigger).toHaveFocus()
+    await userEvent.click(canvas.getByRole('button', { name: 'Share invite' }))
+    await expect(share).toHaveBeenCalledWith({ title: 'Forge invite', url: args.link })
+  } finally {
+    if (originalShare) {
+      Object.defineProperty(navigator, 'share', originalShare)
+    } else {
+      Reflect.deleteProperty(navigator, 'share')
+    }
+    if (originalCanShare) {
+      Object.defineProperty(navigator, 'canShare', originalCanShare)
+    } else {
+      Reflect.deleteProperty(navigator, 'canShare')
+    }
+  }
+}
+
+export const TableInvite: StoryObj<typeof meta> = { play: verifyInvite }
+
+export const DraftInvite: StoryObj<typeof meta> = {
+  args: { link: 'https://example.org/play/table?pod#aabb0011ccdd2233eeff445566778899' },
+  play: verifyInvite,
 }
