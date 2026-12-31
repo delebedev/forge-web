@@ -55,9 +55,11 @@ export class Player {
             this.failure = String(error)
           })
       },
-      (messages) => {
-        this.lastNews = performance.now()
-        this.messages.push(...structuredClone(messages))
+      {
+        observeBatch: (messages) => {
+          this.lastNews = performance.now()
+          this.messages.push(...structuredClone(messages))
+        },
       },
     )
     this.node.onFrame = (id, payload) => {
