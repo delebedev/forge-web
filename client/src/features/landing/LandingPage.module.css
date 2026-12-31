@@ -9,6 +9,8 @@
 .actions { margin-left: auto; display: flex; align-items: center; gap: 20px; }
 .actions :global(.public-primary) { display: flex; align-items: center; justify-content: center; box-sizing: border-box; min-height: 44px; padding: 0 18px; font-size: 15px; }
 .secondary { display: flex; align-items: center; min-height: 44px; color: var(--public-text); font: 600 14px var(--public-body); text-decoration: none; }
+.shortPlayLabel, .compactPuzzles, .words .shortIntro { display: none; }
+.commander .actions { white-space: nowrap; }
 .secondary:hover { color: var(--public-accent); }
 .home .notice { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 10px 2%; height: auto; line-height: 1.4; }
 .words { display: flex; align-items: center; gap: 16px; }
@@ -28,6 +30,8 @@
   .words { flex-direction: column; align-items: start; gap: 3px; }
   .home :global(.site-header) { gap: 12px; }
   .actions { gap: 12px; }
+  .fullPlayLabel { display: none; }
+  .shortPlayLabel { display: inline; }
   .actions :global(.public-primary) { padding: 0 12px; }
 }
 @media (max-width: 700px), (max-height: 500px) {
@@ -36,13 +40,26 @@
   .home :global(.site-brand) span { display: inline; }
   .home :global(.site-header-links) { margin-left: auto; }
   .actions { margin-left: 0; }
-  .actions a[href="/play/friends"] { display: none; }
+  .home:not(.commander) .actions a[href="/play/friends"] { display: none; }
 }
 @media (max-width: 700px) {
   .home .notice { flex-direction: column; align-items: start; padding-block: 12px; gap: 8px; }
   .words h1 { font-size: 18px; }
   .words p { text-wrap: balance; }
   .words a { white-space: nowrap; }
+  /* Continue the still's playmat through the extra space on tall phones. */
+  .commander .match {
+    background: linear-gradient(90deg, #0004, transparent 42% 58%, #0004),
+                linear-gradient(#222220, #252623);
+  }
+  .commander .words { display: grid; grid-template-columns: 1fr auto; align-items: center; width: 100%; column-gap: 8px; }
+  .commander .words h1 { font-size: clamp(16px, 4.7vw, 18px); }
+  .commander .words p { display: none; }
+  .commander .words .shortIntro { display: block; grid-column: 1 / -1; font-size: 14px; }
+  .commander .mobileAbout { grid-area: 1 / 2; gap: 14px; font-size: 12px; }
+  .commander .mobileAbout a { display: flex; align-items: center; min-height: 32px; color: var(--public-muted); text-decoration: none; }
+  .commander :global(.site-header-links) { display: none; }
+  .compactPuzzles { display: inline; }
 }
 @media (max-width: 370px) {
   .home :global(.site-header) { gap: 6px; padding-inline: 8px; }

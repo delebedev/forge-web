@@ -57,7 +57,7 @@ export function GameSetupRoute() {
   const auth = useAuthSnapshot()
   const router = useRouter()
   const previousGameNotice = usePreviousGameNotice()
-  const query = new URLSearchParams(window.location.search)
+  const { query } = router
   const [format] = useState<'commander' | 'constructed'>(() =>
     query.get('format') === 'constructed' ? 'constructed' : 'commander',
   )
@@ -172,6 +172,14 @@ export function GameSetupRoute() {
       )}
       <GameSetup
         initialGameType={format}
+        initialFourPlayer={format === 'commander' && query.get('players') === '4'}
+        onDuel={() => {
+          if (query.get('players') === '4') {
+            const next = new URL(window.location.href)
+            next.searchParams.delete('players')
+            router.navigate(next.pathname + next.search, true)
+          }
+        }}
         onRetryBrowser={() => {
           const failure = currentBrowserPreflight()
           setBrowserAvailability(
@@ -212,6 +220,7 @@ export function GameSetupRoute() {
           setDeckSelectionError(null)
           // A reload opens the format on screen with the deck remembered for it.
           const next = new URL(window.location.href)
+          next.searchParams.delete('players')
           if (type === 'commander') {
             next.searchParams.delete('format')
           } else {

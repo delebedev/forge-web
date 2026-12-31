@@ -9,7 +9,13 @@ test('public HTML and sitemap agree on canonical URLs without stale metadata', (
   const template = readFileSync(new URL('../../index.html', import.meta.url), 'utf8')
   const home = renderHtml(template, pageMeta('landing'))
   const about = renderHtml(home, pageMeta('about'))
-  expect(home).toContain('href="/about#commander"')
+  const commander = renderHtml(home, initialPageMeta('/commander'))
+  expect(home).toContain('href="/commander"')
+  expect(commander).toContain('<h1>Play Commander online</h1>')
+  expect(commander).toContain('href="/play/game?players=4"')
+  expect(commander).toContain('<link rel="canonical" href="https://forgeweb.app/commander"')
+  expect(commander).not.toContain(pageMeta('landing').title)
+  expect(sitemap()).toContain('<loc>https://forgeweb.app/commander</loc>')
   expect(about).toContain('<h2 id="commander" tabindex="-1">Four-player Commander</h2>')
   expect(about).toContain('href="/play/game"')
   expect(about).toContain('href="https://moxfield.com/"')
@@ -78,6 +84,7 @@ test('valid initial routes never flash a not-found page before JavaScript mounts
     '/index.html',
     '/about/',
     '/about.html',
+    '/commander',
     '/login',
     '/changelog',
     '/play/game',

@@ -13,9 +13,9 @@ For saved data see [what survives a reload](architecture.md#what-survives-a-relo
 
 | Address | What opens |
 | --- | --- |
-| `/`, `/about`, `/privacy`, `/login` | Screens of one landing page. [Home](../client/src/shared/home.ts) sends installed apps and browsers that picked a deck or started a game to Play. |
+| `/`, `/commander`, `/about`, `/privacy`, `/login` | Screens of one landing page. [Home](../client/src/shared/home.ts) sends installed apps and browsers that picked a deck or started a game to Play. |
 | `/changelog` | A full page load brings in the changelog entries with the initial HTML. |
-| `/play/game` | Commander setup. Use `?format=constructed` for Constructed. |
+| `/play/game` | Commander Duel setup. Use `?players=4` to open Four players, or `?format=constructed` for Constructed. |
 | `/decks`, `/decks/:deckId` | Deck library or a particular ready-made, local or account deck. |
 | `/play/limited` | Choose a format or go directly to `?mode=draft` or `?mode=sealed`. |
 | `/match/:matchId` | [MatchRoute](../client/src/features/match/MatchRoute.tsx) opens the solo board using the tab’s launch configuration. Copying this path does not share a match. |

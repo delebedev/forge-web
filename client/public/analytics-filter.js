@@ -9,6 +9,7 @@ try {
 // The production routes of client/src/app/routes.ts; a `:param` segment reports as its name.
 const ROUTE_PATTERNS = [
   '/',
+  '/commander',
   '/about',
   '/privacy',
   '/changelog',

@@ -286,7 +286,34 @@ try {
   const commanderLink = app.getByRole('link', { name: 'four-player Commander', exact: true })
   await expect(commanderLink).toBeInViewport()
   await commanderLink.press('Enter')
-  await expect(app).toHaveURL(/\/about#commander$/)
+  await expect(app).toHaveURL(/\/commander$/)
+  await expect(app.getByRole('heading', { name: 'Play Commander online' })).toBeVisible()
+  await expect(app).toHaveTitle(PUBLIC_META['/commander']!.title)
+  await expect(app.locator('link[rel="canonical"]')).toHaveAttribute(
+    'href',
+    'https://forgeweb.app/commander',
+  )
+  for (const link of [
+    app.getByRole('link', { name: 'Play solo', exact: true }),
+    app.getByRole('link', { name: 'Invite friends', exact: true }),
+  ]) {
+    await expect(link).toBeInViewport({ ratio: 1 })
+    await link.click({ trial: true })
+  }
+  await app.getByRole('link', { name: 'Play solo', exact: true }).click()
+  await expect(app).toHaveURL(/\/play\/game\?players=4$/)
+  await expect(app.getByRole('button', { name: 'Four players', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  )
+  await expect(app.getByText('3 computer opponents', { exact: false })).toBeVisible()
+  await app.getByRole('button', { name: 'Duel', exact: true }).click()
+  await expect(app).toHaveURL(/\/play\/game$/)
+  await expect(app.getByRole('button', { name: 'Duel', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  )
+  await app.goto(new URL('/about#commander', base).href)
   const commanderHeading = app.getByRole('heading', { name: 'Four-player Commander', exact: true })
   await expect(commanderHeading).toBeInViewport()
   await expect(commanderHeading).toBeFocused()

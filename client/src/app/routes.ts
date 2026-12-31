@@ -13,6 +13,7 @@ export interface Route {
 
 export const ROUTES: Route[] = [
   { pattern: '/', component: 'landing' },
+  { pattern: '/commander', component: 'commander' },
   { pattern: '/about', component: 'about' },
   { pattern: '/privacy', component: 'privacy' },
   { pattern: '/changelog', component: 'changelog' },
@@ -79,7 +80,13 @@ export function matchRoute(
 }
 
 /** Screens of one public page, which stays mounted between them. */
-export const PUBLIC_SCREENS: readonly RouteName[] = ['landing', 'login', 'about', 'privacy']
+export const PUBLIC_SCREENS: readonly RouteName[] = [
+  'landing',
+  'commander',
+  'login',
+  'about',
+  'privacy',
+]
 
 /** Resolve `location` against `ROUTES`, updating the document head for the match. */
 export function resolveRoute(lastMatchPath: string | null): RouterState {

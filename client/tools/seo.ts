@@ -7,6 +7,12 @@ import { AboutArticle } from '../src/features/about/AboutArticle'
 import { ChangelogPage } from '../src/features/changelog/ChangelogPage'
 import { CHANGELOG_ENTRIES_PATH, CHANGELOG_INCLUDE } from '../src/features/changelog/entries'
 import { LandingIntro } from '../src/features/landing/LandingIntro'
+import {
+  CommanderIntro,
+  COMMANDER_HEADING,
+  COMMANDER_SOLO_LABEL,
+  COMMANDER_SOLO_PATH,
+} from '../src/features/landing/CommanderIntro'
 import { NotFoundPage } from '../src/features/not-found/NotFoundPage'
 import {
   BROWSER_CHALLENGES,
@@ -86,6 +92,10 @@ export function renderHtml(template: string, meta: PageMeta): string {
   function introduction() {
     if (path === '/about') {
       return renderToStaticMarkup(createElement(AboutArticle))
+    }
+    if (path === '/commander') {
+      return `<h1>${COMMANDER_HEADING}</h1>${renderToStaticMarkup(createElement(CommanderIntro))}
+        <p><a href="${COMMANDER_SOLO_PATH}">${COMMANDER_SOLO_LABEL}</a></p>`
     }
     if (path === '/') {
       return `<h1>Play Magic in your browser</h1>${renderToStaticMarkup(createElement(LandingIntro))}
