@@ -184,7 +184,7 @@ it('tells of a pause, of an answer that waited for it, and of copies that ended 
   await calm()
   const { copy_ms, copy_longest_ms, copy_wait_ms, ...rest } = copyFields('match-c') as Record<
     string,
-    number
+    unknown
   >
   expect(rest).toEqual({
     copies: 1,
@@ -194,7 +194,7 @@ it('tells of a pause, of an answer that waited for it, and of copies that ended 
     device_class: 'desktop',
   })
   expect(copy_wait_ms).toBeGreaterThan(0)
-  expect(copy_wait_ms).toBeLessThan(copy_ms!)
+  expect(copy_wait_ms).toBeLessThan(copy_ms as number)
   expect(copy_ms).toBeGreaterThanOrEqual(29)
   expect(copy_longest_ms).toBe(copy_ms)
   localStore.setItem('forge:gre:copying', 'match-d')
