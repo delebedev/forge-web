@@ -995,7 +995,7 @@ export async function nameCard(page: Page, value: unknown): Promise<void> {
   }
   const prompt = page.locator('[data-prompt="cardNameInput"]')
   await expect(prompt).toBeVisible({ timeout: 20_000 })
-  await prompt.getByRole('textbox', { name: 'Card name', exact: true }).fill(value)
+  await prompt.getByRole('combobox', { name: 'Card name', exact: true }).fill(value)
   const submit = prompt.getByRole('button', { name: 'Name card', exact: true })
   await expect(submit).toBeEnabled()
   await submit.click()

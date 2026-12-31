@@ -3,6 +3,7 @@ import type { BoardSnapshot } from '@engine/runtime/snapshot'
 import type { PromptBinding } from '@engine/runtime/prompts/family'
 import { expect, fn, screen, userEvent, waitFor, within } from 'storybook/test'
 import { useState } from 'react'
+import { installCardNamesForTest, namesOfCards } from '@shared/cards/card-names'
 import { feedbackForm, prepareBugReport } from '@shared/feedback'
 import { FeedbackDialog } from '@shared/ui/FeedbackDialog'
 import { BoardStory, FixtureControls } from './BoardStory'
@@ -905,11 +906,35 @@ export const PayCosts: Story = {
 }
 
 export const CardName: Story = {
+  beforeEach: () => {
+    installCardNamesForTest(
+      namesOfCards([
+        { name: 'Magus of the Llanowar' },
+        { name: 'Llanowar Tribe' },
+        { name: 'Llanowar Elves' },
+        { name: 'Lightning Bolt' },
+      ]),
+    )
+    return () => installCardNamesForTest(null)
+  },
   play: async ({ canvasElement }) => {
     await waitFor(() => expect(canvasElement.querySelector('[data-prompt]')).toBeInTheDocument())
     const prompt = await expectTrayOnScreen(canvasElement, 'cardNameInput')
-    await expect(prompt.getByRole('textbox', { name: 'Card name' })).toHaveValue('Llanowar Elves')
-    await expect(prompt.getByRole('button', { name: 'Name card' })).toBeEnabled()
+    const field = prompt.getByRole('combobox', { name: 'Card name' })
+    await expect(field).toHaveFocus()
+    await waitFor(() =>
+      expect(prompt.getAllByRole('option').map((option) => option.textContent)).toEqual([
+        'Llanowar Elves',
+        'Llanowar Tribe',
+        'Magus of the Llanowar',
+      ]),
+    )
+    await userEvent.keyboard('{ArrowDown}{Enter}')
+    await expect(cardNameControls.edit).toHaveBeenLastCalledWith('Llanowar Tribe')
+    await expect(cardNameControls.submit).toHaveBeenCalledTimes(1)
+    await userEvent.click(prompt.getByRole('option', { name: 'Llanowar Elves' }))
+    await expect(cardNameControls.edit).toHaveBeenLastCalledWith('Llanowar Elves')
+    await expect(cardNameControls.submit).toHaveBeenCalledTimes(2)
   },
   name: 'Card name',
   args: { case: 'card name' },
@@ -917,7 +942,9 @@ export const CardName: Story = {
     modes: { phonePortrait },
     controls: { disable: true },
     docs: {
-      description: { story: 'Can a player type a card name and submit it on a small screen?' },
+      description: {
+        story: 'Can a player type part of a card name and pick the card, by keyboard or pointer?',
+      },
     },
   },
 }

@@ -16,7 +16,7 @@ test('card-name input has a visible label and an explicit disabled empty commitm
   const html = renderToStaticMarkup(
     <CardNamePrompt view={view} controls={{ edit: () => true, submit: async () => true }} />,
   )
-  expect(html).toContain('<label>Card name<input')
+  expect(html).toMatch(/<label>Card name<input[^>]*role="combobox"/)
   expect(html).toContain('type="submit"')
   expect(html).toContain('disabled=""')
   expect(html).toContain('Name card')

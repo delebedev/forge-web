@@ -40,7 +40,7 @@ export const state = (page: Page) => page.evaluate(() => window.__greState!()!)
 async function nameCard(page: Page, signal: AbortSignal | undefined, timeout: number) {
   const { horizon: asked } = await state(page)
   const prompt = page.locator('[data-prompt="cardNameInput"]')
-  await prompt.getByRole('textbox', { name: 'Card name' }).fill('Grizzly Bears')
+  await prompt.getByRole('combobox', { name: 'Card name' }).fill('Grizzly Bears')
   await prompt.getByRole('button', { name: 'Name card', exact: true }).click()
   if (!signal) {
     await expect
