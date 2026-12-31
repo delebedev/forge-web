@@ -115,6 +115,7 @@ export class TableHost {
         gameType: format,
         privateMatch: true,
         attemptId,
+        tableRole: 'host',
         people,
         seed,
         seat1Deck: decks[0],

@@ -218,19 +218,21 @@ blocks storage, or a full store, keeps the value for the page instead of throwin
 
 ### localStorage
 
-| Key                                     | Purpose                                                                  |
-| --------------------------------------- | ------------------------------------------------------------------------ |
-| `forge:game:playerDeck`                 | Last selected player deck                                                |
-| `forge:played`                          | A game with a deck started here; Home opens Play                         |
-| `forge:game:opponentDeck`               | Last selected opponent deck                                              |
-| `forge:gre:priority-flag:hideCardArt`   | Hide card art on the board                                               |
-| `forge-web.hide-card-art`               | Hide card art on every page, for local and test runs                     |
-| `forge-web.board-view.playmat`          | Selected board playmat                                                   |
-| `forge-web.gameplay.manualTriggerOrder` | Ask before ordering simultaneous triggers                                |
-| `forge.dismissedPuzzleLoadIds`          | Dismissed puzzle intros                                                  |
-| `forge.deviceId`                        | Random device id: replay uploads, telemetry, letters, feature gate picks |
-| `forge.gates`                           | The last feature gate shares this browser got                            |
-| `forge.gate.<name>`                     | A person's own setting for one [feature gate](feature-gates.md)          |
+| Key                                     | Purpose                                                                                    |
+| --------------------------------------- | ------------------------------------------------------------------------------------------ |
+| `forge:game:playerDeck`                 | Last selected player deck                                                                  |
+| `forge:played`                          | A game with a deck started here; Home opens Play                                           |
+| `forge:game:opponentDeck`               | Last selected opponent deck                                                                |
+| `forge:gre:priority-flag:hideCardArt`   | Hide card art on the board                                                                 |
+| `forge-web.hide-card-art`               | Hide card art on every page, for local and test runs                                       |
+| `forge-web.board-view.playmat`          | Selected board playmat                                                                     |
+| `forge-web.gameplay.manualTriggerOrder` | Ask before ordering simultaneous triggers                                                  |
+| `forge.dismissedPuzzleLoadIds`          | Dismissed puzzle intros                                                                    |
+| `forge.deviceId`                        | Random device id: replay uploads, telemetry, letters, feature gate picks                   |
+| `forge-turn-ten`                        | Statistics id of the latest game that reached turn 10, so a reload does not count it again |
+| `forge-table-counted`                   | Latest seat at a friends' table that statistics count, so a rejoin does not count it again |
+| `forge.gates`                           | The last feature gate shares this browser got                                              |
+| `forge.gate.<name>`                     | A person's own setting for one [feature gate](feature-gates.md)                            |
 
 ### sessionStorage
 

@@ -39,13 +39,13 @@ function filter(
 
 describe('production analytics filter', () => {
   it('opts the existing tracker into performance without eagerly loading replay', () => {
-    expect(document).toContain('src="/analytics-filter.js?v=16"')
+    expect(document).toContain('src="/analytics-filter.js?v=17"')
     expect(document).toContain('src="https://a.forgeweb.app/script.js?v=3.3.1"')
     expect(document).toContain('data-performance="true"')
     expect(document).not.toContain('src="https://a.forgeweb.app/recorder.js?v=3.3.1"')
   })
 
-  it('counts only page views in a table document, without the invite', () => {
+  it('counts only page views and the player’s own game in a table document, without the invite', () => {
     for (const path of ['/play/friends', '/play/table']) {
       const track = filter('forgeweb.app', false, false, false, undefined, path)
       const view = track({
@@ -57,10 +57,29 @@ describe('production analytics filter', () => {
       expect(JSON.stringify(view)).not.toContain('invite')
       expect(track({ url: '/decks' })).toMatchObject({ url: '/decks' })
       expect(track({ url: '/decks', name: 'game-start' })).toBe(false)
+      const table = { data: { table_role: 'guest' } }
+      expect(track({ url: '/decks', name: 'deck-paste', ...table })).toBe(false)
+      for (const name of ['game-start', 'game-first-action', 'game-complete']) {
+        const game = track({ url: `${path}#invite`, name, ...table })
+        expect(game).toMatchObject({ url: path, name, data: { table_role: 'guest' } })
+        expect(JSON.stringify(game)).not.toContain('invite')
+      }
       for (const type of ['identify', 'performance']) {
         expect(track({ url: '/decks' }, type)).toBe(false)
       }
     }
+  })
+
+  it('leaves turn 10 with its attempt alone, on every page, and still tags a release check', () => {
+    const turnTen = { url: '/play/game', name: 'turn-10', data: { attempt_id: 'a' } }
+    for (const path of ['/play/game', '/play/table']) {
+      const track = filter('forgeweb.app', false, false, false, undefined, path)
+      expect(track(turnTen)).toMatchObject({ tag: 'production' })
+      expect((track(turnTen) as { data: unknown }).data).toEqual({ attempt_id: 'a' })
+    }
+    expect(filter('forgeweb.app', true)(turnTen)).toMatchObject({ tag: 'smoke' })
+    const position = filter('forgeweb.app', false, false, false, undefined, '/play/position')
+    expect(position(turnTen)).toBe(false)
   })
 
   it('counts an old invite as not found without exposing its code', () => {
