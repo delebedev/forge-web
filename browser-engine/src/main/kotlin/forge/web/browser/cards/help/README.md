@@ -1,0 +1,32 @@
+# Card help
+
+The short explanations ("callouts") in the panel beside a card. One way in: `cardHelp(face, text)` takes a
+card face and its rules text and returns the explanations with, where the card prints the same words in
+brackets, the position of that reminder. The page then lifts the reminder off the card.
+
+`Cyclonic Rift` prints `Overload {6}{U} (You may cast this spell for ...)`. The player sees
+`Overload {6}{U}` on the card and the explanation beside it.
+
+| File                    | Holds                                                                                 |
+| ----------------------- | ------------------------------------------------------------------------------------- |
+| `CardHelp.kt`           | The way in, and `place`, which finds where a card declares and explains each mechanic |
+| `KeywordHelp.kt`        | Keywords a card prints with or without a reminder: Flying, Ward, Kicker               |
+| `StandaloneReminder.kt` | Keywords explained only in place of a printed reminder: Cycling, Equip, Saddle        |
+| `ActionHelp.kt`         | Goad and Gift, read from the card script's effect                                     |
+| `ForgeWording.kt`       | Forge's own explanation of a keyword                                                  |
+
+## Rules
+
+- **Every wording lives here, once.** The page (`client/src/shared/cards/card-rules.ts`) knows none. It checks the
+  position, merges what a card prints with what it gains during a game, and draws the panel.
+- **The script says what a card has; the text says only where.** Costs and numbers come from Forge.
+- **A reminder leaves the card only if it equals the explanation, character for character.** If a card words it
+  differently, its text stays whole. So a missing wording costs a callout, never a rule.
+- **A bracket that adds a rule stays.** Foretell on `Delayed Blast Fireball` costs {2}, and only its reminder says so.
+
+[ADR 015](../../../../../../../../../docs/adr/015-card-reading-and-cast-choices.md) has the reasons.
+
+## Adding an explanation
+
+Add it to the file for its kind, then run `StarterDeckReadingTest` with `UPDATE_STARTER_DECK_FACES=1` and read the
+change to `starter-deck-faces.json`: every callout on the nine Commander decks.

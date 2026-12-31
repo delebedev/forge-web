@@ -1,64 +1,39 @@
 import type { CardFaceView, CardView, MechanicHelp } from '@engine/state/gre-view-types'
-import { hasFixedMeaning, hasReadingDeclaration, readingDeclaration } from './reading-help-contract'
 
 export function normalizeRulesText(text: string): string {
   return text.replace(/\\n/g, '\n').replace(/\r\n?/g, '\n').trim()
 }
 
-function presentFace(text: string, typeLine: string, help: readonly MechanicHelp[] = []) {
+/**
+ * Lifts each printed reminder that has an explanation off the card. The engine decides what an
+ * explanation says (browser-engine cards/help); here the card's own words decide what may leave it.
+ */
+function presentFace(text: string, help: readonly MechanicHelp[] = []) {
   const original = normalizeRulesText(text)
   const items = new Map<string, MechanicHelp>()
   const removals = new Map<number, string>()
   for (const item of help) {
+    // A grant carries the engine's ability text, which can still hold an unfilled template.
     if (
-      (item.version !== 1 && !item.granted) ||
-      !item.keyword.trim() ||
-      !item.title.trim() ||
       !item.description.trim() ||
       /%[a-z0-9]|\{\d+\s*,|<[/a-z]/i.test(item.title + item.description)
     ) {
       continue
     }
     const offset = item.reminderAt
-    const declaration = item.granted ? undefined : readingDeclaration(item, typeLine)
-    if (!item.granted && !declaration) {
-      continue
-    }
     if (offset != null) {
       const span = ` (${item.description})`
       const end = offset + span.length
       if (
-        item.granted ||
-        !Number.isSafeInteger(offset) ||
-        offset <= 0 ||
-        /[()\n]/.test(item.description) ||
         !original.startsWith(span, offset) ||
-        (end !== original.length && original[end] !== '\n') ||
-        !declaration ||
-        !hasReadingDeclaration(
-          item,
-          declaration,
-          original.slice(original.lastIndexOf('\n', offset - 1) + 1, offset),
-        )
+        (end !== original.length && original[end] !== '\n')
       ) {
         continue
       }
       removals.set(offset, span)
-    } else if (
-      declaration &&
-      !original.split('\n').some((line) => hasReadingDeclaration(item, declaration, line))
-    ) {
-      continue
     }
-    // A creature's printed Ward and the same granted Ward can name different subjects.
-    const ward =
-      item.title === 'Ward' &&
-      (item.keyword === 'Ward' || (item.granted && item.keyword === `Ward ${item.cost}`)) &&
-      readingDeclaration({ ...item, keyword: 'Ward' }, typeLine)
-    const identity =
-      ward ||
-      (hasFixedMeaning(item) && item.title.toLowerCase()) ||
-      JSON.stringify([item.keyword, item.title, item.cost ?? null, item.description])
+    // The card's own explanation stands for the same mechanic gained during the game.
+    const identity = `${item.title} ${item.cost ?? ''}`.toLowerCase()
     if (!items.has(identity) || (items.get(identity)?.granted && !item.granted)) {
       items.set(identity, item)
     }
@@ -79,13 +54,9 @@ export function cardRulesPresentation(card: CardView, panel = false) {
     panel && visible
       ? card.mechanicHelp?.filter((item) => (useHelp && !card.rulesUnavailable) || item.granted)
       : undefined
-  const front = presentFace(rulesText, card.typeLine, frontHelp)
+  const front = presentFace(rulesText, frontHelp)
   const faces = (visible ? (card.linkedFaces ?? []) : []).map((face): CardFaceView => {
-    const shown = presentFace(
-      face.rulesText,
-      face.typeLine,
-      useHelp ? face.mechanicHelp : undefined,
-    )
+    const shown = presentFace(face.rulesText, useHelp ? face.mechanicHelp : undefined)
     return { ...face, rulesText: shown.rulesText, mechanicHelp: shown.items }
   })
   return { rulesText: front.rulesText, faces, mechanicHelp: front.items }

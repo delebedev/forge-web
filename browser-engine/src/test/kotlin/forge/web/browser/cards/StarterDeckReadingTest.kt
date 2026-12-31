@@ -74,7 +74,7 @@ class StarterDeckReadingTest {
                 explicitNulls = false
             }
         val faces =
-            starterFaces().filter { "(" in it.rulesText.orEmpty() }.map {
+            starterFaces().filter { "(" in it.rulesText.orEmpty() || it.mechanicHelp.isNotEmpty() }.map {
                 GreCardMetaDto(
                     grpId = 1,
                     name = it.name,

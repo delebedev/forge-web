@@ -64,9 +64,19 @@ explanation are present and the panel can be read. Otherwise keep the full
 visible wording and omit unverified help. Apply current face, visibility,
 grants and explicit removals before applying static help. Missing metadata
 is not an ability removal. Never apply a parent's help to a linked face or
-fill in hidden or changed objects from the current catalog. Validate
-embedded metadata too: old or malformed help leaves the historical visible
-text intact; if that text was not retained, say details are unavailable.
+fill in hidden or changed objects from the current catalog. If a replay did
+not retain its text, say details are unavailable.
+
+The wording has one owner, the projector's
+[`cards/help`](../../browser-engine/src/main/kotlin/forge/web/browser/cards/help/README.md)
+folder. The page checks only the position: words leave the card when the
+explanation stands at its anchor, character for character and up to the end
+of the line. Otherwise the full text stays and that explanation is not
+shown. This holds for the card index, a live game and a replay alike.
+The page first kept its own copy of every accepted wording, to distrust
+edited replay files. It was removed: such a file can already change the
+rules text itself, help renders as plain text, and each new explanation had
+to be written twice.
 
 Keep full ability definitions out of the index. In a deterministic sample
 of 531 catalog IDs, 226 had raw help. Adding those unvalidated help rows

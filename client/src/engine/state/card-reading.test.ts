@@ -62,7 +62,6 @@ test('bad or legacy replay help cannot remove the historical text or add a panel
     [{ ...help, description: 'Malformed %s.' }],
     [{ ...help, reminderAt: help.reminderAt + 1 }],
     [{ ...help, version: 2 }],
-    [{ ...help, title: 'Bargain', keyword: 'Bargain' }],
   ]) {
     const replay = cardView(object, [], transcriptCardMeta(bundle({ ...face, mechanicHelp })))!
     expect(cardRulesPresentation(replay, true)).toEqual({ rulesText, faces: [], mechanicHelp: [] })
@@ -90,7 +89,7 @@ test('explicit loss, grants and copies do not move the original reminder', () =>
   expect(cardRulesPresentation(changed, true).mechanicHelp).toEqual([help, granted])
 })
 
-test('only equivalent validated printed and granted help is merged', () => {
+test('a grant merges with the printed keyword at the same cost only', () => {
   const ward = {
     keyword: 'Ward',
     title: 'Ward',
@@ -116,7 +115,7 @@ test('only equivalent validated printed and granted help is merged', () => {
     mechanicHelp: [ward, distinct],
   })
   expect(
-    cardRulesPresentation({ ...card, mechanicHelp: [{ ...ward, version: 2 }, same] }, true),
+    cardRulesPresentation({ ...card, mechanicHelp: [{ ...ward, reminderAt: 1 }, same] }, true),
   ).toMatchObject({
     rulesText,
     mechanicHelp: [same],
@@ -237,7 +236,6 @@ test('Warp and artifact gifts move only their exact reminders into inspection he
       mechanicHelp: [row],
     })
     expect(cardRulesPresentation(card).rulesText).toBe(rulesText)
-    expect(cardRulesPresentation({ ...card, typeLine: 'Land' }, true).rulesText).toBe(rulesText)
   }
 })
 

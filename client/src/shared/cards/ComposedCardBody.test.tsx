@@ -474,29 +474,6 @@ test('keeps action reminders without sourced help, regardless of wording', () =>
   }
 })
 
-test('does not substitute an approximate reminder from historical help', () => {
-  const reminder =
-    "This creature can't be blocked, targeted, dealt damage, or enchanted by anything blue."
-  const card = view({
-    name: 'Goblin Piledriver',
-    typeLine: 'Creature — Goblin Warrior',
-    rulesText:
-      'Protection from blue (' + reminder + ')\nWhenever Goblin Piledriver attacks, it gets +2/+0.',
-    mechanicHelp: [
-      {
-        keyword: 'Protection',
-        title: 'Protection from blue',
-        description:
-          "This creature can't be blocked, targeted, dealt damage, or equipped/enchanted by blue.",
-      },
-    ],
-  })
-  expect(cardRulesPresentation(card, true)).toMatchObject({
-    rulesText: card.rulesText,
-    mechanicHelp: [],
-  })
-})
-
 test('moves reminders on Room, Split, Adventure and Omen faces into shared inspection help', () => {
   const reminder = "This creature can't be blocked except by creatures with flying or reach."
   const linked = {

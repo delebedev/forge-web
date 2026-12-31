@@ -1,6 +1,8 @@
 package forge.web.browser.cards
 
 import forge.util.Lang
+import forge.web.browser.cards.help.GreMechanicHelpDto
+import forge.web.browser.cards.help.forgeMechanicHelp
 import leyline.bridge.bootstrap.GameBootstrap
 import leyline.game.data.ForgeCardRepository
 import kotlin.test.BeforeTest

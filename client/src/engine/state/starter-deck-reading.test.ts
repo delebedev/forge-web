@@ -65,36 +65,20 @@ test('without the panel, or in a replay saved before the explanations, every wor
   }
 })
 
-test('an explanation with another cost, number or subject leaves the reminder on the card', () => {
-  const face = (name: string) => faces.find((card) => card.name === name)!
+test('a reminder the card words differently stays on the card without a callout', () => {
   for (const [name, from, to] of [
     ["Raffine's Tower", '{3}, Discard', '{2}, Discard'],
-    ['Mask of Memory', '{1}: Attach', '{2}: Attach'],
     ['Four Knocks', 'four time', 'five time'],
-    ['Four Knocks', 'This enchantment', 'This creature'],
-    ['Tangle Wire', 'four fade', 'three fade'],
-    ['Life from the Loam', 'three cards', 'two cards'],
-    ['Ornery Tumblewagg', 'power 2', 'power 3'],
-    ['Walk the Aeons', 'sacrifice three Islands', 'sacrifice two Islands'],
-    ['Sylvia Brightspear', 'Khorvath into', 'Sylvia into'],
     ['Hearthhull, the Worldseed', 'this Spacecraft', 'this Planet'],
-    ['Angel of the Ruins', 'a Plains card', 'a Swamp card'],
   ] as const) {
-    const card = face(name)
-    const rulesText = card.rulesText.replace(from, to)
-    expect(rulesText).not.toBe(card.rulesText)
-    const changed = {
-      ...card,
-      rulesText,
-      mechanicHelp: card.mechanicHelp?.map((item) => ({
-        ...item,
-        description: item.description.replace(from, to),
-      })),
+    const card = faces.find((face) => face.name === name)!
+    const changed = { ...card, rulesText: card.rulesText.replace(from, to) }
+    expect(changed.rulesText).not.toBe(card.rulesText)
+    for (const view of [live(changed), replayed(changed)]) {
+      const shown = cardRulesPresentation(view, true)
+      expect(shown.rulesText).toContain(to)
+      expect(shown.mechanicHelp.some((item) => item.description.includes(from))).toBe(false)
     }
-    // The changed reminder is still where its explanation points, so only its wording can keep it.
-    const reworded = changed.mechanicHelp!.find((item) => item.description.includes(to))!
-    expect(rulesText.startsWith(` (${reworded.description})`, reworded.reminderAt)).toBe(true)
-    expect(cardRulesPresentation(live(changed), true).rulesText).toBe(rulesText)
   }
 })
 

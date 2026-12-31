@@ -55,6 +55,24 @@
   },
   {
     "grpId": 1,
+    "name": "Angel of Jubilation",
+    "manaCost": "{1}{W}{W}{W}",
+    "power": "3",
+    "toughness": "3",
+    "types": "Creature",
+    "subtypes": "Angel",
+    "rulesText": "Flying\nOther nonblack creatures you control get +1/+1.\nPlayers can't pay life or sacrifice creatures to cast spells or activate abilities.",
+    "mechanicHelp": [
+      {
+        "keyword": "Flying",
+        "title": "Flying",
+        "description": "This creature can't be blocked except by creatures with flying or reach.",
+        "version": 1
+      }
+    ]
+  },
+  {
+    "grpId": 1,
     "name": "Angel of the Ruins",
     "manaCost": "{5}{W}{W}",
     "power": "5",
@@ -81,6 +99,42 @@
   },
   {
     "grpId": 1,
+    "name": "Angelic Field Marshal",
+    "manaCost": "{2}{W}{W}",
+    "power": "3",
+    "toughness": "3",
+    "types": "Creature",
+    "subtypes": "Angel",
+    "rulesText": "Flying\nLieutenant — As long as you control your commander, Angelic Field Marshal gets +2/+2 and creatures you control have vigilance.",
+    "mechanicHelp": [
+      {
+        "keyword": "Flying",
+        "title": "Flying",
+        "description": "This creature can't be blocked except by creatures with flying or reach.",
+        "version": 1
+      }
+    ]
+  },
+  {
+    "grpId": 1,
+    "name": "Angelic Skirmisher",
+    "manaCost": "{4}{W}{W}",
+    "power": "4",
+    "toughness": "4",
+    "types": "Creature",
+    "subtypes": "Angel",
+    "rulesText": "Flying\nAt the beginning of each combat, choose first strike, vigilance, or lifelink. Creatures you control gain that ability until end of turn.",
+    "mechanicHelp": [
+      {
+        "keyword": "Flying",
+        "title": "Flying",
+        "description": "This creature can't be blocked except by creatures with flying or reach.",
+        "version": 1
+      }
+    ]
+  },
+  {
+    "grpId": 1,
     "name": "Archangel of Thune",
     "manaCost": "{3}{W}{W}",
     "power": "3",
@@ -101,6 +155,24 @@
         "description": "Damage dealt by this creature also causes you to gain that much life.",
         "version": 1,
         "reminderAt": 15
+      }
+    ]
+  },
+  {
+    "grpId": 1,
+    "name": "Archangel of Tithes",
+    "manaCost": "{1}{W}{W}{W}",
+    "power": "3",
+    "toughness": "5",
+    "types": "Creature",
+    "subtypes": "Angel",
+    "rulesText": "Flying\nAs long as Archangel of Tithes is untapped, creatures can't attack you or planeswalkers you control unless their controller pays {1} for each of those creatures.\nAs long as Archangel of Tithes is attacking, creatures can't block unless their controller pays {1} for each of those creatures.",
+    "mechanicHelp": [
+      {
+        "keyword": "Flying",
+        "title": "Flying",
+        "description": "This creature can't be blocked except by creatures with flying or reach.",
+        "version": 1
       }
     ]
   },
@@ -149,6 +221,30 @@
   },
   {
     "grpId": 1,
+    "name": "Atarka, World Render",
+    "manaCost": "{5}{R}{G}",
+    "power": "6",
+    "toughness": "4",
+    "types": "Legendary Creature",
+    "subtypes": "Dragon",
+    "rulesText": "Flying, trample\nWhenever a Dragon you control attacks, it gains double strike until end of turn.",
+    "mechanicHelp": [
+      {
+        "keyword": "Flying",
+        "title": "Flying",
+        "description": "This creature can't be blocked except by creatures with flying or reach.",
+        "version": 1
+      },
+      {
+        "keyword": "Trample",
+        "title": "Trample",
+        "description": "This creature can deal excess combat damage to the player or planeswalker it's attacking.",
+        "version": 1
+      }
+    ]
+  },
+  {
+    "grpId": 1,
     "name": "Atraxa, Praetors' Voice",
     "manaCost": "{G}{W}{U}{B}",
     "power": "4",
@@ -179,6 +275,36 @@
         "keyword": "Lifelink",
         "title": "Lifelink",
         "description": "Damage dealt by this creature also causes its controller to gain that much life.",
+        "version": 1
+      }
+    ]
+  },
+  {
+    "grpId": 1,
+    "name": "Avacyn, Angel of Hope",
+    "manaCost": "{5}{W}{W}{W}",
+    "power": "8",
+    "toughness": "8",
+    "types": "Legendary Creature",
+    "subtypes": "Angel",
+    "rulesText": "Flying, vigilance, indestructible\nOther permanents you control have indestructible.",
+    "mechanicHelp": [
+      {
+        "keyword": "Flying",
+        "title": "Flying",
+        "description": "This creature can't be blocked except by creatures with flying or reach.",
+        "version": 1
+      },
+      {
+        "keyword": "Vigilance",
+        "title": "Vigilance",
+        "description": "Attacking doesn't cause this creature to tap.",
+        "version": 1
+      },
+      {
+        "keyword": "Indestructible",
+        "title": "Indestructible",
+        "description": "Effects that say \"destroy\" don't destroy this.",
         "version": 1
       }
     ]
@@ -241,6 +367,42 @@
   },
   {
     "grpId": 1,
+    "name": "Birds of Paradise",
+    "manaCost": "{G}",
+    "power": "0",
+    "toughness": "1",
+    "types": "Creature",
+    "subtypes": "Bird",
+    "rulesText": "Flying\n{T}: Add one mana of any color.",
+    "mechanicHelp": [
+      {
+        "keyword": "Flying",
+        "title": "Flying",
+        "description": "This creature can't be blocked except by creatures with flying or reach.",
+        "version": 1
+      }
+    ]
+  },
+  {
+    "grpId": 1,
+    "name": "Bladewing the Risen",
+    "manaCost": "{3}{B}{B}{R}{R}",
+    "power": "4",
+    "toughness": "4",
+    "types": "Legendary Creature",
+    "subtypes": "Zombie Dragon",
+    "rulesText": "Flying\nWhen Bladewing the Risen enters, you may return target Dragon permanent card from your graveyard to the battlefield.\n{B}{R}: Dragon creatures get +1/+1 until end of turn.",
+    "mechanicHelp": [
+      {
+        "keyword": "Flying",
+        "title": "Flying",
+        "description": "This creature can't be blocked except by creatures with flying or reach.",
+        "version": 1
+      }
+    ]
+  },
+  {
+    "grpId": 1,
     "name": "Blighted Agent",
     "manaCost": "{1}{U}",
     "power": "1",
@@ -274,6 +436,24 @@
   },
   {
     "grpId": 1,
+    "name": "Boneyard Scourge",
+    "manaCost": "{2}{B}{B}",
+    "power": "4",
+    "toughness": "3",
+    "types": "Creature",
+    "subtypes": "Zombie Dragon",
+    "rulesText": "Flying\nWhenever a Dragon you control dies while Boneyard Scourge is in your graveyard, you may pay {1}{B}. If you do, return Boneyard Scourge from your graveyard to the battlefield.",
+    "mechanicHelp": [
+      {
+        "keyword": "Flying",
+        "title": "Flying",
+        "description": "This creature can't be blocked except by creatures with flying or reach.",
+        "version": 1
+      }
+    ]
+  },
+  {
+    "grpId": 1,
     "name": "Bothersome Quasit",
     "manaCost": "{2}{R}",
     "power": "3",
@@ -299,10 +479,63 @@
   },
   {
     "grpId": 1,
+    "name": "Brash Taunter",
+    "manaCost": "{4}{R}",
+    "power": "1",
+    "toughness": "1",
+    "types": "Creature",
+    "subtypes": "Goblin",
+    "rulesText": "Indestructible\nWhenever Brash Taunter is dealt damage, it deals that much damage to target opponent.\n{2}{R}, {T}: Brash Taunter fights another target creature.",
+    "mechanicHelp": [
+      {
+        "keyword": "Indestructible",
+        "title": "Indestructible",
+        "description": "Effects that say \"destroy\" don't destroy this.",
+        "version": 1
+      }
+    ]
+  },
+  {
+    "grpId": 1,
     "name": "Breeding Pool",
     "types": "Land",
     "subtypes": "Forest Island",
     "rulesText": "({T}: Add {G} or {U}.)\nAs Breeding Pool enters, you may pay 2 life. If you don't, it enters tapped."
+  },
+  {
+    "grpId": 1,
+    "name": "Brisela, Voice of Nightmares",
+    "power": "9",
+    "toughness": "10",
+    "types": "Legendary Creature",
+    "subtypes": "Eldrazi Angel",
+    "rulesText": "Flying, first strike, vigilance, lifelink\nYour opponents can't cast spells with mana value 3 or less.",
+    "mechanicHelp": [
+      {
+        "keyword": "Flying",
+        "title": "Flying",
+        "description": "This creature can't be blocked except by creatures with flying or reach.",
+        "version": 1
+      },
+      {
+        "keyword": "First Strike",
+        "title": "First Strike",
+        "description": "This creature deals combat damage before creatures without first strike.",
+        "version": 1
+      },
+      {
+        "keyword": "Vigilance",
+        "title": "Vigilance",
+        "description": "Attacking doesn't cause this creature to tap.",
+        "version": 1
+      },
+      {
+        "keyword": "Lifelink",
+        "title": "Lifelink",
+        "description": "Damage dealt by this creature also causes its controller to gain that much life.",
+        "version": 1
+      }
+    ]
   },
   {
     "grpId": 1,
@@ -354,6 +587,24 @@
   },
   {
     "grpId": 1,
+    "name": "Caldera Pyremaw",
+    "manaCost": "{3}{R}{R}",
+    "power": "3",
+    "toughness": "3",
+    "types": "Creature",
+    "subtypes": "Dragon",
+    "rulesText": "Flying\nWhenever you cast an instant or sorcery spell, put a +1/+1 counter on this creature. Then this creature deals damage equal to its power to target opponent.",
+    "mechanicHelp": [
+      {
+        "keyword": "Flying",
+        "title": "Flying",
+        "description": "This creature can't be blocked except by creatures with flying or reach.",
+        "version": 1
+      }
+    ]
+  },
+  {
+    "grpId": 1,
     "name": "Clever Concealment",
     "manaCost": "{2}{W}{W}",
     "types": "Instant",
@@ -365,6 +616,24 @@
         "description": "Your creatures can help cast this spell. Each creature you tap while casting this spell pays for {1} or one mana of that creature's color.",
         "version": 1,
         "reminderAt": 7
+      }
+    ]
+  },
+  {
+    "grpId": 1,
+    "name": "Cloud, Ex-SOLDIER",
+    "manaCost": "{2}{R}{G}{W}",
+    "power": "4",
+    "toughness": "4",
+    "types": "Legendary Creature",
+    "subtypes": "Human Soldier Mercenary",
+    "rulesText": "Haste\nWhen Cloud enters, attach up to one target Equipment you control to it.\nWhenever Cloud attacks, draw a card for each equipped attacking creature you control. Then if Cloud has power 7 or greater, create two Treasure tokens.",
+    "mechanicHelp": [
+      {
+        "keyword": "Haste",
+        "title": "Haste",
+        "description": "This creature can attack and {T} as soon as it comes under your control.",
+        "version": 1
       }
     ]
   },
@@ -471,6 +740,24 @@
   },
   {
     "grpId": 1,
+    "name": "Deathbringer Regent",
+    "manaCost": "{5}{B}{B}",
+    "power": "5",
+    "toughness": "6",
+    "types": "Creature",
+    "subtypes": "Dragon",
+    "rulesText": "Flying\nWhen Deathbringer Regent enters, if you cast it from your hand and there are five or more other creatures on the battlefield, destroy all other creatures.",
+    "mechanicHelp": [
+      {
+        "keyword": "Flying",
+        "title": "Flying",
+        "description": "This creature can't be blocked except by creatures with flying or reach.",
+        "version": 1
+      }
+    ]
+  },
+  {
+    "grpId": 1,
     "name": "Decorum Dissertation",
     "manaCost": "{3}{B}{B}",
     "types": "Sorcery",
@@ -506,6 +793,54 @@
     "manaCost": "{1}{B/P}{B/P}",
     "types": "Instant",
     "rulesText": "({B/P} can be paid with either {B} or 2 life.)\nTarget creature gets -5/-5 until end of turn."
+  },
+  {
+    "grpId": 1,
+    "name": "Dragonlord Dromoka",
+    "manaCost": "{4}{G}{W}",
+    "power": "5",
+    "toughness": "7",
+    "types": "Legendary Creature",
+    "subtypes": "Elder Dragon",
+    "rulesText": "This spell can't be countered.\nFlying, lifelink\nYour opponents can't cast spells during your turn.",
+    "mechanicHelp": [
+      {
+        "keyword": "Flying",
+        "title": "Flying",
+        "description": "This creature can't be blocked except by creatures with flying or reach.",
+        "version": 1
+      },
+      {
+        "keyword": "Lifelink",
+        "title": "Lifelink",
+        "description": "Damage dealt by this creature also causes its controller to gain that much life.",
+        "version": 1
+      }
+    ]
+  },
+  {
+    "grpId": 1,
+    "name": "Dragonlord Kolaghan",
+    "manaCost": "{4}{B}{R}",
+    "power": "6",
+    "toughness": "5",
+    "types": "Legendary Creature",
+    "subtypes": "Elder Dragon",
+    "rulesText": "Flying, haste\nOther creatures you control have haste.\nWhenever an opponent casts a creature or planeswalker spell with the same name as a card in their graveyard, that player loses 10 life.",
+    "mechanicHelp": [
+      {
+        "keyword": "Flying",
+        "title": "Flying",
+        "description": "This creature can't be blocked except by creatures with flying or reach.",
+        "version": 1
+      },
+      {
+        "keyword": "Haste",
+        "title": "Haste",
+        "description": "This creature can attack and {T} as soon as it comes under your control.",
+        "version": 1
+      }
+    ]
   },
   {
     "grpId": 1,
@@ -567,11 +902,47 @@
   },
   {
     "grpId": 1,
+    "name": "Emeritus of Abundance",
+    "manaCost": "{2}{G}",
+    "power": "3",
+    "toughness": "4",
+    "types": "Creature",
+    "subtypes": "Elf Druid",
+    "rulesText": "Vigilance\nThis creature enters prepared.\nWhenever this creature attacks, if you control eight or more lands, this creature becomes prepared.",
+    "mechanicHelp": [
+      {
+        "keyword": "Vigilance",
+        "title": "Vigilance",
+        "description": "Attacking doesn't cause this creature to tap.",
+        "version": 1
+      }
+    ]
+  },
+  {
+    "grpId": 1,
     "name": "Excalibur, Sword of Eden",
     "manaCost": "{12}",
     "types": "Legendary Artifact",
     "subtypes": "Equipment",
     "rulesText": "This spell costs {X} less to cast, where X is the total mana value of historic permanents you control. (Artifacts, legendaries, and Sagas are historic.)\nEquipped creature gets +10/+0 and has vigilance.\nEquip legendary creature {2}"
+  },
+  {
+    "grpId": 1,
+    "name": "Exemplar of Light",
+    "manaCost": "{2}{W}{W}",
+    "power": "3",
+    "toughness": "3",
+    "types": "Creature",
+    "subtypes": "Angel",
+    "rulesText": "Flying\nWhenever you gain life, put a +1/+1 counter on this creature.\nWhenever you put one or more +1/+1 counters on this creature, draw a card. This ability triggers only once each turn.",
+    "mechanicHelp": [
+      {
+        "keyword": "Flying",
+        "title": "Flying",
+        "description": "This creature can't be blocked except by creatures with flying or reach.",
+        "version": 1
+      }
+    ]
   },
   {
     "grpId": 1,
@@ -611,6 +982,24 @@
         "description": "This card is every creature type.",
         "version": 1,
         "reminderAt": 10
+      }
+    ]
+  },
+  {
+    "grpId": 1,
+    "name": "Firemane Commando",
+    "manaCost": "{3}{W}",
+    "power": "4",
+    "toughness": "3",
+    "types": "Creature",
+    "subtypes": "Angel Soldier",
+    "rulesText": "Flying\nWhenever you attack with two or more creatures, draw a card.\nWhenever another player attacks with two or more creatures, they draw a card if none of those creatures attacked you.",
+    "mechanicHelp": [
+      {
+        "keyword": "Flying",
+        "title": "Flying",
+        "description": "This creature can't be blocked except by creatures with flying or reach.",
+        "version": 1
       }
     ]
   },
@@ -659,6 +1048,24 @@
         "description": "This enchantment enters with four time counters on it. At the beginning of your upkeep, remove a time counter from it. When the last is removed, sacrifice it.",
         "version": 1,
         "reminderAt": 11
+      }
+    ]
+  },
+  {
+    "grpId": 1,
+    "name": "G'raha Tia, Scion Reborn",
+    "manaCost": "{W}{U}{B}",
+    "power": "2",
+    "toughness": "3",
+    "types": "Legendary Creature",
+    "subtypes": "Cat Wizard",
+    "rulesText": "Lifelink\nThrow Wide the Gates — Whenever you cast a noncreature spell, you may pay X life, where X is that spell's mana value. If you do, create a 1/1 colorless Hero creature token and put X +1/+1 counters on it. Do this only once each turn.",
+    "mechanicHelp": [
+      {
+        "keyword": "Lifelink",
+        "title": "Lifelink",
+        "description": "Damage dealt by this creature also causes its controller to gain that much life.",
+        "version": 1
       }
     ]
   },
@@ -728,6 +1135,60 @@
         "cost": "{2}",
         "version": 1,
         "reminderAt": 8
+      }
+    ]
+  },
+  {
+    "grpId": 1,
+    "name": "Giada, Font of Hope",
+    "manaCost": "{1}{W}",
+    "power": "2",
+    "toughness": "2",
+    "types": "Legendary Creature",
+    "subtypes": "Angel",
+    "rulesText": "Flying, vigilance\nEach other Angel you control enters with an additional +1/+1 counter on it for each Angel you already control.\n{T}: Add {W}. Spend this mana only to cast an Angel spell.",
+    "mechanicHelp": [
+      {
+        "keyword": "Flying",
+        "title": "Flying",
+        "description": "This creature can't be blocked except by creatures with flying or reach.",
+        "version": 1
+      },
+      {
+        "keyword": "Vigilance",
+        "title": "Vigilance",
+        "description": "Attacking doesn't cause this creature to tap.",
+        "version": 1
+      }
+    ]
+  },
+  {
+    "grpId": 1,
+    "name": "Gisela, the Broken Blade",
+    "manaCost": "{2}{W}{W}",
+    "power": "4",
+    "toughness": "3",
+    "types": "Legendary Creature",
+    "subtypes": "Angel Horror",
+    "rulesText": "Flying, first strike, lifelink\nAt the beginning of your end step, if you both own and control Gisela, the Broken Blade and a creature named Bruna, the Fading Light, exile them, then meld them into Brisela, Voice of Nightmares.",
+    "mechanicHelp": [
+      {
+        "keyword": "Flying",
+        "title": "Flying",
+        "description": "This creature can't be blocked except by creatures with flying or reach.",
+        "version": 1
+      },
+      {
+        "keyword": "First Strike",
+        "title": "First Strike",
+        "description": "This creature deals combat damage before creatures without first strike.",
+        "version": 1
+      },
+      {
+        "keyword": "Lifelink",
+        "title": "Lifelink",
+        "description": "Damage dealt by this creature also causes its controller to gain that much life.",
+        "version": 1
       }
     ]
   },
@@ -856,6 +1317,24 @@
   },
   {
     "grpId": 1,
+    "name": "Herald of War",
+    "manaCost": "{3}{W}{W}",
+    "power": "3",
+    "toughness": "3",
+    "types": "Creature",
+    "subtypes": "Angel",
+    "rulesText": "Flying\nWhenever Herald of War attacks, put a +1/+1 counter on it.\nAngel spells and Human spells you cast cost {1} less to cast for each +1/+1 counter on Herald of War.",
+    "mechanicHelp": [
+      {
+        "keyword": "Flying",
+        "title": "Flying",
+        "description": "This creature can't be blocked except by creatures with flying or reach.",
+        "version": 1
+      }
+    ]
+  },
+  {
+    "grpId": 1,
     "name": "Hexplate Wallbreaker",
     "manaCost": "{3}{R}{R}",
     "types": "Artifact",
@@ -952,6 +1431,24 @@
   },
   {
     "grpId": 1,
+    "name": "Inspiring Overseer",
+    "manaCost": "{2}{W}",
+    "power": "2",
+    "toughness": "1",
+    "types": "Creature",
+    "subtypes": "Angel Cleric",
+    "rulesText": "Flying\nWhen Inspiring Overseer enters, you gain 1 life and draw a card.",
+    "mechanicHelp": [
+      {
+        "keyword": "Flying",
+        "title": "Flying",
+        "description": "This creature can't be blocked except by creatures with flying or reach.",
+        "version": 1
+      }
+    ]
+  },
+  {
+    "grpId": 1,
     "name": "Island",
     "types": "Basic Land",
     "subtypes": "Island",
@@ -976,6 +1473,25 @@
   },
   {
     "grpId": 1,
+    "name": "Jin-Gitaxias",
+    "manaCost": "{3}{U}{U}",
+    "power": "5",
+    "toughness": "5",
+    "types": "Legendary Creature",
+    "subtypes": "Phyrexian Praetor",
+    "rulesText": "Ward {2}\nWhenever you cast a noncreature spell with mana value 3 or greater, draw a card.\n{3}{U}: Exile Jin-Gitaxias, then return it to the battlefield transformed under its owner's control. Activate only as a sorcery and only if you have seven or more cards in hand.",
+    "mechanicHelp": [
+      {
+        "keyword": "Ward",
+        "title": "Ward",
+        "description": "Whenever this permanent becomes the target of a spell or ability an opponent controls, counter it unless that player pays {2}.",
+        "cost": "{2}",
+        "version": 1
+      }
+    ]
+  },
+  {
+    "grpId": 1,
     "name": "Karlach, Fury of Avernus",
     "manaCost": "{4}{R}",
     "power": "5",
@@ -990,6 +1506,66 @@
         "description": "You can have a Background as a second commander.",
         "version": 1,
         "reminderAt": 212
+      }
+    ]
+  },
+  {
+    "grpId": 1,
+    "name": "Karrthus, Tyrant of Jund",
+    "manaCost": "{4}{B}{R}{G}",
+    "power": "7",
+    "toughness": "7",
+    "types": "Legendary Creature",
+    "subtypes": "Dragon",
+    "rulesText": "Flying, haste\nWhen Karrthus, Tyrant of Jund enters, gain control of all Dragons, then untap all Dragons.\nOther Dragon creatures you control have haste.",
+    "mechanicHelp": [
+      {
+        "keyword": "Flying",
+        "title": "Flying",
+        "description": "This creature can't be blocked except by creatures with flying or reach.",
+        "version": 1
+      },
+      {
+        "keyword": "Haste",
+        "title": "Haste",
+        "description": "This creature can attack and {T} as soon as it comes under your control.",
+        "version": 1
+      }
+    ]
+  },
+  {
+    "grpId": 1,
+    "name": "Kiki-Jiki, Mirror Breaker",
+    "manaCost": "{2}{R}{R}{R}",
+    "power": "2",
+    "toughness": "2",
+    "types": "Legendary Creature",
+    "subtypes": "Goblin Shaman",
+    "rulesText": "Haste\n{T}: Create a token that's a copy of target nonlegendary creature you control, except it has haste. Sacrifice it at the beginning of the next end step.",
+    "mechanicHelp": [
+      {
+        "keyword": "Haste",
+        "title": "Haste",
+        "description": "This creature can attack and {T} as soon as it comes under your control.",
+        "version": 1
+      }
+    ]
+  },
+  {
+    "grpId": 1,
+    "name": "Kokusho, the Evening Star",
+    "manaCost": "{4}{B}{B}",
+    "power": "5",
+    "toughness": "5",
+    "types": "Legendary Creature",
+    "subtypes": "Dragon Spirit",
+    "rulesText": "Flying\nWhen Kokusho, the Evening Star dies, each opponent loses 5 life. You gain life equal to the life lost this way.",
+    "mechanicHelp": [
+      {
+        "keyword": "Flying",
+        "title": "Flying",
+        "description": "This creature can't be blocked except by creatures with flying or reach.",
+        "version": 1
       }
     ]
   },
@@ -1058,6 +1634,24 @@
   },
   {
     "grpId": 1,
+    "name": "Leyline Tyrant",
+    "manaCost": "{2}{R}{R}",
+    "power": "4",
+    "toughness": "4",
+    "types": "Creature",
+    "subtypes": "Dragon",
+    "rulesText": "Flying\nYou don't lose unspent red mana as steps and phases end.\nWhen Leyline Tyrant dies, you may pay any amount of {R}. When you do, it deals that much damage to any target.",
+    "mechanicHelp": [
+      {
+        "keyword": "Flying",
+        "title": "Flying",
+        "description": "This creature can't be blocked except by creatures with flying or reach.",
+        "version": 1
+      }
+    ]
+  },
+  {
+    "grpId": 1,
     "name": "Life from the Loam",
     "manaCost": "{1}{G}",
     "types": "Sorcery",
@@ -1079,6 +1673,54 @@
     "types": "Artifact",
     "subtypes": "Equipment",
     "rulesText": "Equipped creature has haste and shroud. (It can't be the target of spells or abilities.)\nEquip {0}"
+  },
+  {
+    "grpId": 1,
+    "name": "Lightning, Army of One",
+    "manaCost": "{1}{R}{W}",
+    "power": "3",
+    "toughness": "2",
+    "types": "Legendary Creature",
+    "subtypes": "Human Soldier",
+    "rulesText": "First strike, trample, lifelink\nStagger — Whenever Lightning deals combat damage to a player, until your next turn, if a source would deal damage to that player or a permanent that player controls, it deals double that damage instead.",
+    "mechanicHelp": [
+      {
+        "keyword": "First Strike",
+        "title": "First Strike",
+        "description": "This creature deals combat damage before creatures without first strike.",
+        "version": 1
+      },
+      {
+        "keyword": "Trample",
+        "title": "Trample",
+        "description": "This creature can deal excess combat damage to the player or planeswalker it's attacking.",
+        "version": 1
+      },
+      {
+        "keyword": "Lifelink",
+        "title": "Lifelink",
+        "description": "Damage dealt by this creature also causes its controller to gain that much life.",
+        "version": 1
+      }
+    ]
+  },
+  {
+    "grpId": 1,
+    "name": "Linvala, Keeper of Silence",
+    "manaCost": "{2}{W}{W}",
+    "power": "3",
+    "toughness": "4",
+    "types": "Legendary Creature",
+    "subtypes": "Angel",
+    "rulesText": "Flying\nActivated abilities of creatures your opponents control can't be activated.",
+    "mechanicHelp": [
+      {
+        "keyword": "Flying",
+        "title": "Flying",
+        "description": "This creature can't be blocked except by creatures with flying or reach.",
+        "version": 1
+      }
+    ]
   },
   {
     "grpId": 1,
@@ -1108,6 +1750,20 @@
   },
   {
     "grpId": 1,
+    "name": "Lotus Field",
+    "types": "Land",
+    "rulesText": "Hexproof\nLotus Field enters tapped.\nWhen Lotus Field enters, sacrifice two lands.\n{T}: Add three mana of any one color.",
+    "mechanicHelp": [
+      {
+        "keyword": "Hexproof",
+        "title": "Hexproof",
+        "description": "This can't be the target of spells or abilities your opponents control.",
+        "version": 1
+      }
+    ]
+  },
+  {
+    "grpId": 1,
     "name": "Luminarch Ascension",
     "manaCost": "{1}{W}",
     "types": "Enchantment",
@@ -1115,10 +1771,82 @@
   },
   {
     "grpId": 1,
+    "name": "Lumra, Bellow of the Woods",
+    "manaCost": "{4}{G}{G}",
+    "power": "*",
+    "toughness": "*",
+    "types": "Legendary Creature",
+    "subtypes": "Elemental Bear",
+    "rulesText": "Vigilance, reach\nLumra, Bellow of the Woods's power and toughness are each equal to the number of lands you control.\nWhen Lumra enters, mill four cards. Then return all land cards from your graveyard to the battlefield tapped.",
+    "mechanicHelp": [
+      {
+        "keyword": "Vigilance",
+        "title": "Vigilance",
+        "description": "Attacking doesn't cause this creature to tap.",
+        "version": 1
+      },
+      {
+        "keyword": "Reach",
+        "title": "Reach",
+        "description": "This creature can block creatures with flying.",
+        "version": 1
+      }
+    ]
+  },
+  {
+    "grpId": 1,
     "name": "Lush Portico",
     "types": "Land",
     "subtypes": "Forest Plains",
     "rulesText": "({T}: Add {G} or {W}.)\nLush Portico enters tapped.\nWhen Lush Portico enters, surveil 1. (Look at the top card of your library. You may put it into your graveyard.)"
+  },
+  {
+    "grpId": 1,
+    "name": "Lyra Dawnbringer",
+    "manaCost": "{3}{W}{W}",
+    "power": "5",
+    "toughness": "5",
+    "types": "Legendary Creature",
+    "subtypes": "Angel",
+    "rulesText": "Flying, first strike, lifelink\nOther Angels you control get +1/+1 and have lifelink.",
+    "mechanicHelp": [
+      {
+        "keyword": "Flying",
+        "title": "Flying",
+        "description": "This creature can't be blocked except by creatures with flying or reach.",
+        "version": 1
+      },
+      {
+        "keyword": "First Strike",
+        "title": "First Strike",
+        "description": "This creature deals combat damage before creatures without first strike.",
+        "version": 1
+      },
+      {
+        "keyword": "Lifelink",
+        "title": "Lifelink",
+        "description": "Damage dealt by this creature also causes its controller to gain that much life.",
+        "version": 1
+      }
+    ]
+  },
+  {
+    "grpId": 1,
+    "name": "Lyra, Archangel of Dawn",
+    "manaCost": "{2}{W}",
+    "power": "3",
+    "toughness": "3",
+    "types": "Legendary Creature",
+    "subtypes": "Angel Knight",
+    "rulesText": "Flying\nWhenever you gain life, put a +1/+1 counter on each Angel you control.",
+    "mechanicHelp": [
+      {
+        "keyword": "Flying",
+        "title": "Flying",
+        "description": "This creature can't be blocked except by creatures with flying or reach.",
+        "version": 1
+      }
+    ]
   },
   {
     "grpId": 1,
@@ -1150,6 +1878,52 @@
   },
   {
     "grpId": 1,
+    "name": "Metropolis Reformer",
+    "manaCost": "{2}{W}",
+    "power": "2",
+    "toughness": "3",
+    "types": "Creature",
+    "subtypes": "Angel Cleric",
+    "rulesText": "Flying, vigilance\nYou have hexproof.\nWhenever Metropolis Reformer is dealt damage, you gain that much life.",
+    "mechanicHelp": [
+      {
+        "keyword": "Flying",
+        "title": "Flying",
+        "description": "This creature can't be blocked except by creatures with flying or reach.",
+        "version": 1
+      },
+      {
+        "keyword": "Vigilance",
+        "title": "Vigilance",
+        "description": "Attacking doesn't cause this creature to tap.",
+        "version": 1
+      }
+    ]
+  },
+  {
+    "grpId": 1,
+    "name": "Mithril Coat",
+    "manaCost": "{3}",
+    "types": "Legendary Artifact",
+    "subtypes": "Equipment",
+    "rulesText": "Flash\nIndestructible\nWhen Mithril Coat enters, attach it to target legendary creature you control.\nEquipped creature has indestructible.\nEquip {3}",
+    "mechanicHelp": [
+      {
+        "keyword": "Flash",
+        "title": "Flash",
+        "description": "You may cast this spell any time you could cast an instant.",
+        "version": 1
+      },
+      {
+        "keyword": "Indestructible",
+        "title": "Indestructible",
+        "description": "Effects that say \"destroy\" don't destroy this.",
+        "version": 1
+      }
+    ]
+  },
+  {
+    "grpId": 1,
     "name": "Mjölnir, Hammer of Thor",
     "manaCost": "{3}{R}",
     "types": "Legendary Artifact",
@@ -1158,10 +1932,46 @@
   },
   {
     "grpId": 1,
+    "name": "Momo, Friendly Flier",
+    "manaCost": "{W}",
+    "power": "1",
+    "toughness": "1",
+    "types": "Legendary Creature",
+    "subtypes": "Lemur Bat Ally",
+    "rulesText": "Flying\nThe first non-Lemur creature spell with flying you cast during each of your turns costs {1} less to cast.\nWhenever another creature you control with flying enters, Momo gets +1/+1 until end of turn.",
+    "mechanicHelp": [
+      {
+        "keyword": "Flying",
+        "title": "Flying",
+        "description": "This creature can't be blocked except by creatures with flying or reach.",
+        "version": 1
+      }
+    ]
+  },
+  {
+    "grpId": 1,
     "name": "Monstrous Rage",
     "manaCost": "{R}",
     "types": "Instant",
     "rulesText": "Target creature gets +2/+0 until end of turn. Create a Monster Role token attached to it. (If you control another Role on it, put that one into the graveyard. Enchanted creature gets +1/+1 and has trample.)"
+  },
+  {
+    "grpId": 1,
+    "name": "Moria Marauder",
+    "manaCost": "{R}{R}",
+    "power": "1",
+    "toughness": "1",
+    "types": "Creature",
+    "subtypes": "Goblin Warrior",
+    "rulesText": "Double strike\nWhenever a Goblin or Orc you control deals combat damage to a player, exile the top card of your library. You may play that card this turn.",
+    "mechanicHelp": [
+      {
+        "keyword": "Double Strike",
+        "title": "Double Strike",
+        "description": "This creature deals both first-strike and regular combat damage.",
+        "version": 1
+      }
+    ]
   },
   {
     "grpId": 1,
@@ -1223,6 +2033,24 @@
   },
   {
     "grpId": 1,
+    "name": "Niv-Mizzet, Visionary",
+    "manaCost": "{4}{U}{R}",
+    "power": "5",
+    "toughness": "5",
+    "types": "Legendary Creature",
+    "subtypes": "Dragon Wizard",
+    "rulesText": "Flying\nYou have no maximum hand size.\nWhenever a source you control deals noncombat damage to an opponent, you draw that many cards.",
+    "mechanicHelp": [
+      {
+        "keyword": "Flying",
+        "title": "Flying",
+        "description": "This creature can't be blocked except by creatures with flying or reach.",
+        "version": 1
+      }
+    ]
+  },
+  {
+    "grpId": 1,
     "name": "Norn's Choirmaster",
     "manaCost": "{3}{W}{W}",
     "power": "5",
@@ -1250,6 +2078,48 @@
     "name": "Nykthos, Shrine to Nyx",
     "types": "Legendary Land",
     "rulesText": "{T}: Add {C}.\n{2}, {T}: Choose a color. Add an amount of mana of that color equal to your devotion to that color. (Your devotion to a color is the number of mana symbols of that color in the mana costs of permanents you control.)"
+  },
+  {
+    "grpId": 1,
+    "name": "O-Kagachi, Vengeful Kami",
+    "manaCost": "{1}{W}{U}{B}{R}{G}",
+    "power": "6",
+    "toughness": "6",
+    "types": "Legendary Creature",
+    "subtypes": "Dragon Spirit",
+    "rulesText": "Flying, trample\nWhenever O-Kagachi, Vengeful Kami deals combat damage to a player, if that player attacked you during their last turn, exile target nonland permanent that player controls.",
+    "mechanicHelp": [
+      {
+        "keyword": "Flying",
+        "title": "Flying",
+        "description": "This creature can't be blocked except by creatures with flying or reach.",
+        "version": 1
+      },
+      {
+        "keyword": "Trample",
+        "title": "Trample",
+        "description": "This creature can deal excess combat damage to the player or planeswalker it's attacking.",
+        "version": 1
+      }
+    ]
+  },
+  {
+    "grpId": 1,
+    "name": "Ob Nixilis, the Ascended",
+    "manaCost": "{5}{W}{W}",
+    "power": "4",
+    "toughness": "4",
+    "types": "Legendary Creature",
+    "subtypes": "Angel",
+    "rulesText": "Flying\nWhen Ob Nixilis enters, destroy all tapped creatures your opponents control. You gain 1 life for each creature destroyed this way.\nAt the beginning of each end step, if you gained life this turn, create a 4/4 white Angel creature token with flying.",
+    "mechanicHelp": [
+      {
+        "keyword": "Flying",
+        "title": "Flying",
+        "description": "This creature can't be blocked except by creatures with flying or reach.",
+        "version": 1
+      }
+    ]
   },
   {
     "grpId": 1,
@@ -1356,6 +2226,30 @@
   },
   {
     "grpId": 1,
+    "name": "Piru, the Volatile",
+    "manaCost": "{2}{R}{R}{W}{W}{B}{B}",
+    "power": "7",
+    "toughness": "7",
+    "types": "Legendary Creature",
+    "subtypes": "Elder Dragon",
+    "rulesText": "Flying, lifelink\nAt the beginning of your upkeep, sacrifice Piru, the Volatile unless you pay {R}{W}{B}.\nWhen Piru dies, it deals 7 damage to each nonlegendary creature.",
+    "mechanicHelp": [
+      {
+        "keyword": "Flying",
+        "title": "Flying",
+        "description": "This creature can't be blocked except by creatures with flying or reach.",
+        "version": 1
+      },
+      {
+        "keyword": "Lifelink",
+        "title": "Lifelink",
+        "description": "Damage dealt by this creature also causes its controller to gain that much life.",
+        "version": 1
+      }
+    ]
+  },
+  {
+    "grpId": 1,
     "name": "Plague Stinger",
     "manaCost": "{1}{B}",
     "power": "1",
@@ -1425,6 +2319,24 @@
   },
   {
     "grpId": 1,
+    "name": "Purphoros, God of the Forge",
+    "manaCost": "{3}{R}",
+    "power": "6",
+    "toughness": "5",
+    "types": "Legendary Enchantment Creature",
+    "subtypes": "God",
+    "rulesText": "Indestructible\nAs long as your devotion to red is less than five, Purphoros isn't a creature.\nWhenever another creature you control enters, Purphoros deals 2 damage to each opponent.\n{2}{R}: Creatures you control get +1/+0 until end of turn.",
+    "mechanicHelp": [
+      {
+        "keyword": "Indestructible",
+        "title": "Indestructible",
+        "description": "Effects that say \"destroy\" don't destroy this.",
+        "version": 1
+      }
+    ]
+  },
+  {
+    "grpId": 1,
     "name": "Quantum Misalignment",
     "manaCost": "{4}{U}",
     "types": "Sorcery",
@@ -1458,6 +2370,42 @@
   },
   {
     "grpId": 1,
+    "name": "Ramos, Dragon Engine",
+    "manaCost": "{6}",
+    "power": "4",
+    "toughness": "4",
+    "types": "Legendary Artifact Creature",
+    "subtypes": "Dragon",
+    "rulesText": "Flying\nWhenever you cast a spell, put a +1/+1 counter on Ramos, Dragon Engine for each of that spell's colors.\nRemove five +1/+1 counters from Ramos: Add {W}{W}{U}{U}{B}{B}{R}{R}{G}{G}. Activate only once each turn.",
+    "mechanicHelp": [
+      {
+        "keyword": "Flying",
+        "title": "Flying",
+        "description": "This creature can't be blocked except by creatures with flying or reach.",
+        "version": 1
+      }
+    ]
+  },
+  {
+    "grpId": 1,
+    "name": "Resplendent Angel",
+    "manaCost": "{1}{W}{W}",
+    "power": "3",
+    "toughness": "3",
+    "types": "Creature",
+    "subtypes": "Angel",
+    "rulesText": "Flying\nAt the beginning of each end step, if you gained 5 or more life this turn, create a 4/4 white Angel creature token with flying and vigilance.\n{3}{W}{W}{W}: Until end of turn, Resplendent Angel gets +2/+2 and gains lifelink.",
+    "mechanicHelp": [
+      {
+        "keyword": "Flying",
+        "title": "Flying",
+        "description": "This creature can't be blocked except by creatures with flying or reach.",
+        "version": 1
+      }
+    ]
+  },
+  {
+    "grpId": 1,
     "name": "Restoration Seminar",
     "manaCost": "{5}{W}{W}",
     "types": "Sorcery",
@@ -1475,11 +2423,66 @@
   },
   {
     "grpId": 1,
+    "name": "Righteous Valkyrie",
+    "manaCost": "{2}{W}",
+    "power": "2",
+    "toughness": "4",
+    "types": "Creature",
+    "subtypes": "Angel Cleric",
+    "rulesText": "Flying\nWhenever another Angel or Cleric you control enters, you gain life equal to that creature's toughness.\nAs long as you have at least 7 life more than your starting life total, creatures you control get +2/+2.",
+    "mechanicHelp": [
+      {
+        "keyword": "Flying",
+        "title": "Flying",
+        "description": "This creature can't be blocked except by creatures with flying or reach.",
+        "version": 1
+      }
+    ]
+  },
+  {
+    "grpId": 1,
     "name": "Ritual Chamber",
     "manaCost": "{3}{B}{B}",
     "types": "Enchantment",
     "subtypes": "Room",
     "rulesText": "(You may cast either half. That door unlocks on the battlefield. As a sorcery, you may pay the mana cost of a locked door to unlock it.)\nWhen you unlock this door, create a 6/6 black Demon creature token with flying."
+  },
+  {
+    "grpId": 1,
+    "name": "Roaming Throne",
+    "manaCost": "{4}",
+    "power": "4",
+    "toughness": "4",
+    "types": "Artifact Creature",
+    "subtypes": "Golem",
+    "rulesText": "Ward {2}\nAs Roaming Throne enters, choose a creature type.\nRoaming Throne is the chosen type in addition to its other types.\nIf a triggered ability of another creature you control of the chosen type triggers, it triggers an additional time.",
+    "mechanicHelp": [
+      {
+        "keyword": "Ward",
+        "title": "Ward",
+        "description": "Whenever this permanent becomes the target of a spell or ability an opponent controls, counter it unless that player pays {2}.",
+        "cost": "{2}",
+        "version": 1
+      }
+    ]
+  },
+  {
+    "grpId": 1,
+    "name": "Ryusei, the Falling Star",
+    "manaCost": "{5}{R}",
+    "power": "5",
+    "toughness": "5",
+    "types": "Legendary Creature",
+    "subtypes": "Dragon Spirit",
+    "rulesText": "Flying\nWhen Ryusei, the Falling Star dies, it deals 5 damage to each creature without flying.",
+    "mechanicHelp": [
+      {
+        "keyword": "Flying",
+        "title": "Flying",
+        "description": "This creature can't be blocked except by creatures with flying or reach.",
+        "version": 1
+      }
+    ]
   },
   {
     "grpId": 1,
@@ -1519,10 +2522,136 @@
   },
   {
     "grpId": 1,
+    "name": "Savage Ventmaw",
+    "manaCost": "{4}{R}{G}",
+    "power": "4",
+    "toughness": "4",
+    "types": "Creature",
+    "subtypes": "Dragon",
+    "rulesText": "Flying\nWhenever Savage Ventmaw attacks, add {R}{R}{R}{G}{G}{G}. Until end of turn, you don't lose this mana as steps and phases end.",
+    "mechanicHelp": [
+      {
+        "keyword": "Flying",
+        "title": "Flying",
+        "description": "This creature can't be blocked except by creatures with flying or reach.",
+        "version": 1
+      }
+    ]
+  },
+  {
+    "grpId": 1,
+    "name": "Scalelord Reckoner",
+    "manaCost": "{3}{W}{W}",
+    "power": "4",
+    "toughness": "4",
+    "types": "Creature",
+    "subtypes": "Dragon",
+    "rulesText": "Flying\nWhenever a Dragon you control becomes the target of a spell or ability an opponent controls, destroy target nonland permanent that player controls.",
+    "mechanicHelp": [
+      {
+        "keyword": "Flying",
+        "title": "Flying",
+        "description": "This creature can't be blocked except by creatures with flying or reach.",
+        "version": 1
+      }
+    ]
+  },
+  {
+    "grpId": 1,
+    "name": "Scion of the Ur-Dragon",
+    "manaCost": "{W}{U}{B}{R}{G}",
+    "power": "4",
+    "toughness": "4",
+    "types": "Legendary Creature",
+    "subtypes": "Dragon Avatar",
+    "rulesText": "Flying\n{2}: Search your library for a Dragon permanent card and put it into your graveyard. If you do, Scion of the Ur-Dragon becomes a copy of that card until end of turn. Then shuffle.",
+    "mechanicHelp": [
+      {
+        "keyword": "Flying",
+        "title": "Flying",
+        "description": "This creature can't be blocked except by creatures with flying or reach.",
+        "version": 1
+      }
+    ]
+  },
+  {
+    "grpId": 1,
+    "name": "Scourge of Valkas",
+    "manaCost": "{2}{R}{R}{R}",
+    "power": "4",
+    "toughness": "4",
+    "types": "Creature",
+    "subtypes": "Dragon",
+    "rulesText": "Flying\nWhenever Scourge of Valkas or another Dragon you control enters, it deals X damage to any target, where X is the number of Dragons you control.\n{R}: Scourge of Valkas gets +1/+0 until end of turn.",
+    "mechanicHelp": [
+      {
+        "keyword": "Flying",
+        "title": "Flying",
+        "description": "This creature can't be blocked except by creatures with flying or reach.",
+        "version": 1
+      }
+    ]
+  },
+  {
+    "grpId": 1,
     "name": "Scrubland",
     "types": "Land",
     "subtypes": "Plains Swamp",
     "rulesText": "({T}: Add {W} or {B}.)"
+  },
+  {
+    "grpId": 1,
+    "name": "Serra Paragon",
+    "manaCost": "{2}{W}{W}",
+    "power": "3",
+    "toughness": "4",
+    "types": "Creature",
+    "subtypes": "Angel",
+    "rulesText": "Flying\nOnce during each of your turns, you may play a land from your graveyard or cast a permanent spell with mana value 3 or less from your graveyard. If you do, it gains \"When this permanent is put into a graveyard from the battlefield, exile it and you gain 2 life.\"",
+    "mechanicHelp": [
+      {
+        "keyword": "Flying",
+        "title": "Flying",
+        "description": "This creature can't be blocked except by creatures with flying or reach.",
+        "version": 1
+      }
+    ]
+  },
+  {
+    "grpId": 1,
+    "name": "Serra's Emissary",
+    "manaCost": "{4}{W}{W}{W}",
+    "power": "7",
+    "toughness": "7",
+    "types": "Creature",
+    "subtypes": "Angel",
+    "rulesText": "Flying\nAs Serra's Emissary enters, choose a card type.\nYou and creatures you control have protection from the chosen card type.",
+    "mechanicHelp": [
+      {
+        "keyword": "Flying",
+        "title": "Flying",
+        "description": "This creature can't be blocked except by creatures with flying or reach.",
+        "version": 1
+      }
+    ]
+  },
+  {
+    "grpId": 1,
+    "name": "Sheoldred, the Apocalypse",
+    "manaCost": "{2}{B}{B}",
+    "power": "4",
+    "toughness": "5",
+    "types": "Legendary Creature",
+    "subtypes": "Phyrexian Praetor",
+    "rulesText": "Deathtouch\nWhenever you draw a card, you gain 2 life.\nWhenever an opponent draws a card, they lose 2 life.",
+    "mechanicHelp": [
+      {
+        "keyword": "Deathtouch",
+        "title": "Deathtouch",
+        "description": "Any amount of damage this deals to a creature is enough to destroy it.",
+        "version": 1
+      }
+    ]
   },
   {
     "grpId": 1,
@@ -1551,6 +2680,54 @@
   },
   {
     "grpId": 1,
+    "name": "Sigarda's Vanguard",
+    "manaCost": "{4}{W}",
+    "power": "3",
+    "toughness": "3",
+    "types": "Creature",
+    "subtypes": "Angel",
+    "rulesText": "Flash\nFlying\nWhenever Sigarda's Vanguard enters or attacks, choose any number of creatures with different powers. Those creatures gain double strike until end of turn.",
+    "mechanicHelp": [
+      {
+        "keyword": "Flash",
+        "title": "Flash",
+        "description": "You may cast this spell any time you could cast an instant.",
+        "version": 1
+      },
+      {
+        "keyword": "Flying",
+        "title": "Flying",
+        "description": "This creature can't be blocked except by creatures with flying or reach.",
+        "version": 1
+      }
+    ]
+  },
+  {
+    "grpId": 1,
+    "name": "Silumgar, the Drifting Death",
+    "manaCost": "{4}{U}{B}",
+    "power": "3",
+    "toughness": "7",
+    "types": "Legendary Creature",
+    "subtypes": "Dragon",
+    "rulesText": "Flying, hexproof\nWhenever a Dragon you control attacks, creatures defending player controls get -1/-1 until end of turn.",
+    "mechanicHelp": [
+      {
+        "keyword": "Flying",
+        "title": "Flying",
+        "description": "This creature can't be blocked except by creatures with flying or reach.",
+        "version": 1
+      },
+      {
+        "keyword": "Hexproof",
+        "title": "Hexproof",
+        "description": "This can't be the target of spells or abilities your opponents control.",
+        "version": 1
+      }
+    ]
+  },
+  {
+    "grpId": 1,
     "name": "Silver Shroud Costume",
     "manaCost": "{2}",
     "types": "Artifact",
@@ -1574,6 +2751,24 @@
     "types": "Creature",
     "subtypes": "Treefolk Warlock",
     "rulesText": "At the beginning of your end step, draw a card and blight 1. (Put a -1/-1 counter on a creature you control.)"
+  },
+  {
+    "grpId": 1,
+    "name": "Six",
+    "manaCost": "{2}{G}",
+    "power": "2",
+    "toughness": "4",
+    "types": "Legendary Creature",
+    "subtypes": "Treefolk",
+    "rulesText": "Reach\nWhenever Six attacks, mill three cards. You may put a land card from among them into your hand.\nDuring your turn, nonland permanent cards in your graveyard have retrace.",
+    "mechanicHelp": [
+      {
+        "keyword": "Reach",
+        "title": "Reach",
+        "description": "This creature can block creatures with flying.",
+        "version": 1
+      }
+    ]
   },
   {
     "grpId": 1,
@@ -1664,6 +2859,30 @@
   },
   {
     "grpId": 1,
+    "name": "Sprite Dragon",
+    "manaCost": "{U}{R}",
+    "power": "1",
+    "toughness": "1",
+    "types": "Creature",
+    "subtypes": "Faerie Dragon",
+    "rulesText": "Flying, haste\nWhenever you cast a noncreature spell, put a +1/+1 counter on Sprite Dragon.",
+    "mechanicHelp": [
+      {
+        "keyword": "Flying",
+        "title": "Flying",
+        "description": "This creature can't be blocked except by creatures with flying or reach.",
+        "version": 1
+      },
+      {
+        "keyword": "Haste",
+        "title": "Haste",
+        "description": "This creature can attack and {T} as soon as it comes under your control.",
+        "version": 1
+      }
+    ]
+  },
+  {
+    "grpId": 1,
     "name": "Starfield Shepherd",
     "manaCost": "{3}{W}{W}",
     "power": "3",
@@ -1694,6 +2913,24 @@
     "types": "Land",
     "subtypes": "Island Mountain",
     "rulesText": "({T}: Add {U} or {R}.)\nAs Steam Vents enters, you may pay 2 life. If you don't, it enters tapped."
+  },
+  {
+    "grpId": 1,
+    "name": "Steel Hellkite",
+    "manaCost": "{6}",
+    "power": "5",
+    "toughness": "5",
+    "types": "Artifact Creature",
+    "subtypes": "Dragon",
+    "rulesText": "Flying\n{2}: Steel Hellkite gets +1/+0 until end of turn.\n{X}: Destroy each nonland permanent with mana value X whose controller was dealt combat damage by Steel Hellkite this turn. Activate only once each turn.",
+    "mechanicHelp": [
+      {
+        "keyword": "Flying",
+        "title": "Flying",
+        "description": "This creature can't be blocked except by creatures with flying or reach.",
+        "version": 1
+      }
+    ]
   },
   {
     "grpId": 1,
@@ -1827,6 +3064,42 @@
   },
   {
     "grpId": 1,
+    "name": "Teval, the Balanced Scale",
+    "manaCost": "{1}{B}{G}{U}",
+    "power": "4",
+    "toughness": "4",
+    "types": "Legendary Creature",
+    "subtypes": "Spirit Dragon",
+    "rulesText": "Flying\nWhenever Teval attacks, mill three cards. Then you may return a land card from your graveyard to the battlefield tapped.\nWhenever one or more cards leave your graveyard, create a 2/2 black Zombie Druid creature token.",
+    "mechanicHelp": [
+      {
+        "keyword": "Flying",
+        "title": "Flying",
+        "description": "This creature can't be blocked except by creatures with flying or reach.",
+        "version": 1
+      }
+    ]
+  },
+  {
+    "grpId": 1,
+    "name": "The Gitrog Monster",
+    "manaCost": "{3}{B}{G}",
+    "power": "6",
+    "toughness": "6",
+    "types": "Legendary Creature",
+    "subtypes": "Frog Horror",
+    "rulesText": "Deathtouch\nAt the beginning of your upkeep, sacrifice The Gitrog Monster unless you sacrifice a land.\nYou may play an additional land on each of your turns.\nWhenever one or more land cards are put into your graveyard from anywhere, draw a card.",
+    "mechanicHelp": [
+      {
+        "keyword": "Deathtouch",
+        "title": "Deathtouch",
+        "description": "Any amount of damage this deals to a creature is enough to destroy it.",
+        "version": 1
+      }
+    ]
+  },
+  {
+    "grpId": 1,
     "name": "The Great Synthesis",
     "types": "Enchantment",
     "subtypes": "Saga",
@@ -1838,6 +3111,39 @@
     "types": "Land",
     "subtypes": "Mountain",
     "rulesText": "({T}: Add {R}.)\nThis land enters tapped unless you control an Equipment.\n{4}{R}, {T}: Create a 2/2 red Dwarf creature token. This ability costs {1} less to activate for each Equipment you control. Activate only as a sorcery."
+  },
+  {
+    "grpId": 1,
+    "name": "The One Ring",
+    "manaCost": "{4}",
+    "types": "Legendary Artifact",
+    "rulesText": "Indestructible\nWhen The One Ring enters, if you cast it, you gain protection from everything until your next turn.\nAt the beginning of your upkeep, you lose 1 life for each burden counter on The One Ring.\n{T}: Put a burden counter on The One Ring, then draw a card for each burden counter on The One Ring.",
+    "mechanicHelp": [
+      {
+        "keyword": "Indestructible",
+        "title": "Indestructible",
+        "description": "Effects that say \"destroy\" don't destroy this.",
+        "version": 1
+      }
+    ]
+  },
+  {
+    "grpId": 1,
+    "name": "The Ur-Dragon",
+    "manaCost": "{4}{W}{U}{B}{R}{G}",
+    "power": "10",
+    "toughness": "10",
+    "types": "Legendary Creature",
+    "subtypes": "Dragon Avatar",
+    "rulesText": "Eminence — As long as The Ur-Dragon is in the command zone or on the battlefield, other Dragon spells you cast cost {1} less to cast.\nFlying\nWhenever one or more Dragons you control attack, draw that many cards, then you may put a permanent card from your hand onto the battlefield.",
+    "mechanicHelp": [
+      {
+        "keyword": "Flying",
+        "title": "Flying",
+        "description": "This creature can't be blocked except by creatures with flying or reach.",
+        "version": 1
+      }
+    ]
   },
   {
     "grpId": 1,
@@ -1934,6 +3240,48 @@
   },
   {
     "grpId": 1,
+    "name": "Twinflame Tyrant",
+    "manaCost": "{3}{R}{R}",
+    "power": "3",
+    "toughness": "5",
+    "types": "Creature",
+    "subtypes": "Dragon",
+    "rulesText": "Flying\nIf a source you control would deal damage to an opponent or a permanent an opponent controls, it deals double that damage instead.",
+    "mechanicHelp": [
+      {
+        "keyword": "Flying",
+        "title": "Flying",
+        "description": "This creature can't be blocked except by creatures with flying or reach.",
+        "version": 1
+      }
+    ]
+  },
+  {
+    "grpId": 1,
+    "name": "Tyrant's Familiar",
+    "manaCost": "{5}{R}{R}",
+    "power": "5",
+    "toughness": "5",
+    "types": "Creature",
+    "subtypes": "Dragon",
+    "rulesText": "Flying, haste\nLieutenant — As long as you control your commander, Tyrant's Familiar gets +2/+2 and has \"Whenever Tyrant's Familiar attacks, it deals 7 damage to target creature defending player controls.\"",
+    "mechanicHelp": [
+      {
+        "keyword": "Flying",
+        "title": "Flying",
+        "description": "This creature can't be blocked except by creatures with flying or reach.",
+        "version": 1
+      },
+      {
+        "keyword": "Haste",
+        "title": "Haste",
+        "description": "This creature can attack and {T} as soon as it comes under your control.",
+        "version": 1
+      }
+    ]
+  },
+  {
+    "grpId": 1,
     "name": "Undercity Sewers",
     "types": "Land",
     "subtypes": "Island Swamp",
@@ -1974,6 +3322,48 @@
     "types": "Enchantment Land",
     "subtypes": "Urza's Saga",
     "rulesText": "(As this Saga enters and after your draw step, add a lore counter. Sacrifice after III.)\nI — Urza's Saga gains \"{T}: Add {C}.\"\nII — Urza's Saga gains \"{2}, {T}: Create a 0/0 colorless Construct artifact creature token with 'This token gets +1/+1 for each artifact you control.'\"\nIII — Search your library for an artifact card with mana cost {0} or {1}, put it onto the battlefield, then shuffle."
+  },
+  {
+    "grpId": 1,
+    "name": "Utvara Hellkite",
+    "manaCost": "{6}{R}{R}",
+    "power": "6",
+    "toughness": "6",
+    "types": "Creature",
+    "subtypes": "Dragon",
+    "rulesText": "Flying\nWhenever a Dragon you control attacks, create a 6/6 red Dragon creature token with flying.",
+    "mechanicHelp": [
+      {
+        "keyword": "Flying",
+        "title": "Flying",
+        "description": "This creature can't be blocked except by creatures with flying or reach.",
+        "version": 1
+      }
+    ]
+  },
+  {
+    "grpId": 1,
+    "name": "Valkyrie Harbinger",
+    "manaCost": "{4}{W}{W}",
+    "power": "4",
+    "toughness": "5",
+    "types": "Creature",
+    "subtypes": "Angel Cleric",
+    "rulesText": "Flying, lifelink\nAt the beginning of each end step, if you gained 4 or more life this turn, create a 4/4 white Angel creature token with flying and vigilance.",
+    "mechanicHelp": [
+      {
+        "keyword": "Flying",
+        "title": "Flying",
+        "description": "This creature can't be blocked except by creatures with flying or reach.",
+        "version": 1
+      },
+      {
+        "keyword": "Lifelink",
+        "title": "Lifelink",
+        "description": "Damage dealt by this creature also causes its controller to gain that much life.",
+        "version": 1
+      }
+    ]
   },
   {
     "grpId": 1,
@@ -2025,6 +3415,48 @@
   },
   {
     "grpId": 1,
+    "name": "Warren Instigator",
+    "manaCost": "{R}{R}",
+    "power": "1",
+    "toughness": "1",
+    "types": "Creature",
+    "subtypes": "Goblin Berserker",
+    "rulesText": "Double strike\nWhenever Warren Instigator deals damage to an opponent, you may put a Goblin creature card from your hand onto the battlefield.",
+    "mechanicHelp": [
+      {
+        "keyword": "Double Strike",
+        "title": "Double Strike",
+        "description": "This creature deals both first-strike and regular combat damage.",
+        "version": 1
+      }
+    ]
+  },
+  {
+    "grpId": 1,
+    "name": "Wasitora, Nekoru Queen",
+    "manaCost": "{2}{B}{R}{G}",
+    "power": "5",
+    "toughness": "4",
+    "types": "Legendary Creature",
+    "subtypes": "Cat Dragon",
+    "rulesText": "Flying, trample\nWhenever Wasitora, Nekoru Queen deals combat damage to a player, that player sacrifices a creature. If the player can't, you create a 3/3 black, red, and green Cat Dragon creature token with flying.",
+    "mechanicHelp": [
+      {
+        "keyword": "Flying",
+        "title": "Flying",
+        "description": "This creature can't be blocked except by creatures with flying or reach.",
+        "version": 1
+      },
+      {
+        "keyword": "Trample",
+        "title": "Trample",
+        "description": "This creature can deal excess combat damage to the player or planeswalker it's attacking.",
+        "version": 1
+      }
+    ]
+  },
+  {
+    "grpId": 1,
     "name": "Watery Grave",
     "types": "Land",
     "subtypes": "Island Swamp",
@@ -2052,6 +3484,24 @@
         "description": "This creature deals damage to creatures in the form of -1/-1 counters and to players in the form of poison counters.",
         "version": 1,
         "reminderAt": 13
+      }
+    ]
+  },
+  {
+    "grpId": 1,
+    "name": "Wight of the Reliquary",
+    "manaCost": "{B}{G}",
+    "power": "2",
+    "toughness": "2",
+    "types": "Creature",
+    "subtypes": "Zombie Knight",
+    "rulesText": "Vigilance\nWight of the Reliquary gets +1/+1 for each creature card in your graveyard.\n{T}, Sacrifice another creature: Search your library for a land card, put it onto the battlefield tapped, then shuffle.",
+    "mechanicHelp": [
+      {
+        "keyword": "Vigilance",
+        "title": "Vigilance",
+        "description": "Attacking doesn't cause this creature to tap.",
+        "version": 1
       }
     ]
   },
@@ -2089,11 +3539,47 @@
   },
   {
     "grpId": 1,
+    "name": "Wrathful Red Dragon",
+    "manaCost": "{3}{R}{R}",
+    "power": "5",
+    "toughness": "5",
+    "types": "Creature",
+    "subtypes": "Dragon",
+    "rulesText": "Flying\nWhenever a Dragon you control is dealt damage, it deals that much damage to any target that isn't a Dragon.",
+    "mechanicHelp": [
+      {
+        "keyword": "Flying",
+        "title": "Flying",
+        "description": "This creature can't be blocked except by creatures with flying or reach.",
+        "version": 1
+      }
+    ]
+  },
+  {
+    "grpId": 1,
     "name": "Wrenn and Six",
     "manaCost": "{R}{G}",
     "types": "Legendary Planeswalker",
     "subtypes": "Wrenn",
     "rulesText": "[+1]: Return up to one target land card from your graveyard to your hand.\n[-1]: Wrenn and Six deals 1 damage to any target.\n[-7]: You get an emblem with \"Instant and sorcery cards in your graveyard have retrace.\" (You may cast instant and sorcery cards from your graveyard by discarding a land card in addition to paying their other costs.)"
+  },
+  {
+    "grpId": 1,
+    "name": "Y'shtola, Night's Blessed",
+    "manaCost": "{1}{W}{U}{B}",
+    "power": "2",
+    "toughness": "4",
+    "types": "Legendary Creature",
+    "subtypes": "Cat Warlock",
+    "rulesText": "Vigilance\nAt the beginning of each end step, if a player lost 4 or more life this turn, you draw a card.\nWhenever you cast a noncreature spell with mana value 3 or greater, Y'shtola deals 2 damage to each opponent and you gain 2 life.",
+    "mechanicHelp": [
+      {
+        "keyword": "Vigilance",
+        "title": "Vigilance",
+        "description": "Attacking doesn't cause this creature to tap.",
+        "version": 1
+      }
+    ]
   },
   {
     "grpId": 1,
