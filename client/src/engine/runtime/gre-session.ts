@@ -1630,6 +1630,15 @@ export class GreSessionStore {
       const game = browserHealthGame(config)
       if (game && trackLeave) {
         gameHealth.left(game)
+        // Only the health count: a real concession would wait for an engine that may be stuck.
+        if (
+          this.browserPhase === 'active' &&
+          !this.browserEngine?.diagnostics().failed &&
+          this.store.isBrowserBoardReady &&
+          !this.store.gameOver
+        ) {
+          gameHealth.ended(game, 'conceded', this.store.turnNumber, this.store.matchWaits)
+        }
       }
       if (context && trackLeave) {
         if (this.browserPhase === 'preparing' || this.browserPhase === 'recovering') {

@@ -138,8 +138,8 @@ const gameHealthInputs = z.discriminatedUnion('event', [
     event: z.literal('game.ended'),
     ...page,
     /**
-     * For this player. `conceded`: they gave up. `unknown`: the last messages of a table's game never
-     * came. A page of an older release sends none.
+     * For this player. `conceded`: they gave up, with Concede or with End Match. `unknown`: the last
+     * messages of a table's game never came. A page of an older release sends none.
      */
     result: z.enum(['win', 'loss', 'conceded', 'draw', 'unknown']).optional(),
     turn: z.number().int().min(0).max(MAX_HEALTH_TURN),
