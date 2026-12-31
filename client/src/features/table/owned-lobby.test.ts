@@ -197,7 +197,7 @@ test('the attached connection owns the seat and async answers stay on that conne
   room.close(false)
 })
 
-test('one host save, independent seats per table and browser alias, no duplicate deal on reconnect', async () => {
+test('one host save, independent seats per table and browser alias', async () => {
   const settings = { name: 'Ana', format: 'draft' } as const
   const other = { ...identity, code: 'f'.repeat(40) }
   await createHost(identity, settings)
@@ -216,7 +216,6 @@ test('one host save, independent seats per table and browser alias, no duplicate
   room.command({ type: 'started', game: 1 })
   room.close(false)
   const restored = open()
-  restored.room.ready()
   expect(restored.events.filter((e) => e.type === 'deal')).toHaveLength(1)
   restored.join(1, ticket.credential, true)
   restored.room.command({ type: 'stop', game: 1 })

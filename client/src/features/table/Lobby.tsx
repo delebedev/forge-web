@@ -31,7 +31,7 @@ function minutes(ms: number): string {
 }
 
 /** What the start still waits for, and for whom. */
-export function waitingFor(table: TableState): string {
+export function waitingFor(table: TableState, forwardingUnavailable = false): string {
   const host = table.seats.find((seat) => seat.host)
   if (host && !host.connected) {
     return `Waiting for ${hostName(table)} to reconnect. The table closes after ${minutes(table.hostGraceMs ?? HOST_GRACE_MS)}.`
@@ -51,7 +51,9 @@ export function waitingFor(table: TableState): string {
         ? table.format === 'draft'
           ? 'Open a seat for your opponent.'
           : table.seats.some(({ kind }) => kind === 'open')
-            ? 'Share the invite or add a computer.'
+            ? forwardingUnavailable
+              ? 'You can still add a computer.'
+              : 'Share the invite or add a computer.'
             : 'Open a seat or add a computer.'
         : `${hostName(table)} can open a seat.`
     }`
@@ -96,6 +98,7 @@ export function Lobby({
   table,
   connected,
   hostUnavailable,
+  forwardingUnavailable,
   nearby,
   session,
   onAsk,
@@ -104,6 +107,7 @@ export function Lobby({
   table: TableState
   connected: boolean
   hostUnavailable?: boolean
+  forwardingUnavailable?: boolean
   nearby?: NearbyStatus
   session: TableSession
   onAsk: (what: AskFor) => void
@@ -177,10 +181,17 @@ export function Lobby({
             <span className={styles.kicker}>Private table · {FORMAT_NAMES[table.format]}</span>
             <h1>{title}</h1>
           </div>
-          <div className={styles.invite}>
-            <InviteLink link={`${location.origin}/play/table${location.hash}`} />
-          </div>
+          {!forwardingUnavailable && (
+            <div className={styles.invite}>
+              <InviteLink link={`${location.origin}/play/table${location.hash}`} />
+            </div>
+          )}
         </div>
+      )}
+      {forwardingUnavailable && (
+        <p className={styles.problem} role="alert">
+          The server is unavailable. Your table is still open, but invite links won’t work.
+        </p>
       )}
       {hostUnavailable ? (
         <div className={styles.problem}>
@@ -210,7 +221,7 @@ export function Lobby({
         <div>
           <p className={styles.waiting} role="status">
             {table.startChanged && 'The table changed. '}
-            {waitingFor(table)}
+            {waitingFor(table, forwardingUnavailable)}
           </p>
           {!open && <HostingNote hostName={host ? undefined : hostName(table)} />}
         </div>
@@ -245,7 +256,7 @@ export function Lobby({
           </div>
         )}
       </footer>
-      {!open && !running && connected && nearby && session.tryNearby && (
+      {!open && !running && connected && !forwardingUnavailable && nearby && session.tryNearby && (
         <Nearby nearby={nearby} host={host} connect={session.tryNearby} />
       )}
     </SeatsLayout>
