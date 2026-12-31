@@ -25,7 +25,7 @@ import type {
   SearchPromptView,
   PromptView,
 } from '@engine/state/gre-prompt-types'
-import type { ClientToGREMessage, ManaColor } from '@engine/generated/gre'
+import type { AnnotationInfo, ClientToGREMessage, ManaColor } from '@engine/generated/gre'
 import type { GreTables } from '@engine/state/gre-tables'
 import type {
   DamageAssignerCandidate,
@@ -184,6 +184,7 @@ export type PromptContext = {
   waiting?: boolean
   waitingFor?: 'cancellation' | 'request' | 'confirmation' | 'state' | null
   tables: GreTables
+  persistentAnnotations: Iterable<AnnotationInfo>
   cardMeta: Map<number, CardMeta>
   viewerSeatId: number
 }

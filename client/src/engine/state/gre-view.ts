@@ -1,5 +1,5 @@
 import { PROMPT_IDS } from '@engine/generated/prompt-catalog'
-import { optionalDecisionQuestion } from './optional-decision'
+import { optionalDecisionQuestion, pendingLandEntry } from './optional-decision'
 import { playerLabel } from './gre-constants'
 import { abilityLead } from './ability-text'
 import { castingOptionLabel, costChoiceLabel, zoneTypeLabel } from './gre-labels'
@@ -33,6 +33,7 @@ import {
   type CastingTimeOptionReq,
   type ManaColor,
   type GREToClientMessage,
+  type AnnotationInfo,
   type ModalOption,
   type ModalReq,
   type Target,
@@ -59,6 +60,7 @@ export function optionalActionPresentation(
   tables: GreTables,
   cardMeta: Map<number, CardMeta>,
   viewerSeatId = 1,
+  persistentAnnotations: Iterable<AnnotationInfo> = [],
 ): OptionalActionPresentation {
   const request = message.optionalActionMessage ?? {}
   const visible = (id: number) => visiblePromptObject(tables.objects.get(id), tables, viewerSeatId)
@@ -94,7 +96,10 @@ export function optionalActionPresentation(
     }
   }
 
-  const question = optionalDecisionQuestion(message, name, sourceName)
+  const question = optionalDecisionQuestion(message, name, sourceName, () => {
+    const id = pendingLandEntry(message, tables, persistentAnnotations, viewerSeatId)
+    return id == null ? undefined : name(id) || 'Play land'
+  })
   if (question) {
     return {
       ...question,

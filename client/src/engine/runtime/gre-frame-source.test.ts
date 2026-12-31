@@ -17,18 +17,24 @@ import { applyGsmToTables } from '@engine/state/gre-tables'
 import type { CardMeta } from '@engine/state/gre-view-types'
 import {
   ActionType,
+  AnnotationType,
   AutoPassOption,
+  CardType,
   ClientMessageType,
   GameStage,
   GameStateType,
   GREMessageType,
   MatchState,
   GameObjectType,
+  OptionResponse,
+  ParameterType,
+  Visibility,
   ZoneType,
   type GREToClientMessage,
   type SettingsMessage,
   type Action,
 } from '@engine/generated/gre'
+import { PROMPT_IDS } from '@engine/generated/prompt-catalog'
 import { hasPlayOf } from '@engine/priority/priority-derive'
 
 /**
@@ -1384,6 +1390,83 @@ test('a live prompt response keeps the request game state after a later GSM', as
   const response = await decodeMessage('ClientToGREMessage', expectBytes(wrapper['payload']))
   expect(response).toMatchObject({ gameStateId: 40, respId: 41 })
 })
+
+test.each([true, false])(
+  'land entry names the incoming face and sends the chosen response (%s)',
+  async (pay) => {
+    const store = await freshStore()
+    const source = new FakeSource()
+    source.canSend = true
+    store.attachSource(source)
+    store.seedCardMeta(
+      new Map([
+        [42, { grpId: 42, name: 'Sink into Stupor' }],
+        [43, { grpId: 43, name: 'Soporific Springs' }],
+      ]),
+    )
+    const request: GREToClientMessage = {
+      type: GREMessageType.OptionalActionMessage,
+      gameStateId: 40,
+      msgId: 41,
+      optionalActionMessage: { sourceId: 7001 },
+      prompt: {
+        promptId: PROMPT_IDS.OPTIONAL_PAY_3_LIFE,
+        parameters: [{ parameterName: 'CardId', type: ParameterType.Number, numberValue: 102 }],
+      },
+    }
+    source.sink!.onBatch({
+      byteLength: 0,
+      messages: [
+        fullGameState(40, {
+          zones: [{ ...HAND_ZONE, objectInstanceIds: [101] }],
+          gameObjects: [
+            {
+              instanceId: 101,
+              grpId: 42,
+              zoneId: HAND_ZONE.zoneId,
+              visibility: Visibility.Private,
+              viewers: [1],
+            },
+            {
+              instanceId: 102,
+              grpId: 43,
+              type: GameObjectType.Card,
+              visibility: Visibility.Public,
+              cardTypes: [CardType.Land],
+            },
+          ],
+          persistentAnnotations: [
+            {
+              id: 3,
+              affectorId: 7001,
+              affectedIds: [102],
+              type: [AnnotationType.ReplacementEffect],
+              details: [{ key: 'ReplacementSourceZcid', valueInt32: [101] }],
+            },
+          ],
+        }),
+        { ...request, optionalActionMessage: { sourceId: 7002 } },
+      ],
+    })
+    expect(store.prompt).toMatchObject({
+      message: 'Pay 3 life?',
+      choiceLabels: { accept: 'Pay 3 life', decline: 'Don’t pay' },
+    })
+    source.sink!.onBatch({ byteLength: 0, messages: [request] })
+    expect(store.prompt).toMatchObject({
+      message: 'Soporific Springs',
+      result: 'Enters tapped unless you pay 3 life.',
+      choiceLabels: { accept: 'Pay 3 life', decline: 'Enter tapped' },
+    })
+    expect(await choiceControls(store, 'optionalAction').respond(pay)).toBe(true)
+    const wrapper = await decodeMessage('ClientToMatchServiceMessage', source.sent[0]!)
+    const response = await decodeMessage('ClientToGREMessage', expectBytes(wrapper['payload']))
+    expect(response).toMatchObject({
+      respId: 41,
+      optionalResp: { response: pay ? OptionResponse.AllowYes : OptionResponse.CancelNo },
+    })
+  },
+)
 
 for (const encoding of [false, true]) {
   test(`new priority retires a live optional request ${encoding ? 'during encoding' : 'without a response'}`, async () => {

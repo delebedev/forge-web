@@ -29,6 +29,7 @@ import type { CardMeta } from '@engine/state/gre-view-types'
 import {
   GREMessageType,
   PlayerStatus,
+  type AnnotationInfo,
   type ClientToGREMessage,
   type GREToClientMessage,
 } from '@engine/generated/gre'
@@ -37,6 +38,7 @@ export interface GreDispatchHost {
   gameStateId(): number
   cardMeta(): Map<number, CardMeta>
   tables(): GreTables
+  persistentAnnotations(): Iterable<AnnotationInfo>
   viewerSeatId(): number
   isSpectatorMode(): boolean
   canRespond(): boolean
@@ -90,11 +92,7 @@ export class GreDispatch {
   private interactionGeneration = 0
   private respondingInteraction: { interactionKey: number; delivered: boolean } | null = null
 
-  private host: GreDispatchHost
-
-  constructor(host: GreDispatchHost) {
-    this.host = host
-  }
+  constructor(private readonly host: GreDispatchHost) {}
 
   /** Fixed wire composition; each family owns its request-specific interpretation. */
   applyFamilyRequest(message: GREToClientMessage): void {
@@ -221,6 +219,7 @@ export class GreDispatch {
         this.family != null,
       waitingFor: this.family?.cancelling ? 'cancellation' : (this.family?.continuing ?? null),
       tables: this.host.tables(),
+      persistentAnnotations: this.host.persistentAnnotations(),
       cardMeta: this.host.cardMeta(),
       viewerSeatId: this.host.viewerSeatId(),
     }

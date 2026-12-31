@@ -1,6 +1,52 @@
-import { CardMechanicType, ParameterType, type GREToClientMessage } from '../generated/gre'
+import {
+  AnnotationType,
+  CardMechanicType,
+  CardType,
+  GameObjectType,
+  ParameterType,
+  Visibility,
+  type AnnotationInfo,
+  type GREToClientMessage,
+} from '../generated/gre'
 import { OPTIONAL_PROMPTS } from '../generated/prompt-catalog'
-import { promptCardId } from './gre-tables'
+import { annotationDetailInt, annotationHasType, annotationVisibleToViewer } from './gre-records'
+import { promptCardId, type GreTables } from './gre-tables'
+
+/** The pre-entry object has the incoming face. The old instance still shows the hand face. */
+export function pendingLandEntry(
+  message: GREToClientMessage,
+  tables: GreTables,
+  persistentAnnotations: Iterable<AnnotationInfo>,
+  viewerSeatId: number,
+): number | undefined {
+  const id = promptCardId(message.prompt)
+  const sourceId = message.optionalActionMessage?.sourceId
+  if (!id || !sourceId) {
+    return
+  }
+  const incoming = tables.objects.get(id)
+  if (
+    incoming?.type !== GameObjectType.Card ||
+    incoming.visibility !== Visibility.Public ||
+    incoming.isFacedown ||
+    incoming.zoneId ||
+    !incoming.cardTypes?.includes(CardType.Land)
+  ) {
+    return
+  }
+  for (const row of persistentAnnotations) {
+    if (
+      row.affectorId === sourceId &&
+      row.affectedIds?.length === 1 &&
+      row.affectedIds[0] === id &&
+      annotationHasType(row, AnnotationType.ReplacementEffect) &&
+      annotationVisibleToViewer(row, viewerSeatId) &&
+      annotationDetailInt(row, 'ReplacementSourceZcid') > 0
+    ) {
+      return id
+    }
+  }
+}
 
 /** A numeric CardId in slot two can be a count or a recipient. The untap step uses slot one. */
 export function decodeOptionalDecision(message: GREToClientMessage) {
@@ -69,6 +115,7 @@ export function optionalDecisionQuestion(
   message: GREToClientMessage,
   visibleName: (id: number) => string | undefined,
   sourceName: string,
+  enteringLand?: () => string | undefined,
 ):
   | {
       title: string
@@ -180,9 +227,18 @@ export function optionalDecisionQuestion(
       const action = `Gain ${decision.amount} life`
       return question(`${action}?`, action, 'Don’t gain life')
     }
-    case 'payLife':
+    case 'payLife': {
+      const action = `Pay ${decision.amount} life`
+      const land = enteringLand?.()
+      return land
+        ? {
+            ...question(land, action, 'Enter tapped'),
+            detail: `Enters tapped unless you pay ${decision.amount} life.`,
+          }
+        : question(`${action}?`, action, 'Don’t pay')
+    }
     case 'payEnergy': {
-      const action = `Pay ${decision.amount} ${decision.kind === 'payLife' ? 'life' : 'energy'}`
+      const action = `Pay ${decision.amount} energy`
       return question(`${action}?`, action, 'Don’t pay')
     }
     case 'draw':
