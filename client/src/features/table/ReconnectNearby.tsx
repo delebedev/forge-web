@@ -92,7 +92,7 @@ function PairScreens({
     }
   }
   function fail() {
-    attempt.current?.close()
+    attempt.current?.close('failed')
     setStep('failed')
   }
 
@@ -103,7 +103,7 @@ function PairScreens({
           scan={(text) => attempt.current?.scan(text)}
           onClose={onClose}
           onFailure={() => {
-            attempt.current?.close()
+            attempt.current?.close('camera')
             setStep('denied')
           }}
         />

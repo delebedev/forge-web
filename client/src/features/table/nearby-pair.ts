@@ -1,3 +1,4 @@
+import { nearbyHealth } from '@engine/runtime/game-health'
 import { NearbyChannel } from './nearby-channel'
 import { CodeReader, makeCode, readCode, type PairSeat, type ScannedCode } from './nearby-code'
 
@@ -11,6 +12,7 @@ export type StartPair = (
 export type AdoptNearbyChannel = (channel: NearbyChannel) => boolean
 
 interface Exchange {
+  purpose: 'join' | 'return'
   host: boolean
   show(progress: PairProgress): void
   read(text: string): { code?: ScannedCode; hint?: string }
@@ -32,11 +34,17 @@ export class NearbyExchange {
   private offered = false
   private scanning = true
   private stopped = false
+  private connected = false
+  private readonly started = Date.now()
 
   constructor(on: Exchange) {
     this.on = on
     this.adopt = on.adopt
-    this.timer = setTimeout(this.fail, EXCHANGE_MS)
+    this.timer = setTimeout(() => {
+      this.close('timeout')
+      this.on.show('failed')
+    }, EXCHANGE_MS)
+    globalThis.addEventListener?.('pagehide', this.hide)
     if (on.host) {
       try {
         this.start().offer()
@@ -44,6 +52,12 @@ export class NearbyExchange {
         this.fail()
       }
     }
+  }
+
+  /** The page can go without an unmount. One the browser kept offers a new try. */
+  private readonly hide = () => {
+    this.close()
+    this.on.show('failed')
   }
 
   private start() {
@@ -63,6 +77,7 @@ export class NearbyExchange {
     }
     // Adoption can make the table publish synchronously and dismiss the scanner.
     this.channel = undefined
+    this.connected = true
     try {
       if (this.adopt?.(channel)) {
         return this.close()
@@ -119,14 +134,25 @@ export class NearbyExchange {
 
   private readonly fail = () => {
     if (!this.stopped) {
-      this.close()
+      this.close('failed')
       this.on.show('failed')
     }
   }
 
-  close() {
+  close(
+    result: 'connected' | 'camera' | 'timeout' | 'failed' | 'cancelled' = this.connected
+      ? 'connected'
+      : 'cancelled',
+  ) {
+    if (!this.stopped) {
+      const { purpose, host } = this.on
+      const role = host ? 'host' : 'guest'
+      const scanned = !this.scanning
+      nearbyHealth({ event: 'nearby.pair', purpose, role, scanned, result }, this.started)
+    }
     this.stopped = true
     clearTimeout(this.timer)
+    globalThis.removeEventListener?.('pagehide', this.hide)
     this.channel?.close()
     this.channel = undefined
   }
@@ -143,6 +169,7 @@ export class NearbyPair extends NearbyExchange {
     const reader = new CodeReader()
     let offer: string | undefined
     super({
+      purpose: 'return',
       host,
       show,
       adopt,

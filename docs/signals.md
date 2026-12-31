@@ -163,3 +163,28 @@ At a table each person's page sends its own messages, so four people at one tabl
 - No failure: a connection that comes back, a restart the table survives, a table its host closes, a
   game its host stops, an old invite, a full table, and anything that happens in the lobby.
 - `max_wait_ms` ends with the game's next message, since the next decision may be another person's.
+- `route` is how a guest's page reaches the host: `direct` between the two browsers, or `forwarded` by
+  our server. Every game message of a guest at a table its host's browser owns has the latest one.
+  `game.ready` by `route` is the share of direct play, and `game.failed` by `route` compares how often
+  each breaks.
+
+## Nearby
+
+These say where a guest gets stuck on the way to a seat. Each has `elapsed_ms`, at most an hour.
+
+- `nearby.pair`: one side of a two-way scan ended, so a scan that works sends one from each `role`.
+  `purpose` is `join` or `return`. `scanned` means that this side read the other's whole code, and
+  `connected` that the table took the connection. Closing the scanner is `cancelled`.
+- `nearby.seat`: a guest's wait for their seat ended, `seated`, `failed` or `left`. `purpose` is `join`
+  for a new seat, `return` for a saved one on a fresh page, and `reconnect` after this page lost its
+  connection, with the lost route as `previous`. `in_game` tells a running game from a lobby. A reload
+  during the wait is a `left`, then a `return`, or a `join` again if the guest never had the seat. `failed` includes an old invite and a full table.
+- `nearby.upgrade`: a guest's try to go from forwarded to direct ended. `fallback` keeps the forwarded
+  route, `interrupted` means that the try ended first: the route was lost, the guest left or closed
+  the page, or the table ended. No message says that a guest never tried.
+
+From a seat to the first move, read the [guest's game](analytics.md#games-at-a-table) in Umami:
+`game-start` is the first board and `game-first-action` the first move.
+
+A message sent without internet is lost, like every other. Pairing and play in a room with no
+internet are therefore not counted. The messages have no key that joins two of them.

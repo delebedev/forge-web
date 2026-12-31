@@ -40,8 +40,12 @@ const gates = z
   .optional()
   .catch(undefined)
 
+const route = z.enum(['direct', 'forwarded']).optional()
+
 const page = {
   ...browser,
+  /** How a guest's page reaches the host's table. Missing on any other page. */
+  route,
   /** `unknown`: the page never reached the table it was opened for. */
   game_type: z.enum(['constructed', 'commander', 'puzzle', 'draft', 'sealed', 'unknown']),
   /**
@@ -104,6 +108,8 @@ const matchId = z
   .regex(/^browser-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/)
 
 const waits = z.number().int().min(0).max(MAX_HEALTH_WAITS).optional()
+
+const nearby = { ...browser, elapsed_ms: ms }
 
 /** Every field is a number, a value from a fixed list, or an id of a fixed shape. */
 const gameHealthInputs = z.discriminatedUnion('event', [
@@ -205,6 +211,34 @@ const gameHealthInputs = z.discriminatedUnion('event', [
         'exception',
       ])
       .optional(),
+  }),
+  /** One side of a two-way scan ended. */
+  z.strictObject({
+    event: z.literal('nearby.pair'),
+    ...nearby,
+    role: z.enum(['host', 'guest']),
+    purpose: z.enum(['join', 'return']),
+    /** This side read the other's whole code. */
+    scanned: z.boolean(),
+    result: z.enum(['connected', 'camera', 'timeout', 'failed', 'cancelled']),
+  }),
+  /** A guest's try to move from the forwarded route to a direct one ended. */
+  z.strictObject({
+    event: z.literal('nearby.upgrade'),
+    ...nearby,
+    result: z.enum(['direct', 'fallback', 'interrupted']),
+  }),
+  /** A guest's wait for their seat ended. */
+  z.strictObject({
+    event: z.literal('nearby.seat'),
+    ...nearby,
+    purpose: z.enum(['join', 'return', 'reconnect']),
+    result: z.enum(['seated', 'failed', 'left']),
+    /** Only with `seated`. */
+    route,
+    in_game: z.boolean().optional(),
+    /** Only with `reconnect`: the route that was lost. */
+    previous: route,
   }),
   /** This browser cannot run the engine, once per page load. */
   z.strictObject({

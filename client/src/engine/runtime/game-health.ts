@@ -39,7 +39,10 @@ export type HealthGame = {
   matchId?: string | undefined
   gameType: string
   size: GameSize | undefined
+  /** A table's connection, read when a message is sent: a guest's route can change mid-game. */
+  link?: { readonly route?: GuestRoute } | undefined
 }
+export type GuestRoute = 'direct' | 'forwarded'
 
 /** The release on which this tab last lost a game; a reload keeps it. */
 const LOST_ON = 'forgeweb:health:lost-on'
@@ -122,6 +125,18 @@ export function unsupportedBrowserHealth(
   send: (message: object) => void = sendGameHealth,
 ): void {
   send({ event: 'browser.unsupported', ...browserFields(), capability })
+}
+
+type NearbyOutcome<T = GameHealthMessage> = T extends { event: `nearby.${string}` }
+  ? Omit<T, keyof ReturnType<typeof browserFields> | 'elapsed_ms'>
+  : never
+
+export function nearbyHealth(outcome: NearbyOutcome, started: number): void {
+  gameHealth.send({
+    ...outcome,
+    ...browserFields(),
+    elapsed_ms: bounded(Date.now() - started, MAX_HEALTH_MS),
+  })
 }
 
 /**
@@ -333,13 +348,14 @@ export class GameHealth {
   }
 
   private report(game: HealthGame, outcome: object): void {
-    const { size } = this.table && this.table.statsId === game.statsId ? this.table : game
+    const { size, link } = this.table && this.table.statsId === game.statsId ? this.table : game
     this.send({
       ...featureGates.forGame(game.statsId).message(),
       ...outcome,
       ...browserFields(),
       game_type: game.gameType,
       ...size,
+      ...(link?.route && { route: link.route }),
     })
   }
 }

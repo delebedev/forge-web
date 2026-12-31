@@ -8,6 +8,7 @@ import {
   type TableCommand,
 } from '@contract/table-wire'
 import { z } from 'zod'
+import { nearbyHealth, type GuestRoute } from '@engine/runtime/game-health'
 import type { NearbyChannel } from './nearby-channel'
 import { offerNearbyInvite, type StartInvite } from './nearby-invite'
 import { NearbyPair, type StartPair } from './nearby-pair'
@@ -26,7 +27,7 @@ import {
   guestTicket,
   type GuestTicket,
 } from './owned-save'
-import { seatReleased, type CreateTableFn, type TableLinkEnd } from './session'
+import { seatReleased, type CreateTableFn, type NearbyStatus, type TableLinkEnd } from './session'
 import { forgetHostGame } from './table-host'
 import {
   readTablePacket,
@@ -84,6 +85,12 @@ export class OwnedLink {
   private link?: NearbyLink
   private host?: OwnedLobby
   private guest?: GuestTicket
+  /** A guest's latest one, kept after a loss for the message about it. */
+  route?: GuestRoute
+  /** The seat this guest waits for, and since when. */
+  private waiting?: { purpose: 'join' | 'return' | 'reconnect'; previous?: GuestRoute; at: number }
+  private leaving = false
+  private upgrading?: number
   private release?: () => void
   private clearing?: Promise<void>
 
@@ -124,6 +131,8 @@ export class OwnedLink {
     }
     const link = this.guestLink(ticket)
     if (link.resume(channel) === undefined || !link.send(FORWARD_HOST, lobbyBytes(ticket))) {
+      // The scan already tells of this failure.
+      this.waiting = undefined
       this.close()
       return false
     }
@@ -223,6 +232,7 @@ export class OwnedLink {
   }
 
   private async openGuest(generation: number) {
+    this.waiting = { purpose: 'join', at: Date.now() }
     const ticket = await guestTicket(this.code, this.as)
     if (generation !== this.generation) {
       return
@@ -232,8 +242,15 @@ export class OwnedLink {
 
   private guestLink(ticket: GuestTicket) {
     this.guest = ticket
+    this.waiting = {
+      purpose: ticket.confirmed ? 'return' : 'join',
+      at: this.waiting?.at ?? Date.now(),
+    }
     const link = new NearbyLink(this.code, undefined, {
-      nearby: this.on.nearby,
+      nearby: (status) => {
+        this.upgrade(status?.state)
+        this.on.nearby?.(status)
+      },
       canAnswer: () => false,
       ready: () => {
         link.send(FORWARD_HOST, lobbyBytes(ticket))
@@ -241,11 +258,48 @@ export class OwnedLink {
       joined: () => {},
       left: () => {},
       packet: (_, data) => this.receive(ticket, data),
-      retrying: this.on.retrying,
+      retrying: (away) => {
+        if (!this.leaving) {
+          this.waiting ??= { purpose: 'reconnect', previous: this.route, at: Date.now() }
+        }
+        this.on.retrying(away)
+      },
       over: (reason) => this.end(reason),
     })
     this.link = link
     return link
+  }
+
+  private upgrade(state?: NearbyStatus['state']) {
+    if (state === 'connecting') {
+      this.upgrading ??= Date.now()
+      return
+    }
+    if (state === 'direct') {
+      this.route = state
+    }
+    if (this.upgrading !== undefined) {
+      const result = state === 'direct' || state === 'fallback' ? state : 'interrupted'
+      nearbyHealth({ event: 'nearby.upgrade', result }, this.upgrading)
+      this.upgrading = undefined
+    }
+  }
+
+  /** Left while cut off. The link only returns to tell the host. */
+  giveUp() {
+    this.leaving = true
+    this.waited({ result: 'left' })
+  }
+
+  private waited(
+    outcome:
+      { result: 'failed' | 'left' } | { result: 'seated'; route: GuestRoute; in_game: boolean },
+  ) {
+    if (this.waiting) {
+      const { at, ...seat } = this.waiting
+      this.waiting = undefined
+      nearbyHealth({ event: 'nearby.seat', ...seat, ...outcome }, at)
+    }
   }
 
   private receive(ticket: GuestTicket, data: Uint8Array<ArrayBuffer>) {
@@ -262,6 +316,8 @@ export class OwnedLink {
           return this.end('protocol')
         }
         this.link?.allow(!!nearby)
+        this.route = this.link?.direct ? 'direct' : 'forwarded'
+        this.waited({ result: 'seated', route: this.route, in_game: table.stage !== 'lobby' })
         confirmSeat(this.code, this.as, ticket)
         rememberGame(this.code, this.as, table)
         this.on.event({ type: 'table', table })
@@ -309,6 +365,7 @@ export class OwnedLink {
   }
 
   private end(reason: TableLinkEnd) {
+    this.waited({ result: reason === 'left' ? 'left' : 'failed' })
     if (this.guest && seatReleased(reason)) {
       forgetSeat(this.code, this.as, this.guest)
     }
@@ -322,6 +379,8 @@ export class OwnedLink {
 
   /** An unmount or reload leaves the save and seat available for a fresh page. */
   close() {
+    this.waited({ result: 'left' })
+    this.upgrade()
     this.generation++
     this.host?.close(false)
     this.host = undefined

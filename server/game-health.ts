@@ -19,6 +19,9 @@ const TITLES: Record<GameHealthMessage['event'], string> = {
   'game.vanished': 'Game vanished',
   'deck.import': 'Deck import',
   'browser.unsupported': 'Browser unsupported',
+  'nearby.pair': 'Nearby pairing',
+  'nearby.upgrade': 'Nearby upgrade',
+  'nearby.seat': 'Nearby seat',
 }
 
 const log = new Logger('forge.web.server.GameHealth')

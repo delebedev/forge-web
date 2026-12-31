@@ -97,6 +97,9 @@ export class TableRoom implements TableSession {
       },
       page,
     )
+    if (this.link instanceof OwnedLink) {
+      this.health.link = this.link
+    }
     if (this.link instanceof OwnedLink && cameraPairingSupported()) {
       const saved = savedGuest()
       if (saved?.code === code && saved.as === as) {
@@ -420,6 +423,9 @@ export class TableRoom implements TableSession {
     if (this.view.link === 'open') {
       this.sayGoodbye()
       return
+    }
+    if (this.link instanceof OwnedLink) {
+      this.link.giveUp()
     }
     // The table must hear it, or it waits for somebody who will not return.
     this.host.dispose()

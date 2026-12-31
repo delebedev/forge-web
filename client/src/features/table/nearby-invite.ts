@@ -25,6 +25,7 @@ export function offerNearbyInvite(
   const reader = new CodeReader('FNA1')
   const id = newCodeId()
   return new NearbyExchange({
+    purpose: 'join',
     host: true,
     show,
     adopt,
@@ -41,6 +42,7 @@ export function scanNearbyInvite(
   const reader = new CodeReader('FNO1')
   let offerId = ''
   return new NearbyExchange({
+    purpose: 'join',
     host: false,
     show,
     read: (text) => reader.read(text),

@@ -145,8 +145,11 @@ afterEach(() => {
   for (const message of sent) {
     const refused = REFUSALS.some((reason) => reason === message['reason'])
     const fields = FIELDS[String(message['event'])]!.filter((f) => !refused || f !== 'device_id')
-    // Only a page that runs the engine says how it started.
+    // Only a page that runs the engine says how it started, and only a guest's names a route.
     const listed = fields.filter((f) => f !== 'engine' || message['engine'] !== undefined)
+    if (message['route']) {
+      listed.push('route')
+    }
     expect(Object.keys(message).sort()).toEqual(listed.sort())
     const checked = GameHealthInputSchema.safeParse({ ...message, page_release: 'abcdef1' })
     expect(checked.error?.issues).toBeUndefined()
@@ -632,6 +635,20 @@ test('each deck import result is told once per page, with nothing about the list
     expect(GameHealthInputSchema.safeParse(known).success).toBe(true)
     expect(Object.keys(message).filter((key) => key !== 'reason')).toEqual(common)
   }
+})
+
+test('a game tells the route its guest has when the message is sent', () => {
+  const link: { route?: 'direct' | 'forwarded' } = {}
+  const game = { statsId: 'routed', matchId: MATCH, gameType: 'commander', size, link }
+  gameHealth.launching(game)
+  link.route = 'direct'
+  gameHealth.ready(game)
+  link.route = 'forwarded'
+  gameHealth.failed(game, 'connection')
+  expect(sent.map(({ event, route }) => [event, route])).toEqual([
+    ['game.ready', 'direct'],
+    ['game.failed', 'forwarded'],
+  ])
 })
 
 test('ready says whether the engine was running, or started from saved or downloaded files', () => {
