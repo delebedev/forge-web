@@ -4,6 +4,7 @@ import java.io.File;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import org.teavm.diagnostics.DefaultProblemTextConsumer;
@@ -49,6 +50,8 @@ public final class WasmCompile {
         // debugging, and Firefox warns that TeaVM writes an invalid function index into it.
         tool.setObfuscated(!Boolean.getBoolean("forge.wasm.names"));
         tool.setDebugInformationGenerated(false);
+        // What HeapImage's numbers mean in this module.
+        System.setProperty("forge.wasm.heapImageNotes", new File(out, "heap-image.tsv").getPath());
         tool.setLog(new ConsoleTeaVMToolLog(false));
         long started = System.currentTimeMillis();
         try {
@@ -89,6 +92,7 @@ public final class WasmCompile {
             System.exit(1);
         }
         File module = new File(out, args[3]);
+        exportFunctionTable(module.toPath());
         File gzip = new File(out, args[3] + ".gz");
         try (java.io.InputStream in = new java.io.FileInputStream(module);
                 java.util.zip.GZIPOutputStream zip = new java.util.zip.GZIPOutputStream(new java.io.FileOutputStream(gzip), 1 << 16) {
@@ -101,5 +105,60 @@ public final class WasmCompile {
             Files.copy(loader, new File(out, "engine-wasm-runtime.js").toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
         }
         System.out.printf("teavm: %s %d bytes, gzip %d bytes%n", args[3], module.length(), gzip.length());
+    }
+
+    /**
+     * Exports the module's function table as {@code heapImage.functions}, for the host side of
+     * {@link forge.web.wasm.shim.HeapImage}; TeaVM can write a table but not export one.
+     */
+    static void exportFunctionTable(Path module) throws IOException {
+        byte[] bytes = Files.readAllBytes(module);
+        boolean table = false;
+        for (int at = 8; at < bytes.length;) {
+            int section = bytes[at];
+            int[] size = leb(bytes, at + 1);
+            int end = size[1] + size[0];
+            table |= section == 4;
+            if (section == 7 && table) {
+                int[] count = leb(bytes, size[1]);
+                byte[] name = "heapImage.functions".getBytes(java.nio.charset.StandardCharsets.UTF_8);
+                var body = new java.io.ByteArrayOutputStream();
+                body.write(leb(count[0] + 1));
+                body.write(bytes, count[1], end - count[1]);
+                body.write(name.length);
+                body.write(name);
+                body.write(1);
+                body.write(0);
+                try (var output = new java.io.BufferedOutputStream(Files.newOutputStream(module))) {
+                    output.write(bytes, 0, at + 1);
+                    output.write(leb(body.size()));
+                    body.writeTo(output);
+                    output.write(bytes, end, bytes.length - end);
+                }
+                return;
+            }
+            at = end;
+        }
+    }
+
+    /** The number at {@code at} and the position after it. */
+    private static int[] leb(byte[] bytes, int at) {
+        int value = 0;
+        for (int shift = 0;; shift += 7) {
+            byte b = bytes[at++];
+            value |= (b & 0x7f) << shift;
+            if (b >= 0) {
+                return new int[] {value, at};
+            }
+        }
+    }
+
+    private static byte[] leb(int value) {
+        var out = new java.io.ByteArrayOutputStream();
+        for (; (value & ~0x7f) != 0; value >>>= 7) {
+            out.write(value | 0x80);
+        }
+        out.write(value);
+        return out.toByteArray();
     }
 }

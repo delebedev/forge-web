@@ -214,10 +214,7 @@ object BrowserRuntime {
             if (!replayAiCuts) {
                 AITimeoutTracker.journalCuts(recordCut)
             } else {
-                AITimeoutTracker.replayCuts(
-                    recordCut,
-                    aiCuts.split(',').filter { it.isNotBlank() }.map { it.trim().toLong() }.toLongArray(),
-                )
+                AITimeoutTracker.replayCuts(recordCut, cutNumbers(aiCuts))
             }
             val variant = gameType.trim().lowercase()
             require(variant == "constructed" || variant == "commander" || variant == "draft" || variant == "puzzle") {
@@ -293,6 +290,9 @@ object BrowserRuntime {
             }
             json.encodeToString(launched.response)
         }
+
+    private fun cutNumbers(aiCuts: String): LongArray =
+        aiCuts.split(',').filter { it.isNotBlank() }.map { it.trim().toLong() }.toLongArray()
 
     @kotlinx.serialization.Serializable
     internal data class StartRejected(val deckRejected: BrowserDecks.Rejection)
@@ -435,6 +435,17 @@ object BrowserRuntime {
     /** Where the match's random stream stands, as [receive] answers it; for a replay that stops at a request. */
     @JvmStatic
     fun randomPosition(): String = guarded { position().toString() }
+
+    /**
+     * For a match restored from a copy of its engine: repeats the AI cuts recorded after the copy, as [start] does,
+     * until [liveAiClock]. [aiCuts] may hold the match's earlier cuts too.
+     */
+    @JvmStatic
+    fun replayAiCuts(aiCuts: String): String =
+        guarded {
+            AITimeoutTracker.replayCutsFromHere(cutNumbers(aiCuts))
+            "ok"
+        }
 
     /**
      * Ends a replay started with recorded `aiCuts`: from here the clock cuts the AI again, and each cut is reported.

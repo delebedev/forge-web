@@ -1,6 +1,7 @@
 import { describe, expect, spyOn, test } from 'bun:test'
 import type { BrowserFailureDiagnostic } from './analytics'
 import * as Sentry from '@sentry/react'
+import { featureGates } from '@shared/release/feature-gates'
 import {
   ReportBudget,
   reportBrowserFailure,
@@ -277,6 +278,7 @@ test('an error report carries the session traffic, so operator sessions can be t
 })
 
 test('every error report carries the browser and OS, not the user agent', () => {
+  using _gates = spyOn(featureGates, 'tags').mockReturnValue({})
   const userAgent =
     'Mozilla/5.0 (iPhone; CPU iPhone OS 18_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.2 Mobile/15E148 Safari/604.1'
   const event = sanitizeReportingEvent(

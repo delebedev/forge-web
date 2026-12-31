@@ -10,6 +10,11 @@ import protobuf from 'protobufjs'
 
 import messagesDescriptor from '../../client/src/engine/generated/messages.json' with { type: 'json' }
 import type { EngineExports } from '../../client/src/engine/worker/wasm-worker/engine-module'
+import {
+  engineImageHost,
+  loadEngineImage,
+  saveEngineImage,
+} from '../../client/src/engine/worker/wasm-worker/heap-image.ts'
 
 export type EngineEvent = { event: string; data: string }
 
@@ -26,7 +31,14 @@ export type WasmEngine = EngineExports & {
 type TeaVMGlobal = {
   TeaVM: {
     wasmGC: {
-      load(src: Uint8Array): Promise<{ exports: WasmEngine }>
+      load(
+        src: Uint8Array,
+        options?: {
+          installImports(
+            imports: Parameters<ReturnType<typeof engineImageHost>['install']>[0],
+          ): void
+        },
+      ): Promise<{ exports: WasmEngine; instance: WebAssembly.Instance }>
     }
   }
 }
@@ -69,7 +81,12 @@ export class NodeEngine {
     this.engine = engine
   }
 
-  static async load(moduleDir: string, catalogDir: string): Promise<NodeEngine> {
+  /** With `images`, the engine can be copied and can take a copy over, as in a worker started so. */
+  static async load(
+    moduleDir: string,
+    catalogDir: string,
+    { images = false } = {},
+  ): Promise<NodeEngine> {
     const loadStarted = performance.now()
     await import(pathToFileURL(path.resolve(moduleDir, 'engine-wasm-runtime.js')).href)
     const module = path.resolve(moduleDir, 'engine-wasm.wasm')
@@ -77,7 +94,14 @@ export class NodeEngine {
     const bytes = existsSync(module)
       ? readFileSync(module)
       : gunzipSync(readFileSync(`${module}.gz`))
-    const { exports } = await (globalThis as unknown as TeaVMGlobal).TeaVM.wasmGC.load(bytes)
+    const host = engineImageHost(images)
+    const { exports, instance } = await (globalThis as unknown as TeaVMGlobal).TeaVM.wasmGC.load(
+      bytes,
+      { installImports: (imports) => host.install(imports) },
+    )
+    if (images) {
+      host.attach(instance)
+    }
     exports.main([])
     const node = new NodeEngine(exports)
     exports.setListener(
@@ -110,22 +134,41 @@ export class NodeEngine {
       }
     }
     const initializeStarted = performance.now()
-    node.catalogVersion = await exports.initialize(
-      files.archive[0],
-      `/files/browser-engine/${manifest.archive.sha256}`,
-      files.index[0],
-      manifest.archive.sha256,
-      true,
-      files.cardNames[0],
-    )
-    node.timings.initializeMs = performance.now() - initializeStarted
-    for (const [virtual] of Object.values(files)) {
-      exports.removeFile(virtual)
+    const initialize = async () => {
+      node.catalogVersion = await exports.initialize(
+        files.archive[0],
+        `/files/browser-engine/${manifest.archive.sha256}`,
+        files.index[0],
+        manifest.archive.sha256,
+        true,
+        files.cardNames[0],
+      )
+      for (const [virtual] of Object.values(files)) {
+        exports.removeFile(virtual)
+      }
     }
+    await (images ? host.start(exports, initialize) : initialize())
+    node.timings.initializeMs = performance.now() - initializeStarted
     if (!node.catalogVersion) {
       throw new Error(`Catalog initialization failed: ${failure}`)
     }
     return node
+  }
+
+  /** Hands everything this engine holds to `next`, a fresh one, which goes on in its place. */
+  moveTo(next: NodeEngine) {
+    const copy = saveEngineImage(this.engine)
+    if ('refused' in copy) {
+      throw new Error(copy.refused)
+    }
+    loadEngineImage(next.engine, copy.image)
+    next.onEvent = this.onEvent
+    next.onFrame = this.onFrame
+    const left = () => {
+      next.onEvent('error', 'the engine that was copied went on')
+    }
+    this.onEvent = left
+    this.onFrame = left
   }
 }
 
@@ -172,6 +215,11 @@ export interface GameSpec {
   framesAfterAiTimeout?: number
   /** End the game, as completed, at the first frame of a later turn, keeping the frames before it. */
   untilTurn?: number
+  /**
+   * Before each of these inputs, counted from 1, move the match to the engine `to` answers. With `aiCuts`, as a page
+   * resumes it: the copy is of a live game, and the new engine is told the cuts the game recorded.
+   */
+  move?: { before: number[]; to: () => Promise<NodeEngine>; aiCuts?: number[] }
 }
 
 export interface GameRun {
@@ -365,7 +413,7 @@ function bootstrapMessages(matchId: string, seat: number): Uint8Array[] {
 
 /** Plays one game through `start` and `receive` and resolves when the engine reports the result. */
 export async function playGame(node: NodeEngine, spec: GameSpec): Promise<GameRun> {
-  const { engine } = node
+  let { engine } = node
   const run: GameRun = {
     frames: [],
     guestFrames: [],
@@ -389,8 +437,22 @@ export async function playGame(node: NodeEngine, spec: GameSpec): Promise<GameRu
     settle = resolve
   })
   let pending = Promise.resolve()
+  let sent = 0
   const send = (payload: string, seat = 1) => {
     pending = pending.then(async () => {
+      if (spec.move?.before.includes(++sent)) {
+        const next = await spec.move.to()
+        const { aiCuts } = spec.move
+        if (aiCuts) {
+          await engine.liveAiClock()
+        }
+        node.moveTo(next)
+        node = next
+        engine = next.engine
+        if (aiCuts) {
+          await engine.replayAiCuts(aiCuts.join(','))
+        }
+      }
       const bytes = Buffer.from(payload, 'base64')
       await engine.receive(new Int8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength), seat)
     })
@@ -526,3 +588,13 @@ export async function playGame(node: NodeEngine, spec: GameSpec): Promise<GameRu
 }
 
 export const framesDigest = (frames: string[]) => sha256(Buffer.from(frames.join('\n')))
+
+/** The first frame two runs differ at, or -1. */
+export function firstDifference(a: string[], b: string[]): number {
+  for (let i = 0; i < Math.max(a.length, b.length); i++) {
+    if (a[i] !== b[i]) {
+      return i
+    }
+  }
+  return -1
+}

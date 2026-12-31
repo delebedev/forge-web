@@ -59,6 +59,27 @@ public class ShimTransformer implements ResourceTransformer {
         cn.accept(w);
         return w.toByteArray();
     }
+    /** System.nanoTime goes on from a loaded {@link HeapImage}'s time; the host's own clock starts again in each worker. */
+    static byte[] patchNanoTime(byte[] res) {
+        ClassReader reader = new ClassReader(res);
+        ClassWriter w = new ClassWriter(reader, ClassWriter.COMPUTE_MAXS);
+        int before = hits;
+        reader.accept(new ClassVisitor(Opcodes.ASM9, w) {
+            @Override public MethodVisitor visitMethod(int a, String n, String d, String s, String[] e) {
+                return new MethodVisitor(Opcodes.ASM9, super.visitMethod(a, n, d, s, e)) {
+                    @Override public void visitMethodInsn(int op, String owner, String mn, String md, boolean itf) {
+                        super.visitMethodInsn(op, owner, mn, md, itf);
+                        if (owner.equals("org/teavm/jso/browser/Performance") && mn.equals("now")) {
+                            hits++;
+                            super.visitMethodInsn(Opcodes.INVOKESTATIC, "forge/web/wasm/shim/HeapImage", "time", "(D)D", false);
+                        }
+                    }
+                };
+            }
+        }, 0);
+        if (hits == before) throw new IllegalStateException("System.nanoTime no longer reads Performance.now");
+        return w.toByteArray();
+    }
     /** Adds JDK-compatible nextInt(int) to TRandom (TeaVM inherits a different algorithm from RandomGenerator). */
     static byte[] patchRandom(byte[] res) {
         try (java.io.InputStream in = ShimTransformer.class.getResourceAsStream("/forge/web/wasm/shim/RandomTemplate.class")) {
@@ -154,6 +175,7 @@ public class ShimTransformer implements ResourceTransformer {
             }
         }
         if (name.equals("org/teavm/classlib/java/util/TRandom.class")) return patchRandom(res);
+        if (name.equals("org/teavm/classlib/java/lang/TSystem.class")) return patchNanoTime(res);
         if (name.equals("forge/game/keyword/KeywordInstance.class")) {
             // TeaVM 0.17.1 fills KeywordInstance's vtable slot with the interface's abstract getTitle and fails to emit it.
             org.objectweb.asm.tree.ClassNode cn = new org.objectweb.asm.tree.ClassNode();

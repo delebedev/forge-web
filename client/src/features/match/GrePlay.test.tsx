@@ -91,6 +91,13 @@ test('an embedded puzzle leaves loading, the objective and options to its host',
   }
 })
 
+test('a game that came back without its last moves says so', () => {
+  const render = (short: boolean) =>
+    renderToStaticMarkup(<GrePlay browserPhase="active" browserSteppedBack={short} />)
+  expect(render(true)).toContain('couldn’t save your latest choices')
+  expect(render(false)).not.toContain('Game recovered')
+})
+
 test('a private table keeps its options available before the deal', () => {
   const html = renderToStaticMarkup(
     <GrePlay browserPhase="active" privateTable={{ controls: <button>Leave table</button> }} />,

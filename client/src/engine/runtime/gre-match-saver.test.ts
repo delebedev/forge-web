@@ -1,5 +1,5 @@
 import { memoryStorage, replaceBrowserStorage } from '@shared/testing/storage-failures'
-import { afterEach, beforeEach, describe, expect, it, spyOn } from 'bun:test'
+import { afterEach, beforeEach, describe, expect, it, mock, spyOn } from 'bun:test'
 import * as analytics from '@shared/observability/analytics'
 import { buildBootstrapMessages } from '@engine/wire/gre-bootstrap'
 import { buildGreWrapper } from '@engine/wire/gre-proto'
@@ -8,7 +8,11 @@ import { commitRebuiltSave, GreMatchSaver } from './gre-match-saver'
 import { BrowserReplayCollector } from '@engine/replay/browser-replay-collector'
 import { RESYNC } from '@engine/worker/browser-match-recovery'
 import { FrameChain } from '@engine/worker/frame-chain'
+import { localStore } from '@shared/browser-storage'
+import { copiesOver } from './match-copies'
+import * as copies from './match-copies'
 import { MemorySavedMatches } from './saved-match'
+import { isSaveShort } from './saved-match-retirement'
 import { savedPlan } from './saved-match-plan'
 
 const config = {
@@ -24,7 +28,11 @@ const config = {
 const request = { type: 30, msgId: 5, gameStateId: 4, systemSeatIds: [1] } as GREToClientMessage
 
 const spies: { mockRestore(): void }[] = []
-afterEach(() => spies.splice(0).forEach((spy) => spy.mockRestore()))
+afterEach(() => {
+  spies.splice(0).forEach((spy) => spy.mockRestore())
+  localStore.removeItem('forge:gre:copying')
+  localStore.removeItem('forge:gre:saveShort')
+})
 
 it('commits the full input stream after the replay collector runs out of room for board frames', async () => {
   const storage = new MemorySavedMatches()
@@ -243,4 +251,126 @@ it('shows the turn reached before the next answer without changing the checkpoin
   saver.framesFolded([frame])
   await saver.settled()
   expect(await storage.load()).toMatchObject({ turn: 3, checkpoint: null, inputs: [] })
+})
+
+describe('a copy beside the moves', () => {
+  const copy = { engineBuild: 'engine-a', image: new Uint8Array([1]), tape: [], random: 0 }
+  const move = (state: number) =>
+    buildGreWrapper({
+      type: 15,
+      gameStateId: state,
+      performActionResp: { actions: [{ actionType: 5 }] },
+    })
+  const calm = () => new Promise((resolve) => setTimeout(resolve, 400))
+  const until = async (done: () => boolean) => {
+    while (!done()) {
+      await Bun.sleep(10)
+    }
+  }
+  const full = () => new DOMException('full', 'QuotaExceededError')
+
+  async function playing(storage: MemorySavedMatches, ready = () => storage.copy !== null) {
+    const saver = new GreMatchSaver(storage)
+    const take = mock(async () => copy)
+    saver.sourceAttached(config)
+    saver.copyWith(take, true)
+    await until(ready)
+    await saver.settled()
+    return { saver, take }
+  }
+
+  it('gives its room to a move that does not fit, and is the last of that match', async () => {
+    const storage = new MemorySavedMatches()
+    const append = storage.append.bind(storage)
+    storage.append = async (...args) => {
+      if (storage.copy) {
+        throw full()
+      }
+      await append(...args)
+    }
+    const { saver, take } = await playing(storage)
+    const moves = [await move(2), await move(3)]
+    moves.forEach((bytes) => saver.framesSent(bytes))
+    await saver.settled()
+    expect((await storage.load())?.inputs).toEqual(moves)
+    expect(storage.copy).toBeNull()
+    expect(await isSaveShort(storage, 'attempt-1')).toBe(false)
+    const turn = { gameStateMessage: { turnInfo: { turnNumber: 2 } } } as GREToClientMessage
+    saver.framesFolded([turn], true)
+    await calm()
+    expect(take).toHaveBeenCalledTimes(1)
+    expect(copiesOver('stats-attempt-1')).toBe(true)
+  })
+
+  it('marks the save as short when the move does not fit without it either', async () => {
+    const resume = spyOn(analytics, 'trackGameResume').mockImplementation(() => {})
+    spies.push(resume)
+    const storage = new MemorySavedMatches()
+    const { saver } = await playing(storage)
+    storage.append = () => Promise.reject(full())
+    saver.framesSent(await move(2))
+    await saver.settled()
+    expect(storage.copy).toBeNull()
+    expect(await isSaveShort(storage, 'attempt-1')).toBe(true)
+    expect(resume).toHaveBeenCalledWith('save-failed', expect.anything(), expect.anything())
+  })
+
+  it('drops a copy still being packed when a move needs the room', async () => {
+    const pack = copies.packCopy
+    let packed: (() => void) | undefined
+    spies.push(
+      spyOn(copies, 'packCopy').mockImplementation(async (made) => {
+        await new Promise<void>((resolve) => (packed = resolve))
+        return pack(made)
+      }),
+    )
+    const storage = new MemorySavedMatches()
+    const { saver } = await playing(storage, () => packed !== undefined)
+    spyOn(storage, 'append').mockRejectedValueOnce(full())
+    const bytes = await move(2)
+    saver.framesSent(bytes)
+    await saver.settled()
+    packed!()
+    await calm()
+    await saver.settled()
+    expect((await storage.load())?.inputs).toEqual([bytes])
+    expect(storage.copy).toBeNull()
+    expect(copiesOver('stats-attempt-1')).toBe(true)
+  })
+
+  it('marks the save as short only once it lacks a move', async () => {
+    spies.push(spyOn(analytics, 'trackGameResume').mockImplementation(() => {}))
+    const storage = new MemorySavedMatches()
+    const saver = new GreMatchSaver(storage)
+    saver.sourceAttached(config)
+    saver.framesFolded([request])
+    await saver.settled()
+    storage.update = () => Promise.reject(full())
+    const answer = await buildGreWrapper({ type: 15, gameStateId: 4, respId: 5 })
+    saver.framesSent(answer)
+    await saver.settled()
+    expect((await storage.load())?.inputs).toEqual([answer])
+    expect(await isSaveShort(storage, 'attempt-1')).toBe(false)
+    saver.framesSent(await move(6))
+    expect(await isSaveShort(storage, 'attempt-1')).toBe(true)
+  })
+
+  it('never keeps a move waiting while it is written', async () => {
+    const storage = new MemorySavedMatches()
+    let writing = false
+    storage.saveCopy = (_attempt: string, _copy: unknown, signal?: AbortSignal) =>
+      new Promise<void>((_, reject) => {
+        writing = true
+        signal?.addEventListener('abort', () => reject(signal.reason as Error))
+      })
+    const saver = new GreMatchSaver(storage)
+    saver.sourceAttached(config)
+    saver.copyWith(async () => copy, true)
+    await until(() => writing)
+    const bytes = await move(2)
+    saver.framesSent(bytes)
+    await saver.settled()
+    expect((await storage.load())?.inputs).toEqual([bytes])
+    expect(copiesOver('stats-attempt-1')).toBe(false)
+  })
 })

@@ -10,6 +10,14 @@
 // promise of a string, `""` for a failure it has reported as `error`. A command promise rejects
 // only when the module itself fails (a trap).
 
+import {
+  engineImageHost,
+  loadEngineImage,
+  saveEngineImage,
+  type EngineImage,
+  type ImageExports,
+} from './heap-image'
+
 /** The module's exports the worker calls, as `WasmEngine.java` declares them. */
 export type EngineExports = {
   main(args: string[]): void
@@ -43,6 +51,7 @@ export type EngineExports = {
     aiCuts: string,
     additionalDecks: string,
   ): Promise<string>
+  replayAiCuts(aiCuts: string): Promise<string>
   liveAiClock(): Promise<string>
   randomPosition(): Promise<string>
   receive(payload: Int8Array, seat: number): Promise<string>
@@ -58,7 +67,7 @@ export type EngineExports = {
   advice(seat: number): Promise<string>
   close(): Promise<string>
   memory(): Promise<string>
-}
+} & ImageExports
 
 type CommandExport = {
   [N in keyof EngineExports]-?: EngineExports[N] extends (...args: never[]) => Promise<string>
@@ -73,7 +82,15 @@ export type EngineCall = {
 
 declare global {
   var TeaVM:
-    { wasmGC: { load(bytes: Uint8Array): Promise<{ exports: EngineExports }> } } | undefined
+    | {
+        wasmGC: {
+          load(
+            bytes: Uint8Array,
+            options?: { installImports(imports: Record<string, Record<string, unknown>>): void },
+          ): Promise<{ exports: EngineExports; instance: WebAssembly.Instance }>
+        }
+      }
+    | undefined
 }
 
 export type EngineFrame = { matchId: string; seat: number; payload: Uint8Array }
@@ -86,22 +103,35 @@ export type EngineModule = {
   failureDiagnostic(): string
   /** Whether the module has trapped. */
   trapped(): boolean
+  /** Runs the engine's `initialize`, so that afterwards every instance holds the same (see `heap-image.ts`). */
+  starting<T>(initialize: () => Promise<T>): Promise<T>
+  /** Copies the engine as it stands between two commands, or says why it cannot. A failure is a trap. */
+  saveImage(): EngineImage
+  /** Goes on from a copy, in place of `start`. A failure is a trap. */
+  loadImage(image: Uint8Array): void
 }
 
 /**
  * Loads and starts the module. Events go to `onEvent`; each frame to `onFrame`, its payload a
- * Uint8Array that owns its buffer.
+ * Uint8Array that owns its buffer. Only with `images` can the engine be copied or take a copy over.
  */
 export async function instantiateEngine(
   moduleBytes: Uint8Array,
   onEvent: (event: string, data: string) => void,
   onFrame: (frame: EngineFrame) => void,
   printingLookup?: (name: string, set: string, number: string) => number,
+  images = false,
 ): Promise<EngineModule> {
   if (typeof globalThis.TeaVM?.wasmGC?.load !== 'function') {
     throw new Error('The Wasm engine loader did not define TeaVM')
   }
-  const { exports: engine } = await globalThis.TeaVM.wasmGC.load(moduleBytes)
+  const host = engineImageHost(images)
+  const { exports: engine, instance } = await globalThis.TeaVM.wasmGC.load(moduleBytes, {
+    installImports: host.install,
+  })
+  if (images) {
+    host.attach(instance)
+  }
   engine.main([])
   if (printingLookup) {
     engine.setPrintingLookup?.(printingLookup)
@@ -118,6 +148,14 @@ export async function instantiateEngine(
   // Nothing can run after a trap, so every later command fails with the same cause instead of
   // entering a broken module.
   let trap: { error: unknown } | null = null
+  const orTrap = <T>(run: () => T): T => {
+    try {
+      return run()
+    } catch (error) {
+      trap = { error }
+      throw error
+    }
+  }
   return {
     async call(name, ...args) {
       const run = engine[name] as (...values: unknown[]) => Promise<string>
@@ -138,5 +176,13 @@ export async function instantiateEngine(
     removeFile: (path) => engine.removeFile(path),
     failureDiagnostic: () => engine.failureDiagnostic(),
     trapped: () => trap !== null,
+    starting: (initialize) => host.start(engine, initialize),
+    saveImage: () => {
+      if (trap) {
+        throw trap.error
+      }
+      return orTrap(() => saveEngineImage(engine))
+    },
+    loadImage: (image) => orTrap(() => loadEngineImage(engine, image)),
   }
 }

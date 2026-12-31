@@ -24,6 +24,7 @@ import {
   type GameWaits,
   type HealthGame,
 } from './game-health'
+import { copiesGate, copyFields } from './match-copies'
 import { liveMatchMarkers, type LiveMatchMarkers } from './browser-match-marker'
 import type { GreStoreObserver } from './gre-store-events'
 import { attemptVisibility } from './page-visibility'
@@ -286,6 +287,7 @@ export class GameAnalytics implements Required<
         ? { aiTimeouts: this.aiTimeoutsIn(this.matchId), ...attemptVisibility.snapshot() }
         : {}),
       board: this.boardWeight,
+      copies: copyFields(this.gameContext.statsId),
     })
     this.liveMatches.clear(this.gameContext.attemptId)
     if (this.challengeId) {
@@ -313,7 +315,11 @@ export class GameAnalytics implements Required<
       return
     }
     this.firstAction = true
-    trackGameFirstAction({ ...this.gameContext, actionType })
+    trackGameFirstAction({
+      ...this.gameContext,
+      actionType,
+      gate: copiesGate(this.gameContext.statsId),
+    })
   }
 
   turnReached(turn: number): void {

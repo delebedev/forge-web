@@ -58,6 +58,7 @@ export function MatchRoute() {
         browserProgress={session.browserProgress}
         browserError={session.browserError}
         browserRecovered={session.browserRecovered}
+        browserSteppedBack={session.browserSteppedBack}
         browserRecoveryFailed={session.browserRecoveryFailed}
         onRecoverBrowser={
           session.browserRecoveryAvailable ? () => greSession.recoverBrowser() : undefined

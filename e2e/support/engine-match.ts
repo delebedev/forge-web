@@ -95,11 +95,16 @@ export async function playOne(page: Page): Promise<void> {
   await horizon(page)
 }
 
-export async function startGame(page: Page, game: GameStart): Promise<void> {
+/** Our own traffic has every feature gate off: a test of one starts its game with an empty `query`. */
+export async function startGame(
+  page: Page,
+  game: GameStart,
+  query = '?traffic=smoke',
+): Promise<void> {
   if ('puzzle' in game) {
-    await page.goto(`/challenge/${game.puzzle}?traffic=smoke`)
+    await page.goto(`/challenge/${game.puzzle}${query}`)
   } else {
-    await page.goto('/play/game?traffic=smoke')
+    await page.goto(`/play/game${query}`)
     await page.getByRole('button', { name: game.format, exact: true }).click()
     if (game.format === 'Constructed') {
       await page.getByRole('button', { name: 'Boros Burn 60 cards' }).click()

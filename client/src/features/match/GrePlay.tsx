@@ -62,6 +62,7 @@ export function GrePlay({
   onRecoverBrowser,
   onReloadPage,
   browserRecovered = false,
+  browserSteppedBack = false,
   browserRecoveryFailed = false,
   browserPhase = 'idle',
   browserProgress,
@@ -93,6 +94,7 @@ export function GrePlay({
   /** The live engine refused this page as older; reloads it to continue the start. */
   onReloadPage?: () => void
   browserRecovered?: boolean
+  browserSteppedBack?: boolean
   browserRecoveryFailed?: boolean
   browserPhase?: GreSessionSnapshot['browserPhase'] | 'opening-puzzle'
   browserProgress?: GreSessionSnapshot['browserProgress']
@@ -125,7 +127,8 @@ export function GrePlay({
     browserPhase === 'recovering'
   const priorityState = usePrioritySnapshot()
   const [acknowledgedRecovery, setAcknowledgedRecovery] = useState('')
-  const showRecoveryNotice = browserRecovered && acknowledgedRecovery !== initialConfig?.matchId
+  const showRecoveryNotice =
+    (browserRecovered || browserSteppedBack) && acknowledgedRecovery !== initialConfig?.matchId
 
   const interactive = !spectator
   const sessionActive =
@@ -523,7 +526,12 @@ export function GrePlay({
         {showRecoveryNotice && browserPhase === 'active' && (
           <section className={styles.launchError} role="status">
             <strong>Game recovered</strong>
-            <p>Last choice undone. Review the board, then continue.</p>
+            <p>
+              {browserSteppedBack
+                ? 'This browser couldn’t save your latest choices, so they are undone.'
+                : 'Last choice undone.'}{' '}
+              Review the board, then continue.
+            </p>
             <button
               type="button"
               onClick={() => setAcknowledgedRecovery(initialConfig?.matchId ?? '')}

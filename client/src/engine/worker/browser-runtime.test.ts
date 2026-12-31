@@ -11,6 +11,7 @@ import {
 } from '../testing/runtime-worker'
 import {
   desktopBrowser,
+  deviceClass,
   ENGINE_RUNTIME,
   faultyWasmCastVersion,
   selectEngineRuntime,
@@ -108,6 +109,27 @@ describe('engine runtime selection', () => {
       desktopBrowser({ userAgent: chrome.replace('Chrome/131.0.0.0 ', ''), maxTouchPoints: 5 }),
     ).toBe(false)
   })
+
+  it.each([
+    ['iPhone', 'iPhone; CPU iPhone OS 26_0 like Mac OS X', 5, [393, 852], 'phone'],
+    [
+      'iPhone asking for desktop sites',
+      'Macintosh; Intel Mac OS X 10_15_7',
+      5,
+      [393, 852],
+      'phone',
+    ],
+    ['Android phone', 'Linux; Android 16; Pixel 9', 5, [412, 915], 'phone'],
+    ['iPad, which says it is a Mac', 'Macintosh; Intel Mac OS X 10_15_7', 5, [820, 1180], 'tablet'],
+    ['Android tablet', 'Linux; Android 16; Pixel Tablet', 5, [1280, 800], 'tablet'],
+    ['desktop', 'Macintosh; Intel Mac OS X 10_15_7', 0, [1728, 1117], 'desktop'],
+  ] as const)(
+    'tells a phone from a tablet: %s',
+    (_name, system, touch, [width, height], device) => {
+      const nav = { userAgent: `Mozilla/5.0 (${system})`, maxTouchPoints: touch }
+      expect(deviceClass(nav, { width, height })).toBe(device)
+    },
+  )
 
   it('detects WasmGC with exception handling by validating a probe module', () => {
     expect(wasmEngineSupported()).toBe(true)

@@ -28,6 +28,11 @@ import { GameReleases } from './game-releases'
 import { buildBootstrapMessages } from '@engine/wire/gre-bootstrap'
 import { buildGreWrapper } from '@engine/wire/gre-proto'
 import { LiveRelease, liveRelease } from '@shared/release/live-release'
+import { localStore } from '@shared/browser-storage'
+import type { GateAnswer, GateName } from '@contract/feature-gates'
+import { featureGates, GateAnswers } from '@shared/release/feature-gates'
+import { copiesOver, endCopies, packCopy } from './match-copies'
+import { MatchReopenings } from './match-reopenings'
 import { MemorySavedMatches, SAVED_MATCH_TTL_MS, type SavedMatch } from './saved-match'
 
 let greStore: GreStore
@@ -121,6 +126,86 @@ it('replaces browser metadata and state when starting another browser game', asy
     expect(greStore.hand[0]?.name).not.toBe('Browser card')
   } finally {
     session.clear()
+  }
+})
+
+it('asks once per match whether to copy its engine, and replaces one of the other kind', async () => {
+  const navigate = spyOn(router, 'reactNavigate').mockImplementation(() => {})
+  const connect = spyOn(greStore, 'connectSource').mockImplementation(() => {})
+  let copies = true
+  let asked = 0
+  const engines: { images: boolean; dispose: ReturnType<typeof mock<() => void>> }[] = []
+  const session = new GreSessionStore(
+    null,
+    (_events, _release, plain = false) => {
+      const engine = {
+        images: !plain,
+        releaseId: 'engine-a',
+        checkDecklist: async () => ({}),
+        createMatch: async () => ({
+          matchId: 'match-1',
+          source: { isOpen: true, interrupted: new AbortController().signal },
+        }),
+        copyMatch: async () => ({ refused: 'busy' }),
+        dispose: mock(() => {}),
+      }
+      engines.push(engine)
+      return engine as unknown as BrowserEngine
+    },
+    {
+      store: greStore,
+      reportFailure,
+      release: { reloadBeforeStart: () => false, reload: () => true },
+      copies: (config) => {
+        asked++
+        return copies && !config?.privateMatch
+      },
+    },
+  )
+  const play = async (extra: object) => {
+    session.startBrowser({
+      gameType: 'constructed',
+      seat1Deck: '60 Forest',
+      seat2Deck: '60 Forest',
+    })
+    Object.assign(session.config!, extra)
+    asked = 0
+    await session.connectBrowser(session.config!)
+    expect(asked).toBe(1)
+    return engines.at(-1)!.images
+  }
+  try {
+    // The deck check left an engine that can.
+    await session.checkDecklist('60 Forest', 'constructed', false)
+    expect(await play({})).toBe(true)
+    expect(engines).toHaveLength(1)
+    endCopies('stats-broken', 'not-kept')
+    expect(await play({ attemptId: 'broken' })).toBe(false)
+    expect(engines[0]!.dispose).toHaveBeenCalled()
+    expect(await play({})).toBe(true)
+    expect(await play({ privateMatch: true })).toBe(false)
+    // Turned off between a deck check, which starts the engine, and the game.
+    session.clear()
+    await session.checkDecklist('60 Forest', 'constructed', false)
+    expect(engines.at(-1)!.images).toBe(true)
+    copies = false
+    const checked = engines.at(-1)!
+    expect(await play({})).toBe(false)
+    expect(checked.dispose).toHaveBeenCalled()
+    // While they are off, a deck check starts the engine the game then keeps.
+    session.clear()
+    await session.checkDecklist('60 Forest', 'constructed', false)
+    const started = engines.length
+    expect(await play({})).toBe(false)
+    expect(engines).toHaveLength(started)
+    // And on again.
+    copies = true
+    expect(await play({})).toBe(true)
+  } finally {
+    localStore.removeItem('forge:gre:copying')
+    session.clear()
+    navigate.mockRestore()
+    connect.mockRestore()
   }
 })
 
@@ -2634,21 +2719,33 @@ describe('resuming a saved browser match', () => {
     it('stops the third page load, keeps the save and offers Try again', async () => {
       const f = dying()
       const original = structuredClone(f.saved.saved)
+      const given = (answer: GateAnswer) =>
+        new GateAnswers<GateName>(new Map([['match_copies', { on: false, sent: answer }]]))
+      const gates = spyOn(featureGates, 'forGame').mockReturnValue(given('on'))
+      spies.push(gates)
       await f.load()
       expect(f.events()).toEqual([
         expect.objectContaining({ outcome: 'started', reopened: 0, players: 4, boardObjects: 5 }),
       ])
+      // The page that finds the dead one tells what that one was given.
+      gates.mockReturnValue(given('off'))
       await f.load()
       expect(f.events()).toEqual([
         expect.objectContaining({
           outcome: 'unfinished',
+          gate: { gate_match_copies: 'on' },
           via: 'reload',
           reason: 'page-died',
           reopened: 0,
           step: 'replay',
           inputsDone: 3,
         }),
-        expect.objectContaining({ outcome: 'started', reopened: 1, pageDied: true }),
+        expect.objectContaining({
+          outcome: 'started',
+          reopened: 1,
+          pageDied: true,
+          gate: { gate_match_copies: 'off' },
+        }),
       ])
       const third = await f.load()
       expect(f.replay).toHaveBeenCalledTimes(2)
@@ -3444,7 +3541,10 @@ describe('resuming a saved browser match', () => {
     }
   })
 
-  it('a rebuild disposes the engine it replaces', async () => {
+  it.each([
+    ['', false],
+    [', and says that the save lacks moves', true],
+  ])('a rebuild disposes the engine it replaces%s', async (_name, short) => {
     path = '/play/game'
     const navigate = spyOn(router, 'reactNavigate').mockImplementation(() => {})
     const replay = spyOn(recovery, 'replayBrowserMatch').mockResolvedValue(replayed())
@@ -3478,12 +3578,155 @@ describe('resuming a saved browser match', () => {
     ;(session as unknown as { browserEngine: unknown }).browserEngine = idle
 
     const statsId = analytics.statsId(saved.saved!.config)!
+    if (short) {
+      // As after a whole-browser kill: only the save itself still says it.
+      await saved.markShort(saved.saved!.attemptId)
+    }
     expect(await session.resumeSaved(saved.saved, 'offer')).toBe(true)
+    expect(session.snapshot().browserSteppedBack).toBe(short)
+    localStore.removeItem('forge:gre:saveShort')
     expect(session.config?.attemptId).not.toBe(config.attemptId)
     expect(analytics.statsId(session.config!)).toBe(statsId)
     expect(engines).toHaveLength(2)
     expect(engines[0]!.disposed).toBe(true)
     expect(engines[1]!.disposed).toBe(false)
+    session.clear()
+  })
+
+  it.each([
+    ['resumes from the copy of the engine', '', ['restore'], { engineCopy: 'used' }],
+    [
+      'replays in another engine when the copy does not load',
+      'restore',
+      ['restore', 'create'],
+      { engineCopy: 'load-failed' },
+    ],
+    [
+      'replays in another engine when the copy leads elsewhere',
+      'replay',
+      ['restore', 'create'],
+      { engineCopy: 'replay-failed', copyReason: 'state-differs' },
+    ],
+    [
+      'leaves the copy alone after a resume that failed',
+      'before',
+      ['create'],
+      { engineCopy: 'after-failure' },
+    ],
+    [
+      'replays in another engine when the copy takes too long',
+      'late',
+      ['restore', 'create'],
+      { engineCopy: 'timeout' },
+    ],
+    ['says when the save has no copy', 'absent', ['create'], { engineCopy: 'absent' }],
+    ['leaves the copy alone once copies are off', 'off', ['create'], {}],
+    [
+      'replays when the copy is of another engine',
+      'other-engine',
+      ['create'],
+      { engineCopy: 'other-engine' },
+    ],
+    [
+      'stops when a replayed move kills every engine',
+      'always',
+      ['restore', 'create'],
+      { engineCopy: 'replay-failed', copyReason: 'replay-threw', outcome: 'failed' },
+    ],
+  ])('%s', async (_name, fails, calls, told) => {
+    path = '/play/game'
+    const navigate = spyOn(router, 'reactNavigate').mockImplementation(() => {})
+    const replay = spyOn(recovery, 'replayBrowserMatch').mockResolvedValue(replayed())
+    const connect = spyOn(greStore, 'connectSource').mockImplementation(() => {})
+    const resume = spyOn(analytics, 'trackGameResume').mockImplementation(() => {})
+    spies.push(navigate, replay, connect, resume)
+    if (fails === 'replay') {
+      replay.mockRejectedValueOnce(
+        new recovery.BrowserRecoveryError('Another board.', 'state-differs'),
+      )
+    }
+    if (fails === 'always') {
+      replay.mockRejectedValue(new Error('The engine died'))
+    }
+    const late = new AbortController()
+    if (fails === 'late') {
+      spies.push(spyOn(AbortSignal, 'timeout').mockReturnValue(late.signal))
+    }
+    const seen: string[] = []
+    const engines: { disposed: boolean; images: boolean }[] = []
+    const engine = (_events: unknown, _release: unknown, plain = false) => {
+      const started = async (how: string) => {
+        seen.push(how)
+        if (how === fails) {
+          throw new Error('The engine image does not fit')
+        }
+        if (how === 'restore' && fails === 'late') {
+          late.abort()
+          await new Promise(() => {})
+        }
+        return { matchId: config.matchId, source: openSource() }
+      }
+      const made = {
+        disposed: false,
+        images: !plain,
+        releaseId: 'engine-a',
+        createMatch: () => started('create'),
+        restoreMatch: () => started('restore'),
+        dispose: () => {
+          made.disposed = true
+        },
+        diagnostics: () => ({ failed: false, disposed: false }),
+        fetchCardMeta: () => Promise.resolve(new Map()),
+      }
+      engines.push(made)
+      return made as unknown as BrowserEngine
+    }
+    const saved = new MemorySavedMatches()
+    const original = savedMatch()
+    saved.saved = original
+    if (fails !== 'absent') {
+      saved.copy = await packCopy({
+        engineBuild: fails === 'other-engine' ? 'engine-b' : 'engine-a',
+        image: new Uint8Array([1]),
+        tape: [{ sent: original.inputs[0]! }],
+        random: 0,
+      })
+    }
+    if (fails === 'before') {
+      new MatchReopenings({}).start(config.matchId, original.attemptId, 'reload')('failed')
+    }
+    let asked = 0
+    const session = new GreSessionStore(undefined, engine, {
+      store: greStore,
+      reportFailure,
+      markers: new LiveMatchMarkers(fakeOrigin().page().marker),
+      saved,
+      copies: () => {
+        asked++
+        return fails !== 'off'
+      },
+    })
+    expect(await session.resumeSaved(original, 'offer')).toBe(fails !== 'always')
+    expect(asked).toBe(1)
+    expect(seen).toEqual(calls)
+    const [outcome, , detail] = resume.mock.lastCall!
+    const { engineCopy, copyReason } = detail!
+    expect<Record<string, unknown>>({ outcome, engineCopy, copyReason }).toEqual({
+      engineCopy: undefined,
+      copyReason: undefined,
+      outcome: 'resumed',
+      ...told,
+    })
+    expect(replay.mock.lastCall?.[3].copy == null).toBe(calls.at(-1) === 'create')
+    // The rest of a match whose copy failed plays on an engine that cannot be copied.
+    expect(engines.map(({ images }) => images)).toEqual(
+      ['before', 'off'].includes(fails) ? [false] : calls.map((_, index) => index === 0),
+    )
+    expect(copiesOver(analytics.statsId(config))).toBe(calls.length > 1)
+    localStore.removeItem('forge:gre:copying')
+    expect(engines.map(({ disposed }) => disposed)).toEqual(
+      calls.map((_, index) => index < calls.length - 1 || fails === 'always'),
+    )
     session.clear()
   })
 
@@ -3668,9 +3911,11 @@ describe('resuming a saved browser match', () => {
             await ready()
             return { mainboard: [], sideboard: [], commandZone: [], errors: [] }
           },
-          createMatch: async () => {
+          createMatch: async (
+            ...[, , , , matchId = config.matchId]: Parameters<BrowserEngine['createMatch']>
+          ) => {
             await ready()
-            return { matchId: config.matchId, source: openSource() }
+            return { matchId, source: openSource() }
           },
           diagnostics: () => ({ failed: engine.failed, disposed: false }),
           failureCause: () => null,
@@ -3807,7 +4052,15 @@ describe('resuming a saved browser match', () => {
       )
       // The stopped panel warms the engine that Recover game takes.
       expect(engines).toHaveLength(2)
+      // The game goes on under another match id, and still gets no copies.
+      const stopped = session.config!.matchId!
+      const game = analytics.statsId(session.config!)!
+      endCopies(game, 'not-kept')
       expect(await session.recoverBrowser()).toBe(true)
+      expect(session.config!.matchId).not.toBe(stopped)
+      expect(analytics.statsId(session.config!)).toBe(game)
+      expect(copiesOver(game)).toBe(true)
+      localStore.removeItem('forge:gre:copying')
       expect(ran).toEqual([own, own])
       expect(engines).toHaveLength(2)
       await session.playAgain()
@@ -4212,6 +4465,7 @@ describe('resuming a saved browser match', () => {
         })
         expect(resumeEvents).toHaveBeenCalledTimes(1)
         expect(resumeEvents).toHaveBeenCalledWith('save-failed', expect.anything(), {
+          gate: expect.anything(),
           reason: 'save-failed',
           error: storage === 'read fails' ? 'UnknownError' : 'QuotaExceededError',
         })

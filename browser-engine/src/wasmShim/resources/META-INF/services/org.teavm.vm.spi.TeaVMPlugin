@@ -1,1 +1,2 @@
 forge.web.wasm.shim.ReflectedClasses
+forge.web.wasm.shim.HeapImageGenerator

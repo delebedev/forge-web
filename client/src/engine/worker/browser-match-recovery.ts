@@ -14,6 +14,7 @@ import { ANSWERED_REQUEST_TYPES, DECISION_REQUEST_TYPES } from '@engine/wire/gre
 import { BrowserReplayCollector } from '@engine/replay/browser-replay-collector'
 import type { TranscriptBundle } from '@engine/replay/gre-transcript'
 import type { BrowserEngine, BrowserMatch } from './browser-engine'
+import type { EngineCopy } from './engine-tape'
 import { FrameChain, type FrameCheck } from './frame-chain'
 import type { GreFrameBatch } from '../runtime/gre-frame-source'
 import type { GreStartConfig } from '../runtime/start'
@@ -127,6 +128,12 @@ export function journalPayloads(journal: TranscriptBundle): Uint8Array[] {
  * out. A match that ended before the player's first answer has no target.
  */
 export type ReplayPlan = {
+  /**
+   * An engine that already stands after the inputs before `prefix`; what it sent and was sent until
+   * then comes from its tape. `answerAt` counts the inputs before the target's answer when the tape
+   * holds that answer.
+   */
+  copy?: { engine: EngineCopy; answerAt: number | null }
   verifyReopened?: boolean
   engineBuild: string | undefined
   /** Set only by an admitted saved-solo trial for this exact destination. */
@@ -292,6 +299,7 @@ export async function replayBrowserMatch(
   )
   let hydrating = false
   let sentCount = 0
+  const sentBytes: Uint8Array[] = []
   const history: GREToClientMessage[] = []
   const batches: GreFrameBatch[] = []
   const frames = new FrameChain()
@@ -336,6 +344,7 @@ export async function replayBrowserMatch(
   const send = async (bytes: Uint8Array) => {
     signal.throwIfAborted()
     sentCount++
+    sentBytes.push(bytes)
     collector.outgoing(bytes)
     const random = await engine.sendAndWait(match.source, bytes)
     collector.inputArrived(bytes, random)
@@ -384,12 +393,11 @@ export async function replayBrowserMatch(
     Object.fromEntries(
       Object.entries(message).filter(([field]) => field !== 'gameStateId' && field !== 'msgId'),
     )
-  await replay([RESYNC, ...plan.prefix])
   // The replayed match must stand where the saved one did when the player answered: the same
   // request, state id and board. The answer and later inputs follow before any resync, so they
   // answer the requests they were given.
-  let checkpoint: SavedCheckpoint | null = null
-  if (target) {
+  let checkpoint = null as SavedCheckpoint | null
+  const verify = (target: NonNullable<ReplayPlan['target']>, random: number | undefined) => {
     const check = frames.check()
     // The same engine sent the same bytes. Other bytes can still be the same game: a settings reply
     // at another point of a computer turn renumbers the messages after it. The board then decides.
@@ -427,7 +435,7 @@ export async function replayBrowserMatch(
     // The board shows the visible zones only: a shuffle or an AI's random pick can differ with
     // the board still the same, and would show up turns later. The engine waits for the answer
     // here, so its stream stands where it stood when the answer arrived.
-    if (target.random != null && (await engine.randomPosition()) !== target.random) {
+    if (target.random != null && random !== target.random) {
       throw differs('random-differs')
     }
     // As this page and this engine see it, for the next resume.
@@ -440,6 +448,37 @@ export async function replayBrowserMatch(
       inputCount: sentCount,
     }
   }
+  /** The page's half of a copied engine: all it saw, in the order it saw it. */
+  const rewind = async ({ engine: copy, answerAt }: NonNullable<ReplayPlan['copy']>) => {
+    for (const event of copy.tape) {
+      if ('frame' in event) {
+        match.source.receiveFrame(event.frame)
+        continue
+      }
+      await match.source.flush()
+      assertHealthy()
+      if (target && sentCount === answerAt) {
+        verify(target, event.random)
+      }
+      sentCount++
+      sentBytes.push(event.sent)
+      collector.outgoing(event.sent)
+      collector.inputArrived(event.sent, event.random)
+    }
+    await match.source.flush()
+    assertHealthy()
+    if ((await engine.randomPosition()) !== copy.random) {
+      throw differs('random-differs')
+    }
+    onProgress(++done, total)
+  }
+  if (plan.copy) {
+    await rewind(plan.copy)
+  }
+  await replay(plan.copy ? plan.prefix : [RESYNC, ...plan.prefix])
+  if (target && !checkpoint) {
+    verify(target, target.random == null ? undefined : await engine.randomPosition())
+  }
   const checkpointEnd = history.length
   await replay(plan.tail, crossBuild ? (target?.random ?? undefined) : undefined)
   // The replayed cuts sit where the replay ends: it emits none of its own.
@@ -450,6 +489,7 @@ export async function replayBrowserMatch(
       throw differs('ai-search-unrepeatable')
     }
   }
+  const answered = plan.copy ? await lastAnswered(sentBytes) : 0
   // A second handshake makes the engine send the whole board again: the resync.
   hydrating = true
   collector.markResume()
@@ -474,6 +514,23 @@ export async function replayBrowserMatch(
       expected: lastStateId + 1,
       actual: full?.gameStateId,
     })
+  }
+  // Nothing else compares a copied engine's own board and choice with those the player saw.
+  if (plan.copy) {
+    // The opening board lists the sideboard without its cards; the board sent again has them.
+    if (stateFingerprint(resync, false) !== stateFingerprint(history, false)) {
+      throw differs('state-differs')
+    }
+    const seen = latestDecision(
+      [...history, ...batches.slice(0, resyncIndex).flatMap((batch) => batch.messages)],
+      ANSWERED_REQUEST_TYPES,
+    )
+    // One already answered is no longer open, and the engine then has none to send again.
+    const open = seen && seen.msgId !== answered ? seen : undefined
+    const reopened = latestDecision(resync, ANSWERED_REQUEST_TYPES)
+    if (JSON.stringify(open && decision(open)) !== JSON.stringify(reopened && decision(reopened))) {
+      throw requestDiffers(open?.type, resync)
+    }
   }
   if (crossBuild) {
     const next = latestDecision(history.slice(checkpointEnd))
@@ -508,6 +565,17 @@ export async function replayBrowserMatch(
   return { collector, history, batches, frames, request, checkpoint }
 }
 
+/** The request the last answer among `sent` names; 0 without one. A settings change answers none. */
+async function lastAnswered(sent: Uint8Array[]): Promise<number> {
+  for (let at = sent.length - 1; at >= 0; at--) {
+    const input = await greInput(sent[at]!)
+    if (input?.respId && !input.setSettingsReq) {
+      return input.respId
+    }
+  }
+  return 0
+}
+
 /** Journal messages are stored decoded GRE messages; the journal itself is untyped JSON. */
 function isGreMessage(value: unknown): value is GREToClientMessage {
   return isRecord(value)
@@ -518,23 +586,24 @@ function isGreMessage(value: unknown): value is GREToClientMessage {
  * pending request, and the saved stream still holds an earlier, answered actions request whenever
  * the pending decision is another kind of prompt.
  */
-function stateFingerprint(messages: GREToClientMessage[]): string {
+function stateFingerprint(messages: GREToClientMessage[], withSideboard = true): string {
   return fingerprintState(
     messages.reduce<GameState>(
       (state, message) =>
         message.gameStateMessage ? applyGsm(state, message.gameStateMessage) : state,
       EMPTY_GAME_STATE,
     ),
+    withSideboard,
   )
 }
 
-/** The board a game state shows, as `stateFingerprint` compares it. */
-export function fingerprintState(state: GameState): string {
+/** The board a game state shows, as `stateFingerprint` compares it. Saves store it with the sideboard. */
+export function fingerprintState(state: GameState, withSideboard = true): string {
   // Inspectable cards read hidden zones, where an incremental stream keeps what a full state omits.
   const { inspectableCards: _inspectable, ...board } = buildBoardProjection(state, new Map(), false)
   return JSON.stringify(
     {
-      board,
+      board: withSideboard ? board : { ...board, sideboard: undefined },
       turn: state.turn,
       persistentAnnotations: state.persistentAnnotations,
       gameOver: state.gameOver,
