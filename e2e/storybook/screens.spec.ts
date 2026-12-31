@@ -72,6 +72,48 @@ test.describe('Play on a phone', () => {
     await expect(page.locator('textarea:visible')).toHaveCSS('user-select', 'text')
     await expect(page.getByRole('dialog', { name: 'Paste your deck list' })).toBeVisible()
   })
+
+  test('the update notice floats over the deck picker without moving Start game', async ({
+    page,
+  }) => {
+    const mode = { viewport: deviceProfiles.iphone.screen, deviceProfile: 'iphone' }
+    await render(page, 'play-game-setup--matchup', mode)
+    const start = page.getByRole('button', { name: 'Start game' })
+    const startBounds = await start.boundingBox()
+    expect(startBounds).not.toBeNull()
+
+    await render(page, 'play-game-setup--reload-required', mode)
+    await expect(page.getByRole('alert')).toBeInViewport({ ratio: 1 })
+    expect(await start.boundingBox()).toEqual(startBounds)
+    await start.tap({ trial: true })
+  })
+
+  for (const { mode, height, top, bottom } of [
+    { mode: 'installed', height: 844, top: 59, bottom: 34 },
+    { mode: 'browser', height: 700, top: 0, bottom: 0 },
+  ]) {
+    test(`What’s new scrolls and can be closed in ${mode} phone portrait`, async ({ page }) => {
+      const session = await page.context().newCDPSession(page)
+      await session.send('Emulation.setSafeAreaInsetsOverride', { insets: { top, bottom } })
+      await render(page, 'shell-whats-new--updates', { viewport: { width: 390, height } })
+
+      const dialog = page.getByRole('dialog', { name: "What's new" })
+      const close = dialog.getByRole('button', { name: 'Close' })
+      const panel = (await dialog.boundingBox())!
+      const closeBounds = (await close.boundingBox())!
+      expect(panel.y).toBeGreaterThanOrEqual(top)
+      expect(panel.y + panel.height).toBeLessThanOrEqual(height - bottom)
+
+      const feed = dialog.getByRole('region', { name: "What's new updates" })
+      await feed.evaluate((element) => element.scrollTo(0, element.scrollHeight))
+      await expect(
+        dialog.getByRole('link', { name: /Join the Forge Web Discord/ }),
+      ).toBeInViewport()
+      expect(await close.boundingBox()).toEqual(closeBounds)
+      await close.tap()
+      await expect(dialog).toBeHidden()
+    })
+  }
 })
 
 async function moveTo(page: Page, card: Locator) {
