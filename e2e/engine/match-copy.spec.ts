@@ -47,6 +47,26 @@ async function preparePage(page: Page, session = '') {
   }, session)
 }
 
+const chromium = (page: Page) => page.context().browser()!.browserType().name() === 'chromium'
+
+/** The page processes of this test's own browser: only Linux lists them here. */
+function pageProcesses() {
+  const read = (pid: string, file: string) => {
+    try {
+      return readFileSync(`/proc/${pid}/${file}`, 'utf8')
+    } catch {
+      return ''
+    }
+  }
+  const ours = (pid: string): boolean =>
+    pid === String(process.pid) ||
+    (Number(pid) > 1 && ours(/^PPid:\s*(\d+)/m.exec(read(pid, 'status'))?.[1] ?? ''))
+  return readdirSync('/proc').filter(
+    (pid) =>
+      /--type=renderer|WebProcess|-contentproc.*\btab\b/.test(read(pid, 'cmdline')) && ours(pid),
+  )
+}
+
 /** Kills the process that runs the page, as a browser short of memory does, and opens its tab again. */
 async function killPage(page: Page): Promise<Page> {
   const context = page.context()
@@ -54,14 +74,7 @@ async function killPage(page: Page): Promise<Page> {
   const session = await page.evaluate(() => JSON.stringify({ ...sessionStorage }))
   const died = page.waitForEvent('crash', { timeout: 30_000 })
   if (process.platform === 'linux') {
-    const pages = readdirSync('/proc').filter((pid) => {
-      try {
-        const command = readFileSync(`/proc/${pid}/cmdline`, 'utf8')
-        return /--type=renderer|WebProcess|-contentproc.*\btab\b/.test(command)
-      } catch {
-        return false
-      }
-    })
+    const pages = pageProcesses()
     expect(pages, 'page processes').not.toHaveLength(0)
     pages.forEach((pid) => process.kill(Number(pid), 'SIGKILL'))
   } else {
@@ -298,6 +311,12 @@ for (const game of ['duel', 'draft'] as const) {
       expect((await state(page)).counts.you.sideboard).toBeGreaterThan(0)
     }
     for (const how of ['reload', 'killed page'] as const) {
+      if (how === 'killed page' && process.platform !== 'linux' && !chromium(page)) {
+        console.log(
+          `${game}, killed page: not run, this browser's page can be killed only on Linux`,
+        )
+        continue
+      }
       await playOne(page)
       page = await backFromCopy(page, how, game)
       await playToTurn(page, (await state(page)).turn + 1)

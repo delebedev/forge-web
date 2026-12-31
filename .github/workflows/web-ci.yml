@@ -717,13 +717,13 @@ jobs:
       FORGE_WEB_FRONTEND_DIST: dist
       # The engine config defaults to installed Chrome; the lanes install Playwright's Chromium.
       FORGE_WEB_ENGINE_BROWSER: chromium
-  # Started by hand, and no part of the gate: a match goes on from the copy of its engine (docs/ci.md).
+  # Started by hand, on a branch: a failed run on main stops its release. No part of the gate: a match goes on from the copy of its engine (docs/ci.md).
   match-copies:
     name: Match copies (${{ matrix.browser }})
     needs:
       - server
       - browser-runtime
-    if: github.event_name == 'workflow_dispatch' && inputs.match-copies
+    if: github.event_name == 'workflow_dispatch' && inputs.match-copies && github.ref != 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     strategy:

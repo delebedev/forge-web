@@ -2,11 +2,11 @@
 
 `tools/ci/ci_scope.py` picks what a pull request runs from the files it changes:
 
-| scope | changed files | runs |
-| --- | --- | --- |
-| docs | only Markdown that no build, test or release step reads | relative links and anchors (`tools/ci/docs-links.mjs`), CI gate |
-| web | also styles, stories, frontend unit tests, some release tooling | that, script checks, UI (including transport), frontend distribution, Storybook |
-| full | anything else, unknown paths included | everything |
+| scope | changed files                                                   | runs                                                                            |
+| ----- | --------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| docs  | only Markdown that no build, test or release step reads         | relative links and anchors (`tools/ci/docs-links.mjs`), CI gate                 |
+| web   | also styles, stories, frontend unit tests, some release tooling | that, script checks, UI (including transport), frontend distribution, Storybook |
+| full  | anything else, unknown paths included                           | everything                                                                      |
 
 Main and manual dispatches run in full, with one exception: a push to main that changes only
 such Markdown takes the docs scope when the newest Web CI run of the commit before it ended green. If that run
@@ -140,19 +140,19 @@ skip TeaVM, the catalog and, where it runs, the gate.
 **Engine key** (`browser-engine-v1-<hash>`), every input of `browserAssets` before its release
 step, read from the checkout after Java is set up (the TeaVM version comes with the version catalog):
 
-| input                                                    | why                                                                                                          |
-| -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| Leyline pin (`HEAD:leyline`), checked out at that commit | the engine, its harness, decks, puzzles, Gradle wrapper and Leyline's library versions                       |
-| Forge pin (`leyline` `HEAD:forge`)                       | card scripts and resources for the catalog, the Forge jars                                                   |
-| `browser-engine/` (Git tree)                             | Gradle build, sources, licenses, versions. Excludes `tools/`, `src/wasmParity/`, `wasm-parity/`, `*.md`      |
-| `browser-engine/tools/build-browser-catalog.py`          | `browserCatalog`                                                                                             |
-| `content/card-images.sqlite`                             | the catalog's card image map                                                                                 |
-| `content/draft-guides/` without its `*.md`              | the catalog's draft guides                                                                                   |
-| `tools/dev/bootstrap.mjs`                                | prepares the Forge jars the build resolves                                                                   |
-| JDK vendor and runtime version                           | the build JDK; TeaVM compiles JDK classes its class library lacks from it                                    |
-| Python version                                           | the catalog script's zip and gzip output                                                                     |
-| OS and architecture                                      | the runner                                                                                                   |
-| `ENGINE_BUILD` (the workflow's build command)            | Gradle properties such as `-PwasmOptimization` shape the module                                              |
+| input                                                    | why                                                                                                     |
+| -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| Leyline pin (`HEAD:leyline`), checked out at that commit | the engine, its harness, decks, puzzles, Gradle wrapper and Leyline's library versions                  |
+| Forge pin (`leyline` `HEAD:forge`)                       | card scripts and resources for the catalog, the Forge jars                                              |
+| `browser-engine/` (Git tree)                             | Gradle build, sources, licenses, versions. Excludes `tools/`, `src/wasmParity/`, `wasm-parity/`, `*.md` |
+| `browser-engine/tools/build-browser-catalog.py`          | `browserCatalog`                                                                                        |
+| `content/card-images.sqlite`                             | the catalog's card image map                                                                            |
+| `content/draft-guides/` without its `*.md`               | the catalog's draft guides                                                                              |
+| `tools/dev/bootstrap.mjs`                                | prepares the Forge jars the build resolves                                                              |
+| JDK vendor and runtime version                           | the build JDK; TeaVM compiles JDK classes its class library lacks from it                               |
+| Python version                                           | the catalog script's zip and gzip output                                                                |
+| OS and architecture                                      | the runner                                                                                              |
+| `ENGINE_BUILD` (the workflow's build command)            | Gradle properties such as `-PwasmOptimization` shape the module                                         |
 
 A committed input that differs from `HEAD`, a Leyline checkout off its pin or a missing tool
 fails the key step, and the job builds fresh.
@@ -284,10 +284,10 @@ Release starts by merging the latest green pin pull request.
 
 Every full run uses two fixed Chromium jobs:
 
-| Job | Command | Coverage |
-| --- | --- | --- |
+| Job               | Command                           | Coverage                                                          |
+| ----------------- | --------------------------------- | ----------------------------------------------------------------- |
 | Runtime (product) | `bun run e2e product --workers=1` | Guest starter, account deck, Draft; four no-game bootstrap checks |
-| Runtime (engine) | `bun run e2e engine --workers=1` | Match reload, worker crash recovery, two-person hand privacy |
+| Runtime (engine)  | `bun run e2e engine --workers=1`  | Match reload, worker crash recovery, two-person hand privacy      |
 
 The [six scenarios and coverage trade-offs](adr/013-prove-claims-at-the-lowest-layer.md#six-real-browser-games-in-web-ci)
 apply equally to PRs, main and dispatches. The bootstrap checks cover render
@@ -307,6 +307,8 @@ has one line for each return.
 ```bash
 gh workflow run web-ci.yml --ref <branch> -f fresh-engine=false -f match-copies=true
 ```
+
+It does not run on `main`, where a failed run would stop the release of that commit.
 
 The required `CI gate` waits for both jobs. They run in parallel, with
 isolated suite state, and upload diagnostics as `test-results-runtime-product`
@@ -364,15 +366,15 @@ file hashes. Failed-job reruns can reuse artifacts from an earlier attempt
 of the same run and tree. Runtime jobs launch the server binary directly;
 they need no Java or nested Forge checkout.
 
-| Required claim | Proof layer |
-| --- | --- |
-| Formatting, types, reducers, stores, prompt rules and bootstrap helpers | UI checks |
-| HTTP contracts, persistence and packaging | Server tests and offline parity on the compiled server |
-| JVM engine adapter and shipped dependency graph | Browser-engine JVM checks |
-| Story interactions, declared layout modes and focused screen checks | [Storybook](storybook.md#storybook-in-ci) |
-| Replacement prompts, match routes, start notices, page updates and course results | Vite-only `transport` suite; no engine or real login |
-| Saved engine prompts still match the shape the UI tests consume | [Saved engine messages](saved-engine-messages.md) on the built engine |
-| The Wasm module agrees with the JVM on games, pool, draft and canaries | Wasm parity gate |
+| Required claim                                                                    | Proof layer                                                           |
+| --------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| Formatting, types, reducers, stores, prompt rules and bootstrap helpers           | UI checks                                                             |
+| HTTP contracts, persistence and packaging                                         | Server tests and offline parity on the compiled server                |
+| JVM engine adapter and shipped dependency graph                                   | Browser-engine JVM checks                                             |
+| Story interactions, declared layout modes and focused screen checks               | [Storybook](storybook.md#storybook-in-ci)                             |
+| Replacement prompts, match routes, start notices, page updates and course results | Vite-only `transport` suite; no engine or real login                  |
+| Saved engine prompts still match the shape the UI tests consume                   | [Saved engine messages](saved-engine-messages.md) on the built engine |
+| The Wasm module agrees with the JVM on games, pool, draft and canaries            | Wasm parity gate                                                      |
 
 `build:ci` omits the TypeScript pass because `check` runs in parallel in the
 required UI job. Normal `build` retains it for local and release callers. Java artifacts
