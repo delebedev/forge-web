@@ -78,6 +78,7 @@ graph TB
   or a phone restores the tab, so such a tab can bring back an old release at any time. Resume
   checks the live release first, even when the page and save agree. An older page can reload
   onto live once without touching the save; otherwise it tries to rebuild the match itself.
+  With the same check the page asks `/switches.json` whether a [feature gate](feature-gates.md) was stopped.
 - `browser-engine/` is one Gradle build. Its `forge.web.browser.cards` package owns the card presentation DTOs, Forge projection and Web decklist rules used by the browser worker and its card index build.
 - The browser reads cards from the static card index in the
   browser release (`shared/cards/card-index.ts`). `browser-engine`'s

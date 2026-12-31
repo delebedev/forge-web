@@ -202,6 +202,10 @@ are served directly, links into the app get their HTML, aliases with `.html` or 
 404 with `404.html`. Do not answer every address with `/index.html`: a missing script would arrive as HTML.
 To fill the [changelog](seo.md#changelog), also mount a directory with `changelog-entries.html` at `/usr/share/nginx/content`.
 
+**Feature gates.** `/switches.json` says which share of browsers has a [gated feature](feature-gates.md). Serve it with `no-cache`
+from that same directory, so that neither a new build nor going back changes it, and replace it in one step (write a second
+file, then rename it). Without the file answer 404: every gate is off, which is a complete site.
+
 ### Putting a new build live
 
 A page that is open keeps the names of its own build and loads more of its files later. So the hashed files of earlier builds, and

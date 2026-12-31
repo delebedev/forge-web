@@ -228,7 +228,9 @@ blocks storage, or a full store, keeps the value for the page instead of throwin
 | `forge-web.board-view.playmat`          | Selected board playmat                               |
 | `forge-web.gameplay.manualTriggerOrder` | Ask before ordering simultaneous triggers            |
 | `forge.dismissedPuzzleLoadIds`          | Dismissed puzzle intros                              |
-| `forge.deviceId`                        | Random device id: replay uploads, telemetry, letters |
+| `forge.deviceId`                        | Random device id: replay uploads, telemetry, letters, feature gate picks |
+| `forge.gates`                           | The last `/switches.json` this browser got           |
+| `forge.gate.<name>`                     | A person's own setting for one [feature gate](feature-gates.md) |
 
 ### sessionStorage
 

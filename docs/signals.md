@@ -36,6 +36,8 @@ two, and Umami needs one that shows how people get on over weeks, attempt by att
   browser nor account.
 - `game.ready` brings the browser's random id only to count players. The server never logs it.
 - Field values come from a short fixed list or are numbers. No free text from the player.
+- A [feature gate](feature-gates.md#what-we-record) goes on the messages that already mark the moment, only while it is
+  being rolled out. It gets no message of its own.
 - Production traffic only. `traffic=smoke` is left out of health messages and tagged everywhere else.
 - When the last reader of a signal goes, the signal goes with it.
 
@@ -113,6 +115,10 @@ every field; the server drops a message with anything else in it.
   back. A tab that never returns is not counted, nor is a table's game or a linked
   position, which the browser keeps no mark of. The game is usually still
   there to resume, so this is no `game.failed`.
+
+`gates` in `game.ready`, `game.failed`, `game.slow` and `game.ended` names each
+[feature gate](feature-gates.md#what-we-record) being rolled out, with `on`, `off` or `late`, the same in all messages of a
+game. The server drops a gate it does not know and keeps the message.
 
 A table host's `reason=runtime` failure can include the command that reported it (`runtime_operation`)
 and a known exception class (`error_class`) and message (`error_message`). The server accepts only
