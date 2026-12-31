@@ -83,4 +83,11 @@ test('an imported deck survives a fresh sign-in and starts a match', async ({
   } finally {
     await fresh.close()
   }
+
+  // The first browser still has this account deck selected in setup.
+  await page.getByRole('button', { name: 'View deck: Your deck' }).click()
+  await page.getByRole('button', { name: `${DECK_NAME}: deck actions` }).click()
+  await page.getByText('Delete', { exact: true }).click()
+  await expect(page.getByRole('button', { name: '← Play', exact: true })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Start game', exact: true })).toBeVisible()
 })

@@ -177,17 +177,17 @@ function SeatScreen({
   actions?: ReactNode
 }) {
   const { index, failed, retry } = useCardIndex()
-  const [copy, setCopy] = useState<DeckSession | null>(null)
+  const [editing, setEditing] = useState<DeckSession | null>(null)
   const library = useDecksSnapshot()
   const detail = open.deck!
   const cards = useMemo(() => index && deckCards(detail, index), [detail, index])
   const id = decksStore.currentId(detail.id)
   const mine = onPlay && open.seat === 'mine' && library.decks.some((d) => d.id === id)
-  if (copy || mine) {
+  if (editing || mine) {
     return (
       <OwnDeck
-        made={copy}
-        id={copy?.snapshot().id ?? detail.id}
+        made={editing}
+        id={editing?.snapshot().id ?? detail.id}
         back={back}
         onBack={closeSeat}
         onPlay={(deck) => {
@@ -195,8 +195,12 @@ function SeatScreen({
           closeSeat()
         }}
         actions={actions}
-        onDelete={(session) => decksStore.remove(session)}
-        onDuplicate={(deck) => setCopy(decksStore.create(deck))}
+        onDelete={(session) => {
+          // The library drops the deck before remove resolves. Keep its editor until it closes.
+          setEditing(session)
+          return decksStore.remove(session)
+        }}
+        onDuplicate={(deck) => setEditing(decksStore.create(deck))}
       />
     )
   }
@@ -219,7 +223,7 @@ function SeatScreen({
       back={back}
       about={open.owner}
       onBack={closeSeat}
-      onCopy={(deck) => setCopy(decksStore.create(deck))}
+      onCopy={(deck) => setEditing(decksStore.create(deck))}
       extra={actions}
     />
   )
