@@ -60,7 +60,9 @@ interrupt, and that a future's timeout fires only when nothing completed it firs
 - The [engine copy check](tools/wasm-copy.ts) plays two of the recorded games
   again, in one engine and moving to a new one between answers
   ([how](runtime.md#copying-the-engine)). All frames must be the same, the
-  guest's included.
+  guest's included. It then moves a game whose AI keeps running out of time:
+  given the recorded cuts, the new engine must repeat what the AI did after
+  the copy, and `--without-cuts` must fail.
 
 ### Reproduce a failure
 

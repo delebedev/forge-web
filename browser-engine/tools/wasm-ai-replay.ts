@@ -16,7 +16,13 @@ import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { parseArgs } from 'node:util'
 
-import { type GameRun, NodeEngine, framesDigest, playGame } from './wasm-engine-node.ts'
+import {
+  type GameRun,
+  NodeEngine,
+  firstDifference,
+  framesDigest,
+  playGame,
+} from './wasm-engine-node.ts'
 
 const { values } = parseArgs({
   options: {
@@ -69,16 +75,6 @@ async function play(scale: number, aiCuts?: number[]): Promise<GameRun> {
   } finally {
     node.engine.scaleAiClock(1)
   }
-}
-
-/** The first frame two runs differ at, or -1. */
-function firstDifference(a: string[], b: string[]): number {
-  for (let i = 0; i < Math.max(a.length, b.length); i++) {
-    if (a[i] !== b[i]) {
-      return i
-    }
-  }
-  return -1
 }
 
 const problems: string[] = []

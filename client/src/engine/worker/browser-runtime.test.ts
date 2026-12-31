@@ -11,7 +11,7 @@ import {
 } from '../testing/runtime-worker'
 import {
   desktopBrowser,
-  desktopChrome,
+  deviceClass,
   ENGINE_RUNTIME,
   faultyWasmCastVersion,
   selectEngineRuntime,
@@ -111,14 +111,25 @@ describe('engine runtime selection', () => {
   })
 
   it.each([
-    ['Chrome', undefined, true],
-    ['Edge', [{ brand: 'Chromium' }, { brand: 'Microsoft Edge' }], false],
-  ])('knows Chrome itself on a desktop: %s', (_name, brands, chrome) => {
-    const userAgent = 'Mozilla/5.0 (X11; Linux x86_64) Chrome/131.0.0.0 Safari/537.36'
-    const nav = { userAgent, ...(brands && { userAgentData: { brands } }) }
-    expect(desktopChrome(nav)).toBe(chrome)
-    expect(desktopChrome({ ...nav, userAgent: userAgent.replace('X11', 'Android 16') })).toBe(false)
-  })
+    ['iPhone', 'iPhone; CPU iPhone OS 26_0 like Mac OS X', 5, [393, 852], 'phone'],
+    [
+      'iPhone asking for desktop sites',
+      'Macintosh; Intel Mac OS X 10_15_7',
+      5,
+      [393, 852],
+      'phone',
+    ],
+    ['Android phone', 'Linux; Android 16; Pixel 9', 5, [412, 915], 'phone'],
+    ['iPad, which says it is a Mac', 'Macintosh; Intel Mac OS X 10_15_7', 5, [820, 1180], 'tablet'],
+    ['Android tablet', 'Linux; Android 16; Pixel Tablet', 5, [1280, 800], 'tablet'],
+    ['desktop', 'Macintosh; Intel Mac OS X 10_15_7', 0, [1728, 1117], 'desktop'],
+  ] as const)(
+    'tells a phone from a tablet: %s',
+    (_name, system, touch, [width, height], device) => {
+      const nav = { userAgent: `Mozilla/5.0 (${system})`, maxTouchPoints: touch }
+      expect(deviceClass(nav, { width, height })).toBe(device)
+    },
+  )
 
   it('detects WasmGC with exception handling by validating a probe module', () => {
     expect(wasmEngineSupported()).toBe(true)

@@ -68,7 +68,7 @@ import * as launch from './browser-launch'
 import { GameReleases } from './game-releases'
 import { commitRebuiltSave } from './gre-match-saver'
 import { untilAborted } from './saved-match-idb'
-import { copiesMatch, copiesOver, endCopies, trackResume } from './match-copies'
+import { copiesMatch, copiesOver, copyCutShort, endCopies, trackResume } from './match-copies'
 import { isHandshakeOnly, savedCopy, savedPlan } from './saved-match-plan'
 import {
   isSaveShort,
@@ -894,6 +894,9 @@ export class GreSessionStore {
       engineBuild: previous.engineBuild,
       replayAttemptId: previous.replayAttemptId ?? previous.attemptId,
     }
+    if (copiesOver(previous.matchId)) {
+      endCopies(config.matchId!)
+    }
     this.config = config
     this.browserStatus = ''
     const context = this.browserContext()
@@ -1569,7 +1572,7 @@ export class GreSessionStore {
       const copy = this.browserEngine?.images ? await savedCopy(this.saved, saved) : 'after-failure'
       const refused = typeof copy === 'string'
       this.replayEngine.engineCopy = refused ? copy : 'used'
-      this.replayEngine.copyCutShort = copiesOver(saved.config.matchId)
+      this.replayEngine.copyCutShort = copyCutShort(saved.config.matchId)
       return savedPlan(saved, signal, refused ? undefined : copy)
     }
   }

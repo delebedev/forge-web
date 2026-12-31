@@ -4,7 +4,15 @@ import type { GateName } from '@contract/feature-gates'
 import { featureGates, GateAnswers } from '@shared/release/feature-gates'
 import type { GreStartConfig } from './start'
 import type { EngineCopy } from '@engine/worker/engine-tape'
-import { copiesMatch, copiesOver, MatchCopier, packCopy, unpackCopy } from './match-copies'
+import {
+  copiesMatch,
+  copiesOver,
+  copyCutShort,
+  endCopies,
+  MatchCopier,
+  packCopy,
+  unpackCopy,
+} from './match-copies'
 import type { SavedMatch } from './saved-match'
 
 const bytes = (...values: number[]) => new Uint8Array(values)
@@ -17,7 +25,7 @@ const copy: EngineCopy = {
 const saved = (inputs: Uint8Array[], engineBuild = 'engine-a') =>
   ({ config: { engineBuild }, inputs }) as unknown as SavedMatch
 
-it('copies a solo match whose gate is on, by the answer that match started with', () => {
+it('copies a match whose gate is on, by the answer it started with, and no friends’ game yet', () => {
   const on = new GateAnswers<GateName>(new Map([['match_copies', { on: true, sent: 'on' }]]))
   const page = spyOn(featureGates, 'isOn').mockReturnValue(true)
   const game = spyOn(featureGates, 'forGame').mockImplementation((id) =>
@@ -109,6 +117,7 @@ it('leaves a mark only when the engine or the page dies over a copy', async () =
   await calm()
   // What the next page finds if this one is killed now.
   expect(copiesOver('match-a')).toBe(true)
+  expect(copyCutShort('match-a')).toBe(true)
   expect(copiesOver('match-b')).toBe(false)
   end(copy)
   await calm()
@@ -119,6 +128,7 @@ it('leaves a mark only when the engine or the page dies over a copy', async () =
   end(new Error('The engine died'))
   await calm()
   expect(copiesOver('match-a')).toBe(true)
+  expect(copyCutShort('match-a')).toBe(true)
   localStore.removeItem('forge:gre:copying')
 })
 
@@ -141,4 +151,21 @@ it('tries the next decision after a refusal, and stops once a copy cannot be kep
   }
   expect(take).toHaveBeenCalledTimes(2)
   expect(keep).toHaveBeenCalledTimes(1)
+  // Nothing died: the page only has no room.
+  expect(copiesOver('match-a')).toBe(true)
+  expect(copyCutShort('match-a')).toBe(false)
+  localStore.removeItem('forge:gre:copying')
+})
+
+it('leaves the end of copies standing when a copy under way finishes after it', async () => {
+  let end = (_: EngineCopy): void => {}
+  const { made } = copier(() => new Promise((resolve) => (end = resolve)))
+  made.received(1, true)
+  await calm()
+  made.stop()
+  endCopies('match-a')
+  end(copy)
+  await calm()
+  expect(copiesOver('match-a')).toBe(true)
+  localStore.removeItem('forge:gre:copying')
 })

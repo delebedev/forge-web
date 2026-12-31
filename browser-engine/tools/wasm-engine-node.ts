@@ -215,8 +215,11 @@ export interface GameSpec {
   framesAfterAiTimeout?: number
   /** End the game, as completed, at the first frame of a later turn, keeping the frames before it. */
   untilTurn?: number
-  /** Before each of these inputs, counted from 1, move the match to the engine `to` answers. */
-  move?: { before: number[]; to: () => Promise<NodeEngine> }
+  /**
+   * Before each of these inputs, counted from 1, move the match to the engine `to` answers. With `aiCuts`, as a page
+   * resumes it: the copy is of a live game, and the new engine is told the cuts the game recorded.
+   */
+  move?: { before: number[]; to: () => Promise<NodeEngine>; aiCuts?: number[] }
 }
 
 export interface GameRun {
@@ -439,9 +442,16 @@ export async function playGame(node: NodeEngine, spec: GameSpec): Promise<GameRu
     pending = pending.then(async () => {
       if (spec.move?.before.includes(++sent)) {
         const next = await spec.move.to()
+        const { aiCuts } = spec.move
+        if (aiCuts) {
+          await engine.liveAiClock()
+        }
         node.moveTo(next)
         node = next
         engine = next.engine
+        if (aiCuts) {
+          await engine.replayAiCuts(aiCuts.join(','))
+        }
       }
       const bytes = Buffer.from(payload, 'base64')
       await engine.receive(new Int8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength), seat)
@@ -578,3 +588,13 @@ export async function playGame(node: NodeEngine, spec: GameSpec): Promise<GameRu
 }
 
 export const framesDigest = (frames: string[]) => sha256(Buffer.from(frames.join('\n')))
+
+/** The first frame two runs differ at, or -1. */
+export function firstDifference(a: string[], b: string[]): number {
+  for (let i = 0; i < Math.max(a.length, b.length); i++) {
+    if (a[i] !== b[i]) {
+      return i
+    }
+  }
+  return -1
+}

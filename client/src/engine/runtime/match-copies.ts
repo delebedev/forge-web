@@ -24,25 +24,31 @@ export type SavedCopy = {
   tape: Uint8Array
 }
 
-/** The match a copy is being made of, left behind by a page or an engine that died over it. */
+/** The match a copy is being made of, or `over` and the match that gets no more. */
 const COPYING_KEY = 'forge:gre:copying'
+const over = (matchId: string) => `over ${matchId}`
+
+/** The page or the engine died while it made a copy of this match. */
+export const copyCutShort = (matchId: string | undefined) =>
+  matchId !== undefined && localStore.getItem(COPYING_KEY) === matchId
 
 /** A copy of this match went wrong: the rest of it plays on engines that cannot be copied. */
-export function copiesOver(matchId: string | undefined): boolean {
-  return matchId !== undefined && localStore.getItem(COPYING_KEY) === matchId
-}
+export const copiesOver = (matchId: string | undefined) =>
+  matchId !== undefined &&
+  (copyCutShort(matchId) || localStore.getItem(COPYING_KEY) === over(matchId))
 
-export const endCopies = (matchId: string) => localStore.setItem(COPYING_KEY, matchId)
-
-const copyEnded = () => localStore.removeItem(COPYING_KEY)
+export const endCopies = (matchId: string) => localStore.setItem(COPYING_KEY, over(matchId))
 
 /**
  * Whether to copy this match. A deck check starts the engine before its game exists, so it asks
  * without one: the match then replaces an engine of the other kind.
  */
 export function copiesMatch(match?: GreStartConfig): boolean {
-  const gates = match ? featureGates.forGame(statsId(match)) : featureGates
-  return !match?.privateMatch && gates.isOn('match_copies')
+  // Nothing saves a friends' game or brings it back yet: a copy would cost its host for nothing.
+  if (match?.privateMatch) {
+    return false
+  }
+  return (match ? featureGates.forGame(statsId(match)) : featureGates).isOn('match_copies')
 }
 
 /** `game-resume`, with what this game's browser was given. */
@@ -151,22 +157,32 @@ export class MatchCopier {
   private async copy(): Promise<void> {
     this.copying = true
     const turn = this.turn
-    endCopies(this.matchId)
+    localStore.setItem(COPYING_KEY, this.matchId)
+    const ended = () => {
+      if (copyCutShort(this.matchId)) {
+        localStore.removeItem(COPYING_KEY)
+      }
+    }
     // A page that is left did not die over the copy.
-    globalThis.addEventListener?.('pagehide', copyEnded)
+    globalThis.addEventListener?.('pagehide', ended)
+    let taken = false
     try {
       const copy = await this.take()
+      taken = true
       if ('image' in copy && !this.stopped) {
         await this.keep(copy)
         this.copiedTurn = turn
       }
-      copyEnded()
+      ended()
     } catch {
-      // The engine stopped, which its owner handles, or the browser cannot store a copy. The mark
-      // stays, so that no later engine of this match is copied either.
+      // The engine stopped, which its owner handles and the mark tells the next page, or the browser
+      // cannot pack or store a copy. No later engine of this match is copied either way.
       this.stop()
+      if (taken) {
+        endCopies(this.matchId)
+      }
     } finally {
-      globalThis.removeEventListener?.('pagehide', copyEnded)
+      globalThis.removeEventListener?.('pagehide', ended)
       this.copying = false
     }
   }

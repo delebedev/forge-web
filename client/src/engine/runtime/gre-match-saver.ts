@@ -115,6 +115,8 @@ export class GreMatchSaver implements Required<
   private meta: SavedMatchMeta | null = null
   /** The match being played, also once saving it stopped. */
   private attemptId = ''
+  /** The attempt that a failed write stopped saving: the next move is missing from its save. */
+  private unsaved = ''
   private priorAttempt?: string
   private inputCount = 0
   private state: GameState = EMPTY_GAME_STATE
@@ -143,6 +145,7 @@ export class GreMatchSaver implements Required<
     this.meta = null
     this.dropCopier()
     this.attemptId = ''
+    this.unsaved = ''
     this.priorAttempt = rebuilt && 'priorAttempt' in rebuilt ? rebuilt.priorAttempt : undefined
     this.state = EMPTY_GAME_STATE
     this.stateId = 0
@@ -189,10 +192,10 @@ export class GreMatchSaver implements Required<
       this.copyWrite = write
       // After the inputs it holds, which were all sent before it was taken.
       const written = this.writes.then(async () => {
-        if (this.meta !== meta) {
-          throw new SavedMatchReplaced()
+        // A move may have needed the room, or the match ended, while this was packed.
+        if (this.copier === copier) {
+          await storage.saveCopy(meta.attemptId, packed, write.signal)
         }
-        await storage.saveCopy(meta.attemptId, packed, write.signal)
       })
       this.writes = written.catch(async () => {
         if (!write.signal.aborted) {
@@ -206,10 +209,11 @@ export class GreMatchSaver implements Required<
         }
       })
     }
-    this.copier = new MatchCopier(meta.config.matchId, take, keep, {
+    const copier = new MatchCopier(meta.config.matchId, take, keep, {
       deciding: rebuilt,
       turn: this.state.turn?.turnNumber,
     })
+    this.copier = copier
   }
 
   private dropCopier(): void {
@@ -245,6 +249,7 @@ export class GreMatchSaver implements Required<
   framesSent(bytes: Uint8Array): void {
     const meta = this.meta
     if (!meta) {
+      this.missed(this.attemptId)
       return
     }
     this.copier?.sent()
@@ -254,8 +259,8 @@ export class GreMatchSaver implements Required<
     const stateId = this.stateId
     const check = this.frames.check()
     const requests = new Map(this.requests)
+    this.enqueue(meta, () => this.storage!.append(meta.attemptId, index, bytes), true)
     this.enqueue(meta, async () => {
-      await this.storage!.append(meta.attemptId, index, bytes)
       const respId = (await greInput(bytes))?.respId ?? 0
       const request = respId > 0 ? requests.get(respId) : undefined
       if (!request) {
@@ -383,9 +388,19 @@ export class GreMatchSaver implements Required<
     }
   }
 
-  private enqueue(meta: SavedMatchMeta, write: () => Promise<void>): void {
+  /** A move that the save of `attemptId` does not hold: the player hears of it at the resume. */
+  private missed(attemptId: string): void {
+    if (attemptId && attemptId === this.unsaved) {
+      markSaveShort(attemptId)
+    }
+  }
+
+  private enqueue(meta: SavedMatchMeta, write: () => Promise<void>, move = false): void {
     this.writes = this.writes.then(async () => {
       if (this.meta !== meta) {
+        if (move) {
+          this.missed(meta.attemptId)
+        }
         return
       }
       try {
@@ -395,11 +410,15 @@ export class GreMatchSaver implements Required<
           return
         }
         this.meta = null
+        this.dropCopier()
         if (error instanceof SavedMatchReplaced) {
           // Another page started or let go of a match: the save is theirs now.
           return
         }
-        markSaveShort(meta.attemptId)
+        this.unsaved = meta.attemptId
+        if (move) {
+          this.missed(meta.attemptId)
+        }
         const context = browserContext(meta.config)
         if (context) {
           trackResume('save-failed', context, {

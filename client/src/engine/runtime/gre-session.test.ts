@@ -32,6 +32,7 @@ import { localStore } from '@shared/browser-storage'
 import type { GateAnswer, GateName } from '@contract/feature-gates'
 import { featureGates, GateAnswers } from '@shared/release/feature-gates'
 import { copiesOver, endCopies, packCopy } from './match-copies'
+import { markSaveShort } from './saved-match-retirement'
 import { MatchReopenings } from './match-reopenings'
 import { MemorySavedMatches, SAVED_MATCH_TTL_MS, type SavedMatch } from './saved-match'
 
@@ -3541,7 +3542,10 @@ describe('resuming a saved browser match', () => {
     }
   })
 
-  it('a rebuild disposes the engine it replaces', async () => {
+  it.each([
+    ['', false],
+    [', and says that the save lacks moves', true],
+  ])('a rebuild disposes the engine it replaces%s', async (_name, short) => {
     path = '/play/game'
     const navigate = spyOn(router, 'reactNavigate').mockImplementation(() => {})
     const replay = spyOn(recovery, 'replayBrowserMatch').mockResolvedValue(replayed())
@@ -3575,7 +3579,10 @@ describe('resuming a saved browser match', () => {
     ;(session as unknown as { browserEngine: unknown }).browserEngine = idle
 
     const statsId = analytics.statsId(saved.saved!.config)!
+    markSaveShort(short ? saved.saved!.attemptId : 'another-attempt')
     expect(await session.resumeSaved(saved.saved, 'offer')).toBe(true)
+    expect(session.snapshot().browserSteppedBack).toBe(short)
+    localStore.removeItem('forge:gre:saveShort')
     expect(session.config?.attemptId).not.toBe(config.attemptId)
     expect(analytics.statsId(session.config!)).toBe(statsId)
     expect(engines).toHaveLength(2)
@@ -3603,6 +3610,12 @@ describe('resuming a saved browser match', () => {
       'before',
       ['create'],
       { engineCopy: 'after-failure' },
+    ],
+    [
+      'replays in another engine when the copy takes too long',
+      'late',
+      ['restore', 'create'],
+      { engineCopy: 'timeout' },
     ],
     ['says when the save has no copy', 'absent', ['create'], { engineCopy: 'absent' }],
     ['leaves the copy alone once copies are off', 'off', ['create'], {}],
@@ -3633,6 +3646,10 @@ describe('resuming a saved browser match', () => {
     if (fails === 'always') {
       replay.mockRejectedValue(new Error('The engine died'))
     }
+    const late = new AbortController()
+    if (fails === 'late') {
+      spies.push(spyOn(AbortSignal, 'timeout').mockReturnValue(late.signal))
+    }
     const seen: string[] = []
     const engines: { disposed: boolean; images: boolean }[] = []
     const engine = (_events: unknown, _release: unknown, plain = false) => {
@@ -3640,6 +3657,10 @@ describe('resuming a saved browser match', () => {
         seen.push(how)
         if (how === fails) {
           throw new Error('The engine image does not fit')
+        }
+        if (how === 'restore' && fails === 'late') {
+          late.abort()
+          await new Promise(() => {})
         }
         return { matchId: config.matchId, source: openSource() }
       }
@@ -3888,9 +3909,11 @@ describe('resuming a saved browser match', () => {
             await ready()
             return { mainboard: [], sideboard: [], commandZone: [], errors: [] }
           },
-          createMatch: async () => {
+          createMatch: async (
+            ...[, , , , matchId = config.matchId]: Parameters<BrowserEngine['createMatch']>
+          ) => {
             await ready()
-            return { matchId: config.matchId, source: openSource() }
+            return { matchId, source: openSource() }
           },
           diagnostics: () => ({ failed: engine.failed, disposed: false }),
           failureCause: () => null,
@@ -4027,7 +4050,13 @@ describe('resuming a saved browser match', () => {
       )
       // The stopped panel warms the engine that Recover game takes.
       expect(engines).toHaveLength(2)
+      // The game goes on under another match id, and still gets no copies.
+      const stopped = session.config!.matchId!
+      endCopies(stopped)
       expect(await session.recoverBrowser()).toBe(true)
+      expect(session.config!.matchId).not.toBe(stopped)
+      expect(copiesOver(session.config!.matchId)).toBe(true)
+      localStore.removeItem('forge:gre:copying')
       expect(ran).toEqual([own, own])
       expect(engines).toHaveLength(2)
       await session.playAgain()
