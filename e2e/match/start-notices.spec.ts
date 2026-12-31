@@ -618,12 +618,27 @@ test('home and Play lead to a private table when friends can play', async ({ pag
 
 test.describe('on a phone', () => {
   test.use({ userAgent: 'iPhone', viewport: { width: 390, height: 844 } })
-  test('an invite asks for a seat, and hosting comes with a warning', async ({ page }) => {
-    const asked = page.waitForEvent('websocket', (socket) =>
-      new URL(socket.url()).pathname.startsWith('/api/friends/socket/table/'),
-    )
-    await page.goto('/play/table#' + 'a'.repeat(32))
-    expect(new URL((await asked).url()).searchParams.get('device')).toBe('phone')
+  for (const [invite, socketPath] of [
+    ['/play/table#', '/api/friends/socket/table/'],
+    ['/play/table?pod#', '/api/friends/socket/pod/'],
+  ] as const) {
+    test(`an invite to ${invite} asks for a seat`, async ({ page }) => {
+      const asked = page.waitForEvent('websocket', (socket) =>
+        new URL(socket.url()).pathname.startsWith(socketPath),
+      )
+      await page.goto(invite + 'a'.repeat(32))
+      expect(new URL((await asked).url()).searchParams.get('device')).toBe('phone')
+    })
+  }
+
+  test('four-player Commander can start', async ({ page }) => {
+    await page.goto('/play/game')
+    await page.getByRole('button', { name: 'Four players' }).click()
+    await expect(page.getByText('improving the four-player board')).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Start game' })).toBeEnabled()
+  })
+
+  test('hosting comes with a warning', async ({ page }) => {
     await page.goto('/play/friends')
     await expect(page.getByText('hosting on a phone or tablet')).toBeInViewport({ ratio: 1 })
   })

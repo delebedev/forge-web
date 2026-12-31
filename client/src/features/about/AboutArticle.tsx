@@ -24,7 +24,7 @@ export function AboutArticle({
             Four-player Commander
           </h2>
           <p>
-            On desktop, you can play Commander against three computer opponents. In{' '}
+            You can play Commander against three computer opponents. In{' '}
             <a href="/play/game" onClick={follow}>
               game setup
             </a>
@@ -101,8 +101,8 @@ export function AboutArticle({
         <details>
           <summary>Can I use my phone?</summary>
           <p>
-            You can play a duel on your phone. For four-player Commander, open Forge Web on a
-            desktop.
+            Yes. You can play duels, four-player Commander and private tables on a phone or tablet.
+            We’re still improving the four-player board for small screens.
           </p>
         </details>
       </section>

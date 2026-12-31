@@ -64,6 +64,30 @@ export const IpadSafari26: Story = {
   },
 }
 
+const fourPlayers: Story['play'] = async () => {
+  await userEvent.click(screen.getByRole('button', { name: 'Four players' }))
+  await expect(screen.getByText(/improving the four-player board/)).toBeVisible()
+  await expect(screen.getByRole('button', { name: 'Start game' })).toBeVisible()
+}
+
+export const FourPlayersOnAPhone: Story = {
+  args: {
+    userAgent:
+      'Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.0 Mobile/15E148 Safari/604.1',
+  },
+  parameters: { modes: { phone: { viewport: { width: 390, height: 844 } } } },
+  play: fourPlayers,
+}
+
+export const FourPlayersOnATablet: Story = {
+  args: {
+    userAgent:
+      'Mozilla/5.0 (iPad; CPU OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.0 Mobile/15E148 Safari/604.1',
+  },
+  parameters: { modes: { tablet: { viewport: { width: 820, height: 1180 } } } },
+  play: fourPlayers,
+}
+
 /** Only the four-player game is slow in Firefox, so a duel says nothing. */
 export const FirefoxFourPlayers: Story = {
   args: {

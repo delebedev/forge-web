@@ -105,6 +105,9 @@ const IPAD = `Mozilla/5.0 (iPad; CPU OS 18_7 like Mac OS X) ${WEBKIT}`
 const MAC = `Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) ${WEBKIT}`
 const FIREFOX = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:146.0) Gecko/20100101 Firefox/146.0'
 
+const SMALL_BOARD =
+  "We're still improving the four-player board for phones and tablets, so it may feel cramped."
+
 it('tells Safari 26 on an iPhone or iPad to update, in every setup', () => {
   const iphone = { userAgent: `${IPHONE} Version/26.1 Mobile/15E148 Safari/604.1` }
   const ipads = [
@@ -112,13 +115,16 @@ it('tells Safari 26 on an iPhone or iPad to update, in every setup', () => {
     // iPadOS asking for desktop sites.
     { userAgent: `${MAC} Version/26.1 Safari/605.1.15`, maxTouchPoints: 5 },
   ]
-  for (const place of ['duel', 'four-player'] as const) {
+  for (const [place, board] of [
+    ['duel', ''],
+    ['four-player', ` ${SMALL_BOARD}`],
+  ] as const) {
     expect(browserHint(place, iphone)).toBe(
-      'Safari 26 often closes games before they end. Updating to iOS 27 helps.',
+      `Safari 26 often closes games before they end. Updating to iOS 27 helps.${board}`,
     )
     for (const ipad of ipads) {
       expect(browserHint(place, ipad)).toBe(
-        'Safari 26 often closes games before they end. If your iPad can update to iPadOS 27, that helps.',
+        `Safari 26 often closes games before they end. If your iPad can update to iPadOS 27, that helps.${board}`,
       )
     }
   }
@@ -157,9 +163,7 @@ it.each([
     0,
   ],
 ])('says nothing in %s', (_, userAgent, maxTouchPoints) => {
-  for (const place of ['duel', 'four-player'] as const) {
-    expect(browserHint(place, { userAgent, maxTouchPoints })).toBeNull()
-  }
+  expect(browserHint('duel', { userAgent, maxTouchPoints })).toBeNull()
 })
 
 const PHONE_SCREEN = { width: 390, height: 844 }
@@ -175,14 +179,18 @@ it.each([
   ['an Android tablet', 'tablet', ANDROID, 5, { width: 1280, height: 800 }],
   ['a Mac', 'desktop', `${MAC} Version/27.0 Safari/605.1.15`, 0, { width: 1512, height: 982 }],
   ['a small desktop window', 'desktop', FIREFOX, 0, { width: 1024, height: 500 }],
-] as const)('tells %s from others, and warns its host only off a computer', (...device) => {
+] as const)('tells %s from others, and warns its player only off a computer', (...device) => {
   const [, expected, userAgent, maxTouchPoints, screen] = device
   const nav = { userAgent, maxTouchPoints }
   expect(deviceClass(nav, screen)).toBe(expected)
   const warning = browserHint('table', nav, screen)
   if (expected === 'desktop') {
     expect(warning).toBeNull()
+    expect(browserHint('draft-opponents', nav, screen)).toBeNull()
+    expect(browserHint('four-player', nav, screen) ?? '').not.toContain(SMALL_BOARD)
   } else {
+    expect(browserHint('draft-opponents', nav, screen)).toContain('the screen on')
+    expect(browserHint('four-player', nav, screen)).toBe(SMALL_BOARD)
     expect(warning).toContain('Keep this page open and the screen on')
     expect(browserHint('four-player-table', nav, screen)).toBe(warning)
   }
