@@ -26,15 +26,14 @@ function browser(options: { full?: boolean } = {}) {
         device?: string | null
         smoke?: boolean
         allowed?: boolean
-        kind?: 'page' | 'game'
       } = {},
     ) {
       let clock = 0
       const requests: { answer: (text: string | null) => void; fail: () => void }[] = []
       const gates = new FeatureGates<'example'>({
-        gates: { example: { kind: over.kind ?? 'game', removeBy: '2027-01-31' } },
+        gates: { example: { removeBy: '2027-01-31' } },
         allowed: over.allowed === undefined ? {} : { example: () => over.allowed! },
-        fetchSwitches: () =>
+        fetchShares: () =>
           new Promise((resolve, reject) => {
             requests.push({ answer: resolve, fail: () => reject(new Error('offline')) })
           }),
@@ -130,7 +129,7 @@ describe('page load', () => {
     expect(offline.gates.isOn('example')).toBe(true)
   })
 
-  test('a missing or broken file turns everything off and forgets the last answer', async () => {
+  test('an answer without shares, or none on this server, turns everything off, also at the next visit', async () => {
     for (const broken of [null, '<!doctype html>', '[100]', '"on"', 'null']) {
       const visitor = browser()
       await visitor.opened({ example: 100 })
@@ -139,7 +138,12 @@ describe('page load', () => {
       await (broken === null ? page.missing() : page.answer(broken))
       expect(page.gates.isOn('example')).toBe(false)
       expect(page.gates.field('example')).toEqual({})
-      expect(visitor.kept.has('forge.gates')).toBe(false)
+      // The next page draws before its answer, and knows that nothing is on: it is not late.
+      const next = visitor.page()
+      next.gates.start()
+      next.gates.settle()
+      expect(next.gates.isOn('example')).toBe(false)
+      expect(next.gates.field('example')).toEqual({})
     }
   })
 
@@ -180,7 +184,7 @@ describe('page load', () => {
     const { gates, requests } = visitor.page({ smoke: true })
     gates.start()
     gates.settle()
-    await gates.beforeGame()
+    await gates.beforeGame('game')
     expect(gates.isOn('example')).toBe(false)
     expect(requests).toHaveLength(0)
   })
@@ -190,7 +194,7 @@ describe('page load', () => {
     const gates = new FeatureGates<never>({
       gates: {},
       allowed: {},
-      fetchSwitches: async () => (asked++, null),
+      fetchShares: async () => (asked++, null),
       storage: pageStorage(() => null),
       device: () => DEVICE,
       smoke: () => false,
@@ -199,27 +203,28 @@ describe('page load', () => {
     gates.start()
     gates.settle()
     await gates.check(true)
-    await gates.beforeGame()
+    await gates.beforeGame('game')
     expect(asked).toBe(0)
   })
 })
 
 describe("a person's own setting", () => {
-  test('replaces the pick at any share and is not counted', async () => {
+  test('replaces the pick, also before the server knows the gate, and is not counted', async () => {
     const visitor = browser()
     visitor.kept.set('forge.gate.example', 'on')
-    const tried = await visitor.opened({ example: 0 })
-    expect(tried.gates.isOn('example')).toBe(true)
-    expect(tried.gates.field('example')).toEqual({})
+    for (const shares of [{}, { example: 1 }]) {
+      const { gates } = await visitor.opened(shares)
+      expect(gates.isOn('example')).toBe(true)
+      expect(gates.field('example')).toEqual({})
+    }
     visitor.kept.set('forge.gate.example', 'off')
     expect((await visitor.opened({ example: 100 })).gates.isOn('example')).toBe(false)
   })
 
-  test('does not beat a stop, nor a gate the file does not have', async () => {
+  test('does not beat a stop', async () => {
     const visitor = browser()
     visitor.kept.set('forge.gate.example', 'on')
-    expect((await visitor.opened({ example: 'off' })).gates.isOn('example')).toBe(false)
-    expect((await visitor.opened({})).gates.isOn('example')).toBe(false)
+    expect((await visitor.opened({ example: 0 })).gates.isOn('example')).toBe(false)
   })
 })
 
@@ -228,33 +233,41 @@ test('the field is there only while the gate is rolled out', async () => {
     (await browser().opened({ example: share })).gates.field('example')
   expect(await field(PICK + 1)).toEqual({ gate_example: 'on' })
   expect(await field(PICK)).toEqual({ gate_example: 'off' })
-  for (const share of [0, 100, 'off']) {
+  for (const share of [0, 100, undefined]) {
     expect(await field(share)).toEqual({})
   }
 })
 
 describe('an open page', () => {
-  test('a stop waits for the next move; nothing else in the file reaches the page', async () => {
+  test('a stop waits for the next move; nothing else in the answer reaches the page', async () => {
     const page = await browser().opened({ example: 100 })
     let told = 0
     page.gates.subscribe(() => told++)
-    for (const file of [{ example: 0 }, {}, 'broken']) {
+    for (const file of [{ example: 1 }, {}, 'broken']) {
       void page.gates.check(true)
       await page.answer(file)
       page.gates.applyStops()
       expect(page.gates.isOn('example')).toBe(true)
     }
     void page.gates.check(true)
-    await page.answer({ example: 'off' })
+    await page.answer({ example: 0 })
     expect(page.gates.isOn('example')).toBe(true)
     expect(told).toBe(0)
     page.gates.applyStops()
     expect(page.gates.isOn('example')).toBe(false)
     expect(told).toBe(1)
-    // Lifted again: this page stays off.
-    void page.gates.check(true)
-    page.gates.applyStops()
-    expect(page.gates.isOn('example')).toBe(false)
+  })
+
+  test('a stop holds until the page closes, whatever comes after it', async () => {
+    for (const later of [{ example: 100 }, {}, 'broken']) {
+      const page = await browser().opened({ example: 100 })
+      for (const shares of [{ example: 0 }, later]) {
+        void page.gates.check(true)
+        await page.answer(shares)
+      }
+      page.gates.applyStops()
+      expect(page.gates.isOn('example')).toBe(false)
+    }
   })
 
   test('a stop that comes after a first draw from the last answer counts too', async () => {
@@ -263,7 +276,7 @@ describe('an open page', () => {
     const page = visitor.page()
     page.gates.start()
     page.gates.settle()
-    await page.answer({ example: 'off' })
+    await page.answer({ example: 0 })
     expect(page.gates.isOn('example')).toBe(true)
     page.gates.applyStops()
     expect(page.gates.isOn('example')).toBe(false)
@@ -280,7 +293,7 @@ describe('an open page', () => {
     const off = await browser().opened({ example: 0 })
     off.advance(60_000)
     void off.gates.check(true)
-    await off.gates.beforeGame()
+    await off.gates.beforeGame('game')
     expect(off.requests).toHaveLength(1)
   })
 })
@@ -290,24 +303,48 @@ describe('a game start', () => {
     const visitor = browser()
     visitor.kept.set('forge.gate.example', 'on')
     const page = await visitor.opened({ example: 5 })
-    const start = page.gates.beforeGame()
+    const start = page.gates.beforeGame('game')
     expect(page.gates.isOn('example')).toBe(true)
-    await page.answer({ example: 'off' })
+    await page.answer({ example: 0 })
     await start
     expect(page.gates.isOn('example')).toBe(false)
+    // An engine that a deck check already created is still told so.
+    expect(page.gates.forGame('game').isOn('example')).toBe(false)
   })
 
   test('goes on with the last answer when the site does not answer', async () => {
     const page = await browser().opened({ example: 100 })
-    const start = page.gates.beforeGame()
+    const start = page.gates.beforeGame('game')
     await page.offline()
     await start
     expect(page.gates.isOn('example')).toBe(true)
   })
 
-  test('does not ask for a gate that changes no game', async () => {
-    const page = await browser().opened({ example: 100 }, { kind: 'page' })
-    await page.gates.beforeGame()
-    expect(page.requests).toHaveLength(1)
+  test('fixes the answers of that game, and no other page has them', async () => {
+    const page = await browser().opened({ example: PICK + 1 })
+    const start = page.gates.beforeGame('first')
+    await page.answer({ example: PICK + 1 })
+    await start
+    void page.gates.check(true)
+    await page.answer({ example: 0 })
+    // A friends' table starts its next game without a wait.
+    page.gates.startGame('second')
+    expect(page.gates.forGame('first').isOn('example')).toBe(true)
+    expect(page.gates.forGame('first').message()).toEqual({ gates: { example: 'on' } })
+    expect(page.gates.forGame('second').isOn('example')).toBe(false)
+    expect(page.gates.forGame('second').message()).toEqual({})
+    expect(page.gates.forGame('elsewhere').message()).toEqual({})
+    expect(page.requests).toHaveLength(3)
   })
+})
+
+test('an error report says what the page does, and does not settle it early', async () => {
+  const visitor = browser()
+  visitor.kept.set('forge.gate.example', 'on')
+  const page = visitor.page()
+  page.gates.start()
+  expect(page.gates.tags()).toEqual({})
+  await page.answer({ example: 5 })
+  page.gates.settle()
+  expect(page.gates.tags()).toEqual({ gate_example: 'on' })
 })

@@ -98,10 +98,11 @@ test('a failure from a page of an older release, which names no browser, is stil
 
 test('a game names its feature gates; one the server does not know is dropped, not the message', async () => {
   const gates: Record<string, Gate> = GATES
-  gates['example'] = { kind: 'game', removeBy: '2027-01-31' }
+  gates['example'] = { removeBy: '2027-01-31' }
   try {
     const post = serve()
-    for (const message of [READY, FAILED, ENDED, SLOW]) {
+    const vanished = { ...PAGE, event: 'game.vanished' }
+    for (const message of [READY, FAILED, ENDED, SLOW, vanished]) {
       expect(await post({ ...message, gates: { example: 'on', gone: 'off' } })).toBe(204)
       expect(info.mock.lastCall?.[1]).toEqual({ ...message, gate_example: 'on' })
       for (const unknown of [{ gone: 'on' }, { example: 'p1' }, {}, 'on']) {
@@ -109,7 +110,6 @@ test('a game names its feature gates; one the server does not know is dropped, n
         expect(info.mock.lastCall?.[1]).toEqual(message)
       }
     }
-    expect(await post({ ...PAGE, event: 'game.vanished', gates: { example: 'on' } })).toBe(400)
   } finally {
     delete gates['example']
   }

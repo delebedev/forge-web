@@ -13,6 +13,7 @@ import type { TablePeople } from '@features/match/people'
 import { readJson } from '@shared/api/decoding'
 import { localStore } from '@shared/browser-storage'
 import type { CreateTableFn, TableEnd, TableSession, TableView } from './session'
+import { featureGates } from '@shared/release/feature-gates'
 import { markPlayed } from '@shared/home'
 import { TableGuest } from './table-guest'
 import { hostFault, TableHealth } from './table-health'
@@ -206,6 +207,10 @@ export class TableRoom implements TableSession {
       }
     }
     if (mine?.host) {
+      if (table.stage === 'lobby') {
+        // At most once a minute, and only while a feature of this page could be stopped.
+        void featureGates.check()
+      }
       void this.host.follow(table.seats).catch((error) => this.crash(error))
     }
     if (table.stage === 'lobby') {

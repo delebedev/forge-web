@@ -97,19 +97,19 @@ rule](ci.md#releases-that-start-by-themselves) also says what stops them. A rele
 
 - **A state directory** (`LEYLINE_PATHS_STATE`) on a local disk that supports hard links. It outlives every
   release. Back it up: it holds `player.db` (accounts, decks, course records) and `replays/`,
-  the recorded games not yet archived. `tables.json` is there only between a stop and the next start.
+  the recorded games not yet archived. `feature-gates.json` holds the shares of [feature gates](feature-gates.md). `tables.json` is there only between a stop and the next start.
   `player-counts.db` holds today's [player count](signals.md#players) and needs no backup.
 - **A log directory** (`LEYLINE_LOG_DIR`).
 - **A proxy in front** that ends HTTPS. [The proxy](#the-proxy) says what it must do.
 
-| Setting                                                                                  | Rule                                                                                                 |
-| ---------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| `LEYLINE_WEB_AUTH_SECRET`                                                                | Required, at least 32 characters. Keep it: a change signs everybody out.                             |
-| `LEYLINE_WEB_HOST`, `LEYLINE_WEB_PORT`                                                   | Default `127.0.0.1` and `8080`. Only the proxy may reach them.                                       |
-| `LEYLINE_WEB_RESEND_API_KEY`, `LEYLINE_WEB_RESEND_FROM`                                  | Without the key no sign-in email is sent, and only `sign-in.email-off` in the log says so.           |
-| `LEYLINE_WEB_FRIENDS_PREVIEW_ORIGIN`                                                     | The site's exact origin without a trailing slash. Empty turns off playing with friends.              |
-| `FORGE_WEB_TRUST_PROXY_HEADERS`                                                          | `true` when the proxy replaces `X-Forwarded-For` with the caller's address. Rate limits count by it. |
-| `SENTRY_RELEASE`                                                                         | The commit. Every response then carries it in `X-Backend-Release`.                                   |
+| Setting                                                                                  | Rule                                                                                                            |
+| ---------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `LEYLINE_WEB_AUTH_SECRET`                                                                | Required, at least 32 characters. Keep it: a change signs everybody out.                                        |
+| `LEYLINE_WEB_HOST`, `LEYLINE_WEB_PORT`                                                   | Default `127.0.0.1` and `8080`. Only the proxy may reach them.                                                  |
+| `LEYLINE_WEB_RESEND_API_KEY`, `LEYLINE_WEB_RESEND_FROM`                                  | Without the key no sign-in email is sent, and only `sign-in.email-off` in the log says so.                      |
+| `LEYLINE_WEB_FRIENDS_PREVIEW_ORIGIN`                                                     | The site's exact origin without a trailing slash. Empty turns off playing with friends.                         |
+| `FORGE_WEB_TRUST_PROXY_HEADERS`                                                          | `true` when the proxy replaces `X-Forwarded-For` with the caller's address. Rate limits count by it.            |
+| `SENTRY_RELEASE`                                                                         | The commit. Every response then carries it in `X-Backend-Release`.                                              |
 | `LEYLINE_WEB_REPLAY_ARCHIVE_ENDPOINT`, `_BUCKET`, `_ACCESS_KEY_ID`, `_SECRET_ACCESS_KEY` | All four or none. The key must read, list, write and delete. See [Replay archive](analytics.md#replay-archive). |
 
 The server prints all `LEYLINE_*` settings at start, without the secrets. `server/platform/config.ts` lists them.
@@ -192,6 +192,7 @@ also has to add `Secure` to cookies.
 | `/browser-engine/objects/`                                   | `public, max-age=31536000, immutable` | The same                                                                     |
 | `/browser-engine/release.json` and everything else, HTML too | `no-cache`                            | The name stays and the content changes. A browser may keep it but asks first |
 | `/api/`                                                      | `no-store`                            | Belongs to one player and one moment                                         |
+| `/api/gates`                                                 | `no-cache`, from the server           | The same for everybody, and asked for at every page load                     |
 
 Engine files ending in `.br` are stored compressed. Send them as they are, with `Content-Encoding: br`,
 `Vary: Accept-Encoding` and the type of what is inside: `application/wasm` for `.wasm.br`, `application/json` for
@@ -201,10 +202,6 @@ Engine files ending in `.br` are stored compressed. Send them as they are, with 
 are served directly, links into the app get their HTML, aliases with `.html` or a trailing slash redirect, and an unknown address is a
 404 with `404.html`. Do not answer every address with `/index.html`: a missing script would arrive as HTML.
 To fill the [changelog](seo.md#changelog), also mount a directory with `changelog-entries.html` at `/usr/share/nginx/content`.
-
-**Feature gates.** `/switches.json` says which share of browsers has a [gated feature](feature-gates.md). Serve it with `no-cache`
-from that same directory, so that neither a new build nor going back changes it, and replace it in one step (write a second
-file, then rename it). Without the file answer 404: every gate is off, which is a complete site.
 
 ### Putting a new build live
 

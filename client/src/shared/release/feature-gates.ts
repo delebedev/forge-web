@@ -1,16 +1,14 @@
 /**
  * Gives a new feature to a share of browsers first (docs/feature-gates.md). The code says which gates
- * exist and who may have them, `/switches.json` says the share, and a hash of this browser's random
- * id picks. The page answers once, at its first draw. After that a gate can only be stopped.
+ * exist and who may have them, our server says the share, and a hash of this browser's random id
+ * picks. The page answers once, at its first draw. After that a gate can only be stopped.
  */
 import { GATES, type Gate, type GateAnswer, type GateName } from '@contract/feature-gates'
 import { localStore, type PageStorage } from '@shared/browser-storage'
 import { deviceId, deviceIdOrigin } from '@shared/device-id'
 import { analyticsTraffic } from '@shared/observability/analytics'
 
-/** No release writes this file, so it can change without one. */
-const SWITCHES_PATH = '/switches.json'
-/** The last file this browser got. */
+/** The last shares this browser got. */
 const SAVED_KEY = 'forge.gates'
 /** A person's own setting for one gate: `on` or `off`. */
 const OWN_KEY = 'forge.gate.'
@@ -22,13 +20,44 @@ const GAME_WAIT_MS = 3000
 /** Which browsers may have a gate at all. A gate without a rule is open to every browser. */
 const ALLOWED: Partial<Record<GateName, () => boolean>> = {}
 
-/** The file as it came. A gate's entry counts only if it is a share or a stop. */
-type Switches = Readonly<Record<string, unknown>>
+/** The shares as they came. An entry that is no share counts as a missing one. */
+type Shares = Readonly<Record<string, unknown>>
 
 type Answer = {
   on: boolean
   /** Only while the gate is being rolled out to browsers like this one. */
-  field?: GateAnswer
+  sent?: GateAnswer
+}
+
+/** The gates of one page, or of one game. It never changes: a stop makes a new one. */
+export class GateAnswers<Name extends string> {
+  private readonly answers: ReadonlyMap<Name, Answer>
+
+  constructor(answers: ReadonlyMap<Name, Answer> = new Map()) {
+    this.answers = answers
+  }
+
+  isOn(name: Name): boolean {
+    return this.answers.get(name)?.on === true
+  }
+
+  /** What an event carries where people meet the feature, or would have. */
+  field(name: Name): Record<string, GateAnswer> {
+    const sent = this.answers.get(name)?.sent
+    return sent ? { [`gate_${name}`]: sent } : {}
+  }
+
+  /** What our health messages and the match marker carry: nothing when there is nothing to say. */
+  message(): { gates?: Record<string, GateAnswer> } {
+    const sent = [...this.answers].flatMap(([name, answer]) =>
+      answer.sent ? [[name, answer.sent] as const] : [],
+    )
+    return sent.length ? { gates: Object.fromEntries(sent) } : {}
+  }
+
+  without(stopped: ReadonlySet<Name>): GateAnswers<Name> {
+    return new GateAnswers(new Map([...this.answers].filter(([name]) => !stopped.has(name))))
+  }
 }
 
 /** This browser's number for a gate, 0 to 99, the same on every visit. */
@@ -43,15 +72,13 @@ export function gatePick(gate: string, device: string): number {
   return ((hash ^ (hash >>> 16)) >>> 0) % 100
 }
 
-function switches(body: unknown): Switches | null {
-  return body !== null && typeof body === 'object' && !Array.isArray(body)
-    ? (body as Switches)
-    : null
+function asShares(body: unknown): Shares | null {
+  return body !== null && typeof body === 'object' && !Array.isArray(body) ? (body as Shares) : null
 }
 
-function parsed(text: string | null): Switches | null {
+function parsed(text: string | null): Shares | null {
   try {
-    return text === null ? null : switches(JSON.parse(text))
+    return text === null ? null : asShares(JSON.parse(text))
   } catch {
     return null
   }
@@ -63,8 +90,8 @@ const isShare = (entry: unknown): entry is number =>
 export type FeatureGatesDeps<Name extends string> = {
   gates: Readonly<Record<Name, Gate>>
   allowed: Partial<Record<Name, () => boolean>>
-  /** The file's text; null when there is no such file. Rejects when the site does not answer. */
-  fetchSwitches: () => Promise<string | null>
+  /** The answer's text; null from a server that does not know gates. Rejects when the site does not answer. */
+  fetchShares: () => Promise<string | null>
   storage: PageStorage
   /** This browser's random id; null when it cannot keep one. */
   device: () => string | null
@@ -73,9 +100,12 @@ export type FeatureGatesDeps<Name extends string> = {
 }
 
 export class FeatureGates<Name extends string> {
-  /** Null until this page load got the file. */
-  private file: Switches | null = null
-  private answers: Map<Name, Answer> | null = null
+  /** Null until the server answered this page. */
+  private shares: Shares | null = null
+  private page: GateAnswers<Name> | null = null
+  private readonly games = new Map<string, GateAnswers<Name>>()
+  /** Stops this page heard. They hold until it closes, whatever the server says later. */
+  private readonly stopped = new Set<Name>()
   private pending: Promise<void> | null = null
   private askedAt = Number.NEGATIVE_INFINITY
   private readonly names: Name[]
@@ -87,7 +117,7 @@ export class FeatureGates<Name extends string> {
     this.names = Object.keys(deps.gates) as Name[]
   }
 
-  /** The page loads: asks for the file, and nothing waits for it. */
+  /** The page loads: asks for the shares, and nothing waits for it. */
   start(): void {
     if (this.names.length && !this.deps.smoke()) {
       void this.ask()
@@ -95,18 +125,26 @@ export class FeatureGates<Name extends string> {
   }
 
   /** The first draw: this page's answers, from what it knows by now. */
-  settle(): void {
-    this.answers ??= this.decide()
+  settle(): GateAnswers<Name> {
+    return (this.page ??= this.decide())
   }
 
   isOn(name: Name): boolean {
-    return this.answer(name).on
+    return this.settle().isOn(name)
   }
 
-  /** What an event carries where people meet the feature, or would have. */
   field(name: Name): Record<string, GateAnswer> {
-    const { field } = this.answer(name)
-    return field ? { [`gate_${name}`]: field } : {}
+    return this.settle().field(name)
+  }
+
+  /** For an error report, which must not settle the answers before the first draw. */
+  tags(): Record<string, GateAnswer> {
+    return Object.assign(
+      {},
+      ...this.names.map((name) =>
+        this.page?.isOn(name) ? { [`gate_${name}`]: 'on' } : this.page?.field(name),
+      ),
+    )
   }
 
   subscribe(listener: () => void): () => void {
@@ -116,27 +154,26 @@ export class FeatureGates<Name extends string> {
 
   /** An open page asks whether a gate it has was stopped. Nothing changes until `applyStops`. */
   async check(force = false): Promise<void> {
-    if (this.running().length && (force || this.deps.now() - this.askedAt >= CHECK_INTERVAL_MS)) {
+    if (this.anyOn() && (force || this.deps.now() - this.askedAt >= CHECK_INTERVAL_MS)) {
       await this.ask()
     }
   }
 
-  /** A move to another page: turns off what the file is known to have stopped. */
+  /** A move to another page: turns off what this page heard was stopped. */
   applyStops(): void {
-    const stopped = this.running().filter((name) => this.file?.[name] === 'off')
-    for (const name of stopped) {
-      this.answers!.set(name, { on: false })
-    }
-    if (stopped.length) {
+    const page = this.settle()
+    if ([...this.stopped].some((name) => page.isOn(name))) {
+      this.page = page.without(this.stopped)
       for (const listener of this.listeners) {
         listener()
       }
     }
   }
 
-  /** A game starts. It waits only if this page has a gate that changes games. */
-  async beforeGame(): Promise<void> {
-    if (this.running().some((name) => this.deps.gates[name].kind === 'game')) {
+  /** Before a game starts or resumes: asks once more, if this page has a gate on, and fixes the answers. */
+  async beforeGame(game: string | undefined): Promise<void> {
+    this.applyStops()
+    if (this.anyOn()) {
       let timer: ReturnType<typeof setTimeout> | undefined
       const enough = new Promise<void>((resolve) => {
         timer = setTimeout(resolve, GAME_WAIT_MS)
@@ -144,53 +181,61 @@ export class FeatureGates<Name extends string> {
       await Promise.race([this.ask(), enough])
       clearTimeout(timer)
     }
+    this.startGame(game)
+  }
+
+  /** Fixes the answers of a game from what this page knows now, without asking. */
+  startGame(game: string | undefined): void {
     this.applyStops()
+    if (game) {
+      this.games.set(game, this.settle())
+    }
   }
 
-  private answer(name: Name): Answer {
-    this.settle()
-    return this.answers!.get(name) ?? { on: false }
+  /** The answers a game started with, by its `statsId`. None on a page that does not run it. */
+  forGame(game: string | undefined): GateAnswers<Name> {
+    return (game && this.games.get(game)) || new GateAnswers()
   }
 
-  /** The gates that are on and that this page does not know to be stopped. */
-  private running(): Name[] {
-    return this.names.filter((name) => this.answers?.get(name)?.on)
+  private anyOn(): boolean {
+    return this.names.some((name) => this.page?.isOn(name))
   }
 
-  private decide(): Map<Name, Answer> {
+  private decide(): GateAnswers<Name> {
     const device = this.names.length && !this.deps.smoke() ? this.deps.device() : null
     if (device === null) {
-      return new Map()
+      return new GateAnswers()
     }
-    const file = this.file ?? parsed(this.deps.storage.getItem(SAVED_KEY))
-    return new Map(this.names.map((name) => [name, this.decideOne(name, file, device)]))
+    const shares = this.shares ?? parsed(this.deps.storage.getItem(SAVED_KEY))
+    return new GateAnswers(
+      new Map(this.names.map((name) => [name, this.decideOne(name, shares, device)])),
+    )
   }
 
-  private decideOne(name: Name, file: Switches | null, device: string): Answer {
-    if (this.deps.allowed[name]?.() === false) {
+  private decideOne(name: Name, shares: Shares | null, device: string): Answer {
+    const share = shares && Object.hasOwn(shares, name) ? shares[name] : undefined
+    if (this.deps.allowed[name]?.() === false || share === 0 || this.stopped.has(name)) {
       return { on: false }
     }
     const own = this.deps.storage.getItem(OWN_KEY + name)
-    const chosen = own === 'on' || own === 'off'
-    if (!file) {
-      return { on: false, ...(!chosen && { field: 'late' }) }
+    if (own === 'on' || own === 'off') {
+      return { on: own === 'on' }
     }
-    const share = Object.hasOwn(file, name) ? file[name] : undefined
+    if (!shares) {
+      return { on: false, sent: 'late' }
+    }
     if (!isShare(share)) {
       return { on: false }
     }
-    if (chosen) {
-      return { on: own === 'on' }
-    }
     const on = gatePick(name, device) < share
-    return { on, ...(share > 0 && share < 100 && { field: on ? 'on' : 'off' }) }
+    return { on, ...(share < 100 && { sent: on ? 'on' : 'off' }) }
   }
 
   private ask(): Promise<void> {
     this.askedAt = this.deps.now()
     this.pending ??= this.deps
-      .fetchSwitches()
-      .then((text) => this.keep(parsed(text)))
+      .fetchShares()
+      .then((text) => this.keep(parsed(text) ?? {}))
       // The site did not answer: the last answer stands.
       .catch(() => undefined)
       .finally(() => {
@@ -199,12 +244,15 @@ export class FeatureGates<Name extends string> {
     return this.pending
   }
 
-  /** A missing or broken file counts as an empty one, and the next visit starts without an answer. */
-  private keep(file: Switches | null): void {
-    this.file = file ?? {}
+  /** An answer without shares comes here as an empty one, so the next visit knows that nothing is on. */
+  private keep(shares: Shares): void {
+    this.shares = shares
+    for (const name of this.names.filter((known) => shares[known] === 0)) {
+      this.stopped.add(name)
+    }
     const { storage } = this.deps
     // A refused write would live on in this page and keep it from taking a new release.
-    if (!file || !storage.setItem(SAVED_KEY, JSON.stringify(file))) {
+    if (!storage.setItem(SAVED_KEY, JSON.stringify(shares))) {
       storage.removeItem(SAVED_KEY)
     }
   }
@@ -213,9 +261,10 @@ export class FeatureGates<Name extends string> {
 export const featureGates = new FeatureGates<GateName>({
   gates: GATES,
   allowed: ALLOWED,
-  fetchSwitches: async () => {
+  fetchShares: async () => {
     // Long enough for a slow first visit to have the answer by the next one.
-    const response = await fetch(SWITCHES_PATH, {
+    const response = await fetch('/api/gates', {
+      credentials: 'omit',
       cache: 'no-cache',
       signal: AbortSignal.timeout(30_000),
     })

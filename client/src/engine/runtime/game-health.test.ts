@@ -21,6 +21,7 @@ import type { BrowserEngineEvent } from '../worker/browser-match-source'
 import * as recovery from '../worker/browser-match-recovery'
 import * as browserRelease from '../worker/browser-release'
 import { FrameChain } from '../worker/frame-chain'
+import { featureGates, GateAnswers } from '@shared/release/feature-gates'
 import { LiveMatchMarkers } from './browser-match-marker'
 import {
   deckImportHealth,
@@ -221,6 +222,25 @@ test('a real start passes on what its engine tells', async () => {
   await start()
   decide(1)
   expect(sent.pop()).toMatchObject({ event: 'game.ready', engine: 'downloaded' })
+})
+
+test('every message of a game carries the feature gates that game started with', async () => {
+  const answers = new GateAnswers<string>(
+    new Map([['example', { on: true, sent: 'on' }]]),
+  ) as unknown as GateAnswers<never>
+  const asked = new Set<string | undefined>()
+  spies.push(
+    spyOn(featureGates, 'forGame').mockImplementation((game) => (asked.add(game), answers)),
+  )
+  await start()
+  decide(1)
+  end()
+  expect(outcomes()).toEqual(['game.ready', 'game.ended'])
+  expect([...asked]).toEqual([analytics.statsId(session.config!)])
+  for (const message of sent) {
+    expect(message['gates']).toEqual({ example: 'on' })
+    delete message['gates']
+  }
 })
 
 test('a game that ended says how, and a player who gave up conceded', async () => {

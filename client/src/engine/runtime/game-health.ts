@@ -12,6 +12,8 @@ import {
   productionAudience,
   type TrafficPage,
 } from '@shared/observability/analytics'
+import type { GateAnswer } from '@contract/feature-gates'
+import { featureGates } from '@shared/release/feature-gates'
 import { sessionStore } from '@shared/browser-storage'
 import { deviceId, deviceIdOrigin } from '@shared/device-id'
 import { browserEnvironment } from '@shared/observability/browser-environment'
@@ -238,8 +240,13 @@ export class GameHealth {
   }
 
   /** The browser killed the page that ran this game, and its tab is back. */
-  vanished(gameType: string): void {
-    this.send({ event: 'game.vanished', ...browserFields(), game_type: gameType })
+  vanished(gameType: string, gates?: Record<string, GateAnswer>): void {
+    this.send({
+      event: 'game.vanished',
+      ...browserFields(),
+      game_type: gameType,
+      ...(gates && { gates }),
+    })
   }
 
   ended(game: HealthGame, result: GameResult, turn: number, waits: GameWaits): void {
@@ -330,6 +337,7 @@ export class GameHealth {
       ...browserFields(),
       game_type: game.gameType,
       ...size,
+      ...featureGates.forGame(game.statsId).message(),
     })
   }
 }

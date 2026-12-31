@@ -3,11 +3,11 @@
 A signal is anything the site or server records about itself: an event, an error, a log line, a
 number. Each place below answers one question. Send a signal only where its question is asked.
 
-| Place | Question it answers | Goes there | Stays out | Kept |
-| --- | --- | --- | --- | --- |
+| Place        | Question it answers                                  | Goes there                                                                                                                                      | Stays out                                                                            | Kept                                                         |
+| ------------ | ---------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ | ------------------------------------------------------------ |
 | Better Stack | Is the game healthy right now, and why did it break? | Browser and server errors, the server log, browser health messages, sign-in outcomes, server memory and disk, uptime checks, every health alert | Clicks, recordings, who the player is, a line for each routine success on the server | Raw log 3 days, numbers made from it 30 days, errors 90 days |
-| Umami | Do people come, play and return? | Visits, setup and deck steps, game start, first action, turn milestones, ending, kind of game; recordings of pages outside games | Engine startup steps, graphics faults, anything read only to find a fault | Events have no end date, recordings about 2 days |
-| Stored games | What happened in this one game? | The whole game | Who played it | For good |
+| Umami        | Do people come, play and return?                     | Visits, setup and deck steps, game start, first action, turn milestones, ending, kind of game; recordings of pages outside games                | Engine startup steps, graphics faults, anything read only to find a fault            | Events have no end date, recordings about 2 days             |
+| Stored games | What happened in this one game?                      | The whole game                                                                                                                                  | Who played it                                                                        | For good                                                     |
 
 Bug reports come through the report form, not through a signal.
 
@@ -116,9 +116,9 @@ every field; the server drops a message with anything else in it.
   position, which the browser keeps no mark of. The game is usually still
   there to resume, so this is no `game.failed`.
 
-`gate_<name>` in `game.ready`, `game.failed`, `game.slow` and `game.ended` is a
-[feature gate](feature-gates.md#what-we-record) being rolled out, with `on`, `off` or `late`, the same in all messages of a
-game. The server drops a gate it does not know and keeps the message.
+`gate_<name>` in `game.ready`, `game.failed`, `game.slow`, `game.ended` and `game.vanished` is a
+[feature gate](feature-gates.md#what-we-record) being rolled out, with `on`, `off` or `late`: the answer that game started
+with. `Feature gate changed` is logged once for each change of a share, with `gate`, `old` and `new`. The server drops a gate it does not know and keeps the message.
 
 A table host's `reason=runtime` failure can include the command that reported it (`runtime_operation`)
 and a known exception class (`error_class`) and message (`error_message`). The server accepts only

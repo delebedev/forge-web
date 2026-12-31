@@ -15,32 +15,32 @@ the one-time suggestion and installed launch behavior.
 
 ## Routes
 
-| Path                       | Component                      | Auth?       | Purpose                                                                                                                                                                |
-| -------------------------- | ------------------------------ | ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `/`                        | `LandingPage`                  | no          | Installed apps and returning players open Play. New browser visitors see the introduction.                                                                                                 |
-| `/about`                   | `AboutPage`                    | no          | Marketing/info page                                                                                                                                                    |
-| `/privacy`                 | `PrivacyPage`                  | no          | What the site keeps about players, in plain words; linked from About. `docs/analytics.md` has the detail                                                               |
-| `/changelog`               | `ChangelogRoute`               | no          | Every published update; the web server adds the entries, so links load the page in full                                                                                |
-| `/login`                   | `LoginPage`                    | no          | Login/signup forms, replay backdrop                                                                                                                                    |
-| `/play/friends`            | `TableRoute` → `AppShell` → `OpenTable`     | no          | On an enabled origin, Play with a friend on Home and in the app menu. Choose a format and a name and open a table.                                                     |
-| `/play/table#<code>`       | `TableRoute` → `TablePage`     | no          | The table: lobby, game and result, for its host and its guests. The code is the invite and stays in the fragment. `?as=2` seats a second person from the same browser. |
-| `/play/table?pod#<code>`   | `TableRoute` → `PodPage`       | no          | One invite for a shared eight-seat draft, deck building and private duels. Each browser holds one seat. |
-| `/play/position#v1.…` | `LinkedPosition` → `GrePlay` | no | [Unlisted position](adr/019-position-links.md) in a separate tab, outside saved games and challenge progress |
-| `/play/position#puzzle/:challengeId` | `LinkedPosition` → `GrePlay` | no | [Bundled puzzle in a same-origin frame](challenges.md#embed-a-bundled-puzzle) |
-| `/play/game`               | `GameSetupRoute` → `GameSetup` | no          | Setup: format, deck, opponent. Opens on Commander, or Constructed with `?format=constructed`; guests keep decks in this browser                                                                                                 |
-| `/play/limited`            | `LimitedRoute` → `LimitedView` | no          | Draft/sealed mode picker, `?mode=draft\|sealed`                                                                                                                        |
-| `/challenges`              | `ChallengesView`               | dev         | Curated puzzle browser; production returns 404                                                                                                                         |
-| `/challenges/:challengeId` | `ChallengesView` → `GrePlay`   | dev         | Launch a curated puzzle on the standard match route                                                                                                                    |
-| `/puzzles` | `PuzzleHome` | no | Daily puzzle and difficulty-filtered library |
-| `/challenge/:challengeId`  | `BrowserChallenge` → `GrePlay` | no          | Daily bundled puzzle rotation and the sixteen bundled puzzles, easy to hard by `Order:`                                                                                |
-| `/play/replay`             | `ReplayView`                   | dev         | Local operator transcript viewer with completeness and submitted-choice inspection; production returns 404                                                             |
-| `/decks`                   | `DecksView`                    | no          | Browse, create and import decks. Guests keep their decks in this browser.                                                     |
-| `/decks/:deckId`           | `DecksView`                    | account decks | Open a ready-made, browser or account deck by ID.                                                                                        |
-| `/match/:matchId`          | `MatchRoute` → `GrePlay`       | no          | Active GRE match route with stored launch config                                                                                                                       |
-| `/dev/board`               | `BoardReview`                  | review      | Seeded interactions and read-only moments in the [opt-in preview](local-iteration.md#review-a-decision-on-another-screen)                                              |
-| `/dev/puzzle/:puzzleId`    | `DevLoader`                    | dev, review | Auto-boot puzzle                                                                                                                                                       |
-| `/dev/game`                | `DevLoader`                    | dev, review | Auto-boot constructed with default deck                                                                                                                                |
-| `/*`                       | `NotFoundPage`                 | no          | 404 fallback                                                                                                                                                           |
+| Path                                 | Component                               | Auth?         | Purpose                                                                                                                                                                |
+| ------------------------------------ | --------------------------------------- | ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/`                                  | `LandingPage`                           | no            | Installed apps and returning players open Play. New browser visitors see the introduction.                                                                             |
+| `/about`                             | `AboutPage`                             | no            | Marketing/info page                                                                                                                                                    |
+| `/privacy`                           | `PrivacyPage`                           | no            | What the site keeps about players, in plain words; linked from About. `docs/analytics.md` has the detail                                                               |
+| `/changelog`                         | `ChangelogRoute`                        | no            | Every published update; the web server adds the entries, so links load the page in full                                                                                |
+| `/login`                             | `LoginPage`                             | no            | Login/signup forms, replay backdrop                                                                                                                                    |
+| `/play/friends`                      | `TableRoute` → `AppShell` → `OpenTable` | no            | On an enabled origin, Play with a friend on Home and in the app menu. Choose a format and a name and open a table.                                                     |
+| `/play/table#<code>`                 | `TableRoute` → `TablePage`              | no            | The table: lobby, game and result, for its host and its guests. The code is the invite and stays in the fragment. `?as=2` seats a second person from the same browser. |
+| `/play/table?pod#<code>`             | `TableRoute` → `PodPage`                | no            | One invite for a shared eight-seat draft, deck building and private duels. Each browser holds one seat.                                                                |
+| `/play/position#v1.…`                | `LinkedPosition` → `GrePlay`            | no            | [Unlisted position](adr/019-position-links.md) in a separate tab, outside saved games and challenge progress                                                           |
+| `/play/position#puzzle/:challengeId` | `LinkedPosition` → `GrePlay`            | no            | [Bundled puzzle in a same-origin frame](challenges.md#embed-a-bundled-puzzle)                                                                                          |
+| `/play/game`                         | `GameSetupRoute` → `GameSetup`          | no            | Setup: format, deck, opponent. Opens on Commander, or Constructed with `?format=constructed`; guests keep decks in this browser                                        |
+| `/play/limited`                      | `LimitedRoute` → `LimitedView`          | no            | Draft/sealed mode picker, `?mode=draft\|sealed`                                                                                                                        |
+| `/challenges`                        | `ChallengesView`                        | dev           | Curated puzzle browser; production returns 404                                                                                                                         |
+| `/challenges/:challengeId`           | `ChallengesView` → `GrePlay`            | dev           | Launch a curated puzzle on the standard match route                                                                                                                    |
+| `/puzzles`                           | `PuzzleHome`                            | no            | Daily puzzle and difficulty-filtered library                                                                                                                           |
+| `/challenge/:challengeId`            | `BrowserChallenge` → `GrePlay`          | no            | Daily bundled puzzle rotation and the sixteen bundled puzzles, easy to hard by `Order:`                                                                                |
+| `/play/replay`                       | `ReplayView`                            | dev           | Local operator transcript viewer with completeness and submitted-choice inspection; production returns 404                                                             |
+| `/decks`                             | `DecksView`                             | no            | Browse, create and import decks. Guests keep their decks in this browser.                                                                                              |
+| `/decks/:deckId`                     | `DecksView`                             | account decks | Open a ready-made, browser or account deck by ID.                                                                                                                      |
+| `/match/:matchId`                    | `MatchRoute` → `GrePlay`                | no            | Active GRE match route with stored launch config                                                                                                                       |
+| `/dev/board`                         | `BoardReview`                           | review        | Seeded interactions and read-only moments in the [opt-in preview](local-iteration.md#review-a-decision-on-another-screen)                                              |
+| `/dev/puzzle/:puzzleId`              | `DevLoader`                             | dev, review   | Auto-boot puzzle                                                                                                                                                       |
+| `/dev/game`                          | `DevLoader`                             | dev, review   | Auto-boot constructed with default deck                                                                                                                                |
+| `/*`                                 | `NotFoundPage`                          | no            | 404 fallback                                                                                                                                                           |
 
 `/` introduces the site to someone new. In an installed app, or once the browser has picked a deck or started a game, `/`,
 the logo and every Home link open `/play/game` instead (`client/src/shared/home.ts`). Opening Play or
@@ -97,7 +97,7 @@ Single-writer pattern — one store owns each signal.
 | `greSession`      | `client/src/engine/runtime/gre-session.ts`           | Active match config, resume/leave lifecycle                                    | `MatchRoute`, `DevLoader`, cross-route launch |
 | `draftStore`      | `client/src/features/limited/draft-store.ts`         | Pack, pool, round/pick, draft phase                                            | `DraftPicking`, `LimitedDeckBuilder`          |
 | `sealedStore`     | `client/src/features/limited/sealed-store.ts`        | Pool, sealed phase                                                             | `LimitedDeckBuilder`                          |
-| `decksStore`      | `client/src/features/decks/decks-store.ts`           | Account-scoped library, complete selected deck, filters, save/delete aftermath | `DecksView`, `SavedDeckScreen`                     |
+| `decksStore`      | `client/src/features/decks/decks-store.ts`           | Account-scoped library, complete selected deck, filters, save/delete aftermath | `DecksView`, `SavedDeckScreen`                |
 | `challengesStore` | `client/src/features/challenges/challenges-store.ts` | Curated challenge list and selection                                           | `ChallengesView`                              |
 
 ## Navigation flows
@@ -218,26 +218,26 @@ blocks storage, or a full store, keeps the value for the page instead of throwin
 
 ### localStorage
 
-| Key                                     | Purpose                                              |
-| --------------------------------------- | ---------------------------------------------------- |
-| `forge:game:playerDeck`                 | Last selected player deck                            |
-| `forge:played`                          | A game with a deck started here; Home opens Play     |
-| `forge:game:opponentDeck`               | Last selected opponent deck                          |
-| `forge:gre:priority-flag:hideCardArt`   | Hide card art on the board                           |
-| `forge-web.hide-card-art`               | Hide card art on every page, for local and test runs |
-| `forge-web.board-view.playmat`          | Selected board playmat                               |
-| `forge-web.gameplay.manualTriggerOrder` | Ask before ordering simultaneous triggers            |
-| `forge.dismissedPuzzleLoadIds`          | Dismissed puzzle intros                              |
+| Key                                     | Purpose                                                                  |
+| --------------------------------------- | ------------------------------------------------------------------------ |
+| `forge:game:playerDeck`                 | Last selected player deck                                                |
+| `forge:played`                          | A game with a deck started here; Home opens Play                         |
+| `forge:game:opponentDeck`               | Last selected opponent deck                                              |
+| `forge:gre:priority-flag:hideCardArt`   | Hide card art on the board                                               |
+| `forge-web.hide-card-art`               | Hide card art on every page, for local and test runs                     |
+| `forge-web.board-view.playmat`          | Selected board playmat                                                   |
+| `forge-web.gameplay.manualTriggerOrder` | Ask before ordering simultaneous triggers                                |
+| `forge.dismissedPuzzleLoadIds`          | Dismissed puzzle intros                                                  |
 | `forge.deviceId`                        | Random device id: replay uploads, telemetry, letters, feature gate picks |
-| `forge.gates`                           | The last `/switches.json` this browser got           |
-| `forge.gate.<name>`                     | A person's own setting for one [feature gate](feature-gates.md) |
+| `forge.gates`                           | The last feature gate shares this browser got                            |
+| `forge.gate.<name>`                     | A person's own setting for one [feature gate](feature-gates.md)          |
 
 ### sessionStorage
 
-| Key                             | Purpose                                                                                                                                                                                                                                                                         |
-| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `forge:gre:lastMatchConfig`     | Current tab's local launch config; a refresh resumes its match (unless its last two reopenings failed), or starts it, once, when none existed yet; cleared once the match ends                                                                                                  |
-| `forge:gre:resumeAfterReload`   | Attempt id of a start that reloaded the tab onto the live release; the reloaded page reads and removes it, and starts the saved config as a new attempt                                                                                                                         |
+| Key                             | Purpose                                                                                                                                                                                                                                                                                                 |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `forge:gre:lastMatchConfig`     | Current tab's local launch config; a refresh resumes its match (unless its last two reopenings failed), or starts it, once, when none existed yet; cleared once the match ends                                                                                                                          |
+| `forge:gre:resumeAfterReload`   | Attempt id of a start that reloaded the tab onto the live release; the reloaded page reads and removes it, and starts the saved config as a new attempt                                                                                                                                                 |
 | `forge:release:startReloadFrom` | Revision the tab last reloaded itself from, for a move to another page, a game start, a saved match or a page whose files are gone; a page still on that revision does not reload again, so a disagreeing `/version.json` or engine costs one reload per revision. A page on another revision clears it |
 
 Draft/sealed refresh-resume reads course state from
