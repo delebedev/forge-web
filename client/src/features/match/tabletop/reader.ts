@@ -256,12 +256,15 @@ export function createReader(
       blocking.length ? 'Blocking ' + blocking.join(', ') : '',
     ].filter(Boolean)
     clearInspection?.()
-    byId('detail').innerHTML =
-      '<div class="reading"></div><p>' + rulesMarkup(details.join(' · ')) + '</p>'
-    const host = byId('detail').firstElementChild as HTMLElement
+    const host = document.createElement('div')
+    host.className = 'reading'
+    const info = document.createElement('div')
+    info.className = 'inspection-notes'
+    info.innerHTML = '<p>' + rulesMarkup(details.join(' · ')) + '</p>'
+    byId('detail').replaceChildren(host, info)
     clearInspection = render(host, card)
     const notes = sourceNotes(card, scene)
-    byId('detail').append(...notes)
+    info.append(...notes)
     byId('dismiss').textContent = byId('zones').open
       ? byId('zones').dataset['pile']
         ? 'Back to pile'
@@ -287,7 +290,7 @@ export function createReader(
       } else if (effect) {
         button.replaceChildren(modifierNote(effect, scene.names))
       }
-      byId('detail').append(button)
+      info.append(button)
     }
     if (mayAttack(scene, card)) {
       const go = document.createElement('button')
@@ -315,13 +318,13 @@ export function createReader(
   }
   byId('dismiss').onclick = () => inspect.close()
 
-  function bindDismiss(phone: MediaQueryList) {
+  function bindDismiss() {
     for (const modal of [inspect, byId('zones')]) {
       modal.addEventListener('click', (event) => {
         if (event.target === modal) {
           const box = modal.getBoundingClientRect()
           if (
-            (modal === inspect && phone.matches) ||
+            (modal === inspect && getComputedStyle(modal).display === 'grid') ||
             event.clientX < box.left ||
             event.clientX > box.right ||
             event.clientY < box.top ||

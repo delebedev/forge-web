@@ -128,7 +128,7 @@ export function mountSurface(
     () => table.pass(),
   )
   const { showCard, showZones } = reader
-  reader.bindDismiss(phone)
+  reader.bindDismiss()
   const seats = createSeats(byId, body, showCard, showZones, (shown, id, key) => {
     if (scene === shown && !game.inert && !menu && !viewingBoard) {
       table.play(id, key)

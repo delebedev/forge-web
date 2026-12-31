@@ -69,7 +69,9 @@ test.describe('Play on a phone', () => {
     const collection = page.getByRole('region', { name: 'Choose your deck' })
     const importDeck = collection.getByRole('button', { name: 'Import deck' })
     await expect(importDeck).toHaveCSS('min-height', '36px')
+    await expect(importDeck).toHaveCSS('user-select', 'none')
     await importDeck.tap()
+    await expect(page.locator('textarea:visible')).toHaveCSS('user-select', 'text')
     await expect(page.getByRole('dialog', { name: 'Paste your deck list' })).toBeVisible()
   })
 })
@@ -408,6 +410,56 @@ test.describe('Touch battlefield', () => {
     ])
     await expect(use).toBeInViewport({ ratio: 1 })
     await use.tap({ trial: true })
+  })
+
+  test('touch deck editing keeps selection in the name field', async ({ page }) => {
+    await render(page, 'decks-saved-deck--unfinished', { viewport: { width: 1180, height: 820 } })
+    await expect(page.locator('[data-deck-screen]')).toHaveCSS('user-select', 'none')
+    await page.getByRole('button', { name: 'Woodland: deck actions' }).tap()
+    await page.getByText('Rename', { exact: true }).tap()
+    await expect(page.getByRole('textbox', { name: 'Deck name' })).toHaveCSS('user-select', 'text')
+  })
+
+  test('tablet inspection keeps help beside the card and dismissal in reach', async ({ page }) => {
+    await render(page, 'board--midgame', {
+      viewport: { width: 1180, height: 820 },
+      prefersReducedMotion: 'reduce',
+    })
+    // The Midgame story ends with the graveyard open.
+    await page.getByRole('button', { name: 'Return to table' }).tap()
+    await page.locator('[data-card^=Questing]').first().tap()
+    const dialog = page.getByRole('dialog', { name: 'Card details' })
+    const help = dialog.getByRole('complementary', { name: 'Card mechanics' })
+    await expect(help).toBeInViewport({ ratio: 1 })
+    const panel = (await help.boundingBox())!
+    const card = (await dialog.locator('[data-reading-size=readable]').first().boundingBox())!
+    expect(panel.x + panel.width).toBeLessThan(card.x)
+    expect(card.x + card.width / 2).toBeCloseTo(590, 0)
+    const back = dialog.getByRole('button', { name: 'Return to table' })
+    await expect(back).toBeInViewport({ ratio: 1 })
+    expect((await back.boundingBox())!.x).toBeGreaterThan(card.x + card.width)
+    await back.tap()
+    await expect(dialog).toBeHidden()
+  })
+
+  test('tablet attachments open beside the face and leave combat reachable', async ({ page }) => {
+    await render(page, 'objects--attachments', {
+      viewport: { width: 1024, height: 768 },
+      prefersReducedMotion: 'reduce',
+    })
+    await page.locator('[data-card^=Ajani]').first().tap()
+    const dialog = page.getByRole('dialog', { name: 'Card details' })
+    const boots = dialog.getByRole('button', { name: /Swiftfoot Boots/ })
+    await expect(boots).toBeInViewport({ ratio: 1 })
+    const card = (await dialog.locator('[data-reading-size=readable]').first().boundingBox())!
+    expect((await boots.boundingBox())!.x).toBeGreaterThan(card.x + card.width)
+    await dialog.getByRole('button', { name: 'Go to combat' }).tap({ trial: true })
+    await boots.tap()
+    await expect(
+      dialog.getByRole('complementary', { name: 'Swiftfoot Boots inspection' }),
+    ).toBeVisible()
+    await page.touchscreen.tap(20, 40)
+    await expect(dialog).toBeHidden()
   })
 
   test('tablet commands stay clear of the four-player stack during zoom', async ({ page }) => {

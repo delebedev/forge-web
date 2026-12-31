@@ -80,6 +80,22 @@ body {
 /* Public pages and the lobby own their spacing inside the shared header. */
 #app:has(> .public-theme) { padding: 0; }
 
+/* A long press on a touch control belongs to the game. Keep native
+   selection in editors and leave prose and shared deck lists alone. */
+@media (pointer: coarse) {
+  :where(button, [role="button"], [data-card], [data-deck-screen], [data-setup], [data-viewing]) {
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
+
+  :where(input, textarea, [contenteditable="true"]) {
+    -webkit-user-select: text;
+    user-select: text;
+    -webkit-touch-callout: default;
+  }
+}
+
 /* Tablet+ (iPad, desktop): lock viewport to prevent scroll/bounce */
 @media (min-width: 768px) {
   body {
@@ -111,6 +127,15 @@ body.match-route {
 @media (orientation:portrait) {
   body.match-route:has(.tabletop-surface[data-installed=true]) {
     --match-height:max(100vh,100dvh);
+  }
+}
+
+/* Installed landscape tablets can reserve the status bar in dvh but
+   still pin the fixed body to the top. Move the existing table down
+   by the missing height without resizing the battlefield. */
+@media (orientation: landscape) and (min-width: 768px) and (min-height: 590px) {
+  body.match-route:has(.tabletop-surface[data-installed=true]) {
+    top: max(0px, 100vh - 100dvh);
   }
 }
 
