@@ -85,7 +85,7 @@ export function inspectionActionTitle(action: LabelFields): string {
     case ActionType.PlayMdfc:
       return 'Play land'
     case ActionType.Activate:
-      return action.activationKeyword ?? 'Activate'
+      return action.activationKeyword === 'Channel' ? 'Channel' : action.abilityText || 'Activate'
     case ActionType.SpecialTurnFaceUp:
       return 'Turn face up'
     default:

@@ -905,7 +905,7 @@ test('an ability that states its cost does not show it twice', () => {
   expect(suffix({ text: 'Draw a card.' }, 3)).toBe('{3}')
 })
 
-test('inspection names only the keyword supplied for the offered activation', () => {
+test('inspection uses ability words unless the offer names a known player-facing keyword', () => {
   const text = 'Return target artifact to its owner’s hand.'
   const meta = new Map<number, CardMeta>([
     [
@@ -932,7 +932,14 @@ test('inspection names only the keyword supplied for the offered activation', ()
     emptyTables(),
     meta,
   )
-  expect(offers.map(inspectionActionTitle)).toEqual(['Channel', 'Activate'])
+  expect(offers.map(inspectionActionTitle)).toEqual(['Channel', text])
+  expect(
+    inspectionActionTitle({
+      ...offers[0]!,
+      activationKeyword: 'TypeCycling',
+      abilityText: 'Mountaincycling {2}',
+    }),
+  ).toBe('Mountaincycling {2}')
   expect(offers.map(({ manaCost }) => manaCost)).toEqual(['{2}{U}', '{2}{U}'])
   expect(new Set(offers.map(legalActionKey)).size).toEqual(2)
 })

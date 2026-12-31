@@ -115,7 +115,8 @@
 #game[data-magnified] #enemy-info {display:none}
 @media (orientation:landscape) and (max-height:589px) {
  #inspect #detail #to-combat {width:min(165px,50vw - var(--face)/2 - env(safe-area-inset-right) - 24px);min-height:46px;margin:0}
- #inspect:has(#use-card) #detail #to-combat {bottom:calc(121px + env(safe-area-inset-bottom))}
+ #inspect:has(#use-card) #detail #to-combat {top:calc(10px + env(safe-area-inset-top));bottom:auto}
+ #inspect #use-card > span:first-child {max-height:calc(100dvh - 185px - env(safe-area-inset-bottom) - env(safe-area-inset-top));overflow:auto;touch-action:pan-y}
  #inspect #detail [data-layout=ordinary] [data-card-rules] {touch-action:pan-y;scrollbar-width:thin}
  #game[data-magnified] > header button {background:#171614d9;border-radius:8px;padding:2px}
 }

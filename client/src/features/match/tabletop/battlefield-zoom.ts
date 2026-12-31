@@ -6,6 +6,7 @@ export function bindBattlefieldZoom(
   cancel: () => void,
   draw: () => void,
   signal: AbortSignal,
+  phone: MediaQueryList,
 ) {
   if (game.parentElement?.inert) {
     return
@@ -44,7 +45,13 @@ export function bindBattlefieldZoom(
     }, 2200)
   }
   button.setAttribute('aria-label', 'Zoom battlefield')
-  game.querySelector('#near-hud')!.append(button)
+  function placeButton() {
+    // The tablet HUD is inside the zoom clip, but the button sits in the outer rail.
+    const host = phone.matches ? game.querySelector('#near-hud')! : game.parentElement!
+    host.append(button)
+  }
+  placeButton()
+  phone.addEventListener('change', placeButton, { signal })
   game.parentElement!.append(hint)
   if (mobile() && !localStore.getItem(dismissed)) {
     game.parentElement!.append(rotate)
@@ -222,7 +229,7 @@ export function clipBattlefield(game: HTMLElement, canvas: HTMLCanvasElement, bo
       : clip.bottom
     canvas.style.clipPath = `inset(${clip.top - box.top}px ${box.right - clip.right}px ${box.bottom - zoomBottom}px ${clip.left - box.left}px)`
     table.style.setProperty('--zoom-extra', zoomBottom - clip.bottom + 'px')
-    return { top: clip.top, bottom: zoomBottom }
+    return { left: clip.left, right: clip.right, top: clip.top, bottom: zoomBottom }
   }
 
   if (canvas.style.clipPath) {

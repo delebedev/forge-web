@@ -84,7 +84,7 @@ export function createBoard(
       return
     }
     aim(x, y)
-    const outside = clip && (y < clip.top || y >= clip.bottom)
+    const outside = clip && (x < clip.left || x >= clip.right || y < clip.top || y >= clip.bottom)
     const faces = Array.from(nodes.values())
       .filter((n) => !outside || n.kind === 'hand')
       .filter((n) => n.group.visible && n.el !== skip)

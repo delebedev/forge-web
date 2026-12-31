@@ -293,6 +293,14 @@ test('Escape lets a solo player inspect the board and keeps a friend result open
   await expect(page.getByRole('button', { name: 'Return to result' })).toHaveCount(0)
 })
 
+test('desktop inspection shows the discounted offered price', async ({ page }) => {
+  await render(page, 'touch-actions--inspection-prices')
+  await page.locator('[data-card^=Krenko]').first().focus()
+  const price = page.locator('#lens-effects .inspection-price')
+  await expect(price).toBeVisible()
+  await expect(price.locator('.cost i')).toHaveClass([/\bms-1\b/, /\bms-r\b/, /\bms-r\b/])
+})
+
 test.describe('Touch battlefield', () => {
   test.use({ hasTouch: true, isMobile: true, userAgent: devices['iPhone 13'].userAgent })
 
@@ -366,12 +374,51 @@ test.describe('Touch battlefield', () => {
     await expect(log).toHaveText('Play Forest, Use Mountain')
   })
 
+  for (const [price, symbols] of [
+    ['discount', [/\bms-1\b/, /\bms-r\b/, /\bms-r\b/]],
+    ['commander tax', [/\bms-4\b/, /\bms-r\b/, /\bms-r\b/]],
+    ['missing cost', []],
+  ] as const) {
+    test(`touch inspection renders the offered price for ${price}`, async ({ page }) => {
+      await render(page, 'touch-actions--inspection-prices', {
+        viewport: { width: 874, height: 402 },
+        args: `price:${price}`,
+      })
+      await page.locator('[data-card^=Krenko]').first().tap()
+      const use = page.locator('#use-card')
+      await expect(use).toBeVisible()
+      await expect(use).toHaveText('Cast')
+      await expect(use.locator('.cost i')).toHaveClass([...symbols])
+    })
+  }
+
+  test('activation detail leaves the offered price reachable on a short phone', async ({
+    page,
+  }) => {
+    await render(page, 'touch-actions--inspection-prices', {
+      viewport: { width: 667, height: 320 },
+      args: 'price:channel',
+    })
+    await page.locator('[data-card^=Otawara]').first().tap()
+    const use = page.locator('#use-card')
+    await expect(use).toContainText('Return target artifact')
+    await expect(use.locator(':scope > span:last-child .cost i')).toHaveClass([
+      /\bms-2\b/,
+      /\bms-u\b/,
+    ])
+    await expect(use).toBeInViewport({ ratio: 1 })
+    await use.tap({ trial: true })
+  })
+
   test('tablet commands stay clear of the four-player stack during zoom', async ({ page }) => {
     await render(page, 'touch-actions--four-players', {
       viewport: { width: 1180, height: 820 },
       prefersReducedMotion: 'reduce',
     })
+    const width = async () => (await page.locator('#field').boundingBox())!.width
+    const initial = await width()
     await page.getByRole('button', { name: 'Zoom battlefield' }).tap()
+    await expect.poll(width).toBeGreaterThan(initial)
     const spell = page.getByRole('complementary', { name: 'Stack' }).getByRole('button').first()
     const resolve = page.getByRole('button', { name: /^Resolve/ }).first()
     await expect(spell).toBeInViewport()
@@ -379,6 +426,8 @@ test.describe('Touch battlefield', () => {
     const box = (await spell.boundingBox())!
     expect(box.y + box.height).toBeLessThanOrEqual((await resolve.boundingBox())!.y)
     await resolve.tap({ trial: true })
+    await page.getByRole('button', { name: 'Reset battlefield zoom' }).tap()
+    await expect.poll(width).toBeCloseTo(initial)
   })
   test('dismissing the rotate suggestion lasts across games', async ({ page }) => {
     const options = {
