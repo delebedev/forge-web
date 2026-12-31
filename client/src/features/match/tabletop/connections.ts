@@ -59,6 +59,9 @@ function drawAttachment(byId: ById, scene: Scene) {
 // Use the settled stack slot, even while the spell is flying towards it.
 export function stackBox(byId: ById, id: number) {
   const stack = byId('stack')
+  if (stack.inert) {
+    return
+  }
   const item = stack.querySelector<HTMLElement>(`[data-stack-id="${id}"]`)
   if (!item) {
     return

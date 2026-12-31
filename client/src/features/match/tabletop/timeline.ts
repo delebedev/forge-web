@@ -39,6 +39,7 @@ export function createTimeline(
     const top = prior?.stack[0]
     if (
       !top ||
+      stackPanel.inert ||
       !resolving.includes(top.id) ||
       next.stack.some((c) => c.id === top.id) ||
       reduced.matches
@@ -154,7 +155,7 @@ export function createTimeline(
       stackTop = null
       // The cursor already gave the ability its reading time on the
       // pre-result board. Never carry its face onto the result.
-      if (entry.ability) {
+      if (entry.ability || stackPanel.inert) {
         stackPanel.getAnimations().forEach((animation) => animation.cancel())
         renderStack([])
         return

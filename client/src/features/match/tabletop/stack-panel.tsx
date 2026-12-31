@@ -93,7 +93,6 @@ export function mountStackPanel(
         el.dataset['sourceId'] = String(source.id)
       }
       el.setAttribute('aria-label', entry.caption)
-      el.dataset['ability'] = String(ability)
       el.dataset['owner'] = mine ? 'own' : 'enemy'
       el.style.zIndex = String(entries.length - i)
       // A short keyword fits on its source. Longer instructions belong

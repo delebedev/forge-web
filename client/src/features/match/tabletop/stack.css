@@ -123,52 +123,54 @@
   }
   /* A second spell exposes its title above the first. The visible strip is
      the actual button, so arrows and taps both land on the exposed part.
-     Use rows for target selection and stacks that exceed the available space. */
-  &[data-card-art=on] #game #stack[data-cards][data-room]:not(:has(.possible,.chosen)) {
-    --stack-card:min(calc(var(--rail) - 38px),260px);
-    top:calc((100% - var(--command-clearance,8px)) / 2); translate:0 -50%;
+     Use rows for stack targets, exposed far-seat targets and tight spaces. */
+  &[data-card-art=on] #game:not(:has(#opponent-fields .possible)) #stack[data-cards][data-room]:not(:has(.possible,.chosen)) {
+    --stack-card:min(calc(var(--rail) - 8px),calc(var(--stack-height) * 63 / 88));
+    right:calc(10px - var(--edge) - var(--rail));
+    top:var(--stack-centre); bottom:auto; translate:0 -50%;
     height:auto; flex-direction:column-reverse; overflow:visible; max-height:none; gap:0;
-    padding:0 4px 29px 0; pointer-events:none;
+    padding:0 4px 0 0; pointer-events:none;
     button,button+button {
       display:block; width:var(--stack-card); padding:0; margin:0;
-      min-height:0; max-height:var(--stack-height); aspect-ratio:63/88; background:none; box-shadow:none;
-      border-radius:6px; touch-action:manipulation;
+      min-height:0; aspect-ratio:63/88; background:none; box-shadow:none;
+      border-radius:5px; touch-action:manipulation;
     }
     button > :not(.stack-face,.stack-order) {display:none}
     .stack-face {
-      display:block; width:100%; height:min(var(--stack-height),calc(var(--stack-card) * 88 / 63));
-      container:stack-face / size;
+      display:block; width:100%; height:calc(var(--stack-card) * 88 / 63);
+      container-type:size;
       position:absolute; inset:0 0 auto; pointer-events:none;
     }
     button:first-child::before {
       border-color:var(--owner); opacity:1;
       box-shadow:0 5px 16px #0009,0 0 14px color-mix(in srgb,var(--owner) 32%,transparent)
     }
-    button[data-ability=true] { border-radius:6px 6px 38% 38% / 6px 6px 12% 12% }
     .stack-order {
       display:block; position:absolute; inset:calc(100% + 8px) 0 auto; text-shadow:0 1px 4px #000;
-      text-align:center; font:600 var(--body-size)/1.25 var(--public-body);
+      text-align:center; font:600 var(--caption-size)/1.25 var(--public-body);
       color:var(--available); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
     }
     button[data-owner=enemy] .stack-order {color:var(--warm)}
     &[data-past=true] .stack-order {display:none}
-    button+button {height:42px; margin-right:9%; aspect-ratio:auto}
+    button+button {height:42px; margin-right:5px; aspect-ratio:auto}
     button+button::before {display:none}
-    button+button .stack-face {rotate:-2.5deg; transform-origin:top right}
-    button:nth-child(3) {margin-right:13%}
-    button:nth-child(3) .stack-face {rotate:-4deg}
     button+button:is(:hover,:focus-visible) .stack-face {filter:brightness(1.25)}
-    &[data-short] { --stack-card:calc(var(--rail) - 27px) }
-    &:has(button:nth-child(4)) {
-      button:nth-child(n+2) {margin-right:5%}
-      button:nth-child(n+2) .stack-face {rotate:none}
+    @media (prefers-reduced-motion:no-preference) {
+      button {transition:translate 160ms ease-out}
     }
+    /* Cross the 10px edge and 4px fan padding, leaving 12% visible. */
+    &[inert] button {translate:calc(88% + 14px) 0}
+    &[inert] .stack-order {visibility:hidden}
   }
-  &[data-card-art=on] #game[data-tabletop=pod] #stack[data-cards][data-room]:not(:has(.possible,.chosen)) {
-    top:auto; bottom:var(--command-clearance,8px); translate:none;
+  #stack-toggle {
+    position:absolute; translate:-50% 0; z-index:8;
+    width:44px; height:44px; border-radius:50%; background:var(--stock);
+    color:var(--ink); border:1px solid var(--line); box-shadow:0 2px 8px #0006;
+    touch-action:manipulation;
   }
+  #stack-toggle[aria-expanded=false] svg { rotate:180deg }
   .resolving-card:has([data-stack-face]) {
-    container:stack-face / size; border:none; overflow:visible; box-shadow:none;
+    container-type:size; border:none; overflow:visible; box-shadow:none;
   }
   :is(.stack-face,.resolving-card,.decision-face) {
     .face-target { color:#155067 }

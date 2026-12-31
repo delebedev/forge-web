@@ -117,8 +117,8 @@ export function tableBoard(
   }
 }
 
-/** Bo's spell on the stack aims at Ada, and the viewer picks a player for their own. */
-export function tableTargetBoard(): BoardSnapshot {
+/** Bo's spell on the stack aims at Ada, and the viewer picks a target for their own. */
+export function tableTargetBoard(target: 'seats' | 'spell' | 'creature' = 'seats'): BoardSnapshot {
   const board = tableBoard()
   const { card } = createFixture(2000)
   const shock = { ...card('Shock', { mana: '{R}', type: 'Instant' }), controllerSeatId: 3 }
@@ -126,14 +126,17 @@ export function tableTargetBoard(): BoardSnapshot {
     interactionKey: 1,
     kind: 'targets',
     message: 'SelectTargetsReq',
-    source: { instanceId: 9000, name: 'Lightning Bolt' },
+    source: { instanceId: 9000, name: target === 'spell' ? 'Counterspell' : 'Lightning Bolt' },
     targetGroups: [{ index: 1, min: 1, max: 1, selected: 0 }],
-    candidates: [2, 3, 4].map((seat) => ({
-      targetInstanceId: seat,
-      isPlayer: true,
+    candidates: (target === 'seats'
+      ? [2, 3, 4]
+      : [target === 'spell' ? shock.instanceId : 104]
+    ).map((id) => ({
+      targetInstanceId: id,
+      isPlayer: target === 'seats',
       targetIdx: 0,
       legalAction: 1,
-      name: 'Seat ' + seat,
+      name: target === 'seats' ? 'Seat ' + id : target === 'spell' ? shock.name : 'Grizzly Bears',
       grpId: 0,
       selected: false,
     })),

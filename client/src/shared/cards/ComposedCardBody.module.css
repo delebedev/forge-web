@@ -255,33 +255,12 @@
   margin-block: auto;
 }
 
-/* A spell uses the printed frame. Abilities have a curved foot and no casting cost. */
-.card[data-stack-face] .titleBar {
-  min-height: max(25px, 11cqi);
-}
-.card[data-stack-face] .cardName {
-  font-size: clamp(13px, 6.5cqi, 16px);
-}
-.card[data-stack-face] .mana {
-  font-size: clamp(10px, 5cqi, 14px);
-}
-.card[data-stack-face] .typeLine {
-  min-height: 19px;
-  font-size: clamp(10px, 5cqi, 14px);
-}
+/* Stack and decision faces share the printed frame. Let the artwork
+   give way to the effect and its target details. */
 .card[data-stack-face] .artBox {
   flex-basis: 0;
 }
-.card[data-stack-face='ability'],
-.card[data-stack-face='ability'] .innerFrame {
-  border-radius: 6px 6px 38% 38% / 6px 6px 12% 12%;
-}
-.card[data-stack-face='ability'] .footer {
-  display: none;
-}
-.card[data-stack-face='ability'] .stackText {
-  padding-bottom: 13cqi;
-}
+
 .stackText {
   display: flex;
   flex-direction: column;
@@ -311,39 +290,6 @@
     -webkit-line-clamp: 9;
   }
 }
-@container stack-face (max-height: 222px) {
-  .card[data-stack-face] {
-    .footer {
-      display: none;
-    }
-    .stackText {
-      padding: 3px 5px 6px;
-      gap: 2px;
-      max-height: 60%;
-    }
-    .stackText > div {
-      -webkit-line-clamp: 3;
-      min-height: 1lh;
-    }
-    .stackText > span {
-      overflow: hidden;
-    }
-    .typeLine {
-      min-height: 15px;
-      padding-block: 1px;
-    }
-    &[data-stack-face='ability'] .stackText {
-      padding-bottom: 10px;
-      text-align: center;
-    }
-  }
-}
-@container stack-face (max-height: 150px) {
-  .card[data-stack-face] .typeLine {
-    display: none;
-  }
-}
-
 .card[data-reading-size='readable'] {
   .sectionBox {
     overflow: hidden auto;
