@@ -7,7 +7,9 @@ import {
   TableStateSchema,
   type TableCommand,
 } from '@contract/table-wire'
-import { ForwardLink, newForwardIdentity } from './forward-link'
+import { z } from 'zod'
+import { NearbyLink } from './nearby-link'
+import { newForwardIdentity } from './forward-link'
 import { OwnedLobby, lobbyBytes, readLobby } from './owned-lobby'
 import {
   createHost,
@@ -29,6 +31,7 @@ import {
   type TablePacket,
 } from './table-packet'
 
+const GuestView = TableStateSchema.extend({ nearby: z.boolean().optional() })
 const hostLock = (code: string) => 'forge-table-host:' + code
 
 export const createOwnedTable: CreateTableFn = async (format, name) => {
@@ -64,7 +67,7 @@ export class OwnedLink {
   private readonly as: number
   private readonly on: TableLinkHandlers
   private generation = 0
-  private link?: ForwardLink
+  private link?: NearbyLink
   private host?: OwnedLobby
   private guest?: GuestTicket
   private release?: () => void
@@ -80,6 +83,15 @@ export class OwnedLink {
     this.code = code
     this.as = as
     this.on = on
+  }
+
+  tryNearby() {
+    if (this.host) {
+      this.link?.allow(true)
+      this.host.allowNearby()
+    } else {
+      this.link?.tryDirect()
+    }
   }
 
   open() {
@@ -110,7 +122,9 @@ export class OwnedLink {
       const hold = new Promise<void>((resolve) => {
         this.release = resolve
       })
-      const link = new ForwardLink(this.code, saved.secret, {
+      const link = new NearbyLink(this.code, saved.secret, {
+        nearby: this.on.nearby,
+        canAnswer: (peer): boolean => host.canConnect(peer),
         ready: () => host.ready(),
         joined: (peer) => host.joined(peer),
         left: (peer) => host.left(peer),
@@ -143,7 +157,9 @@ export class OwnedLink {
       return
     }
     this.guest = ticket
-    const link = new ForwardLink(this.code, undefined, {
+    const link = new NearbyLink(this.code, undefined, {
+      nearby: this.on.nearby,
+      canAnswer: () => false,
       ready: () => {
         link.send(FORWARD_HOST, lobbyBytes(ticket))
       },
@@ -160,7 +176,7 @@ export class OwnedLink {
   private receive(ticket: GuestTicket, data: Uint8Array<ArrayBuffer>) {
     try {
       if (data[0] === 0) {
-        const table = TableStateSchema.parse(readLobby(data))
+        const { nearby, ...table } = GuestView.parse(readLobby(data))
         const seat = table.seats[table.you - 1]
         if (
           table.you === HOST_SEAT ||
@@ -170,6 +186,7 @@ export class OwnedLink {
         ) {
           return this.end('protocol')
         }
+        this.link?.allow(!!nearby)
         confirmSeat(this.code, this.as, ticket)
         this.on.event({ type: 'table', table })
       } else {

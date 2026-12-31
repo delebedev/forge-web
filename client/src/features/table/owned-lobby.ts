@@ -47,6 +47,7 @@ export class OwnedLobby {
   private requestId = 0
   private restoring: boolean
   private opened = false
+  private nearby = false
 
   constructor(table: OwnedTable['lobby'], link: Channel, on: HostActions) {
     this.table = table
@@ -144,12 +145,31 @@ export class OwnedLobby {
     }
   }
 
+  allowNearby() {
+    this.nearby = true
+    for (const seat of this.table.seats) {
+      if (seat.socket) {
+        this.tell(seat)
+      }
+    }
+  }
+
+  canConnect(peer: number) {
+    return (
+      this.nearby &&
+      this.table.stage === 'lobby' &&
+      this.table.seats.some(
+        (seat) => seat.socket === peer && seat.number !== HOST_SEAT && !seat.left,
+      )
+    )
+  }
+
   private tell(seat: Seat, startChanged = false) {
     const table = lobbyView(this.table, seat, startChanged)
     if (seat.number === HOST_SEAT) {
       this.on.event({ type: 'table', table })
     } else if (seat.socket) {
-      this.link.send(seat.socket, lobbyBytes(table))
+      this.link.send(seat.socket, lobbyBytes(this.nearby ? { ...table, nearby: true } : table))
     }
   }
 

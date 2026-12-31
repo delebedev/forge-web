@@ -10,7 +10,13 @@ export type TableEnd =
   /** Left while the connection was down; `left` once the table has heard it. */
   | 'leaving'
 
+export interface NearbyStatus {
+  state: 'available' | 'waiting' | 'connecting' | 'direct' | 'fallback'
+  count: number
+}
+
 export interface TableView {
+  nearby?: NearbyStatus
   /** `retrying`: the connection dropped and the page is getting it back. */
   link: 'connecting' | 'open' | 'retrying' | 'over'
   end?: TableEnd
@@ -37,6 +43,7 @@ export interface TableView {
 }
 
 export interface TableSession {
+  tryNearby?: () => void
   snapshot: () => TableView
   subscribe: (listener: () => void) => () => void
 
