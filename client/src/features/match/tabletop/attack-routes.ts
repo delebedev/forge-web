@@ -21,19 +21,19 @@ type CombatScene = Pick<
 export function attackRoutes(scene: CombatScene) {
   return [...scene.attackers, ...scene.blockers].flatMap((attacker) => {
     const target = attacker.attackTargetId
-    if (!attacker.attacking || attacker.phasedOut || !target) {
+    if (
+      !attacker.attacking ||
+      attacker.phasedOut ||
+      !target ||
+      (!scene.seats.length && target === scene.opponentSeatId)
+    ) {
       return []
     }
     const { kind } = defenceStatus(scene, attacker)
     if (kind === 'blocked') {
       return []
     }
-    const to =
-      target === scene.viewerSeatId
-        ? 'self'
-        : !scene.seats.length && target === scene.opponentSeatId
-          ? 'opponent'
-          : target
+    const to = target === scene.viewerSeatId ? 'self' : target
     return [{ kind, from: attacker.id, to, own: scene.blockers.includes(attacker) }] as const
   })
 }

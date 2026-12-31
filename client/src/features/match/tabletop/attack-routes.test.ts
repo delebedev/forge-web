@@ -86,12 +86,28 @@ test('an attack keeps its destination when there is no block picker', () => {
   )
 })
 
+test('the default route for your own duel attack stays implicit', () => {
+  const scene = project(splitDefenceBoard('skipped'), 'priority', '')
+  const [creature] = scene.blockers
+  const ownAttacker = { ...creature!, attacking: true, attackTargetId: scene.opponentSeatId }
+  expect(attackRoutes({ ...scene, attackers: [], blockers: [ownAttacker] })).toEqual([])
+})
+
 test('matching threats share a summary row and keep their individual routes', () => {
   const scene = project(splitDefenceBoard('crowded'), 'block', '')
   const soldiers = scene.attackers.filter(({ name }) => name === 'Soldier').map(({ id }) => id)
   expect(soldiers).toHaveLength(6)
   expect(combatSummary(scene).map(({ text }) => text)).toContain('Soldier ×6 · Unblocked')
   expect(attackRoutes(scene).filter((route) => soldiers.includes(route.from))).toHaveLength(6)
+
+  const attackers = scene.attackers.map((card) =>
+    soldiers.slice(0, 2).includes(card.id)
+      ? { ...card, attackTargetId: 700, attackTarget: 'Liliana of the Veil' }
+      : card,
+  )
+  const divided = combatSummary({ ...scene, attackers }).map(({ text }) => text)
+  expect(divided).toContain('Soldier ×2 · Unblocked → Liliana of the Veil')
+  expect(divided).toContain('Soldier ×4 · Unblocked → You')
 })
 
 test('attacks at a friends table point at their own recipients', () => {

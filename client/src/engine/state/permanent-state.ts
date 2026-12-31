@@ -262,8 +262,6 @@ export function permanentState(
     // Unlike keyword marks, a combat route needs a matching current ability row.
     const activeTrample =
       card.attacking &&
-      !card.faceDown &&
-      meta &&
       object?.uniqueAbilities?.some(
         ({ grpId }) => keywordNames.get(grpId ?? 0)?.toLowerCase() === 'trample',
       )

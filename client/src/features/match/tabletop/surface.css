@@ -180,7 +180,7 @@ h1 { font-size:var(--decision-size); line-height:1.12; letter-spacing:-.035em; f
 }
 .stats .hurt { color:var(--damage) }
 .stats .changed { color:var(--available) }
-#attackers button:not(.paired,[data-lane-clipped])::after {
+#attackers button[data-unblocked]:not([data-lane-clipped])::after {
   position:absolute; content:''; width:18px; height:10px; left:calc(50% - 9px); bottom:-16px;
   background:var(--warm); clip-path:polygon(0 0,50% 58%,100% 0,100% 37%,50% 100%,0 37%);
 }
@@ -254,7 +254,7 @@ dialog p { font-size:var(--body-size); line-height:1.32; margin:12px 0 15px; whi
   #game { grid-template-rows:52px minmax(0,1fr) 15dvh 70px }
   #field { grid-template-rows:15% 29% 12% 27% 17% }
   .row .tile,#choices .tile { grid-template-rows:minmax(0,1fr) 23px }
-  #attackers button:not(.paired)::after { height:8px; bottom:-12px }
+  #attackers button[data-unblocked]::after { height:8px; bottom:-12px }
 }
 @media(max-width:385px) {
   #mode { font-size:12px }

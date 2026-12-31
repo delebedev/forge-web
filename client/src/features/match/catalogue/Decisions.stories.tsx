@@ -860,16 +860,19 @@ export const Blockers: Story = {
 export const SplitDefence: Story = {
   args: { case: 'split defence' },
   play: async ({ canvasElement }) => {
-    const link = (kind: string, name: string) => {
-      const id = canvasElement.querySelector<HTMLElement>(`[data-piece][data-card="${name}"]`)
-        ?.dataset['id']
-      return canvasElement.querySelector(`[data-kind="${kind}"] [data-from="${id}"]`)
-    }
+    const pieceId = (name: string) =>
+      canvasElement.querySelector<HTMLElement>(`[data-piece][data-card="${name}"]`)?.dataset['id']
+    const link = (kind: string, name: string) =>
+      canvasElement.querySelector(`[data-kind="${kind}"] [data-from="${pieceId(name)}"]`)
     await waitFor(() =>
       expect(link('trample', 'Colossal Dreadmaw')).toHaveAttribute('data-to', 'self'),
     )
     await expect(link('attack', 'Hill Giant')).toBeNull()
     await expect(link('attack', 'Raging Goblin')).toHaveAttribute('data-to', 'self')
+    await expect(link('block', 'Rootwalla')).toHaveAttribute(
+      'data-to',
+      pieceId('Colossal Dreadmaw'),
+    )
   },
   parameters: { controls: { disable: true }, modes: { phonePortrait } },
 }

@@ -2,6 +2,12 @@ import { seatName, type Scene } from './projection'
 import { defenceStatus } from './attack-routes'
 
 type SummaryLine = { text: string; settled?: boolean }
+type ThreatGroup = {
+  name: string
+  status: string
+  settled: boolean
+  targets: Map<number | undefined, { name?: string; copies: number }>
+}
 
 /** Read the displayed assignments without predicting damage or legal blocks. */
 export function combatSummary(scene: Scene): SummaryLine[] {
@@ -42,10 +48,7 @@ export function combatSummary(scene: Scene): SummaryLine[] {
         scene.ownSupports.some((target) => target.id === card.attackTargetId) ||
         scene.legal.some(([, to]) => to === card.id)),
   )
-  const groups = new Map<
-    string,
-    { name: string; status: string; settled: boolean; copies: number }
-  >()
+  const groups = new Map<string, ThreatGroup>()
   for (const card of attacks) {
     const { count, kind } = defenceStatus(scene, card)
     const assignment = count
@@ -54,20 +57,30 @@ export function combatSummary(scene: Scene): SummaryLine[] {
         ? 'Unblocked'
         : 'Blocked'
     const status = assignment + (kind === 'trample' ? ' · Trample' : '')
-    const key = JSON.stringify([card.name, card.attackTargetId, status])
-    const group = groups.get(key)
-    if (group) {
-      group.copies++
-    } else {
-      groups.set(key, { name: card.name, status, settled: kind === 'blocked', copies: 1 })
+    const key = JSON.stringify([card.name, status])
+    const group: ThreatGroup = groups.get(key) ?? {
+      name: card.name,
+      status,
+      settled: kind === 'blocked',
+      targets: new Map(),
     }
+    const target = group.targets.get(card.attackTargetId) ?? {
+      name: card.attackTargetId === scene.viewerSeatId ? 'You' : card.attackTarget,
+      copies: 0,
+    }
+    target.copies++
+    group.targets.set(card.attackTargetId, target)
+    groups.set(key, group)
   }
   return [...groups.values()]
     .sort((a, b) => Number(a.settled) - Number(b.settled))
-    .map(({ name, status, copies, settled }) => ({
-      text: name + (copies > 1 ? ' ×' + copies : '') + ' · ' + status,
-      settled,
-    }))
+    .flatMap(({ name, status, settled, targets }) =>
+      Array.from(targets.values(), (target) => {
+        const copies = target.copies > 1 ? ' ×' + target.copies : ''
+        const destination = targets.size > 1 && target.name ? ' → ' + target.name : ''
+        return { text: name + copies + ' · ' + status + destination, settled }
+      }),
+    )
 }
 
 export function showCombatSummary(lines: HTMLElement, combat: SummaryLine[]) {

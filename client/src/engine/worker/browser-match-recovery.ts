@@ -582,22 +582,19 @@ function isGreMessage(value: unknown): value is GREToClientMessage {
 }
 
 /**
- * The board the messages leave, without any request's actions: the decision comparison covers the
- * pending request, and the saved stream still holds an earlier, answered actions request whenever
- * the pending decision is another kind of prompt.
+ * Compare the board without request actions. The pending decision has its own check,
+ * and the stream can retain an earlier actions request after the player has answered it.
  */
 function stateFingerprint(messages: GREToClientMessage[], withSideboard = true): string {
-  return fingerprintState(
-    messages.reduce<GameState>(
-      (state, message) =>
-        message.gameStateMessage ? applyGsm(state, message.gameStateMessage) : state,
-      EMPTY_GAME_STATE,
-    ),
-    withSideboard,
+  const state = messages.reduce(
+    (previous, { gameStateMessage }) =>
+      gameStateMessage ? applyGsm(previous, gameStateMessage) : previous,
+    EMPTY_GAME_STATE,
   )
+  return fingerprintState(state, withSideboard)
 }
 
-/** The board a game state shows, as `stateFingerprint` compares it. Saves store it with the sideboard. */
+/** The checkpoint board and sideboard without presentation-only cues. */
 export function fingerprintState(state: GameState, withSideboard = true): string {
   // Inspectable cards read hidden zones, where an incremental stream keeps what a full state omits.
   const { inspectableCards: _inspectable, ...board } = buildBoardProjection(state, new Map(), false)
@@ -610,6 +607,9 @@ export function fingerprintState(state: GameState, withSideboard = true): string
       outcome: state.outcome,
     },
     (field, value: unknown) => {
+      if (field === 'activeTrample') {
+        return undefined
+      }
       // Older checkpoints store the target number. The board already includes the seats and objects.
       if (field === 'attachedTo' && isRecord(value)) {
         return value['seatId'] ?? value['instanceId']

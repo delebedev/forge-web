@@ -8,6 +8,7 @@ import {
   AnnotationType,
   AttackState,
   GameStateType,
+  Visibility,
   ZoneType,
   type AnnotationInfo,
   type GameStateMessage,
@@ -298,4 +299,27 @@ test('a combat marker requires the attacker’s current Trample ability identity
   const staleGrant = applyGsm(granted, { gameStateId: 5, gameObjects: [attacker] })
   expect(staleGrant.persistentAnnotations.has(1)).toBe(true)
   expect(shown(staleGrant, vanilla).activeTrample).toBeUndefined()
+})
+
+test('a public Trample grant stays visible on a face-down attacker without card metadata', () => {
+  const state = applyGsm(EMPTY_GAME_STATE, {
+    type: GameStateType.Full,
+    gameStateId: 1,
+    players: [{ systemSeatNumber: 1 }, { systemSeatNumber: 2 }],
+    zones: [{ zoneId: 28, type: ZoneType.Battlefield, objectInstanceIds: [101] }],
+    gameObjects: [
+      {
+        ...object,
+        controllerSeatId: 2,
+        isFacedown: true,
+        visibility: Visibility.Private,
+        viewers: [2],
+        attackState: AttackState.Attacking,
+        attackInfo: { targetId: 1 },
+        uniqueAbilities: [{ id: 50, grpId: grantedKeywordRow('Trample') }],
+      },
+    ],
+  })
+  const [attacker] = buildBoardProjection(state, new Map(), false).opponentBattlefield
+  expect(attacker).toMatchObject({ faceDown: true, activeTrample: true })
 })
