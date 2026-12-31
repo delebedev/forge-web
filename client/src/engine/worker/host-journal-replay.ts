@@ -1,9 +1,9 @@
-import { decodeMessage } from '@engine/wire/gre-proto'
+import { decodeMessage, encodeMessage } from '@engine/wire/gre-proto'
 import { BROWSER_RECOVERY_TIMEOUT_MS, greInput } from './browser-match-recovery'
 import { frameDigest } from './frame-chain'
 
 export type Input = { seat: number; bytes?: Uint8Array }
-type Frame = { seat: number; digest: string; projection?: string }
+type Frame = { seat: number; digest: string; projection?: string; messageIds?: number[] }
 export type Entry = Input | Frame | { cut: number } | { random: number }
 
 const encoder = new TextEncoder()
@@ -21,13 +21,16 @@ export async function hostFrame(seat: number, bytes: Uint8Array): Promise<Frame 
     if (!messages?.length) {
       return raw
     }
-    const game = messages.flatMap(({ msgId: _number, ...message }) =>
-      message.setSettingsResp ? [] : [message],
-    )
+    const game = messages.filter((message) => !message.setSettingsResp)
     if (!game.length) {
       return undefined
     }
-    return { ...raw, projection: frameDigest(encoder.encode(JSON.stringify(game))) }
+    const projection = game.map(({ msgId: _number, ...message }) => message)
+    return {
+      ...raw,
+      projection: frameDigest(encoder.encode(JSON.stringify(projection))),
+      messageIds: game.map((message) => message.msgId ?? 0),
+    }
   } catch {
     // An unknown frame must still match byte for byte.
     return raw
@@ -88,6 +91,53 @@ export class HostReplay {
     })
   }
 
+  // Only matched projections establish a correspondence. Message numbers belong to one seat.
+  private readonly renumbered = new Map<number, Map<number, number>>()
+
+  private matchFrame(saved: Frame, actual: Frame | undefined) {
+    if (
+      !actual ||
+      (actual.digest !== saved.digest &&
+        (!saved.projection || actual.projection !== saved.projection))
+    ) {
+      throw new Error('Restored game differs from the saved game')
+    }
+    saved.messageIds?.forEach((before, index) => {
+      const after = actual.messageIds?.[index]
+      if (before === after) {
+        this.renumbered.get(saved.seat)?.delete(before)
+      } else {
+        if (!before || !after) {
+          throw new Error('Restored message identity is missing')
+        }
+        const ids = this.renumbered.get(saved.seat) ?? new Map<number, number>()
+        ids.set(before, after)
+        this.renumbered.set(saved.seat, ids)
+      }
+    })
+  }
+
+  private async replayInput(input: Input): Promise<Input> {
+    const ids = this.renumbered.get(input.seat)
+    if (!ids?.size || !input.bytes) {
+      return input
+    }
+    const answer = await greInput(input.bytes)
+    if (!answer?.respId || answer.setSettingsReq) {
+      return input
+    }
+    const respId = ids.get(answer.respId)
+    if (!respId) {
+      return input
+    }
+    const envelope = await decodeMessage('ClientToMatchServiceMessage', input.bytes)
+    const payload = await encodeMessage('ClientToGREMessage', { ...answer, respId })
+    return {
+      seat: input.seat,
+      bytes: await encodeMessage('ClientToMatchServiceMessage', { ...envelope, payload }),
+    }
+  }
+
   async replay(
     entries: Entry[],
     send: (op: Input) => Promise<number | undefined>,
@@ -101,20 +151,14 @@ export class HostReplay {
         if (!this.received.get(entry.seat)?.length) {
           await this.wait(entry.seat, signal)
         }
-        const next = this.received.get(entry.seat)?.shift()
-        if (
-          next?.digest !== entry.digest &&
-          (!entry.projection || next?.projection !== entry.projection)
-        ) {
-          throw new Error('Restored game differs from the saved game')
-        }
+        this.matchFrame(entry, this.received.get(entry.seat)?.shift())
       } else if ('random' in entry) {
         if (entry.random !== random && bytes && (await answered(bytes))) {
           throw new Error('The restored random stream differs')
         }
       } else if ('seat' in entry) {
         bytes = entry.bytes
-        random = await send(entry)
+        random = await send(await this.replayInput(entry))
       }
     }
   }

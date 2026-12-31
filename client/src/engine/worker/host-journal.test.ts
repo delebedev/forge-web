@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test'
+import { greInput } from './browser-match-recovery'
 import { HostReplay, hostFrame } from './host-journal-replay'
 import { buildGreWrapper, encodeMessage } from '@engine/wire/gre-proto'
 import { ClientMessageType } from '@engine/generated/gre'
@@ -112,4 +113,45 @@ test('a wait for a recorded frame ends as soon as the worker stops', async () =>
     'message',
     'The engine stopped before the saved decision',
   )
+})
+
+test('a seat answers the renumbered request it actually received', async () => {
+  const prompt = async (seat: number, msgId: number) =>
+    (await hostFrame(
+      seat,
+      await encodeMessage('MatchServiceToClientMessage', {
+        greToClientEvent: {
+          greToClientMessages: [
+            {
+              msgId,
+              gameStateId: 5,
+              systemSeatIds: [seat],
+              actionsAvailableReq: { actions: [{ actionType: 5 }] },
+            },
+          ],
+        },
+      }),
+    ))!
+  const answer = {
+    respId: 9,
+    gameStateId: 5,
+    performActionResp: { actions: [{ actionType: 5 as const }] },
+  }
+  const bytes = await buildGreWrapper(answer)
+  const replay = new HostReplay()
+  replay.frame(await prompt(1, 8))
+  replay.frame(await prompt(2, 10))
+  const replies: unknown[] = []
+  await replay.replay(
+    [await prompt(1, 9), await prompt(2, 9), { seat: 1, bytes }, { seat: 2, bytes }],
+    async (op) => {
+      replies.push(await greInput(op.bytes!))
+      return undefined
+    },
+  )
+  expect(replies).toEqual([
+    { ...answer, respId: 8 },
+    { ...answer, respId: 10 },
+  ])
+  expect(await greInput(bytes)).toEqual(answer)
 })

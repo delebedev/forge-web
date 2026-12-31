@@ -100,9 +100,14 @@ function Gathering({
       </TableFrame>
     )
   }
+  const leave = (discard?: string) => (
+    <button type="button" onClick={() => onAsk({ act: 'leave', discard })}>
+      {leaveLabel(view)}
+    </button>
+  )
   if (view.hostUnavailable && (!table || screen === 'dealing')) {
     return (
-      <TableFrame format={table?.format}>
+      <TableFrame format={table?.format} action={table && leave()}>
         <TableMessage title="Host unavailable">
           <WaitingForHost />
         </TableMessage>
@@ -120,11 +125,6 @@ function Gathering({
     )
   }
   const mine = seatAt(table, table.you)
-  const leave = (discard?: string) => (
-    <button type="button" onClick={() => onAsk({ act: 'leave', discard })}>
-      {leaveLabel(view)}
-    </button>
-  )
   if (preparing && mine && table.stage === 'lobby') {
     function finish() {
       setPreparing(undefined)

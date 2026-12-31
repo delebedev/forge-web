@@ -440,7 +440,12 @@ export const WaitingForHost: Story = {
     const exit = () => screen.getByRole('link', { name: 'Play with friends' })
     await expect(screen.getByRole('heading', { name: 'Host unavailable' })).toBeVisible()
     await expect(exit()).toHaveAttribute('href', '/play/friends')
-    session.show({ table: tableOf(full, { you: 2 }) })
+    session.show({
+      table: tableOf(full, { you: 2, stage: 'starting', game: 1 }),
+      screen: 'dealing',
+    })
+    await waitFor(() => expect(button('Leave table')).toBeEnabled())
+    session.show({ table: tableOf(full, { you: 2 }), screen: 'lobby' })
     await waitFor(() => expect(button('I’m not ready, seat 2')).toBeDisabled())
     await expect(screen.getByText(/Forge will keep trying/)).toBeVisible()
     await expect(exit()).toHaveAttribute('href', '/play/friends')
