@@ -892,6 +892,8 @@ const hostId = (cookie: string) =>
 const UNSTARTED = {
   stage: 'lobby',
   guests: 2,
+  hostDevice: 'tablet',
+  guestDevices: 'phone,desktop',
   peak: 2,
   computers: undefined,
   picks: 0,
@@ -903,12 +905,12 @@ const UNSTARTED = {
 async function lobbyWithTwoVisits() {
   const [owner, first, second] = await Promise.all([browser(), browser(), browser()])
   const code = await create(owner)
-  const host = connect(code, owner)
-  const guest = connect(code, first)
+  const host = connect(code, owner, 'v=1&device=tablet')
+  const guest = connect(code, first, 'v=1&device=phone')
   await guest.sync()
   guest.ws.send(JSON.stringify({ type: 'leave' }))
   await guest.ended()
-  const next = connect(code, second)
+  const next = connect(code, second, 'v=1&device=desktop')
   await next.sync()
   // Coming back to a seat is not another guest.
   await connect(code, second).sync()
@@ -969,6 +971,8 @@ test.each(['host-gone', 'incompatible', 'shutdown'])(
         host: hostId(owner),
         stage: 'drafting',
         guests: 1,
+        hostDevice: 'unknown',
+        guestDevices: 'unknown',
         peak: 2,
         computers: 6,
         picks: 0,
@@ -1012,7 +1016,13 @@ test.each(['the numbers of', 'a file without numbers from'])(
     next.stop()
     expect(linesOf(info, 'Pod closed')).toEqual([])
     const saved = JSON.parse(readFileSync(next.file, 'utf8')) as {
-      pods: { createdAt?: number; guests?: number; peak?: number; games?: number }[]
+      pods: {
+        createdAt?: number
+        guests?: number
+        peak?: number
+        games?: number
+        guestDevices?: unknown
+      }[]
     }
     const pod = saved.pods[0]!
     expect(pod).toMatchObject({ guests: 2, peak: 2, games: 0 })
@@ -1025,6 +1035,7 @@ test.each(['the numbers of', 'a file without numbers from'])(
       delete pod.guests
       delete pod.peak
       delete pod.games
+      delete pod.guestDevices
     }
     writeFileSync(next.file, JSON.stringify(saved))
     next.start()
@@ -1041,6 +1052,7 @@ test.each(['the numbers of', 'a file without numbers from'])(
       ...UNSTARTED,
       reason: 'host-closed',
       guests: old ? 1 : 2,
+      guestDevices: old ? '' : 'phone,desktop',
       peak: old ? 2 : 5,
       games: old ? 0 : 3,
     })

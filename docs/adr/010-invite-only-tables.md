@@ -107,5 +107,9 @@ for pages and links from before tables had a lobby, then were removed.
 The [server's settings](../deployment.md#what-one-server-needs) name the one origin that may use the relay. The
 homepage and the app menu offer Play with a friend. The availability check creates no session. Only
 opening the private game page sets a browser cookie. An empty setting hides the entry and disables
-the relay. Tables need a desktop browser. There is no public directory, spectator mode, chat or
-matchmaking.
+the relay. There is no public directory, spectator mode, chat or matchmaking.
+
+Any device may host or join, phones and tablets included. The game still runs in the host's page, and
+a phone stops a page whose screen locks or that is left for another app. So the form that opens a table
+or a draft tells a phone or tablet host that the connection may be unstable, and to keep the page open
+and the screen on. It warns and never refuses.

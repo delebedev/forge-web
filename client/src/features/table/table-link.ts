@@ -1,4 +1,5 @@
 /** One page's connection to its table on the relay: text to and from the relay, packets to and from the other pages. */
+import { deviceClass } from '@engine/worker/browser-support'
 import {
   TABLE_CONTROL,
   TABLE_FRAME,
@@ -90,6 +91,7 @@ export class TableLink {
       v: String(TABLE_VERSION),
       page,
       as: String(as),
+      device: deviceClass(),
     }).toString()
   }
 

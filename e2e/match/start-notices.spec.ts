@@ -618,12 +618,14 @@ test('home and Play lead to a private table when friends can play', async ({ pag
 
 test.describe('on a phone', () => {
   test.use({ userAgent: 'iPhone', viewport: { width: 390, height: 844 } })
-  test('an invite says to use a computer and takes no seat', async ({ page }) => {
-    const sockets: string[] = []
-    page.on('websocket', (socket) => sockets.push(new URL(socket.url()).pathname))
+  test('an invite asks for a seat, and hosting comes with a warning', async ({ page }) => {
+    const asked = page.waitForEvent('websocket', (socket) =>
+      new URL(socket.url()).pathname.startsWith('/api/friends/socket/table/'),
+    )
     await page.goto('/play/table#' + 'a'.repeat(32))
-    await expect(page.getByRole('heading', { name: 'Tables need a desktop browser' })).toBeVisible()
-    expect(sockets.filter((path) => path.startsWith('/api/friends/'))).toEqual([])
+    expect(new URL((await asked).url()).searchParams.get('device')).toBe('phone')
+    await page.goto('/play/friends')
+    await expect(page.getByText('hosting on a phone or tablet')).toBeInViewport({ ratio: 1 })
   })
 })
 

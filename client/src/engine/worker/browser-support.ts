@@ -1,3 +1,4 @@
+import type { Device } from '@contract/table-wire'
 import { trackEngineUnsupported } from '@shared/observability/analytics'
 import { unsupportedBrowserHealth } from '../runtime/game-health'
 import {
@@ -43,7 +44,21 @@ function appleSystem(
     return null
   }
   // An iPhone asking for desktop sites looks like an iPad doing the same, except for its screen.
-  return screen && Math.min(screen.width, screen.height) < 600 ? 'iOS' : 'iPadOS'
+  return phoneScreen(screen) ? 'iOS' : 'iPadOS'
+}
+
+const phoneScreen = (screen: { width: number; height: number } | undefined) =>
+  !!screen && Math.min(screen.width, screen.height) < 600
+
+/** What a private table's log says about this device: nothing finer than these three. */
+export function deviceClass(
+  nav: DeviceNavigator = globalThis.navigator,
+  screen: { width: number; height: number } | undefined = globalThis.screen,
+): Device {
+  if (desktopBrowser(nav)) {
+    return 'desktop'
+  }
+  return phoneScreen(screen) ? 'phone' : 'tablet'
 }
 
 /** Chrome itself: other browsers built on it name themselves beside it, or in its place. */
@@ -144,20 +159,27 @@ const SAFARI_26 = /Version\/26[\d.]* (?:Mobile\/\w+ )?Safari\/[\d.]+$/
  * up, or null. Several iPads on iPadOS 26 cannot get 27; every iPhone on iOS 26 can.
  */
 export function browserHint(
-  place: 'duel' | 'four-player' | 'four-player-table',
+  place: 'duel' | 'four-player' | 'table' | 'four-player-table',
   nav: DeviceNavigator = globalThis.navigator,
   screen: { width: number; height: number } | undefined = globalThis.screen,
 ): string | null {
   const agent = nav.userAgent ?? ''
+  const hosting = place === 'table' || place === 'four-player-table'
+  if (hosting && !desktopBrowser(nav)) {
+    return (
+      "You're hosting on a phone or tablet, so the connection may be unstable. Keep this page open " +
+      "and the screen on until you finish. We're working on making this better."
+    )
+  }
   const system = appleSystem(nav, screen)
-  if (place !== 'four-player-table' && system && SAFARI_26.test(agent)) {
+  if (!hosting && system && SAFARI_26.test(agent)) {
     return `Safari 26 often closes games before they end. ${
       system === 'iPadOS'
         ? 'If your iPad can update to iPadOS 27, that helps.'
         : 'Updating to iOS 27 helps.'
     }`
   }
-  if (place !== 'duel' && /Firefox\//.test(agent) && desktopBrowser(nav)) {
+  if (place.startsWith('four-player') && /Firefox\//.test(agent) && desktopBrowser(nav)) {
     return place === 'four-player'
       ? 'Four-player games run slower in Firefox. Chrome or Edge is faster.'
       : "You're hosting in Firefox, where four-player games run slower. Chrome or Edge is faster."

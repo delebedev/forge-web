@@ -9,7 +9,6 @@ import { AppShell } from '@shell/AppShell'
 import { readJson } from '@shared/api/decoding'
 import { createPod } from '@features/pod/pod-room'
 import { PodPage } from '@features/pod/PodPage'
-import { isDesktop, NeedsDesktop } from './NeedsDesktop'
 import { OpenTable } from './OpenTable'
 import { TablePage } from './TablePage'
 import { createTable, TableRoom } from './table-room'
@@ -38,10 +37,6 @@ export default function TableRoute({
   }
   if (!enabled || (code !== undefined && !TableCodeSchema.shape.code.safeParse(code).success)) {
     return unavailable
-  }
-  // Before anything connects: a phone must not take a seat it cannot play from.
-  if (!isDesktop()) {
-    return <NeedsDesktop />
   }
   if (code && new URLSearchParams(location.search).has('pod') && !tableInvite) {
     return <PodPage code={code} />

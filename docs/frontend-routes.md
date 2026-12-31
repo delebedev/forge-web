@@ -307,8 +307,9 @@ After a game everybody is back in the lobby with their seats and decks.
 
 A person who reloads or loses the connection gets their seat back, in the lobby and in a game. A host who
 reloads loses the running game, and the table goes back to the lobby. It closes when the host closes it or
-stays away for a minute. A phone or tablet is told to use a computer. Tables have no public listing,
-spectator, replay, course or coaching controls.
+stays away for a minute. A phone or tablet can host and join; its host is told
+to keep the page open and the screen on. Tables have no public listing, spectator, replay, course or
+coaching controls.
 
 Under Limited, two people can bring separate decks or two to eight can
 [draft together](adr/016-shared-draft.md). The pod keeps its connection while a pair

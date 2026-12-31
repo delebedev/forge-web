@@ -49,23 +49,30 @@ paths, browser session cookies, client addresses or game content.
 
 Tables write one line each, `Table closed`, when they end:
 `reason` (`host-closed`, `host-gone`, `shutdown` or `reservation-ended`), `format`, `stage` (lobby,
-starting or playing), `games`, `guests`, `rejoins`, `durationS`, `messages`,
-`bytes`, `open`, and the host's `host` and `hostAccount` as above. `pod` is true
+starting or playing), `games`, `guests`, `hostDevice`, `guestDevices`, `rejoins`,
+`durationS`, `messages`, `bytes`, `open`, and the host's `host` and `hostAccount` as above. `pod` is true
 for a table that a shared draft reserved for a game between two of its players.
 `Table refused` follows only a rate limit or full capacity. `Table game started` and
 `Table game ended` give the `game` number, for an ended one `how` (`won`, `draw`,
 `computers`, `stopped`, `failed` for a start, `broke` for a game its engine could not
 go on with, `host-reloaded` or the table's `reason`), and what a restart of the server
-would interrupt at that moment: `open` tables, those `inGame`, and `connected` people. A table that a planned restart pauses writes no line
+would interrupt at that moment: `open` tables, those `inGame`, and `connected` people. The two
+device fields are on these lines too. A table that a planned restart pauses writes no line
 of its own: `Tables saved` and `Tables restored` count them, and `Saved tables ignored`
 says why a saved file was not used. The same things are never logged.
+
+`hostDevice` is `phone`, `tablet` or `desktop`, and `guestDevices` lists the same for each guest, once
+per seat taken, as in `phone,desktop`. The page sends the class when it connects, because only a page
+can tell an iPad, which presents itself as a Mac, by its touch points. A screen under 600 points on its
+short side is a phone. `unknown` is a page that did not say. The model, system and browser are never sent for this. `deviceClass` in
+`client/src/engine/worker/browser-support.ts` decides.
 
 A shared draft (a pod) writes one line, `Pod closed`, when it ends: `reason`
 (`host-closed`, `host-gone`, `incompatible` for a draft its host's page could not
 continue, or `shutdown`), the host's `host` as above (no account), `stage` (lobby,
 drafting, building, or playing while one of its games runs; a pod whose games are
-over reads `building`), `guests` (times somebody took a seat), `peak` (most people
-seated at once, the host included), `computers` (seats drafted by the computer,
+over reads `building`), `guests` (times somebody took a seat), `hostDevice` and
+`guestDevices` as for a table, `peak` (most people seated at once, the host included), `computers` (seats drafted by the computer,
 once the draft started), `picks` (cards picked by people), `games` (dealt between
 two of its players), `durationS` and `open` pods. A pod that a planned restart
 saves writes no line until it really ends, and keeps these numbers: `Pods saved`

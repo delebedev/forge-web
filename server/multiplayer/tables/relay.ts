@@ -165,7 +165,7 @@ export class TableRelay {
     if (table === undefined) {
       return refuse(socket, 'gone')
     }
-    const { page, as, game } = query
+    const { page, as, game, device } = query
     let seat = table.seats.find(
       ({ owner }) => owner !== null && owner.browserId === browserId && owner.as === as,
     )
@@ -205,6 +205,10 @@ export class TableRelay {
     }
     if (seat.link > 0) {
       table.rejoins++
+    } else if (seat.number === HOST_SEAT) {
+      table.hostDevice = device
+    } else {
+      table.guestDevices.push(device)
     }
     seat.link++
     seat.page = page
@@ -446,6 +450,8 @@ export class TableRelay {
       table: table.logId,
       game: table.game,
       how,
+      hostDevice: table.hostDevice,
+      guestDevices: table.guestDevices.join(),
       open: tables.length,
       inGame: tables.filter(({ stage }) => stage !== 'lobby').length,
       connected: connected.length,
@@ -478,6 +484,8 @@ export class TableRelay {
       stage: table.stage,
       games: table.game,
       guests: table.guests,
+      hostDevice: table.hostDevice,
+      guestDevices: table.guestDevices.join(),
       rejoins: table.rejoins,
       durationS: secondsSince(table.createdAt),
       messages: table.messages,

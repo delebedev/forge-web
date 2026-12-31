@@ -3,6 +3,7 @@ import {
   browserHint,
   browserPreflight,
   browserWayOut,
+  deviceClass,
   reportUnsupportedBrowser,
   resetUnsupportedReportForTest,
   UPDATE_BROWSER,
@@ -156,8 +157,34 @@ it.each([
     0,
   ],
 ])('says nothing in %s', (_, userAgent, maxTouchPoints) => {
-  for (const place of ['duel', 'four-player', 'four-player-table'] as const) {
+  for (const place of ['duel', 'four-player'] as const) {
     expect(browserHint(place, { userAgent, maxTouchPoints })).toBeNull()
+  }
+})
+
+const PHONE_SCREEN = { width: 390, height: 844 }
+const TABLET_SCREEN = { width: 820, height: 1180 }
+const ANDROID =
+  'Mozilla/5.0 (Linux; Android 16; K) AppleWebKit/537.36 Chrome/143.0.0.0 Safari/537.36'
+
+it.each([
+  ['an iPhone', 'phone', `${IPHONE} Version/27.0 Mobile/15E148 Safari/604.1`, 5, PHONE_SCREEN],
+  ['an iPhone as a Mac', 'phone', `${MAC} Version/27.0 Safari/605.1.15`, 5, PHONE_SCREEN],
+  ['an iPad as a Mac', 'tablet', `${MAC} Version/27.0 Safari/605.1.15`, 5, TABLET_SCREEN],
+  ['an Android phone on its side', 'phone', ANDROID, 5, { width: 915, height: 412 }],
+  ['an Android tablet', 'tablet', ANDROID, 5, { width: 1280, height: 800 }],
+  ['a Mac', 'desktop', `${MAC} Version/27.0 Safari/605.1.15`, 0, { width: 1512, height: 982 }],
+  ['a small desktop window', 'desktop', FIREFOX, 0, { width: 1024, height: 500 }],
+] as const)('tells %s from others, and warns its host only off a computer', (...device) => {
+  const [, expected, userAgent, maxTouchPoints, screen] = device
+  const nav = { userAgent, maxTouchPoints }
+  expect(deviceClass(nav, screen)).toBe(expected)
+  const warning = browserHint('table', nav, screen)
+  if (expected === 'desktop') {
+    expect(warning).toBeNull()
+  } else {
+    expect(warning).toContain('Keep this page open and the screen on')
+    expect(browserHint('four-player-table', nav, screen)).toBe(warning)
   }
 })
 
