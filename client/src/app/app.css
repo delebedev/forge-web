@@ -114,6 +114,15 @@ body.match-route {
   }
 }
 
+/* Installed landscape tablets can reserve the status bar in dvh but
+   still pin the fixed body to the top. Move the existing table down
+   by the missing height without resizing the battlefield. */
+@media (orientation: landscape) and (min-width: 768px) and (min-height: 590px) {
+  body.match-route:has(.tabletop-surface[data-installed=true]) {
+    top: max(0px, 100vh - 100dvh);
+  }
+}
+
 /* At cold landscape launch, a fixed body can leave standalone iOS one
    inset short even with a full-height board. Keep the height in flow
    so the visual viewport expands too. Tabs need their dynamic height. */
