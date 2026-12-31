@@ -115,7 +115,7 @@ test('no event of an ordinary match leads to its stored game, and all share one 
   await store.performLegalAction(
     store.legalActions.find(({ actionType }) => actionType === ActionType.Play)!,
   )
-  match.turn(5)
+  match.turn(10)
   hide()
 
   // A reload replays the saved match under a new attempt.
@@ -126,9 +126,9 @@ test('no event of an ordinary match leads to its stored game, and all share one 
   }
   session.config = reloaded
   const resumed = play(reloaded)
-  resumed.turn(6)
+  resumed.turn(11)
   resumed.receive(
-    fullGameState(7, { gameInfo: { stage: 3, results: [{ scope: 2, result: 2, reason: 1 }] } }),
+    fullGameState(12, { gameInfo: { stage: 3, results: [{ scope: 2, result: 2, reason: 1 }] } }),
   )
   await session.leave()
 
@@ -138,15 +138,18 @@ test('no event of an ordinary match leads to its stored game, and all share one 
       'game-start',
       'board-ready',
       'game-first-action',
-      'turn-milestone',
+      'turn-10',
       'page-exit',
       'game-complete',
       'left',
     ]),
   )
-  expect(new Set(events.map(({ data }) => data['match_id']))).toEqual(
-    new Set([`stats-${config.attemptId}`]),
-  )
+  // Turn 10 carries its attempt only, which `game-start` ties to the game.
+  const ten = events.filter(({ name }) => name === 'turn-10')
+  expect(ten.map(({ data }) => data)).toEqual([{ attempt_id: config.attemptId }])
+  expect(
+    new Set(events.filter((event) => !ten.includes(event)).map(({ data }) => data['match_id'])),
+  ).toEqual(new Set([`stats-${config.attemptId}`]))
   const sent = JSON.stringify(events)
   expect(sent).not.toContain(config.matchId!)
   expect(sent).not.toContain(config.matchId!.slice('browser-'.length))

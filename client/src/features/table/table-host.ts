@@ -169,6 +169,7 @@ export class TableHost {
         privateMatch: true,
         attemptId,
         replayAttemptId: resume ? this.journal?.setup.attemptId : undefined,
+        tableRole: resume ? undefined : 'host',
         people,
         seed,
         seat1Deck: decks[0],

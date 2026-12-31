@@ -2,6 +2,7 @@ import type { GateName } from '@contract/feature-gates'
 import { featureGates, GateAnswers } from '@shared/release/feature-gates'
 import { afterEach, beforeEach, expect, spyOn, test } from 'bun:test'
 import { ActionType, ZoneType, type GREToClientMessage } from '@engine/generated/gre'
+import { localStore } from '@shared/browser-storage'
 import { LiveMatchMarkers } from './browser-match-marker'
 import { fakeOrigin } from '../testing/live-match-origin'
 import { availableActions, fullGameState } from '../testing/gre-test-frames'
@@ -173,31 +174,26 @@ test('board readiness identifies an automatic restart', () => {
   expect(readyEvents().map((event) => event.data?.['auto_retry'])).toEqual([1])
 })
 
-test('repeated frames report each turn milestone once', () => {
+test('a game reports turn 10 once, with its attempt and nothing else', () => {
+  localStore.removeItem('forge-turn-ten')
   const receive = connect({ gameType: 'commander' })
-  for (const turnNumber of [1, 1, 5, 5, 6, 10, 20, 20]) {
+  for (const turnNumber of [1, 5, 9, 10, 10, 11, 20]) {
     receive(fullGameState(turnNumber, { turnInfo: { turnNumber } }))
   }
-  const milestones = analytics.events.filter((e) => e.name === 'turn-milestone')
-  expect(milestones.map((e) => e.data?.['turn'])).toEqual([1, 5, 10, 20])
-  expect(milestones[0]?.data).toMatchObject({
-    gameType: 'commander',
-    format: 'commander',
-    match_id: 'stats-attempt-1',
-    deck_id: 'deck-1',
-  })
+  expect(analytics.events.filter(({ name }) => name.startsWith('turn-'))).toEqual([
+    { name: 'turn-10', data: { attempt_id: 'attempt-1' } },
+  ])
 })
 
 test('puzzle turns and plays stay out of player engagement events', async () => {
   const receive = connect({ gameType: 'puzzle' })
-  for (const turn of [1, 5]) {
+  localStore.removeItem('forge-turn-ten')
+  for (const turn of [1, 10]) {
     receive(hand(turn), playOffer(turn))
     await playCard()
   }
   expect(
-    analytics.events.filter(
-      ({ name }) => name === 'game-first-action' || name === 'turn-milestone',
-    ),
+    analytics.events.filter(({ name }) => name === 'game-first-action' || name === 'turn-10'),
   ).toEqual([])
 })
 
