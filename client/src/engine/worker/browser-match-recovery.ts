@@ -517,7 +517,8 @@ export async function replayBrowserMatch(
   }
   // Nothing else compares a copied engine's own board and choice with those the player saw.
   if (plan.copy) {
-    if (stateFingerprint(resync) !== stateFingerprint(history)) {
+    // The opening board lists the sideboard without its cards; the board sent again has them.
+    if (stateFingerprint(resync, false) !== stateFingerprint(history, false)) {
       throw differs('state-differs')
     }
     const seen = latestDecision(
@@ -585,23 +586,24 @@ function isGreMessage(value: unknown): value is GREToClientMessage {
  * pending request, and the saved stream still holds an earlier, answered actions request whenever
  * the pending decision is another kind of prompt.
  */
-function stateFingerprint(messages: GREToClientMessage[]): string {
+function stateFingerprint(messages: GREToClientMessage[], withSideboard = true): string {
   return fingerprintState(
     messages.reduce<GameState>(
       (state, message) =>
         message.gameStateMessage ? applyGsm(state, message.gameStateMessage) : state,
       EMPTY_GAME_STATE,
     ),
+    withSideboard,
   )
 }
 
-/** The board a game state shows, as `stateFingerprint` compares it. */
-export function fingerprintState(state: GameState): string {
+/** The board a game state shows, as `stateFingerprint` compares it. Saves store it with the sideboard. */
+export function fingerprintState(state: GameState, withSideboard = true): string {
   // Inspectable cards read hidden zones, where an incremental stream keeps what a full state omits.
   const { inspectableCards: _inspectable, ...board } = buildBoardProjection(state, new Map(), false)
   return JSON.stringify(
     {
-      board,
+      board: withSideboard ? board : { ...board, sideboard: undefined },
       turn: state.turn,
       persistentAnnotations: state.persistentAnnotations,
       gameOver: state.gameOver,

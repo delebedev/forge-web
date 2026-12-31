@@ -1,5 +1,11 @@
 import { expect, it, mock, spyOn } from 'bun:test'
-import { AnnotationType, GREMessageType, ZoneType } from '@engine/generated/gre'
+import {
+  AnnotationType,
+  GameObjectType,
+  GREMessageType,
+  Visibility,
+  ZoneType,
+} from '@engine/generated/gre'
 import { applyGsm, EMPTY_GAME_STATE } from '@engine/state/gre-accumulator'
 import { GameReleases } from '@engine/runtime/game-releases'
 import { openPractice } from '@engine/runtime/practice'
@@ -521,8 +527,15 @@ async function copied({
   now = 40,
   life = 20,
   offers = 5,
-}: { taken?: number; now?: number; life?: number; offers?: number | null } = {}) {
-  const board = (state: number, life = 20): ProtoObject => ({
+  sideboard = [],
+}: {
+  taken?: number
+  now?: number
+  life?: number
+  offers?: number | null
+  sideboard?: number[]
+} = {}) {
+  const board = (state: number, life = 20, cards: ProtoObject[] = []): ProtoObject => ({
     type: 1,
     gameStateId: state,
     gameStateMessage: {
@@ -530,8 +543,27 @@ async function copied({
       gameStateId: state,
       players: [{ systemSeatNumber: 1, lifeTotal: life }],
       turnInfo: { turnNumber: 2, activePlayer: 1, priorityPlayer: 1 },
+      zones: [
+        {
+          zoneId: 34,
+          type: ZoneType.Sideboard,
+          ownerSeatId: 1,
+          objectInstanceIds: sideboard,
+        },
+      ],
+      gameObjects: cards,
     },
   })
+  const sideboardCards = sideboard.map((instanceId) => ({
+    instanceId,
+    grpId: 1000 + instanceId,
+    zoneId: 34,
+    type: GameObjectType.Card,
+    visibility: Visibility.Private,
+    viewers: [1],
+    ownerSeatId: 1,
+    controllerSeatId: 1,
+  }))
   const first = await frame([board(3), request(3, 7)])
   const second = await frame([board(9), request(9, 11)])
   const answer = await buildGreWrapper({
@@ -561,7 +593,7 @@ async function copied({
         }
         const resync = [
           { type: 7, msgId: 12, connectResp: {} },
-          board(10, life),
+          board(10, life, sideboardCards),
           ...(offers === null ? [] : [pending]),
         ]
         source.receiveFrame((await frame(resync)).payload)
@@ -612,6 +644,11 @@ it('goes on from a copied engine, its half of the match taken from the tape', as
     f.answer,
     ...f.handshake,
   ])
+})
+
+it('goes on from a copy when only the board sent again shows the sideboard cards', async () => {
+  const f = await copied({ sideboard: [501, 502] })
+  expect((await f.replayed()).request?.msgId).toBe(13)
 })
 
 it.each([
