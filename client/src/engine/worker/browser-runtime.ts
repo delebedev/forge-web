@@ -110,6 +110,14 @@ export type DeviceNavigator = {
   userAgentData?: { mobile?: boolean; brands?: { brand: string }[] }
 }
 
+/** Chrome itself: other browsers built on it name themselves beside it, or in its place. */
+export function isChrome({ userAgent = '', userAgentData }: DeviceNavigator): boolean {
+  return userAgentData?.brands
+    ? userAgentData.brands.some(({ brand }) => brand === 'Google Chrome')
+    : /Chrome\/[\d.]+(?: Mobile)? Safari\/[\d.]+$/.test(userAgent) &&
+        !/; wv\)|SamsungBrowser\//.test(userAgent)
+}
+
 function coarsePrimaryPointer(): boolean {
   try {
     return globalThis.matchMedia?.('(pointer: coarse)').matches === true

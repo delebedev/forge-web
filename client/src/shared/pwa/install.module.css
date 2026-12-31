@@ -21,4 +21,5 @@
   stroke-linejoin: round;
   stroke-linecap: round;
 }
+.guide ol:last-child { margin-bottom: 0; }
 .guide small { color: var(--public-muted); font-size: 14px; }

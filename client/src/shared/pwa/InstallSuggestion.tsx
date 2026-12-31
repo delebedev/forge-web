@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react'
-import { markInstallSeen, suggestInstall } from './install'
+import { markInstallSeen, suggestInstall, useInstallPlatform } from './install'
 import { Button } from '@shared/ui/Button'
-import { InstallGuide, openInstallGuide } from './InstallGuide'
+import { InstallGuide, requestInstall } from './InstallGuide'
 import styles from '@shared/ui/BottomNotice.module.css'
 
 export function InstallSuggestion({ route }: { route: string }) {
+  const platform = useInstallPlatform()
   const [visible, setVisible] = useState(() => suggestInstall(route))
   const [open, setOpen] = useState(false)
   useEffect(() => {
@@ -19,8 +20,11 @@ export function InstallSuggestion({ route }: { route: string }) {
     setVisible(false)
   }
 
+  if (!platform) {
+    return null
+  }
   if (open) {
-    return <InstallGuide onClose={() => setOpen(false)} />
+    return <InstallGuide platform={platform} onClose={() => setOpen(false)} />
   }
   if (!visible) {
     return null
@@ -36,12 +40,11 @@ export function InstallSuggestion({ route }: { route: string }) {
         size="compact"
         aria-haspopup="dialog"
         onClick={() => {
-          openInstallGuide('after-game')
           dismiss()
-          setOpen(true)
+          void requestInstall('after-game', platform, () => setOpen(true))
         }}
       >
-        Show me how
+        {platform === 'android' ? 'Install Forge' : 'Show me how'}
       </Button>
       <Button size="compact" variant="secondary" onClick={dismiss}>
         Not now
