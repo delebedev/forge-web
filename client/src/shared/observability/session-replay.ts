@@ -1,16 +1,19 @@
 /**
- * Session replay: Umami's recorder keeps how the app looked and was used in every visit, and
- * nothing of a game.
+ * Session replay is off (`SESSION_REPLAY`): the page neither loads Umami's recorder nor touches
+ * `fetch`. When on, the recorder keeps how the app looked and was used in every visit, and nothing
+ * of a game.
  *
  * - `startSessionReplay` (`main.ts`) loads the recorder once the page is idle.
  * - `pauseSessionReplay` (`GrePlay`, the one component every game is played in) marks when a game
  *   is open. The board's `rr-block` class keeps the recorder from working on it.
  * - `cleanUpload` checks all the recorder sends: no event from a game, no invite.
  *
- * To turn it off, switch off replays for the website in Umami, or remove the call in `main.ts`.
+ * Before turning it on, read "Session replay" in `docs/analytics.md`.
  */
 import { analyticsTraffic, productionAudience, type TrafficPage } from './analytics'
 import { PRIVATE_PAGES } from './private-path'
+
+const SESSION_REPLAY = false
 
 const UMAMI = 'https://a.forgeweb.app'
 const WEBSITE_ID = '6848b600-243c-4cda-aca4-efdd3ea9ec1e'
@@ -35,8 +38,8 @@ export function sessionReplayAllowed(
   )
 }
 
-export function startSessionReplay(): void {
-  if (!sessionReplayAllowed(window, import.meta.env.PROD)) {
+export function startSessionReplay(on: boolean = SESSION_REPLAY): void {
+  if (!on || !sessionReplayAllowed(window, import.meta.env.PROD)) {
     return
   }
   waiting = true

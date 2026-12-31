@@ -12,8 +12,6 @@ test('Privacy says what is kept, what is not, who else sees it and how to have i
   expect(html).toContain('we keep your email, decks, draft and sealed runs')
   expect(html).toContain('A random ID in your browser, and your account if you sign in')
   expect(html).toContain('we may leave you a letter in the game')
-  expect(html).toContain('Outside games, we save how our pages looked')
-  expect(html).toContain('We delete it within about a week, unless we keep one visit')
   expect(html).toContain('Other companies run our sign-in emails, error and game health reports')
   expect(html).toContain('any game that a bug report or an automatic report names')
   expect(html).toContain('We keep no link to your other games')

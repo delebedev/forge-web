@@ -29,13 +29,6 @@ export function PrivacyPage() {
           </p>
         </section>
         <section>
-          <h2>How you use the site</h2>
-          <p>
-            Outside games, we save how our pages looked and where you clicked, scrolled and moved
-            the mouse, and can play that back. It can show deck names, cards and players’ names.
-            Text is hidden while you type it. We delete it within about a week, unless we keep one
-            visit to fix a problem.
-          </p>
           <h2>Other companies</h2>
           <p>
             Other companies run our sign-in emails, error and game health reports, and bug report
