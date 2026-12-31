@@ -93,6 +93,21 @@
   }
 }
 
+.reload {
+  flex-wrap: nowrap;
+}
+
+.reload p {
+  flex: 1 1 auto;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+
+.reload button {
+  flex: none;
+  min-height: 44px;
+}
+
 /* On short screens a floating save offer covers Start game. Give it its
    own row while the decks and seats keep their independent scroll areas. */
 @media (pointer: coarse) and (orientation: landscape) and (max-height: 500px) {

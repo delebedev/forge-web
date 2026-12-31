@@ -42,7 +42,7 @@ void mock.module('@features/game-setup/preconstructed', () => ({
 const { ShellRoot } = await import('./ShellRoot')
 const { WhatsNewProvider } = await import('@features/whats-new/WhatsNewController')
 
-const NOTICE = 'Forge Web was updated and this page no longer works. Reload it to go on.'
+const NOTICE = 'Forge was updated. Reload to continue.'
 
 const spies: { mockRestore(): void }[] = []
 afterEach(() => spies.splice(0).forEach((spy) => spy.mockRestore()))
