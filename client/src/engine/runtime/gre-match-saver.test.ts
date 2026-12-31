@@ -302,6 +302,26 @@ describe('a copy beside the moves', () => {
     expect(copiesOver('stats-attempt-1')).toBe(true)
   })
 
+  it('hands the last copy on when the game is over, and only then', async () => {
+    for (const [reason, times] of [
+      ['completed', 1],
+      ['left', 0],
+    ] as const) {
+      const storage = new MemorySavedMatches()
+      const saver = new GreMatchSaver(storage)
+      const given: Promise<unknown>[] = []
+      const finished = mock((kept: Promise<unknown>): void => void given.push(kept))
+      saver.sourceAttached(config)
+      saver.copyWith(async () => copy, true, finished)
+      await until(() => storage.copy !== null)
+      saver.sessionFinished(reason)
+      await saver.settled()
+      expect(given).toHaveLength(times)
+      expect(await Promise.all(given)).not.toContain(null)
+      expect(storage.copy).toBeNull()
+    }
+  })
+
   it('marks the save as short when the move does not fit without it either', async () => {
     const resume = spyOn(analytics, 'trackGameResume').mockImplementation(() => {})
     spies.push(resume)

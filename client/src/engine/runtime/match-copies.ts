@@ -128,7 +128,7 @@ export async function packCopy(copy: EngineCopy): Promise<SavedCopy> {
 /** The copy, or why it is not one of this very match on its own engine. */
 export async function unpackCopy(
   copy: SavedCopy,
-  saved: SavedMatch,
+  saved: Pick<SavedMatch, 'inputs'> & { config: Pick<GreStartConfig, 'engineBuild'> },
 ): Promise<EngineCopy | EngineCopyUse> {
   if (copy.engineBuild !== saved.config.engineBuild) {
     return 'other-engine'

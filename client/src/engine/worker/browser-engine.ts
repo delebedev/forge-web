@@ -292,6 +292,14 @@ export class BrowserEngine implements BrowserMatchHost {
       : { engineBuild: this.releaseId, image: answer['image'], tape, random }
   }
 
+  /** All that led to where the match stands, and its random stream there. */
+  async stand(source: BrowserMatchSource): Promise<Pick<EngineCopy, 'tape'> & { random?: number }> {
+    this.assertCurrentSource(source)
+    const upTo = this.tape?.mark()
+    const random = await this.randomPosition()
+    return { tape: upTo?.() ?? [], random }
+  }
+
   /**
    * Goes on with a copied match in a fresh worker, in place of `createMatch`; the copy must come
    * from this same release. The engine stands where it stood and says nothing until it is sent a

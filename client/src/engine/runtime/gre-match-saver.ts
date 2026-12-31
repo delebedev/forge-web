@@ -13,6 +13,8 @@ import { FrameChain } from '@engine/worker/frame-chain'
 import { browserContext } from './browser-context'
 import { statsId } from '@shared/observability/analytics'
 import { clearGreMatchConfig, loadGreMatchConfig } from './gre-match'
+import type { SavedCopy } from './match-copies'
+import { stopCopyCheck } from './copy-check'
 import type { EngineCopy } from '@engine/worker/engine-tape'
 import type { GreStoreObserver, RebuiltSave } from './gre-store-events'
 import { copiesOver, endCopies, MatchCopier, packCopy, trackResume } from './match-copies'
@@ -28,6 +30,8 @@ import { markSaveShort, readSavedMatch, retireSavedMatch } from './saved-match-r
 
 /** Requests kept by message id for the next answer's checkpoint; answers name a recent one. */
 const KEPT_REQUESTS = 64
+
+type FinishedCopy = (copy: Promise<SavedCopy | null>, aiCuts: number[]) => void
 
 function initialMeta(
   config: SavedMatchMeta['config'],
@@ -130,6 +134,7 @@ export class GreMatchSaver implements Required<
   private writes: Promise<void> = Promise.resolve()
   /** While it is set, storage may hold a copy of this match. */
   private copier: MatchCopier | null = null
+  private finished: FinishedCopy | null = null
   /** Aborts the copy being written, so that a move never waits for one. */
   private copyWrite: AbortController | null = null
 
@@ -142,6 +147,7 @@ export class GreMatchSaver implements Required<
     recovered?: BrowserReplayCollector,
     rebuilt?: RebuiltSave,
   ): void {
+    stopCopyCheck('next-game')
     this.meta = null
     this.dropCopier()
     this.attemptId = ''
@@ -178,7 +184,12 @@ export class GreMatchSaver implements Required<
    * Keeps copies of the engine that plays the match just attached; `take` makes one. A `rebuilt`
    * match already stands at its decision.
    */
-  copyWith(take: () => Promise<EngineCopy | { refused: string }>, rebuilt: boolean): void {
+  copyWith(
+    take: () => Promise<EngineCopy | { refused: string }>,
+    rebuilt: boolean,
+    /** Gets the last copy of a game that was played to its end. */
+    finished: FinishedCopy | null = null,
+  ): void {
     const meta = this.meta
     const storage = this.storage
     this.dropCopier()
@@ -214,6 +225,7 @@ export class GreMatchSaver implements Required<
       turn: this.state.turn?.turnNumber,
     })
     this.copier = copier
+    this.finished = finished
   }
 
   private dropCopier(): void {
@@ -316,8 +328,21 @@ export class GreMatchSaver implements Required<
     const attemptId = this.priorAttempt ?? active
     this.priorAttempt = undefined
     this.attemptId = ''
+    const { meta, storage } = this
+    const finished = reason === 'completed' && this.copier ? this.finished : null
     this.meta = null
     this.dropCopier()
+    if (finished && meta && storage) {
+      const copy = this.writes.then(() => storage.loadCopy(meta.attemptId))
+      this.writes = copy.then(
+        () => {},
+        () => {},
+      )
+      finished(
+        copy.catch(() => null),
+        meta.aiCuts ?? [],
+      )
+    }
     if (reason === 'interrupted') {
       return
     }
