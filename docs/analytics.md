@@ -422,7 +422,8 @@ after the copy was picked and before a replay without it could end. For the time
 
 A game whose engine was to be copied also says in `game-complete` how that went, since the page that ends it took the game over:
 `copies` (taken), `copies_refused` and `copy_refusal` (how often the engine could not be copied where it stood, and its last reason),
-`copy_ms` and `copy_longest_ms` (how long the engine stood still for copies, in total and at most), `device_class`, and `copies_ended` when the rest of the
+`copy_ms` and `copy_longest_ms` (how long the engine stood still for copies, in total and at most), `copy_longest_turn` (the turn of the longest),
+`copy_waits` and `copy_wait_ms` (copies during which the player sent something, and how long those messages waited in all), `device_class`, and `copies_ended` when the rest of the
 game went without: `page-died` or `engine-stopped` (over a copy), `not-kept` (the browser could not pack or store one), `save-needs-room`
 (a move needed the room), `return-failed` (the match did not go on from its copy) or `earlier` (one of these on an earlier page).
 
