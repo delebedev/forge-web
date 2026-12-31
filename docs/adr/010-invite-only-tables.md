@@ -73,6 +73,8 @@ with a friend and scans the host's code. The host scans the reply to admit that 
 scans exchange connection details only. The host checks the lobby still has space when the
 connection opens, then admits the guest through the usual seat and deck checks. Use the
 saved seat return flow for an existing game. New invitations cannot reclaim occupied seats.
+If a guest disconnects in the lobby while offline, remove their seat and invite them again.
+They can scan again on reload. Keep the old ticket until the host admits them with a new one.
 
 Ordinary link invitations start on the server. In a host-owned lobby, **Allow Forge Nearby**
 lets seated guests try a direct connection to the host. A guest chooses **Connect directly**.

@@ -52,6 +52,7 @@ export interface TableView {
 }
 
 export interface TableSession {
+  joinedNearby?: boolean
   savedSeat?: GuestReturn
   inviteNearby?: StartInvite
   pairNearby?: StartPair

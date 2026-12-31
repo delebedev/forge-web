@@ -58,6 +58,7 @@ export class TableRoom implements TableSession {
   private stopWatching?: () => void
   private finalBoard?: ReturnType<typeof setTimeout>
 
+  joinedNearby = false
   readonly savedSeat?: TableSession['savedSeat']
   readonly inviteNearby?: OwnedLink['inviteNearby']
   readonly pairNearby?: OwnedLink['pairNearby']
@@ -114,7 +115,8 @@ export class TableRoom implements TableSession {
   }
 
   joinNearby(...args: Parameters<OwnedLink['joinNearby']>) {
-    return this.link instanceof OwnedLink && this.link.joinNearby(...args)
+    this.joinedNearby = this.link instanceof OwnedLink && this.link.joinNearby(...args)
+    return this.joinedNearby
   }
 
   open(): void {

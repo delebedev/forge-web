@@ -123,13 +123,18 @@ export function guestTicket(code: string, as: number, fresh = false): Promise<Gu
     const saved = Ticket.safeParse(read(key)).data
     // A public address scanned from a new device cannot authenticate an old seat.
     // Never send it a previously issued ticket.
-    if (fresh && (saved?.confirmed || ownedHostCode() === code)) {
+    if (fresh && (savedGuest()?.code === code || ownedHostCode() === code)) {
       throw new Error('Use the saved table')
     }
     if (saved && !fresh) {
       return saved
     }
     const ticket = { credential: crypto.randomUUID().replaceAll('-', ''), confirmed: false }
+    // A cancelled scan must leave an existing lobby ticket intact.
+    // confirmSeat replaces it only once the host admits this guest.
+    if (fresh && saved?.confirmed) {
+      return ticket
+    }
     if (!localStore.setItem(key, JSON.stringify(ticket))) {
       localStore.removeItem(key)
       throw new Error('Could not save the seat.')
@@ -146,11 +151,15 @@ export function confirmSeat(code: string, as: number, ticket: GuestTicket) {
   localStore.setItem(ticketKey(code, as), JSON.stringify(ticket))
 }
 
+export function hasGuestTicket(code: string, as: number) {
+  return Ticket.safeParse(read(ticketKey(code, as))).data?.confirmed === true
+}
+
 /** Only the most recently seen game gets a shortcut. Tickets remain scoped to each table.
  * The host sends a fresh view when the player returns. */
 export function savedGuest(): GuestReturn | undefined {
   const saved = GuestReturn.safeParse(read(LAST_GUEST)).data
-  if (!saved || !Ticket.safeParse(read(ticketKey(saved.code, saved.as))).data?.confirmed) {
+  if (!saved || !hasGuestTicket(saved.code, saved.as)) {
     return undefined
   }
   return saved

@@ -139,6 +139,7 @@ export const NearbyGuest: Story = {
     await expect(session.tryNearby).toHaveBeenCalledTimes(2)
     session.show({ nearby: { state: 'direct', count: 1 } })
     await expect(await screen.findByText('Connected directly to the host.')).toBeVisible()
+    await expect(button('Show QR')).toBeVisible()
     session.show({ nearby: undefined })
     await waitFor(() => expect(screen.queryByRole('region', { name: 'Forge Nearby' })).toBeNull())
     session.show({ nearby: { state: 'available', count: 0 } })

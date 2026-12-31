@@ -151,7 +151,7 @@ function PairScreens({
                 {step === 'denied'
                   ? 'Camera unavailable. Allow camera access to scan a code.'
                   : invite
-                    ? 'Couldn’t join. Check the Wi-Fi and try a fresh invite. If you have a seat, return to it instead.'
+                    ? 'Couldn’t join. Check the Wi-Fi and try a fresh invite. For a saved game, return to your seat instead.'
                     : 'Couldn’t reconnect. Check the Wi-Fi and start again with a fresh code for your seat.'}
               </p>
               <Button

@@ -194,7 +194,7 @@ export function Lobby({
                 Invite nearby
               </Button>
             )}
-            {!forwardingUnavailable && (host || nearby?.state !== 'direct') && (
+            {!forwardingUnavailable && !session.joinedNearby && (
               <div className={styles.invite}>
                 <InviteLink link={`${location.origin}/play/table${location.hash}`} />
               </div>
@@ -218,6 +218,13 @@ export function Lobby({
         !connected && (
           <p className={styles.problem} role="alert">
             You lost the connection to the table. Getting it back…
+            {session.joinedNearby && !running && (
+              <>
+                {' '}
+                If you’re offline, ask the host to remove your seat and invite you again.{' '}
+                <a href="/play/friends">Back to private tables</a>
+              </>
+            )}
           </p>
         )
       )}

@@ -2,7 +2,7 @@
 import { tableInvite } from '@shared/table-invite'
 import { useEffect, useState, useSyncExternalStore, useLayoutEffect, type ReactNode } from 'react'
 import { validInviteCode } from './paste-invite'
-import { ownedHostCode, savedGuest, hasSavedTable, guestTicket } from './owned-save'
+import { ownedHostCode, savedGuest, hasSavedTable, guestTicket, hasGuestTicket } from './owned-save'
 import { nearbyOfflineStatus } from '@shared/pwa/nearby-offline'
 import { InviteNearby } from './ReconnectNearby'
 import { scanNearbyInvite } from './nearby-invite'
@@ -51,7 +51,8 @@ export default function TableRoute({
       </Seated>
     )
   }
-  if (code === 'nearby' && tableInvite && !pod && nearby && (enabled === true || offline)) {
+  const scanning = code === 'nearby' && (enabled === true || offline)
+  if ((scanning || enabled === 'reinvite') && tableInvite && !pod && nearby) {
     const invite = tableInvite
     return (
       <InviteNearby
@@ -115,13 +116,15 @@ export default function TableRoute({
   )
 }
 
+type TableAccess = boolean | 'return' | 'prepared' | 'reinvite'
+
 function useTablesEnabled(code: string | undefined, as: number) {
-  const [enabled, setEnabled] = useState<boolean | 'return' | 'prepared'>()
+  const [enabled, setEnabled] = useState<TableAccess>()
   useEffect(() => {
     const abort = new AbortController()
     void friendAccess('status', abort.signal).then(async (result) => {
       // Decide once. Clearing a saved shortcut at game end must not close the live room.
-      let access: boolean | 'return' | 'prepared' = false
+      let access: TableAccess = false
       if (result !== 'unreachable') {
         access = result
       } else if (
@@ -131,6 +134,8 @@ function useTablesEnabled(code: string | undefined, as: number) {
         access = 'prepared'
       } else if (hasSavedTable(code, as)) {
         access = 'return'
+      } else if (code && as === 1 && hasGuestTicket(code, as)) {
+        access = 'reinvite'
       }
       if (!abort.signal.aborted) {
         setEnabled(access)
