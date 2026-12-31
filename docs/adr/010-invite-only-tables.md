@@ -59,8 +59,9 @@ projection and the outstanding decision, without replaying inputs. The host can 
 is away. Leaving for good, or being removed during a game, concedes for that player and the others
 play on. Afterwards everybody is back in the lobby with their seats and decks.
 
-A host whose connection drops has 60 seconds to return before the table closes. The game lives in
-the host's page: a reload loses it, and the table goes back to the lobby.
+A host whose connection drops has 60 seconds to return before the table closes. Before and between
+games it is 10 minutes, because a phone can drop the connection while its host sends the invite, and nobody
+is kept from a game. The game lives in the host's page: a reload loses it, and the table goes back to the lobby.
 
 ## Alternatives
 

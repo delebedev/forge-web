@@ -1,6 +1,11 @@
 import { afterEach, expect, spyOn, test } from 'bun:test'
 import { createHash } from 'node:crypto'
-import { HOST_GRACE_MS, TABLE_CLOSE, TABLE_FRAME } from '../../contract/table-wire.ts'
+import {
+  HOST_GRACE_MS,
+  LOBBY_GRACE_MS,
+  TABLE_CLOSE,
+  TABLE_FRAME,
+} from '../../contract/table-wire.ts'
 import { Logger } from '../../platform/log.ts'
 import { relayClock, type RelayClock } from '../test/relay-clock.ts'
 import {
@@ -69,6 +74,36 @@ test('a host page back within the minute keeps the game; a minute away closes th
   const unused = await create(cookies[1]!)
   clock.advance(HOST_GRACE_MS)
   expect(await connect(unused, cookies[1]!).ended()).toBe('gone')
+})
+
+test('before and between games the host has ten minutes to come back', async () => {
+  clock = relayClock()
+  start()
+  const { code, cookies, host, hostPage, guests } = await seated(1)
+  const guest = guests[0]!
+  await drop(host, 1, guest)
+  expect(await guest.sync()).toMatchObject({ stage: 'lobby', hostGraceMs: LOBBY_GRACE_MS })
+  await pass(clock, LOBBY_GRACE_MS - 1, guest)
+
+  const back = connect(code, cookies[0]!, { page: hostPage })
+  await back.say({ type: 'start' }, { type: 'started', game: 1 })
+  await back.say({ type: 'finished', game: 1, winner: 2 })
+  await drop(back, 1, guest)
+  await pass(clock, LOBBY_GRACE_MS - 1, guest)
+  expect(await guest.sync()).toMatchObject({ stage: 'lobby', game: 1 })
+  clock.advance(1)
+  expect(await guest.ended()).toBe('hostLeft')
+})
+
+test('a stop for no running game changes nothing and is answered, for host and guest', async () => {
+  start()
+  const { host, guests } = await playing(1)
+  for (const page of [host, guests[0]!]) {
+    const before = await page.sync()
+    const { length } = page.texts
+    expect(await page.say({ type: 'stop', game: 0xffffffff })).toEqual(before)
+    expect(page.texts).toHaveLength(length + 1)
+  }
 })
 
 test('a silent connection is dropped after two unanswered pings', async () => {

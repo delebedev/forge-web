@@ -7,7 +7,7 @@ Status: Accepted. Extends [invite-only tables](010-invite-only-tables.md).
 Two friends want to play the decks they built, including decks from different
 sets. One may already have a list while the other still needs to open packs.
 The table owns the invite and the connection. Sending the host to another
-page would start the table's 60-second disconnect timer.
+page would start the table's disconnect timer.
 
 ## Decision
 

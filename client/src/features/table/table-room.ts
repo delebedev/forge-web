@@ -123,7 +123,7 @@ export class TableRoom implements TableSession {
 
   open(): void {
     this.stopWatching = greStore.subscribe(() => this.watchGame())
-    this.link.connect()
+    this.link.open()
   }
 
   snapshot = () => this.view

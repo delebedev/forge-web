@@ -18,7 +18,7 @@ import type { Table } from './tables/lobby.ts'
 
 /** Raise it when an older server would misread the file. */
 const VERSION = 1
-/** Pages stop trying to get their table back after two minutes. */
+/** After a longer outage a game's guests have most likely left. */
 export const TABLE_FILE_MAX_AGE_MS = 120_000
 
 const Count = z.number().int().min(0)

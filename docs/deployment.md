@@ -136,7 +136,7 @@ stalls can hold it for more than ten, so allow 30 seconds before killing it.
 The server finishes writing the replay chunks it accepted, saves the tables and draft pods of friends to `tables.json`, closes
 their connections and finishes open requests. Killed before that, it loses what a crash loses.
 
-Pages keep trying for two minutes. The connection of a table or pod closes with 1012, and a server that stops answers 503
+Pages keep trying for eleven minutes, but a new server drops tables and pods saved more than two minutes ago. The connection of a table or pod closes with 1012, and a server that stops answers 503
 to a new one, which pages also treat as a lost connection. The proxy must pass both on. Never
 answer 200 or a page of your own for `/api` while no server runs.
 
