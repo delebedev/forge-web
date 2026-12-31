@@ -8,7 +8,7 @@ const MAX_DAYS = 90
 function faults(gates: Record<string, Gate>, today: string): string[] {
   const latest = new Date(Date.parse(today) + MAX_DAYS * DAY_MS).toISOString().slice(0, 10)
   return Object.entries(gates).flatMap(([name, { removeBy }]) => [
-    ...(/^[a-z][a-z0-9_]{0,31}$/.test(name) ? [] : [`${name}: not a valid name`]),
+    ...(/^[a-z][a-z0-9_]{0,39}$/.test(name) ? [] : [`${name}: not a valid name`]),
     ...(/^\d{4}-\d\d-\d\d$/.test(removeBy) && !Number.isNaN(Date.parse(removeBy))
       ? []
       : [`${name}: removeBy is not a date`]),

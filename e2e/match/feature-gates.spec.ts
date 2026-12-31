@@ -33,7 +33,8 @@ test('the first draw does not wait for the shares', async ({ page }) => {
   const asked = page.waitForRequest('**/api/gates')
   await page.goto('/play/game?format=constructed')
   await asked
-  await expect(start(page)).toBeVisible()
+  // The first page of a suite also waits for the development server to compile it.
+  await expect(start(page)).toBeVisible({ timeout: 15_000 })
   expect(await saved(page)).toBeNull()
 
   answer({ example: 100 })
@@ -55,7 +56,9 @@ test('a feature that breaks the page as it loads is off at the next load', async
   )
 
   await page.goto('/play/game?format=constructed')
-  await expect(page.getByRole('heading', { name: 'Forge Web could not load' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Forge Web could not load' })).toBeVisible({
+    timeout: 15_000,
+  })
 
   // The stop comes too late for the next load, which breaks as well.
   let stop = () => {}
