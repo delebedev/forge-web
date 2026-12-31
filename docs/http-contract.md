@@ -108,12 +108,10 @@ routes unregistered. Tables and pods share the creation and connection limits.
 ## Private tables for up to four people
 
 The [table contract](../server/contract/table-wire.ts) describes commands, seats, deals and game
-packets. The relay uses the [shared lobby rules](../server/contract/table-lobby.ts).
+packets. Both kinds of table apply the [same lobby rules](../server/contract/table-lobby.ts).
+The invitation selects a single owner for the lifetime of the table.
 
 ### Host-owned table
-
-The server accepts forwarding connections. Play with Friends still uses the relay for every table.
-The following describes the protocol for a browser that opts into forwarding.
 
 A browser creates a table locally and keeps the host secret. Its 40-character hexadecimal invite
 code is the first 20 bytes of SHA-256 over the secret's hex text. The invite stays in the URL fragment.
@@ -133,8 +131,8 @@ The [forwarding contract](../server/contract/forward-wire.ts) defines the regist
 
 ### Relay-owned table
 
-The [table relay](../server/multiplayer/tables/relay.ts) handles all new and existing private tables
-and reserved draft duels. Invitations have a 32-character code.
+The [table relay](../server/multiplayer/tables/relay.ts) handles existing 32-character invitations
+and reserved draft duels.
 
 `POST /api/friends/tables` takes `{ format, name }` and answers 201 with `{ code }`. It answers 400
 for a body it cannot read, 401 without the cookie, 403 from another origin, 429 over the creation

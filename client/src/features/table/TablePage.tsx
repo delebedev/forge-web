@@ -11,7 +11,7 @@ import { activeTableBuild, clearTableBuilds } from '@features/limited/private-li
 import { chooseDeck } from './TableSeat'
 import { Lobby } from './Lobby'
 import { askHolds, askNow, TableDialog, type Ask, type AskFor } from './TableDialog'
-import { ending, TableEnd } from './TableEnd'
+import { ending, TableEnd, WaitingForHost } from './TableEnd'
 import { awayPlayers, hostName, isHost, seatAt, TableFrame, TableMessage } from './TableFrame'
 import type { TableSession, TableView } from './session'
 import styles from './Table.module.css'
@@ -100,6 +100,15 @@ function Gathering({
       </TableFrame>
     )
   }
+  if (view.hostUnavailable && (!table || screen === 'dealing')) {
+    return (
+      <TableFrame format={table?.format}>
+        <TableMessage title="Host unavailable">
+          <WaitingForHost />
+        </TableMessage>
+      </TableFrame>
+    )
+  }
   if (!table) {
     return (
       <TableFrame>
@@ -160,6 +169,7 @@ function Gathering({
           }}
           table={table}
           connected={link === 'open'}
+          hostUnavailable={view.hostUnavailable}
           session={session}
           onAsk={onAsk}
         />
@@ -285,6 +295,8 @@ function Game({ view, session, onAsk, returnToPod }: ScreenProps & { returnToPod
                 </p>
                 {back}
               </>
+            ) : view.hostUnavailable ? (
+              <WaitingForHost />
             ) : link === 'retrying' ? (
               <p>You lost the connection to the table. Getting it back…</p>
             ) : (

@@ -1043,6 +1043,7 @@ export class BrowserEngine implements BrowserMatchHost {
       this.heartbeatPending = null
     }
     this.commands.busy()
+    this.friendMatch?.journal?.busy()
     this.onEvent({ event: 'busy', at: performance.now() })
   }
 

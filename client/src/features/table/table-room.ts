@@ -1,7 +1,6 @@
 /** One table session for ordinary hosts, their guests, and reserved draft duels. */
 import { ForwardCodeSchema } from '@contract/forward-wire'
 import {
-  type TableCloseReason,
   type TableCommand,
   type TableDeck,
   type TableEvent,
@@ -12,7 +11,7 @@ import { greStore } from '@engine/runtime/gre-store'
 import type { TablePeople } from '@features/match/people'
 import { OwnedLink, createOwnedTable } from './owned-link'
 import { localStore } from '@shared/browser-storage'
-import type { CreateTableFn, TableEnd, TableSession, TableView } from './session'
+import type { CreateTableFn, TableEnd, TableLinkEnd, TableSession, TableView } from './session'
 import { featureGates } from '@shared/release/feature-gates'
 import { markPlayed } from '@shared/home'
 import { TableGuest } from './table-guest'
@@ -89,7 +88,7 @@ export class TableRoom implements TableSession {
       {
         event: (event) => this.hear(event),
         packet: (seat, packet) => this.receive(seat, packet),
-        retrying: () => this.retrying(),
+        retrying: (hostUnavailable) => this.retrying(hostUnavailable),
         over: (reason) => {
           this.countLost(reason)
           this.end(reason)
@@ -139,10 +138,10 @@ export class TableRoom implements TableSession {
     return this.me()?.host === true
   }
 
-  private retrying(): void {
+  private retrying(hostUnavailable = false): void {
     this.guest.unanswered()
     if (this.view.link !== 'over') {
-      this.update({ link: 'retrying', rejoining: this.guest.game !== 0 })
+      this.update({ link: 'retrying', hostUnavailable, rejoining: this.guest.game !== 0 })
     }
   }
 
@@ -177,6 +176,7 @@ export class TableRoom implements TableSession {
     }
     this.update({
       link: 'open',
+      hostUnavailable: false,
       table,
       recovery: table.stage === 'lobby' ? undefined : this.view.recovery,
       rejoining: rejoining && table.stage !== 'lobby',
@@ -217,7 +217,13 @@ export class TableRoom implements TableSession {
   }
 
   /** The connection is gone for good. A table that was closed, or a seat given up, is no fault. */
-  private countLost(reason: TableCloseReason | 'lost'): void {
+  private countLost(reason: TableLinkEnd): void {
+    if (reason === 'hostUnavailable') {
+      if (this.view.table) {
+        this.health.failed('host')
+      }
+      return
+    }
     const broken = reason === 'lost' || reason === 'restart' || reason === 'protocol'
     if (broken && !this.view.table) {
       this.health.unreachable()
@@ -403,7 +409,7 @@ export class TableRoom implements TableSession {
     this.end('left')
   }
 
-  /** The running game cannot go on. The relay takes everybody back to the lobby and says why. */
+  /** A failed host can still reopen the last saved decision. Relay-owned duels have no local save. */
   private crash(error?: unknown): void {
     const { game } = this.host
     if (!game || this.reported === game) {
@@ -413,6 +419,11 @@ export class TableRoom implements TableSession {
     const { reason, runtime } = hostFault(error)
     this.health.failed(reason, runtime)
     this.host.dispose()
+    if (this.link instanceof OwnedLink && this.view.table?.stage === 'playing') {
+      this.news = undefined
+      this.update({ screen: 'dealing', recovery: 'failed', people: nobody })
+      return
+    }
     this.update({ screen: 'dealing', people: nobody })
     this.report({ type: 'failed', game, player: null })
   }

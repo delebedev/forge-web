@@ -1,7 +1,14 @@
 import { done, request } from '../runtime/saved-match-idb'
-import { MatchCopier, packCopy, unpackCopy, type SavedCopy } from '../runtime/match-copies'
+import {
+  MatchCopier,
+  packCopy,
+  unpackCopy,
+  whileLoadingCopy,
+  type SavedCopy,
+} from '../runtime/match-copies'
 import type { EngineCopy } from './engine-tape'
-import { frameDigest } from './frame-chain'
+import { statsId } from '@shared/observability/analytics'
+import { HostReplay, hostFrame, type Entry, type Input } from './host-journal-replay'
 
 type Setup = {
   game: number
@@ -14,17 +21,12 @@ type Setup = {
   attemptId: string
 }
 
-type Input = { seat: number; bytes?: Uint8Array }
-type Frame = { seat: number; digest: string }
-type Entry = Input | Frame | { cut: number } | { random: number }
 type Checkpoint = { matchId: string; offset: number; copy: SavedCopy }
 type SavedGame = Setup & { engineBuild: string }
 type Recording = { game: SavedGame; entries: Entry[]; checkpoint?: Checkpoint }
 
 const STORES = ['games', 'moves', 'copies']
 const OUTPUT_DELAY_MS = 40
-const REPLAY_WAIT_MS = 8_000
-const RETRY_MS = 30
 const rows = (code: string) => IDBKeyRange.bound([code], [code, []])
 
 let opening: Promise<IDBDatabase> | undefined
@@ -94,52 +96,6 @@ async function readGame(code: string, requested: Setup): Promise<Recording> {
   return { game, entries: batches.flat(), checkpoint }
 }
 
-/** Each seat has its own frame stream. Their relative delivery order can vary across workers. */
-export class HostReplay {
-  private readonly received = new Map<number, string[]>()
-
-  frame({ seat, digest }: Frame) {
-    const frames = this.received.get(seat) ?? []
-    frames.push(digest)
-    this.received.set(seat, frames)
-  }
-
-  private async check({ seat, digest }: Frame) {
-    const end = Date.now() + REPLAY_WAIT_MS
-    while (!this.received.get(seat)?.length) {
-      if (Date.now() > end) {
-        throw new Error('The game stopped before the saved decision')
-      }
-      await new Promise((resolve) => setTimeout(resolve, RETRY_MS))
-    }
-    if (this.received.get(seat)?.shift() !== digest) {
-      throw new Error('Restored game differs from the saved game')
-    }
-  }
-
-  async replay(entries: Entry[], send: (op: Input) => Promise<number | undefined>) {
-    let random: number | undefined
-    for (const entry of entries) {
-      if ('digest' in entry) {
-        await this.check(entry)
-      } else if ('random' in entry) {
-        if (entry.random !== random) {
-          throw new Error('The restored random stream differs')
-        }
-      } else if ('seat' in entry) {
-        random = await send(entry)
-      }
-    }
-  }
-
-  // The last committed input can have reached the engine after the last durable output.
-  tail() {
-    return [...this.received].flatMap(([seat, remaining]) =>
-      remaining.map((digest) => ({ seat, digest })),
-    )
-  }
-}
-
 /**
  * One writer under the host's table lock. Append the ordered input before the worker sees it,
  * including a detach before another page takes over a guest. Later writes add only the new tail.
@@ -150,6 +106,7 @@ export class HostJournal {
   private readonly db: IDBDatabase
   private saved?: Recording
   private replay?: HostReplay
+  private decoding = Promise.resolve()
   private pending: Entry[] = []
   private offset = 0
   private commands = Promise.resolve()
@@ -180,6 +137,16 @@ export class HostJournal {
 
   get savedEngine(): string | undefined {
     return this.saved?.game.engineBuild
+  }
+
+  skipCopies() {
+    if (this.saved) {
+      this.saved.checkpoint = undefined
+    }
+  }
+
+  busy() {
+    this.replay?.busy()
   }
 
   private check() {
@@ -231,13 +198,19 @@ export class HostJournal {
     if (this.closed) {
       return
     }
-    const frame = { seat, digest: frameDigest(bytes) }
-    if (this.replay) {
-      this.replay.frame(frame)
-    } else {
-      this.observe(frame)
-      this.copier?.received(this.turn(), true)
-    }
+    const replay = this.replay
+    this.decoding = this.decoding.then(async () => {
+      const frame = await hostFrame(seat, bytes)
+      if (!frame || this.closed || this.replay !== replay) {
+        return
+      }
+      if (replay) {
+        replay.frame(frame)
+      } else {
+        this.observe(frame)
+        this.copier?.received(this.turn(), true)
+      }
+    })
   }
 
   cut(ordinal: number) {
@@ -248,6 +221,7 @@ export class HostJournal {
 
   send(input: Input, apply: () => Promise<number | undefined>) {
     return this.schedule(async () => {
+      await this.decoding
       this.copier?.sent()
       this.pending.push(input)
       try {
@@ -277,6 +251,7 @@ export class HostJournal {
       () =>
         this.schedule(async () => {
           const copy = await take()
+          await this.decoding
           await this.flush()
           offset = this.offset
           return copy
@@ -295,7 +270,7 @@ export class HostJournal {
     )
   }
 
-  async openMatch<T>(
+  async openMatch<T extends { source: { interrupted: AbortSignal } }>(
     engineBuild: string,
     start: (cuts?: number[], image?: EngineCopy) => Promise<T>,
     send: (op: Input) => Promise<number | undefined>,
@@ -317,10 +292,11 @@ export class HostJournal {
       this.check()
       const replay = (this.replay = new HostReplay())
       const match = await start(cuts, copy)
-      await replay.replay(entries.slice(offset), send)
+      await replay.replay(entries.slice(offset), send, match.source.interrupted)
       if (await liveClock()) {
         throw new Error('The restored AI reached an unrecorded decision')
       }
+      await this.decoding
       this.check()
       this.offset = entries.length
       this.saved = undefined
@@ -337,13 +313,16 @@ export class HostJournal {
       checkpoint.offset > 0 &&
       checkpoint.offset <= entries.length
     ) {
-      const copy = await unpackCopy(checkpoint.copy, { config: { engineBuild }, inputs: [] })
-      if (typeof copy !== 'string') {
-        try {
-          return await restore(checkpoint.offset, copy)
-        } catch {
-          // Starting over discards the worker that loaded the rejected image.
-        }
+      try {
+        return await whileLoadingCopy(statsId({ attemptId: game.attemptId })!, async () => {
+          const copy = await unpackCopy(checkpoint.copy, { config: { engineBuild }, inputs: [] })
+          if (typeof copy === 'string') {
+            throw new Error('The stored copy is unusable')
+          }
+          return restore(checkpoint.offset, copy)
+        })
+      } catch {
+        // Starting over discards the worker that loaded the rejected image.
       }
     }
     return restore(0)
@@ -351,6 +330,7 @@ export class HostJournal {
 
   close() {
     this.closed = true
+    this.replay?.stop()
     clearTimeout(this.flushTimer)
     this.copier?.stop()
     if (writers.get(this.code) === this) {

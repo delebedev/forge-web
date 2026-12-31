@@ -15,6 +15,7 @@ import { useDecksSnapshot } from '@features/decks/decks-hooks'
 import { closeSeat, useOpenDeck } from '@features/decks/open-seat'
 import { chooseDeck, seatDeck, TableSeat } from './TableSeat'
 import { awayPlayers, hostName, isHost, seatAt, seatsShown, FORMAT_NAMES } from './TableFrame'
+import { WaitingForHost } from './TableEnd'
 import type { AskFor } from './TableDialog'
 import type { TableSession } from './session'
 import { TableLimitedDeckTiles } from './TableLimitedDeckTiles'
@@ -94,12 +95,14 @@ export function lastGame(last: LastGame): string {
 export function Lobby({
   table,
   connected,
+  hostUnavailable,
   session,
   onAsk,
   onPrepare,
 }: {
   table: TableState
   connected: boolean
+  hostUnavailable?: boolean
   session: TableSession
   onAsk: (what: AskFor) => void
   onPrepare: (mode: 'draft' | 'sealed') => void
@@ -177,10 +180,16 @@ export function Lobby({
           </div>
         </div>
       )}
-      {!connected && (
-        <p className={styles.problem} role="alert">
-          You lost the connection to the table. Getting it back…
-        </p>
+      {hostUnavailable ? (
+        <div className={styles.problem}>
+          <WaitingForHost />
+        </div>
+      ) : (
+        !connected && (
+          <p className={styles.problem} role="alert">
+            You lost the connection to the table. Getting it back…
+          </p>
+        )
       )}
       {table.last && !running && <p className={styles.last}>{lastGame(table.last)}</p>}
       <fieldset className={styles.seats} disabled={!connected || choosingDeck} aria-label="Seats">

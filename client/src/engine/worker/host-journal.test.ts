@@ -1,5 +1,7 @@
 import { expect, test } from 'bun:test'
-import { HostReplay } from './host-journal'
+import { HostReplay, hostFrame } from './host-journal-replay'
+import { buildGreWrapper, encodeMessage } from '@engine/wire/gre-proto'
+import { ClientMessageType } from '@engine/generated/gre'
 
 test('replays seat inputs and detach in order, preserving an unflushed answer', async () => {
   const replay = new HostReplay()
@@ -54,6 +56,60 @@ test('refuses a changed guest projection before submitting the next answer', asy
 
 test('checks recorded random position even without any frames', async () => {
   expect(
-    new HostReplay().replay([{ seat: 1, bytes: Uint8Array.of(8) }, { random: 8 }], async () => 0),
+    new HostReplay().replay(
+      [{ seat: 1, bytes: await buildGreWrapper({ respId: 8 }) }, { random: 8 }],
+      async () => 0,
+    ),
   ).rejects.toThrow('random stream')
+})
+
+test('changing a stop during an AI turn may renumber output but cannot change a hand or request', async () => {
+  const settings = await buildGreWrapper({
+    type: ClientMessageType.SetSettingsReq,
+    setSettingsReq: { settings: {} },
+  })
+  const ack = await encodeMessage('MatchServiceToClientMessage', {
+    greToClientEvent: { greToClientMessages: [{ msgId: 7, setSettingsResp: {} }] },
+  })
+  expect(await hostFrame(1, ack)).toBeUndefined()
+  const projection = async (msgId: number, grpId = 17, request = 22) =>
+    (await hostFrame(
+      2,
+      await encodeMessage('MatchServiceToClientMessage', {
+        greToClientEvent: {
+          greToClientMessages: [
+            { msgId, gameStateId: 5, gameStateMessage: { gameObjects: [{ grpId }] } },
+            {
+              msgId: msgId + 1,
+              gameStateId: 5,
+              systemSeatIds: [2],
+              actionsAvailableReq: { actions: [{ grpId: request }] },
+            },
+          ],
+        },
+      }),
+    ))!
+  const journal = [{ seat: 1, bytes: settings }, { random: 4 }, await projection(9)]
+  const play = async (frame: Awaited<ReturnType<typeof projection>>) => {
+    const replay = new HostReplay()
+    await replay.replay(journal, async () => {
+      replay.frame(frame)
+      return 12
+    })
+  }
+  await play(await projection(8))
+  expect(play(await projection(8, 18))).rejects.toThrow('differs')
+  expect(play(await projection(8, 17, 23))).rejects.toThrow('differs')
+})
+
+test('a wait for a recorded frame ends as soon as the worker stops', async () => {
+  const replay = new HostReplay()
+  const worker = new AbortController()
+  const waiting = replay.replay([{ seat: 1, digest: 'host' }], async () => undefined, worker.signal)
+  replay.busy()
+  worker.abort()
+  expect(await waiting.catch((error: unknown) => error)).toHaveProperty(
+    'message',
+    'The engine stopped before the saved decision',
+  )
 })

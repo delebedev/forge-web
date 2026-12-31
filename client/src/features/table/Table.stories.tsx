@@ -434,6 +434,22 @@ export const ConnectionDropped: Story = {
   },
 }
 
+export const WaitingForHost: Story = {
+  args: { view: viewOf(null, { link: 'retrying', hostUnavailable: true }) },
+  play: async () => {
+    const exit = () => screen.getByRole('link', { name: 'Play with friends' })
+    await expect(screen.getByRole('heading', { name: 'Host unavailable' })).toBeVisible()
+    await expect(exit()).toHaveAttribute('href', '/play/friends')
+    session.show({ table: tableOf(full, { you: 2 }) })
+    await waitFor(() => expect(button('I’m not ready, seat 2')).toBeDisabled())
+    await expect(screen.getByText(/Forge will keep trying/)).toBeVisible()
+    await expect(exit()).toHaveAttribute('href', '/play/friends')
+    session.show({ link: 'open', hostUnavailable: false })
+    await waitFor(() => expect(screen.queryByText(/Forge will keep trying/)).toBeNull())
+    await expect(button('I’m not ready, seat 2')).toBeEnabled()
+  },
+}
+
 export const Connecting: Story = { args: { view: viewOf(null, { link: 'connecting' }) } }
 
 export const Dealing: Story = {
@@ -533,7 +549,11 @@ export const LastGameBroke = after(
   'The last game broke and could not go on, so nobody won. Everyone kept their seat and deck.',
 )
 
-const ENDS: TableEnd[] = [...(Object.keys(TABLE_CLOSE) as TableCloseReason[]), 'lost']
+const ENDS: TableEnd[] = [
+  ...(Object.keys(TABLE_CLOSE) as TableCloseReason[]),
+  'lost',
+  'hostUnavailable',
+]
 
 /** Every way a table ends, one after the other in the same page. */
 export const Ended: StoryObj<Args & { end: TableEnd }> = {
@@ -546,7 +566,7 @@ export const Ended: StoryObj<Args & { end: TableEnd }> = {
     },
   ],
   play: async ({ args }) => {
-    const again = ['full', 'started', 'elsewhere', 'protocol', 'lost']
+    const again = ['full', 'started', 'elsewhere', 'protocol', 'lost', 'hostUnavailable']
     const wrong: string[] = []
     for (const you of [1, 2]) {
       for (const end of ENDS) {

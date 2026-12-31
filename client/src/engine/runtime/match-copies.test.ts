@@ -14,6 +14,7 @@ import {
   MatchCopier,
   packCopy,
   unpackCopy,
+  whileLoadingCopy,
 } from './match-copies'
 import type { SavedMatch } from './saved-match'
 
@@ -202,4 +203,14 @@ it('leaves the end of copies standing when a copy under way finishes after it', 
   await calm()
   expect(copiesOver('match-a')).toBe(true)
   localStore.removeItem('forge:gre:copying')
+})
+
+it('marks an image load for the next page and clears the mark on a handled failure', async () => {
+  const load = whileLoadingCopy('table-load', async () => {
+    expect(copiesOver('table-load')).toBe(true)
+    expect(copiesOver('another-game')).toBe(false)
+    throw new Error('rejected copy')
+  })
+  expect(await load.catch((error: Error) => error.message)).toBe('rejected copy')
+  expect(copiesOver('table-load')).toBe(false)
 })

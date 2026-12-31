@@ -1,5 +1,6 @@
 /** The host's game: one match in this page's engine, with the guests' pages playing through the relay. */
 import type { TableEvent, TableSeat } from '@contract/table-wire'
+import { copiesOver } from '@engine/runtime/match-copies'
 import { GameReleases } from '@engine/runtime/game-releases'
 import { HostJournal } from '@engine/worker/host-journal'
 export { forgetHostGame } from '@engine/worker/host-journal'
@@ -65,11 +66,23 @@ export class TableHost {
     this.code = code
   }
 
-  private getEngine(savedEngine?: string): HostEngine {
-    if (savedEngine) {
+  private getEngine(gameId?: string, copyId?: string): HostEngine {
+    const savedEngine = gameId ? this.journal?.savedEngine : undefined
+    const images =
+      !!this.code &&
+      !copiesOver(copyId) &&
+      (gameId ? featureGates.forGame(gameId) : featureGates.nextGame()).isOn('match_copies')
+    if (gameId && !images) {
+      this.journal?.skipCopies()
+    }
+    // A deck check can warm the worker before the game receives its gate answer.
+    if (
+      savedEngine ||
+      (gameId && this.engine instanceof BrowserEngine && this.engine.images !== images)
+    ) {
       this.engine?.dispose()
       this.engine = undefined
-      this.restoredEngine = true
+      this.restoredEngine = !!savedEngine
     }
     return (this.engine ??= this.makeEngine(
       (error) => {
@@ -78,7 +91,7 @@ export class TableHost {
           this.crashed(error)
         }
       },
-      !!this.code && featureGates.isOn('match_copies'),
+      images,
       savedEngine,
     ))
   }
@@ -108,7 +121,8 @@ export class TableHost {
     })
     const seatOf = new Map([...guests].map(([seat, { player }]) => [player, seat]))
     // Without a wait: the lobby has asked (`TableRoom.hear`), and people are waiting for the deal.
-    featureGates.startGame(statsId({ attemptId }))
+    const gameId = statsId({ attemptId })!
+    featureGates.startGame(gameId)
     const decks = players.map(({ deck }) => deck.list)
     let seed = crypto.getRandomValues(new Int32Array(1))[0]! & 0x7fffffff
     gameHealth.engineAsked()
@@ -136,7 +150,9 @@ export class TableHost {
         seed = journal.setup.seed
         matchId = journal.setup.matchId
       }
-      const engine = this.getEngine(this.journal?.savedEngine)
+      // Gate answers belong to this page's attempt. The crash marker follows the original deal.
+      const copyId = statsId({ attemptId: this.journal?.setup.attemptId ?? attemptId })!
+      const engine = this.getEngine(gameId, copyId)
       const match = await engine.createFriendMatch(
         decks,
         people,
@@ -158,7 +174,7 @@ export class TableHost {
       this.guests = guests
       if (this.journal && engine instanceof BrowserEngine && engine.images) {
         this.journal.enableCopies(
-          statsId({ attemptId })!,
+          copyId,
           () => greStore.turnNumber,
           () => engine.copyMatch(match.source),
         )

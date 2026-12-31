@@ -6,7 +6,6 @@ import {
   TableCommandSchema,
   TableStateSchema,
   type TableCommand,
-  type TableCloseReason,
 } from '@contract/table-wire'
 import { ForwardLink, newForwardIdentity } from './forward-link'
 import { OwnedLobby, lobbyBytes, readLobby } from './owned-lobby'
@@ -21,7 +20,7 @@ import {
   guestTicket,
   type GuestTicket,
 } from './owned-save'
-import type { CreateTableFn } from './session'
+import type { CreateTableFn, TableLinkEnd } from './session'
 import { forgetHostGame } from './table-host'
 import {
   readTablePacket,
@@ -211,7 +210,7 @@ export class OwnedLink {
     }
   }
 
-  private end(reason: TableCloseReason | 'lost') {
+  private end(reason: TableLinkEnd) {
     if (this.guest && (reason === 'hostLeft' || reason === 'removed' || reason === 'left')) {
       forgetSeat(this.code, this.as, this.guest)
     }

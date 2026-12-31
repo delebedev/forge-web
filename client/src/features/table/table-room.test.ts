@@ -12,6 +12,11 @@ import { RemoteMatchSource } from '@engine/runtime/remote-match-source'
 import { greStore } from '@engine/runtime/gre-store'
 import { featureGates } from '@shared/release/feature-gates'
 import { BrowserDeckRejected } from '@engine/worker/browser-engine'
+import { HostJournal } from '@engine/worker/host-journal'
+import { localStore } from '@shared/browser-storage'
+import { createLobby } from '@contract/table-lobby'
+import { loadHost, storeHost } from './owned-save'
+import { OwnedLink } from './owned-link'
 import type { HostEngine } from './table-host'
 import { readTablePacket, tablePacketBytes, type TablePacket } from './table-link'
 import { TableRoom } from './table-room'
@@ -398,6 +403,83 @@ test('late work of a stopped game does not end the next one', async () => {
   expect(socket.commands.at(-1)).toEqual({ type: 'started', game: 2 })
   expect(room.snapshot()).toMatchObject({ link: 'open', screen: 'game' })
 })
+
+for (const fault of ['restore', 'running game']) {
+  test(`a failed ${fault} keeps the owned game until the host stops it`, async () => {
+    const code = 'a'.repeat(40)
+    const lobby = createLobby<string, number>({ name: 'Ann', format: 'constructed' }, null)
+    lobby.game = 7
+    lobby.stage = 'playing'
+    Object.assign(lobby.seats[0]!, { player: 1, deck: deck(1) })
+    Object.assign(lobby.seats[1]!, {
+      kind: 'person',
+      player: 2,
+      name: 'Ben',
+      deck: deck(2),
+      owner: 'c'.repeat(32),
+    })
+    const stored = new Map<string, string>()
+    const read = spyOn(localStore, 'getItem').mockImplementation((key) => stored.get(key) ?? null)
+    const write = spyOn(localStore, 'setItem').mockImplementation((key, value) => {
+      stored.set(key, value)
+      return true
+    })
+    const locks = Object.getOwnPropertyDescriptor(navigator, 'locks')
+    Object.defineProperty(navigator, 'locks', {
+      configurable: true,
+      value: {
+        request: (_name: string, _options: unknown, hold: (lock: object) => Promise<void>) =>
+          hold({}),
+      },
+    })
+    const open = spyOn(HostJournal, 'open').mockImplementation(
+      async (_code, setup) => ({ setup, close: () => {}, skipCopies: () => {} }) as HostJournal,
+    )
+    const commands = spyOn(OwnedLink.prototype, 'command')
+    const engine = new FakeEngine()
+    const start = spyOn(engine, 'createFriendMatch')
+    let crash = () => undefined as void
+    if (fault === 'restore') {
+      engine.refuse = new Error('The worker could not restore the saved decision')
+    }
+    try {
+      storeHost({ code, secret: 'b'.repeat(64), lobby })
+      room = new TableRoom(code, 1, (crashed) => {
+        crash = crashed
+        return engine
+      })
+      room.open()
+      RelaySocket.opened[0]!.say({ type: 'ready' })
+      await settle()
+      expect(open.mock.calls[0]?.[2]).toBe(true)
+      expect(start).toHaveBeenCalledTimes(1)
+      if (fault === 'running game') {
+        expect(room.snapshot().screen).toBe('game')
+        crash()
+      }
+      expect(room.snapshot()).toMatchObject({ screen: 'dealing', recovery: 'failed' })
+      expect(loadHost()?.lobby).toMatchObject({ stage: 'playing', game: 7 })
+      expect(commands.mock.calls.some(([command]) => command.type === 'failed')).toBe(false)
+      room.stopGame()
+      expect(commands.mock.calls.filter(([command]) => command.type === 'stop')).toEqual([
+        [{ type: 'stop', game: 7 }],
+      ])
+      expect(loadHost()?.lobby).toMatchObject({ stage: 'lobby', last: { how: 'stopped', game: 7 } })
+      expect(room.snapshot().recovery).toBeUndefined()
+    } finally {
+      read.mockRestore()
+      write.mockRestore()
+      open.mockRestore()
+      start.mockRestore()
+      commands.mockRestore()
+      if (locks) {
+        Object.defineProperty(navigator, 'locks', locks)
+      } else {
+        Reflect.deleteProperty(navigator, 'locks')
+      }
+    }
+  })
+}
 
 test('an engine that breaks in a game ends that game alone, and the next one gets a new engine', async () => {
   const engine = new FakeEngine()

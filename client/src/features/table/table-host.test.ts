@@ -1,0 +1,89 @@
+import { expect, mock, spyOn, test } from 'bun:test'
+import type { GateName } from '@contract/feature-gates'
+import { greStore } from '@engine/runtime/gre-store'
+import { BrowserEngine } from '@engine/worker/browser-engine'
+import { HostJournal } from '@engine/worker/host-journal'
+import { localStore } from '@shared/browser-storage'
+import { featureGates, GateAnswers } from '@shared/release/feature-gates'
+import { TableHost, type Deal } from './table-host'
+
+const deal: Deal = {
+  type: 'deal',
+  game: 1,
+  format: 'constructed',
+  players: [1, 2].map((seat) => ({
+    seat,
+    person: true,
+    deck: { name: 'Red', list: '60 Mountain' },
+  })),
+}
+
+for (const scenario of ['gate stopped', 'copy interrupted', 'resume with copies']) {
+  test(`host worker selection after a deck check: ${scenario}`, async () => {
+    const on = new GateAnswers<GateName>(new Map([['match_copies', { on: true, sent: 'on' }]]))
+    const next = spyOn(featureGates, 'nextGame').mockReturnValue(on)
+    const resume = scenario !== 'gate stopped'
+    const enabled = scenario === 'resume with copies'
+    const gate = spyOn(featureGates, 'forGame').mockImplementation((id) =>
+      resume && id === 'stats-current' ? on : new GateAnswers(),
+    )
+    const read = spyOn(localStore, 'getItem').mockImplementation((key) =>
+      key === 'forge:gre:copying' && scenario === 'copy interrupted' ? 'stats-original' : null,
+    )
+    const enableCopies = mock(() => {})
+    const skipCopies = mock(() => {})
+    const open = spyOn(HostJournal, 'open').mockImplementation(
+      async (_code, setup) =>
+        ({
+          setup: { ...setup, attemptId: resume ? 'original' : setup.attemptId },
+          savedEngine: resume ? 'saved-build' : undefined,
+          close: () => {},
+          enableCopies,
+          skipCopies,
+        }) as unknown as HostJournal,
+    )
+    const connect = spyOn(greStore, 'connectSource').mockImplementation(() => {})
+    const engines: boolean[] = []
+    const host = new TableHost(
+      () => {},
+      () => {},
+      (_crash, images) => {
+        const engine = new BrowserEngine(
+          () => {},
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          images,
+        )
+        engines.push(engine.images)
+        engine.checkDecklist = () => Promise.resolve({ ok: true }) as never
+        engine.createFriendMatch = async () => ({ matchId: 'match' }) as never
+        return engine
+      },
+      'a'.repeat(40),
+    )
+    try {
+      await host.checkDeck('60 Mountain', false)
+      expect(engines).toEqual([true])
+      expect(
+        await host.start({ ...deal, ...(resume && { resume: true }) }, 'match', 'current'),
+      ).toBe('started')
+      expect(engines).toEqual([true, enabled])
+      expect(skipCopies).toHaveBeenCalledTimes(enabled ? 0 : 1)
+      expect(enableCopies).toHaveBeenCalledTimes(enabled ? 1 : 0)
+      if (enabled) {
+        expect(enableCopies).toHaveBeenCalledWith(
+          'stats-original',
+          expect.any(Function),
+          expect.any(Function),
+        )
+      }
+    } finally {
+      host.dispose()
+      for (const spy of [next, gate, read, open, connect]) {
+        spy.mockRestore()
+      }
+    }
+  })
+}
