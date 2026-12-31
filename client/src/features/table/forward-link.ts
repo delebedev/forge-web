@@ -8,6 +8,7 @@ import {
   type ForwardRequest,
 } from '@contract/forward-wire'
 import { tableCloseReason, type TableCloseReason } from '@contract/table-wire'
+import type { TableLinkEnd } from './session'
 import { ReturnCheck, triesEvery } from './relay-return'
 
 const FIRST_RETRY_MS = 300
@@ -32,8 +33,8 @@ interface Handlers {
   joined(peer: number): void
   left(peer: number): void
   packet(peer: number, data: Uint8Array<ArrayBuffer>): void
-  retrying(): void
-  over(reason: TableCloseReason | 'lost'): void
+  retrying(hostUnavailable: boolean): void
+  over(reason: TableLinkEnd): void
 }
 
 /** A single connection to the forwarding service. Each guest gets a fresh route on every
@@ -112,26 +113,29 @@ export class ForwardLink {
           break
       }
     }
-    socket.onclose = ({ code }) => {
+    socket.onclose = ({ code, reason }) => {
       if (socket === this.socket) {
-        this.reconnect(tableCloseReason(code))
+        // A busy relay can also close with 1013. Only this reply identifies an absent host.
+        const hostUnavailable =
+          this.register.type === 'join' && code === 1013 && reason === 'Host unavailable'
+        this.reconnect(tableCloseReason(code), hostUnavailable)
       }
     }
   }
 
-  private reconnect(reason?: TableCloseReason) {
+  private reconnect(reason?: TableCloseReason, hostUnavailable = false) {
     const lost = Array.from(this.guests)
     this.close()
     for (const peer of lost) {
       this.on.left(peer)
     }
     if (reason || ++this.tries > MAX_TRIES) {
-      this.on.over(reason ?? 'lost')
+      this.on.over(reason ?? (hostUnavailable ? 'hostUnavailable' : 'lost'))
       return
     }
     this.retry = setTimeout(() => this.connect(), this.tries === 1 ? FIRST_RETRY_MS : RETRY_MS)
     this.returned.start()
-    this.on.retrying()
+    this.on.retrying(hostUnavailable)
   }
 
   private request(request: ForwardRequest): boolean {

@@ -1,3 +1,4 @@
+import { HostingNote } from '@shared/ui/HostingNote'
 import { LoadingStatus } from '@shared/ui/LoadingStatus'
 import { useState } from 'react'
 import { POD_SIZE } from '@contract/pod-wire'
@@ -194,11 +195,7 @@ export function PodLobby({ state, send, invite, connected, busy, start, onLeave 
                       ? 'Everyone is online.'
                       : `Waiting for ${hostName} to start the draft.`}
             </p>
-            <p>
-              {isHost
-                ? 'Your browser runs the draft and can see every pack and pool.'
-                : `The draft runs in ${hostName}’s browser, which can see every pack and pool.`}
-            </p>
+            <HostingNote draft hostName={isHost ? undefined : hostName} />
           </div>
         </div>
       )}

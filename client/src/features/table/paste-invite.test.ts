@@ -12,6 +12,13 @@ test('pastes canonical table and draft invite URLs and keeps their room fragment
   expect(pastedTableInvite(`${origin}/play/table/#${code}`, origin)).toBe(`/play/table#${code}`)
 })
 
+test('accepts a host-owned table only on the ordinary table route', () => {
+  const owned = 'b'.repeat(40)
+  expect(pastedTableInvite(origin + '/play/table#' + owned, origin)).toBe('/play/table#' + owned)
+  expect(pastedTableInvite(origin + '/play/table?pod#' + owned, origin)).toBeNull()
+  expect(pastedTableInvite(origin + '/play/table#' + owned.slice(1), origin)).toBeNull()
+})
+
 test('rejects other origins, unrelated paths, credentials, and extra arguments', () => {
   for (const input of [
     `https://elsewhere.example/play/table#${code}`,

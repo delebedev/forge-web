@@ -434,11 +434,62 @@ export const ConnectionDropped: Story = {
   },
 }
 
+export const WaitingForHost: Story = {
+  args: { view: viewOf(null, { link: 'retrying', hostUnavailable: true }) },
+  play: async () => {
+    const exit = () => screen.getByRole('link', { name: 'Play with friends' })
+    await expect(screen.getByRole('heading', { name: 'Host unavailable' })).toBeVisible()
+    await expect(exit()).toHaveAttribute('href', '/play/friends')
+    session.show({
+      table: tableOf(full, { you: 2, stage: 'starting', game: 1 }),
+      screen: 'dealing',
+    })
+    await waitFor(() => expect(button('Leave table')).toBeEnabled())
+    session.show({ table: tableOf(full, { you: 2 }), screen: 'lobby' })
+    await waitFor(() => expect(button('I’m not ready, seat 2')).toBeDisabled())
+    await expect(screen.getByText(/Forge will keep trying/)).toBeVisible()
+    await expect(exit()).toHaveAttribute('href', '/play/friends')
+    session.show({ link: 'open', hostUnavailable: false })
+    await waitFor(() => expect(screen.queryByText(/Forge will keep trying/)).toBeNull())
+    await expect(button('I’m not ready, seat 2')).toBeEnabled()
+  },
+}
+
 export const Connecting: Story = { args: { view: viewOf(null, { link: 'connecting' }) } }
 
 export const Dealing: Story = {
   args: {
     view: viewOf(tableOf(full, { you: 2, stage: 'starting', game: 1 }), { screen: 'dealing' }),
+  },
+}
+
+export const RestoreFailed: Story = {
+  args: { view: viewOf(playing([ana(), ben()]), { screen: 'dealing', recovery: 'failed' }) },
+  play: async () => {
+    await expect(button('Try again')).toBeVisible()
+    await press('Stop game')
+    const question = within(await screen.findByRole('dialog'))
+    await userEvent.click(question.getByRole('button', { name: 'Keep playing' }))
+    await expect(session.stopGame).not.toHaveBeenCalled()
+  },
+}
+
+export const ReturnToSavedTable: Story = {
+  render: () => (
+    <OpenTable
+      create={fn()}
+      onCreated={fn()}
+      savedHostCode={'a'.repeat(40)}
+      discard={async () => true}
+      canUseSavedDecks={false}
+    />
+  ),
+  play: async () => {
+    await expect(button('Resume table')).toBeVisible()
+    await press('Close table')
+    const question = within(await screen.findByRole('dialog'))
+    await userEvent.click(question.getByRole('button', { name: 'Keep table' }))
+    await expect(button('Resume table')).toBeVisible()
   },
 }
 
@@ -503,7 +554,11 @@ export const LastGameBroke = after(
   'The last game broke and could not go on, so nobody won. Everyone kept their seat and deck.',
 )
 
-const ENDS: TableEnd[] = [...(Object.keys(TABLE_CLOSE) as TableCloseReason[]), 'lost']
+const ENDS: TableEnd[] = [
+  ...(Object.keys(TABLE_CLOSE) as TableCloseReason[]),
+  'lost',
+  'hostUnavailable',
+]
 
 /** Every way a table ends, one after the other in the same page. */
 export const Ended: StoryObj<Args & { end: TableEnd }> = {
@@ -516,7 +571,7 @@ export const Ended: StoryObj<Args & { end: TableEnd }> = {
     },
   ],
   play: async ({ args }) => {
-    const again = ['full', 'started', 'elsewhere', 'protocol', 'lost']
+    const again = ['full', 'started', 'elsewhere', 'protocol', 'lost', 'hostUnavailable']
     const wrong: string[] = []
     for (const you of [1, 2]) {
       for (const end of ENDS) {
@@ -676,6 +731,12 @@ const opens = open({ code: 'a'.repeat(32) })
 export const OpenATable: Story = {
   render: opens.render,
   play: async () => {
+    const how = screen.getByText('How hosting works')
+    const detail = screen.getByText(/Someone using developer tools/)
+    await expect(detail).not.toBeVisible()
+    await userEvent.click(how)
+    await expect(detail).toBeVisible()
+    await userEvent.click(how)
     await expect(button('Open table')).toBeDisabled()
     await userEvent.click(screen.getByRole('radio', { name: /Constructed/ }))
     await userEvent.type(screen.getByRole('textbox', { name: 'Your name' }), 'Ana')

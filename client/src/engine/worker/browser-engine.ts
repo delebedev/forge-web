@@ -1,6 +1,12 @@
-import { GuestPrintings } from './guest-printings'
-import type { BrowserFriendMatch, FriendMatchState } from './friend-match'
+import {
+  openFriends,
+  type BrowserFriendMatch,
+  type FriendMatchState,
+  type FriendsDeal,
+} from './friend-match'
 import { isRecord } from '@engine/state/gre-records'
+import { deckRejectionOf } from './deck-rejection'
+export { BrowserDeckRejected } from './deck-rejection'
 import type {
   BrowserFailureCategory,
   BrowserFailureDiagnostic,
@@ -40,41 +46,6 @@ export class BrowserEngineFailure extends Error {
     this.name = 'BrowserEngineFailure'
     this.diagnostic = diagnostic
   }
-}
-
-/** The engine refused a launch deck. The engine stays healthy and no match exists. */
-export class BrowserDeckRejected extends Error {
-  readonly seat: number
-  readonly problem: 'no-commander' | 'invalid'
-
-  constructor(seat: number, problem: 'no-commander' | 'invalid', detail: string) {
-    super(deckRejectionMessage(seat, problem, detail))
-    this.name = 'BrowserDeckRejected'
-    this.seat = seat
-    this.problem = problem
-  }
-}
-
-function deckRejectionMessage(seat: number, problem: string, detail: string): string {
-  if (problem === 'no-commander') {
-    return seat === 1
-      ? 'Your deck has no commander. Open it in Decks and choose a commander, or pick another deck.'
-      : 'The opponent deck has no commander. Choose a Commander deck for your opponent.'
-  }
-  const reason = detail.replace(/\.$/, '')
-  return seat === 1
-    ? `Your deck can't be played in this game: ${reason}. Open it in Decks to fix it, or pick another deck.`
-    : `The opponent deck can't be played in this game: ${reason}. Choose another opponent deck.`
-}
-
-function deckRejectionOf(launch: Record<string, unknown>): BrowserDeckRejected | null {
-  const rejected = launch['deckRejected']
-  if (!isRecord(rejected)) {
-    return null
-  }
-  const seat = Number(rejected['seat'])
-  const problem = rejected['problem'] === 'no-commander' ? 'no-commander' : 'invalid'
-  return new BrowserDeckRejected(seat, problem, String(rejected['detail'] ?? ''))
 }
 
 const MAX_MATCHES_PER_WORKER = 5
@@ -275,14 +246,14 @@ export class BrowserEngine implements BrowserMatchHost {
    */
   async copyMatch(source: BrowserMatchSource): Promise<EngineCopy | { refused: string }> {
     this.assertCurrentSource(source)
-    if (!this.tape || !this.imagesReady) {
+    if ((!this.tape && !this.friendMatch?.journal) || !this.imagesReady) {
       return { refused: 'The engine started without images' }
     }
     // Asked first: every command is taken in order, so the image stands where this does.
     const position = this.randomPosition()
-    const upTo = this.tape.mark()
+    const upTo = this.tape?.mark()
     const answer = await this.request('save-image', {})
-    const tape = upTo()
+    const tape = upTo?.() ?? []
     const random = await position
     if (!isRecord(answer) || !(answer['image'] instanceof Uint8Array)) {
       return { refused: isRecord(answer) ? String(answer['refused']) : 'unanswered' }
@@ -303,21 +274,34 @@ export class BrowserEngine implements BrowserMatchHost {
     /** As in `createMatch`: all of the match's cuts, when inputs sent after the copy follow. */
     aiCuts: number[] | null,
   ): Promise<BrowserMatch> {
-    return this.scheduleMatch(async () => {
-      await this.ready(this.used)
-      // The engine only sees that its data differs, and a release may change nothing but code.
-      if (copy.engineBuild !== this.releaseId) {
-        throw new Error('The copy is of another engine')
-      }
-      this.hasMatchHandle = true
-      this.matches += 1
-      await this.request('load-image', {
-        image: copy.image,
-        matchId,
-        ...(aiCuts ? { aiCuts } : {}),
-      })
-      return { matchId, source: this.attach(matchId, null, new EngineTape(copy.tape)) }
+    return this.scheduleMatch(() => this.loadCopy(matchId, copy, aiCuts, null))
+  }
+
+  private async loadCopy(
+    matchId: string,
+    copy: EngineCopy,
+    aiCuts: number[] | null,
+    friend: FriendMatchState | null,
+  ): Promise<BrowserMatch> {
+    await this.ready(this.used)
+    if (!this.imagesReady && friend) {
+      throw new Error('This worker cannot resume a copy')
+    }
+    // The engine only sees that its data differs, and a release may change nothing but code.
+    if (copy.engineBuild !== this.releaseId) {
+      throw new Error('The copy is of another engine')
+    }
+    this.hasMatchHandle = true
+    this.matches += 1
+    await this.request('load-image', {
+      image: copy.image,
+      matchId,
+      ...(aiCuts ? { aiCuts } : {}),
     })
+    return {
+      matchId,
+      source: this.attach(matchId, friend, friend ? null : new EngineTape(copy.tape)),
+    }
   }
 
   /**
@@ -333,53 +317,29 @@ export class BrowserEngine implements BrowserMatchHost {
     return streamPosition(await this.request('random-position', {}))
   }
 
-  /** [decks] are in seat order; AI plays the seats that [people] leaves out. */
-  createFriendMatch(
-    decks: string[],
-    people: number[],
-    seed: number,
-    gameType: 'constructed' | 'commander' | 'draft',
-    onGuestFrame: (seat: number, frame: Uint8Array) => void,
-    matchId?: string,
-  ): Promise<BrowserFriendMatch> {
-    return this.scheduleMatch(async () => {
-      const [deck1 = '', deck2 = '', ...rest] = decks
-      const visible = new Map(people.map((seat) => [seat, new GuestPrintings()]))
-      const printed = decks.some((deck) => deck.includes(') '))
-      const match = await this.launch(
-        deck1,
-        deck2,
-        seed,
-        gameType,
-        matchId,
-        undefined,
-        {
-          people,
-          onGuestFrame: (seat, frame) => {
-            if (printed) {
-              visible.get(seat)?.observe(frame)
-            }
-            onGuestFrame(seat, frame)
-          },
-        },
-        undefined,
-        rest.length ? rest : undefined,
-      )
-      return {
-        ...match,
-        guestCardMeta: async (seat, ids) => {
-          const allowed = await visible.get(seat)?.visible(ids)
-          return allowed?.length ? this.fetchCardMeta(allowed) : new Map()
-        },
-        receiveGuest: async (seat, frame) => {
-          await this.sendForSeat(match.source, frame, seat)
-        },
-        detachGuest: async (seat) => {
-          this.assertCurrentSource(match.source)
-          await this.request('detach-guest', { seat })
-        },
-      }
-    })
+  /** The human seats share one worker. A host journal also keeps every seat's input in order. */
+  createFriendMatch(...args: FriendsDeal): Promise<BrowserFriendMatch> {
+    const [[one = '', two = '', ...rest], , seed, type, , id] = args
+    return this.scheduleMatch(() =>
+      openFriends(this, args, {
+        ready: (restart) => this.ready(restart),
+        deal: (friend, cuts) =>
+          this.launch(
+            one,
+            two,
+            seed,
+            type,
+            id,
+            undefined,
+            friend,
+            cuts,
+            rest.length ? rest : undefined,
+          ),
+        load: (id, copy, cuts, friend) => this.loadCopy(id, copy, cuts, friend),
+        replay: ({ seat, bytes }) => this.applyInput(seat, bytes),
+        input: (source, seat, bytes) => this.sendForSeat(source, bytes, seat),
+      }),
+    )
   }
 
   private scheduleMatch<T extends BrowserMatch>(launch: () => Promise<T>): Promise<T> {
@@ -482,24 +442,35 @@ export class BrowserEngine implements BrowserMatchHost {
     bytes: Uint8Array,
     silent = false,
   ): Promise<number | undefined> {
-    return streamPosition(await this.sendForSeat(source, bytes, 1, silent))
+    return this.sendForSeat(source, bytes, 1, silent)
   }
 
   private async sendForSeat(
     source: BrowserMatchSource,
-    bytes: Uint8Array,
+    bytes: Uint8Array | undefined,
     seat: number,
     silent = false,
-  ): Promise<unknown> {
+  ): Promise<number | undefined> {
     this.assertCurrentSource(source)
+    const journal = this.friendMatch?.journal
+    const send = () => this.applyInput(seat, bytes, silent)
+    return journal ? journal.send({ seat, bytes }, send) : send()
+  }
+
+  private async applyInput(seat: number, bytes?: Uint8Array, silent = false) {
+    if (!bytes) {
+      await this.request('detach-guest', { seat })
+      return undefined
+    }
     const taken = this.tape?.sent(bytes)
     const answer = await this.request(
       'send',
       { payload: bytes, seat, ...(silent ? { silent: true } : {}) },
       this.friendMatch ? undefined : bytes,
     )
-    taken?.(streamPosition(answer))
-    return answer
+    const random = streamPosition(answer)
+    taken?.(random)
+    return random
   }
 
   private assertCurrentSource(source: BrowserMatchSource): void {
@@ -570,7 +541,7 @@ export class BrowserEngine implements BrowserMatchHost {
     if (matchId && launch['matchId'] !== matchId) {
       throw new Error('Browser match identity mismatch')
     }
-    const tape = this.images ? new EngineTape() : null
+    const tape = this.images && !friend?.journal ? new EngineTape() : null
     return {
       matchId: launch['matchId'],
       source: this.attach(launch['matchId'], friend ?? null, tape),
@@ -898,6 +869,14 @@ export class BrowserEngine implements BrowserMatchHost {
       this.onEvent(data)
       return
     }
+    if (
+      data.event === 'ai-cut' &&
+      isRecord(data.data) &&
+      data.data['matchId'] === this.currentSource?.matchId &&
+      typeof data.data['ordinal'] === 'number'
+    ) {
+      this.friendMatch?.journal?.cut(data.data['ordinal'])
+    }
     this.history.initializeMark(data.event, data.data)
     this.recordStage(data)
     this.onEvent(data)
@@ -943,6 +922,7 @@ export class BrowserEngine implements BrowserMatchHost {
         this.currentSource?.matchId === matchId
       ) {
         const seat = Number(data.data['seat'])
+        this.friendMatch?.journal?.frame(seat, payload)
         if (seat === 1) {
           this.tape?.frame(payload)
           this.currentSource.receiveFrame(payload)
@@ -1063,6 +1043,7 @@ export class BrowserEngine implements BrowserMatchHost {
       this.heartbeatPending = null
     }
     this.commands.busy()
+    this.friendMatch?.journal?.busy()
     this.onEvent({ event: 'busy', at: performance.now() })
   }
 

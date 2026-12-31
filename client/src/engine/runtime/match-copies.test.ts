@@ -14,6 +14,7 @@ import {
   MatchCopier,
   packCopy,
   unpackCopy,
+  whileLoadingCopy,
 } from './match-copies'
 import type { SavedMatch } from './saved-match'
 
@@ -27,7 +28,7 @@ const copy: EngineCopy = {
 const saved = (inputs: Uint8Array[], engineBuild = 'engine-a') =>
   ({ config: { engineBuild }, inputs }) as unknown as SavedMatch
 
-it('copies a match whose gate is on, by the answer it started with, and no friends’ game yet', () => {
+it('the solo copier respects the gate at game start and leaves private games to their host', () => {
   const on = new GateAnswers<GateName>(new Map([['match_copies', { on: true, sent: 'on' }]]))
   const next = spyOn(featureGates, 'nextGame').mockReturnValue(on)
   const game = spyOn(featureGates, 'forGame').mockImplementation((id) =>
@@ -202,4 +203,14 @@ it('leaves the end of copies standing when a copy under way finishes after it', 
   await calm()
   expect(copiesOver('match-a')).toBe(true)
   localStore.removeItem('forge:gre:copying')
+})
+
+it('marks an image load for the next page and clears the mark on a handled failure', async () => {
+  const load = whileLoadingCopy('table-load', async () => {
+    expect(copiesOver('table-load')).toBe(true)
+    expect(copiesOver('another-game')).toBe(false)
+    throw new Error('rejected copy')
+  })
+  expect(await load.catch((error: Error) => error.message)).toBe('rejected copy')
+  expect(copiesOver('table-load')).toBe(false)
 })

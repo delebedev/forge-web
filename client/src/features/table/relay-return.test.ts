@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, jest, mock, spyOn, test } from 'bun:test'
 import { LOBBY_GRACE_MS } from '@contract/table-wire'
 import { PodRoom } from '@features/pod/pod-room'
+import { ForwardLink } from './forward-link'
 import { TableLink } from './table-link'
 
 const globals = ['document', 'location', 'WebSocket'] as const
@@ -13,7 +14,7 @@ class Socket {
   readyState = Socket.OPEN
   sent: string[] = []
   onmessage?: (event: { data: string }) => void
-  onclose?: (event: { code: number }) => void
+  onclose?: (event: { code: number; reason?: string }) => void
   constructor() {
     sockets.push(this)
   }
@@ -188,3 +189,33 @@ test.each(rooms)(
     expect(sockets[1]!.sent).toEqual([])
   },
 )
+
+test('a guest waits for an absent host, without blaming their network when retries run out', () => {
+  const nothing = () => {}
+  const retrying = mock((_hostUnavailable?: boolean) => {})
+  const over = mock((_reason: string) => {})
+  const link = new ForwardLink('a'.repeat(40), undefined, {
+    ready: nothing,
+    joined: nothing,
+    left: nothing,
+    packet: nothing,
+    retrying,
+    over,
+  })
+  link.open()
+  try {
+    sockets.at(-1)!.onclose!({ code: 1013, reason: 'Relay backpressure' })
+    expect(retrying).toHaveBeenLastCalledWith(false)
+    jest.advanceTimersByTime(3000)
+    sockets.at(-1)!.onclose!({ code: 1013, reason: 'Host unavailable' })
+    expect(retrying).toHaveBeenLastCalledWith(true)
+    expect(over).not.toHaveBeenCalled()
+    for (let i = 0; i < 300 && !over.mock.calls.length; i++) {
+      jest.advanceTimersByTime(3000)
+      sockets.at(-1)!.onclose!({ code: 1013, reason: 'Host unavailable' })
+    }
+    expect(over).toHaveBeenCalledWith('hostUnavailable')
+  } finally {
+    link.close()
+  }
+})

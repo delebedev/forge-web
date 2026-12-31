@@ -4,10 +4,10 @@ import {
   TABLE_FRAME_HEADER,
   TABLE_PACKET_HEADER,
   TablePeerSchema,
-  type TableCloseReason,
   type TableEvent,
   type TablePeer,
 } from '@contract/table-wire'
+import type { TableLinkEnd } from './session'
 
 export type TablePacket = TablePeer | { kind: 'frame'; game: number; bytes: Uint8Array }
 
@@ -43,8 +43,8 @@ export function readTablePacket(data: ArrayBuffer): { seat: number; packet: Tabl
 export interface TableLinkHandlers {
   event: (event: TableEvent) => void
   packet: (seat: number, packet: TablePacket) => void
-  retrying: () => void
-  over: (reason: TableCloseReason | 'lost') => void
+  retrying: (hostUnavailable?: boolean) => void
+  over: (reason: TableLinkEnd) => void
 }
 
 export function newRelayPageId(): string {

@@ -1,6 +1,7 @@
 # 010. A host browser runs every seat at an invite-only table
 
-Status: accepted. Extended in December 2026 from two players to tables of up to four with a lobby.
+Status: accepted. Updated 31 December 2026. A new private table belongs to the host browser.
+The original relay still serves older invitations and reserved draft duels.
 
 ## Context
 
@@ -18,7 +19,7 @@ and what the table waits for.
 
 The document opened by an ordinary invite owns the room until the player leaves,
 the table ends or the document closes. The invite and seat stay in memory as the
-player browses Play and Decks. The relay still decides readiness. A deal brings
+player browses Play and Decks. The lobby owner decides readiness. A deal brings
 a ready guest back to the board, even after a reconnect.
 
 Keeping only the socket in a route component would start the host's disconnect
@@ -39,16 +40,16 @@ GRE clients. Each authenticates and connects as its own player. The runtime proj
 each viewer and owns prompts, response correlation and results. The host sees player one locally.
 Each guest uses a RemoteMatchSource. The match identifier is independent of the seed.
 
-The relay owns the lobby. A table has up to four seats, one invite link and one host. The relay
-decides who sits where, keeps names, deck choices and readiness, and sends every person the whole
-table after each change. The page draws that and keeps no copy of its own. The relay decides which
-seat a connection holds: a guest's packet always reaches the host marked with the guest's real
-seat, and a host's packet reaches only the seat it names. `server/contract/table-wire.ts` is the
-contract.
+A table has up to four seats, one invite link and one host. For new tables the host browser
+decides who sits where, keeps names, deck choices and readiness, and sends each player their
+view after each change. The server forwards packets over one WebSocket per page. It assigns each new link a number
+and stamps the sender on each message. The host binds each link to a seat. A guest can send only
+to the host. Neither the public invite nor the number of a seat proves its ownership. See the
+[wire contracts](../http-contract.md#private-tables-for-up-to-four-people).
 
 At a Commander table, the host can deal with two to four occupied seats once every player is ready.
 Empty seats remain open for the next game. The start carries the lobby view the host acted on. When
-the relay has a newer view, it shows the updated seats so the host can confirm the group. A page
+the host has a newer view, it shows the updated seats so the host can confirm the group. A page
 connected to an older relay continues to close empty seats before starting.
 
 Nobody needs an account. People choose a starter or paste a list; a login also gives access to
@@ -64,9 +65,25 @@ projection and the outstanding decision, without replaying inputs. The host can 
 is away. Leaving for good, or being removed during a game, concedes for that player and the others
 play on. Afterwards everybody is back in the lobby with their seats and decks.
 
-A host whose connection drops has 60 seconds to return before the table closes. Before and between
-games it is 10 minutes, because a phone can drop the connection while its host sends the invite, and nobody
-is kept from a game. The game lives in the host's page: a reload loses it, and the table goes back to the lobby.
+### Returning to the same game
+
+The host keeps one table per browser profile. The private record in local storage holds the host
+proof, seat assignments, decks and game number. The host holds a Web Lock while the table is open.
+A guest keeps a random seat ticket in its own browser, scoped to the table and browser alias.
+Reconnecting replaces the old link. Responses to earlier requests cannot cross to the replacement.
+Losing a connection alone neither removes a seat nor starts a new deal.
+
+The host commits each engine input to IndexedDB before sending it, including guest messages and
+detachments. It records the deal, seed, AI timing, random positions and output checks for each
+player. An [engine copy](024-copy-the-engine-beside-a-save.md) can shorten this work when available.
+A refused or unusable copy leaves the journal intact. The host checks the game identity and the
+engine build, rebuilds privately, and only then reconnects guests to their own boards. Their
+opening handshake supplies an up-to-date view and the current decision.
+
+A reload or **Resume table** from Play with Friends reopens the saved table. A failed rebuild
+leaves it available for retry. Stopping the game discards the match and keeps the lobby. Explicitly
+closing the table retires the save and ends the invitation. Storage eviction, clearing site data
+or losing access to the original engine can prevent recovery. Other players must wait for this host.
 
 ## Alternatives
 
@@ -76,8 +93,9 @@ is kept from a game. The game lives in the host's page: a reload loses it, and t
 - A server engine could preserve the match through host loss and remove trust in the host. It adds
   game compute, persistence, draining and capacity management to a service that currently needs
   none of them.
-- A lobby in the host's page, like the two-player rooms had, needs no lobby state on the server. A
-  host reload would lose it, and every guest would depend on the host's page for who sits where.
+- Keeping lobby authority in the relay would simplify a return to an empty lobby, but a server
+  timeout could end an otherwise intact table. Local saves cover the original concern about
+  reloading the host. A single set of rules governs both lobby implementations.
 - Lockstep workers would duplicate the download, deck information and computation, and need a desync
   and version negotiation protocol.
 - Streaming the host's screen would expose the wrong hand and decision surface.
@@ -88,10 +106,17 @@ is kept from a game. The game lives in the host's page: a reload loses it, and t
 
 Play with trusted friends. The host browser holds the full simulation, including all hands and
 lists. A guest receives its own projection, public metadata and the names of decks. Checking a
-pasted list sends it to the host. The relay can read traffic and persists only the file described
-below. Its log names browsers by a hash of their relay cookie and a signed-in player by account id,
-and never a code, a name or a list. No ranked results are recorded. The host leaving for good ends
-the table.
+pasted list sends it to the host. The forwarding service can read traffic. It keeps the active connections in memory and
+stores no lobby or deck lists. Saved games on a shared browser profile are visible to the next user
+of that profile. No ranked results are recorded. A new host registration and new guest links are
+required after a server restart. Long outages may require the players to reopen their invitations.
+
+### Older invitations and draft duels
+
+These tables still use the relay-owned lobby. A host disconnect has a 60-second grace during a
+game and ten minutes between ordinary games. A host reload loses a running game. Reserved draft
+duels always have the shorter grace. The original route remains available so a release can let
+active groups finish without moving their seats to a second owner.
 
 A planned server restart only pauses a table, because the game itself is in the host's page. The
 stopping server writes who sits where, with their decks, to `tables.json` in its state directory, and

@@ -41,6 +41,11 @@ export class GreReplayRecorder implements Required<
     if (config.privateMatch && !config.people) {
       return
     }
+    if (config.privateMatch && config.replayAttemptId && !recovered) {
+      // This page starts with a fresh handshake, following the old host's acknowledged uploads.
+      recovered = new BrowserReplayCollector(config)
+      recovered.markResume()
+    }
     // The match left delivering its last chunks; the rebuild continues its journal instead.
     if (recovered && this.delivery?.matchId === config.matchId) {
       this.delivery.streamer?.handOff()

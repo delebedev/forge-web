@@ -26,15 +26,38 @@ export type SavedCopy = {
 }
 
 /**
- * The game a copy is being made of, or `over` and the game that gets no more. By its `statsId`, which
+ * The game whose copy is being made or loaded, or `over` and the game that gets no more. By its `statsId`, which
  * a resume and Recover game keep.
  */
 const COPYING_KEY = 'forge:gre:copying'
 const over = (game: string) => `over ${game}`
 
-/** The page or the engine died while it made a copy of this game. */
+/** The page or the engine died while making or loading a copy of this game. */
 export const copyCutShort = (game: string | undefined) =>
   game !== undefined && localStore.getItem(COPYING_KEY) === game
+
+function markCopy(game: string) {
+  localStore.setItem(COPYING_KEY, game)
+  const ended = () => {
+    if (copyCutShort(game)) {
+      localStore.removeItem(COPYING_KEY)
+    }
+  }
+  // A page that is left did not die over the copy.
+  globalThis.addEventListener?.('pagehide', ended)
+  return ended
+}
+
+/** If the tab dies during loading, the next page can replay inputs without trying the image again. */
+export async function whileLoadingCopy<T>(game: string, load: () => Promise<T>): Promise<T> {
+  const ended = markCopy(game)
+  try {
+    return await load()
+  } finally {
+    globalThis.removeEventListener?.('pagehide', ended)
+    ended()
+  }
+}
 
 /** Why a game got no more copies. `earlier`: something ended them before this page took the game. */
 type CopiesEnd =
@@ -93,7 +116,7 @@ export function endCopies(game: string, why: CopiesEnd): void {
  * without one: the match then replaces an engine of the other kind.
  */
 export function copiesMatch(match?: GreStartConfig): boolean {
-  // Nothing saves a friends' game or brings it back yet: a copy would cost its host for nothing.
+  // A table host owns a separate multi-seat journal. Never put it in the solo save.
   if (match?.privateMatch) {
     return false
   }
@@ -128,7 +151,7 @@ export async function packCopy(copy: EngineCopy): Promise<SavedCopy> {
 /** The copy, or why it is not one of this very match on its own engine. */
 export async function unpackCopy(
   copy: SavedCopy,
-  saved: SavedMatch,
+  saved: Pick<SavedMatch, 'inputs'> & { config: Pick<GreStartConfig, 'engineBuild'> },
 ): Promise<EngineCopy | EngineCopyUse> {
   if (copy.engineBuild !== saved.config.engineBuild) {
     return 'other-engine'
@@ -209,14 +232,7 @@ export class MatchCopier {
   private async copy(): Promise<void> {
     this.copying = true
     const turn = this.turn
-    localStore.setItem(COPYING_KEY, this.game)
-    const ended = () => {
-      if (copyCutShort(this.game)) {
-        localStore.removeItem(COPYING_KEY)
-      }
-    }
-    // A page that is left did not die over the copy.
-    globalThis.addEventListener?.('pagehide', ended)
+    const ended = markCopy(this.game)
     let taken = false
     const count = tallyOf(this.game)
     const startedAt = performance.now()
