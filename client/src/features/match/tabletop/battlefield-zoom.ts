@@ -44,7 +44,8 @@ export function bindBattlefieldZoom(
     }, 2200)
   }
   button.setAttribute('aria-label', 'Zoom battlefield')
-  game.parentElement!.append(button, hint)
+  game.querySelector('#near-hud')!.append(button)
+  game.parentElement!.append(hint)
   if (mobile() && !localStore.getItem(dismissed)) {
     game.parentElement!.append(rotate)
   }
@@ -219,7 +220,7 @@ export function clipBattlefield(game: HTMLElement, canvas: HTMLCanvasElement, bo
     const zoomBottom = hand.length
       ? Math.max(clip.bottom, Math.min(...hand.map((r) => r.top)) - 5)
       : clip.bottom
-    canvas.style.clipPath = `inset(${clip.top - box.top}px 0 ${box.bottom - zoomBottom}px 0)`
+    canvas.style.clipPath = `inset(${clip.top - box.top}px ${box.right - clip.right}px ${box.bottom - zoomBottom}px ${clip.left - box.left}px)`
     table.style.setProperty('--zoom-extra', zoomBottom - clip.bottom + 'px')
     return { top: clip.top, bottom: zoomBottom }
   }

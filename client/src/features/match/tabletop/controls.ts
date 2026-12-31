@@ -85,6 +85,8 @@ export function drawControls(
   { scene, selected, team, looking, viewingBoard, layout, front, find }: Context,
 ) {
   const desktop = layout === 'table'
+  const turnTitle =
+    (layout === 'landscape' && !scene.myTurn && scene.shortTurnTitle) || scene.turnTitle
   const confirmButton = byId('confirm')
   confirmButton.toggleAttribute('data-selection-submit', scene.phase === 'select')
   const secondary = byId('decline')
@@ -305,7 +307,9 @@ export function drawControls(
       )
     } else if (scene.phase === 'watch') {
       // Compact layouts have no phase track. Keep the turn in the heading there.
-      display(scene.turnTitle, '', '', '', false, 'plain', { turn: desktop ? '' : undefined })
+      display(scene.turnTitle, '', '', '', false, 'plain', {
+        turn: desktop ? '' : turnTitle === scene.turnTitle ? undefined : turnTitle,
+      })
       // Keep the compact footer's last action slot so adjacent targets stay put.
       confirmButton.hidden = desktop || scene.readOnly
     } else if (scene.phase === 'done') {
@@ -330,13 +334,13 @@ export function drawControls(
       const { title, label, caption, tone } = priorityCopy(scene)
       display(title, '', label, '', scene.canPass && !scene.passing, tone, {
         caption,
-        turn: desktop || scene.myTurn ? '' : scene.turnTitle,
+        turn: desktop || scene.myTurn ? '' : turnTitle,
       })
     }
   }
 
   const n = new Set(scene.pairs.map(([from]) => from)).size
-  const reach = layout === 'reach'
+  const reach = !desktop
   if (scene.phase === 'choice') {
     byId('headline').textContent = scene.source || 'Choose'
     byId('hint').textContent = ''
@@ -360,7 +364,7 @@ export function drawControls(
       '',
       scene.canSubmit,
       n ? 'fight' : 'let',
-      { caption: directions[scene.next ?? ''], turn: desktop ? '' : scene.turnTitle },
+      { caption: directions[scene.next ?? ''], turn: desktop ? '' : turnTitle },
     )
   }
 }
@@ -457,12 +461,19 @@ export function openingControls(byId: ById, body: HTMLElement, mode: 'off' | 'fr
   }
 }
 
-export function arrangeFooter(byId: ById, body: HTMLElement, scene: Scene, wide: boolean) {
+export function arrangeFooter(
+  byId: ById,
+  body: HTMLElement,
+  scene: Scene,
+  wide: boolean,
+  landscape: boolean,
+) {
   // Automatic steps have no controls of their own. Keep the last decision's
   // geometry until we know which controls the next decision actually needs.
   const compact =
     !scene.notice &&
     !wide &&
+    !landscape &&
     (scene.phase === 'watch'
       ? body.dataset['footer'] === 'compact'
       : scene.phase === 'priority' && !scene.stack.length)
@@ -471,7 +482,8 @@ export function arrangeFooter(byId: ById, body: HTMLElement, scene: Scene, wide:
   const zones = byId('own-zones')
   const look = byId('look')
   const inRail = wide && body.dataset['deal'] !== 'front'
-  const host = byId(compact ? 'decision' : inRail ? 'pod-seat' : 'near')
+  const normalHost = compact ? 'decision' : inRail ? 'pod-seat' : 'near'
+  const host = byId(landscape && body.dataset['deal'] !== 'front' ? 'near-hud' : normalHost)
   if (player.parentElement !== host) {
     host.prepend(player)
     host.append(zones, look)

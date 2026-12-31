@@ -266,6 +266,9 @@ export function project(
     }),
     untapLinks,
     turnTitle: myTurn ? 'Your turn' : rival + '’s turn',
+    shortTurnTitle: activeOpponent
+      ? (nameSeat(activeOpponent.player.seatId) ?? rival) + '’s turn'
+      : undefined,
     // Out of a game that others are still playing.
     out: !!names && !spectator && !!board.viewer.eliminated,
     links: board.targetArrows

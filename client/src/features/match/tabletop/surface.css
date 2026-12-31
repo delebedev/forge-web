@@ -399,6 +399,7 @@ dialog p { font-size:var(--body-size); line-height:1.32; margin:12px 0 15px; whi
 }
 
 #near { position:relative }
+#near-hud { display:contents }
 .mana { display:flex; align-items:center; gap:6px; white-space:nowrap }
 .mana::before { content:''; width:14px; height:14px; border-radius:50%; background:#94c491; box-shadow:inset 0 0 0 2px #141c1180 }
 & #attackers button.attacking::after { display:block }
