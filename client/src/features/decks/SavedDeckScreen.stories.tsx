@@ -35,6 +35,7 @@ const guest = new DecksStore(
 )
 
 function Editor({ session }: { session: DeckSession }) {
+  const [plays, setPlays] = useState(0)
   const [reply, setReply] = useState<() => void>()
   const check = useCallback<DecklistChecker>(
     () =>
@@ -51,17 +52,20 @@ function Editor({ session }: { session: DeckSession }) {
       session={session}
       checker={check}
       actions={
-        reply && (
-          <Button variant="secondary" size="compact" onClick={reply}>
-            Accept validation
-          </Button>
-        )
+        <>
+          <span>Plays: {plays}</span>
+          {reply && (
+            <Button variant="secondary" size="compact" onClick={reply}>
+              Accept validation
+            </Button>
+          )}
+        </>
       }
       back="Decks"
       onBack={fn()}
       onDuplicate={fn()}
       onDelete={fn()}
-      onPlay={fn()}
+      onPlay={() => setPlays((n) => n + 1)}
     />
   )
 }

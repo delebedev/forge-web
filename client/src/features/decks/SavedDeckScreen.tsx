@@ -154,7 +154,7 @@ export function SavedDeckScreen({
     await session.flush()
     const now = session.snapshot()
     // A deck kept only in this page can still be played.
-    if (now.save !== 'newer') {
+    if (now.deck === deck && now.save !== 'newer') {
       onPlay(playedDeck(now.deck, now.id ?? 'new'))
     }
   }

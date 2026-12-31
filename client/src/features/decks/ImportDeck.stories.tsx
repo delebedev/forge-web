@@ -347,13 +347,15 @@ async function refuseAfterPressing(
   const page = within(canvasElement.ownerDocument.body)
   paste(await page.findByRole('textbox', { name: 'Paste your deck list' }), 'Deck\n60 Forest')
   await userEvent.click(await page.findByRole('button', { name }))
+  await userEvent.click(page.getByRole('button', { name: 'Play' }))
+  await expect(page.getByRole('button', { name: 'Checking…' })).toBeDisabled()
   await waitFor(() => expect(loaded['checker']).toHaveBeenCalled())
   loaded['reply'].resolve({ ...checked, errors: ['Forest is not legal in this format.'] })
   await expect(await page.findByRole('button', { name: 'Fix 1' })).toHaveAttribute(
     'aria-expanded',
     'false',
   )
-  await expect(page.getByRole('button', { name: 'Play' })).toBeDisabled()
+  await expect(await page.findByRole('button', { name: 'Play' })).toBeDisabled()
 }
 
 export const LateRefusal: StoryObj = {
@@ -461,7 +463,7 @@ export const CheckUnavailable: StoryObj = {
     await waitFor(() => expect(page.getByRole('button', { name: 'Play' })).toBeEnabled())
     await expect(page.queryByRole('alert')).not.toBeInTheDocument()
     await expect(lands.getBoundingClientRect().top).toBe(top)
-    await expect(loaded['checker']).toHaveBeenCalledTimes(2)
+    await waitFor(() => expect(loaded['checker']).toHaveBeenCalledTimes(2))
   },
 }
 
