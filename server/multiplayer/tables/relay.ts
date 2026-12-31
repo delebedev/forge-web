@@ -273,7 +273,13 @@ export class TableRelay {
         }
       } else {
         // The page acted on an older table.
-        sendTable(table, seat)
+        const startChanged =
+          seat.number === HOST_SEAT &&
+          table.stage === 'lobby' &&
+          command.type === 'start' &&
+          command.groupStart !== undefined &&
+          command.groupStart !== table.groupStart
+        sendTable(table, seat, startChanged)
       }
     } else if (data.length < TABLE_PACKET_HEADER) {
       this.unreadable(socket)

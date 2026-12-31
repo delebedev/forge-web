@@ -5,6 +5,7 @@ import { Button } from '@shared/ui/Button'
 import { TextField } from '@shared/ui/Field'
 import type { CreateProblem, CreateTableFn, CreateTableResult } from './session'
 import styles from './Table.module.css'
+import { OpenTableInvite } from './OpenTableInvite'
 
 const FORMATS: { value: TableFormat; name: string; people: string }[] = [
   { value: 'commander', name: 'Commander', people: 'Two to four players' },
@@ -68,8 +69,10 @@ export function OpenTable({
   const running = failure?.problem === 'busy' ? failure.code : undefined
   return (
     <div className={styles.panel}>
+      <OpenTableInvite />
       <form className={styles.open} onSubmit={(event) => void open(event)}>
         <h1>Open a private table</h1>
+        {hint && <p>{hint}</p>}
         <fieldset className={styles.formats} disabled={opening}>
           <legend>Format</legend>
           {FORMATS.map(({ value, name, people }) => (
@@ -139,7 +142,6 @@ export function OpenTable({
             browser can see every hand and deck.
           </p>
         )}
-        {hint && <p>{hint}</p>}
         {!shared && !canUseSavedDecks && (
           <p>
             For decks saved in your account, <a href="/login">sign in</a> before you open the table.

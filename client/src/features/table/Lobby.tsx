@@ -1,5 +1,11 @@
 import { useState } from 'react'
-import { HOST_GRACE_MS, startProblem, type LastGame, type TableState } from '@contract/table-wire'
+import {
+  HOST_GRACE_MS,
+  playingSeats,
+  startProblem,
+  type LastGame,
+  type TableState,
+} from '@contract/table-wire'
 import { Button } from '@shared/ui/Button'
 import { InviteLink } from '@shared/ui/InviteLink'
 import { SeatsLayout } from '@features/decks/DeckSurface'
@@ -31,7 +37,7 @@ export function waitingFor(table: TableState): string {
   if (table.stage !== 'lobby') {
     return 'Waiting for the running game to end.'
   }
-  const problem = startProblem(table.seats)
+  const problem = startProblem(table.seats, table.groupStart !== undefined)
   if (!problem) {
     return host?.seat === table.you
       ? 'Everyone is ready. You can start the game.'
@@ -42,7 +48,9 @@ export function waitingFor(table: TableState): string {
       host?.seat === table.you
         ? table.format === 'draft'
           ? 'Open a seat for your opponent.'
-          : 'Open a seat or add a computer.'
+          : table.seats.some(({ kind }) => kind === 'open')
+            ? 'Share the invite or add a computer.'
+            : 'Open a seat or add a computer.'
         : `${hostName(table)} can open a seat.`
     }`
   }
@@ -102,6 +110,9 @@ export function Lobby({
   const running = table.stage !== 'lobby'
   const title = host ? 'Your table' : `${hostName(table)}’s table`
   const seats = seatsShown(table)
+  const canLeaveEmpty = table.groupStart !== undefined
+  const hasOpenSeat = canLeaveEmpty && seats.some(({ kind }) => kind === 'open')
+  const players = playingSeats(seats).length
   const open = useOpenDeck(seats.map((seat) => seatDeck(seat, table, session)))
   const choosing =
     open?.view === 'choice' && seats.find((seat) => `seat-${seat.seat}` === open.seat)
@@ -186,6 +197,7 @@ export function Lobby({
       <footer className={styles.footer}>
         <div>
           <p className={styles.waiting} role="status">
+            {table.startChanged && 'The table changed. '}
             {waitingFor(table)}
           </p>
           {!open && (
@@ -216,10 +228,12 @@ export function Lobby({
               </Button>
             ) : (
               <Button
-                disabled={!connected || choosingDeck || startProblem(table.seats) !== null}
-                onClick={session.start}
+                disabled={
+                  !connected || choosingDeck || startProblem(table.seats, canLeaveEmpty) !== null
+                }
+                onClick={() => session.start(table.groupStart)}
               >
-                Start game
+                {hasOpenSeat && players >= 2 ? `Start with ${players} players` : 'Start game'}
               </Button>
             )}
           </div>

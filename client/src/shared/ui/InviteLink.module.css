@@ -1,0 +1,66 @@
+.invite {
+  display: grid;
+  gap: 8px;
+  max-width: 100%;
+}
+
+.invite input {
+  max-width: 100%;
+  min-width: 0;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.dialog {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  overflow: auto;
+  padding: 20px 24px 24px;
+  text-align: center;
+}
+
+.dialog p {
+  margin: 0;
+  color: var(--public-muted);
+}
+
+.dialog input {
+  width: 100%;
+}
+
+.dialog .actions {
+  justify-content: center;
+}
+
+.code {
+  display: grid;
+  place-items: center;
+  width: min(240px, 100%);
+  aspect-ratio: 1;
+}
+
+.code img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 10px;
+}
+
+@media (max-width: 610px) {
+  .invite {
+    max-width: min(138px, 42vw);
+  }
+
+  .invite .actions {
+    display: grid;
+  }
+
+  .invite button {
+    padding-inline: 12px;
+  }
+}

@@ -142,7 +142,9 @@ export function fakeSession(start: TableView) {
     setSeat: fn((seat, kind) => change(seat, () => empty(seat, kind))),
     seatComputer: fn((seat, deck) => change(seat, () => computer(seat, deck.name))),
     remove: fn((seat: number) => change(seat, () => empty(seat))),
-    start: fn(() => show({ screen: 'dealing', table: { ...view.table!, stage: 'starting' } })),
+    start: fn<TableSession['start']>(() =>
+      show({ screen: 'dealing', table: { ...view.table!, stage: 'starting' } }),
+    ),
     stopGame: fn(),
   } satisfies TableSession & { show: (next: Partial<TableView>) => void }
 }

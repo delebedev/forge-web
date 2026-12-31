@@ -198,6 +198,22 @@ async function hosting(
 const to = (socket: RelaySocket, seat: number) =>
   socket.packets.filter((sent) => sent.seat === seat).map(({ packet }) => packet)
 
+test('start sends the Commander group the host saw with the command', () => {
+  room = new TableRoom('a'.repeat(32))
+  room.open()
+  const socket = RelaySocket.opened[0]!
+  socket.say({ type: 'table', table: table(1, { groupStart: 'b'.repeat(32) }) })
+  const seen = room.snapshot().table?.groupStart
+  expect(seen).toBe('b'.repeat(32))
+  socket.say({ type: 'table', table: table(1, { groupStart: 'c'.repeat(32) }) })
+  room.start(seen)
+  expect(socket.commands.at(-1)).toEqual({ type: 'start', groupStart: 'b'.repeat(32) })
+
+  socket.say({ type: 'table', table: table(1) })
+  room.start()
+  expect(socket.commands.at(-1)).toEqual({ type: 'start' })
+})
+
 test('the host deals to the seats people hold and invites each as their own player', async () => {
   const { room, socket, engine } = await hosting()
   expect(engine.people).toEqual([1, 2, 3])

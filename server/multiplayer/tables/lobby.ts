@@ -4,6 +4,7 @@ import { randomBytes } from 'node:crypto'
 import type { z } from 'zod'
 import {
   computerName,
+  playingSeats,
   seatsFor,
   startProblem,
   TABLE_CLOSE,
@@ -57,6 +58,8 @@ export interface Table {
   grace: ReturnType<typeof setTimeout> | undefined
   /** How long it runs. */
   graceMs?: number
+  /** The current Commander lobby view. A restart publishes a fresh value. */
+  groupStart?: string
   guests: number
   /** For the log. Guests in the order they first connected. */
   hostDevice: Device
@@ -90,7 +93,7 @@ export function blank(kind: Seat['kind']): Omit<Seat, 'number'> {
   }
 }
 
-function view(table: Table, you: Seat): TableState {
+function view(table: Table, you: Seat, startChanged: boolean): TableState {
   return {
     format: table.format,
     stage: table.stage,
@@ -99,6 +102,8 @@ function view(table: Table, you: Seat): TableState {
     seats: publicSeats(table),
     last: table.last,
     hostGraceMs: table.graceMs,
+    groupStart: table.groupStart,
+    ...(startChanged && { startChanged: true }),
   }
 }
 
@@ -133,12 +138,16 @@ function send(seat: Seat, event: TableEvent) {
   }
 }
 
-export function sendTable(table: Table, seat: Seat) {
-  send(seat, { type: 'table', table: view(table, seat) })
+export function sendTable(table: Table, seat: Seat, startChanged = false) {
+  send(seat, { type: 'table', table: view(table, seat, startChanged) })
 }
 
 /** Sends everyone the whole table. */
 export function publish(table: Table) {
+  table.groupStart =
+    table.format === 'commander' && table.stage === 'lobby'
+      ? randomBytes(16).toString('hex')
+      : undefined
   for (const seat of table.seats) {
     sendTable(table, seat)
   }
@@ -217,10 +226,8 @@ function start(table: Table) {
   table.stage = 'starting'
   table.game++
   let player = 0
-  for (const seat of table.seats) {
-    if (seat.kind === 'person' || seat.kind === 'computer') {
-      seat.player = ++player
-    }
+  for (const seat of playingSeats(table.seats)) {
+    seat.player = ++player
   }
 }
 
@@ -302,12 +309,18 @@ function applyHost(
       vacate(table, seat, 'removed')
       return true
     }
-    case 'start':
-      if (!lobby || startProblem(publicSeats(table)) !== null) {
+    case 'start': {
+      const withGroup = command.groupStart !== undefined
+      if (
+        !lobby ||
+        (withGroup && command.groupStart !== table.groupStart) ||
+        startProblem(publicSeats(table), withGroup) !== null
+      ) {
         return false
       }
       start(table)
       return true
+    }
     case 'started':
       if (table.stage !== 'starting' || command.game !== table.game) {
         return false

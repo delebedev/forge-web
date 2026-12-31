@@ -46,6 +46,11 @@ seat a connection holds: a guest's packet always reaches the host marked with th
 seat, and a host's packet reaches only the seat it names. `server/contract/table-wire.ts` is the
 contract.
 
+At a Commander table, the host can deal with two to four occupied seats once every player is ready.
+Empty seats remain open for the next game. The start carries the lobby view the host acted on. When
+the relay has a newer view, it shows the updated seats so the host can confirm the group. A page
+connected to an older relay continues to close empty seats before starting.
+
 Nobody needs an account. People choose a starter or paste a list; a login also gives access to
 saved decks. The server identifies each browser by a separate, random session cookie scoped to the
 relay. Deck lists go to the relay and the host's page only. The host's engine checks pasted lists
