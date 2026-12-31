@@ -1,5 +1,5 @@
 @media (orientation:landscape) and (max-height:589px) {
- body.match-route #app:has([data-board]) {padding-inline:0!important}
+ body.match-route #app:has(.tabletop-surface) {padding-inline:0!important}
  .tabletop-surface {
   --left:env(safe-area-inset-left);
   --right:env(safe-area-inset-right);

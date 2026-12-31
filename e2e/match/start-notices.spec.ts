@@ -624,6 +624,49 @@ test.describe('on a phone', () => {
     isMobile: true,
     hasTouch: true,
   })
+
+  test('landscape navigation opens a friends page that scrolls to the table form', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 852, height: 392 })
+    await page.goto('/play/game')
+    const nav = page.getByRole('navigation', { name: 'Main navigation' })
+    await button(page, 'More').tap()
+    const more = page.getByRole('dialog', { name: 'More' })
+    await expect(more.getByRole('link', { name: 'Draft' })).toBeVisible()
+    await expect(more.getByRole('link', { name: 'Play with a friend' })).toHaveCount(0)
+    await button(page, 'More').tap()
+    await nav.getByRole('link', { name: 'Play with a friend' }).tap()
+    await expect(page).toHaveURL(/\/play\/friends$/)
+    await expect(nav.getByRole('link', { name: 'Play with a friend' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    )
+    const submit = button(page, 'Open table')
+    await expect(submit).not.toBeInViewport()
+    await page.mouse.move(426, 240)
+    await page.mouse.wheel(0, 700)
+    await expect(submit).toBeInViewport({ ratio: 1 })
+  })
+
+  test('the loading mat reaches the landscape viewport edges', async ({ page, browserName }) => {
+    test.skip(browserName !== 'chromium', 'Uses Chromium device safe-area emulation')
+    await page.setViewportSize({ width: 852, height: 392 })
+    const session = await page.context().newCDPSession(page)
+    await session.send('Emulation.setSafeAreaInsetsOverride', {
+      insets: { left: 62, right: 62, bottom: 20 },
+    })
+    await page.route('**/browser-engine/release.json', () => {})
+    await page.goto('/play/game')
+    await button(page, 'Start game').tap()
+    await expect(page.getByRole('progressbar', { name: 'Starting game' })).toBeVisible()
+    const mat = (await page.locator('.tabletop-surface').boundingBox())!
+    expect(mat.x).toBe(0)
+    expect(mat.width).toBe(852)
+    await button(page, 'Cancel').tap()
+    await expect(page).toHaveURL(/\/play\/game$/)
+  })
+
   for (const [invite, socketPath] of [
     ['/play/table#', '/api/friends/socket/table/'],
     ['/play/table?pod#', '/api/friends/socket/pod/'],

@@ -149,12 +149,7 @@ export default function LinkedPosition({ hash }: { hash: string }) {
                 embedded: true,
                 label: 'Puzzle',
                 actions: (
-                  <button
-                    type="button"
-                    data-primary=""
-                    autoFocus
-                    onClick={won ? backToArticle : retry}
-                  >
+                  <button type="button" data-primary="" onClick={won ? backToArticle : retry}>
                     {won ? 'Back to article' : 'Retry'}
                   </button>
                 ),

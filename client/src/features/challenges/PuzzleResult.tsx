@@ -43,7 +43,7 @@ export function PuzzleActions({
           Retry
         </button>
       )}
-      <button type="button" data-primary="" autoFocus onClick={solved ? onNext : onRetry}>
+      <button type="button" data-primary="" onClick={solved ? onNext : onRetry}>
         {solved ? 'Next: ' + next.name : 'Retry'}
       </button>
     </>

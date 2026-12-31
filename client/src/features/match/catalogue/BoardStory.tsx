@@ -15,6 +15,7 @@ export type BoardStoryProps = {
   promptBinding?: PromptBinding | null
   fullControl?: boolean
   privateTable?: BoardProps['privateTable']
+  puzzleResult?: BoardProps['puzzleResult']
   /** The two ways to pass more than once, for a story that checks which the board uses. */
   onResolveAll?: () => void
   onEndTurn?: () => void
@@ -33,6 +34,7 @@ export function BoardStory({
   promptBinding,
   fullControl,
   privateTable,
+  puzzleResult,
   onResolveAll = () => {},
   onEndTurn = () => {},
   onPass = () => {},
@@ -84,6 +86,7 @@ export function BoardStory({
           onReportBug={() => {}}
           onPlayAgain={() => {}}
           privateTable={privateTable}
+          puzzleResult={puzzleResult}
           visitor={visitor}
           timeline={timeline}
         />

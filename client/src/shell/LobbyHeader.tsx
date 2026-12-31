@@ -63,31 +63,26 @@ export function LobbyHeader({ tableAction }: { tableAction?: ReactNode }) {
       Sign in
     </a>
   )
-  const formats = (
-    <>
-      <a
-        href="/play/limited?mode=draft"
-        {...separate}
-        aria-current={router.route === 'limited' ? 'page' : undefined}
-      >
-        Draft
-      </a>
-      {(onFriends || friendsAvailable) && (
-        <a
-          href="/play/friends"
-          aria-current={onFriends ? 'page' : undefined}
-          onClick={onFriends ? follow : () => trackFriendClick('navigation')}
-        >
-          Play with a friend
-        </a>
-      )}
-    </>
+  const draftLink = (
+    <a
+      href="/play/limited?mode=draft"
+      {...separate}
+      aria-current={router.route === 'limited' ? 'page' : undefined}
+    >
+      Draft
+    </a>
+  )
+  const friendLink = (onFriends || friendsAvailable) && (
+    <a
+      href="/play/friends"
+      aria-current={onFriends ? 'page' : undefined}
+      onClick={onFriends ? follow : () => trackFriendClick('navigation')}
+    >
+      Play with a friend
+    </a>
   )
   return (
-    <SiteHeader
-      className={cx(styles.header, router.route === 'game' && styles.playHeader)}
-      onNavigate={follow}
-    >
+    <SiteHeader className={styles.header} onNavigate={follow}>
       <nav className={styles.navigation} aria-label="Main navigation">
         <a
           href="/play/game"
@@ -106,7 +101,8 @@ export function LobbyHeader({ tableAction }: { tableAction?: ReactNode }) {
         <a href="/decks" onClick={follow} aria-current={onDecks ? 'page' : undefined}>
           Decks
         </a>
-        <div className={styles.wide}>{formats}</div>
+        <div className={styles.wide}>{draftLink}</div>
+        <div className={cx(styles.wide, styles.landscapeFriend)}>{friendLink}</div>
       </nav>
       <div className={styles.utilities}>
         {tableAction}
@@ -139,7 +135,8 @@ export function LobbyHeader({ tableAction }: { tableAction?: ReactNode }) {
               Install Forge
             </button>
           )}
-          <div className={styles.compact}>{formats}</div>
+          <div className={styles.compact}>{draftLink}</div>
+          <div className={cx(styles.compact, styles.menuFriend)}>{friendLink}</div>
           <button type="button" aria-haspopup="dialog" onClick={() => feedbackForm.open(report)}>
             Feedback
           </button>
