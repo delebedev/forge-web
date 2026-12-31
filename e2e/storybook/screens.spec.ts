@@ -1,31 +1,29 @@
-import { devices, expect, test, type Locator, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
+import { deviceProfiles } from '../../.storybook/device-profiles.mts'
+import { deviceContext } from '../../tools/dev/story-browser.mts'
 import { observeStory, render } from './render'
 
 test.beforeEach(observeStory)
 test.use({ actionTimeout: 10_000 })
 
 test.describe('Play on a phone', () => {
-  test.use({ hasTouch: true })
+  test.use(deviceContext(deviceProfiles.iphone))
 
   test('landscape setup keeps the matchup and Start game in view', async ({ page }) => {
-    await render(page, 'play-game-setup--matchup', { viewport: { width: 874, height: 402 } })
-    await page.locator('#app').evaluate((app) => {
-      app.style.setProperty('--safe-area-left', '62px')
-      app.style.setProperty('--safe-area-right', '62px')
-      app.style.setProperty('--safe-area-bottom', '20px')
-    })
+    const { screen, insets } = deviceProfiles.iphone
+    await render(page, 'play-game-setup--matchup', { viewport: screen, deviceProfile: 'iphone' })
     const matchup = page.getByRole('complementary', { name: 'Next game' })
     const start = matchup.getByRole('button', { name: 'Start game' })
     const friend = matchup.getByRole('link', { name: 'Play with a friend' })
     await expect(start).toBeInViewport({ ratio: 1 })
     await expect(friend).toBeInViewport({ ratio: 1 })
     const friendBounds = (await friend.boundingBox())!
-    expect(friendBounds.x + friendBounds.width).toBeLessThanOrEqual(874 - 62)
-    expect(friendBounds.y + friendBounds.height).toBeLessThanOrEqual(402 - 20)
+    expect(friendBounds.x + friendBounds.width).toBeLessThanOrEqual(screen.width - insets.right)
+    expect(friendBounds.y + friendBounds.height).toBeLessThanOrEqual(screen.height - insets.bottom)
 
     const collection = page.getByRole('region', { name: 'Choose your deck' })
     const yourDecks = collection.getByRole('heading', { name: 'Your decks' })
-    expect((await yourDecks.boundingBox())!.x).toBeGreaterThanOrEqual(62)
+    expect((await yourDecks.boundingBox())!.x).toBeGreaterThanOrEqual(insets.left)
     await expect(collection.getByRole('button', { name: 'Import deck' })).toHaveCSS(
       'min-height',
       '36px',
@@ -304,7 +302,7 @@ test('desktop inspection shows the discounted offered price', async ({ page }) =
 })
 
 test.describe('Touch battlefield', () => {
-  test.use({ hasTouch: true, isMobile: true, userAgent: devices['iPhone 13'].userAgent })
+  test.use(deviceContext(deviceProfiles['phone-browser']))
 
   test('a short phone can zoom and read either graveyard without losing the table', async ({
     page,
@@ -340,7 +338,7 @@ test.describe('Touch battlefield', () => {
 
   test('only the offered action on an inspected card submits it', async ({ page }) => {
     await render(page, 'touch-actions--priority', {
-      viewport: { width: 852, height: 320 },
+      viewport: deviceProfiles['phone-browser'].screen,
       prefersReducedMotion: 'reduce',
     })
     await expect(page.getByRole('group', { name: 'Your floating mana' })).toBeInViewport()
@@ -383,7 +381,8 @@ test.describe('Touch battlefield', () => {
   ] as const) {
     test(`touch inspection renders the offered price for ${price}`, async ({ page }) => {
       await render(page, 'touch-actions--inspection-prices', {
-        viewport: { width: 874, height: 402 },
+        viewport: deviceProfiles.iphone.screen,
+        deviceProfile: 'iphone',
         args: `price:${price}`,
       })
       await page.locator('[data-card^=Krenko]').first().tap()
@@ -412,8 +411,25 @@ test.describe('Touch battlefield', () => {
     await use.tap({ trial: true })
   })
 
+  test('dismissing the rotate suggestion lasts across games', async ({ page }) => {
+    const options = {
+      viewport: { width: 390, height: 844 },
+      prefersReducedMotion: 'reduce',
+    } as const
+    await render(page, 'touch-actions--priority', options)
+    const rotate = page.getByRole('button', { name: /Turn sideways/ })
+    await rotate.tap()
+    await render(page, 'touch-actions--four-players', options)
+    await expect(page.getByRole('button', { name: 'Zoom battlefield' })).toBeVisible()
+    await expect(rotate).toHaveCount(0)
+  })
+})
+
+test.describe('Touch tablet', () => {
+  test.use(deviceContext(deviceProfiles.ipad))
+
   test('touch deck editing keeps selection in the name field', async ({ page }) => {
-    await render(page, 'decks-saved-deck--unfinished', { viewport: { width: 1180, height: 820 } })
+    await render(page, 'decks-saved-deck--unfinished', { viewport: deviceProfiles.ipad.screen })
     await expect(page.locator('[data-deck-screen]')).toHaveCSS('user-select', 'none')
     await page.getByRole('button', { name: 'Woodland: deck actions' }).tap()
     await page.getByText('Rename', { exact: true }).tap()
@@ -422,7 +438,8 @@ test.describe('Touch battlefield', () => {
 
   test('tablet inspection keeps help beside the card and dismissal in reach', async ({ page }) => {
     await render(page, 'board--midgame', {
-      viewport: { width: 1180, height: 820 },
+      viewport: deviceProfiles.ipad.screen,
+      deviceProfile: 'ipad',
       prefersReducedMotion: 'reduce',
     })
     // The Midgame story ends with the graveyard open.
@@ -434,7 +451,7 @@ test.describe('Touch battlefield', () => {
     const panel = (await help.boundingBox())!
     const card = (await dialog.locator('[data-reading-size=readable]').first().boundingBox())!
     expect(panel.x + panel.width).toBeLessThan(card.x)
-    expect(card.x + card.width / 2).toBeCloseTo(590, 0)
+    expect(card.x + card.width / 2).toBeCloseTo(deviceProfiles.ipad.screen.width / 2, 0)
     const back = dialog.getByRole('button', { name: 'Return to table' })
     await expect(back).toBeInViewport({ ratio: 1 })
     expect((await back.boundingBox())!.x).toBeGreaterThan(card.x + card.width)
@@ -464,7 +481,8 @@ test.describe('Touch battlefield', () => {
 
   test('tablet commands stay clear of the four-player stack during zoom', async ({ page }) => {
     await render(page, 'touch-actions--four-players', {
-      viewport: { width: 1180, height: 820 },
+      viewport: deviceProfiles.ipad.screen,
+      deviceProfile: 'ipad',
       prefersReducedMotion: 'reduce',
     })
     const width = async () => (await page.locator('#field').boundingBox())!.width
@@ -481,16 +499,94 @@ test.describe('Touch battlefield', () => {
     await page.getByRole('button', { name: 'Reset battlefield zoom' }).tap()
     await expect.poll(width).toBeCloseTo(initial)
   })
-  test('dismissing the rotate suggestion lasts across games', async ({ page }) => {
-    const options = {
-      viewport: { width: 390, height: 844 },
-      prefersReducedMotion: 'reduce',
-    } as const
-    await render(page, 'touch-actions--priority', options)
-    const rotate = page.getByRole('button', { name: /Turn sideways/ })
-    await rotate.tap()
-    await render(page, 'touch-actions--four-players', options)
-    await expect(page.getByRole('button', { name: 'Zoom battlefield' })).toBeVisible()
-    await expect(rotate).toHaveCount(0)
+})
+
+test.describe('Storybook iPhone profile', () => {
+  const { screen, insets, chrome } = deviceProfiles.iphone
+  test.use(deviceContext(deviceProfiles.iphone))
+
+  test('iPhone chrome flips independently of the reported insets', async ({ page }) => {
+    const preview = { viewport: screen, deviceProfile: 'iphone' }
+    const game = page.locator('#game')
+    const surface = page.locator('.tabletop-surface')
+    const cutout = page.locator('[data-device-cutout]')
+    const hit = (x: number) =>
+      page.evaluate(
+        ({ x, y }) => document.elementFromPoint(x, y)?.hasAttribute('data-device-cutout'),
+        { x, y: screen.height / 2 },
+      )
+    await render(page, 'touch-actions--priority', preview)
+    expect(
+      await page.evaluate(() => ({
+        coarse: matchMedia('(pointer: coarse)').matches,
+        noHover: matchMedia('(hover: none)').matches,
+        touch: navigator.maxTouchPoints > 0,
+      })),
+    ).toEqual({ coarse: true, noHover: true, touch: true })
+    await expect(surface).toHaveAttribute('data-installed', 'true')
+    const boardLanes = page.locator('#table')
+    await expect(boardLanes).toHaveCSS('margin-left', `${insets.left + 8}px`)
+    await expect(boardLanes).toHaveCSS('margin-right', `${insets.right + 8}px`)
+    await expect(game).toHaveCSS('padding-bottom', `${insets.bottom}px`)
+    await expect(page.locator('[data-device-corners]')).toHaveCSS(
+      'border-radius',
+      `${chrome.corner}px`,
+    )
+    await expect(page.locator('[data-device-home]')).toBeVisible()
+    expect((await cutout.boundingBox())!.x).toBe(0)
+    expect(await hit(4)).toBe(true)
+    expect(await hit(screen.width - 4)).toBe(false)
+    await page.getByRole('button', { name: 'Zoom battlefield' }).tap()
+    await expect(page.getByRole('button', { name: 'Reset battlefield zoom' })).toBeVisible()
+
+    await render(page, 'touch-actions--priority', {
+      ...preview,
+      deviceCutout: 'right',
+      deviceView: 'debug',
+    })
+    await expect(page.locator('[data-device-safe-rect]')).toHaveCSS('left', `${insets.left}px`)
+    expect((await cutout.boundingBox())!.x).toBe(screen.width - chrome.cutout.width)
+    expect(await hit(4)).toBe(false)
+    expect(await hit(screen.width - 4)).toBe(true)
+
+    await render(page, 'touch-actions--priority', { ...preview, deviceView: 'unobstructed' })
+    await expect(cutout).toHaveCount(0)
+    await expect(game).toHaveCSS('padding-bottom', `${insets.bottom}px`)
+    await expect(surface).toHaveAttribute('data-installed', 'true')
+
+    await render(page, 'touch-actions--priority', { viewport: screen })
+    await expect(surface).toHaveAttribute('data-installed', 'false')
+    await expect(cutout).toHaveCount(0)
+  })
+})
+
+test.describe('Storybook iPad profile', () => {
+  const profile = deviceProfiles.ipad
+  const { screen, insets, chrome } = profile
+  test.use(deviceContext(profile))
+
+  test('iPad screen height and status-bar insets survive a zero-offset control', async ({
+    page,
+  }) => {
+    const preview = { viewport: screen, deviceProfile: 'ipad' }
+    const table = page.locator('.tabletop-surface')
+    const status = page.locator('[data-device-status]')
+    await render(page, 'touch-actions--four-players', preview)
+    expect(await page.evaluate(() => ({ height: innerHeight, ua: navigator.userAgent }))).toEqual({
+      height: screen.height,
+      ua: expect.stringContaining('iPad'),
+    })
+    await expect(table).toHaveAttribute('data-installed', 'true')
+    await expect(status).toHaveCSS('height', `${chrome.status}px`)
+    await expect(status).toHaveCSS('backdrop-filter', 'blur(8px)')
+    const options = page.getByRole('button', { name: 'Board options' })
+    expect((await options.boundingBox())!.y).toBeGreaterThanOrEqual(insets.top)
+    const height = async () => (await table.boundingBox())!.height
+    expect(await height()).toBe(screen.height - profile.heightOffset)
+
+    await render(page, 'touch-actions--four-players', { ...preview, deviceOffset: 'zero' })
+    expect(await height()).toBe(screen.height)
+    await expect(status).toHaveCSS('height', `${chrome.status}px`)
+    expect((await options.boundingBox())!.y).toBeGreaterThanOrEqual(insets.top)
   })
 })

@@ -52,7 +52,7 @@ Use tabular numerals for changing values such as life totals and percentages. De
 
 ## Layout
 
-Desktop acceptance covers 1280×720, 1440×900, 1440×1080 and 1920×1080 or larger. Container dimensions drive card sizing. Phone portrait (390×844), a phone on its side (844×390) and an upright tablet (820×1180) have layouts of their own and are checked by screenshot (`bun run shots ... --viewports phone,landscape,tablet`, see `docs/storybook.md`); they have not had full acceptance.
+Desktop acceptance covers 1280×720, 1440×900, 1440×1080 and 1920×1080 or larger. Container dimensions drive card sizing. Phone portrait (390×844), a phone on its side (844×390) and an upright tablet (820×1180) have layouts of their own and are checked by screenshot (`bun run shots ... --viewports phone,landscape,tablet-portrait`, see `docs/storybook.md`); they have not had full acceptance.
 
 - Backgrounds can reach the screen edges. Keep the entire tap target inside the safe area. Apply each inset once at the surface edge, adding it to the usual control height so the row keeps its size.
 - The two battlefields face each other across the center. Lands group from the left. Creatures, planeswalkers and other permanents use the same frame language. Attachments sit behind the affected permanent and retain their own hit targets.

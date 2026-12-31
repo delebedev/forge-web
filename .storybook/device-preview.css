@@ -1,0 +1,66 @@
+.device-chrome {
+  box-sizing: border-box;
+  position: fixed;
+  inset: 0;
+  margin: 0;
+  border: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: transparent;
+  pointer-events: none;
+  user-select: none;
+}
+
+.device-chrome > i { position: absolute }
+
+[data-device-corners] {
+  inset: 0;
+  border-radius: var(--device-corner);
+  box-shadow: 0 0 0 var(--device-corner) #080807;
+}
+
+[data-device-cutout] {
+  top: 50%;
+  width: var(--device-cutout-width);
+  height: var(--device-cutout-height);
+  transform: translateY(-50%);
+  border-radius: 0 32px 32px 0;
+  background: #080807;
+  pointer-events: auto;
+}
+
+[data-device-side='left'] [data-device-cutout] { left: 0 }
+[data-device-side='right'] [data-device-cutout] {
+  right: 0;
+  border-radius: 32px 0 0 32px;
+}
+
+[data-device-home] {
+  bottom: var(--device-home-gap);
+  left: 50%;
+  width: var(--device-home-width);
+  height: var(--device-home-height);
+  transform: translateX(-50%);
+  border-radius: 999px;
+  background: #efeee8;
+}
+
+[data-device-status] {
+  inset: 0 0 auto;
+  height: var(--device-status);
+  backdrop-filter: blur(8px);
+  background: #14141450;
+  pointer-events: auto;
+}
+
+[data-device-safe-rect] {
+  inset: var(--preview-safe-top) var(--preview-safe-right) var(--preview-safe-bottom) var(--preview-safe-left);
+  border: 1px dashed #83e4ed;
+}
+
+[data-device-view='debug'] :is([data-device-cutout], [data-device-status]) {
+  box-shadow: inset 0 0 0 1px #f0b27c;
+  background: #ae674c55;
+}

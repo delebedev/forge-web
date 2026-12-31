@@ -20,21 +20,27 @@ import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
-import { chromium } from '@playwright/test'
-
-const viewports = {
-  desktop: { width: 1440, height: 900 },
-  laptop: { width: 1280, height: 720 },
-  phone: { width: 390, height: 844, deviceScaleFactor: 2, hasTouch: true, isMobile: true },
-  landscape: { width: 844, height: 390, deviceScaleFactor: 2, hasTouch: true, isMobile: true },
-  tablet: { width: 820, height: 1180, deviceScaleFactor: 2, hasTouch: true, isMobile: true },
-}
+import { chromium, expect } from '@playwright/test'
+import {
+  comparisonProfiles,
+  deviceProfile,
+  deviceProfiles,
+  deviceViews,
+  usableHeight,
+  viewportNames,
+} from '../../.storybook/device-profiles.mts'
+import { deviceContext } from './story-browser.mts'
+import { gameplaySheet, gameplayShots } from './gameplay-shots.mjs'
 
 const { values, positionals } = parseArgs({
   allowPositionals: true,
   options: {
     url: { type: 'string', default: process.env.STORYBOOK_URL ?? 'http://127.0.0.1:6006' },
-    viewports: { type: 'string', default: 'desktop' },
+    viewports: { type: 'string' },
+    gameplay: { type: 'boolean', default: false },
+    'device-view': { type: 'string', default: 'realistic' },
+    'device-cutout': { type: 'string', default: 'left' },
+    'tablet-offset': { type: 'string', default: 'profile' },
     globals: { type: 'string', default: '' },
     args: { type: 'string', default: '' },
     label: { type: 'string', default: 'current' },
@@ -49,40 +55,73 @@ const { values, positionals } = parseArgs({
 })
 
 const index = await (await fetch(`${values.url}/index.json`)).json()
-const stories = Object.values(index.entries).filter(
-  (entry) =>
-    entry.type === 'story' &&
-    (positionals.length === 0 || positionals.some((prefix) => entry.id.startsWith(prefix))),
-)
+const entries = Object.values(index.entries).filter((entry) => entry.type === 'story')
+const matches = (id) =>
+  positionals.length === 0 || positionals.some((prefix) => id.startsWith(prefix))
+const rows = values.gameplay
+  ? gameplayShots.filter(({ key, id }) => matches(key) || matches(id))
+  : []
+const stories = values.gameplay
+  ? rows.map(({ id }) => {
+      const story = entries.find((entry) => entry.id === id)
+      if (!story) {
+        throw new Error(`Storybook has no ${id} for the gameplay comparison`)
+      }
+      return story
+    })
+  : entries.filter(({ id }) => matches(id))
 if (stories.length === 0) {
-  throw new Error(`No story id starts with ${positionals.join(', ')}`)
+  throw new Error(`No story id or comparison row starts with ${positionals.join(', ')}`)
 }
-const names = values.viewports.split(',')
-for (const name of names) {
-  // Any other desktop size is named by its dimensions, such as 1280x800.
+const names = (
+  values.viewports ?? (values.gameplay ? comparisonProfiles.join(',') : 'desktop')
+).split(',')
+const profiles = names.map((name) => {
+  const id = Object.hasOwn(viewportNames, name) ? viewportNames[name] : name
+  const known = deviceProfile(id)
+  if (known) {
+    return {
+      id,
+      key: name,
+      ...known,
+      height: usableHeight(known, values['tablet-offset'] === 'zero'),
+    }
+  }
   const size = /^(\d+)x(\d+)$/.exec(name)
   if (size) {
-    viewports[name] ??= { width: Number(size[1]), height: Number(size[2]) }
+    const screen = { width: Number(size[1]), height: Number(size[2]) }
+    return { id, key: name, name, screen, height: screen.height }
   }
-  if (!viewports[name]) {
-    throw new Error(
-      `Unknown viewport ${name}; use ${Object.keys(viewports).join(', ')} or a size like 1280x800`,
-    )
-  }
+  throw new Error(
+    `Unknown viewport ${name}; use ${Object.keys(deviceProfiles).join(', ')} or a size like 1280x800`,
+  )
+})
+if (
+  !deviceViews.includes(values['device-view']) ||
+  !['left', 'right'].includes(values['device-cutout']) ||
+  !['profile', 'zero'].includes(values['tablet-offset'])
+) {
+  throw new Error(
+    'Use --device-view realistic|debug|unobstructed, --device-cutout left|right and --tablet-offset profile|zero',
+  )
 }
 
 const dir = resolve(values.out, values.label)
 mkdirSync(dir, { recursive: true })
-const globals = [`cardArt:${values.art ? 'on' : 'off'}`, values.globals].filter(Boolean).join(';')
+const globals = [
+  `cardArt:${values.art ? 'on' : 'off'}`,
+  `deviceView:${values['device-view']}`,
+  `deviceCutout:${values['device-cutout']}`,
+  `deviceOffset:${values['tablet-offset']}`,
+  values.globals,
+]
+  .filter(Boolean)
+  .join(';')
 const browser = await chromium.launch({ channel: 'chromium' })
 const shots = []
-for (const name of names) {
-  const { width, height, ...device } = viewports[name]
-  const context = await browser.newContext({
-    viewport: { width, height },
-    colorScheme: 'dark',
-    ...device,
-  })
+for (const profile of profiles) {
+  const name = profile.key
+  const context = await browser.newContext(deviceContext(profile))
   const page = await context.newPage()
   let errors = []
   page.on('pageerror', (error) => errors.push(error.message))
@@ -96,7 +135,7 @@ for (const name of names) {
   )
   // The preview assigns its channel once; listen from then so the end of a story's play function is seen.
   await page.addInitScript(() => {
-    window.__storyDone = 0
+    window.__storyDone = ''
     let channel
     Object.defineProperty(window, '__STORYBOOK_ADDONS_CHANNEL__', {
       configurable: true,
@@ -109,20 +148,59 @@ for (const name of names) {
           'storyThrewException',
           'playFunctionThrewException',
         ]) {
-          next?.on(event, () => (window.__storyDone += 1))
+          next?.on(event, (detail) => {
+            window.__storyDone = event === 'storyFinished' ? (detail?.status ?? event) : event
+          })
         }
       },
     })
   })
   for (const story of stories) {
-    const query = new URLSearchParams({ id: story.id, viewMode: 'story', globals })
+    const query = new URLSearchParams({
+      id: story.id,
+      viewMode: 'story',
+      globals: `${globals};deviceProfile:${profile.id}`,
+    })
     if (values.args) {
       query.set('args', values.args)
     }
     errors = []
     await page.goto(`${values.url}/iframe.html?${query.toString()}`)
     await page.waitForSelector('#storybook-root > *', { timeout: 20_000 })
-    if (values.at) {
+    const row = rows.find(({ id }) => id === story.id)
+    if (row) {
+      // A comparison row captures its actual decision, including any open tray.
+      try {
+        const done = await page.waitForFunction(() => window.__storyDone, null, { timeout: 20_000 })
+        expect(await done.jsonValue(), story.id).toBe('success')
+        await page.evaluate(() => document.fonts.ready)
+        await page.evaluate(() => {
+          if (document.activeElement instanceof HTMLElement) {
+            document.activeElement.blur()
+          }
+        })
+        if (row.open) {
+          const opener = page.locator(row.open).first()
+          if (profile.touchDevice) {
+            await opener.tap()
+          } else {
+            await opener.click()
+          }
+        }
+        await page.waitForTimeout(Number(values.wait))
+        const witness = page.locator(row.witness).first()
+        await expect(witness).toBeVisible({ timeout: 2_000 })
+        await expect(witness).toBeInViewport({ timeout: 2_000 })
+        if (row.count !== undefined) {
+          await expect(page.locator(row.countSelector ?? row.witness)).toHaveCount(row.count)
+        }
+        if (profile.installed) {
+          await expect(page.locator('.tabletop-surface')).toHaveAttribute('data-installed', 'true')
+        }
+      } catch (error) {
+        errors.push(error.message)
+      }
+    } else if (values.at) {
       // A brief state: shoot once it is visible and its entrance has settled, not at rest.
       // A story that never shows it is shot as it stands, with the miss kept in its errors.
       const shown = await page
@@ -138,7 +216,7 @@ for (const name of names) {
       }
     } else {
       await page
-        .waitForFunction(() => window.__storyDone > 0, null, { timeout: 20_000 })
+        .waitForFunction(() => window.__storyDone, null, { timeout: 20_000 })
         .catch(() => {})
       await page.evaluate(() => document.fonts.ready)
       await page.waitForLoadState('networkidle', { timeout: 8_000 }).catch(() => {})
@@ -155,8 +233,15 @@ for (const name of names) {
       await page.waitForTimeout(250)
     }
     const file = `${story.id}@${name}.png`
-    await page.screenshot({ path: join(dir, file) })
-    const shot = { file, title: `${story.title} / ${story.name}`, viewport: name, width, errors }
+    await page.screenshot({ path: join(dir, file), scale: values.gameplay ? 'css' : 'device' })
+    const shot = {
+      id: story.id,
+      file,
+      title: `${story.title} / ${story.name}`,
+      viewport: name,
+      width: profile.screen.width,
+      errors,
+    }
     if (values.compare) {
       const earlier = resolve(values.out, values.compare, file)
       shot.earlier = existsSync(earlier) ? `../${values.compare}/${file}` : undefined
@@ -198,10 +283,36 @@ const page = (title, list) => `<!doctype html><meta charset="utf-8"><title>${tit
 figure{margin:0}.pair{display:flex;gap:8px}img{display:block;height:auto;border:1px solid #333}small{color:#888}
 figcaption{margin-bottom:6px;color:#ccc}figure[data-unchanged=true]{opacity:.45}</style>
 <main>${list.map(figure).join('\n')}</main>`
-writeFileSync(join(dir, 'index.html'), page(`Story shots: ${values.label}`, shots))
-console.log(join(dir, 'index.html'))
+const indexPath = join(dir, 'index.html')
+const view = values['device-view']
+const details = [
+  view[0].toUpperCase() + view.slice(1) + ' view',
+  profiles.some(({ id }) => id === 'iphone') && `iPhone cutout on ${values['device-cutout']}`,
+  profiles.some(({ id }) => id === 'ipad') &&
+    values['tablet-offset'] === 'zero' &&
+    'iPad zero-height-offset control',
+].filter(Boolean)
+writeFileSync(
+  indexPath,
+  values.gameplay
+    ? gameplaySheet(rows, profiles, shots, details.join(' · '))
+    : page(`Story shots: ${values.label}`, shots),
+)
+console.log(indexPath)
 
-if (values.sheet) {
+if (values.gameplay) {
+  const context = await browser.newContext({ viewport: { width: 1512, height: 900 } })
+  const sheet = await context.newPage()
+  await sheet.goto(`file://${indexPath}`)
+  await sheet.screenshot({
+    path: join(dir, 'gameplay.jpg'),
+    fullPage: true,
+    type: 'jpeg',
+    quality: 88,
+  })
+  console.log(join(dir, 'gameplay.jpg'))
+  await context.close()
+} else if (values.sheet) {
   // Changed shots first: an unchanged one only proves the change stayed where it was meant to.
   const ordered = [
     ...shots.filter((shot) => !shot.unchanged),
@@ -226,6 +337,9 @@ if (values.sheet) {
   await context.close()
 }
 await browser.close()
+if (values.gameplay && shots.some(({ errors }) => errors.length)) {
+  process.exitCode = 1
+}
 
 function digest(file) {
   return createHash('sha1').update(readFileSync(file)).digest('hex')
