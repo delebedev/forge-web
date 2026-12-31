@@ -13,7 +13,7 @@ const config: StorybookConfig = {
   viteFinal(config) {
     config.plugins = config.plugins?.filter((plugin) => {
       const name = Array.isArray(plugin) ? plugin[0]?.name : plugin?.name
-      return name !== 'forge-web-seo'
+      return name !== 'forge-web-seo' && name !== 'forge-web-nearby-offline'
     })
     // Give the preview an override for each reported value, with the original CSS as its fallback.
     config.css = {
