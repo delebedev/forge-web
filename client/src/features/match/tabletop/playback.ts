@@ -12,10 +12,44 @@ type Beat = {
   kind?: string
   unnamed?: { land: number; player: string }
 }
-export type RecapLabel =
-  'Replay combat' | 'Replay resolution' | 'Replay last action' | 'Stop replay'
+export type RecapNotice =
+  | { label: 'Replay combat' | 'Replay resolution' | 'Replay last action' }
+  | {
+      label: 'Stop replay'
+      position: Pick<Scene, 'turn' | 'myTurn' | 'turnTitle' | 'phaseName' | 'step' | 'promptKind'>
+    }
 type Frame = { scene: Scene; motion: MotionFrame; at: number; beat?: Beat }
 const key = (s: Scene) => s.links.map((a) => a.from + '>' + a.to).join('/')
+
+export function recapControl(
+  button: HTMLElement,
+  silent: boolean,
+  hasReturn: () => boolean,
+  notify: (notice: RecapNotice | null, anchor?: DOMRect) => void,
+) {
+  let last: RecapNotice['label'] | undefined
+  let anchor: DOMRect | undefined
+  return (notice: RecapNotice | null) => {
+    const label = notice?.label
+    if (label === 'Stop replay' && label === last) {
+      notify(notice, anchor)
+      return
+    }
+    const hasDestination = hasReturn()
+    // Playback makes the game inert. Keep its exit in the same spot, outside the game.
+    const exit =
+      label === 'Stop replay' && hasDestination ? button.getBoundingClientRect() : undefined
+    anchor = exit?.width ? exit : undefined
+    button.hidden = silent || !(label === 'Replay combat' || label === 'Replay resolution')
+    button.textContent = hasDestination ? '▶ Replay last action' : (label ?? '')
+    button.setAttribute('aria-label', hasDestination ? 'Replay last action' : (label ?? ''))
+    button.title = label ?? ''
+    if (label !== last) {
+      last = label
+      notify(notice, anchor)
+    }
+  }
+}
 
 /** Several players can block in one combat. Name one only when no other does. */
 function blockerName(scene: Scene): string {
@@ -127,7 +161,7 @@ export function createPlayback(
   audio: ReturnType<typeof createFeedback>,
   draw: (s: Scene) => void,
   reduced: MediaQueryList,
-  onRecap: (label: RecapLabel | null) => void,
+  onRecap: (notice: RecapNotice | null) => void,
 ) {
   const surface = game.parentElement!
   let pending: MotionFrame | undefined, live: Frame | undefined
@@ -149,6 +183,7 @@ export function createPlayback(
       game.inert = false
       delete surface.dataset['replay']
       replaying = false
+      onRecap(null)
     }
     showingHandoff = false
     announced = undefined
@@ -179,6 +214,16 @@ export function createPlayback(
     pending = undefined
     onRecap(null)
   }
+  function drawFrame(scene: Scene) {
+    if (replaying) {
+      const { turn, myTurn, turnTitle, phaseName, step, promptKind } = scene
+      onRecap({
+        label: 'Stop replay',
+        position: { turn, myTurn, turnTitle, phaseName, step, promptKind },
+      })
+    }
+    draw(scene)
+  }
   function paint(frame: Frame) {
     if (document.hidden) {
       return
@@ -200,7 +245,7 @@ export function createPlayback(
       }
     }
     timeline.animate(frame.motion, frame.scene)
-    draw(frame.scene)
+    drawFrame(frame.scene)
     if (!replaying) {
       audio.play(frame.motion.cues)
     }
@@ -209,15 +254,15 @@ export function createPlayback(
     if (reduced.matches || !latest || latest.busy || !clip.length) {
       onRecap(null)
     } else if (clip.some((f) => f.motion.strikes.length)) {
-      onRecap('Replay combat')
+      onRecap({ label: 'Replay combat' })
     } else if (
       clip.some(
         (f, i) => f.scene.stack.length > (clip[i + 1]?.scene.stack.length ?? f.scene.stack.length),
       )
     ) {
-      onRecap('Replay resolution')
+      onRecap({ label: 'Replay resolution' })
     } else {
-      onRecap('Replay last action')
+      onRecap({ label: 'Replay last action' })
     }
   }
   function restore() {
@@ -242,9 +287,8 @@ export function createPlayback(
     game.inert = true
     surface.dataset['replay'] = 'true'
     replaying = true
-    onRecap('Stop replay')
     timeline.sync(clip[0].scene)
-    draw(clip[0].scene)
+    drawFrame(clip[0].scene)
     function advance(i: number) {
       const frame = clip[i]
       if (!frame) {
@@ -281,6 +325,9 @@ export function createPlayback(
     }
     nameLands(scene)
     if (!motion || scene.recordedPrompt) {
+      if (replaying) {
+        interrupt()
+      }
       timeline.sync(scene)
       draw(scene)
       return

@@ -98,7 +98,8 @@
   .board[data-has-stack=true]:not([data-player-count="4"]) .matchContext { display:none }
   /* The waiting text goes between the phase track and the opponents' plates. */
   .board:is([data-player-count="3"], [data-player-count="4"]) .phases { top:4px }
-  .board:not([data-turn="0"]) .matchState {
+  .board:not([data-turn="0"]) .matchState,
+  .board .matchState[data-history-mode] {
     clip-path:none; width:auto; height:auto; left:50%; top:6px; transform:translateX(-50%);
     max-width:44%; z-index:7; pointer-events:none;
     display:flex; gap:10px; color:var(--muted); font:500 var(--board-caption)/1.3 var(--public-body);
@@ -117,6 +118,7 @@
   .board[data-player-count="4"]:has(.matchContext) .matchState { clip-path:inset(50%) }
   .board:not([data-turn="0"]) :global(#timing) { display:none }
   .matchState span:first-child { flex:none }
+  .matchState b { color:var(--public-accent); font-weight:600 }
   .matchState strong { color:var(--ink); font-weight:600; overflow:hidden; text-overflow:ellipsis }
   .matchState span:last-child { position:absolute; clip-path:inset(50%) }
   .board[data-player-count="4"] .matchContext {

@@ -1,5 +1,4 @@
-import type { RecapLabel } from './playback'
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { BoardSnapshot } from '@engine/runtime/snapshot'
 import { MatchResult, useResultPresentation, type PuzzleOutcome } from './MatchResult'
 import { discordLinkProps } from '@shared/community'
@@ -14,7 +13,7 @@ import { GameLogDrawer } from '@features/match/board/GameLogDrawer'
 import { PhaseRail } from '@features/match/board/PhaseRail'
 import { TableNotices } from '@features/match/board/TableNotices'
 import { useTablePeople } from '@features/match/people'
-import { mountSurface } from './mount'
+import { Surface, type Recap } from './Surface'
 import {
   commanderNames,
   nameBinding,
@@ -106,74 +105,6 @@ function PuzzleBrief({ context }: { context: NonNullable<BoardProps['context']> 
   )
 }
 
-type Recap = { play: () => void; label: RecapLabel; anchor?: DOMRect }
-function Surface({
-  frame,
-  silent,
-  watchOnly,
-  onRecap,
-}: {
-  frame: TableFrame
-  silent: boolean
-  watchOnly: boolean
-  onRecap: (value: Recap | null) => void
-}) {
-  const element = useRef<HTMLDivElement>(null)
-  const [fallback, setFallback] = useState(false)
-  const renderer = useRef<ReturnType<typeof mountSurface> | null>(null)
-  useLayoutEffect(() => {
-    let shown: Recap['label'] | null = null
-    const table = mountSurface(
-      element.current!,
-      silent,
-      (available, anchor) => {
-        if (shown === available) {
-          return
-        }
-        shown = available
-        onRecap(available ? { play: table.replay, label: available, anchor } : null)
-      },
-      fallback,
-      () => setFallback(true),
-    )
-    renderer.current = table
-    return () => {
-      if (shown) {
-        onRecap(null)
-      }
-      renderer.current = null
-      table.dispose()
-    }
-  }, [silent, onRecap, fallback])
-  useLayoutEffect(() => {
-    const table = renderer.current
-    // Nested card roots commit outside the parent React render. Only the
-    // mounted table can receive a frame after navigation or recovery.
-    queueMicrotask(() => {
-      if (table && renderer.current === table) {
-        table.update(frame)
-      }
-    })
-  }, [frame, silent, fallback])
-  // Inert leaves nothing on the table to click, focus or type at. Reading a card still follows the pointer.
-  useEffect(() => {
-    const board = element.current?.parentElement
-    if (!watchOnly || !board) {
-      return
-    }
-    const listening = new AbortController()
-    for (const event of ['pointermove', 'pointerleave'] as const) {
-      board.addEventListener(
-        event,
-        ({ clientX, clientY }) => renderer.current?.readAt(clientX, clientY),
-        { signal: listening.signal },
-      )
-    }
-    return () => listening.abort()
-  }, [watchOnly])
-  return <div className="tabletop-surface" inert={watchOnly} ref={element} />
-}
-
 export function EmptyPlaymat({ tableControls }: { tableControls?: ReactNode }) {
   const view = useBoardView()
   return (
@@ -231,7 +162,12 @@ export function Board({
   const view = useBoardView()
   const [recap, setRecap] = useState<Recap | null>(null)
   const [gameLogOpen, setGameLogOpen] = useState(false)
-  const yourTurn = board.activeSeatId === board.viewerSeatId
+  const position = recap?.label === 'Stop replay' ? recap.position : undefined
+  const turn = position?.turn ?? board.turnNumber
+  const phase = position?.phaseName ?? board.phaseName
+  const step = position?.step ?? board.stepName
+  const yourTurn = position?.myTurn ?? board.activeSeatId === board.viewerSeatId
+  const historyMode = position ? 'Replay' : soloReview ? 'Review' : undefined
   const outcome = board.outcome
   const [inspectedResult, inspectResult] = useState<typeof outcome>(null)
   const canReview = Boolean(onHistory && timeline)
@@ -263,16 +199,16 @@ export function Board({
   const phases = (
     <PhaseRail
       seat={yourTurn ? 'self' : 'opponent'}
-      taking={!!board.turnNumber}
-      phaseName={board.phaseName}
-      stepName={board.stepName}
+      taking={!!turn}
+      phaseName={phase}
+      stepName={step}
       stops={stops ?? new Set()}
-      interactive={!outcome && !!commands && !!onToggleStop}
+      interactive={!position && !outcome && !!commands && !!onToggleStop}
       spectating={!interactive}
       onToggleStop={(key) => onToggleStop?.(key)}
     />
   )
-  const control = interactive && !outcome && onFullControl && (
+  const control = interactive && !position && !outcome && onFullControl && (
     <button
       type="button"
       aria-pressed={!!fullControl}
@@ -284,20 +220,23 @@ export function Board({
   )
   const answer = awaitsPeople ? binding : (commands?.binding ?? null)
   const namedAnswer = useMemo(() => nameBinding(answer, snapshot, board), [answer, snapshot, board])
-  const frame = {
-    onHistory,
-    board,
-    commands: outcome
-      ? undefined
-      : commands && namedAnswer !== commands.binding
-        ? { ...commands, binding: namedAnswer }
-        : commands,
-    onStopPassing,
-    replay,
-    spectator: !interactive,
-    view,
-    names,
-  }
+  const frame = useMemo<TableFrame>(
+    () => ({
+      onHistory,
+      board,
+      commands: board.outcome
+        ? undefined
+        : commands && namedAnswer !== commands.binding
+          ? { ...commands, binding: namedAnswer }
+          : commands,
+      onStopPassing,
+      replay,
+      spectator: !interactive,
+      view,
+      names,
+    }),
+    [onHistory, board, commands, namedAnswer, onStopPassing, replay, interactive, view, names],
+  )
   return (
     <section
       className={styles.board}
@@ -311,9 +250,9 @@ export function Board({
       data-commander-game={board.commanderGame || undefined}
       data-decision={commands || replay ? board.prompt?.kind : undefined}
       data-has-stack={board.stack.length > 0}
-      data-has-priority={Boolean(commands && board.canPass)}
-      data-turn={board.turnNumber}
-      data-phase={board.phaseName + ' ' + board.stepName}
+      data-has-priority={Boolean(!position && commands && board.canPass)}
+      data-turn={turn}
+      data-phase={phase + ' ' + step}
       data-priority={board.prioritySeatId}
       data-stack={board.stackCount}
       data-playmat={view.playmat}
@@ -423,7 +362,7 @@ export function Board({
                   )}
                   {control}
                 </div>
-                {interactive && stops && onToggleStop && (
+                {interactive && !position && stops && onToggleStop && (
                   <details className={styles.stops}>
                     <summary>Turn stops</summary>
                     {phases}
@@ -474,37 +413,46 @@ export function Board({
         )
       )}
 
-      {friendOpening && <FriendOpeningWait kept={keptHand} others={others} />}
+      {friendOpening && !position && <FriendOpeningWait kept={keptHand} others={others} />}
       <TableNotices
         board={board}
-        live={interactive && !replay}
+        live={interactive && !replay && !position}
         people={people}
         names={names}
         opening={friendOpening}
       />
       {!watchOnly && (
-        <div className={styles.matchState} aria-label="Match status" role="status">
+        <div
+          className={styles.matchState}
+          aria-label="Match status"
+          data-history-mode={historyMode}
+          role="status"
+        >
           <span>
-            {board.turnNumber > 0
-              ? `Turn ${board.turnNumber}`
-              : board.prompt?.kind === 'mulligan' || friendOpening
+            {historyMode && <b>{historyMode} · </b>}
+            {turn > 0
+              ? `Turn ${turn}`
+              : (
+                    position
+                      ? position.promptKind === 'mulligan'
+                      : board.prompt?.kind === 'mulligan' || friendOpening
+                  )
                 ? 'Opening hand'
                 : 'Preparing game'}
           </span>
           <strong>
-            {board.turnNumber === 0
+            {turn === 0
               ? ''
-              : interactive || soloReview || (board.seatBoards && !yourTurn)
-                ? turnText(board, names)
-                : yourTurn
-                  ? 'Near side'
-                  : 'Far side'}
+              : (position?.turnTitle ??
+                (interactive || soloReview || (board.seatBoards && !yourTurn)
+                  ? turnText(board, names)
+                  : yourTurn
+                    ? 'Near side'
+                    : 'Far side'))}
           </strong>
           <span>
-            {board.phaseName === '-' ? '' : board.phaseName.replace(/Main([12])/, 'Main $1')}
-            {board.stepName && board.stepName !== '-' && board.stepName !== board.phaseName
-              ? ` · ${board.stepName}`
-              : ''}
+            {phase === '-' ? '' : phase.replace(/Main([12])/, 'Main $1')}
+            {step && step !== '-' && step !== phase ? ` · ${step}` : ''}
           </span>
         </div>
       )}
