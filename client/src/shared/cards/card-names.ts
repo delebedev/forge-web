@@ -17,23 +17,29 @@ interface CatalogCard {
 /** Digital-only rebalanced versions repeat a printed card's name behind this mark. */
 const REBALANCED = /^A-/
 
+/** Joins the faces of one card. "SP//dr, Piloted by Peni" is a single name. */
+const FACES = ' // '
+
 /** Forge takes the name of one face, so "Fire // Ice" is offered as Fire and as Ice. */
 export function namesOfCards(cards: CatalogCard[]): CardName[] {
   const keys = new Map<string, string[]>()
   for (const card of cards) {
     const faces = [card.name, ...(card.linkedFaces ?? []).map((face) => face.name ?? '')].filter(
-      (name) => name && !name.includes('//') && !REBALANCED.test(name),
+      (name) => name && !name.includes(FACES) && !REBALANCED.test(name),
     )
     for (const face of faces) {
       if (!keys.has(face)) {
         keys.set(face, [cardSearchKey(face)])
       }
     }
-    if (faces[0] === card.name) {
-      const others = (card.searchNames ?? []).filter(
-        (name) => !name.includes('//') && !faces.includes(name),
-      )
-      keys.get(card.name)!.push(...others.map(cardSearchKey))
+    // Another printing names both faces in one entry too, which tells whose name each is.
+    const others = card.searchNames ?? []
+    const pairs = others.filter((name) => name.includes(FACES)).map((name) => name.split(FACES))
+    for (const other of others) {
+      if (!other.includes(FACES) && !faces.includes(other)) {
+        const face = Math.max(0, ...pairs.map((pair) => pair.indexOf(other)))
+        keys.get(faces[face] ?? '')?.push(cardSearchKey(other))
+      }
     }
   }
   return Array.from(keys, ([name, found]) => ({ name, keys: found }))

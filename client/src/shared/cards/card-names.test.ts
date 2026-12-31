@@ -46,6 +46,29 @@ test('ignores capitals, accents and punctuation, and finds a card by another pri
   expect(suggest('symmetry')).toEqual(['Symmetry Sage'])
 })
 
+test("finds a back face by that face's other printed name", () => {
+  const hauken = namesOfCards([
+    {
+      name: 'Jacob Hauken, Inspector',
+      linkedFaces: [{ name: "Hauken's Insight" }],
+      searchNames: [
+        "Hauken's Insight",
+        "Jacob Hauken, Inspector // Hauken's Insight",
+        'Jonathan Harker',
+        "Harker's Obsessive Inquiry",
+        "Jonathan Harker // Harker's Obsessive Inquiry",
+      ],
+    },
+  ])
+  expect(suggestCardNames(hauken, 'harkers obsessive')).toEqual(["Hauken's Insight"])
+  expect(suggestCardNames(hauken, 'jonathan harker')).toEqual(['Jacob Hauken, Inspector'])
+})
+
+test('keeps a single name that has slashes in it', () => {
+  const spider = namesOfCards([{ name: 'SP//dr, Piloted by Peni' }])
+  expect(suggestCardNames(spider, 'spdr')).toEqual(['SP//dr, Piloted by Peni'])
+})
+
 test('puts the typed name first, then names seen in the game, then names that start with it', () => {
   expect(suggest('fire')).toEqual(['Fire', 'Firebolt'])
   expect(suggest('bolt')).toEqual(['Boltwing Marauder', 'Firebolt', 'Lightning Bolt'])
