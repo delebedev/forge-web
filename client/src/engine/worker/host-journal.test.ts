@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test'
 import { greInput } from './browser-match-recovery'
 import { HostReplay, hostFrame } from './host-journal-replay'
 import { buildGreWrapper, encodeMessage } from '@engine/wire/gre-proto'
-import { ClientMessageType } from '@engine/generated/gre'
+import { ClientMessageType, FailureReason } from '@engine/generated/gre'
 
 test('replays seat inputs and detach in order, preserving an unflushed answer', async () => {
   const replay = new HostReplay()
@@ -154,4 +154,33 @@ test('a seat answers the renumbered request it actually received', async () => {
     { ...answer, respId: 10 },
   ])
   expect(await greInput(bytes)).toEqual(answer)
+})
+
+test('a refused answer can be renumbered but must have the same reason and contents', async () => {
+  const refusal = async (respId: number, reason: FailureReason, choice = 4) =>
+    (await hostFrame(
+      1,
+      await encodeMessage('MatchServiceToClientMessage', {
+        greToClientEvent: {
+          greToClientMessages: [
+            {
+              msgId: respId + 1,
+              illegalRequestMessage: {
+                reason,
+                invalidMessage: { respId, gameStateId: 5, selectNResp: { ids: [choice] } },
+              },
+            },
+          ],
+        },
+      }),
+    ))!
+  const saved = await refusal(9, FailureReason.ReqRespMismatch)
+  const compare = async (reason: FailureReason, choice?: number) => {
+    const replay = new HostReplay()
+    replay.frame(await refusal(8, reason, choice))
+    await replay.replay([saved], async () => undefined)
+  }
+  await compare(FailureReason.ReqRespMismatch)
+  expect(compare(FailureReason.ActionInvalid)).rejects.toThrow('differs')
+  expect(compare(FailureReason.ReqRespMismatch, 6)).rejects.toThrow('differs')
 })

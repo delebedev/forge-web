@@ -25,7 +25,12 @@ export async function hostFrame(seat: number, bytes: Uint8Array): Promise<Frame 
     if (!game.length) {
       return undefined
     }
-    const projection = game.map(({ msgId: _number, ...message }) => message)
+    const projection = game.map(({ msgId: _number, ...message }) => {
+      // An illegal request echoes the player's whole answer, including the remapped number.
+      // Only this decoded comparison drops it. The saved input and refusal reason stay intact.
+      delete message.illegalRequestMessage?.invalidMessage?.respId
+      return message
+    })
     return {
       ...raw,
       projection: frameDigest(encoder.encode(JSON.stringify(projection))),
