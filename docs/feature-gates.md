@@ -29,8 +29,12 @@ open page: a gate that is taken out, or a lower share, counts from the next page
 | During a game                    | The game keeps the answer it started with, whatever its page hears.                                                                                                                                                  |
 | Reload                           | A new page, so a new answer. A saved game does not hold one.                                                                                                                                                         |
 
-After the page load a page asks only while one of its gates is on. All other browsers never wait and send no
-further request. With no gate in the code nothing is asked at all.
+After the page load a page asks only while one of its gates is on, or while a share is still unknown to a browser that may have the
+gate. All other browsers never wait and send no further request. With no gate in the code nothing is asked at all.
+
+A page often draws before its answer is in, above all at the first visit. The page then stays as it drew, but a game needs no first
+draw: a gate that was not on goes by the first answer that came since for the games on that page, with their own field. One that was on
+stays on until a stop. Read the gate of a game from the game.
 
 A stop holds until the page closes, whatever the server says later.
 
@@ -38,7 +42,7 @@ A stop holds until the page closes, whatever the server says later.
 
 | Situation                                                     | Answer                                                                                                           |
 | ------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| First visit, the answer is late                               | Off for this page, unless the browser's own setting is `on`. The answer is kept for the next visit.              |
+| First visit, the answer is late                               | Off for this page, unless the browser's own setting is `on`. Its games and the next visit have the answer.       |
 | Later visit, the answer is late, or the server is down        | The last answer this browser got. Open pages keep theirs.                                                        |
 | The server does not know gates (404), or sends something else | As if it had no gate                                                                                             |
 | Storage blocked or full                                       | Off if the browser cannot keep its random id. If only the answer cannot be kept, each visit is like a first one. |
@@ -74,8 +78,8 @@ table's messages.
 | Was it on in this crash?           | Better Stack, browser errors                                                             | Tag `gate_<name>`: also `on` for an own setting and a share of 100 |
 | When did the share move?           | Better Stack, `Feature gate changed`                                                     | `gate`, `old` and `new`                                            |
 
-`late` means that the page had to draw before it knew. The fields are sent only for a share from 1 to 99, and only for browsers that
-`allowed` accepts and that were picked by their number. A person's own setting, a stop, 0, 100 and a browser without
+`late` means that the page had to draw, or the game to start, before the share was known. The fields are sent only for a share
+from 1 to 99, and only for browsers that `allowed` accepts and that were picked by their number. A person's own setting, a stop, 0, 100 and a browser without
 storage send no field. `late` is sent whenever the browser never had an answer, since the share is unknown then.
 
 - `visit-start` never carries a gate. It is sent before a page has its answers, and it counts returning players, so
@@ -93,7 +97,8 @@ add it to every event. A page without an event for that moment uses the first on
 
 **Reading it.** This is a check that nothing broke, not a fair test of two versions.
 
-- Compare `on` with `off` and leave `late` out. In the first days most browsers are `late`, since each needs one visit to learn the share.
+- Compare `on` with `off` and leave `late` out. In the first days most pages are `late`, since a
+  browser needs one visit to learn the share. Few games are.
 - First check the sizes: at a share of 10 there is about one `on` for nine `off`. Another ratio means that something loses one side,
   and no other number can be trusted.
 - To see who came back, start each browser's clock at its first `on` or `off`, and drop browsers that only ever sent `late`.

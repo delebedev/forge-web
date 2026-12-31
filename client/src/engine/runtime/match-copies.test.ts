@@ -29,7 +29,7 @@ const saved = (inputs: Uint8Array[], engineBuild = 'engine-a') =>
 
 it('copies a match whose gate is on, by the answer it started with, and no friends’ game yet', () => {
   const on = new GateAnswers<GateName>(new Map([['match_copies', { on: true, sent: 'on' }]]))
-  const page = spyOn(featureGates, 'isOn').mockReturnValue(true)
+  const next = spyOn(featureGates, 'nextGame').mockReturnValue(on)
   const game = spyOn(featureGates, 'forGame').mockImplementation((id) =>
     id === 'stats-a' ? on : new GateAnswers(),
   )
@@ -38,14 +38,14 @@ it('copies a match whose gate is on, by the answer it started with, and no frien
   try {
     expect(copiesMatch(match('a'))).toBe(true)
     expect(copiesMatch(match('a', { privateMatch: true }))).toBe(false)
-    // Stopped as this game started, while the page still has it.
+    // Stopped as this game started, while the next one would have it.
     expect(copiesMatch(match('b'))).toBe(false)
     // A deck check, before there is a game.
     expect(copiesMatch()).toBe(true)
-    page.mockReturnValue(false)
+    next.mockReturnValue(new GateAnswers())
     expect(copiesMatch()).toBe(false)
   } finally {
-    page.mockRestore()
+    next.mockRestore()
     game.mockRestore()
   }
 })
