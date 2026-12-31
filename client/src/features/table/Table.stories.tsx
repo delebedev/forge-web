@@ -94,7 +94,7 @@ export const HostLobby: Story = {
     await press('Cancel')
     await expect(session.remove).not.toHaveBeenCalled()
     await expect(button('Start with 3 players')).toBeEnabled()
-    await expect(button('Copy invite link')).toBeVisible()
+    await expect(button('Show QR')).toBeVisible()
     await press('Remove computer from seat 3')
     await expect(button('Add computer to seat 3')).toBeVisible()
     await press('Start with 2 players')
@@ -338,7 +338,7 @@ export const PastedDeck: Story = {
     }
     // The only card of the list that can lead it gives the deck its name.
     await expect(await seat(1).findByText('Akroma, Angel of Fury')).toBeVisible()
-    await expect(await screen.findByRole('button', { name: 'Copy invite link' })).toBeVisible()
+    await expect(await screen.findByRole('button', { name: 'Show QR' })).toBeVisible()
   },
 }
 

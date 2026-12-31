@@ -142,7 +142,7 @@ test('friends recover their own packs and play the decks they built', async ({
     await page.getByRole('radio', { name: /Limited/ }).click()
     await page.getByLabel('Your name').fill('Anne')
     await button(page, 'Open draft pod').click()
-    await button(page, 'Copy invite link').waitFor()
+    await button(page, 'Show QR').waitFor()
     await guest.goto(page.url())
     await button(guest, 'Change name').waitFor()
     await button(page, 'Move Anne from seat 1').click()
