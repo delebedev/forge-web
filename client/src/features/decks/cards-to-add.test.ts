@@ -91,11 +91,40 @@ describe('adding cards to a Commander deck', () => {
     expect(offered('Daxiver, Izzet Electromancer')).not.toContain('Westvale Abbey')
   })
 
+  test('a second commander of another color is found until the deck has two', () => {
+    const index = testCardIndex(
+      [
+        { name: 'Burakos, Party Leader', rulesText: 'Choose a Background', canBeCommander: true },
+        { name: 'Folk Hero', subtypes: 'Background', canBeCommander: true },
+        { name: 'Inspiring Leader', subtypes: 'Background', canBeCommander: true },
+        { name: 'Isamaru, Hound of Konda', canBeCommander: true },
+      ].map((card, row) => ({ grpId: row + 1, types: 'Legendary', ...card })),
+      [],
+      {},
+      { colorIdentity: '4121', offIdentity: {}, openIdentity: [] },
+    )
+    const search = (query: string, ...commanders: string[]) =>
+      matchingCards(catalogCards(index), {
+        query,
+        colors: new Set(),
+        commander: commanderColors(
+          commanders.map((name) => ({ name })),
+          index,
+        ),
+        deck: new Set(),
+      }).map(({ card }) => card.name)
+    expect(search('folk hero', 'Burakos, Party Leader')).toEqual(['Folk Hero'])
+    expect(search('isamaru', 'Burakos, Party Leader')).toEqual([])
+    expect(search('folk hero', 'Isamaru, Hound of Konda')).toEqual(['Folk Hero'])
+    expect(search('inspiring', 'Burakos, Party Leader', 'Folk Hero')).toEqual([])
+  })
+
   test('the color buttons and basic lands follow what the commander allows', () => {
     const buttons = (identity: string, ...also: string[]) =>
       commanderColorChoices(catalogCards(current), {
         identity: new Set(identity),
         also: new Set(also),
+        partners: new Set(),
       }).join('')
     expect(buttons('W')).toBe('WC')
     expect(buttons('UR', 'Archangel Avacyn')).toBe('WURC')
@@ -105,7 +134,10 @@ describe('adding cards to a Commander deck', () => {
     expect([...pressed].join('')).toBe('W')
 
     const lands = (identity: string, ...also: string[]) =>
-      landChoices({ identity: new Set(identity), also: new Set(also) }, new Set('G'))
+      landChoices(
+        { identity: new Set(identity), also: new Set(also), partners: new Set() },
+        new Set('G'),
+      )
     expect(lands('W')).toEqual(['Plains'])
     expect(lands('W', 'Swamp')).toEqual(['Plains', 'Swamp'])
     expect(lands('')).toHaveLength(5)
