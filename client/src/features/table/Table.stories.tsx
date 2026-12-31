@@ -72,31 +72,36 @@ async function choose(owner: string, deck: string) {
   await waitFor(() => expect(screen.queryByRole('region', { name: /^Choose a deck/ })).toBeNull())
 }
 
-/** The host fills the table alone: a computer, a closed seat, and the start opens. */
+const groupStart = 'a'.repeat(32)
+
+/** The host can start with the ready players while a seat stays open. */
 export const HostLobby: Story = {
-  args: { view: viewOf(tableOf([ana({ deck: null, ready: false }), ben()])) },
+  args: { view: viewOf(tableOf([ana({ deck: null, ready: false }), ben()], { groupStart })) },
   play: async () => {
     await expect(screen.getByRole('navigation', { name: 'Main navigation' })).toBeVisible()
-    await expect(screen.getByText('Waiting for someone to take seat 3.')).toBeVisible()
+    await expect(screen.getByText('Waiting for you to choose a deck.')).toBeVisible()
+    await expect(button('Start with 2 players')).toBeDisabled()
     await press('Add computer to seat 3')
     await expect(seat(3).getByRole('heading', { name: 'Giada' })).toHaveFocus()
     await choose('Giada’s deck', STARTERS.vivi)
     await expect(seat(3).getByRole('heading', { name: 'Vivi' })).toBeVisible()
     await press('Close seat 4')
     await press('Open seat 4')
-    await press('Close seat 4')
-    await expect(screen.getByText('Waiting for you to choose a deck.')).toBeVisible()
-    await expect(button('Start game')).toBeDisabled()
+    await expect(button('Start with 3 players')).toBeDisabled()
     await choose('Your deck', STARTERS.krenko)
     await press('Remove Ben from seat 2')
     await expect(screen.getByText(/Ben loses their seat/)).toBeVisible()
     await press('Cancel')
     await expect(session.remove).not.toHaveBeenCalled()
-    await expect(button('Start game')).toBeEnabled()
+    await expect(button('Start with 3 players')).toBeEnabled()
     await expect(button('Copy invite link')).toBeVisible()
     await press('Remove computer from seat 3')
     await expect(button('Add computer to seat 3')).toBeVisible()
-    await expect(button('Start game')).toBeDisabled()
+    await press('Start with 2 players')
+    await expect(session.start).toHaveBeenCalledWith(groupStart)
+    await expect(
+      await screen.findByRole('progressbar', { name: 'Dealing opening hands' }),
+    ).toBeVisible()
   },
 }
 

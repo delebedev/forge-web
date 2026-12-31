@@ -367,7 +367,7 @@ export class TableRoom implements TableSession {
   setSeat = (seat: number, to: 'open' | 'closed') => this.command({ type: 'seat', seat, to })
   seatComputer = (seat: number, deck: TableDeck) => this.command({ type: 'computer', seat, deck })
   remove = (seat: number) => this.command({ type: 'remove', seat })
-  start = () => this.command({ type: 'start' })
+  start = (groupStart?: string) => this.command({ type: 'start', groupStart })
   stopGame = () => this.command({ type: 'stop', game: this.view.table?.game ?? 0 })
 
   backToTable = () => {
