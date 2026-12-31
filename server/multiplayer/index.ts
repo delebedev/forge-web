@@ -1,4 +1,5 @@
 import type { Server, WebSocketHandler } from 'bun'
+import { FORWARD_SOCKET } from '../contract/forward-wire.ts'
 import { POD_SOCKET } from '../contract/pod-wire.ts'
 import { TABLE_SOCKET } from '../contract/table-wire.ts'
 import {
@@ -10,16 +11,20 @@ import {
   type Routes,
 } from '../platform/http.ts'
 import { FriendAccess, NO_STORE, SOCKET_LIMITS } from './access.ts'
+import { Forwarder, type ForwardSocket } from './forwarder.ts'
 import { HANDOVER_MS, Handover } from './handover.ts'
 import { PodRelay } from './pods/relay.ts'
 import type { PodSocket } from './pods/state.ts'
 import type { TableSocket } from './tables/lobby.ts'
 import { TableRelay } from './tables/relay.ts'
 
-type RelaySocket = TableSocket | PodSocket
+type RelaySocket = TableSocket | PodSocket | ForwardSocket
 type RelaySocketData = RelaySocket['data']
 
-// Both kinds of connection carry a place. Only pod connections carry the pod flag.
+function forwarding(socket: RelaySocket): socket is ForwardSocket {
+  return 'forward' in socket.data
+}
+
 function atPod(socket: RelaySocket): socket is PodSocket {
   return 'pod' in socket.data
 }
@@ -30,6 +35,7 @@ export class Multiplayer {
     handover: Handover
     tables: TableRelay
     pods: PodRelay
+    forwarder: Forwarder
   }
 
   constructor(origin = '', tablesFile: string | null = null) {
@@ -40,7 +46,7 @@ export class Multiplayer {
     const handover = new Handover(tablesFile)
     const tables = new TableRelay(access, handover)
     const pods = new PodRelay(access, tables, handover)
-    this.relay = { access, handover, tables, pods }
+    this.relay = { access, handover, tables, pods, forwarder: new Forwarder(access) }
     handover.start((kept) => {
       tables.restore(kept.tables)
       pods.restore(kept.pods)
@@ -80,16 +86,30 @@ export class Multiplayer {
       return http
     }
 
-    const { tables, pods } = relay
+    const { tables, pods, forwarder } = relay
     const websocket: WebSocketHandler<RelaySocketData> = {
       ...SOCKET_LIMITS,
-      open: (socket: RelaySocket) => (atPod(socket) ? pods.open(socket) : tables.open(socket)),
+      open: (socket: RelaySocket) =>
+        forwarding(socket)
+          ? forwarder.open(socket)
+          : atPod(socket)
+            ? pods.open(socket)
+            : tables.open(socket),
       message: (socket: RelaySocket, data) =>
-        atPod(socket) ? pods.message(socket, data) : tables.message(socket, data),
+        forwarding(socket)
+          ? forwarder.message(socket, data)
+          : atPod(socket)
+            ? pods.message(socket, data)
+            : tables.message(socket, data),
       pong: (socket) => {
         socket.data.lastPong = Date.now()
       },
-      close: (socket: RelaySocket) => (atPod(socket) ? pods.close(socket) : tables.close(socket)),
+      close: (socket: RelaySocket) =>
+        forwarding(socket)
+          ? forwarder.close(socket)
+          : atPod(socket)
+            ? pods.close(socket)
+            : tables.close(socket),
     }
     return {
       routes: http.routes,
@@ -97,6 +117,12 @@ export class Multiplayer {
         const url = new URL(req.url)
         const ip = () => clientIp(req, server, options.trustProxyHeaders)
         // The upgrade handlers return undefined on success, which Bun uses to consume the request.
+        if (url.pathname === FORWARD_SOCKET) {
+          if (relay.handover.stopping) {
+            return empty(503, NO_STORE)
+          }
+          return forwarder.upgrade(req, server, ip())
+        }
         if (url.pathname.startsWith(POD_SOCKET)) {
           return pods.upgrade(req, url, server, ip())
         }
@@ -126,6 +152,7 @@ export class Multiplayer {
     const { handover, tables, pods } = relay
     const saved = handover.save(() => ({ tables: tables.kept(), pods: pods.kept() }))
     const stages = pods.stages()
+    relay.forwarder.stop()
     // A game of a pod ends first, so that its players see their pod again before that pauses.
     tables.stop(saved)
     pods.stop(saved, stages)
