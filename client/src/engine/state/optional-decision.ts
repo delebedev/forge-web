@@ -1,7 +1,8 @@
-import { ParameterType, type GREToClientMessage } from '../generated/gre'
+import { CardMechanicType, ParameterType, type GREToClientMessage } from '../generated/gre'
 import { OPTIONAL_PROMPTS } from '../generated/prompt-catalog'
+import { promptCardId } from './gre-tables'
 
-/** Both a count and a card arrive as a numeric CardId in slot two. Only a card can be a recipient. */
+/** A numeric CardId in slot two can be a count or a recipient. The untap step uses slot one. */
 export function decodeOptionalDecision(message: GREToClientMessage) {
   const request = message.optionalActionMessage
   const prompt = message.prompt
@@ -14,13 +15,21 @@ export function decodeOptionalDecision(message: GREToClientMessage) {
   }
 
   const recipients = request.recipientIds ?? []
-  // The prompt names the permanent once, as its source, and the request lists it as the recipient.
   if (shape.kind === 'untapForTurn') {
-    const [recipientId] = recipients
-    if (recipients.length !== 1 || !recipientId || prompt.parameters?.[1]) {
-      return
+    const recipientId = recipients[0]
+    if (
+      recipients.length === 1 &&
+      recipientId &&
+      recipientId > 0 &&
+      request.sourceId === recipientId &&
+      request.optionalActionTypes?.length === 1 &&
+      request.optionalActionTypes[0] === CardMechanicType.UntapPermanent &&
+      prompt.parameters?.length === 1 &&
+      promptCardId(prompt) === recipientId
+    ) {
+      return { kind: shape.kind, recipientId }
     }
-    return { kind: shape.kind, recipientId }
+    return
   }
   if (shape.argument === 'none') {
     if (recipients.length || prompt.parameters?.[1]) {
@@ -61,7 +70,12 @@ export function optionalDecisionQuestion(
   visibleName: (id: number) => string | undefined,
   sourceName: string,
 ):
-  | { title: string; detail?: string; choiceLabels: { accept: string; decline: string } }
+  | {
+      title: string
+      detail?: string
+      choiceLabels: { accept: string; decline: string }
+      untapTargetId?: number
+    }
   | undefined {
   const decision = decodeOptionalDecision(message)
   if (!decision) {
@@ -194,10 +208,14 @@ export function optionalDecisionQuestion(
         : question(`Untap ${target}?`, 'Untap', 'Don’t untap')
     }
     case 'untapForTurn':
-      return question(
-        `Untap ${visibleName(decision.recipientId) || 'this permanent'}?`,
-        'Untap',
-        'Leave tapped',
-      )
+      return {
+        ...question(
+          `Untap ${visibleName(decision.recipientId) || 'this permanent'}?`,
+          'Untap',
+          'Leave tapped',
+        ),
+        detail: '',
+        untapTargetId: decision.recipientId,
+      }
   }
 }

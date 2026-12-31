@@ -84,6 +84,29 @@ test('commanders allow their colors together and the cards on either one’s lis
   expect(colors('Ajani', 'Daxiver')).toEqual(['WRU', ['Swamp', 'Lifelinker']])
 })
 
+test('a lone commander brings the cards that can join it, and two bring none', () => {
+  const pairs = testCardIndex(
+    [
+      { grpId: 1, name: 'Thrasios', canBeCommander: true, rulesText: 'Partner' },
+      { grpId: 2, name: 'Tymna', canBeCommander: true, rulesText: 'Partner' },
+      { grpId: 3, name: 'Token Partner', rulesText: 'Partner' },
+      { grpId: 4, name: 'Krenko', canBeCommander: true },
+    ],
+    [],
+    {},
+    { colorIdentity: 'i541', offIdentity: {}, openIdentity: [] },
+  )
+  const partners = (...names: string[]) => [
+    ...commanderColors(
+      names.map((name) => ({ name })),
+      pairs,
+    )!.partners,
+  ]
+  expect(partners('Thrasios')).toEqual(['Tymna'])
+  expect(partners('Thrasios', 'Tymna')).toEqual([])
+  expect(partners('Krenko')).toEqual([])
+})
+
 test('nothing narrows by color without a commander or while its colors are not known', () => {
   expect(colors()).toBeNull()
   expect(colors('Clara')).toBeNull()

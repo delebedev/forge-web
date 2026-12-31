@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test'
 import { applyActions, applyGsm, EMPTY_GAME_STATE } from './gre-accumulator'
 import { buildBoardProjection } from './gre-projection'
+import type { CardMeta } from './gre-view-types'
 import {
   ActionType,
   ManaColor,
@@ -15,6 +16,181 @@ import {
   type AnnotationInfo,
   type GameObjectInfo,
 } from '../generated/gre'
+
+test('standing changes keep their own public source and drop it when they end', () => {
+  const meta = new Map<number, CardMeta>([
+    [
+      501,
+      {
+        grpId: 501,
+        name: 'The Blackstaff of Waterdeep',
+        abilities: { 90: { text: 'Animate an artifact.' } },
+      },
+    ],
+    [502, { grpId: 502, name: 'Tough Cookie', abilities: { 91: { text: 'Animate a Food.' } } }],
+    [503, { grpId: 503, name: 'Food' }],
+    [504, { grpId: 504, name: 'Hopeful Initiate' }],
+    [505, { grpId: 505, name: 'Claim the Firstborn' }],
+    [506, { grpId: 506, name: 'Concealed source' }],
+    [508, { grpId: 508, name: 'Kessig Wolf Run', abilities: { 92: { text: 'Pump a creature.' } } }],
+    [509, { grpId: 509, name: 'Guardian Idol', abilities: { 93: { text: 'Animate this Idol.' } } }],
+    [510, { grpId: 510, name: 'Grizzly Bears' }],
+    [
+      511,
+      { grpId: 511, name: 'Dragon Mantle', abilities: { 94: { text: 'Pump this creature.' } } },
+    ],
+  ])
+  const object = (instanceId: number, ownerSeatId = 1): GameObjectInfo => ({
+    instanceId,
+    grpId: instanceId + 400,
+    type: GameObjectType.Card,
+    visibility: Visibility.Public,
+    ownerSeatId,
+    controllerSeatId: 1,
+    zoneId: 28,
+  })
+  const effect = (
+    id: number,
+    type: AnnotationType,
+    affectorId: number,
+    target: number,
+    abilityGrpId?: number,
+  ): AnnotationInfo => ({
+    id,
+    type: [type, AnnotationType.LayeredEffect],
+    affectorId,
+    affectedIds: [target],
+    details: [
+      { key: 'effect_id', valueInt32: [id + 100] },
+      ...(abilityGrpId ? [{ key: 'sourceAbilityGRPID', valueInt32: [abilityGrpId] }] : []),
+    ],
+  })
+  const active = applyGsm(EMPTY_GAME_STATE, {
+    type: GameStateType.Full,
+    gameStateId: 1,
+    players: [{ systemSeatNumber: 1 }, { systemSeatNumber: 2 }],
+    zones: [
+      {
+        zoneId: 28,
+        type: ZoneType.Battlefield,
+        objectInstanceIds: [101, 102, 103, 104, 108, 109, 110],
+      },
+      { zoneId: 33, type: ZoneType.Graveyard, objectInstanceIds: [105] },
+      { zoneId: 29, type: ZoneType.Hand, objectInstanceIds: [106] },
+    ],
+    gameObjects: [
+      object(101),
+      { ...object(102), power: { value: 4 }, toughness: { value: 4 } },
+      { ...object(103), power: { value: 4 }, toughness: { value: 4 } },
+      object(104, 2),
+      { ...object(105), zoneId: 33 },
+      { ...object(106), visibility: Visibility.Private, viewers: [1], zoneId: 29 },
+      object(108),
+      object(109),
+      { ...object(110), uniqueAbilities: [{ grpId: 94 }] },
+    ],
+    annotations: [
+      {
+        type: [AnnotationType.ObjectIdChanged],
+        details: [
+          { key: 'orig_id', valueInt32: [107] },
+          { key: 'new_id', valueInt32: [105] },
+        ],
+      },
+    ],
+    persistentAnnotations: [
+      effect(21, AnnotationType.ModifiedType, 101, 102, 90),
+      effect(22, AnnotationType.ModifiedPower, 101, 102, 90),
+      effect(23, AnnotationType.ModifiedType, 102, 103, 91),
+      effect(24, AnnotationType.ControllerChanged, 107, 104),
+      effect(25, AnnotationType.ModifiedType, 106, 104),
+      { ...effect(26, AnnotationType.ModifiedType, 101, 104), excludedSeatIds: [1] },
+      {
+        id: 27,
+        type: [AnnotationType.TargetSpec],
+        affectorId: 101,
+        affectedIds: [102],
+        details: [{ key: 'abilityGrpId', valueInt32: [90] }],
+      },
+      {
+        id: 28,
+        type: [AnnotationType.TargetSpec],
+        affectorId: 102,
+        affectedIds: [103],
+        details: [{ key: 'abilityGrpId', valueInt32: [90] }],
+      },
+      // A boost can fall back to the affected object without naming its actual source.
+      effect(29, AnnotationType.ModifiedPower, 104, 104, 92),
+      effect(30, AnnotationType.ModifiedType, 109, 109, 93),
+      effect(31, AnnotationType.ModifiedPower, 110, 110, 94),
+    ],
+  })
+  const board = buildBoardProjection(active, meta, false)
+  const view = (id: number) => board.battlefield.find((card) => card.instanceId === id)
+  expect(view(102)?.permanentEffects).toMatchObject([
+    {
+      source: {
+        instanceId: 101,
+        name: 'The Blackstaff of Waterdeep',
+        text: 'Animate an artifact.',
+      },
+      changes: ['types', 'stats'],
+      targeted: true,
+    },
+  ])
+  expect(view(103)?.permanentEffects?.[0]?.targeted).toBeUndefined()
+  expect(board.targetArrows).toEqual([])
+  expect(view(103)?.permanentEffects).toMatchObject([
+    {
+      source: { instanceId: 102, name: 'Tough Cookie', text: 'Animate a Food.' },
+      changes: ['types'],
+    },
+  ])
+  expect(view(104)?.permanentEffects).toHaveLength(1)
+  expect(view(104)).toMatchObject({
+    controllerSeatId: 1,
+    ownerSeatId: 2,
+    permanentEffects: [
+      {
+        source: { instanceId: 105, name: 'Claim the Firstborn' },
+        changes: ['control'],
+      },
+    ],
+  })
+  expect(view(109)?.permanentEffects).toMatchObject([
+    { source: { instanceId: 109, name: 'Guardian Idol', text: 'Animate this Idol.' } },
+  ])
+  expect(view(110)?.permanentEffects).toMatchObject([
+    { source: { instanceId: 110, name: 'Grizzly Bears', text: 'Pump this creature.' } },
+  ])
+  const cold = buildBoardProjection({ ...active, idChain: EMPTY_GAME_STATE.idChain }, meta, false)
+  const controlled = cold.battlefield.find((card) => card.instanceId === 104)
+  expect(controlled).toMatchObject({ ownerSeatId: 2, controllerSeatId: 1 })
+  expect(controlled?.permanentEffects).toBeUndefined()
+
+  const expired = applyGsm(active, {
+    type: GameStateType.Diff,
+    gameStateId: 2,
+    gameObjects: [{ ...object(104, 2), controllerSeatId: 2 }],
+    diffDeletedPersistentAnnotationIds: [21, 22, 24],
+  })
+  const settled = buildBoardProjection(expired, meta, false)
+  expect(
+    settled.battlefield.find((card) => card.instanceId === 102)?.permanentEffects,
+  ).toBeUndefined()
+  expect(
+    settled.battlefield.find((card) => card.instanceId === 103)?.permanentEffects,
+  ).toHaveLength(1)
+  const returned = settled.opponentBattlefield.find((card) => card.instanceId === 104)
+  expect(returned?.controllerSeatId).toBe(2)
+  expect(returned?.ownerSeatId).toBeUndefined()
+  expect(returned?.permanentEffects).toBeUndefined()
+  expect(
+    buildBoardProjection(active, new Map(), false).battlefield.find(
+      (card) => card.instanceId === 104,
+    )?.permanentEffects,
+  ).toBeUndefined()
+})
 
 test('opponent hand requires current viewer permission even while presentation retains known identities', () => {
   const shown = applyGsm(EMPTY_GAME_STATE, {

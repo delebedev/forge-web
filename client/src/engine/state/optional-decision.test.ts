@@ -1,5 +1,11 @@
 import { expect, test } from 'bun:test'
-import { ParameterType, Visibility, type GREToClientMessage } from '../generated/gre'
+import {
+  CardMechanicType,
+  ParameterType,
+  Visibility,
+  type GREToClientMessage,
+} from '../generated/gre'
+import { PROMPT_IDS } from '../generated/prompt-catalog'
 import type { GreTables } from './gre-tables'
 import { optionalActionPresentation } from './gre-view'
 import { decodeOptionalDecision } from './optional-decision'
@@ -96,21 +102,6 @@ test('payments, drawing, milling and discarding the hand share the optional deco
   expect(decodeOptionalDecision(offer(1150, 3))).toBeUndefined()
 })
 
-test('the untap step asks whether to leave the permanent tapped', () => {
-  const tables: GreTables = {
-    objects: new Map([[40, { instanceId: 40, grpId: 8, visibility: Visibility.Public }]]),
-    zones: new Map(),
-    players: new Map(),
-  }
-  const meta = new Map([[8, { grpId: 8, name: 'The Blackstaff of Waterdeep' }]])
-  expect(optionalActionPresentation(offer(137, undefined, [40]), tables, meta)).toMatchObject({
-    title: 'Untap The Blackstaff of Waterdeep?',
-    choiceLabels: { accept: 'Untap', decline: 'Leave tapped' },
-  })
-  expect(decodeOptionalDecision(offer(137))).toBeUndefined()
-  expect(decodeOptionalDecision(offer(137, 5, [40]))).toBeUndefined()
-})
-
 test('tap and untap name the target even when the source is a different card', () => {
   const tables: GreTables = {
     objects: new Map([
@@ -130,4 +121,19 @@ test('tap and untap name the target even when the source is a different card', (
   expect(optionalActionPresentation(offer(11874, 5, [5]), tables, meta).title).toBe(
     'Untap Dreamcatcher?',
   )
+})
+
+test('the turn untap choice names only its matching source and recipient', () => {
+  const message = offer(PROMPT_IDS.OPTIONAL_UNTAP_FOR_TURN, undefined, [40])
+  const untapRequest = {
+    ...message.optionalActionMessage,
+    optionalActionTypes: [CardMechanicType.UntapPermanent],
+  }
+  expect(decodeOptionalDecision({ ...message, optionalActionMessage: untapRequest })).toEqual({
+    kind: 'untapForTurn',
+    recipientId: 40,
+  })
+  expect(
+    decodeOptionalDecision({ ...message, optionalActionMessage: { ...untapRequest, sourceId: 5 } }),
+  ).toBeUndefined()
 })

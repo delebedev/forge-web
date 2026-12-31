@@ -42,6 +42,7 @@ import {
 export type OptionalActionPresentation = {
   title: string
   detail: string
+  untapTargetId?: number
   paymentCost?: string
   choiceLabels?: OptionalActionChoiceLabels
 }
@@ -97,7 +98,7 @@ export function optionalActionPresentation(
   if (question) {
     return {
       ...question,
-      detail: question.detail || abilityText || sourceName || 'Optional action',
+      detail: question.detail ?? (abilityText || sourceName || 'Optional action'),
     }
   }
 

@@ -231,6 +231,19 @@ export function project(
     : (names?.get(board.opponentSeatId) ?? 'Opponent')
   const myTurn = board.activeSeatId === board.viewerSeatId
   const ready = phase === 'mulligan' && prompt?.kind === 'mulligan' && !prompt.waiting
+  const untapSource =
+    phase === 'optional' && prompt?.kind === 'optionalAction' && prompt.untapTargetId
+  const untapLinks = untapSource
+    ? [...board.battlefield, ...board.opponentBattlefield].flatMap((card) =>
+        !card.faceDown &&
+        card.instanceId !== untapSource &&
+        card.permanentEffects?.some(
+          ({ targeted, source }) => targeted && source.instanceId === untapSource,
+        )
+          ? [{ from: untapSource, to: card.instanceId }]
+          : [],
+      )
+    : []
   return {
     phase,
     names,
@@ -251,6 +264,7 @@ export function project(
         },
       ]
     }),
+    untapLinks,
     turnTitle: myTurn ? 'Your turn' : rival + '’s turn',
     // Out of a game that others are still playing.
     out: !!names && !spectator && !!board.viewer.eliminated,

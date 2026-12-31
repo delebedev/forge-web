@@ -26,15 +26,25 @@ const forge = read('forge.json') as ForgeRules
 const { cards } = index
 const problems: string[] = []
 
-// Add cards must offer every card Forge accepts beside a commander.
+const partnersOf = new Map<number, Set<number>>()
+for (const [a, b] of forge.pairs) {
+  partnersOf.set(a, (partnersOf.get(a) ?? new Set()).add(b))
+  partnersOf.set(b, (partnersOf.get(b) ?? new Set()).add(a))
+}
+
+// Add cards must offer the cards Forge accepts beside a commander, its second commanders among them, and no others.
 const all = catalogCards(index)
 const rows = new Map(cards.map((card, row) => [card.name, row]))
 const everyColor = new Set('WUBRGC')
 let settled = 0
-/** What Add cards hides. Commanders with the same colors and list hide the same cards. */
+/** What Add cards hides. Commanders with the same colors and lists hide the same cards. */
 const hiddenBy = new Map<string, Set<string>>()
 function hiddenFor(commander: CommanderColors): Set<string> {
-  const key = JSON.stringify([[...commander.identity], [...commander.also]])
+  const key = JSON.stringify([
+    [...commander.identity],
+    [...commander.also],
+    [...commander.partners],
+  ])
   let hidden = hiddenBy.get(key)
   if (!hidden) {
     hidden = new Set(all.map(({ card }) => card.name))
@@ -52,6 +62,8 @@ function hiddenFor(commander: CommanderColors): Set<string> {
 }
 for (const { commanders, cards: bits } of forge.allowed) {
   const allowed = Buffer.from(bits, 'base64')
+  // Forge refuses every deck that a Background leads alone, so its colors decide here.
+  const leadsAlone = allowed.length > 0
   for (const row of commanders) {
     const { name } = cards[row]!
     const commander = commanderColors([cards[row]!], index)
@@ -60,13 +72,23 @@ for (const { commanders, cards: bits } of forge.allowed) {
       continue
     }
     settled++
-    const hidden = [...hiddenFor(commander)].filter((other) => {
-      const at = rows.get(other)!
-      return allowed[at >> 3]! & (1 << (at & 7))
-    })
-    if (hidden.length) {
-      const some = hidden.slice(0, 5)
-      problems.push(`${name}: Add cards hides ${hidden.length} cards, such as ${some.join(', ')}`)
+    const hidden = hiddenFor(commander)
+    const wrong = { hides: [] as string[], 'wrongly offers': [] as string[] }
+    for (const { card } of all) {
+      const at = rows.get(card.name)!
+      const colorsFit = leadsAlone
+        ? !!(allowed[at >> 3]! & (1 << (at & 7)))
+        : cards[at]!.colorIdentity!.every((color) => commander.identity.has(color))
+      const legal = colorsFit || !!partnersOf.get(row)?.has(at)
+      if (legal === hidden.has(card.name)) {
+        wrong[legal ? 'hides' : 'wrongly offers'].push(card.name)
+      }
+    }
+    for (const [does, names] of Object.entries(wrong)) {
+      if (names.length) {
+        const some = names.slice(0, 5).join(', ')
+        problems.push(`${name}: Add cards ${does} ${names.length} cards, such as ${some}`)
+      }
     }
   }
 }

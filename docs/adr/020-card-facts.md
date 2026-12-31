@@ -92,6 +92,8 @@ Add cards offers a card when its identity fits the commanders or it is on either
 list. For The Prismatic Piper, Faceless One and Clara Oswald the answer depends on the rest of
 the deck, so the build marks them and Add cards does not narrow by color.
 
+Beside a lone commander it also offers every card `canPair` accepts as the second one, whatever its colors.
+
 This is a filter. It may show a card that the finished deck cannot hold, but must not hide one
 that Forge would accept. Forge still checks the deck. `colorIdentity` and `identityHint` go.
 A missing field turns color narrowing off.

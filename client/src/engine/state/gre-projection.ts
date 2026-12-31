@@ -13,6 +13,7 @@ import { cardView, cardViewForAction } from './gre-card-view'
 import { companionOffer } from './gre-labels'
 import { deriveLegalActions, freeCastOfferKeys, passAction } from './gre-legal-actions'
 import {
+  abilityCard,
   singleCastPrice,
   type CardMeta,
   type CardView,
@@ -32,7 +33,7 @@ import {
   visibleLibraryTop,
   visibleHandCards,
 } from './gre-zone-queries'
-import { ActionType, GameObjectType, ZoneType, type Action } from '../generated/gre'
+import { ActionType, GameObjectType, Visibility, ZoneType, type Action } from '../generated/gre'
 import {
   objectName,
   objectZoneType,
@@ -352,6 +353,43 @@ export function buildBoardProjection(
     publicSource,
     restrictions,
     grantSource,
+    (row, abilityGrpId) => {
+      const id = row.affectorId ?? 0
+      const successor = state.idChain.forward.get(id)
+      const zone = objectZoneType(id, tables)
+      // A resolving spell can keep its old stack identity. The direct
+      // graveyard arrival is usable only while it is still public.
+      const visibleId =
+        (!zone || zone === ZoneType.Limbo) &&
+        successor &&
+        objectZoneType(successor, tables) === ZoneType.Graveyard &&
+        objectZoneType(successor, inspection.tables) === ZoneType.Graveyard
+          ? successor
+          : id
+      const object = tables.objects.get(visibleId)
+      const inspected = inspection.tables.objects.get(visibleId)
+      const isPublic = (candidate: typeof object) =>
+        candidate?.visibility === Visibility.Public && !candidate.isFacedown
+      if (
+        !id ||
+        (object && !isPublic(object)) ||
+        (inspected && !isPublic(inspected)) ||
+        (visibleId !== id && !inspected)
+      ) {
+        return
+      }
+      const source = publicSource(visibleId)
+      if (!source) {
+        return
+      }
+      const meta = cardMeta.get(shownSource(visibleId)?.grpId ?? 0)
+      return {
+        ...source,
+        text: abilityGrpId
+          ? abilityCard(abilityGrpId, meta, cardMeta)?.abilities?.[abilityGrpId]?.text.trim()
+          : source.text,
+      }
+    },
   )
   const seatIds = [viewerSeatId, ...players.filter((p) => !p.isViewer).map((p) => p.seatId)]
   const commanderIds = commanderTaxes(visibleRows, tables)
@@ -426,7 +464,7 @@ export function buildBoardProjection(
         ? commandZoneCards(current.tables, opponentSeatId, [], cardMeta, currentRows)
         : [],
     commanderGame: hasCommanderRows(currentRows),
-    pendingEffects: pendingEffects(tables, visibleRows, fields, cardMeta),
+    pendingEffects: pendingEffects(tables, fields, cardMeta),
     emblems: emblemsBySeat.get(viewerSeatId) ?? [],
     opponentEmblems: emblemsBySeat.get(opponentSeatId) ?? [],
     dungeon,

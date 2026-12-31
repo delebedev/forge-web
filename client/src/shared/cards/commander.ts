@@ -1,14 +1,17 @@
 /** What a commander allows: the colors of its deck and the second commander it can have. */
 import type { DraftCard } from '@shared/api/contracts'
 import type { CardIndex } from './card-index'
+import { indexDraftCard } from './catalog'
 
 const REMINDER = /\([^)]*\)/g
 
-/** What Forge lets a deck of these commanders have: a card within their colors, or one on the list. */
+/** What Forge lets a deck of these commanders have: a card within their colors, or one on a list. */
 export interface CommanderColors {
   identity: ReadonlySet<string>
   /** Names of cards outside the identity that a commander's own rule allows. */
   also: ReadonlySet<string>
+  /** Names of the cards that can still join a lone commander, whatever their colors. */
+  partners: ReadonlySet<string>
 }
 
 /**
@@ -30,7 +33,19 @@ export function commanderColors(
     card.colorIdentity.forEach((color) => identity.add(color))
     listed.forEach((other) => also.add(other))
   }
-  return commanders.length ? { identity, also } : null
+  return commanders.length ? { identity, also, partners: partnersOf(commanders, index!) } : null
+}
+
+function partnersOf(commanders: { name: string }[], index: CardIndex): ReadonlySet<string> {
+  if (commanders.length !== 1) {
+    return new Set()
+  }
+  const first = indexDraftCard(index.card(commanders[0]!.name)!)
+  return new Set(
+    index.cards
+      .filter((card) => card.canBeCommander && canPair(first, indexDraftCard(card)))
+      .map((card) => card.name),
+  )
 }
 
 /** The lines of a card that say whom it can share the command zone with. */

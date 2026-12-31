@@ -41,6 +41,13 @@ export type EffectSource = {
   text?: string
 }
 
+export type PermanentEffect = {
+  source: EffectSource
+  changes: ('types' | 'stats' | 'control')[]
+  /** The same ability still has this permanent as a confirmed target. */
+  targeted?: true
+}
+
 export type CardView = {
   triggeredBy?: { instanceId: number; name: string }[]
   /** Estimate published for this stack object when it was cast or activated. */
@@ -100,7 +107,9 @@ export type CardView = {
   activationRestrictions?: { source: EffectSource; abilityGrpId?: number; effect?: string }[]
   printedTypeLine?: string
   abilityLoss?: EffectSource | null
-  statSources?: EffectSource[]
+  permanentEffects?: PermanentEffect[]
+  /** The ability named by this permanent's self-scoped removal reminder. */
+  temporaryRemoval?: { abilityGrpId?: number; text?: string }
   commander?: boolean
   /** A copy of another object, such as a token copy of a creature. Set only when true. */
   copy?: boolean
@@ -128,6 +137,8 @@ export type CardView = {
   playableActivation: boolean
   artwork?: CardArtwork
   controllerSeatId: number
+  /** A battlefield permanent's owner, when the engine reports a different controller. */
+  ownerSeatId?: number
   /** The catalog's modes for this particular stack ability. */
   abilityModes?: ReadonlyArray<{ grpId: number; text: string }>
   /** Child mode IDs confirmed by persistent target groups on this stack instance. */
