@@ -371,6 +371,7 @@ function ResizableModes({ onLegalAction }: Pick<DecisionStoryArgs, 'onLegalActio
       ...option,
       modalOptions: option.modalOptions.map((mode) => ({
         ...mode,
+        rulesText: mode.label,
         selected: chosen.includes(mode.index),
       })),
     })),
@@ -1023,4 +1024,77 @@ export const Order: Story = {
       },
     },
   },
+}
+
+function ModeComparison({
+  repeat,
+  onLegalAction,
+}: Pick<DecisionStoryArgs, 'onLegalAction'> & { repeat: boolean }) {
+  const [counts, setCounts] = useState([0, 0, 0])
+  const board = castingBoard(repeat ? 'optional modes' : 'single mode')
+  const prompt = board.prompt
+  if (prompt?.kind !== 'castingOptions') {
+    throw new Error('Missing casting choices')
+  }
+  const spell = board.stack[0]!
+  const imageUrl = repeat
+    ? 'https://cards.scryfall.io/normal/front/f/5/f5713bb4-bdd9-4253-b6b9-e590532ed773.jpg'
+    : 'https://cards.scryfall.io/normal/front/9/d/9dabd626-7ec3-4913-babb-d5d3fd5e32d5.jpg'
+  const rulesText = prompt.castingOptions[0]!.modalOptions.map((mode) => mode.label).join('\n')
+  const spent = counts.reduce((sum, count, i) => sum + count * (i + 1), 0)
+  const view = {
+    ...prompt,
+    source: { instanceId: spell.instanceId, name: spell.name },
+    castingOptions: prompt.castingOptions.map((option) => ({
+      ...option,
+      weighted: repeat,
+      spent,
+      modalOptions: option.modalOptions.map((mode, i) => ({
+        ...mode,
+        weight: repeat ? i + 1 : undefined,
+        rulesText: mode.label,
+        selected: counts[i]! > 0,
+        selectedCount: counts[i]!,
+        selectable: !repeat || spent + i + 1 <= 5,
+      })),
+    })),
+  }
+  return (
+    <BoardStory
+      board={{ ...board, stack: [{ ...spell, rulesText, artwork: { imageUrl } }], prompt: view }}
+      onLegalAction={onLegalAction}
+      promptBinding={{
+        kind: 'castingOptions',
+        view,
+        controls: {
+          ...castingControls,
+          adjustModalOption: (_option, mode, delta) => {
+            setCounts((previous) => previous.map((n, i) => (i === mode.index ? n + delta : n)))
+            return true
+          },
+        },
+      }}
+    />
+  )
+}
+
+export const IceMagic: Story = {
+  render: ({ onLegalAction }) => <ModeComparison repeat={false} onLegalAction={onLegalAction} />,
+}
+
+export const SeasonOfWeaving: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const button = (name: string) => canvas.findByRole('button', { name })
+    await userEvent.click(await button('Increase mode 1'))
+    await userEvent.click(await button('Increase mode 2'))
+    await userEvent.click(await button('View battlefield'))
+    await userEvent.click(await button('Return to Season of Weaving'))
+    await expect(await canvas.findByText('3 of 5 paws spent')).toBeVisible()
+    await expect(await button('Increase mode 3')).toBeDisabled()
+    await expect(await button('Confirm modes')).toBeEnabled()
+    await userEvent.click(await button('Decrease mode 2'))
+    await userEvent.click(await button('Decrease mode 1'))
+  },
+  render: ({ onLegalAction }) => <ModeComparison repeat onLegalAction={onLegalAction} />,
 }

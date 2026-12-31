@@ -286,16 +286,41 @@ test('an unfinished guest deck survives reload and waits for fresh validation', 
   expect(startup).toEqual([])
 })
 
+test('mode costs keep names and faces aligned on a landscape phone', async ({ page }) => {
+  await render(page, 'decisions--ice-magic', {
+    viewport: deviceProfiles.iphone.screen,
+    deviceProfile: 'iphone',
+  })
+  for (const selector of ['.cast-label > span:first-child', '.cast-face']) {
+    const choices = page.locator(selector)
+    await expect(choices).toHaveCount(3)
+    const tops = await choices.evaluateAll((nodes) =>
+      nodes.map((node) => node.getBoundingClientRect().top),
+    )
+    expect(Math.max(...tops) - Math.min(...tops)).toBeLessThan(1)
+  }
+  await expect(page.locator('.cast-face').nth(1)).toContainText('top or bottom')
+})
+
+test('desktop modes leave the matching stack spell visible beside the row', async ({ page }) => {
+  await render(page, 'decisions--ice-magic', { viewport: { width: 1280, height: 720 } })
+  const source = page.getByRole('button', { name: 'Inspect source Ice Magic' })
+  await expect(source.locator('[data-stack-face="spell"]')).toContainText('Blizzard')
+  const last = await page.locator('.cast-face').last().boundingBox()
+  expect(last!.x + last!.width).toBeLessThan((await source.boundingBox())!.x)
+  await expect(page.locator('#stack')).toBeHidden()
+})
+
 test('a chosen mode draft survives both sides of a tabletop resize', async ({ page }) => {
   const wide = { width: 1280, height: 720 }
   await render(page, 'decisions--resize-draft', { viewport: wide })
   const dialog = page.getByRole('dialog', { name: /Choose 1–2 modes/ })
-  await expect(dialog).toHaveAttribute('data-beside', 'true')
+  await expect(dialog.locator('.cast-face')).toHaveCount(3)
   const artifact = dialog.getByRole('button', { name: /Destroy target artifact/ })
   const counter = dialog.getByRole('button', { name: /Put a \+1\/\+1 counter/ })
   await artifact.click()
   await counter.click()
-  const submit = dialog.getByRole('button', { name: 'Submit modes (2)' })
+  const submit = dialog.getByRole('button', { name: 'Confirm modes' })
 
   await page.setViewportSize({ width: 390, height: 844 })
   await expect(page.locator('dialog.casting:modal')).toBeVisible()
@@ -304,7 +329,7 @@ test('a chosen mode draft survives both sides of a tabletop resize', async ({ pa
   await expect(submit).toBeEnabled()
 
   await page.setViewportSize(wide)
-  await expect(dialog).toHaveAttribute('data-beside', 'true')
+  await expect(dialog.locator('.cast-face')).toHaveCount(3)
   await expect(artifact).toHaveAttribute('aria-pressed', 'true')
   await expect(counter).toHaveAttribute('aria-pressed', 'true')
   await submit.click()

@@ -812,7 +812,7 @@ test('a mode choice that needs several modes is recognised before any mode is ch
   for (const label of [
     'Select modes',
     'Submit modes',
-    'Submit modes (2)',
+    'Confirm modes',
     'Continue without modes',
     'Continue with no mode',
   ]) {

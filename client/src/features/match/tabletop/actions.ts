@@ -136,12 +136,13 @@ export function controls(frame: () => TableFrame, current: () => Scene) {
         // mode is chosen. Match the ability itself, even below another trigger.
         const mode = prompt.castingOptions.find((o) => o.modalOptions.length)
         const affected = prompt.modeSourceId
-        const origin =
+        const ability =
           mode && !prompt.source
             ? board.stack.find((c) =>
                 affected ? c.instanceId === affected : c.grpId === mode.abilityGrpId,
-              )?.sourceCard
+              )
             : undefined
+        const origin = ability?.sourceCard
         const id = prompt.source?.instanceId ?? origin?.instanceId ?? pending?.id
         const visible = [...displayed.hand, ...displayed.outside].find((c) => c.id === id)
         const revealed =
@@ -155,6 +156,8 @@ export function controls(frame: () => TableFrame, current: () => Scene) {
             createElement(CastSheet, {
               key: 'cast/' + prompt.interactionKey,
               source,
+              inspect,
+              entry: displayed.stack.find((s) => s.id === (affected ?? ability?.instanceId ?? id)),
               notice: board.actionNotice ?? undefined,
               cast: {
                 view: bound?.view ?? prompt,
