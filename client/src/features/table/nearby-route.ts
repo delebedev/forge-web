@@ -64,6 +64,20 @@ export class NearbyRoute {
     return this.sent && this.received
   }
 
+  /** A fresh connection has no forwarded packets to drain in either direction. */
+  resume(channel: NearbyChannel) {
+    this.channel = channel
+    this.sent = this.received = this.acknowledged = true
+    channel.handoff({
+      packet: (data) => this.read(data, true),
+      closed: () => {
+        if (this.channel === channel) {
+          this.failed()
+        }
+      },
+    })
+  }
+
   offer() {
     if (!this.host && !this.channel) {
       this.begin()

@@ -1,0 +1,25 @@
+.body {
+  display: grid;
+  justify-items: center;
+  gap: 16px;
+  padding: 20px 24px 24px;
+  overflow: auto;
+  text-align: center;
+  text-wrap: pretty;
+  overflow-wrap: anywhere;
+}
+
+.body p {
+  margin: 0;
+}
+
+.note {
+  color: var(--public-muted);
+  font-size: 14px;
+}
+
+.code {
+  width: min(100%, 50dvh);
+  aspect-ratio: 1;
+  border-radius: var(--public-radius);
+}

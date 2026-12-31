@@ -288,8 +288,12 @@ function Nearby({
 }
 
 function nearbyMessage(state: NearbyStatus['state'], host: boolean, count: number): string {
+  const connected = `${count} ${count === 1 ? 'player' : 'players'} connected directly.`
   switch (state) {
     case 'available':
+      if (host && count > 0) {
+        return `${connected} Other players who try to connect directly may see your network address.`
+      }
       return host
         ? 'Best on the same Wi-Fi. Players who try to connect directly may see your network address.'
         : 'On the same Wi-Fi? Trying a direct connection may show the host your network address. You can keep playing through the server.'
@@ -299,7 +303,7 @@ function nearbyMessage(state: NearbyStatus['state'], host: boolean, count: numbe
       return 'Trying a direct connection…'
     case 'direct':
       return host
-        ? `${count} ${count === 1 ? 'player' : 'players'} connected directly. Others can play through the server.`
+        ? `${connected} Others can play through the server.`
         : 'Connected directly to the host.'
     case 'fallback':
       return 'Playing through the server.'

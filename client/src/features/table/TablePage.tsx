@@ -9,6 +9,7 @@ import { closeSeat } from '@features/decks/open-seat'
 import { TableLimitedPreparation } from '@features/limited/TableLimitedPreparation'
 import { activeTableBuild, clearTableBuilds } from '@features/limited/private-limited-build'
 import { chooseDeck } from './TableSeat'
+import { ReconnectNearby } from './ReconnectNearby'
 import { Lobby } from './Lobby'
 import { askHolds, askNow, TableDialog, type Ask, type AskFor } from './TableDialog'
 import { ending, TableEnd, WaitingForHost } from './TableEnd'
@@ -228,6 +229,14 @@ function Dealing({ view: { table, link, recovery }, onAsk }: Pick<ScreenProps, '
 function Game({ view, session, onAsk, returnToPod }: ScreenProps & { returnToPod?: () => void }) {
   const { table, link, gameKey, people, rejoining = false } = view
   const { viewer } = useBoardSnapshot()
+  const [pairing, setPairing] = useState(false)
+  const pair = session.pairNearby
+  useEffect(() => {
+    // Load the camera and encoder while the connection still works.
+    if (pair) {
+      void Promise.all([import('jsqr'), import('qrcode')]).catch(() => {})
+    }
+  }, [pair])
   useEffect(() => {
     document.body.classList.add('match-route')
     return () => document.body.classList.remove('match-route')
@@ -235,6 +244,14 @@ function Game({ view, session, onAsk, returnToPod }: ScreenProps & { returnToPod
   const over = link === 'over' ? ending(view.end ?? 'lost', isHost(table)) : undefined
   const running = !over && !!table && table.stage !== 'lobby'
   const host = isHost(table)
+  const canPair =
+    pair &&
+    !over &&
+    table?.stage === 'playing' &&
+    (host ? awayPlayers(table).length > 0 : link === 'retrying')
+  if (pairing && !canPair) {
+    setPairing(false)
+  }
   const returnLabel = returnToPod
     ? 'Back to draft pod'
     : over
@@ -267,6 +284,7 @@ function Game({ view, session, onAsk, returnToPod }: ScreenProps & { returnToPod
                 {running &&
                   !viewer?.eliminated &&
                   control('Concede', () => onAsk({ act: 'concede' }))}
+                {canPair && host && control('Forge Nearby', () => setPairing(true))}
                 {running &&
                   host &&
                   awayPlayers(table).map(({ seat, name }) =>
@@ -303,7 +321,20 @@ function Game({ view, session, onAsk, returnToPod }: ScreenProps & { returnToPod
             ) : (
               <p>Waiting for {hostName(table!)}’s browser to reconnect you to the game…</p>
             )}
+            {canPair && link === 'retrying' && (
+              <Button size="compact" onClick={() => setPairing(true)}>
+                Forge Nearby
+              </Button>
+            )}
           </div>
+        )}
+        {canPair && pairing && (
+          <ReconnectNearby
+            key={table.game}
+            table={table}
+            pair={pair}
+            onClose={() => setPairing(false)}
+          />
         )}
       </div>
     </TablePeopleContext>
