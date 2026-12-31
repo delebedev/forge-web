@@ -1,4 +1,5 @@
-import { expect, it } from 'bun:test'
+import { expect, it, spyOn } from 'bun:test'
+import { deliveryRecords } from '@engine/replay/replay-continuation'
 import { BrowserReplayCollector } from '@engine/replay/browser-replay-collector'
 import { RetiredReplayDeliveries } from '@engine/replay/retired-replay-deliveries'
 import type { GREToClientMessage } from '@engine/generated/gre'
@@ -42,4 +43,28 @@ it('hands the delivery of a recovered match over to its rebuild', async () => {
   expect(signals[0]!.aborted).toBe(true)
   expect(await flushing).toBe(false)
   expect(reports).toEqual([])
+})
+
+it('a returning table host continues the original upload after its acknowledged prefix', () => {
+  const read = spyOn(deliveryRecords, 'read').mockReturnValue({
+    acked: { seq: 12, batches: 7, responses: 5 },
+  })
+  const recorder = new GreReplayRecorder(
+    { report: () => {}, retiredReplays: new RetiredReplayDeliveries() },
+    () => {},
+  )
+  try {
+    recorder.sourceAttached({
+      ...config,
+      privateMatch: true,
+      people: [1, 2],
+      attemptId: 'next',
+      replayAttemptId: config.attemptId,
+    })
+    expect(recorder.snapshot()?.context?.attemptId).toBe(config.attemptId)
+    expect(recorder.diagnostics()?.replay_ack_seq).toBe(12)
+  } finally {
+    recorder.sourceAttached({ ...config, challengeId: 'done' }, new BrowserReplayCollector(config))
+    read.mockRestore()
+  }
 })

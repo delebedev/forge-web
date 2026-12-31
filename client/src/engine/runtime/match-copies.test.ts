@@ -27,7 +27,7 @@ const copy: EngineCopy = {
 const saved = (inputs: Uint8Array[], engineBuild = 'engine-a') =>
   ({ config: { engineBuild }, inputs }) as unknown as SavedMatch
 
-it('copies a match whose gate is on, by the answer it started with, and no friends’ game yet', () => {
+it('the solo copier respects the gate at game start and leaves private games to their host', () => {
   const on = new GateAnswers<GateName>(new Map([['match_copies', { on: true, sent: 'on' }]]))
   const page = spyOn(featureGates, 'isOn').mockReturnValue(true)
   const game = spyOn(featureGates, 'forGame').mockImplementation((id) =>

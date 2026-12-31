@@ -93,7 +93,7 @@ export function endCopies(game: string, why: CopiesEnd): void {
  * without one: the match then replaces an engine of the other kind.
  */
 export function copiesMatch(match?: GreStartConfig): boolean {
-  // Nothing saves a friends' game or brings it back yet: a copy would cost its host for nothing.
+  // A table host owns a separate multi-seat journal. Never put it in the solo save.
   if (match?.privateMatch) {
     return false
   }
@@ -127,7 +127,7 @@ export async function packCopy(copy: EngineCopy): Promise<SavedCopy> {
 /** The copy, or why it is not one of this very match on its own engine. */
 export async function unpackCopy(
   copy: SavedCopy,
-  saved: SavedMatch,
+  saved: Pick<SavedMatch, 'inputs'> & { config: Pick<GreStartConfig, 'engineBuild'> },
 ): Promise<EngineCopy | EngineCopyUse> {
   if (copy.engineBuild !== saved.config.engineBuild) {
     return 'other-engine'

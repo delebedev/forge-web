@@ -1,5 +1,8 @@
 /** The host's game: one match in this page's engine, with the guests' pages playing through the relay. */
 import type { TableEvent, TableSeat } from '@contract/table-wire'
+import { GameReleases } from '@engine/runtime/game-releases'
+import { HostJournal } from '@engine/worker/host-journal'
+export { forgetHostGame } from '@engine/worker/host-journal'
 import { gameHealth } from '@engine/runtime/game-health'
 import { greStore } from '@engine/runtime/gre-store'
 import { buildBootstrapMessages } from '@engine/wire/gre-bootstrap'
@@ -32,9 +35,17 @@ const STALE_LINK = -1
 export class TableHost {
   private readonly send: (seat: number, packet: TablePacket) => void
   private readonly crashed: (error?: unknown) => void
-  private readonly makeEngine: (crashed: (error?: unknown) => void) => HostEngine
+  private readonly makeEngine: typeof browserEngine
   private engine?: HostEngine
+  private restoredEngine = false
   private match?: BrowserFriendMatch
+  private journal?: HostJournal
+  private readonly code?: string
+
+  get matchId(): string | undefined {
+    return this.match?.matchId
+  }
+
   private format: Deal['format'] = 'commander'
   private guests = new Map<number, Guest>()
   /** This page's own connection; packets to every guest may be missing after a new one. */
@@ -46,19 +57,30 @@ export class TableHost {
     send: (seat: number, packet: TablePacket) => void,
     crashed: (error?: unknown) => void,
     makeEngine = browserEngine,
+    code?: string,
   ) {
     this.send = send
     this.crashed = crashed
     this.makeEngine = makeEngine
+    this.code = code
   }
 
-  private getEngine(): HostEngine {
-    return (this.engine ??= this.makeEngine((error) => {
-      // While a game is still being dealt, `start` reports the failure.
-      if (this.match) {
-        this.crashed(error)
-      }
-    }))
+  private getEngine(savedEngine?: string): HostEngine {
+    if (savedEngine) {
+      this.engine?.dispose()
+      this.engine = undefined
+      this.restoredEngine = true
+    }
+    return (this.engine ??= this.makeEngine(
+      (error) => {
+        // While a game is still being dealt, `start` reports the failure.
+        if (this.match) {
+          this.crashed(error)
+        }
+      },
+      !!this.code && featureGates.isOn('match_copies'),
+      savedEngine,
+    ))
   }
 
   checkDeck(text: string, importing: boolean): Promise<unknown> {
@@ -67,7 +89,7 @@ export class TableHost {
 
   /** Resolves to whether this game now runs, or to why not and whose deck the engine refused. */
   async start(
-    { game, format, players }: Deal,
+    { game, format, players, resume }: Deal,
     matchId: string,
     attemptId: string,
   ): Promise<'started' | 'stale' | (ReturnType<typeof hostFault> & { player?: number })> {
@@ -87,11 +109,34 @@ export class TableHost {
     const seatOf = new Map([...guests].map(([seat, { player }]) => [player, seat]))
     // Without a wait: the lobby has asked (`TableRoom.hear`), and people are waiting for the deal.
     featureGates.startGame(statsId({ attemptId }))
-    const engine = this.getEngine()
     const decks = players.map(({ deck }) => deck.list)
-    const seed = crypto.getRandomValues(new Int32Array(1))[0]! & 0x7fffffff
+    let seed = crypto.getRandomValues(new Int32Array(1))[0]! & 0x7fffffff
     gameHealth.engineAsked()
     try {
+      if (this.code) {
+        const journal = await HostJournal.open(
+          this.code,
+          {
+            game,
+            format,
+            decks,
+            people,
+            seed,
+            matchId,
+            attemptId,
+            seats: players.map(({ seat }) => seat),
+          },
+          !!resume,
+        )
+        if (this.game !== game) {
+          journal.close()
+          return 'stale'
+        }
+        this.journal = journal
+        seed = journal.setup.seed
+        matchId = journal.setup.matchId
+      }
+      const engine = this.getEngine(this.journal?.savedEngine)
       const match = await engine.createFriendMatch(
         decks,
         people,
@@ -104,17 +149,26 @@ export class TableHost {
           }
         },
         matchId,
+        this.journal,
       )
       if (this.game !== game) {
         return 'stale'
       }
       this.match = match
       this.guests = guests
+      if (this.journal && engine instanceof BrowserEngine && engine.images) {
+        this.journal.enableCopies(
+          statsId({ attemptId })!,
+          () => greStore.turnNumber,
+          () => engine.copyMatch(match.source),
+        )
+      }
       greStore.connectSource(match.source, {
         matchId: match.matchId,
         gameType: format,
         privateMatch: true,
         attemptId,
+        replayAttemptId: resume ? this.journal?.setup.attemptId : undefined,
         people,
         seed,
         seat1Deck: decks[0],
@@ -211,7 +265,13 @@ export class TableHost {
 
   private guestSent(match: BrowserFriendMatch, player: number, bytes: Uint8Array): Promise<void> {
     greStore.recordGuestInput(player, bytes)
-    return match.receiveGuest(player, bytes)
+    return match.receiveGuest(player, bytes).catch((error: unknown) => {
+      // A host must not silently drop a guest move the journal could not commit.
+      if (this.journal && this.match === match && !greStore.gameOver) {
+        this.crashed(error)
+      }
+      throw error
+    })
   }
 
   async receive(seat: number, packet: TablePacket): Promise<void> {
@@ -240,6 +300,14 @@ export class TableHost {
   }
 
   reset(): void {
+    this.journal?.close()
+    this.journal = undefined
+    // A rematch always uses the current release, even after loading a retained engine.
+    if (this.restoredEngine) {
+      this.engine?.dispose()
+      this.engine = undefined
+      this.restoredEngine = false
+    }
     this.game = 0
     this.guests = new Map()
     if (this.match) {
@@ -255,14 +323,25 @@ export class TableHost {
   }
 }
 
-function browserEngine(crashed: (error?: unknown) => void): HostEngine {
-  return new BrowserEngine(({ event, data }) => {
-    gameHealth.engineEvent({ event, data })
-    if (event === 'error') {
-      crashed(data)
-    } else if (event === 'ai-cut') {
-      const { matchId, ordinal } = data as { matchId: string; ordinal: number }
-      greStore.recordAiCut(matchId, ordinal)
-    }
-  })
+function browserEngine(
+  crashed: (error?: unknown) => void,
+  images = false,
+  savedEngine?: string,
+): HostEngine {
+  return new BrowserEngine(
+    ({ event, data }) => {
+      gameHealth.engineEvent({ event, data })
+      if (event === 'error') {
+        crashed(data)
+      } else if (event === 'ai-cut') {
+        const { matchId, ordinal } = data as { matchId: string; ordinal: number }
+        greStore.recordAiCut(matchId, ordinal)
+      }
+    },
+    undefined,
+    undefined,
+    savedEngine ? () => new GameReleases().releaseFor(savedEngine) : undefined,
+    undefined,
+    images,
+  )
 }
