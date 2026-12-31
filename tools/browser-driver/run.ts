@@ -380,14 +380,28 @@ export async function retireActiveMatch(page: Page, timeoutMs: number): Promise<
     .getByRole('alert')
     .filter({ hasText: 'Could not leave the match' })
     .first()
+  const backToPlay = page
+    .getByRole('dialog', { name: 'Defeat', exact: true })
+    .getByRole('button', { name: 'Back to Play', exact: true })
   try {
+    const alreadyOnResult = await backToPlay.isVisible()
     await control.click({ timeout })
-    const result = await Promise.race([
+    const exit = Promise.race([
       page
         .waitForURL((url) => !url.pathname.startsWith('/match/'), { timeout })
         .then(() => 'left' as const),
       leaveFailure.waitFor({ state: 'visible', timeout }).then(() => 'failure' as const),
     ])
+    let result = alreadyOnResult
+      ? await exit
+      : await Promise.race([
+          exit,
+          backToPlay.waitFor({ state: 'visible', timeout }).then(() => 'result' as const),
+        ])
+    if (result === 'result') {
+      await backToPlay.click({ timeout })
+      result = await exit
+    }
     if (result === 'failure') {
       throw new DriverFailure(
         'environment',

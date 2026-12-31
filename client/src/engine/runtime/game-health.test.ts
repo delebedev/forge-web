@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, spyOn, test } from 'bun:test'
 import { GameHealthInputSchema, REFUSALS } from '@contract/game-health'
-import { ActionType, ZoneType } from '@engine/generated/gre'
+import { ActionType, GREMessageType, ZoneType } from '@engine/generated/gre'
 import { BrowserReplayCollector } from '@engine/replay/browser-replay-collector'
 import type { BrowserFailureDiagnostic } from '@shared/observability/analytics'
 import * as analytics from '@shared/observability/analytics'
@@ -329,7 +329,8 @@ test('End Match on a game being played is a concession, and only the health coun
   decide(1)
   deaths = [death({ category: 'worker' })]
   await crash()
-  await session.leave()
+  await session.leave('result')
+  expect(session.config).toBeNull()
   const lost = ['game.ready', ['game.failed', 'play', expect.any(String), false]]
   expect(outcomes()).toEqual(lost)
   // The player does not wait for the crashed game's retry.
@@ -339,11 +340,86 @@ test('End Match on a game being played is a concession, and only the health coun
   const claim = Promise.withResolvers<null>()
   spies.push(spyOn(store.saver, 'claimCrashRetry').mockReturnValue(claim.promise))
   const crashed = crash()
-  await session.leave()
+  await session.leave('result')
+  expect(session.config).toBeNull()
   claim.resolve(null)
   await crashed
   expect(outcomes()).toEqual(lost)
 })
+
+test('leaving a solo board retires the match once and keeps its position for the result', async () => {
+  const lifecycle = spyOn(analytics, 'trackBrowserLifecycle')
+  const complete = spyOn(analytics, 'trackGameComplete')
+  const saver = spyOn(store.saver, 'sessionFinished')
+  spies.push(lifecycle, complete, saver)
+  await start()
+  decide(3)
+  const config = session.config!
+  const engine = source
+  saver.mockClear()
+  expect(await session.leave('result')).toBe(true)
+  expect(session.snapshot()).toMatchObject({ browserPhase: 'left', config })
+  expect(store.turnNumber).toBe(3)
+  expect(store.gameOver).toBe(false)
+  expect(engine.stopped).toBe(true)
+  expect(engine.sent).toEqual([])
+  expect(saver.mock.calls).toEqual([['left']])
+  expect(outcomes()).toEqual(['game.ready', 'game.ended'])
+  expect(sent[1]).toMatchObject({ result: 'conceded' })
+  expect(lifecycle.mock.calls.filter(([event]) => event === 'left')).toHaveLength(1)
+  expect(complete).not.toHaveBeenCalled()
+
+  const launchKey = session.snapshot().launchKey
+  expect(await session.connectBrowser(config)).toBe(config.matchId!)
+  expect(session.snapshot()).toMatchObject({ browserPhase: 'left', launchKey, config })
+
+  expect(await session.playAgain()).toBe(true)
+  expect(session.snapshot()).toMatchObject({ browserPhase: 'idle' })
+  expect(session.config?.matchId).not.toBe(config.matchId!)
+  await connect()
+  decide(1)
+  expect(source).not.toBe(engine)
+  expect(await session.leave('result')).toBe(true)
+  expect(session.snapshot().browserPhase).toBe('left')
+  expect(await session.leave('result')).toBe(true)
+  expect(session.config).toBeNull()
+  expect(lifecycle.mock.calls.filter(([event]) => event === 'left')).toHaveLength(2)
+  expect(complete).not.toHaveBeenCalled()
+})
+
+test('leave skips the result for an unready, broken or finished board', async () => {
+  await start()
+  await session.leave('result')
+  expect(session.config).toBeNull()
+  expect(source.stopped).toBe(true)
+
+  await start()
+  decide(1)
+  engineFailed = true
+  await session.leave('result')
+  expect(session.config).toBeNull()
+  expect(source.stopped).toBe(true)
+
+  await start()
+  decide(1)
+  source.sink!.onBatch({
+    byteLength: 0,
+    messages: [{ type: GREMessageType.IntermissionReq, intermissionReq: {} }],
+  })
+  expect(store.gameOver).toBe(true)
+  await session.leave('result')
+  expect(session.config).toBeNull()
+})
+
+test.each(['puzzle', 'draft', 'sealed'] as const)(
+  'leaving a running %s keeps its direct exit',
+  async (gameType) => {
+    await start({ gameType })
+    decide(1)
+    await session.leave('result')
+    expect(session.config).toBeNull()
+  },
+)
 
 test('a Commander game against three computers says how many play', async () => {
   await start({ gameType: 'commander', additionalAiDecks: ['60 Swamp', '60 Island'] })

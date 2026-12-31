@@ -3,12 +3,13 @@ import type { Meta, StoryObj } from '@storybook/react-vite'
 import { expect, userEvent, waitFor, within } from 'storybook/test'
 import { LossReason } from '@engine/state/gre-outcome'
 import { Board } from '@features/match/tabletop/Board'
+import { leftOutcome } from '@features/match/tabletop/result-summary'
 import { TurnStrip } from '@features/match/TurnStrip'
 import { outcomeBoard } from './fixtures'
 import { tableResultBoard } from './table-fixtures'
 import styles from './BoardStory.module.css'
 
-function LossResult({ result }: { result: 'poison' | 'empty-draw' | 'mixed' }) {
+function LossResult({ result }: { result: 'poison' | 'empty-draw' | 'mixed' | 'left' }) {
   const board = result === 'mixed' ? tableResultBoard(true) : outcomeBoard()
   const outcome = board.outcome!
   if (result === 'empty-draw') {
@@ -22,6 +23,8 @@ function LossResult({ result }: { result: 'poison' | 'empty-draw' | 'mixed' }) {
     board.lossReasons = { [board.viewerSeatId]: LossReason.DrawFromEmptyLibrary }
   } else if (result === 'poison') {
     board.lossReasons = { [board.opponentSeatId]: LossReason.Poison }
+  } else if (result === 'left') {
+    board.outcome = leftOutcome
   } else {
     board.lossReasons = {
       2: LossReason.Poison,
@@ -38,6 +41,7 @@ function LossResult({ result }: { result: 'poison' | 'empty-draw' | 'mixed' }) {
           winHoldMs={0}
           onBackToPlay={() => {}}
           onPlayAgain={() => {}}
+          onReportBug={result === 'left' ? () => {} : undefined}
           onHistory={() => {}}
           timeline={
             <TurnStrip
@@ -88,6 +92,16 @@ export const PoisonVictory: Story = {
 export const EmptyDrawDefeat: Story = {
   args: { result: 'empty-draw' },
   play: checkResult('Defeat', 'You lost after trying to draw from an empty library.'),
+}
+
+export const LeftMatch: Story = {
+  args: { result: 'left' },
+  parameters: { modes: { phone: { viewport: { width: 390, height: 844 } } } },
+  play: async ({ canvasElement }) => {
+    const result = await within(canvasElement).findByRole('dialog', { name: 'Defeat' })
+    await expect(result).toHaveAccessibleDescription('You conceded.')
+    await expect(within(result).getByRole('button', { name: 'Give feedback' })).toBeVisible()
+  },
 }
 
 export const MixedVictory: Story = {

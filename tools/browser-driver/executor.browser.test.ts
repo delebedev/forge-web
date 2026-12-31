@@ -1464,6 +1464,32 @@ void test('visible match cleanup waits for the product Return transition', async
   await page.close()
 })
 
+void test('visible match cleanup leaves the result opened by End Match', async () => {
+  const page = await browser.newPage()
+  try {
+    await page.route('http://driver.test/match/constructed', (route) =>
+      route.fulfill({
+        contentType: 'text/html',
+        body: `
+          <button onclick="document.querySelector('dialog').showModal()">End Match</button>
+          <dialog aria-label="Defeat">
+            <button onclick="location.href='/play/game'">Back to Play</button>
+          </dialog>`,
+      }),
+    )
+    await page.route('http://driver.test/play/game', (route) =>
+      route.fulfill({ contentType: 'text/html', body: '<h1>Play</h1>' }),
+    )
+    await page.goto('http://driver.test/match/constructed')
+
+    await retireActiveMatch(page, 1500)
+
+    assert.equal(new URL(page.url()).pathname, '/play/game')
+  } finally {
+    await page.close()
+  }
+})
+
 void test('visible match cleanup reports a failed Return transition', async () => {
   const page = await browser.newPage()
   await page.route('http://driver.test/match/two', (route) =>

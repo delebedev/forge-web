@@ -1,5 +1,4 @@
 import { ActionType } from '../../client/src/engine/generated/gre'
-import { pageAnswer } from '../../tools/browser-driver/page-answer'
 import { pinSeed } from '../support/engine-match'
 import { clickVisibleCard } from '../support/gre-acceptance'
 import { expect, test } from '../support/gre-test'
@@ -27,11 +26,18 @@ test('a guest starts with a starter deck, plays a land, and returns to Play', as
   await clickVisibleCard(land)
   await expect(lands.locator(`[data-card=${JSON.stringify(name)}]`)).toBeVisible()
 
-  // The solo board's End Match leaves the game without a terminal result.
-  expect(await pageAnswer(page, () => ({ answer: window.__greActWait('concede') }))).toMatchObject({
-    ok: true,
-  })
+  await page.getByRole('button', { name: 'Board options', exact: true }).click()
+  await page.getByRole('button', { name: 'End Match', exact: true }).click()
   const result = page.getByRole('dialog', { name: 'Defeat', exact: true })
+  await expect(result).toHaveAccessibleDescription('You conceded.')
+  await expect(result.getByRole('link', { name: /Join the Discord/ })).toBeVisible()
+  await result.getByRole('button', { name: 'Review game' }).click()
+  await expect(page.getByRole('region', { name: 'Final position' })).toBeVisible()
+  await page.getByRole('button', { name: 'Back to result' }).click()
+  await result.getByRole('button', { name: 'Give feedback' }).click()
+  const feedback = page.getByRole('dialog', { name: 'Feedback' })
+  await expect(feedback).toBeVisible()
+  await feedback.getByRole('button', { name: 'Close' }).click()
   await result.getByRole('button', { name: 'Back to Play', exact: true }).click()
   await expect(page).toHaveURL(/\/play\/game$/)
   await expect(decks).toBeVisible()

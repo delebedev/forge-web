@@ -26,6 +26,7 @@ import type { GreStartConfig } from '@engine/runtime/start'
 import { useBoardReport } from './useBoardReport'
 import { cx } from '@shared/react/cx'
 import { Board, type BoardProps, EmptyPlaymat } from './tabletop/Board'
+import { leftOutcome } from './tabletop/result-summary'
 import { BoardFamiliar } from './familiar/BoardFamiliar'
 import { usePrioritySnapshot } from './priority-runtime'
 import styles from './GrePlay.module.css'
@@ -114,7 +115,9 @@ export function GrePlay({
 }) {
   // With `rr-block` on the board and its review, keeps the game out of session replay.
   useLayoutEffect(pauseSessionReplay, [])
-  const board = useBoardSnapshot()
+  const liveBoard = useBoardSnapshot()
+  const board =
+    browserPhase === 'left' ? { ...liveBoard, gameOver: true, outcome: leftOutcome } : liveBoard
   const waitingForBrowserState =
     (browserPhase === 'active' || (browserPhase === 'idle' && !!initialConfig)) &&
     !board.boardReady &&
@@ -178,7 +181,7 @@ export function GrePlay({
   const [courseResult, setCourseResult] = useState<{ wins: number; losses: number } | null>(null)
   const [courseError, setCourseError] = useState('')
   const [courseRetry, setCourseRetry] = useState(0)
-  const outcome = board.gameOver ? board.outcome?.viewerResult : undefined
+  const outcome = liveBoard.gameOver ? liveBoard.outcome?.viewerResult : undefined
   useEffect(() => {
     const event = initialConfig?.courseEvent
     const game = initialConfig?.courseGame
@@ -211,13 +214,13 @@ export function GrePlay({
     outcome,
     courseRetry,
   ])
-  const hasCourseResult = !!initialConfig?.courseEvent && board.gameOver && outcome !== 'draw'
+  const hasCourseResult = !!initialConfig?.courseEvent && liveBoard.gameOver && outcome !== 'draw'
   const courseUnsaved = hasCourseResult && !courseResult
   const courseOutcomeUnknown = !outcome || outcome === 'unknown'
   const autoStartSent = useRef<number | null>(null)
   const puzzle = initialConfig?.puzzleText ?? ''
   const reportBug = useBoardReport(board)
-  useInstallAfterPlay(board, interactive, !!puzzle)
+  useInstallAfterPlay(liveBoard, interactive, !!puzzle)
 
   async function startGreGame(config: GreStartConfig, signal?: AbortSignal): Promise<void> {
     const matchId = await greSession.connectBrowser(config, signal)

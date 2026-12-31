@@ -1,4 +1,4 @@
-import { ResultReason } from '@engine/generated/gre'
+import { ResultReason, ResultType } from '@engine/generated/gre'
 import type { BoardSnapshot } from '@engine/runtime/snapshot'
 import {
   finalBoardDetail,
@@ -11,6 +11,17 @@ import { commanderNames, winnerName, type PlayerNames } from './player-names'
 
 type DamageTotal = { seat: number; name: string; damage: number; limit: number }
 type Summary = { title: string; detail?: string; lossDetail?: string; totals?: DamageTotal[] }
+
+/** Presentation only: leaving a solo game does not supply a GRE result or winning team. */
+export const leftOutcome: GameOutcome = {
+  title: 'Defeat',
+  detail: 'You conceded.',
+  viewerResult: 'loss',
+  reason: ResultReason.Concede,
+  resultType: ResultType.WinLoss,
+  winningTeamId: 0,
+  viewerTeamId: 0,
+}
 
 function seatLossDetail(board: BoardSnapshot, outcome: GameOutcome, names: PlayerNames) {
   const { lossReasons } = board
@@ -80,6 +91,10 @@ export function resultSummary(
   names?: PlayerNames,
 ): Summary {
   const { title, reason, viewerResult } = outcome
+  // In a solo game the last opponent may still be playing when the viewer leaves.
+  if (!names && reason === ResultReason.Concede && viewerResult === 'loss') {
+    return { title, detail: leftOutcome.detail }
+  }
   const labels = names ?? commanderNames(board)
   const table = board.seatBoards
   const winner = table && winnerName(board, outcome, labels)
@@ -113,7 +128,7 @@ export function resultSummary(
         ? table
           ? 'Your last opponent conceded.'
           : 'Your opponent conceded.'
-        : 'You conceded.',
+        : leftOutcome.detail,
     }
   }
   if (reason === ResultReason.Timeout) {

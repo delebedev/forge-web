@@ -102,7 +102,7 @@ const HIDDEN_EXITS_PER_MATCH = 5
 export interface GreSessionSnapshot {
   config: GreStartConfig | null
   launchKey: number
-  browserPhase: 'idle' | 'preparing' | 'active' | 'recovering' | 'failed' | 'lost'
+  browserPhase: 'idle' | 'preparing' | 'active' | 'recovering' | 'failed' | 'lost' | 'left'
   browserStatus: string
   browserProgress?: { kind: 'rules' | 'moves'; done: number; total: number } | undefined
   browserError: string
@@ -530,7 +530,7 @@ export class GreSessionStore {
       // A remounted match view asks for the match it already runs; launching again would restart it.
       if (
         config.matchId &&
-        this.browserPhase === 'active' &&
+        (this.browserPhase === 'active' || this.browserPhase === 'left') &&
         this.store.currentMatchId === config.matchId
       ) {
         return config.matchId
@@ -1702,11 +1702,11 @@ export class GreSessionStore {
   playAgain(): Promise<boolean> {
     return this.transition(!this.config?.courseEvent || !this.store.gameOver)
   }
-  leave(): Promise<boolean> {
-    return this.transition(false)
+  leave(destination?: 'result'): Promise<boolean> {
+    return this.transition(false, destination === 'result')
   }
 
-  private transition(restart: boolean): Promise<boolean> {
+  private transition(restart: boolean, showResult = false): Promise<boolean> {
     if (this.transitionPromise) {
       return this.transitionPromise
     }
@@ -1714,7 +1714,11 @@ export class GreSessionStore {
     if (restart && !previous) {
       return Promise.resolve(false)
     }
-    const transition = this.finish(previous, restart)
+    const transition = this.finish(
+      previous,
+      restart,
+      showResult && this.canShowLeaveResult(previous),
+    )
     this.transitionPromise = transition
     const settled = () => {
       if (this.transitionPromise === transition) {
@@ -1725,14 +1729,39 @@ export class GreSessionStore {
     return transition
   }
 
-  private async finish(previous: GreStartConfig | null, restart: boolean): Promise<boolean> {
-    if (previous) {
+  private canShowLeaveResult(config: GreStartConfig | null): boolean {
+    const gameType = this.configGameType(config)
+    return (
+      config?.execution === 'browser' &&
+      !config.privateMatch &&
+      !config.courseEvent &&
+      gameType !== 'puzzle' &&
+      gameType !== 'draft' &&
+      gameType !== 'sealed' &&
+      this.browserPhase === 'active' &&
+      !this.store.connectionClose &&
+      !this.browserEngine?.diagnostics().failed &&
+      this.store.isBrowserBoardReady &&
+      !this.store.gameOver
+    )
+  }
+
+  private async finish(
+    previous: GreStartConfig | null,
+    restart: boolean,
+    showResult: boolean,
+  ): Promise<boolean> {
+    if (previous && this.browserPhase !== 'left') {
       await this.retireCurrentMatch(previous, !restart)
     }
     if (this.config !== previous) {
       return false
     }
-    if (restart && previous) {
+    if (showResult) {
+      // The board and replay stay available, but the match has already been retired as left.
+      this.browserPhase = 'left'
+      this.notify()
+    } else if (restart && previous) {
       const { matchId: _matchId, attemptId: _attemptId, seed: _seed, ...restartConfig } = previous
       const config =
         previous.execution === 'browser' ? browserIdentity(restartConfig) : restartConfig
