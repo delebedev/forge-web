@@ -214,15 +214,12 @@ export function createPlayback(
     pending = undefined
     onRecap(null)
   }
-  function drawFrame(scene: Scene) {
-    if (replaying) {
-      const { turn, myTurn, turnTitle, phaseName, step, promptKind } = scene
-      onRecap({
-        label: 'Stop replay',
-        position: { turn, myTurn, turnTitle, phaseName, step, promptKind },
-      })
-    }
-    draw(scene)
+  function reportReplayPosition(scene: Scene) {
+    const { turn, myTurn, turnTitle, phaseName, step, promptKind } = scene
+    onRecap({
+      label: 'Stop replay',
+      position: { turn, myTurn, turnTitle, phaseName, step, promptKind },
+    })
   }
   function paint(frame: Frame) {
     if (document.hidden) {
@@ -245,7 +242,10 @@ export function createPlayback(
       }
     }
     timeline.animate(frame.motion, frame.scene)
-    drawFrame(frame.scene)
+    if (replaying) {
+      reportReplayPosition(frame.scene)
+    }
+    draw(frame.scene)
     if (!replaying) {
       audio.play(frame.motion.cues)
     }
@@ -287,8 +287,11 @@ export function createPlayback(
     game.inert = true
     surface.dataset['replay'] = 'true'
     replaying = true
-    timeline.sync(clip[0].scene)
-    drawFrame(clip[0].scene)
+    const first = clip[0].scene
+    // The clip can open the stack, hiding the button whose position the exit takes.
+    reportReplayPosition(first)
+    timeline.sync(first)
+    draw(first)
     function advance(i: number) {
       const frame = clip[i]
       if (!frame) {

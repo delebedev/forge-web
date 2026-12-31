@@ -403,10 +403,10 @@ export function Board({
                 <span>{context.objective}</span>
               </>
             )}
-            {context.turns && board.turnNumber > 0 && !outcome && (
+            {context.turns && turn > 0 && !outcome && (
               <span className={styles.turnsLeft}>
-                {Math.max(0, context.turns - board.turnNumber + 1)}{' '}
-                {context.turns - board.turnNumber + 1 === 1 ? 'turn' : 'turns'} remaining
+                {Math.max(0, context.turns - turn + 1)}{' '}
+                {context.turns - turn + 1 === 1 ? 'turn' : 'turns'} remaining
               </span>
             )}
           </section>

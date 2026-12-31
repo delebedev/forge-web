@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, jest, test } from 'bun:test'
 import { midgameBoard } from '../catalogue/fixtures'
 import type { MotionFrame } from './motion'
-import { createPlayback, type RecapNotice } from './playback'
+import { createPlayback, recapControl, type RecapNotice } from './playback'
 import { project, type Scene } from './projection'
 
 const page = { document: { hidden: false }, window: globalThis }
@@ -39,19 +39,39 @@ const motion = {
 function table() {
   const said: (string | undefined)[] = []
   const notices: (RecapNotice | null)[] = []
+  const anchors: (DOMRect | undefined)[] = []
   const drawn: Scene[] = []
+  const buttonBounds = { width: 144, height: 38, top: 840, left: 1250 } as DOMRect
+  let stackVisible = false
+  const button = {
+    setAttribute() {},
+    getBoundingClientRect: () => (stackVisible ? { width: 0 } : buttonBounds),
+  } as unknown as HTMLElement
+  const notify = recapControl(
+    button,
+    false,
+    () => true,
+    (notice, anchor) => {
+      notices.push(notice)
+      anchors.push(anchor)
+    },
+  )
   const playback = createPlayback(
     { inert: false, parentElement: { dataset: {} } } as unknown as HTMLElement,
     {
       announce: (_kind?: string, label?: string) => said.push(label),
-      sync() {},
+      sync: (scene: Scene) => {
+        stackVisible = scene.stack.length > 0
+      },
       animate() {},
-      reset() {},
+      reset() {
+        stackVisible = false
+      },
     } as unknown as Parameters<typeof createPlayback>[1],
     { play() {}, stop() {} } as unknown as Parameters<typeof createPlayback>[2],
     (scene) => drawn.push(scene),
     { matches: false } as MediaQueryList,
-    (notice) => notices.push(notice),
+    notify,
   )
   const base = project(midgameBoard(), 'watch', '')
   const card = base.enemyLands[0]!
@@ -69,7 +89,7 @@ function table() {
       ...scene,
     })
   }
-  return { said, notices, drawn, playback, show }
+  return { said, notices, anchors, buttonBounds, drawn, playback, show }
 }
 
 test('a land announced before its name has loaded is named once it has', () => {
@@ -100,13 +120,14 @@ test('the recap says a name that loaded after the caption had gone', () => {
   }
 })
 
-test('the recap reports the painted turn and phase until it returns to the latest position', () => {
+test('the recap keeps its exit in place and reports each painted position until play resumes', () => {
   jest.useFakeTimers()
   try {
-    const { notices, drawn, playback, show } = table()
+    const { notices, anchors, buttonBounds, drawn, playback, show } = table()
     const older = { turn: 4, myTurn: false, turnTitle: 'Ben’s turn', phaseName: 'Main2', step: '' }
     const newer = { turn: 5, myTurn: true, turnTitle: 'Your turn', phaseName: 'Main1', step: '' }
-    show(null, { ...older, busy: false })
+    const stack = project(midgameBoard(), 'priority', '').stack
+    show(null, { ...older, busy: false, stack })
     show('Swamp', { ...older, phaseName: 'Ending', step: 'End' })
     show('Swamp', { ...newer, busy: false, decisionKey: 'current' })
 
@@ -115,6 +136,7 @@ test('the recap reports the painted turn and phase until it returns to the lates
       label: 'Stop replay',
       position: { ...older, promptKind: undefined },
     })
+    expect(anchors.at(-1)).toBe(buttonBounds)
     expect(drawn.at(-1)).toMatchObject(older)
 
     jest.advanceTimersByTime(180)
@@ -122,18 +144,19 @@ test('the recap reports the painted turn and phase until it returns to the lates
       label: 'Stop replay',
       position: { turn: 4, phaseName: 'Ending', step: 'End' },
     })
+    expect(anchors.at(-1)).toBe(buttonBounds)
     expect(drawn.at(-1)).toMatchObject({ turn: 4, phaseName: 'Ending', step: 'End' })
 
     // A later publication of the same decision stays behind the clip.
     show('Swamp', { ...newer, busy: false, decisionKey: 'current', human: 12 })
     expect(drawn.at(-1)?.turn).toBe(4)
     playback.replay()
-    expect(notices.at(-1)).toEqual({ label: 'Replay last action' })
+    expect(notices.at(-1)).toEqual({ label: 'Replay resolution' })
     expect(drawn.at(-1)).toMatchObject({ ...newer, human: 12 })
 
     playback.replay()
     jest.runAllTimers()
-    expect(notices.at(-1)?.label).toBe('Replay last action')
+    expect(notices.at(-1)?.label).toBe('Replay resolution')
     expect(drawn.at(-1)).toMatchObject({ ...newer, human: 12 })
 
     playback.replay()
