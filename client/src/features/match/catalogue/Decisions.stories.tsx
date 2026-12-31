@@ -30,6 +30,7 @@ import {
   distributionBoard,
   orderBoard,
   paymentBoard,
+  splitDefenceBoard,
 } from './prompt-kinds-fixture'
 
 /** An upright phone with the browser's own bars showing. */
@@ -146,6 +147,9 @@ const caseBoards = {
   'player target': () => playerTargetBoard(),
   'mulligan bottom': () => mulliganBottomBoard(),
   blockers: () => blockersBoard(),
+  'split defence': () => splitDefenceBoard(),
+  'crowded defence': () => splitDefenceBoard('crowded'),
+  'skipped block picker': () => splitDefenceBoard('skipped'),
   'damage assignment': () => damageAssignmentBoard(),
   'pay costs': () => paymentBoard(),
   'card name': () => cardNameBoard(),
@@ -851,6 +855,36 @@ export const Blockers: Story = {
       },
     },
   },
+}
+
+export const SplitDefence: Story = {
+  args: { case: 'split defence' },
+  play: async ({ canvasElement }) => {
+    const pieceId = (name: string) =>
+      canvasElement.querySelector<HTMLElement>(`[data-piece][data-card="${name}"]`)?.dataset['id']
+    const link = (kind: string, name: string) =>
+      canvasElement.querySelector(`[data-kind="${kind}"] [data-from="${pieceId(name)}"]`)
+    await waitFor(() =>
+      expect(link('trample', 'Colossal Dreadmaw')).toHaveAttribute('data-to', 'self'),
+    )
+    await expect(link('attack', 'Hill Giant')).toBeNull()
+    await expect(link('attack', 'Raging Goblin')).toHaveAttribute('data-to', 'self')
+    await expect(link('block', 'Rootwalla')).toHaveAttribute(
+      'data-to',
+      pieceId('Colossal Dreadmaw'),
+    )
+  },
+  parameters: { controls: { disable: true }, modes: { phonePortrait } },
+}
+
+export const CrowdedDefence: Story = {
+  args: { case: 'crowded defence' },
+  parameters: { controls: { disable: true } },
+}
+
+export const SkippedBlockPicker: Story = {
+  args: { case: 'skipped block picker' },
+  parameters: { controls: { disable: true } },
 }
 
 export const DamageAssignment: Story = {

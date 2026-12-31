@@ -28,7 +28,7 @@ export async function newForwardIdentity() {
   return { code: hex(new Uint8Array(hash)).slice(0, FORWARD_CODE_LENGTH), secret }
 }
 
-interface Handlers {
+export interface ForwardHandlers {
   ready(): void
   joined(peer: number): void
   left(peer: number): void
@@ -40,7 +40,7 @@ interface Handlers {
 /** A single connection to the forwarding service. Each guest gets a fresh route on every
  * connection, even when the host is resuming that guest's seat. */
 export class ForwardLink {
-  private readonly on: Handlers
+  private readonly on: ForwardHandlers
   private readonly register: ForwardRequest
   private socket?: WebSocket
   private readonly guests = new Set<number>()
@@ -53,12 +53,13 @@ export class ForwardLink {
     () => this.reconnect(),
   )
 
-  constructor(code: string, secret: string | undefined, on: Handlers) {
+  constructor(code: string, secret: string | undefined, on: ForwardHandlers) {
     this.on = on
     this.register = secret === undefined ? { type: 'join', code } : { type: 'host', code, secret }
   }
 
   open() {
+    this.tries = 0
     this.returned.start()
     this.connect()
   }
@@ -118,7 +119,8 @@ export class ForwardLink {
         // A busy relay can also close with 1013. Only this reply identifies an absent host.
         const hostUnavailable =
           this.register.type === 'join' && code === 1013 && reason === 'Host unavailable'
-        this.reconnect(tableCloseReason(code), hostUnavailable)
+        const reasonCode = tableCloseReason(code)
+        this.reconnect(reasonCode === 'restart' ? undefined : reasonCode, hostUnavailable)
       }
     }
   }

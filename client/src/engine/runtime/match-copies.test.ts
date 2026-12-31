@@ -29,7 +29,7 @@ const saved = (inputs: Uint8Array[], engineBuild = 'engine-a') =>
   ({ config: { engineBuild }, inputs }) as unknown as SavedMatch
 
 it('the solo copier respects the gate at game start and leaves private games to their host', () => {
-  const on = new GateAnswers<GateName>(new Map([['match_copies', { on: true, sent: 'on' }]]))
+  const on = new GateAnswers<GateName>(new Map([['match_copies_2', { on: true, sent: 'on' }]]))
   const next = spyOn(featureGates, 'nextGame').mockReturnValue(on)
   const game = spyOn(featureGates, 'forGame').mockImplementation((id) =>
     id === 'stats-a' ? on : new GateAnswers(),
@@ -170,20 +170,32 @@ it('tries the next decision after a refusal, and stops once a copy cannot be kep
   localStore.removeItem('forge:gre:copying')
 })
 
-it('tells of a pause, and of copies that ended on an earlier page', async () => {
+it('tells of a pause, of an answer that waited for it, and of copies that ended on an earlier page', async () => {
   const { made } = copier(
     async () => {
+      setTimeout(() => made.sent(), 10)
       await new Promise((resolve) => setTimeout(resolve, 30))
       return copy
     },
     undefined,
     'match-c',
   )
-  made.received(1, true)
+  made.received(4, true)
   await calm()
   await calm()
-  const { copy_ms, copy_longest_ms, ...rest } = copyFields('match-c') as Record<string, unknown>
-  expect(rest).toEqual({ copies: 1, copies_refused: 0, device_class: 'desktop' })
+  const { copy_ms, copy_longest_ms, copy_wait_ms, ...rest } = copyFields('match-c') as Record<
+    string,
+    unknown
+  >
+  expect(rest).toEqual({
+    copies: 1,
+    copies_refused: 0,
+    copy_longest_turn: 4,
+    copy_waits: 1,
+    device_class: 'desktop',
+  })
+  expect(copy_wait_ms).toBeGreaterThan(0)
+  expect(copy_wait_ms).toBeLessThan(copy_ms as number)
   expect(copy_ms).toBeGreaterThanOrEqual(29)
   expect(copy_longest_ms).toBe(copy_ms)
   localStore.setItem('forge:gre:copying', 'match-d')
@@ -203,6 +215,32 @@ it('leaves the end of copies standing when a copy under way finishes after it', 
   await calm()
   expect(copiesOver('match-a')).toBe(true)
   localStore.removeItem('forge:gre:copying')
+})
+
+it('takes no more copies of a game after one that stopped the engine for over 3 seconds', async () => {
+  const clock = spyOn(performance, 'now')
+  try {
+    const take = mock(async () => {
+      const now = performance.now()
+      clock.mockReturnValue(now + 3_001)
+      return copy
+    })
+    const { made, keep } = copier(take, undefined, 'match-slow')
+    made.received(1, true)
+    await calm()
+    made.sent()
+    made.received(2, true)
+    await calm()
+    expect(take).toHaveBeenCalledTimes(1)
+    expect(keep).not.toHaveBeenCalled()
+    expect(copyFields('match-slow')).toMatchObject({ copies: 1, copies_ended: 'too-slow' })
+    // Also for the page that takes the game over.
+    expect(copiesOver('match-slow')).toBe(true)
+    expect(copyCutShort('match-slow')).toBe(false)
+  } finally {
+    clock.mockRestore()
+    localStore.removeItem('forge:gre:copying')
+  }
 })
 
 it('marks an image load for the next page and clears the mark on a handled failure', async () => {

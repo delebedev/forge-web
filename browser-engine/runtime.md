@@ -234,8 +234,8 @@ The copy depends on how TeaVM lays things out, more than the rest of the shim do
   (`currentTimeMillis`), `teavmAsync` (`offer`, `kill`), and the export
   `teavm.reportGarbageCollectedString`. A renamed one goes unnoticed until a copy is loaded.
 - **`bun run engine:wasm-parity`**, whose copy check moves two games between
-  engines, and then `bun run e2e match-copy --workers=1` in Chrome and, with
-  `FORGE_WEB_ENGINE_BROWSER=webkit`, in WebKit. Browsers differ in how they
+  engines, and then the [`match-copies` jobs](../docs/ci.md#runtime-browser-proof)
+  in Chromium, Firefox and WebKit. Browsers differ in how they
   hand function references to JavaScript, which Node does not show.
 
 ## Timeouts and progress

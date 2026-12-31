@@ -72,9 +72,9 @@
  }
  #game #opponent-fields:not([hidden]) {display:flex;min-width:0}
  #game[data-tabletop=pod] #field {grid-template-rows:23% 32% 3% 26% 16%!important}
- #game .opponent-field {grid-template-rows:44px minmax(0,.64fr) minmax(0,1fr);flex:1 1 0;min-height:0;padding-inline:5px}
+ #game .opponent-field {grid-template-rows:auto minmax(0,.64fr) minmax(0,1fr);flex:1 1 0;min-height:0;padding-inline:5px}
  #game .opponent-field:last-child {flex-grow:var(--landscape-last-seat-weight,1)}
- #game .opponent-heading {padding:0;min-height:0}
+ #game .opponent-heading {padding:0;min-height:44px}
  #game .opponent-heading .seat small {display:none}
  #game .opponent-field:last-child .opponent-heading {padding-right:var(--landscape-table-tools,54px)}
  #game .opponent-heading .zones {font-size:11px;min-width:44px;height:44px}
@@ -241,7 +241,8 @@
 }
 @media (orientation:landscape) and (max-height:589px) {
  #game #own-info {grid-area:3/1;padding-inline:0}
- #game .seat-info [data-marker] {min-height:24px;padding-block:1px;gap:3px}
+ #game .seat-info [data-marker] {min-height:24px;padding:1px 4px;gap:3px}
+ #game .opponent-field:not(:last-child) .opponent-markers {padding-inline-start:44px}
  #game #own-info [data-emblem] {background:#201e1df5;font-size:12px;padding:5px}
 }
 @media (pointer:coarse), (orientation:landscape) and (max-height:589px) {
@@ -288,12 +289,12 @@
  #game .seat-identity strong[data-seat-name] {display:none}
  #game .seat-identity .phone-name {display:block}
  #game .opponent-heading .seat {gap:4px}
- #game .opponent-heading {gap:3px}
+ #game .opponent-heading {column-gap:3px}
 }
 @media (max-width:599px) and (orientation:portrait) {
- #game .opponent-heading {flex-wrap:wrap}
- #game .opponent-heading .seat {flex-basis:100%}
- #game .opponent-heading .zones {height:32px}
+ #game .opponent-heading {grid-template-columns:minmax(0,1fr)}
+ #game .opponent-heading .zones {height:32px;justify-content:start}
+ #game .opponent-heading .zone-counts {grid-auto-flow:column;gap:5px}
 }
 @media (max-width:599px) {
  #zones[open]:not([data-pile]) {width:calc(100vw - 20px);padding-inline:10px}

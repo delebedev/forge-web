@@ -83,20 +83,20 @@
   }
 
   .opponent-heading {
-    display: flex;
+    --opponent-life-size: clamp(30px, 3vw, 42px);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
     align-items: center;
     min-width: 0;
-    gap: 6px;
+    column-gap: 6px;
     padding: 5px 0;
     min-height: 46px;
   }
 
   .opponent-heading .seat {
-    --opponent-life-size: clamp(30px, 3vw, 42px);
     justify-content: flex-start;
     gap: 8px;
     min-width: 0;
-    flex: 1;
     opacity: 1;
   }
 
@@ -131,13 +131,13 @@
     text-shadow: 0 1px 3px black;
   }
 
-  .opponent-heading small {
+  .seat-identity > small {
     font-size:var(--caption-size);
     color: var(--secondary);
     margin-top: 4px;
   }
 
-  .opponent-field[data-active] small {
+  .opponent-field[data-active] .seat-identity > small {
     color: var(--warm);
   }
 
@@ -147,10 +147,18 @@
     font-size: var(--caption-size);
   }
 
+  .opponent-heading .zone-counts {
+    display: grid;
+    justify-items: start;
+    gap: 2px;
+    font-variant-numeric: tabular-nums;
+  }
+
   .opponent-markers.seat-info {
-    min-width: 0;
-    margin: 0;
-    max-width: 25%;
+    grid-column: 1 / -1;
+    min-height: 0;
+    padding-inline: 2px;
+    z-index: 6;
   }
 
   .opponent-markers:empty {
@@ -199,6 +207,9 @@
       #eliminated span { animation: seat-out 250ms 80ms backwards }
     }
 
+    .opponent-heading .library-count { display: none }
+    .opponent-markers.seat-info { padding-inline-start: calc(var(--opponent-life-size) + 8px) }
+
     #game[data-tabletop=pod] {
       --rail: clamp(164px, 16cqw, 252px);
 
@@ -209,7 +220,6 @@
       }
 
       .seat-identity strong { font-size: var(--body-size) }
-      .opponent-markers { padding-inline: 2px }
 
       #field {
         grid-template-rows: 22% 29% 7% 25% 17%;

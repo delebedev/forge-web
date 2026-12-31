@@ -84,7 +84,7 @@ Operator routes take the bearer token of the replay export and answer 404 withou
 ## Feature gates
 
 The share of browsers, 0 to 100, that has each [gated feature](feature-gates.md). Every answer below is the whole list, such as
-`{ "match_copies": 10 }`.
+`{ "match_copies_2": 10 }`.
 
 - `GET /api/gates` is public, reads no cookie and does no work beyond memory. It is `no-cache` with an `ETag`, so an unchanged list is
   a 304.
@@ -124,10 +124,30 @@ The [forwarding contract](../server/contract/forward-wire.ts) defines the regist
 - A binary message starts with a four-byte, big-endian destination. The service replaces that number
   with the sender's connection number. Guests can only address the host (zero). The host learns the
   numbers in `joined` and `left` events. A number lasts for one connection and carries no seat rights.
-- A leading zero in the remaining bytes identifies a JSON lobby message. Other payloads use the table
-  packet format. The host binds the connection to a seat before routing private game packets.
+- A leading zero in the remaining bytes identifies a JSON lobby message, 255 a Nearby control,
+  and a seat number a table packet. The host binds the connection to a seat before routing private game packets.
 - The service can read messages in transit. It keeps no decks, seat assignments or saves. A restart
   disconnects the links. The host registers again and guests reconnect with fresh connection numbers.
+
+### Nearby connection handoff
+
+The host advertises `nearby: true` on the guest's lobby view only after opting in. A guest opts in
+by sending a complete WebRTC offer. The host answers only a seated lobby connection. The server
+forwards the descriptions as ordinary binary packets. Never log the descriptions or their candidates.
+
+The first byte 255 introduces a UTF-8 JSON control. The socket carries `offer` and `answer` with
+their SDP, `cancel` on failure, and a final `switch` in each direction once the channel opens.
+After sending that marker, queue new outgoing data. After both sending and receiving the marker,
+send `ack` over the direct channel. Only after both markers and the remote acknowledgement may
+the queue drain on that channel. The two transports can deliver these controls in different orders.
+The queue holds at most 2 MiB. The attempt times out after 15 seconds. On failure after a marker,
+discard the queue and rejoin through the socket. An established channel can carry `end` with a table
+close reason.
+
+The data channel label is `forge-table`. Each packet up to 1 MiB uses ordered frames capped at the
+smaller of 16 KiB and the negotiated limit. The header holds the total byte length and fragment offset
+as two big-endian unsigned 32-bit integers. One-byte frames 1 and 2 are ping and pong. A partial
+packet belongs to one channel only. A new channel never finishes another channel's packet.
 
 ### Relay-owned table
 

@@ -1,5 +1,5 @@
 import { HostingNote } from '@shared/ui/HostingNote'
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import {
   HOST_GRACE_MS,
   playingSeats,
@@ -17,7 +17,7 @@ import { chooseDeck, seatDeck, TableSeat } from './TableSeat'
 import { awayPlayers, hostName, isHost, seatAt, seatsShown, FORMAT_NAMES } from './TableFrame'
 import { WaitingForHost } from './TableEnd'
 import type { AskFor } from './TableDialog'
-import type { TableSession } from './session'
+import type { NearbyStatus, TableSession } from './session'
 import { TableLimitedDeckTiles } from './TableLimitedDeckTiles'
 import styles from './Table.module.css'
 
@@ -96,6 +96,7 @@ export function Lobby({
   table,
   connected,
   hostUnavailable,
+  nearby,
   session,
   onAsk,
   onPrepare,
@@ -103,6 +104,7 @@ export function Lobby({
   table: TableState
   connected: boolean
   hostUnavailable?: boolean
+  nearby?: NearbyStatus
   session: TableSession
   onAsk: (what: AskFor) => void
   onPrepare: (mode: 'draft' | 'sealed') => void
@@ -243,6 +245,63 @@ export function Lobby({
           </div>
         )}
       </footer>
+      {!open && !running && connected && nearby && session.tryNearby && (
+        <Nearby nearby={nearby} host={host} connect={session.tryNearby} />
+      )}
     </SeatsLayout>
   )
+}
+
+function Nearby({
+  nearby: { state, count },
+  host,
+  connect,
+}: {
+  nearby: NearbyStatus
+  host: boolean
+  connect: () => void
+}) {
+  const detail = useId()
+  const action =
+    state === 'available'
+      ? host
+        ? 'Allow Forge Nearby'
+        : 'Connect directly'
+      : state === 'fallback'
+        ? 'Try again'
+        : undefined
+  return (
+    <section className={styles.nearby} aria-label="Forge Nearby">
+      <div>
+        <h2>Forge Nearby</h2>
+        <p role="status" id={detail}>
+          {nearbyMessage(state, host, count)}
+        </p>
+      </div>
+      {action && (
+        <Button variant="secondary" aria-describedby={detail} onClick={connect}>
+          {action}
+        </Button>
+      )}
+    </section>
+  )
+}
+
+function nearbyMessage(state: NearbyStatus['state'], host: boolean, count: number): string {
+  switch (state) {
+    case 'available':
+      return host
+        ? 'Best on the same Wi-Fi. Players who try to connect directly may see your network address.'
+        : 'On the same Wi-Fi? Trying a direct connection may show the host your network address. You can keep playing through the server.'
+    case 'waiting':
+      return 'Players can now connect directly.'
+    case 'connecting':
+      return 'Trying a direct connection…'
+    case 'direct':
+      return host
+        ? `${count} ${count === 1 ? 'player' : 'players'} connected directly. Others can play through the server.`
+        : 'Connected directly to the host.'
+    case 'fallback':
+      return 'Playing through the server.'
+  }
 }

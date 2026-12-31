@@ -52,3 +52,12 @@ export function blockHint(scene: Blocks, selected: number, reach: boolean) {
     ? 'Tap an attacker to block it, or a blocked one to free it.'
     : 'Tap an attacker to block it.'
 }
+
+export function blockEditHint(scene: Blocks, assigned: ReadonlySet<number>) {
+  if (!assigned.size) {
+    return ''
+  }
+  return [...assigned].every((id) => Array.isArray(blockTap(scene, null, id)))
+    ? 'Select a blocker to undo its block.'
+    : 'Select a blocker to change blocks.'
+}

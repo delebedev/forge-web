@@ -7,7 +7,7 @@ import {
   type TableEvent,
   type TablePeer,
 } from '@contract/table-wire'
-import type { TableLinkEnd } from './session'
+import type { NearbyStatus, TableLinkEnd } from './session'
 
 export type TablePacket = TablePeer | { kind: 'frame'; game: number; bytes: Uint8Array }
 
@@ -41,6 +41,7 @@ export function readTablePacket(data: ArrayBuffer): { seat: number; packet: Tabl
 }
 
 export interface TableLinkHandlers {
+  nearby?: (status?: NearbyStatus) => void
   event: (event: TableEvent) => void
   packet: (seat: number, packet: TablePacket) => void
   retrying: (hostUnavailable?: boolean) => void

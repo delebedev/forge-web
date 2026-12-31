@@ -85,6 +85,8 @@ export type TargetPromptView = PromptPresentation & {
   targetingAbilityGrpIds?: number[]
   /** The rules text of the ability asking for targets, when the card catalog has it. */
   abilityText?: string
+  /** The specific effect the current target group or groups identify. */
+  activeEffect?: string
   /** What that ability divides among its targets, read from its text. */
   distributes?: string
   targetGroups?: Array<{ index: number; min: number; max: number; selected: number }>

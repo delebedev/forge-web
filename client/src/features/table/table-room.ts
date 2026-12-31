@@ -88,6 +88,7 @@ export class TableRoom implements TableSession {
       {
         event: (event) => this.hear(event),
         packet: (seat, packet) => this.receive(seat, packet),
+        nearby: (nearby) => this.update({ nearby }),
         retrying: (hostUnavailable) => this.retrying(hostUnavailable),
         over: (reason) => {
           this.countLost(reason)
@@ -389,6 +390,16 @@ export class TableRoom implements TableSession {
     this.host.reset()
     this.guest.reset()
     this.update({ screen: stage === 'lobby' ? 'lobby' : 'dealing', people: nobody })
+  }
+
+  tryNearby = () => {
+    if (
+      this.link instanceof OwnedLink &&
+      this.view.link === 'open' &&
+      this.view.table?.stage === 'lobby'
+    ) {
+      this.link.tryNearby()
+    }
   }
 
   leave = () => {

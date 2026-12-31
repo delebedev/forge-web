@@ -2,11 +2,13 @@ import { previewGroups } from './effects/groups'
 import type { Scene } from './projection'
 import type { Gesture } from './gestures'
 import { type ById } from './dom'
+import { attackRoutes } from './attack-routes'
 const piece = (byId: ById, id: number) =>
   byId('game').querySelector<HTMLElement>('[data-piece][data-id="' + id + '"]')
 
 type Link = {
-  kind: 'block' | 'attack' | 'spell' | 'cause' | 'draft' | 'attachment' | 'retained-target'
+  kind:
+    'block' | 'attack' | 'trample' | 'spell' | 'cause' | 'draft' | 'attachment' | 'retained-target'
   from: number
   to: Scene['links'][number]['to']
   own: boolean
@@ -32,6 +34,10 @@ function playerTarget(byId: ById, to: number) {
   return seat?.querySelector<HTMLElement>('b') ?? seat
 }
 
+function visibleBox(element: HTMLElement | null | undefined) {
+  return element?.hasAttribute('data-lane-clipped') ? undefined : element?.getBoundingClientRect()
+}
+
 // Keep inspection out of the slot calculations for combat and stack arrows.
 function drawAttachment(byId: ById, scene: Scene) {
   const svg = byId('connections')
@@ -46,8 +52,8 @@ function drawAttachment(byId: ById, scene: Scene) {
     return
   }
   const target = playerTarget(byId, link.to)?.getBoundingClientRect()
-  const box = source.getBoundingClientRect()
-  if (target?.width && box.width) {
+  const box = visibleBox(source)
+  if (target?.width && box?.width) {
     const origin = field.getBoundingClientRect()
     svg.insertAdjacentHTML(
       'beforeend',
@@ -110,7 +116,9 @@ function arrow(
   const tip =
     kind === 'cause'
       ? `<circle class="tip" cx="${u}" cy="${v}" r="4"/>`
-      : `<path class="tip" transform="translate(${u} ${v}) ${direction}" d="M0 0 Q-2 -6 -6 -11 Q0 -7 6 -11 Q2 -6 0 0Z"/>`
+      : kind === 'trample'
+        ? `<path class="tip" transform="translate(${u} ${v}) ${direction}" d="M-4 -5 L0 0 L4 -5"/>`
+        : `<path class="tip" transform="translate(${u} ${v}) ${direction}" d="M0 0 Q-2 -6 -6 -11 Q0 -7 6 -11 Q2 -6 0 0Z"/>`
   return `<g class="arrow" data-kind="${kind}" data-owner="${own ? 'own' : 'enemy'}">
     <path class="halo" d="${path}"/>
     <path class="stem" data-from="${from}" data-to="${to}" d="${path}"/>
@@ -202,23 +210,7 @@ export function drawConnections(byId: ById, scene: Scene, pointer?: Gesture, pre
       }
     }
   } else {
-    for (const c of [...scene.attackers, ...scene.blockers]) {
-      if (
-        c.attacking &&
-        c.attackTargetId &&
-        (c.attackTarget ||
-          scene.seats.some((s) => s.player.seatId === c.attackTargetId) ||
-          (scene.phase === 'block' && c.attackTargetId === scene.viewerSeatId)) &&
-        !scene.pairs.some(([, to]) => to === c.id)
-      ) {
-        links.push({
-          kind: 'attack',
-          from: c.id,
-          to: c.attackTargetId === scene.viewerSeatId ? 'self' : c.attackTargetId,
-          own: scene.blockers.includes(c),
-        })
-      }
-    }
+    links.push(...attackRoutes(scene))
   }
   for (const { from, to } of scene.links) {
     const spell = scene.stack.find((s) => s.id === from)
@@ -248,12 +240,15 @@ export function drawConnections(byId: ById, scene: Scene, pointer?: Gesture, pre
   }
   const visible = links.flatMap((link) => {
     const source =
-      link.kind === 'block' || link.kind === 'attack' || link.kind === 'retained-target'
-        ? piece(byId, link.from)?.getBoundingClientRect()
+      link.kind === 'block' ||
+      link.kind === 'attack' ||
+      link.kind === 'trample' ||
+      link.kind === 'retained-target'
+        ? visibleBox(piece(byId, link.from))
         : stackBox(byId, link.from)
     const stackTarget = scene.stack.some((s) => s.id === link.to)
     const object = stackTarget ? undefined : linkTarget(byId, link.to)
-    const target = stackTarget ? stackBox(byId, Number(link.to)) : object?.getBoundingClientRect()
+    const target = stackTarget ? stackBox(byId, Number(link.to)) : visibleBox(object)
     // The native button stays still while the miniature lifts above its slot.
     if (target && object?.matches('[data-piece].selected')) {
       target.y -= parseFloat(getComputedStyle(object).getPropertyValue('--lift')) || 0

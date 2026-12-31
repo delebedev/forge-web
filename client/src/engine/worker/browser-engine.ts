@@ -94,6 +94,9 @@ export type BrowserMatch = { matchId: string; source: BrowserMatchSource }
  * Owns one engine worker at a time and bounds its lifetime at match boundaries. A failed worker
  * is never reused: the next start terminates it and starts a fresh one, module included.
  */
+/** Told of every engine that is asked to start something, so that work nobody waits for gives way. */
+export const engineWanted = new Set<(engine: BrowserEngine) => void>()
+
 export class BrowserEngine implements BrowserMatchHost {
   private worker: Worker | null = null
   private readonly workerFactory: (url: string) => Worker
@@ -261,6 +264,14 @@ export class BrowserEngine implements BrowserMatchHost {
     return random == null
       ? { refused: 'The random stream has no position' }
       : { engineBuild: this.releaseId, image: answer['image'], tape, random }
+  }
+
+  /** All that led to where the match stands, and its random stream there. */
+  async stand(source: BrowserMatchSource): Promise<Pick<EngineCopy, 'tape'> & { random?: number }> {
+    this.assertCurrentSource(source)
+    const upTo = this.tape?.mark()
+    const random = await this.randomPosition()
+    return { tape: upTo?.() ?? [], random }
   }
 
   /**
@@ -571,6 +582,7 @@ export class BrowserEngine implements BrowserMatchHost {
     if (this.disposed) {
       throw new Error('Browser engine disposed')
     }
+    engineWanted.forEach((tell) => tell(this))
     await this.failureCapture
     if (this.disposed) {
       throw new Error('Browser engine disposed')

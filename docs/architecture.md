@@ -12,7 +12,7 @@ flowchart LR
         store <--> worker("Web Worker<br/>Leyline + Forge")
         table[TableHost] <--> worker
     end
-    guest([Guest board]) <--> relay[Table relay]
+    guest([Guest board]) <--> relay["Table relay or<br/>Forge Nearby"]
     relay <--> table
     style host fill:#f8fafc,stroke:#94a3b8,color:#334155
     style page fill:#eef2ff,stroke:#818cf8,color:#312e81
@@ -23,7 +23,11 @@ flowchart LR
     style table fill:#4338ca,stroke:#a5b4fc,color:#fff
 ```
 
-Only remote seats use the relay. Each guest also has a local `GreStore`.
+Each guest has a local `GreStore` and starts on the server relay. At a
+host-managed table, [Forge Nearby](adr/010-invite-only-tables.md#forge-nearby)
+can switch one guest to a direct WebRTC connection when both players opt in.
+If the direct link drops, that guest rejoins through the relay.
+
 The host forwards that seat’s messages without passing them through the
 host’s board. Account requests travel separately over [HTTP](http-contract.md).
 
@@ -69,7 +73,7 @@ and [prompt families](adr/006-family-owned-prompt-controls.md).
 | Mode | Connection and lifetime |
 | --- | --- |
 | Solo game or puzzle | [GreSession](../client/src/engine/runtime/gre-session.ts) starts a [browser match](../client/src/engine/worker/browser-match-source.ts), connects it to the store and handles recovery. A puzzle supplies a starting position and objective. |
-| Table host | [TableHost](../client/src/features/table/table-host.ts) runs all seats in one worker. It connects the host’s seat locally and forwards guest frames through the relay. |
+| Table host | [TableHost](../client/src/features/table/table-host.ts) runs all seats in one worker. It connects the host’s seat locally and forwards each guest’s frames over their current connection. |
 | Table guest | [TableGuest](../client/src/features/table/table-guest.ts) connects a [remote source](../client/src/engine/runtime/remote-match-source.ts) to the same store interface. The guest sends answers to the host and asks its engine for card details. |
 | Replay | A [transcript](../client/src/engine/replay/gre-transcript.ts) supplies recorded frames and card metadata. Seeking backwards rebuilds state from earlier frames. Playback needs no live game. |
 

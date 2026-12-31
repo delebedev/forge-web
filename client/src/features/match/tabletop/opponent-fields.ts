@@ -20,9 +20,11 @@ export function createOpponentFields(byId: ById, open: (seat: Scene['seats'][num
           <b id="${prefix}life" data-life></b>
           <span class="seat-identity"><strong data-seat-name></strong><strong class="phone-name"></strong><small></small></span>
         </button>
-        <div class="opponent-markers seat-info" id="${prefix}markers"></div>
-        <button class="zones" type="button"></button>
+        <button class="zones" type="button">
+          <span class="zone-counts"><span class="hand-count"></span><span class="library-count"></span></span>
+        </button>
         <div class="zone-piles" id="${prefix}piles"></div>
+        <div class="opponent-markers seat-info" id="${prefix}markers"></div>
       </div>
       <div class="score">
         <div class="land-row">
@@ -47,6 +49,8 @@ export function createOpponentFields(byId: ById, open: (seat: Scene['seats'][num
       name: el.querySelector<HTMLElement>('[data-seat-name]')!,
       status: el.querySelector<HTMLElement>('small')!,
       zones: el.querySelector<HTMLButtonElement>('.zones')!,
+      handCount: el.querySelector<HTMLElement>('.hand-count')!,
+      libraryCount: el.querySelector<HTMLElement>('.library-count')!,
     }
   }
   return (scene: Scene) => {
@@ -116,7 +120,8 @@ export function createOpponentFields(byId: ById, open: (seat: Scene['seats'][num
       }
       entry.el.toggleAttribute('data-eliminated', !!p.eliminated)
       entry.el.toggleAttribute('data-active', p.isActive)
-      entry.zones.textContent = 'Hand ' + p.handCount
+      entry.handCount.textContent = 'Hand ' + p.handCount
+      entry.libraryCount.textContent = 'Deck ' + p.libraryCount
       entry.zones.setAttribute(
         'aria-label',
         name + ' zones, hand ' + p.handCount + ', library ' + p.libraryCount,

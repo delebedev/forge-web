@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { blockHint, blockTap, blockerFull, dragTargets } from './block-tap'
+import { blockEditHint, blockHint, blockTap, blockerFull, dragTargets } from './block-tap'
 
 type Pair = [number, number]
 const scene = (legal: Pair[], pairs: Pair[]) => ({
@@ -24,6 +24,7 @@ test('a blocker with room for another attacker is selected again and assigned to
   expect(blockerFull(oneBlock, wall)).toBe(false)
   expect(blockTap(oneBlock, null, wall)).toBe('select')
   expect(blockTap(oneBlock, wall, runeclaw)).toEqual([wall, runeclaw])
+  expect(blockEditHint(oneBlock, new Set([wall]))).toBe('Select a blocker to change blocks.')
 })
 
 test('a selected blocker frees one of several blocks by tapping that attacker', () => {
@@ -46,6 +47,7 @@ test('an ordinary blocker is freed by tapping it again', () => {
   const ordinary = scene([[guard, bears]], [[guard, bears]])
   expect(blockerFull(ordinary, guard)).toBe(true)
   expect(blockTap(ordinary, null, guard)).toEqual([guard, bears])
+  expect(blockEditHint(ordinary, new Set([guard]))).toBe('Select a blocker to undo its block.')
   const free = scene(
     [
       [guard, bears],

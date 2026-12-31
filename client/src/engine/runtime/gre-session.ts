@@ -77,6 +77,7 @@ import {
   endCopies,
   trackResume,
 } from './match-copies'
+import { checkLastCopy, stopCopyCheck } from './copy-check'
 import { isHandshakeOnly, savedCopy, savedPlan } from './saved-match-plan'
 import {
   isSaveShort,
@@ -555,6 +556,7 @@ export class GreSessionStore {
     ) {
       throw new Error('Browser match configuration is incomplete')
     }
+    stopCopyCheck('next-game')
     const generation = ++this.browserLaunchGeneration
     if (this.reloadedStart && config.attemptId === this.reloadedStart.attemptId) {
       const { reason } = this.reloadedStart
@@ -1268,6 +1270,7 @@ export class GreSessionStore {
     }
     clock.arm()
     this.browserRecoveryClock = clock
+    stopCopyCheck('next-game')
     const generation = ++this.browserLaunchGeneration
     this.notify()
     let step: 'start' | 'replay' | 'save' = 'start'
@@ -1563,7 +1566,27 @@ export class GreSessionStore {
 
   private keepCopies(engine: BrowserEngine, source: BrowserMatch['source'], rebuilt = false): void {
     if (engine.images) {
-      this.store.saver.copyWith(() => engine.copyMatch(source), rebuilt)
+      const config = this.config
+      this.store.saver.copyWith(
+        () => engine.copyMatch(source),
+        rebuilt,
+        // Not for a page that was told to stop copying while it played.
+        (copy, aiCuts) =>
+          config?.matchId && this.copies()
+            ? void checkLastCopy({
+                config,
+                matchId: config.matchId,
+                copy,
+                end: engine.stand(source),
+                aiCuts,
+                open: () =>
+                  this.browserEngineFactory(
+                    () => {},
+                    () => this.releases.releaseFor(engine.releaseId),
+                  ),
+              })
+            : undefined,
+      )
     } else if (this.copied) {
       const game = this.config && statsId(this.config)
       if (game) {

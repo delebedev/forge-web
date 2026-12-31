@@ -170,6 +170,7 @@ function Gathering({
           table={table}
           connected={link === 'open'}
           hostUnavailable={view.hostUnavailable}
+          nearby={view.nearby}
           session={session}
           onAsk={onAsk}
         />

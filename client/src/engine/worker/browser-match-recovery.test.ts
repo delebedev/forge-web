@@ -1,12 +1,15 @@
 import { expect, it, mock, spyOn } from 'bun:test'
 import {
   AnnotationType,
+  AttackState,
   GameObjectType,
   GREMessageType,
   Visibility,
   ZoneType,
 } from '@engine/generated/gre'
 import { applyGsm, EMPTY_GAME_STATE } from '@engine/state/gre-accumulator'
+import { buildBoardProjection } from '@engine/state/gre-projection'
+import { grantedKeywordRow } from '@engine/testing/granted-keyword-row'
 import { GameReleases } from '@engine/runtime/game-releases'
 import { openPractice } from '@engine/runtime/practice'
 import {
@@ -57,6 +60,25 @@ it('keeps the numeric attachment targets of checkpoints saved before typed links
     { instanceId: 102, attachedTo: 101 },
     { instanceId: 103, attachedTo: 2 },
   ])
+})
+
+it('keeps the presentation-only trample cue out of the saved board comparison', () => {
+  const state = applyGsm(EMPTY_GAME_STATE, {
+    zones: [{ zoneId: 28, type: ZoneType.Battlefield, objectInstanceIds: [101] }],
+    gameObjects: [
+      {
+        instanceId: 101,
+        controllerSeatId: 1,
+        attackState: AttackState.Attacking,
+        attackInfo: { targetId: 2 },
+        uniqueAbilities: [{ id: 50, grpId: grantedKeywordRow('Trample') }],
+      },
+    ],
+  })
+  expect(buildBoardProjection(state, new Map(), false).battlefield[0]?.activeTrample).toBe(true)
+  expect(JSON.parse(fingerprintState(state)).board.battlefield[0]).not.toHaveProperty(
+    'activeTrample',
+  )
 })
 
 /** Recover game's replay of a page's journal. */

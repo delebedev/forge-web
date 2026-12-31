@@ -61,7 +61,13 @@ export async function whileLoadingCopy<T>(game: string, load: () => Promise<T>):
 
 /** Why a game got no more copies. `earlier`: something ended them before this page took the game. */
 type CopiesEnd =
-  'page-died' | 'engine-stopped' | 'not-kept' | 'save-needs-room' | 'return-failed' | 'earlier'
+  | 'page-died'
+  | 'engine-stopped'
+  | 'too-slow'
+  | 'not-kept'
+  | 'save-needs-room'
+  | 'return-failed'
+  | 'earlier'
 
 /** What copying did in one game while this page ran it. */
 type CopyTally = {
@@ -71,13 +77,17 @@ type CopyTally = {
   refusal?: string
   ms: number
   longestMs: number
+  longestTurn: number
+  /** Copies during which the player sent something, and how long they waited. */
+  waits: number
+  waitMs: number
   ended?: CopiesEnd
 }
 let tally: CopyTally | undefined
 
 function tallyOf(game: string): CopyTally {
   if (tally?.game !== game) {
-    tally = { game, taken: 0, refused: 0, ms: 0, longestMs: 0 }
+    tally = { game, taken: 0, refused: 0, ms: 0, longestMs: 0, longestTurn: 0, waits: 0, waitMs: 0 }
   }
   return tally
 }
@@ -93,6 +103,9 @@ export const copyFields = (game: string | undefined) =>
         ...(tally.refusal ? { copy_refusal: tally.refusal.slice(0, 80) } : {}),
         copy_ms: Math.round(tally.ms),
         copy_longest_ms: Math.round(tally.longestMs),
+        copy_longest_turn: tally.longestTurn,
+        copy_waits: tally.waits,
+        copy_wait_ms: Math.round(tally.waitMs),
         ...(tally.ended ? { copies_ended: tally.ended } : {}),
         device_class: deviceClass(),
       }
@@ -121,12 +134,12 @@ export function copiesMatch(match?: GreStartConfig): boolean {
     return false
   }
   const answers = match ? featureGates.forGame(statsId(match)) : featureGates.nextGame()
-  return answers.isOn('match_copies')
+  return answers.isOn('match_copies_2')
 }
 
 /** What an event says of the gate this game started with. */
 export const copiesGate = (game: string | undefined) =>
-  featureGates.forGame(game).field('match_copies')
+  featureGates.forGame(game).field('match_copies_2')
 
 export const trackResume: typeof trackGameResume = (outcome, context, detail) =>
   trackGameResume(outcome, context, { gate: copiesGate(context.statsId), ...detail })
@@ -177,9 +190,12 @@ export async function unpackCopy(
 /** How long nothing may move before a copy: an engine still at work cannot be copied, or not exactly. */
 const CALM_MS = 300
 
+/** A copy that stops the engine for longer is the last of its game: the player waits for each one. */
+const SLOW_MS = 3_000
+
 /** Takes a copy while the player thinks: at the first decision of each turn that leaves the time. */
 export class MatchCopier {
-  private readonly take: () => Promise<EngineCopy | { refused: string }>
+  private readonly take: (begins: () => void) => Promise<EngineCopy | { refused: string }>
   private readonly keep: (copy: EngineCopy) => Promise<void>
   private readonly game: string
   private timer: ReturnType<typeof setTimeout> | undefined
@@ -187,11 +203,14 @@ export class MatchCopier {
   private turn: number
   private copiedTurn = -1
   private copying = false
+  /** The player's first message while the engine stands still. */
+  private sentAt: number | undefined
   private stopped = false
 
   constructor(
     game: string,
-    take: () => Promise<EngineCopy | { refused: string }>,
+    /** Calls `begins` when the engine's turn comes, if the copy first waits behind other work. */
+    take: (begins: () => void) => Promise<EngineCopy | { refused: string }>,
     /** Rejects when copies cannot be kept: the copier then stops. */
     keep: (copy: EngineCopy) => Promise<void>,
     /** Where a match that was rebuilt stands. */
@@ -214,6 +233,9 @@ export class MatchCopier {
 
   sent(): void {
     this.deciding = false
+    if (this.copying) {
+      this.sentAt ??= performance.now()
+    }
     clearTimeout(this.timer)
   }
 
@@ -231,22 +253,35 @@ export class MatchCopier {
 
   private async copy(): Promise<void> {
     this.copying = true
+    this.sentAt = undefined
     const turn = this.turn
     const ended = markCopy(this.game)
     let taken = false
     const count = tallyOf(this.game)
-    const startedAt = performance.now()
+    let startedAt = performance.now()
     try {
-      const copy = await this.take()
+      const copy = await this.take(() => (startedAt = performance.now()))
       taken = true
-      const ms = performance.now() - startedAt
+      const endedAt = performance.now()
+      const ms = endedAt - startedAt
       count.ms += ms
-      count.longestMs = Math.max(count.longestMs, ms)
+      if (ms > count.longestMs) {
+        count.longestMs = ms
+        count.longestTurn = turn
+      }
+      if (this.sentAt !== undefined) {
+        count.waits++
+        count.waitMs += endedAt - this.sentAt
+      }
       if ('refused' in copy) {
         count.refused++
         count.refusal = copy.refused
       } else {
         count.taken++
+      }
+      if (ms > SLOW_MS) {
+        this.stop()
+        endCopies(this.game, 'too-slow')
       }
       if ('image' in copy && !this.stopped) {
         await this.keep(copy)

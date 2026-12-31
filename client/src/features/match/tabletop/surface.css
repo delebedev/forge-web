@@ -152,6 +152,9 @@ h1 { font-size:var(--decision-size); line-height:1.12; letter-spacing:-.035em; f
   fill:color-mix(in srgb,currentColor 70%,var(--ink)); stroke-width:.8; stroke-linejoin:round;
   filter:drop-shadow(0 0 3px currentColor);
 }
+.arrow[data-kind=trample] .stem { stroke-dasharray:5 5 }
+.arrow[data-kind=trample] .halo { opacity:.22 }
+.arrow[data-kind=trample] .tip { fill:none; stroke-width:1.6 }
 .row,#choices,#hand { justify-content:center; gap:1.7%; padding:0 2.8%; position:relative }
 [data-id] { display:block; position:relative; touch-action:none; flex:none }
 .tile {
@@ -177,9 +180,10 @@ h1 { font-size:var(--decision-size); line-height:1.12; letter-spacing:-.035em; f
 }
 .stats .hurt { color:var(--damage) }
 .stats .changed { color:var(--available) }
-#attackers button:not(.paired)::after {
+#attackers button[data-unblocked]:not([data-lane-clipped])::after {
   position:absolute; content:''; width:18px; height:10px; left:calc(50% - 9px); bottom:-16px;
   background:var(--warm); clip-path:polygon(0 0,50% 58%,100% 0,100% 37%,50% 100%,0 37%);
+  @media(max-height:740px) { height:8px; bottom:-12px }
 }
 &:is([data-phase=done],[data-dragging]) #attackers button::after { display:none }
 .row .paired .tile { box-shadow:0 0 0 1.5px var(--warm),0 5px 15px #0005 }
@@ -251,7 +255,6 @@ dialog p { font-size:var(--body-size); line-height:1.32; margin:12px 0 15px; whi
   #game { grid-template-rows:52px minmax(0,1fr) 15dvh 70px }
   #field { grid-template-rows:15% 29% 12% 27% 17% }
   .row .tile,#choices .tile { grid-template-rows:minmax(0,1fr) 23px }
-  #attackers button:not(.paired)::after { height:8px; bottom:-12px }
 }
 @media(max-width:385px) {
   #mode { font-size:12px }
@@ -406,7 +409,7 @@ dialog p { font-size:var(--body-size); line-height:1.32; margin:12px 0 15px; whi
 &[data-active=self] .seat.enemy b { border-color:var(--line) }
 &[data-active=self] #player b { border-color:var(--warm) }
 
-&[data-phase=attack] #blockers button.attacking::after {
+&[data-phase=attack] #blockers button.attacking:not([data-lane-clipped])::after {
   content:''; position:absolute; left:calc(50% - 9px); top:-31px; width:18px; height:10px;
   background:var(--warm); clip-path:polygon(50% 0,100% 54%,100% 100%,50% 44%,0 100%,0 54%);
 }
@@ -536,7 +539,11 @@ dialog p { font-size:var(--body-size); line-height:1.32; margin:12px 0 15px; whi
     border-radius:var(--radius); background:var(--stock); border:1px solid var(--line); box-shadow:0 10px 24px #0004;
   }
   #plays[data-expanded] #play-lines { overflow:auto; overscroll-behavior:contain; scrollbar-width:thin }
-  #plays[data-combat] #play-lines { flex-direction:column; color:var(--ink) }
+  #plays[data-combat] #play-lines {
+    flex-direction:column; color:var(--ink); overflow:auto; overscroll-behavior:contain; scrollbar-width:thin;
+  }
+  #plays[data-combat] #play-lines p { flex:none }
+  #plays[data-combat] #play-lines p[data-settled] { color:var(--secondary) }
   #plays[data-combat] #play-tools { display:none }
   @media (max-width:1279px) { #play-tools #play-recap { display:none } }
   #game [data-piece]:focus-visible { outline:2px solid var(--chosen); outline-offset:4px }

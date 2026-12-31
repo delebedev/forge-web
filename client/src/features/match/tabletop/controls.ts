@@ -1,5 +1,6 @@
+import type { BoardLayout } from './wide-table'
 import { markTarget } from './pieces'
-import { blockHint } from './block-tap'
+import { blockEditHint, blockHint } from './block-tap'
 import { type ById, escape, icon } from './dom'
 import { opponentName, seatName, type Scene } from './projection'
 import type { Card } from './cards'
@@ -10,7 +11,7 @@ type Context = {
   selected: number | null
   looking: boolean
   viewingBoard: boolean
-  layout: string
+  layout: BoardLayout
   front: boolean
   find: (id: number) => Card
 }
@@ -339,7 +340,8 @@ export function drawControls(
     }
   }
 
-  const n = new Set(scene.pairs.map(([from]) => from)).size
+  const assigned = new Set(scene.pairs.map(([from]) => from))
+  const n = assigned.size
   const reach = !desktop
   if (scene.phase === 'choice') {
     byId('headline').textContent = scene.source || 'Choose'
@@ -359,7 +361,7 @@ export function drawControls(
     }
     display(
       'Declare blockers',
-      '',
+      blockEditHint(scene, assigned),
       n ? 'Block with ' + n : 'No blocks',
       '',
       scene.canSubmit,
@@ -461,19 +463,12 @@ export function openingControls(byId: ById, body: HTMLElement, mode: 'off' | 'fr
   }
 }
 
-export function arrangeFooter(
-  byId: ById,
-  body: HTMLElement,
-  scene: Scene,
-  wide: boolean,
-  landscape: boolean,
-) {
+export function arrangeFooter(byId: ById, body: HTMLElement, scene: Scene, layout: BoardLayout) {
   // Automatic steps have no controls of their own. Keep the last decision's
   // geometry until we know which controls the next decision actually needs.
   const compact =
     !scene.notice &&
-    !wide &&
-    !landscape &&
+    layout === 'reach' &&
     (scene.phase === 'watch'
       ? body.dataset['footer'] === 'compact'
       : scene.phase === 'priority' && !scene.stack.length)
@@ -481,9 +476,11 @@ export function arrangeFooter(
   const player = byId('player')
   const zones = byId('own-zones')
   const look = byId('look')
-  const inRail = wide && body.dataset['deal'] !== 'front'
+  const inRail = layout === 'table' && body.dataset['deal'] !== 'front'
   const normalHost = compact ? 'decision' : inRail ? 'pod-seat' : 'near'
-  const host = byId(landscape && body.dataset['deal'] !== 'front' ? 'near-hud' : normalHost)
+  const host = byId(
+    layout === 'landscape' && body.dataset['deal'] !== 'front' ? 'near-hud' : normalHost,
+  )
   if (player.parentElement !== host) {
     host.prepend(player)
     host.append(zones, look)
