@@ -258,8 +258,8 @@ players with both. Leave `table_role` out of solo figures: a table sends no laun
   which table it was, who else played, or the stored game's id.
 - `table_size` comes only from the host, whose page knows it. No deck is sent.
 - `game-complete` is sent once per player: at the end, or when that player is out while others play on.
-- A guest who rejoins sends nothing again. After a reload in the middle of a game the page sends nothing more
-  about that game, so it stays unfinished for that guest.
+- A guest's game counts at its first board. The tab remembers that, so a guest who rejoins or reloads in the
+  middle of a game sends nothing again; after a reload that game stays unfinished for them.
 - The relay's `Table game started` counts the same games. Never add the two.
 - A first game at a table can create the browser's device id, so a later public visit there does not say `new_device`.
 

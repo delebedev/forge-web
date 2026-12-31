@@ -7,7 +7,7 @@ export type GreStartConfig = {
   execution?: 'browser'
   /** A table or position: no statistics but a table's (`tableRole`), saves or error reports, and no recording but a table host's. */
   privateMatch?: boolean
-  /** A table's game that this page saw start, so statistics count it. */
+  /** A table's game that statistics count here; a guest's reload leaves it out, since its first page counted it. */
   tableRole?: TableRole
   /** The seats people play at a table. Only the host's page sets it, and it records the game for all of them. */
   people?: number[]

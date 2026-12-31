@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, jest, spyOn, test } from 'bun:test'
+import { afterEach, beforeEach, expect, jest, mock, spyOn, test } from 'bun:test'
 import { GameHealthInputSchema } from '@contract/game-health'
 import {
   TABLE_CLOSE,
@@ -10,6 +10,7 @@ import { gameHealth } from '@engine/runtime/game-health'
 import { greStore } from '@engine/runtime/gre-store'
 import { RemoteMatchSource } from '@engine/runtime/remote-match-source'
 import {
+  ActionType,
   GREMessageType,
   MatchScope,
   PlayerStatus,
@@ -19,6 +20,8 @@ import {
 } from '@engine/generated/gre'
 import { fullGameState } from '@engine/testing/gre-test-frames'
 import { BrowserDeckRejected, BrowserEngineFailure } from '@engine/worker/browser-engine'
+import { track } from '@shared/observability/analytics'
+import * as privatePath from '@shared/observability/private-path'
 import { TableHealth } from './table-health'
 import type { HostEngine } from './table-host'
 import { tablePacketBytes } from './table-link'
@@ -558,21 +561,71 @@ test("a wait at a table ends with the game's next message, and lasts over a rejo
   expect(sent.at(-1)).toMatchObject({ event: 'game.ended', max_wait_ms: 2000 })
 })
 
-test('a guest’s game counts in statistics where it started, not again after a reload', () => {
+test('a guest’s game counts in statistics at its first board, not again after a reload', () => {
   const connect = spyOn(greStore, 'connectSource').mockImplementation(() => {})
   const role = () => connect.mock.calls.at(-1)![1].tableRole
+  const game = 'browser-11111111-89ab-4def-8123-456789abcdef'
   try {
     open()
     Socket.last.say(table(GUEST, 'starting'))
-    Socket.last.play(1)
+    room.dispose()
+
+    // Reloaded during the deal: the first board comes to a page that never saw the start.
+    open()
+    Socket.last.say(table(GUEST, 'playing'))
+    Socket.last.play(1, game)
     expect(role()).toBe('guest')
     room.dispose()
 
     open()
     Socket.last.say(table(GUEST, 'playing'))
-    Socket.last.play(1)
+    Socket.last.play(1, game)
     expect(role()).toBeUndefined()
+
+    Socket.last.play(2, 'browser-22222222-89ab-4def-8123-456789abcdef')
+    expect(role()).toBe('guest')
   } finally {
     connect.mockRestore()
   }
+})
+
+test('a table page sends each player’s own game to statistics and nothing else', async () => {
+  const path = { ...privatePath }
+  const page = globalThis as { umami?: unknown }
+  const events: [string, Record<string, unknown>][] = []
+  const playThrough = () => {
+    const { events } = greStore as unknown as { events: { emit(...event: unknown[]): void } }
+    events.emit('actionSent', ActionType.Cast)
+    finish()
+    track('deck-paste')
+  }
+  await mock.module('@shared/observability/private-path', () => ({
+    ...path,
+    privateDocument: true,
+  }))
+  page.umami = {
+    track: (name: string, data: Record<string, unknown>) => void events.push([name, data]),
+    identify: () => undefined,
+  }
+  try {
+    await hostPlaying()
+    playThrough()
+    room.dispose()
+    open()
+    Socket.last.say(table(GUEST, 'starting'))
+    Socket.last.play(1, 'browser-33333333-89ab-4def-8123-456789abcdef')
+    playThrough()
+  } finally {
+    delete page.umami
+    await mock.module('@shared/observability/private-path', () => path)
+  }
+  expect(events.map(([name, data]) => [name, data['table_role']])).toEqual(
+    ['host', 'guest'].flatMap((role) =>
+      ['game-start', 'game-first-action', 'game-complete'].map((name) => [name, role]),
+    ),
+  )
+  const [host, guest] = [events[0]![1], events[3]![1]]
+  expect([host['table_size'], guest['table_size']]).toEqual([2, undefined])
+  expect(guest['match_id']).not.toBe(host['match_id'])
+  expect(JSON.stringify(events)).not.toContain('browser-3')
 })
