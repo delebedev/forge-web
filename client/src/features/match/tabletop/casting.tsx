@@ -203,7 +203,9 @@ function spellVersions(source: Card, { view, controls, note }: CastProps): Versi
             ? mode.label + ' · Additional cost ' + mode.additionalCost
             : mode.label,
         title: mode.weight
-          ? mode.weight + ' paws'
+          ? mode.weight === 1
+            ? '1 paw'
+            : mode.weight + ' paws'
           : (named?.[1] ?? (mode.additionalCost ? '' : 'Mode ' + (i + 1))),
         face: mode.rulesText
           ? withRules(face, named && !mode.weight ? named[2]! : mode.rulesText)
@@ -328,7 +330,7 @@ export function CastSheet({
     versions.every((v) => v.offer?.ability || v.option?.modalOptions.length)
   return (
     <Decision
-      besideBoard={effects || !!either || !!actions}
+      besideBoard={(effects && !mode) || !!either || !!actions}
       family={cast?.view.kind}
       label={menu ? 'Choose an action for ' + source.name : undefined}
       heading={heading}
