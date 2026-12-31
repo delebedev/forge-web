@@ -23,18 +23,19 @@
 }
 
 @media (pointer: coarse) and (orientation: landscape) and (max-height: 500px) {
-  header.header.playHeader {
+  header.header {
     height: auto;
     min-height: 0;
-    padding: var(--public-safe-top) var(--play-right) 0 var(--play-left);
+    padding: var(--public-safe-top) var(--lobby-right) 0 var(--lobby-left);
     column-gap: 12px;
   }
 
-  .playHeader .navigation { min-height: 44px; gap: clamp(12px, 3vw, 24px); }
-  .playHeader .navigation a { min-width: 44px; justify-items: center; }
-  .playHeader :global(.site-brand) span, .playHeader .wide { display: none; }
-  .playHeader .compact { display: contents; }
-  .playHeader .compact > * { padding: 10px 20px; }
-  .playHeader .utilities { gap: 12px; }
-  .playHeader .utilities :is(button, a) { min-height: 44px; }
+  .header .navigation { min-height: 44px; gap: clamp(12px, 3vw, 24px); }
+  .header .navigation a { min-width: 44px; justify-items: center; }
+  .header :global(.site-brand) span, .header .wide { display: none; }
+  .compact, .header .landscapeFriend { display: contents; }
+  .compact > * { padding: 10px 20px; }
+  .menuFriend { display: none; }
+  .header .utilities { gap: 12px; }
+  .header .utilities :is(button, a) { min-height: 44px; }
 }

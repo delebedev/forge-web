@@ -86,6 +86,7 @@ export function MatchResult({
 }) {
   const outcome = board.outcome
   const outcomeDialogRef = useRef<HTMLDialogElement>(null)
+  const isPuzzle = Boolean(puzzle)
   const { settled, settle } = presentation
   const writingFeedback = useFeedbackOpen()
   const resumeOfferOpen =
@@ -96,16 +97,23 @@ export function MatchResult({
     ) != null
   useEffect(() => {
     const dialog = outcomeDialogRef.current
-    if (!dialog || puzzle || writingFeedback || resumeOfferOpen) {
+    if (!dialog || writingFeedback || resumeOfferOpen) {
       return
     }
+    const heading = dialog.querySelector('h2')
+    if (isPuzzle) {
+      heading?.focus({ preventScroll: true })
+      return
+    }
+    // Give the result focus without selecting a follow-up action.
+    heading?.setAttribute('autofocus', '')
     dialog.showModal()
     return () => {
       if (dialog.open) {
         dialog.close()
       }
     }
-  }, [outcome, inspecting, writingFeedback, resumeOfferOpen, puzzle])
+  }, [outcome, inspecting, writingFeedback, resumeOfferOpen, isPuzzle])
   if (!outcome || resumeOfferOpen) {
     return null
   }
@@ -161,7 +169,9 @@ export function MatchResult({
       <div className={styles.body}>
         <div className={styles.story}>
           <div className={styles.label}>{puzzle?.label ?? gameLabel(board)}</div>
-          <h2 id="match-outcome">{title}</h2>
+          <h2 id="match-outcome" tabIndex={-1}>
+            {title}
+          </h2>
           {detail && <p id="match-outcome-detail">{detail}</p>}
           {puzzle?.progress && <div className={styles.progress}>{puzzle.progress}</div>}
           {totals && (
@@ -187,7 +197,7 @@ export function MatchResult({
             <>
               {outcomeExtra}
               {onBackToPlay && onPlayAgain && (
-                <button autoFocus type="button" onClick={onBackToPlay}>
+                <button type="button" onClick={onBackToPlay}>
                   {backLabel}
                 </button>
               )}

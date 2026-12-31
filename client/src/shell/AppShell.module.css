@@ -52,18 +52,21 @@
 .lobby .shellContent { border: 0; border-radius: 0; box-shadow: none; background: none; overflow: auto; scrollbar-color: #676b61 var(--public-bg); scrollbar-width: thin; }
 
 @media (pointer: coarse) and (orientation: landscape) and (max-height: 500px) {
-  .playSetup {
-    --play-gutter: 14px;
-    --play-left: calc(var(--play-gutter) + env(safe-area-inset-left, 0px));
-    --play-right: calc(var(--play-gutter) + env(safe-area-inset-right, 0px));
+  .shell.lobby {
+    --lobby-left: calc(14px + env(safe-area-inset-left, 0px));
+    --lobby-right: calc(14px + env(safe-area-inset-right, 0px));
     height: var(--app-viewport-height, 100dvh);
     grid-template-rows: auto minmax(0, 1fr);
+  }
+
+  .lobby .shellContent {
+    padding-inline: var(--lobby-left) var(--lobby-right);
   }
 
   .playSetup .shellContent {
     display: flex;
     flex-direction: column;
     overflow: hidden;
-    padding: 0 var(--play-right) env(safe-area-inset-bottom, 0px) var(--play-left);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
   }
 }

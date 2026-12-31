@@ -9,6 +9,7 @@ import { THINKING_LABEL, THINKING_SHOW_AFTER_MS } from '@features/match/board/op
 import { keptOpeningIn } from '@features/match/board/FriendOpeningWait'
 import { TablePeopleContext } from '@features/match/people'
 import { Board } from '@features/match/tabletop/Board'
+import { PuzzleActions } from '@features/challenges/PuzzleResult'
 import { BoardStory, FixtureControls } from './BoardStory'
 import {
   interruptedBoard,
@@ -74,7 +75,9 @@ export const MatchOutcome: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     const dialog = within(await canvas.findByRole('dialog', undefined, { timeout: 10_000 }))
-    await waitFor(() => expect(dialog.getByRole('button', { name: 'Back to Play' })).toHaveFocus())
+    await waitFor(() => expect(dialog.getByRole('heading', { name: 'Victory' })).toHaveFocus())
+    await userEvent.tab()
+    await expect(dialog.getByRole('button', { name: 'Back to Play' })).toHaveFocus()
     await userEvent.tab()
     await waitFor(() =>
       expect(dialog.getByRole('button', { name: 'View battlefield' })).toHaveFocus(),
@@ -85,12 +88,39 @@ export const MatchOutcome: Story = {
   name: 'Match outcome',
   args: { board: outcomeBoard() },
   parameters: {
+    modes: { iphone: { deviceProfile: 'iphone', viewport: { width: 874, height: 402 } } },
     docs: {
       description: {
         story:
           'Does the terminal result take focus, stay readable over the board, and keep both next actions inside the modal focus loop?',
       },
     },
+  },
+}
+
+export const PuzzleOutcome: Story = {
+  args: {
+    board: outcomeBoard(),
+    puzzleResult: {
+      label: 'Puzzle',
+      detail: 'You won this turn.',
+      actions: (
+        <PuzzleActions
+          solved
+          next={{ name: 'Open Mana' }}
+          home="/puzzles"
+          onNavigate={fn()}
+          onNext={fn()}
+          onRetry={fn()}
+        />
+      ),
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const result = within(await within(canvasElement).findByRole('dialog', { name: 'Solved' }))
+    await waitFor(() => expect(result.getByRole('heading', { name: 'Solved' })).toHaveFocus())
+    await userEvent.tab()
+    await expect(result.getByRole('link', { name: 'Puzzles' })).toHaveFocus()
   },
 }
 

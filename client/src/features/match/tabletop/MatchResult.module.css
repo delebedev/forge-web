@@ -28,6 +28,7 @@
   font:700 clamp(50px,4.65vw,90px)/1.25 "Libre Baskerville",Georgia,serif;
   margin:.16em 0;letter-spacing:-.05em;text-wrap:balance;transform-origin:0 60%;
 }
+.story h2:focus {outline:none}
 .story p {font-size:clamp(17px,1.35vw,25px);line-height:1.5;max-width:35ch;text-wrap:pretty;margin:0;color:#eeeef0}
 .totals {display:flex;margin:clamp(20px,2vw,36px) 0 0;flex-wrap:wrap;row-gap:12px}
 .totals div {display:flex;flex-direction:column;min-width:0;max-width:32%;padding-right:1.45vw}
