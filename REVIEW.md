@@ -28,10 +28,16 @@ file and line and the smallest fix. If you find none, say so.
   offered choices before acting, unsupported prompts remain visible, and late
   work leaves successor prompts intact. For shared lifetime changes, check
   source, expiry, rejection, and publication tests. [Prompt controls](docs/adr/006-family-owned-prompt-controls.md)
-- **Compatibility and persistence.** Check that an open tab with the previous
-  page code can still use the new worker. Trace both sides of each changed
-  codec or HTTP contract, including the shared Zod schemas. Require a new
-  migration for schema changes and preserve applied migrations.
+- **Compatibility and persistence.** Follow [Cutovers](AGENTS.md#setup). A wrong
+  or stale label, heading, or similar minor, temporary issue in a game, tab, or
+  table still on the previous version is not a finding. Do not ask for version
+  checks or compatibility code for it.
+  Block on a lost or broken game, a lost save, a wrong move sent for a player,
+  or an open tab the new worker cannot serve. Trace both sides of each changed
+  codec or HTTP contract, including shared Zod schemas, and block on breaks.
+  Require a new migration for schema changes and preserve applied migrations.
+  Suggest the smallest fix: use a clean cutover if it suffices; don't ask for a
+  new capability across layers if a simpler fix exists.
   [HTTP contract](docs/http-contract.md) · [Migrations](docs/database-migrations.md)
 - **Privacy.** Check tracking, logging and replay changes against [where a signal goes](docs/signals.md)
   and the [observability rules](client/src/shared/observability/AGENTS.md).
