@@ -36,6 +36,16 @@ const SLOW = {
   hidden: false,
   match_id: FAILED.match_id,
 }
+const { game_type: _type, ...BROWSER } = PAGE
+const PAIR = {
+  event: 'nearby.pair',
+  ...BROWSER,
+  elapsed_ms: 9000,
+  role: 'guest',
+  purpose: 'join',
+  scanned: true,
+  result: 'timeout',
+}
 const ENDED = { event: 'game.ended', ...PAGE, result: 'conceded', turn: 9, max_wait_ms: 1500 }
 
 let info: ReturnType<typeof spyOn<Logger, 'info'>>
@@ -72,11 +82,10 @@ test('each message is one INFO line with its own fields', async () => {
   const server = testServer()
   stop = server.stop
   info.mockClear()
-  const { game_type: _type, ...browser } = PAGE
-  const deck = { ...browser, event: 'deck.import', result: 'broke', reason: 'checker_failed' }
-  const unsupported = { ...browser, event: 'browser.unsupported', capability: 'wasm-gc' }
+  const deck = { ...BROWSER, event: 'deck.import', result: 'broke', reason: 'checker_failed' }
+  const unsupported = { ...BROWSER, event: 'browser.unsupported', capability: 'wasm-gc' }
   const vanished = { ...PAGE, event: 'game.vanished' }
-  for (const message of [READY, FAILED, ENDED, SLOW, vanished, deck, unsupported]) {
+  for (const message of [READY, FAILED, ENDED, SLOW, vanished, deck, unsupported, PAIR]) {
     expect((await server.post('/api/game-health', message)).status).toBe(204)
   }
   expect(info.mock.calls).toEqual([
@@ -87,6 +96,7 @@ test('each message is one INFO line with its own fields', async () => {
     ['Game vanished', vanished],
     ['Deck import', deck],
     ['Browser unsupported', unsupported],
+    ['Nearby pairing', PAIR],
   ])
 })
 
@@ -146,6 +156,8 @@ test('an unknown field or value, a missing field or an oversized body writes no 
     { ...FAILED, account_id: 'p1' },
     { ...FAILED, device_id: 'p1' },
     { ...READY, event: 'game.left' },
+    { ...READY, route: '10.0.0.4' },
+    ...['invite', 'sdp', 'device_id', 'match_id'].map((field) => ({ ...PAIR, [field]: 'x' })),
     { ...READY, browser: 'Netscape' },
     { ...READY, browser_version: '18" event="x' },
     { ...READY, page_release: 'abcdef1\nforged' },
@@ -251,49 +263,4 @@ test('the state line has the free disk and what the host can still give out', ()
     memory_free_mb: 6265,
   })
   expect(freeMemoryMb(join(directory, 'absent'))).toBeUndefined()
-})
-
-test('Nearby logs only bounded outcomes and rejects identifiers or arbitrary fields', async () => {
-  const post = serve()
-  const { game_type: _type, ...browser } = PAGE
-  const common = { ...browser, elapsed_ms: 100, offline: true, offline_shell: true }
-  const pair = {
-    event: 'nearby.pair',
-    role: 'guest',
-    purpose: 'return',
-    scanned: true,
-    result: 'connected',
-  }
-  for (const detail of [
-    pair,
-    { event: 'nearby.prepare', result: 'ready' },
-    { event: 'nearby.scan', result: 'camera' },
-    { event: 'nearby.upgrade', result: 'fallback' },
-    {
-      event: 'nearby.seat',
-      result: 'seated',
-      purpose: 'reconnect',
-      previous: 'direct',
-      route: 'forwarded',
-    },
-    { event: 'nearby.drop', route: 'direct' },
-    { event: 'nearby.play', result: 'board', resumed: true, route: 'direct' },
-  ]) {
-    const message = { ...common, ...detail }
-    expect(await post(message)).toBe(204)
-    expect(info.mock.calls.at(-1)?.[1]).toEqual(message)
-  }
-  for (const extra of [
-    { invite: 'reject' },
-    { sdp: 'reject' },
-    { account_id: 'reject' },
-    { device_id: FAILED.device_id },
-    { match_id: FAILED.match_id },
-    { elapsed_ms: 3_600_001 },
-    { result: 'unexpected' },
-    { gates: {} },
-  ]) {
-    expect(await post({ ...common, ...pair, ...extra })).toBe(400)
-  }
-  expect(info).toHaveBeenCalledTimes(7)
 })

@@ -27,7 +27,7 @@ two, and Umami needs one that shows how people get on over weeks, attempt by att
 ## Rules for all of them
 
 - Play comes first. Send in the background, never in the path of a decision, never retry in a loop,
-  and drop the message if sending fails, except for the [Nearby queue](#nearby).
+  and drop the message if sending fails.
 - One message for an outcome, not one for each step. A fault that repeats on a page is sent once.
 - A logged health message carries no account, device, visit, deck or address, with two exceptions.
   `game.failed` and `game.slow` may carry the stored game's id, so the game can be opened.
@@ -163,32 +163,27 @@ At a table each person's page sends its own messages, so four people at one tabl
 - No failure: a connection that comes back, a restart the table survives, a table its host closes, a
   game its host stops, an old invite, a full table, and anything that happens in the lobby.
 - `max_wait_ms` ends with the game's next message, since the next decision may be another person's.
+- `route` is how a guest's page reaches the host: `direct` between the two browsers, or `forwarded` by
+  our server. Every game message of a guest at a table its host's browser owns has the latest one.
+  `game.ready` by `route` is the share of direct play, and `game.failed` by `route` compares how often
+  each breaks.
 
 ## Nearby
 
-Use these production health outcomes to diagnose pairing, transport and recovery by release,
-browser and OS. Each carries elapsed_ms (capped at an hour), offline (browser connectivity hint)
-and offline_shell (loaded from the saved shell). A local network can look online without internet.
-The [short queue](adr/026-offline-nearby-health.md) can delay delivery. Use a full day of data.
+These say where a guest gets stuck on the way to a seat. Each has `elapsed_ms`, at most an hour.
 
-- `nearby.prepare` counts attempts to save or refresh offline files. `nearby.scan` counts
-  ordinary QR invitations read in Forge, cancelled or blocked by the camera.
-- `nearby.pair` counts each side of a two-way exchange once. Split by role and join or return.
-  `scanned` means the reader assembled a complete code. Connected means the page took the
-  channel. Compare guest connections with guest attempts, including timeouts and cancellations.
-- `nearby.upgrade` counts guest attempts to switch from forwarding. Direct requires the
-  acknowledged switch, fallback keeps forwarding, interrupted requires a new connection or
-  means the page closed the route. A guest who never tried contributes no upgrade.
-- `nearby.seat` counts a guest's confirmed seat, failure or departure while waiting. Join
-  is a new ticket, return opens a saved one, reconnect retries on the same page. Time starts
-  when opening the guest link or losing the previous connection. Pairing has its own timer.
-- `nearby.drop` counts a connected guest entering retry, once per interruption, with time
-  since admission. Compare seated reconnects with drops and group by previous and new route.
-  A page that disappears may send no outcome. A gap does not establish abandonment.
-- `nearby.play` counts each guest board shown and its first non-pass action, including rematches.
-  Divide direct boards by all boards to see how often guests actually play directly. Time runs
-  from link opening or interruption, and from the deal for a rematch. A return to an active
-  game sets resumed. A seated guest who never sees the board sends no board outcome.
+- `nearby.pair`: one side of a two-way scan ended, so a scan that works sends one from each `role`.
+  `purpose` is `join` or `return`. `scanned` means that this side read the other's whole code, and
+  `connected` that the table took the connection. Closing the scanner is `cancelled`.
+- `nearby.seat`: a guest's wait for their seat ended, `seated`, `failed` or `left`. `purpose` is `join`
+  for a new seat, `return` for a saved one on a fresh page, and `reconnect` after this page lost its
+  connection, with the lost route as `previous`. `in_game` tells a running game from a lobby. A reload
+  during the wait is a `left`, then a `return`. `failed` includes an old invite and a full table.
+- `nearby.upgrade`: a guest's try to go from forwarded to direct ended. `fallback` keeps the forwarded
+  route, `interrupted` lost it during the switch. No message says that a guest never tried.
 
-Seat and play cover all host-owned tables, including forwarded guests. These are aggregate
-comparisons. There is no key to join players, exchanges, games or sessions across reports.
+From a seat to the first move, read the [guest's game](analytics.md#games-at-a-table) in Umami:
+`game-start` is the first board and `game-first-action` the first move.
+
+A message sent without internet is lost, like every other. Pairing and play in a room with no
+internet are therefore not counted. The messages have no key that joins two of them.

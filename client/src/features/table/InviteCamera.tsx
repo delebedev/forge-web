@@ -27,6 +27,7 @@ export function InviteCamera({
     if (!target) {
       return 'Scan a Forge invite from this site.'
     }
+    onClose()
     onJoin(target)
     return undefined
   })

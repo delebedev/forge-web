@@ -23,12 +23,10 @@ export function nearbyOfflineBuild(): Plugin {
         throw new Error('Nearby offline build requires index.html')
       }
       // A deferred third-party script can hold up the app when a Wi-Fi network has no internet.
-      const source = String(index.source)
-        .replace('<html ', '<html data-nearby-shell ')
-        .replace(
-          /<script\b[^>]*\bsrc="(?:https:\/\/a\.forgeweb\.app\/|\/analytics-filter\.js)[^"]*"[^>]*><\/script>/g,
-          '',
-        )
+      const source = String(index.source).replace(
+        /<script\b[^>]*\bsrc="(?:https:\/\/a\.forgeweb\.app\/|\/analytics-filter\.js)[^"]*"[^>]*><\/script>/g,
+        '',
+      )
       const hash = createHash('sha256').update(source).digest('hex').slice(0, 16)
       const shell = `assets/nearby-shell-${hash}.html`
       const assets = Object.keys(bundle)

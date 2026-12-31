@@ -364,31 +364,32 @@ export class GameAnalytics implements Required<
   }
 
   actionSent(actionType: number): void {
-    if (actionType === ActionType.Pass || (!this.tableGame && this.firstAction)) {
-      return
-    }
-    gameHealth.play(this.game?.statsId, 'action')
     if (this.tableGame) {
-      if (!this.tableGame.acted) {
+      if (!this.tableGame.acted && actionType !== ActionType.Pass) {
         this.tableGame.acted = true
         trackGameFirstAction({ ...this.tableGame.context, actionType })
       }
       return
     }
-    if (this.challengeId) {
+    if (this.challengeId && !this.firstAction && actionType !== ActionType.Pass) {
       this.firstAction = true
       telemetry.track('challenge_first_action', this.challengeId, { actionType })
       return
     }
-    const game = this.gameContext
-    if (!game || game.mode !== 'play' || game.gameType === 'puzzle' || !this.matchId) {
+    if (
+      actionType === ActionType.Pass ||
+      this.firstAction ||
+      this.gameContext?.mode !== 'play' ||
+      this.gameContext.gameType === 'puzzle' ||
+      !this.matchId
+    ) {
       return
     }
     this.firstAction = true
     trackGameFirstAction({
-      ...game,
+      ...this.gameContext,
       actionType,
-      gate: copiesGate(game.statsId),
+      gate: copiesGate(this.gameContext.statsId),
     })
   }
 

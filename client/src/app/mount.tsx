@@ -1,5 +1,4 @@
 import { ErrorBoundary } from '@sentry/react'
-import { watchNearbyReports } from '@engine/runtime/nearby-health'
 import { greStore } from '@engine/runtime/gre-store'
 import { setReportingContext } from '@shared/observability/reporting'
 import { createRoot } from 'react-dom/client'
@@ -19,7 +18,6 @@ installRoutes(resolveRoute, updateOnMove)
 /** One React root for the whole app. */
 export function mountApp(target: HTMLElement): void {
   featureGates.settle()
-  watchNearbyReports()
   const updateReportingContext = () => setReportingContext(greStore.reportingContext())
   updateReportingContext()
   greStore.subscribe(updateReportingContext)

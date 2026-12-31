@@ -97,7 +97,9 @@ export class TableRoom implements TableSession {
       },
       page,
     )
-    this.health.play = this.link instanceof OwnedLink ? this.link.health.play : undefined
+    if (this.link instanceof OwnedLink) {
+      this.health.link = this.link
+    }
     if (this.link instanceof OwnedLink && cameraPairingSupported()) {
       const saved = savedGuest()
       if (saved?.code === code && saved.as === as) {

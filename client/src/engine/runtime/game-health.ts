@@ -35,12 +35,14 @@ export type GameSize = { seats: number; people: number }
  * Recover game. A guest learns the stored game's id only once the host deals them in.
  */
 export type HealthGame = {
-  play?: (result: 'board' | 'action') => void
   statsId?: string | undefined
   matchId?: string | undefined
   gameType: string
   size: GameSize | undefined
+  /** A table's connection, read when a message is sent: a guest's route can change mid-game. */
+  link?: { readonly route?: GuestRoute } | undefined
 }
+export type GuestRoute = 'direct' | 'forwarded'
 
 /** The release on which this tab last lost a game; a reload keeps it. */
 const LOST_ON = 'forgeweb:health:lost-on'
@@ -83,7 +85,7 @@ export function sendGameHealth(
   }
 }
 
-export function browserFields() {
+function browserFields() {
   const { browser_family, browser_version, os_family } = browserEnvironment()
   return {
     page_release: ANALYTICS_RELEASE,
@@ -123,6 +125,18 @@ export function unsupportedBrowserHealth(
   send: (message: object) => void = sendGameHealth,
 ): void {
   send({ event: 'browser.unsupported', ...browserFields(), capability })
+}
+
+type NearbyOutcome<T = GameHealthMessage> = T extends { event: `nearby.${string}` }
+  ? Omit<T, keyof ReturnType<typeof browserFields> | 'elapsed_ms'>
+  : never
+
+export function nearbyHealth(outcome: NearbyOutcome, started: number): void {
+  gameHealth.send({
+    ...outcome,
+    ...browserFields(),
+    elapsed_ms: bounded(Date.now() - started, MAX_HEALTH_MS),
+  })
 }
 
 /**
@@ -198,7 +212,6 @@ export class GameHealth {
   /** The board can be played: for the first time, or again after a retry, resume or recovery. */
   ready(game: HealthGame): void {
     this.settleRetry(game, true)
-    this.play(game.statsId, 'board')
     this.shown.add(game.statsId)
     if (this.launch && this.launch.game === game.statsId) {
       const { at, engine } = this.launch
@@ -209,12 +222,6 @@ export class GameHealth {
         ...(engine && engine !== 'starting' && { engine }),
         ...lastingDevice(),
       })
-    }
-  }
-
-  play(id: string | undefined, result: 'board' | 'action') {
-    if (id && this.table?.statsId === id) {
-      this.table.play?.(result)
     }
   }
 
@@ -341,13 +348,14 @@ export class GameHealth {
   }
 
   private report(game: HealthGame, outcome: object): void {
-    const { size } = this.table && this.table.statsId === game.statsId ? this.table : game
+    const { size, link } = this.table && this.table.statsId === game.statsId ? this.table : game
     this.send({
       ...featureGates.forGame(game.statsId).message(),
       ...outcome,
       ...browserFields(),
       game_type: game.gameType,
       ...size,
+      ...(link?.route && { route: link.route }),
     })
   }
 }

@@ -1,4 +1,4 @@
-import { reportNearby } from '@engine/runtime/nearby-health'
+import { nearbyHealth } from '@engine/runtime/game-health'
 import { NearbyChannel } from './nearby-channel'
 import { CodeReader, makeCode, readCode, type PairSeat, type ScannedCode } from './nearby-code'
 
@@ -34,13 +34,16 @@ export class NearbyExchange {
   private offered = false
   private scanning = true
   private stopped = false
+  private connected = false
   private readonly started = Date.now()
-  private adopting = false
 
   constructor(on: Exchange) {
     this.on = on
     this.adopt = on.adopt
-    this.timer = setTimeout(() => this.failure('timeout'), EXCHANGE_MS)
+    this.timer = setTimeout(() => {
+      this.close('timeout')
+      this.on.show('failed')
+    }, EXCHANGE_MS)
     if (on.host) {
       try {
         this.start().offer()
@@ -67,15 +70,14 @@ export class NearbyExchange {
     }
     // Adoption can make the table publish synchronously and dismiss the scanner.
     this.channel = undefined
+    this.connected = true
     try {
-      this.adopting = true
       if (this.adopt?.(channel)) {
-        return this.finish('connected')
+        return this.close()
       }
     } catch {
       // The adopter can decline when its route has gone away.
     }
-    this.adopting = false
     channel.close()
     this.fail()
   }
@@ -123,36 +125,25 @@ export class NearbyExchange {
     }
   }
 
-  private readonly fail = () => this.failure('failed')
-
-  private failure(result: 'failed' | 'timeout') {
+  private readonly fail = () => {
     if (!this.stopped) {
-      this.finish(result)
+      this.close('failed')
       this.on.show('failed')
     }
   }
 
-  close(reason: 'camera' | 'failed' | 'cancelled' = 'cancelled') {
-    if (!this.adopting) {
-      this.finish(reason)
-    }
-  }
-
-  private finish(result: 'connected' | 'failed' | 'timeout' | 'camera' | 'cancelled') {
-    if (this.stopped) {
-      return
+  close(
+    result: 'connected' | 'camera' | 'timeout' | 'failed' | 'cancelled' = this.connected
+      ? 'connected'
+      : 'cancelled',
+  ) {
+    if (!this.stopped) {
+      const { purpose, host } = this.on
+      const role = host ? 'host' : 'guest'
+      const scanned = !this.scanning
+      nearbyHealth({ event: 'nearby.pair', purpose, role, scanned, result }, this.started)
     }
     this.stopped = true
-    reportNearby(
-      {
-        event: 'nearby.pair',
-        purpose: this.on.purpose,
-        role: this.on.host ? 'host' : 'guest',
-        scanned: !this.scanning,
-        result,
-      },
-      this.started,
-    )
     clearTimeout(this.timer)
     this.channel?.close()
     this.channel = undefined
