@@ -127,10 +127,11 @@ it('replaces browser metadata and state when starting another browser game', asy
   }
 })
 
-it('plays a match on an engine that can be copied only when copies of it are kept', async () => {
+it('asks once per match whether to copy its engine, and replaces one of the other kind', async () => {
   const navigate = spyOn(router, 'reactNavigate').mockImplementation(() => {})
   const connect = spyOn(greStore, 'connectSource').mockImplementation(() => {})
   let copies = true
+  let asked = 0
   const engines: { images: boolean; dispose: ReturnType<typeof mock<() => void>> }[] = []
   const session = new GreSessionStore(
     null,
@@ -153,7 +154,10 @@ it('plays a match on an engine that can be copied only when copies of it are kep
       store: greStore,
       reportFailure,
       release: { reloadBeforeStart: () => false, reload: () => true },
-      copies: (config) => copies && !config.privateMatch,
+      copies: (config) => {
+        asked++
+        return copies && !config.privateMatch
+      },
     },
   )
   const play = async (extra: object) => {
@@ -163,7 +167,9 @@ it('plays a match on an engine that can be copied only when copies of it are kep
       seat2Deck: '60 Forest',
     })
     Object.assign(session.config!, extra)
+    asked = 0
     await session.connectBrowser(session.config!)
+    expect(asked).toBe(1)
     return engines.at(-1)!.images
   }
   try {
@@ -176,8 +182,17 @@ it('plays a match on an engine that can be copied only when copies of it are kep
     expect(engines[0]!.dispose).toHaveBeenCalled()
     expect(await play({})).toBe(true)
     expect(await play({ privateMatch: true })).toBe(false)
+    // Turned off between a deck check, which starts the engine, and the game.
+    session.clear()
+    await session.checkDecklist('60 Forest', 'constructed', false)
+    expect(engines.at(-1)!.images).toBe(true)
     copies = false
+    const checked = engines.at(-1)!
     expect(await play({})).toBe(false)
+    expect(checked.dispose).toHaveBeenCalled()
+    // And on again.
+    copies = true
+    expect(await play({})).toBe(true)
   } finally {
     localStore.removeItem('forge:gre:copying')
     session.clear()
@@ -3636,14 +3651,19 @@ describe('resuming a saved browser match', () => {
     if (fails === 'before') {
       new MatchReopenings({}).start(config.matchId, original.attemptId, 'reload')('failed')
     }
+    let asked = 0
     const session = new GreSessionStore(undefined, engine, {
       store: greStore,
       reportFailure,
       markers: new LiveMatchMarkers(fakeOrigin().page().marker),
       saved,
-      copies: () => fails !== 'off',
+      copies: () => {
+        asked++
+        return fails !== 'off'
+      },
     })
     expect(await session.resumeSaved(original, 'offer')).toBe(fails !== 'always')
+    expect(asked).toBe(1)
     expect(seen).toEqual(calls)
     const [outcome, , detail] = resume.mock.lastCall!
     const { engineCopy, copyReason } = detail!

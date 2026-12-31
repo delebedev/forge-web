@@ -279,6 +279,8 @@ export class GreSessionStore {
   private readonly saved: SavedMatchStorage | null
   private readonly crossBuildResume: boolean
   private readonly copies: typeof copiesMatch
+  /** Whether the match keeps and uses copies of its engine: asked once, as it starts or resumes. */
+  private copied = false
   private readonly releases: GameReleases
 
   constructor(
@@ -484,8 +486,8 @@ export class GreSessionStore {
   }
 
   /**
-   * Checks a decklist in the engine the next browser match reuses. An earlier engine stays with
-   * its game, so checks then share one of their own.
+   * Checks a decklist in the engine the next browser match reuses, if that match wants the same
+   * kind. An earlier engine stays with its game, so checks then share one of their own.
    */
   async checkDecklist(text: string, gameType: string | undefined, isImport: boolean) {
     const engine = this.earlierEngine
@@ -612,6 +614,7 @@ export class GreSessionStore {
         }
       }
       signal?.throwIfAborted()
+      this.copied = this.copies(config)
       const plain = this.playsUncopied(config)
       // One a deck check or the last match left here may be of the other kind.
       if (this.browserEngine && !this.browserEngine.images !== plain) {
@@ -1022,6 +1025,7 @@ export class GreSessionStore {
     }
     const trial =
       this.crossBuildResume && isCrossBuildSolo(saved) ? new ResumeTrial(saved) : undefined
+    this.copied = this.copies(config)
     const endReopening = this.reopenings.start(matchId, saved.attemptId, via)
     const outcome = await this.rebuildBrowser(config, this.savedPlans(saved), {
       saved,
@@ -1540,7 +1544,7 @@ export class GreSessionStore {
   private playsUncopied(config: GreStartConfig): boolean {
     const { matchId, attemptId } = config
     return (
-      !this.copies(config) ||
+      !this.copied ||
       !attemptId ||
       copiesOver(matchId) ||
       (!!matchId && this.reopenings.failed(matchId))
@@ -1559,12 +1563,7 @@ export class GreSessionStore {
    */
   private savedPlans(saved: SavedMatch) {
     return async (signal: AbortSignal, whole = false) => {
-      if (
-        whole ||
-        !this.saved ||
-        !this.copies(saved.config) ||
-        this.replayEngine.replayEngine === 'new'
-      ) {
+      if (whole || !this.saved || !this.copied || this.replayEngine.replayEngine === 'new') {
         return savedPlan(saved, signal)
       }
       const copy = this.browserEngine?.images ? await savedCopy(this.saved, saved) : 'after-failure'
