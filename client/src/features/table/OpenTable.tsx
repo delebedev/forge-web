@@ -72,6 +72,7 @@ export function OpenTable({
       <OpenTableInvite />
       <form className={styles.open} onSubmit={(event) => void open(event)}>
         <h1>Open a private table</h1>
+        {hint && <p>{hint}</p>}
         <fieldset className={styles.formats} disabled={opening}>
           <legend>Format</legend>
           {FORMATS.map(({ value, name, people }) => (
@@ -141,7 +142,6 @@ export function OpenTable({
             browser can see every hand and deck.
           </p>
         )}
-        {hint && <p>{hint}</p>}
         {!shared && !canUseSavedDecks && (
           <p>
             For decks saved in your account, <a href="/login">sign in</a> before you open the table.

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Button } from './Button'
 import { TextField } from './Field'
 import { Modal } from './Modal'
@@ -11,6 +11,7 @@ export function InviteLink({ link }: { link: string }) {
   const [status, setStatus] = useState<'ready' | 'copied' | 'manual'>('ready')
   const [code, setCode] = useState<Code>()
   const [shareFailed, setShareFailed] = useState(false)
+  const sharing = useRef(false)
   const open = code?.link === link
   const canShare =
     typeof navigator !== 'undefined' &&
@@ -40,6 +41,10 @@ export function InviteLink({ link }: { link: string }) {
   }
 
   async function share() {
+    if (sharing.current) {
+      return
+    }
+    sharing.current = true
     try {
       setShareFailed(false)
       await navigator.share({ title: 'Forge invite', url: link })
@@ -47,6 +52,8 @@ export function InviteLink({ link }: { link: string }) {
       if (!(error instanceof DOMException && error.name === 'AbortError')) {
         setShareFailed(true)
       }
+    } finally {
+      sharing.current = false
     }
   }
 

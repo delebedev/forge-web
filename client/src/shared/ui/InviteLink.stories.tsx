@@ -19,15 +19,36 @@ const meta = {
 
 export default meta
 
-export const RetryCopy: StoryObj<typeof meta> = {
-  play: async ({ canvasElement, args }) => {
+type Story = StoryObj<typeof meta>
+
+function mockSharing(share?: Navigator['share']): () => void {
+  const originalShare = Object.getOwnPropertyDescriptor(navigator, 'share')
+  const originalCanShare = Object.getOwnPropertyDescriptor(navigator, 'canShare')
+  Object.defineProperty(navigator, 'share', { configurable: true, value: share })
+  Object.defineProperty(navigator, 'canShare', { configurable: true, value: () => !!share })
+  return () => {
+    if (originalShare) {
+      Object.defineProperty(navigator, 'share', originalShare)
+    } else {
+      Reflect.deleteProperty(navigator, 'share')
+    }
+    if (originalCanShare) {
+      Object.defineProperty(navigator, 'canShare', originalCanShare)
+    } else {
+      Reflect.deleteProperty(navigator, 'canShare')
+    }
+  }
+}
+
+function retryCopy(inDialog: boolean): NonNullable<Story['play']> {
+  return async ({ canvasElement, args }) => {
     const canvas = within(canvasElement)
     const original = Object.getOwnPropertyDescriptor(navigator, 'clipboard')
     const writeText = fn(async (_link: string) => {}).mockRejectedValueOnce(new Error('Denied'))
     Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } })
     try {
       let controls = canvas
-      if (canvas.queryByRole('button', { name: 'Share invite' })) {
+      if (inDialog) {
         await userEvent.click(canvas.getByRole('button', { name: 'Show QR' }))
         const screen = within(canvasElement.ownerDocument.body)
         controls = within(await screen.findByRole('dialog', { name: 'Invite friends' }))
@@ -50,21 +71,55 @@ export const RetryCopy: StoryObj<typeof meta> = {
         Reflect.deleteProperty(navigator, 'clipboard')
       }
     }
+  }
+}
+
+export const RetryCopy: Story = {
+  beforeEach: () => mockSharing(),
+  play: retryCopy(false),
+}
+
+export const RetryCopyInDialog: Story = {
+  beforeEach: () => mockSharing(async () => {}),
+  play: retryCopy(true),
+}
+
+const pendingShare = fn<Navigator['share']>()
+
+export const OneShareAtATime: Story = {
+  beforeEach: () => {
+    pendingShare.mockReset()
+    return mockSharing(pendingShare)
+  },
+  play: async ({ canvasElement, args }) => {
+    let finish!: () => void
+    const open = new Promise<void>((resolve) => {
+      finish = resolve
+    })
+    pendingShare.mockReturnValueOnce(open).mockResolvedValue(undefined)
+    const share = within(canvasElement).getByRole('button', { name: 'Share invite' })
+    try {
+      await userEvent.dblClick(share)
+      await expect(pendingShare).toHaveBeenCalledTimes(1)
+      await expect(pendingShare).toHaveBeenCalledWith({
+        title: 'Forge invite',
+        url: args.link,
+      })
+    } finally {
+      finish()
+      await open
+    }
+    await userEvent.click(share)
+    await expect(pendingShare).toHaveBeenCalledTimes(2)
   },
 }
 
-const verifyInvite: NonNullable<StoryObj<typeof meta>['play']> = async ({
-  canvasElement,
-  args,
-}) => {
+const verifyInvite: NonNullable<Story['play']> = async ({ canvasElement, args }) => {
   const { ownerDocument } = canvasElement
   const screen = within(ownerDocument.body)
   const canvas = within(canvasElement)
-  const originalShare = Object.getOwnPropertyDescriptor(navigator, 'share')
-  const originalCanShare = Object.getOwnPropertyDescriptor(navigator, 'canShare')
-  const share = fn(async (_data: ShareData) => {})
-  Object.defineProperty(navigator, 'share', { configurable: true, value: share })
-  Object.defineProperty(navigator, 'canShare', { configurable: true, value: () => true })
+  const share = fn<Navigator['share']>(async () => {})
+  const restore = mockSharing(share)
   try {
     const trigger = canvas.getByRole('button', { name: 'Show QR' })
     await userEvent.click(trigger)
@@ -86,22 +141,13 @@ const verifyInvite: NonNullable<StoryObj<typeof meta>['play']> = async ({
     await userEvent.click(canvas.getByRole('button', { name: 'Share invite' }))
     await expect(share).toHaveBeenCalledWith({ title: 'Forge invite', url: args.link })
   } finally {
-    if (originalShare) {
-      Object.defineProperty(navigator, 'share', originalShare)
-    } else {
-      Reflect.deleteProperty(navigator, 'share')
-    }
-    if (originalCanShare) {
-      Object.defineProperty(navigator, 'canShare', originalCanShare)
-    } else {
-      Reflect.deleteProperty(navigator, 'canShare')
-    }
+    restore()
   }
 }
 
-export const TableInvite: StoryObj<typeof meta> = { play: verifyInvite }
+export const TableInvite: Story = { play: verifyInvite }
 
-export const DraftInvite: StoryObj<typeof meta> = {
+export const DraftInvite: Story = {
   args: { link: 'https://example.org/play/table?pod#aabb0011ccdd2233eeff445566778899' },
   play: verifyInvite,
 }
