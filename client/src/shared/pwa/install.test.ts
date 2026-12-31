@@ -1,12 +1,14 @@
-import { expect, test } from 'bun:test'
+import { expect, mock, test } from 'bun:test'
 import { localStore, sessionStore } from '@shared/browser-storage'
 import {
   installPlatform,
   markInstallSeen,
   qualifiesForInstall,
   queueInstallSuggestion,
+  startAndroidInstall,
   suggestInstall,
 } from './install'
+import { requestInstall } from './InstallGuide'
 
 test('any playable puzzle, completed game or third turn qualifies, but watching does not', () => {
   const board = { boardReady: true, gameOver: false, turnNumber: 1 }
@@ -52,17 +54,39 @@ test('Safari suggests installation once and keeps the menu available', () => {
   }
 })
 
-test('Chrome on Android gets the guide in a browser tab, while standalone and WebViews do not', () => {
-  const previousNavigator = Object.getOwnPropertyDescriptor(globalThis, 'navigator')
-  const previousMatchMedia = Object.getOwnPropertyDescriptor(globalThis, 'matchMedia')
-  const chrome =
-    'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 Chrome/145.0.0.0 Mobile Safari/537.36'
-  const phone = { userAgent: chrome }
+const androidChrome =
+  'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 Chrome/145.0.0.0 Mobile Safari/537.36'
+
+function stubGlobals(values: Record<string, unknown>) {
+  const previous = Object.entries(values).map(([key, value]) => {
+    const descriptor = Object.getOwnPropertyDescriptor(globalThis, key)
+    Object.defineProperty(globalThis, key, { configurable: true, value })
+    return [key, descriptor] as const
+  })
+  return () => {
+    for (const [key, descriptor] of previous) {
+      if (descriptor) {
+        Object.defineProperty(globalThis, key, descriptor)
+      } else {
+        Reflect.deleteProperty(globalThis, key)
+      }
+    }
+  }
+}
+
+test('Chrome on Android offers installation on mobile and desktop sites', () => {
+  const phone = {
+    userAgent: androidChrome,
+    maxTouchPoints: 5,
+    userAgentData: { brands: [{ brand: 'Google Chrome' }] },
+  }
   let standalone = false
-  Object.defineProperty(globalThis, 'navigator', { configurable: true, value: phone })
-  Object.defineProperty(globalThis, 'matchMedia', {
-    configurable: true,
-    value: () => ({ matches: standalone }),
+  let coarse = true
+  const restore = stubGlobals({
+    navigator: phone,
+    matchMedia: (query: string) => ({
+      matches: query === '(pointer: coarse)' ? coarse : standalone,
+    }),
   })
   try {
     expect(installPlatform()).toBe('android')
@@ -72,21 +96,68 @@ test('Chrome on Android gets the guide in a browser tab, while standalone and We
     expect(installPlatform()).toBeNull()
     expect(suggestInstall('game')).toBe(false)
     standalone = false
-    phone.userAgent = chrome.replace('; K)', '; K; wv)')
+    phone.userAgentData.brands = [{ brand: 'Chromium' }, { brand: 'Brave' }]
     expect(installPlatform()).toBeNull()
-    phone.userAgent = chrome.replace('Linux; Android 10; K', 'X11; Linux x86_64')
+    phone.userAgentData.brands = [{ brand: 'Google Chrome' }]
+    phone.userAgent = androidChrome.replace('Linux; Android 10; K', 'X11; Linux x86_64')
+    expect(installPlatform()).toBe('android')
+    coarse = false
+    expect(installPlatform()).toBeNull()
+    coarse = true
+    phone.maxTouchPoints = 0
     expect(installPlatform()).toBeNull()
   } finally {
     sessionStore.removeItem('forge:install-pending')
-    for (const [key, descriptor] of [
-      ['navigator', previousNavigator],
-      ['matchMedia', previousMatchMedia],
-    ] as const) {
-      if (descriptor) {
-        Object.defineProperty(globalThis, key, descriptor)
-      } else {
-        Reflect.deleteProperty(globalThis, key)
-      }
-    }
+    restore()
+  }
+})
+
+test('an Android WebView and Xiaomi Browser do not get the Chrome guide', () => {
+  const phone = { userAgent: androidChrome.replace('; K)', '; K; wv)') }
+  const restore = stubGlobals({ navigator: phone })
+  try {
+    expect(installPlatform()).toBeNull()
+    phone.userAgent = androidChrome + ' MiuiBrowser/19.0.0'
+    expect(installPlatform()).toBeNull()
+  } finally {
+    restore()
+  }
+})
+
+test('installation calls the browser prompt directly once and opens the guide when it cannot prompt', async () => {
+  const browser = new EventTarget()
+  const restore = stubGlobals({ navigator: { userAgent: androidChrome }, window: browser })
+  const showGuide = mock(() => {})
+  const prompt = mock(async () => ({ outcome: 'dismissed' }))
+  try {
+    startAndroidInstall()
+    const event = Object.assign(new Event('beforeinstallprompt', { cancelable: true }), { prompt })
+    browser.dispatchEvent(event)
+    expect(event.defaultPrevented).toBe(true)
+
+    const request = requestInstall('menu', 'android', showGuide)
+    expect(prompt).toHaveBeenCalledTimes(1)
+    await request
+    expect(showGuide).not.toHaveBeenCalled()
+
+    await requestInstall('menu', 'android', showGuide)
+    expect(prompt).toHaveBeenCalledTimes(1)
+    expect(showGuide).toHaveBeenCalledTimes(1)
+
+    const expired = Object.assign(new Event('beforeinstallprompt', { cancelable: true }), {
+      prompt: async () => {
+        throw new Error('Prompt expired')
+      },
+    })
+    browser.dispatchEvent(expired)
+    await requestInstall('menu', 'android', showGuide)
+    expect(showGuide).toHaveBeenCalledTimes(2)
+
+    browser.dispatchEvent(new Event('appinstalled'))
+    expect(installPlatform()).toBeNull()
+  } finally {
+    localStore.removeItem('forge:install-guide-seen')
+    sessionStore.removeItem('forge:install-pending')
+    restore()
   }
 })

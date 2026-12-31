@@ -1,4 +1,4 @@
-import { desktopModeIpad } from '@engine/worker/browser-runtime'
+import { desktopBrowser, desktopModeIpad, isChrome } from '@engine/worker/browser-runtime'
 import { useEffect, useSyncExternalStore } from 'react'
 import { localStore, sessionStore } from '@shared/browser-storage'
 import { browserEnvironment } from '@shared/observability/browser-environment'
@@ -26,13 +26,12 @@ function subscribeToInstall(listener: () => void) {
 }
 
 function androidChrome() {
-  const userAgent = globalThis.navigator?.userAgent ?? ''
-  const { os_family, browser_family } = browserEnvironment(userAgent)
-  return (
-    os_family === 'Android' &&
-    browser_family === 'Chrome' &&
-    !/\b(?:wv|SamsungBrowser)\b/.test(userAgent)
-  )
+  const nav = globalThis.navigator
+  if (!nav || !isChrome(nav)) {
+    return false
+  }
+  const { os_family } = browserEnvironment(nav.userAgent)
+  return os_family === 'Android' || (os_family === 'Linux' && !desktopBrowser(nav))
 }
 
 export type InstallPlatform = 'ios' | 'android'
