@@ -1,5 +1,5 @@
-import { desktopModeIpad } from '@engine/worker/browser-runtime'
-import { useEffect } from 'react'
+import { desktopBrowser, desktopModeIpad, isChrome } from '@engine/worker/browser-runtime'
+import { useEffect, useSyncExternalStore } from 'react'
 import { localStore, sessionStore } from '@shared/browser-storage'
 import { browserEnvironment } from '@shared/observability/browser-environment'
 
@@ -12,13 +12,82 @@ export function installed() {
   )
 }
 
-export function canShowInstallGuide() {
+type AndroidInstallEvent = Event & {
+  prompt(): Promise<{ outcome: 'accepted' | 'dismissed' }>
+}
+
+let androidPrompt: AndroidInstallEvent | null = null
+let androidAppInstalled = false
+const installListeners = new Set<() => void>()
+
+function subscribeToInstall(listener: () => void) {
+  installListeners.add(listener)
+  return () => installListeners.delete(listener)
+}
+
+function androidChrome() {
+  const nav = globalThis.navigator
+  if (!nav || !isChrome(nav)) {
+    return false
+  }
+  const { os_family } = browserEnvironment(nav.userAgent)
+  return os_family === 'Android' || (os_family === 'Linux' && !desktopBrowser(nav))
+}
+
+export type InstallPlatform = 'ios' | 'android'
+
+export function installPlatform(): InstallPlatform | null {
+  if (installed()) {
+    return null
+  }
+  if (androidChrome()) {
+    return androidAppInstalled ? null : 'android'
+  }
   const { os_family, browser_family } = browserEnvironment()
-  return (
-    (os_family === 'iOS' || (globalThis.navigator && desktopModeIpad(navigator))) &&
+  if (
     browser_family === 'Safari' &&
-    !installed()
-  )
+    (os_family === 'iOS' || (globalThis.navigator && desktopModeIpad(navigator)))
+  ) {
+    return 'ios'
+  }
+  return null
+}
+
+export function useInstallPlatform() {
+  return useSyncExternalStore(subscribeToInstall, installPlatform, installPlatform)
+}
+
+// Keep Chrome's one-use prompt until the player chooses Install, even across in-app navigation.
+export function startAndroidInstall() {
+  if (!androidChrome() || installed()) {
+    return
+  }
+  window.addEventListener('beforeinstallprompt', (event) => {
+    event.preventDefault()
+    androidPrompt = event as AndroidInstallEvent
+  })
+  window.addEventListener('appinstalled', () => {
+    androidPrompt = null
+    androidAppInstalled = true
+    markInstallSeen()
+    for (const listener of installListeners) {
+      listener()
+    }
+  })
+}
+
+export async function promptAndroidInstall(): Promise<boolean> {
+  const event = androidPrompt
+  if (!event) {
+    return false
+  }
+  androidPrompt = null
+  try {
+    await event.prompt()
+    return true
+  } catch {
+    return false
+  }
 }
 
 // A suggestion is consumed on display. Opening the guide from More also counts.
@@ -54,7 +123,7 @@ export function useInstallAfterPlay(board: PlayProgress, playing: boolean, puzzl
 }
 
 export function queueInstallSuggestion() {
-  if (canShowInstallGuide() && !installPolicy.seenStore.getItem(seen)) {
+  if (installPlatform() && !installPolicy.seenStore.getItem(seen)) {
     sessionStore.setItem(pending, 'true')
   }
 }
@@ -62,7 +131,7 @@ export function queueInstallSuggestion() {
 export function suggestInstall(route: string) {
   return (
     installPolicy.routes.includes(route) &&
-    canShowInstallGuide() &&
+    installPlatform() !== null &&
     !!sessionStore.getItem(pending) &&
     !installPolicy.seenStore.getItem(seen)
   )
