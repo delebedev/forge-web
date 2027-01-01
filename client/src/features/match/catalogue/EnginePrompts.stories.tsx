@@ -9,6 +9,7 @@ import colorQuestion from '@engine/testing/saved-messages/color-question-in-paym
 import colorQuestionUnpaid from '@engine/testing/saved-messages/color-question-payment-left.json'
 import colorless from '@engine/testing/saved-messages/colorless-protection.json'
 import fabricate from '@engine/testing/saved-messages/fabricate-counter-or-servo.json'
+import printedFabricate from '@engine/testing/saved-messages/fabricate-printed.json'
 import graveyardTargets from '@engine/testing/saved-messages/graveyard-targets.json'
 import lifeCost from '@engine/testing/saved-messages/life-or-discard-cost.json'
 import lostKeywords from '@engine/testing/saved-messages/lost-keywords.json'
@@ -192,17 +193,25 @@ export const RingBearerLeaves: Story = {
 export const YesOrNo: Story = {
   name: 'Yes or no',
   play: async ({ mount }) => {
-    for (const [label, response] of [
-      ['+1/+1 counter', OptionResponse.AllowYes],
-      ['Servo', OptionResponse.CancelNo],
+    for (const [file, counter, servo] of [
+      [fabricate, '+1/+1 counter', 'Servo'],
+      [printedFabricate, '2 +1/+1 counters', '2 Servos'],
     ] as const) {
-      const { prompt, answers } = await openPrompt(mount, fabricate)
-      await userEvent.click(await prompt.findByRole('button', { name: label }))
-      await waitFor(async () =>
-        expect((await answers()).map((answer) => answer.optionalResp?.response)).toEqual([
-          response,
-        ]),
-      )
+      for (const [label, response] of [
+        [counter, OptionResponse.AllowYes],
+        [servo, OptionResponse.CancelNo],
+      ] as const) {
+        const { prompt, answers } = await openPrompt(mount, file)
+        await userEvent.click(await prompt.findByRole('button', { name: label }))
+        await waitFor(async () =>
+          expect(await answers()).toEqual([
+            expect.objectContaining({
+              type: ClientMessageType.OptionalActionResp,
+              optionalResp: { response },
+            }),
+          ]),
+        )
+      }
     }
   },
 }

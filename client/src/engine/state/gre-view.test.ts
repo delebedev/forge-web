@@ -248,42 +248,68 @@ test('the command-zone choice names the commander, the command zone and where it
   })
 })
 
-test('a granted Fabricate trigger names the counter and Servo outcomes', () => {
-  const fabricateTables: GreTables = {
-    objects: new Map([
-      [100, { instanceId: 100, type: 1, grpId: 42 }],
-      [101, { instanceId: 101, type: 3, grpId: 900, parentId: 100 }],
-    ]),
-    zones: new Map(),
-    players: new Map(),
-  }
-  const fabricate = (keyword: string) =>
-    new Map<number, CardMeta>([
-      [42, { grpId: 42, name: 'Bear' }],
-      [
-        43,
-        {
-          grpId: 43,
-          name: 'Granting card',
-          abilities: { 900: { keyword, text: 'Fabricate reminder text.' } },
-        },
-      ],
-    ])
-  const request = { optionalActionMessage: { sourceId: 101 } }
+const fabricateTables: GreTables = {
+  objects: new Map([
+    [100, { instanceId: 100, type: 1, grpId: 42 }],
+    [101, { instanceId: 101, type: 3, grpId: 900, parentId: 100 }],
+  ]),
+  zones: new Map(),
+  players: new Map(),
+}
 
-  expect(optionalActionPresentation(request, fabricateTables, fabricate('Fabricate 1'))).toEqual({
+function fabricatePrompt(
+  ability: { keyword: string; text: string; fabricateAmount?: number },
+  { grant = false, sourceId = 101 } = {},
+) {
+  const abilities = { 900: ability }
+  const meta = new Map<number, CardMeta>([
+    [42, { grpId: 42, name: 'Bear', abilities: grant ? {} : abilities }],
+    [43, { grpId: 43, name: 'Granting card', abilities: grant ? abilities : {} }],
+  ])
+  return optionalActionPresentation({ optionalActionMessage: { sourceId } }, fabricateTables, meta)
+}
+
+test('a printed Fabricate trigger names the counter and Servo outcomes', () => {
+  expect(
+    fabricatePrompt({ keyword: 'Fabricate', text: 'Fabricate 1', fabricateAmount: 1 }),
+  ).toEqual({
     title: 'Fabricate 1 for Bear',
     detail: 'Put a +1/+1 counter on Bear, or create a 1/1 Servo.',
     choiceLabels: { accept: '+1/+1 counter', decline: 'Servo' },
   })
+})
+
+test('a printed Fabricate trigger pluralizes both outcomes', () => {
   expect(
-    optionalActionPresentation(request, fabricateTables, fabricate('Fabricate 2')).choiceLabels,
+    fabricatePrompt({ keyword: 'Fabricate', text: 'Fabricate 2', fabricateAmount: 2 }).choiceLabels,
   ).toEqual({ accept: '2 +1/+1 counters', decline: '2 Servos' })
+})
+
+test('a granted Fabricate trigger names both outcomes even when reworded', () => {
   expect(
-    optionalActionPresentation(
-      { optionalActionMessage: { sourceId: 100 } },
-      fabricateTables,
-      fabricate('Fabricate 1'),
+    fabricatePrompt(
+      { keyword: 'Manufacture', text: 'Changed reminder text.', fabricateAmount: 1 },
+      { grant: true },
+    ),
+  ).toEqual({
+    title: 'Fabricate 1 for Bear',
+    detail: 'Put a +1/+1 counter on Bear, or create a 1/1 Servo.',
+    choiceLabels: { accept: '+1/+1 counter', decline: 'Servo' },
+  })
+})
+
+test('old keyword wording alone does not label the outcomes', () => {
+  expect(fabricatePrompt({ keyword: 'Fabricate 2', text: 'Counter or Servo reminder.' })).toEqual({
+    title: 'Optional action for Bear',
+    detail: 'Counter or Servo reminder.',
+  })
+})
+
+test('an optional action sourced from the card does not name Fabricate outcomes', () => {
+  expect(
+    fabricatePrompt(
+      { keyword: 'Fabricate', text: 'Fabricate 1', fabricateAmount: 1 },
+      { sourceId: 100 },
     ),
   ).toEqual({
     title: 'Optional action for Bear',

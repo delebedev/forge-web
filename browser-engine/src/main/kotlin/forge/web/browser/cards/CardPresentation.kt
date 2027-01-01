@@ -45,4 +45,5 @@ data class GreAbilityMetaDto(
     val roomName: String? = null,
     val keywordTitle: String? = null,
     val modeTitle: String? = null,
+    val fabricateAmount: Int? = null,
 )

@@ -107,7 +107,8 @@ export function optionalActionPresentation(
     }
   }
 
-  const fabricate = !message.prompt?.promptId && fabricatePresentation(ability?.keyword, sourceName)
+  const fabricate =
+    !message.prompt?.promptId && fabricatePresentation(ability?.fabricateAmount, sourceName)
   if (fabricate) {
     return fabricate
   }
@@ -127,11 +128,10 @@ export function optionalActionPresentation(
  * Fabricate's optional action accepts the +1/+1 counters; declining creates the Servos.
  */
 function fabricatePresentation(
-  keyword: string | null | undefined,
+  amount: number | undefined,
   sourceName: string,
 ): OptionalActionPresentation | null {
-  const amount = Number(/^Fabricate (\d+)$/.exec(keyword ?? '')?.[1] ?? 0)
-  if (amount < 1) {
+  if (amount === undefined) {
     return null
   }
   const subject = sourceName || 'this creature'
