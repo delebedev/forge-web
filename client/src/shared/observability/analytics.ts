@@ -988,7 +988,7 @@ export function trackWhatsNewClosed(props: {
   track(EVENTS.WHATS_NEW_CLOSED, { source: props.source, latest_date: props.latestDate })
 }
 
-export type DiscordPlacement = 'about' | 'post-game' | 'whats-new' | 'bug-report'
+export type DiscordPlacement = 'about' | 'post-game' | 'whats-new'
 
 export function trackDiscordClick(placement: DiscordPlacement): void {
   track(EVENTS.DISCORD_CLICK, { placement })
