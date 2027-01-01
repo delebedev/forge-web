@@ -46,6 +46,15 @@ class CardProjectorTest {
     }
 
     @Test
+    fun `granted cycling has a price-free title and keeps its rules description`() {
+        val enchantment = assertNotNull(cards.findGrpIdByName("Tectonic Reformation"))
+        val meta = cards.cardPresentation(enchantment, true)
+        val cycling = meta.abilities.values.single { it.keywordTitle == "Cycling" }
+        assertTrue(cycling.text.contains("discard", ignoreCase = true))
+        assertTrue(cycling.text.contains("draw a card", ignoreCase = true))
+    }
+
+    @Test
     fun `alternative cost rows retain their base even without localized keyword text`() {
         val id = assertNotNull(cards.findGrpIdByName("Path of Peril"))
         val cleave = assertNotNull(cards.findKeywordAbilityGrpId(id, KeywordAbilityIds.CLEAVE))
