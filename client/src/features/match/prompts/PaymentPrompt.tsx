@@ -1,4 +1,5 @@
 import type { PaymentPromptView } from '@engine/state/gre-prompt-types'
+import type { BoardArrow } from '@engine/state/arrow-view'
 import type { CardView } from '@engine/state/gre-view-types'
 import { ObjectIdentity, choiceCard, choiceIdentityId, objectIdentityProps } from './ChoiceLabel'
 import type { PaymentControls } from '@engine/runtime/prompts/family'
@@ -11,12 +12,14 @@ export function PaymentPrompt({
   view,
   controls,
   cards = [],
+  targetArrows,
 }: {
   view: PaymentPromptView
   cards?: CardView[]
+  targetArrows?: readonly BoardArrow[]
   controls: PaymentControls | null
 }) {
-  const payable = paymentChoices(view, cards)
+  const payable = paymentChoices(view, cards, targetArrows)
   return (
     <>
       <div className={styles.promptBody}>

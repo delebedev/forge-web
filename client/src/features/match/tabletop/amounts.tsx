@@ -1,5 +1,6 @@
 import type { PromptBinding } from '@engine/runtime/prompts/family'
 import type { CardView } from '@engine/state/gre-view-types'
+import type { BoardArrow } from '@engine/state/arrow-view'
 import { promptHeading } from '@engine/state/gre-prompt-view'
 import { card, type Card } from './cards'
 import { Decision, Stepper } from './decision'
@@ -13,12 +14,14 @@ export function Amounts({
   binding: b,
   cards,
   battlefield = [],
+  targetArrows,
   inspect,
   notice,
 }: {
   binding: AmountBinding
   cards: CardView[]
   battlefield?: CardView[]
+  targetArrows?: readonly BoardArrow[]
   inspect: (c: Card) => void
   notice?: string
 }) {
@@ -31,7 +34,7 @@ export function Amounts({
   const limit = b.kind === 'distribution' ? b.view.maxSelect : (costs?.amountToGather ?? 0)
   const optional = costs?.optional
   const attack = costs?.attackCost
-  const payable = costs ? paymentChoices(costs, cards) : []
+  const payable = costs ? paymentChoices(costs, cards, targetArrows) : []
   const submitLabel = numeric
     ? (numeric.numericAmount || numeric.unit ? 'Choose ' : 'Choose X = ') + numeric.numericValue
     : costs

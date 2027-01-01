@@ -366,6 +366,26 @@ test('a payment lists copies that differ, each saying how', () => {
   ])
 })
 
+test('casting payments keep the doomed mana source distinct from an untargeted copy', () => {
+  const forest = permanent('Forest')
+  const doomed = permanent('Forest')
+  const choices = paymentChoices(
+    {
+      kind: 'payCosts',
+      interactionKey: 1,
+      message: 'Pay costs',
+      canSubmit: true,
+      payCostCandidates: [forest, doomed].map(tapOffer),
+    },
+    [forest, doomed],
+    [{ id: 'stone-rain', kind: 'targetSpec', from: '1000', to: String(doomed.instanceId) }],
+  )
+  expect(choices.map(({ name, instanceId }) => [name, instanceId])).toEqual([
+    ['Tap Forest', forest.instanceId],
+    ['Tap Forest (targeted)', doomed.instanceId],
+  ])
+})
+
 test('a payment keeps a Ring-bearer and a prepared creature apart from a plain copy', () => {
   const elves = (overrides: Partial<CardView> = {}) =>
     permanent('Llanowar Elves', {

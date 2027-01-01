@@ -77,6 +77,7 @@ export function controls(frame: () => TableFrame, current: () => Scene) {
           createElement(PromptDock, {
             prompt: displayed.recordedPrompt,
             binding: null,
+            targetArrows: board.targetArrows,
             onHover: (view) => preview(view ? card(view) : undefined),
             onInspect: (view) => inspect(card(view)),
             cards: [
@@ -183,6 +184,7 @@ export function controls(frame: () => TableFrame, current: () => Scene) {
             binding: live,
             cards,
             battlefield,
+            targetArrows: board?.targetArrows,
             inspect,
             notice: board?.actionNotice ?? undefined,
           }),
@@ -224,6 +226,7 @@ export function controls(frame: () => TableFrame, current: () => Scene) {
           binding: live,
           onHover: (view) => preview(view ? card(view) : undefined),
           cards,
+          targetArrows: board?.targetArrows,
           inspectableCards: board?.inspectableCards,
           notice: board?.actionNotice,
         }),
