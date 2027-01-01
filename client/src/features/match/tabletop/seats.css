@@ -254,6 +254,22 @@
     &::before { content: '◆'; font-size: 15px }
   }
 
+  /* The compact plate drops the role line. Keep the ally visible at the same target. */
+  @media (max-width: 599px), (orientation: landscape) and (max-height: 589px) {
+    [data-teammate] .seat b {
+      display: flex;
+      justify-content: center;
+      background: var(--stock);
+      border-color: color-mix(in srgb, var(--available) 60%, transparent);
+      color: var(--available);
+      &::before {
+        content: 'Ally';
+        font: 700 12px/1 var(--public-body);
+        letter-spacing: normal;
+      }
+    }
+  }
+
   @media (min-width: 920px) and (min-height: 590px) {
     #opponent-fields:not([hidden]) { display: contents }
     .opponent-field {
