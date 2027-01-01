@@ -26,11 +26,14 @@ window controls overlay) and `browser` otherwise. Entering fullscreen during a
 match keeps the launch value. `visit-start` gives document loads by
 mode. A load can be a reload and does not count an installation.
 
-Private tables at `/play/friends` and `/play/table` send page views, without the
-invite, and four custom events: each player's own [game](#games-at-a-table). They send no other custom event, identity, Web
-Vitals or browser error report. A linked position at `/play/position` sends nothing. Entering
-private play loads a separate document. Its limits last until the document closes, including visits
-to Play and Decks from a table. A fresh public document can resume tracking. Private games leave no saved solo match marker.
+Friends’ tables use the same product analytics, identity and Web Vitals as solo games,
+including visits to Play and Decks while connected. Strip invites and seat credentials from
+addresses. Count [each player’s own game](#games-at-a-table) independently. Browser errors
+in a table document keep build metadata, static script locations with their source-map IDs,
+and allowlisted API diagnostics. Error text and breadcrumbs stay in the browser. Table engine
+crashes and frame failures handled by the game remain outside browser error reporting. A linked
+position at `/play/position` stays outside these reports for the lifetime of its document.
+Private games leave no saved solo match marker.
 
 A game at a table (`/play/table`, a draft pod's duel included) is stored once, by the host's page, where the whole
 game runs. The file holds the seed, every deck and every person's answers, so it runs the game again, and `people`
@@ -213,7 +216,8 @@ card names. Import rejection causes are the bounded categories in
 `client/src/shared/cards/decklist-rejection.ts`; the error text, which quotes card names
 and lines, stays in the browser. Each completed submission sends one outcome with its UI
 `source`: `setup` (the Play deck picker), `decks` (the deck library) or `playtest` (the public
-paste field). Private tables send no deck events. `deck-paste` means it opened as a deck, and
+paste field). The table lobby's own deck import keeps its validation results in the browser.
+`deck-paste` means it opened as a deck, and
 carries `format`, the detected dialect the text
 was written in, from the closed set in `client/src/shared/cards/decklist-dialect.ts`:
 `forge`, `tagged`, `arena`, `x-count`, `mtgo` or `other`; `suggestionsAccepted` counts

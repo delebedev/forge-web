@@ -2,7 +2,7 @@ import type { GateAnswer } from '@contract/feature-gates'
 import { deviceClass } from '@engine/worker/browser-runtime'
 import type { DeckListSource } from './analytics-deck-import'
 import type { BrowserFailureSnapshot } from './browser-failure-snapshot'
-import { privateDocument } from './private-path'
+import { positionDocument } from './private-path'
 import { deviceId, deviceIdOrigin } from '../device-id'
 import { browserEnvironment } from './browser-environment'
 /**
@@ -695,7 +695,7 @@ export function analyticsTraffic(page?: TrafficPage): 'smoke' | 'production' {
 
 export function syncAnalyticsIdentity(): void {
   if (
-    privateDocument ||
+    positionDocument ||
     typeof window === 'undefined' ||
     !window.umami ||
     identifiedAccountId === accountId
@@ -734,8 +734,7 @@ if (typeof window !== 'undefined') {
 }
 
 export function track(name: string, data: AnalyticsProps = {}): void {
-  // A private document sends a table's game events only; `analytics-filter.js` holds the same rule.
-  if ((privateDocument && !data['table_role']) || typeof window === 'undefined' || !window.umami) {
+  if (positionDocument || typeof window === 'undefined' || !window.umami) {
     return
   }
   try {
@@ -1058,7 +1057,7 @@ export function trackChallengeEvent(props: {
   track(props.event, data)
 }
 
-/** The public entry point only. Private table pages stay out of analytics. */
+/** The public entry point only. */
 export function trackFriendClick(source: 'landing' | 'navigation' | 'setup') {
   track(EVENTS.PLAY_FRIEND_CLICK, { source })
 }
