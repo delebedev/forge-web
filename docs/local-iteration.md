@@ -204,7 +204,7 @@ observations does not establish hidden-state equivalence.
 
 Off by default, behind the [feature gate](feature-gates.md) `match_copies_2`. A copy of the engine is kept beside a solo save, so that a
 resume replays only the last inputs; [why and how](adr/024-copy-the-engine-beside-a-save.md).
-The console turns it on in one browser, unless it is a phone's or Firefox, from the next page load:
+The console turns it on in one browser, on a computer and not in Firefox, from the next page load:
 
 ```js
 localStorage.setItem('forge.gate.match_copies_2', 'on')

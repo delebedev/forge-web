@@ -21,8 +21,8 @@ const GAME_WAIT_MS = 3000
 
 /** Which browsers may have a gate at all. A gate without a rule is open to every browser. */
 const ALLOWED: Partial<Record<GateName, () => boolean>> = {
-  // Phones: the memory a copy takes is unmeasured there. Firefox stands still for seconds at each copy.
-  match_copies_2: () => deviceClass() !== 'phone' && !geckoBrowser(),
+  // Tablets lost more copied games, phones are unmeasured, and Firefox stands still for seconds at each copy.
+  match_copies_2: () => deviceClass() === 'desktop' && !geckoBrowser(),
 }
 
 /** The shares as they came. An entry that is no share counts as a missing one. */
