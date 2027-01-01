@@ -304,7 +304,16 @@
         width: calc(100% + 2 * var(--rail) - var(--turn-clearance, 0px));
       }
       #near, .creature-lane:has(#blockers) { margin-right: 60% }
-      [data-teammate] { width: 30% }
+      [data-teammate] {
+        width: 30%;
+        .seat b {display:none}
+        .zone-piles:not(:empty) {--width:clamp(25px, 2.1vw, 36px)}
+        .opponent-heading {column-gap:4px}
+        @media (max-width: 1280px) {
+          .opponent-heading {grid-template-columns:minmax(0, 1fr) auto}
+          .zone-piles {grid-column:1 / -1; justify-self:end}
+        }
+      }
       [data-teammate]:not([data-second-ally]) { margin-right: 30% }
     }
   }
