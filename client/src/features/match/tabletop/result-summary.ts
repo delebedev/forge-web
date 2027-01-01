@@ -92,7 +92,10 @@ export function resultSummary(
 ): Summary {
   const { title, reason, viewerResult } = outcome
   // In a solo game the last opponent may still be playing when the viewer leaves.
-  if (!names && reason === ResultReason.Concede && viewerResult === 'loss') {
+  if (
+    outcome === leftOutcome ||
+    (!names && reason === ResultReason.Concede && viewerResult === 'loss')
+  ) {
     return { title, detail: leftOutcome.detail }
   }
   const labels = names ?? commanderNames(board)

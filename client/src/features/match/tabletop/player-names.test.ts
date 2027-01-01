@@ -317,3 +317,28 @@ test('a teammate shares the turn while keeping a separate seat and decision', ()
   expect(turnText({ ...paired, activeSeatId: 4 })).toBe('Their turn')
   expect(project(board, 'priority', '').teammateSeatId).toBeUndefined()
 })
+
+test('solo team play distinguishes computer opponents with the same short commander name', () => {
+  const fixture = tableTargetBoard()
+  const seatBoards = fixture.seatBoards!.map((seat) => {
+    const { seatId } = seat.player
+    return {
+      ...seat,
+      player: { ...seat.player, teamId: seatId <= 2 ? 1 : 2 },
+      commanderNames:
+        seatId === 3
+          ? ["Atraxa, Praetors' Voice"]
+          : seatId === 4
+            ? ['Atraxa, Grand Unifier']
+            : seat.commanderNames,
+    }
+  })
+  const { board, names } = named({ ...fixture, seatBoards }, null)
+  expect(board.gameLog?.map((entry) => entry.text)).toEqual([
+    'Kraum plays Forest.',
+    'Grizzly Bears deals 2 damage to Seat 4.',
+    'Seat 3 casts Shock.',
+  ])
+  const scene = project(board, 'target', '', 0, undefined, false, names)
+  expect(scene.seats.map((seat) => seat.compactName)).toEqual(['You', 'Kraum', 'Seat 3', 'Seat 4'])
+})

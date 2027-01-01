@@ -22,7 +22,18 @@ export function playerNames(
   people: TablePeople | null,
 ): PlayerNames | undefined {
   const names = people?.names ?? (teammate(board) ? commanderNames(board) : undefined)
-  return names && new Map(Array.from(names).filter(([id]) => id !== board.viewerSeatId))
+  if (!names) {
+    return
+  }
+  const others = [...names].filter(([id]) => id !== board.viewerSeatId)
+  return new Map(
+    others.map(([id, name]) => [
+      id,
+      !people && others.some(([otherId, other]) => otherId !== id && other === name)
+        ? `Seat ${id}`
+        : name,
+    ]),
+  )
 }
 
 /**
