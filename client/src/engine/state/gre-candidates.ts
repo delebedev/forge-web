@@ -12,6 +12,7 @@ import {
 import { subZoneTypeLabel, zoneTypeLabel } from './gre-labels'
 import { objectGrpId, objectLabel, objectZoneType } from './gre-tables'
 import type { GreTables } from './gre-tables'
+import { abilityCard } from './gre-view-types'
 import type {
   AttackCandidate,
   BlockCandidate,
@@ -269,17 +270,12 @@ function groupSpecLabel(zoneType: number, subZoneType: number): string {
   return `${zone}${subZone ? ` / ${subZone}` : ''}`
 }
 
-export function dungeonRoomName(
+export function dungeonRoomLabel(
   abilityGrpId: number,
   cardMeta: ReadonlyMap<number, CardMeta>,
 ): string | null {
-  for (const card of cardMeta.values()) {
-    const text = card.abilities?.[abilityGrpId]?.text
-    if (text?.includes(' — ')) {
-      return text.split(' — ')[0] ?? null
-    }
-  }
-  return null
+  const ability = abilityCard(abilityGrpId, undefined, cardMeta)?.abilities?.[abilityGrpId]
+  return ability?.roomName || ability?.text || null
 }
 
 export function selectNCandidateView(
@@ -296,7 +292,7 @@ export function selectNCandidateView(
     const name =
       idType === 4
         ? (cardMeta.get(instanceId)?.name ?? `Card ${instanceId}`)
-        : (dungeonRoomName(instanceId, cardMeta) ?? `Ability ${instanceId}`)
+        : (dungeonRoomLabel(instanceId, cardMeta) ?? `Ability ${instanceId}`)
     return {
       interactionKey,
       instanceId,

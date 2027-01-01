@@ -363,6 +363,9 @@ function optionalPaymentDispatch(
       [83, { instanceId: 83, grpId: 505, type: 1, zoneId: 28 }],
       [84, { instanceId: 84, grpId: 506, type: 1, zoneId: 28 }],
       [85, { instanceId: 85, grpId: 508, type: 1, zoneId: 28 }],
+      [86, { instanceId: 86, grpId: 509, type: 1, zoneId: 28 }],
+      [87, { instanceId: 87, grpId: 510, type: 1, zoneId: 28 }],
+      [88, { instanceId: 88, grpId: 511, type: 1, zoneId: 28 }],
       ...(abilityOnStack
         ? [[60, { instanceId: 60, grpId: 900, type: 3, zoneId: 27, parentId: 50 }] as const]
         : []),
@@ -404,7 +407,7 @@ function optionalPaymentDispatch(
             {
               grpId: 502,
               name: 'Azorius Signet',
-              abilities: { 1010: { text: '{1}, {T}: Add {W}{U}.' } },
+              abilities: { 1010: { tapsSource: true, text: 'Add {W}{U}.' } },
             },
           ],
           [
@@ -416,23 +419,49 @@ function optionalPaymentDispatch(
             },
           ],
           [504, { grpId: 504, name: 'Island' }],
+          [511, { grpId: 511, name: 'Breeding Pool' }],
           [
             505,
             {
               grpId: 505,
               name: 'Boros Signet',
               rulesText: '{1}, {T}: Add {R}{W}.',
-              abilities: { 1012: { text: 'Add {R}{W}.' } },
+              abilities: { 1012: { tapsSource: true, text: 'Add {R}{W}.' } },
             },
           ],
           [506, { grpId: 506, name: 'Syndic of Tithes' }],
+          [
+            510,
+            {
+              grpId: 510,
+              name: 'Treasure',
+              abilities: {
+                1017: {
+                  text: 'Add one mana of any color.',
+                  tapsSource: true,
+                  otherActivationCost: 'Sacrifice this token',
+                },
+              },
+            },
+          ],
+          [
+            509,
+            {
+              grpId: 509,
+              name: 'Heart of Ramos',
+              abilities: {
+                1015: { text: 'Add {R}.', tapsSource: true },
+                1016: { text: 'Add {R}.', otherActivationCost: 'Sacrifice this permanent' },
+              },
+            },
+          ],
           [
             507,
             {
               grpId: 507,
               name: 'Cryptolith Rite',
               rulesText: 'Creatures you control have "{T}: Add one mana of any color."',
-              abilities: { 1013: { text: 'Add one mana of any color.' } },
+              abilities: { 1013: { tapsSource: true, text: 'Add one mana of any color.' } },
             },
           ],
           [
@@ -442,7 +471,7 @@ function optionalPaymentDispatch(
               name: 'Chromatic Lantern',
               rulesText:
                 'Lands you control have "{T}: Add one mana of any color."\n{T}: Add one mana of any color.',
-              abilities: { 1014: { text: 'Add one mana of any color.' } },
+              abilities: { 1014: { tapsSource: true, text: 'Add one mana of any color.' } },
             },
           ],
         ]),
@@ -541,16 +570,61 @@ const redOrBlue = [ManaColor.Red, ManaColor.Blue].map((color, index): Action => 
   actionType: 4,
   instanceId: 50,
   grpId: 500,
-  abilityGrpId: 1004 + index,
+  abilityGrpId: 2010 + index,
   manaPaymentOptions: [{ mana: [{ color }] }],
   manaSelections: [{ instanceId: 50, selectionCount: 1, options: [{ selectedColor: color }] }],
 }))
 
+test('identical outputs keep their costs and exact payment actions in either order', async () => {
+  const tap: Action = {
+    actionType: ActionType.ActivateMana,
+    instanceId: 86,
+    grpId: 509,
+    abilityGrpId: 1015,
+  }
+  const sacrifice = { ...tap, abilityGrpId: 1016 }
+  for (const actions of [
+    [tap, sacrifice],
+    [sacrifice, tap],
+  ]) {
+    const { dispatch, sent } = optionalPaymentDispatch(AllowCancel.Continue, true, 60, actions)
+    const choices = viewFor(dispatch, 'payCosts').payCostCandidates!
+    expect(choices.find((c) => c.abilityGrpId === 1015)?.name).toBe('Tap Heart of Ramos')
+    const selected = choices.find((c) => c.name === 'Heart of Ramos · Sacrifice this permanent')!
+    expect(selected).toBeDefined()
+    expect(await bindingFor(dispatch, 'payCosts').controls.pay(selected)).toBe(true)
+    expect(sent[0]?.payload.performActionResp?.actions).toEqual([sacrifice])
+  }
+})
+
+test('a Treasure payment keeps both source costs on every color', () => {
+  const colors = [ManaColor.Red, ManaColor.Blue]
+  const treasure = {
+    actionType: ActionType.ActivateMana,
+    instanceId: 87,
+    grpId: 510,
+    abilityGrpId: 1017,
+    manaPaymentOptions: colors.map((color) => ({ mana: [{ color }] })),
+    manaSelections: [
+      {
+        instanceId: 87,
+        selectionCount: 1,
+        options: colors.map((selectedColor) => ({ selectedColor })),
+      },
+    ],
+  }
+  const { dispatch } = optionalPaymentDispatch(AllowCancel.Continue, true, 60, [treasure])
+  expect(viewFor(dispatch, 'payCosts').payCostCandidates!.map((c) => c.name)).toEqual([
+    'Tap Treasure for red · Sacrifice this token',
+    'Tap Treasure for blue · Sacrifice this token',
+  ])
+})
+
 test('a source with one mana ability for each colour names the colour of each', () => {
   const { dispatch } = optionalPaymentDispatch(AllowCancel.Continue, true, 60, redOrBlue)
   expect(viewFor(dispatch, 'payCosts').payCostCandidates!.map(({ name }) => name)).toEqual([
-    'Tap Smothering Tithe for red',
-    'Tap Smothering Tithe for blue',
+    'Use Smothering Tithe for red',
+    'Use Smothering Tithe for blue',
   ])
 })
 
@@ -611,12 +685,41 @@ test('a mana source that costs mana to use says so, and says whether it taps', (
   expect(viewFor(dispatch, 'payCosts').payCostCandidates!.map(({ name }) => name)).toEqual([
     'Pay {1} and tap Azorius Signet',
     'Pay {2} to use Prismite',
-    'Tap Island',
+    'Use Island',
     'Pay {3} and tap Boros Signet',
   ])
 })
 
-test('quoted mana abilities do not hide the tap cost of a granted or printed ability', () => {
+test('both intrinsic mana abilities tap a dual land with no ability metadata loaded', () => {
+  const { dispatch } = optionalPaymentDispatch(AllowCancel.Continue, true, 60, [
+    {
+      actionType: ActionType.ActivateMana,
+      instanceId: 88,
+      grpId: 511,
+      abilityGrpId: 1002,
+      manaPaymentOptions: [{ mana: [{ color: ManaColor.Blue }] }],
+      manaSelections: [
+        { instanceId: 88, selectionCount: 1, options: [{ selectedColor: ManaColor.Blue }] },
+      ],
+    },
+    {
+      actionType: ActionType.ActivateMana,
+      instanceId: 88,
+      grpId: 511,
+      abilityGrpId: 1005,
+      manaPaymentOptions: [{ mana: [{ color: ManaColor.Green }] }],
+      manaSelections: [
+        { instanceId: 88, selectionCount: 1, options: [{ selectedColor: ManaColor.Green }] },
+      ],
+    },
+  ])
+  expect(viewFor(dispatch, 'payCosts').payCostCandidates!.map(({ name }) => name)).toEqual([
+    'Tap Breeding Pool for blue',
+    'Tap Breeding Pool for green',
+  ])
+})
+
+test('the ability ID supplies the tap cost for granted and printed abilities', () => {
   const { dispatch } = optionalPaymentDispatch(AllowCancel.Continue, true, 60, [
     {
       actionType: ActionType.ActivateMana,

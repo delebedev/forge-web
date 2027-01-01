@@ -25,6 +25,39 @@ class CardProjectorTest {
     }
 
     @Test
+    fun `mana offers carry their own printed source costs even with identical effects`() {
+        fun abilities(name: String) = cards.cardPresentation(assertNotNull(cards.findGrpIdByName(name)), true).abilities.values
+
+        val heart = abilities("Heart of Ramos")
+        assertEquals(listOf("Add {R}.", "Add {R}."), heart.map { it.text })
+        assertTrue(heart.single { it.tapsSource }.otherActivationCost == null)
+        assertEquals("Sacrifice this permanent", heart.single { !it.tapsSource }.otherActivationCost)
+        assertTrue(abilities("Forest").any { it.tapsSource })
+        assertTrue(abilities("Rain of Filth").any { it.otherActivationCost == "Sacrifice this permanent" })
+    }
+
+    @Test
+    fun `ability metadata keeps loyalty costs and face order`() {
+        val jace = assertNotNull(cards.findGrpIdByName("Jace Beleren"))
+        val meta = cards.cardPresentation(jace, true)
+        val order = meta.loyaltyAbilityGrpIds
+        assertEquals(listOf("+2", "−1", "−10"), order.map { meta.abilities.getValue(it).loyaltyCost })
+        assertEquals(emptyList(), cards.cardPresentation(jace).loyaltyAbilityGrpIds)
+    }
+
+    @Test
+    fun `granted cycling has a price-free title and keeps its rules description`() {
+        val enchantment = assertNotNull(cards.findGrpIdByName("Tectonic Reformation"))
+        val meta = cards.cardPresentation(enchantment, true)
+        val grantId = assertNotNull(cards.findGrantedKeywordAbilityGrpId(enchantment, "Cycling:R"))
+        val cycling = meta.abilities.getValue(grantId)
+        assertEquals("Cycling", cycling.keywordTitle)
+        assertEquals("{R}", cycling.manaCost)
+        assertTrue(cycling.text.contains("discard", ignoreCase = true))
+        assertTrue(cycling.text.contains("draw a card", ignoreCase = true))
+    }
+
+    @Test
     fun `alternative cost rows retain their base even without localized keyword text`() {
         val id = assertNotNull(cards.findGrpIdByName("Path of Peril"))
         val cleave = assertNotNull(cards.findKeywordAbilityGrpId(id, KeywordAbilityIds.CLEAVE))

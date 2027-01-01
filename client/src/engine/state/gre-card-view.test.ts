@@ -19,6 +19,55 @@ function emptyTables(): GreTables {
   return { objects: new Map(), zones: new Map(), players: new Map() }
 }
 
+test('loyalty comparison reads the shown definition and hides a face-down definition', () => {
+  const tables = applyGsmToTables(emptyTables(), {
+    zones: [{ zoneId: 28, type: ZoneType.Battlefield, objectInstanceIds: [100, 101] }],
+    gameObjects: [
+      { instanceId: 100, grpId: 10, zoneId: 28, ownerSeatId: 1, controllerSeatId: 1 },
+      {
+        instanceId: 101,
+        grpId: 10,
+        zoneId: 28,
+        ownerSeatId: 1,
+        controllerSeatId: 1,
+        isFacedown: true,
+      },
+    ],
+  })
+  const meta = new Map<number, CardMeta>([
+    [
+      10,
+      {
+        grpId: 10,
+        linkedFaceGrpIds: [11],
+        loyaltyAbilityGrpIds: [9],
+        abilities: {
+          9: { text: 'Draw a card.', loyaltyCost: '+1' },
+        },
+      },
+    ],
+    [
+      11,
+      {
+        grpId: 11,
+        loyaltyAbilityGrpIds: [7, 6],
+        abilities: {
+          6: { text: 'Scry 1.', loyaltyCost: '0' },
+          7: { text: 'Draw a card.', loyaltyCost: '−X' },
+          8: { text: 'Draw a card.', loyaltyCost: '−1' },
+        },
+      },
+    ],
+  ])
+  tables.copyDefinitions = new Map([[100, 11]])
+  const [shown, hidden] = cardsInZone(tables, ZoneType.Battlefield, 1, [], meta)
+  expect(shown?.loyaltyAbilities).toEqual([
+    { grpId: 7, cost: '−X', text: 'Draw a card.' },
+    { grpId: 6, cost: '0', text: 'Scry 1.' },
+  ])
+  expect(hidden?.loyaltyAbilities).toBeUndefined()
+})
+
 test('Vehicle inspection keeps printed stats while battlefield stats follow creature state', () => {
   const tables = applyGsmToTables(emptyTables(), {
     zones: [

@@ -72,9 +72,12 @@ export function startAndroidInstall() {
   })
   window.addEventListener('appinstalled', () => {
     androidPrompt = null
+    const firstInstall = !androidAppInstalled
     androidAppInstalled = true
-    // Chrome can also install from its own menu, without a request here.
-    track(EVENTS.APP_INSTALLED, { source: requestedFrom ?? 'browser' })
+    if (firstInstall) {
+      // Chrome can also install from its own menu, without a request here.
+      track(EVENTS.APP_INSTALLED, { source: requestedFrom ?? 'browser' })
+    }
     markInstallSeen()
     for (const listener of installListeners) {
       listener()

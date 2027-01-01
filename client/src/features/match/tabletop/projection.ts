@@ -82,7 +82,6 @@ export function project(
   phase: Phase,
   message: string,
   mulligans = 0,
-  paymentHint?: string,
   spectator = false,
   names?: PlayerNames,
 ) {
@@ -303,7 +302,6 @@ export function project(
       ...offers.map(legalActionKey),
     ].join('/'),
     message,
-    paymentHint,
     payingCost: prompt?.kind === 'selectN' && prompt.payingCost,
     selectionHeading: prompt?.kind === 'selectN' ? prompt.message : undefined,
     notice: board.actionNotice,

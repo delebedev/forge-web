@@ -158,16 +158,13 @@ export function CastingPrompt({
                         <ChoiceLabel selected={modal.selected} unavailable={!modal.available}>
                           {modal.label}
                         </ChoiceLabel>
-                        {modal.additionalCost &&
-                          !modal.label
-                            .replaceAll(' ', '')
-                            .includes(modal.additionalCost.replaceAll(' ', '')) && (
-                            <span className={styles.modeCost}>
-                              {modal.additionalCost.startsWith('{')
-                                ? `Additional cost ${modal.additionalCost}`
-                                : modal.additionalCost}
-                            </span>
-                          )}
+                        {modal.additionalCost && modal.additionalCost !== '{0}' && (
+                          <span className={styles.modeCost}>
+                            {modal.additionalCost.startsWith('{')
+                              ? `Additional cost ${modal.additionalCost}`
+                              : modal.additionalCost}
+                          </span>
+                        )}
                         {modal.available && !modal.selectable && (
                           <span className={styles.modeCost}>
                             {option.maxSelect > 0 && selectedCount >= option.maxSelect

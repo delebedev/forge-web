@@ -23,7 +23,7 @@ export function controls(frame: () => TableFrame, current: () => Scene) {
   // stack. Keep the order in which the player picked its new targets.
   let retarget:
     { id: number; generation?: number; name: string; targets: Map<number, string> } | undefined
-  let cast: { id: number; payment?: string; generation?: number } | undefined
+  let cast: { id: number; generation?: number } | undefined
   return {
     binding,
     dispose() {
@@ -33,9 +33,6 @@ export function controls(frame: () => TableFrame, current: () => Scene) {
         queueMicrotask(() => last.unmount())
       }
     },
-    // Draft labels are local to this match. Only the bound family owns answers.
-    paymentHint: () =>
-      cast && cast.generation === frame().board.motionGeneration ? cast?.payment : undefined,
     drawChoice(
       host: HTMLElement,
       assignment: HTMLElement,
@@ -162,11 +159,6 @@ export function controls(frame: () => TableFrame, current: () => Scene) {
               cast: {
                 view: bound?.view ?? prompt,
                 controls: bound?.controls ?? null,
-                note: (text: string) => {
-                  if (pending && cast === pending) {
-                    pending.payment = text
-                  }
-                },
               },
             }),
           )

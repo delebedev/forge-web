@@ -24,7 +24,7 @@ import {
 } from './gre-tables'
 import type { GreTables } from './gre-tables'
 import { abilityCard, legalActionIdentityKey, legalActionKey } from './gre-view-types'
-import type { CardMeta, LegalAction, LegalActionIdentity } from './gre-view-types'
+import type { AbilityMeta, CardMeta, LegalAction, LegalActionIdentity } from './gre-view-types'
 
 export function deriveLegalActions(
   actions: Action[],
@@ -76,7 +76,14 @@ export function deriveLegalActions(
       actionType === ActionType.Activate || actionType === ActionType.ActivateMana
         ? abilityCard(abilityGrpId, meta, cardMeta)?.abilities?.[abilityGrpId]
         : undefined
-    const abilityText = isCast ? (keyword ? undefined : costAbility?.text) : activated?.text
+    const keywordLabel = activated?.keywordTitle
+      ? [activated.keywordTitle, manaCost].filter(Boolean).join(' ')
+      : undefined
+    const abilityText = isCast
+      ? keyword
+        ? undefined
+        : costAbility?.text || costAbility?.keyword
+      : (keywordLabel ?? activationText(activated))
     const colors = manaActionColors(action)
     const payWith = (action.autoTapSolution?.autoTapActions ?? [])
       .map((step) => step.instanceId ?? 0)
@@ -93,7 +100,14 @@ export function deriveLegalActions(
       ...(grantedBy ? { grantedBy } : {}),
       ...(abilityText ? { abilityText } : {}),
       ...(activated?.keyword ? { activationKeyword: activated.keyword } : {}),
-      ...(activated?.keyword && endsInCost(activated.text, manaCost) ? { costInText: true } : {}),
+      ...(keywordLabel && activated?.text && { activationDescription: activated.text }),
+      ...(keywordLabel && manaCost ? { costInText: true } : {}),
+      ...(activated?.loyaltyCost && { loyaltyCost: activated.loyaltyCost }),
+      ...(actionType === ActionType.ActivateMana &&
+        activated?.text &&
+        (activated.tapsSource || activated.otherActivationCost) && {
+          manaEffectText: activated.text,
+        }),
       cardName,
       shouldStop: action.shouldStop === true,
       ...(manaCost ? { manaCost } : {}),
@@ -105,17 +119,12 @@ export function deriveLegalActions(
   })
 }
 
-/**
- * Whether a keyword ability's words are its name and exactly this cost: "Mountaincycling {2}",
- * "Reinforce 2—{2}{W}". Only the order of the symbols may differ. A raised or reduced cost does
- * not match, so it is still shown.
- */
-function endsInCost(text: string, manaCost: string): boolean {
-  return /^[^{}]+[ —](?:\{[^{}]+\})+$/.test(text) && sortedSymbols(text) === sortedSymbols(manaCost)
-}
-
-function sortedSymbols(text: string): string {
-  return (text.match(/\{[^{}]+\}/g) ?? []).sort().join('')
+function activationText(ability?: AbilityMeta): string | undefined {
+  if (!ability?.text) {
+    return undefined
+  }
+  const cost = [ability.tapsSource && '{T}', ability.otherActivationCost].filter(Boolean).join(', ')
+  return cost ? `${cost}: ${ability.text}` : ability.text
 }
 
 /** The keyword's own ID when an effect gave this card the ability, at a cost of its own. */

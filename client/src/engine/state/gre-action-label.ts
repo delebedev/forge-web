@@ -85,7 +85,9 @@ export function inspectionActionTitle(action: LabelFields): string {
     case ActionType.PlayMdfc:
       return 'Play land'
     case ActionType.Activate:
-      return action.activationKeyword === 'Channel' ? 'Channel' : action.abilityText || 'Activate'
+      return action.activationKeyword === 'Channel'
+        ? 'Channel'
+        : activationRules(action) || 'Activate'
     case ActionType.SpecialTurnFaceUp:
       return 'Turn face up'
     default:
@@ -115,7 +117,8 @@ export function actionCostSuffix(
 
 /** The words of an activated or mana ability, or undefined when they are not known. */
 function abilityWords(action: LabelFields): string | undefined {
-  const { actionType, abilityText } = action
+  const { actionType } = action
+  const abilityText = activationRules(action)
   return abilityText &&
     (actionType === ActionType.Activate || actionType === ActionType.ActivateMana)
     ? `${abilityText}${inBrackets(castReason(action))}${actionZoneLabel(action.zoneType)}${colorSuffix(action)}`
@@ -228,11 +231,14 @@ export function castKeywordName(
   ) {
     return 'Megamorph'
   }
-  if (base || !row?.keyword) {
-    return base
-  }
+  return base ?? namedCastKeyword(row?.keyword) ?? namedCastKeyword(row?.keywordTitle)
+}
 
-  // Older journals and some grants carry only a keyword, sometimes with its cost.
-  const keyword = row.keyword.replace(/\s*(?:\{[^}]+\})+$/, '').trim()
-  return rowKeywords.find((name) => name.toLowerCase() === keyword.toLowerCase())
+function namedCastKeyword(value: string | null | undefined): string | undefined {
+  const keyword = value?.trim().toLowerCase()
+  return rowKeywords.find((name) => name.toLowerCase() === keyword)
+}
+
+function activationRules({ abilityText, loyaltyCost }: LabelFields): string | undefined {
+  return abilityText && loyaltyCost ? `${loyaltyCost}: ${abilityText}` : abilityText
 }

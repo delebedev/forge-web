@@ -1,14 +1,5 @@
 const ABILITY_PLACEHOLDER = /\bABILITY\b/
 
-/** The catalog may give only the effect. Match it to a single printed activation. */
-export function printedTapCost(effect: string | undefined, rulesText?: string | null): boolean {
-  if (!effect) {
-    return false
-  }
-  const lines = rulesText?.split(/\\n|\r?\n/).filter((line) => line.endsWith(': ' + effect))
-  return lines?.length === 1 && lines[0]!.split(':')[0]!.includes('{T}')
-}
-
 /** A trigger's introductory clause also labels its modal choice group. */
 export function abilityLead(text: string): string {
   const marker = text.search(ABILITY_PLACEHOLDER)

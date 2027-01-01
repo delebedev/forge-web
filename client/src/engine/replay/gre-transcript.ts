@@ -12,7 +12,7 @@
 import { greNormalizer, type EnumMiss, type GreNormalizer } from './gre-enum-names'
 import type { GreStore } from '@engine/runtime/gre-store'
 import type { GreFrameBatch, GreFrameSink, GreFrameSource } from '@engine/runtime/gre-frame-source'
-import { parseMechanicHelp } from '@engine/runtime/gre-card-meta'
+import { parseLoyaltyAbilityGrpIds, parseMechanicHelp } from '@engine/runtime/gre-card-meta'
 import { isRecord } from '@engine/state/gre-records'
 import type { CardMeta } from '@engine/state/gre-view-types'
 import { artworkFields } from '@shared/cards/card-artwork'
@@ -169,6 +169,7 @@ export function transcriptCardMeta(bundle: TranscriptBundle): Map<number, CardMe
       ...(value.rulesText !== null &&
         typeof value.rulesText !== 'string' && { rulesUnavailable: true }),
       mechanicHelp: parseMechanicHelp(value.mechanicHelp),
+      loyaltyAbilityGrpIds: parseLoyaltyAbilityGrpIds(value.loyaltyAbilityGrpIds),
     })
   }
   return cards

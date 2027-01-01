@@ -31,9 +31,26 @@ function story(name: string, shown: string[], ...chances: ChanceResult[]): Story
     name,
     args: { boards: chanceBoards(chances) },
     play: async ({ canvasElement }) => {
-      await userEvent.click(within(canvasElement).getByRole('button', { name: 'Step' }))
-      const results = [...canvasElement.querySelectorAll('.chance-result')]
-      await expect(results.map((el) => el.textContent)).toEqual(shown)
+      // The live result is temporary; record what was announced even if it is gone by inspection.
+      const results: (string | null)[] = []
+      const observer = new MutationObserver((records) => {
+        for (const { addedNodes } of records) {
+          for (const node of addedNodes) {
+            if (node instanceof HTMLElement && node.matches('.chance-results[role="status"]')) {
+              results.push(
+                ...[...node.querySelectorAll('.chance-result')].map((el) => el.textContent),
+              )
+            }
+          }
+        }
+      })
+      observer.observe(canvasElement, { childList: true, subtree: true })
+      try {
+        await userEvent.click(within(canvasElement).getByRole('button', { name: 'Step' }))
+        await expect(results).toEqual(shown)
+      } finally {
+        observer.disconnect()
+      }
     },
   }
 }
