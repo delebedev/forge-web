@@ -109,8 +109,15 @@ export const ChangingPriority: Story = {
     const card = cards()[0]!
     card.focus()
     await expect(card).toHaveFocus()
-    await userEvent.click(canvas.getByTitle('Set stops in Beginning'))
-    await expect(await canvas.findByRole('button', { name: 'Your Upkeep stop' })).toBeVisible()
+    await userEvent.click(canvas.getByRole('button', { name: 'Game menu' }))
+    await userEvent.click(canvas.getByRole('button', { name: 'Turn stops' }))
+    const dialog = await within(canvasElement.ownerDocument.body).findByRole('dialog', {
+      name: 'Turn stops',
+    })
+    const upkeep = within(dialog).getByRole('button', { name: 'Upkeep' })
+    await expect(upkeep).toBeVisible()
+    await userEvent.click(upkeep)
+    await expect(upkeep).toHaveAttribute('aria-pressed', 'true')
   },
   parameters: {
     docs: {
