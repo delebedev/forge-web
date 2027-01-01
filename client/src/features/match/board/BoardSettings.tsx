@@ -133,7 +133,7 @@ function Panel({ close }: { close: () => void }) {
   const sound = useSoundPreferences()
   const manual = useSyncExternalStore(manualTriggerOrder.subscribe, manualTriggerOrder.snapshot)
   return (
-    <Modal title="Settings" compact open onClose={close}>
+    <Modal zIndex={500} title="Settings" compact open onClose={close}>
       <div className={styles.prefs}>
         <nav aria-label="Settings sections">
           <Segmented

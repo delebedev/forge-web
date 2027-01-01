@@ -1,9 +1,16 @@
 import { type GreStore, greStore } from '@engine/runtime/gre-store'
-import { fullControlOf, stopsOf, STOP_TYPES, yieldingOf, type StepKey } from './priority-policy'
+import {
+  DEFAULT_STOPS,
+  fullControlOf,
+  stopsOf,
+  STOP_TYPES,
+  yieldingOf,
+  type StepKey,
+} from './priority-policy'
 import { AutoPassOption, SettingScope, SettingStatus } from '@engine/generated/gre'
 
 export type PriorityUiState = {
-  defaultStops: Set<StepKey>
+  defaultStops: ReadonlySet<StepKey>
   stops: Set<StepKey>
   fullControl: boolean
   passing: boolean
@@ -28,7 +35,7 @@ export class PriorityController {
 
   uiSnapshot(): PriorityUiState {
     return {
-      defaultStops: stopsOf(this.store.initialPrioritySettings),
+      defaultStops: DEFAULT_STOPS,
       stops: stopsOf(this.store.prioritySettings),
       fullControl: this.fullControlIntent,
       passing: this.passing,

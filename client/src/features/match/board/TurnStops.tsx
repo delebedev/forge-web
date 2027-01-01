@@ -24,7 +24,7 @@ export function TurnStops({
   disabled: boolean
   stops: Set<string>
   toggle: (key: string) => void
-  defaults?: Set<string>
+  defaults?: ReadonlySet<string>
   reset?: (scope: 'self' | 'opponent') => void
   close: () => void
 }) {
@@ -39,6 +39,7 @@ export function TurnStops({
     )
   return (
     <Modal
+      zIndex={500}
       open
       compact
       onClose={close}

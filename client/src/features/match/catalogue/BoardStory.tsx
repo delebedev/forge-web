@@ -1,4 +1,5 @@
 import '@shell/public-theme.css'
+import { DEFAULT_STOPS as defaults } from '@engine/priority/priority-policy'
 import type { PromptBinding } from '@engine/runtime/prompts/family'
 import { useEffect, useState, type ReactNode } from 'react'
 import type { BoardSnapshot } from '@engine/runtime/snapshot'
@@ -42,18 +43,7 @@ export function BoardStory({
   visitor,
   timeline,
 }: BoardStoryProps) {
-  const [defaults] = useState(
-    () =>
-      new Set([
-        'self:main1',
-        'self:main2',
-        'opponent:end',
-        ...['self', 'opponent'].flatMap((s) =>
-          ['begincombat', 'declareattack', 'declareblock', 'firststrike'].map((k) => s + ':' + k),
-        ),
-      ]),
-  )
-  const [stops, setStops] = useState(defaults)
+  const [stops, setStops] = useState(() => new Set(defaults))
   const [control, setControl] = useState(fullControl)
   useEffect(() => {
     const previous = boardView.snapshot()

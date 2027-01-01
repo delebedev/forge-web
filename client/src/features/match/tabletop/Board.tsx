@@ -48,7 +48,7 @@ export type BoardProps = {
   showOptions?: boolean
   onStopPassing?: () => void
   stops?: Set<string>
-  defaultStops?: Set<string>
+  defaultStops?: ReadonlySet<string>
   onResetStops?: (scope: 'self' | 'opponent') => void
   fullControl?: boolean
   onToggleStop?: (key: string) => void
