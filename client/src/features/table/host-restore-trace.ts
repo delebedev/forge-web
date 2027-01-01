@@ -88,7 +88,7 @@ export class HostRestoreTrace {
 
   processed(player: number) {
     const bit = 1 << (player - 1)
-    if (this.boardTrace && ((this.invitees ?? 0) & bit) && !(this.processedSeats & bit)) {
+    if (this.boardTrace && (this.invitees ?? 0) & bit && !(this.processedSeats & bit)) {
       this.processedSeats |= bit
       this.trace.firstProcessed(player, performance.now() - this.started)
     }

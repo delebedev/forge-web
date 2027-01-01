@@ -89,8 +89,10 @@ export class GameTrace {
     }
   }
 
-  returningToHost(ref: string, freshFrom?: number) {
-    if (this.guestReturn?.ref !== ref) {
+  returningToHost(ref?: string, freshFrom?: number) {
+    if (!ref) {
+      this.guestReturn = undefined
+    } else if (this.guestReturn?.ref !== ref) {
       this.guestReturn = { ref, freshFrom, pending: true }
       if (this.state === 'playing') {
         // A replacement host may reach us before the old socket signals loss.
@@ -107,9 +109,11 @@ export class GameTrace {
       return {
         host_restore_ref: recovery.ref,
         guest_return: recovery.freshFrom === undefined ? 'same-page' : 'fresh-page',
-        guest_board_ms: recovery.freshFrom === undefined ? undefined : ms(performance.now() - recovery.freshFrom),
+        guest_board_ms:
+          recovery.freshFrom === undefined ? undefined : ms(performance.now() - recovery.freshFrom),
       }
     }
+    return undefined
   }
 
   observe() {

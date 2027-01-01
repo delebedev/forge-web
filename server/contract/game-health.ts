@@ -397,10 +397,16 @@ export const GameHealthInputSchema = gameHealthInputs.refine((message) => {
     if (
       (message.guest_join && !restoring) ||
       (message.stage === 'answer-processed' &&
-        (message.role !== 'host' || message.seat !== 1 ||
-          message.answer_seat === undefined || message.duration_ms === undefined)) ||
+        (message.role !== 'host' ||
+          message.seat !== 1 ||
+          message.answer_seat === undefined ||
+          message.duration_ms === undefined)) ||
+      (message.stage !== 'answer-processed' && message.answer_seat !== undefined) ||
+      (message.guest_return !== undefined && !message.host_restore_ref) ||
+      (message.guest_board_ms !== undefined) !== (message.guest_return === 'fresh-page') ||
       (message.host_restore_ref &&
-        (message.role !== 'guest' || !message.guest_return ||
+        (message.role !== 'guest' ||
+          !message.guest_return ||
           !(message.stage === 'board' || message.stage === 'returned')))
     ) {
       return false

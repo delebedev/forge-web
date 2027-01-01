@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, jest, mock, spyOn, test } from 'bun:test'
-import { GameHealthInputSchema } from '@contract/game-health'
+import { GameHealthInputSchema, type TableTraceMessage } from '@contract/game-health'
 import {
   TABLE_CLOSE,
   teamTable,
@@ -64,8 +64,17 @@ class Socket {
     matchId = 'browser-01234567-89ab-4def-8123-456789abcdef',
     format: TableState['format'] = 'constructed',
     receipts?: true,
+    hostRestoreRef?: string,
   ) {
-    const packet = { kind: 'play', game, player: 2, format, matchId, receipts } as const
+    const packet = {
+      kind: 'play',
+      game,
+      player: 2,
+      format,
+      matchId,
+      receipts,
+      hostRestoreRef,
+    } as const
     this.onmessage?.({ data: tablePacketBytes(HOST, packet).buffer })
   }
   drop(reason?: TableCloseReason) {
@@ -757,6 +766,75 @@ test('both real board sources share just the diagnostic game reference and a rem
         GameHealthInputSchema.safeParse({ ...line, page_release: 'abcdef1' }).error,
       ).toBeUndefined()
     }
+  } finally {
+    trace.mockRestore()
+  }
+})
+
+test('a returning guest records its usable board once per page and host restore', async () => {
+  const trace = spyOn(reporting, 'sendGameHealth').mockImplementation(() => {})
+  try {
+    open()
+    const matchId = `browser-${crypto.randomUUID()}`
+    const first = crypto.randomUUID()
+    const next = crypto.randomUUID()
+    const receipts = () =>
+      trace.mock.calls
+        .map(([line]) => GameHealthInputSchema.parse({ ...line, page_release: 'abcdef1' }))
+        .filter(
+          (line): line is TableTraceMessage =>
+            line.event === 'table.trace' && line.host_restore_ref !== undefined,
+        )
+    const hostBack = () =>
+      Socket.last.say(
+        table(GUEST, 'playing', 1, {
+          seats: [seat(HOST, { link: 2 }), seat(GUEST), empty(3), empty(4)],
+        }),
+      )
+    Socket.last.say(table(GUEST, 'playing'))
+    Socket.last.play(1, matchId, 'constructed', true, first)
+    await settle()
+    expect(receipts()).toHaveLength(0)
+    hand(GUEST)
+    await settle()
+    expect(receipts()).toMatchObject([
+      {
+        stage: 'board',
+        host_restore_ref: first,
+        guest_return: 'fresh-page',
+        guest_board_ms: expect.any(Number),
+      },
+    ])
+    Socket.last.say(hostAway())
+    hostBack()
+    Socket.last.play(1, matchId, 'constructed', true, next)
+    hand(GUEST)
+    await settle()
+    expect(receipts()).toMatchObject([
+      { host_restore_ref: first },
+      {
+        stage: 'returned',
+        host_restore_ref: next,
+        guest_return: 'same-page',
+        recovery_ms: expect.any(Number),
+      },
+    ])
+    Socket.last.say(hostAway())
+    hostBack()
+    Socket.last.play(1, matchId, 'constructed', true, next)
+    hand(GUEST)
+    await settle()
+    expect(receipts()).toHaveLength(2)
+    room.dispose()
+    open()
+    hostBack()
+    Socket.last.play(1, matchId, 'constructed', true, next)
+    hand(GUEST)
+    await settle()
+    const secondPage = receipts().at(-1)
+    expect(receipts()).toHaveLength(3)
+    expect(secondPage).toMatchObject({ host_restore_ref: next, guest_return: 'fresh-page' })
+    expect(secondPage?.page_ref).not.toEqual(receipts()[1]?.page_ref)
   } finally {
     trace.mockRestore()
   }

@@ -403,6 +403,7 @@ test('one four-seat return and relay handover fit the trace body and hourly budg
       via: 'reload',
       expected_guests: 14,
       restore_step: 'save',
+      guest_join: true,
     },
     {
       ...host,
@@ -417,19 +418,40 @@ test('one four-seat return and relay handover fit the trace body and hourly budg
       load_ms: MAX_HEALTH_MS,
       replay_ms: MAX_HEALTH_MS,
       duration_ms: MAX_HEALTH_MS,
+      guest_join: true,
     },
     { ...host, stage: 'board' },
-    ...[2, 3, 4].flatMap((seat) =>
-      ['relay-handover', 'interrupted', 'returned'].map((stage) => ({ ...guest, seat, stage })),
-    ),
+    ...[2, 3, 4].flatMap((seat) => [
+      { ...guest, seat, stage: 'relay-handover' },
+      { ...guest, seat, stage: 'interrupted' },
+      {
+        ...guest,
+        seat,
+        stage: 'returned',
+        host_restore_ref: host.page_ref,
+        guest_return: 'same-page',
+      },
+      { ...host, stage: 'answer-processed', answer_seat: seat, duration_ms: MAX_HEALTH_MS },
+    ]),
   ]
-  expect(burst).toHaveLength(15)
+  expect(burst).toHaveLength(18)
   for (const row of burst) {
     expect(Buffer.byteLength(JSON.stringify(row))).toBeLessThan(MAX_HEALTH_BYTES)
     expect(await post(row, '/api/table-trace')).toBe(204)
   }
-  expect(Math.floor(HEALTH_PER_ADDRESS / burst.length)).toBe(16)
-  expect(Math.floor(HEALTH_GLOBAL / burst.length)).toBe(666)
+  expect(Math.floor(HEALTH_PER_ADDRESS / burst.length)).toBe(13)
+  expect(Math.floor(HEALTH_GLOBAL / burst.length)).toBe(555)
+  const fresh = {
+    ...guest,
+    stage: 'board',
+    recovery_ms: undefined,
+    guest_return: 'fresh-page',
+    guest_board_ms: MAX_HEALTH_MS,
+    host_restore_ref: host.page_ref,
+  }
+  expect(Buffer.byteLength(JSON.stringify(fresh))).toBeLessThan(MAX_HEALTH_BYTES)
+  expect(await post(fresh, '/api/table-trace')).toBe(204)
+  expect(await post({ ...fresh, host_restore_ref: undefined }, '/api/table-trace')).toBe(400)
 
   const { game_ref: _unknownGame, ...unjoined } = host
   expect(

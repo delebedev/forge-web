@@ -81,9 +81,7 @@ export class TablePageNote {
     }
     const facts = { ...deal, attemptId: this.health.attemptId }
     if (this.context?.attemptId === facts.attemptId) {
-      if (hostRestoreRef) {
-        this.trace?.returningToHost(hostRestoreRef)
-      }
+      this.trace?.returningToHost(hostRestoreRef)
       this.trace?.rejoining()
       this.markers.tableLinkReclaimed(facts.attemptId)
       return
