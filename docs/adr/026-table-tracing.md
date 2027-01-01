@@ -22,8 +22,9 @@ match by deriving its reference from the original match ID. Treat the reference 
 health logs only. It grants no access. Keep it out of player analytics, metric labels and
 credentials. The trace contains no name, device ID, invite, game input or card identity.
 
-Use sparse [board observations](../signals.md#table-tracing). Solo matches and puzzles
-use the `game_observations` gate, off when no share is configured; tables do not use it.
+Friends' tables are always traced. The `game_observations` share only limits
+[board observations](../signals.md#table-tracing) for solo matches and puzzles,
+and defaults to off.
 Receipts can disappear offline, arrive late or be out of order. A recovered board says
 nothing about an accepted move.
 A delayed animation callback measures scheduling, not memory consumption or actual paint.

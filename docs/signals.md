@@ -225,9 +225,10 @@ devices.
   original entry evidence says `unknown`. At a game with guests, their known entry paths
   distinguish Nearby, Friends and mixed joins; the host's role does not imply what the
   guests did.
-- `game_observations` samples solo matches and puzzles by browser and defaults to off.
+- Friends' tables are always traced. `game_observations` limits only solo matches
+  and puzzles, by browser, and defaults to off.
   `sample_share` is the configured percentage the reporting page qualified under, frozen
-  when it attaches; it is not a receipt rate. Tables bypass the gate. A retry is a new
+  when it attaches; it is not a receipt rate. A retry is a new
   attempt, as is an embed or shared position that deals a fresh board on reload.
 
 - `board` means a playable projection was shown on this page. A guest reconnecting or a

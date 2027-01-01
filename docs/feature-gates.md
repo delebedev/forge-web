@@ -142,8 +142,8 @@ their page more often: [what was found](adr/024-copy-the-engine-beside-a-save.md
 
 ### Board observations
 
-`game_observations` selects a share of browsers for solo and puzzle
-[board diagnostics](signals.md#table-tracing). Tables do not use the share.
+Friends' tables are always traced. The `game_observations` share only limits
+[board diagnostics](signals.md#table-tracing) for solo games and puzzles.
 Missing or 0 means off. The page uses a share it already has and never delays a
 start or resume to fetch one. Selected pages can learn a lower share or stop in
 the background; it applies to the next attached board, not the current trace.
