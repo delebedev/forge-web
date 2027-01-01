@@ -26,21 +26,27 @@ export type SavedCopy = {
 }
 
 /**
- * The game whose copy is being made or loaded, or `over` and the game that gets no more. By its `statsId`, which
- * a resume and Recover game keep.
+ * By the game's stable `statsId`: the copy is in progress, unsafe (`over`), or the last one
+ * because it was slow (`slow`).
  */
 const COPYING_KEY = 'forge:gre:copying'
 const over = (game: string) => `over ${game}`
+const slow = (game: string) => `slow ${game}`
 
 /** The page or the engine died while making or loading a copy of this game. */
 export const copyCutShort = (game: string | undefined) =>
   game !== undefined && localStore.getItem(COPYING_KEY) === game
 
 function markCopy(game: string) {
+  const wasSlow = copiesTooSlow(game)
   localStore.setItem(COPYING_KEY, game)
   const ended = () => {
     if (copyCutShort(game)) {
-      localStore.removeItem(COPYING_KEY)
+      if (wasSlow) {
+        localStore.setItem(COPYING_KEY, slow(game))
+      } else {
+        localStore.removeItem(COPYING_KEY)
+      }
     }
   }
   // A page that is left did not die over the copy.
@@ -110,9 +116,15 @@ export const copyFields = (game: string | undefined) =>
         device_class: deviceClass(),
       }
 
-/** A copy of this game went wrong: the rest of it plays on engines that cannot be copied. */
-export const copiesOver = (game: string | undefined) =>
+export const copiesTooSlow = (game: string | undefined) =>
+  game !== undefined && localStore.getItem(COPYING_KEY) === slow(game)
+
+/** A copy went wrong. Do not try a stored image, including any image from earlier in the game. */
+export const copyLoadBlocked = (game: string | undefined) =>
   game !== undefined && (copyCutShort(game) || localStore.getItem(COPYING_KEY) === over(game))
+
+/** The game may still load a valid image after a slow capture, but cannot make another. */
+export const copiesOver = (game: string | undefined) => copyLoadBlocked(game) || copiesTooSlow(game)
 
 /** This page goes on with a game that gets no more copies. */
 export function countCopiesOver(game: string): void {
@@ -121,7 +133,7 @@ export function countCopiesOver(game: string): void {
 
 export function endCopies(game: string, why: CopiesEnd): void {
   tallyOf(game).ended = why
-  localStore.setItem(COPYING_KEY, over(game))
+  localStore.setItem(COPYING_KEY, why === 'too-slow' ? slow(game) : over(game))
 }
 
 /**
@@ -279,11 +291,13 @@ export class MatchCopier {
       } else {
         count.taken++
       }
-      if (ms > SLOW_MS) {
+      // Remember whether this result still belongs to the match before stopping future captures.
+      const keep = 'image' in copy && !this.stopped
+      if (ms > SLOW_MS && !this.stopped) {
         this.stop()
         endCopies(this.game, 'too-slow')
       }
-      if ('image' in copy && !this.stopped) {
+      if (keep) {
         await this.keep(copy)
         this.copiedTurn = turn
       }

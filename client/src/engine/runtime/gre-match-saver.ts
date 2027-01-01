@@ -65,6 +65,7 @@ export async function commitRebuiltSave(
   },
   original: SavedMatch,
   signal: AbortSignal,
+  keepCopy = false,
 ): Promise<RebuiltSave> {
   if (!recovered.collector.inputsComplete) {
     throw new BrowserRecoveryError('The rebuilt game is incomplete.', 'journal-truncated')
@@ -82,7 +83,7 @@ export async function commitRebuiltSave(
     // The rebuilt game stands at the same answer, so its retry stays spent.
     meta.crashRetried = true
   }
-  await storage.promote(original, { ...meta, inputs }, signal)
+  await storage.promote(original, { ...meta, inputs }, signal, keepCopy)
   return {
     meta,
     inputCount: inputs.length,

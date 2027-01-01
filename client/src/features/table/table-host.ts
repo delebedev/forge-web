@@ -1,6 +1,6 @@
 /** The host's game: one match in this page's engine, with the guests' pages playing through the relay. */
 import { deckFormatFor, type TableEvent, type TableSeat } from '@contract/table-wire'
-import { copiesOver } from '@engine/runtime/match-copies'
+import { copiesOver, copyLoadBlocked } from '@engine/runtime/match-copies'
 import { GameReleases } from '@engine/runtime/game-releases'
 import { HostJournal } from '@engine/worker/host-journal'
 export { forgetHostGame } from '@engine/worker/host-journal'
@@ -83,7 +83,7 @@ export class TableHost {
 
   private getEngine(gameId?: string, copyId?: string): HostEngine {
     const savedEngine = gameId ? this.journal?.savedEngine : undefined
-    const copyStopped = !!this.code && copiesOver(copyId)
+    const copyStopped = !!this.code && (savedEngine ? copyLoadBlocked(copyId) : copiesOver(copyId))
     const images =
       !!this.code &&
       !copyStopped &&
@@ -193,7 +193,7 @@ export class TableHost {
       }
       this.match = match
       this.guests = guests
-      if (this.journal && engine instanceof BrowserEngine && engine.images) {
+      if (this.journal && engine instanceof BrowserEngine && engine.images && !copiesOver(copyId)) {
         this.journal.enableCopies(
           copyId,
           () => greStore.turnNumber,

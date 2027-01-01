@@ -373,4 +373,51 @@ describe('a copy beside the moves', () => {
     expect((await storage.load())?.inputs).toEqual([bytes])
     expect(copiesOver('stats-attempt-1')).toBe(false)
   })
+
+  it('keeps inputs sent during a slow capture and its packing and cancels its write for a move', async () => {
+    const storage = new MemorySavedMatches()
+    const saver = new GreMatchSaver(storage)
+    const clock = spyOn(performance, 'now')
+    const take = Promise.withResolvers<typeof copy>()
+    const packing = Promise.withResolvers<void>()
+    const pack = Promise.withResolvers<void>()
+    const writing = Promise.withResolvers<void>()
+    const packCopy = copies.packCopy
+    spies.push(
+      clock,
+      spyOn(copies, 'packCopy').mockImplementation(async (image) => {
+        packing.resolve()
+        await pack.promise
+        return packCopy(image)
+      }),
+    )
+    storage.saveCopy = (_attempt, _copy, signal?: AbortSignal) =>
+      new Promise<void>((_, reject) => {
+        signal!.addEventListener('abort', () => reject(signal!.reason as Error))
+        writing.resolve()
+      })
+    const started = Promise.withResolvers<void>()
+    saver.sourceAttached(config)
+    saver.copyWith(() => {
+      started.resolve()
+      return take.promise
+    }, true)
+    const moves = await Promise.all([2, 3, 4].map(move))
+    await started.promise
+    saver.framesSent(moves[0]!)
+    await saver.settled()
+    clock.mockReturnValue(performance.now() + 3_001)
+    take.resolve(copy)
+    await packing.promise
+    saver.framesSent(moves[1]!)
+    await saver.settled()
+    expect((await storage.load())?.inputs).toEqual(moves.slice(0, 2))
+    pack.resolve()
+    await writing.promise
+    saver.framesSent(moves[2]!)
+    await saver.settled()
+    expect((await storage.load())?.inputs).toEqual(moves)
+    expect(storage.copy).toBeNull()
+    expect(copiesOver('stats-attempt-1')).toBe(true)
+  })
 })

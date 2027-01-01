@@ -217,7 +217,7 @@ it('leaves the end of copies standing when a copy under way finishes after it', 
   localStore.removeItem('forge:gre:copying')
 })
 
-it('takes no more copies of a game after one that stopped the engine for over 3 seconds', async () => {
+it('keeps the copy that stopped the engine for over 3 seconds and takes no more', async () => {
   const clock = spyOn(performance, 'now')
   try {
     const take = mock(async () => {
@@ -232,7 +232,8 @@ it('takes no more copies of a game after one that stopped the engine for over 3 
     made.received(2, true)
     await calm()
     expect(take).toHaveBeenCalledTimes(1)
-    expect(keep).not.toHaveBeenCalled()
+    expect(keep).toHaveBeenCalledTimes(1)
+    expect(keep).toHaveBeenCalledWith(copy)
     expect(copyFields('match-slow')).toMatchObject({ copies: 1, copies_ended: 'too-slow' })
     // Also for the page that takes the game over.
     expect(copiesOver('match-slow')).toBe(true)
@@ -251,4 +252,25 @@ it('marks an image load for the next page and clears the mark on a handled failu
   })
   expect(await load.catch((error: Error) => error.message)).toBe('rejected copy')
   expect(copiesOver('table-load')).toBe(false)
+})
+
+it('keeps the slow stop across successful and rejected loads, including a page leave', async () => {
+  const game = 'table-slow-load'
+  endCopies(game, 'too-slow')
+  try {
+    await whileLoadingCopy(game, async () => {
+      expect(copyCutShort(game)).toBe(true)
+      dispatchEvent(new Event('pagehide'))
+      expect(copyCutShort(game)).toBe(false)
+    })
+    await expect(
+      whileLoadingCopy(game, async () => {
+        throw new Error('rejected')
+      }),
+    ).rejects.toThrow('rejected')
+    expect(copiesOver(game)).toBe(true)
+    expect(copyCutShort(game)).toBe(false)
+  } finally {
+    localStore.removeItem('forge:gre:copying')
+  }
 })
