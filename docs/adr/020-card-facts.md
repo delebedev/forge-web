@@ -38,8 +38,13 @@ whole catalog (Web `4a7d1aef6`, Leyline `2f597f6b576`, Forge `a0c9d4a4d2d`):
    related field from it.
 3. **Unknown is not empty.** Colorless is a known value. A missing color is not. When a fact
    is missing, show less or use the neutral wording. Never fill the gap with a guess.
-4. **Wording last.** Format a sentence where it is displayed. Layout may split a text, but no
-   price, reason, face or permission is read back out of one.
+4. **Wording last.** Carry structured facts through to the view and format them at display time.
+   Keep complete labels when the producer supplies only text. Never recover a price, reason,
+   face, permission or identity from that wording.
+
+Definitions supply printed facts keyed by face and ability ID. An engine request supplies
+the current choices, fee and payment options. The page can group and label those choices
+while keeping every offered action and source reachable.
 
 ### Cards in a match
 
@@ -129,19 +134,15 @@ avoids a false promise but still leaves the player guessing between these two ac
 
 #### What Web can simplify on its own
 
-These are existing exceptions to the rule against reading facts from text. Each can go
-when the engine supplies the fact or the page stops making the claim. The first four rows
-affect presentation. The last three can leave a player unable to tell what a choice does.
+| Existing text read | Fallback when the producer lacks a structured fact |
+| --- | --- |
+| Attachment warnings inferred from rules text | Show the engine’s attachment link and allow inspection of its text. |
+| Fabricate choices described using the effect | Keep explicit choices until their outcome labels are supplied. |
+| `distributedUnit` derives a damage or counter label from the effect | Read the unit from the prompt when supplied, otherwise say “amount”. |
 
-| Current read | Web can instead | Cost to the player |
-| --- | --- | --- |
-| `spellVersions` and the additional cost in `CastSheet` | Keep the whole supplied option label and its ID. Keep structured modal costs separate. | Longer choices, less compact price comparisons. |
-| `endsInCost` | Always show the offered mana fee alongside the ability. | Sometimes the price appears twice. |
-| `dungeonRoomName` | Show the whole room ability text when available. | Longer room names. |
-| `modifier` and `tapForMana` | Keep inspection and the available action indicator. Omit the inferred warning and tap glyph. | Fewer cues at a glance. |
-| `manaCandidates` | Name the source, offered output and known mana fee. Say “Use” when the activation cost is unknown. | The button can lose a sacrifice warning. |
-| Loyalty abilities in `casting.tsx` | List offered effects directly and leave the printed abilities in inspection. | No reliable cost beside each effect or comparison with unavailable abilities. |
-| `fabricatePresentation` | Keep the supplied ability description. | A generic yes/no can obscure which answer makes Servos. Keep the explicit choices until their meanings are supplied. |
+Cast comparisons and payment choices preserve the full supplied option label and its ID when
+the request supplies only text. This includes additional-cost options whose descriptions mix
+the effect and the cost. The labels can be longer, and their wording does not bind the reply.
 
 #### Where an activation gets its label
 
@@ -184,25 +185,29 @@ distinguished Heart's two costs and the payment replies kept their original acti
 The two Forests in [#1120](https://github.com/delebedev/forge-web/issues/1120) still
 collapsed. That fix belongs in the page's grouping of permanents.
 
-The same pass produced a printed loyalty cost for 1,025 abilities. This could label the
-offered abilities without matching effects to printed lines. It cannot tell the page which
-abilities are available or what they cost after a change in play.
+**Implementation.** Leyline keeps optional display fields in the ability definition.
+[Web projects them with the card metadata](../../browser-engine/src/main/kotlin/forge/web/browser/cards/CardProjector.kt)
+and joins them to the engine's offers by ability ID. The original effect text remains available.
+The browser can display a mana activation's source tap and supported printed non-mana cost,
+including on a granted ability. Unknown mana costs use neutral wording. No extra GRE field or
+catalog download is needed for these labels.
 
-**Implementation direction.** Generate the optional display field once alongside the
-[Web catalog](../../browser-engine/src/main/kotlin/forge/web/browser/catalog/BrowserCatalogIndex.kt).
-Use the same catalog version and ability IDs. A Web-only experiment can do this at build
-time. For a permanent implementation, extend Leyline's existing catalog writer so Web can
-use [ability metadata](../../browser-engine/src/main/kotlin/forge/web/browser/cards/CardProjector.kt)
-without decoding private index keys. Keep the effect text intact for other readers. Bind
-the source name to the permanent using the ability, including when another card grants it.
-Keep Forge's ability construction out of the browser.
+- **Loyalty.** Carry the printed cost and the shown face's ordered list of loyalty IDs. Compare
+  those rows by ID with the current offers, including generic unavailable rows for unoffered
+  abilities. A printed cost cannot explain why an activation is unavailable or say what it
+  will spend now. Show any additional mana fee from the offer separately.
+- **Dungeon rooms.** Use Forge's room name for the choice and the dungeon marker. An older
+  definition can supply the full text in place of a name.
+- **Keywords.** Use a cost-free title when the definition provides one, and add the current
+  offer's mana fee. When the title is unknown, retain the supplied words.
+- **Modes.** Use the mode's supplied effect and title. Use the live mode cost for a surcharge.
+  Preserve whole labels when more detailed fields are missing. Punctuation in a label carries
+  no information about the mode, its price, or whether it can be selected.
 
 Use `Action.manaCost` for the current activation fee, `manaPaymentOptions` for predicted
-output and `PayCostsReq.manaCost` for the amount still owed. For a Signet with a reduced
-fee, quoting the whole printed ability can put the old price back on the button. Display
-the printed non-mana part at priority and during payment. Never parse it for behavior.
-If a cost changes in play or the page needs to know what will actually be spent,
-read Forge's live answer. Preserve the original offer and response binding throughout.
+output and `PayCostsReq.manaCost` for the amount still owed. If the engine needs to say what
+an activation will actually spend after a change in play, its live offer or prompt owns that
+answer. Preserve the original offer and response binding throughout.
 
 Whether **Done** can pay the remainder is a separate question. In a convoke payment,
 Forge can pay with a source the manual prompt cannot offer. Both that case and a shortfall

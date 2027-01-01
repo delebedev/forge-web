@@ -1,6 +1,12 @@
 import { expect, test } from 'bun:test'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { ActionType, CastingTimeOptionType as Option, ZoneType } from '@engine/generated/gre'
+import {
+  ActionType,
+  CastingTimeOptionType as Option,
+  ManaColor,
+  ZoneType,
+} from '@engine/generated/gre'
+import { castingOptionCandidateView } from '@engine/state/gre-view'
 import type { CastingPromptView } from '@engine/state/gre-prompt-types'
 import { legalActionKey, type CardView, type LegalAction } from '@engine/state/gre-view-types'
 import { midgameBoard } from '../catalogue/fixtures'
@@ -82,7 +88,7 @@ test('supported cast comparison keeps full rules beside exact surcharge and read
   expect(fallback.split('If this spell was kicked, deal 4 damage instead.')).toHaveLength(3)
 })
 
-test('a pure payment choice keeps the source rules once and preserves both offered ids', () => {
+test('a pure payment choice keeps whole labels and preserves both offered ids', () => {
   const rules =
     'As an additional cost to cast this spell, sacrifice an artifact or discard a card.\nDraw two cards.'
   const source = card({
@@ -120,10 +126,67 @@ test('a pure payment choice keeps the source rules once and preserves both offer
   const live = renderToStaticMarkup(
     <CastSheet source={source} cast={{ view, controls: null, note: () => {} }} />,
   )
-  expect(live.split('Draw two cards.')).toHaveLength(2)
   expect(live).toContain(`data-card-rules="">${rules}`)
-  expect(live).toMatch(/data-cto-id="2"[^>]+data-choice-id="1">Sacrifice an artifact/)
-  expect(live).toMatch(/data-cto-id="2"[^>]+data-choice-id="2">Discard a card/)
+  expect(live).toMatch(
+    /data-cto-id="2"[^>]+data-choice-id="1">Draw two cards\. \(Additional cost: Sacrifice an artifact\)/,
+  )
+  expect(live).toMatch(
+    /data-cto-id="2"[^>]+data-choice-id="2">Draw two cards\. \(Additional cost: Discard a card\)/,
+  )
+})
+
+test('modal titles and live surcharges survive an em dash or mana in the effect', () => {
+  const source = card(midgameBoard().battlefield[0]!)
+  const effect = 'Create a token — it has “Add {R}.”'
+  const option = castingOptionCandidateView(
+    {
+      ctoId: 2,
+      affectedId: source.id,
+      castingTimeOptionType: Option.Modal,
+      modalReq: {
+        minSel: 1,
+        modalOptions: [
+          { grpId: 7, modeCost: [{ manaCost: { color: [ManaColor.Red], count: 1 } }] },
+          { grpId: 8 },
+          { grpId: 9 },
+        ],
+      },
+    },
+    {
+      objects: new Map([[source.id, { instanceId: source.id, grpId: 42 }]]),
+      players: new Map(),
+      zones: new Map(),
+    },
+    new Map([
+      [
+        42,
+        {
+          grpId: 42,
+          abilities: {
+            7: { text: effect, modeTitle: 'Greater' },
+            8: { text: 'Repeat — then draw.' },
+          },
+        },
+      ],
+    ]),
+  )!
+  const view: CastingPromptView = {
+    kind: 'castingOptions',
+    message: 'Choose a mode',
+    interactionKey: 5,
+    castingOptions: [option],
+  }
+  const html = renderToStaticMarkup(
+    <CastSheet source={source} cast={{ view, controls: null, note: () => {} }} />,
+  )
+  expect(html).toMatch(
+    /aria-label="Greater — Create a token — it has “Add \{R\}\.” · Additional cost \{R\}"[^>]+data-grp-id="7"/,
+  )
+  expect(html).toMatch(/aria-label="Repeat — then draw\."[^>]+data-grp-id="8"/)
+  expect(html).toMatch(/aria-label="Third choice"[^>]+data-grp-id="9"/)
+  expect(html).toMatch(/data-card-rules[^>]+><div><span>Create a token — it has “Add /)
+  const replay = renderToStaticMarkup(<CastingPrompt view={view} controls={null} />)
+  expect(replay).toContain('Additional cost {R}')
 })
 
 test('one optional mode has a way to choose none; one required mode has not', () => {
@@ -453,6 +516,10 @@ const JACE = card({
   typeLine: 'Token Legendary Planeswalker — Jace',
   rulesText: '[−1]: Surveil 1.\n[−3]: Draw a card.',
   counters: [{ type: 7, name: 'Loyalty', count: 2 }],
+  loyaltyAbilities: [
+    { grpId: 1, cost: '−1', text: 'Surveil 1.' },
+    { grpId: 2, cost: '−3', text: 'Draw a card.' },
+  ],
 })
 const SURVEIL =
   'Surveil 1. (Look at the top card of your library. You may put it into your graveyard.)'
@@ -464,7 +531,8 @@ function loyaltyChoice(source: Card, abilities: string[]) {
       abilityText: text,
       actionType: ActionType.Activate,
       instanceId: source.id,
-      abilityGrpId: i + 1,
+      abilityGrpId: i === 0 ? 1 : 55,
+      ...(i === 0 && { loyaltyCost: '−1' }),
     } as LegalAction),
   )
   const html = renderToStaticMarkup(
@@ -483,12 +551,12 @@ function loyaltyChoice(source: Card, abilities: string[]) {
 }
 
 test('a loyalty choice compares every ability with its cost', () => {
-  // The offer spells out the reminder; the card does not.
+  // The offer spells out the reminder. Comparison uses the definition ID.
   expect(loyaltyChoice(JACE, [SURVEIL])).toEqual({
     layout: 'comparison',
     rows: [
       { cost: '−1', state: 'offered', disabled: false },
-      { cost: '−3', state: 'Loyalty is 2', disabled: true },
+      { cost: '−3', state: 'Unavailable', disabled: true },
     ],
   })
   const { rows } = loyaltyChoice(
@@ -517,6 +585,37 @@ test('an ability the card does not print keeps the list of offers', () => {
   const { layout, rows } = loyaltyChoice(JACE, [SURVEIL, 'Untap target land.'])
   expect(layout).toBe('side panel')
   expect(rows.map(({ cost }) => cost)).toEqual(['−1', 'Activate'])
+})
+
+test('loyalty choices follow definition IDs and keep reversed offers bound to their exact keys', () => {
+  const source = card({
+    ...JACE.view,
+    loyaltyAbilities: [
+      { grpId: 9, cost: '+1', text: 'Surveil 1.' },
+      { grpId: 7, cost: '−X', text: 'Surveil 1.' },
+      { grpId: 8, cost: '−3', text: 'Draw a card.' },
+    ],
+  })
+  const offers = [7, 9].map((abilityGrpId) =>
+    offerOf({
+      actionType: ActionType.Activate,
+      instanceId: source.id,
+      cardName: source.name,
+      abilityGrpId,
+      abilityText: 'Surveil 1.',
+    } as LegalAction),
+  )
+  const sent: (string | undefined)[] = []
+  const rows = loyaltyVersions({ card: source, offers, close: (key) => sent.push(key) })
+  expect(rows?.map(({ title, unavailable }) => [title, unavailable])).toEqual([
+    ['+1', undefined],
+    ['−X', undefined],
+    ['−3', true],
+  ])
+  for (const row of rows ?? []) {
+    row.choose()
+  }
+  expect(sent).toEqual([offers[1]!.key, offers[0]!.key])
 })
 
 test('one loyalty ability asks first, also when the planeswalker is a creature', () => {
@@ -572,31 +671,22 @@ test('Ninjutsu on a planeswalker in hand is not labelled a loyalty ability', () 
   expect(html).toContain('Ninjutsu')
 })
 
-test('a loyalty choice shows its cost once and sends the exact offer', () => {
-  const source = card({
-    ...midgameBoard().battlefield[0]!,
-    name: 'Liliana of the Veil',
-    typeLine: 'Legendary Planeswalker — Liliana',
-    rulesText: '[+1]: Each player discards a card.\n[−2]: Target player sacrifices a creature.',
-  })
-  const offers = ['+1: Each player discards a card.', 'Target player sacrifices a creature.'].map(
-    (text, i) =>
-      offerOf({
-        cardName: source.name,
-        abilityText: text,
-        actionType: ActionType.Activate,
-        instanceId: source.id,
-        abilityGrpId: i + 1,
-      } as LegalAction),
+test('missing definition metadata keeps offered actions without guessing loyalty costs', () => {
+  const source = card({ ...JACE.view, loyaltyAbilities: undefined })
+  const offers = ['−1: Surveil 1.', 'Draw a card.'].map((abilityText, i) =>
+    offerOf({
+      cardName: source.name,
+      abilityText,
+      actionType: ActionType.Activate,
+      instanceId: source.id,
+      abilityGrpId: i + 1,
+    } as LegalAction),
   )
   const sent: (string | undefined)[] = []
-  const versions = loyaltyVersions({ card: source, offers, close: (key) => sent.push(key) })!
-  expect(
-    versions.map(({ title, face }) => [title, face.layout === 'ordinary' && face.rulesText]),
-  ).toEqual([
-    ['+1', 'Each player discards a card.'],
-    ['−2', 'Target player sacrifices a creature.'],
-  ])
+  const menu = { card: source, offers, close: (key?: string) => sent.push(key) }
+  expect(loyaltyVersions(menu)).toBeNull()
+  const versions = offeredVersions(menu)
+  expect(versions.map(({ title }) => title)).toEqual(['Activate', 'Activate'])
   versions[1].choose()
   expect(sent).toEqual([offers[1].key])
 })

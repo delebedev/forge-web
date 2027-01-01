@@ -9,7 +9,7 @@ import {
 } from './gre-legal-actions'
 import { actionCostSuffix, inspectionActionTitle } from './gre-action-label'
 import { applyGsmToTables, objectLabel, objectZoneType } from './gre-tables'
-import { legalActionKey, type CardMeta } from './gre-view-types'
+import { legalActionKey, type AbilityMeta, type CardMeta } from './gre-view-types'
 import { cardsInZone, zoneCount } from './gre-zone-queries'
 import {
   ActionType,
@@ -669,7 +669,7 @@ test('alternative casts use only the offered row, including grants and older met
   expect(offers.map(({ label, alternativeKeyword }) => [label, alternativeKeyword])).toEqual([
     ['Cast Creature', undefined],
     ['Cast Creature (Dash)', 'dash'],
-    ['Cast Creature (Evoke)', 'evoke'],
+    ['Cast Creature (Evoke {4})', 'unknown'],
     ['Cast Creature (Pay 2 life.)', 'unknown'],
     ['Cast Creature (Jump-start)', 'jump_start'],
     ['Cast Creature (Beam me up)', 'beam_me_up'],
@@ -855,6 +855,17 @@ test('a keyword that an effect gives a card is named, with the price of its own 
   }
 })
 
+test('older cast grants with a combined description preserve the whole text', () => {
+  const ability = { text: 'Flashback {2}{U}', keyword: 'Flashback {2}{U}' }
+  const [offer] = deriveLegalActions(
+    [{ actionType: ActionType.Cast, instanceId: 10, grpId: 90, alternativeGrpId: 500 }],
+    emptyTables(),
+    new Map([[90, { grpId: 90, name: 'Think Twice', abilities: { 500: ability } }]]),
+  )
+  expect(offer?.keyword).toBeUndefined()
+  expect(offer?.abilityText).toBe(ability.text)
+})
+
 test('a cast that a permanent allows names the permanent and what it allows', () => {
   const text = 'You may cast spells from your hand without paying their mana costs.'
   const metadata = new Map<number, CardMeta>([
@@ -904,47 +915,37 @@ test('a cast that a permanent allows names the permanent and what it allows', ()
   expect(plain.abilityText).toBeUndefined()
 })
 
-test('an ability that states its cost does not show it twice', () => {
-  const suffix = (
-    ability: { text: string; keyword?: string; manaCost?: string },
-    generic: number,
-    colored: ManaColor[] = [],
-  ) => {
-    const metadata = new Map<number, CardMeta>([
-      [90, { grpId: 90, name: 'Card', abilities: { 1: ability } }],
-    ])
+test('a printed keyword title pairs with the current mana fee once', () => {
+  const offer = (ability: AbilityMeta, ...manaCost: NonNullable<Action['manaCost']>) => {
     const action: Action = {
       actionType: ActionType.Activate,
       instanceId: 10,
       grpId: 90,
       abilityGrpId: 1,
-      manaCost: [
-        ...(colored.length > 0 ? [{ color: colored, count: 1 }] : []),
-        ...(generic > 0 ? [{ color: [ManaColor.Generic], count: generic }] : []),
-      ],
+      manaCost,
     }
-    return actionCostSuffix(deriveLegalActions([action], emptyTables(), metadata)[0]!)
+    return deriveLegalActions(
+      [action],
+      emptyTables(),
+      new Map([[90, { grpId: 90, name: 'Card', abilities: { 1: ability } }]]),
+    )[0]!
   }
-  const equip = { text: 'Equip {3}', keyword: 'Equip', manaCost: '{3}' }
-  expect(suffix(equip, 3)).toBe('')
-  expect(suffix(equip, 1)).toBe('{1}')
-  // These rows carry no cost or a wrong one, so the words decide.
-  const mountaincycling = { text: 'Mountaincycling {2}', keyword: 'TypeCycling' }
-  expect(suffix(mountaincycling, 2)).toBe('')
-  expect(suffix(mountaincycling, 3)).toBe('{3}')
-  const reinforce = { text: 'Reinforce 2—{2}{W}', keyword: 'Reinforce', manaCost: '{2}' }
-  expect(suffix(reinforce, 2, [ManaColor.White])).toBe('')
-  expect(suffix(reinforce, 3, [ManaColor.White])).toBe('{3}{W}')
-  expect(suffix(reinforce, 2)).toBe('{2}')
-  const cycling = { text: 'Cycling {W/U}', keyword: 'Cycling' }
-  expect(suffix(cycling, 0, [ManaColor.White, ManaColor.Blue])).toBe('')
-  expect(suffix(cycling, 1, [ManaColor.White, ManaColor.Blue])).toBe('{1}{W/U}')
-  // The words and the offer may order the same symbols differently.
-  const reordered = { text: 'Equip {G/W}{2}', keyword: 'Equip' }
-  expect(suffix(reordered, 2, [ManaColor.Green, ManaColor.White])).toBe('')
-  // Only a part of the printed cost is not that cost.
-  expect(suffix({ text: 'Equip {1}{W}', keyword: 'Equip' }, 0, [ManaColor.White])).toBe('{W}')
-  expect(suffix({ text: 'Draw a card.' }, 3)).toBe('{3}')
+  const reinforce = {
+    text: 'Reinforce 2—{2}{W}',
+    keyword: 'Reinforce',
+    keywordTitle: 'Reinforce 2',
+  }
+  const discount = offer(reinforce, { color: [ManaColor.White], count: 1 })
+  expect(discount.label).toBe('Card — Reinforce 2 {W}')
+  expect(actionCostSuffix(discount)).toBe('')
+  expect(offer(reinforce).label).toBe('Card — Reinforce 2')
+  const noMetadata = offer(
+    { text: 'Equip {3}', keyword: 'Equip' },
+    { color: [ManaColor.Generic], count: 3 },
+  )
+  expect(noMetadata.abilityText).toBe('Equip {3}')
+  expect(actionCostSuffix(noMetadata)).toBe('{3}')
+  expect(legalActionKey(discount)).toBe(legalActionKey(noMetadata))
 })
 
 test('inspection uses ability words unless the offer names a known player-facing keyword', () => {

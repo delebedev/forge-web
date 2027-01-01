@@ -77,7 +77,9 @@ export function cardView(
     const mode = sourceMeta?.abilities?.[id]
     return mode?.text ? [{ grpId: id, text: mode.text }] : []
   })
+  const loyaltyAbilities = object.isFacedown ? undefined : printedLoyaltyAbilities(meta)
   return {
+    ...(loyaltyAbilities?.length ? { loyaltyAbilities } : {}),
     instanceId: object.instanceId,
     grpId,
     objectType: object.type ?? 0,
@@ -152,6 +154,13 @@ export function cardView(
         })
       : undefined,
   }
+}
+
+function printedLoyaltyAbilities(meta: CardMeta | undefined) {
+  return meta?.loyaltyAbilityGrpIds?.flatMap((grpId) => {
+    const ability = meta.abilities?.[grpId]
+    return ability?.loyaltyCost ? [{ grpId, cost: ability.loyaltyCost, text: ability.text }] : []
+  })
 }
 
 function linkedFaceViews(

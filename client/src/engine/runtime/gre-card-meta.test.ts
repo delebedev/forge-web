@@ -12,6 +12,21 @@ test('a combined tap and sacrifice cost survives card metadata decoding', () => 
   expect(meta.get(42)?.abilities?.[7]).toMatchObject(ability)
 })
 
+test('definition fields survive decoding with the declared face order', () => {
+  const abilities = {
+    7: { text: 'Draw a card.', loyaltyCost: '−X' },
+    9: { text: 'Draw a card.', loyaltyCost: '+1' },
+    12: { text: 'Scry 1.', roomName: 'The — Hall' },
+    13: { text: 'Mountaincycling {2}', keywordTitle: 'Mountaincycling' },
+    14: { text: 'Return target permanent.', modeTitle: 'Advanced' },
+  }
+  const card = parseGreCardMeta({
+    42: { loyaltyAbilityGrpIds: [9, 7, '7', 0, 9], abilities },
+  }).get(42)
+  expect(card?.loyaltyAbilityGrpIds).toEqual([9, 7])
+  expect(card?.abilities).toMatchObject(abilities)
+})
+
 test('card metadata parses localized ability presentation', () => {
   const metadata = parseGreCardMeta({
     42: httpCardMeta(42, {

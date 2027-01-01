@@ -428,33 +428,22 @@ export const FailToFind: Story = {
 /** A pending damage trigger whose decision needs its full effect beside the legal targets. */
 export const TriggerTarget: Story = {
   play: async ({ mount }) => {
-    const cards = {
-      '200008616': {
-        ...colorQuestionUnpaid.cards['200008616'],
-        imageUrl:
-          'https://cards.scryfall.io/normal/front/9/8/9830b9e9-950c-4763-9396-8194d08bf8df.jpg',
-      },
-      '200010006': {
-        ...colorQuestionUnpaid.cards['200010006'],
-        imageUrl:
-          'https://cards.scryfall.io/normal/front/8/3/83778d03-6196-4994-8f78-4db6cec823fb.jpg',
-      },
-      '200010671': {
-        ...colorQuestionUnpaid.cards['200010671'],
-        imageUrl:
-          'https://cards.scryfall.io/normal/front/2/e/2e781bfd-f8cb-4d20-b977-4359f3a21311.jpg',
-      },
-      '200014869': {
-        ...colorQuestionUnpaid.cards['200014869'],
-        imageUrl:
-          'https://cards.scryfall.io/normal/front/1/3/1335d293-3dd2-4f13-bd2c-22181f4528ee.jpg',
-      },
-      '200018010': {
-        ...colorQuestionUnpaid.cards['200018010'],
-        imageUrl:
-          'https://cards.scryfall.io/normal/front/9/7/975459ba-e1c2-4800-a3fa-5c0cf8ce728f.jpg',
-      },
+    const artwork: Record<string, string> = {
+      Electropotence:
+        'https://cards.scryfall.io/normal/front/9/8/9830b9e9-950c-4763-9396-8194d08bf8df.jpg',
+      'Fertile Ground':
+        'https://cards.scryfall.io/normal/front/8/3/83778d03-6196-4994-8f78-4db6cec823fb.jpg',
+      Forest: 'https://cards.scryfall.io/normal/front/2/e/2e781bfd-f8cb-4d20-b977-4359f3a21311.jpg',
+      Island: 'https://cards.scryfall.io/normal/front/1/3/1335d293-3dd2-4f13-bd2c-22181f4528ee.jpg',
+      Memnite:
+        'https://cards.scryfall.io/normal/front/9/7/975459ba-e1c2-4800-a3fa-5c0cf8ce728f.jpg',
     }
+    const cards = Object.fromEntries(
+      Object.entries(colorQuestionUnpaid.cards).map(([id, card]) => [
+        id,
+        { ...card, imageUrl: artwork[card.name] },
+      ]),
+    )
     const messages = colorQuestionUnpaid.messages
     const firstTarget = messages.findIndex((message) => message.selectTargetsReq)
     await openPrompt(mount, {

@@ -76,11 +76,14 @@ export function deriveLegalActions(
       actionType === ActionType.Activate || actionType === ActionType.ActivateMana
         ? abilityCard(abilityGrpId, meta, cardMeta)?.abilities?.[abilityGrpId]
         : undefined
+    const keywordLabel = activated?.keywordTitle
+      ? [activated.keywordTitle, manaCost].filter(Boolean).join(' ')
+      : undefined
     const abilityText = isCast
       ? keyword
         ? undefined
-        : costAbility?.text
-      : activationText(activated)
+        : costAbility?.text || costAbility?.keyword
+      : (keywordLabel ?? activationText(activated))
     const colors = manaActionColors(action)
     const payWith = (action.autoTapSolution?.autoTapActions ?? [])
       .map((step) => step.instanceId ?? 0)
@@ -97,7 +100,8 @@ export function deriveLegalActions(
       ...(grantedBy ? { grantedBy } : {}),
       ...(abilityText ? { abilityText } : {}),
       ...(activated?.keyword ? { activationKeyword: activated.keyword } : {}),
-      ...(activated?.keyword && endsInCost(activated.text, manaCost) ? { costInText: true } : {}),
+      ...(keywordLabel && manaCost ? { costInText: true } : {}),
+      ...(activated?.loyaltyCost && { loyaltyCost: activated.loyaltyCost }),
       cardName,
       shouldStop: action.shouldStop === true,
       ...(manaCost ? { manaCost } : {}),
@@ -115,19 +119,6 @@ function activationText(ability?: AbilityMeta): string | undefined {
   }
   const cost = [ability.tapsSource && '{T}', ability.otherActivationCost].filter(Boolean).join(', ')
   return cost ? `${cost}: ${ability.text}` : ability.text
-}
-
-/**
- * Whether a keyword ability's words are its name and exactly this cost: "Mountaincycling {2}",
- * "Reinforce 2—{2}{W}". Only the order of the symbols may differ. A raised or reduced cost does
- * not match, so it is still shown.
- */
-function endsInCost(text: string, manaCost: string): boolean {
-  return /^[^{}]+[ —](?:\{[^{}]+\})+$/.test(text) && sortedSymbols(text) === sortedSymbols(manaCost)
-}
-
-function sortedSymbols(text: string): string {
-  return (text.match(/\{[^{}]+\}/g) ?? []).sort().join('')
 }
 
 /** The keyword's own ID when an effect gave this card the ability, at a cost of its own. */

@@ -1,5 +1,6 @@
 import { type CardArtwork, type ArtworkFields } from '@shared/cards/card-artwork'
 import type { LegalAction } from './gre-action-view'
+import type { AbilityMeta, LoyaltyAbility } from './gre-ability-view'
 import type { SeatMarker } from './seat-state'
 import {
   ActionType,
@@ -8,6 +9,8 @@ import {
   type ManaColor,
   type HighlightType,
 } from '../generated/gre'
+
+export type { AbilityMeta } from './gre-ability-view'
 
 export type ObjectId = number
 
@@ -50,6 +53,8 @@ export type PermanentEffect = {
 }
 
 export type CardView = {
+  /** The shown definition’s printed loyalty abilities in order. Offers decide which can be used. */
+  loyaltyAbilities?: LoyaltyAbility[]
   triggeredBy?: { instanceId: number; name: string }[]
   /** Estimate published for this stack object when it was cast or activated. */
   predictedDamage?: number
@@ -215,6 +220,7 @@ export type ModalOptionCandidate = {
   grpId: number
   label: string
   rulesText?: string
+  title?: string
   additionalCost: string | null
   available: boolean
   selectable: boolean
@@ -436,6 +442,7 @@ export type CardMeta = ArtworkFields & {
   keywords?: string[]
   mechanicHelp?: MechanicHelp[]
   abilities?: Record<number, AbilityMeta>
+  loyaltyAbilityGrpIds?: number[]
   linkedFaceGrpIds?: number[]
 }
 
@@ -460,17 +467,6 @@ export function abilityCard(
     }
   }
   return undefined
-}
-
-export type AbilityMeta = {
-  baseId?: number | null
-  text: string
-  modalChildGrpIds?: number[]
-  /** Printed mana ability costs. The mana fee comes from the current offer. */
-  tapsSource?: boolean
-  otherActivationCost?: string
-  manaCost?: string | null
-  keyword?: string | null
 }
 
 export type TargetCandidate = {

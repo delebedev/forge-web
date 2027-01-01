@@ -41,6 +41,7 @@ export function parseGreCardMeta(data: unknown): Map<number, CardMeta> {
         : [],
       mechanicHelp: parseMechanicHelp(value['mechanicHelp']),
       abilities: parseAbilities(value['abilities']),
+      loyaltyAbilityGrpIds: parseLoyaltyAbilityGrpIds(value['loyaltyAbilityGrpIds']),
       linkedFaceGrpIds: Array.isArray(value['linkedFaceGrpIds'])
         ? value['linkedFaceGrpIds'].filter((id): id is number => Number.isInteger(id) && id > 0)
         : [],
@@ -81,6 +82,18 @@ export function parseMechanicHelp(value: unknown): NonNullable<CardMeta['mechani
   })
 }
 
+export function parseLoyaltyAbilityGrpIds(value: unknown): number[] | undefined {
+  return Array.isArray(value)
+    ? [
+        ...new Set(
+          value.filter(
+            (id): id is number => typeof id === 'number' && Number.isSafeInteger(id) && id > 0,
+          ),
+        ),
+      ]
+    : undefined
+}
+
 function parseAbilities(value: unknown): CardMeta['abilities'] {
   if (!isRecord(value)) {
     return {}
@@ -99,6 +112,14 @@ function parseAbilities(value: unknown): CardMeta['abilities'] {
     const modeIds = candidate['modalChildGrpIds']
     abilities[abilityGrpId] = {
       text: candidate['text'],
+      ...(typeof candidate['loyaltyCost'] === 'string' && {
+        loyaltyCost: candidate['loyaltyCost'],
+      }),
+      ...(typeof candidate['roomName'] === 'string' && { roomName: candidate['roomName'] }),
+      ...(typeof candidate['keywordTitle'] === 'string' && {
+        keywordTitle: candidate['keywordTitle'],
+      }),
+      ...(typeof candidate['modeTitle'] === 'string' && { modeTitle: candidate['modeTitle'] }),
       ...(candidate['tapsSource'] === true && { tapsSource: true }),
       ...(typeof candidate['otherActivationCost'] === 'string' && {
         otherActivationCost: candidate['otherActivationCost'],
