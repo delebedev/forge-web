@@ -5,7 +5,7 @@ export type AnswerIssue = 'refused' | 'unconfirmed'
 /** At most one deadline for the current board. Rejoin never repeats the answer. */
 export class GuestAnswers {
   private serial = 0
-  private pending?: { id: number; since: number; page?: Document }
+  private pending?: { id: number; answerTo: number; since: number; page?: Document }
   private timer?: ReturnType<typeof setTimeout>
   private readonly rejoin: () => void
   private readonly report: (issue: AnswerIssue, waitMs?: number) => void
@@ -15,7 +15,7 @@ export class GuestAnswers {
     this.report = report
   }
 
-  send(confirm: boolean, deliver: (answer?: number) => boolean): void | false {
+  send(confirm: boolean, answerTo: number, deliver: (answer?: number) => boolean): void | false {
     const id = confirm ? (this.serial = (this.serial % 0xffffffff) + 1) : undefined
     if (!deliver(id)) {
       this.report('refused')
@@ -26,13 +26,21 @@ export class GuestAnswers {
     }
     this.clear()
     const page = globalThis.document
-    this.pending = { id, since: performance.now(), page }
+    this.pending = { id, answerTo, since: performance.now(), page }
     page?.addEventListener('visibilitychange', this.arm)
     this.arm()
   }
 
   received(id: number) {
     if (this.pending?.id === id) {
+      this.clear()
+    }
+  }
+
+  advanced(decision: () => number | undefined) {
+    const answerTo = this.pending?.answerTo
+    // Do not disconnect a usable successor board if only the receipt was lost.
+    if (answerTo && (decision() ?? 0) > answerTo) {
       this.clear()
     }
   }

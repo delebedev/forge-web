@@ -15,11 +15,11 @@ export class RemoteMatchSource implements GreFrameSource {
   private closed = false
   private retired = false
   private delivery = Promise.resolve()
-  private readonly sendBytes: (bytes: Uint8Array, answer?: boolean) => void | false
+  private readonly sendBytes: (bytes: Uint8Array, answerTo?: number) => void | false
   private readonly observeBatch?: (messages: GreFrameBatch['messages']) => void
 
   constructor(
-    sendBytes: (bytes: Uint8Array, answer?: boolean) => void | false,
+    sendBytes: (bytes: Uint8Array, answerTo?: number) => void | false,
     observeBatch?: (messages: GreFrameBatch['messages']) => void,
   ) {
     this.sendBytes = sendBytes
@@ -48,11 +48,11 @@ export class RemoteMatchSource implements GreFrameSource {
     return this.retired
   }
 
-  send(bytes: Uint8Array, answer?: boolean): void | false {
+  send(bytes: Uint8Array, answerTo?: number): void | false {
     if (!this.open || this.retired) {
       throw new Error('Match source is closed')
     }
-    return this.sendBytes(bytes, answer)
+    return this.sendBytes(bytes, answerTo)
   }
 
   /** The engine took `bytes` with its random stream at `random`, when known. */

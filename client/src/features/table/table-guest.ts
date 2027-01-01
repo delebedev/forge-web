@@ -20,6 +20,7 @@ export class TableGuest {
   private readonly send: (packet: TablePacket) => boolean
   private readonly answers: GuestAnswers
   private source?: RemoteMatchSource
+  private stopWatching?: () => void
   private held = true
   private request = 0
   private waiting = new Map<number, (answer: unknown) => void>()
@@ -65,10 +66,11 @@ export class TableGuest {
     const seat = `${matchId}:${player}`
     const counted = localStore.getItem(COUNTED_KEY) === seat
     localStore.setItem(COUNTED_KEY, seat)
-    const source = new RemoteMatchSource((bytes, answer) => {
-      if (answer) {
+    const source = new RemoteMatchSource((bytes, answerTo) => {
+      if (answerTo !== undefined) {
         return this.answers.send(
           !!receipts,
+          answerTo,
           (id) =>
             !this.held && this.send({ kind: 'frame', game, bytes, ...(id && { answer: id }) }),
         )
@@ -100,6 +102,9 @@ export class TableGuest {
         return cards
       },
     })
+    this.stopWatching = greStore.subscribe(() =>
+      this.answers.advanced(() => greStore.decisionHorizon?.respId),
+    )
   }
 
   receive(packet: TablePacket): void {
@@ -134,6 +139,8 @@ export class TableGuest {
   reset(): void {
     this.game = 0
     this.unanswered()
+    this.stopWatching?.()
+    this.stopWatching = undefined
     if (this.source) {
       this.source = undefined
       greStore.clearSession()

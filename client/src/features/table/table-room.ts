@@ -191,6 +191,9 @@ export class TableRoom implements TableSession {
       this.repeatNews(table)
     }
     if (table.stage === 'lobby') {
+      if (table.last?.game === this.guest.game) {
+        this.guest.unanswered()
+      }
       this.countLast(table)
     } else if (mine?.player && !mine.left) {
       const starts = table.stage === 'starting' || this.view.table !== null

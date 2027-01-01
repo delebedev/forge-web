@@ -1,12 +1,17 @@
 import { afterEach, beforeEach, expect, jest, mock, spyOn, test } from 'bun:test'
 import { GameHealthInputSchema } from '@contract/game-health'
-import { ActionType } from '@engine/generated/gre'
+import {
+  ActionType,
+  ClientMessageType,
+  ClientToMatchServiceMessageType,
+} from '@engine/generated/gre'
 import { gameHealth } from '@engine/runtime/game-health'
 import { GameAnalytics } from '@engine/runtime/gre-game-analytics'
 import { greStore } from '@engine/runtime/gre-store'
 import { availableActions, fullGameState } from '@engine/testing/gre-test-frames'
+import { decodeMessage } from '@engine/wire/gre-proto'
 import { forwardPacket, readForwardPacket } from '@contract/forward-wire'
-import { TABLE_CLOSE, type TableEvent } from '@contract/table-wire'
+import { TABLE_CLOSE, type TableEvent, type TableState } from '@contract/table-wire'
 import { TableRoom } from './table-room'
 import { triesEvery } from './relay-return'
 import { NearbyPair, type PairAttempt, type PairProgress } from './nearby-pair'
@@ -725,7 +730,7 @@ async function guestRoom() {
   return room
 }
 
-function hostSays(stage: string) {
+function hostSays(stage: string, last: TableState['last'] = null) {
   const seat = { kind: 'person', deck: null, ready: false, connected: true, link: 1, left: false }
   const empty = { ...seat, kind: 'closed', name: null, host: false, player: null }
   Socket.last.event({ type: 'ready' })
@@ -734,7 +739,7 @@ function hostSays(stage: string) {
     lobbyBytes({
       format: 'constructed',
       stage,
-      game: stage === 'lobby' ? 0 : 1,
+      game: stage === 'lobby' ? (last?.game ?? 0) : 1,
       you: 2,
       seats: [
         { ...seat, seat: 1, name: 'Ann', host: true, player: 1 },
@@ -742,7 +747,7 @@ function hostSays(stage: string) {
         { ...empty, seat: 3 },
         { ...empty, seat: 4 },
       ],
-      last: null,
+      last,
       nearby: true,
     }),
   )
@@ -768,8 +773,7 @@ function offerPass(id: number) {
   })
 }
 
-function guestAnswers(socket: Socket) {
-  // Ignore the lobby ticket and ordinary GRE bootstrap frames.
+function guestFrames(socket: Socket) {
   return socket.sent.flatMap((value) => {
     if (typeof value === 'string') {
       return []
@@ -779,8 +783,29 @@ function guestAnswers(socket: Socket) {
       return []
     }
     const { packet } = readTablePacket(data.slice().buffer)
-    return packet.kind === 'frame' && packet.answer !== undefined ? [packet.answer] : []
+    return packet.kind === 'frame' ? [packet] : []
   })
+}
+
+const guestAnswers = (socket: Socket) =>
+  guestFrames(socket).flatMap(({ answer }) => (answer === undefined ? [] : [answer]))
+
+async function passReplies(socket: Socket) {
+  const ids: number[] = []
+  for (const { bytes } of guestFrames(socket)) {
+    const wrapper = await decodeMessage('ClientToMatchServiceMessage', bytes)
+    if (
+      wrapper.clientToMatchServiceMessageType ===
+        ClientToMatchServiceMessageType.ClientToGremessage &&
+      wrapper.payload
+    ) {
+      const reply = await decodeMessage('ClientToGREMessage', wrapper.payload)
+      if (reply.type === ClientMessageType.PerformActionResp && reply.respId !== undefined) {
+        ids.push(reply.respId)
+      }
+    }
+  }
+  return ids
 }
 
 test('a returning guest is not left waiting for a reply to a send the socket refused', async () => {
@@ -826,6 +851,7 @@ test('a missing receipt rejoins once and accepts a fresh decision without resend
     await greStore.passPriority()
     expect(guestAnswers(first)).toEqual([1])
     const oldBoard = room.snapshot().gameKey
+    greStore['applyBatch']({ byteLength: 0, messages: [fullGameState(2, {})] })
 
     jest.advanceTimersByTime(5_000)
     const second = Socket.last
@@ -836,6 +862,7 @@ test('a missing receipt rejoins once and accepts a fresh decision without resend
     expect(Socket.last).toBe(second)
     expect(room.snapshot().rejoining).toBe(true)
     expect(guestAnswers(second)).toEqual([])
+    expect(await passReplies(second)).toEqual([])
     expect(guestAnswers(first)).toEqual([1])
 
     // The host may already have applied answer 1. Only its new projection can offer action 2.
@@ -851,6 +878,32 @@ test('a missing receipt rejoins once and accepts a fresh decision without resend
     jest.advanceTimersByTime(5_000)
     expect(Socket.last).not.toBe(second)
     expect(guestAnswers(second)).toEqual([2])
+    expect(await passReplies(first)).toEqual([1])
+    expect(await passReplies(second)).toEqual([2])
+  } finally {
+    room.dispose()
+  }
+})
+
+test('an advanced decision or final table result makes a missing receipt harmless', async () => {
+  const room = await guestRoom()
+  try {
+    hostSays('playing')
+    const socket = Socket.last
+    socket.packet(0, tablePlay())
+    offerPass(1)
+    await greStore.passPriority()
+    offerPass(2)
+    jest.advanceTimersByTime(5_000)
+    expect(Socket.last).toBe(socket)
+    expect(greStore.canPass).toBe(true)
+    await greStore.passPriority()
+    jest.advanceTimersByTime(1_000)
+    hostSays('lobby', { how: 'draw', game: 1 })
+    jest.advanceTimersByTime(4_000)
+    expect(Socket.last).toBe(socket)
+    expect(room.snapshot().screen).toBe('game') // Keep the normal window for terminal frames.
+    expect(await passReplies(socket)).toEqual([1, 2])
   } finally {
     room.dispose()
   }
