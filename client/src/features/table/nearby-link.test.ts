@@ -635,6 +635,7 @@ async function scanOwnedInvite() {
   }
   return {
     code,
+    guest,
     socket,
     hostEvent,
     guestEvent,
@@ -675,6 +676,7 @@ test('a fresh nearby scan seats a guest and confirms their ticket without the re
     }),
   })
   expect(await asGuest(() => guestTicket(code, 1))).toEqual({ ...ticket, confirmed: true })
+  expect(pair.guest.guestEntry).toBe('nearby')
   expect(pair.connected).toHaveBeenCalledTimes(1)
   const scan = { event: 'nearby.pair', purpose: 'join', scanned: true, result: 'connected' }
   const seated = { event: 'nearby.seat', purpose: 'join', result: 'seated', in_game: false }

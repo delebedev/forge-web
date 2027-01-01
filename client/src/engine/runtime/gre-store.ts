@@ -74,7 +74,7 @@ import { boardWeight, type BoardWeight } from '@engine/state/board-weight'
 import { GreReplayRecorder } from './gre-replay-recorder'
 import { GreMatchSaver } from './gre-match-saver'
 import { savedMatches, type SavedMatchStorage } from './saved-match'
-import { GreStoreEvents, type RebuiltSave } from './gre-store-events'
+import { GreStoreEvents, type RebuiltSave, type TraceTeardown } from './gre-store-events'
 import { GreDispatch, type GreDecisionHorizon } from './gre-dispatch'
 import { greMessageTypeLabel } from '@engine/state/gre-labels'
 import { outcomeFromIntermission, type GameOutcome } from '@engine/state/gre-outcome'
@@ -85,6 +85,7 @@ import {
   type GreFrameSource,
 } from './gre-frame-source'
 import type { GreGameType, GreStartConfig } from './start'
+import { SoloGameTrace } from './solo-game-trace'
 import type { BoardSnapshot } from './snapshot'
 import type { BrowserReplayCollector } from '@engine/replay/browser-replay-collector'
 import {
@@ -149,7 +150,15 @@ export class GreStore {
     this.replay = new GreReplayRecorder(dependencies, () => this.publish())
     this.saver = new GreMatchSaver(dependencies.savedMatches ?? null)
     this.events = new GreStoreEvents(
-      practice ? [practice] : [this.diagnostics, this.analytics, this.replay, this.saver],
+      practice
+        ? [practice]
+        : [
+            this.diagnostics,
+            this.analytics,
+            this.replay,
+            this.saver,
+            new SoloGameTrace(this, () => !this.spectatorMode),
+          ],
     )
   }
   connected = false
@@ -776,7 +785,7 @@ export class GreStore {
       continued?: boolean
     },
   ): void {
-    this.clearSession()
+    this.clearSession(undefined, config.traceMatchId ?? config.matchId)
     this.privateMatch = config.privateMatch === true
     const continued = recovered?.continued === true
     this.events.emit('sessionBegun', continued)
@@ -856,9 +865,11 @@ export class GreStore {
     }
   }
 
-  disconnect(reason: 'left' | 'interrupted' = 'left'): void {
+  disconnect(reason: 'left' | 'interrupted' = 'left', trace?: TraceTeardown): void {
     this.cursor.snapPresentationToLive()
-    this.events.emit('sessionFinished', this.state.gameOver ? 'completed' : reason)
+    const finished = this.state.gameOver ? 'completed' : reason
+    this.events.emit('boardDetached', finished, trace)
+    this.events.emit('sessionFinished', finished)
     this.sourceGeneration++
     this.source?.stop()
     this.source = null
@@ -873,8 +884,8 @@ export class GreStore {
     this.publish()
   }
 
-  clearSession(reason?: 'interrupted'): void {
-    this.disconnect(reason)
+  clearSession(reason?: 'interrupted', replacement?: string): void {
+    this.disconnect(reason, replacement === undefined ? { leaving: true } : { replacement })
     this.privateMatch = false
     this.fetchCardMeta = noCardMeta
     this.cardMeta = new Map()

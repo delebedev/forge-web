@@ -129,7 +129,10 @@ export const TableTraceSchema = z.strictObject({
   game_type: page.game_type,
   game_ref: z.string().regex(/^[a-f0-9]{32}$/),
   page_ref: z.string().uuid(),
-  role: z.enum(['host', 'guest']),
+  role: z.enum(['solo', 'host', 'guest']),
+  /** How this seat entered; independent of its current connection route. */
+  play: z.enum(['solo', 'friends', 'nearby', 'unknown']).optional(),
+  sample_share: z.number().int().min(1).max(100).optional(),
   seat: z.number().int().min(1).max(8),
   seats: page.seats,
   people: page.people,
@@ -148,6 +151,7 @@ export const TableTraceSchema = z.strictObject({
   seq: z.number().int().min(1).max(10000),
   elapsed_ms: ms,
   hidden: z.boolean(),
+  was_hidden: z.boolean().optional(),
   turn: z.number().int().min(0).max(MAX_HEALTH_TURN),
   peak_permanents: z.number().int().min(0).max(100000).optional(),
   peak_tokens: z.number().int().min(0).max(100000).optional(),
@@ -305,10 +309,23 @@ const gameHealthInputs = z.discriminatedUnion('event', [
     capability: z.enum(['worker', 'wasm', 'wasm-gc', 'wasm-cast', 'subtle-crypto']),
   }),
 ])
-export const GameHealthInputSchema = gameHealthInputs.refine(
-  (message) =>
+export const GameHealthInputSchema = gameHealthInputs.refine((message) => {
+  if (message.event === 'table.trace') {
+    if (message.role === 'solo') {
+      return (
+        message.play === 'solo' &&
+        message.sample_share !== undefined &&
+        message.route === undefined &&
+        message.seat === 1 &&
+        message.people === 1
+      )
+    }
+    return message.play !== 'solo' && message.sample_share === undefined
+  }
+  return (
     message.event !== 'game.failed' ||
     message.reason === 'runtime' ||
-    !(message.runtime_operation || message.error_class || message.error_message),
-)
+    !(message.runtime_operation || message.error_class || message.error_message)
+  )
+})
 export type GameHealthMessage = z.infer<typeof GameHealthInputSchema>

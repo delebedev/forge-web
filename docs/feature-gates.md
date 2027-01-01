@@ -140,6 +140,16 @@ These say how well copies work, and never stop them by themselves:
 `match_copies` stopped on 31 December 2026 over the pause in Firefox. `match_copies_2` stopped on 1 January 2027, when copied games lost
 their page more often: [what was found](adr/024-copy-the-engine-beside-a-save.md#tried-with-players).
 
+### Board observations
+
+Friends' tables are always traced. The `game_observations` share only limits
+[board diagnostics](signals.md#table-tracing) for solo games and puzzles.
+Missing or 0 means off. The page uses a share it already has and never delays a
+start or resume to fetch one. Selected pages can learn a lower share or stop in
+the background; it applies to the next attached board, not the current trace.
+Raising the share reaches new pages as they load. Unlike gameplay gates it
+does not accept a browser override and has no field on product or outcome events.
+
 ## Add a gate
 
 1. Add it to `GATES` in [feature-gates.ts](../server/contract/feature-gates.ts): a name in small letters and

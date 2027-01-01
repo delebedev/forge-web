@@ -1,16 +1,31 @@
 import { MAX_HEALTH_MS, MAX_HEALTH_TURN, type TableTraceMessage } from '@contract/game-health'
-import { browserFields, sendGameHealth, type GuestRoute } from '@engine/runtime/game-health'
-import { greStore } from '@engine/runtime/gre-store'
-import { attemptVisibility } from '@engine/runtime/page-visibility'
+import { browserFields, sendGameHealth, type GuestRoute } from './game-health'
+import type { GreStore } from './gre-store'
+import { attemptVisibility } from './page-visibility'
 
-type Context = Pick<TableTraceMessage, 'role' | 'game_type' | 'seat' | 'people' | 'seats'> & {
+type Context = Pick<
+  TableTraceMessage,
+  'role' | 'game_type' | 'seat' | 'people' | 'seats' | 'play' | 'sample_share'
+> & {
   matchId: string
-  route: () => GuestRoute | undefined
+  route?: () => GuestRoute | undefined
 }
 
+type Board = Pick<
+  GreStore,
+  | 'isBrowserBoardReady'
+  | 'currentMatchId'
+  | 'gameOver'
+  | 'viewerOut'
+  | 'matchBoardWeight'
+  | 'turnNumber'
+  | 'matchWaits'
+>
+
+const STALL_MS = 500
 const ms = (value: number) => Math.min(MAX_HEALTH_MS, Math.max(0, Math.round(value)))
 
-/** Every board knows the same random match ID, including after restore. Keep it off these lines. */
+/** Keep the random identity that survives restore off the log lines. */
 async function reference(id: string) {
   const data = new TextEncoder().encode('forge-table:' + id)
   const hash = await crypto.subtle.digest('SHA-256', data)
@@ -18,29 +33,33 @@ async function reference(id: string) {
 }
 
 /** A trace lasts for one page's seat in one deal. No extra calls into the engine or transport. */
-export class TableTrace {
+export class GameTrace {
   private readonly context: Context
+  private readonly board: Board
+  private matchId: string
   private readonly send = sendGameHealth
   private readonly started = performance.now()
   private readonly ids: Promise<{ game_ref: string; page_ref: string } | undefined>
   private seq = 0
-  private state: 'waiting' | 'playing' | 'offline' | 'rejoining' = 'waiting'
+  private state: 'waiting' | 'playing' | 'offline' | 'rejoining' | 'stopped' = 'waiting'
   private disconnected?: number
-  private hiddenOnce = false
+  private wasHidden = false
   private samples = 0
   private longest = 0
   private frame?: number
   private stalled = false
 
-  constructor(context: Context) {
+  constructor(context: Context, board: Board, identity = context.matchId) {
     this.context = context
-    this.ids = reference(context.matchId)
+    this.board = board
+    this.matchId = context.matchId
+    this.ids = reference(identity)
       .then((game_ref) => ({ game_ref, page_ref: crypto.randomUUID() }))
       .catch(() => undefined)
   }
 
   interrupted() {
-    if (this.state !== 'playing' || this.context.role !== 'guest') {
+    if (this.state !== 'playing') {
       return
     }
     this.cancel()
@@ -49,7 +68,8 @@ export class TableTrace {
     this.tell('interrupted')
   }
 
-  rejoining() {
+  rejoining(matchId = this.matchId) {
+    this.matchId = matchId
     if (this.state === 'offline') {
       this.state = 'rejoining'
     }
@@ -58,9 +78,11 @@ export class TableTrace {
   observe() {
     if (
       this.state === 'offline' ||
-      !greStore.isBrowserBoardReady ||
-      greStore.currentMatchId !== this.context.matchId ||
-      greStore.gameOver
+      this.state === 'stopped' ||
+      !this.board.isBrowserBoardReady ||
+      this.board.currentMatchId !== this.matchId ||
+      this.board.gameOver ||
+      (this.context.role === 'guest' && this.board.viewerOut)
     ) {
       return
     }
@@ -87,7 +109,7 @@ export class TableTrace {
       if (!globalThis.document?.hidden) {
         this.samples++
         this.longest = Math.max(this.longest, ms(performance.now() - start))
-        if (this.longest >= 500 && !this.stalled) {
+        if (this.longest >= STALL_MS && !this.stalled) {
           this.stalled = true
           this.tell('stall')
         }
@@ -104,45 +126,43 @@ export class TableTrace {
 
   hidden() {
     this.cancel()
-    if (this.state !== 'waiting' && !this.hiddenOnce) {
-      this.hiddenOnce = true
-      this.tell('hidden')
-    }
+    this.wasHidden = true
   }
 
-  stop(via?: 'left' | 'pagehide') {
+  stop(via?: 'left' | 'pagehide' | 'ended') {
     this.cancel()
-    if (this.state !== 'waiting') {
-      const ended = greStore.gameOver || (this.context.role === 'guest' && greStore.viewerOut)
+    if (this.state !== 'waiting' && this.state !== 'stopped') {
+      const ended = this.board.gameOver || (this.context.role === 'guest' && this.board.viewerOut)
       this.tell(via ?? (ended ? 'ended' : 'stopped'))
     }
+    this.state = 'stopped'
   }
 
   private tell(stage: TableTraceMessage['stage'], recovery_ms?: number) {
-    const { role, game_type, seat, people, seats, route } = this.context
-    const board = greStore.matchBoardWeight
+    const { matchId: _id, route, ...context } = this.context
+    const current = this.board.currentMatchId === this.matchId
+    const board = current ? this.board.matchBoardWeight : undefined
+    const { hidden } = attemptVisibility.snapshot()
+    this.wasHidden ||= hidden
     const sample = {
-      role,
-      game_type,
-      seat,
-      people,
-      seats,
-      route: route(),
+      ...context,
+      route: route?.(),
       stage,
       seq: ++this.seq,
       elapsed_ms: ms(performance.now() - this.started),
-      hidden: attemptVisibility.snapshot().hidden,
-      turn: Math.min(MAX_HEALTH_TURN, Math.max(0, greStore.turnNumber)),
+      hidden,
+      was_hidden: this.wasHidden,
+      turn: current ? Math.min(MAX_HEALTH_TURN, Math.max(0, this.board.turnNumber)) : 0,
       peak_permanents: board?.peakPermanents,
       peak_tokens: board?.peakTokens,
-      max_wait_ms: ms(greStore.matchWaits.longestMs),
+      max_wait_ms: current ? ms(this.board.matchWaits.longestMs) : 0,
       samples: Math.min(100000, this.samples),
       frame_delay_ms: this.samples ? this.longest : undefined,
       recovery_ms,
     }
     void this.ids
       .then((ids) => {
-        if (ids && typeof window !== 'undefined') {
+        if (ids) {
           this.send({ event: 'table.trace', ...browserFields(), ...ids, ...sample })
         }
       })

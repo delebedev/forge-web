@@ -27,12 +27,15 @@ function browser(options: { full?: boolean } = {}) {
         device?: string | null
         smoke?: boolean
         allowed?: boolean
+        background?: true
       } = {},
     ) {
       let clock = 0
       const requests: { answer: (text: string | null) => void; fail: () => void }[] = []
       const gates = new FeatureGates<'example'>({
-        gates: { example: { owner: 'somebody', removeBy: '2027-01-31' } },
+        gates: {
+          example: { owner: 'somebody', removeBy: '2027-01-31', background: over.background },
+        },
         allowed: over.allowed === undefined ? {} : { example: () => over.allowed! },
         fetchShares: () =>
           new Promise((resolve, reject) => {
@@ -73,6 +76,23 @@ function browser(options: { full?: boolean } = {}) {
     },
   }
 }
+
+test('a diagnostics share never makes a start wait or adds fields to outcomes', async () => {
+  const page = browser().page({ background: true })
+  page.gates.start()
+  await page.gates.beforeGame('match')
+  expect(page.requests).toHaveLength(1)
+  expect(page.gates.observationShare('example')).toBeUndefined()
+  await page.answer({ example: PICK + 1 })
+  expect(page.gates.observationShare('example')).toBe(PICK + 1)
+  await page.gates.beforeGame('match')
+  expect(page.requests).toHaveLength(1)
+  expect(page.gates.forGame('match').message()).toEqual({})
+  const checked = page.gates.check(true)
+  await page.answer({ example: 0 })
+  await checked
+  expect(page.gates.observationShare('example')).toBeUndefined()
+})
 
 describe('the pick', () => {
   const devices = Array.from({ length: 5000 }, () => crypto.randomUUID())

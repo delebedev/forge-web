@@ -312,6 +312,7 @@ export class TableRoom implements TableSession {
         matchId: this.host.matchId ?? matchId,
         format: deal.format,
         tableRole: 'host',
+        play: 'friends',
         seat: 1,
         tableSize: deal.players.length,
         engineBuild: this.host.engineBuild,
@@ -349,6 +350,7 @@ export class TableRoom implements TableSession {
         matchId: packet.matchId,
         format: packet.format,
         tableRole: 'guest',
+        play: this.link instanceof OwnedLink ? this.link.guestEntry : 'friends',
         seat: packet.player,
         tableSize: sizeOf(this.view.table)?.seats,
       })

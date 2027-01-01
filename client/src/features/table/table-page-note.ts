@@ -1,4 +1,5 @@
-import { TableTrace } from './table-trace'
+import { GameTrace } from '@engine/runtime/game-trace'
+import type { TableTraceMessage } from '@contract/game-health'
 import type { TableHealth } from './table-health'
 import { liveMatchMarkers, type LiveMatchMarkers } from '@engine/runtime/browser-match-marker'
 import { greStore } from '@engine/runtime/gre-store'
@@ -23,7 +24,7 @@ export class TablePageNote {
   private activeOperation: () => BrowserFailureOperation | null = () => null
   private readonly markers: LiveMatchMarkers
 
-  private trace?: TableTrace
+  private trace?: GameTrace
   private readonly health: TableHealth
 
   constructor(health: TableHealth, markers = liveMatchMarkers) {
@@ -36,6 +37,7 @@ export class TablePageNote {
       ownedHost,
       seat,
       format,
+      play,
       ...deal
     }: {
       matchId: string
@@ -45,6 +47,7 @@ export class TablePageNote {
       engineBuild?: string
       ownedHost?: true
       seat: number
+      play: TableTraceMessage['play']
     },
     activeOperation: () => BrowserFailureOperation | null = () => null,
   ): void {
@@ -70,15 +73,19 @@ export class TablePageNote {
       statsId: statsId(facts),
       frontendBuild: ANALYTICS_RELEASE,
     }
-    this.trace = new TableTrace({
-      matchId: facts.matchId,
-      role: facts.tableRole,
-      game_type: format,
-      seat,
-      people: this.health.people,
-      seats: facts.tableSize,
-      route: () => this.health.link?.route,
-    })
+    this.trace = new GameTrace(
+      {
+        matchId: facts.matchId,
+        role: facts.tableRole,
+        game_type: format,
+        play,
+        seat,
+        people: this.health.people,
+        seats: facts.tableSize,
+        route: () => this.health.link?.route,
+      },
+      greStore,
+    )
     this.trace.observe()
     this.markers.set(
       {
@@ -107,7 +114,9 @@ export class TablePageNote {
   }
 
   interrupted() {
-    this.trace?.interrupted()
+    if (this.context?.tableRole === 'guest') {
+      this.trace?.interrupted()
+    }
   }
 
   changed = (): void => {

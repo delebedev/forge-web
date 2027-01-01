@@ -24,6 +24,7 @@ import { fullGameState } from '@engine/testing/gre-test-frames'
 import { BrowserDeckRejected, BrowserEngineFailure } from '@engine/worker/browser-engine'
 import { track } from '@shared/observability/analytics'
 import * as privatePath from '@shared/observability/private-path'
+import { featureGates } from '@shared/release/feature-gates'
 import { TableHealth } from './table-health'
 import type { HostEngine } from './table-host'
 import { tablePacketBytes } from './table-link'
@@ -46,11 +47,11 @@ class Socket {
   say(table: TableState) {
     this.onmessage?.({ data: JSON.stringify({ type: 'table', table }) })
   }
-  deal(game: number, format: TableState['format'] = 'constructed') {
-    const seats = teamTable(format) ? [HOST, GUEST, 3, 4] : [HOST, GUEST]
+  deal(game: number, format: TableState['format'] = 'constructed', people = [HOST, GUEST]) {
+    const seats = format === 'commander' || teamTable(format) ? [HOST, GUEST, 3, 4] : [HOST, GUEST]
     const players = seats.map((seat) => ({
       seat,
-      person: seat === HOST || seat === GUEST,
+      person: people.includes(seat),
       deck: { name: 'Goblins', list: '60 Mountain' },
     }))
     this.onmessage?.({
@@ -194,7 +195,11 @@ function guestPlaying() {
   hand(GUEST)
 }
 
-async function hostPlaying(refuse?: Error, tableSetup: Partial<TableState> = {}) {
+async function hostPlaying(
+  refuse?: Error,
+  tableSetup: Partial<TableState> = {},
+  people?: number[],
+) {
   let broken: (error?: unknown) => void = () => undefined
   open((crashed) => {
     broken = crashed
@@ -218,7 +223,7 @@ async function hostPlaying(refuse?: Error, tableSetup: Partial<TableState> = {})
   })
   Socket.last.say(lobby(HOST))
   Socket.last.say(table(HOST, 'starting', 1, tableSetup))
-  Socket.last.deal(1, tableSetup.format)
+  Socket.last.deal(1, tableSetup.format, people)
   await settle()
   return (error?: unknown) => broken(error)
 }
@@ -601,7 +606,7 @@ test.each([
   ['commander-2hg', 'commander'],
   ['commander-archenemy', 'commander'],
 ] as const)(
-  'a %s table page sends each player’s own game and ordinary usage to statistics',
+  'a %s table page sends each player’s own game, observations and ordinary usage',
   async (format, gameType) => {
     const path = { ...privatePath }
     const page = globalThis as { umami?: unknown }
@@ -634,15 +639,26 @@ test.each([
       track: (name: string, data: Record<string, unknown>) => void events.push([name, data]),
       identify: () => undefined,
     }
+    const trace = spyOn(reporting, 'sendGameHealth').mockImplementation(() => {})
     try {
       await hostPlaying(undefined, tableSetup)
       playThrough()
+      await settle()
       room.dispose()
       open()
       Socket.last.say(table(GUEST, 'starting', 1, tableSetup))
       Socket.last.play(1, `browser-${crypto.randomUUID()}`, format)
       playThrough()
+      await settle()
+      const boards = trace.mock.calls
+        .map(([line]) => GameHealthInputSchema.parse({ ...line, page_release: 'abcdef1' }))
+        .filter((line) => line.event === 'table.trace' && line.stage === 'board')
+      expect(boards).toMatchObject([
+        { role: 'host', game_type: format, people: 2, seats: teamTable(format) ? 4 : 2 },
+        { role: 'guest', game_type: format, people: 2, seats: teamTable(format) ? 4 : 2 },
+      ])
     } finally {
+      trace.mockRestore()
       delete page.umami
       await mock.module('@shared/observability/private-path', () => path)
     }
@@ -697,6 +713,7 @@ test('both real board sources share just the diagnostic game reference and a rem
     expect(host).toMatchObject({ role: 'host', seat: 1, people: 2, seq: 1 })
     expect(guest).toMatchObject({
       role: 'guest',
+      play: 'friends',
       seat: 2,
       people: 2,
       seq: 1,
@@ -754,6 +771,31 @@ test('a knocked-out host losing the engine while others play reports a stop', as
     await settle()
     expect(trace.mock.calls.at(-1)?.[0]).toMatchObject({ role: 'host', stage: 'stopped' })
   } finally {
+    trace.mockRestore()
+  }
+})
+
+test('a Friends host with three bots is not sampled as a solo match', async () => {
+  const trace = spyOn(reporting, 'sendGameHealth').mockImplementation(() => {})
+  const audience = spyOn(reporting, 'gameHealthAudience').mockReturnValue(true)
+  const share = spyOn(featureGates, 'observationShare').mockReturnValue(10)
+  try {
+    const seats = [seat(HOST), ...[2, 3, 4].map((i) => seat(i, { kind: 'computer' }))]
+    await hostPlaying(undefined, { seats, format: 'commander' }, [HOST])
+    hand(HOST)
+    await settle()
+    expect(trace.mock.calls.map(([line]) => line)).toEqual([
+      expect.objectContaining({
+        role: 'host',
+        play: 'friends',
+        people: 1,
+        seats: 4,
+        stage: 'board',
+      }),
+    ])
+  } finally {
+    share.mockRestore()
+    audience.mockRestore()
     trace.mockRestore()
   }
 })
