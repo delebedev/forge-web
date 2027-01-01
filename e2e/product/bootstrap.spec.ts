@@ -90,8 +90,13 @@ test('first paint with JavaScript shows neither the static introduction nor a sk
 
 // A missing chunk or stylesheet must not trap players in a reload loop. Only the
 // built page exercises Vite's preload failures and the browser's real navigations.
-for (const extension of ['js', 'css']) {
-  test(`built application recovers from failed ${extension} preload on explicit refresh`, async ({
+for (const [chunk, extension] of [
+  ['mount', 'js'],
+  ['mount', 'css'],
+  ['validation', 'js'],
+]) {
+  const assetName = chunk === 'mount' ? extension : chunk
+  test(`built application recovers from failed ${assetName} preload on explicit refresh`, async ({
     page,
   }, testInfo) => {
     let navigations = 0
@@ -101,7 +106,7 @@ for (const extension of ['js', 'css']) {
         navigations++
       }
     })
-    const asset = new RegExp(`/assets/mount-[^/]+\\.${extension}$`)
+    const asset = new RegExp(`/assets/${chunk}-[^/]+\\.${extension}$`)
     await page.route(asset, (route) => {
       failedRequests++
       return route.abort('failed')
@@ -116,7 +121,7 @@ for (const extension of ['js', 'css']) {
     await page.waitForTimeout(1000)
     await expect(failure).toBeVisible()
     expect(navigations).toBe(1)
-    await page.screenshot({ path: testInfo.outputPath(`bootstrap-${extension}-recovery.png`) })
+    await page.screenshot({ path: testInfo.outputPath(`bootstrap-${assetName}-recovery.png`) })
     await page.unroute(asset)
     await refresh.click()
     await expect(page.getByRole('link', { name: 'Forge Web home', exact: true })).toBeVisible()

@@ -97,7 +97,7 @@ test('table API errors keep fixed diagnostics and discard values outside the con
       tags: {
         failure_category: 'api-http',
         api_operation: 'GET /api/decks',
-        api_route: '/api/decks/private',
+        api_route: '/api/decks/{deckId}',
         http_status: 500,
         backend_release: 'abcdef1',
         match_id: 'private',
@@ -108,6 +108,7 @@ test('table API errors keep fixed diagnostics and discard values outside the con
   expect(response.tags).toMatchObject({
     failure_category: 'api-http',
     api_operation: 'GET /api/decks',
+    api_route: '/api/decks/{deckId}',
     http_status: 500,
     backend_release: 'abcdef1',
   })

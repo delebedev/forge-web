@@ -1,6 +1,5 @@
 import * as Sentry from '@sentry/react'
 import type { ErrorEvent } from '@sentry/react'
-import { responseSchemas } from '@contract/wire-schemas'
 import {
   analyticsTraffic,
   type BrowserAnalyticsContext,
@@ -217,11 +216,6 @@ export function reportBootstrapFailure(error: unknown): void {
   }
 }
 
-const API_OPERATIONS = new Set(['unknown', ...Object.keys(responseSchemas)])
-const API_ROUTES = new Set([
-  'unknown',
-  ...Object.keys(responseSchemas).map((key) => key.split(' ')[1]!),
-])
 const DEBUG_ID = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i
 
 function tableAsset(value: string | undefined, origin: string): string | undefined {
@@ -232,6 +226,7 @@ function tableAsset(value: string | undefined, origin: string): string | undefin
     : undefined
 }
 
+/** The API reporter supplies only contract operations and route templates. */
 function tableApiTags(tags: ErrorEvent['tags']): ErrorEvent['tags'] {
   const {
     failure_category: category,
@@ -247,9 +242,8 @@ function tableApiTags(tags: ErrorEvent['tags']): ErrorEvent['tags'] {
   return {
     failure_category: category,
     failure_phase: phase === 'json' || phase === 'schema' ? phase : undefined,
-    api_operation:
-      typeof operation === 'string' && API_OPERATIONS.has(operation) ? operation : undefined,
-    api_route: typeof route === 'string' && API_ROUTES.has(route) ? route : undefined,
+    api_operation: typeof operation === 'string' ? operation : undefined,
+    api_route: typeof route === 'string' ? route : undefined,
     http_status:
       typeof status === 'number' && Number.isInteger(status) && status >= 100 && status <= 599
         ? status
