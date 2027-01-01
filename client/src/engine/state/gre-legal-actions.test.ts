@@ -876,6 +876,33 @@ test('a granted cast keyword uses its title even without a base ID', () => {
   })
 })
 
+test('a cast keyword keeps its name when the cost-free title includes an amount', () => {
+  const [offer] = deriveLegalActions(
+    [{ actionType: ActionType.Cast, instanceId: 10, grpId: 90, alternativeGrpId: 500 }],
+    emptyTables(),
+    new Map([
+      [
+        90,
+        {
+          grpId: 90,
+          name: 'Ruinous Path',
+          abilities: {
+            500: {
+              text: 'Put four +1/+1 counters on target land you control and animate it.',
+              keyword: 'Awaken',
+              keywordTitle: 'Awaken 4',
+            },
+          },
+        },
+      ],
+    ]),
+  )
+  expect(offer).toMatchObject({
+    label: 'Cast Ruinous Path (Awaken)',
+    alternativeKeyword: 'awaken',
+  })
+})
+
 test('older cast grants with a combined description preserve the whole text', () => {
   const ability = { text: 'Flashback {2}{U}', keyword: 'Flashback {2}{U}' }
   const [offer] = deriveLegalActions(

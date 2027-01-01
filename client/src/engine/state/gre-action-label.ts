@@ -231,8 +231,12 @@ export function castKeywordName(
   ) {
     return 'Megamorph'
   }
-  const keyword = (row?.keywordTitle ?? row?.keyword)?.trim().toLowerCase()
-  return base ?? rowKeywords.find((name) => name.toLowerCase() === keyword)
+  return base ?? namedCastKeyword(row?.keyword) ?? namedCastKeyword(row?.keywordTitle)
+}
+
+function namedCastKeyword(value: string | null | undefined): string | undefined {
+  const keyword = value?.trim().toLowerCase()
+  return rowKeywords.find((name) => name.toLowerCase() === keyword)
 }
 
 function activationRules({ abilityText, loyaltyCost }: LabelFields): string | undefined {
