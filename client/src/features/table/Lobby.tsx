@@ -192,6 +192,12 @@ export function Lobby({
           <div>
             <span className={styles.kicker}>Private table · {FORMAT_NAMES[table.format]}</span>
             <h1>{title}</h1>
+            {table.format === 'commander-archenemy' && (
+              <p>
+                Three heroes share turns and 60 life. The Archenemy starts with 60 life and plays a
+                scheme each turn.
+              </p>
+            )}
           </div>
           <div className={styles.actions}>
             {invite && (

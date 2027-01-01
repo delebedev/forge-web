@@ -210,9 +210,10 @@ events carry `match_id`, a [statistics id](#which-game-an-event-is-about), and `
 ready-made or pasted deck launched the match. Every pasted deck is
 sent as `pasted`: its id is a hash of its cards, which would lead to the stored game with that deck.
 Releases before this sent the hash, and before 26 December 2026 the deck's name.
-Two-Headed Giant Commander matches carry `gameType=commander` and `format=commander-2hg`.
+Commander team matches carry `gameType=commander`. Two-Headed Giant uses
+`format=commander-2hg` and Archenemy uses `format=commander-archenemy`.
 Filter `game-start`, `game-first-action` or `game-complete` on that format for solo and friends' games.
-Solo `setup-action` uses the same format when a player chooses 2 vs 2 or presses Play for that format.
+Solo `setup-action` uses the same format when a player chooses a team matchup or starts it.
 Solo Constructed `game-start` and `game-complete` also carry `opponent_deck_id`
 when the computer uses a built-in deck. It is the public `precon:<name>` ID.
 Saved and pasted opponent decks have no such field.

@@ -23,7 +23,7 @@ export function browserContext(
     matchId: config.matchId,
     statsId: statsId(config),
     gameType: config.gameType,
-    format: gameFormat(config.gameType, config.twoHeadedGiant),
+    format: gameFormat(config.gameType, config),
     accountId: authStore.player?.id,
     deckId: config.deckId,
     frontendBuild: config.frontendBuild,
@@ -38,7 +38,7 @@ export function browserHealthGame(config: GreStartConfig | null): HealthGame | n
     ? {
         statsId: statsId(config),
         matchId: config.matchId,
-        gameType: gameFormat(config.gameType, config.twoHeadedGiant),
+        gameType: gameFormat(config.gameType, config),
         size: gameSize(config),
       }
     : null

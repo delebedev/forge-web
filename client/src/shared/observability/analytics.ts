@@ -1069,7 +1069,7 @@ export function trackSetupAction(
     | 'start',
   context: {
     seat?: 'player' | 'opponent'
-    format?: 'commander' | 'commander-2hg' | 'constructed'
+    format?: 'commander' | 'commander-2hg' | 'commander-archenemy' | 'constructed'
     players?: number
     choice?: 'random' | 'mirror' | 'deck'
   } = {},

@@ -46,6 +46,7 @@ export type TranscriptContext = {
   seat1Deck?: string
   seat2Deck?: string
   twoHeadedGiant?: boolean
+  archenemy?: boolean
   additionalAiDecks?: string[]
   /** The seats people played at a friends' table; `TranscriptEvent.seatId` says whose message it is. */
   people?: number[]

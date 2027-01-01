@@ -24,7 +24,7 @@ fun CardRepository.cardPresentation(
     // Catalog identities represent definitions, so use Forge's preferred printing for display.
     val printing =
         if (this is ForgeCardRepository && tokenScript == null) {
-            name?.let { StaticData.instance().commonCards.getCard(it) }
+            name?.let { StaticData.instance().commonCards.getCard(it) ?: StaticData.instance().variantCards.getCard(it) }
         } else {
             null
         }

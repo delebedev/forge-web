@@ -1,4 +1,4 @@
-import type { TableState } from '@contract/table-wire'
+import { teamTable, type TableState } from '@contract/table-wire'
 import { useBoardSnapshot } from '@engine/runtime/hooks'
 import { ConfirmDialog } from '@shared/ui/ConfirmDialog'
 import { isHost, seatAt } from './TableFrame'
@@ -39,6 +39,9 @@ type Question = { title: string; text: string; confirm: string; cancel: string }
  * two players, one of them a person. `out` holds the players who already lost.
  */
 function endsWithout(table: TableState, gone: number, out: readonly number[]): string | undefined {
+  if (table.format === 'commander-archenemy') {
+    return 'All three heroes lose the game.'
+  }
   if (table.format === 'commander-2hg') {
     return 'Their teammate loses too.'
   }
@@ -55,16 +58,19 @@ function endsWithout(table: TableState, gone: number, out: readonly number[]): s
 }
 
 export function question(ask: Ask, table: TableState, out: readonly number[] = []): Question {
+  const teamLoss =
+    table.format === 'commander-archenemy'
+      ? 'All three heroes lose this game.'
+      : 'You and your teammate lose this game.'
   if (ask.act === 'concede') {
     const ends = endsWithout(table, table.you, out)
     return {
       title: 'Concede this game?',
-      text:
-        table.format === 'commander-2hg'
-          ? 'You and your teammate lose this game. You keep your seat for the next one.'
-          : ends
-            ? `You lose this game. ${ends} You keep your seat for the next one.`
-            : 'You lose this game and the others play on. You keep your seat and can keep watching.',
+      text: teamTable(table.format)
+        ? `${teamLoss} You keep your seat for the next one.`
+        : ends
+          ? `You lose this game. ${ends} You keep your seat for the next one.`
+          : 'You lose this game and the others play on. You keep your seat and can keep watching.',
       confirm: 'Concede game',
       cancel: 'Keep playing',
     }
@@ -101,8 +107,8 @@ export function question(ask: Ask, table: TableState, out: readonly number[] = [
   return {
     title: 'Leave the table?',
     text: ask.running
-      ? table.format === 'commander-2hg'
-        ? 'You give up your seat for good. You and your teammate lose this game.'
+      ? teamTable(table.format)
+        ? `You give up your seat for good. ${teamLoss}`
         : 'You give up your seat for good. If you are still in the game, you lose it, and you can’t come back to it.'
       : 'You give up your seat, and someone else can take it.' + loss,
     confirm: 'Leave table',

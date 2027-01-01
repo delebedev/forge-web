@@ -200,6 +200,7 @@ export class TableHost {
         matchId: match.matchId,
         gameType: deckFormatFor(format),
         ...(format === 'commander-2hg' && { twoHeadedGiant: true }),
+        ...(format === 'commander-archenemy' && { archenemy: true }),
         privateMatch: true,
         attemptId,
         replayAttemptId: resume ? this.journal?.setup.attemptId : undefined,

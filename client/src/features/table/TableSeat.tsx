@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import {
+  archenemySeat,
   deckFormatFor,
+  teamTable,
   TableNameSchema,
   type TableFormat,
   type TableSeat as Seat,
@@ -180,7 +182,7 @@ function HostControls({ seat, table, session, onAsk }: Omit<SeatProps, 'viewing'
           {seat.kind === 'computer' ? 'Remove computer' : 'Open seat'}
         </Button>
       )}
-      {table.format !== 'commander-2hg' && seat.kind === 'open' && (
+      {!teamTable(table.format) && seat.kind === 'open' && (
         <Button
           variant="secondary"
           size="compact"
@@ -205,6 +207,7 @@ export function TableSeat({ seat, table, session, onAsk, viewing }: SeatProps) {
   }, [seat.kind])
   const mine = seat.seat === table.you
   const host = isHost(table)
+  const boss = archenemySeat(table.format, seat.seat)
   const lobby = table.stage === 'lobby'
   const view = seatDeck(seat, table, session)
   return (
@@ -218,6 +221,8 @@ export function TableSeat({ seat, table, session, onAsk, viewing }: SeatProps) {
         <span className={styles.kicker}>
           Seat {seat.seat}
           {table.format === 'commander-2hg' && (seat.seat <= 2 ? ' · Team 1' : ' · Team 2')}
+          {table.format === 'commander-archenemy' &&
+            (boss ? seat.deck && ' · Archenemy' : ' · Heroes')}
           {mine && ' · You'}
           {seat.host && ' · Host'}
           {seat.kind === 'computer' && ' · Computer'}
@@ -228,7 +233,7 @@ export function TableSeat({ seat, table, session, onAsk, viewing }: SeatProps) {
         <SeatStatus seat={seat} lobby={lobby} />
         {(view.deck || view.change) && <SeatLinks {...view} />}
       </div>
-      {lobby && (viewing ? mine && !seat.host : mine || host) && (
+      {lobby && (viewing ? mine && !seat.host : mine || (host && !boss)) && (
         <div className={styles.controls}>
           {mine ? (
             <>

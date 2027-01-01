@@ -102,6 +102,7 @@ object BrowserCardIndex {
                     for (grpId in grpIds.sorted()) {
                         val card = cards.cardPresentation(grpId)
                         val name = card.name ?: continue
+                        if (card.types?.split(' ')?.contains("Scheme") == true) continue
                         val faces =
                             card.linkedFaceGrpIds
                                 .map { cards.cardPresentation(it) }

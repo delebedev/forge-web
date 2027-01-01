@@ -8,7 +8,7 @@ import { BrowserRecoveryError } from '@engine/worker/browser-match-recovery'
 import { CheckedDecklistSchema } from '@shared/cards/parse-decklist'
 import type { BrowserFailureDiagnostic, GameResumeReason } from '@shared/observability/analytics'
 import { SavedMatchReplaced } from './saved-match'
-import type { GreStartConfig } from './start'
+import { gameFormat, type GreStartConfig } from './start'
 
 /** A rebuild launches the same game, with the AI cuts it replays. */
 export function browserLaunch(
@@ -19,11 +19,9 @@ export function browserLaunch(
     config.seat1Deck ?? '',
     config.seat2Deck ?? '',
     config.seed!,
-    config.twoHeadedGiant
-      ? 'commander-2hg'
-      : config.gameType === 'draft' || config.gameType === 'sealed'
-        ? 'constructed'
-        : (config.gameType as 'constructed' | 'commander' | 'puzzle'),
+    config.gameType === 'draft' || config.gameType === 'sealed'
+      ? 'constructed'
+      : gameFormat(config.gameType as 'constructed' | 'commander' | 'puzzle', config),
     config.matchId,
     config.gameType === 'puzzle'
       ? { id: config.challengeId!, text: config.puzzleText! }

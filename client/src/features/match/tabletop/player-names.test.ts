@@ -311,11 +311,11 @@ test('a teammate shares the turn while keeping a separate seat and decision', ()
   }))
   const paired = { ...board, seatBoards }
   const scene = project(paired, 'priority', '')
-  expect(scene.teammateSeatId).toBe(2)
+  expect(scene.allies).toEqual([2])
   expect(scene.myTurn).toBe(true)
   expect(scene.turnTitle).toBe('Our turn')
   expect(turnText({ ...paired, activeSeatId: 4 })).toBe('Their turn')
-  expect(project(board, 'priority', '').teammateSeatId).toBeUndefined()
+  expect(project(board, 'priority', '').allies).toEqual([])
 })
 
 test('solo team play distinguishes computer opponents with the same short commander name', () => {
@@ -341,4 +341,20 @@ test('solo team play distinguishes computer opponents with the same short comman
   ])
   const scene = project(board, 'target', '', 0, false, names)
   expect(scene.seats.map((seat) => seat.compactName)).toEqual(['You', 'Kraum', 'Seat 3', 'Seat 4'])
+})
+
+test('both other heroes share the turn and the archenemy plays alone', () => {
+  const board = tableBoard({ active: 3 })
+  const seatBoards = board.seatBoards!.map((s) => ({
+    ...s,
+    player: { ...s.player, teamId: s.player.seatId === 4 ? 2 : 1 },
+  }))
+  const heroes = { ...board, seatBoards }
+  const scene = project(heroes, 'priority', '')
+  expect(scene.allies).toEqual([2, 3])
+  expect(scene.myTurn).toBe(true)
+  expect(scene.turnTitle).toBe('Our turn')
+  const boss = project({ ...heroes, activeSeatId: 4 }, 'priority', '')
+  expect(boss.myTurn).toBe(false)
+  expect(boss.turnTitle).toBe('Archenemy’s turn')
 })
