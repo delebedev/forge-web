@@ -21,11 +21,14 @@ function documentPage(): VisibilityPage {
 export class AttemptVisibility {
   private hiddenMs = 0
   private hiddenSince: number | null = null
+  private changedAt: number
   private readonly hiddenListeners = new Set<() => void>()
+  private readonly changeListeners = new Set<() => void>()
   private readonly page: VisibilityPage
 
   constructor(page: VisibilityPage = documentPage()) {
     this.page = page
+    this.changedAt = page.now()
     page.onChange(() => this.changed())
     this.reset()
   }
@@ -43,6 +46,16 @@ export class AttemptVisibility {
     return { hiddenMs: Math.max(0, Math.round(this.hiddenMs + open)), hidden }
   }
 
+  /** Time since this document last changed visibility, independent of attempts. */
+  visibilityAgeMs(): number {
+    return this.page.now() - this.changedAt
+  }
+
+  onChange(listener: () => void): () => void {
+    this.changeListeners.add(listener)
+    return () => this.changeListeners.delete(listener)
+  }
+
   /** Calls `listener` each time the page becomes hidden, until the returned function runs. */
   onHidden(listener: () => void): () => void {
     this.hiddenListeners.add(listener)
@@ -55,11 +68,15 @@ export class AttemptVisibility {
       const becameHidden = this.hiddenSince == null
       this.hiddenSince ??= now
       if (becameHidden) {
+        this.changedAt = now
+        this.changeListeners.forEach((listener) => listener())
         this.hiddenListeners.forEach((listener) => listener())
       }
     } else if (this.hiddenSince != null) {
       this.hiddenMs += now - this.hiddenSince
       this.hiddenSince = null
+      this.changedAt = now
+      this.changeListeners.forEach((listener) => listener())
     }
   }
 }

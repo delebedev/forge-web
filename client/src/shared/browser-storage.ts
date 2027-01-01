@@ -13,7 +13,9 @@ export type PageStorage = {
 
 const pages: Map<string, string>[] = []
 
-export function pageStorage(open: () => Storage | null | undefined): PageStorage {
+export function pageStorage(
+  open: () => Storage | null | undefined,
+): PageStorage & { keys(prefix: string): string[] } {
   // Values the browser refused to keep; they shadow the browser's copy for this page.
   const refused = new Map<string, string>()
   pages.push(refused)
@@ -25,6 +27,21 @@ export function pageStorage(open: () => Storage | null | undefined): PageStorage
     }
   }
   return {
+    keys(prefix) {
+      const keys = new Set([...refused.keys()].filter((key) => key.startsWith(prefix)))
+      try {
+        const storage = browser()
+        for (let i = 0, length = storage?.length ?? 0; i < length; i += 1) {
+          const key = storage!.key(i)
+          if (key?.startsWith(prefix)) {
+            keys.add(key)
+          }
+        }
+      } catch {
+        // The page-local values are still readable.
+      }
+      return [...keys]
+    },
     getItem(key) {
       if (refused.has(key)) {
         return refused.get(key)!

@@ -141,6 +141,7 @@ export class GameAnalytics implements Required<
   private lastFoldedAt = 0
   // Board weight since board-ready: each count's largest, and waits for the next decision.
   private board: BoardWeightAnalytics | null = null
+  permanents: number | undefined
   private lastResponseAt = 0
   private lastDecisionAt = 0
   // For `game.ended`: the waits of the whole game, and the answer a crash left open.
@@ -194,9 +195,13 @@ export class GameAnalytics implements Required<
   exitActivity(): { awaitingEngine: boolean; idleMs: number } {
     const lastAction = Math.max(this.boardReadyAt, this.lastSentAt)
     return {
-      awaitingEngine: this.lastSentAt > this.boardReadyAt && this.lastSentAt > this.lastFoldedAt,
+      awaitingEngine: this.awaitingEngine,
       idleMs: Math.min(IDLE_CAP_MS, Math.round((this.now() - lastAction) / 1000) * 1000),
     }
+  }
+
+  get awaitingEngine(): boolean {
+    return this.lastSentAt > this.boardReadyAt && this.lastSentAt > this.lastFoldedAt
   }
 
   sessionBegun(continued = false): void {
@@ -219,6 +224,7 @@ export class GameAnalytics implements Required<
     this.lastSentAt = 0
     this.lastFoldedAt = 0
     this.board = null
+    this.permanents = undefined
     this.lastResponseAt = 0
     this.lastDecisionAt = 0
   }
@@ -227,6 +233,7 @@ export class GameAnalytics implements Required<
   sessionCleared(): void {
     clearTimeout(this.slowTimer)
     this.board = null
+    this.permanents = undefined
   }
 
   /** The browser engine cut an AI decision off at its time limit in `matchId`. */
@@ -496,6 +503,7 @@ export class GameAnalytics implements Required<
     }
     const weight = this.readBoard()
     if (weight) {
+      this.permanents = weight.permanents
       board.peakPermanents = Math.max(board.peakPermanents, weight.permanents)
       board.peakTokens = Math.max(board.peakTokens, weight.tokens)
       board.peakOwnPermanents = Math.max(board.peakOwnPermanents, weight.ownPermanents)

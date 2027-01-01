@@ -1,8 +1,10 @@
-import { afterAll, afterEach, expect, it, spyOn } from 'bun:test'
+import { afterAll, afterEach, expect, it, jest, spyOn } from 'bun:test'
+import { pageStorage } from '@shared/browser-storage'
 import * as analytics from '@shared/observability/analytics'
 import { LiveRelease } from '@shared/release/live-release'
 import { LiveMatchMarkers, lostCause, type LiveMatchMarker } from './browser-match-marker'
 import { gameHealth } from './game-health'
+import { AttemptVisibility } from './page-visibility'
 import { fakeOrigin } from '../testing/live-match-origin'
 
 const marker = {
@@ -49,9 +51,12 @@ it('marks the match gone on pagehide, and live again when the page returns from 
   expect(tab.markers.read()[0]).not.toHaveProperty('gone')
 })
 
-it('reports a match whose page went away as lost, once, with its ids, age and build', async () => {
+it('reports an old marker without inventing a note, once, with its ids, age and build', async () => {
   const origin = fakeOrigin()
-  playing(origin).close()
+  origin.items.set(
+    'forge:gre:liveMatches',
+    JSON.stringify([{ ...marker, gone: true, startedAt: 1_000_000 }]),
+  )
   origin.advance(42_000)
 
   const next = new LiveMatchMarkers(origin.page().marker)
@@ -70,7 +75,7 @@ it('reports a match whose page went away as lost, once, with its ids, age and bu
       engineBuild: 'engine-a',
       frontendBuild: 'web-a',
     },
-    { cause: 'reload', ageMs: 42_000, sameBuild: true },
+    { cause: 'reload', ageMs: 42_000, sameBuild: true, pagehide: true },
   )
   expect(next.read()).toEqual([])
 })
@@ -144,19 +149,173 @@ it('knows a match another open tab is still playing', async () => {
   expect(await tab.markers.runningElsewhere('attempt-1')).toBe(false)
 })
 
-it('reports a match whose page died without pagehide once no open tab claims it', async () => {
+const board = {
+  turn: 8,
+  waitingOn: 'engine',
+  workingOn: 'send',
+  idleMs: 12_000,
+  permanents: 19,
+  peakPermanents: 40,
+} as const
+
+function notePage(origin: ReturnType<typeof fakeOrigin>) {
+  const tab = origin.page()
+  let hidden = false
+  let change = () => {}
+  const visibility = new AttemptVisibility({
+    hidden: () => hidden,
+    now: tab.marker.pageAge,
+    onChange: (listener) => (change = listener),
+  })
+  return {
+    ...tab,
+    visibility,
+    background() {
+      hidden = true
+      change()
+    },
+  }
+}
+
+it.each([
+  { label: 'a visible page is killed', clean: false, hidden: false, noteAgeMs: 7_000 },
+  { label: 'a hidden page is killed', clean: false, hidden: true, noteAgeMs: 5_000 },
+  { label: 'a normal close fires pagehide', clean: true, hidden: false, noteAgeMs: 0 },
+])('reports the old page state when $label', async ({ clean, hidden, noteAgeMs }) => {
   const origin = fakeOrigin()
-  // A discarded tab, a crash or a killed mobile tab fires no pagehide.
-  playing(origin).close(false)
+  const tab = notePage(origin)
+  const markers = new LiveMatchMarkers(tab.marker, tab.visibility)
+  origin.advance(10_000)
+  markers.set(marker, { read: () => board, subscribe: () => () => {} })
+  origin.advance(2_000)
+  if (hidden) {
+    tab.background()
+  }
+  origin.advance(5_000)
+  tab.close(clean)
   await new LiveMatchMarkers(origin.page().marker).reportLost(
-    { sessionAttemptId: 'attempt-1', navigation: 'navigate', wasDiscarded: true },
+    { sessionAttemptId: 'attempt-1', navigation: 'reload', wasDiscarded: !clean },
     engineA,
   )
-  expect(lifecycle).toHaveBeenCalledWith(
-    'lost',
-    expect.anything(),
-    expect.objectContaining({ cause: 'discarded' }),
-  )
+  expect(lifecycle).toHaveBeenCalledWith('lost', expect.anything(), {
+    ...board,
+    cause: clean ? 'reload' : 'discarded',
+    pagehide: clean,
+    hidden,
+    hiddenMs: 0,
+    visibilityAgeMs: hidden ? 0 : clean ? 17_000 : 10_000,
+    pageAgeMs: 17_000 - noteAgeMs,
+    noteAgeMs,
+    zoomed: false,
+    ageMs: 7_000,
+    sameBuild: true,
+  })
+})
+
+it('coalesces decision and zoom changes, even if play returns to the same wait', () => {
+  jest.useFakeTimers()
+  try {
+    const tab = notePage(fakeOrigin())
+    const writes = spyOn(tab.marker.storage!, 'setItem')
+    const markers = new LiveMatchMarkers(tab.marker, tab.visibility)
+    let facts: analytics.MatchNoteFacts = { ...board, turn: 7 }
+    let changed = () => {}
+    markers.set(marker, {
+      read: () => facts,
+      subscribe: (listener) => {
+        changed = listener
+        return () => {}
+      },
+    })
+    expect(writes).toHaveBeenCalledTimes(1)
+    facts = { ...facts, permanents: 42, peakPermanents: 42 }
+    jest.advanceTimersByTime(1_000)
+    expect(writes).toHaveBeenCalledTimes(1)
+
+    facts = { ...facts, waitingOn: 'player' }
+    changed()
+    facts = { ...facts, waitingOn: 'engine' }
+    changed()
+    markers.setZoom(marker.matchId, true)
+    jest.advanceTimersByTime(999)
+    expect(writes).toHaveBeenCalledTimes(1)
+    jest.advanceTimersByTime(1)
+    expect(writes).toHaveBeenCalledTimes(2)
+    expect(markers.read()[0]?.note).toMatchObject({
+      turn: 7,
+      waitingOn: 'engine',
+      permanents: 42,
+      peakPermanents: 42,
+      zoomed: true,
+    })
+
+    markers.setZoom(marker.matchId, false)
+    tab.background()
+    expect(writes).toHaveBeenCalledTimes(3)
+    expect(markers.read()[0]?.note).toMatchObject({ hidden: true, zoomed: false })
+    jest.advanceTimersByTime(1_000)
+    expect(writes).toHaveBeenCalledTimes(3)
+  } finally {
+    jest.useRealTimers()
+  }
+})
+
+it('keeps playing and writing page-local notes when storage is full', async () => {
+  const origin = fakeOrigin()
+  const tab = notePage(origin)
+  const storage = pageStorage(() => ({
+    getItem: tab.marker.storage!.getItem,
+    removeItem: tab.marker.storage!.removeItem,
+    length: 0,
+    key: () => null,
+    clear: () => {},
+    setItem() {
+      throw new DOMException('Full', 'QuotaExceededError')
+    },
+  }))
+  const markers = new LiveMatchMarkers({ ...tab.marker, storage }, tab.visibility)
+  markers.set(marker, { read: () => board, subscribe: () => () => {} })
+  tab.background()
+  tab.close(false)
+  expect(markers.read()[0]?.note).toMatchObject({ ...board, hidden: true })
+  await new LiveMatchMarkers(origin.page().marker).reportLost({}, engineA)
+  expect(lifecycle).not.toHaveBeenCalled()
+  markers.clear(marker.attemptId)
+})
+
+it('a page restored from the back/forward cache can write again after loss was reported', async () => {
+  const origin = fakeOrigin()
+  const tab = notePage(origin)
+  const markers = new LiveMatchMarkers(tab.marker, tab.visibility)
+  markers.set(marker, { read: () => board, subscribe: () => () => {} })
+  tab.hide(true)
+  await new LiveMatchMarkers(origin.page().marker).reportLost({}, engineA)
+  expect(markers.read()).toEqual([])
+
+  tab.show()
+  expect(markers.read()[0]).toMatchObject({ note: board })
+  expect(markers.read()[0]).not.toHaveProperty('gone')
+  markers.clear(marker.attemptId)
+  tab.show()
+  expect(markers.read()).toEqual([])
+})
+
+it('writing one note never touches another attempt’s marker', () => {
+  const origin = fakeOrigin()
+  const tab = notePage(origin)
+  const markers = new LiveMatchMarkers(tab.marker, tab.visibility)
+  markers.set(marker, { read: () => board, subscribe: () => () => {} })
+  const second = playing(origin, { attemptId: 'attempt-2' })
+  const writes = spyOn(tab.marker.storage!, 'setItem')
+  try {
+    tab.background()
+    expect(writes.mock.calls.map(([key]) => key)).toEqual(['forge:gre:liveMatches:attempt-1'])
+    second.markers.clear('attempt-2')
+    tab.hide()
+    expect(markers.read().map(({ attemptId }) => attemptId)).toEqual(['attempt-1'])
+  } finally {
+    writes.mockRestore()
+  }
 })
 
 it('a restored page clearing the match its config names leaves it to be reported lost', async () => {

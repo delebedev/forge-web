@@ -313,6 +313,8 @@ whose address holds the id, and the connection details, which show it.
 | `deck-import-opened`                                                                                      | `source` (`setup`, `decks` or `playtest`), `method` (`button`, `tile`, or `shortcut`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | `challenge-opened`, `challenge-restart`, `challenge-first-action`, `challenge-solved`, `challenge-failed` | Bounded `challengeId`; first action includes numeric `actionType`, terminal events include `result`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 
+### Browser-local lifecycle
+
 Browser-local lifecycle events use the ordinary `game-*` names with
 `execution=browser`. The separate `browser-lifecycle` event carries opaque
 `attempt_id` and `match_id`, `frontend_build`, `engine_build`, game type,
@@ -553,7 +555,8 @@ with its attempt and match ids, game type, builds and start time.
 another game and leaving the match view before the match starts; `pagehide` marks
 it gone. A started match the player navigates away from in the app keeps running
 (the lobby offers to return to it), so its marker stays. A page load that finds a marker no open
-page holds sends `lost` with that match's ids, `engine_build`, `age_ms` since the
+page holds sends `lost` with that match's ids, `pagehide` (whether the old page
+fired it), `engine_build`, `age_ms` since the
 match started, `same_build` (its engine build is the current release's; absent
 when the release manifest cannot be read), and `cause`:
 `discarded` (`document.wasDiscarded`) or `reload` (navigation type `reload`) when
@@ -567,6 +570,21 @@ later end with its own terminal event under the same `match_id`.
 Liveness uses no Web Lock: a held lock keeps Chrome from freezing a hidden tab.
 A start interrupted before its board is ready ends with `cancelled` instead.
 
+The marker also keeps a small last-known note. `lost` sends it when present,
+including for a page killed without `pagehide`. It describes the **old** page,
+not the page that loads or rebuilds the game. Markers from older builds still
+report `lost` without note fields. This covers marked local games (including
+draft games and non-private puzzles), not friends' tables (host or guest) or
+private linked positions, which don't write these markers.
+
+Each attempt has its own localStorage entry, so writing a note can't restore
+another tab's cleared match. The note is written at match start, immediately
+on visibility changes and on `pagehide`, and at most once per second when the
+turn, decision, wait, engine command or settled battlefield zoom changes.
+Ordinary frames and pinch moves do not request writes.
+`note_age_ms` is time from the last write to the next page's loss check, not
+time to the kill, which the browser doesn't report.
+
 `page-exit` is sent while the match is past `board-ready` and has not completed,
 been left or failed, when its page closes (`via=pagehide`) or becomes hidden
 (`via=hidden`). A phone can kill a backgrounded tab without `pagehide`, so hiding
@@ -575,6 +593,21 @@ match-exit fields below. A page sends at most five `hidden` and one
 `pagehide` per match; tab switching never uses up the `pagehide`. It is not terminal: the player can come back, a reload can recover the
 match, and the next page load still reports it `lost`. The tracker sends with
 `keepalive`, so the request outlives the page.
+
+The note and `page-exit` share `turn`, `waiting_on`, `idle_ms` (once the board
+is ready), and:
+
+- `hidden`, `hidden_ms`: whether the old page was hidden and its total hidden
+  time during the attempt, at the sample.
+- `visibility_age_ms`: time since its last visibility change (or since tracking
+  started), at the sample.
+- `zoomed`: the last settled battlefield zoom was above 1×.
+- `page_age_ms`: time since the document's navigation began, at the sample.
+- `working_on`: the executing worker command known to the page: `send` (process
+  a game message), `save-image`, `advice`, `metadata`, `memory`,
+  `random-position`, `other` or `none` (no tracked command executing).
+  It doesn't guess what the rules engine does inside a command. The WasmGC heap
+  is browser-managed; no engine memory size is measured or sent.
 
 `left` after `board-ready`, and `page-exit`, carry the same match-exit fields, so
 pressing Leave and closing the tab compare directly:
@@ -633,7 +666,7 @@ the page counts the battlefield it already holds after each batch of engine
 frames: no extra engine call and no new event. `game-complete`, and `left`,
 `page-exit` and `failed` once the board was ready, carry:
 
-- `peak_permanents`: the most permanents on the battlefield at once, both sides.
+- `peak_permanents`: the most permanents on the battlefield at once, all seats.
 - `peak_tokens`: the most of them that were tokens at once.
 - `peak_own_permanents`, `peak_own_tokens`: the same for the permanents the
   player controls. Each count is its own maximum, so the four need not come from
@@ -646,10 +679,9 @@ frames: no extra engine call and no new event. `game-complete`, and `left`,
 - `slow_waits`: how many of those waits took 10 s or more.
 
 `busy-wait` carries `permanents` and `tokens`, the battlefield as the long engine
-step ended, so slow steps pair with the board they ran on. A `lost` match has no
-board fields; its last `page-exit`, with the same `match_id`, has them. Counts are raw
-integers. Matches from releases before these fields have
-none, which is not zero.
+step ended, so slow steps pair with the board they ran on. `page-exit` and the
+`lost` note carry `permanents` (current) and `peak_permanents` from the board the
+page already counted. A missing field is not zero.
 
 Same-tab recovery starts a fresh attempt with `retry` and `reason=recovery`,
 then reports the ordinary startup, match-started and board-ready stages.
