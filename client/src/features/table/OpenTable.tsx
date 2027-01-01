@@ -4,6 +4,7 @@ import { browserHint } from '@engine/worker/browser-support'
 import { TableNameSchema, type TableFormat } from '@contract/table-wire'
 import { Button } from '@shared/ui/Button'
 import { ConfirmDialog } from '@shared/ui/ConfirmDialog'
+import { PreviewLabel } from '@shared/ui/PreviewLabel'
 import { TextField } from '@shared/ui/Field'
 import type { CreateProblem, CreateTableFn, CreateTableResult } from './session'
 import styles from './Table.module.css'
@@ -155,7 +156,9 @@ export function OpenTable({
                 }}
               />
               <span>
-                <strong>{name}</strong>
+                <strong>
+                  {value === 'commander-2hg' ? <PreviewLabel>{name}</PreviewLabel> : name}
+                </strong>
                 <small>{people}</small>
               </span>
             </label>

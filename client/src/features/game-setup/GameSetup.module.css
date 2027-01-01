@@ -21,7 +21,7 @@
 }
 .matchup { display:flex; flex-direction:column; gap:22px; padding:6px; margin:-3px; overflow:auto; scrollbar-width:thin; min-height:0 }
 .matchup > * {flex-shrink:0}
-.matchup > [role=group] > button {flex:1}
+.matchup > [role=group] > button {flex:1 1 auto; padding-inline:6px}
 .matchup > div[aria-label="Your deck"] {padding-bottom:18px;border-bottom:1px solid var(--public-line)}
 .matchupScroll {display:contents}
 .setupNotes {margin-top:auto}

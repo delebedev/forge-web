@@ -24,6 +24,7 @@ import { canWarmEngine } from './warm-engine'
 import { useFriendAvailability } from '@features/friends/use-friend-availability'
 import { useGreSessionSnapshot, useBoardSnapshot } from '@engine/runtime/hooks'
 import { Button } from '@shared/ui/Button'
+import { PreviewLabel } from '@shared/ui/PreviewLabel'
 import { Segmented } from '@shared/ui/Segmented'
 import {
   trackFriendClick,
@@ -158,6 +159,7 @@ export function GameSetup({
   const installPlatform = useInstallPlatform()
   const hint = browserHint(fourPlayer ? 'four-player' : 'duel')
   const format = commander ? 'commander' : 'constructed'
+  const matchFormat = teams ? 'commander-2hg' : format
   const starters = startersFor(format)
   const playerCommander = playerDeck?.commandZone?.[0]?.name
   const podDecks = podLineup(COMMANDER_DECKS, playerCommander, opponentPicks)
@@ -384,9 +386,16 @@ export function GameSetup({
                 <Segmented
                   label="Computer opponents"
                   value={teams ? 'teams' : fourPlayer ? 'pod' : 'duel'}
-                  options={{ duel: 'Duel', pod: 'Four players', teams: '2 vs 2' }}
+                  options={{
+                    duel: 'Duel',
+                    pod: 'Four players',
+                    teams: <PreviewLabel>2 vs 2</PreviewLabel>,
+                  }}
                   onChange={(value) => {
-                    trackSetupAction('change-table', { players: value === 'duel' ? 2 : 4 })
+                    trackSetupAction('change-table', {
+                      format: value === 'teams' ? 'commander-2hg' : format,
+                      players: value === 'duel' ? 2 : 4,
+                    })
                     setFourPlayer(value !== 'duel')
                     setPairs(value === 'teams')
                     onTableChange?.(value)
@@ -465,7 +474,7 @@ export function GameSetup({
                 browserAvailability.status === 'unavailable' ? 'browser-availability' : undefined
               }
               onClick={() => {
-                trackSetupAction('start', { format, players: fourPlayer ? 4 : 2 })
+                trackSetupAction('start', { format: matchFormat, players: fourPlayer ? 4 : 2 })
                 onStartDefault(startConfig())
               }}
             >
@@ -491,7 +500,7 @@ export function GameSetup({
               <a
                 onClick={() => trackFriendClick('setup')}
                 className={styles.friends}
-                href={'/play/friends?format=' + (teams ? 'commander-2hg' : format)}
+                href={'/play/friends?format=' + matchFormat}
               >
                 Play with a friend
               </a>
