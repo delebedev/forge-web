@@ -271,7 +271,7 @@ export class MatchCopier {
       }
       if (this.sentAt !== undefined) {
         count.waits++
-        count.waitMs += endedAt - this.sentAt
+        count.waitMs += endedAt - Math.max(this.sentAt, startedAt)
       }
       if ('refused' in copy) {
         count.refused++

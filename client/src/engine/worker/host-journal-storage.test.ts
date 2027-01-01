@@ -210,15 +210,20 @@ test("a copy that waited for the computer's turn is not a slow copy", async () =
     )
     // The copy is due, and the computer still plays: it takes 10 seconds.
     await Bun.sleep(400)
+    const meanwhile = journal.send({ seat: 3, bytes }, async () => undefined)
     clock.mockReturnValue(performance.now() + 10_000)
     turn.resolve(undefined)
-    await sent
+    await Promise.all([sent, meanwhile])
     for (let tries = 0; !db.checkpoint && tries < 200; tries++) {
       await Bun.sleep(5)
     }
     expect(db.checkpoint).toBeDefined()
     expect(copiesOver('table-waits')).toBe(false)
-    expect(copyFields('table-waits')).toMatchObject({ copies: 1, copy_longest_ms: 0 })
+    expect(copyFields('table-waits')).toMatchObject({
+      copies: 1,
+      copy_longest_ms: 0,
+      copy_wait_ms: 0,
+    })
   } finally {
     clock.mockRestore()
   }
