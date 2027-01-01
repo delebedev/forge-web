@@ -11,7 +11,7 @@ import { browserFailureDetails } from './browser-failure-details'
 import { browserEnvironment } from './browser-environment'
 import { sanitizeBrowserFailureSnapshot } from './browser-failure-snapshot'
 import { featureGates } from '../release/feature-gates'
-import { isPrivateTablePath, privateDocument } from './private-path'
+import { isPositionPath, positionDocument, tableDocument } from './private-path'
 
 const environment =
   import.meta.env['VITE_SENTRY_ENVIRONMENT']?.trim() ||
@@ -216,9 +216,88 @@ export function reportBootstrapFailure(error: unknown): void {
   }
 }
 
+const DEBUG_ID = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i
+
+function tableAsset(value: string | undefined, origin: string): string | undefined {
+  const file = value?.split(/[?#]/)[0]
+  const prefix = `${origin}/assets/`
+  return file?.startsWith(prefix) && /^[\w.-]+\.m?js$/.test(file.slice(prefix.length))
+    ? file
+    : undefined
+}
+
+/** The API reporter supplies only contract operations and route templates. */
+function tableApiTags(tags: ErrorEvent['tags']): ErrorEvent['tags'] {
+  const {
+    failure_category: category,
+    failure_phase: phase,
+    api_operation: operation,
+    api_route: route,
+    http_status: status,
+    backend_release: release,
+  } = tags ?? {}
+  if (category !== 'api-network' && category !== 'api-http' && category !== 'api-response') {
+    return undefined
+  }
+  return {
+    failure_category: category,
+    failure_phase: phase === 'json' || phase === 'schema' ? phase : undefined,
+    api_operation: typeof operation === 'string' ? operation : undefined,
+    api_route: typeof route === 'string' ? route : undefined,
+    http_status:
+      typeof status === 'number' && Number.isInteger(status) && status >= 100 && status <= 599
+        ? status
+        : undefined,
+    backend_release:
+      typeof release === 'string' && /^(?:[a-f0-9]{7,40}|unknown)$/.test(release)
+        ? release
+        : undefined,
+  }
+}
+
+/** A table stays connected on other pages. Error text, breadcrumbs and request paths can contain player input. */
+export function tableError(event: ErrorEvent, origin = location.origin): ErrorEvent {
+  const images = event.debug_meta?.images?.flatMap((image) => {
+    if (image.type !== 'sourcemap' || !DEBUG_ID.test(image.debug_id)) {
+      return []
+    }
+    const file = tableAsset(image.code_file, origin)
+    return file ? [{ type: image.type, debug_id: image.debug_id, code_file: file }] : []
+  })
+  return {
+    type: undefined,
+    event_id: event.event_id,
+    timestamp: event.timestamp,
+    level: event.level,
+    release: event.release,
+    environment: event.environment,
+    platform: event.platform,
+    ...(images?.length && { debug_meta: { images } }),
+    tags: tableApiTags(event.tags),
+    exception: {
+      values: [
+        {
+          type: 'TableError',
+          value: 'Error in a friends table document',
+          stacktrace: {
+            frames:
+              event.exception?.values?.flatMap(
+                (value) =>
+                  value.stacktrace?.frames?.flatMap(({ filename, lineno, colno }) => {
+                    const file = tableAsset(filename, origin)
+                    return file ? [{ filename: file, lineno, colno }] : []
+                  }) ?? [],
+              ) ?? [],
+          },
+        },
+      ],
+    },
+  }
+}
+
 /** Initialize browser error reporting without making it a gameplay dependency. */
 export function initReporting(dsn = import.meta.env['VITE_SENTRY_DSN']?.trim()): void {
-  if (privateDocument || !dsn) {
+  if (positionDocument || !dsn) {
     return
   }
 
@@ -234,7 +313,9 @@ export function initReporting(dsn = import.meta.env['VITE_SENTRY_DSN']?.trim()):
       maxBreadcrumbs: 20,
       normalizeDepth: 6,
       beforeSend: (event) =>
-        isPrivateTablePath(location.pathname) ? null : sanitizeReportingEvent(event),
+        isPositionPath(location.pathname)
+          ? null
+          : sanitizeReportingEvent(tableDocument ? tableError(event) : event),
     })
   } catch {
     // A reporting configuration or transport failure must not stop the app.

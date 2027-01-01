@@ -598,7 +598,7 @@ test.each([
   ['constructed', 'constructed'],
   ['commander-2hg', 'commander'],
 ] as const)(
-  'a %s table page sends each player’s own game to statistics',
+  'a %s table page sends each player’s own game and ordinary usage to statistics',
   async (format, gameType) => {
     const path = { ...privatePath }
     const page = globalThis as { umami?: unknown }
@@ -625,7 +625,7 @@ test.each([
     }
     await mock.module('@shared/observability/private-path', () => ({
       ...path,
-      privateDocument: true,
+      tableDocument: true,
     }))
     page.umami = {
       track: (name: string, data: Record<string, unknown>) => void events.push([name, data]),
@@ -649,19 +649,20 @@ test.each([
         ['turn-10', undefined],
         ['game-first-action', role],
         ['game-complete', role],
+        ['deck-paste', undefined],
       ]),
     )
     for (const [name, data] of events) {
-      if (name !== 'turn-10') {
+      if (name.startsWith('game-')) {
         expect(data).toMatchObject({ gameType, format })
       }
     }
-    const [host, guest] = [events[0]![1], events[4]![1]]
+    const [host, guest] = [events[0]![1], events[5]![1]]
     expect([host['table_size'], guest['table_size']]).toEqual([
       format === 'commander-2hg' ? 4 : 2,
       undefined,
     ])
-    expect(events[5]![1]).toEqual({ attempt_id: guest['attempt_id'] })
+    expect(events[6]![1]).toEqual({ attempt_id: guest['attempt_id'] })
     expect(guest['match_id']).not.toBe(host['match_id'])
     expect(JSON.stringify(events)).not.toContain('browser-')
     expect(outcomes()).toEqual(['game.ready', 'game.ended', 'game.ready', 'game.ended'])
