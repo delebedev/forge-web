@@ -3,6 +3,7 @@ import { localStore, sessionStore } from '@shared/browser-storage'
 import {
   installPlatform,
   markInstallSeen,
+  promptAndroidInstall,
   qualifiesForInstall,
   queueInstallSuggestion,
   startAndroidInstall,
@@ -124,7 +125,7 @@ test('an Android WebView and Xiaomi Browser do not get the Chrome guide', () => 
   }
 })
 
-test('installation calls the browser prompt directly once and opens the guide when it cannot prompt', async () => {
+test('installation falls back to the guide and reports one install with its first source', async () => {
   const sent: unknown[] = []
   const umami = {
     identify: () => {},
@@ -161,6 +162,8 @@ test('installation calls the browser prompt directly once and opens the guide wh
 
     browser.dispatchEvent(new Event('appinstalled'))
     expect(installPlatform()).toBeNull()
+    expect(await promptAndroidInstall('menu')).toBe(false)
+    browser.dispatchEvent(new Event('appinstalled'))
     expect(sent).toEqual([
       ['install-prompt', 'menu', 'dismissed'],
       ['install-guide-open', 'menu', undefined],
