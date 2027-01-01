@@ -230,6 +230,14 @@ function Dealing({ view: { table, link, recovery }, onAsk }: Pick<ScreenProps, '
   if (recovery === 'restoring') {
     return (
       <LoadingStatus
+        note={
+          <LoadingNote
+            key="resume"
+            when="resume"
+            format={table?.format}
+            suppressed={link !== 'open'}
+          />
+        }
         title="Restoring your game"
         detail="Keep this tab open while your friends reconnect."
       />

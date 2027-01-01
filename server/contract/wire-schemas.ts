@@ -143,15 +143,7 @@ export const SetGateRequestSchema = z.object({ share: GateShareSchema })
 const LoadingMessageWhen = z.enum(['start', 'resume', 'friends'])
 export type LoadingMessageWhen = z.infer<typeof LoadingMessageWhen>
 const LoadingMessagePriority = z.enum(['regular', 'featured', 'notice'])
-const LoadingMessageFormat = z.enum([
-  'constructed',
-  'commander',
-  'brawl',
-  'oathbreaker',
-  'draft',
-  'sealed',
-  'puzzle',
-])
+const LoadingMessageFormat = z.enum(['constructed', 'commander', 'draft', 'sealed', 'puzzle'])
 const LoadingMessageSchema = z
   .strictObject({
     id: z.string().regex(/^[a-z0-9][a-z0-9-]{0,47}$/),

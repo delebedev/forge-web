@@ -73,6 +73,8 @@ test('a malformed or invalid replacement leaves the published list intact', asyn
     [featured, { id: 'long', text: 'a'.repeat(101) }],
     [{ ...featured, when: ['match'] }],
     [{ ...featured, format: 'commdander' }],
+    [{ ...featured, format: 'brawl' }],
+    [{ ...featured, format: 'oathbreaker' }],
     [{ ...featured, device: 'mobile' }],
     [{ ...featured, os: 'iOS' }],
     [{ ...featured, browser: 'unknown' }],

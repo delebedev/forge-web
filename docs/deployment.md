@@ -220,7 +220,8 @@ Until the first PUT, the server serves [starter messages](../server/default-load
 Create `loading-messages.json` with an array of up to 100 entries. Keep the same lowercase `id` when editing a message. An ID can
 contain letters, digits and hyphens, starts with a letter or digit, and is at most 48 characters. Use one line of plain text up to
 100 characters. Each entry may set `when` to an array of `start`, `resume` or `friends`, and `format` to `constructed`, `commander`,
-`brawl`, `oathbreaker`, `draft`, `sealed` or `puzzle`. The player must match every filter the entry sets. Omit a field to match any value.
+`draft`, `sealed` or `puzzle`. Friends’ tables use `constructed`, `commander` or `draft`. Their `draft` format covers all Limited tables,
+including those with Sealed decks. The player must match every filter the entry sets. Omit a field to match any value.
 
 | Optional filter | Values |
 | --- | --- |

@@ -8,6 +8,11 @@ import styles from './LoadingNote.module.css'
 
 type Context = { when: 'start' | 'resume' | 'friends'; format?: string | undefined }
 
+const REVEAL_MS = 800
+const HIDE_MS = 8000
+const FADE_MS = 420
+const IMPRESSION_MS = 2000
+
 function choose({ when, format }: Context) {
   const env = browserEnvironment()
   return loadingMessages.choose({
@@ -34,8 +39,8 @@ export function LoadingNote({ when, format, suppressed }: Context & { suppressed
     }
   })
   useEffect(() => {
-    const show = window.setTimeout(() => reveal(), 800)
-    const hide = window.setTimeout(() => setNote(null), 8000)
+    const show = window.setTimeout(() => reveal(), REVEAL_MS)
+    const hide = window.setTimeout(() => setNote(null), HIDE_MS)
     return () => {
       clearTimeout(show)
       clearTimeout(hide)
@@ -49,7 +54,7 @@ export function LoadingNote({ when, format, suppressed }: Context & { suppressed
       setNote(null)
       return
     }
-    const fade = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 420
+    const fade = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : FADE_MS
     const ready = performance.now() + fade
     let timer: number
     const visible = () => {
@@ -68,7 +73,7 @@ export function LoadingNote({ when, format, suppressed }: Context & { suppressed
               device_class: deviceClass(),
             })
           },
-          2000 + Math.max(0, ready - performance.now()),
+          IMPRESSION_MS + Math.max(0, ready - performance.now()),
         )
       }
     }
