@@ -106,6 +106,7 @@ rule](ci.md#releases-that-start-by-themselves) also says what stops them. A rele
 - **A state directory** (`LEYLINE_PATHS_STATE`) on a local disk that supports hard links. It outlives every
   release. Back it up: it holds `player.db` (accounts, decks, course records) and `replays/`,
   the recorded games not yet archived. `feature-gates.json` holds the shares of [feature gates](feature-gates.md). `tables.json` is there only between a stop and the next start.
+  `loading-messages.json` holds the current [loading message feed](#publish-loading-messages).
   `player-counts.db` holds today's [player count](signals.md#players) and needs no backup.
 - **A log directory** (`LEYLINE_LOG_DIR`).
 - **A proxy in front** that ends HTTPS. [The proxy](#the-proxy) says what it must do.
@@ -201,6 +202,7 @@ also has to add `Secure` to cookies.
 | `/browser-engine/release.json` and everything else, HTML too | `no-cache`                            | The name stays and the content changes. A browser may keep it but asks first |
 | `/api/`                                                      | `no-store`                            | Belongs to one player and one moment                                         |
 | `/api/gates`                                                 | `no-cache`, from the server           | The same for everybody, and asked for at every page load                     |
+| `/api/loading-messages`                                      | `public, max-age=60` at most, from the server | The same for everybody, with a shorter lifetime when a message is about to expire |
 
 Engine files ending in `.br` are stored compressed. Send them as they are, with `Content-Encoding: br`,
 `Vary: Accept-Encoding` and the type of what is inside: `application/wasm` for `.wasm.br`, `application/json` for
@@ -210,6 +212,49 @@ Engine files ending in `.br` are stored compressed. Send them as they are, with 
 are served directly, links into the app get their HTML, aliases with `.html` or a trailing slash redirect, and an unknown address is a
 404 with `404.html`. Do not answer every address with `/index.html`: a missing script would arrive as HTML.
 To fill the [changelog](seo.md#changelog), also mount a directory with `changelog-entries.html` at `/usr/share/nginx/content`.
+
+### Publish loading messages
+
+Until the first PUT, the server serves [starter messages](../server/default-loading-messages.json). Copy that file to keep them when adding a message. After publishing, the state file takes precedence across releases, even when it contains `[]`.
+
+Create `loading-messages.json` with an array of up to 100 entries. Keep the same lowercase `id` when editing a message. An ID can
+contain letters, digits and hyphens, starts with a letter or digit, and is at most 48 characters. Use one line of plain text up to
+100 characters. Each entry may set `when` to an array of `start`, `resume` or `friends`, and `format` to `constructed`, `commander`,
+`draft`, `sealed` or `puzzle`. Friends’ tables use `constructed`, `commander` or `draft`. Their `draft` format covers all Limited tables,
+including those with Sealed decks. The player must match every filter the entry sets. Omit a field to match any value.
+
+| Optional filter | Values |
+| --- | --- |
+| `device` | `desktop`, `phone`, `tablet` |
+| `os` | `android`, `ios`, `macos`, `windows`, `chromeos`, `linux` |
+| `browser` | `edge`, `opera`, `firefox`, `chrome`, `safari` |
+| `mode` | `browser`, `pwa` |
+
+Browsers with an unknown value skip messages that specify that filter. `priority` defaults to `regular`.
+`featured` goes before `regular`, and `notice` goes first and requires an `until` UTC timestamp. Any message can set `until`.
+
+```json
+[
+  { "id": "come-back", "text": "Your last move is saved.", "when": ["resume"] },
+  { "id": "commander-table", "text": "A Commander table fits four players.", "when": ["friends"], "format": "commander" },
+  { "id": "draft-weekend", "text": "It's Draft Weekend.", "when": ["start"], "format": "draft", "priority": "notice", "until": "2027-07-18T20:00:00Z" }
+]
+```
+
+Use the backend's operator address on loopback or through a private tunnel. Paste the value of
+`LEYLINE_WEB_REPLAY_OPERATOR_TOKEN` at the `read` prompt. Replace `https://<site>` with the public site's origin.
+
+```bash
+read -rs TOKEN
+curl --fail-with-body -sS -K <(printf 'header = "Authorization: Bearer %s"' "$TOKEN") \
+  -X PUT -H 'Content-Type: application/json' --data-binary @loading-messages.json \
+  'http://127.0.0.1:8080/api/operator/loading-messages'
+unset TOKEN
+curl -fsS 'https://<site>/api/loading-messages'
+```
+
+The PUT replaces the entire feed without a release. Publish `[]` to clear it. Open pages refresh when they return to the foreground
+or every five minutes while visible. Configure the proxy to pass through the public feed's cache header.
 
 ### Putting a new build live
 

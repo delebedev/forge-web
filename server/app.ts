@@ -15,6 +15,7 @@ import type { ReplayAdmission } from './replays/admission.ts'
 import type { MatchReplayStore } from './replays/store.ts'
 import type { PlayerCounts } from './player-counts.ts'
 import { LetterStore, letterRoutes } from './letters.ts'
+import { loadingMessageRoutes } from './loading-messages.ts'
 
 export interface WebServices {
   db: Database
@@ -28,6 +29,7 @@ export interface WebServices {
   replayAdmission?: ReplayAdmission
   replayArchive?: ReplayArchive | null
   gates: GateStore
+  loadingMessagesPath: string
   operatorToken: string
   /** The browser bundle's reporting DSN, which `/api/errors` forwards to; blank turns it off. */
   browserErrorsDsn?: string
@@ -57,6 +59,7 @@ function productRoutes(services: WebServices, multiplayer: Multiplayer): Routes 
     ...authRoutes(services.auth, services.operatorToken),
     ...letterRoutes(services.auth, new LetterStore(services.db), services.operatorToken),
     ...gateRoutes(services.gates, services.operatorToken),
+    ...loadingMessageRoutes(services.loadingMessagesPath, services.operatorToken),
     ...cardImageRoutes(services.cardImages),
     ...courseRecordRoutes(services.auth, services.courseRecords),
     ...deckRoutes(services.auth, services.decks),

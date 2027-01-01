@@ -10,6 +10,7 @@
  */
 
 import { tableInvite } from '@shared/table-invite'
+import { followLoadingMessages } from '@shared/loading-messages'
 import { loadPage } from '@shared/release/load-page'
 import { greSession } from '@engine/runtime/gre-session'
 import { useRouter } from '@shared/router'
@@ -72,6 +73,7 @@ const opensWithoutAccount = (deckId: string) =>
 
 export function ShellRoot() {
   const router = useRouter()
+  useEffect(followLoadingMessages, [])
   const { route } = router
   if (tableInvite) {
     return (

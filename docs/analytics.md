@@ -252,6 +252,15 @@ a failed catalog load (`catalog_load_failed`), a failed checker request (`checke
 an invalid checker reply (`checker_invalid_reply`), and a browser that cannot run the engine
 (`browser_unsupported`), whose player is told to update it instead of to try again. No exception message is included.
 
+### Loading messages
+
+Count `loading-message-shown` once per load after two continuous foreground seconds
+at full opacity. Starting, resuming and waiting for friends use the same rule. A hidden
+tab resets the timer. The event carries `message_id`, `priority`, `context` (start, resume
+or friends) and `device_class`. Use the standard browser, OS and display mode fields.
+An iPad requesting desktop sites matches `ios` messages and is counted as `macOS` with a non-desktop device class.
+Count impressions separately from distinct players. A visible message cannot prove it was read.
+
 ### Games at a table
 
 Every player's page, guests included, sends `game-start`, `game-first-action` and `game-complete` for its own

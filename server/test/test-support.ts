@@ -35,6 +35,7 @@ export function testServer(
   options: { multiplayer?: Multiplayer } = {},
 ) {
   const db = overrides.db ?? testDatabase()
+  const state = mkdtempSync(join(tmpdir(), 'forge-web-state-'))
   const services: WebServices = {
     db,
     auth: overrides.auth ?? testAuth({ db }),
@@ -44,7 +45,8 @@ export function testServer(
     replays: new MatchReplayStore({
       root: mkdtempSync(join(tmpdir(), 'forge-web-replays-')),
     }),
-    gates: new GateStore(join(mkdtempSync(join(tmpdir(), 'forge-web-gates-')), 'gates.json')),
+    gates: new GateStore(join(state, 'gates.json')),
+    loadingMessagesPath: join(state, 'loading-messages.json'),
     operatorToken: OPERATOR_TOKEN,
     ...overrides,
   }

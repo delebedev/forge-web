@@ -1,0 +1,48 @@
+[
+  {
+    "id": "bug-reports",
+    "text": "I read every bug report. Some of them ruin my evening. Keep sending them."
+  },
+  {
+    "id": "android-home",
+    "text": "Give Forge a spot on your home screen. In Chrome, tap ⋮ then Add to Home screen.",
+    "os": "android",
+    "browser": "chrome",
+    "mode": "browser"
+  },
+  {
+    "id": "iphone-speed",
+    "text": "We’re working hard to make Forge faster on iPhone. Even this bit.",
+    "os": "ios",
+    "device": "phone"
+  },
+  {
+    "id": "airplane-phone",
+    "text": "Start a solo game before takeoff. Keep playing in airplane mode.",
+    "device": "phone"
+  },
+  {
+    "id": "airplane-tablet",
+    "text": "Start a solo game before takeoff. Keep playing in airplane mode.",
+    "device": "tablet"
+  },
+  {
+    "id": "resume-plan",
+    "text": "You had a plan. It’ll come back to you.",
+    "when": [
+      "resume"
+    ]
+  },
+  {
+    "id": "forge-ai-evidence",
+    "text": "Forge AI is very good at Magic. Please report any evidence to the contrary.",
+    "when": [
+      "start"
+    ],
+    "format": "constructed"
+  },
+  {
+    "id": "nearby-qr",
+    "text": "Same Wi-Fi? Tap Invite nearby and scan each other’s QR codes."
+  }
+]

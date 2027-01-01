@@ -79,6 +79,7 @@ const server = startHttpServer(
     players,
     replayArchive: archive,
     gates,
+    loadingMessagesPath: join(config.stateDir, 'loading-messages.json'),
     operatorToken: web.replayOperatorToken,
     browserErrorsDsn: web.browserErrorsDsn,
   },
