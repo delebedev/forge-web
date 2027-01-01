@@ -9,6 +9,7 @@ type Context = Pick<
 > & {
   matchId?: string
   route?: () => GuestRoute | undefined
+  usableBoard?: () => boolean
 }
 
 type Board = Pick<
@@ -43,6 +44,7 @@ export class GameTrace {
   private ref?: Promise<string | undefined>
   private seq = 0
   private state: 'waiting' | 'playing' | 'offline' | 'rejoining' | 'stopped' = 'waiting'
+  private observedBoard = false
   private disconnected?: number
   private wasHidden = false
   private samples = 0
@@ -66,13 +68,17 @@ export class GameTrace {
   }
 
   interrupted() {
-    if (this.state !== 'playing') {
+    if (this.state === 'offline' || this.state === 'stopped') {
       return
     }
+    const playing = this.state === 'playing'
     this.cancel()
     this.state = 'offline'
-    this.disconnected = performance.now()
-    this.tell('interrupted')
+    // No new interruption milestone until the previous connection has shown a usable board.
+    if (playing) {
+      this.disconnected = performance.now()
+      this.tell('interrupted')
+    }
   }
 
   answerIssue(issue: NonNullable<TableTraceMessage['answer_issue']>, waitMs?: number) {
@@ -93,7 +99,11 @@ export class GameTrace {
     if (!ref) {
       this.guestReturn = undefined
     } else if (this.guestReturn?.ref !== ref) {
-      this.guestReturn = { ref, freshFrom, pending: true }
+      this.guestReturn = {
+        ref,
+        freshFrom: this.observedBoard ? undefined : freshFrom,
+        pending: true,
+      }
       if (this.state === 'playing') {
         // A replacement host may reach us before the old socket signals loss.
         this.cancel()
@@ -125,10 +135,14 @@ export class GameTrace {
       this.board.gameOver ||
       (this.context.role === 'guest' && this.board.viewerOut)
     ) {
-      return
+      return false
     }
     if (this.state !== 'playing') {
+      if (this.context.usableBoard && !this.context.usableBoard()) {
+        return false
+      }
       this.state = 'playing'
+      this.observedBoard = true
       const guest = this.guestBoardRecovery()
       if (this.disconnected !== undefined) {
         this.tell('returned', ms(performance.now() - this.disconnected), guest)
@@ -143,7 +157,7 @@ export class GameTrace {
       typeof requestAnimationFrame === 'undefined' ||
       globalThis.document?.hidden
     ) {
-      return
+      return true
     }
     const start = performance.now()
     this.frame = requestAnimationFrame(() => {
@@ -157,6 +171,7 @@ export class GameTrace {
         }
       }
     })
+    return true
   }
 
   private cancel() {
@@ -176,7 +191,7 @@ export class GameTrace {
     fields?: Pick<TableTraceMessage, 'working_on' | 'waiting_on'>,
   ) {
     this.cancel()
-    if (this.state !== 'waiting' && this.state !== 'stopped') {
+    if (this.observedBoard && this.state !== 'stopped') {
       const ended = this.board.gameOver || (this.context.role === 'guest' && this.board.viewerOut)
       this.tell(via ?? (ended ? 'ended' : 'stopped'), undefined, fields)
     }
@@ -205,7 +220,7 @@ export class GameTrace {
     recovery_ms?: number,
     fields?: Partial<TableTraceMessage>,
   ) {
-    const { matchId: _id, route, ...context } = this.context
+    const { matchId: _id, route, usableBoard: _usableBoard, ...context } = this.context
     const current = this.matchId !== undefined && this.board.currentMatchId === this.matchId
     const board = current ? this.board.matchBoardWeight : undefined
     const { hidden } = attemptVisibility.snapshot()

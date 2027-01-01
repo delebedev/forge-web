@@ -13,7 +13,9 @@ on the same deal; in that case the local save keeps the original match ID for tr
 A rematch or retry has a fresh reference. Reloading
 an embedded puzzle or shared position deals a new board rather than restoring a save,
 so it is a new attempt. Each page makes a fresh reference for its participation and
-numbers its own observations. The game protocol and saves stay unchanged. Reporting
+numbers its own observations. After a host restore, the existing `play` packet optionally
+carries the host's diagnostic `page_ref` so guests can name that attempt. It has no role in
+admission or in play, and saves stay unchanged. Reporting
 to `/api/table-trace` has a separate rate limit from game outcomes. Play never depends
 on either endpoint.
 
