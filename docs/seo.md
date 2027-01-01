@@ -1,7 +1,7 @@
 # Public HTML and indexing
 
 `bun run build` produces route-specific HTML for the public pages (including the changelog), login and
-constructed and limited setup, plus `private.html`, `404.html`, `sitemap.xml` and
+constructed and limited setup, plus `private.html`, `challenge.html`, `404.html`, `sitemap.xml` and
 `seo-routes.conf`. `client/src/app/seo.ts` owns metadata for both initial HTML and
 client navigation. Home, Commander and About share their initial copy with React. The contact section loads only in the app. The content inside `#app` is readable without
 JavaScript. An inline script in `<head>` marks the document before first paint,
@@ -19,11 +19,13 @@ protects account data. The sitemap contains only public canonical pages;
 `lastmod` is omitted until accurate content modification dates are available.
 
 Puzzles navigation opens `/puzzles`, which links to the current UTC day's position.
-The singular `/challenge/<versioned-id>` links, `/challenge/random`, and
-UUID `/challenge/<id>` links serve initial HTML with `noindex` and stay out of the sitemap. Unknown non-UUID IDs return 404; a UUID, from the retired generated
-puzzles, says in the app that the puzzle is no longer available. The older plural
-`/challenges` launcher and detail URLs remain
-development-only and return 404 in production.
+Singular `/challenge/<id>` links, including `/challenge/random`, serve the
+generic puzzle preview with `noindex` and stay out of the sitemap. That shell
+does not identify drafts or future positions. The API answers 404 for an
+unpublished or unknown ID, and the app offers Try again. Loaded positions
+show their names in the tab title. The plural `/challenges` launcher remains
+development-only. Old `/challenges/<id>.pzl` requests redirect to the public
+fixture API.
 
 ## Blog
 

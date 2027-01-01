@@ -56,6 +56,9 @@ test('the editor queues two private fixtures with one operation and keeps their 
     ['bolt-at-three-v1', fixture],
     ['missing-solution', fixture.replace(/^Solution:.*$/m, '')],
     ['repeated-phase', `${fixture}activephase=NotAPhase\n`],
+    ['unsupported-goal', fixture.replace('Goal:Win', 'Goal:Destroy Specified Creatures')],
+    ['excess-turns', fixture.replace('Turns:1', 'Turns:100')],
+    ['invalid-brief', fixture.replace('[state]', 'ShowBrief:maybe\n\n[state]')],
   ] as const) {
     expect((await api(draft(id), { method: 'PUT', headers, json: { text } })).status).toBe(400)
   }
@@ -68,7 +71,12 @@ test('the editor queues two private fixtures with one operation and keeps their 
     return date.toISOString().slice(0, 10)
   }
   await Bun.write(first, fixture)
-  await Bun.write(second, fixture.replace('Practice one', 'Practice two'))
+  await Bun.write(
+    second,
+    fixture
+      .replace('Practice one', 'Practice two')
+      .replace('ActivePlayer=Human', 'ActivePlayer=P0'),
+  )
   async function publish() {
     const child = Bun.spawn(
       [

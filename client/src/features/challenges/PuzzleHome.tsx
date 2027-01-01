@@ -16,15 +16,20 @@ function cover(name: string) {
 
 export function PuzzleHome() {
   const { catalog, failed, retry } = usePuzzleCatalog()
+  if (catalog) {
+    return <PuzzleLibrary catalog={catalog} />
+  }
   if (failed) {
     return (
-      <div className={styles.home} role="alert">
-        <p>The puzzle list could not be loaded.</p>
-        <Button onClick={retry}>Try again</Button>
+      <div className={styles.home}>
+        <div role="alert">
+          <p>The puzzle list could not be loaded.</p>
+          <Button onClick={retry}>Try again</Button>
+        </div>
       </div>
     )
   }
-  return catalog ? <PuzzleLibrary catalog={catalog} /> : <LoadingStatus title="Opening puzzles" />
+  return <LoadingStatus title="Opening puzzles" />
 }
 
 export function PuzzleLibrary({ catalog }: { catalog: PuzzleCatalog }) {

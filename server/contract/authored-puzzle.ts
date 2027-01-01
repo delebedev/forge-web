@@ -1,22 +1,9 @@
 import { PuzzleIdSchema, SavePuzzleDraftInputSchema, type PuzzleCard } from './wire-schemas.ts'
 
 const reserved = new Set(['queue', 'random', 'linked-position'])
-const editorialFields = /^(?:mission|cover|theme|order|solution|showbrief):/i
-const targetGoals = new Set([
-  'play the specified permanent',
-  'put the specified permanent on the battlefield',
-])
-const goals = new Set([
-  'win',
-  'survive',
-  "win before opponent's next turn",
-  'destroy specified permanents',
-  'destroy specified creatures',
-  'remove specified permanents from the battlefield',
-  'kill specified creatures',
-  'gain control of specified permanents',
-  ...targetGoals,
-])
+const editorialFields = new Set(['mission', 'cover', 'theme', 'order', 'solution', 'showbrief'])
+const engineFields = new Set(['name', 'goal', 'turns', 'difficulty', 'description'])
+const goals = new Set(['win', 'survive', "win before opponent's next turn"])
 
 export function isAuthoredPuzzleId(id: string): boolean {
   return PuzzleIdSchema.safeParse(id).success && !reserved.has(id)
@@ -30,7 +17,11 @@ export function engineValidationText(text: string): string {
       heading +
       metadata
         .split('\n')
-        .filter((line) => !editorialFields.test(line.trim()))
+        .filter(
+          (line) =>
+            !line.includes(':') ||
+            !editorialFields.has(line.trim().split(':', 1)[0]!.toLowerCase()),
+        )
         .join('\n'),
   )
 }
@@ -70,7 +61,11 @@ export function authoredPuzzle(id: string, text: string): AuthoredPuzzle {
     }
     const separator = line.indexOf(':')
     const key = line.slice(0, separator).toLowerCase()
-    if (separator <= 0 || fields.has(key)) {
+    if (
+      separator <= 0 ||
+      fields.has(key) ||
+      (!engineFields.has(key) && !editorialFields.has(key))
+    ) {
       throw new Error('Invalid or repeated metadata field')
     }
     fields.set(key, line.slice(separator + 1))
@@ -88,20 +83,23 @@ export function authoredPuzzle(id: string, text: string): AuthoredPuzzle {
   if (
     stateFields.some((line) => !/^[a-z][a-z0-9]*=/i.test(line)) ||
     stateKeys.size !== stateFields.length ||
-    !stateFields.some((line) => /^activeplayer=human$/i.test(line)) ||
-    !stateFields.some((line) => /^activephase=main1$/i.test(line))
+    !stateFields.some((line) => /^activeplayer=(human|p0)$/i.test(line)) ||
+    !stateFields.some((line) => /^activephase=main1$/i.test(line)) ||
+    (stateKeys.has('turn') && !stateFields.some((line) => /^turn=1$/i.test(line)))
   ) {
-    throw new Error('Expected unique [state] assignments starting with Human in Main1')
+    throw new Error('Expected unique [state] assignments starting with Human in Main1 of turn 1')
   }
   const goal = required('Goal').toLowerCase()
   if (!goals.has(goal)) {
     throw new Error('Expected a supported Forge puzzle Goal')
   }
-  if (targetGoals.has(goal)) {
-    required('Targets')
+  const turns = positiveInteger(fields.get('turns') ?? '', 'Turns')
+  if (turns > 99) {
+    throw new Error('Turns must be between 1 and 99')
   }
-  if (fields.has('targetcount')) {
-    positiveInteger(fields.get('targetcount')!, 'TargetCount')
+  const showBrief = fields.get('showbrief')?.trim().toLowerCase()
+  if (showBrief !== undefined && showBrief !== 'yes' && showBrief !== 'no') {
+    throw new Error('ShowBrief must be yes or no')
   }
   return {
     id,
@@ -112,8 +110,8 @@ export function authoredPuzzle(id: string, text: string): AuthoredPuzzle {
     cover: required('Cover', 120),
     theme: required('Theme', 80),
     difficulty: required('Difficulty', 40),
-    turns: positiveInteger(fields.get('turns') ?? '', 'Turns'),
+    turns,
     order: positiveInteger(required('Order'), 'Order'),
-    showBrief: fields.get('showbrief') === 'yes',
+    showBrief: showBrief === 'yes',
   }
 }

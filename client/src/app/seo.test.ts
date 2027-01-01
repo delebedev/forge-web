@@ -43,6 +43,7 @@ test('challenge links have the same noindex shell before the API decides what is
   expect(initialPageMeta('/challenge/bolt-at-three-v1')).toEqual(pageMeta('browser-challenge'))
   expect(initialPageMeta('/challenge/unknown-puzzle')).toEqual(pageMeta('browser-challenge'))
   expect(nginxRoutes()).toContain('return 307 /api/puzzles/$1;')
+  expect(nginxRoutes()).toContain('try_files /challenge.html =404;')
 })
 
 test('challenge and utility routes are noindex', () => {

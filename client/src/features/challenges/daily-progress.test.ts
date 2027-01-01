@@ -33,6 +33,8 @@ describe('daily puzzle completion', () => {
     expect(markDailyPuzzleComplete(new Date('2026-09-29T23:00:00Z'), storage)).toBe(3)
     expect(markDailyPuzzleComplete(new Date('2026-09-28T23:00:00Z'), storage)).toBe(0)
     expect(hasCompletedDailyPuzzle(new Date('2026-09-29T23:00:00Z'), storage)).toBe(true)
+    expect(markDailyPuzzleComplete(new Date('2026-01-01T12:00:00Z'), storage)).toBe(1)
+    expect(hasCompletedDailyPuzzle(new Date('2026-01-01T12:00:00Z'), storage)).toBe(true)
     expect(markDailyPuzzleComplete(new Date('2026-10-01T12:00:00Z'), storage)).toBe(1)
   })
 

@@ -162,12 +162,13 @@ location ~ ^/watch(/|$) { return 308 /; }
 location ~ ^/roadmap(?:/?|\\.html)$ { return 308 /changelog$is_args$args; }
 location ~ ^/play/(friends|table|position)/?$ { try_files /private.html =404; }
 location ~ ^/(decks|match)/[^/]+/?$ { try_files /private.html =404; }
-location ~ ${puzzleRoute.source} { try_files /private.html =404; }
+location ~ ${puzzleRoute.source} { try_files /challenge.html =404; }
 # Older pages still request the original static fixture address.
 location ~ ${oldPuzzleText.source} { return 307 /api/puzzles/$1; }
 # The release-notes job replaces this file after each release, outside the build.
 location = ${CHANGELOG_ENTRIES_PATH} { internal; alias /usr/share/nginx/content${CHANGELOG_ENTRIES_PATH}; }
 location = /private.html { internal; }
+location = /challenge.html { internal; }
 location = /404.html { internal; }
 location = /seo-routes.conf { return 404; }
 error_page 404 /404.html;
@@ -205,6 +206,7 @@ export function seo(): Plugin {
       }
       for (const [fileName, meta] of [
         ['private.html', ROUTE_META['private']!],
+        ['challenge.html', pageMeta('browser-challenge')],
         ['404.html', pageMeta('not-found')],
       ] as const) {
         this.emitFile({ type: 'asset', fileName, source: renderHtml(template, meta) })
@@ -247,15 +249,19 @@ export function seo(): Plugin {
         }
         const isPrivate =
           /^\/play\/(friends|table|position)\/?$/.test(path) ||
-          /^\/(decks|match)\/[^/]+\/?$/.test(path) ||
-          puzzleRoute.test(path)
+          /^\/(decks|match)\/[^/]+\/?$/.test(path)
         const file = Object.hasOwn(STATIC_META, path)
           ? htmlFile(path)
           : isPrivate
             ? 'private.html'
-            : null
+            : puzzleRoute.test(path)
+              ? 'challenge.html'
+              : null
         // Existing assets pass through; unknown URLs never reach Vite's SPA fallback.
-        if (!file && !['/private.html', '/404.html', '/seo-routes.conf'].includes(path)) {
+        if (
+          !file &&
+          !['/private.html', '/challenge.html', '/404.html', '/seo-routes.conf'].includes(path)
+        ) {
           try {
             const asset = resolve(dir, `.${decodeURIComponent(path)}`)
             if (

@@ -139,12 +139,19 @@ try {
     ['/challenge/missing', 200],
     ['/challenge/not/a-slug', 404],
     ['/private.html', 404],
+    ['/challenge.html', 404],
     ['/seo-routes.conf', 404],
   ] as const) {
     const response = await page.goto(new URL(path, base).href)
     assert.equal(response?.status(), status, path)
     await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/)
     await expect(page.locator('link[rel="canonical"]')).toHaveCount(0)
+    if (status === 200 && path.startsWith('/challenge/')) {
+      await expect(page.locator('meta[property="og:title"]')).toHaveAttribute(
+        'content',
+        'Puzzle | Forge Web',
+      )
+    }
     if (status === 404) {
       await expect(page.getByRole('heading', { name: 'Page not found' })).toHaveCSS(
         'font-family',

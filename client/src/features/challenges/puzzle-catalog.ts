@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { PuzzleCatalogSchema, type PuzzleCatalog } from '@contract/wire-schemas'
 import { readJson } from '@shared/api/decoding'
 import { liveRelease } from '@shared/release/live-release'
@@ -32,6 +32,7 @@ export function usePuzzleCatalog(enabled = true) {
   const [catalog, setCatalog] = useState<ObservedCatalog | null>(null)
   const [failed, setFailed] = useState(false)
   const [attempt, setAttempt] = useState(0)
+  const retry = useCallback(() => setAttempt((previous) => previous + 1), [])
   useEffect(() => {
     if (!enabled) {
       return
@@ -82,5 +83,5 @@ export function usePuzzleCatalog(enabled = true) {
       document.removeEventListener('visibilitychange', visible)
     }
   }, [attempt, enabled])
-  return { catalog, failed, retry: () => setAttempt((previous) => previous + 1) }
+  return { catalog, failed, retry }
 }

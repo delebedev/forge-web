@@ -26,5 +26,8 @@ test('the daily puzzle shows the mission without revealing the hint', () => {
     </RouterProvider>,
   )
   expect(html).toContain(puzzle.mission)
+  expect(html).toContain('Play daily puzzle')
+  expect(html).toContain('All puzzles')
+  expect(html).toContain(`href="/challenge/${puzzle.id}"`)
   expect(html).not.toContain(puzzle.objective)
 })

@@ -1,4 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
+import { readFileSync } from 'node:fs'
+import { authoredPuzzle } from '../../server/contract/authored-puzzle'
 import {
   ClientMessageType,
   GameStage,
@@ -18,6 +20,21 @@ import { openPuzzleEmbed } from '../support/puzzle-embed'
  */
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
+const puzzleId = 'growth-curve-v1'
+const puzzleText = readFileSync(
+  new URL(`../../server/puzzle-seed/${puzzleId}.pzl`, import.meta.url),
+  'utf8',
+)
+const { name, mission, cover, theme, difficulty } = authoredPuzzle(puzzleId, puzzleText)
+const puzzleFeed = () => {
+  const asOf = new Date().toISOString()
+  return {
+    asOf,
+    date: asOf.slice(0, 10),
+    dailyId: puzzleId,
+    puzzles: [{ id: puzzleId, name, mission, cover, theme, difficulty }],
+  }
+}
 
 let workers: string[] = []
 
@@ -28,8 +45,16 @@ test.beforeEach(async ({ page }) => {
   await page.route(
     (url) => url.pathname.startsWith('/api/'),
     (route) => {
-      const friends = new URL(route.request().url()).pathname.startsWith('/api/friends')
-      return route.fulfill(friends ? { json: { enabled: true } } : { status: 204 })
+      const path = new URL(route.request().url()).pathname
+      if (path === '/api/puzzles') {
+        return route.fulfill({ json: puzzleFeed() })
+      }
+      if (path === `/api/puzzles/${puzzleId}`) {
+        return route.fulfill({ contentType: 'text/plain', body: puzzleText })
+      }
+      return route.fulfill(
+        path.startsWith('/api/friends') ? { json: { enabled: true } } : { status: 204 },
+      )
     },
   )
 })
@@ -183,23 +208,50 @@ test('an embedded puzzle can retry a fixture download and return to its host', a
   await expect(iframe).toHaveCount(0)
 })
 
+test('a puzzle list retries in place and keeps a loaded catalog through a failed refresh', async ({
+  page,
+}) => {
+  let unavailable = true
+  await page.route('**/api/puzzles', (route) =>
+    route.fulfill(unavailable ? { status: 503 } : { json: puzzleFeed() }),
+  )
+  await page.goto('/puzzles')
+  const alert = page.getByRole('alert').filter({ hasText: 'The puzzle list could not be loaded.' })
+  await expect(alert).toBeVisible()
+  unavailable = false
+  await alert.getByRole('button', { name: 'Try again' }).click()
+  const daily = page.getByRole('link', { name: 'Play daily puzzle' })
+  await expect(daily).toHaveAttribute('href', `/challenge/${puzzleId}`)
+  await expect(page).toHaveURL(/\/puzzles$/)
+  unavailable = true
+  const failedRefresh = page.waitForResponse(
+    (response) => new URL(response.url()).pathname === '/api/puzzles' && response.status() === 503,
+  )
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')))
+  await failedRefresh
+  await expect(daily).toBeVisible()
+  await expect(alert).toHaveCount(0)
+})
+
 test('a puzzle whose reloaded start also died waits for the player', async ({ page }) => {
   let requests = 0
   // The release never answers, so a start gets no further than asking for it.
   await page.route('**/browser-engine/release.json', () => void requests++)
-  await page.addInitScript(() =>
-    sessionStorage.setItem(
-      'forge:gre:lastMatchConfig',
-      JSON.stringify({
-        gameType: 'puzzle',
-        challengeId: 'growth-curve-v1',
-        puzzleText: '[metadata]',
-        execution: 'browser',
-        attemptId: 'attempt-fixture',
-        matchId: 'browser-fixture',
-        reloadStarted: true,
-      }),
-    ),
+  await page.addInitScript(
+    (text) =>
+      sessionStorage.setItem(
+        'forge:gre:lastMatchConfig',
+        JSON.stringify({
+          gameType: 'puzzle',
+          challengeId: 'growth-curve-v1',
+          puzzleText: text,
+          execution: 'browser',
+          attemptId: 'attempt-fixture',
+          matchId: 'browser-fixture',
+          reloadStarted: true,
+        }),
+      ),
+    puzzleText,
   )
   await page.goto('/challenge/growth-curve-v1')
   const alert = page.getByRole('alert').filter({ hasText: 'Your game could not start.' })
@@ -463,7 +515,7 @@ test('editing a sealed pool replaces the queued launch with the edited deck', as
 })
 
 for (const choice of ['Resume', 'Let it go'] as const) {
-  test(`a bundled puzzle waits for the saved-game choice: ${choice}`, async ({ page }) => {
+  test(`a published puzzle waits for the saved-game choice: ${choice}`, async ({ page }) => {
     await page.route('**/browser-engine/release.json', () => {})
     await page.goto('/play/game')
     await installSavedMatch(page)

@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { SITE_NAME } from '@app/seo'
 import { useRouter } from '@shared/router'
 import {
   useBoardSnapshot,
@@ -30,11 +31,16 @@ export function BrowserChallenge({ challengeId }: { challengeId: string }) {
   const session = useGreSessionSnapshot()
   const board = useBoardSnapshot()
   const { navigate } = useRouter()
-  const { catalog } = usePuzzleCatalog(challengeId !== 'random')
+  const {
+    catalog,
+    failed: catalogFailed,
+    retry: retryCatalog,
+  } = usePuzzleCatalog(challengeId !== 'random')
   const [position, setPosition] = useState<PuzzlePosition | null>(null)
   const [failure, setFailure] = useState('')
   const [loadAttempt, setLoadAttempt] = useState(0)
   const puzzleAttempt = useRef<string>(undefined)
+  const catalogRetriedFor = useRef<unknown>(undefined)
   // A puzzle starts itself, so one whose start keeps dying with its page waits for the player.
   const notice = usePreviousGameNotice()
   const [stoppedId, setStoppedId] = useState(notice ? challengeId : null)
@@ -150,6 +156,12 @@ export function BrowserChallenge({ challengeId }: { challengeId: string }) {
     return () => controller.abort()
   }, [challengeId, loadAttempt, navigate, notice, stoppedId])
 
+  useEffect(() => {
+    if (position?.puzzle.id === challengeId) {
+      document.title = `${position.puzzle.name} | ${SITE_NAME}`
+    }
+  }, [challengeId, position])
+
   const [solve, setSolve] = useState<{
     outcome: unknown
     finishedAt: number
@@ -174,6 +186,10 @@ export function BrowserChallenge({ challengeId }: { challengeId: string }) {
     if (!position || !gameOutcome || outcome !== 'win') {
       return
     }
+    if (!catalog && catalogFailed && catalogRetriedFor.current !== gameOutcome) {
+      catalogRetriedFor.current = gameOutcome
+      retryCatalog()
+    }
     if (solve?.outcome !== gameOutcome) {
       setSolve({
         outcome: gameOutcome,
@@ -184,7 +200,17 @@ export function BrowserChallenge({ challengeId }: { challengeId: string }) {
       const streak = markDailyPuzzleComplete(new Date(`${catalog.date}T00:00:00Z`))
       setSolve({ ...solve, value: { ...solve.value, streak } })
     }
-  }, [catalog, challengeId, gameOutcome, isDailyChallenge, outcome, position, solve])
+  }, [
+    catalog,
+    catalogFailed,
+    challengeId,
+    gameOutcome,
+    isDailyChallenge,
+    outcome,
+    position,
+    retryCatalog,
+    solve,
+  ])
   useEffect(() => {
     // Fetch the next puzzle while this one's end plays, so Next starts the engine at once.
     if (gameOutcome && next) {
