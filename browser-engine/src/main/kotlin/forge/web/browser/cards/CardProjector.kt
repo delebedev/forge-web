@@ -41,6 +41,7 @@ fun CardRepository.cardPresentation(
     val namedFace = if (tokenScript != null) rules?.mainPart else rules?.allFaces?.firstOrNull { it.name == name }
     val face = namedFace ?: rules?.mainPart
     val rulesText = face?.oracleText?.replace("\\n", "\n")?.replace("\r\n", "\n")?.replace('\r', '\n')?.trim()?.takeIf { it.isNotBlank() }
+    val abilities = if (includeAbilities) abilityMetadata(grpId, data, name) else emptyMap()
     return GreCardMetaDto(
         grpId = grpId,
         name = name,
@@ -60,7 +61,15 @@ fun CardRepository.cardPresentation(
         keywords = data?.keywordNames?.takeIf { it.isNotEmpty() } ?: data?.let(EvergreenKeywords::of).orEmpty(),
         mechanicHelp = if (namedFace != null && rulesText != null) cardHelp(namedFace, rulesText) else emptyList(),
         linkedFaceGrpIds = data?.linkedFaceGrpIds.orEmpty(),
-        abilities = if (includeAbilities) abilityMetadata(grpId, data, name) else emptyMap(),
+        abilities = abilities,
+        loyaltyAbilityGrpIds =
+            if (abilities.isEmpty()) {
+                emptyList()
+            } else {
+                data?.abilityIds.orEmpty()
+                    .mapNotNull { (id, _) -> id.takeIf { abilities[it]?.loyaltyCost != null } }
+                    .distinct()
+            },
     )
 }
 
@@ -92,6 +101,10 @@ private fun CardRepository.abilityMetadata(
                         tapsSource = localization.tapsSource,
                         // A granted ability belongs to its recipient, not the card carrying this metadata.
                         otherActivationCost = localization.otherActivationCost?.toDisplayAbilityText("this permanent", null),
+                        loyaltyCost = localization.loyaltyCost,
+                        roomName = localization.roomName,
+                        keywordTitle = localization.keywordTitle,
+                        modeTitle = localization.modeTitle,
                         baseId = findAbilityInfo(abilityGrpId)?.baseId?.takeIf { it > 0 },
                         manaCost = manaCost,
                         modalChildGrpIds = modal?.takeIf { it.parentGrpId == abilityGrpId }?.childGrpIds.orEmpty(),

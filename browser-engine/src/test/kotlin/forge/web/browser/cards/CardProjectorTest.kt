@@ -37,6 +37,15 @@ class CardProjectorTest {
     }
 
     @Test
+    fun `ability metadata keeps loyalty costs and face order`() {
+        val jace = assertNotNull(cards.findGrpIdByName("Jace Beleren"))
+        val meta = cards.cardPresentation(jace, true)
+        val order = meta.loyaltyAbilityGrpIds
+        assertEquals(listOf("+2", "−1", "−10"), order.map { meta.abilities.getValue(it).loyaltyCost })
+        assertEquals(emptyList(), cards.cardPresentation(jace).loyaltyAbilityGrpIds)
+    }
+
+    @Test
     fun `alternative cost rows retain their base even without localized keyword text`() {
         val id = assertNotNull(cards.findGrpIdByName("Path of Peril"))
         val cleave = assertNotNull(cards.findKeywordAbilityGrpId(id, KeywordAbilityIds.CLEAVE))
