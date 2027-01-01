@@ -370,7 +370,7 @@ test('a match goes on from a copy of its engine, and from its inputs when the co
   expect((await state(page)).diagnostics.errorCount).toBe(0)
 })
 
-/** Opens or drafts a pool, lets the page build the deck, and starts a game: the other cards are its sideboard. */
+/** Opens or drafts a pool, builds a deck, and starts a game: the other cards are its sideboard. */
 async function startLimitedGame(page: Page, mode: 'draft' | 'sealed') {
   const press = (name: string) =>
     page.getByRole('button', { name, exact: true }).click({ timeout: 120_000 })
@@ -378,15 +378,26 @@ async function startLimitedGame(page: Page, mode: 'draft' | 'sealed') {
   await press('Change set')
   await page.getByRole('textbox', { name: 'Search sets' }).fill('FDN')
   await page.getByRole('button', { name: /FDN.*Foundations/ }).click()
+  const name = mode === 'draft' ? 'Draft deck' : 'Sealed deck'
+  const deck = page.getByRole('region', { name, exact: true })
   if (mode === 'draft') {
     await press('Start Draft')
     await press('Auto-pick draft')
+    await press('Auto-build')
   } else {
     await press('Open Packs')
+    // Only a draft has a suggested deck: take green cards, and let the page add the lands.
+    await press('Green')
+    for (let count = 1; count <= 10; count++) {
+      await deck
+        .getByRole('button', { name: /^Add (?!Plains|Island|Swamp|Mountain|Forest)/ })
+        .first()
+        .click()
+      await expect(deck.getByText(`${count}/40`, { exact: true })).toBeVisible()
+    }
+    await press('Green')
+    await deck.getByRole('button', { name: /^Fill with lands/ }).click()
   }
-  await press('Auto-build')
-  const name = mode === 'draft' ? 'Draft deck' : 'Sealed deck'
-  const deck = page.getByRole('region', { name, exact: true })
   await expect(deck.getByText('40 cards', { exact: true })).toBeVisible()
   await deck.getByRole('button', { name: 'Play', exact: true }).click()
   await page.getByRole('button', { name: 'Keep hand', exact: true }).waitFor({ timeout: 120_000 })
