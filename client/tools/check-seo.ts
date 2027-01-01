@@ -5,10 +5,6 @@ import { preview } from 'vite'
 import { stubCardIndex } from '../../e2e/support/card-index'
 import { PUBLIC_META } from '../src/app/seo'
 import { CHANGELOG_FOCUS } from '../src/features/changelog/ChangelogPage'
-import {
-  BROWSER_CHALLENGES,
-  browserChallengePath,
-} from '../src/features/challenges/browser-challenges'
 
 // An external URL lets the same checks exercise the production edge config.
 // The fixture is what tools/release/release_notes.py renders; its tests compare the two.
@@ -116,7 +112,7 @@ try {
   const entriesFile = await page.goto(new URL('/changelog-entries.html', base).href)
   assert.equal(entriesFile?.status(), 404)
   for (const [path, status] of [
-    ...BROWSER_CHALLENGES.map((challenge) => [browserChallengePath(challenge.id), 200] as const),
+    ['/challenge/bolt-at-three-v1', 200],
     ['/login', 200],
     ['/decks', 200],
     ['/decks/test-deck', 200],
@@ -140,7 +136,8 @@ try {
     ['/dev/board', 404],
     ['/challenges/missing', 404],
     ['/challenges/toString', 404],
-    ['/challenge/missing', 404],
+    ['/challenge/missing', 200],
+    ['/challenge/not/a-slug', 404],
     ['/private.html', 404],
     ['/seo-routes.conf', 404],
   ] as const) {

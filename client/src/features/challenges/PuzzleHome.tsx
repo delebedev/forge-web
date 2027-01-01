@@ -1,11 +1,11 @@
 import { useEffect, useState, type MouseEvent } from 'react'
 import { useRouter } from '@shared/router'
 import { artCropUrl, scryfallUrl } from '@shared/cards/scryfall'
-import {
-  BROWSER_CHALLENGES as puzzles,
-  browserChallengePath,
-  dailyBrowserChallengeId,
-} from './browser-challenges'
+import type { PuzzleCatalog } from '@contract/wire-schemas'
+import { Button } from '@shared/ui/Button'
+import { LoadingStatus } from '@shared/ui/LoadingStatus'
+import { puzzlePath } from './puzzle-path'
+import { usePuzzleCatalog } from './puzzle-catalog'
 import { hasCompletedDailyPuzzle } from './daily-progress'
 import { nextUnsolvedPuzzle, puzzleProgress } from './puzzle-progress'
 import styles from './PuzzleHome.module.css'
@@ -15,24 +15,33 @@ function cover(name: string) {
 }
 
 export function PuzzleHome() {
+  const { catalog, failed, retry } = usePuzzleCatalog()
+  if (failed) {
+    return (
+      <div className={styles.home} role="alert">
+        <p>The puzzle list could not be loaded.</p>
+        <Button onClick={retry}>Try again</Button>
+      </div>
+    )
+  }
+  return catalog ? <PuzzleLibrary catalog={catalog} /> : <LoadingStatus title="Opening puzzles" />
+}
+
+export function PuzzleLibrary({ catalog }: { catalog: PuzzleCatalog }) {
   const { navigate, query } = useRouter()
-  const [date, setDate] = useState(() => new Date())
+  const [, render] = useState(0)
   useEffect(() => {
-    const refresh = () => setDate(new Date())
-    const timer = window.setTimeout(refresh, 86400000 - (date.getTime() % 86400000))
-    window.addEventListener('focus', refresh)
+    const refresh = () => render((previous) => previous + 1)
     window.addEventListener('storage', refresh)
-    return () => {
-      clearTimeout(timer)
-      window.removeEventListener('focus', refresh)
-      window.removeEventListener('storage', refresh)
-    }
-  }, [date])
-  const today = puzzles.find((p) => p.id === dailyBrowserChallengeId(date))!
+    return () => window.removeEventListener('storage', refresh)
+  }, [])
+  const date = new Date(`${catalog.date}T00:00:00Z`)
+  const { puzzles } = catalog
+  const today = puzzles.find((p) => p.id === catalog.dailyId)!
   const done = hasCompletedDailyPuzzle(date)
   const records = puzzleProgress()
   const solved = puzzles.filter((p) => records[p.id]?.solved).length
-  const next = nextUnsolvedPuzzle(today.id, records)
+  const next = nextUnsolvedPuzzle(puzzles, today.id, records)
   const levels = ['All', ...new Set(puzzles.map((p) => p.difficulty))]
   const filter = levels.find((level) => level === query.get('level')) ?? 'All'
   const browsing = query.has('level')
@@ -52,7 +61,7 @@ export function PuzzleHome() {
             key={p.id}
             className={styles.tile}
             data-solved={!!records[p.id]?.solved}
-            href={browserChallengePath(p.id)}
+            href={puzzlePath(p.id)}
             onClick={follow}
             style={{ backgroundImage: 'url("' + cover(p.cover) + '")' }}
           >
@@ -94,12 +103,12 @@ export function PuzzleHome() {
           <a
             className="public-primary"
             onClick={follow}
-            href={browserChallengePath(done ? next.id : today.id)}
+            href={puzzlePath(done ? next.id : today.id)}
           >
             {done ? 'Next: ' + next.name : 'Play daily puzzle'} <span aria-hidden="true">→</span>
           </a>
           {done && (
-            <a className={styles.replay} onClick={follow} href={browserChallengePath(today.id)}>
+            <a className={styles.replay} onClick={follow} href={puzzlePath(today.id)}>
               Replay daily
             </a>
           )}

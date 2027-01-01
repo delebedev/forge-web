@@ -169,7 +169,7 @@ test('a release that cannot be fetched offers a retry and a way back', async ({ 
 })
 
 test('an embedded puzzle can retry a fixture download and return to its host', async ({ page }) => {
-  const fixture = '**/challenges/open-mana-v1.pzl'
+  const fixture = '**/api/puzzles/open-mana-v1'
   await page.route(fixture, (route) => route.fulfill({ status: 503 }))
   const iframe = await openPuzzleEmbed(page, 'open-mana-v1')
   const frame = iframe.contentFrame()

@@ -37,7 +37,7 @@ export const PARITY_PATHS = [
 ]
 // The recorder starts every puzzle in these directories, so any change to them needs the puzzle starts again,
 // but not the games: those read only the puzzles the matrix names (gamePuzzles).
-export const PUZZLE_PATHS = ['e2e/fixtures', 'client/public/challenges']
+export const PUZZLE_PATHS = ['e2e/fixtures', 'server/puzzle-seed']
 const GAMES = 'browser-engine/wasm-parity/games.tsv'
 // The cached output: what the release step reads from the engine build, and the brotli encodings the release
 // step made of it, kept by content so a restored engine is not encoded again.

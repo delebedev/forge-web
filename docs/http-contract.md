@@ -107,6 +107,38 @@ A server older than gates answers 404, which a page takes for an empty list.
 
 Before the first publication, GET serves the bundled [starter messages](../server/default-loading-messages.json). Publishing `[]` keeps the feed empty across restarts. A browser with an unavailable feed skips the message and carries on opening the game.
 
+## Authored puzzles
+
+- `GET /api/puzzles` is anonymous. It returns `{ date, asOf, dailyId, puzzles }`.
+  `date` is the current UTC date and `puzzles` contains the published
+  catalog in practice order. `dailyId` names today's assignment, or a stable
+  server-selected published puzzle for an unassigned day. `asOf` is the
+  server time used for the selection and the browser's midnight refresh.
+- `GET /api/puzzles/{id}` returns the original `.pzl` as `text/plain` for a
+  published puzzle. Drafts, future puzzles and unknown IDs all answer an empty 404.
+  Those misses and the daily catalog are `no-store`; successful fixture reads
+  are cacheable for up to 60 seconds, never past the next UTC midnight.
+- `PUT /api/operator/puzzles/{id}` takes `{ text, revision? }` and returns the
+  resulting `{ revision }`. It validates the ID and fixture metadata, and
+  creates or replaces a private draft. Identical authored writes are no-ops,
+  even after publication. A changed published fixture or stale revision is 409;
+  IDs of the pre-existing positions are reserved (400).
+- `GET /api/operator/puzzles/queue` returns `{ date, revision, assignments }`.
+  Assignments are `{ id, date }` in date order, including already published
+  entries. Unscheduled drafts and pre-existing positions have no assignment.
+- `PUT /api/operator/puzzles/queue` takes `{ revision, assignments }` and
+  atomically replaces **only** future assignments. Omit a future entry to
+  unschedule it; leave all dates through today out of the request. Such dates
+  and their puzzle IDs are immutable (409); stale revisions also answer 409.
+  Malformed requests, duplicate days or IDs and unknown or reserved IDs
+  answer 400. An invalid edit leaves the prior state intact. Success returns
+  the same representation as GET.
+
+All operator answers are `no-store`. Operator routes use the replay export
+bearer token and answer 404 without it. The revision changes whenever fixture
+text or the schedule changes. Valid fixtures become public by UTC date on
+read, not by a job or a release. See the [publishing command](challenges.md#queue-an-authored-daily).
+
 ## Friends' relay access
 
 Home and Play check `GET /api/friends/availability` without credentials. It

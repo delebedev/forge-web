@@ -2,7 +2,6 @@ import { expect, test } from 'bun:test'
 import { readFileSync } from 'node:fs'
 import { metaTags, pageMeta, PUBLIC_META } from './seo'
 import { initialPageMeta, nginxRoutes, renderHtml, sitemap, STATIC_META } from '../../tools/seo'
-import { BROWSER_CHALLENGES } from '../features/challenges/browser-challenges'
 import { CHANGELOG_FOCUS } from '../features/changelog/ChangelogPage'
 
 test('public HTML and sitemap agree on canonical URLs without stale metadata', () => {
@@ -40,20 +39,16 @@ test('public HTML and sitemap agree on canonical URLs without stale metadata', (
   expect(pageMeta('decks').description).not.toContain('Arena card catalog')
 })
 
-test('a puzzle preview describes the mission without giving away the hint', () => {
-  for (const puzzle of BROWSER_CHALLENGES) {
-    const meta = pageMeta('browser-challenge', { challengeId: puzzle.id })
-    expect(meta.description).toContain(puzzle.mission)
-    expect(meta.description).not.toContain(puzzle.objective)
-  }
+test('challenge links have the same noindex shell before the API decides what is public', () => {
+  expect(initialPageMeta('/challenge/bolt-at-three-v1')).toEqual(pageMeta('browser-challenge'))
+  expect(initialPageMeta('/challenge/unknown-puzzle')).toEqual(pageMeta('browser-challenge'))
+  expect(nginxRoutes()).toContain('return 307 /api/puzzles/$1;')
 })
 
 test('challenge and utility routes are noindex', () => {
-  for (const challengeId of ['bolt-face', 'random', 'missing', 'toString', '__proto__']) {
-    expect(pageMeta('challenges', { challengeId }).robots).toContain('noindex')
-    expect(pageMeta('challenges', { challengeId }).canonical).toBeUndefined()
-  }
   for (const name of [
+    'challenges',
+    'browser-challenge',
     'login',
     'decks',
     'game',

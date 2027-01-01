@@ -1,5 +1,3 @@
-import { browserChallenge } from '../features/challenges/browser-challenges'
-
 export const SITE_NAME = 'Forge Web'
 export const SITE_URL = 'https://forgeweb.app'
 export const INDEX_ROBOTS = 'index, follow, max-image-preview:large'
@@ -114,16 +112,8 @@ export const PUBLIC_META: Record<string, PageMeta> = Object.fromEntries(
   ].map((meta) => [new URL(meta.canonical!).pathname, meta]),
 )
 
-export function pageMeta(routeName: string, params: Record<string, string> = {}): PageMeta {
+export function pageMeta(routeName: string): PageMeta {
   if (routeName === 'browser-challenge') {
-    const challenge = browserChallenge(params['challengeId'] ?? '')
-    if (challenge) {
-      return {
-        title: `${challenge.name} | ${SITE_NAME}`,
-        description: `${challenge.mission}. A short puzzle you play in your browser.`,
-        robots: NOINDEX_ROBOTS,
-      }
-    }
     return {
       title: `Puzzle | ${SITE_NAME}`,
       description: 'A short Magic: The Gathering puzzle you play in your browser.',
@@ -160,8 +150,8 @@ export function metaTags(meta: PageMeta): Record<string, string> {
 }
 
 /** Update the same tags emitted in the initial HTML, without duplicate canonicals. */
-export function updateHead(routeName: string, params: Record<string, string> = {}): void {
-  const meta = pageMeta(routeName, params)
+export function updateHead(routeName: string): void {
+  const meta = pageMeta(routeName)
   document.title = meta.title
   for (const [name, content] of Object.entries(metaTags(meta))) {
     const attribute = name.startsWith('og:') ? 'property' : 'name'

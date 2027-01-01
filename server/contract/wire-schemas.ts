@@ -176,6 +176,48 @@ export const LoadingMessagesSchema = z
     message: 'Each message needs a unique id',
   })
 
+export const PuzzleDateSchema = z.iso.date()
+export const PuzzleIdSchema = z
+  .string()
+  .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)
+  .max(80)
+const puzzleRevision = int32.nonnegative()
+const puzzleText = z.string().min(1).max(16_384)
+const PuzzleCardSchema = z.object({
+  id: PuzzleIdSchema,
+  name: z.string(),
+  mission: z.string(),
+  cover: z.string(),
+  theme: z.string(),
+  difficulty: z.string(),
+})
+export type PuzzleCard = z.infer<typeof PuzzleCardSchema>
+export const PuzzleCatalogSchema = z
+  .object({
+    date: PuzzleDateSchema,
+    asOf: z.iso.datetime(),
+    dailyId: PuzzleIdSchema,
+    puzzles: z.array(PuzzleCardSchema),
+  })
+  .refine(
+    ({ dailyId, puzzles }) => puzzles.some(({ id }) => id === dailyId),
+    'The daily must be in the catalog',
+  )
+export type PuzzleCatalog = z.infer<typeof PuzzleCatalogSchema>
+export const SavePuzzleDraftInputSchema = z.strictObject({
+  text: puzzleText,
+  revision: puzzleRevision.optional(),
+})
+export const PuzzleDraftReceiptSchema = z.object({ revision: puzzleRevision })
+const PuzzleAssignmentSchema = z.strictObject({ date: PuzzleDateSchema, id: PuzzleIdSchema })
+export const SavePuzzleQueueInputSchema = z.strictObject({
+  revision: puzzleRevision,
+  assignments: z.array(PuzzleAssignmentSchema),
+})
+export type SavePuzzleQueue = z.infer<typeof SavePuzzleQueueInputSchema>
+export const PuzzleQueueSchema = SavePuzzleQueueInputSchema.extend({ date: PuzzleDateSchema })
+export type PuzzleQueue = z.infer<typeof PuzzleQueueSchema>
+
 /** JSON response bodies by endpoint and status. Empty and text responses have no entry. */
 export const responseSchemas = {
   'GET /api/friends/availability': { '200': FriendAvailabilitySchema },
@@ -193,6 +235,11 @@ export const responseSchemas = {
   'DELETE /api/operator/gates/{name}': { '200': GateSharesSchema },
   'GET /api/loading-messages': { '200': LoadingMessagesSchema },
   'PUT /api/operator/loading-messages': {},
+  'GET /api/puzzles': { '200': PuzzleCatalogSchema },
+  'GET /api/puzzles/{id}': {},
+  'PUT /api/operator/puzzles/{id}': { '200': PuzzleDraftReceiptSchema },
+  'GET /api/operator/puzzles/queue': { '200': PuzzleQueueSchema },
+  'PUT /api/operator/puzzles/queue': { '200': PuzzleQueueSchema },
   'GET /api/letters': { '200': z.array(PlayerLetterSchema) },
   'POST /api/letters/{id}/read': {},
   'GET /api/public/cards/image': {},

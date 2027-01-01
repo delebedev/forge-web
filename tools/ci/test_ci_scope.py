@@ -21,7 +21,7 @@ class CiScopeTest(unittest.TestCase):
                 self.assertEqual('web', ci_scope.classify_paths([path]))
         for path in ['client/src/engine/runtime/gre-store.ts',
                      'client/src/shell/AppShell.tsx', 'client/src/shared/react/create-external-store.ts',
-                     'client/src/new-feature.ts', 'client/public/challenges/bolt.pzl',
+                     'client/src/new-feature.ts', 'server/puzzle-seed/bolt.pzl',
                      'client/public/browser-engine/release.json', 'browser-engine/worker/engine-worker.js',
                      'server/app.ts', 'content/card-images.sqlite',
                      'content/decks/constructed/Boros Burn.txt', 'leyline', 'package.json', 'bunfig.toml',

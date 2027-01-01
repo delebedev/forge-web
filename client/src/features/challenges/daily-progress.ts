@@ -21,6 +21,9 @@ export function markDailyPuzzleComplete(
 ): number {
   const day = utcDay(date)
   const previous = readStreak(storage)
+  if (previous.day > day) {
+    return 0
+  }
   const yesterday = utcDay(new Date(date.getTime() - 86_400_000))
   const streak =
     previous.day === day ? previous.count : previous.day === yesterday ? previous.count + 1 : 1

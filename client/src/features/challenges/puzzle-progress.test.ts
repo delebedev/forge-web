@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'bun:test'
 import { pageStorage } from '@shared/browser-storage'
-import { BROWSER_CHALLENGES } from './browser-challenges'
 import {
   PUZZLE_PROGRESS_KEY,
   nextUnsolvedPuzzle,
@@ -18,7 +17,17 @@ function memoryStorage() {
   }
 }
 
-const [first, second, third] = BROWSER_CHALLENGES.map((challenge) => challenge.id)
+const first = 'bolt-at-three-v1'
+const second = 'grow-for-lethal-v1'
+const third = 'new-daily'
+const puzzles = [first, second, third].map((id) => ({
+  id,
+  name: id,
+  cover: 'Mountain',
+  difficulty: 'Easy',
+  mission: 'Win',
+  theme: 'Practice',
+}))
 
 describe('puzzle progress', () => {
   it('counts tries until the first solve, then keeps that count', () => {
@@ -40,14 +49,15 @@ describe('puzzle progress', () => {
   })
 
   it('offers the next unsolved puzzle, wrapping round the set', () => {
-    expect(nextUnsolvedPuzzle(first!, {}).id).toBe(second!)
-    expect(nextUnsolvedPuzzle(first!, { [second!]: { tries: 1, solved: 'x' } }).id).toBe(third!)
-    const last = BROWSER_CHALLENGES.at(-1)!.id
-    expect(nextUnsolvedPuzzle(last, {}).id).toBe(first!)
-    const allSolved = Object.fromEntries(
-      BROWSER_CHALLENGES.map((challenge) => [challenge.id, { tries: 1, solved: 'x' }]),
+    expect(nextUnsolvedPuzzle(puzzles, first, {}).id).toBe(second)
+    expect(nextUnsolvedPuzzle(puzzles, first, { [second]: { tries: 1, solved: 'x' } }).id).toBe(
+      third,
     )
-    expect(nextUnsolvedPuzzle(first!, allSolved).id).toBe(second!)
+    expect(nextUnsolvedPuzzle(puzzles, third, {}).id).toBe(first)
+    const allSolved = Object.fromEntries(
+      puzzles.map((challenge) => [challenge.id, { tries: 1, solved: 'x' }]),
+    )
+    expect(nextUnsolvedPuzzle(puzzles, first, allSolved).id).toBe(second)
   })
 
   it('keeps a solve another tab stored meanwhile', () => {

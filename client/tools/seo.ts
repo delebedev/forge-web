@@ -21,10 +21,6 @@ import {
 } from '../src/features/playtest/playtest-copy'
 import { NotFoundPage } from '../src/features/not-found/NotFoundPage'
 import {
-  BROWSER_CHALLENGES,
-  browserChallengePath,
-} from '../src/features/challenges/browser-challenges'
-import {
   metaTags,
   pageMeta,
   PUBLIC_META,
@@ -40,13 +36,10 @@ export const STATIC_META: Record<string, PageMeta> = {
   '/play/game': pageMeta('game'),
   '/play/limited': pageMeta('limited'),
   '/decks': pageMeta('decks'),
-  ...Object.fromEntries(
-    BROWSER_CHALLENGES.map((challenge) => [
-      browserChallengePath(challenge.id),
-      pageMeta('browser-challenge', { challengeId: challenge.id }),
-    ]),
-  ),
 }
+
+const puzzleRoute = /^\/challenge\/[a-z0-9-]+\/?$/
+const oldPuzzleText = /^\/challenges\/([a-z0-9-]+)\.pzl$/
 
 /** Initial HTML must describe a valid route before the app has loaded. */
 export function initialPageMeta(pathname: string, development = false): PageMeta {
@@ -61,10 +54,7 @@ export function initialPageMeta(pathname: string, development = false): PageMeta
   if (/^\/(decks|match)\/[^/]+$/.test(path)) {
     return pageMeta('private')
   }
-  if (
-    path === '/challenge/random' ||
-    /^\/challenge\/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(path)
-  ) {
+  if (puzzleRoute.test(path)) {
     return pageMeta('browser-challenge')
   }
   if (development && /^\/(dev|challenges)(\/|$)/.test(path)) {
@@ -172,7 +162,9 @@ location ~ ^/watch(/|$) { return 308 /; }
 location ~ ^/roadmap(?:/?|\\.html)$ { return 308 /changelog$is_args$args; }
 location ~ ^/play/(friends|table|position)/?$ { try_files /private.html =404; }
 location ~ ^/(decks|match)/[^/]+/?$ { try_files /private.html =404; }
-location ~ "^/challenge/(random|[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12})/?$" { try_files /private.html =404; }
+location ~ ${puzzleRoute.source} { try_files /private.html =404; }
+# Older pages still request the original static fixture address.
+location ~ ${oldPuzzleText.source} { return 307 /api/puzzles/$1; }
 # The release-notes job replaces this file after each release, outside the build.
 location = ${CHANGELOG_ENTRIES_PATH} { internal; alias /usr/share/nginx/content${CHANGELOG_ENTRIES_PATH}; }
 location = /private.html { internal; }
@@ -239,6 +231,11 @@ export function seo(): Plugin {
           res.writeHead(308, { Location: '/changelog' + url.search }).end()
           return
         }
+        const oldPuzzle = oldPuzzleText.exec(path)?.[1]
+        if (oldPuzzle) {
+          res.writeHead(307, { Location: `/api/puzzles/${oldPuzzle}` }).end()
+          return
+        }
         const canonicalPath = path.endsWith('.html')
           ? path === '/index.html'
             ? '/'
@@ -251,7 +248,7 @@ export function seo(): Plugin {
         const isPrivate =
           /^\/play\/(friends|table|position)\/?$/.test(path) ||
           /^\/(decks|match)\/[^/]+\/?$/.test(path) ||
-          /^\/challenge\/(random|[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12})\/?$/.test(path)
+          puzzleRoute.test(path)
         const file = Object.hasOwn(STATIC_META, path)
           ? htmlFile(path)
           : isPrivate

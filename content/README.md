@@ -2,7 +2,7 @@
 
 The ready-made decks, the advice shown while you draft, and the index that finds a picture for each card.
 
-It has no card rules: those are Forge's card scripts, inside the `leyline` submodule. The public puzzles are in [client/public/challenges](../client/public/challenges).
+It has no card rules: those are Forge's card scripts, inside the `leyline` submodule. See [puzzles](../docs/challenges.md) for the public catalog and publishing workflow.
 
 **Start here:** [starter-decks.ts](decks/starter-decks.ts) lists the decks in the order the game uses them. To add draft advice for a set, follow the [draft guide steps](draft-guides/README.md).
 

@@ -1,19 +1,28 @@
-import { afterEach, expect, setSystemTime, test } from 'bun:test'
+import { expect, test } from 'bun:test'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { RouterProvider } from '@shared/router'
-import { browserChallenge, dailyBrowserChallengeId } from './browser-challenges'
-import { PuzzleHome } from './PuzzleHome'
-
-afterEach(() => {
-  setSystemTime()
-})
+import { PuzzleLibrary } from './PuzzleHome'
 
 test('the daily puzzle shows the mission without revealing the hint', () => {
-  setSystemTime(new Date('2026-12-30T12:00:00Z'))
-  const puzzle = browserChallenge(dailyBrowserChallengeId())!
+  const puzzle = {
+    id: 'new-daily',
+    name: 'A new daily',
+    mission: 'Win this turn',
+    cover: 'Mountain',
+    theme: 'Practice',
+    difficulty: 'Easy',
+    objective: 'Secret plan',
+  }
   const html = renderToStaticMarkup(
     <RouterProvider>
-      <PuzzleHome />
+      <PuzzleLibrary
+        catalog={{
+          date: '2027-01-02',
+          asOf: '2027-01-02T00:00:00.000Z',
+          dailyId: puzzle.id,
+          puzzles: [puzzle],
+        }}
+      />
     </RouterProvider>,
   )
   expect(html).toContain(puzzle.mission)

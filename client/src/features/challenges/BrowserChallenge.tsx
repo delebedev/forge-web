@@ -11,43 +11,16 @@ import { useBoardView } from '@features/match/board/BoardSettings'
 import { GrePlay } from '@features/match/GrePlay'
 import { Button } from '@shared/ui/Button'
 import { telemetry } from '@shared/observability/telemetry'
-import {
-  browserChallenge,
-  browserChallengePath,
-  dailyBrowserChallengeId,
-  dailyBrowserChallengePath,
-  nextBrowserChallenge,
-} from './browser-challenges'
+import { puzzlePath } from './puzzle-path'
 import { markDailyPuzzleComplete } from './daily-progress'
-import {
-  nextUnsolvedPuzzle,
-  puzzleProgress,
-  recordPuzzleSolved,
-  recordPuzzleStart,
-} from './puzzle-progress'
+import { catalogDayAt, loadPuzzleCatalog, usePuzzleCatalog } from './puzzle-catalog'
+import { loadPuzzlePosition, savedPuzzlePosition, type PuzzlePosition } from './puzzle-position'
+import { nextUnsolvedPuzzle, recordPuzzleSolved, recordPuzzleStart } from './puzzle-progress'
 import { PuzzleActions, puzzleProgressLine, type PuzzleSolve } from './PuzzleResult'
 import styles from './BrowserChallenge.module.css'
 
 /** Long enough to read the last damage and the life total land; a tap shows the result sooner. */
 const WIN_HOLD_MS = 1200
-
-const puzzleTexts = new Map<string, Promise<string>>()
-
-/** A bundled puzzle's text, fetched once per page so the next puzzle can be fetched while this one ends. */
-function loadPuzzleText(id: string): Promise<string> {
-  let text = puzzleTexts.get(id)
-  if (!text) {
-    text = fetch(`/challenges/${id}.pzl`).then(async (response) => {
-      if (!response.ok) {
-        throw new Error('The challenge could not be loaded.')
-      }
-      return response.text()
-    })
-    text.catch(() => puzzleTexts.delete(id))
-    puzzleTexts.set(id, text)
-  }
-  return text
-}
 
 /** Where a puzzle's way out leads: its back button and the result link. */
 const HOME = '/puzzles'
@@ -57,7 +30,8 @@ export function BrowserChallenge({ challengeId }: { challengeId: string }) {
   const session = useGreSessionSnapshot()
   const board = useBoardSnapshot()
   const { navigate } = useRouter()
-  const [position, setPosition] = useState<ReturnType<typeof browserChallenge> | null>(null)
+  const { catalog } = usePuzzleCatalog(challengeId !== 'random')
+  const [position, setPosition] = useState<PuzzlePosition | null>(null)
   const [failure, setFailure] = useState('')
   const [loadAttempt, setLoadAttempt] = useState(0)
   const puzzleAttempt = useRef<string>(undefined)
@@ -114,37 +88,37 @@ export function BrowserChallenge({ challengeId }: { challengeId: string }) {
     setPosition(null)
     async function openPosition(): Promise<void> {
       if (challengeId === 'random') {
-        // The next bundled challenge after the one just played, or today's.
+        // Next may need to find the catalog again after an outage.
         const previous = greSession.config?.challengeId
-        navigate(
-          previous && browserChallenge(previous)
-            ? browserChallengePath(nextBrowserChallenge(previous).id)
-            : dailyBrowserChallengePath(),
-        )
+        const { dailyId, puzzles } = await loadPuzzleCatalog(controller.signal)
+        if (!controller.signal.aborted) {
+          const next =
+            previous && puzzles.some(({ id }) => id === previous)
+              ? nextUnsolvedPuzzle(puzzles, previous).id
+              : dailyId
+          navigate(puzzlePath(next))
+        }
         return
       }
 
-      const fixed = browserChallenge(challengeId)
-      if (!fixed) {
-        throw new Error('This puzzle is no longer available.')
-      }
-      if (resumeEntry && greSession.config?.challengeId !== fixed.id) {
+      const active = greSession.config
+      if (resumeEntry && active?.challengeId !== challengeId) {
         navigate('/play/game', true)
         return
       }
       if (stoppedId === challengeId) {
-        setPosition(fixed)
         setFailure(notice ?? '')
         return
       }
-      const text = await loadPuzzleText(challengeId)
-      if (!text.trim()) {
-        throw new Error('The challenge is empty.')
-      }
+      const opening =
+        active?.challengeId === challengeId && active.puzzleText
+          ? savedPuzzlePosition(challengeId, active.puzzleText)
+          : await loadPuzzlePosition(challengeId)
       if (controller.signal.aborted) {
         return
       }
-      setPosition(fixed)
+      setPosition(opening)
+      const { puzzle: fixed, text } = opening
       const session = greSession.snapshot()
       if (session.config?.challengeId === fixed.id) {
         // A reloaded or resumed puzzle is coming back; starting it again would replace it.
@@ -161,7 +135,7 @@ export function BrowserChallenge({ challengeId }: { challengeId: string }) {
             label: fixed.name,
             objective: fixed.mission,
             turnLimit: fixed.turns,
-            returnPath: browserChallengePath('random'),
+            returnPath: puzzlePath('random'),
           },
           false,
         )
@@ -176,36 +150,50 @@ export function BrowserChallenge({ challengeId }: { challengeId: string }) {
     return () => controller.abort()
   }, [challengeId, loadAttempt, navigate, notice, stoppedId])
 
-  const bundled = Boolean(browserChallenge(challengeId))
-  const [solve, setSolve] = useState<{ outcome: unknown; value: PuzzleSolve } | null>(null)
-  const next = bundled ? nextUnsolvedPuzzle(challengeId, puzzleProgress()) : null
+  const [solve, setSolve] = useState<{
+    outcome: unknown
+    finishedAt: number
+    value: PuzzleSolve
+  } | null>(null)
+  const next = catalog?.puzzles.some(({ id }) => id === challengeId)
+    ? nextUnsolvedPuzzle(catalog.puzzles, challengeId)
+    : null
 
-  /** The next puzzle this device has not solved; from an id that is not bundled, the random route. */
   function nextChallenge(): void {
     setStoppedId(null)
-    navigate(browserChallengePath(next?.id ?? 'random'))
+    navigate(challengeId === 'random' ? HOME : puzzlePath(next?.id ?? 'random'))
   }
 
   const gameOutcome = session.config?.challengeId === challengeId ? board.outcome : null
   const outcome = gameOutcome?.viewerResult
-  const isDailyChallenge = challengeId === dailyBrowserChallengeId()
+  const isDailyChallenge =
+    catalog?.dailyId === challengeId &&
+    catalog.date ===
+      catalogDayAt(catalog, solve?.outcome === gameOutcome ? solve?.finishedAt : undefined)
   useEffect(() => {
-    if (!gameOutcome || outcome !== 'win') {
+    if (!position || !gameOutcome || outcome !== 'win') {
       return
     }
-    const solved = bundled ? recordPuzzleSolved(challengeId) : { firstSolve: false, tries: 0 }
-    const streak = isDailyChallenge ? markDailyPuzzleComplete() : undefined
-    setSolve({ outcome: gameOutcome, value: { ...solved, streak } })
-  }, [bundled, challengeId, gameOutcome, isDailyChallenge, outcome])
+    if (solve?.outcome !== gameOutcome) {
+      setSolve({
+        outcome: gameOutcome,
+        finishedAt: performance.now(),
+        value: recordPuzzleSolved(challengeId),
+      })
+    } else if (catalog && isDailyChallenge && solve.value.streak === undefined) {
+      const streak = markDailyPuzzleComplete(new Date(`${catalog.date}T00:00:00Z`))
+      setSolve({ ...solve, value: { ...solve.value, streak } })
+    }
+  }, [catalog, challengeId, gameOutcome, isDailyChallenge, outcome, position, solve])
   useEffect(() => {
     // Fetch the next puzzle while this one's end plays, so Next starts the engine at once.
     if (gameOutcome && next) {
-      void loadPuzzleText(next.id).catch(() => undefined)
+      void loadPuzzlePosition(next.id).catch(() => undefined)
     }
   }, [gameOutcome, next])
 
   // A miss leaves the objective visible on the board.
-  const detail = outcome === 'win' ? (position?.solution ?? '') : ''
+  const detail = outcome === 'win' ? (position?.puzzle.solution ?? '') : ''
 
   function retry() {
     return startAfterSaveCheck(() => {
@@ -218,7 +206,7 @@ export function BrowserChallenge({ challengeId }: { challengeId: string }) {
   if (failure) {
     return (
       <main className={`public-theme ${styles.loading}`}>
-        <h1>{position?.name ?? 'Finding a challenge'}</h1>
+        <h1>{position?.puzzle.name ?? 'Finding a challenge'}</h1>
         <div role="alert">
           <p>{failure}</p>
           <Button
@@ -248,7 +236,9 @@ export function BrowserChallenge({ challengeId }: { challengeId: string }) {
           autoStart={!opening && session.browserPhase !== 'lost'}
           launchKey={session.launchKey}
           puzzleBrief={
-            position ? { description: position.objective, expanded: position.showBrief } : undefined
+            position
+              ? { description: position.puzzle.objective, expanded: position.puzzle.showBrief }
+              : undefined
           }
           showDeckConfig={false}
           showHeader={false}
@@ -275,7 +265,7 @@ export function BrowserChallenge({ challengeId }: { challengeId: string }) {
           playAgainLabel="Retry"
           winHoldMs={WIN_HOLD_MS}
           puzzleResult={
-            gameOutcome && next
+            gameOutcome
               ? {
                   detail,
                   label: isDailyChallenge ? 'Daily puzzle' : 'Puzzle',

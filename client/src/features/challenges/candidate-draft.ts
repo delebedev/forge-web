@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { engineValidationText } from '@contract/authored-puzzle'
 import { BrowserEngine } from '@engine/worker/browser-engine'
 
 const ValidationSchema = z.object({
@@ -21,7 +22,7 @@ type DraftState = {
 async function validateLocally(text: string): Promise<unknown> {
   const engine = new BrowserEngine(() => {})
   try {
-    return await engine.validatePuzzle(text)
+    return await engine.validatePuzzle(engineValidationText(text))
   } finally {
     engine.dispose()
   }

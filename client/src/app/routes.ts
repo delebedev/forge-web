@@ -98,7 +98,7 @@ export function resolveRoute(lastMatchPath: string | null): RouterState {
     const result = matchRoute(r.pattern, path)
     if (result) {
       const route = r.component as RouteName
-      updateHead(route, result.params)
+      updateHead(route)
       return {
         path,
         route,

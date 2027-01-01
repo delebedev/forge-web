@@ -18,7 +18,7 @@ export function PuzzleActions({
   onNavigate,
 }: {
   solved: boolean
-  next: { name: string }
+  next: { name: string } | null
   onNext: () => void
   onRetry: () => void
   home: string
@@ -44,7 +44,7 @@ export function PuzzleActions({
         </button>
       )}
       <button type="button" data-primary="" onClick={solved ? onNext : onRetry}>
-        {solved ? 'Next: ' + next.name : 'Retry'}
+        {solved ? (next ? 'Next: ' + next.name : 'Next') : 'Retry'}
       </button>
     </>
   )
