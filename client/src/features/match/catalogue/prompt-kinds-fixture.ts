@@ -266,10 +266,10 @@ export function damageAssignmentBoard(): BoardSnapshot {
   }
 }
 
-/** A spell is being paid for, with a land and a mana creature offered as sources. */
+/** A spell offers two printings of the same land and a mana creature as payment sources. */
 export function paymentBoard(): BoardSnapshot {
   const { board, card, land } = createFixture(7300)
-  const forest = land('Forest')
+  const forests = [land('Forest', { grpId: 101 }), land('Forest', { grpId: 102 })]
   const elves = card('Llanowar Elves', {
     pt: '1/1',
     mana: '{G}',
@@ -286,7 +286,7 @@ export function paymentBoard(): BoardSnapshot {
     kind: 'payCosts',
     message: 'Pay costs',
     source: { instanceId: growth.instanceId, name: growth.name },
-    payCostCandidates: [forest, elves].map((source, actionIndex) => ({
+    payCostCandidates: [...forests, elves].map((source, actionIndex) => ({
       interactionKey: 1,
       actionIndex,
       actionType: ActionType.MakePayment,
@@ -299,7 +299,7 @@ export function paymentBoard(): BoardSnapshot {
     waiting: false,
   }
   return {
-    ...board({ battlefield: [forest, elves], stack: [growth] }),
+    ...board({ battlefield: [...forests, elves], stack: [growth] }),
     prompt: { ...view, instruction: paymentInstruction(view) },
   }
 }
