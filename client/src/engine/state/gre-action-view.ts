@@ -35,6 +35,8 @@ export type LegalAction = {
   manaColor?: number
   /** The one color a mana ability without a color choice makes. Not part of the action's identity. */
   onlyManaColor?: number
+  /** The effect of a mana ability whose source cost is supplied separately. */
+  manaEffectText?: string
   /** Permanents the engine's proposed automatic payment taps (`autoTapSolution`), in its order. */
   payWith?: number[]
 }

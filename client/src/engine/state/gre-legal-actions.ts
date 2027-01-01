@@ -103,6 +103,11 @@ export function deriveLegalActions(
       ...(keywordLabel && activated?.text && { activationDescription: activated.text }),
       ...(keywordLabel && manaCost ? { costInText: true } : {}),
       ...(activated?.loyaltyCost && { loyaltyCost: activated.loyaltyCost }),
+      ...(actionType === ActionType.ActivateMana &&
+        activated?.text &&
+        (activated.tapsSource || activated.otherActivationCost) && {
+          manaEffectText: activated.text,
+        }),
       cardName,
       shouldStop: action.shouldStop === true,
       ...(manaCost ? { manaCost } : {}),

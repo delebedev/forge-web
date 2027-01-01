@@ -140,6 +140,7 @@ avoids a false promise but still leaves the player guessing between these two ac
 | Attachment warnings inferred from rules text | Show the engine’s attachment link and allow inspection of its text. |
 | Fabricate choices described using the effect | Keep explicit choices until their outcome labels are supplied. |
 | `distributedUnit` derives a damage or counter label from the effect | Read the unit from the prompt when supplied, otherwise say “amount”. |
+| `isRoom` in `gre-tables.ts` and `linkedFaceViews` in `gre-card-view.ts` use `//` in a card name to identify a split card or its parent | Supply explicit face and parent identity for split cards, including Room doors. Dungeon room names already have their own field. |
 
 Cast comparisons and payment choices preserve the full supplied option label and its ID when
 the request supplies only text. This includes additional-cost options whose descriptions mix
@@ -212,6 +213,11 @@ Use `Action.manaCost` for the current activation fee, `manaPaymentOptions` for p
 output and `PayCostsReq.manaCost` for the amount still owed. If the engine needs to say what
 an activation will actually spend after a change in play, its live offer or prompt owns that
 answer. Preserve the original offer and response binding throughout.
+
+The mana chooser can suppress a redundant visible color name when the effect already
+renders the matching glyph and every offer has that single output. The accessible name
+keeps the color. Comparing rendered symbols here only formats the label. The output
+still comes from the offer.
 
 Whether **Done** can pay the remainder is a separate question. In a convoke payment,
 Forge can pay with a source the manual prompt cannot offer. Both that case and a shortfall
