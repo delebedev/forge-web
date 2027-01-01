@@ -95,6 +95,17 @@ The share of browsers, 0 to 100, that has each [gated feature](feature-gates.md)
 
 A server older than gates answers 404, which a page takes for an empty list.
 
+## Loading messages
+
+- `GET /api/loading-messages` is public and serves the same JSON array to every browser. It omits expired entries and uses
+  `Cache-Control: public, max-age=60`, shortened to the next expiration. The browser fetches it in the background without
+  credentials or a referrer. Load context and message selection stay on the page.
+- `PUT /api/operator/loading-messages` takes the complete array and the same bearer token as replay export. It returns 204 after replacing
+  the file in the server's state directory. An invalid array returns 400 and leaves the current file in place. A missing or invalid token
+  returns 404. See the [publish command](deployment.md#publish-loading-messages).
+
+An unpublished feed is `[]`. A browser with an unavailable feed skips the message and carries on opening the game.
+
 ## Friends' relay access
 
 Home and Play check `GET /api/friends/availability` without credentials. It

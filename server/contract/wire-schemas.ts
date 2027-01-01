@@ -140,6 +140,50 @@ export const GateSharesSchema = z.record(GateNameSchema, GateShareSchema)
 export type GateShares = z.infer<typeof GateSharesSchema>
 export const SetGateRequestSchema = z.object({ share: GateShareSchema })
 
+const LoadingMessageWhen = z.enum(['start', 'resume', 'friends'])
+export type LoadingMessageWhen = z.infer<typeof LoadingMessageWhen>
+const LoadingMessagePriority = z.enum(['regular', 'featured', 'notice'])
+const LoadingMessageFormat = z.enum([
+  'constructed',
+  'commander',
+  'brawl',
+  'oathbreaker',
+  'draft',
+  'sealed',
+  'puzzle',
+])
+const LoadingMessageSchema = z
+  .strictObject({
+    id: z.string().regex(/^[a-z0-9][a-z0-9-]{0,47}$/),
+    text: z
+      .string()
+      .trim()
+      .min(1)
+      .max(100)
+      .refine((text) => !/[\p{Cc}\p{Zl}\p{Zp}]/u.test(text), {
+        message: 'Expected a single line of plain text',
+      }),
+    when: z.array(LoadingMessageWhen).min(1).max(3).optional(),
+    format: LoadingMessageFormat.optional(),
+    device: z.enum(['desktop', 'phone', 'tablet']).optional(),
+    os: z.enum(['android', 'ios', 'macos', 'windows', 'chromeos', 'linux']).optional(),
+    browser: z.enum(['edge', 'opera', 'firefox', 'chrome', 'safari']).optional(),
+    mode: z.enum(['browser', 'pwa']).optional(),
+    priority: LoadingMessagePriority.optional(),
+    until: z.iso.datetime().optional(),
+  })
+  .refine(({ priority, until }) => priority !== 'notice' || until !== undefined, {
+    path: ['until'],
+    message: 'A notice needs a UTC expiration time',
+  })
+export type LoadingMessage = z.infer<typeof LoadingMessageSchema>
+export const LoadingMessagesSchema = z
+  .array(LoadingMessageSchema)
+  .max(100)
+  .refine((messages) => new Set(messages.map(({ id }) => id)).size === messages.length, {
+    message: 'Each message needs a unique id',
+  })
+
 /** JSON response bodies by endpoint and status. Empty and text responses have no entry. */
 export const responseSchemas = {
   'GET /api/friends/availability': { '200': FriendAvailabilitySchema },
@@ -155,6 +199,8 @@ export const responseSchemas = {
   'GET /api/operator/gates': { '200': GateSharesSchema },
   'PUT /api/operator/gates/{name}': { '200': GateSharesSchema },
   'DELETE /api/operator/gates/{name}': { '200': GateSharesSchema },
+  'GET /api/loading-messages': { '200': LoadingMessagesSchema },
+  'PUT /api/operator/loading-messages': {},
   'GET /api/letters': { '200': z.array(PlayerLetterSchema) },
   'POST /api/letters/{id}/read': {},
   'GET /api/public/cards/image': {},
