@@ -201,7 +201,7 @@ export function Lobby({
             )}
             {!forwardingUnavailable && !session.joinedNearby && (
               <div className={styles.invite}>
-                <InviteLink link={`${location.origin}/play/table${location.hash}`} />
+                <InviteLink kind="table" link={`${location.origin}/play/table${location.hash}`} />
               </div>
             )}
           </div>

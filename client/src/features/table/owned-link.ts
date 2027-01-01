@@ -9,6 +9,7 @@ import {
 } from '@contract/table-wire'
 import { z } from 'zod'
 import { nearbyHealth, type GuestRoute } from '@engine/runtime/game-health'
+import { trackGuestJoined, trackTableCreated } from '@shared/observability/invite-analytics'
 import type { NearbyChannel } from './nearby-channel'
 import { offerNearbyInvite, type StartInvite } from './nearby-invite'
 import { NearbyPair, type StartPair } from './nearby-pair'
@@ -55,7 +56,11 @@ export const createOwnedTable: CreateTableFn = async (format, name) => {
       return { problem: 'unavailable' }
     }
     const settings = CreateTableSchema.parse({ format, name })
-    return await createHost(await newForwardIdentity(), settings)
+    const result = await createHost(await newForwardIdentity(), settings)
+    if (!('problem' in result)) {
+      trackTableCreated('table')
+    }
+    return result
   } catch {
     return { problem: 'unavailable' }
   }
@@ -304,6 +309,9 @@ export class OwnedLink {
     if (this.waiting) {
       const { at, ...seat } = this.waiting
       this.waiting = undefined
+      if (seat.purpose === 'join' && outcome.result === 'seated') {
+        trackGuestJoined()
+      }
       nearbyHealth({ event: 'nearby.seat', ...seat, ...outcome }, at)
     }
   }

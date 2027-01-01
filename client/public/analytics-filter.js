@@ -49,6 +49,7 @@ const positionPath = /^\/play\/position(\/|$)/
 const positionDocument = positionPath.test(window.location.pathname)
 // Carries its attempt id only, at a table and elsewhere.
 const turnTen = 'turn-10'
+const invitationEvents = new Set(['table-created', 'invite-action', 'guest-joined'])
 
 // Runs before the external tracker so the first pageview follows the same policy.
 window.forgeWebBeforeAnalytics = function (type, payload) {
@@ -83,7 +84,7 @@ window.forgeWebBeforeAnalytics = function (type, payload) {
     } catch {
       // Ignore malformed referrers.
     }
-    return Object.assign({}, payload, {
+    const filtered = Object.assign({}, payload, {
       url: path,
       title: 'Forge Web ' + path,
       referrer,
@@ -96,6 +97,10 @@ window.forgeWebBeforeAnalytics = function (type, payload) {
               ...(type === 'event' ? { display_mode: forgeWebDisplayMode } : {}),
             }),
     })
+    if (type === 'event' && invitationEvents.has(payload.name)) {
+      delete filtered.id
+    }
+    return filtered
   } catch {
     return false
   }
