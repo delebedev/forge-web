@@ -571,15 +571,16 @@ export const LifeOrDiscardCost: Story = {
   name: 'Life or discard cost',
   play: async ({ mount }) => {
     const offered = lifeCost.messages.at(-1)?.castingTimeOptionsReq?.castingTimeOptionReq[0]
-    for (const [label, index] of [
-      ['Pay 3 life', 0],
-      ['Discard a card', 1],
-    ] as const) {
+    const labels = [
+      'Destroy target creature or planeswalker. (Additional cost: Pay 3 life)',
+      'Destroy target creature or planeswalker. (Additional cost: Discard a card)',
+    ]
+    for (const [index, label] of labels.entries()) {
       const { sheet, element, answers } = await castFromHand(mount, lifeCost, 'Bitter Triumph')
       await waitFor(() =>
         expect(element.querySelectorAll('button[data-choice-id]')).toHaveLength(2),
       )
-      await userEvent.click(await sheet.findByRole('button', { name: label }))
+      await userEvent.click(await sheet.findByRole('button', { name: label, exact: true }))
       await waitFor(async () =>
         expect(
           (await answers()).flatMap(
