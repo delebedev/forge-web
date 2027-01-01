@@ -11,7 +11,7 @@ import { browserFailureDetails } from './browser-failure-details'
 import { browserEnvironment } from './browser-environment'
 import { sanitizeBrowserFailureSnapshot } from './browser-failure-snapshot'
 import { featureGates } from '../release/feature-gates'
-import { isPrivateTablePath, privateDocument } from './private-path'
+import { isPositionPath, positionDocument, tableDocument } from './private-path'
 
 const environment =
   import.meta.env['VITE_SENTRY_ENVIRONMENT']?.trim() ||
@@ -216,9 +216,43 @@ export function reportBootstrapFailure(error: unknown): void {
   }
 }
 
+/** A table stays connected on other pages. Keep release stack locations only.
+ * Error text, DOM breadcrumbs and request paths can all contain player input. */
+export function tableError(event: ErrorEvent, origin = location.origin): ErrorEvent {
+  return {
+    type: undefined,
+    event_id: event.event_id,
+    timestamp: event.timestamp,
+    level: event.level,
+    release: event.release,
+    environment: event.environment,
+    platform: event.platform,
+    exception: {
+      values: [
+        {
+          type: 'TableError',
+          value: 'Error in a friends table document',
+          stacktrace: {
+            frames:
+              event.exception?.values?.flatMap(
+                (value) =>
+                  value.stacktrace?.frames?.flatMap(({ filename, lineno, colno }) => {
+                    const file = filename?.split(/[?#]/)[0]
+                    return file?.startsWith(origin + '/assets/') && /\.m?js$/.test(file)
+                      ? [{ filename: file, lineno, colno }]
+                      : []
+                  }) ?? [],
+              ) ?? [],
+          },
+        },
+      ],
+    },
+  }
+}
+
 /** Initialize browser error reporting without making it a gameplay dependency. */
 export function initReporting(dsn = import.meta.env['VITE_SENTRY_DSN']?.trim()): void {
-  if (privateDocument || !dsn) {
+  if (positionDocument || !dsn) {
     return
   }
 
@@ -234,7 +268,9 @@ export function initReporting(dsn = import.meta.env['VITE_SENTRY_DSN']?.trim()):
       maxBreadcrumbs: 20,
       normalizeDepth: 6,
       beforeSend: (event) =>
-        isPrivateTablePath(location.pathname) ? null : sanitizeReportingEvent(event),
+        isPositionPath(location.pathname)
+          ? null
+          : sanitizeReportingEvent(tableDocument ? tableError(event) : event),
     })
   } catch {
     // A reporting configuration or transport failure must not stop the app.
