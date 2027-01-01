@@ -213,7 +213,7 @@ test.each([
   ['a phone', 'iPhone; CPU iPhone OS 26_0 like Mac OS X', 5, [393, 852], false],
   ['a phone asking for desktop sites', 'Macintosh; Intel Mac OS X 10_15_7', 5, [393, 852], false],
   ['an Android phone on its side', 'Linux; Android 16; Pixel 9', 5, [915, 412], false],
-  ['an iPad', 'Macintosh; Intel Mac OS X 10_15_7', 5, [820, 1180], true],
+  ['an iPad', 'Macintosh; Intel Mac OS X 10_15_7', 5, [820, 1180], false],
   [
     'a desktop',
     'Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko',
@@ -227,7 +227,7 @@ test.each([
     'iPad; CPU OS 18_7) AppleWebKit/605.1.15 (KHTML, like Gecko) FxiOS/146.0 (',
     5,
     [820, 1180],
-    true,
+    false,
   ],
 ] as const)(
   'who may have engine copies: %s',

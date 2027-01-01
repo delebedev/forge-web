@@ -125,10 +125,6 @@ Most releases change no engine file. After one that does, a saved match
 copies included, while the host keeps that engine's files: four days. After
 that the inputs replay on today's engine where that is allowed, as without copies.
 
-After a finished game the page tries its last copy once in a second engine and reports whether the game ended the same
-([copy-check.ts](../../client/src/engine/runtime/copy-check.ts), [analytics](../analytics.md)). Copies are taken each turn, so this covers the last turn or so: the
-same stretch that a resume replays.
-
 ## Alternatives
 
 - **A save format in Forge.** Every rule object would need code to write and
@@ -141,6 +137,23 @@ same stretch that a resume replays.
 - **A copy of the whole heap.** It is 79 MB, nearly all of it the card catalog.
 - **Go back to the copy and drop the later inputs.** A reload would then undo
   moves after the player saw what they led to.
+
+## Tried with players
+
+Copies ran for a share of the browsers on 31 December 2026 and 1 January 2027, then stopped because copied games lost their page more often.
+
+- **Returns.** Median 5.2 s with copies, 11.8 s without. 27 of 29 returns went on from the copy. The other two ended on another
+  board than the page remembered (`state-differs`) and replayed every input. In one of them the page still knew a card that a full
+  board no longer lists; no other difference was found. The other is unexplained.
+- **A check after each game, since removed.** The page opened the last copy of a finished game in a second engine and compared the
+  ends: 238 the same, none different. It never asked that engine for the full board again, as a return does, so it could not see the
+  difference above.
+- **Why the check went.** It lost the page. In Chromium in CI, five of five runs with it held 4.2 to 4.8 GB after five games in a row
+  and crashed on the way into the sixth. Nine games passed with copies alone and without copies, at 1.7 GB each. The check had closed
+  its engine every time; what kept the memory is unknown.
+- **Tablets.** They never ran the check, yet lost 5 of 51 copied games and none of 48 others. Why is unknown.
+
+Not tested: real Safari after it ends a page, sealed, and the host of a friends' table who comes back from a copy.
 
 ## Costs
 
@@ -171,11 +184,11 @@ game it serves: it tries, and goes on without a copy when something is missing.
 
 Three rules outside it narrow the first rollout:
 
-| Not yet                   | Why                                                                                                                                                                                               | Where the rule is                                                                   |
-| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
-| Phones                    | The memory a copy takes is unmeasured there. A resume that fails for lack of it is worse than a slow one.                                                                                         | `ALLOWED` in [feature-gates.ts](../../client/src/shared/release/feature-gates.ts)   |
-| Firefox                   | The engine stands still far too long: 2.6 to 3.4 s a copy in CI, where Chromium took 0.5 to 0.9 s and WebKit 0.7 to 1.5 s, and 5 s on average in the first real game. Why is not known.           | `ALLOWED`, by browser engine                                                        |
-| Games at a friends' table | A host-owned table keeps a separate multi-seat journal and takes its own copies when enabled. Guests, draft duels and older tables have no local copy. A private game never enters the solo save. | `copiesMatch` in [match-copies.ts](../../client/src/engine/runtime/match-copies.ts) |
+| Not yet                   | Why                                                                                                                                                                                               | Where the rule is                                                                                  |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| Phones and tablets        | Tablets lost more games with copies, unexplained. On phones the memory a copy takes is unmeasured. A resume that fails for lack of it is worse than a slow one.                                   | `ALLOWED` in [feature-gates.ts](../../client/src/shared/release/feature-gates.ts), by device class |
+| Firefox                   | The engine stands still far too long: 2.6 to 3.4 s a copy in CI, where Chromium took 0.5 to 0.9 s and WebKit 0.7 to 1.5 s, and 5 s on average in the first real game. Why is not known.           | `ALLOWED`, by browser engine                                                                       |
+| Games at a friends' table | A host-owned table keeps a separate multi-seat journal and takes its own copies when enabled. Guests, draft duels and older tables have no local copy. A private game never enters the solo save. | `copiesMatch` in [match-copies.ts](../../client/src/engine/runtime/match-copies.ts)                |
 
 Among the rest, the [feature gate](../feature-gates.md) `match_copies_2` gives
 copies to a share of the browsers and stops them again. Without a share they are

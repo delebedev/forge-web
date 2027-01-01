@@ -84,19 +84,6 @@ function pageProcesses() {
   )
 }
 
-/** What the page processes hold in memory, in MB; null where they cannot be listed. */
-const pageMemory = () =>
-  process.platform !== 'linux'
-    ? null
-    : pageProcesses().reduce((sum, pid) => {
-        try {
-          const status = readFileSync(`/proc/${pid}/status`, 'utf8')
-          return sum + Number(/^VmRSS:\s*(\d+)/m.exec(status)?.[1] ?? 0) / 1024
-        } catch {
-          return sum
-        }
-      }, 0)
-
 /** Kills the process that runs the page, as a browser short of memory does, and opens its tab again. */
 async function killPage(page: Page): Promise<Page> {
   const context = page.context()
@@ -486,56 +473,3 @@ test('a match goes on in another browser from the copy this one made', async ({ 
     })
   }
 })
-
-for (const end of ['played out', 'conceded'] as const) {
-  test(`the last copy of a ${end} game ends as the game did`, async ({ page }) => {
-    test.setTimeout(900_000)
-    await preparePage(page)
-    await page.addInitScript(() => {
-      const checks: Record<string, unknown>[] = []
-      const track = (name: unknown, data: Record<string, unknown>) =>
-        void (name === 'copy-check' && checks.push(data))
-      Object.assign(window, { copyChecks: checks })
-      Object.defineProperty(window, 'umami', {
-        get: () => ({ track, identify: () => undefined }),
-        set: () => {},
-      })
-    })
-    await signIn(page, 'match-copy')
-    await startGame(page, { format: 'Constructed', seed: 42 }, '')
-    await playToTurn(page, 3)
-    await newCopy(page, null)
-    await playOne(page)
-    if (end === 'conceded') {
-      await page.evaluate(() => void window.__greActWait('concede'))
-    }
-    for (let played = 0; end === 'played out' && !(await state(page)).gameOver; played++) {
-      expect(played, 'answers without an end').toBeLessThan(400)
-      await playOne(page)
-    }
-    const checks = () =>
-      page.evaluate(
-        () => (window as unknown as { copyChecks: Record<string, unknown>[] }).copyChecks,
-      )
-    const before = pageMemory()
-    let most = before
-    await expect
-      .poll(
-        async () => {
-          most = Math.max(most ?? 0, pageMemory() ?? 0)
-          return (await checks()).length
-        },
-        { timeout: 90_000, intervals: [100] },
-      )
-      .toBe(1)
-    const [{ outcome, part, reason, inputs, duration_ms, copy_bytes }] = (await checks()) as [
-      Record<string, unknown>,
-    ]
-    console.log(
-      `${end}, turn ${(await state(page)).turn}: ` +
-        JSON.stringify({ outcome, part, reason, inputs, duration_ms, copy_bytes }) +
-        `, page memory ${before?.toFixed(0)} MB before, ${most?.toFixed(0)} MB at most`,
-    )
-    expect(outcome).toBe('same')
-  })
-}
