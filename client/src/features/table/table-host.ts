@@ -37,6 +37,7 @@ export class TableHost {
   private readonly send: (seat: number, packet: TablePacket) => void
   private readonly crashed: (error?: unknown) => void
   private readonly makeEngine: typeof browserEngine
+  private readonly noteChanged?: () => void
   private engine?: HostEngine
   private restoredEngine = false
   private match?: BrowserFriendMatch
@@ -46,6 +47,13 @@ export class TableHost {
   get matchId(): string | undefined {
     return this.match?.matchId
   }
+
+  get engineBuild(): string | undefined {
+    return this.engine?.releaseId
+  }
+
+  activeOperation = () =>
+    this.engine instanceof BrowserEngine ? this.engine.activeOperation() : null
 
   private format: Deal['format'] = 'commander'
   private guests = new Map<number, Guest>()
@@ -59,11 +67,13 @@ export class TableHost {
     crashed: (error?: unknown) => void,
     makeEngine = browserEngine,
     code?: string,
+    noteChanged?: () => void,
   ) {
     this.send = send
     this.crashed = crashed
     this.makeEngine = makeEngine
     this.code = code
+    this.noteChanged = noteChanged
   }
 
   private getEngine(gameId?: string, copyId?: string): HostEngine {
@@ -93,6 +103,7 @@ export class TableHost {
       },
       images,
       savedEngine,
+      this.noteChanged,
     ))
   }
 
@@ -344,9 +355,13 @@ function browserEngine(
   crashed: (error?: unknown) => void,
   images = false,
   savedEngine?: string,
+  noteChanged?: () => void,
 ): HostEngine {
   return new BrowserEngine(
     ({ event, data }) => {
+      if (noteChanged && (event === 'command-start' || event === 'reply')) {
+        queueMicrotask(noteChanged)
+      }
       gameHealth.engineEvent({ event, data })
       if (event === 'error') {
         crashed(data)

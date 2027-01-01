@@ -63,6 +63,8 @@ export type BrowserAnalyticsContext = {
   deckId?: string
   frontendBuild?: string
   engineBuild?: string
+  tableRole?: TableRole
+  tableSize?: number
   /** The attempt runs its automatic restart on a fresh engine. */
   autoRetry?: boolean
 }
@@ -559,13 +561,15 @@ export function trackBrowserLifecycle(
       tokens?: number
     } = {},
 ): void {
+  const table = context.tableRole != null
   const stuck =
     (stage === 'left' || (stage === 'page-exit' && detail.via === 'pagehide')) &&
     detail.waitingOn === 'engine' &&
     (detail.idleMs ?? 0) >= STUCK_ENGINE_MS
   track(EVENTS.BROWSER_LIFECYCLE, {
     ...browserContextData(context),
-    ...storedMatch(context, stage === 'failed' || stage === 'auto-retry' || stuck),
+    ...storedMatch(context, !table && (stage === 'failed' || stage === 'auto-retry' || stuck)),
+    ...(context.tableSize != null ? { table_size: context.tableSize } : {}),
     stage,
     ...(detail.durationMs != null ? { duration_ms: detail.durationMs } : {}),
     ...(detail.compileMs != null ? { compile_ms: detail.compileMs } : {}),

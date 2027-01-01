@@ -4,7 +4,12 @@ import { AnnotationHistory } from './annotation-history'
 import { isOpeningHandRequest } from './prompts/opening-hand'
 import { noCardMeta } from './gre-card-meta'
 import type { LiveMatchMarkers } from './browser-match-marker'
-import type { BoardWeightAnalytics } from '@shared/observability/analytics'
+import {
+  MATCH_ENGINE_WORK,
+  type BoardWeightAnalytics,
+  type BrowserFailureOperation,
+  type MatchNoteFacts,
+} from '@shared/observability/analytics'
 import type { BrowserFailureSnapshot } from '@shared/observability/browser-failure-snapshot'
 import { buildGreWrapper, enumValue } from '@engine/wire/gre-proto'
 import { phaseLabel, stepLabel } from '@engine/state/gre-labels'
@@ -214,6 +219,9 @@ export class GreStore {
   get gameOver(): boolean {
     return this.state.gameOver
   }
+  get viewerOut(): boolean {
+    return this.isOut(this.state)
+  }
   get isBrowserBoardReady(): boolean {
     return this.analytics.isBrowserBoardReady
   }
@@ -239,6 +247,26 @@ export class GreStore {
   }
   get matchPermanents(): number | undefined {
     return this.analytics.permanents
+  }
+  matchNoteFacts(
+    active: BrowserFailureOperation | null,
+    state = this.isBrowserBoardReady && !this.gameOver ? this.matchExitState() : undefined,
+  ): MatchNoteFacts {
+    const workingOn = active
+      ? (MATCH_ENGINE_WORK.find((operation) => operation === active) ?? 'other')
+      : 'none'
+    if (!state) {
+      return { workingOn }
+    }
+    const { turn, waitingOn, idleMs } = state
+    return {
+      turn,
+      waitingOn,
+      workingOn,
+      idleMs,
+      permanents: this.matchPermanents,
+      peakPermanents: this.matchBoardWeight?.peakPermanents,
+    }
   }
   /** Invalidate the note on decision changes without deriving a board on each publication. */
   watchMatchNote(changed: () => void): () => void {

@@ -34,14 +34,13 @@ import type { TranscriptBundle } from '@engine/replay/gre-transcript'
 import { browserWarmupState, type BrowserRelease } from '../worker/browser-release'
 import type { BrowserEngineEvent } from '../worker/browser-match-source'
 import { BrowserProgressWatchdog } from '../worker/browser-progress-watchdog'
-import { greStore, type GreStore, type MatchExitState } from './gre-store'
+import { greStore, type GreStore } from './gre-store'
 import { liveMatchMarkers, type LiveMatchMarkers } from './browser-match-marker'
 import { browserContext, browserHealthGame } from './browser-context'
 import { attemptVisibility } from './page-visibility'
 import { reactNavigate } from '@shared/router'
 import {
   ANALYTICS_RELEASE,
-  MATCH_ENGINE_WORK,
   statsId,
   trackBrowserLifecycle,
   trackGameRecovery,
@@ -50,7 +49,6 @@ import {
   type BrowserAnalyticsContext,
   type BrowserFailureDiagnostic,
   type BrowserFailureStage,
-  type MatchNoteFacts,
 } from '@shared/observability/analytics'
 import { reportBrowserFailure } from '@shared/observability/reporting'
 import { browserFailureDetails } from '@shared/observability/browser-failure-details'
@@ -2395,7 +2393,7 @@ export class GreSessionStore {
     trackBrowserLifecycle('page-exit', context, {
       via,
       ...state,
-      ...this.matchNoteFacts(state),
+      ...this.store.matchNoteFacts(this.browserEngine?.activeOperation?.() ?? null, state),
       board: this.store.matchBoardWeight,
       ...this.markers.pageFacts(),
     })
@@ -2436,31 +2434,10 @@ export class GreSessionStore {
         ...featureGates.forGame(context.statsId).message(),
       },
       {
-        read: () => this.matchNoteFacts(),
+        read: () => this.store.matchNoteFacts(this.browserEngine?.activeOperation?.() ?? null),
         subscribe: (listener) => this.store.watchMatchNote(listener),
       },
     )
-  }
-
-  private matchNoteFacts(
-    state: MatchExitState | undefined = this.store.isBrowserBoardReady && !this.store.gameOver
-      ? this.store.matchExitState()
-      : undefined,
-  ): MatchNoteFacts {
-    const active = this.browserEngine?.activeOperation?.() ?? 'none'
-    const workingOn = MATCH_ENGINE_WORK.find((operation) => operation === active) ?? 'other'
-    if (!state) {
-      return { workingOn }
-    }
-    const { turn, waitingOn, idleMs } = state
-    return {
-      turn,
-      waitingOn,
-      workingOn,
-      idleMs,
-      permanents: this.store.matchPermanents,
-      peakPermanents: this.store.matchBoardWeight?.peakPermanents,
-    }
   }
 
   private trackBrowserCancellation(context: BrowserAnalyticsContext, reason: string): void {

@@ -19,6 +19,7 @@ import { TableGuest } from './table-guest'
 import { hostFault, sizeOf, TableHealth } from './table-health'
 import { TableHost, type Deal } from './table-host'
 import { TableLink, type TablePacket } from './table-link'
+import { TablePageNote } from './table-page-note'
 
 const NAME_KEY = 'forge-table-name'
 /** A guest who missed the last frames of a game stops waiting for them after this. */
@@ -48,6 +49,7 @@ export class TableRoom implements TableSession {
   private readonly host: TableHost
   private readonly guest: TableGuest
   private readonly health = new TableHealth()
+  private readonly pageNote = new TablePageNote()
   private joins = 0
   private named = false
   private reported = 0
@@ -77,6 +79,7 @@ export class TableRoom implements TableSession {
       (error) => this.crash(error),
       makeHost,
       owned ? code : undefined,
+      this.pageNote.changed,
     )
     this.guest = new TableGuest(send)
     // A result the relay has not heard still belongs to the game it ended.
@@ -220,6 +223,7 @@ export class TableRoom implements TableSession {
 
   /** How this person's game ended, when their own board did not say. */
   private countLast({ last }: TableState): void {
+    this.pageNote.stop()
     if (last && last.game === this.health.number) {
       if (last.how === 'failed') {
         this.health.failed(last.refused ? 'deck-rejected' : 'host')
@@ -305,6 +309,18 @@ export class TableRoom implements TableSession {
     if (deal.resume && this.host.matchId) {
       this.health.stored(this.host.matchId)
     }
+    this.pageNote.start(
+      {
+        matchId: this.host.matchId ?? matchId,
+        attemptId: this.health.attemptId,
+        gameType: deal.format,
+        tableRole: 'host',
+        tableSize: deal.players.length,
+        engineBuild: this.host.engineBuild,
+        ...(this.link instanceof OwnedLink && { ownedHost: true }),
+      },
+      this.host.activeOperation,
+    )
     this.report({ type: 'started', game })
     this.enterGame(game)
     await this.host.follow(this.view.table?.seats ?? []).catch((error) => this.crash(error))
@@ -331,6 +347,13 @@ export class TableRoom implements TableSession {
       this.health.open(packet.game, packet.format, false, sizeOf(this.view.table))
       this.health.stored(packet.matchId)
       this.guest.join(packet, this.health.attemptId)
+      this.pageNote.start({
+        attemptId: this.health.attemptId,
+        matchId: packet.matchId,
+        gameType: packet.format,
+        tableRole: 'guest',
+        tableSize: sizeOf(this.view.table)?.seats,
+      })
       this.enterGame(packet.game)
     } else {
       this.guest.receive(packet)
@@ -339,6 +362,9 @@ export class TableRoom implements TableSession {
 
   /** The host's own board says when the game is over, and who won. */
   private watchGame(): void {
+    if (greStore.gameOver || (this.guest.game && greStore.viewerOut)) {
+      this.pageNote.stop()
+    }
     const { game } = this.host
     if (!game || this.reported === game || !greStore.gameOver) {
       return
@@ -419,6 +445,7 @@ export class TableRoom implements TableSession {
   }
 
   leave = () => {
+    this.pageNote.stop('left')
     this.countLeft()
     if (this.view.link === 'open') {
       this.sayGoodbye()
@@ -446,6 +473,7 @@ export class TableRoom implements TableSession {
       return
     }
     this.reported = game
+    this.pageNote.stop()
     const { reason, runtime } = hostFault(error)
     this.health.failed(reason, runtime)
     this.host.dispose()
@@ -472,7 +500,8 @@ export class TableRoom implements TableSession {
     }
   }
 
-  private disconnect(): void {
+  private disconnect(pagehide = false): void {
+    this.pageNote.stop(pagehide ? 'pagehide' : undefined)
     clearTimeout(this.finalBoard)
     this.stopWatching?.()
     this.stopWatching = undefined
@@ -480,8 +509,8 @@ export class TableRoom implements TableSession {
   }
 
   /** Also a page exit or unmount: the seat stays, and this person can come back to it. */
-  dispose = () => {
-    this.disconnect()
+  dispose = (pagehide = false) => {
+    this.disconnect(pagehide)
     this.host.dispose()
     this.guest.reset()
   }

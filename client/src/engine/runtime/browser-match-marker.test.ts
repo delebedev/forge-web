@@ -149,6 +149,98 @@ it('knows a match another open tab is still playing', async () => {
   expect(await tab.markers.runningElsewhere('attempt-1')).toBe(false)
 })
 
+it('uses the existing owned-host lock, not a silent page, to confirm table loss', async () => {
+  const origin = fakeOrigin()
+  const tab = notePage(origin)
+  const host = new LiveMatchMarkers(tab.marker, tab.visibility)
+  host.set(
+    { ...marker, tableRole: 'host', tableSize: 4, ownedHost: true },
+    {
+      read: () => board,
+      subscribe: () => () => {},
+    },
+  )
+  tab.background()
+  const next = new LiveMatchMarkers(origin.page().marker)
+  const vanished = spyOn(gameHealth, 'vanished').mockImplementation(() => {})
+  const reopened = { sessionAttemptId: marker.attemptId, navigation: 'reload' }
+  try {
+    // A frozen host is silent but still holds its table lock.
+    tab.close(false)
+    await next.reportLost(reopened, engineA, undefined, async () => false)
+    expect(lifecycle).not.toHaveBeenCalled()
+    expect(next.read()).toHaveLength(1)
+    expect(next.pageDied(marker.attemptId)).toBe(false)
+
+    // A second crash after restoring the same match must not mask the first.
+    playing(origin, { attemptId: 'attempt-2', tableRole: 'host', ownedHost: true }).close(false)
+    // The lock disappears when the renderer dies. Neither silent marker vetoes the other.
+    await next.reportLost(reopened, engineA, undefined, async () => true)
+    expect(lifecycle).toHaveBeenCalledTimes(2)
+    expect(lifecycle.mock.calls[0]).toEqual([
+      'lost',
+      expect.objectContaining({ tableRole: 'host', tableSize: 4 }),
+      expect.objectContaining({ ...board, hidden: true, pagehide: false }),
+    ])
+    expect(next.read()).toEqual([])
+    expect(next.pageDied(marker.attemptId)).toBe(false)
+    expect(vanished).not.toHaveBeenCalled()
+  } finally {
+    vanished.mockRestore()
+  }
+})
+
+it('does not mistake a table marker for an active solo save', async () => {
+  const origin = fakeOrigin()
+  playing(origin, { tableRole: 'guest' })
+  const next = new LiveMatchMarkers(origin.page().marker)
+  expect(await next.runningElsewhere(marker.attemptId)).toBe(false)
+  expect(next.pageDied(marker.attemptId)).toBe(false)
+})
+
+it('does not report a guest at a seat reopened on another page, or infer death from silence', async () => {
+  const origin = fakeOrigin()
+  const first = playing(origin, { tableRole: 'guest', tableSize: 3 })
+  const next = new LiveMatchMarkers(origin.page().marker)
+  const report = () => next.reportLost({}, engineA, undefined, async () => true)
+  first.close(false)
+  await report()
+  expect(lifecycle).not.toHaveBeenCalled()
+
+  first.hide()
+  const returning = playing(origin, { attemptId: 'attempt-2', tableRole: 'guest' })
+  await report()
+  expect(lifecycle).not.toHaveBeenCalled()
+  returning.markers.clear('attempt-2')
+  await report()
+  expect(lifecycle.mock.calls[0]).toEqual([
+    'lost',
+    expect.objectContaining({ tableRole: 'guest', tableSize: 3 }),
+    expect.objectContaining({ pagehide: true }),
+  ])
+})
+
+it('a silent old guest cannot mask a confirmed newer close unless it reclaimed the seat', async () => {
+  const origin = fakeOrigin()
+  const old = playing(origin, { tableRole: 'guest' })
+  origin.advance(1)
+  const newer = playing(origin, { attemptId: 'attempt-2', tableRole: 'guest' })
+  newer.close()
+  const next = new LiveMatchMarkers(origin.page().marker)
+  const report = () => next.reportLost({}, engineA, undefined, async () => true)
+  await report()
+  expect(lifecycle.mock.calls[0]?.[1].attemptId).toBe('attempt-2')
+  lifecycle.mockClear()
+
+  origin.advance(1)
+  const another = playing(origin, { attemptId: 'attempt-3', tableRole: 'guest' })
+  another.close()
+  origin.advance(1)
+  old.markers.tableLinkReclaimed(marker.attemptId)
+  await report()
+  expect(lifecycle).not.toHaveBeenCalled()
+})
+
 const board = {
   turn: 8,
   waitingOn: 'engine',

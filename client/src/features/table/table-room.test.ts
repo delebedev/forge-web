@@ -7,13 +7,15 @@ import {
   type TableState,
 } from '@contract/table-wire'
 import { decodeMessage } from '@engine/wire/gre-proto'
-import { ClientMessageType } from '@engine/generated/gre'
+import { ClientMessageType, PlayerStatus } from '@engine/generated/gre'
 import { RemoteMatchSource } from '@engine/runtime/remote-match-source'
 import { greStore } from '@engine/runtime/gre-store'
+import { liveMatchMarkers } from '@engine/runtime/browser-match-marker'
+import * as analytics from '@shared/observability/analytics'
 import { featureGates } from '@shared/release/feature-gates'
 import { BrowserDeckRejected } from '@engine/worker/browser-engine'
 import { HostJournal } from '@engine/worker/host-journal'
-import { localStore } from '@shared/browser-storage'
+import { localStore, sessionStore } from '@shared/browser-storage'
 import { createLobby } from '@contract/table-lobby'
 import { loadHost, storeHost } from './owned-save'
 import { OwnedLink } from './owned-link'
@@ -237,6 +239,70 @@ test('the host deals to the seats people hold and invites each as their own play
   await settle()
   expect(engine.calls).toEqual(['receive 3'])
 })
+
+test.each(['host', 'guest', 'pod guest'] as const)(
+  '%s sends page exit with a note but does not save a solo resume',
+  async (who) => {
+    const events = spyOn(analytics, 'trackBrowserLifecycle').mockImplementation(() => {})
+    Object.defineProperty(greStore, 'isBrowserBoardReady', { configurable: true, get: () => true })
+    const info = spyOn(greStore, 'matchExitState').mockReturnValue({
+      turn: 6,
+      waitingOn: 'opponent',
+      idleMs: 8_000,
+      prompt: 'none',
+      hadFirstAction: false,
+    })
+    const format = who === 'pod guest' ? 'draft' : 'commander'
+    const role = who === 'host' ? 'host' : 'guest'
+    let attempt: string | undefined
+    try {
+      if (who === 'host') {
+        await hosting()
+      } else {
+        room =
+          who === 'pod guest'
+            ? TableRoom.forPod('b'.repeat(32), 'draft-test-page')
+            : new TableRoom('b'.repeat(32), 2)
+        room.open()
+        const socket = RelaySocket.opened[0]!
+        const state = { ...playing(3), format }
+        if (format === 'draft') {
+          state.seats[3] = closed(4)
+        }
+        socket.say({ type: 'table', table: state })
+        socket.pass(1, { kind: 'play', game: 1, player: 2, format, matchId: 'match' })
+      }
+      const match = greStore.currentMatchId
+      const marker = liveMatchMarkers.read().find(({ matchId }) => matchId === match)
+      attempt = marker?.attemptId
+      expect(marker).toMatchObject({
+        gameType: format,
+        tableRole: role,
+        tableSize: format === 'draft' ? 2 : 3,
+        note: { turn: 6, waitingOn: 'opponent' },
+      })
+      expect(sessionStore.getItem('forge:gre:lastMatchConfig')).toBeNull()
+
+      room!.dispose(true)
+      expect(events).toHaveBeenCalledWith(
+        'page-exit',
+        expect.objectContaining({ tableRole: role, gameType: format }),
+        expect.objectContaining({ via: 'pagehide', turn: 6, idleMs: 8_000 }),
+      )
+      expect(liveMatchMarkers.read().find(({ attemptId }) => attemptId === attempt)).toMatchObject({
+        gone: true,
+        note: { turn: 6 },
+      })
+    } finally {
+      if (attempt) {
+        localStore.removeItem(`forge:gre:liveMatches:${attempt}`)
+      }
+      info.mockRestore()
+      Reflect.deleteProperty(greStore, 'isBrowserBoardReady')
+      events.mockRestore()
+    }
+  },
+)
 
 test("the host records the whole table's game without a name, and the guests' answers in order", async () => {
   const { socket, engine } = await hosting(
@@ -624,13 +690,32 @@ test('a guest joins as the player the host names, and again after a dropped conn
   again.pass(1, play)
   expect(room.snapshot().link).toBe('open')
   expect(room.snapshot().gameKey).not.toBe(first.gameKey)
+  expect(liveMatchMarkers.read().find(({ matchId }) => matchId === 'match')).toMatchObject({
+    tableRole: 'guest',
+    reclaimedAt: expect.any(Number),
+  })
 
   // The table ends under the board, which stays until this person closes it.
   again.drop(TABLE_CLOSE.hostLeft)
   expect(room.snapshot()).toMatchObject({ screen: 'game', link: 'over', end: 'hostLeft' })
+  expect(liveMatchMarkers.read().find(({ matchId }) => matchId === 'match')).toBeUndefined()
   expect(greStore['matchId']).toBe('match')
   room.backToTable()
   expect(room.snapshot()).toMatchObject({ screen: 'lobby', link: 'over', end: 'hostLeft' })
+})
+
+test('a guest who is out no longer has an unfinished page note', () => {
+  room = new TableRoom('b'.repeat(32), 2)
+  room.open()
+  const socket = RelaySocket.opened[0]!
+  socket.say({ type: 'table', table: playing(3) })
+  socket.pass(1, { kind: 'play', game: 1, player: 2, format: 'commander', matchId: 'guest-out' })
+  const guestNote = () => liveMatchMarkers.read().find(({ matchId }) => matchId === 'guest-out')
+  expect(guestNote()).toBeDefined()
+  greStore['state'].tables.players.set(2, { systemSeatNumber: 2, status: PlayerStatus.Removed })
+  room['watchGame']()
+  expect(greStore.gameOver).toBe(false)
+  expect(guestNote()).toBeUndefined()
 })
 
 test("the host's page fixes the feature gates of a table's game before its engine deals", async () => {

@@ -14,6 +14,39 @@ const countLoads = (page: Page) =>
   )
 const loads = (page: Page) => page.evaluate(() => Number(sessionStorage.getItem('test:loads')))
 
+async function endPage(page: Page): Promise<boolean> {
+  // Page.crash works on desktop macOS but did not signal on Linux CI.
+  if (process.platform === 'darwin') {
+    const cdp = await page.context().newCDPSession(page)
+    const crashed = page.waitForEvent('crash')
+    void cdp.send('Page.crash').catch(() => {})
+    await crashed
+    return true
+  }
+  await page.route('**/test-closed', (route) =>
+    route.fulfill({ contentType: 'text/html', body: '<!doctype html>' }),
+  )
+  await page.goto('/test-closed')
+  return false
+}
+
+async function lossOnLoad(page: Page): Promise<unknown> {
+  await page.route('**/test-lost-note', (route) => route.fulfill({ status: 204 }))
+  await page.addInitScript(() => {
+    window.umami = {
+      identify() {},
+      track(name, data) {
+        if (name === 'browser-lifecycle' && data?.['stage'] === 'lost') {
+          void fetch('/test-lost-note', { method: 'POST', body: JSON.stringify(data) })
+        }
+      },
+    }
+  })
+  const report = page.waitForRequest('**/test-lost-note')
+  await page.goto('/play')
+  return (await report).postDataJSON()
+}
+
 test('the next page reports the live board’s last note', async ({ page, context, browserName }) => {
   test.skip(browserName !== 'chromium', 'This fixture uses Chromium phone controls and CDP')
   test.setTimeout(45_000)
@@ -110,36 +143,9 @@ test('the next page reports the live board’s last note', async ({ page, contex
   await zoom.click()
   await expect.poll(note).toMatchObject({ zoomed: true })
 
-  // Page.crash reliably signals on desktop macOS but never signalled in Linux CI.
-  // CI still proves the same session, storage and reporting seam through a normal pagehide.
-  const crash = process.platform === 'darwin'
-  if (crash) {
-    const cdp = await context.newCDPSession(page)
-    const crashed = page.waitForEvent('crash')
-    void cdp.send('Page.crash').catch(() => {})
-    await crashed
-  } else {
-    await page.route('**/test-closed', (route) =>
-      route.fulfill({ contentType: 'text/html', body: '<!doctype html>' }),
-    )
-    await page.goto('/test-closed')
-  }
-
+  const crash = await endPage(page)
   const next = await context.newPage()
-  const report = next.waitForRequest('**/test-lost-note')
-  await next.route('**/test-lost-note', (route) => route.fulfill({ status: 204 }))
-  await next.addInitScript(() => {
-    window.umami = {
-      identify() {},
-      track(name, data) {
-        if (name === 'browser-lifecycle' && data?.['stage'] === 'lost') {
-          void fetch('/test-lost-note', { method: 'POST', body: JSON.stringify(data) })
-        }
-      },
-    }
-  })
-  await next.goto('/play')
-  expect((await report).postDataJSON()).toMatchObject({
+  expect(await lossOnLoad(next)).toMatchObject({
     stage: 'lost',
     pagehide: !crash,
     turn: 8,
@@ -154,6 +160,63 @@ test('the next page reports the live board’s last note', async ({ page, contex
   expect(await next.evaluate(() => localStorage.getItem('test:pagehide'))).toBe(
     crash ? null : 'yes',
   )
+})
+
+test('a table host note is not lost until the owned host lock is released', async ({
+  page,
+  context,
+  browserName,
+}) => {
+  test.skip(browserName !== 'chromium', 'The renderer crash path needs CDP')
+  await context.route(
+    (url) => url.pathname.startsWith('/api/'),
+    (route) => route.fulfill({ status: 204 }),
+  )
+  await context.route('**/browser-engine/release.json', (route) => route.abort())
+  await page.goto('/play')
+  await page.evaluate(async () => {
+    const markerPath = '/src/engine/runtime/browser-match-marker.ts'
+    const tablePath = '/src/features/table/owned-save.ts'
+    const { liveMatchMarkers } = await import(markerPath)
+    const { ownedHostLock } = await import(tablePath)
+    await new Promise<void>((ready) => {
+      void navigator.locks.request(ownedHostLock('fixture-code'), () => {
+        liveMatchMarkers.set(
+          {
+            attemptId: 'fixture-host',
+            matchId: 'fixture-journal',
+            gameType: 'commander',
+            tableRole: 'host',
+            tableSize: 4,
+            ownedHost: true,
+          },
+          { read: () => ({ turn: 6 }), subscribe: () => () => {} },
+        )
+        ready()
+        return new Promise(() => {})
+      })
+    })
+  })
+  const observer = await context.newPage()
+  await observer.goto('/play')
+  expect(
+    await observer.evaluate(async () => {
+      const markerPath = '/src/engine/runtime/browser-match-marker.ts'
+      const tablePath = '/src/features/table/owned-save.ts'
+      const { liveMatchMarkers } = await import(markerPath)
+      const { noLocalTableHost } = await import(tablePath)
+      await liveMatchMarkers.reportLost({}, async () => undefined, undefined, noLocalTableHost)
+      return liveMatchMarkers.read()
+    }),
+  ).toMatchObject([{ attemptId: 'fixture-host' }])
+  await observer.close()
+
+  const crash = await endPage(page)
+  const next = await context.newPage()
+  const event = await lossOnLoad(next)
+  expect(event).toMatchObject({ table_role: 'host', table_size: 4, pagehide: !crash, turn: 6 })
+  expect(JSON.stringify(event)).not.toContain('fixture-code')
+  expect(JSON.stringify(event)).not.toContain('fixture-journal')
 })
 
 test('a move takes the new release once, on the chosen page, with history intact', async ({

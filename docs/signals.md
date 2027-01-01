@@ -119,7 +119,8 @@ every field; the server drops a message with anything else in it.
   running at End Match.
 - `game.vanished`: the browser killed the page during a game, mostly for memory, and the tab came
   back. A tab that never returns is not counted, nor is a table's game or a linked
-  position, which the browser keeps no mark of. The game is usually still
+  position. Table pages have a separate lifecycle note in the same product analytics
+  event as solo pages; it never feeds this health message or its alert. The game is usually still
   there to resume, so this is no `game.failed`.
 
 `gate_<name>` in `game.ready`, `game.failed`, `game.slow`, `game.ended` and `game.vanished` is a
