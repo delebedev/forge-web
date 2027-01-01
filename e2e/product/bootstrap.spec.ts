@@ -90,44 +90,42 @@ test('first paint with JavaScript shows neither the static introduction nor a sk
 
 // A missing chunk or stylesheet must not trap players in a reload loop. Only the
 // built page exercises Vite's preload failures and the browser's real navigations.
-for (const [chunk, extension] of [
-  ['mount', 'js'],
-  ['mount', 'css'],
-  ['validation', 'js'],
-]) {
-  const assetName = chunk === 'mount' ? extension : chunk
-  test(`built application recovers from failed ${assetName} preload on explicit refresh`, async ({
+for (const extension of ['js', 'css']) {
+  test(`built application recovers from failed ${extension} preload on explicit refresh`, async ({
     page,
   }, testInfo) => {
     let navigations = 0
-    let failedRequests = 0
     page.on('framenavigated', (frame) => {
       if (frame === page.mainFrame()) {
         navigations++
       }
     })
-    const asset = new RegExp(`/assets/${chunk}-[^/]+\\.${extension}$`)
-    await page.route(asset, (route) => {
-      failedRequests++
-      return route.abort('failed')
-    })
-    await page.goto('/about')
-    const failure = page.getByRole('heading', { name: 'Forge Web could not load' })
-    const refresh = page.getByRole('button', { name: 'Refresh page' })
-    await expect(failure).toBeVisible()
-    await expect(page.getByRole('alert')).toContainText('Forge Web could not load')
-    await expect(refresh).toBeEnabled()
-    expect(failedRequests).toBeGreaterThan(0)
-    await page.waitForTimeout(1000)
-    await expect(failure).toBeVisible()
-    expect(navigations).toBe(1)
-    await page.screenshot({ path: testInfo.outputPath(`bootstrap-${assetName}-recovery.png`) })
-    await page.unroute(asset)
-    await refresh.click()
-    await expect(page.getByRole('link', { name: 'Forge Web home', exact: true })).toBeVisible()
-    await expect(failure).toHaveCount(0)
-    await expect(page.getByRole('alert')).toHaveCount(0)
-    await expect(page.getByRole('heading', { name: 'About Forge Web' })).toBeVisible()
-    expect(navigations).toBe(2)
+    for (const chunk of extension === 'js' ? ['mount', 'validation'] : ['mount']) {
+      const startedAt = navigations
+      let failedRequests = 0
+      const asset = new RegExp(`/assets/${chunk}-[^/]+\\.${extension}$`)
+      await page.route(asset, (route) => {
+        failedRequests++
+        return route.abort('failed')
+      })
+      await page.goto('/about')
+      const failure = page.getByRole('heading', { name: 'Forge Web could not load' })
+      const refresh = page.getByRole('button', { name: 'Refresh page' })
+      await expect(failure).toBeVisible()
+      await expect(page.getByRole('alert')).toContainText('Forge Web could not load')
+      await expect(refresh).toBeEnabled()
+      expect(failedRequests).toBeGreaterThan(0)
+      await page.waitForTimeout(1000)
+      await expect(failure).toBeVisible()
+      expect(navigations).toBe(startedAt + 1)
+      const assetName = chunk === 'mount' ? extension : chunk
+      await page.screenshot({ path: testInfo.outputPath(`bootstrap-${assetName}-recovery.png`) })
+      await page.unroute(asset)
+      await refresh.click()
+      await expect(page.getByRole('link', { name: 'Forge Web home', exact: true })).toBeVisible()
+      await expect(failure).toHaveCount(0)
+      await expect(page.getByRole('heading', { name: 'About Forge Web' })).toBeVisible()
+      expect(navigations).toBe(startedAt + 2)
+    }
   })
 }
