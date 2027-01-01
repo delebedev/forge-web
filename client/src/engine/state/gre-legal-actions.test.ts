@@ -855,6 +855,26 @@ test('a keyword that an effect gives a card is named, with the price of its own 
   }
 })
 
+test('a granted cast keyword uses its title even without a base ID', () => {
+  const ability = {
+    text: 'Return a tapped creature you control to its owner’s hand.',
+    keyword: 'Web-slinging {G}{W}{U}',
+    keywordTitle: 'Web-slinging',
+  }
+  const [offer] = deriveLegalActions(
+    [{ actionType: ActionType.Cast, instanceId: 10, grpId: 90, alternativeGrpId: 500 }],
+    emptyTables(),
+    new Map([
+      [90, { grpId: 90, name: 'Creature' }],
+      [91, { grpId: 91, name: 'Amazing Spider-Man', abilities: { 500: ability } }],
+    ]),
+  )
+  expect(offer).toMatchObject({
+    label: 'Cast Creature (Web-slinging)',
+    alternativeKeyword: 'web_slinging',
+  })
+})
+
 test('older cast grants with a combined description preserve the whole text', () => {
   const ability = { text: 'Flashback {2}{U}', keyword: 'Flashback {2}{U}' }
   const [offer] = deriveLegalActions(

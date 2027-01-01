@@ -153,7 +153,7 @@ test('Venture chooses catalog dungeon and room IDs through the existing SelectN 
         grpId: 78769,
         name: 'Lost Mine of Phandelver',
         abilities: {
-          146074: { text: 'Goblin Lair — Create a Goblin token.' },
+          146074: { text: 'Goblin Lair — Create a Goblin token.', roomName: 'Goblin Lair' },
         },
       },
     ],

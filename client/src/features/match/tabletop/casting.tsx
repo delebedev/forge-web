@@ -69,8 +69,7 @@ type Version = {
   delta?: string
   /** What allows this cast, when no keyword names it. */
   reason?: string
-  /** Shown on what can't be chosen; true for a plain "Unavailable". */
-  unavailable?: boolean | string
+  unavailable?: boolean
   selected?: boolean
   choose: () => void
 }
@@ -453,11 +452,7 @@ export function CastSheet({
                   <div className="cast-face">
                     <ComposedCardBody card={face} showFaceRules />
                   </div>
-                  {unavailable && (
-                    <span className="unavailable">
-                      {unavailable === true ? 'Unavailable' : unavailable}
-                    </span>
-                  )}
+                  {unavailable && <span className="unavailable">Unavailable</span>}
                 </button>
                 {draft?.repeatsAllowed && (
                   <Stepper
