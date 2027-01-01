@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, expect, jest, test } from 'bun:test'
+import { BOARD_VIEW_DEFAULTS } from '@features/match/board/board-view'
 import { midgameBoard } from '../catalogue/fixtures'
+import { createTable } from './engine'
 import type { MotionFrame } from './motion'
 import { createPlayback, recapControl, type RecapNotice } from './playback'
 import { project, type Scene } from './projection'
@@ -91,6 +93,45 @@ function table() {
   }
   return { said, notices, anchors, buttonBounds, drawn, playback, show }
 }
+
+test.each([
+  ['live', {}],
+  ['replay', { replay: true }],
+  ['spectator', { spectator: true }],
+] as const)('%s boards only announce a cast and turn changes in live play', (mode, frame) => {
+  jest.useFakeTimers()
+  try {
+    const { said, playback, drawn } = table()
+    const renderer = createTable()
+    const cast = midgameBoard()
+    const before = { ...cast, stack: [], stackCount: 0 }
+    const publish = (board: typeof cast) => {
+      playback.stage({ ...motion })
+      playback.present(renderer.update({ board, view: BOARD_VIEW_DEFAULTS, ...frame }))
+      jest.runAllTimers()
+    }
+    publish(before)
+    publish(cast)
+    publish({ ...before, turnNumber: 7, activeSeatId: before.opponentSeatId })
+    publish({ ...before, turnNumber: 8, activeSeatId: before.viewerSeatId })
+    expect(drawn.map((scene) => scene.turn)).toEqual([6, 6, 7, 8])
+    expect(said).toEqual(
+      mode === 'live'
+        ? [
+            'Opponent casts Opt',
+            undefined,
+            'Opponent’s turn · 7',
+            undefined,
+            'Your turn · 8',
+            undefined,
+          ]
+        : [],
+    )
+    playback.reset()
+  } finally {
+    jest.useRealTimers()
+  }
+})
 
 test('a land announced before its name has loaded is named once it has', () => {
   const { said, playback, show } = table()

@@ -111,6 +111,10 @@ typed, deterministic, and local to the catalogue. Update the relevant story in
 the same change as its component. Consolidate superseded variants and leave
 test-only cases in focused tests when they add no useful visual example.
 
+Assert settled content, layout, focus and accessible state without fixed sleeps.
+Test motion decisions at their source. If browser playback itself matters,
+observe it before the action or drive its clock instead of sampling mid-flight.
+
 ## Run a focused check against a running preview
 
 Start `bun run storybook`, then use the URL it prints. The runner reuses that

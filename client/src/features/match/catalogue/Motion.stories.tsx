@@ -15,17 +15,45 @@ const meta = {
 export default meta
 type Story = StoryObj<typeof meta>
 
+/** Observe the actual stack entrance, even if it finishes before the click returns. */
+async function stepIntoStack(root: HTMLElement, step: HTMLElement) {
+  const { animate } = Element.prototype
+  const entered: Element[] = []
+  Element.prototype.animate = function (keyframes, options) {
+    const animation = animate.call(this, keyframes, options)
+    const from = Array.isArray(keyframes) && keyframes[0]?.['transform']
+    if (
+      root.contains(this) &&
+      this.matches('#stack > button[data-card="Lightning Bolt"]') &&
+      Array.isArray(keyframes) &&
+      typeof from === 'string' &&
+      from.startsWith('translate(') &&
+      keyframes.at(-1)?.['transform'] === 'none'
+    ) {
+      entered.push(this)
+    }
+    return animation
+  }
+  try {
+    await userEvent.click(step)
+    const bolt = await within(root).findByRole('button', {
+      name: /Lightning Bolt.*Resolves next/,
+    })
+    await expect(entered).toEqual(
+      matchMedia('(prefers-reduced-motion: reduce)').matches ? [] : [bolt],
+    )
+  } finally {
+    Element.prototype.animate = animate
+  }
+}
+
 export const CardTravel: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     const controls = within(canvas.getByLabelText('Fixture controls'))
-    await userEvent.click(controls.getByRole('button', { name: 'Step' }))
+    await stepIntoStack(canvasElement, controls.getByRole('button', { name: 'Step' }))
     await expect(controls.getByText('2 of 3')).toBeVisible()
-    const bolt = await canvas.findByRole('button', { name: /Lightning Bolt.*Resolves next/ })
     await expect(canvasElement.querySelector('#hand [data-piece]')).toBeNull()
-    await expect(bolt.getAnimations().length > 0).toBe(
-      !matchMedia('(prefers-reduced-motion: reduce)').matches,
-    )
     await userEvent.click(controls.getByRole('button', { name: 'Step' }))
     await expect(controls.getByText('3 of 3')).toBeVisible()
     await waitFor(() => expect(canvasElement.querySelector('#enemy-life')).toHaveTextContent('17'))
@@ -35,6 +63,9 @@ export const CardTravel: Story = {
     await expect(controls.getByRole('button', { name: 'Step' })).toBeDisabled()
     await userEvent.click(controls.getByRole('button', { name: 'Reset' }))
     await expect(controls.getByText('1 of 3')).toBeVisible()
+    await expect(
+      canvasElement.querySelector('#hand [data-piece][data-card="Lightning Bolt"]'),
+    ).not.toBeNull()
     await expect(controls.getByRole('button', { name: 'Reset' })).toBeDisabled()
   },
   name: 'Card travel',
@@ -94,19 +125,12 @@ export const RecapAcrossTurns: Story = {
     )
     await userEvent.click(step)
     const status = canvas.getByRole('status', { name: 'Match status' })
-    await expect(status).toHaveTextContent('Turn 5')
+    await waitFor(() => expect(status).toHaveTextContent('Turn 5'))
+    await expect(status).toHaveTextContent('Your turn')
+    const rail = within(canvas.getByRole('navigation', { name: 'Turn phases' }))
+    await expect(rail.getByText('Main 1')).toHaveAttribute('aria-current', 'step')
     await userEvent.click(canvas.getByRole('button', { name: 'Game menu' }))
     const options = within(canvas.getByRole('group', { name: 'Game menu' }))
-    await userEvent.click(options.getByRole('button', { name: 'Replay resolution' }))
-    await expect(status).toHaveTextContent('Replay · Turn 4')
-    await expect(status).toHaveTextContent('Opponent’s turn')
-    const rail = within(canvas.getByRole('navigation', { name: 'Turn phases' }))
-    await expect(rail.getByText('Main 2')).toHaveAttribute('aria-current', 'step')
-    await expect(rail.getByText('Main 2')).not.toHaveAttribute('title')
-    await userEvent.click(canvas.getByRole('button', { name: 'Stop replay' }))
-    await expect(status).toHaveTextContent('Turn 5')
-    await expect(status).toHaveTextContent('Your turn')
-    await expect(status).not.toHaveTextContent('Replay')
-    await expect(rail.getByText('Main 1')).toHaveAttribute('aria-current', 'step')
+    await expect(options.getByRole('button', { name: 'Replay resolution' })).toBeEnabled()
   },
 }

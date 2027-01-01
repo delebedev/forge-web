@@ -195,10 +195,9 @@ export const Midgame: Story = {
 }
 
 async function opponentCast(root: HTMLElement) {
-  const notice = root.querySelector('#announcement')
-  await waitFor(() => expect(notice).toHaveTextContent('Opponent casts Opt'))
-  await expect(notice).toHaveStyle({ clipPath: 'inset(50%)' })
-  await expect(root.querySelector('#stack button')).toHaveAccessibleName(/Resolves next.*Opponent/)
+  const spell = await within(root).findByRole('button', { name: /Opt.*Resolves next.*Opponent/ })
+  await waitFor(() => expect(spell).toBeVisible())
+  return spell
 }
 function menuStory(item?: string, section?: string, ready = false): Story {
   return {
@@ -248,7 +247,9 @@ export const ThisDevice: Story = menuStory('Settings', 'This device')
 export const OfflineReady: Story = menuStory('Settings', 'This device', true)
 export const OpponentPlay: Story = {
   parameters: { modes: { reducedMotion } },
-  play: async ({ canvasElement }) => opponentCast(canvasElement),
+  play: async ({ canvasElement }) => {
+    await opponentCast(canvasElement)
+  },
 }
 export const OpponentPlayGivesWay: Story = {
   play: async ({ canvasElement: root }) => {
@@ -258,19 +259,16 @@ export const OpponentPlayGivesWay: Story = {
       expect(root.querySelector('[data-hand-face="Lightning Bolt"][data-lifted]')).toBeVisible(),
     )
     await expect(root.querySelector('#preview')).toHaveAttribute('aria-hidden', 'true')
-    await waitFor(() => expect(root.querySelector('#announcement')).not.toBeVisible(), {
-      timeout: 2000,
-    })
     await expect(root.querySelector('#stack')).toHaveTextContent('Opt')
   },
 }
 export const OpponentPlayHolds: Story = {
   play: async ({ canvasElement: root }) => {
-    await opponentCast(root)
+    const spell = await opponentCast(root)
     await waitFor(() => expect(root.querySelector('#announcement')).not.toBeVisible(), {
       timeout: 2000,
     })
-    await expect(root.querySelector('#stack button')).toBeVisible()
+    await expect(spell).toBeVisible()
     await expect(root.querySelector('#confirm')).toBeEnabled()
   },
 }
@@ -281,8 +279,6 @@ export const OpponentPlayInReplay: Story = {
     await waitFor(() =>
       expect(canvas.getByRole('complementary', { name: 'Stack' })).toHaveTextContent('Opt'),
     )
-    await new Promise((resolve) => setTimeout(resolve, 300))
-    await expect(canvasElement.querySelector('#announcement')).not.toBeVisible()
   },
   parameters: {
     controls: { disable: true },
@@ -303,8 +299,6 @@ export const OpponentPlayWhileSpectating: Story = {
     await waitFor(() =>
       expect(canvas.getByRole('complementary', { name: 'Stack' })).toHaveTextContent('Opt'),
     )
-    await new Promise((resolve) => setTimeout(resolve, 300))
-    await expect(canvasElement.querySelector('#announcement')).not.toBeVisible()
   },
   parameters: { controls: { disable: true } },
 }
@@ -607,33 +601,21 @@ function TurnStartStory({
 
 export const TurnStart: Story = {
   render: (args) => <TurnStartStory onLegalAction={args.onLegalAction} />,
-
-  play: async ({ canvasElement: root }) => {
-    const banner = root.querySelector('#announcement')
-    await waitFor(() => expect(banner).toHaveTextContent('Your turn · 6'))
-    await expect(getComputedStyle(banner!).pointerEvents).toBe('none')
-    await waitFor(() => expect(banner).not.toBeVisible(), { timeout: 2000 })
+  play: async ({ canvasElement }) => {
+    await expectTurn(canvasElement, 6, 'Your turn')
   },
   parameters: { modes: { reducedMotion } },
 }
 export const OpponentTurnStart: Story = {
   render: (args) => <TurnStartStory onLegalAction={args.onLegalAction} opponent />,
   play: async ({ canvasElement }) => {
-    const banner = canvasElement.querySelector('#announcement')
-    await waitFor(() => expect(banner).toHaveTextContent('Opponent’s turn · 7'))
-    await expect(banner).toBeVisible()
+    await expectTurn(canvasElement, 7, 'Opponent’s turn')
   },
 }
 export const TurnStartInReplay: Story = {
   render: (args) => <TurnStartStory onLegalAction={args.onLegalAction} replay />,
   play: async ({ canvasElement }) => {
-    await waitFor(() =>
-      expect(within(canvasElement).getAllByText('Turn 6', { exact: false }).length).toBeGreaterThan(
-        0,
-      ),
-    )
-    await new Promise((resolve) => setTimeout(resolve, 300))
-    await expect(canvasElement.querySelector('#announcement')).not.toBeVisible()
+    await expectTurn(canvasElement, 6, 'Your turn')
   },
   parameters: {
     controls: { disable: true },
@@ -644,4 +626,13 @@ export const TurnStartInReplay: Story = {
       },
     },
   },
+}
+
+async function expectTurn(root: HTMLElement, turn: number, side: string) {
+  const canvas = within(root)
+  const status = canvas.getByRole('status', { name: 'Match status' })
+  await waitFor(() => expect(status).toHaveTextContent(`Turn ${turn}`))
+  await expect(status).toHaveTextContent(side)
+  const phases = canvas.getByRole('navigation', { name: 'Turn phases' })
+  await expect(phases.querySelector('[aria-current="step"]')).toBeVisible()
 }
