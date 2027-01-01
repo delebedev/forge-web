@@ -466,6 +466,9 @@ export type AbilityMeta = {
   baseId?: number | null
   text: string
   modalChildGrpIds?: number[]
+  /** Printed mana ability costs. The mana fee comes from the current offer. */
+  tapsSource?: boolean
+  otherActivationCost?: string
   manaCost?: string | null
   keyword?: string | null
 }

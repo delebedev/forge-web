@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test'
+import { cardView } from './gre-card-view'
 import type { GreTables } from './gre-tables'
 import {
   deriveLegalActions,
@@ -562,6 +563,47 @@ test('separate single-color mana offers keep exact identities and distinguish co
   ])
   expect(deriveLegalActions(actions, emptyTables(), meaningful)[0]!.label).toBe(
     'Prairie Stream — Add {W}. (White)',
+  )
+})
+
+test('printed mana costs follow the ability ID through reversed offers', () => {
+  const meta = new Map<number, CardMeta>([
+    [
+      10,
+      {
+        grpId: 10,
+        name: 'Heart of Ramos',
+        abilities: {
+          401: { text: 'Add {R}.', tapsSource: true },
+          402: { text: 'Add {R}.', otherActivationCost: 'Sacrifice this permanent' },
+        },
+      },
+    ],
+  ])
+  const permanent = { instanceId: 100, grpId: 10 }
+  const activation = (abilityGrpId: number) =>
+    cardView(
+      permanent,
+      [{ ...permanent, actionType: ActionType.ActivateMana, abilityGrpId }],
+      meta,
+      undefined,
+      ZoneType.Battlefield,
+    )
+  expect(activation(401)?.tapForMana).toBe(true)
+  expect(activation(402)?.tapForMana).toBeUndefined()
+  const actions = [402, 401].map((abilityGrpId) => ({
+    actionType: ActionType.ActivateMana,
+    instanceId: 100,
+    grpId: 10,
+    abilityGrpId,
+  }))
+  const views = deriveLegalActions(actions, emptyTables(), meta)
+  expect(views.map((a) => [a.abilityGrpId, a.label])).toEqual([
+    [402, 'Heart of Ramos — Sacrifice this permanent: Add {R}.'],
+    [401, 'Heart of Ramos — {T}: Add {R}.'],
+  ])
+  expect(views.map(legalActionKey)).toEqual(
+    deriveLegalActions(actions, emptyTables(), new Map()).map(legalActionKey),
   )
 })
 

@@ -2,6 +2,16 @@ import { httpCardMeta } from '@shared/api/http-test-fixtures'
 import { expect, test } from 'bun:test'
 import { parseGreCardMeta } from './gre-card-meta'
 
+test('a combined tap and sacrifice cost survives card metadata decoding', () => {
+  const ability = {
+    text: 'Add one mana of any color.',
+    tapsSource: true,
+    otherActivationCost: 'Sacrifice this token',
+  }
+  const meta = parseGreCardMeta({ 42: { abilities: { 7: ability } } })
+  expect(meta.get(42)?.abilities?.[7]).toMatchObject(ability)
+})
+
 test('card metadata parses localized ability presentation', () => {
   const metadata = parseGreCardMeta({
     42: httpCardMeta(42, {

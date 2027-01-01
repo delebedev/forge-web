@@ -25,6 +25,18 @@ class CardProjectorTest {
     }
 
     @Test
+    fun `mana offers carry their own printed source costs even with identical effects`() {
+        fun abilities(name: String) = cards.cardPresentation(assertNotNull(cards.findGrpIdByName(name)), true).abilities.values
+
+        val heart = abilities("Heart of Ramos")
+        assertEquals(listOf("Add {R}.", "Add {R}."), heart.map { it.text })
+        assertTrue(heart.single { it.tapsSource }.otherActivationCost == null)
+        assertEquals("Sacrifice this permanent", heart.single { !it.tapsSource }.otherActivationCost)
+        assertTrue(abilities("Forest").any { it.tapsSource })
+        assertTrue(abilities("Rain of Filth").any { it.otherActivationCost == "Sacrifice this permanent" })
+    }
+
+    @Test
     fun `alternative cost rows retain their base even without localized keyword text`() {
         val id = assertNotNull(cards.findGrpIdByName("Path of Peril"))
         val cleave = assertNotNull(cards.findKeywordAbilityGrpId(id, KeywordAbilityIds.CLEAVE))

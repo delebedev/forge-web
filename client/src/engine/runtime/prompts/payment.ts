@@ -7,7 +7,6 @@ import {
   type Action,
   type GREToClientMessage,
 } from '@engine/generated/gre'
-import { printedTapCost } from '@engine/state/ability-text'
 import { manaColorLabel, manaRequirementsText } from '@engine/state/gre-labels'
 import { manaActionColors, selectManaAction } from '@engine/state/gre-legal-actions'
 import {
@@ -262,15 +261,15 @@ function manaCandidates(
     const abilityGrpId = action.abilityGrpId ?? 0
     const source = cardMeta.get(presentationGrpId(tables.objects.get(instanceId), tables))
     const card = abilityCard(abilityGrpId, source, cardMeta)
-    const text = card?.abilities?.[abilityGrpId]?.text.trim() ?? ''
-    // The game pays the ability's own mana, such as a Signet's {1}, from other sources.
+    const ability = card?.abilities?.[abilityGrpId]
     const price = manaRequirementsText(action.manaCost)
-    // Check the card's own activation separately from quoted abilities it grants.
-    const taps =
-      !text ||
-      text.split(':', 1)[0]!.includes('{T}') ||
-      printedTapCost(text, card?.rulesText) ||
-      printedTapCost(text, card?.rulesText?.replace(/["“”]/g, '\n'))
+    const verb = ability?.tapsSource ? 'Tap' : 'Use'
+    const sourceLabel = price
+      ? `Pay ${price} ${ability?.tapsSource ? 'and tap' : 'to use'} ${cardName}`
+      : ability?.otherActivationCost && !ability.tapsSource
+        ? cardName
+        : `${verb} ${cardName}`
+    const output = named ? ` for ${manaColorLabel(color).toLowerCase()}` : ''
     return {
       interactionKey,
       actionIndex,
@@ -279,7 +278,7 @@ function manaCandidates(
       grpId: action.grpId ?? 0,
       abilityGrpId,
       ...(several ? { manaColor: color } : {}),
-      name: `${price ? `Pay ${price} ${taps ? 'and tap' : 'to use'}` : 'Tap'} ${cardName}${named ? ` for ${manaColorLabel(color).toLowerCase()}` : ''}`,
+      name: [sourceLabel + output, ability?.otherActivationCost].filter(Boolean).join(' · '),
     }
   })
 }

@@ -24,7 +24,7 @@ import {
 } from './gre-tables'
 import type { GreTables } from './gre-tables'
 import { abilityCard, legalActionIdentityKey, legalActionKey } from './gre-view-types'
-import type { CardMeta, LegalAction, LegalActionIdentity } from './gre-view-types'
+import type { AbilityMeta, CardMeta, LegalAction, LegalActionIdentity } from './gre-view-types'
 
 export function deriveLegalActions(
   actions: Action[],
@@ -76,7 +76,11 @@ export function deriveLegalActions(
       actionType === ActionType.Activate || actionType === ActionType.ActivateMana
         ? abilityCard(abilityGrpId, meta, cardMeta)?.abilities?.[abilityGrpId]
         : undefined
-    const abilityText = isCast ? (keyword ? undefined : costAbility?.text) : activated?.text
+    const abilityText = isCast
+      ? keyword
+        ? undefined
+        : costAbility?.text
+      : activationText(activated)
     const colors = manaActionColors(action)
     const payWith = (action.autoTapSolution?.autoTapActions ?? [])
       .map((step) => step.instanceId ?? 0)
@@ -103,6 +107,14 @@ export function deriveLegalActions(
     const views = colors.length > 1 ? colors.map((manaColor) => ({ ...view, manaColor })) : [view]
     return views.map((offer) => ({ ...offer, label: actionLabel(offer) }))
   })
+}
+
+function activationText(ability?: AbilityMeta): string | undefined {
+  if (!ability?.text) {
+    return undefined
+  }
+  const cost = [ability.tapsSource && '{T}', ability.otherActivationCost].filter(Boolean).join(', ')
+  return cost ? `${cost}: ${ability.text}` : ability.text
 }
 
 /**

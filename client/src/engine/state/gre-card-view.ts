@@ -1,6 +1,6 @@
 import { artworkFrom } from '@shared/cards/card-artwork'
 import { enumName } from '@engine/wire/gre-proto'
-import { printedTapCost, stackAbilityRules } from './ability-text'
+import { stackAbilityRules } from './ability-text'
 import { forgeCounterTotals } from './counter-state'
 import { emblemCardView } from './emblem-projection'
 import {
@@ -22,6 +22,7 @@ import {
   presentationObject,
 } from './gre-tables'
 import type { GameObject, GreTables } from './gre-tables'
+import { abilityCard } from './gre-view-types'
 import type {
   CardFaceView,
   CardMeta,
@@ -66,8 +67,8 @@ export function cardView(
       ) {
         return false
       }
-      const effect = meta?.abilities?.[action.abilityGrpId]?.text.trim()
-      return printedTapCost(effect, meta?.rulesText)
+      const id = action.abilityGrpId
+      return abilityCard(id, meta, cardMeta)?.abilities?.[id]?.tapsSource
     })
   const colors = currentColors(described)
   const ability =
