@@ -306,7 +306,6 @@
       #near, .creature-lane:has(#blockers) { margin-right: 60% }
       [data-teammate] {
         width: 30%;
-        .seat b {display:none}
         .zone-piles:not(:empty) {--width:clamp(25px, 2.1vw, 36px)}
         .opponent-heading {column-gap:4px}
         @media (max-width: 1280px) {

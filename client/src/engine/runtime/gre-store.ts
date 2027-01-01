@@ -565,6 +565,7 @@ export class GreStore {
       motionGeneration: this.motionGeneration,
       silentNavigation: this.cursor.navigating,
       connected: this.connected,
+      lastScheme: this.gameLog.lastScheme(this.cardMeta, displayed.gameStateId),
       gameLog: this.gameLog.snapshot(this.cardMeta, displayed.gameStateId),
       ...this.actionNotice.view(this.state.turn.turnNumber, this.state),
       status: this.status,

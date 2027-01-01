@@ -991,7 +991,15 @@ test('a scheme stays readable after leaving command even when metadata arrives l
   ).toMatchObject([
     {
       text: 'Opponent sets The Test in motion.',
-      scheme: { name: 'The Test', rules: 'Draw a card.' },
     },
   ])
+  const cards = new Map([[905, { name: 'The Test', rulesText: 'Draw a card.' }]])
+  for (let id = 3; id <= GAME_LOG_LIMIT + 2; id++) {
+    log.append(initial, applyGsm(initial, { gameStateId: id, annotations: [cast] }), false)
+  }
+  expect(log.snapshot(cards)[0]?.id).toBe(1)
+  expect(log.lastScheme(cards)).toEqual({ name: 'The Test', rules: 'Draw a card.' })
+  expect(log.lastScheme(cards, 1)).toBeUndefined()
+  log.append(state, initial, true)
+  expect(log.lastScheme(cards)).toBeUndefined()
 })

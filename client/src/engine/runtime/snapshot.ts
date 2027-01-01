@@ -46,6 +46,7 @@ type OptionalBoardFields =
 export type BoardSnapshot = Omit<BoardProjection, 'players' | OptionalBoardFields> &
   Partial<Pick<BoardProjection, OptionalBoardFields>> & {
     gameLog?: GameLogEntry[]
+    lastScheme?: { name: string; rules?: string }
     /** Why the player's last action did not happen, when the engine says so. */
     actionNotice?: string | null
     /** Objects to mark as mana sources while `actionNotice` asks the player to tap them. */
