@@ -28,6 +28,7 @@ export class TablePageNote {
 
   private trace?: GameTrace
   private restore?: HostRestoreTrace
+  private readonly opened = performance.now()
   private readonly health: TableHealth
 
   constructor(health: TableHealth, markers = liveMatchMarkers) {
@@ -60,6 +61,7 @@ export class TablePageNote {
       seat,
       format,
       play,
+      hostRestoreRef,
       ...deal
     }: {
       matchId: string
@@ -70,6 +72,7 @@ export class TablePageNote {
       ownedHost?: true
       seat: number
       play: TableTraceMessage['play']
+      hostRestoreRef?: string
     },
     activeOperation: () => BrowserFailureOperation | null = () => null,
   ): void {
@@ -78,6 +81,9 @@ export class TablePageNote {
     }
     const facts = { ...deal, attemptId: this.health.attemptId }
     if (this.context?.attemptId === facts.attemptId) {
+      if (hostRestoreRef) {
+        this.trace?.returningToHost(hostRestoreRef)
+      }
       this.trace?.rejoining()
       this.markers.tableLinkReclaimed(facts.attemptId)
       return
@@ -111,6 +117,9 @@ export class TablePageNote {
         },
         greStore,
       )
+    if (hostRestoreRef) {
+      this.trace.returningToHost(hostRestoreRef, this.opened)
+    }
     this.trace.observe()
     this.markers.set(
       {

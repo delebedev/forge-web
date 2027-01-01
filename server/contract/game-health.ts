@@ -170,6 +170,7 @@ export const TableTraceSchema = z.strictObject({
     'restore-resumed',
     'restore-failed',
     'restore-unfinished',
+    'answer-processed',
     'relay-handover',
   ]),
   seq: z.number().int().min(1).max(10000),
@@ -207,6 +208,11 @@ export const TableTraceSchema = z.strictObject({
   replay_ms: ms.optional(),
   duration_ms: ms.optional(),
   saved_decision_reached: z.boolean().optional(),
+  guest_join: z.literal(true).optional(),
+  host_restore_ref: z.string().uuid().optional(),
+  answer_seat: z.number().int().min(2).max(8).optional(),
+  guest_return: z.enum(['same-page', 'fresh-page']).optional(),
+  guest_board_ms: ms.optional(),
   working_on: z
     .enum([
       'send',
@@ -386,6 +392,17 @@ export const GameHealthInputSchema = gameHealthInputs.refine((message) => {
       return false
     }
     if (restoring && message.role !== 'host') {
+      return false
+    }
+    if (
+      (message.guest_join && !restoring) ||
+      (message.stage === 'answer-processed' &&
+        (message.role !== 'host' || message.seat !== 1 ||
+          message.answer_seat === undefined || message.duration_ms === undefined)) ||
+      (message.host_restore_ref &&
+        (message.role !== 'guest' || !message.guest_return ||
+          !(message.stage === 'board' || message.stage === 'returned')))
+    ) {
       return false
     }
     if (message.role === 'solo') {

@@ -9,6 +9,8 @@ import { HostRestoreProgress } from '@engine/worker/host-restore-progress'
 export class HostRestoreTrace {
   readonly progress: HostRestoreProgress
   private readonly trace: GameTrace
+  private readonly started = performance.now()
+  private processedSeats = 0
   private identified = false
   private outcome?: 'resumed' | 'failed' | 'unfinished'
   private readonly invitees?: number
@@ -71,6 +73,7 @@ export class HostRestoreTrace {
     try {
       this.trace.restore(stage, {
         ...fields,
+        guest_join: true,
         via: this.via,
         expected_guests: this.invitees,
       })
@@ -81,5 +84,13 @@ export class HostRestoreTrace {
 
   get boardTrace() {
     return this.outcome === 'resumed' && this.identified ? this.trace : undefined
+  }
+
+  processed(player: number) {
+    const bit = 1 << (player - 1)
+    if (this.boardTrace && ((this.invitees ?? 0) & bit) && !(this.processedSeats & bit)) {
+      this.processedSeats |= bit
+      this.trace.firstProcessed(player, performance.now() - this.started)
+    }
   }
 }

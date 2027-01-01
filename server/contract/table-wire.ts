@@ -296,6 +296,8 @@ export const TablePeerSchema = z.discriminatedUnion('kind', [
     format: TableFormatSchema,
     matchId: z.string().min(1).max(120),
     receipts: z.literal(true).optional(),
+    /** Diagnostic only. It grants no access and has no effect on the board. */
+    hostRestoreRef: z.string().uuid().optional(),
   }),
   z.object({ kind: z.literal('receipt'), game: Game, answer: Game }),
   /** Guest to host: card details for these ids. */

@@ -50,6 +50,7 @@ export class GameTrace {
   private frame?: number
   private stalled = false
   private answer?: Pick<TableTraceMessage, 'answer_issue' | 'answer_wait_ms'>
+  private guestReturn?: { ref: string; freshFrom?: number; pending: boolean }
 
   constructor(context: Context, board: Board, identity = context.matchId) {
     this.context = context
@@ -88,6 +89,29 @@ export class GameTrace {
     }
   }
 
+  returningToHost(ref: string, freshFrom?: number) {
+    if (this.guestReturn?.ref !== ref) {
+      this.guestReturn = { ref, freshFrom, pending: true }
+      if (this.state === 'playing') {
+        // A replacement host may reach us before the old socket signals loss.
+        this.cancel()
+        this.state = 'rejoining'
+      }
+    }
+  }
+
+  private guestBoardRecovery(): Partial<TableTraceMessage> | undefined {
+    const recovery = this.guestReturn
+    if (recovery?.pending) {
+      recovery.pending = false
+      return {
+        host_restore_ref: recovery.ref,
+        guest_return: recovery.freshFrom === undefined ? 'same-page' : 'fresh-page',
+        guest_board_ms: recovery.freshFrom === undefined ? undefined : ms(performance.now() - recovery.freshFrom),
+      }
+    }
+  }
+
   observe() {
     if (
       this.state === 'offline' ||
@@ -101,11 +125,12 @@ export class GameTrace {
     }
     if (this.state !== 'playing') {
       this.state = 'playing'
+      const guest = this.guestBoardRecovery()
       if (this.disconnected !== undefined) {
-        this.tell('returned', ms(performance.now() - this.disconnected))
+        this.tell('returned', ms(performance.now() - this.disconnected), guest)
         this.disconnected = undefined
       } else {
-        this.tell('board')
+        this.tell('board', undefined, guest)
       }
     }
     // Coalesce changes before the next paint opportunity. A hidden page cancels the sample.
@@ -165,6 +190,10 @@ export class GameTrace {
     if (this.state !== 'stopped') {
       this.tell('relay-handover', undefined, { via })
     }
+  }
+
+  firstProcessed(player: number, duration: number) {
+    this.tell('answer-processed', undefined, { answer_seat: player, duration_ms: ms(duration) })
   }
 
   private tell(

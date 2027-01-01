@@ -194,6 +194,7 @@ export class TableRoom implements TableSession {
     if (hostLink !== this.hostLink) {
       this.hostLink = hostLink
       this.guest.unanswered()
+      this.pageNote.interrupted()
       rejoining = this.guest.game !== 0
     }
     if (link === 'retrying') {
@@ -375,6 +376,7 @@ export class TableRoom implements TableSession {
         play: this.link instanceof OwnedLink ? this.link.guestEntry : 'friends',
         seat: packet.player,
         tableSize: sizeOf(this.view.table)?.seats,
+        hostRestoreRef: packet.hostRestoreRef,
       })
       this.enterGame(packet.game)
     } else {
