@@ -2,6 +2,48 @@ import { artworkFields } from '@shared/cards/card-artwork'
 import { isRecord } from '@engine/state/gre-records'
 import type { CardMeta } from '@engine/state/gre-view-types'
 
+const RETRY_DELAYS_MS = [0, 1_000, 15_000]
+
+/** An empty catalog result is definitive; unavailable IDs did not get a result at all. */
+export type CardMetaAnswer =
+  | Map<number, CardMeta>
+  | {
+      cards: Map<number, CardMeta>
+      unavailable: number[]
+    }
+
+/** Show completed details promptly, with a small retry budget for what did not answer. */
+export async function retryCardMeta(
+  fetch: (ids: number[]) => Promise<CardMetaAnswer>,
+  ids: number[],
+  current: () => boolean,
+  receive: (cards: Map<number, CardMeta>) => void,
+) {
+  for (const delay of RETRY_DELAYS_MS) {
+    if (delay) {
+      await new Promise<void>((resolve) => setTimeout(resolve, delay))
+    }
+    if (!current()) {
+      return
+    }
+    const answer = await fetch(ids).catch(() => null)
+    if (!current()) {
+      return
+    }
+    if (answer instanceof Map) {
+      receive(answer)
+      return
+    }
+    if (answer) {
+      receive(answer.cards)
+      ids = answer.unavailable
+      if (!ids.length) {
+        return
+      }
+    }
+  }
+}
+
 /** Default for sources that carry no catalog, such as replays without embedded card metadata. */
 export async function noCardMeta(
   _grpIds: number[],

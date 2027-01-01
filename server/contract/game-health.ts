@@ -233,6 +233,14 @@ export type TableTraceMessage = z.infer<typeof TableTraceSchema>
 
 const gameHealthInputs = z.discriminatedUnion('event', [
   TableTraceSchema,
+  z.strictObject({
+    event: z.literal('game.catalog-timeout'),
+    ...browser,
+    role: z.enum(['solo', 'host']),
+    lookup_phase: z.enum(['queued', 'started', 'unknown']),
+    heartbeat: z.enum(['pending', 'responsive', 'not-started']),
+    play: z.enum(['advanced', 'stopped', 'unobserved']),
+  }),
   /** The board can be played, once per game; a resumed game sends none. */
   z.strictObject({
     event: z.literal('game.ready'),

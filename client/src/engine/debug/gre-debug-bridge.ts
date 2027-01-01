@@ -56,6 +56,7 @@ function playFlag(c: CardView): string | undefined {
 function handCard(c: CardView): GreDebugCard {
   return {
     iid: c.instanceId,
+    grpId: c.grpId,
     name: c.name,
     mana: c.manaCost || undefined,
     pt: c.powerToughness || undefined,

@@ -302,6 +302,11 @@ export const TablePeerSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('receipt'), game: Game, answer: Game }),
   /** Guest to host: card details for these ids. */
   z.object({ kind: z.literal('catalog'), id: Game, ids: z.array(Game).max(80) }),
-  z.object({ kind: z.literal('cards'), id: Game, cards: z.record(z.string(), z.unknown()) }),
+  z.object({
+    kind: z.literal('cards'),
+    id: Game,
+    cards: z.record(z.string(), z.unknown()),
+    unavailable: z.literal(true).optional(),
+  }),
 ])
 export type TablePeer = z.infer<typeof TablePeerSchema>

@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, spyOn, test } from 'bun:test'
+import { afterEach, beforeEach, expect, jest, spyOn, test } from 'bun:test'
 import {
   TABLE_CLOSE,
   type TableCommand,
@@ -10,6 +10,7 @@ import { decodeMessage } from '@engine/wire/gre-proto'
 import { ClientMessageType, PlayerStatus } from '@engine/generated/gre'
 import { RemoteMatchSource } from '@engine/runtime/remote-match-source'
 import { greStore } from '@engine/runtime/gre-store'
+import { retryCardMeta } from '@engine/runtime/gre-card-meta'
 import * as reporting from '@engine/runtime/game-health'
 import type { TableTraceMessage } from '@contract/game-health'
 import { liveMatchMarkers } from '@engine/runtime/browser-match-marker'
@@ -72,6 +73,7 @@ class FakeEngine implements HostEngine {
   seed = 0
   releaseId = 'engine-build'
   refuse?: Error
+  failCatalog = false
   /** Work the engine has not finished; a test settles it. */
   detaching = Promise.resolve()
   receiving = Promise.resolve()
@@ -98,7 +100,9 @@ class FakeEngine implements HostEngine {
       source: new RemoteMatchSource(() => undefined) as never,
       guestCardMeta: (player, ids) => {
         this.calls.push('catalog ' + player + ' ' + ids.join(','))
-        return Promise.resolve(new Map())
+        return this.failCatalog
+          ? Promise.reject(new Error('Lookup timed out'))
+          : Promise.resolve(new Map())
       },
       receiveGuest: (player, bytes) => {
         this.calls.push(`receive ${player}`)
@@ -377,6 +381,78 @@ test('the host scopes a catalog request to the guest player even when the seat d
   await settle()
   expect(engine.calls).toEqual(['catalog 2 250000032'])
   expect(to(socket, 3).at(-1)).toEqual({ kind: 'cards', id: 1, cards: {} })
+})
+
+test('a failed guest lookup still returns a reply so the request can be retired', async () => {
+  const { socket, engine } = await hosting()
+  engine.failCatalog = true
+  socket.pass(3, { kind: 'catalog', id: 1, ids: [250_000_032] })
+  await settle()
+  expect(to(socket, 3).at(-1)).toEqual({ kind: 'cards', id: 1, cards: {}, unavailable: true })
+  engine.failCatalog = false
+  socket.pass(3, { kind: 'catalog', id: 2, ids: [250_000_032] })
+  await settle()
+  expect(to(socket, 3).at(-1)).toEqual({ kind: 'cards', id: 2, cards: {} })
+})
+
+test('the guest keeps successful catalog pages and marks only the unavailable IDs for retry', async () => {
+  const connected = spyOn(greStore, 'connectSource')
+  jest.useFakeTimers()
+  try {
+    room = new TableRoom('g'.repeat(32))
+    room.open()
+    const socket = RelaySocket.opened[0]!
+    socket.say({ type: 'table', table: playing(3) })
+    socket.pass(1, {
+      kind: 'play',
+      game: 1,
+      player: 2,
+      format: 'commander',
+      matchId: 'browser-game',
+    })
+    const { fetchCardMeta } = connected.mock.calls[0]![1]
+    const ids = Array.from({ length: 81 }, (_, index) => 250_000_032 + index)
+    const shown: Map<number, unknown>[] = []
+    const partial = retryCardMeta(
+      fetchCardMeta,
+      ids,
+      () => true,
+      (cards) => shown.push(cards),
+    )
+    const first = socket.packets.at(-1)!.packet
+    expect(first.kind).toBe('catalog')
+    if (first.kind !== 'catalog') {
+      throw new Error('No catalog request')
+    }
+    socket.pass(1, { kind: 'cards', id: first.id, cards: { [ids[0]!]: { name: 'First card' } } })
+    await Promise.resolve()
+    const missing = socket.packets.at(-1)!.packet
+    if (missing.kind !== 'catalog') {
+      throw new Error('No second catalog request')
+    }
+    expect(missing.ids).toEqual(ids.slice(80))
+    socket.pass(1, { kind: 'cards', id: missing.id, cards: {}, unavailable: true })
+    for (let turn = 0; turn < 6; turn++) {
+      await Promise.resolve()
+    }
+    expect(shown[0]?.get(ids[0]!)).toMatchObject({ name: 'First card' })
+
+    jest.advanceTimersByTime(1_000)
+    await Promise.resolve()
+    const last = socket.packets.at(-1)!.packet
+    if (last.kind !== 'catalog') {
+      throw new Error('No catalog request')
+    }
+    expect(last.id).not.toBe(missing.id)
+    expect(last.ids).toEqual(ids.slice(80))
+    socket.pass(1, { kind: 'cards', id: last.id, cards: { [ids[80]!]: { name: 'Last card' } } })
+    await partial
+    expect(shown).toHaveLength(2)
+    expect(shown[1]?.get(ids[80]!)).toMatchObject({ name: 'Last card' })
+  } finally {
+    jest.useRealTimers()
+    connected.mockRestore()
+  }
 })
 
 test('the host confirms only current attached answers, before engine work', async () => {

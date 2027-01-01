@@ -22,6 +22,7 @@ import {
 import { ENGINE_RUNTIME } from '../browser-runtime'
 import { cardImage, printedFace, type CardImages } from '../../../shared/cards/card-artwork'
 import { instantiateEngine, type EngineFrame, type EngineModule } from './engine-module'
+import { MetadataLane } from './metadata-lane'
 import { ReleaseDownloadFailure, ReleaseDownloads } from './release-downloads'
 
 type CommandMessage = { type: EngineCommandType; id?: number } & Record<string, unknown>
@@ -74,17 +75,12 @@ let downloadedBytes = 0
 let progressReportedAt = -Infinity
 
 let engine: EngineModule | null = null
-// Set once `initialize` has installed the catalog. From then on, `metadata` sent while a queued
-// command executes skips the queue; on an idle queue it runs as a queued command, so the page
-// times it, busy marks included, like any other.
 let catalogReady = false
 // Set once `initialize` ran for a page that asked for engine images.
 let imagesReady = false
 // Nothing ran since then: only such an engine is what an image was taken against.
 let untouched = false
-let executing = false
-// Lookups that skipped the queue and are not yet answered.
-const lookups = new Map<CommandMessage, { answered: Promise<void>; enqueuedAt: number }>()
+const metadata = new MetadataLane(answerMetadata)
 let commandQueue = Promise.resolve()
 let activeMatchId: string | null = null
 // The match `start` is launching, before it answers and becomes the active match.
@@ -230,7 +226,11 @@ function runtimeEvent(event: string, value: string) {
     return
   }
   if (event === 'error') {
-    commandError = value
+    // The module's error callback does not name its command. When catalog work overlaps,
+    // only the call's own reply or trap can say which command failed.
+    if (!metadata.running) {
+      commandError = value
+    }
   } else if (event === 'ai-timeout') {
     // The match the engine was running, so the host never counts it for another one.
     report(event, { ...JSON.parse(value), matchId: startingMatchId ?? activeMatchId })
@@ -528,6 +528,7 @@ async function execute(data: CommandMessage): Promise<unknown> {
       }
       initializeMark('initializing')
       catalogReady = false
+      metadata.setReady(false)
       imagesReady = false
       const images = data['images'] === true
       let version: string
@@ -561,6 +562,9 @@ async function execute(data: CommandMessage): Promise<unknown> {
       return result
     }
     case 'save-image':
+      if (metadata.running) {
+        return { refused: 'The catalog is still answering a lookup' }
+      }
       if (!imagesReady) {
         return { refused: 'The engine started without images' }
       }
@@ -606,23 +610,22 @@ async function execute(data: CommandMessage): Promise<unknown> {
   }
 }
 
-/**
- * Answers `metadata` beside the queue. It posts no `command-start`, which names the one queued
- * command executing, and leaves that command's engine error alone. A lookup still unanswered when
- * that command ends is started then (`startLateLookups`).
- */
-async function answerMetadata(data: CommandMessage) {
-  const queuedError = commandError
+/** Catalog work never owns or holds the gameplay lane, even once a gameplay command ends. */
+async function answerMetadata(data: CommandMessage, queueDurationMs: number) {
+  report('metadata-start', { id: data.id, queueDurationMs })
   try {
     report('reply', { id: data.id, result: await execute(data) })
   } catch (error) {
-    // An engine error raised during the lookup is its own; hand the slot back unless the queued
-    // command has written to it since.
-    const own = commandError === queuedError ? null : commandError
-    report('reply', { id: data.id, error: String(own ?? errorText(error)) })
-    if (own !== null && commandError === own) {
-      commandError = queuedError
+    const message = errorText(error)
+    if (engine?.trapped()) {
+      // Fatal even if the lookup timed out or the old match closed while it was running.
+      if (activeMatchId) {
+        report('match-error', JSON.stringify([activeMatchId, message]))
+      }
+      report('runtime-trap', message)
+      metadata.setReady(false)
     }
+    report('reply', { id: data.id, error: message })
   }
 }
 
@@ -635,7 +638,6 @@ async function dispatch(data: CommandMessage, enqueuedAt: number) {
     })
   }
   commandError = null
-  executing = true
   try {
     const result = await execute(data)
     if (data.id != null) {
@@ -663,23 +665,9 @@ async function dispatch(data: CommandMessage, enqueuedAt: number) {
       report('command-error', { type: data.type, message })
     }
   } finally {
-    executing = false
-  }
-  await startLateLookups()
-}
-
-/**
- * Lookups that skipped the queue and outlived its command become the executing command, one
- * after another, before the next queued one starts, so the page times each as it would any other.
- */
-async function startLateLookups() {
-  for (const [data, { answered, enqueuedAt }] of [...lookups]) {
-    report('command-start', {
-      id: data.id,
-      type: data.type,
-      queueDurationMs: Math.max(0, Math.round(performance.now() - enqueuedAt)),
-    })
-    await answered
+    if (data.type === 'initialize') {
+      metadata.setReady(catalogReady)
+    }
   }
 }
 
@@ -689,9 +677,9 @@ let uncaught: unknown
 scope.addEventListener?.('error', (event) => {
   uncaught ??= event.error
 })
-report('worker-online', { runtimeReady: true, runtimeVersion: RUNTIME_VERSION })
+report('worker-online', { runtimeReady: true, runtimeVersion: RUNTIME_VERSION, metadataLane: true })
 scope.onmessage = ({ data }) => {
-  const message = data as { type?: unknown; nonce?: unknown } | null
+  const message = data as { type?: unknown; nonce?: unknown; id?: unknown } | null
   if (message?.type === 'preload') {
     void preload((data as { release: BrowserRelease }).release)
     return
@@ -716,13 +704,16 @@ scope.onmessage = ({ data }) => {
     report('failure-diagnostic', snapshot)
     return
   }
-  const enqueuedAt = performance.now()
-  if (message?.type === 'metadata' && catalogReady && executing) {
-    // A catalog lookup need not wait for the active receive, which may last a whole AI turn.
-    const lookup = data as CommandMessage
-    const answered = answerMetadata(lookup).finally(() => lookups.delete(lookup))
-    lookups.set(lookup, { answered, enqueuedAt })
+  if (message?.type === 'metadata-cancel') {
+    metadata.cancel(message.id)
     return
   }
+  if (message?.type === 'metadata') {
+    if (!metadata.add(data as CommandMessage)) {
+      report('reply', { id: message.id, error: 'The catalog has too many waiting requests' })
+    }
+    return
+  }
+  const enqueuedAt = performance.now()
   commandQueue = commandQueue.then(() => dispatch(data as CommandMessage, enqueuedAt))
 }

@@ -19,6 +19,24 @@ function running(operation: 'initialize' | 'send') {
   return { tracker, deadlines }
 }
 
+test('a retained worker making progress through serial lookups keeps the next play queued', () => {
+  const timeouts: string[] = []
+  const tracker = new BrowserCommandTracker({
+    timeoutFor: () => 40,
+    onTimeout: ({ operation }) => timeouts.push(operation),
+  })
+  const play = tracker.enqueue('send')
+  jest.advanceTimersByTime(30)
+  tracker.legacyMetadataStarted()
+  jest.advanceTimersByTime(30)
+  tracker.legacyMetadataStarted()
+  jest.advanceTimersByTime(30)
+  expect(timeouts).toEqual([])
+  tracker.started(play.id, 90)
+  tracker.resolve(play.id, true)
+  expect(tracker.operation(play.id)).toBeNull()
+})
+
 test('only initialization can extend its deadline while compiling', () => {
   const init = running('initialize')
   const send = running('send')

@@ -43,7 +43,7 @@ type BrowserCommandTrackerOptions = {
   onTimeout: (timeout: BrowserCommandTimeout) => void
 }
 
-/** Tracks the one active worker command separately from commands waiting behind it. */
+/** Tracks the serial command lane and independent, best-effort metadata deadlines. */
 export class BrowserCommandTracker {
   private readonly pending = new Map<number, PendingCommand>()
   private nextId = 0
@@ -80,7 +80,7 @@ export class BrowserCommandTracker {
       compileMs: 0,
     }
     this.pending.set(id, command)
-    if (this.activeId == null && this.firstWaitingId() === id) {
+    if (operation === 'metadata' || (this.activeId == null && this.firstWaitingId() === id)) {
       this.arm(id, command, 'dispatch')
     }
     return { id, promise }
@@ -95,8 +95,20 @@ export class BrowserCommandTracker {
     command.started = true
     command.startedAt = Date.now()
     command.queueDurationMs = boundedDuration(queueDurationMs)
-    this.activeId = id
+    if (command.operation !== 'metadata') {
+      this.activeId = id
+    }
     this.arm(id, command, 'execution')
+  }
+
+  /** A retained worker still serializes metadata. A start makes progress through that queue. */
+  legacyMetadataStarted(): void {
+    const id = this.activeId === null ? this.firstWaitingId() : null
+    const command = id === null ? undefined : this.pending.get(id)
+    if (id !== null && command) {
+      this.clearTimer(command)
+      this.arm(id, command, 'dispatch')
+    }
   }
 
   resolve(id: number, value: unknown): void {
@@ -228,7 +240,7 @@ export class BrowserCommandTracker {
 
   private firstWaitingId(): number | null {
     for (const [id, command] of this.pending) {
-      if (!command.started) {
+      if (!command.started && command.operation !== 'metadata') {
         return id
       }
     }

@@ -180,7 +180,7 @@ export function sanitizeBrowserFailureSnapshot(value: unknown): BrowserFailureSn
           .map((c) => ({
             id: integer(c['id']) ?? 0,
             operation: allowed(c['operation'], OPERATIONS),
-            event: allowed(c['event'], ['enqueue', 'start', 'reply', 'error']),
+            event: allowed(c['event'], ['enqueue', 'start', 'lookup-start', 'reply', 'error']),
             atMs: integer(c['atMs']) ?? 0,
             type: integer(c['type']),
             gameStateId: integer(c['gameStateId']),

@@ -5,7 +5,7 @@ import { httpCardMeta } from '@shared/api/http-test-fixtures'
 import { parseGreCardMeta } from './gre-card-meta'
 import type { GreStore, GreStoreDependencies } from './gre-store'
 import type { ReplacementControls, OptionalActionControls, PaymentControls } from './prompts/family'
-import { expect, spyOn, test } from 'bun:test'
+import { expect, jest, spyOn, test } from 'bun:test'
 import { GameAnalytics } from './gre-game-analytics'
 import { FakeSource } from '../testing/fake-source'
 import { availableActions, fullGameState, diffGameState } from '../testing/gre-test-frames'
@@ -839,6 +839,53 @@ test('completed dungeon metadata hydrates after a fresh game snapshot', async ()
   expect(requested).toEqual([[78769]])
   expect(store.snapshot().dungeon?.completed).toEqual(['Lost Mine of Phandelver'])
   store.clearSession()
+})
+
+test('card details return on the last bounded retry without another game frame', async () => {
+  const store = await freshStore()
+  const source = new FakeSource()
+  const grpId = 200_000_001
+  const requested: number[][] = []
+  const elapse = async (ms: number) => {
+    jest.advanceTimersByTime(ms)
+    for (let turn = 0; turn < 6; turn++) {
+      await Promise.resolve()
+    }
+  }
+  jest.useFakeTimers()
+  try {
+    store.connectSource(source, {
+      matchId: 'late-details',
+      fetchCardMeta: async (ids) => {
+        requested.push(ids)
+        if (requested.length < 3) {
+          throw new Error('Card details timed out')
+        }
+        return parseGreCardMeta({ [grpId]: { name: 'Late card', rulesText: 'Draw a card.' } })
+      },
+    })
+    source.sink!.onBatch({
+      byteLength: 0,
+      messages: [
+        fullGameState(1, {
+          zones: [{ ...HAND_ZONE, objectInstanceIds: [100] }],
+          gameObjects: [{ instanceId: 100, grpId, ownerSeatId: 1, controllerSeatId: 1 }],
+        }),
+      ],
+    })
+    await elapse(50)
+    expect(requested).toEqual([[grpId]])
+    expect(store.hand[0]?.detailsPending).toBe(true)
+    await elapse(1_000)
+    expect(requested).toEqual([[grpId], [grpId]])
+    expect(store.hand[0]?.detailsPending).toBe(true)
+    await elapse(15_000)
+    expect(requested).toEqual([[grpId], [grpId], [grpId]])
+    expect(store.hand[0]).toMatchObject({ name: 'Late card', rulesText: 'Draw a card.' })
+  } finally {
+    store.clearSession()
+    jest.useRealTimers()
+  }
 })
 
 test('a recovered browser source restores only its live request without a second handshake', async () => {

@@ -90,17 +90,22 @@ export class TableGuest {
       viewerSeat: player,
       fetchCardMeta: async (ids) => {
         const cards = new Map<number, CardMeta>()
+        const unavailable: number[] = []
         for (let at = 0; at < ids.length && this.source === source; at += CATALOG_PAGE) {
           const page = ids.slice(at, at + CATALOG_PAGE)
           const answer = await this.ask(
             (id) => ({ kind: 'catalog', id, ids: page }),
             CATALOG_WAIT_MS,
           )
-          for (const [id, card] of answer ? parseGreCardMeta(answer) : []) {
+          if (answer == null) {
+            unavailable.push(...page)
+            continue
+          }
+          for (const [id, card] of parseGreCardMeta(answer)) {
             cards.set(id, card)
           }
         }
-        return cards
+        return unavailable.length ? { cards, unavailable } : cards
       },
     })
     this.stopWatching = greStore.subscribe(() =>
@@ -124,7 +129,7 @@ export class TableGuest {
         this.waiting.get(packet.id)?.(packet.result)
         break
       case 'cards':
-        this.waiting.get(packet.id)?.(packet.cards)
+        this.waiting.get(packet.id)?.(packet.unavailable ? null : packet.cards)
     }
   }
 
