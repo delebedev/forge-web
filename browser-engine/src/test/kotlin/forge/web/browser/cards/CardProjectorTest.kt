@@ -2,6 +2,11 @@ package forge.web.browser.cards
 
 import forge.web.browser.cards.help.GreMechanicHelpDto
 import forge.web.browser.cards.help.forgeMechanicHelp
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.encodeToJsonElement
+import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import leyline.bridge.bootstrap.GameBootstrap
 import leyline.game.InMemoryCardRepository
 import leyline.game.data.AbilityLocalization
@@ -22,6 +27,26 @@ class CardProjectorTest {
     fun initializeCards() {
         GameBootstrap.initializeCardDatabase(quiet = true, lazyCards = true)
         cards = ForgeCardRepository.open()
+    }
+
+    @Test
+    fun `combined split cards link both faces in order and each face links only its sibling`() {
+        fun card(name: String) = cards.cardPresentation(assertNotNull(cards.findGrpIdByNameAnyFace(name), name))
+
+        val suite = card("Surgical Suite")
+        val hospital = card("Hospital Room")
+        val room = card("Surgical Suite // Hospital Room")
+        listOf(room, suite, hospital).forEach { assertTrue("Room" in it.subtypes.orEmpty().split(' '), it.name) }
+        assertEquals(listOf(suite.grpId, hospital.grpId), room.linkedFaceGrpIds)
+        assertEquals(listOf(hospital.grpId), suite.linkedFaceGrpIds)
+        assertEquals(listOf(suite.grpId), hospital.linkedFaceGrpIds)
+
+        val fireIce = card("Fire // Ice")
+        val faces = fireIce.linkedFaceGrpIds.map { cards.cardPresentation(it) }
+        assertEquals(listOf("Fire", "Ice"), faces.map { it.name })
+        assertEquals(listOf(faces[1].grpId), faces[0].linkedFaceGrpIds)
+        assertEquals(listOf(faces[0].grpId), faces[1].linkedFaceGrpIds)
+        assertTrue(card("SP//dr, Piloted by Peni").linkedFaceGrpIds.isEmpty())
     }
 
     @Test
@@ -55,6 +80,38 @@ class CardProjectorTest {
         assertEquals("{R}", cycling.manaCost)
         assertTrue(cycling.text.contains("discard", ignoreCase = true))
         assertTrue(cycling.text.contains("draw a card", ignoreCase = true))
+    }
+
+    @Test
+    fun `ability metadata sends the amounts of printed and granted Fabricate`() {
+        fun amount(ability: GreAbilityMetaDto) = Json.encodeToJsonElement(ability).jsonObject["fabricateAmount"]?.jsonPrimitive?.intOrNull
+
+        val printed =
+            mapOf(
+                "Glint-Sleeve Artisan" to 1,
+                "Weaponcraft Enthusiast" to 2,
+                "Marionette Master" to 3,
+                "Cayth, Famed Mechanist" to 1,
+            )
+        for ((name, expected) in printed) {
+            val id = assertNotNull(cards.findGrpIdByName(name), name)
+            val abilities = cards.cardPresentation(id, true).abilities
+            assertEquals(expected, amount(abilities.values.single { it.keyword == "Fabricate" }), name)
+        }
+        val cayth = assertNotNull(cards.findGrpIdByName("Cayth, Famed Mechanist"))
+        val granted = assertNotNull(cards.findGrantedKeywordAbilityGrpId(cayth, "Fabricate:1"))
+        assertEquals(1, amount(cards.cardPresentation(cayth, true).abilities.getValue(granted)))
+    }
+
+    @Test
+    fun `other keyword declarations do not send a Fabricate amount`() {
+        for (name in listOf("Smuggler's Copter", "Kodama of the Center Tree")) {
+            val id = assertNotNull(cards.findGrpIdByName(name), name)
+            val abilities = cards.cardPresentation(id, true).abilities.values
+            val keyword = if (name == "Smuggler's Copter") "Crew" else "Soulshift X"
+            assertTrue(abilities.any { it.keyword == keyword }, name)
+            assertTrue(abilities.none { "fabricateAmount" in Json.encodeToJsonElement(it).jsonObject }, name)
+        }
     }
 
     @Test

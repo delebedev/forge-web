@@ -1,6 +1,7 @@
 package forge.web.browser.cards
 
 import forge.StaticData
+import forge.game.keyword.Keyword
 import forge.util.lang.LangEnglish
 import forge.web.browser.cards.help.cardHelp
 import leyline.game.data.BasicLandAbilities
@@ -105,12 +106,19 @@ private fun CardRepository.abilityMetadata(
                         roomName = localization.roomName,
                         keywordTitle = localization.keywordTitle,
                         modeTitle = localization.modeTitle,
+                        fabricateAmount = localization.declaration?.let(::fabricateAmount),
                         baseId = findAbilityInfo(abilityGrpId)?.baseId?.takeIf { it > 0 },
                         manaCost = manaCost,
                         modalChildGrpIds = modal?.takeIf { it.parentGrpId == abilityGrpId }?.childGrpIds.orEmpty(),
                     )
             }
         }.toMap()
+}
+
+/** Resolve only Fabricate declarations; other keywords can use symbolic amounts. */
+private fun fabricateAmount(declaration: String): Int? {
+    if (Keyword.smartValueOf(declaration.substringBefore(':')) != Keyword.FABRICATE) return null
+    return Keyword.getInstance(declaration).amount.takeIf { it > 0 }
 }
 
 private val ABILITY_LANGUAGE = LangEnglish()

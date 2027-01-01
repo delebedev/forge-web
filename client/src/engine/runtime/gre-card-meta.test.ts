@@ -27,6 +27,25 @@ test('definition fields survive decoding with the declared face order', () => {
   expect(card?.abilities).toMatchObject(abilities)
 })
 
+test('only positive integer Fabricate amounts survive ability metadata decoding', () => {
+  const abilities = parseGreCardMeta({
+    42: {
+      abilities: {
+        7: { text: 'Fabricate', fabricateAmount: 2 },
+        8: { text: 'Fabricate', fabricateAmount: 0 },
+        9: { text: 'Fabricate', fabricateAmount: 1.5 },
+        10: { text: 'Fabricate', fabricateAmount: '1' },
+      },
+    },
+  }).get(42)?.abilities
+  expect(abilities).toEqual({
+    7: { text: 'Fabricate', manaCost: null, fabricateAmount: 2 },
+    8: { text: 'Fabricate', manaCost: null },
+    9: { text: 'Fabricate', manaCost: null },
+    10: { text: 'Fabricate', manaCost: null },
+  })
+})
+
 test('card metadata parses localized ability presentation', () => {
   const metadata = parseGreCardMeta({
     42: httpCardMeta(42, {

@@ -141,7 +141,6 @@ avoids a false promise but still leaves the player guessing between these two ac
 | Existing text read | Fallback when the producer lacks a structured fact |
 | --- | --- |
 | Attachment warnings inferred from rules text | Show the engine’s attachment link and allow inspection of its text. |
-| Fabricate choices described using the effect | Keep explicit choices until their outcome labels are supplied. |
 | `distributedUnit` derives a damage or counter label from the effect | Read the unit from the prompt when supplied, otherwise say “amount”. |
 
 Cast comparisons and payment choices preserve the full supplied option label and its ID when
@@ -207,6 +206,9 @@ catalog download is needed for these labels.
 - **Keywords.** Use a cost-free title when the definition provides one, and add the current
   offer's mana fee. The choice still shows the supplied ability description in the card
   rules. When the title is unknown, retain the supplied words in the label.
+- **Fabricate.** Use the amount from Forge's printed or granted keyword declaration. Keep
+  the explicit counters and Servos labels until the request supplies its outcomes. Without
+  an amount, use the generic optional-action labels.
 - **Modes.** Use the mode's supplied effect and title. Use the live mode cost for a surcharge.
   Preserve whole labels when more detailed fields are missing. Punctuation in a label carries
   no information about the mode, its price, or whether it can be selected.

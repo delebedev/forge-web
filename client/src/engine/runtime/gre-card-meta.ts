@@ -110,6 +110,7 @@ function parseAbilities(value: unknown): CardMeta['abilities'] {
     }
     const baseId = candidate['baseId']
     const modeIds = candidate['modalChildGrpIds']
+    const fabricateAmount = candidate['fabricateAmount']
     abilities[abilityGrpId] = {
       text: candidate['text'],
       ...(typeof candidate['loyaltyCost'] === 'string' && {
@@ -120,6 +121,9 @@ function parseAbilities(value: unknown): CardMeta['abilities'] {
         keywordTitle: candidate['keywordTitle'],
       }),
       ...(typeof candidate['modeTitle'] === 'string' && { modeTitle: candidate['modeTitle'] }),
+      ...(typeof fabricateAmount === 'number' &&
+        Number.isSafeInteger(fabricateAmount) &&
+        fabricateAmount > 0 && { fabricateAmount }),
       ...(candidate['tapsSource'] === true && { tapsSource: true }),
       ...(typeof candidate['otherActivationCost'] === 'string' && {
         otherActivationCost: candidate['otherActivationCost'],

@@ -5,6 +5,7 @@ export type AbilityMeta = {
   roomName?: string
   keywordTitle?: string
   modeTitle?: string
+  fabricateAmount?: number
   modalChildGrpIds?: number[]
   /** Printed mana ability costs. The mana fee comes from the current offer. */
   tapsSource?: boolean
