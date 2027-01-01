@@ -182,6 +182,7 @@ it('uses the existing owned-host lock, not a silent page, to confirm table loss'
       expect.objectContaining({ tableRole: 'host', tableSize: 4 }),
       expect.objectContaining({ ...board, hidden: true, pagehide: false }),
     ])
+    expect(lifecycle.mock.calls[0]?.[2]).not.toHaveProperty('cause')
     expect(next.read()).toEqual([])
     expect(next.pageDied(marker.attemptId)).toBe(false)
     expect(vanished).not.toHaveBeenCalled()

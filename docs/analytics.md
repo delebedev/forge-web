@@ -596,7 +596,8 @@ page in the same role and match. A page that takes a seat back updates that
 ordering. Silent guest and relay-host markers expire
 without a loss event. A seat takeover clears the old page's note if that page
 receives it, without treating the takeover as a loss. None of these notes write
-`game.vanished` or affect solo recovery.
+`game.vanished` or affect solo recovery. Table `lost` events omit `cause` because
+they cannot tell a reload, a discard or a different tab from the solo save.
 
 Each attempt has its own localStorage entry, so writing a note can't restore
 another tab's cleared match. The note is written at match start, immediately
@@ -651,11 +652,13 @@ pressing Leave and closing the tab compare directly:
   `openingHand` or `unsupported`; `priority` for plain priority with no prompt; `none` when the
   player is not the one deciding. Never prompt text, card names or amounts.
 
-A match whose last event is `page-exit` with nothing after it was abandoned:
+A solo match whose last event is `page-exit` with nothing after it was abandoned:
 `via=pagehide` means the tab closed or navigated away; `via=hidden` means the
 page was backgrounded and never came back. A match that ends with neither and
 no terminal event stopped without warning: a crash, a tab killed while visible,
 or a blocked tracker. Closing a tab usually sends `hidden` and then `pagehide`.
+For a table, `page-exit` is about one page, not the end of the game or seat.
+A player can rejoin on a new page, which has its own statistics `match_id`.
 
 ## Solo review and practice
 

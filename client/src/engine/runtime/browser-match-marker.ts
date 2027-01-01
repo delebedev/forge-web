@@ -9,7 +9,6 @@ import {
   type TableRole,
 } from '@shared/observability/analytics'
 import type { GateAnswer } from '@contract/feature-gates'
-import { TABLE_SEATS } from '@contract/table-wire'
 import { localStore } from '@shared/browser-storage'
 import { loadGreMatchConfig } from './gre-match'
 import { attemptVisibility, type AttemptVisibility } from './page-visibility'
@@ -28,6 +27,8 @@ const PING_MS = 1_500
 const NOTE_WINDOW_MS = 1_000
 const MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000
 const MAX_COUNT = 1_000_000
+// Keep table validation (and its schema runtime) out of the startup module.
+const MAX_TABLE_SIZE = 4
 
 type MatchNote = MatchPageFacts & MatchNoteFacts & { writtenAt: number }
 type NoteSource = {
@@ -482,22 +483,22 @@ export class LiveMatchMarkers {
         ...(marker.tableRole &&
         Number.isInteger(marker.tableSize) &&
         marker.tableSize! >= 2 &&
-        marker.tableSize! <= TABLE_SEATS
+        marker.tableSize! <= MAX_TABLE_SIZE
           ? { tableSize: marker.tableSize }
           : {}),
         ...(marker.frontendBuild ? { frontendBuild: marker.frontendBuild } : {}),
         ...(marker.engineBuild ? { engineBuild: marker.engineBuild } : {}),
       }
-      const cause = lostCause(marker, arrival)
+      const cause = marker.tableRole ? undefined : lostCause(marker, arrival)
       // Another tab's page may only be frozen, and says nothing either.
-      if (!marker.tableRole && !marker.gone && cause !== 'closed') {
+      if (!marker.gone && cause && cause !== 'closed') {
         // Every page load runs this module, and few have something to tell.
         void import('./game-health').then(({ gameHealth }) =>
           gameHealth.vanished(marker.gameType, marker.gates),
         )
       }
       trackBrowserLifecycle('lost', context, {
-        cause,
+        ...(cause && { cause }),
         pagehide: marker.gone === true,
         ...lostNote(marker.note, arrivalAt),
         ageMs: Math.max(0, Math.round(this.page.now() - marker.startedAt)),
