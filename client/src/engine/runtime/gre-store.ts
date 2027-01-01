@@ -1422,6 +1422,7 @@ export class GreStore {
       ...(this.prompt?.kind === 'selectN' ? this.prompt.selectNCandidates : []).map(
         (candidate) => candidate.grpId,
       ),
+      ...this.gameLog.schemeIds(),
       ...chosenCardIds(this.state.persistentAnnotations.values()),
       ...dungeonCardIds(this.state.persistentAnnotations.values()),
     ]

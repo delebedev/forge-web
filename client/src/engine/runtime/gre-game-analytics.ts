@@ -61,7 +61,7 @@ type TableGame = {
 
 function gameAnalyticsContext(config: GreStartConfig): GameAnalyticsContext {
   const gameType = config.gameType ?? (config.challengeId ? 'puzzle' : 'constructed')
-  const format = gameType === 'puzzle' ? undefined : gameFormat(gameType, config.twoHeadedGiant)
+  const format = gameType === 'puzzle' ? undefined : gameFormat(gameType, config)
   return {
     mode: 'play',
     gameType,

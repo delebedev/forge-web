@@ -435,12 +435,13 @@ test.each(['puzzle', 'draft', 'sealed'] as const)(
 test.each([
   { format: 'commander', twoHeadedGiant: false },
   { format: 'commander-2hg', twoHeadedGiant: true },
+  { format: 'commander-archenemy', archenemy: true },
 ])(
   'a $format game against three computers says its kind and how many play',
-  async ({ format, twoHeadedGiant }) => {
+  async ({ format, ...variant }) => {
     await start({
       gameType: 'commander',
-      twoHeadedGiant,
+      ...variant,
       additionalAiDecks: ['60 Swamp', '60 Island'],
     })
     decide(1)

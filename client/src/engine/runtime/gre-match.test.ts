@@ -107,6 +107,14 @@ it('restores all four decks and rejects an incomplete Commander pod', () => {
     additionalAiDecks: ['C', 'D'],
   }
   expect(parseGreMatchConfig(JSON.stringify(config))).toEqual(config)
+  const heroes = { ...config, archenemy: true }
+  const restored = parseGreMatchConfig(JSON.stringify(heroes))
+  expect(restored).toEqual(heroes)
+  expect(browserLaunch(restored!)[3]).toBe('commander-archenemy')
+  expect(parseGreMatchConfig(JSON.stringify({ ...heroes, twoHeadedGiant: true }))).toBeNull()
+  expect(
+    parseGreMatchConfig(JSON.stringify({ ...heroes, additionalAiDecks: undefined })),
+  ).toBeNull()
   const teams = { ...config, twoHeadedGiant: true }
   const saved = parseGreMatchConfig(JSON.stringify(teams))
   expect(saved).toEqual(teams)

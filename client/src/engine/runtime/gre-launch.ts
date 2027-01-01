@@ -18,6 +18,7 @@ export type GreLaunchGameStartConfig = {
   opponentDeckList?: string
   opponentPreconId?: string
   twoHeadedGiant?: boolean
+  archenemy?: boolean
   additionalAiDecks?: string[]
   savedDecks?: number[]
   deck1List?: string
@@ -56,6 +57,7 @@ export function gameSetupToGreStartConfig(
     ...(seat2Deck ? { seat2Deck } : {}),
     ...(config.opponentPreconId ? { opponentPreconId: config.opponentPreconId } : {}),
     ...(config.twoHeadedGiant && { twoHeadedGiant: true }),
+    ...(config.archenemy && { archenemy: true }),
     ...(config.additionalAiDecks ? { additionalAiDecks: config.additionalAiDecks } : {}),
     ...(config.savedDecks?.length ? { savedDecks: config.savedDecks } : {}),
     ...(!config.deckList?.trim() && playerDeck?.id ? { deckId: playerDeck.id } : {}),

@@ -1,9 +1,41 @@
 import { gameSetupToGreStartConfig } from '@engine/runtime/gre-launch'
 import type { GreStartConfig } from '@engine/runtime/start'
 import type { DeckDetail } from '@shared/api/contracts'
-import type { GameStartConfig } from './GameSetup'
+import type { GameTypeId } from './game-types'
 import { isUnavailableDeck } from './recent-decks'
 import { commanderFormat, deckDetailSizeProblem, deckSizeError, deckSizeProblem } from './deck-size'
+
+export const ARCHENEMY_SEATS = ['Teammate 1', 'Teammate 2', 'Archenemy']
+
+export type SetupTable = 'duel' | 'pod' | 'teams' | 'archenemy'
+
+export function formatForTable(format: 'commander' | 'constructed', table: SetupTable) {
+  if (format === 'commander') {
+    if (table === 'archenemy') {
+      return 'commander-archenemy'
+    }
+    if (table === 'teams') {
+      return 'commander-2hg'
+    }
+  }
+  return format
+}
+
+export interface GameStartConfig {
+  gameType: GameTypeId
+  twoHeadedGiant?: boolean
+  archenemy?: boolean
+  seed?: number
+  format?: string
+  mode: 'play'
+  deckList?: string
+  opponentDeckList?: string
+  opponentPreconId?: string
+  additionalAiDecks?: string[]
+  savedDecks?: number[]
+  deck1List?: string
+  deck2List?: string
+}
 
 const SELECTED_DECK_ERROR =
   'The selected deck has cards unavailable in the local card database. Choose another deck or paste a decklist.'

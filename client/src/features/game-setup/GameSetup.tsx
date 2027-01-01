@@ -1,3 +1,4 @@
+import { useCurrentList } from './use-current-list'
 import { useInstallPlatform } from '@shared/pwa/install'
 import { InstallGuide, requestInstall } from '@shared/pwa/InstallGuide'
 import { tableInvite } from '@shared/table-invite'
@@ -19,7 +20,13 @@ import type { GameTypeId } from './game-types'
 import { COMMANDER_DECKS, startersFor } from './preconstructed'
 import { pickDuelOpponent, type DuelOpponent } from './random-opponent'
 import { playablePicks, podLineup } from './pod-lineup'
-import { pickedDeckPlayable } from './setup-game-start'
+import {
+  ARCHENEMY_SEATS,
+  formatForTable,
+  pickedDeckPlayable,
+  type SetupTable,
+  type GameStartConfig,
+} from './setup-game-start'
 import { canWarmEngine } from './warm-engine'
 import { useFriendAvailability } from '@features/friends/use-friend-availability'
 import { useGreSessionSnapshot, useBoardSnapshot } from '@engine/runtime/hooks'
@@ -36,73 +43,6 @@ import styles from './GameSetup.module.css'
 
 const MIRROR = 'The same deck as yours'
 const RANDOM = 'A random deck'
-const ARCHENEMY_SEATS = ['Teammate 1', 'Teammate 2', 'Archenemy']
-
-export type SetupTable = 'duel' | 'pod' | 'teams' | 'archenemy'
-
-function formatForTable(format: 'commander' | 'constructed', table: SetupTable) {
-  if (format === 'commander') {
-    if (table === 'archenemy') {
-      return 'commander-archenemy'
-    }
-    if (table === 'teams') {
-      return 'commander-2hg'
-    }
-  }
-  return format
-}
-
-export interface GameStartConfig {
-  gameType: GameTypeId
-  twoHeadedGiant?: boolean
-  archenemy?: boolean
-  seed?: number
-  format?: string
-  mode: 'play'
-  deckList?: string
-  opponentDeckList?: string
-  opponentPreconId?: string
-  additionalAiDecks?: string[]
-  savedDecks?: number[]
-  deck1List?: string
-  deck2List?: string
-}
-
-/** A pick remembered from an earlier visit may predate edits made in Decks, or a move to the account. */
-function useCurrentList(deck: DeckDetail | null, show: (deck: DeckDetail) => void) {
-  const library = useDecksSnapshot()
-  const refreshed = useRef<string | null>(null)
-  const latest = useRef(deck)
-  useEffect(() => {
-    latest.current = deck
-  }, [deck])
-  useEffect(() => {
-    const moved = deck && decksStore.current(deck)
-    if (moved && moved !== deck) {
-      show(moved)
-      return
-    }
-    const saved = deck && library.decks.find(({ id }) => id === deck.id)
-    const key = saved && JSON.stringify([saved.id, saved.name, saved.content])
-    // The library loads one deck at a time.
-    if (
-      !key ||
-      (saved.name === deck.name && saved.content === deck.content) ||
-      refreshed.current === key ||
-      decksStore.snapshot().loadingDetail
-    ) {
-      return
-    }
-    refreshed.current = key
-    void decksStore.fetchDeckDetail(saved.id).then((current) => {
-      // The player may have chosen another deck since.
-      if (current && current.id === latest.current?.id) {
-        show(current)
-      }
-    })
-  }, [library.decks, library.loadingDetail, deck, show])
-}
-
 export function GameSetup({
   initialGameType = 'commander',
   initialTable = 'duel',
@@ -439,7 +379,10 @@ export function GameSetup({
             <div className={styles.setupNotes}>
               <p className={styles.rules}>
                 {archenemy ? (
-                  '3 vs 1 · 60 life per side'
+                  <>
+                    Three heroes share turns and 60 life. The Archenemy starts with 60 life and sets
+                    a scheme in motion each turn.
+                  </>
                 ) : teams ? (
                   'Two-Headed Giant · 60 life per team'
                 ) : (

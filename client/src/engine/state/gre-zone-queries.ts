@@ -1,5 +1,6 @@
 import {
   AnnotationType,
+  CardType,
   GameObjectType,
   ManaColor,
   ManaSpecType,
@@ -197,7 +198,10 @@ export function commandZoneCards(
   const commanders = commanderTaxes(rows, tables)
   return commanders.size === 0
     ? cards.filter(
-        (card) => card.objectType === GameObjectType.Card && !dungeonIds.has(card.instanceId),
+        (card) =>
+          card.objectType === GameObjectType.Card &&
+          !dungeonIds.has(card.instanceId) &&
+          !tables.objects.get(card.instanceId)?.cardTypes?.includes(CardType.Scheme),
       )
     : cards
         .filter((card) => commanders.has(card.instanceId) && !dungeonIds.has(card.instanceId))

@@ -298,5 +298,14 @@
       .opponent-heading { grid-row: 3 }
       .opponent-markers { padding-inline-start: 0 }
     }
+
+    &[data-archenemy] {
+      .opponent-field:not([data-teammate]) {
+        width: calc(100% + 2 * var(--rail) - var(--turn-clearance, 0px));
+      }
+      #near, .creature-lane:has(#blockers) { margin-right: 60% }
+      [data-teammate] { width: 30% }
+      [data-teammate]:not([data-second-ally]) { margin-right: 30% }
+    }
   }
 }

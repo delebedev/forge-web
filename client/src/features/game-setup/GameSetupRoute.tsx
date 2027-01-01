@@ -22,7 +22,8 @@ import { useRouter } from '@shared/router'
 import { startersFor } from './preconstructed'
 import { decksStore } from '@features/decks/decks-store'
 import { useAuthSnapshot } from '@shared/auth/hooks'
-import { GameSetup, type GameStartConfig } from './GameSetup'
+import { GameSetup } from './GameSetup'
+import type { GameStartConfig } from './setup-game-start'
 import {
   asRecentUserDeck,
   isUnavailableDeck,

@@ -14,6 +14,7 @@ export type GameLogEntry = {
   text: string
   stateId?: number
   grpId?: number
+  scheme?: { name: string; rules?: string }
   ownAction?: 'Cast' | 'Play' | 'Activate'
 }
 type LogPart = string | CardReference
@@ -22,6 +23,7 @@ type StoredEntry = {
   stateId: number
   turn: number
   parts: LogPart[]
+  schemeId?: number
   ownAction?: GameLogEntry['ownAction']
 }
 
@@ -90,6 +92,15 @@ function listParts(values: readonly (LogPart | null)[]): LogPart[] {
 
 function logParts(event: GameEvent, viewer: number, seats: number): LogPart[][] {
   switch (event.kind) {
+    case 'scheme':
+      return [
+        [
+          playerLabel(event.seatId, viewer, seats),
+          event.seatId === viewer ? ' set ' : ' sets ',
+          event.card,
+          ' in motion.',
+        ],
+      ]
     case 'action':
       return [
         [
@@ -202,12 +213,13 @@ export class GameLog {
     for (const event of projectGameEvents(previous, state)) {
       // A match can open after the opponent has already acted. Only an
       // explicit action is evidence here. There is no earlier table to diff.
-      if (opening && event.kind !== 'action') {
+      if (opening && event.kind !== 'action' && event.kind !== 'scheme') {
         continue
       }
       for (const parts of logParts(event, state.viewerSeatId, state.tables.players.size)) {
         this.entries.push({
           id: this.nextId++,
+          schemeId: event.kind === 'scheme' ? event.card.grpId : undefined,
           stateId: state.gameStateId,
           turn: state.turn.turnNumber,
           ownAction:
@@ -217,6 +229,14 @@ export class GameLog {
       }
     }
     this.entries = this.entries.slice(-GAME_LOG_LIMIT)
+  }
+
+  *schemeIds() {
+    for (const entry of this.entries) {
+      if (entry.schemeId) {
+        yield entry.schemeId
+      }
+    }
   }
 
   snapshot(
@@ -230,7 +250,13 @@ export class GameLog {
         : this.entries.filter((entry) => entry.stateId <= throughStateId)
     return visible
       .filter((entry) => entry.id > afterId)
-      .map(({ id, turn, parts, stateId, ownAction }) => ({
+      .map(({ id, turn, parts, stateId, ownAction, schemeId }) => ({
+        ...(schemeId && {
+          scheme: {
+            name: meta.get(schemeId)?.name ?? 'Scheme',
+            rules: meta.get(schemeId)?.rulesText ?? undefined,
+          },
+        }),
         ownAction,
         stateId,
         grpId: parts.find((part) => typeof part !== 'string')?.grpId,

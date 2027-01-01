@@ -15,7 +15,7 @@ import { submitsNoTargets, targetCountText } from '@engine/runtime/prompts/targe
 import { actionVerb } from '@engine/state/game-events'
 import { singleCastPrice, legalActionKey, type CardView } from '@engine/state/gre-view-types'
 import type { BoardSnapshot } from '@engine/runtime/snapshot'
-import { commanderLabel, type PlayerNames, shortName, teammate, turnText } from './player-names'
+import { commanderLabel, type PlayerNames, shortName, teammateIds, turnText } from './player-names'
 import { controllerLabel, stackEntries, stackTargetNames } from './stack'
 import type { SeatBoard } from '@engine/state/gre-projection'
 import { card, type Card, battlefield, seatDetails } from './cards'
@@ -229,10 +229,8 @@ export function project(
   const rival = activeOpponent
     ? seatName(activeOpponent)
     : (names?.get(board.opponentSeatId) ?? 'Opponent')
-  const teammateSeatId = teammate(board)?.player.seatId
-  const myTurn =
-    board.activeSeatId === board.viewerSeatId ||
-    (teammateSeatId != null && board.activeSeatId === teammateSeatId)
+  const allies = teammateIds(board)
+  const myTurn = board.activeSeatId === board.viewerSeatId || allies.includes(board.activeSeatId)
   const ready = phase === 'mulligan' && prompt?.kind === 'mulligan' && !prompt.waiting
   const untapSource =
     phase === 'optional' && prompt?.kind === 'optionalAction' && prompt.untapTargetId
@@ -268,10 +266,10 @@ export function project(
       ]
     }),
     untapLinks,
-    teammateSeatId,
+    allies,
     turnTitle: turnText(board, names),
     shortTurnTitle:
-      !teammateSeatId && activeOpponent
+      !allies.length && activeOpponent
         ? (nameSeat(activeOpponent.player.seatId) ?? rival) + '’s turn'
         : undefined,
     // Out of a game that others are still playing.
