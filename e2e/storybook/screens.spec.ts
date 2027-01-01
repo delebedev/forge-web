@@ -79,6 +79,22 @@ test.describe('Play on a phone', () => {
     await expect(advisory).toBeInViewport({ ratio: 1 })
     await expect(start).toBeInViewport({ ratio: 1 })
     await expect(friend).toBeInViewport({ ratio: 1 })
+
+    const archenemy = matchup.getByRole('button', { name: /Archenemy.*3 vs 1/ })
+    await archenemy.tap()
+    await expect(archenemy).toHaveAttribute('aria-pressed', 'true')
+    await expect(matchup.getByRole('group', { name: 'Teammate 1' })).toBeInViewport({ ratio: 1 })
+    await expect(matchup.getByRole('group', { name: 'Teammate 2' })).toBeInViewport({ ratio: 1 })
+    const boss = matchup.getByRole('group', { name: 'Archenemy' })
+    await expect(boss).toBeInViewport({ ratio: 1 })
+    await boss.getByRole('button', { name: 'Change: Archenemy' }).tap()
+    await expect(page.getByRole('region', { name: 'Choose a deck: Archenemy' })).toBeVisible()
+    await boss.getByRole('button', { name: 'Cancel: Archenemy' }).tap()
+    const invite = matchup.getByRole('link', { name: 'Invite friends' })
+    await expect(invite).toHaveAttribute('href', '/play/friends?format=commander-archenemy')
+    await expect(invite).toBeInViewport({ ratio: 1 })
+    await expect(start).toBeInViewport({ ratio: 1 })
+    await expect(start).toBeEnabled()
   })
 
   test('a portrait phone can import from the empty deck list', async ({ page }) => {

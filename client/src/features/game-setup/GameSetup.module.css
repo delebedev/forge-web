@@ -73,6 +73,14 @@
     margin: 0;
   }
 
+  .matchup > [aria-label="Matchup"] { display: flex; padding: 0; }
+  .matchup > [aria-label="Matchup"] > button {
+    min-height: 36px;
+    padding: 0 3px;
+    font-size: 12px;
+    line-height: 1.2;
+  }
+  .matchup > [aria-label="Matchup"] > button > span { gap: 0; }
   .matchup > [role=group]:not([data-matchup]) { margin-bottom: 3px; }
   .matchup > div[aria-label="Your deck"],
   .matchup[data-duel] > div[aria-label="Your deck"] { padding-bottom: 0; border-bottom: 0; }
