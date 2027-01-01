@@ -104,7 +104,7 @@ A server older than gates answers 404, which a page takes for an empty list.
   the file in the server's state directory. An invalid array returns 400 and leaves the current file in place. A missing or invalid token
   returns 404. See the [publish command](deployment.md#publish-loading-messages).
 
-An unpublished feed is `[]`. A browser with an unavailable feed skips the message and carries on opening the game.
+Before the first publication, GET serves the bundled [starter messages](../server/default-loading-messages.json). Publishing `[]` keeps the feed empty across restarts. A browser with an unavailable feed skips the message and carries on opening the game.
 
 ## Friends' relay access
 

@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test'
+import defaults from '../../server/default-loading-messages.json'
 import type { LoadingMessage } from '../../server/contract/wire-schemas'
 import { PARITY_OPERATOR_TOKEN } from './server'
 import { expectEmpty, readJson, useServer } from './support'
@@ -35,12 +36,12 @@ async function readFeed() {
   return readJson(response, 'GET /api/loading-messages', '200')
 }
 
-test('the public feed is empty until an operator publishes it, survives a restart and can be cleared', async () => {
-  expect(await readFeed()).toEqual([])
+test('the first publication replaces the starter messages and clearing survives a restart', async () => {
+  expect(await readFeed()).toEqual(defaults)
   const hidden = await publish([regular], {})
   expect(hidden.headers.get('Cache-Control')).toBe('no-store')
   await expectEmpty(hidden, 404)
-  expect(await readFeed()).toEqual([])
+  expect(await readFeed()).toEqual(defaults)
 
   const updated = await publish([regular, featured])
   expect(updated.headers.get('Cache-Control')).toBe('no-store')
@@ -50,6 +51,7 @@ test('the public feed is empty until an operator publishes it, survives a restar
   await server().restart()
   expect(await readFeed()).toEqual([regular, featured])
   await expectEmpty(await publish([]), 204)
+  await server().restart()
   expect(await readFeed()).toEqual([])
 })
 

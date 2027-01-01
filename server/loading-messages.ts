@@ -1,8 +1,10 @@
 import { readFile, rename, unlink, writeFile } from 'node:fs/promises'
 import { isOperator } from './auth/routes.ts'
 import { LoadingMessagesSchema, type LoadingMessage } from './contract/wire-schemas.ts'
+import defaults from './default-loading-messages.json'
 import { BadRequest, MalformedBody, empty, json, readJson, type Routes } from './platform/http.ts'
 
+const starterMessages = LoadingMessagesSchema.parse(defaults)
 const CACHE_SECONDS = 60
 
 async function readMessages(path: string): Promise<LoadingMessage[]> {
@@ -11,7 +13,7 @@ async function readMessages(path: string): Promise<LoadingMessage[]> {
     return LoadingMessagesSchema.parse(JSON.parse(content))
   } catch (cause) {
     if ((cause as NodeJS.ErrnoException).code === 'ENOENT') {
-      return []
+      return starterMessages
     }
     throw new Error('Cannot read the loading messages file')
   }

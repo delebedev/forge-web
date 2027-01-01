@@ -215,6 +215,8 @@ To fill the [changelog](seo.md#changelog), also mount a directory with `changelo
 
 ### Publish loading messages
 
+Until the first PUT, the server serves [starter messages](../server/default-loading-messages.json). Copy that file to keep them when adding a message. After publishing, the state file takes precedence across releases, even when it contains `[]`.
+
 Create `loading-messages.json` with an array of up to 100 entries. Keep the same lowercase `id` when editing a message. An ID can
 contain letters, digits and hyphens, starts with a letter or digit, and is at most 48 characters. Use one line of plain text up to
 100 characters. Each entry may set `when` to an array of `start`, `resume` or `friends`, and `format` to `constructed`, `commander`,
