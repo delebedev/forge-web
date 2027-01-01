@@ -274,11 +274,13 @@ Count impressions separately from distinct players. A visible message cannot pro
   or native share promise succeeds, or the QR image loads in its dialog. Repeat
   actions count. Failed or cancelled actions and rerenders do not. A share action
   does not tell us whether the invite arrived.
-- `guest-joined` (`kind=table`): a guest first takes a seat at a browser-hosted
-  friends’ table, including via Nearby. Hosts, refusals, reconnects, and saved-seat
-  restores do not count. Draft pod seats, reserved draft duels, and older
-  relay-hosted table seats are not counted: their client does not get a fresh-seat
-  signal.
+- `guest-joined` (`kind=table`): a guest takes a new seat at a browser-hosted
+  friends’ table, including via Nearby. This counts new seats, not distinct
+  guests: someone who leaves and takes a new seat, or takes another seat by
+  scanning a new Nearby invite, counts again. Hosts, refusals, reconnects, and
+  saved-seat restores do not count. Draft pod seats, reserved draft duels, and
+  older relay-hosted table seats are not counted: their client does not get a
+  fresh-seat signal.
 
 Only the data above and the standard filter's `traffic` and `display_mode` are
 sent as event properties. These events omit the account and device IDs, invite
