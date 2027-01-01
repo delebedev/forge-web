@@ -580,7 +580,7 @@ export const LifeOrDiscardCost: Story = {
       await waitFor(() =>
         expect(element.querySelectorAll('button[data-choice-id]')).toHaveLength(2),
       )
-      await userEvent.click(await sheet.findByRole('button', { name: label, exact: true }))
+      await userEvent.click(await sheet.findByRole('button', { name: label }))
       await waitFor(async () =>
         expect(
           (await answers()).flatMap(
