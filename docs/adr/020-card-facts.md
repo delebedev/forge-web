@@ -143,18 +143,66 @@ affect presentation. The last three can leave a player unable to tell what a cho
 | Loyalty abilities in `casting.tsx` | List offered effects directly and leave the printed abilities in inspection. | No reliable cost beside each effect or comparison with unavailable abilities. |
 | `fabricatePresentation` | Keep the supplied ability description. | A generic yes/no can obscure which answer makes Servos. Keep the explicit choices until their meanings are supplied. |
 
-#### What an engine change would buy
+#### Where an activation gets its label
 
-Start with mana abilities. Leyline has the live Forge ability when it builds an offer in
-`ActivatedActionEmitter`. The [GRE schema](../../client/src/engine/generated/gre.ts) already
-has `Action.costs` with `TapSelf` and `SacSelf`. Verify their encoding and Arena behavior before
-using them. Heart needs one or the other per offer. A Treasure can require both. A sacrifice
-of another permanent must never read as a sacrifice of the source.
+Start with the **ability definition**. The [GRE schema](../../client/src/engine/generated/gre.ts)
+defines `Action.costs`, `TapSelf` and `SacSelf`. A mana offer can omit the costs at priority
+and during payment. Arena can identify an ability by `abilityGrpId` and look up a complete
+description, including the cost. That explains how the information can be available. The
+schema alone says nothing about which words Arena puts on a button.
 
-Keep the adjusted activation fee in `Action.manaCost`, the predicted output in
-`manaPaymentOptions` and the amount still owed in `PayCostsReq.manaCost`. Read the same
-source costs at priority and during payment. Missing data stays unknown, including on
-older saves and friends' tables. Keep the same offer identity and response binding.
+Our Forge catalog often keeps only `SpellDescription`, the effect. For Heart both entries
+say “Add {R}.” Forge can also describe the activation as “{T}: Add {R}.” or “Sacrifice
+Heart of Ramos: Add {R}.” The ID already tells us which entry to use. Adding a cost list to
+each GRE action for this label would repeat a fact we can supply once.
+
+**Prototype.** With Web `059cbbacb`, Leyline `74d8eb490` and Forge `f87256034`, build the
+scripted activations on the JVM with Forge's `AbilityFactory`. Join them by ID to the reopened
+catalog's ability text. Of 2,838 mana rows, 370 token entries tied to a particular creator
+had no matching text in this lookup. The remaining **2,468** include token scripts and
+granted abilities. The counts measure catalog coverage. Intrinsic basic land abilities and
+abilities created only during play are outside this count.
+
+| Display data added to the catalog | Rows | Extra bytes, Brotli quality 6 |
+| --- | ---: | ---: |
+| Full Forge mana descriptions | 2,468 | 17,863 |
+| Printed non-mana cost only, for common costs | 2,298 | 7,350 |
+
+For the smaller version, take a copy of Forge's cost and remove its mana part before
+formatting. Accept only combinations of tapping the source, sacrificing it, paying life,
+discarding and paying mana, with no custom or alternate cost. Another 29 rows cost only
+mana. Together these cover **2,327 of 2,468** rows (94%). This includes all 203 rows that
+sacrifice the source. The 141 others include all 31 that require a sacrifice without
+specifying the source. Keep the effect, output and fee available. Use neutral wording for
+any missing cost. Forge's full wording needs review too. It can show `Creature.Other` or
+repeat “untapped” on Relic of Legends.
+
+Six faces repeat a mana effect within their own abilities. The smaller version distinguishes
+all five Ramos pairs. Relic's second ability taps a legendary creature and still needs a
+better label. With synthetic offers in either order, the Web priority and payment controls
+distinguished Heart's two costs and the payment replies kept their original actions.
+The two Forests in [#1120](https://github.com/delebedev/forge-web/issues/1120) still
+collapsed. That fix belongs in the page's grouping of permanents.
+
+The same pass produced a printed loyalty cost for 1,025 abilities. This could label the
+offered abilities without matching effects to printed lines. It cannot tell the page which
+abilities are available or what they cost after a change in play.
+
+**Implementation direction.** Generate the optional display field once alongside the
+[Web catalog](../../browser-engine/src/main/kotlin/forge/web/browser/catalog/BrowserCatalogIndex.kt).
+Use the same catalog version and ability IDs. A Web-only experiment can do this at build
+time. For a permanent implementation, extend Leyline's existing catalog writer so Web can
+use [ability metadata](../../browser-engine/src/main/kotlin/forge/web/browser/cards/CardProjector.kt)
+without decoding private index keys. Keep the effect text intact for other readers. Bind
+the source name to the permanent using the ability, including when another card grants it.
+Keep Forge's ability construction out of the browser.
+
+Use `Action.manaCost` for the current activation fee, `manaPaymentOptions` for predicted
+output and `PayCostsReq.manaCost` for the amount still owed. For a Signet with a reduced
+fee, quoting the whole printed ability can put the old price back on the button. Display
+the printed non-mana part at priority and during payment. Never parse it for behavior.
+If a cost changes in play or the page needs to know what will actually be spent,
+read Forge's live answer. Preserve the original offer and response binding throughout.
 
 Whether **Done** can pay the remainder is a separate question. In a convoke payment,
 Forge can pay with a source the manual prompt cannot offer. Both that case and a shortfall
