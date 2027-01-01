@@ -1,4 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
+import type { GreFrameSink } from '../../client/src/engine/runtime/gre-frame-source'
+import type { BrowserEngineEvent } from '../../client/src/engine/worker/browser-match-source'
 import { stubCardArt } from '../support/card-art'
 
 /**
@@ -12,32 +14,106 @@ const countLoads = (page: Page) =>
   )
 const loads = (page: Page) => page.evaluate(() => Number(sessionStorage.getItem('test:loads')))
 
-test('a renderer crash without pagehide reports the match note on the next load', async ({
+test('a renderer crash without pagehide reports the live board note on the next load', async ({
   page,
   context,
   browserName,
 }) => {
   test.skip(browserName !== 'chromium', 'Crashing an individual renderer needs CDP')
-  await context.route('**/api/**', (route) => route.fulfill({ status: 204 }))
+  test.setTimeout(45_000)
+  await context.route(
+    (url) => url.pathname.startsWith('/api/'),
+    (route) => route.fulfill({ status: 204 }),
+  )
   await context.route('**/browser-engine/release.json', (route) => route.abort())
+  await stubCardArt(page)
+  await page.setViewportSize({ width: 852, height: 393 })
+  await page.addInitScript(() => {
+    // Use the phone's zoom control without needing a mobile browser or a physical device.
+    Object.defineProperty(navigator, 'userAgentData', { value: { mobile: true, brands: [] } })
+  })
   await page.goto('/play')
-  await page.evaluate(async (moduleURL) => {
-    const { liveMatchMarkers } = await import(moduleURL)
+  const attempt = await page.evaluate(async () => {
+    const sessionPath = '/src/engine/runtime/gre-session.ts'
+    const framesPath = '/src/engine/testing/gre-test-frames.ts'
+    const enumsPath = '/src/engine/generated/gre.ts'
+    const { greSession } = await import(sessionPath)
+    const { availableActions, fullGameState } = await import(framesPath)
+    const { ActionType, GameObjectType, ZoneType } = await import(enumsPath)
     window.addEventListener('pagehide', () => localStorage.setItem('test:pagehide', 'yes'))
-    liveMatchMarkers.set(
-      { attemptId: 'lost-note', matchId: 'lost-note', gameType: 'constructed' },
-      {
-        read: () => ({
-          turn: 8,
-          waitingOn: 'engine',
-          workingOn: 'send',
-          permanents: 19,
-          peakPermanents: 40,
-        }),
-        subscribe: () => () => {},
+    // The real session starts, connects and renders authored frames rather than starting Forge.
+    Object.defineProperty(greSession, 'browserEngineFactory', {
+      value(onEvent: (event: BrowserEngineEvent) => void) {
+        let active: 'advice' | null = null
+        window.addEventListener('test:advice', () => {
+          active = 'advice'
+          onEvent({ event: 'command-start', at: performance.now() })
+        })
+        return {
+          releaseId: 'authored-engine',
+          activeOperation: () => active,
+          fetchCardMeta: async () => new Map(),
+          createMatch: async () => ({
+            matchId: greSession.config.matchId,
+            source: {
+              isOpen: true,
+              canSend: false,
+              send() {},
+              stop() {},
+              start(sink: GreFrameSink) {
+                sink.onOpen()
+                for (const [turn, ids] of [
+                  [7, [101, 102]],
+                  [8, [101]],
+                ] as const) {
+                  sink.onBatch({
+                    byteLength: 0,
+                    messages: [
+                      fullGameState(turn, {
+                        turnInfo: { turnNumber: turn, activeSeat: 1, prioritySeat: 1 },
+                        zones: [{ zoneId: 31, type: ZoneType.Battlefield, objectInstanceIds: ids }],
+                        gameObjects: ids.map((instanceId) => ({
+                          instanceId,
+                          grpId: instanceId,
+                          type: GameObjectType.Card,
+                          zoneId: 31,
+                          ownerSeatId: 1,
+                          controllerSeatId: 1,
+                        })),
+                      }),
+                      availableActions(turn, turn, [{ actionType: ActionType.Pass }]),
+                    ],
+                  })
+                }
+              },
+            },
+          }),
+        }
       },
+    })
+    greSession.startBrowser({
+      gameType: 'constructed',
+      seat1Deck: '60 Forest',
+      seat2Deck: '60 Mountain',
+      seed: 42,
+    })
+    return greSession.config.attemptId as string
+  })
+  const note = () =>
+    page.evaluate(
+      (id) => JSON.parse(localStorage.getItem(`forge:gre:liveMatches:${id}`) ?? 'null')?.note,
+      attempt,
     )
-  }, '/src/engine/runtime/browser-match-marker.ts')
+  const zoom = page.getByRole('button', { name: 'Zoom battlefield', exact: true })
+  await zoom.click()
+  await expect.poll(note).toMatchObject({ zoomed: true })
+  await page.getByRole('button', { name: 'Reset battlefield zoom', exact: true }).click()
+  await expect.poll(note).toMatchObject({ zoomed: false })
+  await page.evaluate(() => window.dispatchEvent(new Event('test:advice')))
+  await expect.poll(note).toMatchObject({ workingOn: 'advice' })
+  await zoom.click()
+  await expect.poll(note).toMatchObject({ zoomed: true })
+
   const cdp = await context.newCDPSession(page)
   const crashed = page.waitForEvent('crash')
   void cdp.send('Page.crash').catch(() => {})
@@ -61,11 +137,11 @@ test('a renderer crash without pagehide reports the match note on the next load'
     stage: 'lost',
     pagehide: false,
     turn: 8,
-    waiting_on: 'engine',
-    working_on: 'send',
-    permanents: 19,
-    peak_permanents: 40,
-    zoomed: false,
+    waiting_on: 'player',
+    working_on: 'advice',
+    permanents: 1,
+    peak_permanents: 2,
+    zoomed: true,
     page_age_ms: expect.any(Number),
     note_age_ms: expect.any(Number),
   })

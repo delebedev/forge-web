@@ -1472,16 +1472,29 @@ it('reports a live match whose page closes or hides, capped, and where Leave lef
     return () => hiddenListeners.splice(hiddenListeners.indexOf(listener), 1)
   })
   const hide = () => [...hiddenListeners].forEach((listener) => listener())
-  const session = sessionStore(null)
+  const markers = new LiveMatchMarkers(fakeOrigin().page().marker)
+  const session = new GreSessionStore(null, undefined, { store: greStore, reportFailure, markers })
   const internal = session as unknown as {
+    browserEngine: Pick<BrowserEngine, 'activeOperation' | 'dispose' | 'diagnostics'>
     browserPhase: string
     browserTerminalAttemptId: string
     armBrowserExit(context: analytics.BrowserAnalyticsContext): void
+    markLiveMatch(context: analytics.BrowserAnalyticsContext): void
   }
   const board = { ready: true, gameOver: false }
+  const weight = {
+    peakPermanents: 40,
+    peakTokens: 1,
+    peakOwnPermanents: 22,
+    peakOwnTokens: 1,
+    maxWaitMs: 800,
+    slowWaits: 0,
+  }
   Object.defineProperties(greStore, {
     isBrowserBoardReady: { get: () => board.ready, configurable: true },
     gameOver: { get: () => board.gameOver, configurable: true },
+    matchPermanents: { get: () => 19, configurable: true },
+    matchBoardWeight: { get: () => weight, configurable: true },
   })
   const exitState = spyOn(greStore, 'matchExitState').mockImplementation(() => ({
     turn: 7,
@@ -1507,8 +1520,11 @@ it('reports a live match whose page closes or hides, capped, and where Leave lef
       hidden: false,
       visibilityAgeMs: expect.any(Number),
       pageAgeMs: expect.any(Number),
-      zoomed: false,
-      workingOn: 'none',
+      zoomed: true,
+      workingOn: 'advice',
+      permanents: 19,
+      peakPermanents: 40,
+      board: weight,
     },
   ]
   try {
@@ -1517,6 +1533,13 @@ it('reports a live match whose page closes or hides, capped, and where Leave lef
       false,
     )
     const context = { ...session.config! } as unknown as analytics.BrowserAnalyticsContext
+    internal.browserEngine = {
+      activeOperation: () => 'advice',
+      diagnostics: (() => ({ failed: false })) as BrowserEngine['diagnostics'],
+      dispose() {},
+    }
+    internal.markLiveMatch(context)
+    markers.setZoom(context.matchId, true)
     // Hiding a started match before its board is ready is not a page exit.
     internal.browserPhase = 'active'
     board.ready = false
@@ -1545,7 +1568,14 @@ it('reports a live match whose page closes or hides, capped, and where Leave lef
     await session.leave()
     expect(own(context.attemptId).at(-1)).toEqual([
       'left',
-      { turn: 7, hadFirstAction: true, waitingOn: 'player', idleMs: 42_000, prompt: 'targets' },
+      {
+        turn: 7,
+        hadFirstAction: true,
+        waitingOn: 'player',
+        idleMs: 42_000,
+        prompt: 'targets',
+        board: weight,
+      },
     ])
 
     // A finished match sends nothing.
@@ -1560,7 +1590,7 @@ it('reports a live match whose page closes or hides, capped, and where Leave lef
     globalThis.dispatchEvent(new Event('pagehide'))
     expect(own(finished).map(([stage]) => stage)).toEqual(['attempt'])
   } finally {
-    for (const key of ['isBrowserBoardReady', 'gameOver']) {
+    for (const key of ['isBrowserBoardReady', 'gameOver', 'matchPermanents', 'matchBoardWeight']) {
       Reflect.deleteProperty(greStore, key)
     }
     session.clear()
