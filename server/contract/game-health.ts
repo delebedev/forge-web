@@ -122,12 +122,30 @@ const downloadWait = z.enum(['slow', 'no-data', 'interrupted']).optional()
 
 const nearby = { ...browser, elapsed_ms: ms }
 
+const restoreReason = z.enum([
+  'load-failed',
+  'not-saved',
+  'engine-changed',
+  'engine-failed',
+  'state-differs',
+  'random-differs',
+  'ai-search-unrepeatable',
+  'replay-timeout',
+  'replay-threw',
+  'page-left',
+  'stopped',
+])
+export type HostRestoreReason = z.infer<typeof restoreReason>
+
 /** Every field is a number, a value from a fixed list, or an id of a fixed shape. */
 export const TableTraceSchema = z.strictObject({
   event: z.literal('table.trace'),
   ...browser,
   game_type: page.game_type,
-  game_ref: z.string().regex(/^[a-f0-9]{32}$/),
+  game_ref: z
+    .string()
+    .regex(/^[a-f0-9]{32}$/)
+    .optional(),
   page_ref: z.string().uuid(),
   role: z.enum(['solo', 'host', 'guest']),
   /** How this seat entered; independent of its current connection route. */
@@ -147,6 +165,12 @@ export const TableTraceSchema = z.strictObject({
     'left',
     'pagehide',
     'stopped',
+    'restore-started',
+    'restore-identified',
+    'restore-resumed',
+    'restore-failed',
+    'restore-unfinished',
+    'relay-handover',
   ]),
   seq: z.number().int().min(1).max(10000),
   elapsed_ms: ms,
@@ -161,6 +185,43 @@ export const TableTraceSchema = z.strictObject({
   recovery_ms: ms.optional(),
   answer_issue: z.enum(['refused', 'unconfirmed']).optional(),
   answer_wait_ms: ms.optional(),
+  restore_step: z.enum(['save', 'start', 'replay']).optional(),
+  via: z.enum(['reload', 'return']).optional(),
+  restore_path: z.enum(['copy', 'replay']).optional(),
+  engine_copy: z
+    .enum([
+      'used',
+      'absent',
+      'disabled',
+      'damaged',
+      'other-engine',
+      'inputs-differ',
+      'after-failure',
+      'load-failed',
+      'replay-failed',
+    ])
+    .optional(),
+  copy_reason: restoreReason.optional(),
+  reason: restoreReason.optional(),
+  load_ms: ms.optional(),
+  replay_ms: ms.optional(),
+  duration_ms: ms.optional(),
+  saved_decision_reached: z.boolean().optional(),
+  working_on: z
+    .enum([
+      'send',
+      'save-image',
+      'advice',
+      'metadata',
+      'memory',
+      'random-position',
+      'other',
+      'none',
+    ])
+    .optional(),
+  waiting_on: z.enum(['engine', 'player', 'opponent']).optional(),
+  /** Bit 0 is engine seat 1. Held human guest seats, including eliminated people. */
+  expected_guests: z.number().int().min(0).max(254).optional(),
 })
 export type TableTraceMessage = z.infer<typeof TableTraceSchema>
 
@@ -313,6 +374,20 @@ const gameHealthInputs = z.discriminatedUnion('event', [
 ])
 export const GameHealthInputSchema = gameHealthInputs.refine((message) => {
   if (message.event === 'table.trace') {
+    const restoring = message.stage.startsWith('restore-')
+    if (
+      message.game_ref === undefined &&
+      (message.role !== 'host' ||
+        !(
+          ['restore-started', 'restore-failed', 'restore-unfinished'].includes(message.stage) ||
+          (message.stage === 'relay-handover' && message.via !== undefined)
+        ))
+    ) {
+      return false
+    }
+    if (restoring && message.role !== 'host') {
+      return false
+    }
     if (message.role === 'solo') {
       return (
         message.play === 'solo' &&

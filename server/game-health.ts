@@ -10,6 +10,8 @@ const HOUR_MS = 60 * 60 * 1000
 const STATE_EVERY_MS = 5 * 60 * 1000
 const MIB = 1024 * 1024
 export const MAX_HEALTH_BYTES = 1024
+export const HEALTH_PER_ADDRESS = 240
+export const HEALTH_GLOBAL = 10_000
 
 const TITLES: Record<GameHealthMessage['event'], string> = {
   'table.trace': 'Table observation',
@@ -57,8 +59,8 @@ export function gameHealthRoutes(
   const accept = (bucket: 'health' | 'trace') => async (ctx: Context) => {
     const budget = bucket === 'trace' ? traces : limiter
     const allowed = budget.check(
-      { key: `${bucket}:ip:${ctx.ip}`, limit: 240, windowMs: HOUR_MS },
-      { key: `${bucket}:global`, limit: 10_000, windowMs: HOUR_MS },
+      { key: `${bucket}:ip:${ctx.ip}`, limit: HEALTH_PER_ADDRESS, windowMs: HOUR_MS },
+      { key: `${bucket}:global`, limit: HEALTH_GLOBAL, windowMs: HOUR_MS },
     )
     if (!allowed) {
       return empty(429)

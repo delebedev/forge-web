@@ -3,7 +3,15 @@ import { mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { GATES, type Gate } from './contract/feature-gates.ts'
-import { MAX_HEALTH_BYTES, freeMemoryMb, gameHealthRoutes, logServerState } from './game-health.ts'
+import {
+  HEALTH_GLOBAL,
+  HEALTH_PER_ADDRESS,
+  MAX_HEALTH_BYTES,
+  freeMemoryMb,
+  gameHealthRoutes,
+  logServerState,
+} from './game-health.ts'
+import { MAX_HEALTH_MS } from './contract/game-health.ts'
 import { PlayerCounts } from './player-counts.ts'
 import { serveRoutes } from './platform/http.ts'
 import { Logger } from './platform/log.ts'
@@ -348,6 +356,89 @@ test('exhausting the trace allowance leaves game starts and failures available',
   expect(await post(TRACE, '/api/table-trace')).toBe(429)
   expect(await post(READY)).toBe(204)
   expect(await post(FAILED)).toBe(204)
+})
+
+test('one four-seat return and relay handover fit the trace body and hourly budgets', async () => {
+  const post = serve()
+  const guest = {
+    ...TRACE,
+    page_release: 'a'.repeat(40),
+    browser: 'unknown',
+    browser_version: 'unknown',
+    game_type: 'commander-archenemy',
+    route: 'forwarded',
+    people: 4,
+    seq: 10_000,
+    samples: 100_000,
+    elapsed_ms: MAX_HEALTH_MS,
+    recovery_ms: MAX_HEALTH_MS,
+    frame_delay_ms: MAX_HEALTH_MS,
+    max_wait_ms: MAX_HEALTH_MS,
+    peak_permanents: 100_000,
+    peak_tokens: 100_000,
+    answer_issue: 'unconfirmed',
+    answer_wait_ms: MAX_HEALTH_MS,
+  }
+  const {
+    answer_issue: _issue,
+    answer_wait_ms: _wait,
+    recovery_ms: _recovery,
+    route: _route,
+    ...host
+  } = { ...guest, role: 'host', seat: 1 }
+  const burst = [
+    { ...host, stage: 'pagehide', working_on: 'random-position', waiting_on: 'opponent' },
+    { ...host, stage: 'relay-handover' },
+    {
+      ...host,
+      game_ref: undefined,
+      stage: 'restore-started',
+      via: 'reload',
+      expected_guests: 14,
+      restore_step: 'save',
+    },
+    {
+      ...host,
+      stage: 'restore-identified',
+      via: 'reload',
+      expected_guests: 14,
+      restore_step: 'save',
+    },
+    {
+      ...host,
+      stage: 'restore-resumed',
+      via: 'reload',
+      restore_step: 'replay',
+      restore_path: 'replay',
+      engine_copy: 'replay-failed',
+      copy_reason: 'ai-search-unrepeatable',
+      expected_guests: 14,
+      saved_decision_reached: true,
+      load_ms: MAX_HEALTH_MS,
+      replay_ms: MAX_HEALTH_MS,
+      duration_ms: MAX_HEALTH_MS,
+    },
+    { ...host, stage: 'board' },
+    ...[2, 3, 4].flatMap((seat) =>
+      ['relay-handover', 'interrupted', 'returned'].map((stage) => ({ ...guest, seat, stage })),
+    ),
+  ]
+  expect(burst).toHaveLength(15)
+  for (const row of burst) {
+    expect(Buffer.byteLength(JSON.stringify(row))).toBeLessThan(MAX_HEALTH_BYTES)
+    expect(await post(row, '/api/table-trace')).toBe(204)
+  }
+  expect(Math.floor(HEALTH_PER_ADDRESS / burst.length)).toBe(16)
+  expect(Math.floor(HEALTH_GLOBAL / burst.length)).toBe(666)
+
+  const { game_ref: _unknownGame, ...unjoined } = host
+  expect(
+    await post(
+      { ...unjoined, stage: 'restore-failed', restore_step: 'save', reason: 'load-failed' },
+      '/api/table-trace',
+    ),
+  ).toBe(204)
+  expect(await post({ ...unjoined, stage: 'board' }, '/api/table-trace')).toBe(400)
 })
 
 test('a sampled solo puzzle reaches the same validated receipt without exposing a match or counting a player', async () => {

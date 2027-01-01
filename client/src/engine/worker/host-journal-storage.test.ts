@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, spyOn, test } from 'bun:test'
 import { copiesOver, copyFields, packCopy, type SavedCopy } from '../runtime/match-copies'
 import { HostJournal } from './host-journal'
+import { HostRestoreProgress } from './host-restore-progress'
 import type { Entry } from './host-journal-replay'
 import { buildGreWrapper, encodeMessage } from '@engine/wire/gre-proto'
 
@@ -135,50 +136,108 @@ for (const commit of [true, false]) {
   )
 }
 
-for (const skip of [false, true]) {
-  test(
-    skip
-      ? 'an interrupted copy load skips images on retry'
-      : 'a rejected copy replays the whole game once from input zero',
-    async () => {
-      await journal.send({ seat: 1, bytes: Uint8Array.of(7) }, async () => undefined)
-      journal.cut(13)
-      await journal.send({ seat: 3 }, async () => undefined)
-      journal.close()
+for (const [outcome, starts, seats] of [
+  ['used', [true], [-3]],
+  ['load-failed', [true, false], [1, -3]],
+  ['after-failure', [false], [1, -3]],
+  ['disabled', [false], [1, -3]],
+  ['absent', [false], [1, -3]],
+] as const) {
+  test(`a table restore with engine_copy=${outcome} only replays the required inputs`, async () => {
+    await journal.send({ seat: 1, bytes: Uint8Array.of(7) }, async () => undefined)
+    journal.cut(13)
+    await journal.send({ seat: 3 }, async () => undefined)
+    journal.close()
+    if (outcome !== 'absent') {
       db.checkpoint = {
         offset: 1,
         matchId: setup.matchId,
         copy: await packCopy({ engineBuild, image: Uint8Array.of(1), tape: [], random: 12 }),
       }
-      journal = await HostJournal.open('room', { ...setup, seed: 99, matchId: 'new-id' }, true)
-      if (skip) {
-        journal.skipCopies()
-      }
-      const starts: boolean[] = []
-      const seats: number[] = []
-      await journal.openMatch(
-        engineBuild,
-        async (cuts, copy) => {
-          starts.push(!!copy)
-          if (copy) {
-            throw new Error('Unusable image')
-          }
-          expect(cuts).toEqual([13])
-          return match()
-        },
-        async ({ seat, bytes }) => {
-          seats.push(bytes ? seat : -seat)
-          return undefined
-        },
-        async () => false,
-      )
-      expect(journal.setup.seed).toBe(42)
-      expect(journal.setup.matchId).toBe(setup.matchId)
-      expect(starts).toEqual(skip ? [false] : [true, false])
-      expect(seats).toEqual([1, -3])
-    },
-  )
+    }
+    const identify = spyOn({ identify: (_id: string) => {} }, 'identify')
+    const trace = new HostRestoreProgress(identify)
+    journal = await HostJournal.open('room', { ...setup, seed: 99, matchId: 'new-id' }, true, trace)
+    if (outcome === 'after-failure' || outcome === 'disabled') {
+      journal.skipCopies(outcome)
+    }
+    const started: boolean[] = []
+    const sent: number[] = []
+    await journal.openMatch(
+      engineBuild,
+      async (cuts, copy) => {
+        started.push(!!copy)
+        if (copy && outcome === 'load-failed') {
+          throw new Error('Unusable image')
+        }
+        expect(cuts).toEqual([13])
+        return match()
+      },
+      async ({ seat, bytes }) => {
+        sent.push(bytes ? seat : -seat)
+        return undefined
+      },
+      async () => false,
+    )
+    expect(journal.setup.seed).toBe(42)
+    expect(journal.setup.matchId).toBe(setup.matchId)
+    expect(identify.mock.calls).toEqual([[setup.matchId]])
+    expect(started).toEqual([...starts])
+    expect(sent).toEqual([...seats])
+    expect(trace.snapshot()).toMatchObject({
+      restore_path: outcome === 'used' ? 'copy' : 'replay',
+      engine_copy: outcome,
+      // A committed input without a durable response doesn't establish a decision.
+      saved_decision_reached: undefined,
+    })
+  })
 }
+
+test('a copy can load but fail verification; the subsequent full replay can fail too', async () => {
+  await journal.send({ seat: 1, bytes: Uint8Array.of(7) }, async () => undefined)
+  journal.close()
+  db.checkpoint = {
+    offset: 1,
+    matchId: setup.matchId,
+    copy: await packCopy({ engineBuild, image: Uint8Array.of(1), tape: [], random: 12 }),
+  }
+  const trace = new HostRestoreProgress(() => {})
+  journal = await HostJournal.open('room', setup, true, trace)
+  let tries = 0
+  const result = journal.openMatch(
+    engineBuild,
+    async () => {
+      tries++
+      return match()
+    },
+    async () => undefined,
+    async () => true,
+  )
+  expect(await result.catch((error: unknown) => error)).toHaveProperty(
+    'reason',
+    'ai-search-unrepeatable',
+  )
+  expect(tries).toBe(2)
+  expect(trace.snapshot()).toMatchObject({
+    engine_copy: 'replay-failed',
+    copy_reason: 'ai-search-unrepeatable',
+    restore_path: 'replay',
+    saved_decision_reached: undefined,
+  })
+})
+
+test('a save for the same game number with a different deal stays unidentified', async () => {
+  journal.close()
+  const ids: string[] = []
+  const result = HostJournal.open(
+    'room',
+    { ...setup, decks: ['different', ...setup.decks.slice(1)] },
+    true,
+    new HostRestoreProgress((id) => ids.push(id)),
+  )
+  expect(await result.catch((error: unknown) => error)).toHaveProperty('reason', 'not-saved')
+  expect(ids).toEqual([])
+})
 
 test("a copy that waited for the computer's turn is not a slow copy", async () => {
   const journal = await HostJournal.open('waits', setup, false)

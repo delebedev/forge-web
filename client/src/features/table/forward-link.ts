@@ -34,6 +34,7 @@ export interface ForwardHandlers {
   left(peer: number): void
   packet(peer: number, data: Uint8Array<ArrayBuffer>): void
   retrying(hostUnavailable: boolean): void
+  handover?(): void
   over(reason: TableLinkEnd): void
 }
 
@@ -116,6 +117,9 @@ export class ForwardLink {
     }
     socket.onclose = ({ code, reason }) => {
       if (socket === this.socket) {
+        if (code === 1012) {
+          this.on.handover?.()
+        }
         // A busy relay can also close with 1013. Only this reply identifies an absent host.
         const hostUnavailable =
           this.register.type === 'join' && code === 1013 && reason === 'Host unavailable'

@@ -12,7 +12,14 @@ import type { TablePeople } from '@features/match/people'
 import { savedGuest } from './owned-save'
 import { OwnedLink, createOwnedTable, cameraPairingSupported } from './owned-link'
 import { localStore } from '@shared/browser-storage'
-import type { CreateTableFn, TableEnd, TableLinkEnd, TableSession, TableView } from './session'
+import {
+  peopleAt,
+  type CreateTableFn,
+  type TableEnd,
+  type TableLinkEnd,
+  type TableSession,
+  type TableView,
+} from './session'
 import { featureGates } from '@shared/release/feature-gates'
 import { markPlayed } from '@shared/home'
 import { TableGuest } from './table-guest'
@@ -95,6 +102,7 @@ export class TableRoom implements TableSession {
         event: (event) => this.hear(event),
         packet: (seat, packet) => this.receive(seat, packet),
         forwarding: (available) => this.update({ forwardingUnavailable: !available }),
+        handover: this.pageNote.handover,
         nearby: (nearby) => this.update({ nearby }),
         retrying: (hostUnavailable) => this.retrying(hostUnavailable),
         over: (reason) => {
@@ -298,11 +306,16 @@ export class TableRoom implements TableSession {
     if (!deal.resume) {
       this.health.stored(matchId)
     }
-    const outcome = await this.host.start(deal, matchId, this.health.attemptId)
+    const restore = deal.resume
+      ? this.pageNote.beginRestore(deal.format, this.view.table)
+      : undefined
+    const outcome = await this.host.start(deal, matchId, this.health.attemptId, restore)
     if (outcome === 'stale') {
+      restore?.finish('unfinished', 'stopped')
       return
     }
     if (outcome !== 'started') {
+      restore?.finish('failed', restore.progress.failure)
       this.health.failed(outcome.reason, outcome.runtime)
       if (deal.resume) {
         // An interrupted restore must not end the saved game for everyone.
@@ -312,6 +325,7 @@ export class TableRoom implements TableSession {
       this.report({ type: 'failed', game, player: outcome.player ?? null })
       return
     }
+    restore?.finish('resumed')
     if (deal.resume && this.host.matchId) {
       this.health.stored(this.host.matchId)
     }
@@ -523,21 +537,5 @@ export class TableRoom implements TableSession {
     this.disconnect(pagehide)
     this.host.dispose()
     this.guest.reset()
-  }
-}
-
-function peopleAt({ game, seats }: TableState, previous: TableView): TablePeople {
-  const players = seats.flatMap((seat) =>
-    seat.player === null ? [] : [{ ...seat, id: seat.player }],
-  )
-  const numbers = (which: (seat: TableSeat) => boolean) =>
-    new Set(players.filter(which).map(({ id }) => id))
-  return {
-    names:
-      previous.table?.game === game && previous.people.names.size
-        ? previous.people.names
-        : new Map(players.map(({ id, name }) => [id, name ?? `Player ${id}`])),
-    computers: numbers(({ kind }) => kind === 'computer'),
-    away: numbers(({ kind, connected, left }) => kind === 'person' && !connected && !left),
   }
 }
