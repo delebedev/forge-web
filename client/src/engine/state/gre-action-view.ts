@@ -22,6 +22,8 @@ export type LegalAction = {
   abilityText?: string
   /** The keyword named by the offered activated ability's metadata, when supplied. */
   activationKeyword?: string
+  /** The supplied rules for an activated keyword whose label uses the current price. */
+  activationDescription?: string
   /** The label was composed from a keyword title and the current mana fee. */
   costInText?: boolean
   /** Printed loyalty cost on this ability definition. */

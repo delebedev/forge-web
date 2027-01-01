@@ -100,6 +100,7 @@ export function deriveLegalActions(
       ...(grantedBy ? { grantedBy } : {}),
       ...(abilityText ? { abilityText } : {}),
       ...(activated?.keyword ? { activationKeyword: activated.keyword } : {}),
+      ...(keywordLabel && activated?.text && { activationDescription: activated.text }),
       ...(keywordLabel && manaCost ? { costInText: true } : {}),
       ...(activated?.loyaltyCost && { loyaltyCost: activated.loyaltyCost }),
       cardName,

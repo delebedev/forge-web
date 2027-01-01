@@ -649,6 +649,25 @@ test('a single hand ability opens the chooser while a play or cast stays direct'
   expect(choose(ActionType.CastAdventure)).toBe(false)
 })
 
+test('a granted keyword keeps its rules beside the offered price', () => {
+  const source = card(midgameBoard().hand[0]!)
+  const reminder = '{R}, Discard this card: Draw a card.'
+  const offer = offerOf({
+    actionType: ActionType.Activate,
+    instanceId: source.id,
+    cardName: source.name,
+    abilityText: 'Cycling {U}',
+    activationDescription: reminder,
+    zoneType: ZoneType.Hand,
+    costInText: true,
+    manaCost: '{U}',
+  } as LegalAction)
+  const [choice] = offeredVersions({ card: source, offers: [offer], close: () => {} })
+  expect(choice?.title).toBe('Cycling {U}')
+  expect(choice?.label).toBe(source.name + ' — Cycling {U}')
+  expect(choice?.face).toMatchObject({ rulesText: reminder })
+})
+
 test('Ninjutsu on a planeswalker in hand is not labelled a loyalty ability', () => {
   const source = card({
     ...JACE.view,

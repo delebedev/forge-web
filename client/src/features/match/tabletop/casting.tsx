@@ -144,15 +144,16 @@ export function offeredVersions({ card, offers, close }: OfferMenu): Version[] {
           .filter(Boolean)
           .join(' · ')
       if (offer.ability) {
+        const { activationDescription, abilityText, loyaltyCost } = offer.action
         return {
           offer,
-          title: offer.action.loyaltyCost || 'Activate',
+          title: loyaltyCost || (activationDescription ? title : 'Activate'),
           label: spoken(),
           cost,
           choose,
           face: withRules(
             face,
-            offer.action.loyaltyCost ? (offer.action.abilityText ?? offer.ability) : offer.ability,
+            activationDescription ?? (loyaltyCost ? (abilityText ?? offer.ability) : offer.ability),
           ),
         }
       }

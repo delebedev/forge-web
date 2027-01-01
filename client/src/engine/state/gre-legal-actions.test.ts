@@ -937,6 +937,7 @@ test('a printed keyword title pairs with the current mana fee once', () => {
   }
   const discount = offer(reinforce, { color: [ManaColor.White], count: 1 })
   expect(discount.label).toBe('Card — Reinforce 2 {W}')
+  expect(discount.activationDescription).toBe(reinforce.text)
   expect(actionCostSuffix(discount)).toBe('')
   expect(offer(reinforce).label).toBe('Card — Reinforce 2')
   const noMetadata = offer(

@@ -200,7 +200,8 @@ catalog download is needed for these labels.
 - **Dungeon rooms.** Use Forge's room name for the choice and the dungeon marker. An older
   definition can supply the full text in place of a name.
 - **Keywords.** Use a cost-free title when the definition provides one, and add the current
-  offer's mana fee. When the title is unknown, retain the supplied words.
+  offer's mana fee. The choice still shows the supplied ability description in the card
+  rules. When the title is unknown, retain the supplied words in the label.
 - **Modes.** Use the mode's supplied effect and title. Use the live mode cost for a surcharge.
   Preserve whole labels when more detailed fields are missing. Punctuation in a label carries
   no information about the mode, its price, or whether it can be selected.
