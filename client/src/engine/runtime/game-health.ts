@@ -85,7 +85,7 @@ export function sendGameHealth(
   }
 }
 
-function browserFields() {
+export function browserFields() {
   const { browser_family, browser_version, os_family } = browserEnvironment()
   return {
     page_release: ANALYTICS_RELEASE,

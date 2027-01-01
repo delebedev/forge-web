@@ -12,6 +12,7 @@ const MIB = 1024 * 1024
 export const MAX_HEALTH_BYTES = 1024
 
 const TITLES: Record<GameHealthMessage['event'], string> = {
+  'table.trace': 'Table observation',
   'game.ready': 'Game ready',
   'game.failed': 'Game failed',
   'game.ended': 'Game ended',
@@ -54,7 +55,7 @@ export function gameHealthRoutes(
   return {
     '/api/game-health': {
       POST: async (ctx) => {
-        // A game sends two to four, and a household or school shares an address.
+        // A table sends several reports per seat. A household or school can share an address.
         const allowed = limiter.check(
           { key: `health:ip:${ctx.ip}`, limit: 240, windowMs: HOUR_MS },
           { key: 'health:global', limit: 10_000, windowMs: HOUR_MS },

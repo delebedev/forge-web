@@ -6,6 +6,7 @@ import {
   type TableSeat,
   type TableState,
 } from '@contract/table-wire'
+import * as reporting from '@engine/runtime/game-health'
 import { gameHealth } from '@engine/runtime/game-health'
 import { greStore } from '@engine/runtime/gre-store'
 import { RemoteMatchSource } from '@engine/runtime/remote-match-source'
@@ -669,3 +670,113 @@ test.each([
     expect(sent.map(({ game_type }) => game_type)).toEqual([format, format, format, format])
   },
 )
+
+test('both real board sources share just the diagnostic game reference and a rematch rotates it', async () => {
+  const trace = spyOn(reporting, 'sendGameHealth').mockImplementation(() => {})
+  try {
+    await hostPlaying()
+    Socket.last.say(table(HOST, 'playing'))
+    hand(HOST)
+    const id = greStore.currentMatchId!
+    await settle()
+    room.dispose()
+    open()
+    Socket.last.say(table(GUEST, 'playing'))
+    Socket.last.play(1, id)
+    await settle()
+    const boards = () =>
+      trace.mock.calls
+        .map(([line]) => line as Record<string, unknown>)
+        .filter((line) => line['stage'] === 'board')
+    expect(boards()).toHaveLength(1)
+    hand(GUEST)
+    await settle()
+    const [host, guest] = boards()
+    expect(host).toMatchObject({ role: 'host', seat: 1, people: 2, seq: 1 })
+    expect(guest).toMatchObject({
+      role: 'guest',
+      seat: 2,
+      people: 2,
+      seq: 1,
+      game_ref: host!['game_ref'],
+    })
+    expect(guest!['page_ref']).not.toBe(host!['page_ref'])
+    expect(JSON.stringify(trace.mock.calls)).not.toContain(id)
+    Socket.last.drop()
+    await later()
+    Socket.last.say(table(GUEST, 'playing'))
+    Socket.last.play(1, id)
+    await settle()
+    const stages = () =>
+      trace.mock.calls.map(([line]) => (line as Record<string, unknown>)['stage'])
+    expect(stages()).toEqual(['board', 'stopped', 'board', 'interrupted'])
+    hand(GUEST)
+    await settle()
+    expect(trace.mock.calls.at(-1)?.[0]).toMatchObject({
+      stage: 'returned',
+      page_ref: guest!['page_ref'],
+      seq: 3,
+    })
+    expect((trace.mock.calls.at(-1)?.[0] as Record<string, unknown>)['recovery_ms']).toBeNumber()
+    Socket.last.play(1, id)
+    hand(GUEST)
+    await settle()
+    expect(boards()).toHaveLength(2)
+    Socket.last.say(lobby(GUEST, { how: 'won', game: 1, name: 'Seat 1' }))
+    Socket.last.say(table(GUEST, 'starting', 2))
+    Socket.last.play(2)
+    hand(GUEST)
+    await settle()
+    expect(boards()).toHaveLength(3)
+    expect(boards()[2]!['game_ref']).not.toBe(guest!['game_ref'])
+    for (const [line] of trace.mock.calls) {
+      expect(
+        GameHealthInputSchema.safeParse({ ...line, page_release: 'abcdef1' }).error,
+      ).toBeUndefined()
+    }
+  } finally {
+    trace.mockRestore()
+  }
+})
+
+test('one delayed frame is reported, while a pending sample is cancelled on exit', async () => {
+  const trace = spyOn(reporting, 'sendGameHealth').mockImplementation(() => {})
+  const raf = ['requestAnimationFrame', 'cancelAnimationFrame'] as const
+  const before = raf.map((key) => Object.getOwnPropertyDescriptor(globalThis, key))
+  const callbacks = new Map<number, FrameRequestCallback>()
+  const frame = mock((f: FrameRequestCallback) => {
+    callbacks.set(1, f)
+    return 1
+  })
+  Object.assign(globalThis, {
+    requestAnimationFrame: frame,
+    cancelAnimationFrame: (id: number) => callbacks.delete(id),
+  })
+  clock = spyOn(performance, 'now')
+  clock.mockReturnValue(1_000)
+  try {
+    guestPlaying()
+    expect(callbacks.size).toBe(1)
+    clock.mockReturnValue(1_850)
+    callbacks.get(1)!(1850)
+    callbacks.clear()
+    fold(fullGameState(2, { turnInfo: { turnNumber: 2 } }))
+    expect(callbacks.size).toBe(1)
+    room.dispose()
+    await settle()
+    const lines = trace.mock.calls.map(([line]) => line)
+    expect(lines).toHaveLength(3)
+    expect(lines[1]).toMatchObject({ stage: 'stall', samples: 1, frame_delay_ms: 850 })
+    expect(callbacks.size).toBe(0)
+  } finally {
+    raf.forEach((key, i) => {
+      const descriptor = before[i]
+      if (descriptor) {
+        Object.defineProperty(globalThis, key, descriptor)
+      } else {
+        Reflect.deleteProperty(globalThis, key)
+      }
+    })
+    trace.mockRestore()
+  }
+})

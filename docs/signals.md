@@ -198,3 +198,27 @@ From a seat to the first move, read the [guest's game](analytics.md#games-at-a-t
 
 A message sent without internet is lost, like every other. Pairing and play in a room with no
 internet are therefore not counted. The messages have no key that joins two of them.
+
+## Table tracing
+
+[ADR 026](adr/026-table-tracing.md) explains the per-game join. `table.trace` records one
+page's view. Group by `game_ref` and player slot (`seat`, host 1), then by `page_ref` and
+`seq`. The player slot is the engine seat, which can differ from a lobby chair. Compare
+reporting seats with `people` where available. Never count these lines as game starts or
+use a reference as a metric label. Each page's elapsed time starts locally. Server receipt
+times only approximate the order across devices.
+
+- `board` means a playable projection was shown on this page. A guest reconnecting on the
+  same page can report `interrupted` and then `returned` with time to the restored board.
+  A fresh page starts its own sequence. Missing reports cannot establish abandonment.
+- `hidden` records the first backgrounding. `stall` records the first sampled foreground
+  delay of at least 500 ms. After a decision change one animation callback measures the
+  wait for a frame opportunity. Pending changes share a sample. Hiding cancels it.
+  `frame_delay_ms` is the largest completed sample. It is absent before any samples.
+- `ended` means game over or this guest is out. `left` and `pagehide` report explicit
+  exits. `stopped` is other teardown and does not say the game crashed. The counts for
+  permanents, tokens and waits are peaks from the local board when available.
+
+A trace is best effort on the same production-only path as game health. A table with
+no internet can play without sending anything. Keep the original game and page loss
+counters for rates, including solo games.
