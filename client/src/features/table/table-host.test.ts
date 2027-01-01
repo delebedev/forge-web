@@ -71,6 +71,9 @@ for (const scenario of ['gate stopped', 'copy interrupted', 'resume with copies'
       ).toBe('started')
       expect(engines).toEqual([true, enabled])
       expect(skipCopies).toHaveBeenCalledTimes(enabled ? 0 : 1)
+      if (!enabled) {
+        expect(skipCopies).toHaveBeenCalledWith(resume ? 'after-failure' : 'disabled')
+      }
       expect(enableCopies).toHaveBeenCalledTimes(enabled ? 1 : 0)
       if (enabled) {
         expect(enableCopies).toHaveBeenCalledWith(

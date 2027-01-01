@@ -10,6 +10,8 @@ import { decodeMessage } from '@engine/wire/gre-proto'
 import { ClientMessageType, PlayerStatus } from '@engine/generated/gre'
 import { RemoteMatchSource } from '@engine/runtime/remote-match-source'
 import { greStore } from '@engine/runtime/gre-store'
+import * as reporting from '@engine/runtime/game-health'
+import type { TableTraceMessage } from '@contract/game-health'
 import { liveMatchMarkers } from '@engine/runtime/browser-match-marker'
 import { attemptVisibility } from '@engine/runtime/page-visibility'
 import { fullGameState } from '@engine/testing/gre-test-frames'
@@ -523,8 +525,8 @@ test('late work of a stopped game does not end the next one', async () => {
   expect(room.snapshot()).toMatchObject({ link: 'open', screen: 'game' })
 })
 
-for (const fault of ['restore', 'running game']) {
-  test(`a failed ${fault} keeps the owned game until the host stops it`, async () => {
+for (const fault of ['restore', 'running game', 'page exit']) {
+  test(`a saved table reports ${fault} and keeps the game`, async () => {
     const code = 'a'.repeat(40)
     const lobby = createLobby<string, number>({ name: 'Ann', format: 'constructed' }, null)
     lobby.game = 7
@@ -552,8 +554,21 @@ for (const fault of ['restore', 'running game']) {
       },
     })
     const open = spyOn(HostJournal, 'open').mockImplementation(
-      async (_code, setup) => ({ setup, close: () => {}, skipCopies: () => {} }) as HostJournal,
+      async (_code, setup, _resume, progress) => {
+        const matchId = 'browser-01234567-89ab-4def-8123-456789abcdef'
+        progress?.identify(matchId)
+        return {
+          setup: { ...setup, matchId },
+          close: () => {},
+          skipCopies: () => {},
+        } as HostJournal
+      },
     )
+    const trace = spyOn(reporting, 'sendGameHealth').mockImplementation(() => {})
+    const rows = () =>
+      trace.mock.calls
+        .map(([row]) => row as TableTraceMessage)
+        .filter((row) => row.event === 'table.trace')
     const commands = spyOn(OwnedLink.prototype, 'command')
     const engine = new FakeEngine()
     const start = spyOn(engine, 'createFriendMatch')
@@ -572,6 +587,49 @@ for (const fault of ['restore', 'running game']) {
       await settle()
       expect(open.mock.calls[0]?.[2]).toBe(true)
       expect(start).toHaveBeenCalledTimes(1)
+      expect(
+        rows()
+          .filter((row) => row.stage.startsWith('restore-'))
+          .map((row) => row.stage),
+      ).toEqual([
+        'restore-started',
+        'restore-identified',
+        fault === 'restore' ? 'restore-failed' : 'restore-resumed',
+      ])
+      if (fault === 'page exit') {
+        greStore['applyBatch']({
+          byteLength: 0,
+          messages: [
+            fullGameState(1, {
+              turnInfo: { turnNumber: 5, priorityPlayer: 2, decisionPlayer: 2 },
+            }),
+          ],
+        })
+        RelaySocket.opened[0]!.drop(1012)
+        room.dispose(true)
+        await settle()
+        const resume = rows().find((row) => row.stage === 'restore-resumed')
+        expect(resume?.game_ref).toMatch(/^[a-f0-9]{32}$/)
+        expect(rows()).toContainEqual(
+          expect.objectContaining({
+            stage: 'relay-handover',
+            role: 'host',
+            page_ref: resume?.page_ref,
+            game_ref: resume?.game_ref,
+          }),
+        )
+        expect(rows()).toContainEqual(
+          expect.objectContaining({
+            stage: 'pagehide',
+            role: 'host',
+            working_on: 'none',
+            waiting_on: 'opponent',
+            page_ref: resume?.page_ref,
+          }),
+        )
+        expect(loadHost()?.lobby).toMatchObject({ stage: 'playing', game: 7 })
+        return
+      }
       if (fault === 'running game') {
         expect(room.snapshot().screen).toBe('game')
         crash()
@@ -590,6 +648,7 @@ for (const fault of ['restore', 'running game']) {
       write.mockRestore()
       open.mockRestore()
       start.mockRestore()
+      trace.mockRestore()
       commands.mockRestore()
       if (locks) {
         Object.defineProperty(navigator, 'locks', locks)
