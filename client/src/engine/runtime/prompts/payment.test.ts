@@ -363,6 +363,7 @@ function optionalPaymentDispatch(
       [83, { instanceId: 83, grpId: 505, type: 1, zoneId: 28 }],
       [84, { instanceId: 84, grpId: 506, type: 1, zoneId: 28 }],
       [85, { instanceId: 85, grpId: 508, type: 1, zoneId: 28 }],
+      [86, { instanceId: 86, grpId: 509, type: 1, zoneId: 28 }],
       ...(abilityOnStack
         ? [[60, { instanceId: 60, grpId: 900, type: 3, zoneId: 27, parentId: 50 }] as const]
         : []),
@@ -443,6 +444,15 @@ function optionalPaymentDispatch(
               rulesText:
                 'Lands you control have "{T}: Add one mana of any color."\n{T}: Add one mana of any color.',
               abilities: { 1014: { text: 'Add one mana of any color.' } },
+            },
+          ],
+          [
+            509,
+            {
+              grpId: 509,
+              name: 'Treasure',
+              rulesText: '{T}, Sacrifice this token: Add one mana of any color.',
+              abilities: { 1015: { text: 'Add one mana of any color.' } },
             },
           ],
         ]),
@@ -636,6 +646,18 @@ test('quoted mana abilities do not hide the tap cost of a granted or printed abi
   expect(viewFor(dispatch, 'payCosts').payCostCandidates!.map(({ name }) => name)).toEqual([
     'Pay {2} and tap Syndic of Tithes',
     'Pay {2} and tap Chromatic Lantern',
+  ])
+})
+
+test('a casting payment distinguishes helping with a Treasure from sacrificing it', () => {
+  const source = { instanceId: 86, grpId: 509 }
+  const { dispatch } = optionalPaymentDispatch(AllowCancel.Abort, false, 60, [
+    { ...source, actionType: ActionType.MakePayment, abilityGrpId: 1016 },
+    { ...source, actionType: ActionType.ActivateMana, abilityGrpId: 1015 },
+  ])
+  expect(viewFor(dispatch, 'payCosts').payCostCandidates!.map(({ name }) => name)).toEqual([
+    'Use Treasure as a helper',
+    'Sacrifice Treasure',
   ])
 })
 
