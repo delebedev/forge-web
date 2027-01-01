@@ -308,7 +308,7 @@
         width: 30%;
         .zone-piles:not(:empty) {--width:clamp(25px, 2.1vw, 36px)}
         .opponent-heading {column-gap:4px}
-        @media (max-width: 1280px) {
+        @media (max-width: 1600px) {
           .opponent-heading {grid-template-columns:minmax(0, 1fr) auto}
           .zone-piles {grid-column:1 / -1; justify-self:end}
         }
