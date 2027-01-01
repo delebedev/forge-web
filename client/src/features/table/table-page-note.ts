@@ -35,18 +35,14 @@ export class TablePageNote {
     this.markers = markers
   }
 
-  beginRestore(
-    format: TableFormat,
-    table: TableState | null,
-    via?: NonNullable<TableTraceMessage['via']>,
-  ) {
+  beginRestore(format: TableFormat, table: TableState | null) {
     this.stop()
     const navigation = performance.getEntriesByType?.('navigation')[0] as
       PerformanceNavigationTiming | undefined
     return (this.restore = new HostRestoreTrace(
       format,
       table,
-      via ?? (navigation?.type === 'reload' ? 'reload' : 'return'),
+      navigation?.type === 'reload' ? 'reload' : 'return',
     ))
   }
 

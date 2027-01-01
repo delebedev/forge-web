@@ -186,7 +186,7 @@ export const TableTraceSchema = z.strictObject({
   answer_issue: z.enum(['refused', 'unconfirmed']).optional(),
   answer_wait_ms: ms.optional(),
   restore_step: z.enum(['save', 'start', 'replay']).optional(),
-  via: z.enum(['reload', 'return', 'crash']).optional(),
+  via: z.enum(['reload', 'return']).optional(),
   restore_path: z.enum(['copy', 'replay']).optional(),
   engine_copy: z
     .enum([

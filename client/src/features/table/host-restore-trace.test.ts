@@ -1,7 +1,9 @@
-import { expect, spyOn, test } from 'bun:test'
+import { expect, mock, spyOn, test } from 'bun:test'
 import type { TableTraceMessage } from '@contract/game-health'
 import * as health from '@engine/runtime/game-health'
+import { attemptVisibility } from '@engine/runtime/page-visibility'
 import { BrowserEngineFailure } from '@engine/worker/browser-diagnostics'
+import { HostRestoreProgress } from '@engine/worker/host-restore-progress'
 import { HostRestoreTrace } from './host-restore-trace'
 
 test('a second interruption does not finish or renumber the next restore', async () => {
@@ -12,6 +14,12 @@ test('a second interruption does not finish or renumber the next restore', async
     if (rows.length === 10) {
       complete.resolve()
     }
+  })
+  let hide: (() => void) | undefined
+  const unsubscribe = mock(() => {})
+  const visibility = spyOn(attemptVisibility, 'onHidden').mockImplementation((listener) => {
+    hide = listener
+    return unsubscribe
   })
   try {
     // This page can die while storage is still opening. Its start remains visible without a game.
@@ -24,6 +32,7 @@ test('a second interruption does not finish or renumber the next restore', async
     first.progress.identify('saved game')
     first.progress.rebuild()
     first.progress.copying()
+    hide?.()
     first.finish('unfinished', 'page-left')
     first.finish('resumed') // A worker result arriving after the room gave up is stale.
 
@@ -42,7 +51,13 @@ test('a second interruption does not finish or renumber the next restore', async
     const failed = rows.find((row) => row.stage === 'restore-failed')!
     expect(rows.filter((row) => row.stage === 'restore-started')).toHaveLength(4)
     expect(rows).toHaveLength(10)
-    expect(unfinished).toMatchObject({ reason: 'page-left', restore_path: 'copy', seq: 4 })
+    expect(unfinished).toMatchObject({
+      reason: 'page-left',
+      restore_path: 'copy',
+      seq: 4,
+      hidden: false,
+      was_hidden: true,
+    })
     expect(resumed).toMatchObject({
       game_ref: unfinished.game_ref,
       engine_copy: 'after-failure',
@@ -61,14 +76,16 @@ test('a second interruption does not finish or renumber the next restore', async
     ).toMatchObject({ game_ref: unfinished.game_ref, seq: 3 })
     expect(failed).toMatchObject({ reason: 'load-failed', seq: 2 })
     expect(failed.game_ref).toBeUndefined()
+    expect(unsubscribe).toHaveBeenCalledTimes(3)
     expect(JSON.stringify(rows)).not.toContain('saved game')
   } finally {
+    visibility.mockRestore()
     sent.mockRestore()
   }
 })
 
 test('names a replay command timeout separately from initialization failing during fallback', async () => {
-  const { progress } = new HostRestoreTrace('commander', null, 'reload')
+  const progress = new HostRestoreProgress(() => {})
   const error = new BrowserEngineFailure('not part of the receipt', {
     category: 'progress',
     operation: 'send',
@@ -94,7 +111,7 @@ test('restore records partial waits and keeps the failed copy and worker restart
   let at = 0
   const clock = spyOn(performance, 'now').mockImplementation(() => at)
   try {
-    const { progress } = new HostRestoreTrace('commander', null, 'reload')
+    const progress = new HostRestoreProgress(() => {})
     at += 20 // Open the journal.
     await progress.load(async () => {
       at += 100

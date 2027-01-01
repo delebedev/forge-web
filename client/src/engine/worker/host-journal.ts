@@ -92,20 +92,21 @@ async function readGame(
   progress?: HostRestoreProgress,
 ): Promise<Recording> {
   const tx = (await database()).transaction(STORES)
+  const deal = (setup: Setup) =>
+    JSON.stringify([setup.game, setup.format, setup.seats, setup.decks, setup.people])
   const [game, batches, checkpoint] = await Promise.all([
     request<SavedGame | undefined>(tx.objectStore('games').get(code)).then((game) => {
-      // The journal header already knows which game this is, before reading a long move log.
-      if (game?.game === requested.game) {
-        progress?.identify(game.matchId)
+      if (!game || deal(game) !== deal(requested)) {
+        return undefined
       }
+      // A verified header can identify the restore before a long move log arrives.
+      progress?.identify(game.matchId)
       return game
     }),
     request<Entry[][]>(tx.objectStore('moves').getAll(rows(code))),
     request<Checkpoint | undefined>(tx.objectStore('copies').get(code)),
   ])
-  const deal = (setup: Setup) =>
-    JSON.stringify([setup.game, setup.format, setup.seats, setup.decks, setup.people])
-  if (!game || deal(game) !== deal(requested)) {
+  if (!game) {
     throw new HostRestoreError('not-saved', 'The saved game does not match this deal')
   }
   return { game, entries: batches.flat(), checkpoint }

@@ -258,7 +258,7 @@ devices.
 One `restore-started` and one `restore-resumed`, `restore-failed` or `restore-unfinished`
 describe a saved friends game reopening. The start has only `page_ref`. `restore-identified`
 and subsequent observations on that page carry `game_ref` once the saved header names it.
-`via=reload`, `return` or `crash` describes how
+`via=reload` or `return` describes how
 the attempt began, not why the preceding page went away. `restore-unfinished` means an
 observed exit or stop during the attempt. A start without an outcome is unknown: a receipt
 can be lost or the page can die. If storage never told the page which game it was, the
@@ -275,7 +275,8 @@ stages. Solo [game-resume](analytics.md#browser-local-lifecycle) is unchanged.
 - `duration_ms` measures the whole attempt; `load_ms` measures worker readiness, including
   a fresh worker after a failed copy; `replay_ms` is rebuild work after the initial load,
   excluding another worker load. Both attempted rebuilds count when a copy fails. Missing
-  stages weren't measured. `saved_decision_reached=true` means a durable decision frame
+  stages weren't measured. `was_hidden` includes hiding during the attempt; time spent
+  hidden or while the device sleeps can affect elapsed times. `saved_decision_reached=true` means a durable decision frame
   after the last replayed input matched. A save ending in an input, or a copy with no such
   durable tail to compare, can restore successfully and leave this field unknown.
 - `expected_guests` is a mask of held human guest engine seats at restore start, with

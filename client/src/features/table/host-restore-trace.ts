@@ -2,6 +2,7 @@ import type { HostRestoreReason, TableTraceMessage } from '@contract/game-health
 import type { TableFormat, TableState } from '@contract/table-wire'
 import { GameTrace } from '@engine/runtime/game-trace'
 import { greStore } from '@engine/runtime/gre-store'
+import { attemptVisibility } from '@engine/runtime/page-visibility'
 import { HostRestoreProgress } from '@engine/worker/host-restore-progress'
 
 /** One rebuild, even when another attempt starts for the same saved game. */
@@ -12,6 +13,7 @@ export class HostRestoreTrace {
   private outcome?: 'resumed' | 'failed' | 'unfinished'
   private readonly invitees?: number
   private readonly via: NonNullable<TableTraceMessage['via']>
+  private readonly stopHidden: () => void
 
   constructor(
     format: TableFormat,
@@ -45,6 +47,7 @@ export class HostRestoreTrace {
         this.tell('restore-identified', { restore_step: 'save' })
       }
     })
+    this.stopHidden = attemptVisibility.onHidden(() => this.trace.hidden())
     this.tell('restore-started', { restore_step: 'save' })
   }
 
@@ -53,6 +56,7 @@ export class HostRestoreTrace {
       return
     }
     this.outcome = outcome
+    this.stopHidden()
     if (outcome === 'resumed' && !this.identified) {
       return
     }

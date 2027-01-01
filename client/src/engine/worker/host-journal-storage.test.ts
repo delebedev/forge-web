@@ -226,6 +226,19 @@ test('a copy can load but fail verification; the subsequent full replay can fail
   })
 })
 
+test('a save for the same game number with a different deal stays unidentified', async () => {
+  journal.close()
+  const ids: string[] = []
+  const result = HostJournal.open(
+    'room',
+    { ...setup, decks: ['different', ...setup.decks.slice(1)] },
+    true,
+    new HostRestoreProgress((id) => ids.push(id)),
+  )
+  expect(await result.catch((error: unknown) => error)).toHaveProperty('reason', 'not-saved')
+  expect(ids).toEqual([])
+})
+
 test("a copy that waited for the computer's turn is not a slow copy", async () => {
   const journal = await HostJournal.open('waits', setup, false)
   await journal.openMatch(
