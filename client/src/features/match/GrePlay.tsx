@@ -454,10 +454,9 @@ export function GrePlay({
           !launchError &&
           !leaveError && (
             <GameLoading
-              format={initialConfig?.gameType}
+              format={browserPhase === 'opening-puzzle' ? 'puzzle' : initialConfig?.gameType}
               recovering={browserPhase === 'recovering'}
               position={!!initialConfig?.challengeId && !!initialConfig.privateMatch}
-              puzzle={browserPhase === 'opening-puzzle' || initialConfig?.gameType === 'puzzle'}
               status={browserStatus}
               progress={waitingForBrowserState ? undefined : browserProgress}
               onCancel={onBackToPlay ? leaveGame : undefined}

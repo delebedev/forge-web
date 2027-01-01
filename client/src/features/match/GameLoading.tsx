@@ -21,7 +21,6 @@ export function TableLoading() {
 export function GameLoading({
   format,
   recovering,
-  puzzle,
   position,
   progress,
   status,
@@ -29,7 +28,6 @@ export function GameLoading({
 }: {
   format?: string | undefined
   recovering: boolean
-  puzzle: boolean
   position: boolean
   status: string | undefined
   progress: GreSessionSnapshot['browserProgress']
@@ -39,7 +37,7 @@ export function GameLoading({
     ? 'Resuming game'
     : position
       ? 'Opening position'
-      : puzzle
+      : format === 'puzzle'
         ? 'Opening puzzle'
         : 'Starting game'
   const measured = progress && progress.total > 0 ? progress : null
@@ -53,7 +51,7 @@ export function GameLoading({
       note={
         <LoadingNote
           when={recovering ? 'resume' : 'start'}
-          format={puzzle ? 'puzzle' : format}
+          format={format}
           suppressed={position || !!status}
         />
       }
