@@ -7,6 +7,7 @@ import {
   type Action,
   type GREToClientMessage,
 } from '@engine/generated/gre'
+import { manaAbilityTapsSource } from '@engine/state/gre-ability-view'
 import { manaColorLabel, manaRequirementsText } from '@engine/state/gre-labels'
 import { manaActionColors, selectManaAction } from '@engine/state/gre-legal-actions'
 import {
@@ -263,10 +264,11 @@ function manaCandidates(
     const card = abilityCard(abilityGrpId, source, cardMeta)
     const ability = card?.abilities?.[abilityGrpId]
     const price = manaRequirementsText(action.manaCost)
-    const verb = ability?.tapsSource ? 'Tap' : 'Use'
+    const taps = manaAbilityTapsSource(abilityGrpId, ability)
+    const verb = taps ? 'Tap' : 'Use'
     const sourceLabel = price
-      ? `Pay ${price} ${ability?.tapsSource ? 'and tap' : 'to use'} ${cardName}`
-      : ability?.otherActivationCost && !ability.tapsSource
+      ? `Pay ${price} ${taps ? 'and tap' : 'to use'} ${cardName}`
+      : ability?.otherActivationCost && !taps
         ? cardName
         : `${verb} ${cardName}`
     const output = named ? ` for ${manaColorLabel(color).toLowerCase()}` : ''

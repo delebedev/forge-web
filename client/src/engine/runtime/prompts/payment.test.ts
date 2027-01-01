@@ -365,6 +365,7 @@ function optionalPaymentDispatch(
       [85, { instanceId: 85, grpId: 508, type: 1, zoneId: 28 }],
       [86, { instanceId: 86, grpId: 509, type: 1, zoneId: 28 }],
       [87, { instanceId: 87, grpId: 510, type: 1, zoneId: 28 }],
+      [88, { instanceId: 88, grpId: 511, type: 1, zoneId: 28 }],
       ...(abilityOnStack
         ? [[60, { instanceId: 60, grpId: 900, type: 3, zoneId: 27, parentId: 50 }] as const]
         : []),
@@ -418,6 +419,7 @@ function optionalPaymentDispatch(
             },
           ],
           [504, { grpId: 504, name: 'Island' }],
+          [511, { grpId: 511, name: 'Breeding Pool' }],
           [
             505,
             {
@@ -568,7 +570,7 @@ const redOrBlue = [ManaColor.Red, ManaColor.Blue].map((color, index): Action => 
   actionType: 4,
   instanceId: 50,
   grpId: 500,
-  abilityGrpId: 1004 + index,
+  abilityGrpId: 2010 + index,
   manaPaymentOptions: [{ mana: [{ color }] }],
   manaSelections: [{ instanceId: 50, selectionCount: 1, options: [{ selectedColor: color }] }],
 }))
@@ -685,6 +687,35 @@ test('a mana source that costs mana to use says so, and says whether it taps', (
     'Pay {2} to use Prismite',
     'Use Island',
     'Pay {3} and tap Boros Signet',
+  ])
+})
+
+test('both intrinsic mana abilities tap a dual land with no ability metadata loaded', () => {
+  const { dispatch } = optionalPaymentDispatch(AllowCancel.Continue, true, 60, [
+    {
+      actionType: ActionType.ActivateMana,
+      instanceId: 88,
+      grpId: 511,
+      abilityGrpId: 1002,
+      manaPaymentOptions: [{ mana: [{ color: ManaColor.Blue }] }],
+      manaSelections: [
+        { instanceId: 88, selectionCount: 1, options: [{ selectedColor: ManaColor.Blue }] },
+      ],
+    },
+    {
+      actionType: ActionType.ActivateMana,
+      instanceId: 88,
+      grpId: 511,
+      abilityGrpId: 1005,
+      manaPaymentOptions: [{ mana: [{ color: ManaColor.Green }] }],
+      manaSelections: [
+        { instanceId: 88, selectionCount: 1, options: [{ selectedColor: ManaColor.Green }] },
+      ],
+    },
+  ])
+  expect(viewFor(dispatch, 'payCosts').payCostCandidates!.map(({ name }) => name)).toEqual([
+    'Tap Breeding Pool for blue',
+    'Tap Breeding Pool for green',
   ])
 })
 

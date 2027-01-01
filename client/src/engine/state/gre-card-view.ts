@@ -1,6 +1,7 @@
 import { artworkFrom } from '@shared/cards/card-artwork'
 import { enumName } from '@engine/wire/gre-proto'
 import { stackAbilityRules } from './ability-text'
+import { manaAbilityTapsSource } from './gre-ability-view'
 import { forgeCounterTotals } from './counter-state'
 import { emblemCardView } from './emblem-projection'
 import {
@@ -68,7 +69,7 @@ export function cardView(
         return false
       }
       const id = action.abilityGrpId
-      return abilityCard(id, meta, cardMeta)?.abilities?.[id]?.tapsSource
+      return manaAbilityTapsSource(id, abilityCard(id, meta, cardMeta)?.abilities?.[id])
     })
   const colors = currentColors(described)
   const ability =
