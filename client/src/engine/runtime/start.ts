@@ -27,6 +27,7 @@ export type GreStartConfig = {
   engineBuild?: string
   seat1Deck?: string
   seat2Deck?: string
+  twoHeadedGiant?: boolean
   additionalAiDecks?: string[]
   /** The seats, from 1, whose decks the player saved. Decks save with any card, so the rules are checked here. */
   savedDecks?: number[]

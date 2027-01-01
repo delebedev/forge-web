@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it } from 'bun:test'
 import { forgetPageWritesForTest } from '@shared/browser-storage'
 import { replaceBrowserStorage, STORAGE_FAILURES } from '@shared/testing/storage-failures'
 import { loadGreMatchConfig, parseGreMatchConfig, saveGreMatchConfig } from './gre-match'
+import { browserLaunch } from './browser-launch'
 import type { GreStartConfig } from './start'
 
 it('restores authored local puzzle context for an honest restart', () => {
@@ -106,6 +107,12 @@ it('restores all four decks and rejects an incomplete Commander pod', () => {
     additionalAiDecks: ['C', 'D'],
   }
   expect(parseGreMatchConfig(JSON.stringify(config))).toEqual(config)
+  const teams = { ...config, twoHeadedGiant: true }
+  const saved = parseGreMatchConfig(JSON.stringify(teams))
+  expect(saved).toEqual(teams)
+  expect(browserLaunch(saved!)[3]).toBe('commander-2hg')
+  expect(browserLaunch(config)[3]).toBe('commander')
+  expect(parseGreMatchConfig(JSON.stringify({ ...teams, additionalAiDecks: undefined }))).toBeNull()
   expect(parseGreMatchConfig(JSON.stringify({ ...config, additionalAiDecks: ['C'] }))).toBeNull()
 })
 

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import {
+  deckFormatFor,
   TableNameSchema,
   type TableFormat,
   type TableSeat as Seat,
@@ -30,7 +31,9 @@ type SeatProps = {
 /** Someone's own list may carry a starter's name; the table must still tell the two apart. */
 function packForTable(deck: DeckDetail, format: TableFormat) {
   const packed = pack(deck)
-  const alike = startersFor(format).some(({ id, name }) => name === packed.name && id !== deck.id)
+  const alike = startersFor(deckFormatFor(format)).some(
+    ({ id, name }) => name === packed.name && id !== deck.id,
+  )
   return alike ? { ...packed, name: `${packed.name} (custom)` } : packed
 }
 
@@ -43,7 +46,7 @@ const chosen = new WeakMap<TableSession, Map<string, DeckDetail>>()
  */
 export function seatDeck(seat: Seat, table: TableState, session: TableSession): SeatDeck {
   const mine = seat.seat === table.you
-  const starter = startersFor(table.format).find((deck) => deck.name === seat.deck)
+  const starter = startersFor(deckFormatFor(table.format)).find((deck) => deck.name === seat.deck)
   const picked = chosen.get(session)?.get(`${seat.seat} ${seat.deck}`)
   return {
     seat: `seat-${seat.seat}`,
@@ -136,7 +139,7 @@ function SeatStatus({ seat, lobby }: { seat: Seat; lobby: boolean }) {
 
 /** A starter nobody at the table plays yet, so a computer can take its seat with one click. */
 function computerDeck(table: TableState) {
-  const starters = startersFor(table.format)
+  const starters = startersFor(deckFormatFor(table.format))
   const free = starters.find((deck) => !table.seats.some((seat) => seat.deck === deck.name))
   return pack((free ?? starters[0])!)
 }
@@ -177,7 +180,7 @@ function HostControls({ seat, table, session, onAsk }: Omit<SeatProps, 'viewing'
           {seat.kind === 'computer' ? 'Remove computer' : 'Open seat'}
         </Button>
       )}
-      {seat.kind === 'open' && (
+      {table.format !== 'commander-2hg' && seat.kind === 'open' && (
         <Button
           variant="secondary"
           size="compact"
@@ -214,6 +217,7 @@ export function TableSeat({ seat, table, session, onAsk, viewing }: SeatProps) {
       <div className={styles.who}>
         <span className={styles.kicker}>
           Seat {seat.seat}
+          {table.format === 'commander-2hg' && (seat.seat <= 2 ? ' · Team 1' : ' · Team 2')}
           {mine && ' · You'}
           {seat.host && ' · Host'}
           {seat.kind === 'computer' && ' · Computer'}

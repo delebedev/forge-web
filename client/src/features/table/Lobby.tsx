@@ -5,6 +5,7 @@ import {
   playingSeats,
   startProblem,
   type LastGame,
+  deckFormatFor,
   type TableState,
 } from '@contract/table-wire'
 import { Button } from '@shared/ui/Button'
@@ -140,7 +141,7 @@ export function Lobby({
       tiles={
         choosing && (
           <DeckTiles
-            format={table.format}
+            format={deckFormatFor(table.format)}
             chosen={open.deck}
             controls={
               table.format === 'draft' && (

@@ -7,7 +7,7 @@ import {
   type GameOutcome,
 } from '@engine/state/gre-outcome'
 import { commanderDamageFrom } from '@engine/state/seat-state'
-import { commanderNames, winnerName, type PlayerNames } from './player-names'
+import { commanderNames, teammate, winnerName, type PlayerNames } from './player-names'
 
 type DamageTotal = { seat: number; name: string; damage: number; limit: number }
 type Summary = { title: string; detail?: string; lossDetail?: string; totals?: DamageTotal[] }
@@ -98,6 +98,9 @@ export function resultSummary(
   const labels = names ?? commanderNames(board)
   const table = board.seatBoards
   const winner = table && winnerName(board, outcome, labels)
+  if (reason === ResultReason.Concede && teammate(board) && viewerResult === 'win') {
+    return { title, detail: 'The opposing team conceded.' }
+  }
   if (viewerResult === 'unknown') {
     return { title: winner ? `${winner} wins` : table ? 'Game over' : title }
   }

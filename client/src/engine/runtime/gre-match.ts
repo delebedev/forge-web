@@ -165,6 +165,12 @@ export function parseGreMatchConfig(raw: string): GreStartConfig | null {
     if (typeof parsed['turnLimit'] === 'number') {
       config.turnLimit = parsed['turnLimit']
     }
+    if (parsed['twoHeadedGiant'] === true) {
+      if (config.additionalAiDecks?.length !== 2) {
+        return null
+      }
+      config.twoHeadedGiant = true
+    }
     if (isGreGameType(parsed['gameType'])) {
       config.gameType = parsed['gameType']
     }

@@ -302,3 +302,18 @@ test('compact plate labels distinguish commanders with the same short name', () 
     'Tymna the Weaver',
   ])
 })
+
+test('a teammate shares the turn while keeping a separate seat and decision', () => {
+  const board = tableBoard({ active: 2 })
+  const seatBoards = board.seatBoards!.map((s) => ({
+    ...s,
+    player: { ...s.player, teamId: s.player.seatId <= 2 ? 1 : 2 },
+  }))
+  const paired = { ...board, seatBoards }
+  const scene = project(paired, 'priority', '')
+  expect(scene.teammateSeatId).toBe(2)
+  expect(scene.myTurn).toBe(true)
+  expect(scene.turnTitle).toBe('Our turn')
+  expect(turnText({ ...paired, activeSeatId: 4 })).toBe('Their turn')
+  expect(project(board, 'priority', '').teammateSeatId).toBeUndefined()
+})

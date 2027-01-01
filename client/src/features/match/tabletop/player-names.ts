@@ -1,7 +1,7 @@
 /**
  * What the board calls the players. At a private table the table's page names everyone but the viewer. In a recorded
  * game of three or more that nobody here plays, each player goes by their commander, the near one too. Any other
- * game names nobody.
+ * game names nobody except in team play, where the commander identifies each computer.
  * `nameBoard` puts the names in the log and the prompt before the board is drawn. Texts the tabletop builds while
  * drawing take them from `scene.names`, through `opponentName` or `seatName` in projection.ts, and from
  * `scene.viewerName` for the near player, and a new text about a player must do the same.
@@ -18,12 +18,11 @@ import { viewerHasDecision } from '@features/match/board/board-derive'
 export type PlayerNames = ReadonlyMap<number, string>
 
 export function playerNames(
-  board: Pick<BoardSnapshot, 'viewerSeatId'>,
+  board: BoardSnapshot,
   people: TablePeople | null,
 ): PlayerNames | undefined {
-  return people
-    ? new Map(Array.from(people.names).filter(([id]) => id !== board.viewerSeatId))
-    : undefined
+  const names = people?.names ?? (teammate(board) ? commanderNames(board) : undefined)
+  return names && new Map(Array.from(names).filter(([id]) => id !== board.viewerSeatId))
 }
 
 /**
@@ -66,9 +65,19 @@ export function commanderLabel(seat: SeatBoard) {
   )
 }
 
+export function teammate(board: Pick<BoardSnapshot, 'viewer' | 'seatBoards'>) {
+  return board.seatBoards?.find(
+    ({ player }) => !player.isViewer && player.teamId === board.viewer.teamId,
+  )
+}
+
 /** Match the name on the active player's plate, including at a computer table. */
 export function turnText(board: BoardSnapshot, names?: PlayerNames): string {
   const id = board.activeSeatId
+  const partner = teammate(board)
+  if (partner) {
+    return id === board.viewerSeatId || id === partner.player.seatId ? 'Our turn' : 'Their turn'
+  }
   if (id === board.viewerSeatId) {
     return 'Your turn'
   }
@@ -109,6 +118,10 @@ export function winnerName(
 ): string | undefined {
   if (outcome.viewerResult === 'win' || outcome.viewerResult === 'draw') {
     return undefined
+  }
+  if (outcome.winningTeamId > 0 && teammate(board)) {
+    const winners = board.seatBoards?.filter((s) => s.player.teamId === outcome.winningTeamId)
+    return listNames((winners ?? []).map((s) => names.get(s.player.seatId) ?? commanderLabel(s)))
   }
   const winner =
     outcome.winningTeamId > 0
