@@ -8,7 +8,7 @@ import { triesEvery } from './relay-return'
 import { NearbyPair, type PairAttempt, type PairProgress } from './nearby-pair'
 import { makeCode, readCode, CodeReader } from './nearby-code'
 import { OwnedLink } from './owned-link'
-import { createHost, guestTicket, loadHost } from './owned-save'
+import { confirmSeat, createHost, guestTicket, loadHost } from './owned-save'
 import { lobbyBytes } from './owned-lobby'
 import { NearbyLink } from './nearby-link'
 import { scanNearbyInvite } from './nearby-invite'
@@ -763,7 +763,44 @@ test('a guest whose browser cannot save the seat tells of a failed join', async 
     throw new Error('full')
   }
   await guestRoom()
-  expect(told()[0]).toMatchObject({ event: 'nearby.seat', purpose: 'join', result: 'failed' })
+  expect(told()[0]).toMatchObject({
+    event: 'nearby.seat',
+    purpose: 'join',
+    result: 'failed',
+    reason: 'lost',
+  })
+})
+
+test('a guest tells why a new seat or a saved seat was refused', async () => {
+  await guestRoom()
+  Socket.last.onclose({ code: TABLE_CLOSE.full })
+  confirmSeat(scope.table, 1, await guestTicket(scope.table, 1))
+  await guestRoom()
+  Socket.last.onclose({ code: TABLE_CLOSE.removed })
+
+  expect(told()).toMatchObject([
+    { event: 'nearby.seat', purpose: 'join', result: 'failed', reason: 'full' },
+    { event: 'nearby.seat', purpose: 'return', result: 'failed', reason: 'removed' },
+  ])
+})
+
+test('a guest tells why reconnecting to a seat failed', async () => {
+  await guestRoom()
+  hostSays('lobby')
+  Socket.last.onclose({ code: 1006 })
+  jest.advanceTimersByTime(300)
+  Socket.last.event({ type: 'ready' })
+  Socket.last.packet(0, lobbyBytes({}))
+
+  expect(told().slice(1)).toMatchObject([
+    {
+      event: 'nearby.seat',
+      purpose: 'reconnect',
+      previous: 'forwarded',
+      result: 'failed',
+      reason: 'protocol',
+    },
+  ])
 })
 
 test('a page closed during a scan tells of it once', () => {

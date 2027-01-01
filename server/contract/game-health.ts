@@ -2,6 +2,7 @@
 import { z } from 'zod'
 import { DeviceIdSchema } from './device-id.ts'
 import { GATE_ANSWERS, GATES, type GateAnswer } from './feature-gates.ts'
+import { TABLE_CLOSE, type TableCloseReason } from './table-wire.ts'
 
 /** Longer times are sent as this: a page can sleep for days. */
 export const MAX_HEALTH_MS = 60 * 60 * 1000
@@ -229,17 +230,26 @@ const gameHealthInputs = z.discriminatedUnion('event', [
     result: z.enum(['direct', 'fallback', 'interrupted']),
   }),
   /** A guest's wait for their seat ended. */
-  z.strictObject({
-    event: z.literal('nearby.seat'),
-    ...nearby,
-    purpose: z.enum(['join', 'return', 'reconnect']),
-    result: z.enum(['seated', 'failed', 'left']),
-    /** Only with `seated`. */
-    route,
-    in_game: z.boolean().optional(),
-    /** Only with `reconnect`: the route that was lost. */
-    previous: route,
-  }),
+  z
+    .strictObject({
+      event: z.literal('nearby.seat'),
+      ...nearby,
+      purpose: z.enum(['join', 'return', 'reconnect']),
+      result: z.enum(['seated', 'failed', 'left']),
+      reason: z
+        .enum([
+          ...(Object.keys(TABLE_CLOSE) as TableCloseReason[]).filter((reason) => reason !== 'left'),
+          'lost',
+          'hostUnavailable',
+        ])
+        .optional(),
+      /** Only with `seated`. */
+      route,
+      in_game: z.boolean().optional(),
+      /** Only with `reconnect`: the route that was lost. */
+      previous: route,
+    })
+    .refine(({ result, reason }) => result === 'failed' || reason === undefined),
   /** This browser cannot run the engine, once per page load. */
   z.strictObject({
     event: z.literal('browser.unsupported'),
