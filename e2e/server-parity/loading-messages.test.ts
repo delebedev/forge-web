@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test'
 import defaults from '../../server/default-loading-messages.json'
-import type { LoadingMessage } from '../../server/contract/wire-schemas'
+import { LoadingMessagesSchema, type LoadingMessage } from '../../server/contract/wire-schemas'
 import { PARITY_OPERATOR_TOKEN } from './server'
 import { expectEmpty, readJson, useServer } from './support'
 
@@ -37,11 +37,12 @@ async function readFeed() {
 }
 
 test('the first publication replaces the starter messages and clearing survives a restart', async () => {
-  expect(await readFeed()).toEqual(defaults)
+  const starterMessages = LoadingMessagesSchema.parse(defaults)
+  expect(await readFeed()).toEqual(starterMessages)
   const hidden = await publish([regular], {})
   expect(hidden.headers.get('Cache-Control')).toBe('no-store')
   await expectEmpty(hidden, 404)
-  expect(await readFeed()).toEqual(defaults)
+  expect(await readFeed()).toEqual(starterMessages)
 
   const updated = await publish([regular, featured])
   expect(updated.headers.get('Cache-Control')).toBe('no-store')
