@@ -39,6 +39,9 @@ type Question = { title: string; text: string; confirm: string; cancel: string }
  * two players, one of them a person. `out` holds the players who already lost.
  */
 function endsWithout(table: TableState, gone: number, out: readonly number[]): string | undefined {
+  if (table.format === 'commander-2hg') {
+    return 'Their teammate loses too.'
+  }
   const rest = table.seats.filter(
     ({ seat, player, left }) => seat !== gone && player !== null && !left && !out.includes(player),
   )
@@ -56,9 +59,12 @@ export function question(ask: Ask, table: TableState, out: readonly number[] = [
     const ends = endsWithout(table, table.you, out)
     return {
       title: 'Concede this game?',
-      text: ends
-        ? `You lose this game. ${ends} You keep your seat for the next one.`
-        : 'You lose this game and the others play on. You keep your seat and can keep watching.',
+      text:
+        table.format === 'commander-2hg'
+          ? 'You and your teammate lose this game. You keep your seat for the next one.'
+          : ends
+            ? `You lose this game. ${ends} You keep your seat for the next one.`
+            : 'You lose this game and the others play on. You keep your seat and can keep watching.',
       confirm: 'Concede game',
       cancel: 'Keep playing',
     }
@@ -95,7 +101,9 @@ export function question(ask: Ask, table: TableState, out: readonly number[] = [
   return {
     title: 'Leave the table?',
     text: ask.running
-      ? 'You give up your seat for good. If you are still in the game, you lose it, and you can’t come back to it.'
+      ? table.format === 'commander-2hg'
+        ? 'You give up your seat for good. You and your teammate lose this game.'
+        : 'You give up your seat for good. If you are still in the game, you lose it, and you can’t come back to it.'
       : 'You give up your seat, and someone else can take it.' + loss,
     confirm: 'Leave table',
     cancel: 'Stay',

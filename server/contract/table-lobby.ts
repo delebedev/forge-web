@@ -222,6 +222,7 @@ function applyHost<S extends LobbySeat>(
       if (
         !lobby ||
         seat.kind === 'person' ||
+        (table.format === 'commander-2hg' && command.type === 'seat' && command.to === 'closed') ||
         seat.number > seatsFor(table.format) ||
         (table.format === 'draft' && command.type === 'computer')
       ) {
@@ -247,6 +248,8 @@ function applyHost<S extends LobbySeat>(
       const withGroup = command.groupStart !== undefined
       if (
         !lobby ||
+        (table.format === 'commander-2hg' &&
+          table.seats.some((s) => s.kind === 'closed' || s.kind === 'open')) ||
         (withGroup && command.groupStart !== table.groupStart) ||
         startProblem(publicSeats(table), withGroup) !== null
       ) {
@@ -282,6 +285,12 @@ function applyHost<S extends LobbySeat>(
       }
       if (winner === null || winner === 'computers') {
         toLobby(table, { how: winner ?? 'draw', game })
+      } else if (table.format === 'commander-2hg') {
+        if (winner !== 1 && winner !== 2) {
+          return false
+        }
+        const names = table.seats.slice(2 * (winner - 1), 2 * winner).map((s) => s.name)
+        toLobby(table, { how: 'won', game, name: names.join(' and ') })
       } else if (seat) {
         toLobby(table, { how: 'won', game, name: seat.name ?? '' })
       } else {

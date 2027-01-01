@@ -3,7 +3,7 @@ import { greStore } from '@engine/runtime/gre-store'
 import { parseGreCardMeta } from '@engine/runtime/gre-card-meta'
 import { RemoteMatchSource } from '@engine/runtime/remote-match-source'
 import type { CardMeta } from '@engine/state/gre-view-types'
-import type { TablePeer } from '@contract/table-wire'
+import { deckFormatFor, type TablePeer } from '@contract/table-wire'
 import { localStore } from '@shared/browser-storage'
 import type { TablePacket } from './table-link'
 
@@ -60,7 +60,8 @@ export class TableGuest {
     this.source = source
     greStore.connectSource(source, {
       matchId,
-      gameType: format,
+      gameType: deckFormatFor(format),
+      ...(format === 'commander-2hg' && { twoHeadedGiant: true }),
       attemptId,
       privateMatch: true,
       ...(counted ? {} : { tableRole: 'guest' as const }),

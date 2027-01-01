@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import styles from './Segmented.module.css'
 
 /** A few choices side by side, one of them on. */
@@ -9,7 +10,7 @@ export function Segmented<T extends string>({
 }: {
   label: string
   value: T
-  options: Record<T, string>
+  options: Record<T, ReactNode>
   onChange: (value: T) => void
 }) {
   return (

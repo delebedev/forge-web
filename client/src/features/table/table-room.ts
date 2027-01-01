@@ -1,11 +1,11 @@
 /** One table session for ordinary hosts, their guests, and reserved draft duels. */
 import { ForwardCodeSchema } from '@contract/forward-wire'
-import {
-  type TableCommand,
-  type TableDeck,
-  type TableEvent,
-  type TableSeat,
-  type TableState,
+import type {
+  TableCommand,
+  TableDeck,
+  TableEvent,
+  TableSeat,
+  TableState,
 } from '@contract/table-wire'
 import { greStore } from '@engine/runtime/gre-store'
 import type { TablePeople } from '@features/match/people'
@@ -313,7 +313,7 @@ export class TableRoom implements TableSession {
       {
         matchId: this.host.matchId ?? matchId,
         attemptId: this.health.attemptId,
-        gameType: deal.format,
+        format: deal.format,
         tableRole: 'host',
         tableSize: deal.players.length,
         engineBuild: this.host.engineBuild,
@@ -350,7 +350,7 @@ export class TableRoom implements TableSession {
       this.pageNote.start({
         attemptId: this.health.attemptId,
         matchId: packet.matchId,
-        gameType: packet.format,
+        format: packet.format,
         tableRole: 'guest',
         tableSize: sizeOf(this.view.table)?.seats,
       })

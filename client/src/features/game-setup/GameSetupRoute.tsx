@@ -172,11 +172,20 @@ export function GameSetupRoute() {
       )}
       <GameSetup
         initialGameType={format}
+        initialTeams={query.get('teams') === '2'}
         initialFourPlayer={format === 'commander' && query.get('players') === '4'}
-        onDuel={() => {
-          if (query.get('players') === '4') {
-            const next = new URL(window.location.href)
-            next.searchParams.delete('players')
+        onTableChange={(value) => {
+          const next = new URL(window.location.href)
+          if (value === 'teams') {
+            next.searchParams.set('players', '4')
+            next.searchParams.set('teams', '2')
+          } else {
+            next.searchParams.delete('teams')
+            if (value === 'duel') {
+              next.searchParams.delete('players')
+            }
+          }
+          if (next.href !== window.location.href) {
             router.navigate(next.pathname + next.search, true)
           }
         }}
@@ -221,6 +230,7 @@ export function GameSetupRoute() {
           // A reload opens the format on screen with the deck remembered for it.
           const next = new URL(window.location.href)
           next.searchParams.delete('players')
+          next.searchParams.delete('teams')
           if (type === 'commander') {
             next.searchParams.delete('format')
           } else {

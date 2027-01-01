@@ -1,6 +1,11 @@
 import type { BoardSnapshot } from '@engine/runtime/snapshot'
 import type { TablePeople } from '@features/match/people'
-import { awayNotice, remaining, type PlayerNames } from '@features/match/tabletop/player-names'
+import {
+  awayNotice,
+  remaining,
+  teammate,
+  type PlayerNames,
+} from '@features/match/tabletop/player-names'
 import {
   thinkingInputOf,
   useOpponentThinking,
@@ -13,6 +18,9 @@ import styles from './TableNotices.module.css'
  * be named.
  */
 export function thinkingTable(board: BoardSnapshot, names: PlayerNames | undefined): ThinkingTable {
+  if (teammate(board)) {
+    return { name: 'Another player' }
+  }
   if (!names) {
     return board.seatBoards ? 'pod' : 'duel'
   }

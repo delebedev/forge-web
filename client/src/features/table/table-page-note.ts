@@ -1,6 +1,7 @@
 import { liveMatchMarkers, type LiveMatchMarkers } from '@engine/runtime/browser-match-marker'
 import { greStore } from '@engine/runtime/gre-store'
 import { attemptVisibility } from '@engine/runtime/page-visibility'
+import { deckFormatFor, type TableFormat } from '@contract/table-wire'
 import {
   ANALYTICS_RELEASE,
   statsId,
@@ -27,11 +28,12 @@ export class TablePageNote {
   start(
     {
       ownedHost,
+      format,
       ...facts
     }: {
       attemptId: string
       matchId: string
-      gameType: string
+      format: TableFormat
       tableRole: TableRole
       tableSize?: number
       engineBuild?: string
@@ -50,14 +52,24 @@ export class TablePageNote {
     this.activeOperation = activeOperation
     this.hiddenExits = 0
     attemptVisibility.reset()
+    const gameType = deckFormatFor(format)
     this.context = {
       ...facts,
       execution: 'browser',
+      gameType,
+      format,
       statsId: statsId(facts),
       frontendBuild: ANALYTICS_RELEASE,
     }
     this.markers.set(
-      { ...facts, ownedHost, statsId: this.context.statsId, frontendBuild: ANALYTICS_RELEASE },
+      {
+        ...facts,
+        gameType,
+        format,
+        ownedHost,
+        statsId: this.context.statsId,
+        frontendBuild: ANALYTICS_RELEASE,
+      },
       {
         read: () => greStore.matchNoteFacts(this.activeOperation()),
         subscribe: (listener) => greStore.watchMatchNote(listener),

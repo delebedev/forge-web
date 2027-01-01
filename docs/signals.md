@@ -106,6 +106,7 @@ that we locked somebody out.
 Every kind of game on the live site, friends' tables and linked positions included, sends
 `game.ready`, `game.failed` and `game.ended`. The [contract](../server/contract/game-health.ts) lists
 every field; the server drops a message with anything else in it.
+Two-Headed Giant Commander uses `game_type=commander-2hg` in solo games and at friends' tables.
 
 - `engine` in `game.ready` is what `load_ms` waited for: `running` (the engine was up), `saved` (it
   started from files the browser had) or `downloaded` (they came over the network first). Compare

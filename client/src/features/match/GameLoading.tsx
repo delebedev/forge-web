@@ -1,5 +1,6 @@
 import type { GreSessionSnapshot } from '@engine/runtime/gre-session'
 import { LoadingStatus } from '@shared/ui/LoadingStatus'
+import { LoadingNote } from './LoadingNote'
 import { useTablePeople } from './people'
 import { listNames } from './tabletop/player-names'
 
@@ -18,15 +19,15 @@ export function TableLoading() {
 }
 
 export function GameLoading({
+  format,
   recovering,
-  puzzle,
   position,
   progress,
   status,
   onCancel,
 }: {
+  format?: string | undefined
   recovering: boolean
-  puzzle: boolean
   position: boolean
   status: string | undefined
   progress: GreSessionSnapshot['browserProgress']
@@ -36,7 +37,7 @@ export function GameLoading({
     ? 'Resuming game'
     : position
       ? 'Opening position'
-      : puzzle
+      : format === 'puzzle'
         ? 'Opening puzzle'
         : 'Starting game'
   const measured = progress && progress.total > 0 ? progress : null
@@ -47,6 +48,13 @@ export function GameLoading({
   return (
     <LoadingStatus
       overlay
+      note={
+        <LoadingNote
+          when={recovering ? 'resume' : 'start'}
+          format={format}
+          suppressed={position || !!status}
+        />
+      }
       title={title}
       progress={measured ? { label, percent } : undefined}
       detail={

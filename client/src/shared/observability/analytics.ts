@@ -59,6 +59,7 @@ export type BrowserAnalyticsContext = {
   matchId: string
   statsId?: string
   gameType: string
+  format?: string
   accountId?: string
   deckId?: string
   frontendBuild?: string
@@ -309,6 +310,7 @@ const STUCK_ENGINE_MS = 30_000
 export function browserContextData(
   props: ExecutionAnalyticsContext & {
     gameType?: string
+    format?: string
     deckId?: string
     accountId?: string
   },
@@ -318,7 +320,7 @@ export function browserContextData(
     ...(props.attemptId ? { attempt_id: props.attemptId } : {}),
     ...(props.statsId ? { match_id: props.statsId } : {}),
     ...(props.execution === 'browser' && props.gameType
-      ? { gameType: props.gameType, format: props.gameType }
+      ? { gameType: props.gameType, format: props.format ?? props.gameType }
       : {}),
     ...(props.accountId ? { account_id: props.accountId } : {}),
     ...(props.deckId ? { deck_id: props.deckId } : {}),
@@ -1077,7 +1079,7 @@ export function trackSetupAction(
     | 'start',
   context: {
     seat?: 'player' | 'opponent'
-    format?: 'commander' | 'constructed'
+    format?: 'commander' | 'commander-2hg' | 'constructed'
     players?: number
     choice?: 'random' | 'mirror' | 'deck'
   } = {},

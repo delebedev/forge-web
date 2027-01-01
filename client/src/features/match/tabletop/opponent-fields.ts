@@ -63,6 +63,9 @@ export function createOpponentFields(byId: ById, open: (seat: Scene['seats'][num
         panels.delete(id)
       }
     }
+    const partner = scene.teammateSeatId
+    byId('game').toggleAttribute('data-teams', !!partner)
+    const firstRival = opponents.find((s) => s.player.seatId !== partner)
     host.hidden = !pod
     byId('game').dataset['tabletop'] = pod ? 'pod' : 'duel'
     byId('player').dataset['playerSeat'] = String(scene.viewerSeatId)
@@ -109,17 +112,24 @@ export function createOpponentFields(byId: ById, open: (seat: Scene['seats'][num
       } else {
         entry.life.style.removeProperty('--leader-art')
       }
-      entry.status.textContent = [name !== label && label, p.eliminated && 'Eliminated']
+      const ally = p.seatId === partner
+      entry.el.toggleAttribute('data-teammate', ally)
+      entry.el.toggleAttribute('data-second-rival', !!partner && !ally && seat !== firstRival)
+      const role = ally ? 'Teammate' : 'Opposing team'
+      entry.status.textContent = [
+        partner ? role : name !== label && label,
+        p.eliminated && 'Eliminated',
+      ]
         .filter(Boolean)
         .join(' · ')
-      if (p.isActive && !p.eliminated) {
+      if (!partner && p.isActive && !p.eliminated) {
         const turn = document.createElement('span')
         turn.className = 'seat-turn'
         turn.textContent = name === label ? 'Active turn' : ' · Active turn'
         entry.status.append(turn)
       }
       entry.el.toggleAttribute('data-eliminated', !!p.eliminated)
-      entry.el.toggleAttribute('data-active', p.isActive)
+      entry.el.toggleAttribute('data-active', partner ? ally === scene.myTurn : p.isActive)
       entry.handCount.textContent = 'Hand ' + p.handCount
       entry.libraryCount.textContent = 'Deck ' + p.libraryCount
       entry.zones.setAttribute(

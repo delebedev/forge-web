@@ -2428,6 +2428,7 @@ export class GreSessionStore {
         matchId: context.matchId,
         ...(context.statsId ? { statsId: context.statsId } : {}),
         gameType: context.gameType,
+        format: context.format,
         ...(context.engineBuild ? { engineBuild: context.engineBuild } : {}),
         ...(context.frontendBuild ? { frontendBuild: context.frontendBuild } : {}),
         ...(context.deckId ? { deckId: context.deckId } : {}),

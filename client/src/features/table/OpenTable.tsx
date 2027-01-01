@@ -4,6 +4,7 @@ import { browserHint } from '@engine/worker/browser-support'
 import { TableNameSchema, type TableFormat } from '@contract/table-wire'
 import { Button } from '@shared/ui/Button'
 import { ConfirmDialog } from '@shared/ui/ConfirmDialog'
+import { PreviewLabel } from '@shared/ui/PreviewLabel'
 import { TextField } from '@shared/ui/Field'
 import type { CreateProblem, CreateTableFn, CreateTableResult } from './session'
 import styles from './Table.module.css'
@@ -14,6 +15,7 @@ import { OpenTableInvite } from './OpenTableInvite'
 
 const FORMATS: { value: TableFormat; name: string; people: string }[] = [
   { value: 'commander', name: 'Commander', people: 'Two to four players' },
+  { value: 'commander-2hg', name: 'Two-Headed Giant', people: 'Commander · 2 vs 2' },
   { value: 'constructed', name: 'Constructed', people: 'Two players' },
   { value: 'draft', name: 'Limited', people: 'Two to eight players' },
 ]
@@ -51,15 +53,14 @@ export function OpenTable({
   discard?: (code: string) => Promise<boolean>
   pod?: { create: (name: string) => Promise<CreateTableResult>; onCreated: (code: string) => void }
 }) {
-  const [format, setFormat] = useState<TableFormat>(() =>
-    new URLSearchParams(window.location.search).get('format') === 'constructed'
-      ? 'constructed'
-      : 'commander',
-  )
+  const [format, setFormat] = useState<TableFormat>(() => {
+    const requested = new URLSearchParams(window.location.search).get('format')
+    return requested === 'constructed' || requested === 'commander-2hg' ? requested : 'commander'
+  })
   const [together, setTogether] = useState(true)
   const shared = format === 'draft' && together && pod
   const opened = shared ? shared.onCreated : onCreated
-  const hint = browserHint(format === 'commander' ? 'four-player-table' : 'table')
+  const hint = browserHint(format.startsWith('commander') ? 'four-player-table' : 'table')
   const [name, setName] = useState('')
   const [opening, setOpening] = useState(false)
   const [failure, setFailure] = useState<Extract<CreateTableResult, { problem: unknown }>>()
@@ -155,7 +156,9 @@ export function OpenTable({
                 }}
               />
               <span>
-                <strong>{name}</strong>
+                <strong>
+                  {value === 'commander-2hg' ? <PreviewLabel>{name}</PreviewLabel> : name}
+                </strong>
                 <small>{people}</small>
               </span>
             </label>

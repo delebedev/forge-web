@@ -2,6 +2,7 @@ import { LoadingStatus } from '@shared/ui/LoadingStatus'
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { useBoardSnapshot } from '@engine/runtime/hooks'
 import { GrePlay } from '@features/match/GrePlay'
+import { LoadingNote } from '@features/match/LoadingNote'
 import { TablePeopleContext } from '@features/match/people'
 import { Button } from '@shared/ui/Button'
 import { AppShell } from '@shell/AppShell'
@@ -229,6 +230,14 @@ function Dealing({ view: { table, link, recovery }, onAsk }: Pick<ScreenProps, '
   if (recovery === 'restoring') {
     return (
       <LoadingStatus
+        note={
+          <LoadingNote
+            key="resume"
+            when="resume"
+            format={table?.format}
+            suppressed={link !== 'open'}
+          />
+        }
         title="Restoring your game"
         detail="Keep this tab open while your friends reconnect."
       />
@@ -236,6 +245,7 @@ function Dealing({ view: { table, link, recovery }, onAsk }: Pick<ScreenProps, '
   }
   return (
     <LoadingStatus
+      note={<LoadingNote when="friends" format={table?.format} suppressed={link !== 'open'} />}
       title="Dealing opening hands"
       detail={
         link !== 'open'

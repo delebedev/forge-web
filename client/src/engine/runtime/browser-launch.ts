@@ -19,9 +19,11 @@ export function browserLaunch(
     config.seat1Deck ?? '',
     config.seat2Deck ?? '',
     config.seed!,
-    config.gameType === 'draft' || config.gameType === 'sealed'
-      ? 'constructed'
-      : (config.gameType as 'constructed' | 'commander' | 'puzzle'),
+    config.twoHeadedGiant
+      ? 'commander-2hg'
+      : config.gameType === 'draft' || config.gameType === 'sealed'
+        ? 'constructed'
+        : (config.gameType as 'constructed' | 'commander' | 'puzzle'),
     config.matchId,
     config.gameType === 'puzzle'
       ? { id: config.challengeId!, text: config.puzzleText! }

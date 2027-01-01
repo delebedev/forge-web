@@ -1,7 +1,7 @@
 import { authStore } from '@shared/auth/auth'
 import { statsId, type BrowserAnalyticsContext } from '@shared/observability/analytics'
 import type { HealthGame } from './game-health'
-import { gameSize, type GreStartConfig } from './start'
+import { gameFormat, gameSize, type GreStartConfig } from './start'
 
 /** The analytics context of a browser match's events; null for a match that is not one. */
 export function browserContext(
@@ -23,6 +23,7 @@ export function browserContext(
     matchId: config.matchId,
     statsId: statsId(config),
     gameType: config.gameType,
+    format: gameFormat(config.gameType, config.twoHeadedGiant),
     accountId: authStore.player?.id,
     deckId: config.deckId,
     frontendBuild: config.frontendBuild,
@@ -37,7 +38,7 @@ export function browserHealthGame(config: GreStartConfig | null): HealthGame | n
     ? {
         statsId: statsId(config),
         matchId: config.matchId,
-        gameType: config.gameType,
+        gameType: gameFormat(config.gameType, config.twoHeadedGiant),
         size: gameSize(config),
       }
     : null

@@ -1,5 +1,5 @@
 /** The host's game: one match in this page's engine, with the guests' pages playing through the relay. */
-import type { TableEvent, TableSeat } from '@contract/table-wire'
+import { deckFormatFor, type TableEvent, type TableSeat } from '@contract/table-wire'
 import { copiesOver } from '@engine/runtime/match-copies'
 import { GameReleases } from '@engine/runtime/game-releases'
 import { HostJournal } from '@engine/worker/host-journal'
@@ -192,7 +192,8 @@ export class TableHost {
       }
       greStore.connectSource(match.source, {
         matchId: match.matchId,
-        gameType: format,
+        gameType: deckFormatFor(format),
+        ...(format === 'commander-2hg' && { twoHeadedGiant: true }),
         privateMatch: true,
         attemptId,
         replayAttemptId: resume ? this.journal?.setup.attemptId : undefined,

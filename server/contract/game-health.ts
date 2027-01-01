@@ -48,7 +48,15 @@ const page = {
   /** How a guest's page reaches the host's table. Missing on any other page. */
   route,
   /** `unknown`: the page never reached the table it was opened for. */
-  game_type: z.enum(['constructed', 'commander', 'puzzle', 'draft', 'sealed', 'unknown']),
+  game_type: z.enum([
+    'constructed',
+    'commander',
+    'commander-2hg',
+    'puzzle',
+    'draft',
+    'sealed',
+    'unknown',
+  ]),
   /**
    * Players in the game, the computer's included, and how many of them are people. A page of an
    * older release, or one that never reached its table, sends neither.

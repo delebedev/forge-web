@@ -79,6 +79,77 @@ test('a start can be cancelled while the engine downloads', async ({ page }) => 
   expect(await page.evaluate(() => window.__greState?.() ?? null)).toBeNull()
 })
 
+test('a loading note waits, counts foreground time and gives way to a retry notice', async ({
+  page,
+}) => {
+  type NoteProbe = typeof window & { loadingNoteImpressions: unknown[] }
+  const fixture = new URL('../support/loading-note-fixture.tsx', import.meta.url).pathname
+  const text = 'A short note while the game opens.'
+  await page.route('**/api/loading-messages', (route) =>
+    route.fulfill({ json: [{ id: 'test-note', text, when: ['start'] }] }),
+  )
+  await page.addInitScript(() => {
+    const impressions: unknown[] = []
+    Object.assign(window, { loadingNoteImpressions: impressions })
+    window.umami = {
+      identify: () => {},
+      track(name, data) {
+        if (name === 'loading-message-shown') {
+          impressions.push(data?.['message_id'])
+        }
+      },
+    }
+    Math.random = () => 0.5
+  })
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.clock.install()
+  const start = async () => {
+    await page.goto('/about')
+    await pageAnswer(page, (url) => ({ answer: import(url).then(() => true) }), `/@fs${fixture}`)
+    await button(page, 'Start loading').click({ force: true })
+    await expect(page.getByRole('progressbar', { includeHidden: true })).toBeAttached()
+  }
+  const visibility = (hidden: boolean) =>
+    page.evaluate((hidden) => {
+      Object.defineProperties(document, {
+        hidden: { configurable: true, value: hidden },
+        visibilityState: { configurable: true, value: hidden ? 'hidden' : 'visible' },
+      })
+      document.dispatchEvent(new Event('visibilitychange'))
+    }, hidden)
+  const impressions = () => page.evaluate(() => (window as NoteProbe).loadingNoteImpressions)
+
+  await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000)
+  await start()
+  const note = page.getByText(text, { exact: true })
+  await page.clock.runFor(799)
+  await expect(note).toHaveCount(0)
+  await page.clock.runFor(1)
+  await expect(note).toBeVisible()
+
+  await page.clock.runFor(1000)
+  await visibility(true)
+  await page.clock.runFor(2000)
+  expect(await impressions()).toEqual([])
+  await visibility(false)
+  await page.clock.runFor(1999)
+  expect(await impressions()).toEqual([])
+  await page.clock.runFor(1)
+  expect(await impressions()).toEqual(['test-note'])
+  await page.clock.runFor(2200)
+  await expect(note).toHaveCount(0)
+  expect(await impressions()).toEqual(['test-note'])
+
+  await start()
+  await page.clock.runFor(800)
+  await expect(note).toBeVisible()
+  await button(page, 'Retry connection').click({ force: true })
+  await expect(page.getByText('Connection interrupted.')).toBeVisible()
+  await expect(note).toHaveCount(0)
+  await page.clock.runFor(2000)
+  expect(await impressions()).toEqual([])
+})
+
 test('a release that cannot be fetched offers a retry and a way back', async ({ page }) => {
   let requests = 0
   await page.route('**/browser-engine/release.json', (route) => {

@@ -247,6 +247,7 @@ test.each([
   ['host', 'left'],
   ['guest', 'left'],
   ['pod guest', 'pagehide'],
+  ['2HG guest', 'pagehide'],
 ] as const)('%s sends hidden and %s exits but does not save a solo resume', async (who, via) => {
   const events = spyOn(analytics, 'trackBrowserLifecycle').mockImplementation(() => {})
   let hide: (() => void) | undefined
@@ -264,7 +265,8 @@ test.each([
     prompt: 'none',
     hadFirstAction: false,
   })
-  const format = who === 'pod guest' ? 'draft' : 'commander'
+  const format = who === 'pod guest' ? 'draft' : who === '2HG guest' ? 'commander-2hg' : 'commander'
+  const gameType = format === 'commander-2hg' ? 'commander' : format
   const role = who === 'host' ? 'host' : 'guest'
   let attempt: string | undefined
   try {
@@ -288,7 +290,8 @@ test.each([
     const marker = liveMatchMarkers.read().find(({ matchId }) => matchId === match)
     attempt = marker?.attemptId
     expect(marker).toMatchObject({
-      gameType: format,
+      gameType,
+      format,
       tableRole: role,
       tableSize: format === 'draft' ? 2 : 3,
       note: { turn: 6, waitingOn: 'opponent' },
@@ -298,7 +301,7 @@ test.each([
     hide?.()
     expect(events).toHaveBeenCalledWith(
       'page-exit',
-      expect.objectContaining({ tableRole: role, gameType: format }),
+      expect.objectContaining({ tableRole: role, gameType, format }),
       expect.objectContaining({ via: 'hidden', turn: 6, idleMs: 8_000 }),
     )
     const saved = () => liveMatchMarkers.read().find(({ attemptId }) => attemptId === attempt)
@@ -314,7 +317,7 @@ test.each([
       room!.dispose(true)
       expect(events).toHaveBeenCalledWith(
         'page-exit',
-        expect.objectContaining({ tableRole: role, gameType: format }),
+        expect.objectContaining({ tableRole: role, gameType, format }),
         expect.objectContaining({ via: 'pagehide', turn: 6, idleMs: 8_000 }),
       )
       expect(saved()).toMatchObject({ gone: true, note: { turn: 6 } })

@@ -209,6 +209,9 @@ events carry `match_id`, a [statistics id](#which-game-an-event-is-about), and `
 ready-made or pasted deck launched the match. Every pasted deck is
 sent as `pasted`: its id is a hash of its cards, which would lead to the stored game with that deck.
 Releases before this sent the hash, and before 26 December 2026 the deck's name.
+Two-Headed Giant Commander matches carry `gameType=commander` and `format=commander-2hg`.
+Filter `game-start`, `game-first-action` or `game-complete` on that format for solo and friends' games.
+Solo `setup-action` uses the same format when a player chooses 2 vs 2 or presses Play for that format.
 Solo Constructed `game-start` and `game-complete` also carry `opponent_deck_id`
 when the computer uses a built-in deck. It is the public `precon:<name>` ID.
 Saved and pasted opponent decks have no such field.
@@ -252,6 +255,15 @@ reported no row details, not that it recognized nothing. `unavailable_reason` di
 a failed catalog load (`catalog_load_failed`), a failed checker request (`checker_failed`),
 an invalid checker reply (`checker_invalid_reply`), and a browser that cannot run the engine
 (`browser_unsupported`), whose player is told to update it instead of to try again. No exception message is included.
+
+### Loading messages
+
+Count `loading-message-shown` once per load after two continuous foreground seconds
+at full opacity. Starting, resuming and waiting for friends use the same rule. A hidden
+tab resets the timer. The event carries `message_id`, `priority`, `context` (start, resume
+or friends) and `device_class`. Use the standard browser, OS and display mode fields.
+An iPad requesting desktop sites matches `ios` messages and is counted as `macOS` with a non-desktop device class.
+Count impressions separately from distinct players. A visible message cannot prove it was read.
 
 ### Games at a table
 

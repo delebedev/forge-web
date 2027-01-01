@@ -421,19 +421,33 @@ test.each(['puzzle', 'draft', 'sealed'] as const)(
   },
 )
 
-test('a Commander game against three computers says how many play', async () => {
-  await start({ gameType: 'commander', additionalAiDecks: ['60 Swamp', '60 Island'] })
-  decide(1)
-  end()
-  const four = { game_type: 'commander', seats: 4, people: 1 }
-  expect(sent).toMatchObject([four, four])
-})
+test.each([
+  { format: 'commander', twoHeadedGiant: false },
+  { format: 'commander-2hg', twoHeadedGiant: true },
+])(
+  'a $format game against three computers says its kind and how many play',
+  async ({ format, twoHeadedGiant }) => {
+    await start({
+      gameType: 'commander',
+      twoHeadedGiant,
+      additionalAiDecks: ['60 Swamp', '60 Island'],
+    })
+    decide(1)
+    end()
+    const four = { game_type: format, seats: 4, people: 1 }
+    expect(sent).toMatchObject([four, four])
+  },
+)
 
-test('a start that fails twice sends one failure', async () => {
+test('a Two-Headed Giant start that fails twice sends one failure in that format', async () => {
   deaths = [death({ operation: 'start' }), death({ operation: 'start', category: 'asset' })]
-  await start()
+  await start({
+    gameType: 'commander',
+    twoHeadedGiant: true,
+    additionalAiDecks: ['60 Swamp', '60 Island'],
+  })
   expect(outcomes()).toEqual([['game.failed', 'start', 'asset', false]])
-  expect(sent[0]!['match_id']).toBe(session.config!.matchId)
+  expect(sent[0]).toMatchObject({ game_type: 'commander-2hg', match_id: session.config!.matchId })
 })
 
 test('a failure names the browser only when its id outlives the page', () => {

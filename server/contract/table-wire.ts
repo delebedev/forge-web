@@ -16,11 +16,15 @@ export const HOST_GRACE_MS = 60_000
 /** The same before and between games, when nobody is kept from playing: a host may leave the page to send the invite. */
 export const LOBBY_GRACE_MS = 600_000
 
-export const TableFormatSchema = z.enum(['commander', 'constructed', 'draft'])
+export const TableFormatSchema = z.enum(['commander', 'commander-2hg', 'constructed', 'draft'])
 export type TableFormat = z.infer<typeof TableFormatSchema>
 
+export function deckFormatFor(format: TableFormat) {
+  return format === 'commander-2hg' ? 'commander' : format
+}
+
 export function seatsFor(format: TableFormat): number {
-  return format === 'commander' ? TABLE_SEATS : 2
+  return format === 'commander' || format === 'commander-2hg' ? TABLE_SEATS : 2
 }
 
 export const TableNameSchema = z.string().trim().min(1).max(24)
@@ -200,7 +204,7 @@ export const TableCommandSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('started'), game: Game }),
   /** The host's engine cannot start the game, or not go on with it. `player` is whose deck it refused. */
   z.object({ type: z.literal('failed'), game: Game, player: Seat.nullable() }),
-  /** `winner` is a player number, `computers` once no person is left in the game, or null for a draw. */
+  /** `winner` is a team ID in Two-Headed Giant, otherwise a player number, `computers` once no person is left in the game, or null for a draw. */
   z.object({
     type: z.literal('finished'),
     game: Game,

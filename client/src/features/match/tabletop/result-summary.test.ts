@@ -10,6 +10,7 @@ import {
   tablePeople,
   tableResultBoard,
 } from '../catalogue/table-fixtures'
+import { playerNames } from './player-names'
 import { leftOutcome, resultSummary } from './result-summary'
 
 test('one commander reached the limit for all opponents, respecting private table names', () => {
@@ -75,6 +76,21 @@ test('a solo loss with several opponents left explains why the viewer lost', () 
 test('leaving a solo pod says you conceded, even if one opponent is left', () => {
   const board = tableBoard({ out: [2, 3] })
   expect(resultSummary(board, leftOutcome)).toEqual({ title: 'Defeat', detail: 'You conceded.' })
+})
+
+test('leaving a solo team game says you conceded when computers have names', () => {
+  const fixture = tableBoard()
+  const seatBoards = fixture.seatBoards!.map((seat) => ({
+    ...seat,
+    player: { ...seat.player, teamId: seat.player.seatId <= 2 ? 1 : 2 },
+  }))
+  const board = { ...fixture, seatBoards }
+  const names = playerNames(board, null)
+  expect(names?.size).toBe(3)
+  expect(resultSummary(board, leftOutcome, names)).toEqual({
+    title: 'Defeat',
+    detail: 'You conceded.',
+  })
 })
 
 test('a generic win leaves out the boilerplate and reports only known facts', () => {

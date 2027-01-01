@@ -8,6 +8,7 @@
 .overlay button { pointer-events: auto; }
 /* Keep the label, track and Cancel still as the optional detail changes. */
 .loading {
+  position: relative;
   margin: auto;
   width: min(340px, calc(100% - 32px));
   color: var(--public-text);
