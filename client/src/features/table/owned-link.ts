@@ -383,6 +383,10 @@ export class OwnedLink {
     this.link?.rejoin()
   }
 
+  get answerGraceMs() {
+    return this.link?.answerGraceMs ?? 0
+  }
+
   private end(reason: TableLinkEnd) {
     this.waited(reason === 'left' ? { result: 'left' } : { result: 'failed', reason })
     if (this.guest && seatReleased(reason)) {

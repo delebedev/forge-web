@@ -2,7 +2,7 @@
 import { FORWARD_HOST } from '@contract/forward-wire'
 import type { TableCloseReason } from '@contract/table-wire'
 import { ForwardLink, type ForwardHandlers } from './forward-link'
-import type { NearbyChannel } from './nearby-channel'
+import { NEARBY_SILENCE_MS, type NearbyChannel } from './nearby-channel'
 import { NearbyRoute } from './nearby-route'
 import { seatReleased, type NearbyStatus, type TableLinkEnd } from './session'
 
@@ -93,6 +93,11 @@ export class NearbyLink {
 
   get direct() {
     return this.routes.get(FORWARD_HOST)?.direct === true
+  }
+
+  get answerGraceMs() {
+    const route = this.routes.get(FORWARD_HOST)
+    return route?.direct || route?.connecting ? NEARBY_SILENCE_MS : 0
   }
 
   tryDirect() {

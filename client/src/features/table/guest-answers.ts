@@ -9,10 +9,16 @@ export class GuestAnswers {
   private timer?: ReturnType<typeof setTimeout>
   private readonly rejoin: () => void
   private readonly report: (issue: AnswerIssue, waitMs?: number) => void
+  private readonly nearbyGraceMs: () => number
 
-  constructor(rejoin: () => void, report: (issue: AnswerIssue, waitMs?: number) => void) {
+  constructor(
+    rejoin: () => void,
+    report: (issue: AnswerIssue, waitMs?: number) => void,
+    nearbyGraceMs: () => number,
+  ) {
     this.rejoin = rejoin
     this.report = report
+    this.nearbyGraceMs = nearbyGraceMs
   }
 
   send(confirm: boolean, answerTo: number, deliver: (answer?: number) => boolean): void | false {
@@ -64,13 +70,19 @@ export class GuestAnswers {
     const pending = this.pending
     // Allow a full foreground window for a receipt queued while this tab was asleep.
     if (pending && pending.page?.visibilityState !== 'hidden') {
+      const grace = this.nearbyGraceMs()
       this.timer = setTimeout(() => {
         if (this.pending !== pending || pending.page?.visibilityState === 'hidden') {
           return
         }
+        if (this.nearbyGraceMs() > grace) {
+          // This connection started switching to Nearby while the answer was outstanding.
+          this.arm()
+          return
+        }
         this.interrupted()
         this.rejoin()
-      }, RECEIPT_MS)
+      }, RECEIPT_MS + grace)
     }
   }
 }

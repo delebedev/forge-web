@@ -12,6 +12,7 @@ import { availableActions, fullGameState } from '@engine/testing/gre-test-frames
 import { decodeMessage } from '@engine/wire/gre-proto'
 import { forwardPacket, readForwardPacket } from '@contract/forward-wire'
 import { TABLE_CLOSE, type TableEvent, type TableState } from '@contract/table-wire'
+import { GuestAnswers } from './guest-answers'
 import { TableRoom } from './table-room'
 import { triesEvery } from './relay-return'
 import { NearbyPair, type PairAttempt, type PairProgress } from './nearby-pair'
@@ -250,6 +251,26 @@ test('an interrupted switch reconnects without resending a queued action', async
   expect(Socket.last).not.toBe(guest.socket)
   Socket.last.event({ type: 'ready' })
   expect(Socket.last.sent).toHaveLength(0)
+})
+
+test('a direct guest gives a sleeping peer time to deliver its receipt', async () => {
+  const connection = await connecting()
+  switchBoth(connection)
+  const { guest } = connection
+  expect(guest.link.direct).toBe(true)
+  const rejoin = mock(() => guest.link.rejoin())
+  const answers = new GuestAnswers(
+    rejoin,
+    () => {},
+    () => guest.link.answerGraceMs,
+  )
+
+  answers.send(true, 1, () => guest.link.send(0, Uint8Array.of(1, 42)))
+  jest.advanceTimersByTime(9_000)
+  expect(guest.link.direct).toBe(true)
+  answers.received(1)
+  jest.advanceTimersByTime(25_000)
+  expect(rejoin).not.toHaveBeenCalled()
 })
 
 test('an early acknowledgement cannot reorder packets and a new socket cannot inherit a direct seat', async () => {
@@ -954,10 +975,10 @@ test('a host return cancels the old answer deadline; a hidden guest gets a fresh
     hostSays('playing')
     const second = Socket.last
     second.packet(0, tablePlay())
-    offerPass(2)
-    await greStore.passPriority()
     jest.advanceTimersByTime(2_000)
     expect(Socket.last).toBe(second)
+    offerPass(2)
+    await greStore.passPriority()
 
     show('hidden')
     jest.advanceTimersByTime(20_000)

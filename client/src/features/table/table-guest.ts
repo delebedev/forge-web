@@ -31,9 +31,10 @@ export class TableGuest {
     send: (seat: number, packet: TablePacket) => boolean,
     rejoin: () => void,
     answerIssue: (issue: AnswerIssue, waitMs?: number) => void,
+    nearbyGraceMs: () => number,
   ) {
     this.send = (packet) => send(HOST_SEAT, packet)
-    this.answers = new GuestAnswers(rejoin, answerIssue)
+    this.answers = new GuestAnswers(rejoin, answerIssue, nearbyGraceMs)
   }
 
   private ask(packet: (id: number) => TablePacket, wait: number): Promise<unknown> {
@@ -127,10 +128,15 @@ export class TableGuest {
     }
   }
 
-  /** The host's page or this one lost its connection, and what was asked over it. */
-  unanswered(): void {
+  /** The board no longer takes answers; card details may still arrive. */
+  holdAnswers() {
     this.held = true
     this.answers.interrupted()
+  }
+
+  /** The host's page or this one lost its connection, and what was asked over it. */
+  unanswered(): void {
+    this.holdAnswers()
     for (const answer of [...this.waiting.values()]) {
       answer(null)
     }

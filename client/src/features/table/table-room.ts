@@ -84,6 +84,7 @@ export class TableRoom implements TableSession {
       send,
       () => this.link.rejoin(),
       (issue, waitMs) => this.pageNote.answerIssue(issue, waitMs),
+      () => (this.link instanceof OwnedLink ? this.link.answerGraceMs : 0),
     )
     // A result the relay has not heard still belongs to the game it ended.
     this.link = new Link(
@@ -192,7 +193,7 @@ export class TableRoom implements TableSession {
     }
     if (table.stage === 'lobby') {
       if (table.last?.game === this.guest.game) {
-        this.guest.unanswered()
+        this.guest.holdAnswers()
       }
       this.countLast(table)
     } else if (mine?.player && !mine.left) {
@@ -370,7 +371,7 @@ export class TableRoom implements TableSession {
   /** The host's own board says when the game is over, and who won. */
   private watchGame(): void {
     if (greStore.gameOver || (this.guest.game && greStore.viewerOut)) {
-      this.guest.unanswered()
+      this.guest.holdAnswers()
       this.pageNote.stop()
     }
     const { game } = this.host

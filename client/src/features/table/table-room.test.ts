@@ -757,7 +757,7 @@ test('a guest joins as the player the host names, and again after a dropped conn
   expect(room.snapshot()).toMatchObject({ screen: 'lobby', link: 'over', end: 'hostLeft' })
 })
 
-test('a guest who is out no longer has an unfinished page note', () => {
+test('a guest who is out has no unfinished page note but can still receive card details', async () => {
   room = new TableRoom('b'.repeat(32), 2)
   room.open()
   const socket = RelaySocket.opened[0]!
@@ -765,6 +765,7 @@ test('a guest who is out no longer has an unfinished page note', () => {
   socket.pass(1, { kind: 'play', game: 1, player: 2, format: 'commander', matchId: 'guest-out' })
   const guestNote = () => liveMatchMarkers.read().find(({ matchId }) => matchId === 'guest-out')
   expect(guestNote()).toBeDefined()
+  const details = room['guest']['ask']((id) => ({ kind: 'catalog', id, ids: [1] }), 1_000)
   greStore['applyBatch']({
     byteLength: 0,
     messages: [
@@ -775,6 +776,8 @@ test('a guest who is out no longer has an unfinished page note', () => {
   })
   expect(greStore.gameOver).toBe(false)
   expect(guestNote()).toBeUndefined()
+  socket.pass(1, { kind: 'cards', id: 1, cards: { '1': { name: 'Forest' } } })
+  expect(await details).toEqual({ '1': { name: 'Forest' } })
 })
 
 test("a guest's page asks for stopped features in the lobby and drops them as a game begins", async () => {
