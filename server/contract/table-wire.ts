@@ -274,6 +274,9 @@ export const TABLE_CONTROL = 0
 /** A game frame: the big-endian 32-bit game number, then the unmodified GRE envelope. */
 export const TABLE_FRAME = 1
 export const TABLE_FRAME_HEADER = TABLE_PACKET_HEADER + 4
+/** A guest answer requesting a receipt: game number, receipt number, unchanged GRE bytes. */
+export const TABLE_ANSWER = 2
+export const TABLE_ANSWER_HEADER = TABLE_FRAME_HEADER + 4
 
 /** The JSON body of a control packet. */
 export const TablePeerSchema = z.discriminatedUnion('kind', [
@@ -292,7 +295,9 @@ export const TablePeerSchema = z.discriminatedUnion('kind', [
     player: Seat,
     format: TableFormatSchema,
     matchId: z.string().min(1).max(120),
+    receipts: z.literal(true).optional(),
   }),
+  z.object({ kind: z.literal('receipt'), game: Game, answer: Game }),
   /** Guest to host: card details for these ids. */
   z.object({ kind: z.literal('catalog'), id: Game, ids: z.array(Game).max(80) }),
   z.object({ kind: z.literal('cards'), id: Game, cards: z.record(z.string(), z.unknown()) }),

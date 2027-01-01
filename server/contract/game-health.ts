@@ -159,6 +159,8 @@ export const TableTraceSchema = z.strictObject({
   samples: z.number().int().min(0).max(100000),
   frame_delay_ms: ms.optional(),
   recovery_ms: ms.optional(),
+  answer_issue: z.enum(['refused', 'unconfirmed']).optional(),
+  answer_wait_ms: ms.optional(),
 })
 export type TableTraceMessage = z.infer<typeof TableTraceSchema>
 

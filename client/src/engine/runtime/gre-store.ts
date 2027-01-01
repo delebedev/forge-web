@@ -859,7 +859,7 @@ export class GreStore {
       gameStateId: this.gameStateId,
       concedeReq: { scope: 1, gameNumber: 1 },
     })
-    if (this.send(bytes, generation)) {
+    if (this.send(bytes, generation, 0)) {
       this.log('ConcedeReq')
       this.events.emit('conceding')
     }
@@ -964,7 +964,7 @@ export class GreStore {
         this.releaseSubmittingAction(owner)
         return
       }
-      if (this.send(bytes, expectedGeneration)) {
+      if (this.send(bytes, expectedGeneration, respId)) {
         this.events.emit('responseSent', message)
         this.events.emit('actionSent', action.actionType ?? 0)
         this.actionNotice.afterAction(action.actionType ?? 0)
@@ -1065,7 +1065,7 @@ export class GreStore {
     return this.analytics.aiTimeoutsIn(matchId)
   }
 
-  private send(bytes: Uint8Array, expectedGeneration: number): boolean {
+  private send(bytes: Uint8Array, expectedGeneration: number, answerTo?: number): boolean {
     if (this.sourceGeneration !== expectedGeneration) {
       return false
     }
@@ -1075,7 +1075,9 @@ export class GreStore {
       return false
     }
     try {
-      source.send(bytes)
+      if (source.send(bytes, answerTo) === false) {
+        return false
+      }
       this.events.emit('framesSent', bytes)
     } catch (error) {
       if (source.isOpen) {
@@ -1109,7 +1111,7 @@ export class GreStore {
     if (isCurrent && !isCurrent()) {
       return false
     }
-    const sent = this.send(bytes, generation)
+    const sent = this.send(bytes, generation, payload.respId ?? 0)
     if (sent) {
       this.events.emit('responseSent', message)
       this.actionNotice.clear()

@@ -235,6 +235,11 @@ devices.
   solo match recovering on the same page can report `interrupted` then `returned` with time
   to the restored board.
   A fresh page starts its own sequence. Missing reports cannot establish abandonment.
+- A guest trace can carry its last `answer_issue`: `refused` means the local link did not
+  take an answer; `unconfirmed` means the answer was still waiting on a receipt when its
+  deadline, connection or game ended. `answer_wait_ms` is the elapsed wait for that receipt,
+  not engine processing time. `returned` marks the board coming back, not whether the host
+  applied the answer. Direct Nearby connections keep their normal recovery window before rejoin.
 - `was_hidden` remembers backgrounding on subsequent observations without a separate
   receipt. Older pages can send a `hidden` stage. `stall` records the first sampled foreground
   delay of at least 500 ms. After a decision change one animation callback measures the

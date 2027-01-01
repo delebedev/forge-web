@@ -11,7 +11,7 @@ const HEADER = 8
 // A backgrounded iPad can report a nine-second disconnect and recover on the same channel.
 const DISCONNECTED_MS = 15_000
 // Allow a temporary disconnect plus time for retransmission or a foreground ping.
-const SILENCE_MS = DISCONNECTED_MS + 5_000
+export const NEARBY_SILENCE_MS = DISCONNECTED_MS + 5_000
 const PING = 1
 const PONG = 2
 
@@ -34,7 +34,7 @@ export class NearbyChannel {
   private readonly returned = new ReturnCheck(
     () => this.control(PING),
     () => this.fail(),
-    SILENCE_MS,
+    NEARBY_SILENCE_MS,
   )
 
   constructor(on: Handlers) {
@@ -220,7 +220,7 @@ export class NearbyChannel {
       this.partial = packet
       this.received = end
       clearTimeout(this.expiry)
-      this.expiry = setTimeout(this.fail, SILENCE_MS)
+      this.expiry = setTimeout(this.fail, NEARBY_SILENCE_MS)
       return
     }
     clearTimeout(this.expiry)

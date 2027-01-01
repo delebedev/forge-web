@@ -375,6 +375,30 @@ test('the host scopes a catalog request to the guest player even when the seat d
   expect(to(socket, 3).at(-1)).toEqual({ kind: 'cards', id: 1, cards: {} })
 })
 
+test('the host confirms only current attached answers, before engine work', async () => {
+  const { socket, engine } = await hosting()
+  const bytes = new Uint8Array([7])
+  socket.pass(3, { kind: 'frame', game: 2, answer: 1, bytes })
+  expect(engine.received).toEqual([])
+  expect(to(socket, 3).map(({ kind }) => kind)).toEqual(['play'])
+
+  const send = socket.send.bind(socket)
+  const checked = spyOn(socket, 'send').mockImplementation((data) => {
+    expect(engine.received).toEqual([])
+    send(data)
+  })
+  try {
+    socket.pass(3, { kind: 'frame', game: 1, answer: 2, bytes })
+    expect(to(socket, 3).at(-1)).toEqual({ kind: 'receipt', game: 1, answer: 2 })
+    expect(engine.received).toEqual([{ player: 2, bytes }])
+  } finally {
+    checked.mockRestore()
+  }
+  socket.pass(3, { kind: 'frame', game: 1, bytes })
+  expect(to(socket, 3).filter(({ kind }) => kind === 'receipt')).toHaveLength(1)
+  expect(engine.received).toHaveLength(2)
+})
+
 test('a guest records nothing', async () => {
   room = new TableRoom('g'.repeat(32))
   room.open()
@@ -733,7 +757,7 @@ test('a guest joins as the player the host names, and again after a dropped conn
   expect(room.snapshot()).toMatchObject({ screen: 'lobby', link: 'over', end: 'hostLeft' })
 })
 
-test('a guest who is out no longer has an unfinished page note', () => {
+test('a guest who is out has no unfinished page note but can still receive card details', async () => {
   room = new TableRoom('b'.repeat(32), 2)
   room.open()
   const socket = RelaySocket.opened[0]!
@@ -741,6 +765,7 @@ test('a guest who is out no longer has an unfinished page note', () => {
   socket.pass(1, { kind: 'play', game: 1, player: 2, format: 'commander', matchId: 'guest-out' })
   const guestNote = () => liveMatchMarkers.read().find(({ matchId }) => matchId === 'guest-out')
   expect(guestNote()).toBeDefined()
+  const details = room['guest']['ask']((id) => ({ kind: 'catalog', id, ids: [1] }), 1_000)
   greStore['applyBatch']({
     byteLength: 0,
     messages: [
@@ -751,6 +776,8 @@ test('a guest who is out no longer has an unfinished page note', () => {
   })
   expect(greStore.gameOver).toBe(false)
   expect(guestNote()).toBeUndefined()
+  socket.pass(1, { kind: 'cards', id: 1, cards: { '1': { name: 'Forest' } } })
+  expect(await details).toEqual({ '1': { name: 'Forest' } })
 })
 
 test("a guest's page asks for stopped features in the lobby and drops them as a game begins", async () => {

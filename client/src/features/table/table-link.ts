@@ -40,7 +40,7 @@ export class TableLink {
       this.command(ASK)
       return open
     },
-    () => this.dropAsleep(),
+    () => this.rejoin(),
   )
 
   constructor(
@@ -116,7 +116,8 @@ export class TableLink {
     this.retry = setTimeout(() => this.connect(), this.tries === 1 ? 300 : RETRY_EVERY_MS)
   }
 
-  private dropAsleep(): void {
+  rejoin(): void {
+    clearTimeout(this.retry)
     const socket = this.socket
     this.socket = undefined
     socket?.close(1000)
@@ -133,14 +134,16 @@ export class TableLink {
   }
 
   /** To the page in `seat`. A guest's packets always reach the host. */
-  send(seat: number, packet: TablePacket): void {
-    this.write(tablePacketBytes(seat, packet))
+  send(seat: number, packet: TablePacket): boolean {
+    return this.write(tablePacketBytes(seat, packet))
   }
 
-  private write(data: string | Uint8Array<ArrayBuffer>): void {
-    if (this.socket?.readyState === WebSocket.OPEN) {
-      this.socket.send(data)
+  private write(data: string | Uint8Array<ArrayBuffer>): boolean {
+    if (this.socket?.readyState !== WebSocket.OPEN) {
+      return false
     }
+    this.socket.send(data)
+    return true
   }
 
   close(): void {

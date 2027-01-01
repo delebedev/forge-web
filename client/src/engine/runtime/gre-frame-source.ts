@@ -48,7 +48,8 @@ export interface GreFrameSource {
   start(sink: GreFrameSink): void
   stop(): void
   readonly isOpen: boolean
-  send(bytes: Uint8Array): void
+  /** False means a local refusal. `answerTo` is the answered request, or 0 for concede. */
+  send(bytes: Uint8Array, answerTo?: number): void | false
   /**
    * Whether anything reaches a peer when `send` is called.
    *

@@ -267,6 +267,7 @@ export class TableHost {
               player: guest.player,
               format: this.format,
               matchId: match.matchId,
+              receipts: true,
             })
           }
         }
@@ -315,6 +316,9 @@ export class TableHost {
       case 'frame': {
         const guest = this.guests.get(seat)
         if (packet.game === this.game && guest?.attached && this.match) {
+          if (packet.answer !== undefined) {
+            this.send(seat, { kind: 'receipt', game: packet.game, answer: packet.answer })
+          }
           await this.guestSent(this.match, guest.player, packet.bytes)
         }
         break
