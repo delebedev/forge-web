@@ -39,7 +39,7 @@ function filter(
 
 describe('production analytics filter', () => {
   it('opts the existing tracker into performance without eagerly loading replay', () => {
-    expect(document).toContain('src="/analytics-filter.js?v=20"')
+    expect(document).toContain('src="/analytics-filter.js?v=21"')
     expect(document).toContain('src="https://a.forgeweb.app/script.js?v=3.3.1"')
     expect(document).toContain('data-performance="true"')
     expect(document).not.toContain('src="https://a.forgeweb.app/recorder.js?v=3.3.1"')
@@ -80,6 +80,37 @@ describe('production analytics filter', () => {
     expect(filter('forgeweb.app', true)(turnTen)).toMatchObject({ tag: 'smoke' })
     const position = filter('forgeweb.app', false, false, false, undefined, '/play/position')
     expect(position(turnTen)).toBe(false)
+  })
+
+  it('sends only bounded invite event data and the usual route and traffic labels', () => {
+    const events = [
+      { name: 'table-created', data: { kind: 'pod' } },
+      { name: 'invite-action', data: { kind: 'pod', method: 'share' } },
+      { name: 'guest-joined', data: { kind: 'table' } },
+    ]
+    for (const traffic of ['production', 'smoke']) {
+      const track = filter('forgeweb.app', traffic === 'smoke')
+      for (const event of events) {
+        const path = event.name === 'table-created' ? '/play/friends' : '/play/table'
+        expect(
+          track({
+            ...event,
+            url: `${path}?as=2#private-code`,
+            title: 'private title',
+            id: 'private account',
+            referrer: 'https://forgeweb.app/play/table#private-code',
+          }),
+        ).toEqual({
+          ...event,
+          url: path,
+          title: `Forge Web ${path}`,
+          referrer: 'https://forgeweb.app',
+          tag: traffic,
+          data: { ...event.data, traffic, display_mode: 'browser' },
+        })
+        expect(filter('localhost')({ ...event, url: path })).toBe(false)
+      }
+    }
   })
 
   it('counts an old invite as not found without exposing its code', () => {

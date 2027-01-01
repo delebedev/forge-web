@@ -1,7 +1,33 @@
 import { expect, mock, spyOn, test } from 'bun:test'
 import type { PodCommand, PodState } from '@contract/pod-wire'
 import { PodHost } from './pod-host'
-import { PodRoom } from './pod-room'
+import { createPod, PodRoom } from './pod-room'
+
+test('only an accepted new draft pod counts, even when tracking fails', async () => {
+  const track = mock<NonNullable<Window['umami']>['track']>(() =>
+    Promise.reject(new Error('Offline')),
+  )
+  const previous = Object.getOwnPropertyDescriptor(globalThis, 'window')
+  Object.defineProperty(globalThis, 'window', { configurable: true, value: { umami: { track } } })
+  const code = 'a'.repeat(32)
+  const fetchStub = spyOn(globalThis, 'fetch')
+    .mockResolvedValueOnce(Response.json({ code }, { status: 201 }))
+    .mockResolvedValueOnce(Response.json({ code }, { status: 409 }))
+    .mockResolvedValueOnce(Response.json({ code: 'invalid' }, { status: 201 }))
+  try {
+    expect(await createPod('Ann')).toEqual({ code })
+    expect(await createPod('Ann')).toEqual({ code, problem: 'busy' })
+    expect(await createPod('Ann')).toEqual({ problem: 'unavailable' })
+    expect(track.mock.calls).toEqual([['table-created', { kind: 'pod' }]])
+  } finally {
+    fetchStub.mockRestore()
+    if (previous) {
+      Object.defineProperty(globalThis, 'window', previous)
+    } else {
+      Reflect.deleteProperty(globalThis, 'window')
+    }
+  }
+})
 
 function relay() {
   const sent: PodCommand[] = []
