@@ -141,6 +141,12 @@ A table host's `reason=runtime` failure can include the command that reported it
 and a known exception class (`error_class`) and message (`error_message`). The server accepts only
 predefined values, never a raw message or stack.
 
+- `game.catalog-timeout` is not a game failure. Once per game in the solo page or table host's
+  worker, it says whether a display lookup was still queued or had started, and whether a newer
+  game state arrived (`advanced`), the worker failed (`stopped`), or neither was observed within
+  a minute (`unobserved`). A heartbeat is not board progress. A worker from an older release can
+  leave the lookup phase `unknown`. This message carries no game, person or card identifier.
+
 - **Starts:** `game.ready` + `game.failed` with `phase=start`, `saved=false`.
 - **Failed share:** `game.failed` with `phase=start`, `saved=false` / starts.
 - **Crashed share:** `game.failed` with `phase=play`, `saved=false` / `game.ready`.

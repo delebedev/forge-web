@@ -41,12 +41,12 @@ so the first row below applies. A first game needs the whole startup set, about
 
 | Moment                                                                                                            | What happens                                                                                                                                                                                                                                                           |
 | ----------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Game setup opens on a desktop or tablet                                                                           | A worker downloads up to three startup files at a time without starting Wasm. It holds verified bytes for the start because the HTTP cache may not keep a large file. Leaving setup keeps the worker briefly for the next screen. |
+| Game setup opens on a desktop or tablet                                                                           | A worker downloads up to three startup files at a time without starting Wasm. It holds verified bytes for the start because the HTTP cache may not keep a large file. Leaving setup keeps the worker briefly for the next screen.                                      |
 | Game setup opens on a phone or with Save-Data on                                                                  | Nothing is downloaded ahead of time. The engine waits for one of the moments below                                                                                                                                                                                     |
 | A deck list is pasted, or a player opens one of their own Constructed or Commander decks, even without editing it | The engine starts, on any device, to check the deck. A plain list opens without it; any other list opens once the engine has read it. The next match reuses it                                                                                                         |
 | Game setup shows a Commander bracket, or a complete Commander deck is opened                                      | The engine starts, on any device, to work out the bracket. Setup shows brackets once the player picks or opens a deck, picks an opponent for a duel, or presses `Check bracket`. For four players it shows them at once where setup preloads. The next match reuses it |
 | A draft or sealed pool starts                                                                                     | A separate worker starts and downloads what is not cached. The next match does not reuse it                                                                                                                                                                            |
-| A game starts                                                                                                     | The engine takes over the preload worker if it has one for this release. It uses completed files and joins in-flight ones. Otherwise it starts a worker and downloads whatever is not cached. |
+| A game starts                                                                                                     | The engine takes over the preload worker if it has one for this release. It uses completed files and joins in-flight ones. Otherwise it starts a worker and downloads whatever is not cached.                                                                          |
 
 Game setup is the only page that downloads ahead of time, and it never starts
 the engine just to be ready. With the files cached, most of the wait for a first
@@ -106,10 +106,11 @@ the page reloads onto the live release and a page from before the flag shows the
 - The page posts `{ type, id, ...args }`. Commands queue in order, with a
   `command-start` when each starts and a `reply` with its result or error.
   `heartbeat` and `failure-diagnostic` bypass the queue.
-- Once the catalog is ready, `metadata` can also bypass a running command.
-  This lets the page name newly visible cards while the AI is still working.
-  If the lookup outlasts that command, it gets `command-start` then and the
-  next command waits for it. A lookup on an idle queue runs in order.
+- Once the catalog is ready, `metadata` has its own lane. It posts `metadata-start`
+  when a lookup actually begins. A held lookup does not delay the next gameplay
+  command. `metadata-cancel` removes an expired lookup that has not started; a
+  running lookup may answer later, and the page ignores its reply. The worker
+  advertises this lane on `worker-online`. An actual Wasm trap still stops the match.
 - `start` posts `started` on launch or replies with `deckRejected` when
   the deck fails validation. Match traffic arrives as `frame` messages
   carrying `{ matchId, seat, payload }`, with the payload transferred from
@@ -257,7 +258,7 @@ initialization and AI budgets.
 | Signal                  | Effect                                                                                                                                                                                                                                                                          |
 | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Download bytes          | Reset the 60 s initialization idle timer. Download progress extends initialization up to 540 s, excluding module compilation.                                                                                                                                                   |
-| Transient asset failure | Retry network failures and retryable HTTP statuses after 1 s, then 4 s. Report a wait after 15 s of silence; abort once after 50 s. Fetch a failed integrity check once more past the cache. |
+| Transient asset failure | Retry network failures and retryable HTTP statuses after 1 s, then 4 s. Report a wait after 15 s of silence; abort once after 50 s. Fetch a failed integrity check once more past the cache.                                                                                    |
 | `module-compiling`      | Report every 10 s while compiling the verified module. Compile time has its own four-minute limit, with a 15 s host allowance. An exhausted compile budget or asset stall reports its cause and skips the automatic restart.                                                    |
 | New game state          | Reset the active `send` command's 60 s deadline. The page sends a heartbeat every 10 s during play and fails after 60 s unanswered. The board can fail after 180 s with no progress while the player has nothing to do.                                                         |
 | `busy`                  | A long synchronous resolution, such as creating many tokens, can emit these marks at most every 5 s from zone changes, static ability checks, and replacement scans. Marks count as heartbeats and extend command and board deadlines for up to 300 s without a frame or reply. |

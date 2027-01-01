@@ -17,6 +17,7 @@ const TITLES: Record<GameHealthMessage['event'], string> = {
   'table.trace': 'Table observation',
   'game.ready': 'Game ready',
   'game.failed': 'Game failed',
+  'game.catalog-timeout': 'Card lookup timed out',
   'game.ended': 'Game ended',
   'game.slow': 'Game slow',
   'game.vanished': 'Game vanished',

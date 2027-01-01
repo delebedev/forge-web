@@ -774,26 +774,31 @@ test('metadata is answered while an AI turn holds the queue, but waits for the c
   expect((await worker.settled(4))?.result).toEqual(island)
   const ids = (event: string) =>
     worker.events.filter((e) => e.event === event).map((e) => (e.data as { id: number }).id)
-  expect(ids('command-start')).toEqual([1, 2, 3])
+  expect(ids('command-start')).toEqual([1, 3])
+  expect(ids('metadata-start')).toEqual([2, 4])
   expect(ids('reply')).not.toContain(3)
   finish()
   expect((await worker.settled(3))?.error).toBeUndefined()
 
-  // On an idle queue, metadata is a queued command again, so the page times it.
+  // Metadata owns its own lane even when the gameplay queue is idle.
   worker.send({ type: 'metadata', id: 5, ids: [7] })
   expect((await worker.settled(5))?.result).toEqual(island)
-  expect(ids('command-start')).toEqual([1, 2, 3, 5])
+  expect(ids('command-start')).toEqual([1, 3])
+  expect(ids('metadata-start')).toEqual([2, 4, 5])
 })
 
-test('a lookup still unanswered when the send ends starts before the next command', async () => {
+test('a started lookup can outlive the next play without blocking it', async () => {
   let finish!: () => void
   let answer!: () => void
+  let plays = 0
   const worker = await wasmWorker({
     engine: {
       receive: () =>
-        new Promise<string>((resolve) => {
-          finish = () => resolve('true')
-        }),
+        ++plays === 1
+          ? new Promise<string>((resolve) => {
+              finish = () => resolve('true')
+            })
+          : Promise.resolve('true'),
       metadata: () =>
         new Promise<string>((resolve) => {
           answer = () => resolve(JSON.stringify({ 7: { name: 'Island' } }))
@@ -805,37 +810,44 @@ test('a lookup still unanswered when the send ends starts before the next comman
   worker.send({ type: 'send', seat: 1, id: 3, payload: new Uint8Array([1]) })
   await started(worker, 3)
   worker.send({ type: 'metadata', id: 4, ids: [7] })
-  worker.send({ type: 'memory', id: 5 })
+  worker.send({ type: 'metadata', id: 6, ids: [8] })
+  worker.send({ type: 'metadata-cancel', id: 6 })
+  worker.send({ type: 'send', seat: 1, id: 5, payload: new Uint8Array([2]) })
   finish()
   await worker.settled(3)
-  await started(worker, 4)
+  expect(await worker.settled(5)).toMatchObject({ id: 5 })
+  expect(plays).toBe(2)
   answer()
-  await worker.settled(5)
+  await worker.settled(4)
   const order = worker.events
-    .filter((e) => e.event === 'command-start' || e.event === 'reply')
+    .filter((e) => ['command-start', 'metadata-start', 'reply'].includes(e.event))
     .map((e) => `${e.event} ${(e.data as { id: number }).id}`)
   expect(order.slice(-6)).toEqual([
     'command-start 3',
+    'metadata-start 4',
     'reply 3',
-    'command-start 4',
-    'reply 4',
     'command-start 5',
     'reply 5',
+    'reply 4',
   ])
 })
 
 test('a metadata failure during a send keeps each engine error with its own command', async () => {
   let finish!: () => void
+  let plays = 0
   const worker = await wasmWorker({
     engine: {
       receive: () => {
+        if (++plays > 1) {
+          return Promise.resolve('true')
+        }
         worker.emit('error', 'send stack')
         return new Promise<string>((resolve) => {
           finish = () => resolve('')
         })
       },
       metadata: async () => {
-        worker.emit('error', 'metadata stack')
+        worker.emit('metadata-error', 'metadata stack')
         return ''
       },
     },
@@ -848,6 +860,35 @@ test('a metadata failure during a send keeps each engine error with its own comm
   expect((await worker.settled(4))?.error).toBe('metadata stack')
   finish()
   expect((await worker.settled(3))?.error).toBe('send stack')
+  worker.send({ type: 'send', seat: 1, id: 5, payload: new Uint8Array([2]) })
+  expect(await worker.settled(5)).toMatchObject({ id: 5 })
+  expect((await worker.settled(5))?.error).toBeUndefined()
+})
+
+test('a metadata trap retires the module even after the old match closes', async () => {
+  let trap!: () => void
+  const worker = await wasmWorker({
+    engine: {
+      metadata: () =>
+        new Promise((_, reject) => {
+          trap = () => reject(new WebAssembly.RuntimeError('unreachable'))
+        }),
+    },
+  })
+  await worker.initialize()
+  worker.send({ type: 'start', id: 2, deck1: 'a', deck2: 'b', matchId: 'm' })
+  await worker.settled(2)
+  worker.send({ type: 'metadata', id: 3, ids: [7] })
+  worker.send({ type: 'close', id: 4 })
+  expect(await worker.settled(4)).toMatchObject({ id: 4 })
+  trap()
+  expect((await worker.settled(3))?.error).toContain('RuntimeError: unreachable')
+  expect(worker.events).toContainEqual(
+    expect.objectContaining({
+      event: 'runtime-trap',
+      data: expect.stringContaining('RuntimeError: unreachable'),
+    }),
+  )
 })
 
 test('a module that cannot answer a diagnostic reports it unavailable', async () => {

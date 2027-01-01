@@ -55,6 +55,14 @@ const PAIR = {
   result: 'timeout',
 }
 const ENDED = { event: 'game.ended', ...PAGE, result: 'conceded', turn: 9, max_wait_ms: 1500 }
+const CATALOG_TIMEOUT = {
+  ...BROWSER,
+  event: 'game.catalog-timeout',
+  role: 'host',
+  lookup_phase: 'started',
+  heartbeat: 'responsive',
+  play: 'advanced',
+}
 
 let info: ReturnType<typeof spyOn<Logger, 'info'>>
 let stop: () => void
@@ -169,11 +177,25 @@ test('only a broken game names the account, and only one that is signed in', asy
   expect(await logged(FAILED, { Cookie: cookie })).toEqual({ ...FAILED, account_id: playerId })
   expect(await logged(FAILED)).toEqual(FAILED)
   expect(await logged(READY, { Cookie: cookie })).toEqual(READY)
+  expect(await logged(CATALOG_TIMEOUT, { Cookie: cookie })).toEqual(CATALOG_TIMEOUT)
   const refused = { ...FAILED, phase: 'start', reason: 'stale-release' }
   expect(await logged(refused, { Cookie: cookie })).toEqual(refused)
 
   server.services.db.run("UPDATE web_players SET email = 'guest-1@guest.local'")
   expect(await logged(FAILED, { Cookie: cookie })).toEqual(FAILED)
+})
+
+test('a catalog timeout accepts only anonymous, bounded fields', async () => {
+  const post = serve()
+  expect(await post(CATALOG_TIMEOUT)).toBe(204)
+  for (const extra of [
+    { lookup_phase: 'waiting for card' },
+    { card: 7 },
+    { match_id: FAILED.match_id },
+  ]) {
+    expect(await post({ ...CATALOG_TIMEOUT, ...extra })).toBe(400)
+  }
+  expect(info.mock.calls).toEqual([['Card lookup timed out', CATALOG_TIMEOUT]])
 })
 
 test('an unknown field or value, a missing field or an oversized body writes no line', async () => {
