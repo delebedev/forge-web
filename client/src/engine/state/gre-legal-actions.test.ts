@@ -602,6 +602,7 @@ test('printed mana costs follow the ability ID through reversed offers', () => {
     [402, 'Heart of Ramos — Sacrifice this permanent: Add {R}.'],
     [401, 'Heart of Ramos — {T}: Add {R}.'],
   ])
+  expect(views.map(({ manaEffectText }) => manaEffectText)).toEqual(['Add {R}.', 'Add {R}.'])
   expect(views.map(legalActionKey)).toEqual(
     deriveLegalActions(actions, emptyTables(), new Map()).map(legalActionKey),
   )
