@@ -8,7 +8,6 @@ import {
   waitingForFriendOpening,
 } from '@features/match/board/FriendOpeningWait'
 import { BoardSettings, useBoardView } from '@features/match/board/BoardSettings'
-import { BoardConnectionDetails } from '@features/match/board/BoardConnectionDetails'
 import { GameLogDrawer } from '@features/match/board/GameLogDrawer'
 import { PhaseRail } from '@features/match/board/PhaseRail'
 import { TableNotices } from '@features/match/board/TableNotices'
@@ -372,14 +371,9 @@ export function Board({
                     {phases}
                   </details>
                 )}
-                {interactive && (
+                {interactive && onReportBug && (
                   <div className={styles.support}>
-                    <BoardConnectionDetails board={board} />
-                    {onReportBug && (
-                      <>
-                        <a {...discordLinkProps('bug-report')}>Discord ↗</a>
-                      </>
-                    )}
+                    <a {...discordLinkProps('bug-report')}>Discord ↗</a>
                   </div>
                 )}
               </>

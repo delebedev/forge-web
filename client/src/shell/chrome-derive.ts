@@ -1,16 +1,4 @@
-/**
- * Chrome's derived display values, computed off a `BoardSnapshot` — connection
- * status, status text, active-match flag, log entries, and the phase summary
- * shown in `TopBar`.
- */
-
 import type { BoardSnapshot } from '@engine/runtime/snapshot'
-
-export type GreConnectionStatus = 'connecting' | 'connected' | 'error'
-
-export function connectionStatusOf(board: BoardSnapshot): GreConnectionStatus {
-  return board.connected ? 'connected' : board.status.includes('error') ? 'error' : 'connecting'
-}
 
 export function statusTextOf(board: BoardSnapshot): string {
   return board.outcome?.title ?? (board.gameOver ? 'Game over' : board.status)
@@ -18,13 +6,6 @@ export function statusTextOf(board: BoardSnapshot): string {
 
 export function hasActiveMatchOf(board: BoardSnapshot): boolean {
   return board.currentMatchId !== ''
-}
-
-export type ChromeLogEntry = { id: number; time: string; message: string }
-
-/** Wraps the raw `string[]` log for display. */
-export function logEntriesOf(board: BoardSnapshot): ChromeLogEntry[] {
-  return board.logs.map((message, index) => ({ id: index, time: '', message }))
 }
 
 function stepOf(board: Pick<BoardSnapshot, 'stepName' | 'phaseName'>) {

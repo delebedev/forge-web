@@ -1,6 +1,5 @@
 import type { BoardProjection } from '@engine/state/gre-projection'
 import type { PromptView } from '@engine/state/gre-prompt-types'
-import type { MessageTypeEntry, TrafficStats } from '@engine/state/gre-view-types'
 import type { GameOutcome, SeatLossReasons } from '@engine/state/gre-outcome'
 import type { GreGameType } from './start'
 import type { GreConnectionClose } from './gre-frame-source'
@@ -69,16 +68,9 @@ export type BoardSnapshot = Omit<BoardProjection, 'players' | OptionalBoardField
     outcome: GameOutcome | null
     lossReasons?: SeatLossReasons
     prompt: PromptView | null
-    // Chrome fields (connection/session diagnostics) — not read by the board itself,
-    // but part of the same GreStore signal set and needed by TopBar/ConnectionPopup.
     viewerSeatId: number
     currentMatchId: string
     currentGameType: GreGameType | null
-    messageTypeFeed: MessageTypeEntry[]
-    lastMessage: string
-    trafficStats: TrafficStats
-    logs: string[]
-    errorCount: number
     /** Semantic motion for the step currently drawn by the board. */
     motionGeneration?: number
     silentNavigation?: boolean
