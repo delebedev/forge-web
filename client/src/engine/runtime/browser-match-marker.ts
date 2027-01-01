@@ -83,6 +83,7 @@ export type LiveMatchMarker = {
   matchId: string
   statsId?: string
   gameType: string
+  format?: string
   engineBuild?: string
   frontendBuild?: string
   deckId?: string
@@ -419,6 +420,7 @@ export class LiveMatchMarkers {
         matchId: marker.matchId,
         statsId: marker.statsId ?? statsId(marker),
         gameType: marker.gameType,
+        ...(marker.format ? { format: marker.format } : {}),
         ...(marker.deckId ? { deckId: marker.deckId } : {}),
         ...(marker.frontendBuild ? { frontendBuild: marker.frontendBuild } : {}),
         ...(marker.engineBuild ? { engineBuild: marker.engineBuild } : {}),
@@ -428,7 +430,7 @@ export class LiveMatchMarkers {
       if (!marker.gone && cause !== 'closed') {
         // Every page load runs this module, and few have something to tell.
         void import('./game-health').then(({ gameHealth }) =>
-          gameHealth.vanished(marker.gameType, marker.gates),
+          gameHealth.vanished(marker.format ?? marker.gameType, marker.gates),
         )
       }
       trackBrowserLifecycle('lost', context, {

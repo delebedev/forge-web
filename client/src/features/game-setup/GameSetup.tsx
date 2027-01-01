@@ -24,6 +24,7 @@ import { canWarmEngine } from './warm-engine'
 import { useFriendAvailability } from '@features/friends/use-friend-availability'
 import { useGreSessionSnapshot, useBoardSnapshot } from '@engine/runtime/hooks'
 import { Button } from '@shared/ui/Button'
+import { PreviewLabel } from '@shared/ui/PreviewLabel'
 import { Segmented } from '@shared/ui/Segmented'
 import {
   trackFriendClick,
@@ -38,6 +39,7 @@ const RANDOM = 'A random deck'
 
 export interface GameStartConfig {
   gameType: GameTypeId
+  twoHeadedGiant?: boolean
   seed?: number
   format?: string
   mode: 'play'
@@ -88,7 +90,8 @@ function useCurrentList(deck: DeckDetail | null, show: (deck: DeckDetail) => voi
 export function GameSetup({
   initialGameType = 'commander',
   initialFourPlayer = false,
-  onDuel,
+  initialTeams = false,
+  onTableChange,
   onRetryBrowser,
   playerDeck,
   onChooseDeck,
@@ -104,7 +107,8 @@ export function GameSetup({
 }: {
   initialGameType?: GameTypeId
   initialFourPlayer?: boolean
-  onDuel?: () => void
+  initialTeams?: boolean
+  onTableChange?: (value: 'duel' | 'pod' | 'teams') => void
   onRetryBrowser?: () => void
   playerDeck: DeckDetail | null
   onChooseDeck: (deck: DeckDetail) => void
@@ -129,6 +133,7 @@ export function GameSetup({
   const friends = useFriendAvailability(
     !tableInvite && !(session.config?.matchId && board.connected && !board.gameOver),
   )
+  const [pairs, setPairs] = useState(initialTeams)
   const [fourPlayer, setFourPlayer] = useState(initialFourPlayer)
   const library = useDecksSnapshot()
   const accountScope = useAccountScope(library.accountId)
@@ -140,7 +145,7 @@ export function GameSetup({
   })
   useLayoutEffect(() => {
     onSetupChange?.()
-  }, [accountScope, chosenOpponent, fourPlayer, gameType, onSetupChange, playerDeck, pod])
+  }, [accountScope, chosenOpponent, fourPlayer, gameType, onSetupChange, pairs, playerDeck, pod])
   const podPicks = Object.fromEntries(
     Object.entries(pod.scope === accountScope ? pod.picks : {}).map(([seat, deck]) => [
       seat,
@@ -149,10 +154,12 @@ export function GameSetup({
   )
   const opponentPicks = playablePicks(podPicks, library.decks)
   const commander = gameType === 'commander'
+  const teams = commander && fourPlayer && pairs
   const [installOpen, setInstallOpen] = useState(false)
   const installPlatform = useInstallPlatform()
   const hint = browserHint(fourPlayer ? 'four-player' : 'duel')
   const format = commander ? 'commander' : 'constructed'
+  const matchFormat = teams ? 'commander-2hg' : format
   const starters = startersFor(format)
   const playerCommander = playerDeck?.commandZone?.[0]?.name
   const podDecks = podLineup(COMMANDER_DECKS, playerCommander, opponentPicks)
@@ -181,7 +188,7 @@ export function GameSetup({
   const opponents: SeatDeck[] = fourPlayer
     ? podDecks.map((deck, seat) => ({
         seat: `opponent-${seat + 1}`,
-        owner: `Opponent ${seat + 1}`,
+        owner: teams && seat === 0 ? 'Your teammate' : `Opponent ${teams ? seat : seat + 1}`,
         deck,
         change: 'tiles',
       }))
@@ -232,6 +239,7 @@ export function GameSetup({
     if (fourPlayer) {
       return {
         gameType: 'commander',
+        ...(teams && { twoHeadedGiant: true }),
         mode: 'play',
         opponentDeckList: deckDetailToGreDeck(podDecks[0])!,
         additionalAiDecks: podDecks.slice(1).map((deck) => deckDetailToGreDeck(deck)!),
@@ -377,14 +385,20 @@ export function GameSetup({
               {commander && (
                 <Segmented
                   label="Computer opponents"
-                  value={fourPlayer ? 'pod' : 'duel'}
-                  options={{ duel: 'Duel', pod: 'Four players' }}
+                  value={teams ? 'teams' : fourPlayer ? 'pod' : 'duel'}
+                  options={{
+                    duel: 'Duel',
+                    pod: 'Four players',
+                    teams: <PreviewLabel>2 vs 2</PreviewLabel>,
+                  }}
                   onChange={(value) => {
-                    trackSetupAction('change-table', { players: value === 'pod' ? 4 : 2 })
-                    setFourPlayer(value === 'pod')
-                    if (value === 'duel') {
-                      onDuel?.()
-                    }
+                    trackSetupAction('change-table', {
+                      format: value === 'teams' ? 'commander-2hg' : format,
+                      players: value === 'duel' ? 2 : 4,
+                    })
+                    setFourPlayer(value !== 'duel')
+                    setPairs(value === 'teams')
+                    onTableChange?.(value)
                   }}
                 />
               )}
@@ -404,8 +418,15 @@ export function GameSetup({
             </div>
             <div className={styles.setupNotes}>
               <p className={styles.rules}>
-                {commander ? '40 life' : '20 life'} ·{' '}
-                {fourPlayer ? '3 computer opponents' : '1 computer opponent'}
+                {teams ? (
+                  'Two-Headed Giant · 60 life per team'
+                ) : (
+                  <>
+                    {' '}
+                    {commander ? '40 life' : '20 life'} ·{' '}
+                    {fourPlayer ? '3 computer opponents' : '1 computer opponent'}
+                  </>
+                )}
               </p>
               {deckError && (
                 <p role="alert" className={styles.error}>
@@ -453,7 +474,7 @@ export function GameSetup({
                 browserAvailability.status === 'unavailable' ? 'browser-availability' : undefined
               }
               onClick={() => {
-                trackSetupAction('start', { format, players: fourPlayer ? 4 : 2 })
+                trackSetupAction('start', { format: matchFormat, players: fourPlayer ? 4 : 2 })
                 onStartDefault(startConfig())
               }}
             >
@@ -479,7 +500,7 @@ export function GameSetup({
               <a
                 onClick={() => trackFriendClick('setup')}
                 className={styles.friends}
-                href={'/play/friends?format=' + format}
+                href={'/play/friends?format=' + matchFormat}
               >
                 Play with a friend
               </a>

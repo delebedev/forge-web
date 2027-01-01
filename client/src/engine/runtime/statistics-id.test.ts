@@ -71,9 +71,9 @@ beforeEach(() => {
 
 afterEach(() => restore())
 
-function start(): GreStartConfig {
+function start(match: GreStartConfig = {}): GreStartConfig {
   const decks = { seat1Deck: '60 Forest', seat2Deck: '60 Mountain' }
-  session.startBrowser({ gameType: 'constructed', ...decks, seed: SEED }, false)
+  session.startBrowser({ gameType: 'constructed', ...decks, seed: SEED, ...match }, false)
   return session.config!
 }
 
@@ -108,53 +108,67 @@ function play(config: GreStartConfig) {
 
 const labels = () => events.map(({ name, data }) => String(data['stage'] ?? name))
 
-test('no event of an ordinary match leads to its stored game, and all share one id across a reload', async () => {
-  const config = start()
-  const match = play(config)
-  match.turn(1)
-  await store.performLegalAction(
-    store.legalActions.find(({ actionType }) => actionType === ActionType.Play)!,
-  )
-  match.turn(10)
-  hide()
+test.each([
+  { gameType: 'constructed', format: 'constructed', match: {} },
+  {
+    gameType: 'commander',
+    format: 'commander-2hg',
+    match: {
+      gameType: 'commander',
+      twoHeadedGiant: true,
+      additionalAiDecks: ['60 Swamp', '60 Island'],
+    } satisfies GreStartConfig,
+  },
+])(
+  '$format events keep their format and statistics ID across a reload',
+  async ({ gameType, format, match: startConfig }) => {
+    const config = start(startConfig)
+    const match = play(config)
+    match.turn(1)
+    await store.performLegalAction(
+      store.legalActions.find(({ actionType }) => actionType === ActionType.Play)!,
+    )
+    match.turn(10)
+    hide()
 
-  // A reload replays the saved match under a new attempt.
-  const reloaded: GreStartConfig = {
-    ...parseGreMatchConfig(JSON.stringify(config))!,
-    attemptId: crypto.randomUUID(),
-    replayAttemptId: config.attemptId,
-  }
-  session.config = reloaded
-  const resumed = play(reloaded)
-  resumed.turn(11)
-  resumed.receive(
-    fullGameState(12, { gameInfo: { stage: 3, results: [{ scope: 2, result: 2, reason: 1 }] } }),
-  )
-  await session.leave()
+    // A reload replays the saved match under a new attempt.
+    const reloaded: GreStartConfig = {
+      ...parseGreMatchConfig(JSON.stringify(config))!,
+      attemptId: crypto.randomUUID(),
+      replayAttemptId: config.attemptId,
+    }
+    session.config = reloaded
+    const resumed = play(reloaded)
+    resumed.turn(11)
+    resumed.receive(
+      fullGameState(12, { gameInfo: { stage: 3, results: [{ scope: 2, result: 2, reason: 1 }] } }),
+    )
+    await session.leave()
 
-  expect(labels()).toEqual(
-    expect.arrayContaining([
-      'attempt',
-      'game-start',
-      'board-ready',
-      'game-first-action',
-      'turn-10',
-      'page-exit',
-      'game-complete',
-      'left',
-    ]),
-  )
-  // Turn 10 carries its attempt only, which `game-start` ties to the game.
-  const ten = events.filter(({ name }) => name === 'turn-10')
-  expect(ten.map(({ data }) => data)).toEqual([{ attempt_id: config.attemptId }])
-  expect(
-    new Set(events.filter((event) => !ten.includes(event)).map(({ data }) => data['match_id'])),
-  ).toEqual(new Set([`stats-${config.attemptId}`]))
-  const sent = JSON.stringify(events)
-  expect(sent).not.toContain(config.matchId!)
-  expect(sent).not.toContain(config.matchId!.slice('browser-'.length))
-  expect(sent).not.toContain(String(SEED))
-})
+    expect(labels()).toEqual(
+      expect.arrayContaining([
+        'attempt',
+        'game-start',
+        'board-ready',
+        'game-first-action',
+        'turn-10',
+        'page-exit',
+        'game-complete',
+        'left',
+      ]),
+    )
+    // Turn 10 carries its attempt only, which `game-start` ties to the game.
+    const ten = events.filter(({ name }) => name === 'turn-10')
+    expect(ten.map(({ data }) => data)).toEqual([{ attempt_id: config.attemptId }])
+    for (const { data } of events.filter((event) => !ten.includes(event))) {
+      expect(data).toMatchObject({ gameType, format, match_id: `stats-${config.attemptId}` })
+    }
+    const sent = JSON.stringify(events)
+    expect(sent).not.toContain(config.matchId!)
+    expect(sent).not.toContain(config.matchId!.slice('browser-'.length))
+    expect(sent).not.toContain(String(SEED))
+  },
+)
 
 test('of two games in a visit only the failed one is named', async () => {
   const finished = start()

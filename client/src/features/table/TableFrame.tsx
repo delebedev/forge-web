@@ -6,6 +6,7 @@ import styles from './Table.module.css'
 
 export const FORMAT_NAMES: Record<TableFormat, string> = {
   commander: 'Commander',
+  'commander-2hg': 'Two-Headed Giant',
   constructed: 'Constructed',
   draft: 'Limited',
 }

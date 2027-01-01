@@ -1,11 +1,11 @@
 /** One table session for ordinary hosts, their guests, and reserved draft duels. */
 import { ForwardCodeSchema } from '@contract/forward-wire'
-import {
-  type TableCommand,
-  type TableDeck,
-  type TableEvent,
-  type TableSeat,
-  type TableState,
+import type {
+  TableCommand,
+  TableDeck,
+  TableEvent,
+  TableSeat,
+  TableState,
 } from '@contract/table-wire'
 import { greStore } from '@engine/runtime/gre-store'
 import type { TablePeople } from '@features/match/people'

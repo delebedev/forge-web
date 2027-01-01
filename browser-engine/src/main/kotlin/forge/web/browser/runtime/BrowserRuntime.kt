@@ -22,6 +22,7 @@ import leyline.config.CostChoicePresentation
 import leyline.config.EngineSettings
 import leyline.config.PuzzleDefinition
 import leyline.config.RuntimeMatchConfig
+import leyline.config.TEAM_COMMANDER
 import leyline.domain.service.MatchCoordinator
 import leyline.game.data.ForgeCardRepository
 import leyline.match.InProcessMatchRuntime
@@ -217,10 +218,10 @@ object BrowserRuntime {
                 AITimeoutTracker.replayCuts(recordCut, cutNumbers(aiCuts))
             }
             val variant = gameType.trim().lowercase()
-            require(variant == "constructed" || variant == "commander" || variant == "draft" || variant == "puzzle") {
+            val commander = variant == "commander" || variant == TEAM_COMMANDER
+            require(variant == "constructed" || commander || variant == "draft" || variant == "puzzle") {
                 "Unsupported browser game type: $gameType"
             }
-            val commander = variant == "commander"
             val draft = variant == "draft"
             val additionalDecks = json.decodeFromString<List<String>>(additionalDecksJson)
             require(additionalDecks.isEmpty() || commander) { "Tables of three or four play Commander" }
@@ -311,7 +312,7 @@ object BrowserRuntime {
         seat1 = deck1.takeIf { gameType != "puzzle" }?.let { BrowserDecks.source(it, cards, printings) },
         seat2 = deck2.takeIf { gameType != "puzzle" }?.let { BrowserDecks.source(it, cards, printings) },
         additionalAiDecks = additionalDecks.map { BrowserDecks.source(it, cards, printings) },
-        gameVariant = gameType.takeIf { it == "commander" || it == "draft" },
+        gameVariant = gameType.takeIf { it == "commander" || it == TEAM_COMMANDER || it == "draft" },
         puzzleDefinition = puzzleId.takeIf { gameType == "puzzle" }?.let { PuzzleDefinition(it, puzzleText) },
         people = people,
     )

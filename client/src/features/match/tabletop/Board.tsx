@@ -263,7 +263,7 @@ export function Board({
       data-win-hold={presentation.holding || undefined}
     >
       <Surface
-        key={board.currentMatchId}
+        key={'surface-' + board.currentMatchId}
         frame={frame}
         silent={!interactive}
         watchOnly={watchOnly}

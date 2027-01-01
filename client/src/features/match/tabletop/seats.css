@@ -245,3 +245,58 @@
 }
 
 @keyframes seat-out { from { opacity: 0; transform: translateY(4px) } }
+
+.tabletop-surface #game[data-teams] {
+  [data-teammate] .seat-identity small, #human-life { color: var(--available) }
+  /* Keep a separate target and combat endpoint for each player. */
+  :is([data-teammate],[data-second-rival]) .seat b {
+    font-size: 0;
+    &::before { content: '◆'; font-size: 15px }
+  }
+
+  /* The compact plate drops the role line. Keep the ally visible at the same target. */
+  @media (max-width: 599px), (orientation: landscape) and (max-height: 589px) {
+    [data-teammate] .seat b {
+      display: flex;
+      justify-content: center;
+      background: var(--stock);
+      border-color: color-mix(in srgb, var(--available) 60%, transparent);
+      color: var(--available);
+      &::before {
+        content: 'Ally';
+        font: 700 12px/1 var(--public-body);
+        letter-spacing: normal;
+      }
+    }
+  }
+
+  @media (min-width: 920px) and (min-height: 590px) {
+    #opponent-fields:not([hidden]) { display: contents }
+    .opponent-field {
+      grid-area: 1 / 1 / 3 / 2;
+      width: calc(50% + var(--rail));
+      margin-left: calc(0px - var(--rail));
+      justify-self: start;
+    }
+    [data-second-rival] {
+      width: calc(50% + var(--rail) - var(--turn-clearance, 0px));
+      margin: 0 calc(var(--turn-clearance, 0px) - var(--rail)) 0 0;
+      justify-self: end;
+    }
+    #crossing { grid-area: 3 / 1 }
+    .creature-lane:has(#blockers) { grid-area: 4 / 1; margin-right: 50% }
+    #near { grid-area: 5 / 1; margin-right: 50% }
+    [data-teammate] {
+      grid-area: 4 / 1 / 6 / 2;
+      width: 50%;
+      margin: 0;
+      justify-self: end;
+      border-left: 1px solid var(--line);
+      grid-template-rows: minmax(0, 1fr) minmax(0, .52fr) auto;
+      .creature-lane { grid-row: 1 }
+      .score { grid-row: 2 }
+      .opponent-heading { grid-row: 3 }
+      .opponent-markers { padding-inline-start: 0 }
+    }
+  }
+}

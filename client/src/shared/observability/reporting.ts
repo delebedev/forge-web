@@ -192,7 +192,7 @@ export function reportBrowserFailure(
         failure_recovery_reason: diagnostic.recoveryReason,
         attempt_id: context.attemptId,
         match_id: context.matchId,
-        game_type: context.gameType,
+        game_type: context.format ?? context.gameType,
         account_id: context.accountId ?? 'unknown',
         frontend_build: context.frontendBuild ?? 'unknown',
         engine_build: context.engineBuild ?? 'unknown',

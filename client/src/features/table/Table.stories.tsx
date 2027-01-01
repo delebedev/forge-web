@@ -957,7 +957,7 @@ export const OpenATableInFirefox: Story = {
     await expect(screen.getByText(hint)).toBeVisible()
     await userEvent.click(screen.getByRole('radio', { name: /Constructed/ }))
     await expect(screen.queryByText(hint)).toBeNull()
-    await userEvent.click(screen.getByRole('radio', { name: /Commander/ }))
+    await userEvent.click(screen.getByRole('radio', { name: /^Commander/ }))
   },
 }
 
@@ -971,7 +971,7 @@ export const OpenATableOnAPhone: Story = {
     return () => agent.mockRestore()
   },
   play: async () => {
-    for (const format of [/Constructed/, /Limited/, /Commander/]) {
+    for (const format of [/Constructed/, /Limited/, /^Commander/]) {
       await userEvent.click(screen.getByRole('radio', { name: format }))
       await expect(screen.getByText(/hosting on a phone or tablet/)).toBeVisible()
     }
