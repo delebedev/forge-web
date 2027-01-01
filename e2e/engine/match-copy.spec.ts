@@ -225,24 +225,38 @@ async function restoreSave(page: Page, stores: string) {
 }
 
 async function newCopy(page: Page, last: { key: string; stamp: number } | null) {
-  await expect
-    .poll(
-      async () => {
-        const now = await storedCopy(page)
-        return now !== null && (now.key !== last?.key || now.stamp !== last.stamp)
-      },
-      { timeout: 30_000 },
+  try {
+    await expect
+      .poll(
+        async () => {
+          const now = await storedCopy(page)
+          return now !== null && (now.key !== last?.key || now.stamp !== last.stamp)
+        },
+        { timeout: 30_000 },
+      )
+      .toBe(true)
+  } catch (error) {
+    // A copy slower than three seconds is the last of its game: say so, if that is why.
+    const copying = await page.evaluate(() => localStorage.getItem('forge:gre:copying'))
+    const made = (await commands(page)).filter(({ type }) => type === 'save-image')
+    console.log(
+      `no new copy: marked "${copying}", this page's copies took ${made.map(({ ms }) => ms ?? '?').join(', ')} ms`,
     )
-    .toBe(true)
+    throw error
+  }
   return (await storedCopy(page))!
 }
 
-async function playToTurn(page: Page, turn: number) {
+/** Returns whether it got there: with `mayEnd`, the game may end first, after at least one answer. */
+async function playToTurn(page: Page, turn: number, mayEnd = false) {
   for (let played = 0; played < 40; played++) {
     const now = await state(page)
+    if (now.gameOver && mayEnd && played > 0) {
+      return false
+    }
     expect(now.gameOver).toBe(false)
     if (now.turn >= turn) {
-      return
+      return true
     }
     await playOne(page)
   }
@@ -434,7 +448,12 @@ for (const game of ['duel', 'draft', 'sealed', '2 vs 2'] as const) {
       }
       await playOne(page)
       page = await backFromCopy(page, how, game)
-      await playToTurn(page, (await state(page)).turn + 1)
+      const back = (await state(page)).turn
+      // Nothing comes after the last return, and a drafted deck may lose at any turn.
+      if (!(await playToTurn(page, back + 1, how === 'killed page'))) {
+        console.log(`${game}, ${how}: played on from turn ${back} to the end of the game`)
+        break
+      }
       copy = await newCopy(page, copy)
     }
     await page.screenshot({ path: info.outputPath(`${game}.png`) })
