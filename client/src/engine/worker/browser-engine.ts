@@ -432,6 +432,11 @@ export class BrowserEngine implements BrowserMatchHost {
     }
   }
 
+  /** Already known from command-start/reply; never asks the worker for a diagnostic. */
+  activeOperation(): BrowserFailureOperation | null {
+    return this.commands.activeOperation()
+  }
+
   send(source: BrowserMatchSource, bytes: Uint8Array): void {
     this.assertCurrentSource(source)
     void this.sendAndWait(source, bytes).then(
@@ -848,6 +853,7 @@ export class BrowserEngine implements BrowserMatchHost {
     }
     if (data.event === 'command-start') {
       this.receiveCommandStart(data)
+      this.onEvent(data)
       return
     }
     if (data.event === 'match-error') {

@@ -10,11 +10,15 @@ export function Surface({
   silent,
   watchOnly,
   onRecap,
+  matchId,
+  onZoom,
 }: {
   frame: TableFrame
   silent: boolean
   watchOnly: boolean
   onRecap: (value: Recap | null) => void
+  matchId: string
+  onZoom?: (matchId: string, zoomed: boolean) => void
 }) {
   const element = useRef<HTMLDivElement>(null)
   const [fallback, setFallback] = useState(false)
@@ -28,13 +32,14 @@ export function Surface({
       },
       fallback,
       () => setFallback(true),
+      onZoom && ((zoomed) => onZoom(matchId, zoomed)),
     )
     renderer.current = table
     return () => {
       renderer.current = null
       table.dispose()
     }
-  }, [silent, onRecap, fallback])
+  }, [silent, onRecap, fallback, matchId, onZoom])
   useLayoutEffect(() => {
     const table = renderer.current
     // Nested card roots commit outside the parent React render. Only the

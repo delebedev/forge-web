@@ -37,6 +37,7 @@ export type BoardProps = {
   board: BoardSnapshot
   commands?: Commands
   interactive: boolean
+  onZoom?: (matchId: string, zoomed: boolean) => void
   soloReview?: boolean
   replay?: boolean
   /**
@@ -123,6 +124,7 @@ export function Board({
   board: snapshot,
   commands,
   interactive,
+  onZoom,
   soloReview,
   replay = false,
   watchOnly = false,
@@ -266,6 +268,8 @@ export function Board({
         silent={!interactive}
         watchOnly={watchOnly}
         onRecap={setRecap}
+        matchId={board.currentMatchId}
+        onZoom={onZoom}
       />
       {interactive && (onHistory || timeline) && recap?.label === 'Stop replay' && (
         <button

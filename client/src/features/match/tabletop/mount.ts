@@ -38,6 +38,7 @@ export function mountSurface(
   onRecap: (notice: RecapNotice | null, anchor?: DOMRect) => void,
   fallback: boolean,
   onContextLoss: () => void,
+  onSettledZoom?: (zoomed: boolean) => void,
 ) {
   body.innerHTML = template
   const abort = new AbortController()
@@ -487,7 +488,7 @@ export function mountSurface(
     signal,
   )
   const releaseGesture = gestures.release
-  bindBattlefieldZoom(game, gestures.cancelGesture, redraw, signal, landscape)
+  bindBattlefieldZoom(game, gestures.cancelGesture, redraw, signal, landscape, onSettledZoom)
 
   const observeLanes = observeTable(byId, wide, signal, {
     resize: gestures.resize,

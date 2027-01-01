@@ -141,6 +141,21 @@ test('the first decision marks the board ready once for a player', () => {
   expect(readyEvents()).toHaveLength(1)
 })
 
+test('match notes see new decisions and turns, not an ordinary frame on the same turn', () => {
+  const receive = connect()
+  let changes = 0
+  const unwatch = store.watchMatchNote(() => (changes += 1))
+  receive(hand(1), playOffer(1))
+  expect(changes).toBe(1)
+  receive(hand(1), playOffer(1))
+  expect(changes).toBe(1)
+  receive(playOffer(2))
+  expect(changes).toBe(2)
+  receive(hand(2), playOffer(3))
+  expect(changes).toBe(3)
+  unwatch()
+})
+
 test('a replacement choice can be the first playable prompt', () => {
   const receive = connect()
   receive(fullGameState(1, {}), {

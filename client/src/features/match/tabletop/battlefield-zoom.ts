@@ -7,6 +7,7 @@ export function bindBattlefieldZoom(
   draw: () => void,
   signal: AbortSignal,
   phone: MediaQueryList,
+  onSettledZoom?: (zoomed: boolean) => void,
 ) {
   if (game.parentElement?.inert) {
     return
@@ -98,6 +99,7 @@ export function bindBattlefieldZoom(
         scale = 1
         hint.hidden = true
         apply()
+        onSettledZoom?.(false)
       }
     },
     { signal },
@@ -122,6 +124,7 @@ export function bindBattlefieldZoom(
             tableBox.height - scale * (row.getBoundingClientRect().bottom - tableBox.top) - 2,
           )
     apply()
+    onSettledZoom?.(scale > 1)
   }
   const opts = { capture: true, signal }
   function measure() {
@@ -193,6 +196,9 @@ export function bindBattlefieldZoom(
       apply()
     }
     if (!pointers.size) {
+      if (pinching) {
+        onSettledZoom?.(scale > 1)
+      }
       pinching = false
     }
   }
@@ -211,6 +217,7 @@ export function bindBattlefieldZoom(
   signal.addEventListener('abort', () => {
     cancelAnimationFrame(frame)
     clearTimeout(timer)
+    onSettledZoom?.(false)
     rotate.remove()
     hint.remove()
     button.remove()

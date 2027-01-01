@@ -1,12 +1,16 @@
 import { hasPastedName } from '@shared/cards/pasted-deck-id'
 import {
+  MATCH_ENGINE_WORK,
   statsId,
   trackBrowserLifecycle,
   type BrowserAnalyticsContext,
+  type MatchNoteFacts,
+  type MatchPageFacts,
 } from '@shared/observability/analytics'
 import type { GateAnswer } from '@contract/feature-gates'
 import { localStore } from '@shared/browser-storage'
 import { loadGreMatchConfig } from './gre-match'
+import { attemptVisibility, type AttemptVisibility } from './page-visibility'
 
 /**
  * Browser Local matches in progress, in localStorage so a match outlives its tab's
@@ -15,9 +19,64 @@ import { loadGreMatchConfig } from './gre-match'
  * keeps Chrome from freezing a hidden tab, which would change what the hidden-time fields measure.
  */
 const STORAGE_KEY = 'forge:gre:liveMatches'
+const MARKER_PREFIX = `${STORAGE_KEY}:`
 const CHANNEL = 'forge:gre:liveMatches'
 /** How long a page load waits for an open tab to claim a marker before reporting it lost. */
 const PING_MS = 1_500
+const NOTE_WINDOW_MS = 1_000
+const MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000
+const MAX_COUNT = 1_000_000
+
+type MatchNote = MatchPageFacts & MatchNoteFacts & { writtenAt: number }
+type NoteSource = {
+  read(): MatchNoteFacts
+  subscribe(listener: () => void): () => void
+}
+
+function bounded(value: number, max: number): number {
+  return Number.isFinite(value) ? Math.min(max, Math.max(0, Math.round(value))) : 0
+}
+
+function noteCounts({ turn, idleMs, permanents, peakPermanents }: MatchNoteFacts): MatchNoteFacts {
+  return {
+    ...(turn != null && Number.isFinite(turn) && { turn: bounded(turn, MAX_COUNT) }),
+    ...(idleMs != null && Number.isFinite(idleMs) && { idleMs: bounded(idleMs, 3_600_000) }),
+    ...(permanents != null &&
+      Number.isFinite(permanents) && {
+        permanents: bounded(permanents, MAX_COUNT),
+      }),
+    ...(peakPermanents != null &&
+      Number.isFinite(peakPermanents) && {
+        peakPermanents: bounded(peakPermanents, MAX_COUNT),
+      }),
+  }
+}
+
+/** Select only bounded facts from storage; a missing or invalid note doesn't invalidate its marker. */
+function lostNote(note: MatchNote | undefined, arrivalAt: number) {
+  if (
+    !note ||
+    !Number.isSafeInteger(note.writtenAt) ||
+    typeof note.hidden !== 'boolean' ||
+    typeof note.zoomed !== 'boolean'
+  ) {
+    return {}
+  }
+  const { waitingOn, workingOn } = note
+  return {
+    hidden: note.hidden,
+    zoomed: note.zoomed,
+    hiddenMs: bounded(note.hiddenMs, MAX_AGE_MS),
+    visibilityAgeMs: bounded(note.visibilityAgeMs, MAX_AGE_MS),
+    pageAgeMs: bounded(note.pageAgeMs, MAX_AGE_MS),
+    noteAgeMs: bounded(arrivalAt - note.writtenAt, MAX_AGE_MS),
+    ...noteCounts(note),
+    ...((waitingOn === 'player' || waitingOn === 'opponent' || waitingOn === 'engine') && {
+      waitingOn,
+    }),
+    ...(workingOn && MATCH_ENGINE_WORK.includes(workingOn) && { workingOn }),
+  }
+}
 
 export type LiveMatchMarker = {
   attemptId: string
@@ -34,12 +93,15 @@ export type LiveMatchMarker = {
   startedAt: number
   /** The page that ran the match hid for good (closed, reloaded or navigated away). */
   gone?: boolean
+  note?: MatchNote
 }
 
 /** Why a live match's page went away: what the page load that found its marker knows. */
 export type LostCause = 'reload' | 'discarded' | 'restored' | 'closed'
 
-type MarkerStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>
+type MarkerStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> & {
+  keys(prefix: string): string[]
+}
 type MarkerMessage = { type: 'ping' | 'alive'; attemptIds: string[] }
 
 /** The page facts the marker reads and writes; the browser window by default. */
@@ -54,6 +116,7 @@ export type MarkerPage = {
   onPageHide(listener: (persisted: boolean) => void): void
   onPageShow(listener: (persisted: boolean) => void): void
   now(): number
+  pageAge(): number
   wait(ms: number): Promise<void>
 }
 
@@ -85,6 +148,7 @@ function windowPage(): MarkerPage {
         listener((event as PageTransitionEvent).persisted),
       ),
     now: () => Date.now(),
+    pageAge: () => performance.now(),
     wait: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
   }
 }
@@ -103,19 +167,24 @@ function validMarker(value: unknown): value is LiveMatchMarker {
 }
 
 export class LiveMatchMarkers {
-  /** Attempts whose match runs on this page. */
-  private readonly live = new Set<string>()
+  /** The attempt this document still owns, including while in the back/forward cache. */
+  private live?: LiveMatchMarker
   /** Attempts this page load reported lost without a `pagehide`. */
   private readonly died = new Set<string>()
   private readonly page: MarkerPage
+  private readonly visibility: AttemptVisibility
+  private noteSource?: NoteSource
+  private stopNote?: () => void
+  private noteTimer?: ReturnType<typeof setTimeout>
+  private zoomed = false
 
-  constructor(page: MarkerPage = windowPage()) {
+  constructor(page: MarkerPage = windowPage(), visibility: AttemptVisibility = attemptVisibility) {
     this.page = page
+    this.visibility = visibility
     page.channel?.listen((message) => {
-      const alive =
-        message.type === 'ping' ? message.attemptIds.filter((id) => this.live.has(id)) : []
-      if (alive.length > 0) {
-        page.channel?.post({ type: 'alive', attemptIds: alive })
+      const id = this.live?.attemptId
+      if (id && message.type === 'ping' && message.attemptIds.includes(id)) {
+        page.channel?.post({ type: 'alive', attemptIds: [id] })
       }
     })
     // A page that may return from the back/forward cache is gone until it shows again.
@@ -123,56 +192,114 @@ export class LiveMatchMarkers {
     page.onPageShow((persisted) => persisted && this.markGone(false))
   }
 
-  read(): LiveMatchMarker[] {
+  /** Older pages wrote all markers under one key. Read those until they are reported or cleared. */
+  private readLegacy(): LiveMatchMarker[] {
     try {
       const parsed: unknown = JSON.parse(this.page.storage?.getItem(STORAGE_KEY) ?? '[]')
-      const markers = Array.isArray(parsed) ? parsed.filter(validMarker) : []
-      for (const marker of markers) {
-        if (marker.deckId && hasPastedName(marker.deckId)) {
-          delete marker.deckId
-        }
-      }
-      return markers
+      return Array.isArray(parsed) ? parsed.filter(validMarker) : []
     } catch {
       return []
     }
   }
 
-  // Blocked or full storage keeps the marker for this page only; the next page load finds none.
-  private write(markers: LiveMatchMarker[]): void {
-    if (markers.length > 0) {
-      this.page.storage?.setItem(STORAGE_KEY, JSON.stringify(markers))
-    } else {
-      this.page.storage?.removeItem(STORAGE_KEY)
+  read(): LiveMatchMarker[] {
+    const markers = new Map(this.readLegacy().map((marker) => [marker.attemptId, marker]))
+    const storage = this.page.storage
+    for (const key of storage?.keys(MARKER_PREFIX) ?? []) {
+      try {
+        const marker: unknown = JSON.parse(storage?.getItem(key) ?? 'null')
+        if (validMarker(marker) && key === MARKER_PREFIX + marker.attemptId) {
+          markers.set(marker.attemptId, marker)
+        }
+      } catch {
+        // One unreadable marker shouldn't hide the others.
+      }
     }
+    for (const marker of markers.values()) {
+      if (marker.deckId && hasPastedName(marker.deckId)) {
+        delete marker.deckId
+      }
+    }
+    return [...markers.values()]
+  }
+
+  pageFacts(): MatchPageFacts {
+    const { hidden, hiddenMs } = this.visibility.snapshot()
+    return {
+      hidden,
+      hiddenMs: bounded(hiddenMs, MAX_AGE_MS),
+      visibilityAgeMs: bounded(this.visibility.visibilityAgeMs(), MAX_AGE_MS),
+      pageAgeMs: bounded(this.page.pageAge(), MAX_AGE_MS),
+      zoomed: this.zoomed,
+    }
+  }
+
+  /** The live renderer reports only settled zoom, never pointer moves. */
+  setZoom = (matchId: string, zoomed: boolean): void => {
+    if (this.live?.matchId === matchId && this.zoomed !== zoomed) {
+      this.zoomed = zoomed
+      this.noteChanged()
+    }
+  }
+
+  /** Coalesce bursts without letting a stream of moves postpone the note indefinitely. */
+  noteChanged = (): void => {
+    if (this.noteSource && !this.live?.gone && this.noteTimer == null) {
+      this.noteTimer = setTimeout(() => this.refreshNote(), NOTE_WINDOW_MS)
+    }
+  }
+
+  private refreshNote(): void {
+    clearTimeout(this.noteTimer)
+    this.noteTimer = undefined
+    const marker = this.live
+    if (!marker) {
+      return
+    }
+    const facts = this.noteSource?.read()
+    if (facts) {
+      marker.note = {
+        waitingOn: facts.waitingOn,
+        workingOn: facts.workingOn,
+        ...noteCounts(facts),
+        ...this.pageFacts(),
+        writtenAt: this.page.now(),
+      }
+    }
+    // One synchronous write to this attempt only. Other tabs can clear their own markers.
+    this.page.storage?.setItem(MARKER_PREFIX + marker.attemptId, JSON.stringify(marker))
   }
 
   private markGone(gone: boolean): void {
-    if (this.live.size === 0) {
-      return
+    if (this.live) {
+      this.live.gone = gone || undefined
+      this.refreshNote()
     }
-    this.write(
-      this.read().map((marker) => {
-        if (!this.live.has(marker.attemptId)) {
-          return marker
-        }
-        const { gone: _gone, ...rest } = marker
-        return gone ? { ...rest, gone } : rest
-      }),
-    )
   }
 
   /** A browser match started on this page; its marker stays until the match ends here. */
-  set(marker: Omit<LiveMatchMarker, 'startedAt' | 'gone'>): void {
+  set(marker: Omit<LiveMatchMarker, 'startedAt' | 'gone' | 'note'>, source?: NoteSource): void {
     // This page runs one match at a time; a newer one ends any earlier marker it still holds.
-    for (const held of [...this.live]) {
-      if (held !== marker.attemptId) {
-        this.clear(held)
+    if (this.live?.attemptId !== marker.attemptId) {
+      this.clear(this.live?.attemptId)
+    }
+    this.stopNote?.()
+    this.stopNote = undefined
+    this.noteSource = source
+    this.live = { ...marker, startedAt: this.page.now() }
+    this.refreshNote()
+    if (source) {
+      const stopFrames = source.subscribe(this.noteChanged)
+      const stopVisibility = this.visibility.onChange(() => {
+        if (!this.live?.gone) {
+          this.refreshNote()
+        }
+      })
+      this.stopNote = () => {
+        stopFrames()
+        stopVisibility()
       }
     }
-    const markers = this.read().filter((entry) => entry.attemptId !== marker.attemptId)
-    this.write([...markers, { ...marker, startedAt: this.page.now() }])
-    this.live.add(marker.attemptId)
   }
 
   /**
@@ -180,7 +307,14 @@ export class LiveMatchMarkers {
    * clears: a restored page's config names the match an earlier page ran, which is reported lost.
    */
   clear(attemptId: string | undefined): void {
-    if (attemptId && this.live.delete(attemptId)) {
+    if (attemptId && this.live?.attemptId === attemptId) {
+      this.live = undefined
+      clearTimeout(this.noteTimer)
+      this.noteTimer = undefined
+      this.stopNote?.()
+      this.stopNote = undefined
+      this.noteSource = undefined
+      this.zoomed = false
       this.remove(attemptId)
     }
   }
@@ -189,23 +323,28 @@ export class LiveMatchMarkers {
   pageDied(attemptId: string): boolean {
     return (
       this.died.has(attemptId) ||
-      (!this.live.has(attemptId) &&
+      (this.live?.attemptId !== attemptId &&
         this.read().some((marker) => marker.attemptId === attemptId && !marker.gone))
     )
   }
 
   private remove(attemptId: string): void {
-    const markers = this.read()
+    this.page.storage?.removeItem(MARKER_PREFIX + attemptId)
+    const markers = this.readLegacy()
     const rest = markers.filter((entry) => entry.attemptId !== attemptId)
     if (rest.length !== markers.length) {
-      this.write(rest)
+      if (rest.length) {
+        this.page.storage?.setItem(STORAGE_KEY, JSON.stringify(rest))
+      } else {
+        this.page.storage?.removeItem(STORAGE_KEY)
+      }
     }
   }
 
   /** Whether another open page still runs the match: it answers the ping within its window. */
   async runningElsewhere(attemptId: string): Promise<boolean> {
     const channel = this.page.channel
-    if (!channel || this.live.has(attemptId)) {
+    if (!channel || this.live?.attemptId === attemptId) {
       return false
     }
     let alive = false
@@ -227,7 +366,8 @@ export class LiveMatchMarkers {
     currentEngineBuild: () => Promise<string | undefined>,
     canJudgeSave?: (writer?: string) => Promise<boolean>,
   ): Promise<void> {
-    let found = this.read().filter((marker) => !this.live.has(marker.attemptId))
+    const arrivalAt = this.page.now()
+    let found = this.read().filter((marker) => this.live?.attemptId !== marker.attemptId)
     if (canJudgeSave && found.length) {
       const reportable = await Promise.all(
         found.map((marker) => canJudgeSave(marker.frontendBuild)),
@@ -254,14 +394,14 @@ export class LiveMatchMarkers {
       await this.page.wait(PING_MS)
     }
     const stored = new Map(this.read().map((marker) => [marker.attemptId, marker]))
-    const lost = found.filter((marker) => {
+    const lost = found.flatMap((marker) => {
       const current = stored.get(marker.attemptId)
-      return (
-        current?.startedAt === marker.startedAt &&
+      return current?.startedAt === marker.startedAt &&
         current.gone === marker.gone &&
         !claimed.has(marker.attemptId) &&
-        !this.live.has(marker.attemptId)
-      )
+        this.live?.attemptId !== marker.attemptId
+        ? [current]
+        : []
     })
     if (lost.length === 0) {
       return
@@ -295,6 +435,8 @@ export class LiveMatchMarkers {
       }
       trackBrowserLifecycle('lost', context, {
         cause,
+        pagehide: marker.gone === true,
+        ...lostNote(marker.note, arrivalAt),
         ageMs: Math.max(0, Math.round(this.page.now() - marker.startedAt)),
         ...(engineBuild && marker.engineBuild
           ? { sameBuild: engineBuild === marker.engineBuild }
