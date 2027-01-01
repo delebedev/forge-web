@@ -4,7 +4,8 @@ import type { TableHealth } from './table-health'
 import { liveMatchMarkers, type LiveMatchMarkers } from '@engine/runtime/browser-match-marker'
 import { greStore } from '@engine/runtime/gre-store'
 import { attemptVisibility } from '@engine/runtime/page-visibility'
-import { deckFormatFor, type TableFormat } from '@contract/table-wire'
+import { deckFormatFor, type TableFormat, type TableState } from '@contract/table-wire'
+import { HostRestoreTrace } from './host-restore-trace'
 import type { AnswerIssue } from './guest-answers'
 import {
   ANALYTICS_RELEASE,
@@ -26,11 +27,35 @@ export class TablePageNote {
   private readonly markers: LiveMatchMarkers
 
   private trace?: GameTrace
+  private restore?: HostRestoreTrace
   private readonly health: TableHealth
 
   constructor(health: TableHealth, markers = liveMatchMarkers) {
     this.health = health
     this.markers = markers
+  }
+
+  beginRestore(
+    format: TableFormat,
+    table: TableState | null,
+    via?: NonNullable<TableTraceMessage['via']>,
+  ) {
+    this.stop()
+    const navigation = performance.getEntriesByType?.('navigation')[0] as
+      PerformanceNavigationTiming | undefined
+    return (this.restore = new HostRestoreTrace(
+      format,
+      table,
+      via ?? (navigation?.type === 'reload' ? 'reload' : 'return'),
+    ))
+  }
+
+  handover = () => {
+    if (this.restore) {
+      this.restore.handover()
+    } else {
+      this.trace?.handover()
+    }
   }
 
   start(
@@ -61,6 +86,7 @@ export class TablePageNote {
       this.markers.tableLinkReclaimed(facts.attemptId)
       return
     }
+    const restored = deal.tableRole === 'host' ? this.restore?.boardTrace : undefined
     this.stop()
     this.activeOperation = activeOperation
     this.hiddenExits = 0
@@ -74,19 +100,21 @@ export class TablePageNote {
       statsId: statsId(facts),
       frontendBuild: ANALYTICS_RELEASE,
     }
-    this.trace = new GameTrace(
-      {
-        matchId: facts.matchId,
-        role: facts.tableRole,
-        game_type: format,
-        play,
-        seat,
-        people: this.health.people,
-        seats: facts.tableSize,
-        route: () => this.health.link?.route,
-      },
-      greStore,
-    )
+    this.trace =
+      restored ??
+      new GameTrace(
+        {
+          matchId: facts.matchId,
+          role: facts.tableRole,
+          game_type: format,
+          play,
+          seat,
+          people: this.health.people,
+          seats: facts.tableSize,
+          route: () => this.health.link?.route,
+        },
+        greStore,
+      )
     this.trace.observe()
     this.markers.set(
       {
@@ -151,6 +179,8 @@ export class TablePageNote {
   }
 
   stop(via?: 'pagehide' | 'left'): void {
+    this.restore?.finish('unfinished', via === 'pagehide' ? 'page-left' : 'stopped')
+    this.restore = undefined
     const attemptId = this.context?.attemptId
     if (!attemptId) {
       return
@@ -158,7 +188,14 @@ export class TablePageNote {
     if (via) {
       this.report(via)
     }
-    this.trace?.stop(via)
+    const exit =
+      via === 'pagehide' && this.context?.tableRole === 'host'
+        ? {
+            working_on: greStore.matchNoteFacts(this.activeOperation(), undefined).workingOn,
+            waiting_on: greStore.matchExitState().waitingOn,
+          }
+        : undefined
+    this.trace?.stop(via, exit)
     this.trace = undefined
     this.stopHidden?.()
     this.stopHidden = undefined

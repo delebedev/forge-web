@@ -97,6 +97,9 @@ export class TableLink {
   }
 
   private dropped(code: number): void {
+    if (code === 1012) {
+      this.on.handover?.()
+    }
     this.returned.heard()
     const reason = tableCloseReason(code)
     if (reason === 'hosting' && this.hostingRefusals < HOSTING_RETRIES) {

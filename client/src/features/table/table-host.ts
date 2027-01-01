@@ -15,6 +15,7 @@ import type { BrowserFriendMatch } from '@engine/worker/friend-match'
 import { ANALYTICS_RELEASE, statsId } from '@shared/observability/analytics'
 import { featureGates } from '@shared/release/feature-gates'
 import { hostFault } from './table-health'
+import type { HostRestoreTrace } from './host-restore-trace'
 import type { TablePacket } from './table-link'
 
 export type Deal = Extract<TableEvent, { type: 'deal' }>
@@ -82,12 +83,13 @@ export class TableHost {
 
   private getEngine(gameId?: string, copyId?: string): HostEngine {
     const savedEngine = gameId ? this.journal?.savedEngine : undefined
+    const copyStopped = !!this.code && copiesOver(copyId)
     const images =
       !!this.code &&
-      !copiesOver(copyId) &&
+      !copyStopped &&
       (gameId ? featureGates.forGame(gameId) : featureGates.nextGame()).isOn('match_copies_3')
     if (gameId && !images) {
-      this.journal?.skipCopies()
+      this.journal?.skipCopies(copyStopped ? 'after-failure' : 'disabled')
     }
     // A deck check can warm the worker before the game receives its gate answer.
     if (
@@ -121,6 +123,7 @@ export class TableHost {
     { game, format, players, resume }: Deal,
     matchId: string,
     attemptId: string,
+    restore?: HostRestoreTrace,
   ): Promise<'started' | 'stale' | (ReturnType<typeof hostFault> & { player?: number })> {
     this.reset()
     this.game = game
@@ -158,6 +161,7 @@ export class TableHost {
             seats: players.map(({ seat }) => seat),
           },
           !!resume,
+          restore?.progress,
         )
         if (this.game !== game) {
           journal.close()
@@ -220,6 +224,7 @@ export class TableHost {
       if (this.game !== game) {
         return 'stale'
       }
+      restore?.progress.failed(error)
       this.reset()
       const fault = hostFault(error)
       return error instanceof BrowserDeckRejected ? { ...fault, player: error.seat } : fault

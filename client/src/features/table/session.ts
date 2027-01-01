@@ -3,7 +3,13 @@ import type { GuestReturn } from './owned-save'
 import type { StartInvite } from './nearby-invite'
 import type { StartPair } from './nearby-pair'
 import type { TablePeople } from '@features/match/people'
-import type { TableCloseReason, TableDeck, TableFormat, TableState } from '@contract/table-wire'
+import type {
+  TableCloseReason,
+  TableDeck,
+  TableFormat,
+  TableSeat,
+  TableState,
+} from '@contract/table-wire'
 
 /** An absent host may have closed the table or may still come back with its save. */
 export type TableLinkEnd = TableCloseReason | 'lost' | 'hostUnavailable'
@@ -81,6 +87,22 @@ export interface TableSession {
   start: (groupStart?: string) => void
   /** Ends the running game without a winner; everybody goes back to the lobby. */
   stopGame: () => void
+}
+
+export function peopleAt({ game, seats }: TableState, previous: TableView): TablePeople {
+  const players = seats.flatMap((seat) =>
+    seat.player === null ? [] : [{ ...seat, id: seat.player }],
+  )
+  const numbers = (which: (seat: TableSeat) => boolean) =>
+    new Set(players.filter(which).map(({ id }) => id))
+  return {
+    names:
+      previous.table?.game === game && previous.people.names.size
+        ? previous.people.names
+        : new Map(players.map(({ id, name }) => [id, name ?? `Player ${id}`])),
+    computers: numbers(({ kind }) => kind === 'computer'),
+    away: numbers(({ kind, connected, left }) => kind === 'person' && !connected && !left),
+  }
 }
 
 export type CreateProblem = 'busy' | 'slow-down' | 'cookies' | 'capacity' | 'unavailable'

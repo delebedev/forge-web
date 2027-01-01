@@ -26,6 +26,7 @@ export class NearbyLink {
     this.host = secret !== undefined
     this.on = on
     this.relay = new ForwardLink(code, secret, {
+      handover: on.handover,
       ready: () => {
         if (!this.host) {
           this.attach(FORWARD_HOST, FORWARD_HOST)

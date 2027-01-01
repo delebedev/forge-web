@@ -248,6 +248,39 @@ devices.
 - `ended` means game over or this guest is out. `left` and `pagehide` report
   exits. `stopped` is other teardown and does not say the game crashed. The counts for
   permanents, tokens and waits are peaks from the local board when available.
+- `relay-handover` means this page's forwarding socket received close code 1012. It does
+  not say a direct guest or the host engine stopped. On host `pagehide`, `working_on`
+  identifies the known executing worker command, if any; `waiting_on` describes the local
+  board's last wait. `working_on=send` means a game message, not necessarily a decision.
+
+### How a host returned
+
+One `restore-started` and one `restore-resumed`, `restore-failed` or `restore-unfinished`
+describe a saved friends game reopening. The start has only `page_ref`. `restore-identified`
+and subsequent observations on that page carry `game_ref` once the saved header names it.
+`via=reload`, `return` or `crash` describes how
+the attempt began, not why the preceding page went away. `restore-unfinished` means an
+observed exit or stop during the attempt. A start without an outcome is unknown: a receipt
+can be lost or the page can die. If storage never told the page which game it was, the
+attempt has no `game_ref`; it cannot be joined to a game. Older pages did not report these
+stages. Solo [game-resume](analytics.md#browser-local-lifecycle) is unchanged.
+
+- `restore_step` is `save` (opening the journal), `start` (loading a worker), or `replay`
+  (reconstructing the game). `restore_path` is `copy` or `replay` once selected.
+  `engine_copy=used` means the copy and its remaining inputs made it through the checks.
+  Other values give the reason for full replay: `absent`, `disabled`, `after-failure`,
+  `damaged`, `other-engine`, `inputs-differ`, `load-failed` or `replay-failed`. On
+  `replay-failed`, `copy_reason` names the bounded check or failure class. The final
+  attempt has its own `reason` if it fails or stops.
+- `duration_ms` measures the whole attempt; `load_ms` measures worker readiness, including
+  a fresh worker after a failed copy; `replay_ms` is rebuild work after the initial load,
+  excluding another worker load. Both attempted rebuilds count when a copy fails. Missing
+  stages weren't measured. `saved_decision_reached=true` means a durable decision frame
+  after the last replayed input matched. A save ending in an input, or a copy with no such
+  durable tail to compare, can restore successfully and leave this field unknown.
+- `expected_guests` is a mask of held human guest engine seats at restore start, with
+  seat 1 at bit 0. It excludes seats given up, not eliminated players who still hold a seat.
+  The host's successful rebuild does not establish whether any of those seats returned or played.
 
 A trace is best effort and production only. Its endpoint has separate hourly limits
 per address and globally, so interruptions cannot crowd out game failures. A table with

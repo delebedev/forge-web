@@ -730,13 +730,13 @@ test('both real board sources share just the diagnostic game reference and a rem
     await settle()
     const stages = () =>
       trace.mock.calls.map(([line]) => (line as Record<string, unknown>)['stage'])
-    expect(stages()).toEqual(['board', 'stopped', 'board', 'interrupted'])
+    expect(stages()).toEqual(['board', 'stopped', 'board', 'relay-handover', 'interrupted'])
     hand(GUEST)
     await settle()
     expect(trace.mock.calls.at(-1)?.[0]).toMatchObject({
       stage: 'returned',
       page_ref: guest!['page_ref'],
-      seq: 3,
+      seq: 4,
       answer_issue: 'unconfirmed',
     })
     expect((trace.mock.calls.at(-1)?.[0] as Record<string, unknown>)['answer_wait_ms']).toBeNumber()

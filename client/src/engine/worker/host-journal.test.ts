@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test'
 import { greInput } from './browser-match-recovery'
 import { HostReplay, hostFrame } from './host-journal-replay'
 import { buildGreWrapper, encodeMessage } from '@engine/wire/gre-proto'
-import { ClientMessageType, FailureReason } from '@engine/generated/gre'
+import { ClientMessageType, FailureReason, GREMessageType } from '@engine/generated/gre'
 
 test('replays seat inputs and detach in order, preserving an unflushed answer', async () => {
   const replay = new HostReplay()
@@ -54,6 +54,36 @@ test('refuses a changed guest projection before submitting the next answer', asy
   ).rejects.toThrow('differs')
   expect(answered).toBe(false)
 })
+
+test.each([GREMessageType.ActionsAvailableReq, GREMessageType.StringInputReq])(
+  'only a matched durable request (%s) after the last input verifies the saved decision',
+  async (type) => {
+    const bytes = await encodeMessage('MatchServiceToClientMessage', {
+      greToClientEvent: {
+        greToClientMessages: [
+          {
+            type,
+            msgId: 9,
+            actionsAvailableReq: { actions: [{ actionType: 5 }] },
+          },
+        ],
+      },
+    })
+    const saved = (await hostFrame(3, bytes))!
+    const rebuilt = (await hostFrame(3, bytes, true))!
+    expect(saved.decision).toBeUndefined()
+    for (const durable of [true, false]) {
+      const replay = new HostReplay()
+      replay.frame(rebuilt)
+      expect(
+        await replay.replay(
+          durable ? [saved] : [saved, { seat: 3, bytes: await buildGreWrapper({ respId: 9 }) }],
+          async () => undefined,
+        ),
+      ).toBe(durable)
+    }
+  },
+)
 
 test('checks recorded random position even without any frames', async () => {
   expect(

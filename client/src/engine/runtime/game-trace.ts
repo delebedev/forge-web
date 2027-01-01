@@ -7,7 +7,7 @@ type Context = Pick<
   TableTraceMessage,
   'role' | 'game_type' | 'seat' | 'people' | 'seats' | 'play' | 'sample_share'
 > & {
-  matchId: string
+  matchId?: string
   route?: () => GuestRoute | undefined
 }
 
@@ -36,10 +36,11 @@ async function reference(id: string) {
 export class GameTrace {
   private readonly context: Context
   private readonly board: Board
-  private matchId: string
+  private matchId?: string
   private readonly send = sendGameHealth
   private readonly started = performance.now()
-  private readonly ids: Promise<{ game_ref: string; page_ref: string } | undefined>
+  readonly pageRef = crypto.randomUUID()
+  private ref?: Promise<string | undefined>
   private seq = 0
   private state: 'waiting' | 'playing' | 'offline' | 'rejoining' | 'stopped' = 'waiting'
   private disconnected?: number
@@ -54,9 +55,13 @@ export class GameTrace {
     this.context = context
     this.board = board
     this.matchId = context.matchId
-    this.ids = reference(identity)
-      .then((game_ref) => ({ game_ref, page_ref: crypto.randomUUID() }))
-      .catch(() => undefined)
+    this.ref = identity ? reference(identity).catch(() => undefined) : undefined
+  }
+
+  /** A restore can begin before storage identifies the game. Keep the same receipt stream. */
+  associate(matchId: string) {
+    this.matchId = matchId
+    this.ref = reference(matchId).catch(() => undefined)
   }
 
   interrupted() {
@@ -137,18 +142,38 @@ export class GameTrace {
     this.wasHidden = true
   }
 
-  stop(via?: 'left' | 'pagehide' | 'ended') {
+  stop(
+    via?: 'left' | 'pagehide' | 'ended',
+    fields?: Pick<TableTraceMessage, 'working_on' | 'waiting_on'>,
+  ) {
     this.cancel()
     if (this.state !== 'waiting' && this.state !== 'stopped') {
       const ended = this.board.gameOver || (this.context.role === 'guest' && this.board.viewerOut)
-      this.tell(via ?? (ended ? 'ended' : 'stopped'))
+      this.tell(via ?? (ended ? 'ended' : 'stopped'), undefined, fields)
     }
     this.state = 'stopped'
   }
 
-  private tell(stage: TableTraceMessage['stage'], recovery_ms?: number) {
+  restore(
+    stage: Extract<TableTraceMessage['stage'], `restore-${string}`>,
+    fields: Partial<TableTraceMessage>,
+  ) {
+    this.tell(stage, undefined, fields)
+  }
+
+  handover(via?: TableTraceMessage['via']) {
+    if (this.state !== 'stopped') {
+      this.tell('relay-handover', undefined, { via })
+    }
+  }
+
+  private tell(
+    stage: TableTraceMessage['stage'],
+    recovery_ms?: number,
+    fields?: Partial<TableTraceMessage>,
+  ) {
     const { matchId: _id, route, ...context } = this.context
-    const current = this.board.currentMatchId === this.matchId
+    const current = this.matchId !== undefined && this.board.currentMatchId === this.matchId
     const board = current ? this.board.matchBoardWeight : undefined
     const { hidden } = attemptVisibility.snapshot()
     this.wasHidden ||= hidden
@@ -168,11 +193,19 @@ export class GameTrace {
       frame_delay_ms: this.samples ? this.longest : undefined,
       recovery_ms,
       ...this.answer,
+      ...fields,
     }
-    void this.ids
-      .then((ids) => {
-        if (ids) {
-          this.send({ event: 'table.trace', ...browserFields(), ...ids, ...sample })
+    const ref = this.ref
+    void (ref ?? Promise.resolve(undefined))
+      .then((game_ref) => {
+        if (game_ref || !ref) {
+          this.send({
+            event: 'table.trace',
+            ...browserFields(),
+            game_ref,
+            page_ref: this.pageRef,
+            ...sample,
+          })
         }
       })
       .catch(() => {})

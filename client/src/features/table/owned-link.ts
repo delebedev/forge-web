@@ -210,6 +210,7 @@ export class OwnedLink {
         this.release = resolve
       })
       const link = new NearbyLink(this.code, saved.secret, {
+        handover: this.on.handover,
         nearby: this.on.nearby,
         canAnswer: (peer): boolean => host.canConnect(peer),
         ready: () => this.on.forwarding?.(true),
@@ -259,6 +260,7 @@ export class OwnedLink {
       at: this.waiting?.at ?? Date.now(),
     }
     const link = new NearbyLink(this.code, undefined, {
+      handover: this.on.handover,
       nearby: (status) => {
         this.upgrade(status?.state)
         this.on.nearby?.(status)
