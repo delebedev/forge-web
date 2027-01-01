@@ -1,5 +1,5 @@
 import { useEffect, useEffectEvent, useState } from 'react'
-import { deviceClass } from '@engine/worker/browser-runtime'
+import { desktopModeIpad, deviceClass } from '@engine/worker/browser-runtime'
 import { loadingMessages } from '@shared/loading-messages'
 import { track } from '@shared/observability/analytics'
 import { browserEnvironment } from '@shared/observability/browser-environment'
@@ -14,7 +14,7 @@ function choose({ when, format }: Context) {
     when,
     ...(format ? { format } : {}),
     device: deviceClass(),
-    os: env.os_family.toLowerCase(),
+    os: desktopModeIpad(navigator) ? 'ios' : env.os_family.toLowerCase(),
     browser: env.browser_family.toLowerCase(),
     mode: installed() ? 'pwa' : 'browser',
   })

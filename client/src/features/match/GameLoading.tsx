@@ -4,13 +4,12 @@ import { LoadingNote } from './LoadingNote'
 import { useTablePeople } from './people'
 import { listNames } from './tabletop/player-names'
 
-export function TableLoading({ format }: { format?: string | undefined }) {
+export function TableLoading() {
   const people = useTablePeople()
   const away = people ? [...people.away].flatMap((id) => people.names.get(id) ?? []) : []
   return (
     <LoadingStatus
       overlay
-      note={<LoadingNote when="friends" format={format} suppressed={!!away.length} />}
       title="Dealing opening hands"
       detail={
         away.length ? `Waiting for ${listNames(away)} to reconnect.` : 'Waiting for the table.'

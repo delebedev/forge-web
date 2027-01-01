@@ -446,9 +446,7 @@ export function GrePlay({
           </section>
         )}
 
-        {showEmptyPlaymat && privateTable && !privateTable.closed && (
-          <TableLoading format={initialConfig?.gameType} />
-        )}
+        {showEmptyPlaymat && privateTable && !privateTable.closed && <TableLoading />}
         {!onEmbedState &&
           showEmptyPlaymat &&
           !privateTable &&
