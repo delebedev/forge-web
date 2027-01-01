@@ -7,7 +7,7 @@ import {
   attachmentsOf,
   lanesOf,
   manaOffersOf,
-  manaChoices,
+  paymentChoices,
   pilesOf,
   promptCandidateIds,
   supportKindsOf,
@@ -328,7 +328,17 @@ const tapOffer = (card: CardView) => ({
   name: `Tap ${card.name}`,
 })
 const choiceNames = (tapped: CardView[], others: CardView[] = []) =>
-  manaChoices(tapped.map(tapOffer), [...tapped, ...others]).map(({ name }) => name)
+  paymentChoices(
+    {
+      kind: 'payCosts',
+      interactionKey: 1,
+      message: 'Pay cost',
+      canSubmit: true,
+      optional: { cost: '{1}', declineLabel: 'Don’t pay' },
+      payCostCandidates: tapped.map(tapOffer),
+    },
+    [...tapped, ...others],
+  ).map(({ name }) => name)
 
 test('a payment lists copies in the same state once, and nothing when that leaves one choice', () => {
   const forests = [

@@ -7,7 +7,7 @@
 import { ActionType, GameObjectType } from '@engine/generated/gre'
 import type { CardView, LegalAction, PayCostCandidate } from '@engine/state/gre-view-types'
 import type { BoardSnapshot } from '@engine/runtime/snapshot'
-import type { PromptView } from '@engine/state/gre-prompt-types'
+import type { PaymentPromptView, PromptView } from '@engine/state/gre-prompt-types'
 
 export function battlefieldOf(board: BoardSnapshot) {
   return (
@@ -213,11 +213,27 @@ export function attachmentsOf(cards: CardView[]): Map<number, CardView[]> {
   return groups
 }
 
-/**
- * The mana sources an optional payment offers, once for each that differs. Copies of a card in the
- * same state are one choice, and copies that differ say how. A single choice is what Pay does.
- */
-export function manaChoices(candidates: PayCostCandidate[], cards: CardView[]): PayCostCandidate[] {
+export function paymentChoices(view: PaymentPromptView, cards: CardView[]): PayCostCandidate[] {
+  const candidates = view.payCostCandidates ?? []
+  if (view.attackCost) {
+    return candidates
+  }
+  const mana = distinctManaChoices(
+    candidates.filter(({ actionType }) => actionType === ActionType.ActivateMana),
+    cards,
+  )
+  // With one optional mana choice, the Pay button already chooses it.
+  if (view.optional) {
+    return mana.length > 1 ? mana : []
+  }
+  return [...candidates.filter(({ actionType }) => actionType !== ActionType.ActivateMana), ...mana]
+}
+
+/** Copies of a mana source in the same state are one choice; copies that differ say how. */
+function distinctManaChoices(
+  candidates: PayCostCandidate[],
+  cards: CardView[],
+): PayCostCandidate[] {
   const byId = new Map(cards.map((card) => [card.instanceId, card]))
   const attachments = attachmentsOf(cards)
   const choices = new Map<string, Map<string, PayCostCandidate>>()
@@ -231,12 +247,11 @@ export function manaChoices(candidates: PayCostCandidate[], cards: CardView[]): 
       copies.set(state, candidate)
     }
   }
-  const listed = [...choices.values()].flatMap((copies) =>
+  return [...choices.values()].flatMap((copies) =>
     [...copies].map(([state, candidate]) =>
       copies.size > 1 && state ? { ...candidate, name: `${candidate.name} (${state})` } : candidate,
     ),
   )
-  return listed.length > 1 ? listed : []
 }
 
 /** What sets a permanent apart from an untouched copy of its card. */

@@ -5,7 +5,7 @@ import { card, type Card } from './cards'
 import { Decision, Stepper } from './decision'
 import { isRenderableStackCard } from './stack'
 import { Cost } from './mana'
-import { manaChoices } from '../board/board-derive'
+import { paymentChoices } from '../board/board-derive'
 
 type AmountBinding = Extract<PromptBinding, { kind: 'numericInput' | 'distribution' | 'payCosts' }>
 
@@ -31,8 +31,7 @@ export function Amounts({
   const limit = b.kind === 'distribution' ? b.view.maxSelect : (costs?.amountToGather ?? 0)
   const optional = costs?.optional
   const attack = costs?.attackCost
-  const candidates = costs?.payCostCandidates ?? []
-  const payable = optional ? manaChoices(candidates, cards) : candidates
+  const payable = costs ? paymentChoices(costs, cards) : []
   const submitLabel = numeric
     ? (numeric.numericAmount || numeric.unit ? 'Choose ' : 'Choose X = ') + numeric.numericValue
     : costs
