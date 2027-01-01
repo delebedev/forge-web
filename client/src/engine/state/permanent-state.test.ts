@@ -296,7 +296,7 @@ test('Room designation rows decorate the ordered doors', () => {
       101,
       {
         grpId: 101,
-        name: 'Surgical Suite // Hospital Room',
+        name: 'Surgical Suite and Hospital Room',
         types: 'Enchantment',
         subtypes: 'Room',
         linkedFaceGrpIds: [201, 202],
@@ -316,13 +316,11 @@ test('Room designation rows decorate the ordered doors', () => {
       (door) => door.unlocked,
     ),
   ).toEqual([false, false])
-})
 
-test('Room doors follow the expanded face order when metadata links through a parent', () => {
-  const state = applyGsm(initial(), {
+  const right = applyGsm(retired, {
     persistentAnnotations: [
       {
-        id: 10,
+        id: 11,
         type: [45],
         affectorId: 101,
         affectedIds: [101],
@@ -330,33 +328,38 @@ test('Room doors follow the expanded face order when metadata links through a pa
       },
     ],
   })
+  expect(buildBoardProjection(right, meta, false).battlefield[0]?.roomDoors).toEqual([
+    { grpId: 201, name: 'Surgical Suite', manaCost: '{1}{W}', unlocked: false },
+    { grpId: 202, name: 'Hospital Room', manaCost: '{3}{W}', unlocked: true },
+  ])
+})
+
+test('a Room half links to its sibling but has no doors of its own', () => {
   const meta = new Map([
     [
       101,
       {
         grpId: 101,
-        name: 'Surgical Suite // Hospital Room',
+        name: 'Surgical Suite',
         types: 'Enchantment',
         subtypes: 'Room',
-        linkedFaceGrpIds: [200],
+        linkedFaceGrpIds: [202],
       },
     ],
     [
-      200,
+      202,
       {
-        grpId: 200,
-        name: 'Surgical Suite // Hospital Room',
-        linkedFaceGrpIds: [201, 202],
+        grpId: 202,
+        name: 'Hospital Room',
+        types: 'Enchantment',
+        subtypes: 'Room',
+        linkedFaceGrpIds: [101],
       },
     ],
-    [201, { grpId: 201, name: 'Surgical Suite', manaCost: '{1}{W}' }],
-    [202, { grpId: 202, name: 'Hospital Room', manaCost: '{3}{W}' }],
   ])
-
-  expect(buildBoardProjection(state, meta, false).battlefield[0]?.roomDoors).toEqual([
-    { grpId: 201, name: 'Surgical Suite', manaCost: '{1}{W}', unlocked: false },
-    { grpId: 202, name: 'Hospital Room', manaCost: '{3}{W}', unlocked: true },
-  ])
+  const card = buildBoardProjection(initial(), meta, false).battlefield[0]
+  expect(card?.linkedFaces?.map((face) => face.name)).toEqual(['Hospital Room'])
+  expect(card?.roomDoors).toBeUndefined()
 })
 
 test('the hidden face of an own face-down permanent carries its counters and granted keywords', () => {

@@ -62,6 +62,9 @@ card metadata for this comparison. One lookup resolves the name for the board, t
 every prompt that names the object. Rules, artwork and keywords stay those of the permanent.
 When either title is unknown, the printed name stays.
 
+The card reader follows the catalog's face links directly: a whole Room has subtype `Room`
+and links both doors in order, while each half links only its sibling.
+
 ### Ways to cast
 
 `LegalAction` carries the reason for an alternative cast and its mana cost as separate
@@ -140,7 +143,6 @@ avoids a false promise but still leaves the player guessing between these two ac
 | Attachment warnings inferred from rules text | Show the engine’s attachment link and allow inspection of its text. |
 | Fabricate choices described using the effect | Keep explicit choices until their outcome labels are supplied. |
 | `distributedUnit` derives a damage or counter label from the effect | Read the unit from the prompt when supplied, otherwise say “amount”. |
-| `isRoom` in `gre-tables.ts` and `linkedFaceViews` in `gre-card-view.ts` use `//` in a card name to identify a split card or its parent | Supply explicit face and parent identity for split cards, including Room doors. Dungeon room names already have their own field. |
 
 Cast comparisons and payment choices preserve the full supplied option label and its ID when
 the request supplies only text. This includes additional-cost options whose descriptions mix

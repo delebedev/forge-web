@@ -53,9 +53,10 @@ export function presentationObject(
   return copied ? { ...object, grpId: copied } : object
 }
 
+/** The whole Room. One of its halves links only the other half. */
 export function isRoom(meta: CardMeta | undefined): boolean {
   return (
-    meta?.subtypes?.split(/\s+/).includes('Room') === true && meta.name?.includes('//') === true
+    meta?.subtypes?.split(/\s+/).includes('Room') === true && meta.linkedFaceGrpIds?.length === 2
   )
 }
 

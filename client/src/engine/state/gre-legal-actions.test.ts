@@ -343,7 +343,7 @@ test('Room actions resolve their ordered face names and action costs', () => {
       900,
       {
         grpId: 900,
-        name: 'Surgical Suite // Hospital Room',
+        name: 'Surgical Suite and Hospital Room',
         types: 'Enchantment',
         subtypes: 'Room',
         linkedFaceGrpIds: [901, 902],
@@ -377,8 +377,20 @@ test('Room actions resolve their ordered face names and action costs', () => {
       meta,
     ),
   ).toMatchObject([
-    { cardName: 'Surgical Suite', label: 'Cast Surgical Suite (Left Room)', manaCost: '{1}{W}' },
-    { cardName: 'Hospital Room', label: 'Cast Hospital Room (Right Room)', manaCost: '{3}{W}' },
+    {
+      actionType: ActionType.CastLeftRoom,
+      instanceId: 101,
+      cardName: 'Surgical Suite',
+      label: 'Cast Surgical Suite (Left Room)',
+      manaCost: '{1}{W}',
+    },
+    {
+      actionType: ActionType.CastRightRoom,
+      instanceId: 101,
+      cardName: 'Hospital Room',
+      label: 'Cast Hospital Room (Right Room)',
+      manaCost: '{3}{W}',
+    },
   ])
 })
 
