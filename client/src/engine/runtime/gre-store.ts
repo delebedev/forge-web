@@ -2,7 +2,7 @@ import { fullControlOf } from '@engine/priority/priority-policy'
 import { TriggerOrder } from './trigger-order'
 import { AnnotationHistory } from './annotation-history'
 import { isOpeningHandRequest } from './prompts/opening-hand'
-import { noCardMeta, retryCardMeta } from './gre-card-meta'
+import { noCardMeta, retryCardMeta, type CardMetaAnswer } from './gre-card-meta'
 import type { LiveMatchMarkers } from './browser-match-marker'
 import {
   MATCH_ENGINE_WORK,
@@ -385,7 +385,7 @@ export class GreStore {
   private privateMatch = false
   private source: GreFrameSource | null = null
   private cardMeta = new Map<number, CardMeta>()
-  private fetchCardMeta = noCardMeta
+  private fetchCardMeta: (ids: number[], authToken?: string) => Promise<CardMetaAnswer> = noCardMeta
   private pendingMeta = new Set<number>()
   private inFlightMeta = new Set<number>()
   private metaFetchTimer: ReturnType<typeof setTimeout> | null = null
@@ -771,7 +771,7 @@ export class GreStore {
     config: GreStartConfig & {
       matchId: string
       viewerSeat?: number
-      fetchCardMeta: (grpIds: number[]) => Promise<Map<number, CardMeta>>
+      fetchCardMeta: (grpIds: number[]) => Promise<CardMetaAnswer>
     },
     recovered?: {
       collector: BrowserReplayCollector
@@ -789,7 +789,7 @@ export class GreStore {
     this.privateMatch = config.privateMatch === true
     const continued = recovered?.continued === true
     this.events.emit('sessionBegun', continued)
-    this.fetchCardMeta = retryCardMeta(config.fetchCardMeta, () => this.source === source)
+    this.fetchCardMeta = config.fetchCardMeta
     this.currentMatchId = this.matchId = this.wireMatchId = config.matchId
     this.spectatorMode = !source.canSend
     this.currentGameType = config.gameType ?? 'constructed'
@@ -1463,11 +1463,11 @@ export class GreStore {
     for (const grpId of grpIds) {
       this.inFlightMeta.add(grpId)
     }
-    this.fetchCardMeta(grpIds, this.authToken || undefined)
-      .then((cards) => {
-        if (generation !== this.sourceGeneration) {
-          return
-        }
+    void retryCardMeta(
+      (ids) => this.fetchCardMeta(ids, this.authToken || undefined),
+      grpIds,
+      () => generation === this.sourceGeneration,
+      (cards) => {
         if (cards.size === 0) {
           return
         }
@@ -1486,7 +1486,8 @@ export class GreStore {
         }
         this.dispatch.refreshPendingPrompts()
         this.publish()
-      })
+      },
+    )
       .finally(() => {
         if (generation !== this.sourceGeneration) {
           return

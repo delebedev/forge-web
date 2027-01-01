@@ -6,40 +6,36 @@ import { ENGINE_WORKER } from '../support/engine-worker'
 import { signIn } from '../support/sign-in'
 
 /** Use the real catalog while a real gameplay send is outstanding, then let the usual restore run. */
-async function lookupDuringPlay(worker: Worker) {
-  await worker.evaluate(() => {
-    const lookups = [
-      { type: 'metadata', id: -1, ids: [75556] }, // Plains
-      { type: 'metadata', id: -2, ids: [102738] }, // Mountain
-    ]
-    const proof = { overlapping: false, names: {} as Record<number, string> }
+async function lookupDuringPlay(worker: Worker, grpId: number) {
+  await worker.evaluate((grpId) => {
+    const lookup = { type: 'metadata', id: -1, ids: [grpId] }
+    const proof = { overlapping: false, playAnswered: false, name: null as string | null }
     Object.assign(self, { catalogProof: proof })
     const post = self.postMessage.bind(self)
     let send: number | undefined
-    let answered = false
     const trace = (...args: Parameters<typeof self.postMessage>) => {
       const [{ event, data }] = args
       post(...args)
       if (event === 'command-start' && data.type === 'send' && send === undefined) {
         send = data.id
         queueMicrotask(() => {
-          proof.overlapping = !answered
-          for (const lookup of lookups) {
-            self.dispatchEvent(new MessageEvent('message', { data: lookup }))
-          }
+          self.dispatchEvent(new MessageEvent('message', { data: lookup }))
         })
+      } else if (event === 'metadata-start' && data.id === lookup.id) {
+        proof.overlapping = send !== undefined && !proof.playAnswered
       } else if (event === 'reply') {
-        if (send !== undefined && data.id === send) {
-          answered = true
+        if (data.id === send) {
+          proof.playAnswered = true
+        } else if (data.id === lookup.id) {
+          proof.name = data.result?.[grpId]?.name ?? ''
         }
-        const lookup = lookups.find(({ id }) => id === data.id)
-        if (lookup) {
-          proof.names[lookup.id] = data.result?.[lookup.ids[0]!]?.name ?? ''
+        if (proof.playAnswered && proof.name !== null) {
+          Object.assign(self, { postMessage: post })
         }
       }
     }
     Object.assign(self, { postMessage: trace })
-  })
+  }, grpId)
 }
 
 /** `anotherPage` leaves the board as a page of another release would have projected it. */
@@ -124,11 +120,20 @@ test('a reloaded match page resumes the match (constructed turn 2)', async ({ pa
   expect(current.turn).toBeGreaterThanOrEqual(2)
   expect(current.gameOver).toBe(false)
   const worker = page.workers().find((candidate) => ENGINE_WORKER.test(candidate.url()))!
-  await lookupDuringPlay(worker)
-  await playOne(page)
-  await expect
-    .poll(() => worker.evaluate(() => (self as unknown as { catalogProof: unknown }).catalogProof))
-    .toEqual({ overlapping: true, names: { '-1': 'Plains', '-2': 'Mountain' } })
+  const handIds = [...new Set(current.hand.flatMap(({ grpId }) => (grpId ? [grpId] : [])))].slice(
+    0,
+    2,
+  )
+  expect(handIds).toHaveLength(2)
+  for (const grpId of handIds) {
+    await lookupDuringPlay(worker, grpId)
+    await playOne(page)
+    await expect
+      .poll(() =>
+        worker.evaluate(() => (self as unknown as { catalogProof: unknown }).catalogProof),
+      )
+      .toEqual({ overlapping: true, playAnswered: true, name: expect.stringMatching(/\S/) })
+  }
   const before = await state(page)
   expect(before.horizon?.promptKey).not.toBe(current.horizon?.promptKey)
   expect(before.matchId).toBeTruthy()

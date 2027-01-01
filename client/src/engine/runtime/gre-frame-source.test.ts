@@ -841,18 +841,24 @@ test('completed dungeon metadata hydrates after a fresh game snapshot', async ()
   store.clearSession()
 })
 
-test('card details return after a failed lookup without another game frame', async () => {
+test('card details return on the last bounded retry without another game frame', async () => {
   const store = await freshStore()
   const source = new FakeSource()
   const grpId = 200_000_001
   const requested: number[][] = []
+  const elapse = async (ms: number) => {
+    jest.advanceTimersByTime(ms)
+    for (let turn = 0; turn < 6; turn++) {
+      await Promise.resolve()
+    }
+  }
   jest.useFakeTimers()
   try {
     store.connectSource(source, {
       matchId: 'late-details',
       fetchCardMeta: async (ids) => {
         requested.push(ids)
-        if (requested.length === 1) {
+        if (requested.length < 3) {
           throw new Error('Card details timed out')
         }
         return parseGreCardMeta({ [grpId]: { name: 'Late card', rulesText: 'Draw a card.' } })
@@ -867,15 +873,14 @@ test('card details return after a failed lookup without another game frame', asy
         }),
       ],
     })
-    jest.advanceTimersByTime(50)
-    await Promise.resolve()
+    await elapse(50)
     expect(requested).toEqual([[grpId]])
     expect(store.hand[0]?.detailsPending).toBe(true)
-    jest.advanceTimersByTime(1_000)
-    for (let turn = 0; turn < 6; turn++) {
-      await Promise.resolve()
-    }
+    await elapse(1_000)
     expect(requested).toEqual([[grpId], [grpId]])
+    expect(store.hand[0]?.detailsPending).toBe(true)
+    await elapse(15_000)
+    expect(requested).toEqual([[grpId], [grpId], [grpId]])
     expect(store.hand[0]).toMatchObject({ name: 'Late card', rulesText: 'Draw a card.' })
   } finally {
     store.clearSession()

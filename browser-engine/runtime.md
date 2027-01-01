@@ -111,6 +111,8 @@ the page reloads onto the live release and a page from before the flag shows the
   command. `metadata-cancel` removes an expired lookup that has not started; a
   running lookup may answer later, and the page ignores its reply. The worker
   advertises this lane on `worker-online`. An actual Wasm trap still stops the match.
+  The board retries unavailable details after short waits. If none of those tries
+  answers, another game update can ask again.
 - `start` posts `started` on launch or replies with `deckRejected` when
   the deck fails validation. Match traffic arrives as `frame` messages
   carrying `{ matchId, seat, payload }`, with the payload transferred from

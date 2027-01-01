@@ -37,6 +37,7 @@ export type GreDebugEvidence = {
 
 export type GreDebugCard = {
   iid: number
+  grpId?: number
   name: string
   pt?: string
   mana?: string

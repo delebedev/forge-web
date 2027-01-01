@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, spyOn, test } from 'bun:test'
+import { afterEach, beforeEach, expect, jest, spyOn, test } from 'bun:test'
 import {
   TABLE_CLOSE,
   type TableCommand,
@@ -10,6 +10,7 @@ import { decodeMessage } from '@engine/wire/gre-proto'
 import { ClientMessageType, PlayerStatus } from '@engine/generated/gre'
 import { RemoteMatchSource } from '@engine/runtime/remote-match-source'
 import { greStore } from '@engine/runtime/gre-store'
+import { retryCardMeta } from '@engine/runtime/gre-card-meta'
 import * as reporting from '@engine/runtime/game-health'
 import type { TableTraceMessage } from '@contract/game-health'
 import { liveMatchMarkers } from '@engine/runtime/browser-match-marker'
@@ -392,8 +393,9 @@ test('a failed guest lookup still returns a reply so the request can be retired'
   expect(to(socket, 3).at(-1)).toEqual({ kind: 'cards', id: 2, cards: {} })
 })
 
-test('the guest treats an unavailable reply as retryable, not an empty catalog result', async () => {
+test('the guest keeps successful catalog pages and marks only the unavailable IDs for retry', async () => {
   const connected = spyOn(greStore, 'connectSource')
+  jest.useFakeTimers()
   try {
     room = new TableRoom('g'.repeat(32))
     room.open()
@@ -407,23 +409,46 @@ test('the guest treats an unavailable reply as retryable, not an empty catalog r
       matchId: 'browser-game',
     })
     const { fetchCardMeta } = connected.mock.calls[0]![1]
-    const failed = fetchCardMeta([250_000_032]).catch((error: unknown) => error)
+    const ids = Array.from({ length: 81 }, (_, index) => 250_000_032 + index)
+    const shown: Map<number, unknown>[] = []
+    const partial = retryCardMeta(
+      fetchCardMeta,
+      ids,
+      () => true,
+      (cards) => shown.push(cards),
+    )
     const first = socket.packets.at(-1)!.packet
     expect(first.kind).toBe('catalog')
     if (first.kind !== 'catalog') {
       throw new Error('No catalog request')
     }
-    socket.pass(1, { kind: 'cards', id: first.id, cards: {}, unavailable: true })
-    expect(await failed).toBeInstanceOf(Error)
+    socket.pass(1, { kind: 'cards', id: first.id, cards: { [ids[0]!]: { name: 'First card' } } })
+    await Promise.resolve()
+    const missing = socket.packets.at(-1)!.packet
+    if (missing.kind !== 'catalog') {
+      throw new Error('No second catalog request')
+    }
+    expect(missing.ids).toEqual(ids.slice(80))
+    socket.pass(1, { kind: 'cards', id: missing.id, cards: {}, unavailable: true })
+    for (let turn = 0; turn < 6; turn++) {
+      await Promise.resolve()
+    }
+    expect(shown[0]?.get(ids[0]!)).toMatchObject({ name: 'First card' })
 
-    const retry = fetchCardMeta([250_000_032])
+    jest.advanceTimersByTime(1_000)
+    await Promise.resolve()
     const last = socket.packets.at(-1)!.packet
     if (last.kind !== 'catalog') {
       throw new Error('No catalog request')
     }
-    socket.pass(1, { kind: 'cards', id: last.id, cards: {} })
-    expect(await retry).toEqual(new Map())
+    expect(last.id).not.toBe(missing.id)
+    expect(last.ids).toEqual(ids.slice(80))
+    socket.pass(1, { kind: 'cards', id: last.id, cards: { [ids[80]!]: { name: 'Last card' } } })
+    await partial
+    expect(shown).toHaveLength(2)
+    expect(shown[1]?.get(ids[80]!)).toMatchObject({ name: 'Last card' })
   } finally {
+    jest.useRealTimers()
     connected.mockRestore()
   }
 })
