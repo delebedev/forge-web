@@ -6,6 +6,8 @@ import { greStore } from '@engine/runtime/gre-store'
 import { attemptVisibility } from '@engine/runtime/page-visibility'
 import { deckFormatFor, type TableFormat, type TableState } from '@contract/table-wire'
 import { HostRestoreTrace } from './host-restore-trace'
+import { waitingForFriendOpening } from '@features/match/board/FriendOpeningWait'
+import { thinkingInputOf } from '@features/match/board/opponent-thinking'
 import type { AnswerIssue } from './guest-answers'
 import {
   ANALYTICS_RELEASE,
@@ -18,6 +20,19 @@ import {
 
 const HIDDEN_EXITS_PER_MATCH = 5
 
+function guestBoardUsable(): boolean {
+  const board = greStore.snapshot()
+  const { live, awaitingPlayer, presenting } = thinkingInputOf(board, true)
+  if (!live || presenting) {
+    return false
+  }
+  if (awaitingPlayer) {
+    return !!greStore.decisionHorizon && board.prompt?.kind !== 'unsupported'
+  }
+  const deciding = board.decisionSeatId || board.prioritySeatId
+  return (deciding > 0 && deciding !== board.viewerSeatId) || waitingForFriendOpening(board)
+}
+
 /** The local page’s note, not the table’s save, seat credentials, or health counters. */
 export class TablePageNote {
   private context?: BrowserAnalyticsContext
@@ -28,6 +43,8 @@ export class TablePageNote {
 
   private trace?: GameTrace
   private restore?: HostRestoreTrace
+  private stopGuestBoard?: () => void
+  private readonly opened = performance.now()
   private readonly health: TableHealth
 
   constructor(health: TableHealth, markers = liveMatchMarkers) {
@@ -60,6 +77,8 @@ export class TablePageNote {
       seat,
       format,
       play,
+      hostRestoreRef,
+      freshGuestReturn,
       ...deal
     }: {
       matchId: string
@@ -70,6 +89,8 @@ export class TablePageNote {
       ownedHost?: true
       seat: number
       play: TableTraceMessage['play']
+      hostRestoreRef?: string
+      freshGuestReturn?: boolean
     },
     activeOperation: () => BrowserFailureOperation | null = () => null,
   ): void {
@@ -78,7 +99,11 @@ export class TablePageNote {
     }
     const facts = { ...deal, attemptId: this.health.attemptId }
     if (this.context?.attemptId === facts.attemptId) {
+      this.trace?.returningToHost(hostRestoreRef, freshGuestReturn ? this.opened : undefined)
       this.trace?.rejoining()
+      if (deal.tableRole === 'guest') {
+        this.watchGuestBoard()
+      }
       this.markers.tableLinkReclaimed(facts.attemptId)
       return
     }
@@ -108,10 +133,18 @@ export class TablePageNote {
           people: this.health.people,
           seats: facts.tableSize,
           route: () => this.health.link?.route,
+          ...(deal.tableRole === 'guest' && { usableBoard: guestBoardUsable }),
         },
         greStore,
       )
-    this.trace.observe()
+    if (hostRestoreRef) {
+      this.trace.returningToHost(hostRestoreRef, freshGuestReturn ? this.opened : undefined)
+    }
+    if (deal.tableRole === 'guest') {
+      this.watchGuestBoard()
+    } else {
+      this.trace.observe()
+    }
     this.markers.set(
       {
         ...facts,
@@ -141,7 +174,24 @@ export class TablePageNote {
   interrupted() {
     if (this.context?.tableRole === 'guest') {
       this.trace?.interrupted()
+      this.stopGuestBoard?.()
+      this.stopGuestBoard = undefined
     }
+  }
+
+  /** Read projection changes even if a turn or local decision hasn't changed. Only while joining. */
+  private watchGuestBoard() {
+    this.stopGuestBoard?.()
+    const trace = this.trace
+    this.stopGuestBoard =
+      trace && !trace.observe()
+        ? greStore.subscribe(() => {
+            if (trace.observe()) {
+              this.stopGuestBoard?.()
+              this.stopGuestBoard = undefined
+            }
+          })
+        : undefined
   }
 
   answerIssue(issue: AnswerIssue, waitMs?: number) {
@@ -175,6 +225,8 @@ export class TablePageNote {
   }
 
   stop(via?: 'pagehide' | 'left'): void {
+    this.stopGuestBoard?.()
+    this.stopGuestBoard = undefined
     this.restore?.finish('unfinished', via === 'pagehide' ? 'page-left' : 'stopped')
     this.restore = undefined
     const attemptId = this.context?.attemptId

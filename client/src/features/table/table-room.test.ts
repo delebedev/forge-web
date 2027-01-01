@@ -23,7 +23,8 @@ import { localStore, sessionStore } from '@shared/browser-storage'
 import { createLobby } from '@contract/table-lobby'
 import { loadHost, storeHost } from './owned-save'
 import { OwnedLink } from './owned-link'
-import type { HostEngine } from './table-host'
+import { TableHost, type HostEngine } from './table-host'
+import { HostRestoreTrace } from './host-restore-trace'
 import { readTablePacket, tablePacketBytes, type TablePacket } from './table-link'
 import { TableRoom } from './table-room'
 import { BROWSER_MATCH_ID, UUID_PATTERN } from '../../../../server/replays/journal'
@@ -73,6 +74,7 @@ class FakeEngine implements HostEngine {
   refuse?: Error
   /** Work the engine has not finished; a test settles it. */
   detaching = Promise.resolve()
+  receiving = Promise.resolve()
   checkDecklist = () => Promise.resolve({ ok: true }) as never
   fetchCardMeta = () => Promise.resolve(new Map())
   dispose = () => undefined
@@ -101,7 +103,7 @@ class FakeEngine implements HostEngine {
       receiveGuest: (player, bytes) => {
         this.calls.push(`receive ${player}`)
         this.received.push({ player, bytes })
-        return Promise.resolve()
+        return this.receiving
       },
       detachGuest: (player) => {
         this.calls.push(`detach ${player}`)
@@ -525,7 +527,7 @@ test('late work of a stopped game does not end the next one', async () => {
   expect(room.snapshot()).toMatchObject({ link: 'open', screen: 'game' })
 })
 
-for (const fault of ['restore', 'running game', 'page exit']) {
+for (const fault of ['restore', 'running game', 'page exit', 'page closed during restore']) {
   test(`a saved table reports ${fault} and keeps the game`, async () => {
     const code = 'a'.repeat(40)
     const lobby = createLobby<string, number>({ name: 'Ann', format: 'constructed' }, null)
@@ -571,7 +573,16 @@ for (const fault of ['restore', 'running game', 'page exit']) {
         .filter((row) => row.event === 'table.trace')
     const commands = spyOn(OwnedLink.prototype, 'command')
     const engine = new FakeEngine()
+    const createMatch = engine.createFriendMatch
     const start = spyOn(engine, 'createFriendMatch')
+    const held = Promise.withResolvers<void>()
+    if (fault === 'page closed during restore') {
+      start.mockImplementationOnce(async (...args) => {
+        const result = await createMatch(...args)
+        await held.promise
+        return result
+      })
+    }
     let crash = () => undefined as void
     if (fault === 'restore') {
       engine.refuse = new Error('The worker could not restore the saved decision')
@@ -587,6 +598,27 @@ for (const fault of ['restore', 'running game', 'page exit']) {
       await settle()
       expect(open.mock.calls[0]?.[2]).toBe(true)
       expect(start).toHaveBeenCalledTimes(1)
+      if (fault === 'page closed during restore') {
+        const old = room
+        expect(old.snapshot().recovery).toBe('restoring')
+        old.dispose(true)
+        expect(loadHost()?.lobby).toMatchObject({ stage: 'playing', game: 7 })
+        room = new TableRoom(code, 1, () => engine)
+        room.open()
+        await settle()
+        expect(room.snapshot().screen).toBe('game')
+        held.resolve()
+        await settle()
+        expect(old.snapshot().screen).toBe('dealing')
+        expect(room.snapshot().screen).toBe('game')
+        expect(commands.mock.calls.filter(([cmd]) => cmd.type === 'started')).toHaveLength(1)
+        const unfinished = rows().find((row) => row.stage === 'restore-unfinished')
+        const resumed = rows().filter((row) => row.stage === 'restore-resumed')
+        expect(unfinished).toMatchObject({ reason: 'page-left', game_ref: expect.any(String) })
+        expect(resumed).toMatchObject([{ game_ref: unfinished?.game_ref }])
+        expect(resumed[0]?.page_ref).not.toBe(unfinished?.page_ref)
+        return
+      }
       expect(
         rows()
           .filter((row) => row.stage.startsWith('restore-'))
@@ -644,6 +676,7 @@ for (const fault of ['restore', 'running game', 'page exit']) {
       expect(loadHost()?.lobby).toMatchObject({ stage: 'lobby', last: { how: 'stopped', game: 7 } })
       expect(room.snapshot().recovery).toBeUndefined()
     } finally {
+      held.resolve()
       read.mockRestore()
       write.mockRestore()
       open.mockRestore()
@@ -705,6 +738,90 @@ test('an engine that breaks in a game ends that game alone, and the next one get
 
   void room.checkDeck('60 Forest', undefined, true)
   expect(engines).toBe(made + 1)
+})
+
+test('the host reports the first processed answer, not its earlier receipt or a missing seat', async () => {
+  const trace = spyOn(reporting, 'sendGameHealth').mockImplementation(() => {})
+  const sent: TablePacket[] = []
+  const engine = new FakeEngine()
+  const host = new TableHost(
+    (_seat, packet) => sent.push(packet),
+    () => {},
+    () => engine,
+  )
+  const table = playing(1)
+  const matchId = 'browser-01234567-89ab-4def-8123-456789abcdef'
+  const restore = new HostRestoreTrace('commander', table, 'reload')
+  restore.progress.identify(matchId)
+  try {
+    expect(
+      await host.start(
+        {
+          type: 'deal',
+          game: 1,
+          resume: true,
+          format: 'commander',
+          players: [1, 3, 4].map((seat) => ({ seat, person: true, deck: deck(seat) })),
+        },
+        matchId,
+        'new-attempt',
+        restore,
+      ),
+    ).toBe('started')
+    restore.finish('resumed')
+    await host.follow(
+      table.seats.map((seat) => (seat.seat === 4 ? { ...seat, connected: false } : seat)),
+    )
+    const ref = restore.boardTrace!.pageRef
+    expect(sent).toEqual([
+      {
+        kind: 'play',
+        game: 1,
+        player: 2,
+        format: 'commander',
+        matchId,
+        receipts: true,
+        hostRestoreRef: ref,
+      },
+    ])
+    const pending = Promise.withResolvers<void>()
+    engine.receiving = pending.promise
+    const answer = (id: number) =>
+      host.receive(3, {
+        kind: 'frame',
+        game: 1,
+        answer: id,
+        bytes: Uint8Array.of(id),
+      })
+    const processed = () =>
+      trace.mock.calls
+        .map(([row]) => row as { stage: string })
+        .filter((row) => row.stage === 'answer-processed')
+    const first = answer(1)
+    expect(sent.at(-1)).toEqual({ kind: 'receipt', game: 1, answer: 1 })
+    await settle()
+    expect(processed()).toHaveLength(0)
+    pending.resolve()
+    await first
+    await answer(2)
+    await settle()
+    expect(processed()).toMatchObject([
+      {
+        page_ref: ref,
+        seat: 1,
+        answer_seat: 2,
+        duration_ms: expect.any(Number),
+      },
+    ])
+    expect(engine.received.map(({ player, bytes }) => [player, bytes[0]])).toEqual([
+      [2, 1],
+      [2, 2],
+    ])
+  } finally {
+    restore.finish('unfinished', 'stopped')
+    host.dispose()
+    trace.mockRestore()
+  }
 })
 
 test('only the page that runs a game warns before it closes', async () => {

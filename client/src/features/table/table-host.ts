@@ -45,6 +45,7 @@ export class TableHost {
   private restoredEngine = false
   private match?: BrowserFriendMatch
   private journal?: HostJournal
+  private restore?: HostRestoreTrace
   private readonly code?: string
 
   get matchId(): string | undefined {
@@ -127,6 +128,7 @@ export class TableHost {
     restore?: HostRestoreTrace,
   ): Promise<'started' | 'stale' | (ReturnType<typeof hostFault> & { player?: number })> {
     this.reset()
+    this.restore = restore
     this.game = game
     this.format = format
     const guests = new Map<number, Guest>()
@@ -279,6 +281,7 @@ export class TableHost {
               format: this.format,
               matchId: match.matchId,
               receipts: true,
+              hostRestoreRef: this.restore?.boardTrace?.pageRef,
             })
           }
         }
@@ -330,7 +333,11 @@ export class TableHost {
           if (packet.answer !== undefined) {
             this.send(seat, { kind: 'receipt', game: packet.game, answer: packet.answer })
           }
+          const restore = packet.answer === undefined ? undefined : this.restore
           await this.guestSent(this.match, guest.player, packet.bytes)
+          if (restore && restore === this.restore) {
+            restore.processed(guest.player)
+          }
         }
         break
       }
@@ -351,6 +358,7 @@ export class TableHost {
   }
 
   reset(): void {
+    this.restore = undefined
     this.journal?.close()
     this.journal = undefined
     // A rematch always uses the current release, even after loading a retained engine.

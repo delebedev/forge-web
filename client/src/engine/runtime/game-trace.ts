@@ -9,6 +9,7 @@ type Context = Pick<
 > & {
   matchId?: string
   route?: () => GuestRoute | undefined
+  usableBoard?: () => boolean
 }
 
 type Board = Pick<
@@ -43,6 +44,7 @@ export class GameTrace {
   private ref?: Promise<string | undefined>
   private seq = 0
   private state: 'waiting' | 'playing' | 'offline' | 'rejoining' | 'stopped' = 'waiting'
+  private observedBoard = false
   private disconnected?: number
   private wasHidden = false
   private samples = 0
@@ -50,6 +52,7 @@ export class GameTrace {
   private frame?: number
   private stalled = false
   private answer?: Pick<TableTraceMessage, 'answer_issue' | 'answer_wait_ms'>
+  private guestReturn?: { ref: string; freshFrom?: number; pending: boolean }
 
   constructor(context: Context, board: Board, identity = context.matchId) {
     this.context = context
@@ -65,13 +68,17 @@ export class GameTrace {
   }
 
   interrupted() {
-    if (this.state !== 'playing') {
+    if (this.state === 'offline' || this.state === 'stopped') {
       return
     }
+    const playing = this.state === 'playing'
     this.cancel()
     this.state = 'offline'
-    this.disconnected = performance.now()
-    this.tell('interrupted')
+    // No new interruption milestone until the previous connection has shown a usable board.
+    if (playing) {
+      this.disconnected = performance.now()
+      this.tell('interrupted')
+    }
   }
 
   answerIssue(issue: NonNullable<TableTraceMessage['answer_issue']>, waitMs?: number) {
@@ -88,6 +95,37 @@ export class GameTrace {
     }
   }
 
+  returningToHost(ref?: string, freshFrom?: number) {
+    if (!ref) {
+      this.guestReturn = undefined
+    } else if (this.guestReturn?.ref !== ref) {
+      this.guestReturn = {
+        ref,
+        freshFrom: this.observedBoard ? undefined : freshFrom,
+        pending: true,
+      }
+      if (this.state === 'playing') {
+        // A replacement host may reach us before the old socket signals loss.
+        this.cancel()
+        this.state = 'rejoining'
+      }
+    }
+  }
+
+  private guestBoardRecovery(): Partial<TableTraceMessage> | undefined {
+    const recovery = this.guestReturn
+    if (recovery?.pending) {
+      recovery.pending = false
+      return {
+        host_restore_ref: recovery.ref,
+        guest_return: recovery.freshFrom === undefined ? 'same-page' : 'fresh-page',
+        guest_board_ms:
+          recovery.freshFrom === undefined ? undefined : ms(performance.now() - recovery.freshFrom),
+      }
+    }
+    return undefined
+  }
+
   observe() {
     if (
       this.state === 'offline' ||
@@ -97,15 +135,20 @@ export class GameTrace {
       this.board.gameOver ||
       (this.context.role === 'guest' && this.board.viewerOut)
     ) {
-      return
+      return false
     }
     if (this.state !== 'playing') {
+      if (this.context.usableBoard && !this.context.usableBoard()) {
+        return false
+      }
       this.state = 'playing'
+      this.observedBoard = true
+      const guest = this.guestBoardRecovery()
       if (this.disconnected !== undefined) {
-        this.tell('returned', ms(performance.now() - this.disconnected))
+        this.tell('returned', ms(performance.now() - this.disconnected), guest)
         this.disconnected = undefined
       } else {
-        this.tell('board')
+        this.tell('board', undefined, guest)
       }
     }
     // Coalesce changes before the next paint opportunity. A hidden page cancels the sample.
@@ -114,7 +157,7 @@ export class GameTrace {
       typeof requestAnimationFrame === 'undefined' ||
       globalThis.document?.hidden
     ) {
-      return
+      return true
     }
     const start = performance.now()
     this.frame = requestAnimationFrame(() => {
@@ -128,6 +171,7 @@ export class GameTrace {
         }
       }
     })
+    return true
   }
 
   private cancel() {
@@ -147,7 +191,7 @@ export class GameTrace {
     fields?: Pick<TableTraceMessage, 'working_on' | 'waiting_on'>,
   ) {
     this.cancel()
-    if (this.state !== 'waiting' && this.state !== 'stopped') {
+    if (this.observedBoard && this.state !== 'stopped') {
       const ended = this.board.gameOver || (this.context.role === 'guest' && this.board.viewerOut)
       this.tell(via ?? (ended ? 'ended' : 'stopped'), undefined, fields)
     }
@@ -167,12 +211,16 @@ export class GameTrace {
     }
   }
 
+  firstProcessed(player: number, duration: number) {
+    this.tell('answer-processed', undefined, { answer_seat: player, duration_ms: ms(duration) })
+  }
+
   private tell(
     stage: TableTraceMessage['stage'],
     recovery_ms?: number,
     fields?: Partial<TableTraceMessage>,
   ) {
-    const { matchId: _id, route, ...context } = this.context
+    const { matchId: _id, route, usableBoard: _usableBoard, ...context } = this.context
     const current = this.matchId !== undefined && this.board.currentMatchId === this.matchId
     const board = current ? this.board.matchBoardWeight : undefined
     const { hidden } = attemptVisibility.snapshot()

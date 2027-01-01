@@ -282,6 +282,21 @@ stages. Solo [game-resume](analytics.md#browser-local-lifecycle) is unchanged.
 - `expected_guests` is a mask of held human guest engine seats at restore start, with
   seat 1 at bit 0. It excludes seats given up, not eliminated players who still hold a seat.
   The host's successful rebuild does not establish whether any of those seats returned or played.
+- `guest_join=true` means the host ties guests' observations to this restore. Each guest page's
+  first playable `board` or `returned` for the attempt carries `host_restore_ref`, the
+  host's `page_ref`. To count seats rather than page returns, take the first receipt per
+  host restore and seat. `guest_return` distinguishes `fresh-page` from `same-page`:
+  `guest_board_ms` measures from table entry on a page that opened an already running game,
+  and `recovery_ms` measures from an observed same-page interruption. Time in the lobby
+  is not a return. These are that guest's own elapsed times.
+  The guest must still be connected and have an actionable decision or a visible wait
+  for another seat. Another drop before the board is usable waits for the next deal,
+  without ending the current interruption.
+- The host sends at most one `answer-processed` per expected `answer_seat` per restore.
+  `duration_ms` runs from the host's restore start through the worker processing the
+  first answer marked by the guest. A transport receipt is earlier, and a processed
+  answer can be rejected by the rules. A seat may have no decision to answer. Missing
+  observations do not say that a guest never returned or never played.
 
 A trace is best effort and production only. Its endpoint has separate hourly limits
 per address and globally, so interruptions cannot crowd out game failures. A table with

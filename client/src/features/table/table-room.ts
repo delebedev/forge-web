@@ -60,6 +60,7 @@ export class TableRoom implements TableSession {
   private reported = 0
   /** The host's connection as a guest last saw it; 0 while the host is away. */
   private hostLink = 0
+  private freshGuestGame?: number
   /** What the relay must know about the game, repeated when it may have been lost with a connection. */
   private news?: Extract<TableCommand, { type: 'started' | 'failed' | 'finished' }>
   private stopWatching?: () => void
@@ -194,6 +195,7 @@ export class TableRoom implements TableSession {
     if (hostLink !== this.hostLink) {
       this.hostLink = hostLink
       this.guest.unanswered()
+      this.pageNote.interrupted()
       rejoining = this.guest.game !== 0
     }
     if (link === 'retrying') {
@@ -206,6 +208,9 @@ export class TableRoom implements TableSession {
       this.countLast(table)
     } else if (mine?.player && !mine.left) {
       const starts = table.stage === 'starting' || this.view.table !== null
+      if (!starts && !mine.host) {
+        this.freshGuestGame = table.game
+      }
       this.health.open(table.game, table.format, starts, sizeOf(table))
     }
     this.update({
@@ -375,6 +380,8 @@ export class TableRoom implements TableSession {
         play: this.link instanceof OwnedLink ? this.link.guestEntry : 'friends',
         seat: packet.player,
         tableSize: sizeOf(this.view.table)?.seats,
+        hostRestoreRef: packet.hostRestoreRef,
+        freshGuestReturn: this.freshGuestGame === packet.game,
       })
       this.enterGame(packet.game)
     } else {
