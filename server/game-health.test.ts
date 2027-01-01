@@ -132,7 +132,7 @@ test('a failed seat wait logs only a bounded reason, when present', async () => 
 
 test('a game names its feature gates; one the server does not know is dropped, not the message', async () => {
   const gates: Record<string, Gate> = GATES
-  gates['example'] = { removeBy: '2027-01-31' }
+  gates['example'] = { owner: 'somebody', removeBy: '2027-01-31' }
   try {
     const post = serve()
     const vanished = { ...PAGE, event: 'game.vanished' }

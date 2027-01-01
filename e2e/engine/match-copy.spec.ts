@@ -16,7 +16,7 @@ const commands = (page: Page) =>
 
 async function watchEngine(page: Page) {
   await page.addInitScript(() => {
-    localStorage.setItem('forge.gate.match_copies_2', 'on')
+    localStorage.setItem('forge.gate.match_copies_3', 'on')
     const seen: Command[] = []
     const workers: Worker[] = []
     Object.assign(window, { engineCommands: seen })
@@ -370,26 +370,31 @@ test('a match goes on from a copy of its engine, and from its inputs when the co
   expect((await state(page)).diagnostics.errorCount).toBe(0)
 })
 
-/** Drafts, lets the page build the deck, and starts the first game: the other picks are its sideboard. */
-async function startDraftGame(page: Page) {
+/** Opens or drafts a pool, lets the page build the deck, and starts a game: the other cards are its sideboard. */
+async function startLimitedGame(page: Page, mode: 'draft' | 'sealed') {
   const press = (name: string) =>
     page.getByRole('button', { name, exact: true }).click({ timeout: 120_000 })
-  await page.goto('/play/limited?mode=draft')
+  await page.goto(`/play/limited?mode=${mode}`)
   await press('Change set')
   await page.getByRole('textbox', { name: 'Search sets' }).fill('FDN')
   await page.getByRole('button', { name: /FDN.*Foundations/ }).click()
-  await press('Start Draft')
-  await press('Auto-pick draft')
+  if (mode === 'draft') {
+    await press('Start Draft')
+    await press('Auto-pick draft')
+  } else {
+    await press('Open Packs')
+  }
   await press('Auto-build')
-  const deck = page.getByRole('region', { name: 'Draft deck', exact: true })
+  const name = mode === 'draft' ? 'Draft deck' : 'Sealed deck'
+  const deck = page.getByRole('region', { name, exact: true })
   await expect(deck.getByText('40 cards', { exact: true })).toBeVisible()
   await deck.getByRole('button', { name: 'Play', exact: true }).click()
   await page.getByRole('button', { name: 'Keep hand', exact: true }).waitFor({ timeout: 120_000 })
   await horizon(page)
 }
 
-for (const game of ['duel', 'draft'] as const) {
-  test(`a ${game} goes on from its copy after a reload and after its page was killed`, async ({
+for (const game of ['duel', 'draft', 'sealed', '2 vs 2'] as const) {
+  test(`${game}: a game goes on from its copy after a reload and after its page was killed`, async ({
     page,
   }, info) => {
     test.setTimeout(900_000)
@@ -397,12 +402,16 @@ for (const game of ['duel', 'draft'] as const) {
     await signIn(page, 'match-copy')
     if (game === 'duel') {
       await startGame(page, { format: 'Constructed', seed: 42 }, '')
+    } else if (game === '2 vs 2') {
+      await startGame(page, { format: 'Commander', seed: 42, teams: true }, '')
+      const config = await page.evaluate(() => sessionStorage.getItem('forge:gre:lastMatchConfig'))
+      expect(JSON.parse(config!)).toMatchObject({ twoHeadedGiant: true })
     } else {
-      await startDraftGame(page)
+      await startLimitedGame(page, game)
     }
     await playToTurn(page, 3)
     let copy = await newCopy(page, null)
-    if (game === 'draft') {
+    if (game === 'draft' || game === 'sealed') {
       expect((await state(page)).counts.you.sideboard).toBeGreaterThan(0)
     }
     for (const how of ['reload', 'killed page'] as const) {

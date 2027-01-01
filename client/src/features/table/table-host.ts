@@ -85,7 +85,7 @@ export class TableHost {
     const images =
       !!this.code &&
       !copiesOver(copyId) &&
-      (gameId ? featureGates.forGame(gameId) : featureGates.nextGame()).isOn('match_copies_2')
+      (gameId ? featureGates.forGame(gameId) : featureGates.nextGame()).isOn('match_copies_3')
     if (gameId && !images) {
       this.journal?.skipCopies()
     }

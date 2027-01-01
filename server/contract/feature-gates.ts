@@ -2,14 +2,16 @@
 // The page's first script loads this file, so it stays a plain list and imports nothing.
 
 export type Gate = {
+  /** Who decides its share, stops it and takes it out: a GitHub name. */
+  owner: string
   /** The last day it may be in the code (`2027-03-31`). Pull requests fail after it. */
   removeBy: string
 }
 
 export const GATES = {
   /** A resume loads a copy of the engine (docs/adr/024-copy-the-engine-beside-a-save.md). */
-  // The second name: open tabs of the first one copy in Firefox too, and go by the old share.
-  match_copies_2: { removeBy: '2027-03-31' },
+  // The third name: open tabs still know the first two and hold their faults, so those shares stay 0 for good.
+  match_copies_3: { owner: 'delebedev', removeBy: '2027-03-31' },
 } as const satisfies Record<string, Gate>
 export type GateName = keyof typeof GATES
 

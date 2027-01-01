@@ -20,7 +20,7 @@ const deal: Deal = {
 
 for (const scenario of ['gate stopped', 'copy interrupted', 'resume with copies']) {
   test(`host worker selection after a deck check: ${scenario}`, async () => {
-    const on = new GateAnswers<GateName>(new Map([['match_copies_2', { on: true, sent: 'on' }]]))
+    const on = new GateAnswers<GateName>(new Map([['match_copies_3', { on: true, sent: 'on' }]]))
     const next = spyOn(featureGates, 'nextGame').mockReturnValue(on)
     const resume = scenario !== 'gate stopped'
     const enabled = scenario === 'resume with copies'

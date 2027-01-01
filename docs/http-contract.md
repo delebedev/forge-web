@@ -84,7 +84,7 @@ Operator routes take the bearer token of the replay export and answer 404 withou
 ## Feature gates
 
 The share of browsers, 0 to 100, that has each [gated feature](feature-gates.md). Every answer below is the whole list, such as
-`{ "match_copies_2": 10 }`.
+`{ "match_copies_3": 10 }`.
 
 - `GET /api/gates` is public, reads no cookie and does no work beyond memory. It is `no-cache` with an `ETag`, so an unchanged list is
   a 304.
