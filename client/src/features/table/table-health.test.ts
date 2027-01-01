@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, jest, mock, spyOn, test } from 'bun:test
 import { GameHealthInputSchema } from '@contract/game-health'
 import {
   TABLE_CLOSE,
+  teamTable,
   type TableCloseReason,
   type TableSeat,
   type TableState,
@@ -46,7 +47,7 @@ class Socket {
     this.onmessage?.({ data: JSON.stringify({ type: 'table', table }) })
   }
   deal(game: number, format: TableState['format'] = 'constructed') {
-    const seats = format === 'commander-2hg' ? [HOST, GUEST, 3, 4] : [HOST, GUEST]
+    const seats = teamTable(format) ? [HOST, GUEST, 3, 4] : [HOST, GUEST]
     const players = seats.map((seat) => ({
       seat,
       person: seat === HOST || seat === GUEST,
@@ -598,6 +599,7 @@ test('a guest’s game counts in statistics at its first board, not again after 
 test.each([
   ['constructed', 'constructed'],
   ['commander-2hg', 'commander'],
+  ['commander-archenemy', 'commander'],
 ] as const)(
   'a %s table page sends each player’s own game and ordinary usage to statistics',
   async (format, gameType) => {
@@ -606,7 +608,7 @@ test.each([
     const events: [string, Record<string, unknown>][] = []
     const tableSetup = {
       format,
-      ...(format === 'commander-2hg'
+      ...(teamTable(format)
         ? {
             seats: [
               seat(HOST),
@@ -660,7 +662,7 @@ test.each([
     }
     const [host, guest] = [events[0]![1], events[5]![1]]
     expect([host['table_size'], guest['table_size']]).toEqual([
-      format === 'commander-2hg' ? 4 : 2,
+      teamTable(format) ? 4 : 2,
       undefined,
     ])
     expect(events[6]![1]).toEqual({ attempt_id: guest['attempt_id'] })

@@ -62,6 +62,7 @@ export class TableGuest {
       matchId,
       gameType: deckFormatFor(format),
       ...(format === 'commander-2hg' && { twoHeadedGiant: true }),
+      ...(format === 'commander-archenemy' && { archenemy: true }),
       attemptId,
       privateMatch: true,
       ...(counted ? {} : { tableRole: 'guest' as const }),

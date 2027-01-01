@@ -192,6 +192,7 @@ export function Lobby({
           <div>
             <span className={styles.kicker}>Private table · {FORMAT_NAMES[table.format]}</span>
             <h1>{title}</h1>
+            {table.format === 'commander-archenemy' && <p>3 vs 1 · 60 life per side</p>}
           </div>
           <div className={styles.actions}>
             {invite && (

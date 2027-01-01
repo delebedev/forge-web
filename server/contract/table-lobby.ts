@@ -1,10 +1,12 @@
 /** Shared lobby rules for host and relay tables. Only the caller talks to a connection. */
 import {
+  archenemySeat,
   computerName,
   playingSeats,
   seatsFor,
   startProblem,
   TABLE_SEATS,
+  teamTable,
   TableNameSchema,
   type CreateTable,
   type LastGame,
@@ -143,6 +145,10 @@ export function createLobby<Owner, Socket>(
 ): Lobby<LobbySeat<Owner, Socket>> {
   const seats = Array.from({ length: TABLE_SEATS }, (_, index): LobbySeat<Owner, Socket> => {
     const number = index + 1
+    if (archenemySeat(format, number)) {
+      const title = uniquePlayerName(new Set([name.toLowerCase()]), 'Archenemy')
+      return { number, ...blank('computer'), name: title }
+    }
     return { number, ...blank(number > seatsFor(format) ? 'closed' : 'open') }
   })
   Object.assign(seats[0]!, blank('person'), { owner, name })
@@ -222,7 +228,9 @@ function applyHost<S extends LobbySeat>(
       if (
         !lobby ||
         seat.kind === 'person' ||
-        (table.format === 'commander-2hg' && command.type === 'seat' && command.to === 'closed') ||
+        (command.type === 'seat' &&
+          (archenemySeat(table.format, command.seat) ||
+            (teamTable(table.format) && command.to === 'closed'))) ||
         seat.number > seatsFor(table.format) ||
         (table.format === 'draft' && command.type === 'computer')
       ) {
@@ -248,7 +256,7 @@ function applyHost<S extends LobbySeat>(
       const withGroup = command.groupStart !== undefined
       if (
         !lobby ||
-        (table.format === 'commander-2hg' &&
+        (teamTable(table.format) &&
           table.seats.some((s) => s.kind === 'closed' || s.kind === 'open')) ||
         (withGroup && command.groupStart !== table.groupStart) ||
         startProblem(publicSeats(table), withGroup) !== null
@@ -285,12 +293,13 @@ function applyHost<S extends LobbySeat>(
       }
       if (winner === null || winner === 'computers') {
         toLobby(table, { how: winner ?? 'draw', game })
-      } else if (table.format === 'commander-2hg') {
+      } else if (teamTable(table.format)) {
         if (winner !== 1 && winner !== 2) {
           return false
         }
-        const names = table.seats.slice(2 * (winner - 1), 2 * winner).map((s) => s.name)
-        toLobby(table, { how: 'won', game, name: names.join(' and ') })
+        const split = table.format === 'commander-archenemy' ? 3 : 2
+        const names = table.seats.slice(winner === 1 ? 0 : split, winner === 1 ? split : undefined)
+        toLobby(table, { how: 'won', game, name: names.map((s) => s.name).join(' and ') })
       } else if (seat) {
         toLobby(table, { how: 'won', game, name: seat.name ?? '' })
       } else {

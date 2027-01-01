@@ -61,6 +61,7 @@ export function GameSetupRoute() {
   const [format] = useState<'commander' | 'constructed'>(() =>
     query.get('format') === 'constructed' ? 'constructed' : 'commander',
   )
+  const teams = query.get('teams')
   const [playerDeck, setPlayerDeck] = useState<DeckDetail | null>(() => {
     const stored = rememberedDeck(STORAGE_KEY_GAME_PLAYER)
     return stored && commanderFormat(stored) === (format === 'commander')
@@ -172,13 +173,20 @@ export function GameSetupRoute() {
       )}
       <GameSetup
         initialGameType={format}
-        initialTeams={query.get('teams') === '2'}
-        initialFourPlayer={format === 'commander' && query.get('players') === '4'}
+        initialTable={
+          format !== 'commander' || query.get('players') !== '4'
+            ? 'duel'
+            : teams === 'archenemy'
+              ? 'archenemy'
+              : teams === '2'
+                ? 'teams'
+                : 'pod'
+        }
         onTableChange={(value) => {
           const next = new URL(window.location.href)
-          if (value === 'teams') {
+          if (value === 'teams' || value === 'archenemy') {
             next.searchParams.set('players', '4')
-            next.searchParams.set('teams', '2')
+            next.searchParams.set('teams', value === 'teams' ? '2' : 'archenemy')
           } else {
             next.searchParams.delete('teams')
             if (value === 'duel') {
