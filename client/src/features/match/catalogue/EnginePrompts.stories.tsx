@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { useState, type ReactElement } from 'react'
 import { expect, userEvent, waitFor, within } from 'storybook/test'
-import { ClientMessageType, ManaColor, OptionResponse } from '@engine/generated/gre'
+import { ActionType, ClientMessageType, ManaColor, OptionResponse } from '@engine/generated/gre'
 import type { SavedMessages } from '@engine/testing/saved-messages'
 import cardType from '@engine/testing/saved-messages/choose-card-type.json'
 import openColor from '@engine/testing/saved-messages/choose-color.json'
@@ -528,6 +528,49 @@ export const PaymentWithOnlyLandsLeft: Story = {
         ClientMessageType.CancelActionReq,
       ]),
     )
+  },
+}
+
+export const PaymentManaPicture: Story = {
+  render: () => {
+    const [match] = useState(() => {
+      const saved = structuredClone(waterbendLands) as unknown as SavedMessages
+      const req = saved.messages.at(-1)!.payCostsReq!
+      const source = req.paymentActions!.actions![0]!
+      const grpId = 200099111
+      const abilityGrpId = 300099111
+      saved.cards[grpId] = {
+        grpId,
+        name: 'Sol Ring',
+        manaCost: '{1}',
+        types: 'Artifact',
+        rulesText: '{T}: Add {C}{C}.',
+      }
+      for (const message of saved.messages) {
+        for (const object of message.gameStateMessage?.gameObjects ?? []) {
+          if (object.instanceId === source.instanceId) object.grpId = grpId
+        }
+      }
+      req.manaCost![0]!.count = 2
+      req.paymentActions!.actions = [
+        {
+          actionType: ActionType.MakePayment,
+          instanceId: source.instanceId,
+          grpId,
+          abilityGrpId: 384,
+          manaPaymentOptions: [{ mana: [{ manaId: 50003, color: ManaColor.Colorless, count: 1 }] }],
+        },
+        {
+          actionType: ActionType.ActivateMana,
+          instanceId: source.instanceId,
+          grpId,
+          abilityGrpId,
+          manaPaymentOptions: [{ mana: [{ manaId: 50000, color: ManaColor.Colorless, count: 2 }] }],
+        },
+      ]
+      return openSavedMatch(saved)
+    })
+    return <SavedMatchBoard match={match} />
   },
 }
 

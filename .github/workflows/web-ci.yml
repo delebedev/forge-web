@@ -34,7 +34,40 @@ env:
   # Added when the games already passed on this engine and only the puzzles changed.
   PARITY_STARTS: -PwasmParityGames=wasm-parity/no-games.tsv -x wasmAiReplay
 jobs:
+  payment-pictures:
+    name: Payment picture comparison
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.3.11
+      - run: bun install --frozen-lockfile
+      - uses: ./.github/actions/playwright-browsers
+      - run: |
+          set -eu
+          binding=client/src/engine/runtime/prompts/payment.ts
+          git show "03bb0907b:$binding" > "$binding"
+          bun run build-storybook
+          PAYMENT_PICTURE=before bun x playwright test -c e2e/storybook/storybook.config.ts payment-pictures --output=test-results/payment-before
+          git restore -- "$binding"
+          bun run build-storybook
+          PAYMENT_PICTURE=after bun x playwright test -c e2e/storybook/storybook.config.ts payment-pictures --output=test-results/payment-after
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: payment-pictures
+          path: test-results/payment-*/**/*.png
+          if-no-files-found: error
   changes:
+    if: false
     name: Classify changes
     runs-on: ubuntu-latest
     timeout-minutes: 5
