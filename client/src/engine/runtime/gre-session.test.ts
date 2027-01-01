@@ -2754,7 +2754,7 @@ describe('resuming a saved browser match', () => {
       const f = dying()
       const original = structuredClone(f.saved.saved)
       const given = (answer: GateAnswer) =>
-        new GateAnswers<GateName>(new Map([['match_copies_2', { on: false, sent: answer }]]))
+        new GateAnswers<GateName>(new Map([['match_copies_3', { on: false, sent: answer }]]))
       const gates = spyOn(featureGates, 'forGame').mockReturnValue(given('on'))
       spies.push(gates)
       await f.load()
@@ -2767,7 +2767,7 @@ describe('resuming a saved browser match', () => {
       expect(f.events()).toEqual([
         expect.objectContaining({
           outcome: 'unfinished',
-          gate: { gate_match_copies_2: 'on' },
+          gate: { gate_match_copies_3: 'on' },
           via: 'reload',
           reason: 'page-died',
           reopened: 0,
@@ -2778,7 +2778,7 @@ describe('resuming a saved browser match', () => {
           outcome: 'started',
           reopened: 1,
           pageDied: true,
-          gate: { gate_match_copies_2: 'off' },
+          gate: { gate_match_copies_3: 'off' },
         }),
       ])
       const third = await f.load()

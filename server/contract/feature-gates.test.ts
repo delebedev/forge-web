@@ -17,7 +17,7 @@ function faults(gates: Record<string, Gate>, today: string): string[] {
   ])
 }
 
-const gate = (removeBy: string): Gate => ({ removeBy })
+const gate = (removeBy: string): Gate => ({ owner: 'somebody', removeBy })
 
 test('a gate goes by its date, which is at most 90 days ahead', () => {
   const on = (removeBy: string, today = '2027-01-10') => faults({ example: gate(removeBy) }, today)

@@ -4,9 +4,12 @@ import {
   previousConstructedOpponent,
   rememberConstructedOpponent,
 } from '@shared/cards/previous-constructed-opponent'
+import { featureGates, GateAnswers } from '@shared/release/feature-gates'
+import type { GateName } from '@contract/feature-gates'
 import * as analyticsEvents from '@shared/observability/analytics'
 import { gameHealth } from './game-health'
 import { GameAnalytics } from './gre-game-analytics'
+import { countCopiesOver } from './match-copies'
 import { LiveMatchMarkers } from './browser-match-marker'
 import { fakeOrigin } from '../testing/live-match-origin'
 import { attemptVisibility } from './page-visibility'
@@ -301,6 +304,10 @@ it('each player at a table counts their own game once, and a guest who rejoins s
     spyOn(analyticsEvents, 'trackGameComplete'),
   ] as const
   const clock = spyOn(Date, 'now').mockReturnValue(1_000_000)
+  const on = new GateAnswers<GateName>(new Map([['match_copies_3', { on: true, sent: 'on' }]]))
+  const gate = spyOn(featureGates, 'forGame').mockImplementation((id) =>
+    id === 'stats-page-2' ? on : new GateAnswers(),
+  )
   try {
     const analytics = new GameAnalytics(new LiveMatchMarkers(fakeOrigin().page().marker))
     const join = (config: Partial<GreStartConfig>) => {
@@ -328,13 +335,21 @@ it('each player at a table counts their own game once, and a guest who rejoins s
 
     join({ tableRole: 'host', attemptId: 'page-2', additionalAiDecks: ['a', 'b'] })
     expect(events[0].mock.calls[1]![0]).toMatchObject({ tableRole: 'host', tableSize: 4 })
+    expect(events[1].mock.calls[0]![0].gate).toEqual({})
+    expect(events[1].mock.calls[1]![0].gate).toEqual({ gate_match_copies_3: 'on' })
+    expect(events[2].mock.calls[0]![0].copies).toEqual({})
+
+    // Only the host's page copies the engine, so only its game says how that went.
+    countCopiesOver('stats-page-2')
+    analytics.gameEnded(null, 12)
+    expect(events[2].mock.calls[1]![0].copies).toMatchObject({ copies: 0, copies_ended: 'earlier' })
 
     // A linked position, and a guest's game that began before this page loaded.
     join({ attemptId: 'page-3' })
     analytics.gameEnded(null, 1)
-    expect(events.map((event) => event.mock.calls.length)).toEqual([2, 2, 1])
+    expect(events.map((event) => event.mock.calls.length)).toEqual([2, 2, 2])
   } finally {
-    for (const spy of [...events, clock]) {
+    for (const spy of [...events, clock, gate]) {
       spy.mockRestore()
     }
   }

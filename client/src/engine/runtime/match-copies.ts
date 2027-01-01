@@ -134,12 +134,12 @@ export function copiesMatch(match?: GreStartConfig): boolean {
     return false
   }
   const answers = match ? featureGates.forGame(statsId(match)) : featureGates.nextGame()
-  return answers.isOn('match_copies_2')
+  return answers.isOn('match_copies_3')
 }
 
 /** What an event says of the gate this game started with. */
 export const copiesGate = (game: string | undefined) =>
-  featureGates.forGame(game).field('match_copies_2')
+  featureGates.forGame(game).field('match_copies_3')
 
 export const trackResume: typeof trackGameResume = (outcome, context, detail) =>
   trackGameResume(outcome, context, { gate: copiesGate(context.statsId), ...detail })
@@ -271,7 +271,7 @@ export class MatchCopier {
       }
       if (this.sentAt !== undefined) {
         count.waits++
-        count.waitMs += endedAt - this.sentAt
+        count.waitMs += endedAt - Math.max(this.sentAt, startedAt)
       }
       if ('refused' in copy) {
         count.refused++

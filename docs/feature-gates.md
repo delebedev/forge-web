@@ -60,8 +60,8 @@ while the page loads needs more care than a gate.
 Read the answer where the feature begins, not where the module loads:
 
 - **In a component:** `useGate('new_landing')`.
-- **Elsewhere on the page:** `featureGates.isOn('match_copies_2')`.
-- **In a game:** `featureGates.forGame(statsId).isOn('match_copies_2')`, once the start has passed the release check, and hand it
+- **Elsewhere on the page:** `featureGates.isOn('match_copies_3')`.
+- **In a game:** `featureGates.forGame(statsId).isOn('match_copies_3')`, once the start has passed the release check, and hand it
   to the engine with the start. It stays the same for the whole game. The engine's worker never asks by itself, and a deck check
   may have created the engine before the page heard of a stop: do not decide when the engine is created.
 
@@ -88,11 +88,13 @@ storage send no field. `late` is sent whenever the browser never had an answer, 
   feature that was stopped; the first failure still names it. `game.vanished` is sent by the next page, and brings the answer of the game
   that vanished, not its own.
 - Only the page that runs a game sends the field with its health messages. A table's guest sends none.
-- Friends' tables send no browser errors, and their three Umami events carry no gate. Their health messages carry the field.
+- Friends' tables send no browser errors. Their health messages carry the field, and so does the host's `game-first-action` for engine
+  copies. A host who resumes a table sends
+  the field only if that fails (`game.failed`). A table that keeps no game here, such as a draft duel, never carries it.
 - Nothing new about a person is recorded: a gate's name and one word.
 
 Add the field to an event only where the feature is met: `...featureGates.field('new_landing')`, or
-`...featureGates.forGame(statsId).field('match_copies_2')` for a game. Engine copies use `game-first-action` and `game-resume`. Never
+`...featureGates.forGame(statsId).field('match_copies_3')` for a game. Engine copies use `game-first-action` and `game-resume`. Never
 add it to every event. A page without an event for that moment uses the first one it already sends later.
 
 **Reading it.** This is a check that nothing broke, not a fair test of two versions.
@@ -106,30 +108,42 @@ add it to every event. A page without an event for that moment uses the first on
 
 ### Engine copies: what decides the share
 
-`match_copies_2` keeps [a copy of the engine](adr/024-copy-the-engine-beside-a-save.md) beside a saved game. A try goes to 10 first, then 50, then 100.
-Each step waits for 300 games and 50 returns with it, and at least two days. Compare `on` with `off` on the same release, and look at each
-`browser` by itself. Only computers get copies, and not in Firefox.
+`match_copies_3` keeps [a copy of the engine](adr/024-copy-the-engine-beside-a-save.md) beside a saved game, in every format and for the
+host of a friends' table. Only computers get copies, and not in Firefox: `on` and `off` are both counted among those browsers alone.
+It starts at 50, which gives the fastest fair comparison, and goes to 100 after at least 300 games and 50 returns with it, and two days.
 
-| Question                                         | Where                                                                                                          | Back to 0 when                                                                                                 |
-| ------------------------------------------------ | -------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| Did players come back, how fast, and from what?  | Umami `game-resume`: `resumed` against `failed`, `duration_ms`, `engine_copy` (`used`: from the copy)          | With 50 returns each, fewer `on` than `off` come back by 5 points or more                                      |
-| Do more games crash, or lose their page?         | Better Stack: `game.failed` with `phase=play`, and `game.vanished`, per `game.ready`, with `gate_match_copies_2` | `on` loses half as many again as `off`, with 10 lost games or more. In one browser or device too               |
-| Do copies kill the page or the engine?           | `copy_cut_short` in `game-resume`; `copies_ended` `page-died` or `engine-stopped` in `game-complete`           | 5 games, if that is more than 1 in 100                                                                         |
-| Does a copy fail to carry its match on?          | `engine_copy` in `game-resume`: `load-failed`, `replay-failed` or `timeout`                                    | More than 1 in 50 returns that had a copy, from 3 on. The game went on from its inputs, but the copy was wrong |
-| Are copies refused, or do they end early?        | `game-complete`: `copies_refused` with `copy_refusal`, `copies_ended`                                          | Never by itself: such a game plays on without them                                                             |
-| How long does the engine stand still?            | `game-complete`: `copy_longest_ms`, and `copy_ms` over `copies` and `copies_refused` for the mean              | The longest is over 3 seconds in more than 1 of 20 games                                                       |
+**Back to 0 at once** for either of these:
 
-`match_copies` was its first name, stopped on 31 December 2026 over the pause in Firefox. Its share stays 0 for the tabs that still know it.
-`match_copies_2` went back to 0 on 1 January 2027, when copied games lost their page more often: [what was found](adr/024-copy-the-engine-beside-a-save.md#tried-with-players).
-Its share stays 0 as well: tabs from those two days still hold the check that loses the page. The next try needs a new gate name, and the steps above are for that gate.
+| Question                             | Where                                                                                                                                                                                                                | Back to 0 when                                                                                                           |
+| ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| Did a game go on from a wrong board? | A player's report that we confirm. In Umami, a `match_id` whose `game-resume` was `resumed` with `engine_copy=used`, and later `failed` with a board or a decision that differs (`reason`) when replayed from inputs | One game                                                                                                                 |
+| Do copied games get lost more often? | Better Stack: `game.failed` with `phase=play`, and `game.vanished`, per `game.ready`, with `gate_match_copies_3`. Umami `game-resume`: `failed` against `resumed`, and `page_died` more than once on one device      | `on` loses half as many again as `off`, with 10 lost games or more, and chance is a poor explanation (3 standard errors) |
 
-One confirmed game that came back wrong and did not say so means 0 at once, whatever the numbers say. `game-complete` misses the
-games nobody finished, and of a game that was reloaded it knows only the last page.
+**Tables with friends are not in the lost-game rate.** A host's page that dies sends no `game.vanished`, and a table that comes back sends no
+`game-resume`, so its loss shows nowhere. Count solo games alone: leave out messages with `people` of 2 or more. A table of one person and computers
+sends `people: 1` too, so it stays in the rate and its lost pages are not seen. A table counts for the
+first question through a player's report only, and its copies show in `game-complete`.
+
+These say how well copies work, and never stop them by themselves:
+
+| Question                                  | Where                                                                                                                                                                           |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| How fast do players come back, from what? | `game-resume`: `duration_ms`, `engine_copy` (`used`: from the copy)                                                                                                             |
+| How often was a copy turned down?         | `engine_copy` in `game-resume`: `load-failed`, `replay-failed` (why: `copy_reason`) or `timeout`. The player got the right board from the inputs. Read each one: 2 of 29 before |
+| Do copies kill the page or the engine?    | `copy_cut_short` in `game-resume`; `copies_ended` `page-died` or `engine-stopped` in `game-complete`. Look closer from 5 games and 1 in 100                                     |
+| Are copies refused, or do they end early? | `game-complete`: `copies_refused` with `copy_refusal`, `copies_ended`                                                                                                           |
+| How long does the engine stand still?     | `game-complete`: `copy_longest_ms`, and `copy_ms` over `copies` and `copies_refused` for the mean                                                                               |
+
+`game-complete` misses the games nobody finished, and of a game that was reloaded it knows only the last page.
+
+**The earlier names stay at 0 for good.** Open tabs still know them and hold their faults, and a share would reach those tabs only.
+`match_copies` stopped on 31 December 2026 over the pause in Firefox. `match_copies_2` stopped on 1 January 2027, when copied games lost
+their page more often: [what was found](adr/024-copy-the-engine-beside-a-save.md#tried-with-players).
 
 ## Add a gate
 
 1. Add it to `GATES` in [feature-gates.ts](../server/contract/feature-gates.ts): a name in small letters and
-   underscores, up to 40, and `removeBy`, at most 90 days ahead. If only some browsers may have it, add its rule to `ALLOWED` in the
+   underscores, up to 40, its `owner`, who decides the share and takes it out, and `removeBy`, at most 90 days ahead. If only some browsers may have it, add its rule to `ALLOWED` in the
    client's [feature-gates.ts](../client/src/shared/release/feature-gates.ts).
 2. Read it where the feature begins. The code without the feature must stay complete.
 3. Add the field to the event where people meet the feature, and to [Analytics](analytics.md).
@@ -143,7 +157,7 @@ games nobody finished, and of a game that was reloaded it knows only the last pa
 `localStorage.removeItem` goes back to the pick.
 
 ```js
-localStorage.setItem('forge.gate.match_copies_2', 'on')
+localStorage.setItem('forge.gate.match_copies_3', 'on')
 ```
 
 **Change the share** with the operator token (`LEYLINE_WEB_REPLAY_OPERATOR_TOKEN`). The first command keeps it out of the shell's history. Each
@@ -154,9 +168,9 @@ read -rs TOKEN
 gate() { curl -sS --fail-with-body -K <(printf 'header = "Authorization: Bearer %s"' "$TOKEN") "https://<site>/api/operator/gates$1" "${@:2}"; }
 
 gate ''                                                                             # list them
-gate /match_copies_2 -X PUT -H 'Content-Type: application/json' -d '{"share":10}'     # 10 of 100 browsers
-gate /match_copies_2 -X PUT -H 'Content-Type: application/json' -d '{"share":0}'      # stop
-gate /match_copies_2 -X DELETE                                                        # take it out
+gate /match_copies_3 -X PUT -H 'Content-Type: application/json' -d '{"share":10}'     # 10 of 100 browsers
+gate /match_copies_3 -X PUT -H 'Content-Type: application/json' -d '{"share":0}'      # stop
+gate /match_copies_3 -X DELETE                                                        # take it out
 curl -sS "https://<site>/api/gates"                                                 # what pages get
 ```
 
@@ -165,7 +179,7 @@ curl -sS "https://<site>/api/gates"                                             
   then or at its next move. A running game finishes as it is. Taking the gate out or lowering the number is no stop.
 - **Check the name in the answer.** The server takes any well-formed name, also one that its own code does not know: a gate must stop
   for pages that are older or newer than the server. So a mistyped stop succeeds, and shows as a second gate.
-- **Bring a fixed version back:** give the gate a new name, such as `match_copies_2`. Old tabs still hold the
+- **Bring a fixed version back:** give the gate a new name, such as `match_copies_3`. Old tabs still hold the
   fault and do not know the new name, so they stay off. The new name also picks other browsers.
 
 A release, a restart and going back to an older release keep the shares. If the file `feature-gates.json` is damaged, a running server

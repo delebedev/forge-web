@@ -16,7 +16,7 @@ async function openWithGate(page: Page, answer: () => Promise<Record<string, num
   await page.route('**/server/contract/feature-gates.ts*', (route) =>
     route.fulfill({
       contentType: 'text/javascript',
-      body: `export const GATES = { example: { removeBy: '2099-01-01' } }
+      body: `export const GATES = { example: { owner: 'somebody', removeBy: '2099-01-01' } }
         export const GATE_ANSWERS = ['on', 'off', 'late']`,
     }),
   )

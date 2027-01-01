@@ -210,16 +210,43 @@ test("a copy that waited for the computer's turn is not a slow copy", async () =
     )
     // The copy is due, and the computer still plays: it takes 10 seconds.
     await Bun.sleep(400)
+    const meanwhile = journal.send({ seat: 3, bytes }, async () => undefined)
     clock.mockReturnValue(performance.now() + 10_000)
     turn.resolve(undefined)
-    await sent
+    await Promise.all([sent, meanwhile])
     for (let tries = 0; !db.checkpoint && tries < 200; tries++) {
       await Bun.sleep(5)
     }
     expect(db.checkpoint).toBeDefined()
     expect(copiesOver('table-waits')).toBe(false)
-    expect(copyFields('table-waits')).toMatchObject({ copies: 1, copy_longest_ms: 0 })
+    expect(copyFields('table-waits')).toMatchObject({
+      copies: 1,
+      copy_longest_ms: 0,
+      copy_wait_ms: 0,
+    })
   } finally {
     clock.mockRestore()
   }
+})
+
+test('an input sent while the engine is copied counts as a wait', async () => {
+  const copy = Promise.withResolvers<{ refused: string }>()
+  const begun = Promise.withResolvers<void>()
+  journal.enableCopies(
+    'table-sent',
+    () => 2,
+    () => {
+      begun.resolve()
+      return copy.promise
+    },
+  )
+  journal.frame(1, Uint8Array.of(1))
+  await begun.promise
+  const sent = journal.send({ seat: 3, bytes: Uint8Array.of(8) }, async () => 12)
+  await Bun.sleep(20)
+  copy.resolve({ refused: 'busy' })
+  expect(await sent).toBe(12)
+  const fields: { copy_waits?: number; copy_wait_ms?: number } = copyFields('table-sent')
+  expect(fields.copy_waits).toBe(1)
+  expect(fields.copy_wait_ms).toBeGreaterThan(0)
 })

@@ -4,7 +4,8 @@ import { mirrorDeck } from './choose-deck.ts'
 
 /** Drives a browser engine match: a seeded start, the advisor's plays, and the board settling. */
 
-export type GameStart = { format: 'Constructed' | 'Commander'; seed: number } | { puzzle: string }
+export type GameStart =
+  { format: 'Constructed' | 'Commander'; seed: number; teams?: boolean } | { puzzle: string }
 
 export async function pinSeed(page: Page, seed: number): Promise<void> {
   await page.addInitScript((value) => {
@@ -109,6 +110,9 @@ export async function startGame(
     if (game.format === 'Constructed') {
       await page.getByRole('button', { name: 'Boros Burn 60 cards' }).click()
       await mirrorDeck(page)
+    }
+    if (game.teams) {
+      await page.getByRole('button', { name: /^2 vs 2/ }).click()
     }
     await page.getByRole('button', { name: 'Start game', exact: true }).click()
   }
