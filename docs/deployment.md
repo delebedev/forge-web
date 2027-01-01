@@ -15,7 +15,7 @@ column is what the code says.
 | Account, sign-in, saved decks, draft and sealed runs | Kept                                                                                                | Kept                                        | Not tested                                                                                                            |
 | Recorded games the server confirmed                  | Kept                                                                                                | Kept                                        | [store.test.ts](../server/replays/store.test.ts)                                                                      |
 | A solo game in an open page                          | Goes on. It runs in the page                                                                        | Goes on                                     | Not tested                                                                                                            |
-| A solo game closed and opened again                  | Goes on for four days, [on the engine it began on](#a-saved-solo-game-and-a-new-engine)             | Goes on                                     | [resume.spec.ts](../e2e/engine/resume.spec.ts), with another engine live in between                                   |
+| A solo game closed and opened again                  | [Tries the original engine](#a-saved-solo-game-and-a-new-engine) while the save is valid             | Goes on                                     | [resume.spec.ts](../e2e/engine/resume.spec.ts), with another engine live in between                                   |
 | A solo draft with picks to make                      | Goes on, **but starts over once its page is reloaded onto a release that changed the card catalog** | Goes on                                     | [draft-store.test.ts](../client/src/features/limited/draft-store.test.ts)                                             |
 | A friends' table and its game                        | Paused, then goes on, if a server is back within two minutes                                        | Ended                                       | [friends.spec.ts](../e2e/engine/friends.spec.ts), [Table restart tests](../server/multiplayer/tables/restart.test.ts) |
 | A shared draft: people, picks and decks              | Paused, then goes on, if a server is back within two minutes                                        | Ended                                       | [Draft pod tests](../server/multiplayer/pods/relay.test.ts)                                                           |
@@ -54,16 +54,26 @@ the host can retry or stop the game and keep the lobby. A rematch loads the curr
 A release that changes no engine file keeps the engine's id
 ([browser-release-objects.test.ts](../browser-engine/tools/browser-release-objects.test.ts)), and a saved game resumes as after any reload.
 
-With another engine, a saved game finishes on the engine it began on, for four days after its last move: a reload, the offer on the setup page,
-the retry after a crash and Recover game all start that engine. The player may have to download it again (about 18 MB). Its bugs stay in that game; the next
-game runs on today's engine. This needs the files that [a host keeps for four days](#putting-a-new-build-live).
+After an engine update, [the page requests the original engine](../client/src/engine/runtime/game-releases.ts)
+on reload, on resume from the setup page, on retry after a crash and in Recover game. The player may have to
+download it again. The game keeps that engine's bugs too. The next game starts on today's engine.
+
+A [solo save](../client/src/engine/runtime/saved-match.ts) expires four days after its last update.
+The host [keeps each engine file](#putting-a-new-build-live) for four days after the last build that used it
+stopped being live. Playing on an older engine can therefore leave a valid save whose engine files are gone.
+
+Card and ability IDs belong to one catalog build. Adding a card or ability can renumber unchanged definitions.
+Saved answers and board checkpoints include those IDs, so [replay verification](../client/src/engine/worker/browser-match-recovery.ts)
+can reject a game even when its rules are unchanged. Keep the original engine available and preserve the checks.
+The same number can identify a different ability in the new catalog.
 
 [Engine copies](adr/024-copy-the-engine-beside-a-save.md), when they are on, go with their engine: the game's own engine loads them, another never does.
 
 If those files are gone, or that engine speaks another worker protocol than the page, the game **may not open again**:
 
-- Constructed and Commander games against the computer get one try on a new engine. Each replayed move restarts the one-minute timeout. The new engine plays the
-  saved answers again and has to arrive at the same board, choice and random numbers. A game in which the computer had to cut a search short is not tried.
+- Eligible solo Constructed and Commander saves get [one try on a new engine](../client/src/engine/runtime/cross-build-resume.ts).
+  Each replayed move restarts the one-minute timeout. The new engine replays the saved answers and must reach the same board, choice
+  and random numbers. A game in which the computer had to cut a search short is not tried.
 - Draft, sealed and puzzle games are refused. The run or the puzzle stays, and the game can be started again.
 - A refused game is not deleted: the player reads "This version can’t open your saved game".
 

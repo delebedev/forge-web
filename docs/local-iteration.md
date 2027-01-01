@@ -174,10 +174,14 @@ the telemetry check sends events to external sinks.
 
 Enabled in production without release-specific configuration. Set
 `VITE_CROSS_BUILD_SOLO_RESUME=off` at build time to disable it, or `=on` to
-enable it locally. Save a Constructed or Commander match on one engine,
-then serve another engine and reopen it on the same origin. A different
-engine must pass replay validation before it can take over; same-build
-resume and Recover game use their own existing replay checks.
+enable it locally. Save a solo Constructed or Commander game after answering
+a decision. Serve a different engine on the same origin. If the original
+engine is still available and compatible, [the page uses it](deployment.md#a-saved-solo-game-and-a-new-engine).
+
+To exercise the fallback, have the local server return HTTP 404 for
+`/browser-engine/releases/<saved-engine-id>.json` before reopening the save.
+A network error leaves the lookup retryable. Recover game uses its own replay
+checks and cannot start a cross-build trial.
 
 The trial requires a saved decision, visible board, RNG position and one
 bound answer at the end of the save. An absent AI-cut record or a nonempty
