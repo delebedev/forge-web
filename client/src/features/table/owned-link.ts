@@ -293,7 +293,9 @@ export class OwnedLink {
 
   private waited(
     outcome:
-      { result: 'failed' | 'left' } | { result: 'seated'; route: GuestRoute; in_game: boolean },
+      | { result: 'failed'; reason: Exclude<TableLinkEnd, 'left'> }
+      | { result: 'left' }
+      | { result: 'seated'; route: GuestRoute; in_game: boolean },
   ) {
     if (this.waiting) {
       const { at, ...seat } = this.waiting
@@ -365,7 +367,7 @@ export class OwnedLink {
   }
 
   private end(reason: TableLinkEnd) {
-    this.waited({ result: reason === 'left' ? 'left' : 'failed' })
+    this.waited(reason === 'left' ? { result: 'left' } : { result: 'failed', reason })
     if (this.guest && seatReleased(reason)) {
       forgetSeat(this.code, this.as, this.guest)
     }

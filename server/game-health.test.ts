@@ -106,6 +106,30 @@ test('a failure from a page of an older release, which names no browser, is stil
   expect(info).toHaveBeenCalledWith('Game failed', older)
 })
 
+test('a failed seat wait logs only a bounded reason, when present', async () => {
+  const post = serve()
+  const seat = {
+    ...BROWSER,
+    event: 'nearby.seat',
+    elapsed_ms: 1000,
+    purpose: 'join',
+    result: 'failed',
+  }
+  const messages = [seat, { ...seat, reason: 'full' }, { ...seat, reason: 'hostUnavailable' }]
+  for (const message of messages) {
+    expect(await post(message)).toBe(204)
+  }
+  for (const message of [
+    { ...seat, reason: 'anything from a close message' },
+    { ...seat, reason: 'left' },
+    { ...seat, result: 'seated', reason: 'full' },
+    { ...seat, result: 'left', reason: 'full' },
+  ]) {
+    expect(await post(message)).toBe(400)
+  }
+  expect(info.mock.calls).toEqual(messages.map((message) => ['Nearby seat', message]))
+})
+
 test('a game names its feature gates; one the server does not know is dropped, not the message', async () => {
   const gates: Record<string, Gate> = GATES
   gates['example'] = { removeBy: '2027-01-31' }
