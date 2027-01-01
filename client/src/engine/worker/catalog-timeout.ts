@@ -24,13 +24,18 @@ export class CatalogTimeout {
   private observed?: string
   private publish?: (play: Play) => void
   cancelSupported = false
+  unanswered?: number
 
   expire(
     worker: Worker | null,
     lastStage: BrowserFailureStage,
     detail: ReturnType<typeof commandDelay>,
   ): BrowserEngineFailure {
-    this.cancel(worker, detail.commandId)
+    if (detail.commandPhase === 'execution') {
+      this.unanswered = detail.commandId
+    } else {
+      this.cancel(worker, detail.commandId)
+    }
     return new BrowserEngineFailure('The browser catalog lookup did not answer in time.', {
       ...detail,
       category: 'catalog',

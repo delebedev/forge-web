@@ -80,7 +80,6 @@ let catalogReady = false
 let imagesReady = false
 // Nothing ran since then: only such an engine is what an image was taken against.
 let untouched = false
-let metadataError: string | null = null
 const metadata = new MetadataLane(answerMetadata)
 let commandQueue = Promise.resolve()
 let activeMatchId: string | null = null
@@ -227,9 +226,11 @@ function runtimeEvent(event: string, value: string) {
     return
   }
   if (event === 'error') {
-    commandError = value
-  } else if (event === 'metadata-error') {
-    metadataError = value
+    // The module's error callback does not name its command. When catalog work overlaps,
+    // only the call's own reply or trap can say which command failed.
+    if (!metadata.running) {
+      commandError = value
+    }
   } else if (event === 'ai-timeout') {
     // The match the engine was running, so the host never counts it for another one.
     report(event, { ...JSON.parse(value), matchId: startingMatchId ?? activeMatchId })
@@ -611,14 +612,16 @@ async function execute(data: CommandMessage): Promise<unknown> {
 
 /** Catalog work never owns or holds the gameplay lane, even once a gameplay command ends. */
 async function answerMetadata(data: CommandMessage, queueDurationMs: number) {
-  metadataError = null
   report('metadata-start', { id: data.id, queueDurationMs })
   try {
     report('reply', { id: data.id, result: await execute(data) })
   } catch (error) {
-    const message = metadataError ?? errorText(error)
+    const message = errorText(error)
     if (engine?.trapped()) {
       // Fatal even if the lookup timed out or the old match closed while it was running.
+      if (activeMatchId) {
+        report('match-error', JSON.stringify([activeMatchId, message]))
+      }
       report('runtime-trap', message)
       metadata.setReady(false)
     }

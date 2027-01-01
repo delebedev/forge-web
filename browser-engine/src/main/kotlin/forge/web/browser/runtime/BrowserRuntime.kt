@@ -92,14 +92,11 @@ object BrowserRuntime {
         data: String,
     ) = BrowserCallbacks.emit(event, data)
 
-    private inline fun guarded(
-        errorEvent: String = "error",
-        block: () -> String,
-    ): String =
+    private inline fun guarded(block: () -> String): String =
         try {
             block()
         } catch (error: Throwable) {
-            emit(errorEvent, error.stackTraceToString())
+            emit("error", error.stackTraceToString())
             ""
         }
 
@@ -361,7 +358,7 @@ object BrowserRuntime {
         }
 
     @JvmStatic
-    fun metadata(ids: String): String = guarded("metadata-error") { checkNotNull(cards).metadata(ids, printings) }
+    fun metadata(ids: String): String = guarded { checkNotNull(cards).metadata(ids, printings) }
 
     @JvmStatic
     fun decklist(

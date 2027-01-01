@@ -847,7 +847,7 @@ test('a metadata failure during a send keeps each engine error with its own comm
         })
       },
       metadata: async () => {
-        worker.emit('metadata-error', 'metadata stack')
+        worker.emit('error', 'metadata stack')
         return ''
       },
     },
@@ -857,7 +857,7 @@ test('a metadata failure during a send keeps each engine error with its own comm
   worker.send({ type: 'send', seat: 1, id: 3, payload: new Uint8Array([1]) })
   await started(worker, 3)
   worker.send({ type: 'metadata', id: 4, ids: [7] })
-  expect((await worker.settled(4))?.error).toBe('metadata stack')
+  expect((await worker.settled(4))?.error).toContain('Engine metadata failed')
   finish()
   expect((await worker.settled(3))?.error).toBe('send stack')
   worker.send({ type: 'send', seat: 1, id: 5, payload: new Uint8Array([2]) })
@@ -865,30 +865,69 @@ test('a metadata failure during a send keeps each engine error with its own comm
   expect((await worker.settled(5))?.error).toBeUndefined()
 })
 
-test('a metadata trap retires the module even after the old match closes', async () => {
-  let trap!: () => void
+test.each([false, true])(
+  'a metadata trap retires the module (old match closed=%s)',
+  async (closed) => {
+    let trap!: () => void
+    const worker = await wasmWorker({
+      engine: {
+        close: async () => 'true',
+        metadata: () =>
+          new Promise((_, reject) => {
+            trap = () => reject(new WebAssembly.RuntimeError('unreachable'))
+          }),
+      },
+    })
+    await worker.initialize()
+    worker.send({ type: 'start', id: 2, deck1: 'a', deck2: 'b', matchId: 'm' })
+    await worker.settled(2)
+    worker.send({ type: 'metadata', id: 3, ids: [7] })
+    if (closed) {
+      worker.send({ type: 'close', id: 4 })
+      expect(await worker.settled(4)).toMatchObject({ id: 4 })
+      expect((await worker.settled(4))?.error).toBeUndefined()
+    }
+    trap()
+    expect((await worker.settled(3))?.error).toContain('RuntimeError: unreachable')
+    expect(worker.events).toContainEqual(
+      expect.objectContaining({
+        event: 'runtime-trap',
+        data: expect.stringContaining('RuntimeError: unreachable'),
+      }),
+    )
+    // An older page understands match-error, not the worker-level event.
+    const matchError = worker.events.find(({ event }) => event === 'match-error')
+    if (closed) {
+      expect(matchError).toBeUndefined()
+    } else {
+      expect(matchError?.data).toContain('["m","RuntimeError: unreachable')
+    }
+  },
+)
+
+test('a snapshot refused during a lookup can be taken after it answers', async () => {
+  let answer!: () => void
   const worker = await wasmWorker({
     engine: {
+      holdClock: () => {},
+      keepImageBase: () => '',
+      saveImage: () => '',
       metadata: () =>
-        new Promise((_, reject) => {
-          trap = () => reject(new WebAssembly.RuntimeError('unreachable'))
+        new Promise<string>((resolve) => {
+          answer = () => resolve('{}')
         }),
-    },
+    } as FakeEngine,
   })
-  await worker.initialize()
-  worker.send({ type: 'start', id: 2, deck1: 'a', deck2: 'b', matchId: 'm' })
+  await worker.initialize({ images: true })
+  worker.send({ type: 'metadata', id: 2, ids: [7] })
+  worker.send({ type: 'save-image', id: 3 })
+  expect((await worker.settled(3))?.result).toEqual({
+    refused: 'The catalog is still answering a lookup',
+  })
+  answer()
   await worker.settled(2)
-  worker.send({ type: 'metadata', id: 3, ids: [7] })
-  worker.send({ type: 'close', id: 4 })
-  expect(await worker.settled(4)).toMatchObject({ id: 4 })
-  trap()
-  expect((await worker.settled(3))?.error).toContain('RuntimeError: unreachable')
-  expect(worker.events).toContainEqual(
-    expect.objectContaining({
-      event: 'runtime-trap',
-      data: expect.stringContaining('RuntimeError: unreachable'),
-    }),
-  )
+  worker.send({ type: 'save-image', id: 4 })
+  expect((await worker.settled(4))?.result).toHaveProperty('image')
 })
 
 test('a module that cannot answer a diagnostic reports it unavailable', async () => {

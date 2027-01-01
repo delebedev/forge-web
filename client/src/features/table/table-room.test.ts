@@ -71,6 +71,7 @@ class FakeEngine implements HostEngine {
   seed = 0
   releaseId = 'engine-build'
   refuse?: Error
+  failCatalog = false
   /** Work the engine has not finished; a test settles it. */
   detaching = Promise.resolve()
   checkDecklist = () => Promise.resolve({ ok: true }) as never
@@ -96,7 +97,9 @@ class FakeEngine implements HostEngine {
       source: new RemoteMatchSource(() => undefined) as never,
       guestCardMeta: (player, ids) => {
         this.calls.push('catalog ' + player + ' ' + ids.join(','))
-        return Promise.resolve(new Map())
+        return this.failCatalog
+          ? Promise.reject(new Error('Lookup timed out'))
+          : Promise.resolve(new Map())
       },
       receiveGuest: (player, bytes) => {
         this.calls.push(`receive ${player}`)
@@ -375,6 +378,54 @@ test('the host scopes a catalog request to the guest player even when the seat d
   await settle()
   expect(engine.calls).toEqual(['catalog 2 250000032'])
   expect(to(socket, 3).at(-1)).toEqual({ kind: 'cards', id: 1, cards: {} })
+})
+
+test('a failed guest lookup still returns a reply so the request can be retired', async () => {
+  const { socket, engine } = await hosting()
+  engine.failCatalog = true
+  socket.pass(3, { kind: 'catalog', id: 1, ids: [250_000_032] })
+  await settle()
+  expect(to(socket, 3).at(-1)).toEqual({ kind: 'cards', id: 1, cards: {}, unavailable: true })
+  engine.failCatalog = false
+  socket.pass(3, { kind: 'catalog', id: 2, ids: [250_000_032] })
+  await settle()
+  expect(to(socket, 3).at(-1)).toEqual({ kind: 'cards', id: 2, cards: {} })
+})
+
+test('the guest treats an unavailable reply as retryable, not an empty catalog result', async () => {
+  const connected = spyOn(greStore, 'connectSource')
+  try {
+    room = new TableRoom('g'.repeat(32))
+    room.open()
+    const socket = RelaySocket.opened[0]!
+    socket.say({ type: 'table', table: playing(3) })
+    socket.pass(1, {
+      kind: 'play',
+      game: 1,
+      player: 2,
+      format: 'commander',
+      matchId: 'browser-game',
+    })
+    const { fetchCardMeta } = connected.mock.calls[0]![1]
+    const failed = fetchCardMeta([250_000_032]).catch((error: unknown) => error)
+    const first = socket.packets.at(-1)!.packet
+    expect(first.kind).toBe('catalog')
+    if (first.kind !== 'catalog') {
+      throw new Error('No catalog request')
+    }
+    socket.pass(1, { kind: 'cards', id: first.id, cards: {}, unavailable: true })
+    expect(await failed).toBeInstanceOf(Error)
+
+    const retry = fetchCardMeta([250_000_032])
+    const last = socket.packets.at(-1)!.packet
+    if (last.kind !== 'catalog') {
+      throw new Error('No catalog request')
+    }
+    socket.pass(1, { kind: 'cards', id: last.id, cards: {} })
+    expect(await retry).toEqual(new Map())
+  } finally {
+    connected.mockRestore()
+  }
 })
 
 test('the host confirms only current attached answers, before engine work', async () => {

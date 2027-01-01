@@ -96,7 +96,10 @@ export class TableGuest {
             (id) => ({ kind: 'catalog', id, ids: page }),
             CATALOG_WAIT_MS,
           )
-          for (const [id, card] of answer ? parseGreCardMeta(answer) : []) {
+          if (answer == null) {
+            throw new Error('The host did not answer the card details request')
+          }
+          for (const [id, card] of parseGreCardMeta(answer)) {
             cards.set(id, card)
           }
         }
@@ -124,7 +127,7 @@ export class TableGuest {
         this.waiting.get(packet.id)?.(packet.result)
         break
       case 'cards':
-        this.waiting.get(packet.id)?.(packet.cards)
+        this.waiting.get(packet.id)?.(packet.unavailable ? null : packet.cards)
     }
   }
 

@@ -335,11 +335,16 @@ export class TableHost {
       }
       case 'catalog': {
         const guest = this.guests.get(seat)
-        if (!guest?.attached || !this.match) {
-          return
-        }
-        const cards = await this.match.guestCardMeta(guest.player, packet.ids)
-        this.send(seat, { kind: 'cards', id: packet.id, cards: Object.fromEntries(cards) })
+        const cards =
+          guest?.attached && this.match
+            ? await this.match.guestCardMeta(guest.player, packet.ids).catch(() => null)
+            : null
+        this.send(seat, {
+          kind: 'cards',
+          id: packet.id,
+          cards: cards ? Object.fromEntries(cards) : {},
+          ...(!cards && { unavailable: true }),
+        })
       }
     }
   }

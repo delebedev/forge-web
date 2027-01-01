@@ -2,7 +2,7 @@ import { fullControlOf } from '@engine/priority/priority-policy'
 import { TriggerOrder } from './trigger-order'
 import { AnnotationHistory } from './annotation-history'
 import { isOpeningHandRequest } from './prompts/opening-hand'
-import { noCardMeta } from './gre-card-meta'
+import { noCardMeta, retryCardMeta } from './gre-card-meta'
 import type { LiveMatchMarkers } from './browser-match-marker'
 import {
   MATCH_ENGINE_WORK,
@@ -789,7 +789,7 @@ export class GreStore {
     this.privateMatch = config.privateMatch === true
     const continued = recovered?.continued === true
     this.events.emit('sessionBegun', continued)
-    this.fetchCardMeta = config.fetchCardMeta
+    this.fetchCardMeta = retryCardMeta(config.fetchCardMeta, () => this.source === source)
     this.currentMatchId = this.matchId = this.wireMatchId = config.matchId
     this.spectatorMode = !source.canSend
     this.currentGameType = config.gameType ?? 'constructed'

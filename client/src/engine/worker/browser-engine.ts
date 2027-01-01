@@ -506,7 +506,10 @@ export class BrowserEngine implements BrowserMatchHost {
     aiCuts?: number[] | null,
     additionalAiDecks?: string[],
   ): Promise<BrowserMatch> {
-    await this.ready(this.matches >= this.policy.maxMatchesPerWorker)
+    await this.ready(
+      this.matches >= this.policy.maxMatchesPerWorker ||
+        this.catalogTimeout.unanswered !== undefined,
+    )
 
     this.currentSource?.stop()
     this.catalogTimeout.finish('unobserved')
@@ -728,6 +731,7 @@ export class BrowserEngine implements BrowserMatchHost {
     this.assetWait = undefined
     this.catalogTimeout.finish('unobserved')
     this.catalogTimeout.cancelSupported = false
+    this.catalogTimeout.unanswered = undefined
     this.stopHeartbeat()
     this.currentSource?.stop()
     this.currentSource = null
@@ -918,6 +922,9 @@ export class BrowserEngine implements BrowserMatchHost {
     this.onEvent(data)
     if (data.event === 'reply' && isRecord(data.data)) {
       const id = Number(data.data['id'])
+      if (id === this.catalogTimeout.unanswered) {
+        this.catalogTimeout.unanswered = undefined
+      }
       const operation = this.commands.operation(id)
       if (operation) {
         this.history.command(id, operation, data.data['error'] ? 'error' : 'reply')

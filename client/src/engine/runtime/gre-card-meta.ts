@@ -2,6 +2,26 @@ import { artworkFields } from '@shared/cards/card-artwork'
 import { isRecord } from '@engine/state/gre-records'
 import type { CardMeta } from '@engine/state/gre-view-types'
 
+const RETRY_DELAY_MS = 1_000
+
+/** Retry a transient failure once even if the player is still looking at the same decision. */
+export function retryCardMeta(
+  fetch: (ids: number[]) => Promise<Map<number, CardMeta>>,
+  current: () => boolean,
+) {
+  return async (ids: number[]) => {
+    try {
+      return await fetch(ids)
+    } catch (error) {
+      if (!current()) {
+        throw error
+      }
+      await new Promise<void>((resolve) => setTimeout(resolve, RETRY_DELAY_MS))
+      return current() ? fetch(ids) : new Map<number, CardMeta>()
+    }
+  }
+}
+
 /** Default for sources that carry no catalog, such as replays without embedded card metadata. */
 export async function noCardMeta(
   _grpIds: number[],

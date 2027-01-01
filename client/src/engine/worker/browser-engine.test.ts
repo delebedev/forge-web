@@ -1311,6 +1311,88 @@ describe('BrowserEngine', () => {
     }
   })
 
+  it('lets an older worker keep draining metadata even after the page stopped waiting for it', async () => {
+    const worker = new FakeWorker()
+    jest.useFakeTimers()
+    const engine = new BrowserEngine(
+      () => {},
+      () => worker as unknown as Worker,
+      {
+        commandTimeoutMs: 60,
+      },
+    )
+    try {
+      const match = await engine.createMatch('a', 'b', 42)
+      worker.emitCommandStart = worker.respond = false
+      const lookup = engine.fetchCardMeta([1]).catch((error: unknown) => error)
+      jest.advanceTimersByTime(50)
+      const next = engine.sendAndWait(match.source, new Uint8Array([1]))
+      jest.advanceTimersByTime(50)
+      expect(await lookup).toBeInstanceOf(BrowserEngineFailure)
+      const id = worker.commands.find((command) => command.type === 'metadata')!.id
+      worker.emit({ event: 'command-start', data: { id, type: 'metadata' }, at: 0 })
+      jest.advanceTimersByTime(40)
+      expect(engine.diagnostics().failed).toBe(false)
+      const reply = worker.commands.find((command) => command.type === 'send')!
+      worker.emit({ event: 'reply', data: { id: reply.id, result: 'true' }, at: 0 })
+      await next
+    } finally {
+      engine.dispose()
+      jest.useRealTimers()
+    }
+  })
+
+  it('reports a late module trap even though the lookup promise already expired', async () => {
+    const worker = new FakeWorker()
+    const engine = new BrowserEngine(
+      () => {},
+      () => worker as unknown as Worker,
+      {
+        commandTimeoutMs: 10,
+      },
+    )
+    try {
+      const match = await engine.createMatch('a', 'b', 42)
+      worker.holdMetadata = true
+      expect(await engine.fetchCardMeta([1]).catch((error: unknown) => error)).toBeInstanceOf(
+        BrowserEngineFailure,
+      )
+      worker.emit({ event: 'runtime-trap', data: 'RuntimeError: unreachable', at: 0 })
+      expect(match.source.interrupted.aborted).toBe(true)
+      await engine.failureCaptured()
+      expect(worker.terminated).toBe(true)
+    } finally {
+      engine.dispose()
+    }
+  })
+
+  it('replaces a permanently held catalog lane only at the next match', async () => {
+    const first = new FakeWorker()
+    const second = new FakeWorker()
+    const workers = [first, second]
+    const engine = new BrowserEngine(
+      () => {},
+      () => workers.shift() as unknown as Worker,
+      {
+        commandTimeoutMs: 10,
+      },
+    )
+    try {
+      const match = await engine.createMatch('a', 'b', 42)
+      first.holdMetadata = true
+      expect(await engine.fetchCardMeta([1]).catch((error: unknown) => error)).toBeInstanceOf(
+        BrowserEngineFailure,
+      )
+      await engine.sendAndWait(match.source, new Uint8Array([1]))
+      expect(first.terminated).toBe(false)
+      await engine.createMatch('a', 'b', 43)
+      expect(first.terminated).toBe(true)
+      expect(second.commands.some(({ type }) => type === 'start')).toBe(true)
+    } finally {
+      engine.dispose()
+    }
+  })
+
   it('game state progress does not replace a missing worker heartbeat', async () => {
     const worker = new FakeWorker()
     const engine = new BrowserEngine(
