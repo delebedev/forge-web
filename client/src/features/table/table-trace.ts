@@ -113,7 +113,8 @@ export class TableTrace {
   stop(via?: 'left' | 'pagehide') {
     this.cancel()
     if (this.state !== 'waiting') {
-      this.tell(via ?? (greStore.gameOver || greStore.viewerOut ? 'ended' : 'stopped'))
+      const ended = greStore.gameOver || (this.context.role === 'guest' && greStore.viewerOut)
+      this.tell(via ?? (ended ? 'ended' : 'stopped'))
     }
   }
 

@@ -69,8 +69,8 @@ function serve(limiter?: InMemoryRateLimiter) {
   )
   const server = Bun.serve({ hostname: '127.0.0.1', port: 0, routes, fetch: fallback })
   stop = () => void server.stop(true)
-  return async (body: unknown) => {
-    const response = await fetch(`http://127.0.0.1:${server.port}/api/game-health`, {
+  return async (body: unknown, path = '/api/game-health') => {
+    const response = await fetch(`http://127.0.0.1:${server.port}${path}`, {
       method: 'POST',
       body: typeof body === 'string' ? body : JSON.stringify(body),
     })
@@ -289,32 +289,42 @@ test('the state line has the free disk and what the host can still give out', ()
   expect(freeMemoryMb(join(directory, 'absent'))).toBeUndefined()
 })
 
+const TRACE = {
+  event: 'table.trace',
+  ...PAGE,
+  game_ref: 'a'.repeat(32),
+  page_ref: '01234567-89ab-4def-8123-456789abcdef',
+  role: 'guest',
+  seat: 2,
+  seats: 4,
+  people: 3,
+  seq: 4,
+  stage: 'returned',
+  route: 'direct',
+  turn: 12,
+  hidden: false,
+  elapsed_ms: 700,
+  peak_permanents: 46,
+  peak_tokens: 19,
+  max_wait_ms: 500,
+  samples: 5,
+  frame_delay_ms: 65,
+  recovery_ms: 320,
+}
+
 test('table observations log only bounded diagnostics and never count another start', async () => {
-  const post = serve()
-  const sample = {
-    event: 'table.trace',
-    ...PAGE,
-    game_ref: 'a'.repeat(32),
-    page_ref: '01234567-89ab-4def-8123-456789abcdef',
-    role: 'guest',
-    seat: 2,
-    seats: 4,
-    people: 3,
-    seq: 4,
-    stage: 'returned',
-    route: 'direct',
-    turn: 12,
-    hidden: false,
-    elapsed_ms: 700,
-    peak_permanents: 46,
-    peak_tokens: 19,
-    max_wait_ms: 500,
-    samples: 5,
-    frame_delay_ms: 65,
-    recovery_ms: 320,
-  }
-  expect(await post(sample)).toBe(204)
-  expect(info.mock.calls[0]?.[1]).toEqual(sample)
+  const players = new PlayerCounts(':memory:')
+  const server = testServer({ players })
+  stop = server.stop
+  const { cookie } = await server.signIn()
+  const post = async (body: unknown) =>
+    (await server.post('/api/table-trace', body, { Cookie: cookie })).status
+  info.mockClear()
+  expect(await post(TRACE)).toBe(204)
+  expect(info.mock.calls).toEqual([['Table observation', TRACE]])
+  expect(players.counts().day).toEqual({ registered: 0, guest: 0 })
+  expect(await post(READY)).toBe(400)
+  expect((await server.post('/api/game-health', TRACE)).status).toBe(400)
   for (const extra of [
     { game_ref: FAILED.match_id },
     { match_id: FAILED.match_id },
@@ -325,7 +335,17 @@ test('table observations log only bounded diagnostics and never count another st
     { stage: 'unknown' },
     { frame_delay_ms: -1 },
   ]) {
-    expect(await post({ ...sample, ...extra })).toBe(400)
+    expect(await post({ ...TRACE, ...extra })).toBe(400)
   }
   expect(info).toHaveBeenCalledTimes(1)
+})
+
+test('exhausting the trace allowance leaves game starts and failures available', async () => {
+  const post = serve()
+  for (let i = 0; i < 240; i++) {
+    expect(await post(TRACE, '/api/table-trace')).toBe(204)
+  }
+  expect(await post(TRACE, '/api/table-trace')).toBe(429)
+  expect(await post(READY)).toBe(204)
+  expect(await post(FAILED)).toBe(204)
 })

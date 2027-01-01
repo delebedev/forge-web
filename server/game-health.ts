@@ -43,7 +43,7 @@ const broke = (message: GameHealthMessage) =>
   message.event === 'game.failed' && !REFUSALS.some((reason) => reason === message.reason)
 
 /**
- * `POST /api/game-health`: writes a browser's health message as one log line, or nothing. A game
+ * Each health endpoint writes a browser's health message as one log line, or nothing. A game
  * that broke also says whose it was: `accountOf` reads the account from the session, never from the message.
  * A game that is ready counts its player, and the log line leaves out who that is.
  */
@@ -52,41 +52,43 @@ export function gameHealthRoutes(
   players?: Pick<PlayerCounts, 'seen'>,
   limiter = new InMemoryRateLimiter(),
 ): Routes {
+  // Select the budget before reading a body. A busy table cannot crowd out failures or starts.
+  const traces = new InMemoryRateLimiter()
+  const accept = (bucket: 'health' | 'trace') => async (ctx: Context) => {
+    const budget = bucket === 'trace' ? traces : limiter
+    const allowed = budget.check(
+      { key: `${bucket}:ip:${ctx.ip}`, limit: 240, windowMs: HOUR_MS },
+      { key: `${bucket}:global`, limit: 10_000, windowMs: HOUR_MS },
+    )
+    if (!allowed) {
+      return empty(429)
+    }
+    const body = await readBounded(ctx.req, MAX_HEALTH_BYTES)
+    if (!body) {
+      return empty(413)
+    }
+    const message = parse(body)
+    if (!message || (message.event === 'table.trace') !== (bucket === 'trace')) {
+      return empty(400)
+    }
+    if (message.event === 'game.ready') {
+      const { device_id: device, gates, ...line } = message
+      players?.seen(accountOf(ctx.req), device)
+      log.info(TITLES[message.event], { ...line, ...gateFields(gates) })
+      return empty(204)
+    }
+    const { gates, ...line } = { gates: undefined, ...message }
+    const account = broke(message) ? accountOf(ctx.req) : null
+    log.info(TITLES[message.event], {
+      ...line,
+      ...gateFields(gates),
+      ...(account !== null && { account_id: account }),
+    })
+    return empty(204)
+  }
   return {
-    '/api/game-health': {
-      POST: async (ctx) => {
-        // A table sends several reports per seat. A household or school can share an address.
-        const allowed = limiter.check(
-          { key: `health:ip:${ctx.ip}`, limit: 240, windowMs: HOUR_MS },
-          { key: 'health:global', limit: 10_000, windowMs: HOUR_MS },
-        )
-        if (!allowed) {
-          return empty(429)
-        }
-        const body = await readBounded(ctx.req, MAX_HEALTH_BYTES)
-        if (!body) {
-          return empty(413)
-        }
-        const message = parse(body)
-        if (!message) {
-          return empty(400)
-        }
-        if (message.event === 'game.ready') {
-          const { device_id: device, gates, ...line } = message
-          players?.seen(accountOf(ctx.req), device)
-          log.info(TITLES[message.event], { ...line, ...gateFields(gates) })
-          return empty(204)
-        }
-        const { gates, ...line } = { gates: undefined, ...message }
-        const account = broke(message) ? accountOf(ctx.req) : null
-        log.info(TITLES[message.event], {
-          ...line,
-          ...gateFields(gates),
-          ...(account !== null && { account_id: account }),
-        })
-        return empty(204)
-      },
-    },
+    '/api/game-health': { POST: accept('health') },
+    '/api/table-trace': { POST: accept('trace') },
   }
 }
 

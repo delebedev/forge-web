@@ -739,6 +739,23 @@ test('both real board sources share just the diagnostic game reference and a rem
   }
 })
 
+test('a knocked-out host losing the engine while others play reports a stop', async () => {
+  const trace = spyOn(reporting, 'sendGameHealth').mockImplementation(() => {})
+  try {
+    const crash = await hostPlaying()
+    Socket.last.say(table(HOST, 'playing'))
+    hand(HOST)
+    hand(HOST, PlayerStatus.Removed)
+    expect(greStore.viewerOut).toBe(true)
+    expect(greStore.gameOver).toBe(false)
+    crash()
+    await settle()
+    expect(trace.mock.calls.at(-1)?.[0]).toMatchObject({ role: 'host', stage: 'stopped' })
+  } finally {
+    trace.mockRestore()
+  }
+})
+
 test('one delayed frame is reported, while a pending sample is cancelled on exit', async () => {
   const trace = spyOn(reporting, 'sendGameHealth').mockImplementation(() => {})
   const raf = ['requestAnimationFrame', 'cancelAnimationFrame'] as const
@@ -761,12 +778,17 @@ test('one delayed frame is reported, while a pending sample is cancelled on exit
     callbacks.get(1)!(1850)
     callbacks.clear()
     fold(fullGameState(2, { turnInfo: { turnNumber: 2 } }))
+    clock.mockReturnValue(2_850)
+    callbacks.get(1)!(2850)
+    callbacks.clear()
+    fold(fullGameState(3, { turnInfo: { turnNumber: 3 } }))
     expect(callbacks.size).toBe(1)
     room.dispose()
     await settle()
     const lines = trace.mock.calls.map(([line]) => line)
     expect(lines).toHaveLength(3)
     expect(lines[1]).toMatchObject({ stage: 'stall', samples: 1, frame_delay_ms: 850 })
+    expect(lines[2]).toMatchObject({ stage: 'stopped', samples: 2, frame_delay_ms: 1000 })
     expect(callbacks.size).toBe(0)
   } finally {
     raf.forEach((key, i) => {

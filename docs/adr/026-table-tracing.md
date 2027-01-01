@@ -8,8 +8,9 @@ which seats saw the same interruption. Compare their observations for the lifeti
 Derive a diagnostic reference from the random match ID already delivered to each seat. Use the
 first 16 bytes of SHA-256 over UTF-8 `forge-table:` followed by the exact match ID, in lower-case
 hex. A restored game keeps its reference. A rematch has a fresh one. Each page makes a fresh
-reference for its participation and numbers its own observations. There is no wire change,
-new server dependency or tracing state in saves.
+reference for its participation and numbers its own observations. The game protocol
+and saves stay unchanged. Reporting to `/api/table-trace` has a separate rate limit
+from game outcomes. Play never depends on either endpoint.
 
 This deliberately lets an operator associate seats within one game and look up a reported
 match by deriving its reference. Treat the reference as pseudonymous. Keep it in short-lived

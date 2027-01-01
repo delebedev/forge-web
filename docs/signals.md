@@ -22,20 +22,28 @@ Take the first answer that fits:
 
 A signal goes to one place. Game start and ending, sign-ins, deck imports and unsupported browsers are
 the exception: Better Stack needs a total that shows a bad release, once per page load for the last
-two, and Umami needs one that shows how people get on over weeks, attempt by attempt for imports. Do not copy anything else to a second place.
+two, and Umami needs one that shows how people get on over weeks, attempt by attempt for imports. Table pages also
+report hiding, leaving and page closure to both. Umami counts page exits over time. A
+[table trace](#table-tracing) lets an operator compare the exits across one game’s seats.
+Keep the diagnostic references out of Umami.
 
 ## Rules for all of them
 
 - Play comes first. Send in the background, never in the path of a decision, never retry in a loop,
   and drop the message if sending fails.
 - One message for an outcome, not one for each step. A fault that repeats on a page is sent once.
-- A logged health message carries no account, device, visit, deck or address, with two exceptions.
+  The exception is `table.trace`. It records several milestones per page, including each
+  interruption and return, so a second lost connection remains visible.
+- A logged health message carries no account, device, visit, deck or address, with these exceptions.
   `game.failed` and `game.slow` may carry the stored game's id, so the game can be opened.
   `game.failed` may carry the browser's random id, so its player can be sent a letter about it, and
   the server adds the account from the session, never from the message. A refused start names neither
   browser nor account.
+  A healthy game’s `table.trace` can also be linked to a stored game. An operator who
+  knows its match ID can derive the same `game_ref` ([ADR 026](adr/026-table-tracing.md)).
+  Each page has a random `page_ref` for that game only.
 - `game.ready` brings the browser's random id only to count players. The server never logs it.
-- Field values come from a short fixed list or are numbers. No free text from the player.
+- Except for the fixed-shape identifiers above, fields use short lists or numbers. No free text from the player.
 - A [feature gate](feature-gates.md#what-we-record) goes on the messages that already mark the moment, only while it is
   being rolled out. It gets no message of its own.
 - Production traffic only. `traffic=smoke` is left out of health messages and tagged everywhere else.
@@ -45,7 +53,7 @@ two, and Umami needs one that shows how people get on over weeks, attempt by att
 
 - **Browser errors:** `client/src/shared/observability/reporting.ts`, through our own `/api/errors`.
 - **Browser health messages:** `client/src/engine/runtime/game-health.ts`, through our own
-  `/api/game-health` into the server log, which is passed on to Better Stack. Better Stack's own
+  `/api/game-health` and `/api/table-trace` into the server log, which is passed on to Better Stack. Better Stack's own
   browser script stays out: it records clicks and page views.
 - **Server:** `server/platform/log.ts`. Free disk, free memory, new accounts and players:
   `server/game-health.ts`, every five minutes. Sign-in: `server/auth/web-auth.ts`.
@@ -219,6 +227,7 @@ times only approximate the order across devices.
   exits. `stopped` is other teardown and does not say the game crashed. The counts for
   permanents, tokens and waits are peaks from the local board when available.
 
-A trace is best effort on the same production-only path as game health. A table with
+A trace is best effort and production only. Its endpoint has separate hourly limits
+per address and globally, so interruptions cannot crowd out game failures. A table with
 no internet can play without sending anything. Keep the original game and page loss
 counters for rates, including solo games.
