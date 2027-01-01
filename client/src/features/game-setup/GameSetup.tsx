@@ -350,7 +350,7 @@ export function GameSetup({
                     duel: 'Duel',
                     pod: 'Four players',
                     teams: <PreviewLabel>2 vs 2</PreviewLabel>,
-                    archenemy: <PreviewLabel>Archenemy</PreviewLabel>,
+                    archenemy: <PreviewLabel>Archenemy · 3 vs 1</PreviewLabel>,
                   }}
                   onChange={(value) => {
                     trackSetupAction('change-table', {
@@ -467,7 +467,7 @@ export function GameSetup({
                 className={styles.friends}
                 href={'/play/friends?format=' + matchFormat}
               >
-                Play with a friend
+                {archenemy ? 'Invite friends' : 'Play with a friend'}
               </a>
             )}
           </div>
