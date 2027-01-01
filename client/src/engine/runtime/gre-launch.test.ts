@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it } from 'bun:test'
+import { gameFormat } from './start'
 import type { DeckDetail } from '@shared/api/contracts'
 import { DEFAULT_GRE_OPPONENT_DECK, DEFAULT_GRE_PLAYER_DECK } from './gre-match'
 import {
@@ -48,6 +49,23 @@ it('a remembered pasted deck loses the name older versions kept in its id', () =
 })
 
 describe('gameSetupToGreStartConfig', () => {
+  it('launches solo Archenemy with the other three decks', () => {
+    const config = gameSetupToGreStartConfig(
+      {
+        gameType: 'commander',
+        mode: 'play',
+        archenemy: true,
+        deckList: '1 Krenko, Mob Boss',
+        opponentDeckList: '1 Giada, Font of Hope',
+        additionalAiDecks: ['1 Teval, the Balanced Scale', '1 Vivi Ornitier'],
+      },
+      null,
+    )
+    expect(config.archenemy).toBe(true)
+    expect(config.additionalAiDecks).toEqual(['1 Teval, the Balanced Scale', '1 Vivi Ornitier'])
+    expect(gameFormat('commander', config)).toBe('commander-archenemy')
+  })
+
   it('preserves a fixed seed for local starts', () => {
     expect(
       gameSetupToGreStartConfig(

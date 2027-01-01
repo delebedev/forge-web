@@ -236,14 +236,20 @@ export class GameLog {
   }
 
   *schemeIds() {
-    for (const item of this.schemes) yield item.grpId
+    for (const item of this.schemes) {
+      yield item.grpId
+    }
   }
 
   lastScheme(meta: ReadonlyMap<number, Partial<CardMeta>>, throughStateId = this.latestStateId) {
     let index = this.schemes.length - 1
-    while (index >= 0 && this.schemes[index]!.stateId > throughStateId) index--
+    while (index >= 0 && this.schemes[index]!.stateId > throughStateId) {
+      index--
+    }
     const item = this.schemes[index]
-    if (!item) return undefined
+    if (!item) {
+      return undefined
+    }
     const card = meta.get(item.grpId)
     return { name: card?.name ?? 'Scheme', rules: card?.rulesText ?? undefined }
   }
