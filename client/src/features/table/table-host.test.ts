@@ -87,3 +87,26 @@ for (const scenario of ['gate stopped', 'copy interrupted', 'resume with copies'
     }
   })
 }
+
+for (const code of ['a'.repeat(40), undefined]) {
+  test(`a table ${code ? 'whose game is kept here' : 'without a code'} ${code ? 'meets' : 'never meets'} the gate`, async () => {
+    const start = spyOn(featureGates, 'startGame').mockImplementation(() => {})
+    const open = spyOn(HostJournal, 'open').mockRejectedValue(new Error('Stop here'))
+    const host = new TableHost(
+      () => {},
+      () => {},
+      () => {
+        throw new Error('Stop here')
+      },
+      code,
+    )
+    try {
+      await host.start(deal, 'match', 'current')
+      expect(start.mock.calls).toEqual([[code && 'stats-current']])
+    } finally {
+      host.dispose()
+      start.mockRestore()
+      open.mockRestore()
+    }
+  })
+}

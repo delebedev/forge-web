@@ -89,7 +89,8 @@ storage send no field. `late` is sent whenever the browser never had an answer, 
   that vanished, not its own.
 - Only the page that runs a game sends the field with its health messages. A table's guest sends none.
 - Friends' tables send no browser errors. Their health messages carry the field, and so does the host's `game-first-action` for engine
-  copies. A host who resumes a table sends neither.
+  copies. A host who resumes a table sends
+  the field only if that fails (`game.failed`). A table that keeps no game here, such as a draft duel, never carries it.
 - Nothing new about a person is recorded: a gate's name and one word.
 
 Add the field to an event only where the feature is met: `...featureGates.field('new_landing')`, or
@@ -117,6 +118,10 @@ It starts at 50, which gives the fastest fair comparison, and goes to 100 after 
 | ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
 | Did a game go on from a wrong board? | A player's report that we confirm. In Umami, a `match_id` whose `game-resume` was `resumed` with `engine_copy=used`, and later `failed` with a board or a decision that differs (`reason`) when replayed from inputs | One game                                                                                                                 |
 | Do copied games get lost more often? | Better Stack: `game.failed` with `phase=play`, and `game.vanished`, per `game.ready`, with `gate_match_copies_3`. Umami `game-resume`: `failed` against `resumed`, and `page_died` more than once on one device      | `on` loses half as many again as `off`, with 10 lost games or more, and chance is a poor explanation (3 standard errors) |
+
+**Friends' tables are not in the lost-game rate.** A host's page that dies sends no `game.vanished`, and a table that comes back sends no
+`game-resume`, so its loss shows nowhere. Count solo games alone: leave out messages with `people` of 2 or more. A table counts for the
+first question through a player's report only, and its copies show in `game-complete`.
 
 These say how well copies work, and never stop them by themselves:
 

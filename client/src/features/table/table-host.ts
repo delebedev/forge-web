@@ -138,7 +138,8 @@ export class TableHost {
     const seatOf = new Map([...guests].map(([seat, { player }]) => [player, seat]))
     // Without a wait: the lobby has asked (`TableRoom.hear`), and people are waiting for the deal.
     const gameId = statsId({ attemptId })!
-    featureGates.startGame(gameId)
+    // Without a code nothing of the game is kept here, so it meets no gate.
+    featureGates.startGame(this.code ? gameId : undefined)
     const decks = players.map(({ deck }) => deck.list)
     let seed = crypto.getRandomValues(new Int32Array(1))[0]! & 0x7fffffff
     gameHealth.engineAsked()
