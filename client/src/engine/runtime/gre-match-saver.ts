@@ -139,7 +139,7 @@ export class GreMatchSaver implements Required<
   private answer: { bytes: Uint8Array; checkpoint: SavedCheckpoint } | null = null
   private readonly requests = new Map<number, GREToClientMessage>()
   private writes: Promise<void> = Promise.resolve()
-  /** While it is set, storage may hold a copy of this match. */
+  /** Takes new copies. A recovered game may keep an image without starting a copier. */
   private copier: MatchCopier | null = null
   /** Aborts the copy being written, so that a move never waits for one. */
   private copyWrite: AbortController | null = null

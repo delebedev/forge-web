@@ -321,6 +321,7 @@ describe('a copy beside the moves', () => {
     await saver.settled()
     expect((await storage.load())?.inputs).toEqual([input])
     expect(storage.copy).toBeNull()
+    expect(await isSaveShort(storage, config.attemptId)).toBe(false)
     expect(copies.copyLoadBlocked('stats-attempt-1')).toBe(true)
   })
 

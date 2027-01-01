@@ -299,6 +299,25 @@ it('compares input bytes, not just metadata and length, before promoting', async
   expect(await saved.load()).toEqual({ ...original, inputs: [bytes(2)] })
 })
 
+it.each([true, false])('moves the IndexedDB copy only when requested (%s)', async (keepCopy) => {
+  const start = meta('a')
+  start.config.engineBuild = 'engine'
+  await saved.begin(start, [bytes(1)])
+  const original = (await saved.load())!
+  const copy = { engineBuild: 'engine', image: bytes(2), tape: bytes(3), random: 4 }
+  await saved.saveCopy('a', copy)
+  const destination = {
+    ...original,
+    attemptId: 'b',
+    config: { ...start.config, attemptId: 'b' },
+    inputs: [bytes(1), bytes(5)],
+  }
+  await saved.promote(original, destination, new AbortController().signal, keepCopy)
+  expect(await saved.load()).toEqual(destination)
+  expect(await saved.loadCopy('a')).toBeNull()
+  expect(await saved.loadCopy('b')).toEqual(keepCopy ? copy : null)
+})
+
 it('the existing attempt-id-only writer cannot touch the promoted save', async () => {
   await saved.begin(meta('a'), [bytes(1)])
   const original = (await saved.load())!
