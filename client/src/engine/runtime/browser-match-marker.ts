@@ -6,6 +6,7 @@ import {
   type BrowserAnalyticsContext,
   type MatchNoteFacts,
   type MatchPageFacts,
+  type TableRole,
 } from '@shared/observability/analytics'
 import type { GateAnswer } from '@contract/feature-gates'
 import { localStore } from '@shared/browser-storage'
@@ -26,6 +27,8 @@ const PING_MS = 1_500
 const NOTE_WINDOW_MS = 1_000
 const MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000
 const MAX_COUNT = 1_000_000
+// Keep table validation (and its schema runtime) out of the startup module.
+const MAX_TABLE_SIZE = 4
 
 type MatchNote = MatchPageFacts & MatchNoteFacts & { writtenAt: number }
 type NoteSource = {
@@ -87,6 +90,12 @@ export type LiveMatchMarker = {
   engineBuild?: string
   frontendBuild?: string
   deckId?: string
+  tableRole?: TableRole
+  tableSize?: number
+  /** This host already holds the browser's owned-table lock. Not a lock name or seat identifier. */
+  ownedHost?: true
+  /** A table link was accepted again on this page; a prior page cannot still own that link. */
+  reclaimedAt?: number
   /** The match's feature gates: the page that finds the marker may answer otherwise. */
   gates?: Record<string, GateAnswer>
   /** Epoch milliseconds when the match started. */
@@ -102,7 +111,7 @@ export type LostCause = 'reload' | 'discarded' | 'restored' | 'closed'
 type MarkerStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> & {
   keys(prefix: string): string[]
 }
-type MarkerMessage = { type: 'ping' | 'alive'; attemptIds: string[] }
+type MarkerMessage = { type: 'ping' | 'alive'; attemptIds: string[]; soloOnly?: true }
 
 /** The page facts the marker reads and writes; the browser window by default. */
 export type MarkerPage = {
@@ -162,6 +171,9 @@ function validMarker(value: unknown): value is LiveMatchMarker {
     typeof marker.attemptId === 'string' &&
     typeof marker.matchId === 'string' &&
     typeof marker.gameType === 'string' &&
+    (marker.tableRole === undefined ||
+      marker.tableRole === 'host' ||
+      marker.tableRole === 'guest') &&
     Number.isFinite(marker.startedAt)
   )
 }
@@ -183,7 +195,12 @@ export class LiveMatchMarkers {
     this.visibility = visibility
     page.channel?.listen((message) => {
       const id = this.live?.attemptId
-      if (id && message.type === 'ping' && message.attemptIds.includes(id)) {
+      if (
+        id &&
+        message.type === 'ping' &&
+        (!message.soloOnly || !this.live?.tableRole) &&
+        message.attemptIds.includes(id)
+      ) {
         page.channel?.post({ type: 'alive', attemptIds: [id] })
       }
     })
@@ -308,15 +325,36 @@ export class LiveMatchMarkers {
    */
   clear(attemptId: string | undefined): void {
     if (attemptId && this.live?.attemptId === attemptId) {
-      this.live = undefined
-      clearTimeout(this.noteTimer)
-      this.noteTimer = undefined
-      this.stopNote?.()
-      this.stopNote = undefined
-      this.noteSource = undefined
-      this.zoomed = false
+      this.detach()
       this.remove(attemptId)
     }
+  }
+
+  /** A table closes its transport on pagehide, even if the browser caches the document. */
+  leavePage(attemptId: string): void {
+    if (this.live?.attemptId === attemptId) {
+      if (!this.live.gone) {
+        this.markGone(true)
+      }
+      this.detach()
+    }
+  }
+
+  tableLinkReclaimed(attemptId: string): void {
+    if (this.live?.attemptId === attemptId && this.live.tableRole) {
+      this.live.reclaimedAt = this.page.now()
+      this.refreshNote()
+    }
+  }
+
+  private detach(): void {
+    this.live = undefined
+    clearTimeout(this.noteTimer)
+    this.noteTimer = undefined
+    this.stopNote?.()
+    this.stopNote = undefined
+    this.noteSource = undefined
+    this.zoomed = false
   }
 
   /** The page that ran the match went away without a `pagehide`: the browser killed it. */
@@ -324,7 +362,9 @@ export class LiveMatchMarkers {
     return (
       this.died.has(attemptId) ||
       (this.live?.attemptId !== attemptId &&
-        this.read().some((marker) => marker.attemptId === attemptId && !marker.gone))
+        this.read().some(
+          (marker) => !marker.tableRole && marker.attemptId === attemptId && !marker.gone,
+        ))
     )
   }
 
@@ -351,7 +391,7 @@ export class LiveMatchMarkers {
     channel.listen((message) => {
       alive ||= message.type === 'alive' && message.attemptIds.includes(attemptId)
     })
-    channel.post({ type: 'ping', attemptIds: [attemptId] })
+    channel.post({ type: 'ping', attemptIds: [attemptId], soloOnly: true })
     await this.page.wait(PING_MS)
     return alive
   }
@@ -365,6 +405,7 @@ export class LiveMatchMarkers {
     arrival: PageArrival,
     currentEngineBuild: () => Promise<string | undefined>,
     canJudgeSave?: (writer?: string) => Promise<boolean>,
+    noLocalTableHost?: () => Promise<boolean>,
   ): Promise<void> {
     const arrivalAt = this.page.now()
     let found = this.read().filter((marker) => this.live?.attemptId !== marker.attemptId)
@@ -382,7 +423,9 @@ export class LiveMatchMarkers {
           writers.has(marker.attemptId) && writers.get(marker.attemptId) === marker.frontendBuild,
       )
     }
-    const unclaimed = found.filter((marker) => !marker.gone).map((marker) => marker.attemptId)
+    const unclaimed = found
+      .filter((marker) => !marker.tableRole && !marker.gone)
+      .map((marker) => marker.attemptId)
     const claimed = new Set<string>()
     if (unclaimed.length > 0 && this.page.channel) {
       this.page.channel.listen((message) => {
@@ -393,12 +436,28 @@ export class LiveMatchMarkers {
       this.page.channel.post({ type: 'ping', attemptIds: unclaimed })
       await this.page.wait(PING_MS)
     }
+    const hostAbsent =
+      found.some(({ tableRole, ownedHost }) => tableRole === 'host' && ownedHost === true) &&
+      (await noLocalTableHost?.().catch(() => false))
     const stored = new Map(this.read().map((marker) => [marker.attemptId, marker]))
+    for (const marker of stored.values()) {
+      if (
+        marker.tableRole &&
+        !marker.gone &&
+        marker.attemptId !== this.live?.attemptId &&
+        arrivalAt - marker.startedAt > MAX_AGE_MS
+      ) {
+        this.remove(marker.attemptId)
+        stored.delete(marker.attemptId)
+      }
+    }
     const lost = found.flatMap((marker) => {
       const current = stored.get(marker.attemptId)
       return current?.startedAt === marker.startedAt &&
         current.gone === marker.gone &&
         !claimed.has(marker.attemptId) &&
+        (!current.tableRole ||
+          (noLocalTableHost && tablePageGone(current, stored, hostAbsent === true))) &&
         this.live?.attemptId !== marker.attemptId
         ? [current]
         : []
@@ -406,8 +465,8 @@ export class LiveMatchMarkers {
     if (lost.length === 0) {
       return
     }
-    for (const { attemptId, gone } of lost) {
-      if (!gone) {
+    for (const { attemptId, gone, tableRole } of lost) {
+      if (!gone && !tableRole) {
         this.died.add(attemptId)
       }
       this.remove(attemptId)
@@ -421,20 +480,27 @@ export class LiveMatchMarkers {
         statsId: marker.statsId ?? statsId(marker),
         gameType: marker.gameType,
         ...(marker.format ? { format: marker.format } : {}),
-        ...(marker.deckId ? { deckId: marker.deckId } : {}),
+        ...(!marker.tableRole && marker.deckId ? { deckId: marker.deckId } : {}),
+        ...(marker.tableRole ? { tableRole: marker.tableRole } : {}),
+        ...(marker.tableRole &&
+        Number.isInteger(marker.tableSize) &&
+        marker.tableSize! >= 2 &&
+        marker.tableSize! <= MAX_TABLE_SIZE
+          ? { tableSize: marker.tableSize }
+          : {}),
         ...(marker.frontendBuild ? { frontendBuild: marker.frontendBuild } : {}),
         ...(marker.engineBuild ? { engineBuild: marker.engineBuild } : {}),
       }
-      const cause = lostCause(marker, arrival)
+      const cause = marker.tableRole ? undefined : lostCause(marker, arrival)
       // Another tab's page may only be frozen, and says nothing either.
-      if (!marker.gone && cause !== 'closed') {
+      if (!marker.gone && cause && cause !== 'closed') {
         // Every page load runs this module, and few have something to tell.
         void import('./game-health').then(({ gameHealth }) =>
           gameHealth.vanished(marker.format ?? marker.gameType, marker.gates),
         )
       }
       trackBrowserLifecycle('lost', context, {
-        cause,
+        ...(cause && { cause }),
         pagehide: marker.gone === true,
         ...lostNote(marker.note, arrivalAt),
         ageMs: Math.max(0, Math.round(this.page.now() - marker.startedAt)),
@@ -444,6 +510,29 @@ export class LiveMatchMarkers {
       })
     }
   }
+}
+
+function tablePageGone(
+  marker: LiveMatchMarker,
+  stored: Map<string, LiveMatchMarker>,
+  hostAbsent: boolean,
+): boolean {
+  if (marker.tableRole === 'host' && marker.ownedHost === true) {
+    // The native lock covers all owned hosts, including a frozen page and a restored one.
+    return hostAbsent
+  }
+  // A silent guest may still hold the seat. An older marker does not veto a known newer close.
+  return (
+    marker.gone === true &&
+    ![...stored.values()].some(
+      (other) =>
+        other.attemptId !== marker.attemptId &&
+        other.matchId === marker.matchId &&
+        other.tableRole === marker.tableRole &&
+        !other.gone &&
+        (other.reclaimedAt ?? other.startedAt) >= (marker.reclaimedAt ?? marker.startedAt),
+    )
+  )
 }
 
 export function lostCause(marker: LiveMatchMarker, arrival: PageArrival): LostCause {

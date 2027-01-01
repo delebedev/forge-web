@@ -33,7 +33,8 @@ in a table document keep build metadata, static script locations with their sour
 and allowlisted API diagnostics. Error text and breadcrumbs stay in the browser. Table engine
 crashes and frame failures handled by the game remain outside browser error reporting. A linked
 position at `/play/position` stays outside these reports for the lifetime of its document.
-Private games leave no saved solo match marker.
+Each table page leaves its own loss note. It is never a saved solo match or a
+resume offer, and never contains an invite, a seat credential, a name, or error text.
 
 A game at a table (`/play/table`, a draft pod's duel included) is stored once, by the host's page, where the whole
 game runs. The file holds the seed, every deck and every person's answers, so it runs the game again, and `people`
@@ -268,16 +269,20 @@ Count impressions separately from distinct players. A visible message cannot pro
 
 Every player's page, guests included, sends `game-start`, `game-first-action` and `game-complete` for its own
 game, with `table_role` `host` or `guest`, and `turn-10`, whose `game-start` has the role. Count games without
-`guest`: the host's stands for the game. Count players with both. Leave `table_role` out of solo figures: a
-table sends no launch or board-weight event.
+`guest`: the host's stands for the game. Count players with both. Tables also send lifecycle
+`page-exit`, `left`, and `lost` when the page loss can be established. Exclude events with
+`table_role` from solo figures. Solo events still omit the field.
 
 - `match_id` is made by each page alone, so the events of two players at one table share no id. No event says
   which table it was, who else played, or the stored game's id.
-- `table_size` comes only from the host, whose page knows it. No deck is sent.
+- For `game-start`, `table_size` comes only from the host. For lifecycle notes, each page
+  sends it when it knows the number of players, including computers. No deck is sent.
 - `game-complete` is sent once per player: at the end, or when that player is out while others play on.
 - A guest's game counts at its first board. The browser remembers its latest seat, so a guest who rejoins,
-  reloads or takes the seat back in another tab sends nothing again; after that the game stays unfinished for them.
-- A host resuming a saved game also skips these events. The original start stays unfinished.
+  reloads or takes the seat back in another tab does not count another start. The new page
+  has a lifecycle note even if it doesn't count another game.
+- A host resuming a saved game also skips the game counts, but keeps a new page note. An old
+  page's `lost` event does not say whether its table could be reopened.
 - Only games on the older relay emit its `Table game started` log. The forwarder does not see game starts.
   Use the browser count across all tables. Never add the two.
 - A first game at a table can create the browser's device id, so a later public visit there does not say `new_device`.
@@ -565,7 +570,7 @@ page was hidden since the attempt began (a recovery or Play again begins a new
 one), and `hidden`, whether it is hidden as the event is sent. A deadline that fired
 in a hidden or frozen tab then reads apart from a stall in a visible one.
 
-A browser match that starts (`match-started`) writes a marker to localStorage
+A solo browser match that starts (`match-started`) writes a marker to localStorage
 with its attempt and match ids, game type, builds and start time.
 `game-complete`, `left`, `cancelled` and `failed` clear it, as do starting
 another game and leaving the match view before the match starts; `pagehide` marks
@@ -583,15 +588,28 @@ mark gone (a discard, a crash, a killed mobile tab, or a match still running in
 another tab) is reported only if no open tab claims it on a BroadcastChannel
 within 1.5 s. A frozen tab cannot answer, so its match can read `closed` and
 later end with its own terminal event under the same `match_id`.
-Liveness uses no Web Lock: a held lock keeps Chrome from freezing a hidden tab.
+Solo liveness uses no Web Lock: a held lock keeps Chrome from freezing a hidden tab.
 A start interrupted before its board is ready ends with `cancelled` instead.
 
 The marker also keeps a small last-known note. `lost` sends it when present,
 including for a page killed without `pagehide`. It describes the **old** page,
 not the page that loads or rebuilds the game. Markers from older builds still
-report `lost` without note fields. This covers marked local games (including
-draft games and non-private puzzles), not friends' tables (host or guest) or
-private linked positions, which don't write these markers.
+report `lost` without note fields. This covers local games, non-private puzzles,
+friends' table pages and shared draft-pod duels. Private linked positions do not
+write or report these notes.
+
+An owned table's host already holds a browser lock for the table. A subsequent
+load can report an unclean host loss only when that lock is no longer held. A
+reopened host can delay the report until a later load; the note doesn't acquire a
+lock or affect reopening. For guests and relay-owned hosts, a silent page may be
+frozen or still hold the seat. They get `page-exit` and `left`, and can later get
+`lost` if the old page fired `pagehide` and no newer note still shows a live
+page in the same role and match. A page that takes a seat back updates that
+ordering. Silent guest and relay-host markers expire
+without a loss event. A seat takeover clears the old page's note if that page
+receives it, without treating the takeover as a loss. None of these notes write
+`game.vanished` or affect solo recovery. Table `lost` events omit `cause` because
+they cannot tell a reload, a discard or a different tab from the solo save.
 
 Each attempt has its own localStorage entry, so writing a note can't restore
 another tab's cleared match. The note is written at match start, immediately
@@ -622,8 +640,9 @@ is ready), and:
 - `working_on`: the executing worker command known to the page: `send` (process
   a game message), `save-image`, `advice`, `metadata`, `memory`,
   `random-position`, `other` or `none` (no tracked command executing).
-  It doesn't guess what the rules engine does inside a command. The WasmGC heap
-  is browser-managed; no engine memory size is measured or sent.
+  It doesn't guess what the rules engine does inside a command. A guest has no
+  local engine; `none` doesn't describe work on the host. The WasmGC heap is
+  browser-managed; no engine memory size is measured or sent.
 
 `left` after `board-ready`, and `page-exit`, carry the same match-exit fields, so
 pressing Leave and closing the tab compare directly:
@@ -632,7 +651,8 @@ pressing Leave and closing the tab compare directly:
 - `waiting_on`: `engine` when the last message the page sent (a settings change
   included) has no frames back yet,
   `player` when a decision or priority is with the player, and `opponent`
-  otherwise, while the AI acts.
+  otherwise, while another seat (including an AI) acts. On a guest's page,
+  `engine` means the page is still waiting for frames from the host.
 - `idle_ms`: time since the page last sent a message, a settings change included
   (or since `board-ready`),
   in whole seconds, capped at one hour.
@@ -644,11 +664,13 @@ pressing Leave and closing the tab compare directly:
   `openingHand` or `unsupported`; `priority` for plain priority with no prompt; `none` when the
   player is not the one deciding. Never prompt text, card names or amounts.
 
-A match whose last event is `page-exit` with nothing after it was abandoned:
+A solo match whose last event is `page-exit` with nothing after it was abandoned:
 `via=pagehide` means the tab closed or navigated away; `via=hidden` means the
 page was backgrounded and never came back. A match that ends with neither and
 no terminal event stopped without warning: a crash, a tab killed while visible,
 or a blocked tracker. Closing a tab usually sends `hidden` and then `pagehide`.
+For a table, `page-exit` is about one page, not the end of the game or seat.
+A player can rejoin on a new page, which has its own statistics `match_id`.
 
 ## Solo review and practice
 

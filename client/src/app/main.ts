@@ -6,6 +6,7 @@ import { startSessionReplay } from '@shared/observability/session-replay'
 import { liveMatchMarkers, pageArrival } from '@engine/runtime/browser-match-marker'
 import { guardTranslatedDom } from '@shared/react/translated-dom-guard'
 import { trackVisitStart } from '@shared/observability/analytics'
+import { positionDocument } from '@shared/observability/private-path'
 import { settleHome } from '@shared/home'
 import { startAndroidInstall } from '@shared/pwa/install'
 import { featureGates } from '@shared/release/feature-gates'
@@ -26,6 +27,9 @@ reportLostMatchesAfterLoad()
 
 /** Reports matches a reload, discard or closed tab ended, once the tracker has loaded. */
 function reportLostMatchesAfterLoad(): void {
+  if (positionDocument) {
+    return
+  }
   const arrival = pageArrival()
   const report = () =>
     void liveMatchMarkers.reportLost(
@@ -38,6 +42,7 @@ function reportLostMatchesAfterLoad(): void {
         await liveRelease.check()
         return liveRelease.mayReadSaveFrom(writer)
       },
+      () => import('@features/table/owned-save').then(({ noLocalTableHost }) => noLocalTableHost()),
     )
   if (document.readyState === 'complete') {
     report()

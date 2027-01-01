@@ -20,6 +20,7 @@ import {
   loadHost,
   storeHost,
   ownedHostCode,
+  ownedHostLock,
   forgetHost,
   confirmSeat,
   rememberGame,
@@ -37,7 +38,6 @@ import {
 } from './table-packet'
 
 const GuestView = TableStateSchema.extend({ nearby: z.boolean().optional() })
-const hostLock = (code: string) => 'forge-table-host:' + code
 
 export function cameraPairingSupported() {
   return (
@@ -64,14 +64,18 @@ export const createOwnedTable: CreateTableFn = async (format, name) => {
 /** Discard from the setup page only if no other tab is playing the saved table. */
 export async function discardOwnedTable(code: string): Promise<boolean> {
   try {
-    return await navigator.locks.request(hostLock(code), { ifAvailable: true }, async (lock) => {
-      if (!lock || ownedHostCode() !== code) {
-        return false
-      }
-      await forgetHostGame(code)
-      forgetHost(code)
-      return true
-    })
+    return await navigator.locks.request(
+      ownedHostLock(code),
+      { ifAvailable: true },
+      async (lock) => {
+        if (!lock || ownedHostCode() !== code) {
+          return false
+        }
+        await forgetHostGame(code)
+        forgetHost(code)
+        return true
+      },
+    )
   } catch {
     return false
   }
@@ -184,7 +188,7 @@ export class OwnedLink {
   }
 
   private async openHost(generation: number) {
-    await navigator.locks.request(hostLock(this.code), { ifAvailable: true }, async (lock) => {
+    await navigator.locks.request(ownedHostLock(this.code), { ifAvailable: true }, async (lock) => {
       if (generation !== this.generation) {
         return
       }

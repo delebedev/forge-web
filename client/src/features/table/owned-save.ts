@@ -27,6 +27,15 @@ const GuestReturn = z.object({
 export type GuestReturn = z.infer<typeof GuestReturn>
 
 const HOST = 'forge-table-host-v1'
+const HOST_LOCK = 'forge-table-host:'
+export const ownedHostLock = (code: string) => HOST_LOCK + code
+
+/** Only one owned table can be saved here. Read its existing lock without taking a new one. */
+export async function noLocalTableHost(): Promise<boolean> {
+  const state = await navigator.locks?.query().catch(() => undefined)
+  return state?.held?.every(({ name }) => !name?.startsWith(HOST_LOCK)) ?? false
+}
+
 const ticketKey = (code: string, as: number) => `forge-table-seat-v1:${code}:${as}`
 const Credential = z.string().regex(/^[0-9a-f]{32}$/)
 export const Ticket = z.object({ credential: Credential, confirmed: z.boolean() })

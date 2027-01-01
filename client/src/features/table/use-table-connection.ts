@@ -14,14 +14,15 @@ export function useTableConnection(room: TableRoom) {
         event.preventDefault()
       }
     }
+    const hide = () => room.dispose(true)
     room.open()
     window.addEventListener('pageshow', restored)
     window.addEventListener('beforeunload', warn)
-    window.addEventListener('pagehide', room.dispose)
+    window.addEventListener('pagehide', hide)
     return () => {
       window.removeEventListener('pageshow', restored)
       window.removeEventListener('beforeunload', warn)
-      window.removeEventListener('pagehide', room.dispose)
+      window.removeEventListener('pagehide', hide)
       room.dispose()
     }
   }, [room])

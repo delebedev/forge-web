@@ -18,6 +18,32 @@ import { telemetry, UmamiTelemetrySink, type TelemetrySink } from './telemetry'
 type AnalyticsEvent = { name: string; data?: Record<string, string | number | boolean> }
 type AnalyticsCapture = { events: AnalyticsEvent[]; identities: string[] }
 
+test('a table exit has ordinary identity but not the shared stored game id', () => {
+  const { events } = captureAnalytics()
+  setAnalyticsAccountId('public-account')
+  trackBrowserLifecycle(
+    'page-exit',
+    {
+      execution: 'browser',
+      tableRole: 'host',
+      tableSize: 4,
+      matchId: 'stored-game',
+      attemptId: 'private-page-attempt',
+      gameType: 'commander',
+    },
+    { via: 'pagehide', waitingOn: 'engine', idleMs: 61_000 },
+  )
+  expect(events.at(-1)?.data).toMatchObject({
+    table_role: 'host',
+    table_size: 4,
+    stage: 'page-exit',
+  })
+  const data = events.at(-1)?.data
+  expect(data).toHaveProperty('account_id', 'public-account')
+  expect(data).not.toHaveProperty('deck_id')
+  expect(data).not.toHaveProperty('stored_match_id')
+})
+
 let restoreWindow: (() => void) | null = null
 
 afterEach(() => {
