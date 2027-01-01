@@ -56,7 +56,7 @@ test('supported cast comparison keeps full rules beside exact surcharge and read
     ],
   }
   const live = renderToStaticMarkup(
-    <CastSheet source={source} cast={{ view: offered, controls: null, note: () => {} }} />,
+    <CastSheet source={source} cast={{ view: offered, controls: null }} />,
   )
   expect(live).toContain('No added cost')
   expect(live).toContain('data-cast-effect="">4 damage')
@@ -80,7 +80,6 @@ test('supported cast comparison keeps full rules beside exact surcharge and read
           })),
         },
         controls: null,
-        note: () => {},
       }}
     />,
   )
@@ -123,9 +122,7 @@ test('a pure payment choice keeps whole labels and preserves both offered ids', 
       },
     ],
   }
-  const live = renderToStaticMarkup(
-    <CastSheet source={source} cast={{ view, controls: null, note: () => {} }} />,
-  )
+  const live = renderToStaticMarkup(<CastSheet source={source} cast={{ view, controls: null }} />)
   expect(live).toContain(`data-card-rules="">${rules}`)
   expect(live).toMatch(
     /data-cto-id="2"[^>]+data-choice-id="1">Draw two cards\. \(Additional cost: Sacrifice an artifact\)/,
@@ -176,9 +173,7 @@ test('modal titles and live surcharges survive an em dash or mana in the effect'
     interactionKey: 5,
     castingOptions: [option],
   }
-  const html = renderToStaticMarkup(
-    <CastSheet source={source} cast={{ view, controls: null, note: () => {} }} />,
-  )
+  const html = renderToStaticMarkup(<CastSheet source={source} cast={{ view, controls: null }} />)
   expect(html).toMatch(
     /aria-label="Greater — Create a token — it has “Add \{R\}\.” · Additional cost \{R\}"[^>]+data-grp-id="7"/,
   )
@@ -226,9 +221,7 @@ test('one optional mode has a way to choose none; one required mode has not', ()
       ],
     }
     return [
-      renderToStaticMarkup(
-        <CastSheet source={source} cast={{ view, controls: null, note: () => {} }} />,
-      ),
+      renderToStaticMarkup(<CastSheet source={source} cast={{ view, controls: null }} />),
       renderToStaticMarkup(<CastingPrompt view={view} controls={null} />),
     ]
   }

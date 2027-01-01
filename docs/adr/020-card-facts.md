@@ -144,6 +144,7 @@ avoids a false promise but still leaves the player guessing between these two ac
 Cast comparisons and payment choices preserve the full supplied option label and its ID when
 the request supplies only text. This includes additional-cost options whose descriptions mix
 the effect and the cost. The labels can be longer, and their wording does not bind the reply.
+The next prompt uses its own message.
 
 #### Where an activation gets its label
 
@@ -190,7 +191,8 @@ collapsed. That fix belongs in the page's grouping of permanents.
 [Web projects them with the card metadata](../../browser-engine/src/main/kotlin/forge/web/browser/cards/CardProjector.kt)
 and joins them to the engine's offers by ability ID. The original effect text remains available.
 The browser can display a mana activation's source tap and supported printed non-mana cost,
-including on a granted ability. Unknown mana costs use neutral wording. No extra GRE field or
+including on a granted ability. A known intrinsic mana ability ID describes a tap even when
+its source gains a basic land type in play. Unknown costs use neutral wording. No extra GRE field or
 catalog download is needed for these labels.
 
 - **Loyalty.** Carry the printed cost and the shown face's ordered list of loyalty IDs. Compare

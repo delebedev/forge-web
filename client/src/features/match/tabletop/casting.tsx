@@ -55,7 +55,6 @@ export type OfferMenu = { card: Card; offers: Offer[]; close: (key?: string) => 
 export type CastProps = {
   view: CastingPromptView
   controls: CastingControls | null
-  note: (text: string) => void
 }
 type Face = Card['face']
 type Version = {
@@ -181,7 +180,7 @@ export function offeredVersions({ card, offers, close }: OfferMenu): Version[] {
     })
 }
 
-function spellVersions(source: Card, { view, controls, note }: CastProps): Version[] {
+function spellVersions(source: Card, { view, controls }: CastProps): Version[] {
   const face = source.face
   const options = view.castingOptions
   const [first] = options
@@ -226,12 +225,7 @@ function spellVersions(source: Card, { view, controls, note }: CastProps): Versi
       option,
       delta: effect,
       face,
-      choose: () => {
-        if (!plain) {
-          note(option.label)
-        }
-        void controls?.chooseCastingOption(option)
-      },
+      choose: () => void controls?.chooseCastingOption(option),
     }
   })
 }
@@ -479,10 +473,7 @@ export function CastSheet({
             key={choice.id}
             {...optionAttributes(either)}
             data-choice-id={choice.id}
-            onClick={() => {
-              cast.note(choice.label)
-              void cast.controls?.chooseCastingOptionSelect(either, choice)
-            }}
+            onClick={() => void cast.controls?.chooseCastingOptionSelect(either, choice)}
           >
             <Cost text={choice.label} />
           </button>
